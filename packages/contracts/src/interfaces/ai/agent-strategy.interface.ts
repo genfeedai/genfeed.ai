@@ -1,5 +1,8 @@
 import type { AgentAutonomyMode, AgentType } from '../..';
 
+/** Why a switched-on agent is waiting instead of running. */
+export type AgentStrategyPauseReason = 'insufficient_credits';
+
 export interface IAgentStrategy {
   id: string;
   organizationId: string;
@@ -27,6 +30,9 @@ export interface IAgentStrategy {
   creditsUsedThisWeek: number;
   autoPublishConfidenceThreshold?: number;
   requiresManualReactivation?: boolean;
+  /** Set by the scheduler; cleared when the agent runs again. */
+  pauseReason?: AgentStrategyPauseReason | null;
+  pausedAt?: string | null;
   lastRunAt?: string;
   nextRunAt?: string;
   runHistory?: IAgentStrategyRunHistoryItem[];

@@ -1610,7 +1610,8 @@
     "agent": {
       "input_requested": "Der Agent wartet auf Ihre Antwort",
       "review_changed": "Agentenprüfung aktualisiert",
-      "review_expired": "Agentenprüfung abgelaufen"
+      "review_expired": "Agentenprüfung abgelaufen",
+      "paused_low_credits": "Agent pausiert: nicht genügend Credits"
     },
     "social": {
       "replies": "Neue Antworten auf Ihre Beiträge"
@@ -2486,8 +2487,10 @@
       "status": {
         "lastRunFailed": "Letzter Lauf fehlgeschlagen",
         "paused": "Pausiert",
-        "pausedAfterFailures": "Pausiert nach {count, plural, one {# fehlgeschlagenem Lauf} other {# fehlgeschlagenen Läufen}}"
-      }
+        "pausedAfterFailures": "Pausiert nach {count, plural, one {# fehlgeschlagenem Lauf} other {# fehlgeschlagenen Läufen}}",
+        "pausedLowCredits": "Pausiert: nicht genügend Credits ({threshold} nötig)"
+      },
+      "topUp": "Credits hinzufügen"
     },
     "scheduled": {
       "title": "Geplant",
@@ -2615,6 +2618,9 @@
       "loadingContent": "Inhalte des Agenten werden geladen…",
       "loadingReport": "Letzter Bericht wird geladen…",
       "needsYouFailures": "{count, plural, one {# aufeinanderfolgender Lauf ist fehlgeschlagen} other {# aufeinanderfolgende Läufe sind fehlgeschlagen}}.",
+      "needsYouLowCredits": "Pausiert, bis deine Organisation mindestens {threshold} Credits hat. Der Agent startet bei seinem nächsten Lauf nach dem Aufladen von selbst.",
+      "pausedLowCredits": "Pausiert: nicht genügend Credits",
+      "topUp": "Credits hinzufügen",
       "needsYouPendingReview": "{count, plural, one {# Beitrag wartet} other {# Beiträge warten}} auf Prüfung.",
       "needsYouTitle": "Braucht Sie",
       "noRecommendations": "Noch keine Empfehlungen zur Zuteilung.",

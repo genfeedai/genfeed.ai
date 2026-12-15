@@ -1,6 +1,7 @@
 import { paginatedResponse } from '@app-tests/paginated-response';
 import { AgentAutonomyMode } from '@genfeedai/contracts';
 import { ITEMS_PER_PAGE } from '@genfeedai/contracts/constants';
+import type { AgentStrategy } from '@genfeedai/services/automation/agent-strategies.service';
 import { fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import AgentDetailPage from './AgentDetailPage';
@@ -242,7 +243,8 @@ const baseStrategy = {
 };
 
 function mockQueries(overrides: {
-  strategy?: Partial<typeof baseStrategy>;
+  strategy?: Partial<typeof baseStrategy> &
+    Pick<Partial<AgentStrategy>, 'minCreditThreshold' | 'pauseReason'>;
   posts?: Array<Record<string, unknown>>;
 }) {
   useQueryMock.mockImplementation(({ queryKey }: { queryKey: string[] }) => ({
@@ -425,6 +427,24 @@ describe('AgentDetailPage', () => {
     expect(screen.getByRole('link', { name: 'View runs' })).toHaveAttribute(
       'href',
       '/org-one/brand-one/automation/runs',
+    );
+  });
+
+  it('says the agent is waiting for credits, with the threshold and a top-up link', () => {
+    mockQueries({
+      strategy: {
+        isActive: true,
+        minCreditThreshold: 75,
+        pauseReason: 'insufficient_credits',
+      },
+    });
+    render(<AgentDetailPage agentId="strategy-1" />);
+
+    expect(screen.getByText('Paused: not enough credits')).toBeInTheDocument();
+    expect(screen.getByText(/\b75\b/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Add credits' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('/settings/credits'),
     );
   });
 

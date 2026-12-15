@@ -2,9 +2,10 @@ import type { AgentStrategy } from '@genfeedai/services/automation/agent-strateg
 
 /**
  * The one visible action an agent row or card carries. `runNow` everywhere,
- * except a paused agent in Needs you, whose resolving action is `activate`.
+ * except a paused agent in Needs you, whose resolving action is `activate`, and an
+ * agent out of credits, which leads with `topUp`.
  */
-type AgentHubPrimaryAction = 'runNow' | 'activate';
+type AgentHubPrimaryAction = 'runNow' | 'activate' | 'topUp';
 
 /** Which intent section renders the row; it decides the row's secondary line. */
 type AgentHubRowSection = 'needsYou' | 'yours' | 'all';

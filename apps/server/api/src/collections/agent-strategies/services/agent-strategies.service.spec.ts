@@ -78,7 +78,7 @@ describe('AgentStrategiesService', () => {
     });
   });
 
-  it('clears the schedule when deactivating', async () => {
+  it('clears the schedule and any credit pause when deactivating', async () => {
     vi.spyOn(service, 'findOneById').mockResolvedValue(makeStrategy(true));
 
     await service.setActive('strategy-1', 'org-1', false);
@@ -86,6 +86,8 @@ describe('AgentStrategiesService', () => {
     expect(patchSpy).toHaveBeenCalledWith('strategy-1', {
       isActive: false,
       nextRunAt: null,
+      pausedAt: null,
+      pauseReason: null,
     });
   });
 

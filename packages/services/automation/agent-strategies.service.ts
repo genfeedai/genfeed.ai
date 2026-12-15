@@ -1,5 +1,6 @@
 import { API_ENDPOINTS } from '@genfeedai/contracts/constants';
 import type {
+  AgentStrategyPauseReason,
   IAgentStrategyPerformanceSnapshot,
   IAgentStrategyRunHistoryItem,
   IBrand,
@@ -237,6 +238,8 @@ export class AgentStrategy {
   reserveTrendBudgetRemaining!: number;
   autoPublishConfidenceThreshold!: number;
   requiresManualReactivation!: boolean;
+  pauseReason?: AgentStrategyPauseReason | null;
+  pausedAt?: string | null;
   lastRunAt?: string;
   nextRunAt?: string;
   dailyCreditResetAt?: string;

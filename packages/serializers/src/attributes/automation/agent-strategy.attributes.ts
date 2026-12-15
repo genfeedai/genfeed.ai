@@ -48,6 +48,8 @@ export const agentStrategyAttributes = createEntityAttributes([
   'reportsToLabel',
   'reserveTrendBudgetRemaining',
   'requiresManualReactivation',
+  'pauseReason',
+  'pausedAt',
   'runFrequency',
   'runHistory',
   'teamGroup',

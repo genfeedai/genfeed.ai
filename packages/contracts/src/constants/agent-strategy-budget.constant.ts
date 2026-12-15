@@ -1,5 +1,8 @@
 const DAYS_PER_WEEK = 7;
 
+/** Organization balance below which an agent pauses when it sets no threshold. */
+export const DEFAULT_AGENT_MIN_CREDIT_THRESHOLD = 50;
+
 /**
  * A daily credit budget is the amount an agent may spend every day, so a weekly
  * or monthly limit nobody set allows that amount on each day of the period. An

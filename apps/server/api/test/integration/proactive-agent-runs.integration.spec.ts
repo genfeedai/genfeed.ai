@@ -7,6 +7,7 @@ import {
 } from '@api/collections/posts/services/post-ingredient-links.util';
 import { WorkflowExecutionsService } from '@api/collections/workflow-executions/services/workflow-executions.service';
 import * as dispatchLock from '@api/collections/workflows/services/agent-autopilot-dispatch-lock.util';
+import { AgentAutopilotScheduleService } from '@api/collections/workflows/services/agent-autopilot-schedule.service';
 import { AgentAutopilotWorkflowService } from '@api/collections/workflows/services/agent-autopilot-workflow.service';
 import { TurboRunCreationService } from '@api/services/turbo-run/turbo-run-creation.service';
 import { TurboRunProcessingService } from '@api/services/turbo-run/turbo-run-processing.service';
@@ -485,6 +486,7 @@ describe('proactive organization to strategy run and attributed draft integratio
       } as never,
       logger as never,
       { get: () => undefined },
+      new AgentAutopilotScheduleService(prisma as never, {} as never),
     );
     const schedules = new PlatformWorkflowSchedulesService(
       prisma as never,
