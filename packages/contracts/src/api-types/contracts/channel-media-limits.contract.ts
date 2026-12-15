@@ -1,4 +1,4 @@
-import type { ChannelCapability } from './channel-capabilities.contract';
+type MediaItemLimits = { maxItems?: number; minItems?: number };
 
 /**
  * The item limits a post's media must meet on a channel. A post of only images
@@ -6,9 +6,9 @@ import type { ChannelCapability } from './channel-capabilities.contract';
  * but a carousel of twenty images.
  */
 export function resolveChannelMediaLimits(
-  capability: Pick<ChannelCapability, 'media'>,
+  capability: { media: MediaItemLimits & { images?: MediaItemLimits } },
   media: readonly { kind: string }[],
-): { maxItems?: number; minItems?: number } {
+): MediaItemLimits {
   const isPhotoPost =
     media.length > 0 &&
     media.every((item) => item.kind === 'image' || item.kind === 'carousel');
