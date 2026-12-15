@@ -184,7 +184,7 @@ describe('PATCH /brands/:id/agent-config (HTTP pipeline)', () => {
     await request(app.getHttpServer())
       .patch(`/brands/${brandId}/agent-config`)
       .send({
-        autoPublish: { confidenceThreshold: 0.8, enabled: true },
+        autoPublish: { enabled: true },
         schedule: {
           cronExpression: '0 9 * * *',
           enabled: true,
@@ -194,6 +194,17 @@ describe('PATCH /brands/:id/agent-config (HTTP pipeline)', () => {
       .expect(200);
 
     expect(updateAgentConfig).toHaveBeenCalledTimes(1);
+  });
+
+  it('drops the removed auto-publish confidence threshold from older clients', async () => {
+    await request(app.getHttpServer())
+      .patch(`/brands/${brandId}/agent-config`)
+      .send({ autoPublish: { confidenceThreshold: 0.8, enabled: true } })
+      .expect(200);
+
+    const [, , dto] = updateAgentConfig.mock.calls[0];
+    expect(dto.autoPublish).toMatchObject({ enabled: true });
+    expect(dto.autoPublish).not.toHaveProperty('confidenceThreshold');
   });
 
   it('passes the authenticated principal, never the brand creator, to the schedule save', async () => {

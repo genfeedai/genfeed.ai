@@ -292,7 +292,6 @@ export class BrandsService extends BaseService<Brand> {
       };
       autoPublish?: {
         enabled?: boolean;
-        confidenceThreshold?: number;
         /**
          * Expert Path publish approval gate. Enabling auto-publish always
          * clears it; the client never sets it to `true`.
