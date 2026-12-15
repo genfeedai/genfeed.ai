@@ -25,9 +25,28 @@ const COLUMNS: Record<number, string> = {
   4: 'sm:grid-cols-2 lg:grid-cols-4',
   5: 'sm:grid-cols-2 lg:grid-cols-5',
 };
-/** Cards about people read best three to a row. */
-const RECIPIENT_COLUMNS = (count: number) =>
-  count < 4 ? COLUMNS[count] : 'sm:grid-cols-2 lg:grid-cols-3';
+/**
+ * Cards about people: up to three fill one row. More wrap, three or four to a
+ * row so no card ends up alone, and a shorter last row sits in the middle.
+ */
+const recipientLayout = (count: number) => {
+  if (count < 4)
+    return {
+      list: cn('grid', COLUMNS[count]),
+      sizes: '(max-width: 768px) 100vw, 33vw',
+    };
+  const isFourToRow = count % 4 === 0 || count % 3 === 1;
+  return {
+    item: cn(
+      'w-[calc(50%-0.5rem)]',
+      isFourToRow
+        ? 'lg:w-[calc(25%-0.75rem)]'
+        : 'lg:w-[calc(33.333%-0.667rem)]',
+    ),
+    list: 'flex flex-wrap justify-center',
+    sizes: '(max-width: 1024px) 50vw, 33vw',
+  };
+};
 
 function Section({
   children,
@@ -295,11 +314,12 @@ export function GiftRecipients({
   // One picture among plain cards looks like a fault: the others then show
   // the event's illustration.
   const hasImages = links.some(({ image }) => image);
+  const { item, list, sizes } = recipientLayout(links.length);
   return (
     <Section description={description} id="recipients" isBand title={title}>
-      <ul className={cn('grid gap-4', RECIPIENT_COLUMNS(links.length))}>
+      <ul className={cn('gap-4', list)}>
         {links.map((link) => (
-          <li key={link.path}>
+          <li className={item} key={link.path}>
             <a
               className={cn('block h-full rounded-card', focusRingClassName)}
               href={link.path}
@@ -313,16 +333,13 @@ export function GiftRecipients({
                 {hasImages && (
                   <div className="relative aspect-square">
                     {link.image ? (
-                      <GiftPicture
-                        sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                        src={link.image}
-                      />
+                      <GiftPicture sizes={sizes} src={link.image} />
                     ) : (
                       <GiftMedallion slug={link.slug} subject={link.subject} />
                     )}
                   </div>
                 )}
-                <div className="p-6">
+                <div className="p-4 sm:p-6">
                   <Heading
                     as="h3"
                     className="flex items-start justify-between gap-4 font-serif font-normal"
