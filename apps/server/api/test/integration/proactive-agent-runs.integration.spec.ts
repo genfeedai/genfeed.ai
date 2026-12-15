@@ -606,7 +606,7 @@ describe('proactive organization to strategy run and attributed draft integratio
     await completion.completeExecution('turn-1', 'org');
     expect(strategy).toMatchObject({
       config: {
-        weeklyCreditBudget: 50,
+        weeklyCreditBudget: 70,
         creditsUsedToday: 0.27,
         creditsUsedThisWeek: 0.27,
         lastRunAt: expect.any(String),
