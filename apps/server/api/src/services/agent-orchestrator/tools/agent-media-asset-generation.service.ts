@@ -8,6 +8,7 @@ import {
 } from '@api/services/agent-orchestrator/gateway/agent-generation-gateway.interface';
 import { AgentGenerationScopeService } from '@api/services/agent-orchestrator/tools/agent-generation-scope.service';
 import { buildIdentityAvatarVideoBody } from '@api/services/agent-orchestrator/tools/agent-identity-avatar-body.util';
+import { buildImageGenerationBody } from '@api/services/agent-orchestrator/tools/agent-image-generation-body.util';
 import {
   buildImageGenerationResult,
   buildMediaAssetData,
@@ -31,11 +32,17 @@ import {
   readUsableCdnAssetUrl,
   toMediaResponseRecord,
 } from '@api/services/agent-orchestrator/tools/agent-media-generation-response-readers';
+import {
+  readRequestedMediaModel,
+  resolveAgentMediaModel,
+  resolveAgentVideoModel,
+} from '@api/services/agent-orchestrator/tools/agent-media-model.util';
 import { pickStructuredPromptDtoFields } from '@api/services/agent-orchestrator/tools/agent-media-structured-prompt.util';
 import { AgentOnboardingToolHandler } from '@api/services/agent-orchestrator/tools/agent-onboarding-tool-handler.service';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { readOptionalString } from '@api/services/agent-orchestrator/tools/agent-tool-parameter-readers';
 import { ContentQualityScorerService } from '@api/services/content-quality/content-quality-scorer.service';
+import { MediaTaskModelService } from '@api/services/router/media-task-model.service';
 import {
   IngredientCategory,
   RouterPriority,
@@ -48,7 +55,10 @@ import {
   DEFAULT_AGENT_VIDEO_DURATION_SECONDS,
   resolveAgentGenerationDimensions,
 } from '@genfeedai/contracts/constants';
-import type { AgentToolResult } from '@genfeedai/contracts/interfaces';
+import type {
+  AgentToolResult,
+  AgentUiAction,
+} from '@genfeedai/contracts/interfaces';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
@@ -59,6 +69,29 @@ interface AgentBrandsServiceLike {
     params: Record<string, unknown>,
     context?: string,
   ) => Promise<Record<string, unknown> | null>;
+}
+
+function buildVideoPreviewAction(
+  id: string,
+  cdnUrl: string | undefined,
+  promptPreview: string,
+): AgentUiAction {
+  return {
+    ctas: [
+      {
+        href: createLibraryAssetRoute(IngredientCategory.VIDEO, id),
+        label: 'View Library',
+      },
+    ],
+    assetId: id,
+    assetKind: 'video',
+    description: `Video ${cdnUrl ? 'generated' : 'is generating'} from: "${promptPreview}"`,
+    id: `video-gen-${id}`,
+    status: cdnUrl ? 'completed' : 'processing',
+    title: cdnUrl ? 'Video generated' : 'Video generating',
+    type: 'content_preview_card',
+    videos: cdnUrl ? [cdnUrl] : [],
+  };
 }
 
 @Traced()
@@ -72,6 +105,7 @@ export class AgentMediaAssetGenerationService {
     private readonly onboardingHandler: AgentOnboardingToolHandler,
     @Inject('AGENT_BRANDS_SERVICE')
     readonly _brandsService: AgentBrandsServiceLike,
+    private readonly mediaTaskModel: MediaTaskModelService,
     @Optional()
     private readonly contentQualityScorerService?: ContentQualityScorerService,
     @Optional()
@@ -122,21 +156,6 @@ export class AgentMediaAssetGenerationService {
     return { context: { ...ctx, brandId: explicitId } };
   }
 
-  private readRequestedModel(
-    ctx: ToolExecutionContext,
-    params: Record<string, unknown>,
-  ): string | undefined {
-    return (
-      ctx.generationSettings?.model ??
-      (typeof params.model === 'string' && params.model.trim().length > 0
-        ? params.model.trim()
-        : (ctx.generationModelOverride ?? undefined)) ??
-      // An approved generation that was routed at consent runs the model the
-      // approval froze, so it is neither routed again nor priced differently.
-      ctx.approvedGenerationQuote?.model
-    );
-  }
-
   private normalizeMediaParams(
     params: Record<string, unknown>,
   ): Record<string, unknown> {
@@ -178,19 +197,26 @@ export class AgentMediaAssetGenerationService {
     const promptPreview = rawPrompt.substring(0, 80);
     const imageUrl =
       (params.imageUrl as string | undefined) || ctx.attachmentUrls?.[0];
+    const model = await resolveAgentMediaModel(
+      this.mediaTaskModel,
+      'image',
+      ctx,
+      readRequestedMediaModel(ctx, params),
+    );
     const resolvedReferences = await resolveGenerationReferences({
       attachmentFallback: imageUrl,
       ctx,
       explicitReferences: params.references,
       handles: params.characterHandles,
-      modelKey: this.readRequestedModel(ctx, params),
+      modelKey: model,
       personasService: this.personasService,
     });
     if (resolvedReferences.error) {
       return resolvedReferences.error;
     }
-    const body = this.buildImageGenerationBody({
+    const body = buildImageGenerationBody({
       ctx,
+      model,
       params,
       prompt,
       references: resolvedReferences.references,
@@ -256,64 +282,6 @@ export class AgentMediaAssetGenerationService {
       'image',
       response,
     );
-  }
-
-  private buildImageGenerationBody(input: {
-    ctx: ToolExecutionContext;
-    params: Record<string, unknown>;
-    prompt: string;
-    references: string[];
-  }): Record<string, unknown> {
-    const dimensions = resolveAgentGenerationDimensions(
-      input.ctx.generationSettings?.aspectRatio ||
-        (input.params.aspectRatio as string) ||
-        DEFAULT_AGENT_IMAGE_ASPECT_RATIO,
-    );
-    const rawRequestedOutputs =
-      input.ctx.generationSettings?.outputs ?? input.params.outputs;
-    const requestedOutputs =
-      typeof rawRequestedOutputs === 'number' &&
-      Number.isFinite(rawRequestedOutputs)
-        ? Math.min(8, Math.max(1, Math.round(rawRequestedOutputs)))
-        : undefined;
-    const body: Record<string, unknown> = {
-      height: dimensions.height,
-      prompt: input.prompt,
-      text: input.prompt,
-      waitForCompletion: false,
-      width: dimensions.width,
-      ...(input.params.requestedSkillSlugs
-        ? { requestedSkillSlugs: input.params.requestedSkillSlugs }
-        : {}),
-      ...pickMediaGenerationOverrides(input.params),
-      ...pickStructuredPromptDtoFields('image', input.params),
-      ...(requestedOutputs ? { outputs: requestedOutputs } : {}),
-      ...(input.ctx.brandId ? { brandId: input.ctx.brandId } : {}),
-      ...(input.ctx.runId ? { workflowExecutionId: input.ctx.runId } : {}),
-      ...(input.ctx.sourceActionId
-        ? { sourceActionId: input.ctx.sourceActionId }
-        : {}),
-      ...(input.ctx.strategyId
-        ? { agentStrategyId: input.ctx.strategyId }
-        : {}),
-      ...(input.references.length > 0 ? { references: input.references } : {}),
-    };
-    const requestedModel = this.readRequestedModel(input.ctx, input.params);
-    const resolution =
-      input.ctx.generationSettings?.resolution ?? input.params.resolution;
-    const aspectRatio =
-      input.ctx.generationSettings?.aspectRatio ?? input.params.aspectRatio;
-    if (typeof resolution === 'string') body.resolution = resolution;
-    if (typeof aspectRatio === 'string') body.aspectRatio = aspectRatio;
-    if (input.params.transparentBackground === true)
-      body.transparentBackground = true;
-    if (requestedModel) {
-      body.model = requestedModel;
-    } else {
-      body.autoSelectModel = true;
-      body.prioritize = input.ctx.generationPriority || RouterPriority.QUALITY;
-    }
-    return body;
   }
 
   async editImage(
@@ -505,7 +473,7 @@ export class AgentMediaAssetGenerationService {
     }
     ctx = resolvedContext.context;
 
-    const requestedModel = this.readRequestedModel(ctx, params);
+    const requestedModel = readRequestedMediaModel(ctx, params);
     const dimensions = resolveAgentGenerationDimensions(
       ctx.generationSettings?.aspectRatio ||
         (params.aspectRatio as string) ||
@@ -536,6 +504,9 @@ export class AgentMediaAssetGenerationService {
       return scopedPrompt.error;
     }
     const prompt = scopedPrompt.prompt;
+    const endFrame =
+      typeof params.endFrame === 'string' ? params.endFrame : undefined;
+    const sourceVideoId = readOptionalString(params.sourceVideoId);
     const body = this.buildVideoBody({
       audioUrl,
       ctx,
@@ -544,18 +515,26 @@ export class AgentMediaAssetGenerationService {
         ctx.generationSettings?.duration ||
         (params.duration as number) ||
         DEFAULT_AGENT_VIDEO_DURATION_SECONDS,
-      endFrame:
-        typeof params.endFrame === 'string' ? params.endFrame : undefined,
+      endFrame,
       extraReferences: resolvedReferences.references,
       imageUrl,
       isDraft: params.isDraft === true,
-      model: requestedModel,
+      model: await resolveAgentVideoModel(
+        this.mediaTaskModel,
+        ctx,
+        requestedModel,
+        {
+          endFrame,
+          references: [imageUrl, ...resolvedReferences.references],
+          sourceVideoId,
+        },
+      ),
       params,
       prompt,
       requestedSkillSlugs: params.requestedSkillSlugs,
       resolution:
         typeof params.resolution === 'string' ? params.resolution : undefined,
-      sourceVideoId: readOptionalString(params.sourceVideoId),
+      sourceVideoId,
       videoReferences: readMediaReferenceStrings(params.videoReferences, 10),
     });
     const promptPreview = rawPrompt.substring(0, 80);
@@ -617,22 +596,7 @@ export class AgentMediaAssetGenerationService {
         data: buildMediaAssetData(id, status, cdnUrl),
         isBillingDelegated: true,
         nextActions: [
-          {
-            ctas: [
-              {
-                href: createLibraryAssetRoute(IngredientCategory.VIDEO, id),
-                label: 'View Library',
-              },
-            ],
-            assetId: id,
-            assetKind: 'video',
-            description: `Video ${cdnUrl ? 'generated' : 'is generating'} from: "${promptPreview}"`,
-            id: `video-gen-${id}`,
-            status: cdnUrl ? 'completed' : 'processing',
-            title: cdnUrl ? 'Video generated' : 'Video generating',
-            type: 'content_preview_card',
-            videos: cdnUrl ? [cdnUrl] : [],
-          },
+          buildVideoPreviewAction(id, cdnUrl, promptPreview),
           ...(onboardingNextActions ?? []),
         ],
         success: true,
@@ -652,12 +616,16 @@ export class AgentMediaAssetGenerationService {
       return resolvedContext.error;
     }
     ctx = resolvedContext.context;
+    const model = await resolveAgentMediaModel(
+      this.mediaTaskModel,
+      'music',
+      ctx,
+      readOptionalString(params.model) ?? ctx.approvedGenerationQuote?.model,
+    );
     const response = toMediaResponseRecord(
       await this.generationGateway.generateMusic({
         body: {
-          ...(typeof params.model === 'string' && params.model.trim()
-            ? { model: params.model.trim() }
-            : { autoSelectModel: true }),
+          ...(model ? { model } : { autoSelectModel: true }),
           duration: (params.duration as number) || 10,
           text: params.text as string,
           waitForCompletion: true,

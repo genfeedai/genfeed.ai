@@ -35,6 +35,8 @@ export const brandAttributes = createEntityAttributes([
   'defaultMusicModel',
   'defaultCopywritingModel',
   'defaultRewritingModel',
+  'defaultImageEditModel',
+  'defaultVoiceModel',
   'scope',
   'isActive',
   'isHighlighted',

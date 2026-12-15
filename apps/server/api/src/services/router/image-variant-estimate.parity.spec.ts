@@ -5,6 +5,7 @@ import { buildIdeogramImageEditInput } from '@api/services/prompt-builder/builde
 import { ReplicatePromptBuilder } from '@api/services/prompt-builder/builders/replicate-prompt.builder';
 import { PromptBuilderService } from '@api/services/prompt-builder/prompt-builder.service';
 import { AgentGenerationEstimateService } from '@api/services/router/agent-generation-estimate.service';
+import { testMediaTaskModel } from '@api/services/router/media-task-model.fixture';
 import { ModelCategory } from '@genfeedai/contracts';
 import { MODEL_OUTPUT_CAPABILITIES } from '@genfeedai/contracts/constants';
 import {
@@ -32,6 +33,7 @@ describe('image variant estimate / quote / admission parity', () => {
     logger as never,
     quote,
     builder,
+    testMediaTaskModel(),
   );
   const admission = new ImageGenerationCreditsService(
     {

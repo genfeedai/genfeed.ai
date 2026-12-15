@@ -7,6 +7,7 @@ import { testModelCreditQuote } from '@api/helpers/utils/credits/model-billable-
 import type { FalJsonSchema } from '@api/services/integrations/fal/services/fal-contract';
 import { FalSchemaFamily } from '@api/services/integrations/fal/services/fal-contract';
 import { AgentGenerationEstimateService } from '@api/services/router/agent-generation-estimate.service';
+import { testMediaTaskModel } from '@api/services/router/media-task-model.fixture';
 import { AgentGenerationQuoteUnavailableReason } from '@genfeedai/contracts/interfaces';
 import { setRuntimeMarginMultiplier } from '@genfeedai/pricing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -27,6 +28,7 @@ describe('AgentGenerationEstimateService parity with charging', () => {
       findOne: async () => validateModelForOrg(),
     } as never),
     { buildPrompt } as never,
+    testMediaTaskModel(),
   );
 
   function modelRow(parityCase: GenerationCreditParityCase) {

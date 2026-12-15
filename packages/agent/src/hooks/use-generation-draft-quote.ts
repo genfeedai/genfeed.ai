@@ -78,6 +78,7 @@ export function useGenerationDraftQuote({
   const draftEstimateInput = useMemo(
     () => ({
       ...fullEstimateInput,
+      autoSelectModel: undefined,
       duration: draftDuration ?? fullEstimateInput.duration,
       modelKey: draftModelKey,
       resolution: draftResolution || undefined,

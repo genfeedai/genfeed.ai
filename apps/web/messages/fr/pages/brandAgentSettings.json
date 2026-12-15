@@ -14,7 +14,15 @@
     "image": "Image",
     "imageToVideo": "Image vers vidéo",
     "music": "Musique",
-    "defaultModels": "Modèles par défaut"
+    "defaultModels": "Modèles par défaut",
+    "imageEdit": "Retouche d’image",
+    "voice": "Voix",
+    "description": "Choisissez les modèles avec lesquels cette marque crée. Hériter utilise la valeur de l’organisation.",
+    "inherit": "Hériter",
+    "saveError": "Impossible d’enregistrer le modèle",
+    "fromBrand": "Défini par cette marque",
+    "fromOrganization": "Défini par l’organisation",
+    "fromSystem": "Défini par Genfeed"
   },
   "writingModels": {
     "title": "Modèles d’écriture",

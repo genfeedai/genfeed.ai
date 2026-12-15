@@ -90,6 +90,8 @@ const RELOCATION_PASSTHROUGH_FIELDS: readonly string[] = [
   'defaultMusicModel',
   'defaultCopywritingModel',
   'defaultRewritingModel',
+  'defaultImageEditModel',
+  'defaultVoiceModel',
 ];
 
 export function pickRelocationPassthrough(

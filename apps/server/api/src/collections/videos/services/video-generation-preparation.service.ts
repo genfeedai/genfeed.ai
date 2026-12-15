@@ -3,7 +3,6 @@ import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { buildPromptBrandingFromBrand } from '@api/collections/brands/utils/brand-context.util';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import { ModelRegistrationService } from '@api/collections/models/services/model-registration.service';
-import { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
 import { PersonasService } from '@api/collections/personas/services/personas.service';
 import { PromptEntity } from '@api/collections/prompts/entities/prompt.entity';
 import { PromptsService } from '@api/collections/prompts/services/prompts.service';
@@ -41,7 +40,6 @@ import {
   brandPromptLabel,
   emptyStyleToNull,
   optionalBrandString,
-  pickVideoModelPreference,
 } from '@api/collections/videos/services/video-generation-model.util';
 import {
   createMissingPromptIdException,
@@ -59,10 +57,7 @@ import { VideoReferenceUrlService } from '@api/collections/videos/services/video
 import type { GenerationPlaceholderScope } from '@api/common/interfaces/generation-placeholder-lifecycle.interface';
 import type { RequestWithContext as Request } from '@api/common/middleware/request-context.middleware';
 import type { RequestWithSelectedModel } from '@api/helpers/guards/models/request-with-selected-model.interface';
-import {
-  isImageToVideoRequest,
-  resolveGenerationDefaultModel,
-} from '@api/helpers/utils/generation-defaults/generation-defaults.util';
+import { isImageToVideoRequest } from '@api/helpers/utils/generation-defaults/generation-defaults.util';
 import { createRequestAbortSignal } from '@api/helpers/utils/request/request-abort-signal.util';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { toRedactedVideoGenerationBriefProviderData } from '@api/services/generation-brief';
@@ -70,6 +65,7 @@ import { MediaPromptEnhancementService } from '@api/services/harness/media-promp
 import { PromptBuilderService } from '@api/services/prompt-builder/prompt-builder.service';
 import { buildVideoGenerationContext } from '@api/services/prompt-enhancement/media-generation-context.util';
 import { alignVocabularyWithSubmission } from '@api/services/prompt-enhancement/production-vocabulary.util';
+import { MediaTaskModelService } from '@api/services/router/media-task-model.service';
 import { RouterService } from '@api/services/router/router.service';
 import { SharedService } from '@api/shared/services/shared/shared.service';
 import {
@@ -107,7 +103,7 @@ export class VideoGenerationPreparationService {
     private readonly ingredientsService: IngredientsService,
     private readonly loggerService: LoggerService,
     private readonly modelRegistrationService: ModelRegistrationService,
-    private readonly organizationSettingsService: OrganizationSettingsService,
+    private readonly mediaTaskModel: MediaTaskModelService,
     private readonly personasService: PersonasService,
     private readonly promptBuilderService: PromptBuilderService,
     private readonly promptsService: PromptsService,
@@ -165,15 +161,9 @@ export class VideoGenerationPreparationService {
         organizationId: user.organizationId,
         path: 'video',
       });
-    const organizationSettings = await this.organizationSettingsService.findOne(
-      {
-        organizationId: user.organizationId,
-      },
-    );
     const { autoModel, model } = await this.resolveVideoModel(
       createVideoDto,
-      brand,
-      organizationSettings,
+      brand.id,
       referenceIds,
       user.organizationId,
     );
@@ -767,14 +757,7 @@ export class VideoGenerationPreparationService {
 
   private async resolveVideoModel(
     createVideoDto: CreateVideoDto,
-    brand: {
-      defaultImageToVideoModel?: unknown;
-      defaultVideoModel?: unknown;
-    },
-    organizationSettings: {
-      defaultImageToVideoModel?: unknown;
-      defaultVideoModel?: unknown;
-    } | null,
+    brandId: string,
     referenceIds: string[],
     organizationId?: string,
   ): Promise<Pick<ResolvedVideoGenerationRequest, 'autoModel' | 'model'>> {
@@ -802,21 +785,19 @@ export class VideoGenerationPreparationService {
       };
     }
 
+    if (createVideoDto.model) return { model: createVideoDto.model as string };
     const isImageToVideo = isImageToVideoRequest({
       endFrame: createVideoDto.endFrame,
       references: referenceIds,
     });
-    const model = resolveGenerationDefaultModel<string>({
-      brandDefault: pickVideoModelPreference(isImageToVideo, brand),
-      explicit: createVideoDto.model as string | undefined,
-      organizationDefault: pickVideoModelPreference(
-        isImageToVideo,
-        organizationSettings,
-      ),
-      systemDefault: (await this.routerService.getDefaultModel(
+    const model =
+      (await this.mediaTaskModel.savedDefault(
+        isImageToVideo ? 'image-to-video' : 'video',
+        { brandId, organizationId },
+      )) ??
+      ((await this.routerService.getDefaultModel(
         ModelCategory.VIDEO,
-      )) as string,
-    });
+      )) as string);
     return { model };
   }
 }
