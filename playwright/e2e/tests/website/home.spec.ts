@@ -109,8 +109,17 @@ test.describe('Homepage: trends to ads', () => {
     await scene.scrollIntoViewIfNeeded();
     await expect(scene).toHaveAttribute('data-page', 'trends');
 
-    await scene.getByRole('button', { name: 'Send remix' }).click();
-    await expect(scene).toHaveAttribute('data-page', 'ads');
+    // The click can land before the page has hydrated: retry until it takes.
+    await expect(async () => {
+      if ((await scene.getAttribute('data-page')) !== 'ads') {
+        await scene
+          .getByRole('button', { name: 'Send remix' })
+          .click({ timeout: 1_000 });
+      }
+      await expect(scene).toHaveAttribute('data-page', 'ads', {
+        timeout: 1_000,
+      });
+    }).toPass({ timeout: 15_000 });
     await expect(scene.getByText('app.genfeed.ai / ads')).toBeVisible();
 
     await scene.getByRole('button', { name: 'Remix another' }).click();
@@ -128,8 +137,17 @@ test.describe('Homepage: schedule and publish', () => {
     await scene.scrollIntoViewIfNeeded();
     await expect(scene).toHaveAttribute('data-phase', 'published');
 
-    await scene.getByRole('button', { name: 'Write another' }).click();
-    await expect(scene).toHaveAttribute('data-phase', 'draft');
+    // The click can land before the page has hydrated: retry until it takes.
+    await expect(async () => {
+      if ((await scene.getAttribute('data-phase')) !== 'draft') {
+        await scene
+          .getByRole('button', { name: 'Write another' })
+          .click({ timeout: 1_000 });
+      }
+      await expect(scene).toHaveAttribute('data-phase', 'draft', {
+        timeout: 1_000,
+      });
+    }).toPass({ timeout: 15_000 });
 
     await scene.getByRole('button', { name: 'Schedule' }).click();
     await expect(scene).toHaveAttribute('data-phase', 'published');

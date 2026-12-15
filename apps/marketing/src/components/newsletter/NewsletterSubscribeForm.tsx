@@ -11,6 +11,7 @@ import {
   inputGroupButtonClassName,
 } from '@ui/primitives/input-group';
 import { Text } from '@ui/typography/text';
+import { useEarlyInput } from '@web-hooks/ui/use-early-input';
 import { useChromeCopy } from '@website-src/i18n/locale-context';
 import { ArrowRight, Check, Mail } from 'lucide-react';
 import Link from 'next/link';
@@ -40,6 +41,7 @@ export default function NewsletterSubscribeForm({
 }: NewsletterSubscribeFormProps) {
   const copy = useChromeCopy().footer;
   const [email, setEmail] = useState('');
+  const emailRef = useEarlyInput(setEmail);
   const [state, setState] = useState<SubscribeState>('idle');
 
   async function resolveBrandId(): Promise<string | null> {
@@ -118,6 +120,7 @@ export default function NewsletterSubscribeForm({
             )}
           >
             <InputGroupInput
+              ref={emailRef}
               aria-label={copy.emailAddress}
               autoComplete="email"
               className="px-2.5"
