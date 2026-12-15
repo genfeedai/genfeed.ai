@@ -172,6 +172,7 @@ export const MODEL_KEYS = {
   FAL_SEEDANCE_2_0: 'fal-ai/seedance-2.0',
   FAL_GOOGLE_GEMINI_OMNI_FLASH: 'fal/google/gemini-omni-flash',
   FAL_HEYGEN_VIDEO: 'fal/heygen/heygen-video/text-to-video',
+  FAL_KLING_V4_5_PREVIEW: 'fal/kling/v4.5-preview/text-to-video',
   FAL_MINIMAX_H3_MAX: 'fal/minimax/h3-max/text-to-video',
   FAL_MINIMAX_H3_MAX_DIRECTOR: 'fal/minimax/h3-max/director',
   FAL_STABLE_VIDEO: 'fal-ai/stable-video-diffusion',

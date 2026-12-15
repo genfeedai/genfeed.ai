@@ -68,6 +68,18 @@ describe('getVideoResolutionsByModel', () => {
     ).toBe('768P');
   });
 
+  it('offers Kling 4.5 Preview as a 480p draft or 1080p final', () => {
+    expect(
+      getVideoResolutionsByModel(MODEL_KEYS.FAL_KLING_V4_5_PREVIEW),
+    ).toEqual([
+      { isDraft: true, label: '480p · Draft', value: '480p' },
+      { label: '1080p', value: '1080p' },
+    ]);
+    expect(getDefaultVideoResolution(MODEL_KEYS.FAL_KLING_V4_5_PREVIEW)).toBe(
+      '1080p',
+    );
+  });
+
   it('returns the official MiniMax H3 Max fal resolution values', () => {
     expect(getVideoResolutionsByModel(MODEL_KEYS.FAL_MINIMAX_H3_MAX)).toEqual([
       { isDraft: true, label: '480P · Draft', value: '480P' },
