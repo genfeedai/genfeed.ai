@@ -1,12 +1,17 @@
 import type { GiftSection } from '@data/gift-manifest';
 import type { GiftLink } from '@data/gift-pages';
-import { CardPadding, CardVariant } from '@genfeedai/contracts';
+import type { GiftSlug } from '@data/gift-palette';
+import type { GiftOrder } from '@data/gift-paths';
+import { ButtonSize, CardPadding, CardVariant } from '@genfeedai/contracts';
+import { FILM_TIERS, filmSceneCount } from '@genfeedai/contracts/constants';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import Card from '@ui/card/Card';
 import { focusRingClassName } from '@ui/primitives/focus-ring';
 import { Heading } from '@ui/typography/heading';
 import { Text } from '@ui/typography/text';
 import { FilmCastCompare } from '@web-components/christmas/film-cast-compare';
+import { filmCopy } from '@web-components/christmas/film-copy';
+import { FilmStart } from '@web-components/christmas/film-start';
 import SectionHeader from '@web-components/marketing/SectionHeader';
 import { ArrowRight, Check, ShieldCheck } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -59,15 +64,18 @@ function Section({
 }
 
 /**
- * Stills that always close into a rectangle: an odd number gives its first
- * picture the room of several.
+ * Stills that always close into a rectangle: where the count leaves room, the
+ * first picture takes the place of several.
  */
 const GALLERY: Record<number, { grid: string; lead?: string }> = {
   2: { grid: 'md:grid-cols-2' },
   3: { grid: 'md:grid-cols-3', lead: 'md:row-span-2 md:aspect-auto' },
   4: { grid: 'md:grid-cols-2' },
   5: { grid: 'md:grid-cols-4', lead: 'md:row-span-2 md:aspect-auto' },
-  6: { grid: 'md:grid-cols-3' },
+  6: {
+    grid: 'md:grid-cols-3',
+    lead: 'md:row-span-2 md:aspect-auto',
+  },
   7: { grid: 'md:grid-cols-3', lead: 'md:col-span-3 md:aspect-[21/9]' },
   8: { grid: 'md:grid-cols-4' },
   9: { grid: 'md:grid-cols-4', lead: 'md:row-span-2 md:aspect-auto' },
@@ -75,19 +83,25 @@ const GALLERY: Record<number, { grid: string; lead?: string }> = {
 
 export function GiftGallery({ gallery }: { gallery: GiftSection<'gallery'> }) {
   const { grid, lead } = GALLERY[gallery.items.length] ?? GALLERY[2];
+  // Two columns on a phone: whatever is left over takes the last row.
+  const isUneven = (gallery.items.length + (lead ? 1 : 0)) % 2 === 1;
   return (
     <Section description={gallery.description} title={gallery.title}>
       <ul className={cn('grid grid-cols-2 gap-3 md:gap-4', grid)}>
         {gallery.items.map(({ alt, image }, index) => (
           <li
             className={cn(
-              'relative aspect-[16/10] overflow-hidden rounded-2xl bg-card',
+              'group relative aspect-[16/10] overflow-hidden rounded-2xl bg-card shadow-lg',
               lead && index === 0 && `col-span-2 md:rounded-3xl ${lead}`,
+              isUneven &&
+                index === gallery.items.length - 1 &&
+                'max-md:col-span-2',
             )}
             key={image}
           >
             <GiftPicture
               alt={alt}
+              className="transition-transform duration-700 ease-out group-hover:scale-105 motion-reduce:transform-none"
               sizes="(max-width: 768px) 100vw, 50vw"
               src={image}
             />
@@ -175,15 +189,47 @@ export function GiftCast({
   );
 }
 
-/** The example, set like the letter it stands for. */
-export function GiftLetter({ label, text }: { label: string; text: string }) {
+/** The example, set like the letter it stands for, beside the scene it became. */
+export function GiftLetter({
+  image,
+  label,
+  slug,
+  text,
+}: {
+  image?: string;
+  label: string;
+  slug: GiftSlug;
+  text: string;
+}) {
   return (
-    <figure className="relative rounded-3xl bg-foreground p-8 text-background shadow-lg md:p-14">
-      <figcaption className="text-sm font-medium">{label}</figcaption>
-      <blockquote className="mt-5 whitespace-pre-line font-serif text-2xl leading-snug md:text-3xl">
-        {text}
-      </blockquote>
-    </figure>
+    <div
+      className={cn(
+        'mx-auto grid items-center',
+        image ? 'max-w-6xl lg:grid-cols-12' : 'max-w-4xl',
+      )}
+    >
+      {image && (
+        <div className="relative aspect-[16/10] rotate-1 overflow-hidden rounded-3xl border border-border shadow-lg lg:col-span-8 lg:col-start-5 lg:row-start-1">
+          <GiftPicture sizes="(max-width: 1024px) 100vw, 60vw" src={image} />
+        </div>
+      )}
+      <figure
+        className={cn(
+          'relative -rotate-1 rounded-2xl bg-foreground p-8 text-background shadow-lg md:p-12',
+          image &&
+            'mx-3 -mt-12 lg:col-span-6 lg:col-start-1 lg:row-start-1 lg:m-0',
+        )}
+      >
+        <GiftMedallion
+          className="absolute -top-8 end-6 size-20 rounded-full border border-border p-2 shadow-lg"
+          slug={slug}
+        />
+        <figcaption className="text-sm font-medium">{label}</figcaption>
+        <blockquote className="mt-5 whitespace-pre-line font-serif text-2xl leading-snug md:text-3xl">
+          {text}
+        </blockquote>
+      </figure>
+    </div>
   );
 }
 
@@ -196,7 +242,7 @@ export function GiftSteps({ steps }: { steps: GiftSection<'steps'> }) {
         {items.map(({ description, image, title }, index) => (
           <Card
             as="li"
-            className="overflow-hidden"
+            className="relative overflow-hidden"
             key={title}
             padding={CardPadding.NONE}
             variant={CardVariant.BORDERED}
@@ -210,10 +256,15 @@ export function GiftSteps({ steps }: { steps: GiftSection<'steps'> }) {
               </div>
             )}
             <div className="p-6">
-              <span className="flex size-9 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">
+              <span
+                className={cn(
+                  'flex size-9 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground',
+                  hasImages ? 'absolute start-3 top-3 shadow-lg' : 'mb-5',
+                )}
+              >
                 {index + 1}
               </span>
-              <Heading as="h3" className="mt-5" size="lg">
+              <Heading as="h3" size="lg">
                 {title}
               </Heading>
               <Text
@@ -260,7 +311,7 @@ export function GiftRecipients({
                 variant={CardVariant.BORDERED}
               >
                 {hasImages && (
-                  <div className="relative aspect-video">
+                  <div className="relative aspect-square">
                     {link.image ? (
                       <GiftPicture
                         sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
@@ -310,7 +361,22 @@ function Price({ children }: { children: string }) {
 }
 
 /** Prices reach a page only once its event can be ordered (gift-pages.ts). */
-export function GiftTiers({ tiers }: { tiers: GiftSection<'tiers'> }) {
+const stillCount = (tier: (typeof FILM_TIERS)[number]) =>
+  filmSceneCount(tier) / 4;
+
+export function GiftTiers({
+  frames = [],
+  order,
+  tiers,
+}: {
+  /** One still per four scenes, so a longer film shows a longer strip. */
+  frames?: GiftSection<'gallery'>['items'];
+  order?: GiftOrder;
+  tiers: GiftSection<'tiers'>;
+}) {
+  const hasStrips =
+    tiers.items.length === FILM_TIERS.length &&
+    frames.length >= Math.max(...FILM_TIERS.map(stillCount));
   return (
     <Section description={tiers.description} title={tiers.title}>
       <ul
@@ -321,13 +387,31 @@ export function GiftTiers({ tiers }: { tiers: GiftSection<'tiers'> }) {
             : COLUMNS[tiers.items.length],
         )}
       >
-        {tiers.items.map(({ description, features, name, price }) => (
+        {tiers.items.map(({ description, features, name, price }, index) => (
           <Card
             as="li"
+            className="flex flex-col"
             key={name}
             padding={CardPadding.LG}
             variant={CardVariant.BORDERED}
           >
+            {hasStrips && (
+              <div aria-hidden="true" className="mb-6 flex h-28 gap-1">
+                {frames
+                  .slice(0, stillCount(FILM_TIERS[index]))
+                  .map(({ image }) => (
+                    <div
+                      className="relative flex-1 overflow-hidden rounded-lg bg-card"
+                      key={image}
+                    >
+                      <GiftPicture
+                        sizes="(max-width: 768px) 20vw, 7vw"
+                        src={image}
+                      />
+                    </div>
+                  ))}
+              </div>
+            )}
             <Heading as="h3" size="xl">
               {name}
             </Heading>
@@ -351,6 +435,14 @@ export function GiftTiers({ tiers }: { tiers: GiftSection<'tiers'> }) {
           </Card>
         ))}
       </ul>
+      {order && (
+        <div className="mt-10 flex flex-col items-center gap-4 text-center">
+          <FilmStart {...order} size={ButtonSize.PUBLIC} />
+          <Text as="p" color="muted" size="sm">
+            {filmCopy(order.locale, order.slug).t('preview')}
+          </Text>
+        </div>
+      )}
     </Section>
   );
 }
@@ -441,8 +533,10 @@ export function GiftPhotoPack({
 
 export function GiftGuarantee({
   guarantee,
+  order,
 }: {
   guarantee: GiftSection<'guarantee'>;
+  order?: GiftOrder;
 }) {
   const { description, image, title } = guarantee;
   return (
@@ -458,17 +552,20 @@ export function GiftGuarantee({
             <div className="absolute inset-0 -z-10 bg-background/80" />
           </>
         )}
-        <div className="px-6 py-14 text-center md:px-16 md:py-20">
+        <div className="flex flex-col items-center px-6 py-16 text-center md:px-16 md:py-28">
           <ShieldCheck
             aria-hidden="true"
-            className="mx-auto mb-5 size-5 text-primary"
+            className="mb-6 size-12 text-primary"
           />
-          <Heading as="h2" className="font-serif font-normal" size="3xl">
+          <Heading as="h2" className="font-serif font-normal" size="section">
             {title}
           </Heading>
-          <Text as="p" className="mx-auto mt-4 max-w-2xl" variant="lede">
+          <Text as="p" className="mt-5 max-w-2xl" variant="lede">
             {description}
           </Text>
+          {order && (
+            <FilmStart {...order} className="mt-8" size={ButtonSize.PUBLIC} />
+          )}
         </div>
       </Card>
     </section>

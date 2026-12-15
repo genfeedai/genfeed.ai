@@ -251,15 +251,16 @@ export class EventCheckoutService {
     if (!order?.film) throw new NotFoundException('Film');
     const { film } = order;
     const currency = order.currency === 'eur' ? 'eur' : 'usd';
+    const config = resolveEventConfig(order.slug);
     const { addons, amountCents } = filmQuote(
+      config.film,
       film,
       dto,
       currency,
       Boolean(order.paidAt),
     );
-    const config = resolveEventConfig(order.slug);
     const orderId = order.id;
-    const url = this.links.filmUrl(orderId, order.locale);
+    const url = this.links.filmUrl(order.slug, orderId, order.locale);
     // One active Stripe session per order. A delayed payment must settle before another purchase.
     // sql-risk-audit: ignore bulk-write-tenant-review -- Claim one private order for checkout.
     const lock = await this.prisma.eventFilm.updateMany({

@@ -9,13 +9,16 @@ import { describe, expect, it } from 'vitest';
 describe('film style', () => {
   it('creates every Christmas film in the animated style', () => {
     for (const filmType of ['couple', 'two-adults', 'kids']) {
-      expect(filmStyleKey(filmType)).toBe('story-film-style-animated');
+      expect(filmStyleKey('christmas', filmType)).toBe(
+        'story-film-style-animated',
+      );
     }
   });
 
   it('keeps rendering an existing film in the style it was created with', () => {
     const order = (styleKey: string) =>
       ({
+        slug: 'christmas',
         locale: 'en',
         film: {
           names: ['Noa'],
@@ -40,6 +43,7 @@ describe('pinned story workflows', () => {
     'renders the %s graph through the review gate, including all child flows',
     async (locale) => {
       const order = {
+        slug: 'christmas',
         locale,
         film: {
           names: ['Noa', 'Mia'],

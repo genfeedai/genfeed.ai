@@ -3,6 +3,7 @@ import { filmInputs, filmScore } from '@api/events/event-film-catalog';
 import type { FilmOrder } from '@api/events/event-film-media.service';
 import { filmMotionPrompt } from '@api/events/event-film-pets';
 import { filmQuote } from '@api/events/event-film-pricing';
+import { CHRISTMAS_FILM } from '@genfeedai/contracts/constants';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { describe, expect, it } from 'vitest';
@@ -22,6 +23,7 @@ const pets = [
 ];
 const order = (answers: Record<string, unknown>) =>
   ({
+    slug: 'christmas',
     locale: 'en',
     film: {
       names: ['Noa', 'Mia'],
@@ -71,6 +73,7 @@ describe('film pets', () => {
 
   it('charges each pet as one additional cast member', () => {
     const quote = filmQuote(
+      CHRISTMAS_FILM,
       {
         names: ['Noa', 'Mia'],
         answers: { pets },

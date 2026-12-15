@@ -38,7 +38,8 @@ export interface FilmFunnelProperties {
   stage?: (typeof stages)[number];
 }
 
-const PUBLIC_START = /^\/(?:de\/|fr\/|es\/)?christmas\/start\/?$/;
+const PUBLIC_START =
+  /^\/(?:de\/|fr\/|es\/)?(?:christmas|valentines-day)\/start\/?$/;
 
 export function isPublicFilmStart() {
   return (

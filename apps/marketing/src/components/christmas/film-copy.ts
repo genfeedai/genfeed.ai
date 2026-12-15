@@ -1,4 +1,10 @@
-import type { FilmRecipient } from '@genfeedai/contracts/constants';
+// next.config loads this file, where workspace packages resolve as types only.
+import type {
+  ChristmasRecipient,
+  EventSlug,
+  FilmRecipient,
+  ValentinesRecipient,
+} from '@genfeedai/contracts/constants';
 import type { MarketingLocale } from '@website-src/i18n/locale-codes';
 
 const phrases = {
@@ -14,6 +20,13 @@ const phrases = {
     'mit euch in den Hauptrollen',
     'avec vous dans le premier rôle',
     'contigo en el papel protagonista',
+  ],
+  /** Shown with the offer once the event's order date has passed. */
+  notGuaranteed: [
+    'We still make your film, but we can’t guarantee it arrives in time for the day itself.',
+    'Wir machen euren Film trotzdem, können aber nicht garantieren, dass er rechtzeitig zum Fest ankommt.',
+    'Nous réalisons toujours votre film, mais nous ne pouvons pas garantir qu’il arrive à temps pour le jour J.',
+    'Seguimos haciendo tu película, pero no podemos garantizar que llegue a tiempo para el día señalado.',
   ],
   intro: [
     'Give someone the moment they recognise your story. The first train you missed together. The name of a favourite bear. We turn those little details into a narrated, animated film where the people you love are the stars.',
@@ -647,7 +660,7 @@ const examples = {
 } as const;
 type FilmText = {
   film: Record<keyof typeof phrases, string>;
-  recipients: Record<FilmRecipient, { title: string; example: string }>;
+  recipients: Record<ChristmasRecipient, { title: string; example: string }>;
 };
 
 export function fallbackFilmText(locale: MarketingLocale): FilmText {
@@ -661,12 +674,40 @@ export function fallbackFilmText(locale: MarketingLocale): FilmText {
         key,
         {
           title: values[i],
-          example: examples[key as FilmRecipient][i],
+          example: examples[key as ChristmasRecipient][i],
         },
       ]),
     ) as FilmText['recipients'],
   };
 }
+
+const VALENTINES_TITLE = [
+  'Your own Valentine’s film, starring you',
+  'Euer eigener Valentinsfilm mit euch in den Hauptrollen',
+  'Votre film de Saint-Valentin, avec vous dans le premier rôle',
+  'Tu película de San Valentín, contigo en el papel protagonista',
+] as const;
+
+const valentines: Record<ValentinesRecipient, readonly string[]> = {
+  partner: [
+    'For your partner',
+    'Für deine große Liebe',
+    'Pour votre moitié',
+    'Para tu pareja',
+  ],
+  friends: [
+    'For your best friend',
+    'Für deine beste Freundin oder deinen besten Freund',
+    'Pour votre meilleur ami ou meilleure amie',
+    'Para tu mejor amigo o amiga',
+  ],
+  abroad: [
+    'For someone you love who lives far away',
+    'Für einen lieben Menschen, der weit weg wohnt',
+    'Pour un proche qui vit loin de vous',
+    'Para alguien a quien quieres y que vive lejos',
+  ],
+};
 
 declare const __CHRISTMAS_FILM_TEXT__: string;
 const imported: Record<MarketingLocale, FilmText> | undefined =
@@ -674,13 +715,40 @@ const imported: Record<MarketingLocale, FilmText> | undefined =
     ? JSON.parse(__CHRISTMAS_FILM_TEXT__)
     : undefined;
 
-export function filmCopy(locale: MarketingLocale) {
+/**
+ * The order flow's words are the same for every event: only its title and its
+ * recipients name one. `gift` and `example` belong to the Christmas page.
+ */
+export function filmCopy(
+  locale: MarketingLocale,
+  slug: EventSlug = 'christmas',
+) {
   const i = { en: 0, de: 1, fr: 2, es: 3 }[locale];
   const copy = imported?.[locale];
+  const gift = (key: ChristmasRecipient) =>
+    copy?.recipients[key].title ?? gifts[key][i];
+  const recipients: Partial<Record<FilmRecipient, string>> =
+    slug === 'valentines-day'
+      ? {
+          partner: valentines.partner[i],
+          friends: valentines.friends[i],
+          abroad: valentines.abroad[i],
+        }
+      : Object.fromEntries(
+          (Object.keys(gifts) as ChristmasRecipient[]).map((key) => [
+            key,
+            gift(key),
+          ]),
+        );
   return {
-    t: (key: keyof typeof phrases) => copy?.film[key] ?? phrases[key][i],
-    gift: (key: FilmRecipient) => copy?.recipients[key].title ?? gifts[key][i],
-    example: (key: FilmRecipient) =>
+    t: (key: keyof typeof phrases) =>
+      key === 'title' && slug === 'valentines-day'
+        ? VALENTINES_TITLE[i]
+        : (copy?.film[key] ?? phrases[key][i]),
+    gift,
+    /** The questionnaire's option for one of the event's recipients. */
+    recipient: (key: FilmRecipient) => recipients[key] ?? key,
+    example: (key: ChristmasRecipient) =>
       copy?.recipients[key].example ?? examples[key][i],
   };
 }

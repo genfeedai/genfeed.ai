@@ -5,7 +5,7 @@ import {
   EVENT_LOCALES,
 } from '@api/events/event-locale.util';
 import { readMetaConsent } from '@api/events/event-meta-consent';
-import { FILM_TIERS } from '@genfeedai/contracts/constants';
+import { FILM_TIERS, isEventSlug } from '@genfeedai/contracts/constants';
 import {
   META_GRAPH_API_VERSION,
   META_GRAPH_URL,
@@ -29,7 +29,7 @@ export function buildMetaPurchase(
 ) {
   const { order, paidAt } = checkout;
   const consent = readMetaConsent(checkout.metaConsent);
-  if (!consent || !paidAt || order.slug !== 'christmas') return null;
+  if (!consent || !paidAt || !isEventSlug(order.slug)) return null;
   if (order.currency !== 'usd' && order.currency !== 'eur') return null;
   const locale = EVENT_LOCALES.find((key) => key === order.locale);
   const prefix = locale && locale !== DEFAULT_EVENT_LOCALE ? `/${locale}` : '';
@@ -40,11 +40,11 @@ export function buildMetaPurchase(
     event_name: 'Purchase',
     event_time: Math.floor(paidAt.getTime() / 1000),
     event_id: `event-purchase-${order.id}`,
-    event_source_url: `https://genfeed.ai${prefix}/christmas`,
+    event_source_url: `https://genfeed.ai${prefix}/${order.slug}`,
     custom_data: {
       value: amountCents / 100,
       currency: order.currency.toUpperCase(),
-      content_name: 'christmas',
+      content_name: order.slug,
       content_category: tier ? `film-${tier}` : 'photo-pack',
     },
     user_data: {

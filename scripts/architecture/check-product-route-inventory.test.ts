@@ -277,13 +277,14 @@ describe('runCheckProductRouteInventory', () => {
     // The lead invite page left: a prepared profile is claimed from its public page.
     // The Christmas photo offer moved to its own /christmas/photos page.
     // Discovery > News came: one page per brand and one per organization.
+    // Gift pages gained their own order pages: start and the private film link.
     expect(runCheckProductRouteInventory()).toMatchObject({
       appPublicRouteCount: 25,
       issues: [],
       protectedPageCount: 249,
       protectedRouteCount: 277,
-      publicRouteCount: 155,
-      websitePublicRouteCount: 130,
+      publicRouteCount: 157,
+      websitePublicRouteCount: 132,
     });
   });
 });

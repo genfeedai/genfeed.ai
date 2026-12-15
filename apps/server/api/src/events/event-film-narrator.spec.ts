@@ -11,6 +11,7 @@ const GEORGE = 'JBFqnCBsd6RMkjVDRZzb';
 
 const order = (narrator?: string) =>
   ({
+    slug: 'christmas',
     locale: 'de',
     film: {
       names: ['Noa', 'Mia'],

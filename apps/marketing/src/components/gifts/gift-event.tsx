@@ -1,10 +1,15 @@
 import { upcomingDates } from '@data/gift-calendar';
 import { type GiftPage, giftHub } from '@data/gift-pages';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import { EVENT_PAGES } from '@genfeedai/contracts/constants';
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import { Button } from '@ui/primitives/button';
 import { Heading } from '@ui/typography/heading';
 import { Text } from '@ui/typography/text';
+import { filmFromPrice } from '@web-components/christmas/christmas-format';
+import { AccentTitle, FilmCard } from '@web-components/christmas/film-card';
+import { filmCopy } from '@web-components/christmas/film-copy';
+import { FilmStart } from '@web-components/christmas/film-start';
 import FaqGrid from '@web-components/content/FaqGrid';
 import type { CountdownParts } from '@web-components/events/event-countdown';
 import SectionHeader from '@web-components/marketing/SectionHeader';
@@ -46,7 +51,8 @@ function unitNames(locale: string): [keyof CountdownParts, string][] {
 }
 
 function HeroMedia({ page }: { page: GiftPage }) {
-  const { hero } = page.sections;
+  const { cast, hero } = page.sections;
+  const { order } = page;
   const image = hero?.image ?? page.ogImage;
   if (!image) {
     return (
@@ -58,35 +64,38 @@ function HeroMedia({ page }: { page: GiftPage }) {
       </div>
     );
   }
+  const person = cast?.items[0];
   return (
-    <figure className="rounded-3xl border border-border bg-card p-3 shadow-lg md:p-4">
-      <div
-        className={
-          hero?.image
-            ? 'relative aspect-video overflow-hidden rounded-2xl'
-            : 'relative aspect-[40/21] overflow-hidden rounded-2xl'
+    <FilmCard
+      caption={hero?.caption}
+      cast={
+        person && {
+          character: giftMedia(person.character),
+          photo: giftMedia(person.photo),
         }
-      >
-        {hero?.video ? (
-          <VideoPlayer
-            mediaClassName="object-cover"
-            mediaProps={{ poster: giftMedia(image), preload: 'metadata' }}
-            src={giftMedia(hero.video)}
-          />
-        ) : (
-          <GiftPicture
-            isPriority
-            sizes="(max-width: 1024px) 100vw, 55vw"
-            src={image}
-          />
-        )}
-      </div>
-      {hero?.caption && (
-        <figcaption className="px-1 pt-3 text-end font-serif text-sm italic text-muted-foreground">
-          {hero.caption}
-        </figcaption>
+      }
+      stamp={
+        order && {
+          className: 'bg-primary text-primary-foreground',
+          label: filmCopy(order.locale, order.slug).t('from'),
+          price: filmFromPrice(EVENT_PAGES[order.slug].film, order.locale),
+        }
+      }
+    >
+      {hero?.video ? (
+        <VideoPlayer
+          mediaClassName="object-cover"
+          mediaProps={{ poster: giftMedia(image), preload: 'metadata' }}
+          src={giftMedia(hero.video)}
+        />
+      ) : (
+        <GiftPicture
+          isPriority
+          sizes="(max-width: 1024px) 100vw, 55vw"
+          src={image}
+        />
       )}
-    </figure>
+    </FilmCard>
   );
 }
 
@@ -100,36 +109,61 @@ export interface GiftEventProps {
  * opening shows only with its content, so an event grows by adding copy.
  */
 export function GiftEvent({ now, page }: GiftEventProps) {
-  const { deadline, example, links, locale, sections, subtitle, title } = page;
+  const { deadline, example, links, locale, order, sections } = page;
+  const { subtitle, title } = page;
   const { addOns, cast, clips, faq, gallery, guarantee, hero } = sections;
   const { photoPack, recipientsHeading, steps, tiers } = sections;
   const labels = giftLabels[locale];
+  const film = order && filmCopy(order.locale, order.slug).t;
+  const isLate = Boolean(deadline && Date.parse(deadline.at) <= now);
   return (
     <>
       <div className="container mx-auto grid items-center gap-10 px-6 pb-16 pt-4 md:pb-24 md:pt-12 lg:grid-cols-[1fr_1.1fr] lg:gap-16">
         <div className="order-2 min-w-0 lg:order-1">
-          <GiftDates dates={upcomingDates(page.dates, now)} locale={locale} />
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            {hero?.title && (
+              <Text as="p" variant="eyebrow">
+                {title}
+              </Text>
+            )}
+            <GiftDates dates={upcomingDates(page.dates, now)} locale={locale} />
+          </div>
           <Heading
             as="h1"
             className="mt-4 font-serif font-normal"
             size="display"
           >
-            {title}
+            <AccentTitle
+              accent={hero?.titleAccent}
+              title={hero?.title ?? title}
+            />
           </Heading>
           <Text as="p" className="mt-6 max-w-xl" variant="lede">
             {subtitle}
           </Text>
-          {deadline && Date.parse(deadline.at) > now && (
+          {deadline && !isLate && (
             <GiftDeadline
               at={deadline.at}
               label={deadline.label}
               units={unitNames(locale)}
             />
           )}
-          {links.length > 0 && (
-            <Button asChild className="mt-8" size={ButtonSize.PUBLIC}>
-              <a href="#recipients">{labels.choosePerson}</a>
-            </Button>
+          <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+            {order && <FilmStart {...order} size={ButtonSize.PUBLIC} />}
+            {links.length > 0 && (
+              <Button
+                asChild
+                size={ButtonSize.PUBLIC}
+                variant={order ? ButtonVariant.GHOST : ButtonVariant.DEFAULT}
+              >
+                <a href="#recipients">{labels.choosePerson}</a>
+              </Button>
+            )}
+          </div>
+          {film && (
+            <Text as="p" className="mt-4" color="muted" size="sm">
+              {film(isLate ? 'notGuaranteed' : 'preview')}
+            </Text>
           )}
           {hero?.highlights && (
             <ul className="mt-7 flex flex-col gap-2.5 text-sm sm:flex-row sm:flex-wrap sm:gap-x-6">
@@ -153,8 +187,13 @@ export function GiftEvent({ now, page }: GiftEventProps) {
       {clips && <GiftClips clips={clips} />}
       {cast && <GiftCast cast={cast} dragLabel={labels.compare} />}
       {example && (
-        <div className="container mx-auto max-w-4xl px-6 py-16 md:py-20">
-          <GiftLetter label={labels.example} text={example} />
+        <div className="container mx-auto px-6 py-16 md:py-24">
+          <GiftLetter
+            image={page.exampleImage}
+            label={labels.example}
+            slug={page.slug}
+            text={example}
+          />
         </div>
       )}
       {steps && <GiftSteps steps={steps} />}
@@ -165,7 +204,9 @@ export function GiftEvent({ now, page }: GiftEventProps) {
           title={recipientsHeading?.title ?? labels.whoFor}
         />
       )}
-      {tiers && <GiftTiers tiers={tiers} />}
+      {tiers && (
+        <GiftTiers frames={gallery?.items} order={order} tiers={tiers} />
+      )}
       {addOns && <GiftAddOns addOns={addOns} />}
       {photoPack && <GiftPhotoPack photoPack={photoPack} />}
       {faq && (
@@ -178,7 +219,7 @@ export function GiftEvent({ now, page }: GiftEventProps) {
           <FaqGrid items={faq.items} />
         </section>
       )}
-      {guarantee && <GiftGuarantee guarantee={guarantee} />}
+      {guarantee && <GiftGuarantee guarantee={guarantee} order={order} />}
       <div className="container mx-auto flex justify-center px-6 py-14">
         <Button
           asChild

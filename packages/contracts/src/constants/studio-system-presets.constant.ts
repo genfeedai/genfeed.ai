@@ -1,6 +1,6 @@
 import type { IPreset } from '../interfaces/elements/preset.interface';
 import type { GenerationSetupValues } from '../interfaces/studio/generation-setup.interface';
-import { STUDIO_SYSTEM_PRESET_DATA } from './preset-catalog.generated';
+import { STUDIO_SYSTEM_PRESET_DATA } from './generated/preset-catalog';
 
 const ASPECT_RATIO_PATTERN = /^[1-9]\d*(?:\.\d+)?:[1-9]\d*(?:\.\d+)?$/;
 

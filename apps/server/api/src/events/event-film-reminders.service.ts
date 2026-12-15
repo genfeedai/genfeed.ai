@@ -1,7 +1,7 @@
+import { filmCutoff } from '@api/events/event-film-config';
 import { EventFilmEmailService } from '@api/events/event-film-email.service';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import { CHRISTMAS_FILM } from '@genfeedai/contracts/constants';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import {
@@ -11,11 +11,12 @@ import {
 } from '@nestjs/common';
 
 const DAY = 86400_000;
-const cutoff = Date.parse(CHRISTMAS_FILM.cutoff);
-const deadline = cutoff - DAY;
 const delays = [DAY, 2 * DAY, 4 * DAY];
 
-export function nextFilmReminder(sentAt: Date, count: number) {
+const filmDeadline = (slug: string) => filmCutoff(slug) - DAY;
+
+export function nextFilmReminder(slug: string, sentAt: Date, count: number) {
+  const deadline = filmDeadline(slug);
   const now = sentAt.getTime();
   if (now >= deadline || count > delays.length) return null;
   const next = now + (delays[count] ?? Number.POSITIVE_INFINITY);
@@ -64,10 +65,17 @@ export class EventFilmRemindersService
         where: { ...eligible, reminderAt: { lte: now } },
         take: 25,
         orderBy: { reminderAt: 'asc' },
-        select: { orderId: true, reminderAt: true, reminderCount: true },
+        select: {
+          orderId: true,
+          reminderAt: true,
+          reminderCount: true,
+          order: { select: { slug: true } },
+        },
       });
       for (const row of rows) {
         const { orderId, reminderAt, reminderCount } = row;
+        const { slug } = row.order;
+        const deadline = filmDeadline(slug);
         const lease = new Date(now.getTime() + 300_000);
         // A later cutoff can find every reminder already sent: only the deadline email is left.
         const spent =
@@ -85,7 +93,7 @@ export class EventFilmRemindersService
         if (!film) continue;
         const last = now.getTime() >= deadline;
         try {
-          if (now.getTime() < cutoff)
+          if (now.getTime() < filmCutoff(slug))
             await this.email.send(
               film.order,
               last ? 'deadline' : 'reminder',
@@ -95,7 +103,7 @@ export class EventFilmRemindersService
           await this.db.eventFilm.updateMany({
             where: { ...eligible, orderId, reminderAt: lease },
             data: {
-              reminderAt: nextFilmReminder(now, reminderCount + 1),
+              reminderAt: nextFilmReminder(slug, now, reminderCount + 1),
               reminderCount: { increment: 1 },
             },
           });

@@ -3,7 +3,7 @@ import {
   type EventSlug,
   MODEL_KEYS,
 } from '@genfeedai/contracts/constants';
-import { SEASONAL_PRESET_DATA } from '@genfeedai/contracts/constants/preset-catalog.generated';
+import { SEASONAL_PRESET_DATA } from '@genfeedai/contracts/constants/generated/preset-catalog';
 
 /**
  * Server-only half of the event pages: what each look asks the image model to do
@@ -54,6 +54,7 @@ export const EVENT_LOOK_GENERATION: Record<
   Record<string, EventLookGeneration>
 > = {
   christmas: buildEventLooks('christmas'),
+  'valentines-day': buildEventLooks('valentines-day'),
 };
 
 export function findEventLookGeneration(

@@ -38,7 +38,7 @@
     },
     {
       "path": "catalog.json",
-      "sha256": "06da56ec3661f2d43970bba7c9c60b9da024d22cacf1674969f12b86200d48b1"
+      "sha256": "7070093a81d24daebc7d515d84c81fd3e7665c88d8b15f42d4a9a9ff1fe2e9c8"
     },
     {
       "path": "cinematic/cinematic-anime-short/preset.json",
@@ -50,15 +50,15 @@
     },
     {
       "path": "seasonal/christmas-film-couple/preset.json",
-      "sha256": "4bbae70fc8b7584d3a9fb1a44d6a354ae2e16cccdeb724eb33abd7912693b4b3"
+      "sha256": "fd23cd0fbe40fbf128eddc5ecd7e9c06b46cdf00da53119a6e89a5982290f0de"
     },
     {
       "path": "seasonal/christmas-film-kids/preset.json",
-      "sha256": "579b71f7ec3b61a881bb4e822544a43a587582b9fefb40381ec9a50d154f064a"
+      "sha256": "ff326a1b9611c9ef4fc6626b414e94c5bb51e55f5d7e52ebab44418c46d4b863"
     },
     {
       "path": "seasonal/christmas-film-two-adults/preset.json",
-      "sha256": "fd1a0eb78473776dbe3aaa483f92408e3d0d95fdb2b99a03b3eec7a5313d64f0"
+      "sha256": "bc92d3a3f4de4d0918c8210921f1dc2fdee3bb6dc5de7c77b76dcc464742ac50"
     },
     {
       "path": "seasonal/christmas-fireside/preset.json",
@@ -79,6 +79,18 @@
     {
       "path": "seasonal/christmas-winter-walk/preset.json",
       "sha256": "6d147326b1f2e379f3d52969f5e51a585b1d917147ad23ba7d844d80c5e3c737"
+    },
+    {
+      "path": "seasonal/valentines-film-couple/preset.json",
+      "sha256": "9fafd235687a8adbeafb0dd6eba77307d91bc19ef4dea8e20e74f3ee47507316"
+    },
+    {
+      "path": "seasonal/valentines-film-two-adults/preset.json",
+      "sha256": "65e35956e18075544ac9d17b2d2e7efec626303198b27c44750dd8844c5d2b8f"
+    },
+    {
+      "path": "story-film/story-film-music-valentines/preset.json",
+      "sha256": "d62e4e23f63af786fe4f451af791273320a5458006bcfef6de55eeb2b080ddb2"
     },
     {
       "path": "story-film/story-film-music/preset.json",
@@ -133,6 +145,10 @@
       "sha256": "b5241a5244089e0307519e09dd3ab9b1bdd65da0a24b9c6314476eb52c430da8"
     },
     {
+      "path": "story-film/story-film-style-valentines/preset.json",
+      "sha256": "f8e85912af1d35de9577758f0d712fefeeb412ed0ec860cc3b6ebae7c547131d"
+    },
+    {
       "path": "story-film/story-film-style-watercolor/preset.json",
       "sha256": "7644ed51cbce7c4bf56a0c65e1494186e8203fde96595c552d16858d514436aa"
     },
@@ -178,7 +194,7 @@
     }
   ],
   "schemaVersion": 1,
-  "sourceCommit": "c93dd41a67c9dfea33e8cf8c44d39bb1a1365c75",
-  "sourceCommittedAt": "2026-12-13T10:18:38.000Z",
+  "sourceCommit": "613f40c2323ae06896155238fc37eaa3dd6faec2",
+  "sourceCommittedAt": "2026-12-15T17:52:54.000Z",
   "sourceRepository": "https://github.com/genfeedai/catalog"
 }

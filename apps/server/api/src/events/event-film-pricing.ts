@@ -1,9 +1,8 @@
 import type { FilmCheckoutDto } from '@api/events/dto/event-film.dto';
 import { filmExtras } from '@api/events/event-film-pets';
 import {
-  CHRISTMAS_FILM,
   type EventCurrency,
-  FILM_TYPES,
+  type EventFilmConfig,
   type FilmAddon,
   filmAddonAllowed,
   filmPrice,
@@ -12,6 +11,7 @@ import type { EventFilm } from '@genfeedai/prisma';
 import { BadRequestException } from '@nestjs/common';
 
 export function filmQuote(
+  config: EventFilmConfig,
   film: Pick<
     EventFilm,
     'names' | 'answers' | 'addons' | 'letter' | 'filmType' | 'tier'
@@ -20,7 +20,7 @@ export function filmQuote(
   currency: EventCurrency,
   paid: boolean,
 ) {
-  const type = FILM_TYPES.find((t) => t === film.filmType);
+  const type = config.types.find((t) => t === film.filmType);
   const extras = filmExtras(film);
   const addons: FilmAddon[] = dto.addons.filter((key) => key !== 'extraPerson');
   if (!paid && extras) addons.push('extraPerson');
@@ -37,7 +37,7 @@ export function filmQuote(
     throw new BadRequestException('Unavailable film option');
   }
   const amountCents = filmPrice(
-    CHRISTMAS_FILM,
+    config,
     currency,
     paid ? null : dto.tier,
     addons,

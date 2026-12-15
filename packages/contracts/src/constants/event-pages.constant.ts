@@ -12,7 +12,7 @@
  * 2026-12-10; the link lifetime is still a placeholder.
  */
 
-export type EventSlug = 'christmas';
+export type EventSlug = 'christmas' | 'valentines-day';
 
 export interface EventLook {
   /** Stable, never renamed. */
@@ -37,13 +37,24 @@ export interface EventPagePricing {
   prices: Record<EventCurrency, readonly EventPack[]>;
 }
 
-export const FILM_RECIPIENTS = [
+export const CHRISTMAS_RECIPIENTS = [
   'partner',
   'kids',
   'mum',
   'parents',
   'grandparents',
   'everything',
+] as const;
+export type ChristmasRecipient = (typeof CHRISTMAS_RECIPIENTS)[number];
+
+export const VALENTINES_RECIPIENTS = ['partner', 'friends', 'abroad'] as const;
+export type ValentinesRecipient = (typeof VALENTINES_RECIPIENTS)[number];
+
+/** Every recipient any event sells to; each event's own list is in its film config. */
+export const FILM_RECIPIENTS = [
+  ...CHRISTMAS_RECIPIENTS,
+  'friends',
+  'abroad',
 ] as const;
 export type FilmRecipient = (typeof FILM_RECIPIENTS)[number];
 
@@ -60,21 +71,33 @@ export type FilmAddon = (typeof FILM_ADDONS)[number];
 export const FILM_TIERS = ['classic', 'extended', 'keepsake'] as const;
 export type FilmTier = (typeof FILM_TIERS)[number];
 export interface EventFilmConfig {
+  /** Who the event's pages offer a film for. */
+  recipients: readonly FilmRecipient[];
+  /** The films the event sells. Each has a preset `<presetPrefix>-<type>`. */
+  types: readonly FilmType[];
+  presetPrefix: string;
   tiers: Record<
     FilmTier,
     { seconds: number; scenes: number; prices: Record<EventCurrency, number> }
   >;
   addons: Record<FilmAddon, Record<EventCurrency, number>>;
   sampleUrl: string | null;
+  /** Orders paid before this arrive in time. Later orders are sold without that promise. */
   cutoff: string;
 }
 
+/** Story length and price; the same for every event. */
+export const FILM_TIER_DETAILS: EventFilmConfig['tiers'] = {
+  classic: { seconds: 90, scenes: 12, prices: { eur: 3990, usd: 3999 } },
+  extended: { seconds: 120, scenes: 16, prices: { eur: 5490, usd: 5499 } },
+  keepsake: { seconds: 180, scenes: 24, prices: { eur: 5990, usd: 5999 } },
+};
+
 export const CHRISTMAS_FILM: EventFilmConfig = {
-  tiers: {
-    classic: { seconds: 90, scenes: 12, prices: { eur: 3990, usd: 3999 } },
-    extended: { seconds: 120, scenes: 16, prices: { eur: 5490, usd: 5499 } },
-    keepsake: { seconds: 180, scenes: 24, prices: { eur: 5990, usd: 5999 } },
-  },
+  recipients: CHRISTMAS_RECIPIENTS,
+  types: FILM_TYPES,
+  presetPrefix: 'christmas-film',
+  tiers: FILM_TIER_DETAILS,
   addons: {
     extraPerson: { eur: 490, usd: 499 },
     letter: { eur: 990, usd: 999 },
@@ -87,10 +110,33 @@ export const CHRISTMAS_FILM: EventFilmConfig = {
   cutoff: '2026-12-24T09:00:00Z',
 };
 
+/** Same films and prices as Christmas, without the children's film and its audio. */
+export const VALENTINES_FILM: EventFilmConfig = {
+  ...CHRISTMAS_FILM,
+  recipients: VALENTINES_RECIPIENTS,
+  types: ['couple', 'two-adults'],
+  presetPrefix: 'valentines-film',
+  sampleUrl: null,
+  cutoff: '2027-02-13T11:00:00Z',
+};
+
 export function filmTier(value: string): FilmTier {
   const tier = FILM_TIERS.find((key) => key === value);
   if (!tier) throw new Error('Unknown film tier');
   return tier;
+}
+
+export function filmSceneCount(tier: string): number {
+  return FILM_TIER_DETAILS[filmTier(tier)].scenes;
+}
+
+/** Whether the event sells this film to this recipient. */
+export function filmOffered(
+  config: EventFilmConfig,
+  type: FilmType,
+  recipient: FilmRecipient,
+): boolean {
+  return config.types.includes(type) && config.recipients.includes(recipient);
 }
 
 export function filmPrice(
@@ -119,6 +165,7 @@ export function filmAddonAllowed(key: FilmAddon, type: FilmType) {
 }
 
 export interface EventFilmView {
+  slug: EventSlug;
   names: string[];
   tier: FilmTier;
   phase: string;
@@ -146,7 +193,7 @@ export interface EventFilmView {
 }
 
 export interface EventPageConfig {
-  film: typeof CHRISTMAS_FILM;
+  film: EventFilmConfig;
   slug: EventSlug;
   label: string;
   pricing: EventPagePricing;
@@ -219,6 +266,15 @@ export const EVENT_PAGES: Record<EventSlug, EventPageConfig> = {
           'https://cdn.genfeed.ai/assets/cards/presets/christmas-winter-walk-3.webp',
       },
     ],
+  },
+  'valentines-day': {
+    slug: 'valentines-day',
+    film: VALENTINES_FILM,
+    label: "Valentine's Day",
+    // Films only: no photo packs, so no looks.
+    pricing: { prices: { eur: [], usd: [] } },
+    linkTtlDays: 30,
+    looks: [],
   },
 };
 

@@ -1,5 +1,5 @@
 import { EVENT_PAGES, MODEL_KEYS } from '@genfeedai/contracts/constants';
-import { SEASONAL_PRESET_DATA } from '@genfeedai/contracts/constants/preset-catalog.generated';
+import { SEASONAL_PRESET_DATA } from '@genfeedai/contracts/constants/generated/preset-catalog';
 import { describe, expect, it } from 'vitest';
 import {
   EVENT_LOOK_GENERATION,

@@ -3,7 +3,7 @@ import {
   APP_ROUTES,
   DEFAULT_PLATFORM_FLAGS,
 } from '@genfeedai/contracts/constants';
-import { SEASONAL_PRESET_DATA } from '@genfeedai/contracts/constants/preset-catalog.generated';
+import { SEASONAL_PRESET_DATA } from '@genfeedai/contracts/constants/generated/preset-catalog';
 import {
   STUDIO_SYSTEM_PRESETS,
   studioSystemPresetId,
