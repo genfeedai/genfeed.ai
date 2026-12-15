@@ -2363,6 +2363,58 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
     verifiedAt: '2026-11-04T07:39:26.000Z',
   },
   {
+    endpoint: 'kling/v4.5-preview/text-to-video',
+    provider: 'fal',
+    rates: [
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.049,
+        when: {
+          resolution: '480p',
+        },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.197,
+        when: {
+          resolution: '1080p',
+        },
+        isPerOutput: true,
+      },
+    ],
+    sourceUrl: 'https://fal.ai/models/kling/v4.5-preview/text-to-video',
+    verifiedAt: '2026-12-15T00:00:00.000Z',
+  },
+  {
+    endpoint: 'kling/v4.5-preview/image-to-video',
+    provider: 'fal',
+    rates: [
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.049,
+        when: {
+          resolution: '480p',
+        },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.197,
+        when: {
+          resolution: '1080p',
+        },
+        isPerOutput: true,
+      },
+    ],
+    sourceUrl: 'https://fal.ai/models/kling/v4.5-preview/image-to-video',
+    verifiedAt: '2026-12-15T00:00:00.000Z',
+  },
+  {
     endpoint: 'minimax/h3-max/director',
     provider: 'fal',
     rates: [

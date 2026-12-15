@@ -3,14 +3,16 @@ import { buildOpenAiSamplingParams } from '@api/services/integrations/llm/model-
 import type {
   OpenRouterChatCompletionParams,
   OpenRouterChatCompletionResponse,
+  OpenRouterMediaCompletionParams,
   OpenRouterStreamTokenHandler,
   OpenRouterToolCallResponse,
 } from '@api/services/integrations/openrouter/dto/openrouter.dto';
+import { normalizeMediaResponse } from '@api/services/integrations/openrouter/services/media-response.util';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
-import OpenAI from 'openai';
+import OpenAI, { toFile } from 'openai';
 import type {
   ChatCompletionContentPart,
   ChatCompletionMessageParam,
@@ -18,6 +20,9 @@ import type {
 } from 'openai/resources/chat/completions';
 
 const OPENAI_MODEL_PREFIX_PATTERN = /^openai\//;
+const MP4_DATA_URL_PREFIX = 'data:video/mp4;base64,';
+/** OpenAI's shortest file lifetime: the backstop when deletion fails. */
+const VIDEO_UPLOAD_TTL_SECONDS = 3600;
 
 @Traced()
 @Injectable()
@@ -241,6 +246,95 @@ export class OpenAiLlmService {
         this.getSafeErrorDetails(error),
       );
       throw error;
+    }
+  }
+
+  /**
+   * Watches an MP4 with OpenAI's server-side `video_read` tool. The clip has to
+   * be uploaded first, so it is deleted as soon as the answer is in, and
+   * expires on its own if that deletion fails.
+   */
+  async videoCompletion(
+    params: OpenRouterMediaCompletionParams,
+    apiKeyOverride?: string,
+  ): Promise<OpenRouterChatCompletionResponse> {
+    if (
+      params.media.type !== 'input_video' ||
+      !params.media.video_url.startsWith(MP4_DATA_URL_PREFIX)
+    ) {
+      throw new Error('OpenAI video review accepts inline MP4 video only');
+    }
+    const bytes = Buffer.from(
+      params.media.video_url.slice(MP4_DATA_URL_PREFIX.length),
+      'base64',
+    );
+    const client = this.createClient(this.resolveApiKey(apiKeyOverride));
+    let fileId: string | undefined;
+
+    try {
+      const file = await client.files.create({
+        expires_after: {
+          anchor: 'created_at',
+          seconds: VIDEO_UPLOAD_TTL_SECONDS,
+        },
+        file: await toFile(bytes, 'video.mp4', { type: 'video/mp4' }),
+        purpose: 'user_data',
+      });
+      fileId = file.id;
+
+      // The SDK types do not describe `video_read` yet.
+      const request: Record<string, unknown> = {
+        input: [
+          {
+            content: [
+              { text: params.prompt, type: 'input_text' },
+              {
+                execution: 'server',
+                file_id: fileId,
+                type: 'input_video_reference',
+              },
+            ],
+            role: 'user',
+          },
+        ],
+        instructions: params.instructions,
+        max_output_tokens: params.maxOutputTokens,
+        model: params.model.replace(OPENAI_MODEL_PREFIX_PATTERN, ''),
+        reasoning: { effort: 'low' },
+        store: false,
+        stream: false,
+        text: { format: { type: 'json_schema', ...params.format } },
+        tools: [{ execution: 'server', type: 'video_read' }],
+      };
+      const response = await client.responses.create(
+        request as unknown as OpenAI.Responses.ResponseCreateParamsNonStreaming,
+      );
+
+      return normalizeMediaResponse(response);
+    } catch (error: unknown) {
+      this.loggerService.error(
+        `${this.constructorName}.videoCompletion failed`,
+        this.getSafeErrorDetails(error),
+      );
+      throw error;
+    } finally {
+      if (fileId) {
+        await this.deleteUploadedVideo(client, fileId);
+      }
+    }
+  }
+
+  private async deleteUploadedVideo(
+    client: OpenAI,
+    fileId: string,
+  ): Promise<void> {
+    try {
+      await client.files.delete(fileId);
+    } catch (error: unknown) {
+      this.loggerService.error(
+        `${this.constructorName}.deleteUploadedVideo failed`,
+        this.getSafeErrorDetails(error),
+      );
     }
   }
 

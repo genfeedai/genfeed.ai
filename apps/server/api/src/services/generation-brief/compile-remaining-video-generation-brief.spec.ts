@@ -1077,6 +1077,38 @@ describe('compileRemainingVideoGenerationBrief', () => {
     ).toThrow('at most 3 image references');
   });
 
+  it('compiles a 45 second Kling 4.5 Preview draft with both frames', () => {
+    const brief = videoGenerationBriefSchema.parse({
+      constraints: [],
+      fidelityMode: 'guided',
+      intent: { objective: 'a man walks through frozen rain' },
+      mediaKind: 'video',
+      output: { aspectRatio: '16:9', durationSeconds: 45, resolution: '480p' },
+      references: [
+        { assetId: 'start-frame', role: 'first_frame' },
+        { assetId: 'end-frame', role: 'last_frame' },
+      ],
+      version: 1,
+    });
+
+    const result = compileRemainingVideoGenerationBrief({
+      brief,
+      family: familyFor(MODEL_KEYS.FAL_KLING_V4_5_PREVIEW),
+      modelKey: MODEL_KEYS.FAL_KLING_V4_5_PREVIEW,
+      seed: 42,
+    });
+
+    expect(result.dispatch).toEqual({
+      aspect_ratio: '16:9',
+      duration: 45,
+      enable_safety_checker: true,
+      end_image_url: 'end-frame',
+      image_url: 'start-frame',
+      prompt: 'a man walks through frozen rain',
+      resolution: '480p',
+    });
+  });
+
   it('compiles MiniMax H3 Max first/last frames and provider defaults', () => {
     const brief = videoGenerationBriefSchema.parse({
       constraints: [],

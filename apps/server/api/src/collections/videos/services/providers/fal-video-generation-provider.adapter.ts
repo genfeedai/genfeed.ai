@@ -15,6 +15,7 @@ import {
   FalSchemaFamily,
 } from '@api/services/integrations/fal/services/fal-contract';
 import type { ModelProvider } from '@genfeedai/contracts';
+import { ASPECT_RATIOS } from '@genfeedai/contracts/constants';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable } from '@nestjs/common';
 
@@ -26,6 +27,8 @@ const SEEDANCE_2_5_REFERENCE_TO_VIDEO_PATTERN =
 const GEMINI_OMNI_FLASH_VERSION = 'google/gemini-omni-flash/v1.2';
 const GEMINI_OMNI_FLASH_ENDPOINT = `${GEMINI_OMNI_FLASH_VERSION}/text-to-video`;
 const GEMINI_OMNI_FLASH_RESOLUTIONS = ['360p', '720p', '1080p', '4k'];
+const KLING_V4_5_TEXT_ENDPOINT = 'kling/v4.5-preview/text-to-video';
+const KLING_V4_5_IMAGE_ENDPOINT = 'kling/v4.5-preview/image-to-video';
 const MINIMAX_H3_MAX_TEXT_ENDPOINT = 'minimax/h3-max/text-to-video';
 const HEYGEN_VIDEO_TEXT_ENDPOINT = 'heygen/heygen-video/text-to-video';
 const HEYGEN_VIDEO_RESOLUTIONS = ['480p', '768p', '1080p', '2k'];
@@ -143,6 +146,45 @@ export function prepareFalVideoDispatch(
         input: { ...input, image_url: firstImage },
       };
     return { endpoint, input };
+  }
+  if (endpoint === KLING_V4_5_TEXT_ENDPOINT) {
+    const startImage =
+      optionalString(params.promptParams.image_url) ?? params.imageUrl;
+    const endImage = optionalString(params.promptParams.end_image_url);
+    const requestedAspectRatio = optionalString(
+      params.promptParams.aspect_ratio,
+    );
+    const input = {
+      duration: optionalNumber(params.promptParams.duration) ?? params.duration,
+      enable_safety_checker:
+        optionalBoolean(params.promptParams.enable_safety_checker) ?? true,
+      prompt: optionalString(params.promptParams.prompt) ?? params.prompt,
+      // Always sent: the reviewed rate is per resolution.
+      resolution:
+        optionalString(params.promptParams.resolution)?.toLowerCase() === '480p'
+          ? '480p'
+          : '1080p',
+    };
+    // The frames set the aspect ratio; the image endpoint has no such field.
+    if (startImage || endImage)
+      return {
+        endpoint: KLING_V4_5_IMAGE_ENDPOINT,
+        input: {
+          ...input,
+          ...(startImage ? { start_image_url: startImage } : {}),
+          ...(endImage ? { end_image_url: endImage } : {}),
+        },
+      };
+    return {
+      endpoint,
+      input: {
+        ...input,
+        aspect_ratio:
+          ASPECT_RATIOS.KLING_4_5.find(
+            (ratio) => ratio === requestedAspectRatio,
+          ) ?? '16:9',
+      },
+    };
   }
   if (endpoint === MINIMAX_H3_MAX_TEXT_ENDPOINT) {
     const firstImage =

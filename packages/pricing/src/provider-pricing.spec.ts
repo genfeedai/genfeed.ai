@@ -173,6 +173,22 @@ describe('PRICING constants', () => {
     expect(quote('480P')).toBe(Math.ceil(quote('768P') * (0.025 / 0.04)));
   });
 
+  it('quotes Kling 4.5 Preview at its 1080p seed and discounts the 480p draft', () => {
+    const quote = (resolution?: string) =>
+      quoteVideoGenerationCredits({
+        cost: 657,
+        costPerUnit: 66,
+        duration: 45,
+        modelKey: 'fal/kling/v4.5-preview/text-to-video',
+        pricingType: 'per-second',
+        resolution,
+      });
+
+    expect(quote('1080p')).toBe(45 * 66);
+    expect(quote()).toBe(quote('1080p'));
+    expect(quote('480p')).toBe(Math.ceil(45 * 66 * (0.049 / 0.197)));
+  });
+
   it('quotes MiniMax H3 Max 1080P above its published 768P band', () => {
     const quote = (resolution: string) =>
       quoteVideoGenerationCredits({
