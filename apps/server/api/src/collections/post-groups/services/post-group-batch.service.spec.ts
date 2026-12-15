@@ -22,6 +22,8 @@ function build(
     ingredients?: Record<string, unknown>[];
     brands?: Record<string, unknown>[];
     outsideCampaignIds?: string[];
+    /** Set when cloud media is private: signed URLs by brand, then asset. */
+    signedUrls?: Record<string, Record<string, string>>;
   } = {},
 ) {
   const createdKeys: unknown[] = [];
@@ -69,6 +71,20 @@ function build(
     } as never,
     { resolveForCredentials: async () => new Map() } as never,
     postGroupsService as never,
+    {
+      isEnabled: overrides.signedUrls !== undefined,
+      projectIngredients: async (
+        scope: { brandId?: string; organizationId: string; userId: string },
+        ids: readonly string[],
+      ) =>
+        scope.organizationId === 'org-1' && scope.userId === 'user-1'
+          ? ids.flatMap((ingredientId) => {
+              const url =
+                overrides.signedUrls?.[scope.brandId ?? '']?.[ingredientId];
+              return url ? [{ grant: { url }, ingredientId }] : [];
+            })
+          : [],
+    } as never,
   );
   return { createdKeys, service };
 }
@@ -534,7 +550,7 @@ describe('PostGroupBatchService.describe', () => {
       ],
     });
 
-    const description = await service.describe('org-1', [
+    const description = await service.describe('org-1', 'user-1', [
       {
         baseContent: 'Base text',
         brandId: 'brand-1',
@@ -576,9 +592,24 @@ describe('PostGroupBatchService.describe', () => {
         index: 0,
         isRemoved: false,
         media: [
-          { kind: 'image', order: 0, url: 'https://cdn.example.com/a.jpg' },
-          { kind: 'image', order: 1, url: 'https://cdn.example.com/b.jpg' },
-          { kind: 'video', order: 2, url: 'https://cdn.example.com/c.mp4' },
+          {
+            assetId: 'a',
+            kind: 'image',
+            order: 0,
+            url: 'https://cdn.example.com/a.jpg',
+          },
+          {
+            assetId: 'b',
+            kind: 'image',
+            order: 1,
+            url: 'https://cdn.example.com/b.jpg',
+          },
+          {
+            assetId: 'c',
+            kind: 'video',
+            order: 2,
+            url: 'https://cdn.example.com/c.mp4',
+          },
         ],
         platform: 'instagram',
         releaseId: null,
@@ -590,10 +621,46 @@ describe('PostGroupBatchService.describe', () => {
     ]);
   });
 
+  it('signs each slide for the reviewer and the brand of its post when cloud media is private (#13296)', async () => {
+    const { service } = build({
+      credentials: [{ brandId: 'brand-2', id: 'cred-2' }],
+      ingredients: ['a', 'b', 'private'].map((id) => ({
+        category: 'image',
+        cdnUrl: null,
+        id,
+      })),
+      signedUrls: {
+        'brand-1': { a: 'https://cdn.example.com/a.jpg?signature=1' },
+        'brand-2': { b: 'https://cdn.example.com/b.jpg?signature=2' },
+      },
+    });
+
+    const { posts } = await service.describe('org-1', 'user-1', [
+      {
+        brandId: 'brand-1',
+        media: [
+          { assetId: 'a', order: 0 },
+          { assetId: 'private', order: 1 },
+        ],
+        title: 'Names its brand',
+      } satisfies Release,
+      {
+        media: [{ assetId: 'b', order: 0 }],
+        targets: [{ credentialId: 'cred-2', platform: 'linkedin' }],
+        title: 'Takes the brand of its account',
+      } satisfies Release,
+    ]);
+
+    expect(posts.map((post) => post.media.map((item) => item.url))).toEqual([
+      ['https://cdn.example.com/a.jpg?signature=1', null],
+      ['https://cdn.example.com/b.jpg?signature=2'],
+    ]);
+  });
+
   it('falls back to the release text and time when a target names none', async () => {
     const { service } = build();
 
-    const { posts } = await service.describe('org-1', [
+    const { posts } = await service.describe('org-1', 'user-1', [
       {
         baseContent: 'Base text',
         scheduledDate: '2026-11-16T08:00:00.000Z',
@@ -628,7 +695,7 @@ describe('PostGroupBatchService.describe', () => {
       ],
     });
 
-    const { posts } = await service.describe('org-1', [
+    const { posts } = await service.describe('org-1', 'user-1', [
       {
         baseContent: 'Base text',
         scheduledDate: '2026-11-16T08:00:00.000Z',

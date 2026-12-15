@@ -108,6 +108,7 @@ export class ReviewInboxController {
     }
     const review = await this.scheduledBatches.getReview(
       scope.organizationId,
+      user.userId ?? user.id,
       approvalId,
       access.brandIds,
     );
@@ -123,6 +124,7 @@ export class ReviewInboxController {
     return resumed
       ? this.scheduledBatches.getReview(
           scope.organizationId,
+          user.userId ?? user.id,
           approvalId,
           access.brandIds,
         )

@@ -4,6 +4,7 @@ import { PostGroupReadinessService } from '@api/collections/post-groups/services
 import { PostGroupsService } from '@api/collections/post-groups/services/post-groups.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { ApiKeyPublishingContext } from '@api/helpers/utils/auth/api-key-publishing-scope.util';
+import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import { ReleaseStatus } from '@genfeedai/contracts';
@@ -209,6 +210,7 @@ export class PostGroupBatchService {
     private readonly persistenceService: PostGroupPersistenceService,
     private readonly readinessService: PostGroupReadinessService,
     private readonly postGroupsService: PostGroupsService,
+    private readonly mediaIssuer: AuthorizedMediaUrlService,
   ) {}
 
   /** Throws when the batch itself cannot be accepted (size, shape). */
@@ -425,10 +427,12 @@ export class PostGroupBatchService {
   /**
    * Every release as a reviewer reads it: the text a channel publishes, its
    * time, the channel account and the media in slide order, with media and
-   * account names resolved inside the organization.
+   * account names resolved inside the organization. Media links are the ones
+   * `userId`, the reviewer, may open.
    */
   async describe(
     organizationId: string,
+    userId: string,
     releases: readonly unknown[],
   ): Promise<BatchDescription> {
     const records = releases.map((release) =>
@@ -488,6 +492,21 @@ export class PostGroupBatchService {
         })
       : [];
     const leadBrandId = readString(records[0]?.brandId) ?? brandIds[0];
+    const mediaUrls = await this.resolveMediaUrls(
+      { organizationId, userId },
+      records.map((release) => ({
+        assetIds: readRecords(release.media).flatMap(
+          (item) => readString(item.assetId) ?? [],
+        ),
+        brandId:
+          readString(release.brandId) ??
+          credentialsById.get(
+            readString(readRecords(release.targets)[0]?.credentialId) ?? '',
+          )?.brandId ??
+          undefined,
+      })),
+      ingredients,
+    );
     const posts = records.map((release, index): IScheduledReleaseBatchPost => {
       const channels = readRecords(release.targets).map(
         (target): IScheduledReleaseBatchChannel => {
@@ -526,11 +545,12 @@ export class PostGroupBatchService {
           if (!ingredient) return [];
           return [
             {
+              assetId: ingredient.id,
               kind: String(ingredient.category).toLowerCase().includes('video')
                 ? 'video'
                 : 'image',
               order: readIndex(item.order) ?? position,
-              url: ingredient.cdnUrl ?? null,
+              url: mediaUrls[index]?.get(ingredient.id) ?? null,
             },
           ];
         })
@@ -554,6 +574,36 @@ export class PostGroupBatchService {
         null,
       posts,
     };
+  }
+
+  /**
+   * The link of each post's media, by asset id. Private cloud media has no
+   * public address, so each link is signed for the reviewer in the post's
+   * brand; an asset they may not open gets none.
+   */
+  private async resolveMediaUrls(
+    scope: { organizationId: string; userId: string },
+    posts: readonly { assetIds: string[]; brandId: string | undefined }[],
+    ingredients: readonly { cdnUrl: string | null; id: string }[],
+  ): Promise<ReadonlyMap<string, string | null>[]> {
+    if (!this.mediaIssuer.isEnabled) {
+      const urls = new Map(ingredients.map((item) => [item.id, item.cdnUrl]));
+      return posts.map(() => urls);
+    }
+    return Promise.all(
+      posts.map(async ({ assetIds, brandId }) => {
+        const projections = await this.mediaIssuer.projectIngredients(
+          { ...scope, brandId },
+          assetIds,
+        );
+        return new Map(
+          projections.map(({ grant, ingredientId }) => [
+            ingredientId,
+            grant.url ?? null,
+          ]),
+        );
+      }),
+    );
   }
 
   private async validateOne(

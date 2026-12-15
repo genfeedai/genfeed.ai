@@ -301,6 +301,7 @@ export class ScheduledReleaseBatchApprovalService {
   /** Every post of a batch approval, for the web review. */
   async getReview(
     organizationId: string,
+    userId: string,
     approvalId: string,
     allowedBrandIds: readonly string[] | undefined,
   ): Promise<IScheduledReleaseBatchReview> {
@@ -321,7 +322,7 @@ export class ScheduledReleaseBatchApprovalService {
       brandIds,
       brandLabel,
       posts: described,
-    } = await this.postGroupBatch.describe(organizationId, releases);
+    } = await this.postGroupBatch.describe(organizationId, userId, releases);
     if (
       allowedBrandIds &&
       brandIds.some((id) => !allowedBrandIds.includes(id))

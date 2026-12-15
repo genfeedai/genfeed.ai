@@ -18,6 +18,7 @@ import { QueuesModule } from '@api/queues/core/queues.module';
 import { BrandPublishPolicyModule } from '@api/services/brand-publish-policy/brand-publish-policy.module';
 import { BrandPublishPolicyService } from '@api/services/brand-publish-policy/brand-publish-policy.service';
 import { BrandedPublishHoldService } from '@api/services/branded-text-generation/branded-publish-hold.service';
+import { MediaUrlsModule } from '@api/services/media-urls/media-urls.module';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { Module } from '@nestjs/common';
 
@@ -40,6 +41,8 @@ import { Module } from '@nestjs/common';
     // The X posting gate reads the wallet before a release is
     // queued, so a script is refused on the request, not after a 200.
     CreditsModule,
+    // Signs the media links a batch reviewer opens.
+    MediaUrlsModule,
     PostLifecycleModule,
     PublishApprovalsModule,
     PublishingProviderSetupModule,

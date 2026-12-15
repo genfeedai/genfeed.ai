@@ -2691,7 +2691,7 @@ it('plays ready versions inline and replaces a pending version without allowing 
 });
 
 describe('the scheduling review card (#13003)', () => {
-  function reviewResult(count: number) {
+  function reviewResult(count: number, media: object[] = []) {
     return withApprovalCard({
       content: [],
       isError: true,
@@ -2722,7 +2722,7 @@ describe('the scheduling review card (#13003)', () => {
               },
             ],
             index,
-            media: [],
+            media,
             platform: 'linkedin',
             scheduledAt: '2026-12-20T10:00:00.000Z',
             text: `Caption ${index + 1}`,
@@ -2760,5 +2760,44 @@ describe('the scheduling review card (#13003)', () => {
     expect(document.body.textContent).toContain('linkedin · @acme');
     expect(document.body.textContent).toContain('facebook · Acme Page');
     expect(document.body.textContent).toContain('Facebook caption 1');
+  });
+
+  it('stacks the cards in one column, with the status and buttons once below the posts (#13296)', () => {
+    message('ui/notifications/tool-result', reviewResult(2));
+
+    const cards = document.querySelector('#cards');
+    expect(cards?.classList.contains('grid-cols-1')).toBe(true);
+    expect(cards?.className).not.toContain('auto-fit');
+    expect(document.body.textContent?.match(/Pending approval/g)).toHaveLength(
+      1,
+    );
+    const closing = cards?.lastElementChild;
+    expect(closing?.textContent).toContain('Pending approval');
+    for (const label of ['Approve & schedule 2', 'Request changes', 'Reject']) {
+      const buttons = [...document.querySelectorAll('button')].filter(
+        (button) => button.textContent?.trim() === label,
+      );
+      expect(buttons).toHaveLength(1);
+      expect(closing?.contains(buttons[0])).toBe(true);
+    }
+  });
+
+  it('shows all six LinkedIn slides before the person approves (#13296)', () => {
+    const slides = Array.from({ length: 6 }, (_, order) => ({
+      assetId: `slide-${order}`,
+      kind: 'image',
+      order,
+      url: `https://cdn.genfeed.ai/slide-${order}.png?Signature=abc`,
+    }));
+    message('ui/notifications/tool-result', reviewResult(1, slides));
+
+    const sources = [...document.querySelectorAll('#cards img')].map((image) =>
+      image.getAttribute('src'),
+    );
+    expect(sources).toEqual(slides.map((slide) => slide.url));
+    expect(document.body.textContent).not.toContain('more not shown');
+    expect(document.body.textContent).not.toContain(
+      'Attachment preview unavailable',
+    );
   });
 });
