@@ -317,6 +317,32 @@ describe('createCodexStreamParser', () => {
     });
   });
 
+  it('completes a resumed turn when Codex warns that the model changed', () => {
+    const parser = createCodexStreamParser();
+    const events = parseAll(parser, [
+      JSON.stringify({ type: 'thread.started', thread_id: CODEX_THREAD_ID }),
+      JSON.stringify({
+        type: 'item.completed',
+        item: {
+          id: 'item_0',
+          type: 'error',
+          message:
+            'This session was recorded with model `gpt-6-luna` but is resuming with `gpt-6.3-astra`.',
+        },
+      }),
+      JSON.stringify({
+        type: 'item.completed',
+        item: { id: 'item_1', type: 'agent_message', text: 'Draft ready.' },
+      }),
+      JSON.stringify({ type: 'turn.completed' }),
+    ]);
+
+    expect(events.at(-1)).toMatchObject({
+      result: { isError: false, text: 'Draft ready.' },
+      type: 'result',
+    });
+  });
+
   it('marks failed MCP calls', () => {
     const parser = createCodexStreamParser();
     const events = parseAll(parser, [

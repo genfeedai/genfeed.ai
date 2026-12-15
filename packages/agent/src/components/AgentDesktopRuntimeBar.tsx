@@ -22,8 +22,8 @@ interface AgentDesktopRuntimeBarProps {
 }
 
 /**
- * Shared runtime picker for Desktop, with live ACP model & config controls
- * (e.g. thinking level / mode) and actionable CLI readiness warnings.
+ * Shared runtime picker for Desktop, with the local CLI's own model & config
+ * controls (e.g. thinking level / mode) and actionable CLI readiness warnings.
  */
 export function AgentDesktopRuntimeBar({
   selection,
@@ -108,6 +108,7 @@ export function AgentDesktopRuntimeBar({
               })
             }
             options={modelOptions}
+            placeholder={translate('defaultModel')}
             testId="acp-live-model-select"
             value={currentModel}
           />
