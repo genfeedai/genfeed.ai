@@ -202,17 +202,13 @@ export class AgentFalTransformService {
     }
   }
 
-  private async submit(
+  private async prepareInput(
     operation: keyof typeof models,
     params: Record<string, unknown>,
-    {
-      organizationId,
-      brandId,
-      userId,
-    }: { organizationId: string; brandId: string; userId: string },
-    apiKey: string | undefined,
-    signature: (payload: string) => string,
-  ): Promise<AgentToolResult> {
+    { organizationId, brandId }: { organizationId: string; brandId: string },
+  ): Promise<
+    AgentToolResult | { input: Record<string, unknown>; sourceUrl: string }
+  > {
     const image = operation === 'segment_image';
     const id = image ? params.imageId : params.videoId;
     if (typeof id !== 'string' || !id.trim())
@@ -290,6 +286,26 @@ export class AgentFalTransformService {
         })),
       };
     }
+    return { input, sourceUrl };
+  }
+
+  private async submit(
+    operation: keyof typeof models,
+    params: Record<string, unknown>,
+    {
+      organizationId,
+      brandId,
+      userId,
+    }: { organizationId: string; brandId: string; userId: string },
+    apiKey: string | undefined,
+    signature: (payload: string) => string,
+  ): Promise<AgentToolResult> {
+    const prepared = await this.prepareInput(operation, params, {
+      organizationId,
+      brandId,
+    });
+    if (!('input' in prepared)) return prepared;
+    const { input, sourceUrl } = prepared;
     const { endpoint, kind } = models[operation];
     const billing = {
       credits: this.credits,
