@@ -7,6 +7,7 @@ import { chatCommand } from '@/commands/chat';
 import { configCommand } from '@/commands/config';
 import { connectCommand } from '@/commands/connect';
 import { creditsCommand } from '@/commands/credits';
+import { editCommand } from '@/commands/edit';
 import { estimateCommand } from '@/commands/estimate';
 import { generateCommand } from '@/commands/generate/index';
 import { hostCommand } from '@/commands/host/index';
@@ -68,6 +69,7 @@ export function createProgram(): Command {
       .addCommand(organizationsCommand)
       .addCommand(brandsCommand)
       .addCommand(generateCommand)
+      .addCommand(editCommand)
       .addCommand(balanceCommand)
       .addCommand(estimateCommand)
       .addCommand(creditsCommand)

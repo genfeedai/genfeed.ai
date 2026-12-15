@@ -201,22 +201,25 @@ describe('handleAccountManagementTool', () => {
   );
 });
 
-it('polls a scoped transform receipt and exposes the finished download', async () => {
-  const jobId = 'fal1.brand.video_sfx.req-1.signature';
-  const url = 'https://output.example/effects.wav';
-  const executeAgentTool = vi.fn().mockResolvedValue({
-    success: true,
-    data: { id: jobId, kind: 'audio', url, status: 'COMPLETED' },
-  });
-  const result = await handleAccountManagementTool(
-    { executeAgentTool } as never,
-    'get_job_status',
-    { jobId },
-  );
-  expect(executeAgentTool).toHaveBeenCalledWith(
-    'transform_media',
-    { operation: 'transform_status', brandId: 'brand', jobId },
-    { brandId: 'brand' },
-  );
-  expect(textOf(result.content[0])).toContain(url);
-});
+it.each(['fal1', 'fal1c'])(
+  'polls a scoped %s transform receipt and exposes the finished download',
+  async (prefix) => {
+    const jobId = `${prefix}.brand.video_sfx.req-1.signature`;
+    const url = 'https://output.example/effects.wav';
+    const executeAgentTool = vi.fn().mockResolvedValue({
+      success: true,
+      data: { id: jobId, kind: 'audio', url, status: 'COMPLETED' },
+    });
+    const result = await handleAccountManagementTool(
+      { executeAgentTool } as never,
+      'get_job_status',
+      { jobId },
+    );
+    expect(executeAgentTool).toHaveBeenCalledWith(
+      'transform_media',
+      { operation: 'transform_status', brandId: 'brand', jobId },
+      { brandId: 'brand' },
+    );
+    expect(textOf(result.content[0])).toContain(url);
+  },
+);

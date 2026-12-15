@@ -177,6 +177,7 @@ export * from './content/content-run-service.contract';
 export * from './content/cover-title-style.interface';
 export * from './content/crun-contract.interface';
 export * from './content/dashboard-layout.interface';
+export * from './content/edit-job.interface';
 export * from './content/enhancement-response.interface';
 export * from './content/generation-entry.interface';
 export * from './content/generation-harness.interface';

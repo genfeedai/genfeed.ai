@@ -103,6 +103,7 @@ export const MEDIA_TRANSFORM_OPERATION_PARAMETERS: Readonly<
   Record<MediaTransformOperation, ReadonlySet<string>>
 > = {
   segment_image: new Set([
+    'maximumCredits',
     ...SHARED_PARAMETERS,
     'imageId',
     'prompt',
@@ -111,6 +112,7 @@ export const MEDIA_TRANSFORM_OPERATION_PARAMETERS: Readonly<
     'applyMask',
   ]),
   segment_video: new Set([
+    'maximumCredits',
     ...SHARED_PARAMETERS,
     'videoId',
     'prompt',
@@ -119,6 +121,7 @@ export const MEDIA_TRANSFORM_OPERATION_PARAMETERS: Readonly<
     'applyMask',
   ]),
   video_sfx: new Set([
+    'maximumCredits',
     ...SHARED_PARAMETERS,
     'videoId',
     'prompt',
