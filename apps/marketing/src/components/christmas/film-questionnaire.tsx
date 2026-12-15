@@ -536,7 +536,10 @@ export default function FilmQuestionnaire({
         />
       )}
       {error && <InlineMessage tone="error">{error}</InlineMessage>}
-      <div className="fixed inset-x-0 bottom-0 z-10 border-t border-border bg-background">
+      <div
+        data-film-navigation={photoOrderToken ? undefined : true}
+        className="fixed inset-x-0 bottom-0 z-10 border-t border-border bg-background"
+      >
         <div className="mx-auto flex max-w-lg justify-between gap-2.5 px-6 pb-4 pt-3">
           <Button
             type="button"

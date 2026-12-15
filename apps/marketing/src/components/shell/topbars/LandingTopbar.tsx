@@ -20,10 +20,12 @@ export interface LandingTopbarProps {
   ctaLabel?: string;
   /**
    * CSS selector of an in-page CTA. While it is on screen the topbar CTA is
-   * hidden at every breakpoint, because the hero button already owns the tap;
+   * hidden unless kept on mobile, because the hero button owns the tap;
    * it appears once the page scrolls past it.
    */
   hideActionWhileVisible?: string;
+  /** A fixed consent panel can obscure an intersecting hero on phones. */
+  keepMobileAction?: boolean;
   logoHref?: string;
   /**
    * For a page whose hero is the first thing on screen (an event page): the
@@ -57,6 +59,7 @@ export default function LandingTopbar({
   ctaLabel,
   hideActionWhileVisible,
   isTransparentAtTop = false,
+  keepMobileAction = false,
   logoHref = '/',
   primaryAction,
   secondaryCtaHref,
@@ -112,9 +115,14 @@ export default function LandingTopbar({
         <TopbarLogo logoHref={logoHref} />
 
         <div
-          className={`flex items-center gap-2 transition-[opacity,visibility] duration-200 sm:gap-3 ${
-            isInPageCtaVisible ? 'invisible opacity-0' : ''
-          }`}
+          className={cn(
+            'flex items-center gap-2 transition-[opacity,visibility] duration-200 sm:gap-3',
+            keepMobileAction && 'max-md:ml-3',
+            isInPageCtaVisible &&
+              (keepMobileAction
+                ? 'md:invisible md:opacity-0'
+                : 'invisible opacity-0'),
+          )}
         >
           {secondaryCtaHref && secondaryCtaLabel ? (
             <Button
