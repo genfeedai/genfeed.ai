@@ -1,3 +1,4 @@
+import { ReconnectedAccountAnalyticsListener } from '@api/analytics/listeners/reconnected-account-analytics.listener';
 import { AnalyticsProviderCollectionService } from '@api/analytics/services/analytics-provider-collection.service';
 import { AnalyticsSocialCollectionService } from '@api/analytics/services/analytics-social-collection.service';
 import { AnalyticsTwitterCollectionService } from '@api/analytics/services/analytics-twitter-collection.service';
@@ -79,6 +80,7 @@ const ANALYTICS_COLLECTION_SERVICES = [
   ],
   providers: [
     ...ANALYTICS_COLLECTION_SERVICES,
+    ReconnectedAccountAnalyticsListener,
     {
       provide: SERVER_TOKENS.analyticsCollectionState,
       useExisting: PostAnalyticsCollectionStateService,
