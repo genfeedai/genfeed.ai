@@ -7,7 +7,7 @@ import type { ReferenceImageDto } from '@api/endpoints/onboarding/dto/reference-
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
 import { LinkCategory, ReferenceImageCategory } from '@genfeedai/contracts';
 import type { IExtractedBrandData } from '@genfeedai/contracts/interfaces';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 import { HttpException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BrandDataMapper } from './brand-data.mapper';
@@ -35,11 +35,7 @@ describe('BrandPersistenceService', () => {
     generateUniqueSlug: ReturnType<typeof vi.fn>;
     patch: ReturnType<typeof vi.fn>;
   };
-  let loggerService: {
-    error: ReturnType<typeof vi.fn>;
-    log: ReturnType<typeof vi.fn>;
-    warn: ReturnType<typeof vi.fn>;
-  };
+  let loggerService: MockLogger;
   let brandAssetAutofillService: {
     fillFromWebsite: ReturnType<typeof vi.fn>;
   };
@@ -65,17 +61,13 @@ describe('BrandPersistenceService', () => {
       generateUniqueSlug: vi.fn(),
       patch: vi.fn(),
     };
-    loggerService = {
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    };
+    loggerService = createMockLogger();
     brandAssetAutofillService = {
       fillFromWebsite: vi.fn().mockResolvedValue(undefined),
     };
 
     service = new BrandPersistenceService(
-      loggerService as unknown as LoggerService,
+      loggerService,
       brandsService as unknown as BrandsService,
       linksService as unknown as LinksService,
       organizationsService as unknown as OrganizationsService,

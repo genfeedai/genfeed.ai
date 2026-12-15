@@ -5,7 +5,7 @@ import type { WebhooksService } from '@api/endpoints/webhooks/webhooks.service';
 import type { ByokService } from '@api/services/byok/byok.service';
 import type { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import { ByokProvider } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { WorkflowContinuationReconcileService } from '@workers/scheduling/workflow-continuation-reconcile.service';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -148,11 +148,11 @@ describe('WorkflowContinuationReconcileService', () => {
         Object.assign(ingredients.get(id) ?? {}, { mediaUrl, predictionId });
       },
     } as unknown as WebhooksService;
-    const logger = {
+    const logger = createMockLogger({
       error: (message: string, _error: unknown, context: object) => {
         loggedErrors.push({ message, ...context });
       },
-    } as unknown as LoggerService;
+    });
 
     service = new WorkflowContinuationReconcileService(
       continuations,

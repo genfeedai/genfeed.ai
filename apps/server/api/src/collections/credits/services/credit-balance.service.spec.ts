@@ -1,7 +1,7 @@
 import { CreditBalanceService } from '@api/collections/credits/services/credit-balance.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { BillingAccountOrganizationStatus } from '@genfeedai/contracts';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import {
   isCrossOrgUnsafe,
   runWithTenantContext,
@@ -35,10 +35,10 @@ describe('CreditBalanceService', () => {
       findFirst: vi.fn(),
     },
   };
-  const logger = { error: vi.fn(), warn: vi.fn() };
+  const logger = createMockLogger();
   const service = new CreditBalanceService(
     prisma as unknown as PrismaService,
-    logger as unknown as LoggerService,
+    logger,
   );
 
   beforeEach(() => {

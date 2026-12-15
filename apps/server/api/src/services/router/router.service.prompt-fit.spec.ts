@@ -7,7 +7,7 @@ import type { PromptFitService } from '@api/services/router/prompt-fit.service';
 import { RouterService } from '@api/services/router/router.service';
 import { RoutingSignalsService } from '@api/services/router/routing-signals.service';
 import { ModelCategory, ModelLifecycle } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 function model(overrides: Record<string, unknown>): ModelDocument {
   return {
@@ -47,12 +47,7 @@ describe('RouterService prompt fit, strengths and outcomes', () => {
       ),
       findOne: vi.fn(),
     } as unknown as ModelsService;
-    const logger = {
-      debug: vi.fn(),
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    } as unknown as LoggerService;
+    const logger = createMockLogger();
     const orgSettings = {
       resolveEnabledModelIds: vi.fn(async () =>
         models.map((entry) => String(entry.id)),

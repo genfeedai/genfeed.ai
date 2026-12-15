@@ -23,7 +23,7 @@ import {
 } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { quoteModelBillablePricing } from '@genfeedai/pricing';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { BadRequestException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -57,10 +57,7 @@ describe('ImageGenerationProviderDispatchService', () => {
   const leonardoaiService = {
     generateImage: vi.fn(),
   };
-  const loggerService = {
-    error: vi.fn(),
-    log: vi.fn(),
-  } as unknown as LoggerService;
+  const loggerService = createMockLogger();
   const metadataService = {
     prisma: {
       modelProviderOffer: { findFirst: vi.fn() },

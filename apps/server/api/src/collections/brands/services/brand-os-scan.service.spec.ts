@@ -22,7 +22,7 @@ import {
   type Prisma,
   toPrismaJson,
 } from '@genfeedai/prisma';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 
 const ORG = 'scan-org';
@@ -273,12 +273,12 @@ function harness(initial: BrandOsRevision[] = []) {
     {} as BrandKitAssetsService,
     new BrandWatermarkLogoService(prisma as unknown as PrismaService),
   );
-  const logger = { warn: vi.fn() };
+  const logger = createMockLogger();
   const service = new BrandOsScanService(
     prisma as unknown as PrismaService,
     scraper as unknown as BrandScraperService,
     revisions,
-    logger as unknown as LoggerService,
+    logger,
   );
   const input = {
     organizationId: ORG,

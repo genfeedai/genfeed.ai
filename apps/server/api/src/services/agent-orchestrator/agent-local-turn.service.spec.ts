@@ -10,7 +10,7 @@ import {
 import type { AgentStreamPublisherService } from '@api/services/agent-orchestrator/agent-stream-publisher.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { AgentUiAction } from '@genfeedai/contracts/interfaces';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { RedisService } from '@libs/redis/redis.service';
 
 const card = (id: string) =>
@@ -76,7 +76,7 @@ function build(options: { keyBrandIds?: string[] } = {}) {
   const access = new AgentThreadAccessService(prisma, brandAccess);
   const cards = new AgentLocalTurnCardsService(
     { getPublisher: () => null } as unknown as RedisService,
-    { error: vi.fn() } as unknown as LoggerService,
+    createMockLogger(),
   );
   const publisher = {
     projectMediaPayload: vi.fn(

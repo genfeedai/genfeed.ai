@@ -12,7 +12,7 @@ import {
 } from '@api/collections/listening-topics/services/listening-topic-collection-workflow.service';
 import { LISTENING_TOPIC_COLLECTION_ACTION_IDS } from '@api/collections/listening-topics/services/listening-topic-collection-workflow-definition';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 const now = new Date('2026-12-14T04:50:00.000Z');
 
@@ -27,7 +27,7 @@ function topicSource(id: string, topicId: string, tenant = '1') {
 }
 
 describe('ListeningTopicCollectionWorkflowService', () => {
-  const logger = { log: vi.fn() } as unknown as LoggerService;
+  const logger = createMockLogger();
   const queue = { queueSystemWorkflow: vi.fn() };
   const runner = { registerAction: vi.fn(), registerWorkflow: vi.fn() };
   const listeningTopicSource = { findMany: vi.fn() };

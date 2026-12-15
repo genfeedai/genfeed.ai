@@ -7,19 +7,11 @@ import {
   WORKFLOW_BACKGROUND_QUEUE,
   WORKFLOW_EXECUTION_QUEUE,
 } from '@genfeedai/contracts/queue';
+import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 import { HttpException, HttpStatus } from '@nestjs/common';
 import { WorkflowExecutionProcessor } from '@workers/processors/api/collections/workflows/services/workflow-execution.processor';
 import { UnrecoverableError } from 'bullmq';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-
-function createMockLogger() {
-  return {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  };
-}
 
 function createMockExecutorService() {
   return {
@@ -130,7 +122,7 @@ function createMockJob(
 
 describe('WorkflowExecutionProcessor', () => {
   let processor: WorkflowExecutionProcessor;
-  let mockLogger: ReturnType<typeof createMockLogger>;
+  let mockLogger: MockLogger;
   let mockExecutor: ReturnType<typeof createMockExecutorService>;
   let mockQueue: ReturnType<typeof createMockQueueService>;
   let mockScheduler: ReturnType<typeof createMockSchedulerService>;

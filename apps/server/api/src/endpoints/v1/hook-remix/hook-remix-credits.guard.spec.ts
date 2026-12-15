@@ -13,7 +13,7 @@ import type { ByokService } from '@api/services/byok/byok.service';
 import { runtimeSettingsMock } from '@api-test/helpers/runtime-settings.mock';
 import { CreditReservationStatus } from '@genfeedai/contracts';
 import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { describe, expect, it, vi } from 'vitest';
@@ -39,12 +39,7 @@ function buildGuard(hasCredits = true) {
     {
       isByokActiveForProvider: vi.fn().mockResolvedValue(false),
     } as unknown as ByokService,
-    {
-      debug: vi.fn(),
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    } as unknown as LoggerService,
+    createMockLogger(),
     testModelCreditQuote(models as never),
   );
   return { credits, guard: new HookRemixCreditsGuard(creditsGuard) };

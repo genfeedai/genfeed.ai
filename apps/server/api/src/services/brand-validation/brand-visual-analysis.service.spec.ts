@@ -7,7 +7,7 @@ import {
   DEFAULT_PLATFORM_FEATURE_SETTINGS,
   parsePlatformFeatureSettings,
 } from '@genfeedai/contracts/constants';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 const request = {
@@ -37,11 +37,11 @@ function setup(isEnabled: boolean, isOrganizationEnabled = true) {
       isBrandVisualAnalysisEnabled: isEnabled,
     })),
   };
-  const logger = { warn: vi.fn() };
+  const logger = createMockLogger();
   const service = new BrandVisualAnalysisService(
     settings as unknown as PlatformSettingsService,
     provider as unknown as BrandReplicateVisionProvider,
-    logger as unknown as LoggerService,
+    logger,
     { organizationSetting } as unknown as PrismaService,
   );
   return { logger, organizationSetting, provider, service, settings };

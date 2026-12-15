@@ -13,7 +13,7 @@ import {
   type Scenario,
   type Simulation,
 } from '@genfeedai/utils/model-checking/interleaving-explorer';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { PrismaService } from '@libs/prisma/prisma.service';
 import type { PreparedPostDelivery } from '@workers/services/scheduled-post-delivery.types';
 import { ScheduledPostProviderAttempts } from '@workers/services/scheduled-post-provider-attempts';
@@ -255,10 +255,10 @@ function realDelivery(
   world: World,
   variant: Variant,
 ): Delivery {
-  const logger = { error: vi.fn(), log: vi.fn(), warn: vi.fn() };
+  const logger = createMockLogger();
   const attempts = new ScheduledPostProviderAttempts(
     receiptTable(sim, world),
-    logger as unknown as LoggerService,
+    logger,
   );
   return async (actor) => {
     const executionId = `execution of ${actor}`;

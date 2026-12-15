@@ -6,7 +6,7 @@ import {
   AGENT_CHAT_MODEL_KEYS,
   LLM_DEFAULTS,
 } from '@genfeedai/contracts/constants';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 const configMocks = vi.hoisted(() => ({
   hasOrganizationBilling: vi.fn(() => true),
@@ -59,7 +59,7 @@ function createService(options: {
   const service = new AgentModelAccessService(
     new OrganizationPaidAccessService(
       prisma as unknown as PrismaService,
-      { warn: vi.fn() } as unknown as LoggerService,
+      createMockLogger(),
     ),
   );
   return { prisma, service };

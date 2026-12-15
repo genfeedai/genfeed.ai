@@ -1,5 +1,5 @@
 import { AxiosErrorInterceptorSetup } from '@api/shared/shared.module';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { HttpService } from '@nestjs/axios';
 import type { AxiosError } from 'axios';
 
@@ -19,10 +19,10 @@ function setUpInterceptor() {
       },
     },
   } as unknown as HttpService;
-  const logger = {
+  const logger = createMockLogger({
     error: () => levels.push('error'),
     warn: () => levels.push('warn'),
-  } as unknown as LoggerService;
+  });
 
   new AxiosErrorInterceptorSetup(httpService, logger).onModuleInit();
 

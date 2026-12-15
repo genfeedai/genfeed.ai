@@ -3,7 +3,7 @@ import type { ElevenLabsService } from '@api/services/integrations/elevenlabs/se
 import type { HeyGenService } from '@api/services/integrations/heygen/services/heygen.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { VoiceProvider } from '@genfeedai/prisma';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 interface StoredVoice {
   externalId: string;
@@ -135,7 +135,7 @@ describe('ExternalVoiceCatalogService.syncFromProviders', () => {
     heygen = { getVoices: vi.fn().mockResolvedValue([]) };
     return new ExternalVoiceCatalogService(
       table.prisma as unknown as PrismaService,
-      { log: vi.fn() } as unknown as LoggerService,
+      createMockLogger(),
       elevenLabs as unknown as ElevenLabsService,
       heygen as unknown as HeyGenService,
     );
@@ -366,7 +366,7 @@ describe('ExternalVoiceCatalogService.findRange', () => {
     };
     service = new ExternalVoiceCatalogService(
       prisma as unknown as PrismaService,
-      { log: vi.fn() } as unknown as LoggerService,
+      createMockLogger(),
       { getVoices: vi.fn() } as unknown as ElevenLabsService,
       { getVoices: vi.fn() } as unknown as HeyGenService,
     );

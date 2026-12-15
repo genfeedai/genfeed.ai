@@ -1,6 +1,6 @@
 import { SettingsService } from '@api/collections/settings/services/settings.service';
 import { testId, testIds } from '@helpers/testing/test-id.helper';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { BadRequestException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 
@@ -163,12 +163,7 @@ describe('SettingsService favorite workflows', () => {
         setting: { findFirst: settingFindFirst, update: settingUpdate },
         workflow: { findMany: workflowFindMany },
       } as never,
-      {
-        debug: vi.fn(),
-        error: vi.fn(),
-        log: vi.fn(),
-        warn: vi.fn(),
-      } as unknown as LoggerService,
+      createMockLogger(),
     );
   });
 

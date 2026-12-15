@@ -4,7 +4,7 @@ import type { SkillsService } from '@api/collections/skills/services/skills.serv
 import { ContentGatewayService } from '@api/services/content-gateway/content-gateway.service';
 import type { SkillWorkflowService } from '@api/services/skill-executor/skill-executor.service';
 import { testId } from '@helpers/testing/test-id.helper';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 interface BrandRow {
   agentConfig?: Record<string, unknown>;
@@ -85,14 +85,14 @@ describe('ContentGatewayService', () => {
         }));
       },
     };
-    const logger = { debug: () => {}, error: () => {}, log: () => {} };
+    const logger = createMockLogger();
 
     service = new ContentGatewayService(
       brandsService as unknown as BrandsService,
       skillsService as unknown as SkillsService,
       skillWorkflowService as unknown as SkillWorkflowService,
       reviewablePostsService as unknown as ReviewablePostsService,
-      logger as unknown as LoggerService,
+      logger,
     );
   });
 

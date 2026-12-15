@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { MarketplaceApiClient } from '@api/marketplace-integration/marketplace-api-client';
 import { ConfigService } from '@libs/config/config.service';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@libs/security/destination-guard', () => ({
@@ -49,11 +49,7 @@ function errorResponse(status: number): Response {
 describe('MarketplaceApiClient', () => {
   let client: MarketplaceApiClient;
   let configService: { get: ReturnType<typeof vi.fn> };
-  let logger: {
-    error: ReturnType<typeof vi.fn>;
-    log: ReturnType<typeof vi.fn>;
-    warn: ReturnType<typeof vi.fn>;
-  };
+  let logger: MockLogger;
   let fetchMock: ReturnType<typeof vi.fn>;
 
   beforeEach(() => {
@@ -61,10 +57,10 @@ describe('MarketplaceApiClient', () => {
     fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
     configService = { get: vi.fn().mockReturnValue(undefined) };
-    logger = { error: vi.fn(), log: vi.fn(), warn: vi.fn() };
+    logger = createMockLogger();
     client = new MarketplaceApiClient(
       configService as unknown as ConfigService,
-      logger as unknown as LoggerService,
+      logger,
     );
   });
 
@@ -87,7 +83,7 @@ describe('MarketplaceApiClient', () => {
       configService.get.mockReturnValue('https://market.example.com');
       const configured = new MarketplaceApiClient(
         configService as unknown as ConfigService,
-        logger as unknown as LoggerService,
+        logger,
       );
       fetchMock.mockResolvedValue(okResponse({ data: null }));
       await configured.getListing('listing-1');
@@ -100,7 +96,7 @@ describe('MarketplaceApiClient', () => {
         () =>
           new MarketplaceApiClient(
             configService as unknown as ConfigService,
-            logger as unknown as LoggerService,
+            logger,
           ),
       ).toThrow('MARKETPLACE_API_URL must be a valid absolute URL');
     });

@@ -8,7 +8,7 @@ vi.mock('@libs/security/destination-guard', () => ({ safeFetch: vi.fn() }));
 
 import { ArticlesService } from '@api/collections/articles/services/articles.service';
 import { ConfigService } from '@libs/config/config.service';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { safeFetch } from '@libs/security/destination-guard';
 import { ArticleTrafficService } from './article-traffic.service';
 
@@ -37,7 +37,7 @@ describe('ArticleTrafficService', () => {
         findPublicArticleBySlug,
       } as unknown as ArticlesService,
       { get: (key: string) => settings[key] } as unknown as ConfigService,
-      { warn: vi.fn() } as unknown as LoggerService,
+      createMockLogger(),
     );
   }
   beforeEach(() => {

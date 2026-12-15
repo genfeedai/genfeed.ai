@@ -9,7 +9,7 @@ import type {
 } from '@api/collections/workflows/system-workflow-runner.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { LifecycleEmailDeliveryStatus } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { LifecycleEmailService } from './lifecycle-email.service';
 import {
   LIFECYCLE_SCHEDULING_ACTION_IDS,
@@ -100,7 +100,7 @@ describe('LifecycleEmailService', () => {
         },
       } as unknown as LifecycleEmailWorkflowService,
       runner as unknown as SystemWorkflowRunnerService,
-      { warn: () => undefined } as unknown as LoggerService,
+      createMockLogger(),
     );
     service.onModuleInit();
 

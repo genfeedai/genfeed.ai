@@ -14,20 +14,10 @@ import { ClipperResultsService } from '@api/collections/clipper-results/clipper-
 import type { CreateClipperResultDto } from '@api/collections/clipper-results/dto/create-clipper-result.dto';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { ClipperReferenceProvenance } from '@genfeedai/contracts/interfaces';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import { assertTenantScopedQuery } from '@libs/prisma/tenant-guard';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-
-function createLogger(): LoggerService {
-  return {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    verbose: vi.fn(),
-    warn: vi.fn(),
-  } as unknown as LoggerService;
-}
 
 function createPrisma() {
   return {
@@ -75,7 +65,7 @@ describe('ClipperResultsService', () => {
     prisma = createPrisma();
     service = new ClipperResultsService(
       prisma as unknown as PrismaService,
-      createLogger(),
+      createMockLogger(),
     );
   });
 

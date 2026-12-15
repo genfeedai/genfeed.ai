@@ -33,7 +33,7 @@ import {
   BrandOsRevisionStatus,
   toPrismaJson,
 } from '@genfeedai/prisma';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import {
   BadRequestException,
   ServiceUnavailableException,
@@ -322,13 +322,13 @@ function fixture() {
         projectProvisionalBrandIdentitySnapshot(draftRow(), time),
       ),
   };
-  const logger = { warn: vi.fn() };
+  const logger = createMockLogger();
   const service = new MediaGenerationReceiptsService(
     prisma as unknown as PrismaService,
     receipts as unknown as BrandedGenerationReceiptsService,
     material as unknown as BrandedGenerationArtifactMaterialService,
     snapshots as unknown as BrandIdentitySnapshotService,
-    logger as unknown as LoggerService,
+    logger,
     new BrandValidationService(fakeFilesClient),
   );
   return { service, receipts, material, prisma, snapshots, logger, binding };

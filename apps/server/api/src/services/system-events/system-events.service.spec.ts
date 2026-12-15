@@ -10,7 +10,7 @@ import {
 import type { SystemNotificationDestinationsService } from '@api/services/system-events/system-notification-destinations.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { DEFAULT_PLATFORM_FEATURE_SETTINGS } from '@genfeedai/contracts/constants';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { BadRequestException } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -62,7 +62,7 @@ function setup(
       updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
   };
-  const logger = { warn: vi.fn() };
+  const logger = createMockLogger();
   const service = new SystemEventsService(
     {
       deliver: (...args: unknown[]) =>
@@ -72,7 +72,7 @@ function setup(
     {} as SystemNotificationDestinationsService,
     prisma as unknown as PrismaService,
     featureSettings as unknown as PlatformSettingsService,
-    logger as unknown as LoggerService,
+    logger,
     notifications as unknown as NotificationsService,
   );
   return { service, prisma, logger };

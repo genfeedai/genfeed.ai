@@ -8,7 +8,7 @@ import { fakeProcessImage } from '@api/services/files-microservice/client/image-
 import type { MediaUrlService } from '@api/services/media-urls/media-url.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import axios from 'axios';
 import sharp from 'sharp';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -25,7 +25,7 @@ interface Row {
   s3Key: string | null;
 }
 
-const logger = { warn: vi.fn() } as unknown as LoggerService;
+const logger = createMockLogger();
 
 function fixture(
   rows: Row[],

@@ -5,7 +5,7 @@ import type { LlmDispatcherService } from '@api/services/integrations/llm/llm-di
 import { LlmStructuredOutputError } from '@api/services/integrations/llm/llm-structured-output.error';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { Timeframe } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 
 type MockInsightDelegate = {
   count: ReturnType<typeof vi.fn>;
@@ -26,12 +26,7 @@ describe('InsightsService', () => {
   let llmDispatcherService: {
     completeStructured: ReturnType<typeof vi.fn>;
   };
-  let logger: {
-    debug: ReturnType<typeof vi.fn>;
-    error: ReturnType<typeof vi.fn>;
-    log: ReturnType<typeof vi.fn>;
-    warn: ReturnType<typeof vi.fn>;
-  };
+  let logger: MockLogger;
   let workflowActions: Map<string, WorkflowActionHandler>;
   let canStartWork: ReturnType<typeof vi.fn>;
   let modelsService: { findOne: ReturnType<typeof vi.fn> };
@@ -84,12 +79,7 @@ describe('InsightsService', () => {
     forecastDelegate = {
       findMany: vi.fn().mockResolvedValue([]),
     };
-    logger = {
-      debug: vi.fn(),
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    };
+    logger = createMockLogger();
     workflowActions = new Map();
     modelsService = {
       findOne: vi.fn().mockResolvedValue({
@@ -105,7 +95,7 @@ describe('InsightsService', () => {
         forecast: forecastDelegate,
         insight: delegate,
       } as unknown as PrismaService,
-      logger as unknown as LoggerService,
+      logger,
       modelsService as unknown as ModelsService,
       llmDispatcherService as unknown as LlmDispatcherService,
       { queueSystemWorkflow } as never,

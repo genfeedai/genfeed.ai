@@ -4,7 +4,7 @@ import { UnipileService } from '@api/services/integrations/unipile/services/unip
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { IntegrationStatus } from '@genfeedai/contracts';
 import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { BadRequestException } from '@nestjs/common';
 
 interface SentRequest {
@@ -134,12 +134,7 @@ describe('UnipileService', () => {
     service = new UnipileService(
       { get: () => undefined } as unknown as ConfigService,
       { orgIntegration } as unknown as PrismaService,
-      {
-        debug: noop,
-        error: noop,
-        log: noop,
-        warn: noop,
-      } as unknown as LoggerService,
+      createMockLogger({ debug: noop, error: noop, log: noop, warn: noop }),
       {
         decrypt: (value: string) => value.replace(/^encrypted:/, ''),
         encrypt: (value: string) => `encrypted:${value}`,

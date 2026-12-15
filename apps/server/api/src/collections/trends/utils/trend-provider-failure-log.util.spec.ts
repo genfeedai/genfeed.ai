@@ -3,14 +3,14 @@ import {
   ApifyActorRunTimeoutException,
   ApifyActorUnavailableException,
 } from '@api/services/integrations/apify/utils/apify-actor-availability.util';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 describe('logTrendProviderFailure', () => {
   const logged: { level: string; message: string }[] = [];
-  const logger = {
+  const logger = createMockLogger({
     error: (message: string) => logged.push({ level: 'error', message }),
     warn: (message: string) => logged.push({ level: 'warn', message }),
-  } as unknown as LoggerService;
+  });
 
   beforeEach(() => {
     logged.length = 0;

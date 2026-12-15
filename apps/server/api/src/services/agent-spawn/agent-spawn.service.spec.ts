@@ -3,7 +3,7 @@ import type { AgentChatModelRegistryService } from '@api/services/agent-orchestr
 import { AgentSpawnService } from '@api/services/agent-spawn/agent-spawn.service';
 import { AgentType } from '@genfeedai/contracts';
 import { DEFAULT_AGENT_CHAT_MODEL_KEY } from '@genfeedai/contracts/constants';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { ModuleRef } from '@nestjs/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -71,7 +71,7 @@ describe('AgentSpawnService', () => {
     };
 
     service = new AgentSpawnService(
-      { log: () => undefined } as unknown as LoggerService,
+      createMockLogger(),
       {
         assembleContext: async (input: Record<string, unknown>) => {
           contextRequests.push(input);

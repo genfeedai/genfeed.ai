@@ -26,7 +26,7 @@ import { LLM_DEFAULTS, MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { isRecord } from '@genfeedai/contracts/constants/type-guards.constant';
 import { compileActionContract } from '@genfeedai/workflows/engine';
 import { ConfigService } from '@libs/config/config.service';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { ModuleRef } from '@nestjs/core';
 
 const ARTICLE_LOAD_GENERATION_ACTION_ID = 'article.generation.load-context';
@@ -72,12 +72,7 @@ describe('ArticlesService article cycle model config', () => {
       article: {},
     } as unknown as PrismaService;
 
-    const logger = {
-      debug: vi.fn(),
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    } as unknown as LoggerService;
+    const logger = createMockLogger();
 
     const configService = {
       get: vi.fn(),

@@ -44,6 +44,7 @@ import type { TurboIdeaFormat } from '@genfeedai/contracts/interfaces';
 import { Prisma } from '@genfeedai/prisma';
 import { testId } from '@helpers/testing/test-id.helper';
 import type { ConfigService } from '@libs/config/config.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { LoggerService } from '@libs/logger/logger.service';
 import {
   isCrossOrgUnsafe,
@@ -155,12 +156,7 @@ describe('BrandsService', () => {
     filesClientService = {
       uploadToS3: vi.fn(),
     };
-    loggerService = {
-      debug: vi.fn(),
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    } as unknown as LoggerService;
+    loggerService = createMockLogger();
     defaultRecurringContentService = {
       installContentEngineOnOptIn: vi.fn().mockResolvedValue(undefined),
       updateScheduleFromAgentConfig: vi.fn().mockResolvedValue(undefined),

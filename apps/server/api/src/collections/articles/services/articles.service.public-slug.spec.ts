@@ -18,7 +18,7 @@ import { ArticlesService } from '@api/collections/articles/services/articles.ser
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ArticleStatus } from '@genfeedai/contracts';
 import { ConfigService } from '@libs/config/config.service';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { ConflictException } from '@nestjs/common';
 
 type Row = Record<string, unknown>;
@@ -103,12 +103,12 @@ describe('ArticlesService public slug uniqueness', () => {
     };
 
     const noop = () => undefined;
-    const logger = {
+    const logger = createMockLogger({
       debug: noop,
       error: noop,
       log: noop,
       warn: noop,
-    } as unknown as LoggerService;
+    });
     const configService = {
       get: () => 'https://genfeed.ai',
     } as unknown as ConfigService;

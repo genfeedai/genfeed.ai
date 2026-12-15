@@ -23,7 +23,7 @@ import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import type { CreditsConfig } from '@genfeedai/contracts/interfaces';
 import { IngredientSerializer } from '@genfeedai/serializers';
 import { testId } from '@helpers/testing/test-id.helper';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { RequestMethod } from '@nestjs/common';
 import {
   GUARDS_METADATA,
@@ -51,15 +51,12 @@ describe('ImagesReframeController', () => {
     format: 'landscape',
     text: 'Reframe to landscape',
   });
-  const loggerService = {
-    error: vi.fn(),
-    log: vi.fn(),
-  };
+  const loggerService = createMockLogger();
   const imageReframeService = {
     reframeImage: vi.fn(),
   };
   const controller = new ImagesReframeController(
-    loggerService as unknown as LoggerService,
+    loggerService,
     imageReframeService as unknown as ImageReframeService,
   );
 

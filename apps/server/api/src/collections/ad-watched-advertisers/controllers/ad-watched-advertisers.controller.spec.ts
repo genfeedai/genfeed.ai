@@ -2,7 +2,7 @@ import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticat
 import { AdWatchedAdvertisersController } from '@api/collections/ad-watched-advertisers/controllers/ad-watched-advertisers.controller';
 import type { AdWatchedAdvertiserDocument } from '@api/collections/ad-watched-advertisers/schemas/ad-watched-advertiser.schema';
 import { AdWatchedAdvertisersService } from '@api/collections/ad-watched-advertisers/services/ad-watched-advertisers.service';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { ForbiddenException } from '@nestjs/common';
 import type { Request } from 'express';
 
@@ -12,12 +12,7 @@ describe('AdWatchedAdvertisersController identity gates', () => {
 
   const controller = new AdWatchedAdvertisersController(
     {} as AdWatchedAdvertisersService,
-    {
-      debug: vi.fn(),
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    } as unknown as LoggerService,
+    createMockLogger(),
   );
 
   describe('canUserModifyEntity', () => {

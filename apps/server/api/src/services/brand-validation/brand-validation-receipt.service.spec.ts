@@ -40,8 +40,8 @@ import {
   StorageReadError,
   type VersionedStorageProvider,
 } from '@genfeedai/storage';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { LoggerModule } from '@libs/logger/logger.module';
-import type { LoggerService } from '@libs/logger/logger.service';
 import { BullModule } from '@nestjs/bullmq';
 import { MODULE_METADATA } from '@nestjs/common/constants';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -501,7 +501,7 @@ describe('brand validation receipt completion adapter', () => {
       f: ReturnType<typeof fixture>,
     ) {
       const queue = { enqueue: vi.fn(async () => undefined) };
-      const logger = { warn: vi.fn() };
+      const logger = createMockLogger();
       const adapter = new BrandValidationReceiptService(
         f.material,
         f.receipts,
@@ -509,7 +509,7 @@ describe('brand validation receipt completion adapter', () => {
         analysis as unknown as BrandVisualAnalysisService,
         undefined,
         queue as unknown as BrandVisionQueueService,
-        logger as unknown as LoggerService,
+        logger,
       );
       return { adapter, logger, queue };
     }

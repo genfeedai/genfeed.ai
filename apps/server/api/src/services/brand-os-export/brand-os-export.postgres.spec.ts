@@ -6,7 +6,7 @@ import { BrandOsExportService } from '@api/services/brand-os-export/brand-os-exp
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { PrismaClient } from '@genfeedai/prisma';
 import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -81,7 +81,7 @@ describe.skipIf(!databaseUrl)('Brand OS export with real PostgreSQL', () => {
         apiUrl: 'https://api.public.example.com',
         get: () => 'http://api.internal.example.com:3010',
       } as unknown as ConfigService,
-      { log: vi.fn() } as unknown as LoggerService,
+      createMockLogger(),
     );
   }, 30_000);
   afterAll(async () => {

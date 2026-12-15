@@ -17,6 +17,7 @@ import { ActivitySource, CreditReservationStatus } from '@genfeedai/contracts';
 import { MEDIA_GENERATION_GROUP_WORKLOAD_TYPE } from '@genfeedai/contracts/constants';
 import { quoteModelBillablePricing } from '@genfeedai/pricing';
 import type { Prisma } from '@genfeedai/prisma';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { LoggerService } from '@libs/logger/logger.service';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -450,7 +451,7 @@ describe('opt-in group funding cannot bypass the unavailable owner fence', () =>
     const group = new GenerationQuoteGroupService(
       credits as unknown as CreditsUtilsService,
       f.prisma as unknown as PrismaService,
-      { warn: vi.fn() } as unknown as LoggerService,
+      createMockLogger(),
     );
     await group.settleGroup('hold-a', 'org-a');
     expect(credits.releaseReservation).not.toHaveBeenCalled();

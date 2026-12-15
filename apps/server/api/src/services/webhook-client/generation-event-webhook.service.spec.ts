@@ -3,7 +3,7 @@ import { GenerationEventWebhookService } from '@api/services/webhook-client/gene
 import type { WebhookDispatchService } from '@api/services/webhook-client/webhook-dispatch.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { IngredientCategory, IngredientStatus } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 type Row = Record<string, unknown>;
@@ -57,15 +57,14 @@ describe('GenerationEventWebhookService', () => {
       },
     };
     return new GenerationEventWebhookService(
-      {
+      createMockLogger({
         error: (message: string, context: Record<string, unknown>) => {
           errors.push([message, context]);
         },
-        log: () => undefined,
         warn: (message: string, context: Record<string, unknown>) => {
           warnings.push([message, context]);
         },
-      } as unknown as LoggerService,
+      }),
       {
         dispatch: async (
           organizationId: string,

@@ -18,7 +18,7 @@ import {
 } from '@genfeedai/contracts';
 import { CREATOR_PAYMENT_FEE_BPS } from '@genfeedai/contracts/constants';
 import { CreditReservationStatus, PrismaClient } from '@genfeedai/prisma';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import * as fc from 'fast-check';
 import {
@@ -558,12 +558,7 @@ describe.skipIf(!connectionString)(
       if (!prisma) throw new Error('A test database URL is required');
       return prisma;
     };
-    const logger = {
-      debug: vi.fn(),
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    } as unknown as LoggerService;
+    const logger = createMockLogger();
     let build: () => Pick<Real, 'credits' | 'reservations' | 'transfers'>;
     const workspaces: Workspace[] = [];
 

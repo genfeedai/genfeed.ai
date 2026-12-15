@@ -13,7 +13,7 @@ import {
   type ContextEntry,
   Prisma,
 } from '@genfeedai/prisma';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 function fixture() {
@@ -121,13 +121,13 @@ function fixture() {
       expect(inTransaction).toBe(false);
     }),
   };
-  const logger = { warn: vi.fn() };
+  const logger = createMockLogger();
   const service = new ContextEmbeddingService(
     prisma as unknown as PrismaService,
     writer as unknown as ContextEmbeddingWriteService,
     provider as unknown as ContextEmbeddingProviderService,
     completion as unknown as KnowledgeEmbeddingCompletionService,
-    logger as unknown as LoggerService,
+    logger,
   );
   const payload = {
     jobId: job.id,

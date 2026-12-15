@@ -1,4 +1,5 @@
 import type { AddressInfo } from 'node:net';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
 import { discordWebhookUrl } from '@libs/security/discord-webhook-url';
 import type { INestApplication } from '@nestjs/common';
@@ -30,7 +31,7 @@ function service() {
       get: () => undefined,
       isDiscordEnabled: () => false,
     } as unknown as ConfigService,
-    { log: vi.fn() } as unknown as LoggerService,
+    createMockLogger(),
     {} as DiscordBotService,
   );
 }

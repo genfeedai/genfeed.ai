@@ -13,7 +13,7 @@ import {
   ReplyBotPlatform,
   ReplyBotType,
 } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import { assertTenantScopedQuery } from '@libs/prisma/tenant-guard';
 
@@ -81,12 +81,7 @@ describe('ReplyBotConfigsService persistence', () => {
           },
         },
       } as unknown as PrismaService,
-      {
-        debug: () => {},
-        error: () => {},
-        log: () => {},
-        warn: () => {},
-      } as unknown as LoggerService,
+      createMockLogger(),
     );
   });
 

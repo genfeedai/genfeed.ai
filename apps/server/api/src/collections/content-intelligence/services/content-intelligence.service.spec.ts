@@ -5,7 +5,7 @@ import {
   ContentIntelligencePlatform,
   CreatorAnalysisStatus,
 } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import {
   assertTenantScopedQuery,
@@ -83,12 +83,7 @@ function setup(rows: CreatorRow[] = []) {
       return { ...row };
     },
   };
-  const logger = {
-    debug: () => undefined,
-    error: () => undefined,
-    log: () => undefined,
-    warn: () => undefined,
-  } as unknown as LoggerService;
+  const logger = createMockLogger();
   const service = new ContentIntelligenceService(
     { creatorAnalysis } as unknown as PrismaService,
     logger,

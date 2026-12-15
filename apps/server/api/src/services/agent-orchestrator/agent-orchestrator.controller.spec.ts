@@ -10,7 +10,7 @@ import type { AgentOrchestratorService } from '@api/services/agent-orchestrator/
 import { AgentChatBodyDto } from '@api/services/agent-orchestrator/dto/agent-chat-body.dto';
 import { AgentType } from '@genfeedai/contracts';
 import type { AgentArtifactReference } from '@genfeedai/contracts/interfaces';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 const identity = vi.hoisted(() => ({
   metadataUserId: 'cuser000000000000000000001',
@@ -73,12 +73,7 @@ describe('AgentOrchestratorController', () => {
         reason: null,
       }),
     };
-    const loggerService = {
-      debug: vi.fn(),
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    };
+    const loggerService = createMockLogger();
 
     controller = new AgentOrchestratorController(
       service as unknown as AgentOrchestratorService,
@@ -87,7 +82,7 @@ describe('AgentOrchestratorController', () => {
       creditsService as unknown as CreditsUtilsService,
       agentGoalsService as unknown as AgentGoalsService,
       usersService as unknown as UsersService,
-      loggerService as unknown as LoggerService,
+      loggerService,
       socialInboxService as unknown as SocialInboxService,
     );
   });

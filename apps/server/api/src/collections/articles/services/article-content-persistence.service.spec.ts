@@ -8,7 +8,7 @@ import {
   ArticleStatus,
   TagCategory,
 } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 interface TagRow {
@@ -70,42 +70,35 @@ describe('ArticleContentPersistenceService.persistGeneratedArticle', () => {
     isTagStoreDown = false;
     articles = [];
 
-    service = new ArticleContentPersistenceService(
-      {
-        error: () => {},
-        log: () => {},
-        warn: () => {},
-      } as unknown as LoggerService,
-      {
-        create: async (data: Omit<TagRow, 'id' | 'isDeleted'>) => {
-          const row = {
-            ...data,
-            id: `created-tag-${tags.length}`,
-            isDeleted: false,
-          };
-          tags.push(row);
-          return row;
-        },
-        findOne: async (where: {
-          isDeleted: boolean;
-          label: { equals: string; mode: 'insensitive' };
-          organizationId: string;
-        }) => {
-          if (isTagStoreDown) {
-            throw new Error('db down');
-          }
-          return (
-            tags.find(
-              (row) =>
-                row.isDeleted === where.isDeleted &&
-                row.organizationId === where.organizationId &&
-                row.label.toLowerCase() === where.label.equals.toLowerCase(),
-            ) ?? null
-          );
-        },
-        findOneSelect: delegateFindOneSelect(),
-      } as unknown as TagsService,
-    );
+    service = new ArticleContentPersistenceService(createMockLogger(), {
+      create: async (data: Omit<TagRow, 'id' | 'isDeleted'>) => {
+        const row = {
+          ...data,
+          id: `created-tag-${tags.length}`,
+          isDeleted: false,
+        };
+        tags.push(row);
+        return row;
+      },
+      findOne: async (where: {
+        isDeleted: boolean;
+        label: { equals: string; mode: 'insensitive' };
+        organizationId: string;
+      }) => {
+        if (isTagStoreDown) {
+          throw new Error('db down');
+        }
+        return (
+          tags.find(
+            (row) =>
+              row.isDeleted === where.isDeleted &&
+              row.organizationId === where.organizationId &&
+              row.label.toLowerCase() === where.label.equals.toLowerCase(),
+          ) ?? null
+        );
+      },
+      findOneSelect: delegateFindOneSelect(),
+    } as unknown as TagsService);
   });
 
   const draft = {

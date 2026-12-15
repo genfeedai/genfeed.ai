@@ -3,8 +3,8 @@ import 'reflect-metadata';
 import type { ApiKeysService } from '@api/collections/api-keys/services/api-keys.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { beforeEach, describe, expect, it } from 'vitest';
 import type { OAuthJwtBearerGrant } from '../dto/token-exchange.dto';
 import {
   buildIssuerFixture,
@@ -179,7 +179,7 @@ async function buildHarness({
     apiKeysService,
     clientService,
     configService,
-    { warn: vi.fn() } as unknown as LoggerService,
+    createMockLogger(),
     prisma,
     new EnterpriseAssertionVerifier(fixture.issuerKeys),
   );

@@ -6,7 +6,7 @@ import { isCloudDeployment } from '@genfeedai/config';
 import { AgentFailureReason } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import Replicate from 'replicate';
 import { ReplicateService } from './replicate.service';
 
@@ -61,11 +61,7 @@ function createHarness(
   const configService = {
     get: vi.fn((key: string) => values[key]),
   } as unknown as ConfigService;
-  const loggerService = {
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  } as unknown as LoggerService;
+  const loggerService = createMockLogger();
 
   return {
     configService,

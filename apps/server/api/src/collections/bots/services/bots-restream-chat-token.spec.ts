@@ -4,7 +4,7 @@ import type { BotsLivestreamService } from '@api/collections/bots/services/bots-
 import { BotsRestreamChatService } from '@api/collections/bots/services/bots-restream-chat.service';
 import type { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import type { RestreamService } from '@api/services/integrations/restream/services/restream.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 interface CredentialRow {
@@ -104,13 +104,13 @@ describe('BotsRestreamChatService.resolveRestreamAccessToken', () => {
         return {};
       },
     };
-    const logger = { error: () => {}, log: () => {}, warn: () => {} };
+    const logger = createMockLogger();
 
     return new BotsRestreamChatService(
       {
         ingestTranscriptChunk: async () => undefined,
       } as unknown as BotsLivestreamService,
-      logger as unknown as LoggerService,
+      logger,
       restreamService as unknown as RestreamService,
       credentialsService as unknown as CredentialsService,
       options.hasBotsService

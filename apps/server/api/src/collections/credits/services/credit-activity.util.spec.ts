@@ -6,7 +6,7 @@ import type { PrismaTransactionClient } from '@api/helpers/utils/transaction/tra
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ActivityKey, CreditTransactionCategory } from '@genfeedai/contracts';
 import type { CreditTransaction } from '@genfeedai/prisma';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 function transaction(
@@ -138,7 +138,7 @@ describe('credit activity persistence', () => {
     const prisma = { $transaction: vi.fn() };
     const service = new CreditTransactionsService(
       prisma as unknown as PrismaService,
-      { error: vi.fn() } as unknown as LoggerService,
+      createMockLogger(),
       {} as CreditBalanceService,
       { invalidate: vi.fn() } as unknown as CacheInvalidationService,
     );
@@ -179,7 +179,7 @@ describe('credit activity persistence', () => {
     };
     const service = new CreditTransactionsService(
       prisma as unknown as PrismaService,
-      { error: vi.fn() } as unknown as LoggerService,
+      createMockLogger(),
       {} as CreditBalanceService,
       { invalidate: vi.fn() } as unknown as CacheInvalidationService,
     );

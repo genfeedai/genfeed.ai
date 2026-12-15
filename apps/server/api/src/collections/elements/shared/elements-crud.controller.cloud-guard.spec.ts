@@ -3,7 +3,7 @@ import { ElementsStylesController } from '@api/collections/elements/styles/contr
 import { ElementsStylesService } from '@api/collections/elements/styles/services/styles.service';
 import type { BaseQueryDto } from '@api/helpers/dto/base-query.dto';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import { assertTenantScopedQuery } from '@libs/prisma/tenant-guard';
 import type { Request } from 'express';
@@ -130,12 +130,7 @@ function buildUser(isSuperAdmin: boolean): AuthenticatedUser {
 
 function setup() {
   const rows = buildRows();
-  const logger = {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  } as unknown as LoggerService;
+  const logger = createMockLogger();
   const cache = {
     get: vi.fn().mockResolvedValue(null),
     invalidateByTags: vi.fn().mockResolvedValue(0),

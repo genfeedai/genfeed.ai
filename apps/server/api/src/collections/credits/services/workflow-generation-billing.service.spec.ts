@@ -12,7 +12,7 @@ import type {
   WorkflowGenerationProviderEvidence,
 } from '@genfeedai/contracts/interfaces/billing';
 import type { Prisma } from '@genfeedai/prisma';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.unmock('@genfeedai/prisma');
@@ -85,7 +85,7 @@ function fixture(funding = workflowFundingFixture()) {
   const service = new WorkflowGenerationBillingService(
     prisma as unknown as PrismaService,
     credits as unknown as CreditsUtilsService,
-    { warn: vi.fn() } as unknown as LoggerService,
+    createMockLogger(),
   );
   return {
     service,

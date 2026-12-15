@@ -1,4 +1,4 @@
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { ConfigService } from '@notifications/config/config.service';
 import { TelegramService } from '@notifications/services/telegram/telegram.service';
 
@@ -42,11 +42,11 @@ describe('TelegramService', () => {
           key === 'TELEGRAM_BOT_TOKEN' ? config.token : undefined,
         isTelegramEnabled: () => config.isEnabled,
       } as unknown as ConfigService,
-      {
+      createMockLogger({
         error: record('error'),
         log: record('log'),
         warn: record('warn'),
-      } as unknown as LoggerService,
+      }),
     );
   }
 

@@ -1,7 +1,7 @@
 import { AgentGoalsService } from '@api/collections/agent-goals/services/agent-goals.service';
 import type { AnalyticsService } from '@api/endpoints/analytics/analytics.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import { assertTenantScopedQuery } from '@libs/prisma/tenant-guard';
 
@@ -37,11 +37,11 @@ describe('AgentGoalsService', () => {
   const analyticsService = {
     getOverview: vi.fn(),
   };
-  const loggerService = { warn: vi.fn() };
+  const loggerService = createMockLogger();
   const service = new AgentGoalsService(
     { agentGoal } as unknown as PrismaService,
     analyticsService as unknown as AnalyticsService,
-    loggerService as unknown as LoggerService,
+    loggerService,
   );
 
   type GoalRow = typeof goalRow;

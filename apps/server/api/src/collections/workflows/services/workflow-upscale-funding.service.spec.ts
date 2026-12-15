@@ -6,7 +6,7 @@ import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ActivitySource, IngredientCategory } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { BadRequestException } from '@nestjs/common';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -139,14 +139,14 @@ describe('WorkflowUpscaleFundingService', () => {
             ) ?? null,
         },
       } as unknown as PrismaService,
-      {
+      createMockLogger({
         error: (message: string) => {
           errors.push(message);
         },
         warn: (message: string) => {
           warnings.push(message);
         },
-      } as unknown as LoggerService,
+      }),
       {
         copyInS3: async (from: string, to: string) => {
           if (isCopyDown) throw new Error('copy unavailable');

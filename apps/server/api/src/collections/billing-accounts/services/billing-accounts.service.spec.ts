@@ -15,7 +15,7 @@ import {
 import { REFERRAL_REWARD_REVERSAL_REFERENCE_TYPE } from '@genfeedai/contracts/constants';
 import { PRISMA_MODEL_METADATA } from '@genfeedai/prisma';
 import { BillingAccountSerializer } from '@genfeedai/serializers';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import {
   billingAccountModelNamesFromMetadata,
   tenantModelsFromMetadata,
@@ -251,7 +251,7 @@ function world() {
 
   const service = new BillingAccountsService(
     prisma as unknown as PrismaService,
-    { log: () => undefined } as unknown as LoggerService,
+    createMockLogger(),
   );
 
   const seed = (name: string, row: Row) => {

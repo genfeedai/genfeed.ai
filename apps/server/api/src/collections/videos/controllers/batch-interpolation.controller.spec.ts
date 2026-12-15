@@ -65,6 +65,7 @@ import {
 } from '@genfeedai/pricing';
 import { testId } from '@helpers/testing/test-id.helper';
 import { ConfigService } from '@libs/config/config.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
 import { getUserRoomName } from '@libs/websockets/room-name.util';
 import { type ExecutionContext, HttpException } from '@nestjs/common';
@@ -820,7 +821,7 @@ describe('BatchInterpolationController', () => {
             typeof CreditsInterceptor
           >[0],
           creditsUtilsService as unknown as CreditsUtilsService,
-          { debug: vi.fn() } as unknown as LoggerService,
+          createMockLogger(),
           { closeDispatch: vi.fn() } as never,
         );
         await interceptor.settle(req, result);
@@ -843,7 +844,7 @@ describe('BatchInterpolationController', () => {
             typeof CreditsInterceptor
           >[0],
           creditsUtilsService as unknown as CreditsUtilsService,
-          { debug: vi.fn(), error: vi.fn() } as unknown as LoggerService,
+          createMockLogger(),
           { closeDispatch: vi.fn() } as never,
         );
         const context = {

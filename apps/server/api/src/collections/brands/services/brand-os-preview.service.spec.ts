@@ -4,7 +4,7 @@ import type { BrandOsRevisionsService } from '@api/collections/brands/services/b
 import type { BrandScraperService } from '@api/services/brand-scraper/brand-scraper.service';
 import { BrandOsRevisionStatus } from '@genfeedai/contracts';
 import type { IBrandKitDraft } from '@genfeedai/contracts/interfaces';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { RedisService } from '@libs/redis/redis.service';
 import {
   BadRequestException,
@@ -96,10 +96,7 @@ describe('BrandOsPreviewService', () => {
     redisService = {
       getPublisher: vi.fn().mockReturnValue(redisHarness.client),
     };
-    const logger = {
-      error: vi.fn(),
-      warn: vi.fn(),
-    };
+    const logger = createMockLogger();
 
     stored = new Map();
     revisions = {
@@ -134,7 +131,7 @@ describe('BrandOsPreviewService', () => {
     service = new BrandOsPreviewService(
       scraper as unknown as BrandScraperService,
       redisService as unknown as RedisService,
-      logger as unknown as LoggerService,
+      logger,
       revisions as unknown as BrandOsRevisionsService,
     );
   });

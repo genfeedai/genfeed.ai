@@ -1,7 +1,7 @@
 import { TrendReferenceSyncService } from '@api/collections/trends/services/modules/trend-reference-sync.service';
 import type { SyncTrendReferenceInput } from '@api/collections/trends/services/trend-reference-corpus.types';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 interface Row {
   [key: string]: unknown;
@@ -78,7 +78,7 @@ describe('TrendReferenceSyncService', () => {
     prisma = createFakePrisma();
     service = new TrendReferenceSyncService(
       prisma as unknown as PrismaService,
-      { warn: () => undefined } as unknown as LoggerService,
+      createMockLogger(),
     );
   });
 

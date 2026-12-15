@@ -25,18 +25,13 @@ import type {
 } from '@genfeedai/contracts/interfaces';
 import { testId } from '@helpers/testing/test-id.helper';
 import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { ServiceUnavailableException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 
 const orgId = testId('org');
 
-const loggerService = {
-  debug: vi.fn(),
-  error: vi.fn(),
-  log: vi.fn(),
-  warn: vi.fn(),
-} as unknown as LoggerService;
+const loggerService = createMockLogger();
 
 function catalogRow(key: string): ModelCatalogSeedEntry {
   const rows = getModelCatalogForDeployment(true).filter(

@@ -9,7 +9,7 @@ import { StudioLooksService } from '@api/collections/studio-looks/services/studi
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { RouterPriority } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Row = Record<string, unknown> & { id: string };
@@ -116,10 +116,7 @@ describe('StudioLooksService', () => {
 
     service = new StudioLooksService(
       prisma as unknown as PrismaService,
-      {
-        debug: () => undefined,
-        error: () => undefined,
-      } as unknown as LoggerService,
+      createMockLogger(),
     );
   });
 

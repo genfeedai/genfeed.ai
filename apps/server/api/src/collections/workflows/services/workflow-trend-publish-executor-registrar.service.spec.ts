@@ -17,7 +17,7 @@ import {
   WorkflowEngine,
 } from '@genfeedai/workflows/engine';
 import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 function createHelper(): WorkflowEngineExecutorHelperService {
@@ -50,12 +50,7 @@ function runPublishNode(
   new WorkflowTrendPublishExecutorRegistrarService(
     createHelper(),
     { get: vi.fn() } as unknown as ConfigService,
-    {
-      debug: vi.fn(),
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    } as unknown as LoggerService,
+    createMockLogger(),
     undefined,
     undefined,
     undefined,

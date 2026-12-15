@@ -6,7 +6,7 @@ import {
 import type { ArgilWebhookTokenService } from '@api/services/integrations/argil/services/argil-webhook-token.service';
 import { ByokProvider } from '@genfeedai/contracts';
 import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { HttpService } from '@nestjs/axios';
 import { of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -116,7 +116,7 @@ describe('ArgilService', () => {
         return of({ data: {} });
       },
     } as unknown as HttpService;
-    const logger = { log: () => undefined } as unknown as LoggerService;
+    const logger = createMockLogger();
 
     config.set('ARGIL_WEBHOOK_SECRET', 'secret');
     service = new ArgilService(byok, configService, http, logger, tokens);

@@ -16,7 +16,7 @@ import type {
   IModerationProvider,
   IPlatformFeatureSettings,
 } from '@genfeedai/contracts/interfaces';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { PrismaService } from '@libs/prisma/prisma.service';
 
 const HASH = 'f'.repeat(64);
@@ -126,7 +126,7 @@ function makeHarness(
     none: new NullModerationProvider(),
     openai: provider as unknown as IModerationProvider,
   };
-  const logger = { log: vi.fn(), warn: vi.fn() };
+  const logger = createMockLogger();
 
   const service = new MediaModerationService(
     {
@@ -141,7 +141,7 @@ function makeHarness(
     providers,
     activities as unknown as ActivityRecorderService,
     platformSettingsService as unknown as PlatformSettingsService,
-    logger as unknown as LoggerService,
+    logger,
   );
   return {
     activities,

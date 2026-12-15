@@ -7,7 +7,7 @@ import {
   CampaignStatus,
   CampaignType,
 } from '@genfeedai/contracts';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { BadRequestException } from '@nestjs/common';
 
 type OutreachCampaignRow = {
@@ -57,19 +57,14 @@ describe('OutreachCampaignsService', () => {
   const makeService = () => {
     const { prisma } = createPrismaStub();
 
-    const logger = {
-      debug: vi.fn(),
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    };
+    const logger = createMockLogger();
 
     return {
       logger,
       prisma,
       service: new OutreachCampaignsService(
         prisma as unknown as PrismaService,
-        logger as unknown as LoggerService,
+        logger,
       ),
     };
   };
@@ -825,12 +820,7 @@ describe('OutreachCampaignsService', () => {
       );
       const service = new OutreachCampaignsService(
         prisma as unknown as PrismaService,
-        {
-          debug: vi.fn(),
-          error: vi.fn(),
-          log: vi.fn(),
-          warn: vi.fn(),
-        } as unknown as LoggerService,
+        createMockLogger(),
       );
 
       const results = await Promise.all(

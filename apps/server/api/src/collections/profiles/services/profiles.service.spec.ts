@@ -8,7 +8,7 @@ import type { ReportedTextUsage } from '@api/helpers/utils/text-pricing/text-pri
 import type { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { Prisma, Profile } from '@genfeedai/prisma';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import { assertTenantScopedQuery } from '@libs/prisma/tenant-guard';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -166,10 +166,7 @@ describe('ProfilesService', () => {
 
     service = new ProfilesService(
       { profile } as unknown as PrismaService,
-      {
-        debug: () => undefined,
-        error: () => undefined,
-      } as unknown as LoggerService,
+      createMockLogger(),
       {
         findOne: async () => pricedModel,
       } as unknown as ModelsService,

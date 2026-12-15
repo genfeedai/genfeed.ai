@@ -1,6 +1,6 @@
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { BaseService } from '@api/shared/services/base/base.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import {
   crossOrgUnsafe,
   runWithTenantContext,
@@ -104,12 +104,7 @@ function createService(modelName: string, isCloudTenantGuard?: boolean) {
     [modelName]: delegate,
     ...(isCloudTenantGuard === undefined ? {} : { isCloudTenantGuard }),
   } as unknown as PrismaService;
-  const logger = {
-    debug: () => undefined,
-    error: () => undefined,
-    log: () => undefined,
-    warn: () => undefined,
-  } as unknown as LoggerService;
+  const logger = createMockLogger();
   const field = (id: string, key: string) =>
     rows.find((row) => row.id === id)?.[key];
   return { field, rows, service: new TestService(prisma, modelName, logger) };

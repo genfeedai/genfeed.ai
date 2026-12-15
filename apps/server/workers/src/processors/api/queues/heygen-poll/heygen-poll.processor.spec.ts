@@ -6,7 +6,7 @@ import {
   HEYGEN_POLL_MAX_ATTEMPTS,
   type HeygenPollJobData,
 } from '@genfeedai/contracts/queue';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { HeygenPollProcessor } from '@workers/processors/api/queues/heygen-poll/heygen-poll.processor';
 import type { Job } from 'bullmq';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -136,10 +136,7 @@ describe('HeygenPollProcessor', () => {
         pollQueue.push(request);
       },
     } as unknown as WorkflowNodeContinuationService;
-    const logger = {
-      error: () => undefined,
-      log: () => undefined,
-    } as unknown as LoggerService;
+    const logger = createMockLogger();
 
     processor = new HeygenPollProcessor(
       logger,

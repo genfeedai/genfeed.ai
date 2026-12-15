@@ -9,7 +9,7 @@ import { TrendFilteringService } from '@api/collections/trends/services/modules/
 import { TrendQueryService } from '@api/collections/trends/services/modules/trend-query.service';
 import { TrendRefreshHealthService } from '@api/collections/trends/services/modules/trend-refresh-health.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 
 const ORG = 'org-1';
@@ -80,7 +80,7 @@ function setup() {
       findMany: vi.fn().mockResolvedValue([]),
     },
   } as unknown as PrismaService;
-  const logger = { log: vi.fn(), warn: vi.fn() } as unknown as LoggerService;
+  const logger = createMockLogger();
   const inTenant = <T>(callback: () => Promise<T>) =>
     runWithTenantContext({ organizationId: ORG }, callback);
 

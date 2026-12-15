@@ -4,7 +4,7 @@ import type { CreateLinkDto } from '@api/collections/links/dto/create-link.dto';
 import type { LinksQueryDto } from '@api/collections/links/dto/links-query.dto';
 import type { UpdateLinkDto } from '@api/collections/links/dto/update-link.dto';
 import type { LinksService } from '@api/collections/links/services/links.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import type { Request } from 'express';
 
@@ -104,10 +104,7 @@ describe('LinksController brand ownership on write', () => {
     // Matches `model Link`: a brand FK, no organization or user column.
     supportsField: (field: string) => field === 'brandId',
   } as unknown as LinksService;
-  const controller = new LinksController(
-    linksService,
-    {} as unknown as LoggerService,
-  );
+  const controller = new LinksController(linksService, createMockLogger());
 
   it('refuses to move a member link onto another organization brand', async () => {
     await expect(

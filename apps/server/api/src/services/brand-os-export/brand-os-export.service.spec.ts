@@ -4,8 +4,8 @@ import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ApiKeyScope, MemberRole } from '@genfeedai/contracts';
 import { Prisma } from '@genfeedai/prisma';
 import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 
 const actor: AuthenticatedUser = {
   brandId: 'brand-1',
@@ -54,7 +54,7 @@ describe('Brand OS export publication boundary', () => {
   let revisions: ReturnType<typeof approved>[];
   let service: BrandOsExportService;
   let db: ReturnType<typeof database>;
-  let log: ReturnType<typeof vi.fn>;
+  let log: Mock;
   function database() {
     return {
       $queryRaw: vi.fn().mockResolvedValue([{ id: 'brand-1' }]),
@@ -143,7 +143,7 @@ describe('Brand OS export publication boundary', () => {
         apiUrl: 'https://api.public.example.com',
         get: () => 'http://api.genfeed.internal:3010',
       } as unknown as ConfigService,
-      { log } as unknown as LoggerService,
+      createMockLogger({ log }),
     );
   });
   it('returns unavailable without approved revisions, then private member download', async () => {

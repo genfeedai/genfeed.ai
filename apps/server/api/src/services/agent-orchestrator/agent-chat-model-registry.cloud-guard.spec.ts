@@ -6,7 +6,7 @@ import { AgentChatModelRegistryService } from '@api/services/agent-orchestrator/
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ModelCategory, ModelLifecycle } from '@genfeedai/contracts';
 import { AGENT_CHAT_CAPABILITY } from '@genfeedai/contracts/constants';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 
 function modelRow(key: string, organizationId: string | null): GuardedRow {
@@ -42,7 +42,7 @@ describe('AgentChatModelRegistryService under the CLOUD tenant guard', () => {
         modelRow('other/private', 'org-2'),
       ]),
     } as unknown as PrismaService;
-    const logger = { warn: vi.fn() } as unknown as LoggerService;
+    const logger = createMockLogger();
     const registry = new AgentChatModelRegistryService(prisma, logger);
 
     const selectable = await runWithTenantContext(

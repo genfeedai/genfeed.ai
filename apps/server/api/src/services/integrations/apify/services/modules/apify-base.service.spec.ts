@@ -7,7 +7,7 @@ import {
 } from '@api/services/integrations/apify/utils/apify-actor-availability.util';
 import { runWithApifyCaller } from '@api/services/integrations/apify/utils/apify-caller.context';
 import { ConfigService } from '@libs/config/config.service';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 import { HttpService } from '@nestjs/axios';
 import { ServiceUnavailableException } from '@nestjs/common';
 import { of, throwError } from 'rxjs';
@@ -32,12 +32,7 @@ describe('ApifyBaseService', () => {
   let httpService: Record<string, ReturnType<typeof vi.fn>>;
   let configService: Record<string, ReturnType<typeof vi.fn>>;
   let byokFactory: Record<string, ReturnType<typeof vi.fn>>;
-  let loggerService: {
-    debug: ReturnType<typeof vi.fn>;
-    error: ReturnType<typeof vi.fn>;
-    log: ReturnType<typeof vi.fn>;
-    warn: ReturnType<typeof vi.fn>;
-  };
+  let loggerService: MockLogger;
 
   beforeEach(() => {
     configService = {
@@ -58,16 +53,11 @@ describe('ApifyBaseService', () => {
       }),
     };
 
-    loggerService = {
-      debug: vi.fn(),
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    };
+    loggerService = createMockLogger();
 
     service = new ApifyBaseService(
       configService as unknown as ConfigService,
-      loggerService as unknown as LoggerService,
+      loggerService,
       httpService as unknown as HttpService,
       byokFactory as unknown as ByokProviderFactoryService,
     );
@@ -707,7 +697,7 @@ describe('ApifyBaseService', () => {
     ) {
       return new ApifyBaseService(
         configService as unknown as ConfigService,
-        loggerService as unknown as LoggerService,
+        loggerService,
         httpService as unknown as HttpService,
         byokFactory as unknown as ByokProviderFactoryService,
         cache as never,

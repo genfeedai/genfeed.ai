@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { TempFileCleanupCron } from '@files/cron/temp-file-cleanup.cron';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 // The metadata temp directory: file name -> modified time, or an error to
 // throw when the file is inspected. `null` means the directory is missing.
@@ -50,11 +50,13 @@ describe('TempFileCleanupCron', () => {
       (message: string): void => {
         logs.push({ level, message });
       };
-    cron = new TempFileCleanupCron({
-      error: logAt('error'),
-      log: logAt('log'),
-      warn: logAt('warn'),
-    } as unknown as LoggerService);
+    cron = new TempFileCleanupCron(
+      createMockLogger({
+        error: logAt('error'),
+        log: logAt('log'),
+        warn: logAt('warn'),
+      }),
+    );
   });
 
   afterEach(() => {

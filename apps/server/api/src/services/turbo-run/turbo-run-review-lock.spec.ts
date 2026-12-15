@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events';
 import { TurboRunReviewLockService } from '@api/services/turbo-run/turbo-run-review-lock';
 import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { ConflictException } from '@nestjs/common';
 import { Pool } from 'pg';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -36,7 +36,7 @@ function createServiceWithClient(client: FakePgClient) {
           ? 'postgresql://user:pass@localhost:5432/genfeed'
           : undefined,
     } as unknown as ConfigService,
-    { warn: vi.fn() } as unknown as LoggerService,
+    createMockLogger(),
   );
   return { connectSpy, endSpy, service };
 }

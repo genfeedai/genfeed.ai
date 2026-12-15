@@ -4,8 +4,9 @@ import {
   workflowSchedulerId,
 } from '@api/collections/workflows/services/workflow-execution-queue.service';
 import { ActionOrigin } from '@genfeedai/contracts';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { Queue } from 'bullmq';
-import { afterAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 
 /**
  * Multi-replica double-fire guarantee (issue #1091 acceptance).
@@ -43,15 +44,6 @@ function isRedisAvailable(): Promise<boolean> {
 }
 
 const redisAvailable = await isRedisAvailable();
-
-function createMockLogger() {
-  return {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  };
-}
 
 describe.skipIf(!redisAvailable)(
   'workflow scheduler double-fire guarantee (BullMQ + Redis)',

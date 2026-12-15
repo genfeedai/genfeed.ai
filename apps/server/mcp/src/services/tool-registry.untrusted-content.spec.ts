@@ -3,7 +3,7 @@ import {
   isAgentUntrustedContentSource,
   readAgentUntrustedContentSource,
 } from '@genfeedai/contracts/interfaces';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { ClientService } from '@mcp/services/client.service';
 import {
   createEndpointRegistries,
@@ -73,17 +73,12 @@ describe('native MCP untrusted-result integration', () => {
         (target, key) => (target as Record<string, unknown>)[key],
         client,
       );
-  const logger = {
-    debug: vi.fn(),
-    warn: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-  };
+  const logger = createMockLogger();
   const registry = () =>
     withMergedToolCalls(
       createEndpointRegistries(
         client as unknown as ClientService,
-        logger as unknown as LoggerService,
+        logger,
         'superadmin',
       ),
     );

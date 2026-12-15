@@ -6,7 +6,7 @@ import type { HedraService } from '@api/services/integrations/hedra/services/hed
 import type { HeyGenService } from '@api/services/integrations/heygen/services/heygen.service';
 import { IngredientCategory, IngredientOrigin } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { Request } from 'express';
 
 const userId = testId('user');
@@ -23,12 +23,7 @@ const makeUser = (overrides: Record<string, unknown> = {}): User =>
     ...overrides,
   }) as unknown as User;
 
-const mockLoggerService = {
-  debug: vi.fn(),
-  error: vi.fn(),
-  log: vi.fn(),
-  warn: vi.fn(),
-} as unknown as LoggerService;
+const mockLoggerService = createMockLogger();
 
 const mockHeygenService = {
   getVoices: vi.fn(),

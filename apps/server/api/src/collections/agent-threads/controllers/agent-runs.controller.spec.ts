@@ -2,7 +2,7 @@ import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticat
 import { AgentRunsController } from '@api/collections/agent-threads/controllers/agent-runs.controller';
 import type { AgentThreadsService } from '@api/collections/agent-threads/services/agent-threads.service';
 import type { UsersService } from '@api/collections/users/services/users.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@api/helpers/utils/response/response.util', () => ({
@@ -24,7 +24,7 @@ describe('AgentRunsController', () => {
     controller = new AgentRunsController(
       { listAgentRuns } as unknown as AgentThreadsService,
       {} as unknown as UsersService,
-      { error: vi.fn() } as unknown as LoggerService,
+      createMockLogger(),
     );
   });
 

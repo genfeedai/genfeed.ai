@@ -6,7 +6,7 @@ import type {
 } from '@api/collections/clipper-results/clipper-results.service';
 import { ArgilWebhookService } from '@api/endpoints/webhooks/argil/webhooks.argil.service';
 import type { ArgilWebhookPayload } from '@libs/interfaces/webhook-payload.interface';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 interface ClipRow {
   error?: string;
@@ -85,7 +85,7 @@ describe('ArgilWebhookService', () => {
           return true;
         },
       } as unknown as ClipperResultsService,
-      { log: () => {}, warn: () => {} } as unknown as LoggerService,
+      createMockLogger(),
     );
   });
 

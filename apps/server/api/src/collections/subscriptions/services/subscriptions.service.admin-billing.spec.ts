@@ -4,7 +4,7 @@ import type { SubscriptionCreditGrantService } from '@api/common/subscriptions/s
 import type { StripeService } from '@api/services/integrations/stripe/services/stripe.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { SubscriptionStatus } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SubscriptionsService } from './subscriptions.service';
 
@@ -57,12 +57,7 @@ describe('SubscriptionsService.findAdminBilling', () => {
 
     service = new SubscriptionsService(
       prisma as unknown as PrismaService,
-      {
-        debug: vi.fn(),
-        error: vi.fn(),
-        log: vi.fn(),
-        warn: vi.fn(),
-      } as unknown as LoggerService,
+      createMockLogger(),
       creditGrantService as unknown as SubscriptionCreditGrantService,
       {} as StripeService,
       {} as CustomersService,

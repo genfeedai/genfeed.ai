@@ -6,7 +6,7 @@ import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { TagScope } from '@genfeedai/contracts';
 import { pickTagColor } from '@genfeedai/contracts/constants';
 import { testId } from '@helpers/testing/test-id.helper';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 describe('TagsService', () => {
   const organizationId = testId('org');
@@ -22,20 +22,12 @@ describe('TagsService', () => {
       update: vi.fn(),
     },
   };
-  const logger = {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  };
+  const logger = createMockLogger();
   let service: TagsService;
 
   beforeEach(() => {
     vi.clearAllMocks();
-    service = new TagsService(
-      prisma as unknown as PrismaService,
-      logger as unknown as LoggerService,
-    );
+    service = new TagsService(prisma as unknown as PrismaService, logger);
   });
 
   describe('listLibraryTags', () => {

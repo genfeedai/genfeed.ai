@@ -3,7 +3,7 @@ import { CreditBalanceService } from '@api/collections/credits/services/credit-b
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { BillingAccountOrganizationStatus } from '@genfeedai/contracts';
 import { PrismaClient } from '@genfeedai/prisma';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import {
   afterAll,
@@ -34,10 +34,7 @@ describe.skipIf(!connectionString)(
       }
       return prisma;
     };
-    const logger = {
-      error: vi.fn(),
-      warn: vi.fn(),
-    } as unknown as LoggerService;
+    const logger = createMockLogger();
 
     let userId: string;
     let organizationIds: string[];

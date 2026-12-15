@@ -2,7 +2,7 @@ import { AgentMessagesService } from '@api/collections/agent-messages/services/a
 import { encodeAgentMessageCursor } from '@api/collections/agent-messages/utils/agent-message-cursor.util';
 import type { AgentArtifactReferenceService } from '@api/index';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { BadRequestException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -20,11 +20,7 @@ describe('AgentMessagesService', () => {
     resolveReferencesFromMetadata: vi.fn(),
     resolveVersionPin: vi.fn(),
   };
-  const logger = {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-  };
+  const logger = createMockLogger();
 
   let service: AgentMessagesService;
 
@@ -53,7 +49,7 @@ describe('AgentMessagesService', () => {
 
     service = new AgentMessagesService(
       { agentMessage } as unknown as PrismaService,
-      logger as unknown as LoggerService,
+      logger,
       artifactReferenceService as unknown as AgentArtifactReferenceService,
     );
   });

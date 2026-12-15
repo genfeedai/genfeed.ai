@@ -6,7 +6,7 @@ import { ManagedInferenceRuntimeService } from '@api/services/integrations/manag
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { PrismaClient } from '@genfeedai/prisma';
 import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import { BadRequestException } from '@nestjs/common';
 import { PrismaPg } from '@prisma/adapter-pg';
@@ -53,7 +53,7 @@ describe.skipIf(!connectionString)(
       prisma = new PrismaService(configService);
       admin = new AdminCustomerInstancesService(prisma);
       runtime = new ManagedInferenceRuntimeService(
-        { error: vi.fn(), warn: vi.fn() } as unknown as LoggerService,
+        createMockLogger(),
         new CustomerInstanceResolverService(prisma),
       );
     });

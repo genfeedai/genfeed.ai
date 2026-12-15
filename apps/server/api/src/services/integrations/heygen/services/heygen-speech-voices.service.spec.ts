@@ -2,7 +2,7 @@ import { ApiKeyHelperService } from '@api/services/api-key/api-key-helper.servic
 import { ByokService } from '@api/services/byok/byok.service';
 import { HeyGenService } from '@api/services/integrations/heygen/services/heygen.service';
 import { HeyGenSpeechVoicesService } from '@api/services/integrations/heygen/services/heygen-speech-voices.service';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { HttpService } from '@nestjs/axios';
 import { BadRequestException } from '@nestjs/common';
 import { of, throwError } from 'rxjs';
@@ -42,7 +42,7 @@ describe('HeyGenSpeechVoicesService', () => {
     httpServiceMock.get.mockReturnValue(voicePage([]));
     byok.lookupApiKeyWithIdentity.mockResolvedValue(null);
     const heygen = new HeyGenService(
-      { error: vi.fn(), log: vi.fn() } as unknown as LoggerService,
+      createMockLogger(),
       httpServiceMock as unknown as HttpService,
       apiKeyHelperMock as unknown as ApiKeyHelperService,
       byok as unknown as ByokService,

@@ -12,7 +12,7 @@ import { workflowFundingFixture } from '@api/helpers/utils/credits/workflow-gene
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { WorkflowExecutionGenerationBilling } from '@genfeedai/contracts/interfaces/billing';
 import { type Prisma, PrismaClient } from '@genfeedai/prisma';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -173,7 +173,7 @@ describe.skipIf(!connectionString)(
       return new WorkflowGenerationBillingService(
         prisma as unknown as PrismaService,
         {} as CreditsUtilsService,
-        { warn: vi.fn() } as unknown as LoggerService,
+        createMockLogger(),
       );
     }
     async function savedFunding(plan: WorkflowExecutionGenerationBilling) {
@@ -441,7 +441,7 @@ describe.skipIf(!connectionString)(
       const service = new WorkflowGenerationBillingService(
         concurrentClient as unknown as PrismaService,
         {} as CreditsUtilsService,
-        { warn: vi.fn() } as unknown as LoggerService,
+        createMockLogger(),
       );
       await Promise.all(
         plan.manifest.allocations.map((allocation, index) =>

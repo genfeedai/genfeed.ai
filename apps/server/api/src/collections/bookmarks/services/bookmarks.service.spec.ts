@@ -8,7 +8,7 @@ vi.mock('@genfeedai/prisma', async () => {
 import { BookmarksService } from '@api/collections/bookmarks/services/bookmarks.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { expectCloudGuardPasses } from '@api/shared/testing/cloud-guard-assertions';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 
 describe('BookmarksService.addGeneratedIngredient', () => {
@@ -24,12 +24,7 @@ describe('BookmarksService.addGeneratedIngredient', () => {
     bookmark.update.mockResolvedValue({ id: 'bookmark-1' });
     service = new BookmarksService(
       { bookmark } as unknown as PrismaService,
-      {
-        debug: vi.fn(),
-        error: vi.fn(),
-        log: vi.fn(),
-        warn: vi.fn(),
-      } as unknown as LoggerService,
+      createMockLogger(),
     );
   });
 

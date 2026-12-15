@@ -17,7 +17,7 @@ import { IngredientStatus } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { testId } from '@helpers/testing/test-id.helper';
 import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { HttpException } from '@nestjs/common';
 import { unzipSync } from 'fflate';
 
@@ -56,12 +56,7 @@ describe('TrainingsService', () => {
     service = new TrainingsService(
       runtimeSettingsMock(configService as unknown as ConfigService),
       {} as PrismaService,
-      {
-        debug: vi.fn(),
-        error: vi.fn(),
-        log: vi.fn(),
-        warn: vi.fn(),
-      } as unknown as LoggerService,
+      createMockLogger(),
       configService as unknown as ConfigService,
       {} as FilesClientService,
       {} as FileQueueService,

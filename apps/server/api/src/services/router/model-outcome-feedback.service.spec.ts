@@ -1,11 +1,11 @@
 import { ModelOutcomeFeedbackService } from '@api/services/router/model-outcome-feedback.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ModelCategory } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 describe('ModelOutcomeFeedbackService', () => {
   let queryRaw: ReturnType<typeof vi.fn>;
-  const logger = { warn: vi.fn() } as unknown as LoggerService;
+  const logger = createMockLogger();
   const noon = new Date('2026-12-11T12:00:00Z');
 
   const rows = [

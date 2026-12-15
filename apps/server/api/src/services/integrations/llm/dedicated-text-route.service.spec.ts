@@ -1,7 +1,7 @@
 import type { ServerCustomerInstanceResolver } from '@api/server.dependencies';
 import type { AgentChatModelRegistryService } from '@api/services/agent-orchestrator/agent-chat-model-registry.service';
 import { ModelProvider } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import {
   BadGatewayException,
   ServiceUnavailableException,
@@ -66,7 +66,7 @@ describe('DedicatedTextRouteService', () => {
         ) ?? null,
     };
     service = new DedicatedTextRouteService(
-      { error: vi.fn() } as unknown as LoggerService,
+      createMockLogger(),
       registry,
       resolver,
     );

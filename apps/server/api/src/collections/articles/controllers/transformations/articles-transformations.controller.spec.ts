@@ -11,7 +11,7 @@ import type { RouterService } from '@api/services/router/router.service';
 import type { SeoScorerService } from '@api/services/seo/seo-scorer.service';
 import { ByokProvider } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import { assertTenantScopedQuery } from '@libs/prisma/tenant-guard';
 import { HttpException } from '@nestjs/common';
@@ -152,7 +152,7 @@ function setup({
   const controller = new ArticlesTransformationsController(
     articlesService as unknown as ArticlesService,
     brandsService as unknown as BrandsService,
-    { error: silent, log: silent } as unknown as LoggerService,
+    createMockLogger({ error: silent, log: silent }),
     organizationSettings as unknown as OrganizationSettingsService,
     router as unknown as RouterService,
     seoScorer as unknown as SeoScorerService,

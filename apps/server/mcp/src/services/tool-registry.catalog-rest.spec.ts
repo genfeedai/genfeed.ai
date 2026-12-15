@@ -1,6 +1,6 @@
 import { MCP_CATALOG_TOOL_NAMES } from '@genfeedai/actions';
 import { GENERATION_TOOL_TIMEOUT_MS } from '@genfeedai/mcp-kit';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { ClientService } from '@mcp/services/client.service';
 import {
   asMergedToolCall,
@@ -177,15 +177,10 @@ function build() {
     resolveApproval: vi.fn(),
     searchArticles: vi.fn().mockResolvedValue([{ id: 'article-1' }]),
   };
-  const logger = {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  };
+  const logger = createMockLogger();
   const registry = createEndpointRegistries(
     client as unknown as ClientService,
-    logger as unknown as LoggerService,
+    logger,
     'admin',
   );
   return { client, logger, registry };

@@ -17,6 +17,7 @@ import { Platform } from '@genfeedai/contracts';
 import { captureLearningMetrics } from '@genfeedai/contracts/interfaces/analytics/content-learning.interface';
 import type { LearningPublicationSourceV1 } from '@genfeedai/contracts/interfaces/analytics/outlier-persistence.interface';
 import type { ContentLearningCheckpoint } from '@genfeedai/prisma';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { LoggerService } from '@libs/logger/logger.service';
 import { Test } from '@nestjs/testing';
 
@@ -68,11 +69,7 @@ async function createHarness(post: unknown, platform = 'TWITTER') {
   const refresh = vi.fn().mockResolvedValue([]);
   const upsert = vi.fn().mockResolvedValue({ id: 'analytics_1' });
   const findFirst = vi.fn().mockResolvedValue(null);
-  const logger = {
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  } as unknown as LoggerService;
+  const logger = createMockLogger();
 
   const service = new PostAnalyticsService(
     {

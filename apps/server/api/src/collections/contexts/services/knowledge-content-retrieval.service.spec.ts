@@ -15,7 +15,7 @@ import type { OpenRouterService } from '@api/services/integrations/openrouter/se
 import type { RouterService } from '@api/services/router/router.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { MockSql } from '@api/shared/testing/prisma-mock';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 const BRAND_A = 'brand-a';
 const BRAND_B = 'brand-b';
@@ -74,12 +74,7 @@ describe('KnowledgeContentRetrievalService', () => {
     const embeddings = vi
       .fn()
       .mockResolvedValue({ data: [{ embedding: embeddingVector, index: 0 }] });
-    const logger = {
-      debug: vi.fn(),
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    } as unknown as LoggerService;
+    const logger = createMockLogger();
 
     const prismaService = {
       $executeRaw: executeRaw,

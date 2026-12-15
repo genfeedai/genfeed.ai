@@ -10,7 +10,7 @@ import type { AutonomousProducerInstallService } from '@api/collections/workflow
 import type { WorkflowSchedulerService } from '@api/collections/workflows/services/workflow-scheduler.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { Prisma } from '@genfeedai/prisma';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { ModuleRef } from '@nestjs/core';
 
 /**
@@ -343,15 +343,6 @@ function createFakePrisma(options: FakePrismaOptions) {
   return { committed, committedVersions, prisma, transactionSpy };
 }
 
-function createLogger() {
-  return {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  } as unknown as LoggerService;
-}
-
 function createWorkflowScheduler(
   updateSchedule: ReturnType<typeof vi.fn> = vi
     .fn()
@@ -373,7 +364,7 @@ function createService(
 ): DefaultRecurringContentService {
   return new DefaultRecurringContentService(
     prisma,
-    createLogger(),
+    createMockLogger(),
     { get: () => workflowSchedulerService } as unknown as ModuleRef,
     producerInstall,
   );
@@ -1009,12 +1000,7 @@ describe('DefaultRecurringContentService', () => {
     const updateSpy = vi.fn(rawPrisma.workflow.update);
     rawPrisma.workflow.update = updateSpy;
     const warnSpy = vi.fn();
-    const logger = {
-      debug: vi.fn(),
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: warnSpy,
-    } as unknown as LoggerService;
+    const logger = createMockLogger({ warn: warnSpy });
     const service = new DefaultRecurringContentService(
       prisma,
       logger,
@@ -1150,7 +1136,7 @@ describe('DefaultRecurringContentService', () => {
       rawPrisma.workflow.update = updateSpy;
       const service = new DefaultRecurringContentService(
         prisma,
-        createLogger(),
+        createMockLogger(),
         {
           get: () => {
             throw new Error('WorkflowSchedulerService is not registered');

@@ -10,7 +10,7 @@ import {
 } from '@files/services/perception/tesseract-ocr.service';
 import type { S3Service } from '@files/services/s3/s3.service';
 import type { UploadService } from '@files/services/upload/upload.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import sharp from 'sharp';
 
 async function stubJpeg(): Promise<Buffer> {
@@ -67,14 +67,14 @@ async function makeHarness(options: { hasAudio?: boolean } = {}) {
   const ocrService = {
     recognize: vi.fn().mockResolvedValue('LAUNCH DAY'),
   };
-  const logger = { log: vi.fn(), warn: vi.fn() };
+  const logger = createMockLogger();
 
   const service = new MediaPerceptionArtefactsService(
     ffmpegService as unknown as FFmpegService,
     s3Service as unknown as S3Service,
     uploadService as unknown as UploadService,
     ocrService as unknown as TesseractOcrService,
-    logger as unknown as LoggerService,
+    logger,
   );
 
   return {

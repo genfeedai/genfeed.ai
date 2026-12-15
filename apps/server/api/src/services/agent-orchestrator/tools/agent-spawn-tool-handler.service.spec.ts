@@ -2,7 +2,7 @@ import { AgentSpawnToolHandler } from '@api/services/agent-orchestrator/tools/ag
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { AgentType } from '@genfeedai/contracts';
 import type { ValidatedAgentScope } from '@genfeedai/contracts/interfaces';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const validatedScope: ValidatedAgentScope = {
@@ -40,7 +40,7 @@ describe('AgentSpawnToolHandler', () => {
       }),
     };
     handler = new AgentSpawnToolHandler(
-      { error: vi.fn() } as unknown as LoggerService,
+      createMockLogger(),
       agentSpawnService as never,
     );
   });

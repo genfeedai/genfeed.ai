@@ -5,7 +5,7 @@ import {
   getToolsForSurface,
 } from '@genfeedai/actions';
 import { isRecord } from '@genfeedai/utils/data/extract.util';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { ClientService } from '@mcp/services/client.service';
 import { createEndpointRegistries } from '@mcp/services/tool-registry.endpoints.testing';
 import type { McpAppResult } from '@mcp/shared/interfaces/mcp-app.interface';
@@ -182,15 +182,10 @@ function build() {
       return target[key];
     },
   });
-  const logger = {
-    debug: vi.fn(),
-    error: vi.fn(),
-    warn: vi.fn(),
-    log: vi.fn(),
-  };
+  const logger = createMockLogger();
   return createEndpointRegistries(
     client as unknown as ClientService,
-    logger as unknown as LoggerService,
+    logger,
     'superadmin',
   );
 }

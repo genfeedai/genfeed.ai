@@ -5,7 +5,7 @@ import { ROLES_KEY } from '@api/helpers/decorators/roles/roles.decorator';
 import type { ApiKeyAuthGuard } from '@api/helpers/guards/api-key/api-key.guard';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import {
   type ExecutionContext,
   HttpException,
@@ -67,7 +67,7 @@ describe('admin route access', () => {
       reflector as unknown as Reflector,
       { canActivate: vi.fn() } as unknown as ApiKeyAuthGuard,
       prisma as unknown as PrismaService,
-      { error: vi.fn(), warn: vi.fn() } as unknown as LoggerService,
+      createMockLogger(),
       betterAuthGuard as unknown as BetterAuthGuard,
       {
         hydrate: vi.fn().mockResolvedValue(undefined),

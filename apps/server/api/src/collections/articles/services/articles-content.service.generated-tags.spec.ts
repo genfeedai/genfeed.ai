@@ -14,7 +14,7 @@ import { runtimeSettingsMock } from '@api-test/helpers/runtime-settings.mock';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
 import { ArticleCategory, TagCategory } from '@genfeedai/contracts';
 import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
@@ -38,12 +38,7 @@ describe('ArticlesContentService generated tags', () => {
     generationResponse: unknown;
     existingTagsByLabel?: Record<string, { id: string }>;
   }) {
-    const logger = {
-      debug: vi.fn(),
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    } as unknown as LoggerService;
+    const logger = createMockLogger();
 
     const configService = {
       get: vi.fn().mockReturnValue(4096),

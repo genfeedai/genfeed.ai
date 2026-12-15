@@ -4,7 +4,7 @@ import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { AssetScope, TagBulkAction } from '@genfeedai/contracts';
 import { LIBRARY_BULK_TAG_LIMIT } from '@genfeedai/contracts/constants';
 import { testId, testIds } from '@helpers/testing/test-id.helper';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 interface FakeAsset {
   brandId: string | null;
@@ -92,12 +92,7 @@ describe('IngredientTagsService.bulkSetTag', () => {
   const me = testId('user', 1);
   const teammate = testId('user', 2);
   const editor = { brandId: brandA, userIds: [me] };
-  const logger = {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  };
+  const logger = createMockLogger();
 
   const brandATag = { brandId: brandA, id: testId('tag', 1), organizationId };
   const orgWideTag = { brandId: null, id: testId('tag', 2), organizationId };
@@ -124,7 +119,7 @@ describe('IngredientTagsService.bulkSetTag', () => {
     const prisma = createFakePrisma(tags, assets, organizationId);
     const service = new IngredientTagsService(
       prisma as unknown as PrismaService,
-      logger as unknown as LoggerService,
+      logger,
     );
     return { prisma, service };
   }

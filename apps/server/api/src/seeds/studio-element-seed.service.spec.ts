@@ -4,7 +4,7 @@ import {
 } from '@api/seeds/studio-element-catalog';
 import { StudioElementSeedService } from '@api/seeds/studio-element-seed.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 function fixture() {
@@ -21,10 +21,7 @@ function fixture() {
     elementSound: delegate,
     elementStyle: delegate,
   };
-  const logger = {
-    error: vi.fn(),
-    log: vi.fn(),
-  };
+  const logger = createMockLogger();
   return {
     create,
     findFirst,
@@ -32,7 +29,7 @@ function fixture() {
     prisma,
     service: new StudioElementSeedService(
       prisma as unknown as PrismaService,
-      logger as unknown as LoggerService,
+      logger,
     ),
   };
 }

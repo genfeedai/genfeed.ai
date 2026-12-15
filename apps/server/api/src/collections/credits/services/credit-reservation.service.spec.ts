@@ -11,7 +11,7 @@ import { TransactionUtil } from '@api/helpers/utils/transaction/transaction.util
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { CreditReservationStatus, Platform } from '@genfeedai/contracts';
 import { quoteModelBillablePricing } from '@genfeedai/pricing';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 describe('CreditReservationService', () => {
   const prisma = {
@@ -44,7 +44,7 @@ describe('CreditReservationService', () => {
     },
     liveSession: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
   };
-  const logger = { error: vi.fn(), log: vi.fn(), warn: vi.fn() };
+  const logger = createMockLogger();
   const creditBalanceService = {
     applyDelta: vi.fn(),
     getOrCreateBalance: vi.fn(),
@@ -63,7 +63,7 @@ describe('CreditReservationService', () => {
 
   const service = new CreditReservationService(
     prisma as unknown as PrismaService,
-    logger as unknown as LoggerService,
+    logger,
     creditBalanceService as unknown as CreditBalanceService,
     creditTransactionsService as unknown as CreditTransactionsService,
     transactionUtil as unknown as TransactionUtil,
@@ -333,10 +333,10 @@ describe('CreditReservationService', () => {
     async (code) => {
       vi.useFakeTimers();
       const levels: string[] = [];
-      const log = {
+      const log = createMockLogger({
         warn: () => levels.push('warn'),
         error: () => levels.push('error'),
-      } as unknown as LoggerService;
+      });
       const transactions = new TransactionUtil(
         {
           $transaction: (

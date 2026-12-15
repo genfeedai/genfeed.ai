@@ -24,7 +24,7 @@ import { CacheInvalidationService } from '@api/common/services/cache-invalidatio
 import { CacheService } from '@api/services/cache/cache.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ConfigService } from '@libs/config/config.service';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 interface ArticleQuery {
   orderBy?: unknown;
@@ -92,12 +92,12 @@ describe('ArticlesService cache invalidation', () => {
     } as unknown as PrismaService;
 
     const noop = () => undefined;
-    const logger = {
+    const logger = createMockLogger({
       debug: noop,
       error: noop,
       log: noop,
       warn: noop,
-    } as unknown as LoggerService;
+    });
 
     const cacheService = {
       invalidateByTags: async () => 0,

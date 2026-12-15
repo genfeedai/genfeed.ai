@@ -1,4 +1,4 @@
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { ConfigService } from '@notifications/config/config.service';
 import { SlackService } from '@notifications/services/slack/slack.service';
 
@@ -37,11 +37,11 @@ describe('SlackService', () => {
         get: (key: string) =>
           key === 'SLACK_NOTIFICATION_BOT_TOKEN' ? token : undefined,
       } as unknown as ConfigService,
-      {
+      createMockLogger({
         error: (message: string) => logs.push(`error: ${message}`),
         log: (message: string) => logs.push(`log: ${message}`),
         warn: (message: string) => logs.push(`warn: ${message}`),
-      } as unknown as LoggerService,
+      }),
     );
 
   beforeEach(() => {

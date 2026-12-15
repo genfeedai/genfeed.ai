@@ -5,7 +5,7 @@ import type { CacheService } from '@api/services/cache/cache.service';
 import type { LlmDispatcherService } from '@api/services/integrations/llm/llm-dispatcher.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { DEFAULT_PLATFORM_FEATURE_SETTINGS } from '@genfeedai/contracts/constants';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import { assertTenantScopedQuery } from '@libs/prisma/tenant-guard';
 import { describe, expect, it } from 'vitest';
@@ -79,7 +79,7 @@ function buildService(
     {} as LlmDispatcherService,
     cacheService as unknown as CacheService,
     platformSettingsService as unknown as PlatformSettingsService,
-    { error: silent, warn: silent } as unknown as LoggerService,
+    createMockLogger({ error: silent, warn: silent }),
   );
   return { countedThreads, service };
 }

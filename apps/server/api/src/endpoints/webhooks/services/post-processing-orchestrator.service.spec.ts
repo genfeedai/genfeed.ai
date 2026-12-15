@@ -7,7 +7,7 @@ import type { BotCallbackResponderService } from '@api/services/bot-gateway/serv
 import type { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
 import { EvaluationType, IngredientCategory } from '@genfeedai/contracts';
 import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 interface Wiring {
@@ -73,14 +73,11 @@ describe('PostProcessingOrchestratorService', () => {
           };
         },
       } as unknown as OrganizationSettingsService,
-      {
-        debug: () => undefined,
+      createMockLogger({
         error: (message: string) => {
           errors.push(message);
         },
-        log: () => undefined,
-        warn: () => undefined,
-      } as unknown as LoggerService,
+      }),
       hasEvaluations
         ? ({
             evaluateContent: async (...evaluation: unknown[]) => {

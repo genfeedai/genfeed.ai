@@ -37,6 +37,7 @@ import {
   NOTIFICATION_DELIVERY_QUEUE,
 } from '@genfeedai/contracts/queue';
 import { ConfigService } from '@libs/config/config.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
 import { RedisService } from '@libs/redis/redis.service';
 import { HttpService } from '@nestjs/axios';
@@ -273,14 +274,14 @@ export class ContextEmbeddingRuntime {
   readonly prefix = 'context-embedding-acceptance-' + randomUUID();
   readonly transport = new LoopbackEmbeddings();
   readonly events: Array<{ message: string; fields: unknown }> = [];
-  readonly logger = {
+  readonly logger = createMockLogger({
     log: (message: string, fields?: unknown) => {
       this.events.push({ message, fields });
     },
     debug: (_message: string, _fields?: unknown) => {},
     warn: (_message: string, _fields?: unknown) => {},
     error: (_message: string, _fields?: unknown) => {},
-  } as unknown as LoggerService;
+  });
   readonly redisUrl: URL;
   readonly redis: Redis;
   readonly db: PrismaService;

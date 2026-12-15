@@ -8,7 +8,7 @@ vi.mock('@genfeedai/prisma', async () => {
 import { BotsService } from '@api/collections/bots/services/bots.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { expectCloudGuardPasses } from '@api/shared/testing/cloud-guard-assertions';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import { BadRequestException } from '@nestjs/common';
 
@@ -23,12 +23,7 @@ describe('BotsService', () => {
 
     service = new BotsService(
       { bot: { create, findFirst, update } } as unknown as PrismaService,
-      {
-        debug: vi.fn(),
-        error: vi.fn(),
-        log: vi.fn(),
-        warn: vi.fn(),
-      } as unknown as LoggerService,
+      createMockLogger(),
     );
   });
 

@@ -5,7 +5,7 @@ import { ActivitiesQueryDto } from '@api/collections/activities/dto/activities-q
 import type { ActivitiesService } from '@api/collections/activities/services/activities.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { MemberRole } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { Request } from 'express';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -99,7 +99,7 @@ function accessFor(role: MemberRole, brandIds: string[]): BrandAccessService {
 
 function controllerFor(role: MemberRole, brandIds: string[]) {
   return new ActivitiesController(
-    { error: vi.fn(), log: vi.fn() } as unknown as LoggerService,
+    createMockLogger(),
     activitiesService as unknown as ActivitiesService,
     accessFor(role, brandIds),
   );

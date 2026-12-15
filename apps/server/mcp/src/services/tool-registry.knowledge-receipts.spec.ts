@@ -2,7 +2,7 @@ import type {
   KnowledgeReceipt,
   KnowledgeRetrievalCitation,
 } from '@genfeedai/contracts/interfaces';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { ClientService } from '@mcp/services/client.service';
 import { withMergedToolCalls } from '@mcp/services/tool-registry.endpoints.testing';
 import { ToolRegistryService } from '@mcp/services/tool-registry.service';
@@ -40,17 +40,12 @@ describe('search_knowledge over MCP', () => {
     evaluateMcpToolResult: vi.fn(),
     executeAgentTool: vi.fn(),
   };
-  const logger = {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  };
+  const logger = createMockLogger();
   const registry = () =>
     withMergedToolCalls(
       new ToolRegistryService(
         client as unknown as ClientService,
-        logger as unknown as LoggerService,
+        logger,
         'superadmin',
       ),
     );

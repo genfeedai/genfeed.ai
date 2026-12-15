@@ -8,7 +8,7 @@ vi.mock('@genfeedai/prisma', async () => {
 import { AdWatchedAdvertisersService } from '@api/collections/ad-watched-advertisers/services/ad-watched-advertisers.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { PaidCreativePlatform } from '@genfeedai/integrations/ads';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { BadRequestException } from '@nestjs/common';
 
 type MockDelegate = {
@@ -60,12 +60,7 @@ describe('AdWatchedAdvertisersService persistence boundary', () => {
         },
         adWatchedAdvertiser: delegate,
       } as unknown as PrismaService,
-      {
-        debug: vi.fn(),
-        error: vi.fn(),
-        log: vi.fn(),
-        warn: vi.fn(),
-      } as unknown as LoggerService,
+      createMockLogger(),
     );
   });
 
@@ -286,12 +281,7 @@ describe('AdWatchedAdvertisersService persistence boundary', () => {
           brand: { findFirst: vi.fn().mockResolvedValue({ id: 'brand-1' }) },
           credential: { findFirst: credentialFindFirst },
         } as unknown as PrismaService,
-        {
-          debug: vi.fn(),
-          error: vi.fn(),
-          log: vi.fn(),
-          warn: vi.fn(),
-        } as unknown as LoggerService,
+        createMockLogger(),
       );
 
       await expect(
@@ -325,12 +315,7 @@ describe('AdWatchedAdvertisersService persistence boundary', () => {
           brand: { findFirst: vi.fn().mockResolvedValue({ id: 'brand-1' }) },
           credential: { findFirst: credentialFindFirst },
         } as unknown as PrismaService,
-        {
-          debug: vi.fn(),
-          error: vi.fn(),
-          log: vi.fn(),
-          warn: vi.fn(),
-        } as unknown as LoggerService,
+        createMockLogger(),
       );
 
       await service.create({

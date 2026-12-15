@@ -19,7 +19,7 @@ import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { testId } from '@helpers/testing/test-id.helper';
 import type { ConfigService } from '@libs/config/config.service';
 import { isPublicRoute } from '@libs/decorators/public.decorator';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { getTenantContext } from '@libs/prisma/tenant-context';
 import { type ExecutionContext, RequestMethod } from '@nestjs/common';
 import {
@@ -463,7 +463,7 @@ describe('four internal machine route authorization boundaries', () => {
       expect(reflector.get(TENANT_READ_POLICY, handler)).toBeUndefined();
       const canActivate = vi.fn();
       const hydrate = vi.fn();
-      const logger = { error: vi.fn() } as unknown as LoggerService;
+      const logger = createMockLogger();
       const guard = new CombinedAuthGuard(
         reflector,
         { canActivate } as unknown as ApiKeyAuthGuard,

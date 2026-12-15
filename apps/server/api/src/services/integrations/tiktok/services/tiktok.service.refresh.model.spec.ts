@@ -15,7 +15,7 @@ import {
   type Scenario,
 } from '@genfeedai/utils/model-checking/interleaving-explorer';
 import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { HttpService } from '@nestjs/axios';
 import { defer } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -151,12 +151,7 @@ function credentialStore(
   } as unknown as ServerCredentialStore & ConditionalCredentialWriter;
 }
 
-const quietLogger = {
-  debug: vi.fn(),
-  error: vi.fn(),
-  log: vi.fn(),
-  warn: vi.fn(),
-} as unknown as LoggerService;
+const quietLogger = createMockLogger();
 
 const config = {
   get: () => 'client-credential',

@@ -1,3 +1,4 @@
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
 import { UnauthorizedException } from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
@@ -134,7 +135,7 @@ describe('WebhooksController', () => {
           get: () => configuredKey,
           isDevelopment: false,
         } as unknown as ConfigService,
-        { warn: vi.fn() } as unknown as LoggerService,
+        createMockLogger(),
       );
 
     const contextFor = (authorization?: string) =>

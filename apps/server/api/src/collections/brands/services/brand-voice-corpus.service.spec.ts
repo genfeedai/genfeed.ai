@@ -5,7 +5,7 @@ import {
 import { VOICE_CORPUS_SAMPLE_CAP } from '@api/collections/brands/utils/brand-voice-corpus.util';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { SocialSourceType, TargetExecutionState } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 interface OwnAccountRowFixture {
   authorHandle: string | null;
@@ -52,7 +52,7 @@ describe('BrandVoiceCorpusService', () => {
     };
     service = new BrandVoiceCorpusService(
       prisma as unknown as PrismaService,
-      { debug: vi.fn() } as unknown as LoggerService,
+      createMockLogger(),
     );
   });
 

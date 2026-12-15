@@ -4,7 +4,7 @@ import { BusinessLogicException } from '@api/exceptions/business-logic.exception
 import type { FileQueueService } from '@api/services/files-microservice/queue/file-queue.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { CredentialPlatform, TargetExecutionState } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 vi.mock('@genfeedai/prisma', async () => {
   const { canonicalPrismaMock } = await import(
@@ -50,12 +50,7 @@ vi.mock(
   },
 );
 
-const logger = {
-  debug: () => undefined,
-  error: () => undefined,
-  log: () => undefined,
-  warn: () => undefined,
-} as unknown as LoggerService;
+const logger = createMockLogger();
 
 function makeService(breakoutOutputId: string | null = null) {
   const post = {

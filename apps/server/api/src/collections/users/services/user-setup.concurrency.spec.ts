@@ -8,7 +8,7 @@ import type { RolesService } from '@api/collections/roles/services/roles.service
 import type { SettingsService } from '@api/collections/settings/services/settings.service';
 import { UserSetupService } from '@api/collections/users/services/user-setup.service';
 import type { CacheService } from '@api/services/cache/cache.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 interface Row {
@@ -169,12 +169,7 @@ function buildFakeDatabase(options: { cacheAvailable: boolean }) {
       services.billingAccountsService as unknown as BillingAccountsService,
       services.creditBalanceService as unknown as CreditBalanceService,
       cache as unknown as CacheService,
-      {
-        debug: vi.fn(),
-        error: vi.fn(),
-        log: vi.fn(),
-        warn,
-      } as unknown as LoggerService,
+      createMockLogger({ warn }),
     );
 
   return {

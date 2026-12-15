@@ -23,6 +23,7 @@ import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { SubscriptionTier } from '@genfeedai/contracts';
 import { SUBSCRIPTIONS_SERVICE } from '@genfeedai/contracts/interfaces/billing';
 import { ConfigService } from '@libs/config/config.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
 import { RedisService } from '@libs/redis/redis.service';
 import type { INestApplication } from '@nestjs/common';
@@ -128,15 +129,14 @@ describe('Stripe billing HTTP composition', () => {
     claimedKeys = new Map();
     releasedKeys = [];
 
-    const logger = {
+    const logger = createMockLogger({
       error: (message: string, context?: Row) => {
         errors.push([message, context]);
       },
-      log: () => undefined,
       warn: (message: string, context?: Row) => {
         warnings.push([message, context]);
       },
-    };
+    });
     const prisma = {
       customer: {
         findFirst: async ({ where }: { where: Row }) =>
@@ -266,10 +266,9 @@ describe('Stripe billing HTTP composition', () => {
       .compile();
     app = module.createNestApplication();
     app.useGlobalFilters(
-      new HttpExceptionFilter(
-        logger as unknown as LoggerService,
-        { get: () => 'development' } as unknown as ConfigService,
-      ),
+      new HttpExceptionFilter(logger, {
+        get: () => 'development',
+      } as unknown as ConfigService),
     );
     await app.init();
     await app.listen(0, '127.0.0.1');

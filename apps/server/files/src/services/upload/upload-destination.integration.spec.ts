@@ -6,7 +6,7 @@ import type { FFmpegService } from '@files/services/ffmpeg/services/ffmpeg.servi
 import { FileRuntimeSettingsService } from '@files/services/runtime-settings/file-runtime-settings.service';
 import { UploadService } from '@files/services/upload/upload.service';
 import type { StorageProvider } from '@genfeedai/storage';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { HttpException, HttpStatus } from '@nestjs/common';
 import {
   afterAll,
@@ -79,7 +79,7 @@ describe('remote upload destination guard with real HTTP', () => {
           key === 'GENFEEDAI_CDN_URL' ? cdnUrl : undefined,
       } as unknown as ConfigService,
       {} as FFmpegService,
-      { log: vi.fn(), error: vi.fn() } as unknown as LoggerService,
+      createMockLogger(),
       {
         upload,
         uploadFromFile,

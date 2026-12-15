@@ -3,7 +3,7 @@ import type { SystemWorkflowRunnerService } from '@api/collections/workflows/sys
 import type { AgentThreadEngineService } from '@api/services/agent-threading/services/agent-thread-engine.service';
 import { WorkflowExecutionTrigger } from '@genfeedai/contracts';
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { AgentRuntimeService } from './agent-runtime.service';
 
@@ -38,12 +38,11 @@ describe('AgentRuntimeService', () => {
     warnings = [];
 
     service = new AgentRuntimeService(
-      {
-        log: () => undefined,
+      createMockLogger({
         warn: (message: string) => {
           warnings.push(message);
         },
-      } as unknown as LoggerService,
+      }),
       {
         create: async (input: Record<string, unknown>) => {
           const thread = { ...input, id: `thread-${threads.length + 1}` };

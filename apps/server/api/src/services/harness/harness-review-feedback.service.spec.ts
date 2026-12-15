@@ -2,21 +2,13 @@ import { HarnessProfilesService } from '@api/collections/harness-profiles/servic
 import { HarnessReviewFeedbackService } from '@api/services/harness/harness-review-feedback.service';
 import { ReviewDecision } from '@genfeedai/contracts';
 import type { IHarnessAvoidFeedbackEntry } from '@genfeedai/contracts/interfaces';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 
 function createHarnessProfilesService() {
   return {
     create: vi.fn(),
     getActiveForBrand: vi.fn(),
     update: vi.fn(),
-  };
-}
-
-function createLogger() {
-  return {
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
   };
 }
 
@@ -32,14 +24,14 @@ function createProfile(overrides: Record<string, unknown> = {}) {
 
 describe('HarnessReviewFeedbackService', () => {
   let harnessProfilesService: ReturnType<typeof createHarnessProfilesService>;
-  let logger: ReturnType<typeof createLogger>;
+  let logger: MockLogger;
   let service: HarnessReviewFeedbackService;
 
   beforeEach(() => {
     harnessProfilesService = createHarnessProfilesService();
-    logger = createLogger();
+    logger = createMockLogger();
     service = new HarnessReviewFeedbackService(
-      logger as unknown as LoggerService,
+      logger,
       harnessProfilesService as unknown as HarnessProfilesService,
     );
   });
@@ -511,7 +503,7 @@ describe('HarnessReviewFeedbackService', () => {
     };
 
     const withModuleRef = new HarnessReviewFeedbackService(
-      logger as unknown as LoggerService,
+      logger,
       undefined,
       moduleRef as never,
     );

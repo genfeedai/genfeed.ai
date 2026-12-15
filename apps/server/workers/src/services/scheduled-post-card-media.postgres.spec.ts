@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { PostEntity } from '@api/collections/posts/entities/post.entity';
 import type { EmailMediaUrlService } from '@api/services/email-media/email-media-url.service';
 import { PrismaClient } from '@genfeedai/prisma';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { PrismaService } from '@libs/prisma/prisma.service';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { ScheduledPostWorkflowService } from '@workers/services/scheduled-post-workflow.service';
@@ -108,7 +108,7 @@ describe.skipIf(!connection)('Post Published card media (PostgreSQL)', () => {
       {} as never,
       emailMediaUrls,
       {} as never,
-      { warn } as unknown as LoggerService,
+      createMockLogger({ warn }),
       {} as never,
       {} as never,
       prisma as unknown as PrismaService,

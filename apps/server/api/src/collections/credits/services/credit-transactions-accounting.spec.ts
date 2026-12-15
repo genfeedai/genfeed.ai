@@ -5,7 +5,7 @@ import type { CacheInvalidationService } from '@api/common/services/cache-invali
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { CreditTransactionCategory, Platform } from '@genfeedai/contracts';
 import type { Prisma } from '@genfeedai/prisma';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 it('acknowledges a concurrent BYOK replay after the unique key wins elsewhere', async () => {
@@ -31,7 +31,7 @@ it('acknowledges a concurrent BYOK replay after the unique key wins elsewhere', 
   };
   const service = new CreditTransactionsService(
     database as unknown as PrismaService,
-    { error: vi.fn() } as unknown as LoggerService,
+    createMockLogger(),
     {} as CreditBalanceService,
     { invalidate: vi.fn() } as unknown as CacheInvalidationService,
   );
@@ -78,7 +78,7 @@ function ledgerClient() {
 function buildService(prisma: unknown, balance = { balance: 100 }) {
   return new CreditTransactionsService(
     prisma as PrismaService,
-    { debug: vi.fn(), error: vi.fn() } as unknown as LoggerService,
+    createMockLogger(),
     {
       getOrCreateBalance: vi.fn().mockResolvedValue(balance),
     } as unknown as CreditBalanceService,

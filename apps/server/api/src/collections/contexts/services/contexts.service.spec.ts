@@ -14,7 +14,7 @@ import type { OpenRouterService } from '@api/services/integrations/openrouter/se
 import type { RouterService } from '@api/services/router/router.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { MockSql } from '@api/shared/testing/prisma-mock';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 type Row = Record<string, unknown> & { id: string };
 type Where = Record<string, unknown>;
@@ -152,12 +152,12 @@ function buildService(seed: Partial<Tables> = {}) {
   const silent = () => undefined;
   const service = new ContextsService(
     prisma as unknown as PrismaService,
-    {
+    createMockLogger({
       debug: silent,
       error: silent,
       log: silent,
       warn: silent,
-    } as unknown as LoggerService,
+    }),
     new ContextEmbeddingProviderService(
       {} as unknown as RouterService,
       {} as unknown as OpenRouterService,

@@ -3,7 +3,7 @@ import type { TelegramGroupLinkService } from '@api/services/integrations/telegr
 import { TelegramBotService } from '@api/services/telegram-bot/telegram-bot.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 type Handler = (ctx: unknown, next?: () => Promise<void>) => unknown;
 
@@ -110,7 +110,7 @@ describe('TelegramBotService', () => {
           return isDevPollingEnabled;
         },
       } as unknown as ConfigService,
-      { error: record, log: record, warn: record } as unknown as LoggerService,
+      createMockLogger({ error: record, log: record, warn: record }),
       {
         registerWorkflow: (definition: unknown) => {
           registeredWorkflows.push(definition);

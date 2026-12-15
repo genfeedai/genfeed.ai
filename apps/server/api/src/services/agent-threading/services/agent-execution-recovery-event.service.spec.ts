@@ -2,7 +2,7 @@ import type { AgentThreadsService } from '@api/collections/agent-threads/service
 import { AgentExecutionRecoveryEventService } from '@api/services/agent-threading/services/agent-execution-recovery-event.service';
 import type { AgentThreadEngineService } from '@api/services/agent-threading/services/agent-thread-engine.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 const orgId = 'a'.repeat(24);
@@ -66,11 +66,11 @@ describe('AgentExecutionRecoveryEventService', () => {
           return { sequence: events.length };
         },
       } as unknown as AgentThreadEngineService,
-      {
+      createMockLogger({
         warn: (message: string, context: unknown) => {
           warnings.push({ context, message });
         },
-      } as unknown as LoggerService,
+      }),
     );
   });
 

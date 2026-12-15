@@ -17,7 +17,7 @@ import {
   type YoutubeAuthorizedSignalsSnapshot,
   youtubeAuthorizedSignalsSnapshotSchema,
 } from '@genfeedai/contracts/api-types/contracts/youtube-authorized-signals.contract';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
 import { HttpService } from '@nestjs/axios';
 import { of, throwError } from 'rxjs';
@@ -349,7 +349,7 @@ describe('YoutubeAuthorizedSignalsService', () => {
       cacheService as unknown as CacheService,
       credentialsService as unknown as CredentialsService,
       httpService as unknown as HttpService,
-      { log: vi.fn(), warn: vi.fn() } as unknown as LoggerService,
+      createMockLogger(),
       prisma as unknown as PrismaService,
       enrollmentsService as unknown as SocialWarmupEnrollmentsService,
       youtubeAuthService as unknown as YoutubeAuthService,

@@ -7,7 +7,7 @@ import {
   STUDIO_SYSTEM_PRESETS,
   studioSystemPresetId,
 } from '@genfeedai/contracts/constants/studio-system-presets.constant';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { describe, expect, it } from 'vitest';
 
 type PresetRow = {
@@ -52,16 +52,16 @@ function fixture(options: { racedIds?: string[]; rows?: PresetRow[] } = {}) {
         rows.find((row) => row.id === where.id) ?? null,
     },
   };
-  const logger = {
+  const logger = createMockLogger({
     error: (message: string, _error: Error, context: string) =>
       errors.push({ context, message }),
-  };
+  });
   return {
     errors,
     rows,
     service: new StudioPresetSeedService(
       prisma as unknown as PrismaService,
-      logger as unknown as LoggerService,
+      logger,
     ),
   };
 }

@@ -26,7 +26,7 @@ import {
 import { SOCIAL_WARMUP_TELEMETRY_EVENT } from '@genfeedai/contracts/api-types/contracts/social-warmup-journey.contract';
 import type { TwitterAuthorizedSignalsSnapshot } from '@genfeedai/contracts/api-types/contracts/twitter-authorized-signals.contract';
 import { youtubeAuthorizedSignalsSnapshotSchema } from '@genfeedai/contracts/api-types/contracts/youtube-authorized-signals.contract';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 const context = {
   brandId: 'brand-1',
@@ -142,7 +142,7 @@ describe('SocialWarmupEnrollmentsService', () => {
     const log = vi.fn();
     const observed = new SocialWarmupEnrollmentsService(
       prisma as unknown as PrismaService,
-      { log } as unknown as LoggerService,
+      createMockLogger({ log }),
     );
 
     await observed.enrollScoped({ credentialId: 'credential-1' }, context);

@@ -1,5 +1,5 @@
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -91,12 +91,12 @@ describe('VideoGenerationLineageService', () => {
       findMany: vi.fn(),
     },
   };
-  const loggerService = { warn: vi.fn() };
+  const loggerService = createMockLogger();
 
   function buildService(): VideoGenerationLineageService {
     return new VideoGenerationLineageService(
       prisma as unknown as PrismaService,
-      loggerService as unknown as LoggerService,
+      loggerService,
     );
   }
 

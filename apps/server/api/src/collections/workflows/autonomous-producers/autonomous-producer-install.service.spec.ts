@@ -5,7 +5,7 @@ import {
 import { SYSTEM_WORKFLOW_CATALOG } from '@api/collections/workflows/workflows.tokens';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { MemberRole } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { ModuleRef } from '@nestjs/core';
 import { describe, expect, it } from 'vitest';
 
@@ -88,12 +88,11 @@ function setup(
       throw new Error('not found');
     },
   } as unknown as ModuleRef;
-  const logger = {
+  const logger = createMockLogger({
     error: (message: string) => {
       errors.push(message);
     },
-    warn: () => undefined,
-  } as unknown as LoggerService;
+  });
 
   const service = new AutonomousProducerInstallService(
     prisma,

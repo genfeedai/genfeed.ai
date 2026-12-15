@@ -5,7 +5,7 @@ import {
 import { HttpExceptionFilter } from '@api/helpers/filters/http-exception/http-exception.filter';
 import { KnowledgeBaseCategory } from '@genfeedai/contracts';
 import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { ArgumentsHost } from '@nestjs/common';
 import * as Sentry from '@sentry/nestjs';
 
@@ -29,12 +29,9 @@ describe('knowledge refresh source HTTP contract', () => {
     if (!(failure instanceof KnowledgeSourceUnavailableException))
       throw new Error('Expected source exception');
     const logged: string[] = [];
-    const logger = {
-      debug: () => undefined,
+    const logger = createMockLogger({
       error: (message: string) => logged.push(`error: ${message}`),
-      log: () => undefined,
-      warn: () => undefined,
-    };
+    });
     const sent: { body?: unknown; status?: number } = {};
     const response = {
       json: (body: unknown) => {
@@ -58,15 +55,12 @@ describe('knowledge refresh source HTTP contract', () => {
         getResponse: () => response,
       }),
     };
-    const filter = new HttpExceptionFilter(
-      logger as unknown as LoggerService,
-      {
-        get: (key: string) =>
-          key === 'NODE_ENV' || key === 'SENTRY_ENVIRONMENT'
-            ? 'production'
-            : undefined,
-      } as unknown as ConfigService,
-    );
+    const filter = new HttpExceptionFilter(logger, {
+      get: (key: string) =>
+        key === 'NODE_ENV' || key === 'SENTRY_ENVIRONMENT'
+          ? 'production'
+          : undefined,
+    } as unknown as ConfigService);
 
     filter.catch(failure, host as ArgumentsHost);
 

@@ -12,6 +12,7 @@ import { isSelfHostedDeployment } from '@genfeedai/config';
 import { API_KEY_SCOPE_PRESETS } from '@genfeedai/contracts/constants';
 import { PRISMA_MODEL_METADATA } from '@genfeedai/prisma';
 import { ConfigService } from '@libs/config/config.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
 import { tenantModelsFromMetadata } from '@libs/prisma/discover-tenant-models';
 import { getTenantContext } from '@libs/prisma/tenant-context';
@@ -93,9 +94,7 @@ function buildHarness() {
     }),
     invalidateRotationCaches: vi.fn().mockResolvedValue(undefined),
   } as unknown as ApiKeysService;
-  const logger = {
-    error: vi.fn(),
-  } as unknown as LoggerService;
+  const logger = createMockLogger();
   const client: OAuthClientRecord = {
     clientId,
     clientName: 'Claude',

@@ -3,7 +3,7 @@ import type { PostEntity } from '@api/collections/posts/entities/post.entity';
 import type { PreparedProviderUpload, PublishResult } from '@api/index';
 import { TargetExecutionState } from '@genfeedai/contracts';
 import { PrismaClient } from '@genfeedai/prisma';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { PrismaService } from '@libs/prisma/prisma.service';
 import { PrismaPg } from '@prisma/adapter-pg';
 import type { PreparedPostDelivery } from '@workers/services/scheduled-post-delivery.types';
@@ -151,7 +151,7 @@ describe.skipIf(!connection)('Prepared uploads (PostgreSQL)', () => {
     await prepareReady();
     const uploads = new ScheduledPostPreparedUploads(
       db(),
-      { warn: vi.fn() } as unknown as LoggerService,
+      createMockLogger(),
       {} as never,
       {} as never,
     );

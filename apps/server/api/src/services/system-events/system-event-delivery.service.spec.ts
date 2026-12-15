@@ -6,7 +6,7 @@ import type {
   SystemEventWebhook,
   SystemNotificationDestination,
 } from '@genfeedai/prisma';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { describe, expect, it, vi } from 'vitest';
 import {
   MAX_DELIVERY_ATTEMPTS,
@@ -143,7 +143,7 @@ function setup() {
     },
   };
   client.current = prisma;
-  const logger = { warn: vi.fn() };
+  const logger = createMockLogger();
   const send = vi.fn(async (_event, target) => {
     if (target.provider === 'email') throw new Error('provider failed');
   });
@@ -156,7 +156,7 @@ function setup() {
       }),
     } as unknown as SystemNotificationDestinationsService,
     { deliverSystemNotification: send } as unknown as NotificationsService,
-    logger as unknown as LoggerService,
+    logger,
   );
   return { service, send, event, deliveries, destinations, prisma, logger };
 }

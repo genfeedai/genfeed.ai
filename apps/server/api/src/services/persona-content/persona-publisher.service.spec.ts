@@ -15,7 +15,7 @@ import {
   PostVisibility,
   TargetExecutionState,
 } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { HttpException, HttpStatus } from '@nestjs/common';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -83,10 +83,7 @@ describe('PersonaPublisherService', () => {
     isReviewDown = false;
 
     service = new PersonaPublisherService(
-      {
-        error: () => undefined,
-        log: () => undefined,
-      } as unknown as LoggerService,
+      createMockLogger(),
       {
         findOne: async (where: Row) =>
           personas.find((row) => matches(row, where)) ?? null,

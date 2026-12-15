@@ -16,6 +16,7 @@ import { RateLimitGuard } from '@api/shared/guards/rate-limit/rate-limit.guard';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ConfigService } from '@libs/config/config.service';
 import { getGenfeedCorsOptions } from '@libs/config/cors.config';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
 import { BadRequestException, type INestApplication } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
@@ -74,7 +75,7 @@ describe('OAuth endpoints real HTTP pipeline', () => {
     refresh: vi.fn(),
     revoke: vi.fn().mockResolvedValue(undefined),
   };
-  const logger = { error: vi.fn(), log: vi.fn(), warn: vi.fn() };
+  const logger = createMockLogger();
   const configService = { get: () => undefined };
 
   beforeAll(async () => {
@@ -89,7 +90,7 @@ describe('OAuth endpoints real HTTP pipeline', () => {
         {
           provide: OAuthClientService,
           useValue: new OAuthClientService(
-            logger as unknown as LoggerService,
+            logger,
             prisma as unknown as PrismaService,
           ),
         },
@@ -121,7 +122,7 @@ describe('OAuth endpoints real HTTP pipeline', () => {
       ),
     );
     app.useGlobalPipes(new ValidationPipe());
-    const globalLogger = logger as unknown as LoggerService;
+    const globalLogger = logger;
     const globalConfig = configService as unknown as ConfigService;
     app.useGlobalFilters(new AllExceptionFilter(globalLogger, globalConfig));
     app.useGlobalFilters(new HttpExceptionFilter(globalLogger, globalConfig));

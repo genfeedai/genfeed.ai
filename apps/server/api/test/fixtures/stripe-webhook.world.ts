@@ -14,7 +14,7 @@ import { CreditTransactionCategory } from '@genfeedai/contracts';
 import type { ISubscriptionsService } from '@genfeedai/contracts/interfaces/billing';
 import { isRecord } from '@genfeedai/utils/data/extract.util';
 import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 export type WorldRow = Record<string, unknown>;
 
@@ -347,11 +347,11 @@ export function stripeWebhookWorld() {
   const log = (level: string) => (message: unknown, meta?: unknown) => {
     state.logs.push({ level, message: String(message), meta });
   };
-  const logger = {
+  const logger = createMockLogger({
     error: log('error'),
     log: log('log'),
     warn: log('warn'),
-  } as unknown as LoggerService;
+  });
   const subscriptions = {
     findByStripeCustomerId: async (stripeCustomerId: string) =>
       state.subscriptions.find(

@@ -82,7 +82,7 @@ import {
   VoiceSerializer,
 } from '@genfeedai/serializers';
 import { ValidationConfigService } from '@libs/config/services/validation.config';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { HttpException, HttpStatus } from '@nestjs/common';
 import type { ModuleRef } from '@nestjs/core';
 import type { Request } from 'express';
@@ -358,12 +358,7 @@ describe('Library asset lifecycle', () => {
   let assetSeq = 0;
   let captionSeq = 0;
 
-  const logger = {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  } as unknown as LoggerService;
+  const logger = createMockLogger();
 
   const owner = {
     id: USER_ID,

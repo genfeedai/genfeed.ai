@@ -22,7 +22,7 @@ import {
   ModelLifecycle,
   ModelProvider,
 } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import { TenantIsolationError } from '@libs/prisma/tenant-guard';
 
@@ -62,12 +62,7 @@ function setup() {
   ];
   const delegate = buildGuardedDelegate('Model', rows);
   const prisma = { model: delegate } as unknown as PrismaService;
-  const logger = {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  } as unknown as LoggerService;
+  const logger = createMockLogger();
   const inTenant = <T>(callback: () => Promise<T>) =>
     runWithTenantContext({ organizationId: ORG }, callback);
 

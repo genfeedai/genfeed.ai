@@ -1,6 +1,6 @@
 import type { TaskDocument } from '@api/collections/tasks/schemas/task.schema';
 import { KnowledgeMemoryScope } from '@genfeedai/contracts';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 
 import { AgentMemoryCaptureService } from './agent-memory-capture.service';
 import { TaskFeedbackMemoryAdapterService } from './task-feedback-memory-adapter.service';
@@ -41,19 +41,17 @@ describe('TaskFeedbackMemoryAdapterService', () => {
   } as unknown as TaskDocument;
 
   let captureService: { capture: ReturnType<typeof vi.fn> };
-  let logger: { warn: ReturnType<typeof vi.fn> };
+  let logger: MockLogger;
   let service: TaskFeedbackMemoryAdapterService;
 
   beforeEach(() => {
     captureService = {
       capture: vi.fn().mockResolvedValue({ memory: { id: 'memory-1' } }),
     };
-    logger = {
-      warn: vi.fn(),
-    };
+    logger = createMockLogger();
     service = new TaskFeedbackMemoryAdapterService(
       captureService as unknown as AgentMemoryCaptureService,
-      logger as unknown as LoggerService,
+      logger,
     );
   });
 

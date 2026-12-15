@@ -15,7 +15,7 @@ import { SkillCatalogSeedService } from '@api/seeds/skill-catalog-seed.service';
 import { StudioElementSeedService } from '@api/seeds/studio-element-seed.service';
 import { StudioPresetSeedService } from '@api/seeds/studio-preset-seed.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@api/seeds/openrouter-text-contracts-seed', () => ({
@@ -27,11 +27,7 @@ vi.mock('@api/seeds/reviewed-provider-rates-seed', () => ({
 }));
 
 describe('ReferenceDataSyncService', () => {
-  let logger: {
-    error: ReturnType<typeof vi.fn>;
-    log: ReturnType<typeof vi.fn>;
-    warn: ReturnType<typeof vi.fn>;
-  };
+  let logger: MockLogger;
   let fontFamilies: { reconcileCatalog: ReturnType<typeof vi.fn> };
   let models: { reconcileCatalog: ReturnType<typeof vi.fn> };
   let skills: {
@@ -44,7 +40,7 @@ describe('ReferenceDataSyncService', () => {
   let service: ReferenceDataSyncService;
 
   beforeEach(() => {
-    logger = { error: vi.fn(), log: vi.fn(), warn: vi.fn() };
+    logger = createMockLogger();
     fontFamilies = {
       reconcileCatalog: vi
         .fn()
@@ -74,7 +70,7 @@ describe('ReferenceDataSyncService', () => {
     };
     service = new ReferenceDataSyncService(
       fontFamilies as unknown as FontFamilySeedService,
-      logger as unknown as LoggerService,
+      logger,
       models as unknown as ModelCatalogSeedService,
       platformTemplates as unknown as PlatformTemplateSeedService,
       {} as PrismaService,

@@ -13,7 +13,7 @@ import {
 } from '@api/services/cache/cache-claim-scripts';
 import type { StripeService } from '@api/services/integrations/stripe/services/stripe.service';
 import type { SystemEventsService } from '@api/services/system-events/system-events.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { RedisService } from '@libs/redis/redis.service';
 import {
   BadRequestException,
@@ -110,7 +110,7 @@ describe('StripeWebhookController', () => {
       },
     };
     controller = new StripeWebhookController(
-      {
+      createMockLogger({
         error: (...entry: unknown[]) => {
           errors.push(entry);
         },
@@ -120,7 +120,7 @@ describe('StripeWebhookController', () => {
         warn: (...entry: unknown[]) => {
           warnings.push(entry);
         },
-      } as unknown as LoggerService,
+      }),
       { getPublisher: () => publisher } as unknown as RedisService,
       {
         constructWebhookEvent: async (_body: Buffer, signature?: string) => {

@@ -26,7 +26,7 @@ import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ActivityKey, AvatarTwinStatus } from '@genfeedai/contracts';
 import { type Prisma, PrismaClient } from '@genfeedai/prisma';
 import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { createMediaUrlExtension } from '@libs/prisma/media-url.extension';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Client } from 'pg';
@@ -269,10 +269,7 @@ describe('Avatar twin enrollment (real Postgres)', () => {
         get: (key: string) =>
           key === 'GENFEEDAI_APP_URL' ? 'https://app.example.com' : undefined,
       } as unknown as ConfigService,
-      {
-        error: () => undefined,
-        warn: () => undefined,
-      } as unknown as LoggerService,
+      createMockLogger(),
       activities as unknown as ActivityRecorderService,
     );
   });
@@ -657,7 +654,7 @@ describe('Avatar twin enrollment (real Postgres)', () => {
         service,
         new StoredBrandConfigs(prisma) as unknown as BrandsService,
         prisma as unknown as PrismaService,
-        { warn: () => undefined } as unknown as LoggerService,
+        createMockLogger(),
       );
       transform = new AgentMediaTransformService(
         {} as never,

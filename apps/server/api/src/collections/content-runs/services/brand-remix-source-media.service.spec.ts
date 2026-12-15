@@ -13,7 +13,7 @@ import {
   IngredientStatus,
 } from '@genfeedai/contracts';
 import { BrandRemixAdPlatform } from '@genfeedai/contracts/api-types/contracts/brand-remix-run.contract';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const source: ResolvedSource & { sourceMedia: ResolvedSourceMedia } = {
@@ -44,7 +44,7 @@ describe('BrandRemixSourceMediaService', () => {
   const shared = {
     createMediaDocumentsInternal: vi.fn(),
   } as unknown as SharedService;
-  const logger = { error: vi.fn() } as unknown as LoggerService;
+  const logger = createMockLogger();
   let service: BrandRemixSourceMediaService;
 
   beforeEach(() => {

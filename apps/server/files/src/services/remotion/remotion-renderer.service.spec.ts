@@ -114,7 +114,7 @@ import {
   EDITOR_RENDERER_VERSION,
   type IEditorRenderJobParams,
 } from '@genfeedai/contracts/interfaces';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { VERSION as INSTALLED_REMOTION_VERSION } from 'remotion/version';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -156,11 +156,11 @@ describe('RemotionRendererService', () => {
       },
     };
     service = new RemotionRendererService(
-      {
+      createMockLogger({
         log: (_message: string, context: { bundleSource?: string }) => {
           if (context.bundleSource) bundleSources.push(context.bundleSource);
         },
-      } as unknown as LoggerService,
+      }),
       cancellations as unknown as RemotionRenderCancellationService,
     );
   });

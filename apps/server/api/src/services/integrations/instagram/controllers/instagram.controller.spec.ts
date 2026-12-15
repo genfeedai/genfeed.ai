@@ -38,7 +38,7 @@ import type { InstagramAuthorizedSignalsService } from '@api/services/integratio
 import { InstagramConnectionResolverService } from '@api/services/integrations/instagram/services/instagram-connection-resolver.service';
 import { testId } from '@helpers/testing/test-id.helper';
 import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { HttpService } from '@nestjs/axios';
 import {
   HttpException,
@@ -127,11 +127,11 @@ describe('InstagramController', () => {
   const loggerErrorMock = vi.fn();
   const loggerLogMock = vi.fn();
   const loggerWarnMock = vi.fn();
-  const loggerMock = {
+  const loggerMock = createMockLogger({
     error: loggerErrorMock,
     log: loggerLogMock,
     warn: loggerWarnMock,
-  } as unknown as LoggerService;
+  });
 
   beforeEach(() => {
     vi.clearAllMocks();

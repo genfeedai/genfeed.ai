@@ -1,5 +1,5 @@
 import type { McpToolOutput } from '@genfeedai/actions';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { ClientService } from '@mcp/services/client.service';
 import { ToolRegistryService } from '@mcp/services/tool-registry.service';
 
@@ -60,15 +60,10 @@ function build(
   role: 'user' | 'admin' | 'superadmin',
   accessMode: 'standard' | 'admin' = 'standard',
 ) {
-  const logger = {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  };
+  const logger = createMockLogger();
   return new ToolRegistryService(
     {} as unknown as ClientService,
-    logger as unknown as LoggerService,
+    logger,
     role,
     undefined,
     accessMode,

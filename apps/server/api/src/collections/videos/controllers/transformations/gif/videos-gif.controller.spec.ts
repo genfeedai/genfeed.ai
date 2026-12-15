@@ -48,7 +48,7 @@ import {
   MetadataExtension,
 } from '@genfeedai/contracts';
 import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 type Row = Record<string, unknown> & { id: string };
 
@@ -189,12 +189,11 @@ describe('VideosGifController', () => {
           }),
         ),
     } as unknown as AuthorizedMediaUrlService;
-    const logger = {
+    const logger = createMockLogger({
       error: (message: string) => {
         errors.push(message);
       },
-      warn: () => undefined,
-    } as unknown as LoggerService;
+    });
 
     controller = new VideosGifController(
       config,

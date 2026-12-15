@@ -10,6 +10,7 @@ import { VideoQueueService } from '@files/queues/video-queue.service';
 import { YoutubeQueueService } from '@files/queues/youtube-queue.service';
 import { HookRemixService } from '@files/services/hook-remix/hook-remix.service';
 import type { ConfigService } from '@libs/config/config.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
 import { HttpService } from '@nestjs/axios';
 import type { INestApplication } from '@nestjs/common';
@@ -88,11 +89,7 @@ describe('files job status over HTTP', () => {
       // Real axios: the suite-wide mock blocks outbound calls, and this client
       // only ever reaches the loopback server above.
       new HttpService(realAxios.create()),
-      {
-        error: vi.fn(),
-        log: vi.fn(),
-        warn: vi.fn(),
-      } as unknown as LoggerService,
+      createMockLogger(),
       {} as CredentialsService,
     );
   });

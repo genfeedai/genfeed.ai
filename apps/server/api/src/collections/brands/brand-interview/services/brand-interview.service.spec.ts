@@ -20,6 +20,7 @@ import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { ExpertPositioningService } from '@api/services/expert-path/services/expert-positioning.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { BrandInterviewStatus } from '@genfeedai/contracts';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
 import { BadRequestException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -32,15 +33,6 @@ import {
 } from '../constants/brand-interview-question-catalog.constant';
 
 // Helpers
-
-function makeLogger(): LoggerService {
-  return {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  } as unknown as LoggerService;
-}
 
 function makeSession(
   overrides: Partial<{
@@ -138,7 +130,7 @@ describe('BrandInterviewService', () => {
       invalidate: vi.fn().mockResolvedValue(undefined),
       invalidateByTags: vi.fn().mockResolvedValue(undefined),
     };
-    logger = makeLogger();
+    logger = createMockLogger();
     brandsService = {
       updateAgentConfig: vi.fn().mockResolvedValue(makeEmptyBrand()),
     };

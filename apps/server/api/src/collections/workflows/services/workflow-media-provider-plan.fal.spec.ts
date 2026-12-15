@@ -8,7 +8,7 @@ import {
   createExecutableActionNode,
   type ExecutionContext,
 } from '@genfeedai/workflows/engine';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { hashProviderContract } from '@libs/utils/provider-contract.util';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -123,7 +123,7 @@ function fixture() {
   } as unknown as PrismaService;
   const service = new WorkflowMediaProviderPlanService(
     helper,
-    { warn: vi.fn() } as unknown as LoggerService,
+    createMockLogger(),
     personas,
     undefined,
     files as unknown as FilesClientService,

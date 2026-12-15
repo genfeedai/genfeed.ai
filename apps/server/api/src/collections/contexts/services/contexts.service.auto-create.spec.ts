@@ -13,7 +13,7 @@ import { ContextsService } from '@api/collections/contexts/services/contexts.ser
 import type { OpenRouterService } from '@api/services/integrations/openrouter/services/openrouter.service';
 import type { RouterService } from '@api/services/router/router.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 describe('ContextsService.autoCreateFromAccount', () => {
   it('chunks imported posts and admits every chunk through the durable writer', async () => {
@@ -82,12 +82,7 @@ describe('ContextsService.autoCreateFromAccount', () => {
     };
     const service = new ContextsService(
       prisma as unknown as PrismaService,
-      {
-        debug: () => undefined,
-        error: () => undefined,
-        log: () => undefined,
-        warn: () => undefined,
-      } as unknown as LoggerService,
+      createMockLogger(),
       new ContextEmbeddingProviderService(
         {
           getDefaultModel: async () => 'bge',

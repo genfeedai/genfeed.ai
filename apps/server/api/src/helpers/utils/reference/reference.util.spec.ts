@@ -7,7 +7,7 @@ import {
 import { AssetCategory, IngredientCategory } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
 import { ConfigService } from '@libs/config/config.service';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import {
   isCrossOrgUnsafe,
   runWithTenantContext,
@@ -47,9 +47,7 @@ function createMocks() {
     ingredientsEndpoint: `${BASE_URL}/ingredients`,
   } as unknown as ConfigService;
 
-  const loggerService = {
-    warn: vi.fn(),
-  } as unknown as LoggerService;
+  const loggerService = createMockLogger();
 
   return { assetsService, configService, ingredientsService, loggerService };
 }
