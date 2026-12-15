@@ -1,6 +1,6 @@
 import { UNIFIED_MODEL_CATALOG } from '@genfeedai/contracts/constants';
 import { PrismaClient } from '@genfeedai/prisma';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
@@ -65,7 +65,7 @@ describe.skipIf(!connectionString)(
     const service = new ModelCatalogSeedService(
       asPrismaService(prisma),
       createMockLogger(),
-      { get: () => 'test' } as unknown as ConfigService,
+      asConfigService({ get: () => 'test' }),
     );
 
     afterAll(async () => {

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { MarketplaceApiClient } from '@api/marketplace-integration/marketplace-api-client';
-import { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -58,10 +58,7 @@ describe('MarketplaceApiClient', () => {
     vi.stubGlobal('fetch', fetchMock);
     configService = { get: vi.fn().mockReturnValue(undefined) };
     logger = createMockLogger();
-    client = new MarketplaceApiClient(
-      configService as unknown as ConfigService,
-      logger,
-    );
+    client = new MarketplaceApiClient(asConfigService(configService), logger);
   });
 
   function lastFetchUrl(): string {
@@ -82,7 +79,7 @@ describe('MarketplaceApiClient', () => {
     it('uses the configured MARKETPLACE_API_URL when present', async () => {
       configService.get.mockReturnValue('https://market.example.com');
       const configured = new MarketplaceApiClient(
-        configService as unknown as ConfigService,
+        asConfigService(configService),
         logger,
       );
       fetchMock.mockResolvedValue(okResponse({ data: null }));
@@ -93,11 +90,7 @@ describe('MarketplaceApiClient', () => {
     it('rejects a base URL that is not absolute', () => {
       configService.get.mockReturnValue('not a url');
       expect(
-        () =>
-          new MarketplaceApiClient(
-            configService as unknown as ConfigService,
-            logger,
-          ),
+        () => new MarketplaceApiClient(asConfigService(configService), logger),
       ).toThrow('MARKETPLACE_API_URL must be a valid absolute URL');
     });
   });

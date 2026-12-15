@@ -6,7 +6,7 @@ import type { PostGroupPersistenceService } from '@api/collections/post-groups/s
 import type { PostGroupsService } from '@api/collections/post-groups/services/post-groups.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { ArticleStatus, ReleaseStatus } from '@genfeedai/contracts';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 
@@ -104,7 +104,7 @@ describe('LongFormDeliveriesService', () => {
       articlesService as unknown as ArticlesService,
       newslettersService as unknown as NewslettersService,
       brandAccess as unknown as BrandAccessService,
-      { get: () => 'https://genfeed.ai/' } as unknown as ConfigService,
+      asConfigService({ get: () => 'https://genfeed.ai/' }),
     );
   });
 

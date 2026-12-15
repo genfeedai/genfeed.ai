@@ -6,10 +6,8 @@ import { ElevenLabsService } from '@api/services/integrations/elevenlabs/service
 import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import { PrismaModule } from '@api/shared/modules/prisma/prisma.module';
 import { TestIdFactory } from '@api-test/factories/base.factory';
-import {
-  mockCacheService,
-  mockConfigService,
-} from '@api-test/mocks/service.mocks';
+import { createMockConfigService } from '@api-test/mocks/external-services.mocks';
+import { mockCacheService } from '@api-test/mocks/service.mocks';
 import { ConfigModule } from '@libs/config/config.module';
 import { ConfigService } from '@libs/config/config.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
@@ -104,7 +102,7 @@ integrationDescribe('Video Generation Integration Tests', () => {
         },
         {
           provide: ConfigService,
-          useValue: mockConfigService({
+          useValue: createMockConfigService({
             AWS_S3_BUCKET: 'test-bucket',
             ELEVENLABS_API_KEY: 'test-key',
           }),

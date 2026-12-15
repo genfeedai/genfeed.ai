@@ -1,8 +1,8 @@
-import { ConfigService } from '@files/config/config.service';
 import type { FFmpegService } from '@files/services/ffmpeg/services/ffmpeg.service';
 import type { FileRuntimeSettingsService } from '@files/services/runtime-settings/file-runtime-settings.service';
 import { UploadService } from '@files/services/upload/upload.service';
 import type { StorageProvider } from '@genfeedai/storage';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { safeFetch } from '@libs/security/destination-guard';
 import sharp from 'sharp';
@@ -42,7 +42,7 @@ describe('UploadService SVG uploads', () => {
       {
         get: async () => ({ imageCompressionQuality: 80 }),
       } as unknown as FileRuntimeSettingsService,
-      { get: () => undefined } as unknown as ConfigService,
+      asConfigService({ get: () => undefined }),
       {} as FFmpegService,
       createMockLogger(),
       storage,

@@ -4,7 +4,7 @@ import type { YoutubeAuthService } from '@api/services/integrations/youtube/serv
 import type { YoutubeCommentsService } from '@api/services/integrations/youtube/services/modules/youtube-comments.service';
 import type { YoutubeMetadataService } from '@api/services/integrations/youtube/services/modules/youtube-metadata.service';
 import { YoutubeService } from '@api/services/integrations/youtube/services/youtube.service';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Break circular dependencies: both modules import YoutubeService.
@@ -107,7 +107,7 @@ describe('YoutubeService', () => {
 
   const build = () =>
     new YoutubeService(
-      { get: () => apiKey } as unknown as ConfigService,
+      asConfigService({ get: () => apiKey }),
       {
         refreshToken: async (org: string, brand: string, credential?: string) =>
           `${org}/${brand}/${credential ?? 'oldest'} refreshed`,

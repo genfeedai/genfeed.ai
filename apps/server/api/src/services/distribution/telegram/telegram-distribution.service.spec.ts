@@ -10,7 +10,7 @@ import { TelegramDistributionService } from '@api/services/distribution/telegram
 import { TelegramBotApiService } from '@api/services/integrations/telegram/services/telegram-bot-api.service';
 import { createSystemWorkflowRunnerMock } from '@api/shared/testing/system-workflow-runner-mock';
 import { DistributionContentType } from '@genfeedai/contracts';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import type { HttpService } from '@nestjs/axios';
 import { of } from 'rxjs';
@@ -81,7 +81,7 @@ function buildService(credentials: Credential[]) {
   };
   const silent = () => undefined;
   const service = new TelegramDistributionService(
-    { get: () => undefined } as unknown as ConfigService,
+    asConfigService({ get: () => undefined }),
     credentialsService as unknown as CredentialsService,
     distributionsService as unknown as DistributionsService,
     {} as unknown as WorkflowExecutionQueueService,

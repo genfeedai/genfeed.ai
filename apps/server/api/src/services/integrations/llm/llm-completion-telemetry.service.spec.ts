@@ -7,7 +7,7 @@ import type {
   ILlmCompletionTelemetryEvent,
   ILlmVendorCostRecordInput,
 } from '@genfeedai/contracts/interfaces';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -85,7 +85,7 @@ describe('LlmCompletionTelemetryService', () => {
   function createService(withQueue = false): LlmCompletionTelemetryService {
     return new LlmCompletionTelemetryService(
       ledger as unknown as LlmVendorCostLedgerService,
-      configService as unknown as ConfigService,
+      asConfigService(configService),
       logger,
       withQueue
         ? (queue as unknown as LlmCostSettlementQueueService)

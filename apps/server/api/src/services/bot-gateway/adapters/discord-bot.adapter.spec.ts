@@ -9,6 +9,7 @@ import {
   BotResponseType,
   CredentialPlatform,
 } from '@genfeedai/contracts';
+import { asConfigService } from '@libs/config/config.mock';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { HttpService } from '@nestjs/axios';
@@ -105,7 +106,7 @@ describe('DiscordBotAdapter', () => {
       configService.get.mockReturnValue(undefined);
       // Recreate adapter without public key
       const adapterWithoutKey = new DiscordBotAdapter(
-        { get: vi.fn(() => undefined) } as unknown as ConfigService,
+        asConfigService({ get: vi.fn(() => undefined) }),
         httpService,
         loggerService,
       );

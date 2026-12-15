@@ -1,7 +1,7 @@
 import { ManagedInferenceProvider } from '@api/endpoints/v1/managed-inference/dto/managed-inference-request.dto';
 import type { ManagedInferenceClientService } from '@api/endpoints/v1/managed-inference/managed-inference-client.service';
 import { GenfeedaiAvatarProvider } from '@api/services/avatar-video/providers/genfeedai-avatar.provider';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 
 const MANAGED_CONFIG: Record<string, string> = {
@@ -32,7 +32,7 @@ describe('GenfeedaiAvatarProvider', () => {
     const logger = createMockLogger();
     provider = new GenfeedaiAvatarProvider(
       managedInferenceClient as unknown as ManagedInferenceClientService,
-      configService as unknown as ConfigService,
+      asConfigService(configService),
       logger,
     );
   });

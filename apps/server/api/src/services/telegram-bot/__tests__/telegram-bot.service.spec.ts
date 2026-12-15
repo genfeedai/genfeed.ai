@@ -1,7 +1,7 @@
 import type { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
 import type { TelegramGroupLinkService } from '@api/services/integrations/telegram/services/telegram-group-link.service';
 import { TelegramBotService } from '@api/services/telegram-bot/telegram-bot.service';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 
@@ -104,12 +104,12 @@ describe('TelegramBotService', () => {
       logs.push(message);
     };
     service = new TelegramBotService(
-      {
+      asConfigService({
         get: (key: string) => config[key],
         get isDevTelegramPollingEnabled() {
           return isDevPollingEnabled;
         },
-      } as unknown as ConfigService,
+      }),
       createMockLogger({ error: record, log: record, warn: record }),
       {
         registerWorkflow: (definition: unknown) => {

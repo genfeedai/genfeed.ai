@@ -1,3 +1,4 @@
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { ConfigService } from '@workers/config/config.service';
 import { FalPlatformClient } from '@workers/crons/fal-model-watcher/fal-platform.client';
@@ -14,11 +15,11 @@ function harness() {
   const fetcher = vi.fn();
   const sleep = vi.fn().mockResolvedValue(undefined);
   const logger = createMockLogger();
-  const config = {
+  const config: ConfigService = asConfigService({
     get: vi.fn((key: string) =>
       key === 'FAL_API_KEY' ? 'commercial-secret' : undefined,
     ),
-  } as unknown as ConfigService;
+  });
 
   return {
     fetcher,

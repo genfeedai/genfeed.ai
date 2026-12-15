@@ -44,8 +44,8 @@ import type { TypedDecisionService } from '@api/services/typed-decisions/typed-d
 import { ModelCategory, ModelProvider } from '@genfeedai/contracts';
 import { DEFAULT_PLATFORM_FEATURE_SETTINGS } from '@genfeedai/contracts/constants';
 import type { IPlatformFeatureSettings } from '@genfeedai/contracts/interfaces';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
-import type { ConfigService } from '@workers/config/config.service';
 import type { IModelDiscoveryInput } from '@workers/interfaces/model-discovery.interface';
 import { ModelDiscoveryService } from '@workers/services/model-discovery.service';
 
@@ -102,7 +102,7 @@ describe('ModelDiscoveryService', () => {
     service = new ModelDiscoveryService(
       mockLoggerService,
       mockModelsService as unknown as ModelsService,
-      mockConfigService as unknown as ConfigService,
+      asConfigService(mockConfigService),
       mockTypedDecisionService as unknown as TypedDecisionService,
       mockPlatformSettingsService as unknown as PlatformSettingsService,
     );

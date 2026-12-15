@@ -22,7 +22,7 @@ import { SystemEventsService } from '@api/services/system-events/system-events.s
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { SubscriptionTier } from '@genfeedai/contracts';
 import { SUBSCRIPTIONS_SERVICE } from '@genfeedai/contracts/interfaces/billing';
-import { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
 import { RedisService } from '@libs/redis/redis.service';
@@ -266,9 +266,12 @@ describe('Stripe billing HTTP composition', () => {
       .compile();
     app = module.createNestApplication();
     app.useGlobalFilters(
-      new HttpExceptionFilter(logger, {
-        get: () => 'development',
-      } as unknown as ConfigService),
+      new HttpExceptionFilter(
+        logger,
+        asConfigService({
+          get: () => 'development',
+        }),
+      ),
     );
     await app.init();
     await app.listen(0, '127.0.0.1');

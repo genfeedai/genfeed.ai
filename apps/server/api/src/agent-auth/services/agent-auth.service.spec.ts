@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import type { ApiKeysService } from '@api/collections/api-keys/services/api-keys.service';
 import { PlatformRole, SubscriptionTier } from '@genfeedai/contracts';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 vi.mock('@genfeedai/config', async (importOriginal) => {
@@ -175,13 +175,13 @@ function buildService() {
       }),
     },
   });
-  const configService = {
+  const configService = asConfigService({
     get: vi.fn((key: string) => {
       if (key === 'GENFEEDAI_APP_URL') return 'https://app.genfeed.ai';
       if (key === 'GENFEEDAI_API_PUBLIC_URL') return 'https://api.genfeed.ai';
       return undefined;
     }),
-  } as unknown as ConfigService;
+  });
 
   return {
     apiKeysService,

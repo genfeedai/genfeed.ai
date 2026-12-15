@@ -1,4 +1,4 @@
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FliqService } from './fliq.service';
 
@@ -6,7 +6,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 function fixture(key = 'test-key') {
   const config = { get: vi.fn().mockReturnValue(key) };
-  return new FliqService(config as unknown as ConfigService);
+  return new FliqService(asConfigService(config));
 }
 
 const json = (body: unknown) => new Response(JSON.stringify(body));

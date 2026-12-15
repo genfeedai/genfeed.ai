@@ -4,7 +4,7 @@ import {
 } from '@api/collections/bots/schemas/bot.schema';
 import { BotsLivestreamDeliveryService } from '@api/collections/bots/services/bots-livestream-delivery.service';
 import type { CredentialDocument } from '@api/collections/credentials/schemas/credential.schema';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import axios from 'axios';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -52,11 +52,8 @@ vi.mock('@googleapis/youtube', () => ({
 
 describe('BotsLivestreamDeliveryService', () => {
   const axiosPostMock = vi.mocked(axios.post);
-  const configService = {
-    get: vi.fn(),
-  } as unknown as ConfigService & {
-    get: ReturnType<typeof vi.fn>;
-  };
+  const configGet = vi.fn();
+  const configService = asConfigService({ get: configGet });
 
   // Scalar FK only — the `organization` alias is undefined on an unpopulated
   // row, which is exactly the shape the delivery path receives.
@@ -80,7 +77,7 @@ describe('BotsLivestreamDeliveryService', () => {
       credential: { findFirst: vi.fn().mockResolvedValue(credential) },
     };
 
-    configService.get.mockImplementation((key: string) => {
+    configGet.mockImplementation((key: string) => {
       const values: Record<string, string> = {
         TWITCH_CLIENT_ID: 'twitch-client-id',
         GOOGLE_OAUTH_CLIENT_ID: 'google-oauth-client-id',
@@ -273,7 +270,7 @@ describe('BotsLivestreamDeliveryService', () => {
   });
 
   it('throws when Twitch client ID is not configured', async () => {
-    configService.get.mockImplementation((key: string) => {
+    configGet.mockImplementation((key: string) => {
       if (key === 'TWITCH_CLIENT_ID') {
         return undefined;
       }

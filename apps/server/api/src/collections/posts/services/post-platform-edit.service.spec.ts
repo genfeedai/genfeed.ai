@@ -18,7 +18,7 @@ import type { TelegramBotApiService } from '@api/services/integrations/telegram/
 import type { WordpressService } from '@api/services/integrations/wordpress/services/wordpress.service';
 import type { YoutubeService } from '@api/services/integrations/youtube/services/youtube.service';
 import { ActionOrigin } from '@genfeedai/contracts';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { BadGatewayException, BadRequestException } from '@nestjs/common';
@@ -319,7 +319,7 @@ function build(
     slack as unknown as SlackService,
     telegram as unknown as TelegramBotApiService,
     discord as unknown as DiscordWebhookService,
-    { get: () => 'bot-token' } as unknown as ConfigService,
+    asConfigService({ get: () => 'bot-token' }),
   );
   const service = new PostPlatformEditService(
     asPrismaService(prisma),

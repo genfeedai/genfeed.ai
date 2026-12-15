@@ -7,7 +7,7 @@ import {
   toPrismaCredentialPlatform,
 } from '@genfeedai/contracts';
 import { PrismaClient } from '@genfeedai/prisma';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import type { EventEmitter2 } from '@nestjs/event-emitter';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { afterAll, describe, expect, it, vi } from 'vitest';
@@ -50,9 +50,11 @@ describe.skipIf(!connectionString)(
           log: vi.fn(),
           warn: vi.fn(),
         } as never,
-        new CredentialCryptoService({
-          tokenEncryptionKey: 'test-encryption-key-for-testing-only',
-        } as unknown as ConfigService),
+        new CredentialCryptoService(
+          asConfigService({
+            tokenEncryptionKey: 'test-encryption-key-for-testing-only',
+          }),
+        ),
         { uploadToS3: vi.fn() } as never,
         new ProviderAccountPurgeService(
           database() as never,

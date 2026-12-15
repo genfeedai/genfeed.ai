@@ -4,7 +4,7 @@ import {
   AgentSourceImportPendingError,
 } from '@api/services/agent-source-ingest/agent-source-download.service';
 import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import type { HttpService } from '@nestjs/axios';
 import { ConflictException } from '@nestjs/common';
@@ -29,7 +29,7 @@ describe('AgentSourceDownloadService', () => {
   const service = new AgentSourceDownloadService(
     files as unknown as FilesClientService,
     http as unknown as HttpService,
-    config as unknown as ConfigService,
+    asConfigService(config),
     logger,
   );
   beforeEach(() => {
@@ -564,7 +564,7 @@ describe('imported source correlated Files observation', () => {
   const service = new AgentSourceDownloadService(
     files as unknown as FilesClientService,
     http as unknown as HttpService,
-    config as unknown as ConfigService,
+    asConfigService(config),
     logger,
   );
   function job(state = 'completed') {

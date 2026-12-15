@@ -37,7 +37,7 @@ import type { InstagramService } from '@api/services/integrations/instagram/serv
 import type { InstagramAuthorizedSignalsService } from '@api/services/integrations/instagram/services/instagram-authorized-signals.service';
 import { InstagramConnectionResolverService } from '@api/services/integrations/instagram/services/instagram-connection-resolver.service';
 import { testId } from '@helpers/testing/test-id.helper';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import type { HttpService } from '@nestjs/axios';
 import {
@@ -120,9 +120,9 @@ describe('InstagramController', () => {
     INSTAGRAM_REDIRECT_URI: 'https://app.genfeed.ai/oauth/instagram',
   };
 
-  const configMock = {
+  const configMock = asConfigService({
     get: vi.fn((key: string) => instagramConfig[key]),
-  } as unknown as ConfigService;
+  });
 
   const loggerErrorMock = vi.fn();
   const loggerLogMock = vi.fn();
@@ -1099,9 +1099,9 @@ describe('InstagramController', () => {
     });
 
     it('returns an explicit server error when app credentials are missing', async () => {
-      const emptyConfigMock = {
+      const emptyConfigMock = asConfigService({
         get: vi.fn(() => undefined),
-      } as unknown as ConfigService;
+      });
       const emptyCredentialsMock = {
         claimPendingOAuthCredential: vi.fn().mockResolvedValue({
           brandId,

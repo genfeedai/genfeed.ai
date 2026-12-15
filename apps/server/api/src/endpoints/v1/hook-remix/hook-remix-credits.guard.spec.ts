@@ -12,7 +12,7 @@ import { testModelCreditQuote } from '@api/helpers/utils/credits/model-billable-
 import type { ByokService } from '@api/services/byok/byok.service';
 import { runtimeSettingsMock } from '@api-test/helpers/runtime-settings.mock';
 import { CreditReservationStatus } from '@genfeedai/contracts';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import type { ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
@@ -32,7 +32,7 @@ function buildGuard(hasCredits = true) {
   };
   const models = { findOne: vi.fn() };
   const creditsGuard = new CreditsGuard(
-    runtimeSettingsMock({ get: vi.fn() } as unknown as ConfigService),
+    runtimeSettingsMock(asConfigService({ get: vi.fn() })),
     new Reflector(),
     credits as unknown as CreditsUtilsService,
     models as unknown as ModelsService,

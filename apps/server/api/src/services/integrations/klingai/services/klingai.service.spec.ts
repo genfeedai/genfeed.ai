@@ -1,5 +1,5 @@
 import { runtimeSettingsMock } from '@api-test/helpers/runtime-settings.mock';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import type { HttpService } from '@nestjs/axios';
 import { of, throwError } from 'rxjs';
@@ -20,10 +20,10 @@ function createHarness(
   configOverrides: Record<string, string | undefined> = {},
 ) {
   const values = { ...CONFIG, ...configOverrides };
-  const configService = {
+  const configService = asConfigService({
     get: vi.fn((key: string) => values[key]),
     ingredientsEndpoint: 'https://ingredients.test',
-  } as unknown as ConfigService;
+  });
   const loggerService = createMockLogger();
   const post = vi.fn().mockReturnValue(
     of({

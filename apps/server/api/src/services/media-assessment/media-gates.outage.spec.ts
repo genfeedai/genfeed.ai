@@ -32,6 +32,7 @@ import type {
   IPlatformFeatureSettings,
   TypedDecisionProvider,
 } from '@genfeedai/contracts/interfaces';
+import { asConfigService } from '@libs/config/config.mock';
 import type { ConfigService } from '@libs/config/config.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
@@ -119,9 +120,9 @@ function decisionProvider(outage: Outage): TypedDecisionProvider {
 
 function config(outage: Outage): ConfigService {
   const apiKey = outage === 'none' ? '' : 'test-openai-key';
-  return {
+  return asConfigService({
     get: (key: string) => (key === 'OPENAI_API_KEY' ? apiKey : undefined),
-  } as unknown as ConfigService;
+  });
 }
 
 function platformSettings(

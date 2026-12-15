@@ -1,7 +1,7 @@
 import 'reflect-metadata';
 
 import type { ApiKeysService } from '@api/collections/api-keys/services/api-keys.service';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -167,13 +167,13 @@ async function buildHarness({
     }),
   } as unknown as OAuthClientService;
 
-  const configService = {
+  const configService = asConfigService({
     get: (key: string) => {
       if (key === 'GENFEEDAI_API_PUBLIC_URL') return 'https://api.genfeed.ai';
       if (key === 'GENFEEDAI_MCP_PUBLIC_URL') return MCP_RESOURCE;
       return undefined;
     },
-  } as unknown as ConfigService;
+  });
 
   const service = new OAuthEnterpriseAuthService(
     apiKeysService,

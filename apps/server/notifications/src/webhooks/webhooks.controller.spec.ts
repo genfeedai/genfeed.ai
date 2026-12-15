@@ -1,3 +1,4 @@
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
 import { UnauthorizedException } from '@nestjs/common';
@@ -131,10 +132,10 @@ describe('WebhooksController', () => {
   describe('authentication', () => {
     const buildGuard = (configuredKey: string | undefined) =>
       new InternalApiKeyGuard(
-        {
+        asConfigService({
           get: () => configuredKey,
           isDevelopment: false,
-        } as unknown as ConfigService,
+        }),
         createMockLogger(),
       );
 

@@ -9,7 +9,7 @@ import type { ReplicateService } from '@api/services/integrations/replicate/serv
 import type { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
 import type { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
 import { IngredientCategory } from '@genfeedai/contracts';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 
@@ -80,7 +80,7 @@ describe('Training source media delivery', () => {
       unused as unknown as PlatformSettingsService,
       asPrismaService(unused),
       createMockLogger({ error: silent, log: silent, warn: silent }),
-      { isAuthorizedMediaDeliveryEnabled: true } as unknown as ConfigService,
+      asConfigService({ isAuthorizedMediaDeliveryEnabled: true }),
       files as unknown as FilesClientService,
       queue as unknown as FileQueueService,
       unused as unknown as IngredientsService,

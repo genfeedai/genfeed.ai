@@ -13,7 +13,7 @@ import type { CacheService } from '@api/services/cache/cache.service';
 import { RateLimitGuard } from '@api/shared/guards/rate-limit/rate-limit.guard';
 import { ApiKeyScope, MemberRole } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import {
@@ -102,10 +102,10 @@ describe('Brand OS export real HTTP pipeline', () => {
     );
     const service = new BrandOsExportService(
       asPrismaService(db),
-      {
+      asConfigService({
         apiUrl: 'https://api.public.example.com',
         get: () => 'http://api.internal.example.com:3010',
-      } as unknown as ConfigService,
+      }),
       createMockLogger(),
     );
     const moduleRef = await Test.createTestingModule({

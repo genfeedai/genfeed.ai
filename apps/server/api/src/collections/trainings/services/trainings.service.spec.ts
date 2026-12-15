@@ -16,7 +16,7 @@ import { runtimeSettingsMock } from '@api-test/helpers/runtime-settings.mock';
 import { IngredientStatus } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { testId } from '@helpers/testing/test-id.helper';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { HttpException } from '@nestjs/common';
 import { unzipSync } from 'fflate';
@@ -54,10 +54,10 @@ describe('TrainingsService', () => {
     };
 
     service = new TrainingsService(
-      runtimeSettingsMock(configService as unknown as ConfigService),
+      runtimeSettingsMock(asConfigService(configService)),
       {} as PrismaService,
       createMockLogger(),
-      configService as unknown as ConfigService,
+      asConfigService(configService),
       {} as FilesClientService,
       {} as FileQueueService,
       ingredientsService as unknown as IngredientsService,

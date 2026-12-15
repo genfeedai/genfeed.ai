@@ -16,7 +16,7 @@ import {
   type InstagramAuthorizedSignalsSnapshot,
   instagramAuthorizedSignalsSnapshotSchema,
 } from '@genfeedai/contracts/api-types/contracts/instagram-authorized-signals.contract';
-import { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
@@ -265,7 +265,7 @@ describe('InstagramAuthorizedSignalsService', () => {
 
     service = new InstagramAuthorizedSignalsService(
       cacheService as unknown as CacheService,
-      { get: vi.fn().mockReturnValue('v26.0') } as unknown as ConfigService,
+      asConfigService({ get: vi.fn().mockReturnValue('v26.0') }),
       credentialsService as unknown as CredentialsService,
       httpService as unknown as HttpService,
       instagramService as unknown as InstagramService,

@@ -9,6 +9,7 @@ import {
   TiktokService,
 } from '@api/services/integrations/tiktok/services/tiktok.service';
 import { testId } from '@helpers/testing/test-id.helper';
+import { asConfigService } from '@libs/config/config.mock';
 import { ConfigService } from '@libs/config/config.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -43,7 +44,7 @@ describe('TiktokService', () => {
   let httpService: HttpService;
   let mockLoggerError: Mock;
 
-  const configMock = {
+  const configMock = asConfigService({
     get: vi.fn((key: string) => {
       if (key === 'TIKTOK_CLIENT_KEY') {
         return 'key';
@@ -53,7 +54,7 @@ describe('TiktokService', () => {
       }
       return '';
     }),
-  } as unknown as ConfigService;
+  });
 
   const credentialsMock = {
     findAll: vi.fn(),

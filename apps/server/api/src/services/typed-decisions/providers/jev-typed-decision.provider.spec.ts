@@ -1,6 +1,6 @@
 import { JevTypedDecisionProvider } from '@api/services/typed-decisions/providers/jev-typed-decision.provider';
 import { TypedDecisionRateLimitError } from '@api/services/typed-decisions/typed-decision.errors';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -25,11 +25,11 @@ function jsonResponse(
 }
 
 function createProvider() {
-  const configService = {
+  const configService = asConfigService({
     get: vi.fn((key: string) =>
       key === 'TYPESAFE_API_KEY' ? 'typesafe-key' : '',
     ),
-  } as unknown as ConfigService;
+  });
   const logger = createMockLogger();
 
   return new JevTypedDecisionProvider(configService, logger);
@@ -269,9 +269,9 @@ describe('JevTypedDecisionProvider', () => {
   });
 
   it('refuses to call the vendor without a key', async () => {
-    const configService = {
+    const configService = asConfigService({
       get: vi.fn(() => ''),
-    } as unknown as ConfigService;
+    });
     const logger = createMockLogger();
 
     await expect(

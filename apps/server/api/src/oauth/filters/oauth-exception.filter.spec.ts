@@ -4,7 +4,7 @@ import {
   OAuthExceptionFilter,
   OAuthRegistrationExceptionFilter,
 } from '@api/oauth/filters/oauth-exception.filter';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import type { LoggerService } from '@libs/logger/logger.service';
 import {
@@ -44,10 +44,10 @@ describe('OAuthExceptionFilter', () => {
   let host: ArgumentsHost;
   let logger: LoggerService;
 
-  const config = {
+  const config = asConfigService({
     get: (key: string) =>
       key === 'SENTRY_ENVIRONMENT' ? 'production' : undefined,
-  } as unknown as ConfigService;
+  });
 
   const handle = (exception: unknown) => {
     new OAuthExceptionFilter(logger, config).catch(exception, host);

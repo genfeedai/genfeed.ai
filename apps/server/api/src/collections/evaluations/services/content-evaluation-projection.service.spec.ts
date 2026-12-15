@@ -4,7 +4,7 @@ import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { IngredientCategory, Status } from '@genfeedai/contracts';
 import type { IEvaluation } from '@genfeedai/contracts/interfaces';
 import { type Prisma, PrismaClient } from '@genfeedai/prisma';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import {
@@ -165,11 +165,13 @@ describe.skipIf(!connectionString)(
       ? new PrismaClient({ adapter: new PrismaPg({ connectionString }) })
       : null;
     const guarded = connectionString
-      ? new PrismaService({
-          get: (key: string) =>
-            key === 'DATABASE_URL' ? connectionString : undefined,
-          mediaUrlConfig: { cdnUrl: 'https://cdn.test' },
-        } as unknown as ConfigService)
+      ? new PrismaService(
+          asConfigService({
+            get: (key: string) =>
+              key === 'DATABASE_URL' ? connectionString : undefined,
+            mediaUrlConfig: { cdnUrl: 'https://cdn.test' },
+          }),
+        )
       : null;
     const db = () => {
       if (!prisma) throw new Error('Isolated test database required');

@@ -14,7 +14,7 @@ import {
 } from '@genfeedai/contracts/api-types/contracts';
 import { LLM_DEFAULTS } from '@genfeedai/contracts/constants';
 import { testId } from '@helpers/testing/test-id.helper';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -318,7 +318,7 @@ describe('LibraryAutoSortService', () => {
         buildUrl: (key: string) => `${CDN}/${key}?signed`,
         buildUrlFromAbsolute: (url: string) => `${url}?signed`,
       } as unknown as MediaUrlService,
-      { cdnUrl: CDN } as unknown as ConfigService,
+      asConfigService({ cdnUrl: CDN }),
       createMockLogger(),
     );
   });

@@ -4,7 +4,7 @@ import {
   ModelProvider,
 } from '@genfeedai/contracts';
 import type { ModelCatalogSeedEntry } from '@genfeedai/contracts/constants';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 
@@ -98,7 +98,7 @@ describe('ModelCatalogSeedService.retireInactiveCatalogRows', () => {
     service = new ModelCatalogSeedService(
       asPrismaService(prisma),
       createMockLogger(),
-      { get: () => 'test' } as unknown as ConfigService,
+      asConfigService({ get: () => 'test' }),
     );
   });
 

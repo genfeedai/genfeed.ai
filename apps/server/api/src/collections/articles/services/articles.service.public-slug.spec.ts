@@ -16,7 +16,7 @@ import { ArticleRemixService } from '@api/collections/articles/services/article-
 import { ArticleVersionService } from '@api/collections/articles/services/article-version.service';
 import { ArticlesService } from '@api/collections/articles/services/articles.service';
 import { ArticleStatus } from '@genfeedai/contracts';
-import { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { ConflictException } from '@nestjs/common';
@@ -109,9 +109,9 @@ describe('ArticlesService public slug uniqueness', () => {
       log: noop,
       warn: noop,
     });
-    const configService = {
+    const configService = asConfigService({
       get: () => 'https://genfeed.ai',
-    } as unknown as ConfigService;
+    });
 
     const service = new ArticlesService(
       asPrismaService({ article: delegate }),

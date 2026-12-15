@@ -12,7 +12,7 @@ import {
 import type { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
 import { IngredientStatus, TrainingStatus } from '@genfeedai/contracts';
 import type { ReplicateWebhookJobData } from '@genfeedai/contracts/queue';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import type { ReplicateWebhookPayload } from '@libs/interfaces/webhook-payload.interface';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import type { RawBodyRequest } from '@nestjs/common';
@@ -202,7 +202,7 @@ describe('ReplicateWebhookController', () => {
     );
 
     controller = new ReplicateWebhookController(
-      { get: () => configuredSecret } as unknown as ConfigService,
+      asConfigService({ get: () => configuredSecret }),
       logger,
       verificationService,
       webhookQueueService,

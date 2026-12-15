@@ -1,6 +1,6 @@
 import { PollTimeoutException } from '@api/shared/services/poll-until/poll-until.exception';
 import type { PollUntilService } from '@api/shared/services/poll-until/poll-until.service';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import type { HttpService } from '@nestjs/axios';
 import { of, throwError } from 'rxjs';
@@ -23,9 +23,9 @@ vi.unmock('axios');
 const { FalService } = await import('./fal.service');
 
 function createHarness(apiKey: string | null = 'env-key') {
-  const configService = {
+  const configService = asConfigService({
     get: vi.fn((key: string) => (key === 'FAL_API_KEY' ? apiKey : undefined)),
-  } as unknown as ConfigService;
+  });
   const loggerService = createMockLogger();
   const get = vi.fn();
   const post = vi.fn();

@@ -6,7 +6,7 @@ import { BotCallbackResponderService } from '@api/services/bot-gateway/services/
 import type { BotPlatformAdapterRegistryService } from '@api/services/bot-gateway/services/bot-platform-adapter-registry.service';
 import { CredentialPlatform } from '@genfeedai/contracts';
 import type { IBotPlatformAdapter } from '@genfeedai/contracts/interfaces';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -98,9 +98,9 @@ describe('BotCallbackResponderService', () => {
       getAdapter: (platform: CredentialPlatform) =>
         platform === CredentialPlatform.DISCORD ? discord : undefined,
     } as unknown as BotPlatformAdapterRegistryService;
-    const config = {
+    const config = asConfigService({
       get: (key: string) => (key === 'GENFEEDAI_APP_URL' ? appUrl : undefined),
-    } as unknown as ConfigService;
+    });
     const logger = createMockLogger({
       warn: (message: string) => {
         warnings.push(message);

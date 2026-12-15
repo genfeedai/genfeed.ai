@@ -24,7 +24,7 @@ import type {
 import type { HeyGenTwinService } from '@api/services/integrations/heygen/services/heygen-twin.service';
 import { ActivityKey, AvatarTwinStatus } from '@genfeedai/contracts';
 import { type Prisma, PrismaClient } from '@genfeedai/prisma';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { createMediaUrlExtension } from '@libs/prisma/media-url.extension';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
@@ -267,10 +267,10 @@ describe('Avatar twin enrollment (real Postgres)', () => {
         ),
       ),
       provider as unknown as HeyGenTwinService,
-      {
+      asConfigService({
         get: (key: string) =>
           key === 'GENFEEDAI_APP_URL' ? 'https://app.example.com' : undefined,
-      } as unknown as ConfigService,
+      }),
       createMockLogger(),
       activities as unknown as ActivityRecorderService,
     );

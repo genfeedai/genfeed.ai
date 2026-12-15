@@ -1,4 +1,5 @@
 import type { AddressInfo } from 'node:net';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
 import { discordWebhookUrl } from '@libs/security/discord-webhook-url';
@@ -27,10 +28,10 @@ const event = {
 function service() {
   return new DiscordService(
     {} as NotificationRuntimeSettingsService,
-    {
+    asConfigService({
       get: () => undefined,
       isDiscordEnabled: () => false,
-    } as unknown as ConfigService,
+    }),
     createMockLogger(),
     {} as DiscordBotService,
   );

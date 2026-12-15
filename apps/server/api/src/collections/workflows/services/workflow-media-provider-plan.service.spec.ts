@@ -12,7 +12,7 @@ import {
   createExecutableActionNode,
   type ExecutionContext,
 } from '@genfeedai/workflows/engine';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import type { LoggerService } from '@libs/logger/logger.service';
 import { describe, expect, it, vi } from 'vitest';
@@ -80,7 +80,7 @@ function fixture() {
     personas,
     { buildPrompt } as unknown as PromptBuilderService,
     { getPresignedDownloadUrl } as unknown as FilesClientService,
-    config as unknown as ConfigService,
+    asConfigService(config),
     mediaIssuer as unknown as AuthorizedMediaUrlService,
   );
   return {

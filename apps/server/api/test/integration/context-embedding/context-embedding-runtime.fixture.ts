@@ -36,6 +36,7 @@ import {
   type ContextEmbeddingJobData,
   NOTIFICATION_DELIVERY_QUEUE,
 } from '@genfeedai/contracts/queue';
+import { asConfigService } from '@libs/config/config.mock';
 import { ConfigService } from '@libs/config/config.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -329,10 +330,10 @@ export class ContextEmbeddingRuntime {
       REDIS_HOST: this.redisUrl.hostname,
       REDIS_PORT: this.redisUrl.port || '6379',
     };
-    this.config = {
+    this.config = asConfigService({
       get: (key: string) => values[key],
       mediaUrlConfig: { cdnUrl: 'https://fixture.test' },
-    } as unknown as ConfigService;
+    });
     this.db = new PrismaService(this.config);
     this.redis = new Redis(redisUrl, {
       maxRetriesPerRequest: 1,

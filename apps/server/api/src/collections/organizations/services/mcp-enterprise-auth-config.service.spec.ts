@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it } from 'vitest';
 import {
@@ -29,14 +29,14 @@ function buildService() {
       },
     },
   });
-  const configService = {
+  const configService = asConfigService({
     get: (key: string) => {
       if (key === 'GENFEEDAI_API_PUBLIC_URL') return 'https://api.genfeed.ai';
       if (key === 'GENFEEDAI_MCP_PUBLIC_URL')
         return 'https://mcp.genfeed.ai/mcp';
       return undefined;
     },
-  } as unknown as ConfigService;
+  });
   return new McpEnterpriseAuthConfigService(configService, prisma);
 }
 

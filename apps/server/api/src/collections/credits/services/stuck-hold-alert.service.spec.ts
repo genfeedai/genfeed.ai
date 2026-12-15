@@ -3,7 +3,7 @@ import {
   StuckHoldAlertService,
 } from '@api/collections/credits/services/stuck-hold-alert.service';
 import type { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 
@@ -43,10 +43,10 @@ function createHarness(
     }),
     { dispatch } as unknown as ActivityRecorderService,
     logger,
-    {
+    asConfigService({
       get: (key: string) =>
         key === 'GENFEEDAI_APP_URL' ? 'https://app.example.test/' : undefined,
-    } as unknown as ConfigService,
+    }),
   );
   return { dispatch, findAdmins, findHolds, logger, service };
 }

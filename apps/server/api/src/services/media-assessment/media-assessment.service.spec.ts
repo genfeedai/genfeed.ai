@@ -15,7 +15,7 @@ import { DEFAULT_MODERATION_THRESHOLDS } from '@genfeedai/contracts/api-types/co
 import { evaluateAgentPublishPolicy } from '@genfeedai/contracts/api-types/contracts/agent-publish-policy.contract';
 import { DEFAULT_PLATFORM_FEATURE_SETTINGS } from '@genfeedai/contracts/constants';
 import type { IPlatformFeatureSettings } from '@genfeedai/contracts/interfaces';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 const HASH = 'c'.repeat(64);
@@ -154,7 +154,7 @@ function makeHarness(options: {
       },
     }),
     { evaluatePublishReadiness } as unknown as MediaReadinessService,
-    { get: (key: string) => config[key] } as unknown as ConfigService,
+    asConfigService({ get: (key: string) => config[key] }),
     { isProviderBound } as unknown as TypedDecisionService,
     platformSettingsService as unknown as PlatformSettingsService,
   );

@@ -1,5 +1,5 @@
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
-import type { ConfigService } from '@mcp/config/config.service';
 import { createCardApprovalProofs } from '@mcp/services/mcp-card-approval-proof.util';
 import { createCardDirectAnswers } from '@mcp/services/mcp-card-direct-answer.util';
 import type { PostHogAnalyticsService } from '@mcp/services/posthog-analytics.service';
@@ -64,7 +64,7 @@ function makeService(isEnabled = true) {
   const service = new StreamableHttpService(
     logger,
     httpService as unknown as HttpService,
-    configService as unknown as ConfigService,
+    asConfigService(configService),
     {} as PostHogAnalyticsService,
   );
   return { httpService, logger, service };

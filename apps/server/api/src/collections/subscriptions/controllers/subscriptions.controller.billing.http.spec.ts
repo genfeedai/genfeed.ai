@@ -11,6 +11,7 @@ import {
   SubscriptionPlanChangeCreditsOutcome,
   SubscriptionPreviewFailureCode,
 } from '@genfeedai/contracts/interfaces/billing';
+import { asConfigService } from '@libs/config/config.mock';
 import { ConfigService } from '@libs/config/config.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -72,10 +73,7 @@ describe('Subscription billing HTTP composition', () => {
     });
     // Same global filter as main.ts: the method-level preview filter must win.
     app.useGlobalFilters(
-      new HttpExceptionFilter(
-        logger,
-        configService as unknown as ConfigService,
-      ),
+      new HttpExceptionFilter(logger, asConfigService(configService)),
     );
     await app.init();
   });

@@ -6,7 +6,7 @@ import {
 import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { fakeProcessImage } from '@api/services/files-microservice/client/image-process.fixture';
 import type { MediaUrlService } from '@api/services/media-urls/media-url.service';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import axios from 'axios';
@@ -31,12 +31,12 @@ function fixture(
   rows: Row[],
   options: { isSigned?: boolean; secret?: string | undefined } = {},
 ) {
-  const config = {
+  const config = asConfigService({
     apiUrl: 'https://api.genfeed.ai',
     cdnSigningPrivateKey: 'secret' in options ? options.secret : 'k1',
     ingredientsEndpoint: 'https://cdn.genfeed.ai/ingredients',
     isAuthorizedMediaDeliveryEnabled: options.isSigned ?? true,
-  } as unknown as ConfigService;
+  });
   const prisma = asPrismaService({
     ingredient: {
       findFirst: ({

@@ -8,7 +8,7 @@ import type { WebhooksService } from '@api/endpoints/webhooks/webhooks.service';
 import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import type { SharedService } from '@api/shared/services/shared/shared.service';
 import { IngredientCategory, IngredientStatus } from '@genfeedai/contracts';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -205,7 +205,7 @@ describe('video continuation execution preparation', () => {
           }
         },
       } as unknown as WebhooksService,
-      { ingredientsEndpoint: 'https://assets' } as unknown as ConfigService,
+      asConfigService({ ingredientsEndpoint: 'https://assets' }),
       {
         enqueueWorkflow: async (
           input: Record<string, unknown>,

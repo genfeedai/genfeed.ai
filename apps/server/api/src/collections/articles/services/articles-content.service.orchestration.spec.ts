@@ -24,7 +24,7 @@ import {
   SystemPromptKey,
 } from '@genfeedai/contracts';
 import type { AccountPublishingContext } from '@genfeedai/contracts/interfaces';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -71,9 +71,9 @@ describe('ArticlesContentService generation orchestration', () => {
   }) {
     const logger = createMockLogger();
 
-    const configService = {
+    const configService = asConfigService({
       get: vi.fn().mockReturnValue(4096),
-    } as unknown as ConfigService;
+    });
 
     const articleTextGenerationService = {
       runTextGenerationStep: vi

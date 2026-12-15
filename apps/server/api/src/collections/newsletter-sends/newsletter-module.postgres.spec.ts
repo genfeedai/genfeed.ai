@@ -30,7 +30,7 @@ import { EmailPerformanceService } from '@api/services/email-performance/email-p
 import type { NotificationsService } from '@api/services/notifications/notifications.service';
 import type { IEmailDeliveryRequest } from '@genfeedai/contracts/interfaces';
 import { PrismaClient } from '@genfeedai/prisma';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
@@ -151,7 +151,7 @@ describe.skipIf(!connectionString)(
           return `msg-${outbox.length}-${randomUUID()}`;
         },
       } as unknown as NotificationsService;
-      const config = {
+      const config = asConfigService({
         apiUrl: 'https://api.genfeed.test',
         get isAuthorizedMediaDeliveryEnabled() {
           return privateCdn;
@@ -169,7 +169,7 @@ describe.skipIf(!connectionString)(
         },
         get: (key: string) =>
           key === 'TOKEN_ENCRYPTION_KEY' ? 'k'.repeat(32) : undefined,
-      } as unknown as ConfigService;
+      });
       const emails = new NewsletterEmailService(
         db,
         {} as NewsletterSettingsService,
@@ -265,9 +265,9 @@ describe.skipIf(!connectionString)(
         {} as never,
         {} as never,
         {} as never,
-        {
+        asConfigService({
           get: () => `whsec_${Buffer.from('local-test').toString('base64')}`,
-        } as unknown as ConfigService,
+        }),
         logger,
         new NewsletterProviderEventsService(db),
       );

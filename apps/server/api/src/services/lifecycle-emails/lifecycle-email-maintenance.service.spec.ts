@@ -5,6 +5,7 @@ import type { EmailMediaUrlService } from '@api/services/email-media/email-media
 import type { EmailPerformanceService } from '@api/services/email-performance/email-performance.service';
 import type { LowCreditThresholdService } from '@api/services/low-credit-threshold/low-credit-threshold.service';
 import type { NotificationPreferenceService } from '@api/services/notifications/workflow-notifications/notification-preference.service';
+import { asConfigService } from '@libs/config/config.mock';
 import type { ConfigService } from '@libs/config/config.service';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
@@ -65,11 +66,11 @@ function fixture(
   };
   const service = new LifecycleEmailMaintenanceService(
     asPrismaService(prisma),
-    {
+    asConfigService({
       get: vi.fn().mockReturnValue('https://app.genfeed.ai'),
       ingredientsEndpoint: 'https://cdn.genfeed.ai/ingredients',
       isAuthorizedMediaDeliveryEnabled: isMediaDeliveryEnabled,
-    } as unknown as ConfigService,
+    }),
     {} as SystemWorkflowRunnerService,
     {} as LifecycleEmailWorkflowService,
     { queueEmail } as unknown as EmailPerformanceService,
@@ -401,9 +402,9 @@ function creditsFixture(overrides: {
   };
   const service = new LifecycleEmailMaintenanceService(
     asPrismaService(prisma),
-    {
+    asConfigService({
       get: vi.fn().mockReturnValue('https://app.genfeed.ai'),
-    } as unknown as ConfigService,
+    }),
     {} as SystemWorkflowRunnerService,
     {} as LifecycleEmailWorkflowService,
     { queueEmail } as unknown as EmailPerformanceService,

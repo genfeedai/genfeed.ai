@@ -1,4 +1,4 @@
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { BaseApiClient } from '@mcp/services/client/base-api-client';
 import { RemixClient } from '@mcp/services/client/remix.client';
@@ -186,7 +186,7 @@ describe('RemixClient', () => {
     const base = new BaseApiClient(
       createMockLogger(),
       { axiosRef: { create: () => http } } as unknown as HttpService,
-      { get: () => undefined } as unknown as ConfigService,
+      asConfigService({ get: () => undefined }),
     );
     client = new RemixClient(base);
   });

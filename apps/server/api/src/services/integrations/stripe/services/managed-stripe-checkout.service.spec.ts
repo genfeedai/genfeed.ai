@@ -13,7 +13,7 @@ import { CacheService } from '@api/services/cache/cache.service';
 import type { CreateManagedCheckoutDto } from '@api/services/integrations/stripe/dto/create-managed-checkout.dto';
 import { ManagedStripeCheckoutService } from '@api/services/integrations/stripe/services/managed-stripe-checkout.service';
 import { StripeService } from '@api/services/integrations/stripe/services/stripe.service';
-import { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import {
   BadRequestException,
@@ -47,7 +47,7 @@ function buildCache(stored: unknown) {
 
 function buildService(cache: ReturnType<typeof buildCache>) {
   return new ManagedStripeCheckoutService(
-    { get: vi.fn() } as unknown as ConfigService,
+    asConfigService({ get: vi.fn() }),
     {} as unknown as StripeService,
     cache as unknown as CacheService,
     createMockLogger(),
@@ -68,7 +68,7 @@ type ManagedPaymentSessionParams = Parameters<
 function buildCloudCheckout() {
   const sessions: ManagedPaymentSessionParams[] = [];
   const service = new ManagedStripeCheckoutService(
-    { get: (key: string) => CLOUD_CONFIG[key] } as unknown as ConfigService,
+    asConfigService({ get: (key: string) => CLOUD_CONFIG[key] }),
     {
       createManagedPaymentSession: async (
         params: ManagedPaymentSessionParams,
@@ -175,7 +175,7 @@ describe('ManagedStripeCheckoutService', () => {
 
   it('fails clearly on the self-hosted API instead of dereferencing a disabled Stripe client', async () => {
     const service = new ManagedStripeCheckoutService(
-      { get: vi.fn() } as unknown as ConfigService,
+      asConfigService({ get: vi.fn() }),
       {
         createManagedPaymentSession: vi.fn(),
       } as unknown as StripeService,
@@ -252,7 +252,7 @@ describe('ManagedStripeCheckoutService', () => {
         },
       };
       const service = new ManagedStripeCheckoutService(
-        { get: vi.fn() } as unknown as ConfigService,
+        asConfigService({ get: vi.fn() }),
         {} as unknown as StripeService,
         cache as unknown as CacheService,
         createMockLogger(),

@@ -4,7 +4,7 @@ import { BrandKitAssetsService } from '@api/collections/brands/services/brand-ki
 import type { CacheInvalidationService } from '@api/common/services/cache-invalidation.service';
 import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { BrandKitSlot } from '@genfeedai/contracts';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -52,7 +52,7 @@ describe('BrandKitAssetsService.resolveBrandKitAssets', () => {
       asPrismaService({ $queryRaw: queryRaw }),
       {} as unknown as CacheInvalidationService,
       {} as unknown as FilesClientService,
-      { cdnUrl: 'https://cdn.example.com' } as unknown as ConfigService,
+      asConfigService({ cdnUrl: 'https://cdn.example.com' }),
     );
   });
 
@@ -94,7 +94,7 @@ describe('BrandKitAssetsService.resolveBrandKitAssets', () => {
       asPrismaService({ $queryRaw: queryRaw }),
       {} as unknown as CacheInvalidationService,
       {} as unknown as FilesClientService,
-      { cdnUrl } as unknown as ConfigService,
+      asConfigService({ cdnUrl }),
     );
 
     const assets = await service.resolveBrandKitAssets('brand-1', 'org-1');
@@ -185,7 +185,7 @@ describe('BrandKitAssetsService.resolveBrandKitAssetsForBrands', () => {
       asPrismaService({ $queryRaw: queryRaw }),
       {} as unknown as CacheInvalidationService,
       {} as unknown as FilesClientService,
-      { cdnUrl: 'https://cdn.example.com' } as unknown as ConfigService,
+      asConfigService({ cdnUrl: 'https://cdn.example.com' }),
     );
   });
 
@@ -336,7 +336,7 @@ describe('BrandKitAssetsService.resolveBrandLogoUrls', () => {
       asPrismaService({ asset: { findMany } }),
       {} as unknown as CacheInvalidationService,
       {} as unknown as FilesClientService,
-      { cdnUrl: 'https://cdn.example.com' } as unknown as ConfigService,
+      asConfigService({ cdnUrl: 'https://cdn.example.com' }),
     );
   });
 
@@ -453,7 +453,7 @@ describe('BrandKitAssetsService.fillPlatformSlotsFromMaster', () => {
         invalidateByTags: vi.fn(),
       } as unknown as CacheInvalidationService,
       files as unknown as FilesClientService,
-      { cdnUrl: 'https://cdn.example.com' } as unknown as ConfigService,
+      asConfigService({ cdnUrl: 'https://cdn.example.com' }),
     );
   });
 

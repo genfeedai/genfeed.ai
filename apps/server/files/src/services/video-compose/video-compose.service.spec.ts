@@ -1,4 +1,3 @@
-import type { ConfigService } from '@files/config/config.service';
 import type { FFmpegService } from '@files/services/ffmpeg/services/ffmpeg.service';
 import type { UploadService } from '@files/services/upload/upload.service';
 import { VideoComposeService } from '@files/services/video-compose/video-compose.service';
@@ -57,7 +56,7 @@ function buildService(options: { isEncoderBroken?: boolean } = {}) {
     ffmpeg as unknown as FFmpegService,
     createMockLogger({ error: silent, log: silent, warn: silent }),
     upload as unknown as UploadService,
-    undefined as unknown as ConfigService | undefined,
+    undefined,
   );
   return { calls, service, uploads };
 }

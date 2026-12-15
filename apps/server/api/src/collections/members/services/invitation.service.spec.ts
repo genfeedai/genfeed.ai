@@ -5,7 +5,7 @@ import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import type { ChannelDispatchInput } from '@api/services/activity-recording/activity-recording.types';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { ConflictException, GoneException } from '@nestjs/common';
@@ -211,7 +211,7 @@ function emailRecorder(
 }
 
 function buildService(prisma = buildPrisma()) {
-  const configService = {
+  const configService = asConfigService({
     apiUrl: 'https://api.public.test',
     get: vi.fn((key: string) => {
       if (key === 'GENFEEDAI_API_URL') {
@@ -222,7 +222,7 @@ function buildService(prisma = buildPrisma()) {
       }
       return undefined;
     }),
-  } as unknown as ConfigService;
+  });
 
   const sendEmail = vi.fn().mockResolvedValue(undefined);
   const notificationsService = { sendEmail };

@@ -47,7 +47,7 @@ import {
   IngredientStatus,
   MetadataExtension,
 } from '@genfeedai/contracts';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 
 type Row = Record<string, unknown> & { id: string };
@@ -106,14 +106,14 @@ describe('VideosGifController', () => {
     uploads = new Map();
     videos = [video()];
 
-    const config = {
+    const config = asConfigService({
       get ingredientsEndpoint() {
         return 'https://api.example.com/ingredients';
       },
       get isAuthorizedMediaDeliveryEnabled() {
         return isAuthorizedDelivery;
       },
-    } as unknown as ConfigService;
+    });
     // The file queue: a GIF job runs until the test finishes or fails it.
     const queue = {
       createGif: async (

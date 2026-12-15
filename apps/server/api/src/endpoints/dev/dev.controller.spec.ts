@@ -4,7 +4,7 @@ import { DevController } from '@api/endpoints/dev/dev.controller';
 import type { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { IngredientCategory } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 import { HttpException } from '@nestjs/common';
 
@@ -28,7 +28,7 @@ describe('DevController', () => {
     ingredientsService = { findOne: vi.fn() };
 
     controller = new DevController(
-      configService as unknown as ConfigService,
+      asConfigService(configService),
       loggerService,
       notificationsService as unknown as ActivityRecorderService,
       ingredientsService as unknown as IngredientsService,
@@ -42,7 +42,7 @@ describe('DevController', () => {
   it('throws FORBIDDEN when in production mode', async () => {
     configService.isProduction = true;
     controller = new DevController(
-      configService as unknown as ConfigService,
+      asConfigService(configService),
       loggerService,
       notificationsService as unknown as ActivityRecorderService,
       ingredientsService as unknown as IngredientsService,
@@ -178,7 +178,7 @@ describe('DevController', () => {
   it('warns on construction when in production', () => {
     configService.isProduction = true;
     new DevController(
-      configService as unknown as ConfigService,
+      asConfigService(configService),
       loggerService,
       notificationsService as unknown as ActivityRecorderService,
       ingredientsService as unknown as IngredientsService,
