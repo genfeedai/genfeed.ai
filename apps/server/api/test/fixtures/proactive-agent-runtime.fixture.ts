@@ -16,6 +16,7 @@ import { ScheduledPostWorkflowQueueService } from '@api/collections/posts/servic
 import { PublishApprovalsService } from '@api/collections/publish-approvals/services/publish-approvals.service';
 import { WorkflowExecutionsService } from '@api/collections/workflow-executions/services/workflow-executions.service';
 import type { WorkflowDocument } from '@api/collections/workflows/schemas/workflow.schema';
+import { AgentAutopilotScheduleService } from '@api/collections/workflows/services/agent-autopilot-schedule.service';
 import { AgentAutopilotWorkflowService } from '@api/collections/workflows/services/agent-autopilot-workflow.service';
 import {
   AGENT_RUNTIME_ACTION_IDS,
@@ -402,7 +403,7 @@ export class ProactiveAgentRuntimeFixture {
       this.cache,
       this.logger as never,
       { get: (key) => (key === 'DATABASE_URL' ? this.databaseUrl : undefined) },
-      {} as never,
+      new AgentAutopilotScheduleService(this.prisma as never, {} as never),
     );
     this.schedules = new PlatformWorkflowSchedulesService(
       this.prisma as never,
@@ -750,7 +751,7 @@ export class ProactiveAgentRuntimeFixture {
       this.cache,
       this.logger as never,
       { get: (key) => (key === 'DATABASE_URL' ? this.databaseUrl : undefined) },
-      {} as never,
+      new AgentAutopilotScheduleService(this.prisma as never, {} as never),
     );
     return this.autopilot;
   }

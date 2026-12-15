@@ -1,4 +1,5 @@
 import * as dispatchLock from '@api/collections/workflows/services/agent-autopilot-dispatch-lock.util';
+import { AgentAutopilotScheduleService } from '@api/collections/workflows/services/agent-autopilot-schedule.service';
 import { AgentAutopilotWorkflowService } from '@api/collections/workflows/services/agent-autopilot-workflow.service';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
 import { getActionDefinition } from '@genfeedai/actions';
@@ -277,7 +278,10 @@ describe('AgentAutopilotWorkflowService dispatch budgets', () => {
       {} as never,
       { error: vi.fn() } as never,
       { get: () => undefined },
-      activityRecorder as never,
+      new AgentAutopilotScheduleService(
+        prisma as never,
+        activityRecorder as never,
+      ),
     );
     return {
       activityRecorder,

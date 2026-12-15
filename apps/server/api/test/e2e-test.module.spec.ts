@@ -54,6 +54,7 @@ import { TaskPlanningService } from '@api/collections/tasks/services/task-planni
 import { TaskRoutingService } from '@api/collections/tasks/services/task-routing.service';
 import { UserSetupService } from '@api/collections/users/services/user-setup.service';
 import { VideosService } from '@api/collections/videos/services/videos.service';
+import { AgentAutopilotScheduleService } from '@api/collections/workflows/services/agent-autopilot-schedule.service';
 import { AgentAutopilotWorkflowService } from '@api/collections/workflows/services/agent-autopilot-workflow.service';
 import { SYSTEM_WORKFLOW_RUNNER } from '@api/collections/workflows/workflows.tokens';
 import { AccessBootstrapCacheService } from '@api/common/services/access-bootstrap-cache.service';
@@ -319,7 +320,9 @@ describe('E2E fixture contracts', () => {
     // constructor-param change that those hand-rolled fixtures cannot.
     const moduleConfig = await E2ETestModule.forRoot({
       providers: [
+        AgentAutopilotScheduleService,
         AgentAutopilotWorkflowService,
+        { provide: ActivityRecorderService, useValue: {} },
         { provide: AgentStrategyAutopilotPerformanceService, useValue: {} },
         { provide: SYSTEM_WORKFLOW_RUNNER, useValue: {} },
         { provide: CreditsUtilsService, useValue: {} },

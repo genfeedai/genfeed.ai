@@ -5,6 +5,7 @@ import { AnalyticsSyncService } from '@api/collections/content-performance/servi
 import { ContentPerformanceService } from '@api/collections/content-performance/services/content-performance.service';
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import * as dispatchLock from '@api/collections/workflows/services/agent-autopilot-dispatch-lock.util';
+import { AgentAutopilotScheduleService } from '@api/collections/workflows/services/agent-autopilot-schedule.service';
 import { AgentAutopilotWorkflowService } from '@api/collections/workflows/services/agent-autopilot-workflow.service';
 import type { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
@@ -259,7 +260,7 @@ function setup(dailyCreditBudget = 20) {
     {} as never,
     logger as never,
     { get: () => undefined },
-    {} as never,
+    new AgentAutopilotScheduleService(prisma as never, {} as never),
   );
   async function ingest() {
     const discovered = await sync.discoverItems({
