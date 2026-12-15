@@ -87,6 +87,7 @@ describe.skipIf(!connectionString)(
           '20261205200000_outlier_posts_rank_ratio',
           '20261205210000_outlier_creators_niche_source',
           '20261214110000_outlier_library_x_platform',
+          '20261215100000_outlier_post_cover_link',
         ]) {
           const sql = readFileSync(
             path.resolve(

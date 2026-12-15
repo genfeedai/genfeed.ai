@@ -2349,6 +2349,7 @@ describe('AgentToolExecutorService', () => {
         ],
         platform: 'instagram',
         publishedAt: null,
+        publishedUrl: null,
         releaseId: null,
         scheduledDate: scheduledDate.toISOString(),
         state: TargetExecutionState.SCHEDULED,
