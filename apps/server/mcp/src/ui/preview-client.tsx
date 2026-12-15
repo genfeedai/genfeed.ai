@@ -43,6 +43,7 @@ import { answerDirectly } from '@mcp/ui/card-direct-answer';
 import { scheduleApproveLabel } from '@mcp/ui/card-fields';
 import {
   FollowUpButtons,
+  isFollowUpLocked,
   MetricList,
   OrganizationSwitcher,
   PendingPreview,
@@ -707,6 +708,7 @@ function CardPreview({
         )}
         <PlatformPreview
           className="min-w-0"
+          isPublished={current.status.toLowerCase() === 'published'}
           target={{
             id: current.id,
             platform: current.platform || 'social',
@@ -1255,7 +1257,7 @@ function Preview({ result, notice, bridge }: PreviewProps) {
   ) {
     if (isSelectingRef.current) return;
     const previous = followUpsRef.current.get(cardId);
-    if (previous && previous.status !== 'failed') return;
+    if (isFollowUpLocked(action, previous)) return;
     isSelectingRef.current = true;
     function update(status: FollowUpState['status']) {
       const next = new Map(followUpsRef.current);

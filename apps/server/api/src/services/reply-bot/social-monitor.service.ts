@@ -55,7 +55,7 @@ export interface SocialContentData {
   parentContentId?: string;
   inReplyToId?: string;
   metrics?: {
-    likes: number;
+    likes?: number;
     comments?: number;
     shares?: number;
     views?: number;
@@ -309,7 +309,7 @@ export class SocialMonitorService {
       if (filters.minEngagement && item.metrics) {
         if (
           filters.minEngagement.minLikes &&
-          item.metrics.likes < filters.minEngagement.minLikes
+          (item.metrics.likes ?? 0) < filters.minEngagement.minLikes
         ) {
           return false;
         }

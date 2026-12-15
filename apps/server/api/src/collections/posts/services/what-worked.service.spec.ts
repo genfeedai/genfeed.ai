@@ -1,6 +1,11 @@
 import { AnalyticsAggregationService } from '@api/collections/posts/services/analytics-aggregation.service';
+import {
+  mapDailyPostMetrics,
+  mapInstagramPostMetrics,
+} from '@api/collections/posts/services/post-analytics-platform-metrics';
 import { WhatWorkedService } from '@api/collections/posts/services/what-worked.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { captureLearningMetrics } from '@genfeedai/contracts/interfaces/analytics/content-learning.interface';
 import { Test } from '@nestjs/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -164,6 +169,28 @@ describe('WhatWorkedService', () => {
     });
   });
 
+  it('never names a post after another brand’s account', async () => {
+    prisma.post.findMany.mockResolvedValueOnce([
+      {
+        brandId: 'brand-1',
+        credential: {
+          brandId: 'brand-2',
+          externalAvatar: null,
+          externalHandle: 'other',
+          externalName: 'Other',
+          isDeleted: false,
+          label: null,
+          organizationId: 'org-1',
+        },
+        id: 'p-video',
+      },
+    ]);
+
+    const [first] = await service.readOwn(base);
+
+    expect(first).not.toHaveProperty('author');
+  });
+
   it('shows a stored zero only when the platform reported it', async () => {
     aggregation.getTopPerformingContent.mockResolvedValueOnce([
       { ...top('p-unread', 'instagram', 10), saves: 0 },
@@ -171,16 +198,30 @@ describe('WhatWorkedService', () => {
     ]);
     prisma.postAnalytics.findMany.mockResolvedValueOnce([
       {
-        metricAvailability: { likes: 'unavailable', saves: 'observed' },
+        metricAvailability: mapDailyPostMetrics(
+          mapInstagramPostMetrics({
+            comments: 0,
+            learningMetrics: captureLearningMetrics(
+              { comments_count: 0, saved: 0 },
+              {
+                comments: 'comments_count',
+                likes: 'like_count',
+                saves: 'saved',
+              },
+            ),
+            likes: 0,
+            views: 9,
+          }),
+          'cred-1',
+        ).metricAvailability,
         postId: 'p-read',
       },
     ]);
 
     const [unread, read] = await service.readOwn(base);
 
-    expect(unread).toMatchObject({ comments: 0, likes: 0 });
-    expect(unread).not.toHaveProperty('saves');
-    expect(unread).not.toHaveProperty('shares');
+    for (const count of ['comments', 'likes', 'saves', 'shares'])
+      expect(unread).not.toHaveProperty(count);
     expect(read).toMatchObject({ comments: 0, saves: 0 });
     expect(read).not.toHaveProperty('likes');
     expect(prisma.postAnalytics.findMany.mock.calls[0][0].where).toMatchObject({
@@ -355,6 +396,35 @@ describe('WhatWorkedService', () => {
         media: { ingredientId: 'ing-saved', kind: 'video' },
         views: 6000,
       });
+    });
+
+    it('never shows an import under another brand’s post', async () => {
+      prisma.sourcePost.findMany.mockResolvedValueOnce([
+        imported('sp-mine', 6000, { brandId: 'brand-1', externalId: 'ig-789' }),
+      ]);
+      prisma.post.findMany.mockResolvedValueOnce([
+        {
+          brandId: 'brand-2',
+          externalId: 'ig-789',
+          id: 'p-theirs',
+          platform: 'instagram',
+        },
+      ]);
+
+      const items = await service.readOwn({ ...base, brandId: 'brand-1' });
+
+      expect(items[0].id).toBe('sp-mine');
+    });
+
+    it('ranks by impressions without calling them views', async () => {
+      prisma.sourcePost.findMany.mockResolvedValueOnce([
+        imported('sp-seen', 0, { metrics: { impressions: 4500, likes: 10 } }),
+      ]);
+
+      const items = await service.readOwn(base);
+
+      expect(items[1]).toMatchObject({ id: 'sp-seen', likes: 10 });
+      expect(items[1]).not.toHaveProperty('views');
     });
 
     it('never ranks a reply or a thread segment as a reference', async () => {

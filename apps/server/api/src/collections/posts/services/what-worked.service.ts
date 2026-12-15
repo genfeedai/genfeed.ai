@@ -67,6 +67,8 @@ interface WorkedCandidate extends WorkedMetrics {
   /** The Genfeed post that holds its Library media, when there is one. */
   postId?: string;
   postedAt?: Date;
+  /** The audience count an import ranks by when the platform gave no views; never shown as views. */
+  rankViews?: number;
   title: string;
   url?: string;
 }
@@ -75,6 +77,7 @@ interface ImportedSourcePostRow {
   authorAvatarUrl: string | null;
   authorDisplayName: string | null;
   authorHandle: string | null;
+  brandId: string;
   contentType: string;
   externalId: string;
   id: string;
@@ -111,13 +114,15 @@ function readMetric(
     : undefined;
 }
 
-function readImportMetrics(value: unknown): WorkedMetrics {
+function readImportMetrics(
+  value: unknown,
+): WorkedMetrics & Pick<WorkedCandidate, 'rankViews'> {
   const metrics =
     value && typeof value === 'object' && !Array.isArray(value)
       ? (value as SourcePostMetrics)
       : {};
-  // The same fallbacks the performance summary uses for imports.
-  const views = ['views', 'impressions', 'reach'].map((key) =>
+  // Ranked with the fallbacks the performance summary uses for imports.
+  const audience = ['views', 'impressions', 'reach'].map((key) =>
     readMetric(metrics, key),
   );
   return {
@@ -125,14 +130,12 @@ function readImportMetrics(value: unknown): WorkedMetrics {
     likes: readMetric(metrics, 'likes'),
     saves: readMetric(metrics, 'saves'),
     shares: readMetric(metrics, 'shares'),
-    views:
-      views.find((count) => Boolean(count)) ??
-      views.find((count) => count !== undefined),
+    rankViews:
+      audience.find((count) => Boolean(count)) ??
+      audience.find((count) => count !== undefined),
+    views: readMetric(metrics, 'views'),
   };
 }
-
-/** Counts every platform read writes; saves and shares are stored as 0 when absent. */
-const ALWAYS_REPORTED_METRICS = new Set(['comments', 'likes', 'views']);
 
 /**
  * A stored 0 is a real zero only when the platform reported it. The analytics
@@ -144,11 +147,9 @@ function readStoredMetric(
   availability: Record<string, unknown> | undefined,
 ): number | undefined {
   if (value > 0) return value;
-  const state = availability?.[key];
-  if (state === undefined) {
-    return ALWAYS_REPORTED_METRICS.has(key) ? value : undefined;
-  }
-  return state === AnalyticsMetricAvailability.OBSERVED ? value : undefined;
+  return availability?.[key] === AnalyticsMetricAvailability.OBSERVED
+    ? value
+    : undefined;
 }
 
 function toAuthor({
@@ -184,7 +185,15 @@ function toStoredMetrics(
 }
 
 function byViews(a: WorkedCandidate, b: WorkedCandidate): number {
-  return (b.views ?? 0) - (a.views ?? 0);
+  return (b.rankViews ?? b.views ?? 0) - (a.rankViews ?? a.views ?? 0);
+}
+
+/** Brands of one organization can share an account; their posts stay apart. */
+function isOtherBrand(
+  a: string | null | undefined,
+  b: string | null | undefined,
+): boolean {
+  return Boolean(a && b) && a !== b;
 }
 
 function importKey(platform: string, externalId: string): string {
@@ -363,6 +372,7 @@ export class WhatWorkedService {
         authorAvatarUrl: true,
         authorDisplayName: true,
         authorHandle: true,
+        brandId: true,
         contentType: true,
         externalId: true,
         id: true,
@@ -406,10 +416,12 @@ export class WhatWorkedService {
       (row) => !isReplyPublication(classifySourcePostPublication(row)),
     );
     if (posts.length === 0) return [];
-    const heldAs = await this.readHeldPosts(organizationId, posts);
+    const held = await this.readHeldPosts(organizationId, posts);
     const candidates: WorkedCandidate[] = [];
     for (const row of posts) {
-      const postId = heldAs.get(importKey(row.platform, row.externalId));
+      const postId = held
+        .get(importKey(row.platform, row.externalId))
+        ?.find((post) => !isOtherBrand(post.brandId, row.brandId))?.id;
       if (postId && rankedPostIds.has(postId)) continue;
       const importFormat = readImportFormat(row);
       const author = toAuthor({
@@ -434,23 +446,27 @@ export class WhatWorkedService {
     return candidates.sort(byViews).slice(0, CANDIDATE_LIMIT);
   }
 
-  /** The Genfeed post each import is, keyed by platform and platform id. */
+  /** The Genfeed posts each import may be, keyed by platform and platform id. */
   private async readHeldPosts(
     organizationId: string,
     rows: ImportedSourcePostRow[],
-  ): Promise<Map<string, string>> {
+  ): Promise<Map<string, Array<{ brandId: string; id: string }>>> {
     // sql-risk-audit: ignore unbounded-read -- Bounded by `externalIds`, at most IMPORT_READ_LIMIT imports.
     const posts = await this.prisma.post.findMany({
-      select: { externalId: true, id: true, platform: true },
+      select: { brandId: true, externalId: true, id: true, platform: true },
       where: scopedWhere(organizationId, {
         externalId: { in: [...new Set(rows.map((row) => row.externalId))] },
         isDeleted: false,
       }),
     });
-    const held = new Map<string, string>();
+    const held = new Map<string, Array<{ brandId: string; id: string }>>();
     for (const post of posts) {
       if (post.externalId && post.platform) {
-        held.set(importKey(post.platform, post.externalId), post.id);
+        const key = importKey(post.platform, post.externalId);
+        held.set(key, [
+          ...(held.get(key) ?? []),
+          { brandId: post.brandId, id: post.id },
+        ]);
       }
     }
     return held;
@@ -502,8 +518,10 @@ export class WhatWorkedService {
   ): Promise<Map<string, AgentWhatWorkedAuthor>> {
     const posts = await this.prisma.post.findMany({
       select: {
+        brandId: true,
         credential: {
           select: {
+            brandId: true,
             externalAvatar: true,
             externalHandle: true,
             externalName: true,
@@ -521,11 +539,12 @@ export class WhatWorkedService {
       }),
     });
     const authors = new Map<string, AgentWhatWorkedAuthor>();
-    for (const { credential, id } of posts) {
+    for (const { brandId, credential, id } of posts) {
       if (
         !credential ||
         credential.isDeleted ||
-        credential.organizationId !== organizationId
+        credential.organizationId !== organizationId ||
+        isOtherBrand(credential.brandId, brandId)
       )
         continue;
       const author = toAuthor({

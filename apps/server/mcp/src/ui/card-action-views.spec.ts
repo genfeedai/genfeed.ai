@@ -311,19 +311,23 @@ describe('cards the app already builds, shown over MCP', () => {
           },
         ],
         status: 'published',
+        title: 'Your post',
         url: 'https://www.instagram.com/reel/abc',
       });
+      expect(outlier.title).toBe('Outlier');
       expect(own.metrics).toContainEqual({
         label: 'Avg. watch time',
         value: '11s',
       });
       expect(own.actions).toEqual([
         {
+          isIndependent: true,
           kind: 'follow_up',
           label: 'Use as reference',
           prompt: expect.stringContaining('my post post-1'),
         },
         {
+          isIndependent: true,
           kind: 'follow_up',
           label: 'Analyze',
           prompt: expect.stringContaining('my post post-1'),

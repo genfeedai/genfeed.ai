@@ -2298,6 +2298,27 @@ describe('follow-up feedback on a summary card', () => {
     expect(document.body.textContent).toContain('Accepted. Follow the next');
   });
 
+  it('keeps "Use as reference" available after "Analyze" was accepted', async () => {
+    const analyze = () =>
+      Array.from(
+        document.querySelectorAll<HTMLButtonElement>('article.post button'),
+      ).find((button) => /analyze/i.test(button.textContent ?? ''));
+    showPicks();
+    analyze()?.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(pick()?.disabled).toBe(true);
+    reply(hostCalls('ui/message')[0]?.id, {});
+    await vi.advanceTimersByTimeAsync(0);
+    expect(analyze()?.disabled).toBe(true);
+    expect(pick()?.disabled).toBe(false);
+
+    pick()?.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(JSON.stringify(hostCalls('ui/message')[1])).toContain(
+      'as the reference',
+    );
+  });
+
   it('offers retry on the chosen action when the host refuses it', async () => {
     showPicks();
     pick()?.click();
@@ -2349,6 +2370,8 @@ describe('an outlier shown as a post', () => {
     const post = document.querySelector('article.post');
     expect(cover()).not.toBeNull();
     expect(post?.textContent).toContain('creator');
+    expect(post?.textContent).toContain('Outlier');
+    expect(post?.textContent).not.toContain('Your Account');
     expect(post?.textContent).toContain('Morning routine');
     expect(post?.textContent).toContain('Likes');
     expect(post?.textContent).toContain('Unavailable');
@@ -2363,6 +2386,9 @@ describe('an outlier shown as a post', () => {
       'Morning routine',
     );
     expect(document.body.textContent).not.toContain('Unable to load');
+    expect(document.body.textContent).not.toMatch(
+      /media required|attach media/i,
+    );
   });
 });
 

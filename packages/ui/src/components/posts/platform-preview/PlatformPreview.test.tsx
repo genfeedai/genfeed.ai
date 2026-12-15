@@ -942,6 +942,20 @@ describe('a published post preview', () => {
     expect(screen.getByText('Launch day')).toBeInTheDocument();
   });
 
+  it('asks for missing media on a draft and not once published', () => {
+    const target = {
+      author: { name: 'Genfeed' },
+      caption: 'Launch day',
+      platform: CredentialPlatform.INSTAGRAM,
+    };
+    const draft = render(<PlatformPreview target={target} />);
+    expect(screen.getByText('Media required')).toBeInTheDocument();
+    draft.unmount();
+
+    render(<PlatformPreview isPublished target={target} />);
+    expect(screen.queryByText('Media required')).not.toBeInTheDocument();
+  });
+
   it('keeps the caption, media and account in a published TikTok preview but not its count', () => {
     const target = {
       author: { handle: 'genfeed', name: 'Genfeed' },

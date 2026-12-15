@@ -295,13 +295,11 @@ function reportedMetric(label: string, value: number | undefined) {
 function whatWorkedMedia(item: AgentWhatWorkedItem): McpCardMedia[] {
   if (item.media) {
     const url = safeCardUrl(item.media.url ?? '');
-    const thumbnailUrl = safeCardUrl(item.media.thumbnailUrl ?? '');
     return [
       {
         id: item.media.ingredientId,
         kind: item.media.kind,
         ...(url ? { url } : {}),
-        ...(thumbnailUrl ? { thumbnailUrl } : {}),
       },
     ];
   }
@@ -347,8 +345,18 @@ function whatWorkedCards(action: AgentWhatWorkedCardAction): McpCard[] {
         prompt: buildWhatWorkedAnalyzePrompt(pick),
       },
     ].flatMap(({ label, prompt }) =>
-      prompt ? [{ kind: 'follow_up' as const, label, prompt }] : [],
+      prompt
+        ? [
+            {
+              isIndependent: true as const,
+              kind: 'follow_up' as const,
+              label,
+              prompt,
+            },
+          ]
+        : [],
     );
+    const authorName = item.author?.name || item.author?.handle;
     return {
       ...(actions.length ? { actions } : {}),
       ...(item.author
@@ -358,7 +366,8 @@ function whatWorkedCards(action: AgentWhatWorkedCardAction): McpCard[] {
                 ? { avatarUrl: item.author.avatarUrl }
                 : {}),
               ...(item.author.handle ? { handle: item.author.handle } : {}),
-              ...(item.author.name ? { name: item.author.name } : {}),
+              // A creator known only by handle is still that creator.
+              ...(authorName ? { name: authorName } : {}),
             },
           }
         : {}),
@@ -391,7 +400,7 @@ function whatWorkedCards(action: AgentWhatWorkedCardAction): McpCard[] {
       ],
       platform: item.platform,
       status: 'published',
-      title: 'Post',
+      title: item.source === 'own' ? 'Your post' : 'Outlier',
       ...(url ? { linkLabel: 'Open post', url } : {}),
     };
   });

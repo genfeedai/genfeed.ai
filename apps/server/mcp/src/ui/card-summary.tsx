@@ -19,6 +19,7 @@ import {
   FactValue,
   FollowUpFeedback,
   followUpLabel,
+  isFollowUpLocked,
   MetricList,
   StatusText,
 } from '@mcp/ui/card-parts';
@@ -395,7 +396,11 @@ export function SummaryCard({
                   isDisabled={
                     (isBrand && isSelected) ||
                     isActionPending ||
-                    Boolean(followUpState && followUpState.status !== 'failed')
+                    (action.kind === 'follow_up'
+                      ? isFollowUpLocked(action, followUpState)
+                      : Boolean(
+                          followUpState && followUpState.status !== 'failed',
+                        ))
                   }
                   aria-pressed={
                     action.kind === 'follow_up'

@@ -255,14 +255,30 @@ function isPromptEcho(title: string, row: Record<string, unknown>): boolean {
   return Boolean(prompt && head) && prompt.startsWith(head);
 }
 
+/** Live, but not for everyone; only the legacy status says so. */
+const LIMITED_VISIBILITY_STATUSES = new Set(['private', 'unlisted']);
+
+/**
+ * A post's own state. The legacy status reads "scheduled" for a paused,
+ * cancelled or skipped post, so the state wins.
+ */
+function postStatus(row: Record<string, unknown>): string {
+  const status = text(row, 'status');
+  return LIMITED_VISIBILITY_STATUSES.has(status.toLowerCase())
+    ? status
+    : text(row, 'state', 'executionState', 'status');
+}
+
 function card(row: Record<string, unknown>, kind: McpCardKind): McpCard {
+  const resolvedKind = cardKind(row, kind);
   // `published` is also what a TikTok Inbox receipt reads; it is not live.
   const status =
     row.isInboxDelivery === true
       ? TIKTOK_INBOX_DELIVERY_LABEL
-      : text(row, 'status', 'state', 'executionState');
+      : resolvedKind === 'post'
+        ? postStatus(row)
+        : text(row, 'status', 'state', 'executionState');
   const url = safeCardUrl(text(row, 'url', 'cdnUrl', 'publishedUrl'));
-  const resolvedKind = cardKind(row, kind);
   const isMedia = ['audio', 'image', 'media', 'video'].includes(resolvedKind);
   const isPending =
     isMedia && !url && PENDING_STATUSES.has(status.toLowerCase());

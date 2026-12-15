@@ -382,7 +382,7 @@ export default function MediaGrid({
   variant = 'grid',
 }: PlatformPreviewMediaGridProps) {
   const translate = useTranslations('ui.platformPreview');
-  const { presentation } = useContext(PreviewPresentation);
+  const { isPublished, presentation } = useContext(PreviewPresentation);
   const platform = resolvePreviewPlatform(target.platform);
   const aspect = platform
     ? getPlatformPreviewLimit(platform)?.mediaAspect
@@ -402,7 +402,8 @@ export default function MediaGrid({
     : animated?.consequence;
 
   if (target.media.length === 0) {
-    if ((target.capability?.media.minItems ?? 0) > 0) {
+    // A live post already had its media; only a draft can still be missing it.
+    if (!isPublished && (target.capability?.media.minItems ?? 0) > 0) {
       return (
         <div
           className={cn(

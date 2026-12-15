@@ -80,11 +80,12 @@ export interface TwitterTimelinePost {
   inReplyToId: string | null;
   /** Language X detected, as a BCP47 tag. */
   language?: string;
+  /** Each count is absent when X returned none for this post. */
   metrics?: {
-    likes: number;
-    comments: number;
-    shares: number;
-    /** Impressions; absent when X returned none for this post. */
+    likes?: number;
+    comments?: number;
+    shares?: number;
+    /** Impressions. */
     views?: number;
   };
 }
