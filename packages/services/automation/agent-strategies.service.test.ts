@@ -81,6 +81,17 @@ describe('AgentStrategiesService', () => {
     expect(result.id).toBe(strategyId);
   });
 
+  it('exposes no auto-publish confidence threshold on a strategy', async () => {
+    http.get.mockResolvedValue(
+      axiosResponse(resourceDocument({ label: 'S' }, { id: strategyId })),
+    );
+
+    const result = await service.getById(strategyId);
+
+    expect(Object.keys(result)).toContain('label');
+    expect(Object.keys(result)).not.toContain('autoPublishConfidenceThreshold');
+  });
+
   it('create POSTs the strategy input', async () => {
     http.post.mockResolvedValue(
       axiosResponse(resourceDocument({ label: 'New' }, { id: 'strategy_new' })),
