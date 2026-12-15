@@ -1060,6 +1060,8 @@ describe('BrandsController', () => {
           defaultImageToVideoModel: null,
           defaultMusicModel: null,
           defaultCopywritingModel: null,
+          defaultImageEditModel: null,
+          defaultVoiceModel: null,
           defaultRewritingModel: null,
           defaultVideoModel: null,
           deletedSlug: null,

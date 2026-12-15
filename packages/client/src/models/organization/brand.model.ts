@@ -56,6 +56,9 @@ export class Brand extends BaseEntity implements IBrand {
   declare public isPublicAnalyticsEnabled?: boolean;
   declare public isHighlighted?: boolean;
   declare public socials?: IPublicBrandSocial[];
+  declare public defaultImageModel?: string;
+  declare public defaultImageToVideoModel?: string;
+  declare public defaultVideoModel?: string;
   declare public agentConfig?: IBrandAgentConfig;
 
   constructor(data: Partial<IBrand> = {}) {

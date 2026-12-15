@@ -10,6 +10,7 @@ import {
   MISSING_PROMPT_ID_DETAIL,
 } from '@api/collections/videos/services/video-generation-prompt.util';
 import { resolveStoredVideoReference } from '@api/collections/videos/services/video-generation-reference.util';
+import { testMediaTaskModel } from '@api/services/router/media-task-model.fixture';
 import { personasServiceStub } from '@api/shared/testing/personas-service.stub';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
 import { HttpException, HttpStatus } from '@nestjs/common';
@@ -71,7 +72,7 @@ describe('video selection transport', () => {
       unused,
       unused,
       unused,
-      unused,
+      testMediaTaskModel(),
       personasServiceStub(),
       unused,
       unused,
@@ -371,7 +372,7 @@ describe('authorized native Seedance reference evidence', () => {
         { findOne, findOneSelect: delegateFindOneSelect() } as never,
         unused,
         unused,
-        unused,
+        testMediaTaskModel(),
         personasServiceStub(),
         unused,
         unused,

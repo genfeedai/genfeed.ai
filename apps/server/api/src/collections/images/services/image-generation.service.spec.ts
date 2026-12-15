@@ -19,6 +19,7 @@ import { noCharacterAdmission } from '@api/collections/personas/utils/character-
 import type { RequestWithContext as ExpressRequest } from '@api/common/middleware/request-context.middleware';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { testModelCreditQuote } from '@api/helpers/utils/credits/model-billable-quote.fixture';
+import { testMediaTaskModel } from '@api/services/router/media-task-model.fixture';
 import {
   IngredientOrigin,
   IngredientStatus,
@@ -378,6 +379,7 @@ const createService = () => {
       cancelProcessingIngredient: vi.fn(),
     } as never,
     enhancementService as never,
+    testMediaTaskModel(),
   );
 
   return {

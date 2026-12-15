@@ -9,11 +9,13 @@ import { PickType } from '@nestjs/swagger';
  */
 export class UpdateBrandSettingsDto extends PickType(UpdateBrandDto, [
   'defaultCopywritingModel',
+  'defaultImageEditModel',
   'defaultImageModel',
   'defaultImageToVideoModel',
   'defaultMusicModel',
   'defaultRewritingModel',
   'defaultVideoModel',
+  'defaultVoiceModel',
   'description',
   'isActive',
   'isPublicAnalyticsEnabled',

@@ -60,6 +60,7 @@ import { rawPromptBriefEvidence } from '@api/services/generation-brief/redact-ge
 import { MediaPromptEnhancementService } from '@api/services/harness/media-prompt-enhancement.service';
 import { PromptBuilderService } from '@api/services/prompt-builder/prompt-builder.service';
 import { buildImageGenerationContext } from '@api/services/prompt-enhancement/media-generation-context.util';
+import { MediaTaskModelService } from '@api/services/router/media-task-model.service';
 import { RouterService } from '@api/services/router/router.service';
 import { IngredientCompletionService } from '@api/shared/services/poll-until/ingredient-completion.service';
 import { SharedService } from '@api/shared/services/shared/shared.service';
@@ -95,6 +96,14 @@ const IMAGE_POPULATE = [
 ];
 
 /** Resolves, admits, persists and dispatches image generation for the HTTP and agent entry points. */
+function readModelInputSchema(
+  schema: unknown,
+): Record<string, unknown> | undefined {
+  return schema && typeof schema === 'object' && !Array.isArray(schema)
+    ? (schema as Record<string, unknown>)
+    : undefined;
+}
+
 @Traced()
 @Injectable()
 export class ImageGenerationService {
@@ -115,6 +124,7 @@ export class ImageGenerationService {
     private readonly sharedService: SharedService,
     private readonly cancellationService: IngredientGenerationCancellationService,
     private readonly enhancementService: MediaPromptEnhancementService,
+    private readonly mediaTaskModel: MediaTaskModelService,
   ) {}
 
   findDispatchedImage(
@@ -175,9 +185,12 @@ export class ImageGenerationService {
         ).selectedModel
       : (dto.model ??
         (await resolveImageEditDefaultModel(
-          this.routerService,
+          {
+            mediaTaskModel: this.mediaTaskModel,
+            routerService: this.routerService,
+          },
           dto,
-          user.organizationId,
+          { brandId, organizationId: user.organizationId },
         )));
     const admittedDto = Object.assign(new EditImageDto(), dto, {
       model: resolvedModel,
@@ -661,6 +674,7 @@ export class ImageGenerationService {
 
     const model = await resolveImageGenerationModel(
       {
+        mediaTaskModel: this.mediaTaskModel,
         routerService: this.routerService,
         loggerService: this.loggerService,
         constructorName: this.constructorName,
@@ -722,13 +736,9 @@ export class ImageGenerationService {
     }
     const modelEndpoint = registeredModel?.endpoint || model;
     const modelProvider = registeredModel?.provider;
-    const rawInputSchema = registeredModel?.providerInputSchema;
-    const modelInputSchema =
-      rawInputSchema &&
-      typeof rawInputSchema === 'object' &&
-      !Array.isArray(rawInputSchema)
-        ? (rawInputSchema as Record<string, unknown>)
-        : undefined;
+    const modelInputSchema = readModelInputSchema(
+      registeredModel?.providerInputSchema,
+    );
     const modelSchemaFamily =
       registeredModel?.providerSchemaFamily ?? undefined;
 

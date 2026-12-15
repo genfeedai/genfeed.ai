@@ -275,6 +275,7 @@ const { brandState, orgUrlParams, storeState } = vi.hoisted(() => ({
         externalVoiceId?: string;
         source: 'catalog' | 'cloned';
       } | null;
+      defaultImageModel?: string | null;
       enabledModelIds?: string[];
     } | null,
     settingsLoading: false,
@@ -1894,6 +1895,62 @@ describe('GenerationActionCard', () => {
         (call) => call[0].modelKey === model.key,
       ),
     ).toBe(true);
+  });
+
+  it('starts on the saved default model, and Auto still routes', async () => {
+    const saved = createModel({
+      key: MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA,
+      label: 'Nano Banana',
+    });
+    const other = createModel({
+      key: MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_SCHNELL,
+      label: 'FLUX',
+    });
+    brandState.organizationId = 'org_demo';
+    brandState.settings = {
+      defaultImageModel: saved.key,
+      enabledModelIds: [saved.key, other.key],
+    };
+    const estimateGenerationCredits = vi.fn().mockResolvedValue({
+      credits: 5,
+      isAvailable: true,
+      modelKey: saved.key,
+    });
+    renderGenerationActionCard(
+      <GenerationActionCard
+        action={{
+          generationParams: { prompt: 'Portrait' },
+          generationType: 'image',
+          id: 'saved-default',
+          title: 'Image',
+          type: 'generation_action_card',
+        }}
+        apiService={createApiServiceMock({
+          estimateGenerationCredits,
+          models: [saved, other],
+        })}
+      />,
+    );
+
+    await waitFor(() =>
+      expect(capturedModelSelectorPopoverProps.values).toEqual([saved.key]),
+    );
+    await waitFor(() => expect(estimateGenerationCredits).toHaveBeenCalled());
+    expect(
+      estimateGenerationCredits.mock.calls.map(([input]) => input.modelKey),
+    ).toEqual([saved.key]);
+
+    act(() => {
+      capturedModelSelectorPopoverProps.onChange?.('model', [
+        AUTO_MODEL_OPTION_VALUE,
+      ]);
+    });
+    await waitFor(() =>
+      expect(estimateGenerationCredits.mock.lastCall?.[0]).toMatchObject({
+        autoSelectModel: true,
+        modelKey: undefined,
+      }),
+    );
   });
 
   it('shows only enabled catalog rows in the model picker', async () => {

@@ -82,6 +82,18 @@ export const SETTINGS_SCOPE_FIELD_OWNERSHIP = [
     source: 'OrganizationSetting',
   },
   {
+    field: 'defaultImageEditModel',
+    label: 'Organization image editing model fallback',
+    owner: 'organization',
+    source: 'OrganizationSetting',
+  },
+  {
+    field: 'defaultVoiceModel',
+    label: 'Organization voice model fallback',
+    owner: 'organization',
+    source: 'OrganizationSetting',
+  },
+  {
     field: 'defaultModel',
     label: 'Organization agent text model fallback',
     owner: 'organization',
@@ -114,6 +126,18 @@ export const SETTINGS_SCOPE_FIELD_OWNERSHIP = [
   {
     field: 'brand.defaultRewritingModel',
     label: 'Brand rewriting model override',
+    owner: 'brand',
+    source: 'Brand',
+  },
+  {
+    field: 'brand.defaultImageEditModel',
+    label: 'Brand image editing model override',
+    owner: 'brand',
+    source: 'Brand',
+  },
+  {
+    field: 'brand.defaultVoiceModel',
+    label: 'Brand voice model override',
     owner: 'brand',
     source: 'Brand',
   },
@@ -325,6 +349,20 @@ export const SETTINGS_SCOPE_CONFLICTS = [
     field: 'brand.defaultRewritingModel',
     resolution:
       'Organization defaultRewritingModel is the fallback; brand defaultRewritingModel wins for text edits.',
+  },
+  {
+    canonicalOwner: 'brand',
+    competingScopes: ['organization'],
+    field: 'brand.defaultImageEditModel',
+    resolution:
+      'Organization defaultImageEditModel is the fallback; brand defaultImageEditModel wins for image edits.',
+  },
+  {
+    canonicalOwner: 'brand',
+    competingScopes: ['organization'],
+    field: 'brand.defaultVoiceModel',
+    resolution:
+      'Organization defaultVoiceModel is the fallback; brand defaultVoiceModel wins for speech.',
   },
   {
     canonicalOwner: 'brand',

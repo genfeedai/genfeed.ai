@@ -1,6 +1,7 @@
 import { imageDispatchClaimsFixture } from '@api/collections/images/services/image-generation-dispatch-claim.fixture';
 import { ImageGenerationFailureEventsService } from '@api/collections/images/services/image-generation-failure-events.service';
 import { testModelCreditQuote } from '@api/helpers/utils/credits/model-billable-quote.fixture';
+import { testMediaTaskModel } from '@api/services/router/media-task-model.fixture';
 
 /**
  * Real-backend proof of the "generate -> credit decrement" money path
@@ -351,6 +352,7 @@ const createImageGenerationService = () => {
           appliedPacks: [],
         })),
     } as never,
+    testMediaTaskModel(),
   );
 
   return {

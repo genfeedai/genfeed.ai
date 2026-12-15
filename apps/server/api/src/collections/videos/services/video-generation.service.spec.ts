@@ -22,6 +22,7 @@ import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { testModelCreditQuote } from '@api/helpers/utils/credits/model-billable-quote.fixture';
 import { VideoGenerationPollSchedulerService } from '@api/queues/video-provider-poll/video-generation-poll-scheduler.service';
 import { assertRedactedVideoGenerationBriefEvidence } from '@api/services/generation-brief/redact-generation-brief-evidence';
+import { testMediaTaskModel } from '@api/services/router/media-task-model.fixture';
 import { personasServiceStub } from '@api/shared/testing/personas-service.stub';
 import {
   IngredientCategory,
@@ -110,9 +111,6 @@ describe('VideoGenerationService', () => {
         secondaryColor: '#000',
         text: 'text',
       }),
-    };
-    const organizationSettingsService = {
-      findOne: vi.fn().mockResolvedValue(null),
     };
     const modelRegistrationService = {
       validateModelForOrg: vi
@@ -282,7 +280,7 @@ describe('VideoGenerationService', () => {
       ingredientsService as never,
       loggerService,
       modelRegistrationService as never,
-      organizationSettingsService as never,
+      testMediaTaskModel(),
       personas,
       promptBuilderService as never,
       promptsService as never,

@@ -10,11 +10,13 @@ import { ModelRegistrationService } from '@api/collections/models/services/model
 import { getFalEndpointFromModelKey } from '@api/collections/models/utils/model-key.util';
 import { prepareFalVideoDispatch } from '@api/collections/videos/services/providers/fal-video-generation-provider.adapter';
 import { buildVideoQuoteSelectors } from '@api/helpers/utils/credits/video-quote-selectors.util';
+import { isImageToVideoRequest } from '@api/helpers/utils/generation-defaults/generation-defaults.util';
 import {
   hasProviderVideoDurationRule,
   normalizeProviderVideoDuration,
 } from '@api/services/prompt-builder/builders/replicate/provider-video-duration.util';
 import { PromptBuilderService } from '@api/services/prompt-builder/prompt-builder.service';
+import { MediaTaskModelService } from '@api/services/router/media-task-model.service';
 import { RouterService } from '@api/services/router/router.service';
 import { ModelCategory } from '@genfeedai/contracts';
 import {
@@ -29,6 +31,7 @@ import {
   MODEL_KEYS,
   MODEL_OUTPUT_CAPABILITIES,
   resolveAgentGenerationDimensions,
+  resolveDefaultImageEditModel,
 } from '@genfeedai/contracts/constants';
 import {
   type AgentGenerationQuote,
@@ -149,6 +152,7 @@ export class AgentGenerationEstimateService {
     private readonly logger: LoggerService,
     private readonly modelCreditQuote: ModelCreditQuoteService,
     private readonly promptBuilderService: PromptBuilderService,
+    private readonly mediaTaskModel: MediaTaskModelService,
   ) {}
 
   async estimate(
@@ -179,10 +183,19 @@ export class AgentGenerationEstimateService {
     }
     const isEdit = input.category === 'image-edit';
     const category = this.resolveCategory(input);
+    // A saved default is a named model: it needs no prompt and is never
+    // swapped for a cheaper or better-priced one.
+    let savedModelKey: string | undefined;
+    try {
+      savedModelKey = await this.resolveSavedModelKey(input);
+    } catch (error: unknown) {
+      return this.unavailableFromError(error, input);
+    }
     // Prompt routing is image/video only. Music Auto resolves the registry
     // default, the same way an edit default does, with no prompt.
     if (
       !input.modelKey &&
+      !savedModelKey &&
       !isEdit &&
       input.category !== 'music' &&
       !input.prompt?.trim()
@@ -191,7 +204,11 @@ export class AgentGenerationEstimateService {
         AgentGenerationQuoteUnavailableReason.INSUFFICIENT_INPUT,
       );
     }
-    const isAuto = !input.modelKey && !isEdit && input.category !== 'music';
+    const isAuto =
+      !input.modelKey &&
+      !savedModelKey &&
+      !isEdit &&
+      input.category !== 'music';
     const maxCredits = isAuto
       ? (options.maxCredits ?? Number.POSITIVE_INFINITY)
       : Number.POSITIVE_INFINITY;
@@ -207,7 +224,9 @@ export class AgentGenerationEstimateService {
     for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
       let modelKey: string;
       try {
-        modelKey = await this.resolveModelKey(input, category, skipped);
+        modelKey =
+          savedModelKey ??
+          (await this.resolveModelKey(input, category, skipped));
       } catch (error: unknown) {
         if (skipped.length > 0) break;
         return this.unavailableFromError(error, input);
@@ -318,6 +337,34 @@ export class AgentGenerationEstimateService {
       : ModelCategory.IMAGE;
   }
 
+  /** The default dispatch would run when the request names no model and no Auto. */
+  private async resolveSavedModelKey(
+    input: AgentGenerationQuoteInput,
+  ): Promise<string | undefined> {
+    if (input.modelKey || input.autoSelectModel) return undefined;
+    const isImageToVideo =
+      input.category === 'video' &&
+      isImageToVideoRequest({ references: input.referenceUrls });
+    const saved = await this.mediaTaskModel.savedDefault(
+      isImageToVideo ? 'image-to-video' : input.category,
+      { brandId: input.brandId, organizationId: input.organizationId },
+    );
+    return saved && input.category === 'image-edit'
+      ? this.resolveImageEditModelKey(saved, input)
+      : saved;
+  }
+
+  /** The editor dispatch moves to when the default cannot honour a control. */
+  private resolveImageEditModelKey(
+    defaultModelKey: string,
+    input: AgentGenerationQuoteInput,
+  ): string {
+    return resolveDefaultImageEditModel(defaultModelKey, {
+      outputs: input.outputs,
+      size: input.editSize,
+    });
+  }
+
   private async resolveModelKey(
     input: AgentGenerationQuoteInput,
     category: ModelCategory,
@@ -333,12 +380,11 @@ export class AgentGenerationEstimateService {
     }
     if (input.modelKey) return input.modelKey;
     if (input.category === 'image-edit') {
-      return (
-        await this.routerService.resolveModelKey({
-          category,
-          organizationId: input.organizationId,
-        })
-      ).key;
+      const { key } = await this.routerService.resolveModelKey({
+        category,
+        organizationId: input.organizationId,
+      });
+      return this.resolveImageEditModelKey(key, input);
     }
     return (
       await this.routerService.selectModel({

@@ -62,6 +62,11 @@ export class OrganizationSetting
   declare public defaultVoiceProvider?: VoiceProvider | null;
   declare public defaultCopywritingModel?: string | null;
   declare public defaultRewritingModel?: string | null;
+  declare public defaultImageModel?: string | null;
+  declare public defaultImageEditModel?: string | null;
+  declare public defaultImageToVideoModel?: string | null;
+  declare public defaultVideoModel?: string | null;
+  declare public defaultVoiceModel?: string | null;
   declare public defaultModel?: string;
   declare public defaultModelReview?: string;
   declare public defaultModelUpdate?: string;

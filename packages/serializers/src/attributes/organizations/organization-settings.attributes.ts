@@ -48,6 +48,8 @@ export const organizationSettingsAttributes = createEntityAttributes([
   'defaultMusicModel',
   'defaultCopywritingModel',
   'defaultRewritingModel',
+  'defaultImageEditModel',
+  'defaultVoiceModel',
   'agentPolicy',
   'moduleOverrides',
   'isReleasePreviewEnabled',

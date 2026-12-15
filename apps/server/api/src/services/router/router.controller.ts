@@ -171,6 +171,8 @@ export class RouterController {
 
     const estimate = await this.estimateService.estimate({
       aspectRatio: body.aspectRatio,
+      autoSelectModel: body.autoSelectModel,
+      brandId: body.brandId,
       category: body.category,
       duration: body.duration,
       editSize: body.editSize,

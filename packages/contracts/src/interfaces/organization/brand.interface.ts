@@ -89,6 +89,8 @@ export interface IBrand extends IBaseEntity {
   defaultMusicModel?: string;
   defaultCopywritingModel?: string | null;
   defaultRewritingModel?: string | null;
+  defaultImageEditModel?: string | null;
+  defaultVoiceModel?: string | null;
 
   views?: number;
   totalCredentials?: number;
