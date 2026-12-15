@@ -468,7 +468,7 @@ export const CRUN_SOURCE_CONTRACT = Object.freeze({
   }),
   video: Object.freeze({
     path: 'apps/server/api/src/services/integrations/crun/crun-video-flow.integration.spec.ts',
-    sha256: 'baf0a7206a2090cf78a194a577d3929e8376f8a8d2c43b07b634caf346a1b571',
+    sha256: 'a81cbd738ff3f023d5972b8616800eb4849bd92bf974ed745b2b9e8e18a57a79',
     count: 22,
     passedTitles: Object.freeze([
       'Crun video quote through durable owned output and accounting model 0 outputs 1 funding hosted scenario success variant default: frozen quote, restart, owned storage and exact accounting',
