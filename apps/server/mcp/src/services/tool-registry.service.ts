@@ -61,8 +61,7 @@ import type { McpLocalTurn } from '@mcp/services/mcp-local-turn.util';
 import { toNativeMcpMediaResult } from '@mcp/services/mcp-media-result.util';
 import { runInNamedOrganization } from '@mcp/services/mcp-organization-call.util';
 import {
-  previewPolicyHolds,
-  requiresMemberApproval,
+  readConversationConfirmation,
   unconfirmedResult,
 } from '@mcp/services/mcp-policy-preview.util';
 import { describeToolArguments } from '@mcp/services/mcp-request-event.util';
@@ -109,7 +108,6 @@ import {
 import { CONTENT_TOOL_NAMES, handleContentTool } from '@mcp/tools/content.tool';
 import { handleGoogleAdsTool } from '@mcp/tools/google-ads.tool';
 import {
-  confirmationRequiredToolResult,
   isMcpToolRefusal,
   McpUpstreamError,
   mcpToolErrorResult,
@@ -399,26 +397,15 @@ export class ToolRegistryService implements OnModuleInit {
       // is checked before anything runs, since a refused create leaves a release.
       let isMemberApprovalCall = isYoutubeCall;
       if (!isYoutubeCall && requiresMcpAgentConfirmation(name, args)) {
-        const { confirmed, ...confirmedArgs } = args ?? {};
-        const isConfirmed = confirmed === true;
-        if (isConfirmed || !isCardReview) {
-          const policy = await previewPolicyHolds(
-            this.preview.client,
-            name,
-            confirmedArgs,
-            this.preview.logger,
-          );
-          isMemberApprovalCall = requiresMemberApproval(policy);
-          if (!isConfirmed && !isMemberApprovalCall) {
-            return confirmationRequiredToolResult(
-              name,
-              prepared.invalid,
-              policy,
-            );
-          }
-          args = confirmedArgs;
-          isConversationConfirmed = isConfirmed && !isMemberApprovalCall;
-        }
+        const confirmation = await readConversationConfirmation(
+          this.preview,
+          name,
+          args,
+          { invalid: prepared.invalid, isCardReview },
+        );
+        if (confirmation.result) return confirmation.result;
+        ({ args, isConversationConfirmed, isMemberApprovalCall } =
+          confirmation);
       }
       if (isCardReview && isConversationConfirmed) {
         const card = await this.approvals.supersedeReviewCard(name, args ?? {});

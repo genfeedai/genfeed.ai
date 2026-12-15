@@ -12,6 +12,16 @@ type PreviewClient = {
   scheduler: Pick<SchedulerClient, 'previewReleasePolicyHolds'>;
 };
 
+type PreviewContext = { client: PreviewClient; logger: PreviewLogger };
+
+type ConversationConfirmation = {
+  args: Record<string, unknown> | undefined;
+  isConversationConfirmed: boolean;
+  isMemberApprovalCall: boolean;
+  /** Set when the call stops here and the agent must ask the person first. */
+  result?: ReturnType<typeof confirmationRequiredToolResult>;
+};
+
 type PreviewLogger = { warn(message: string, error?: unknown): void };
 
 function readTitle(release: unknown): string | null {
@@ -77,7 +87,7 @@ export async function previewPolicyHolds(
  * releasing them unseen.
  */
 export async function unconfirmedResult(
-  context: { client: PreviewClient; logger: PreviewLogger },
+  context: PreviewContext,
   name: string,
   args: Record<string, unknown> | undefined,
   invalid: Parameters<typeof confirmationRequiredToolResult>[1],
@@ -90,11 +100,51 @@ export async function unconfirmedResult(
 }
 
 /** Whether a previewed call waits for a person's own approval on its brand. */
-export function requiresMemberApproval(
+function requiresMemberApproval(
   preview: McpPolicyPreview | undefined,
 ): boolean {
   return (
     preview?.kind === 'checked' &&
     preview.holds.some(({ rule }) => rule === 'member_approval_required')
   );
+}
+
+/**
+ * Whether the agent's `confirmed` flag counts for a publishing call. It does
+ * not on a brand that requires a person's own approval: that call waits for
+ * Approve. An unconfirmed call a review card will show is left to the card.
+ */
+export async function readConversationConfirmation(
+  context: PreviewContext,
+  name: string,
+  args: Record<string, unknown> | undefined,
+  call: {
+    invalid: Parameters<typeof confirmationRequiredToolResult>[1];
+    isCardReview: boolean;
+  },
+): Promise<ConversationConfirmation> {
+  const { confirmed, ...callArgs } = args ?? {};
+  const isConfirmed = confirmed === true;
+  if (!isConfirmed && call.isCardReview) {
+    return {
+      args,
+      isConversationConfirmed: false,
+      isMemberApprovalCall: false,
+    };
+  }
+  const policy = await previewPolicyHolds(
+    context.client,
+    name,
+    callArgs,
+    context.logger,
+  );
+  const isMemberApprovalCall = requiresMemberApproval(policy);
+  return {
+    args: callArgs,
+    isConversationConfirmed: isConfirmed && !isMemberApprovalCall,
+    isMemberApprovalCall,
+    ...(isConfirmed || isMemberApprovalCall
+      ? {}
+      : { result: confirmationRequiredToolResult(name, call.invalid, policy) }),
+  };
 }
