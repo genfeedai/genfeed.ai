@@ -21,9 +21,11 @@ import { BrandSetupService } from '@api/collections/brands/services/brand-setup.
 import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { withoutCuration } from '@api/collections/brands/utils/brand-curation-fields.util';
 import { buildBrandListOrderBy } from '@api/collections/brands/utils/brand-list-order.util';
+import { toBrandUpdateFields } from '@api/collections/brands/utils/brand-update-fields.util';
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { ImagesService } from '@api/collections/images/services/images.service';
 import { LinksService } from '@api/collections/links/services/links.service';
+import { DefaultModelFieldsService } from '@api/collections/models/services/default-model-fields.service';
 import { MusicsService } from '@api/collections/musics/services/musics.service';
 import { AnalyticsAggregationService } from '@api/collections/posts/services/analytics-aggregation.service';
 import { PostsService } from '@api/collections/posts/services/posts.service';
@@ -45,7 +47,10 @@ import {
 import { buildSearchWhere } from '@api/helpers/utils/search-where/search-where.util';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { BaseCRUDController } from '@api/shared/controllers/base-crud/base-crud.controller';
-import { resolveScopeId } from '@api/shared/controllers/base-crud/base-crud-scope.util';
+import {
+  resolveScopeId,
+  runAsSuperAdmin,
+} from '@api/shared/controllers/base-crud/base-crud-scope.util';
 import { BaseService } from '@api/shared/services/base/base.service';
 import { ApiKeyScope } from '@genfeedai/contracts';
 import type {
@@ -101,6 +106,7 @@ export class BrandsController extends BaseCRUDController<
     public readonly loggerService: LoggerService,
     private readonly brandSetupService: BrandSetupService,
     private readonly relocationJobs: BrandRelocationJobsService,
+    private readonly defaultModelFields: DefaultModelFieldsService,
   ) {
     super(
       loggerService,
@@ -117,38 +123,11 @@ export class BrandsController extends BaseCRUDController<
     return this.brandsService.removeInOrganization(brand.organizationId, id);
   }
 
-  /**
-   * Drop the CRUD session aliases (`brand`, `organization`, `user`): Prisma
-   * reads them as nested relation inputs, and authorization already used them.
-   */
   public override enrichUpdateDto(
     updateDto: Partial<UpdateBrandDto>,
     _user: User,
   ): Promise<UpdateBrandDto> {
-    const {
-      brand: _brand,
-      brandId: _brandId,
-      organization: _organization,
-      user: _owner,
-      userId: _ownerId,
-      ...brandFields
-    } = updateDto as Partial<UpdateBrandDto> & {
-      brand?: unknown;
-      brandId?: unknown;
-      organization?: unknown;
-      user?: unknown;
-      userId?: unknown;
-    };
-
-    // Drop declared-but-absent DTO fields so Prisma never sees `undefined`
-    // values (class-field semantics materialize them on the instance).
-    const definedFields = Object.fromEntries(
-      Object.entries(brandFields as Record<string, unknown>).filter(
-        ([, value]) => value !== undefined,
-      ),
-    );
-
-    return Promise.resolve(definedFields as UpdateBrandDto);
+    return Promise.resolve(toBrandUpdateFields(updateDto));
   }
 
   /**
@@ -164,6 +143,21 @@ export class BrandsController extends BaseCRUDController<
       Boolean(organizationId) &&
       organizationId === user.organizationId &&
       super.canUserModifyEntity(user, entity)
+    );
+  }
+
+  protected override assertPatchAllowed(
+    user: User,
+    existing: BrandDocument,
+    updateDto: Partial<UpdateBrandDto>,
+    request: Request,
+  ): Promise<void> {
+    return runAsSuperAdmin(user, request, () =>
+      this.defaultModelFields.validate({
+        changes: updateDto,
+        organizationId: existing.organizationId,
+        stored: existing,
+      }),
     );
   }
 
@@ -249,6 +243,7 @@ export class BrandsController extends BaseCRUDController<
     if (headerId !== undefined) {
       if (typeof headerId !== 'string' || !isUUID(headerId))
         throw new BadRequestException('Idempotency-Key must be a UUID');
+      await this.defaultModelFields.validate({ changes: rest, stored: null });
       const operation = await this.relocationJobs.enqueue(
         id,
         headerId,
@@ -281,6 +276,8 @@ export class BrandsController extends BaseCRUDController<
       return super.patch(request, user, id, fields as UpdateBrandDto);
     }
 
+    // A move runs as a job, so a bad default is refused before it is queued.
+    await this.defaultModelFields.validate({ changes: rest, stored: null });
     const operation = await this.relocationJobs.enqueue(
       id,
       randomUUID(),
@@ -331,6 +328,11 @@ export class BrandsController extends BaseCRUDController<
     @Body() createDto: CreateBrandDto,
   ): Promise<JsonApiSingleResponse> {
     const enrichedDto = this.enrichCreateDto(withoutCuration(createDto), user);
+    await this.defaultModelFields.validate({
+      changes: createDto,
+      organizationId: user.organizationId,
+      stored: null,
+    });
     const data: BrandDocument = await this.brandsService.create(enrichedDto);
 
     return serializeSingle(request, BrandSerializer, data);

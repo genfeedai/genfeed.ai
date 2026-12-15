@@ -25,6 +25,7 @@ vi.mock(
 
 import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
+import { DefaultModelFieldsService } from '@api/collections/models/services/default-model-fields.service';
 import { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
 import { PublishingQuotaTierService } from '@api/collections/organization-settings/services/publishing-quota-tier.service';
 import { VoyagerOrgModelsService } from '@api/collections/organization-settings/services/voyager-org-models.service';
@@ -230,6 +231,15 @@ describe('OrganizationsSettingsController', () => {
         {
           provide: IngredientsService,
           useValue: mockIngredientsService,
+        },
+        {
+          provide: DefaultModelFieldsService,
+          useValue: new DefaultModelFieldsService({
+            findAvailableModels: async () => [
+              { category: 'image', key: 'provider/image' },
+              { category: 'text', key: 'provider/text' },
+            ],
+          } as never),
         },
         {
           provide: AgentPolicyOverridesService,
@@ -745,6 +755,20 @@ describe('OrganizationsSettingsController', () => {
         ).not.toHaveBeenCalled();
         expect(organizationSettingsService.patch).not.toHaveBeenCalled();
       });
+    });
+
+    it('refuses an unknown or mistyped default model and saves nothing', async () => {
+      mockOrganizationSettingsService.ensureForOrganization.mockResolvedValue(
+        mockOrganizationSettings,
+      );
+
+      for (const defaultModel of ['provider/gone', 'provider/image']) {
+        await expect(
+          controller.updateSettings(mockReq, testId('org'), { defaultModel }),
+        ).rejects.toMatchObject({ status: 400 });
+      }
+
+      expect(organizationSettingsService.patch).not.toHaveBeenCalled();
     });
 
     describe('agent policy model override delegation (#5228, #5317)', () => {

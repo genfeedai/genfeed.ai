@@ -6,6 +6,7 @@
 
 import { ModelsController } from '@api/collections/models/controllers/models.controller';
 import { RetiredModelsController } from '@api/collections/models/controllers/retired-models.controller';
+import { DefaultModelFieldsService } from '@api/collections/models/services/default-model-fields.service';
 import { ModelCreditQuoteService } from '@api/collections/models/services/model-credit-quote.service';
 import { ModelProviderOffersService } from '@api/collections/models/services/model-provider-offers.service';
 import { ModelRegistrationService } from '@api/collections/models/services/model-registration.service';
@@ -17,6 +18,7 @@ import { Module } from '@nestjs/common';
 @Module({
   controllers: [RetiredModelsController, ModelsController],
   exports: [
+    DefaultModelFieldsService,
     ModelProviderOffersService,
     ModelsService,
     ModelRegistrationService,
@@ -24,6 +26,7 @@ import { Module } from '@nestjs/common';
   ],
   imports: [OrganizationSettingsModule, CrunCoreModule],
   providers: [
+    DefaultModelFieldsService,
     ModelProviderOffersService,
     ModelsService,
     ModelRegistrationService,
