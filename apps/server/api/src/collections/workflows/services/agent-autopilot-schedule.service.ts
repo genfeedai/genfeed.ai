@@ -10,6 +10,7 @@ import {
   AgentRunFrequency,
 } from '@genfeedai/contracts';
 import { type Prisma, toPrismaJson } from '@genfeedai/prisma';
+import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
 type PausableAgentStrategy = {
@@ -27,6 +28,7 @@ function readConfig(value: unknown): Record<string, unknown> {
 }
 
 /** Owns when an agent runs next, including the pause while credits are low. */
+@Traced()
 @Injectable()
 export class AgentAutopilotScheduleService {
   constructor(
