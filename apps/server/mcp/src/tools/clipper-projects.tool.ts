@@ -1,5 +1,5 @@
 import type { ClientService } from '@mcp/services/client.service';
-import { formatToolData } from '@mcp/shared/utils/tool-result-text.util';
+import { toolDataText } from '@mcp/ui/card-text';
 
 export const CLIPPER_PROJECTS_TOOL_NAMES = new Set([
   'analyze_clipper_project',
@@ -36,7 +36,7 @@ export function handleClipperProjectsTool(
         youtubeUrl: requiredString(a, 'youtubeUrl'),
       });
 
-      return textDataResult('Started clip analysis', result);
+      return textDataResult('Started clip analysis', result, name);
     },
     create_clipper_project_from_youtube: async (a) => {
       const avatarId = optionalString(a, 'avatarId');
@@ -69,21 +69,21 @@ export function handleClipperProjectsTool(
         youtubeUrl: requiredString(a, 'youtubeUrl'),
       });
 
-      return textDataResult('Started clip factory from YouTube', result);
+      return textDataResult('Started clip factory from YouTube', result, name);
     },
     get_clipper_highlights: async (a) => {
       const result = await client.getClipperHighlights(
         requiredString(a, 'projectId'),
       );
 
-      return textDataResult('Clip highlights', result);
+      return textDataResult('Clip highlights', result, name);
     },
     get_clipper_project: async (a) => {
       const result = await client.getClipperProject(
         requiredString(a, 'projectId'),
       );
 
-      return textDataResult('Clip project', result);
+      return textDataResult('Clip project', result, name);
     },
   };
 
@@ -92,12 +92,12 @@ export function handleClipperProjectsTool(
   return handler(args);
 }
 
-function textDataResult(label: string, data: unknown) {
+function textDataResult(label: string, data: unknown, name: string) {
   return {
     structuredContent: { data },
     content: [
       {
-        text: `${label}:\n\n${formatToolData(data)}`,
+        text: `${label}:\n\n${toolDataText(data, name)}`,
         type: 'text' as const,
       },
     ],

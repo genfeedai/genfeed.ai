@@ -5,8 +5,8 @@ import {
 } from '@genfeedai/contracts/interfaces';
 import { getPublicAppUrl } from '@mcp/mcp/setup-page';
 import type { WorkspaceAppClient } from '@mcp/services/client/workspace-app.client';
-import { formatToolData } from '@mcp/shared/utils/tool-result-text.util';
 import { McpUpstreamError } from '@mcp/tools/mcp-tool-error';
+import { toolDataText } from '@mcp/ui/card-text';
 import { z } from 'zod';
 
 export const WORKSPACE_APP_TOOL_NAMES = new Set([
@@ -74,11 +74,11 @@ export async function handleWorkspaceAppTool(
         priority: optionalOneOf(args, 'priority', TASK_PRIORITIES),
         status: optionalOneOf(args, 'status', TASK_STATUSES),
       });
-      return listResult('tasks', tasks);
+      return listResult('tasks', tasks, name);
     }
     case 'get_task': {
       const task = await client.getTask(requiredString(args, 'taskId'));
-      return dataResult('Task', task);
+      return dataResult('Task', task, name);
     }
     case 'create_task': {
       const task = await client.createTask({
@@ -87,7 +87,7 @@ export async function handleWorkspaceAppTool(
         status: optionalOneOf(args, 'status', TASK_STATUSES),
         title: requiredString(args, 'title'),
       });
-      return dataResult('Task created', task);
+      return dataResult('Task created', task, name);
     }
     case 'manage_task':
       return manageTask(client, manageTaskSchema.parse(args));
@@ -101,7 +101,7 @@ export async function handleWorkspaceAppTool(
           {
             text:
               items.length > 0
-                ? `${items.length} waiting for review. Decide in the app: ${getPublicAppUrl()}${APP_ROUTES.WORKSPACE.INBOX}\n\n${formatToolData(items)}`
+                ? `${items.length} waiting for review. Decide in the app: ${getPublicAppUrl()}${APP_ROUTES.WORKSPACE.INBOX}\n\n${toolDataText(items, name)}`
                 : 'Nothing is waiting for review.',
             type: 'text' as const,
           },
@@ -114,7 +114,7 @@ export async function handleWorkspaceAppTool(
         limit: readLimit(args),
         page: readPage(args),
       });
-      return listResult('activities', activities);
+      return listResult('activities', activities, name);
     }
     default:
       throw new Error(`Unknown Workspace tool: ${name}`);
@@ -174,31 +174,41 @@ async function manageTask(
       if (Object.keys(patch).length === 0) {
         throw new Error('Specify at least one task field to update.');
       }
-      return dataResult('Task updated', await client.updateTask(taskId, patch));
+      return dataResult(
+        'Task updated',
+        await client.updateTask(taskId, patch),
+        'manage_task',
+      );
     }
     case 'comment': {
       const { body, taskId } = request.input;
       return dataResult(
         'Comment added',
         await client.commentOnTask(taskId, body),
+        'manage_task',
       );
     }
     case 'complete':
       return dataResult(
         'Task completed',
         await client.updateTask(request.input.taskId, { status: 'done' }),
+        'manage_task',
       );
   }
 }
 
-function listResult(label: string, items: Array<Record<string, unknown>>) {
+function listResult(
+  label: string,
+  items: Array<Record<string, unknown>>,
+  name: string,
+) {
   return {
     structuredContent: { data: items },
     content: [
       {
         text:
           items.length > 0
-            ? `Found ${items.length} ${label}:\n\n${formatToolData(items)}`
+            ? `Found ${items.length} ${label}:\n\n${toolDataText(items, name)}`
             : `No ${label} found.`,
         type: 'text' as const,
       },
@@ -206,11 +216,14 @@ function listResult(label: string, items: Array<Record<string, unknown>>) {
   };
 }
 
-function dataResult(label: string, data: unknown) {
+function dataResult(label: string, data: unknown, name: string) {
   return {
     structuredContent: { data },
     content: [
-      { text: `${label}:\n\n${formatToolData(data)}`, type: 'text' as const },
+      {
+        text: `${label}:\n\n${toolDataText(data, name)}`,
+        type: 'text' as const,
+      },
     ],
   };
 }

@@ -3,7 +3,7 @@ import type {
   SocialConversationListParams,
 } from '@mcp/services/client/social-messages.client';
 import type { ClientService } from '@mcp/services/client.service';
-import { formatToolData } from '@mcp/shared/utils/tool-result-text.util';
+import { toolDataText } from '@mcp/ui/card-text';
 
 export const SOCIAL_MESSAGES_TOOL_NAMES = new Set([
   'get_social_conversations',
@@ -35,7 +35,11 @@ export function handleSocialMessagesTool(
         requiredString(a, 'messageId'),
       );
 
-      return textDataResult('Approved and published social draft', result);
+      return textDataResult(
+        'Approved and published social draft',
+        result,
+        name,
+      );
     },
     assign_social_conversation: async (a) => {
       const result = await client.assignSocialConversation(
@@ -43,7 +47,11 @@ export function handleSocialMessagesTool(
         optionalNullableString(a, 'assignedOwnerId'),
       );
 
-      return textDataResult('Updated social conversation assignment', result);
+      return textDataResult(
+        'Updated social conversation assignment',
+        result,
+        name,
+      );
     },
     create_social_reply_draft: async (a) => {
       const result = await client.createSocialReplyDraft(
@@ -51,7 +59,7 @@ export function handleSocialMessagesTool(
         socialActionParams(a),
       );
 
-      return textDataResult('Created social reply draft', result);
+      return textDataResult('Created social reply draft', result, name);
     },
     get_social_conversation: async (a) => {
       const result = await client.getSocialConversation(
@@ -62,7 +70,7 @@ export function handleSocialMessagesTool(
         },
       );
 
-      return textDataResult('Social conversation', result);
+      return textDataResult('Social conversation', result, name);
     },
     get_social_conversations: async (a) => {
       const result = await client.listSocialConversations(listParams(a));
@@ -73,7 +81,7 @@ export function handleSocialMessagesTool(
           {
             text:
               result.conversations.length > 0
-                ? `Found ${result.conversations.length} social conversations:\n\n${formatToolData(result)}`
+                ? `Found ${result.conversations.length} social conversations:\n\n${toolDataText(result, name)}`
                 : 'No social conversations found.',
             type: 'text' as const,
           },
@@ -85,7 +93,11 @@ export function handleSocialMessagesTool(
         requiredString(a, 'conversationId'),
       );
 
-      return textDataResult('Marked social conversation resolved', result);
+      return textDataResult(
+        'Marked social conversation resolved',
+        result,
+        name,
+      );
     },
     post_social_reply: async (a) => {
       const result = await client.postSocialReply(
@@ -93,7 +105,7 @@ export function handleSocialMessagesTool(
         socialActionParams(a),
       );
 
-      return textDataResult('Published social reply', result);
+      return textDataResult('Published social reply', result, name);
     },
     reject_social_draft: async (a) => {
       const result = await client.rejectSocialDraft(
@@ -102,7 +114,7 @@ export function handleSocialMessagesTool(
         optionalString(a, 'reason'),
       );
 
-      return textDataResult('Rejected social draft', result);
+      return textDataResult('Rejected social draft', result, name);
     },
     send_social_dm: async (a) => {
       const result = await client.sendSocialDm(
@@ -110,7 +122,7 @@ export function handleSocialMessagesTool(
         socialActionParams(a),
       );
 
-      return textDataResult('Sent social DM', result);
+      return textDataResult('Sent social DM', result, name);
     },
     tag_social_conversation: async (a) => {
       const result = await client.updateSocialTags(
@@ -118,7 +130,7 @@ export function handleSocialMessagesTool(
         requiredStringArray(a, 'tags'),
       );
 
-      return textDataResult('Updated social conversation tags', result);
+      return textDataResult('Updated social conversation tags', result, name);
     },
   };
 
@@ -162,12 +174,12 @@ function socialActionParams(args: Record<string, unknown>): SocialActionParams {
   };
 }
 
-function textDataResult(label: string, data: unknown) {
+function textDataResult(label: string, data: unknown, name: string) {
   return {
     structuredContent: { data },
     content: [
       {
-        text: `${label}:\n\n${formatToolData(data)}`,
+        text: `${label}:\n\n${toolDataText(data, name)}`,
         type: 'text' as const,
       },
     ],

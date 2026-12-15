@@ -1,3 +1,5 @@
+import type { AgentUiAction } from '@genfeedai/contracts/interfaces';
+
 export type McpCardKind =
   | 'post'
   | 'article'
@@ -268,6 +270,27 @@ export interface McpCardView {
   calendar?: McpCalendarView;
   /** Set on the workspace card; `cards` then list the active organization's brands. */
   organizations?: McpOrganizationSwitcher;
+}
+
+/** A list inside a result, with a readable entry for each thing it holds. */
+export interface McpGenericSection {
+  cards: McpCard[];
+  title: string;
+}
+
+/**
+ * How much of a result a generic card keeps. A card is for looking at, so it
+ * clips; the text of a result is all some clients show, so it keeps the content.
+ */
+export interface McpGenericCardOptions {
+  isRow: boolean;
+  isWhole: boolean;
+}
+
+/** The call behind a result, which some cards and their text read. */
+export interface McpToolTextContext {
+  actions?: readonly AgentUiAction[];
+  input?: Record<string, unknown>;
 }
 
 export interface McpAppResult {

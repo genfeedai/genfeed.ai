@@ -622,7 +622,7 @@ describe('handleSchedulerTool', () => {
     expect(client.createScheduledRelease).not.toHaveBeenCalled();
     expect(client.updateScheduledRelease).not.toHaveBeenCalled();
     expect(client.controlScheduledRelease).not.toHaveBeenCalled();
-    expect(result.content[0].text).toContain('youtube');
+    expect(result.content[0].text).toContain('YouTube');
   });
 
   it("lists a brand's publishing channels with credential readiness", async () => {
@@ -695,7 +695,7 @@ describe('handleSchedulerTool', () => {
       expect(result).toMatchObject({
         structuredContent: { data: [readiness] },
       });
-      expect(result.content[0].text).toContain('Provider Key:');
+      expect(result.content[0].text).toContain(supported ? 'X' : 'Pinterest');
       expect(result.content[0].text).not.toContain('credential-1');
       for (const diagnostic of readiness.diagnostics)
         expect(result.content[0].text).toContain(diagnostic.message);

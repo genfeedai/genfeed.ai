@@ -75,6 +75,26 @@ export function buildVisualCodeCatalogView(
     Array.isArray(limits.allowedFps) ? limits.allowedFps : []
   ).filter((value) => typeof value === 'number');
   const title = 'Motion graphics';
+  // Models and limits say nothing while nothing can be rendered.
+  if (!isAvailable) {
+    return single(
+      title,
+      summaryCard(
+        title,
+        [
+          {
+            label: 'Rendering',
+            status: 'needs_attention',
+            value: 'Unavailable',
+          },
+        ],
+        {
+          description: reasonText(text(data, 'unavailableReason')),
+          id: 'visual-code-catalog',
+        },
+      ),
+    );
+  }
   return single(
     title,
     summaryCard(
@@ -82,12 +102,12 @@ export function buildVisualCodeCatalogView(
       [
         {
           label: 'Rendering',
-          status: isAvailable ? 'active' : 'needs_attention',
-          value: isAvailable ? 'Available' : 'Unavailable',
+          status: 'active',
+          value: 'Available',
         },
         ...fact(
           'Default model',
-          defaultModel ? text(defaultModel, 'label') : '',
+          defaultModel ? text(defaultModel, 'label') : 'None set',
         ),
         ...chips('Models', [
           ...new Set(
@@ -101,6 +121,9 @@ export function buildVisualCodeCatalogView(
             )
           : []),
         ...fact('Largest size', dimensions(limits.maxWidth, limits.maxHeight)),
+        ...(typeof limits.maxPixels === 'number'
+          ? fact('Most pixels per frame', formatAmount(limits.maxPixels))
+          : []),
         ...(typeof seconds === 'number'
           ? fact('Longest video', `${formatAmount(seconds)}s`)
           : []),
@@ -113,13 +136,15 @@ export function buildVisualCodeCatalogView(
         ),
       ],
       {
-        description: isAvailable
-          ? ''
-          : reasonText(text(data, 'unavailableReason')),
+        description: usable.length ? '' : 'No model can be used right now.',
         id: 'visual-code-catalog',
-        metrics: metric('Credits per second', data.creditsPerSecond, {
-          isPrimary: true,
-        }),
+        metrics: metric(
+          'Credits per second of rendering',
+          data.creditsPerSecond,
+          {
+            isPrimary: true,
+          },
+        ),
       },
     ),
   );

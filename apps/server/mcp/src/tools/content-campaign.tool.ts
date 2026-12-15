@@ -1,6 +1,6 @@
 import { contentCampaignMcpSchema } from '@genfeedai/contracts/api-types/contracts/content-campaign.contract';
 import type { ClientService } from '@mcp/services/client.service';
-import { formatToolData } from '@mcp/shared/utils/tool-result-text.util';
+import { toolDataText } from '@mcp/ui/card-text';
 
 export const CONTENT_CAMPAIGN_TOOL_NAMES: ReadonlySet<string> = new Set([
   'manage_campaign',
@@ -20,7 +20,7 @@ export async function handleContentCampaignTool(
     content: [
       {
         type: 'text' as const,
-        text: `Campaign ${input.action}:\n${formatToolData(data)}`,
+        text: `Campaign ${input.action}:\n${toolDataText(data, name)}`,
       },
     ],
   };

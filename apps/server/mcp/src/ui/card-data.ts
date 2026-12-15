@@ -863,21 +863,18 @@ export function withApprovalCard<
     : result;
 }
 
-export function buildCardView(
+/** The card written for an operation, or nothing when it has none of its own. */
+export function buildOwnCardView(
   name: string,
   payload: unknown,
   actions: readonly AgentUiAction[] = [],
   input: Record<string, unknown> = {},
 ): McpCardView | undefined {
   const baseKind = getMcpCardKind(name);
-  if (!baseKind && !isMcpCardedOperation(name)) return undefined;
   const data = record(payload);
   // The app's own card of the same call, else its data: never the release view.
   if (hasActionCardView(name)) {
-    return (
-      buildActionCardView(name, data, actions) ??
-      buildGenericView(name, payload)
-    );
+    return buildActionCardView(name, data, actions);
   }
   if (name === 'get_account') return buildAccountView(data);
   if (name === 'get_brands') return buildBrandsView(data);
@@ -901,7 +898,7 @@ export function buildCardView(
     };
   }
   if (toolView) return toolView;
-  if (!baseKind) return buildGenericView(name, payload);
+  if (!baseKind) return undefined;
   if (baseKind === 'summary') return buildReleaseView(data);
   if (name === 'get_posts' && Array.isArray(data.gapDays)) {
     return buildCalendarView(data);
@@ -971,6 +968,19 @@ export function buildCardView(
     title: VIEW_TITLES[name] ?? words(name),
     total: Math.max(count, rows.length),
   };
+}
+
+export function buildCardView(
+  name: string,
+  payload: unknown,
+  actions: readonly AgentUiAction[] = [],
+  input: Record<string, unknown> = {},
+): McpCardView | undefined {
+  if (!getMcpCardKind(name) && !isMcpCardedOperation(name)) return undefined;
+  return (
+    buildOwnCardView(name, payload, actions, input) ??
+    buildGenericView(name, payload)
+  );
 }
 
 export function withCardResult<T extends McpAppResult>(

@@ -63,7 +63,7 @@ describe('handleAdsGatewayTool', () => {
       until: undefined,
     });
     expect(result.content[0].text).toContain('Ad Set Insights (tiktok)');
-    expect(result.content[0].text).toContain('4000');
+    expect(result.content[0].text).toContain('4,000');
   });
 
   it('maps adId to the generic entityId and forwards a custom time range', async () => {
