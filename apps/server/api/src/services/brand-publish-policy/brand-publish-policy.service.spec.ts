@@ -122,6 +122,25 @@ describe('BrandPublishPolicyService', () => {
     db = makeDb(createDefaultBrandPublishPolicy());
   });
 
+  it('names the brand only when its approved Policy requires a person', async () => {
+    const required = makeDb({
+      ...createDefaultBrandPublishPolicy(),
+      isMemberApprovalRequired: true,
+    });
+    const find = (target: ReturnType<typeof makeDb>) => {
+      target.post.findFirst.mockResolvedValue({ brandId: 'brand-1' });
+      return makeService(target).findMemberApprovalBrandId('org-1', 'post-1');
+    };
+
+    await expect(find(required)).resolves.toBe('brand-1');
+    await expect(find(db)).resolves.toBeNull();
+    await expect(find(makeDb(null))).resolves.toBeNull();
+    expect(required.post.findFirst.mock.calls[0]?.[0].where).toMatchObject({
+      id: 'post-1',
+      organizationId: 'org-1',
+    });
+  });
+
   it('reads the approved revision of the brand within the tenant', async () => {
     await makeService(db).buildEvaluation(FACTS, { isJudgeEnabled: false });
 
@@ -373,6 +392,22 @@ describe('BrandPublishPolicyService', () => {
     );
 
     expect(Number.isNaN(Date.parse(input.draft.publishAt))).toBe(false);
+  });
+
+  it('removes only the required approval, and only from a live post of the tenant', async () => {
+    await makeService(db).clearMemberApprovalViolation('org-1', 'post-1');
+
+    const [strings, ...values] = db.$executeRaw.mock.calls[0] ?? [];
+    const sql = (strings as readonly string[]).join('?');
+    expect(sql).toContain('"organizationId" = ?');
+    expect(sql).toContain('"isDeleted" = false');
+    expect(sql).not.toContain('updatedAt');
+    expect(values).toEqual([
+      'member_approval_required',
+      'post-1',
+      'org-1',
+      JSON.stringify([{ rule: 'member_approval_required' }]),
+    ]);
   });
 
   it('records violations with a tenant-scoped raw write that leaves updatedAt alone', async () => {

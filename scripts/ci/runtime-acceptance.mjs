@@ -141,7 +141,7 @@ export const BRAND_SOURCE_CONTRACT = {
     {
       path: 'apps/server/api/src/services/branded-generation-receipts/branded-generation-prompt-store.service.spec.ts',
       sha256:
-        '0a5637723a9fb4390cb972d81c5bcb2e7bb70374a79674a4f19a6504f5da61a9',
+        '52d2e920161d28ad174e995a436ca5b7243a803bc69b97f51895a660dfea710d',
       acceptance:
         'nonzero passed in this exact file; no failed/pending/skipped/todo',
     },

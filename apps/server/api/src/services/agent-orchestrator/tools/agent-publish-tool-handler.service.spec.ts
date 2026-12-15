@@ -642,6 +642,54 @@ describe('AgentPublishToolHandler per-channel review', () => {
     );
   });
 
+  it.each<[string, Partial<ToolExecutionContext>, boolean]>([
+    ['a person', {}, true],
+    ['an API key', { apiKeyContext: { isApiKey: true, scopes: ['*'] } }, false],
+  ])(
+    'on a brand that requires a person, a card confirmed by %s decides the publish',
+    async (_name, caller, isPublished) => {
+      const h = createHandler();
+      h.ingredientsService.findOne.mockResolvedValue({
+        brandId: 'brand-1',
+        category: IngredientCategory.IMAGE,
+        id: 'ingredient-1',
+      });
+      h.credentialsService.find.mockResolvedValue([
+        { id: 'cred-1', isConnected: true, platform: 'TWITTER' },
+      ]);
+      h.autonomousPolicy.resolveForTarget.mockImplementation(
+        async (input: { isMemberApproved?: boolean }) => ({
+          autonomyMode: AgentAutonomyMode.AUTO_PUBLISH,
+          result: evaluateAgentPublishPolicy({
+            autonomyMode: AgentAutonomyMode.AUTO_PUBLISH,
+            brandAllowsAutoPublish: input.isMemberApproved === true,
+            channelAllowsAutoPublish: true,
+          }),
+        }),
+      );
+
+      await h.handler.createPost(
+        {
+          caption: 'Launch post',
+          contentId: 'ingredient-1',
+          sourceActionId: 'action-1',
+          targets: [
+            {
+              credentialId: 'cred-1',
+              platform: 'twitter',
+              visibility: PostVisibility.PUBLIC,
+            },
+          ],
+        },
+        { ...confirmedContext('brand-1'), ...caller },
+      );
+
+      expect(h.postGroupsService.publishNow.mock.calls.length > 0).toBe(
+        isPublished,
+      );
+    },
+  );
+
   it('blocks an off-spec asset before the release is created', async () => {
     const {
       credentialsService,
