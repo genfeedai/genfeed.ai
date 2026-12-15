@@ -4,6 +4,7 @@ import type {
   McpCardAction,
   McpCardFact,
   McpCardMetric,
+  McpCardView,
 } from '@mcp/shared/interfaces/mcp-app.interface';
 
 const SEPARATORS_PATTERN = /[_-]/g;
@@ -93,6 +94,54 @@ export function summaryCard(
     ...extra,
     facts,
   };
+}
+
+/** A view of one card, with no count beside its title. */
+export function single(title: string, card: McpCard): McpCardView {
+  return {
+    cards: [card],
+    isCountHidden: true,
+    layout: 'cards',
+    title,
+    total: 1,
+  };
+}
+
+export function list(value: unknown): string[] {
+  return (Array.isArray(value) ? value : []).filter(
+    (item): item is string => typeof item === 'string' && Boolean(item.trim()),
+  );
+}
+
+/** A list of short strings as chips, e.g. model names or answered fields. */
+export function chips(
+  label: string,
+  values: string[],
+  limit = 12,
+): McpCardFact[] {
+  if (!values.length) return [];
+  const shown = values.slice(0, limit);
+  const more = values.length - shown.length;
+  return [
+    {
+      items: [
+        ...shown.map((value) => ({ label: value })),
+        ...(more > 0 ? [{ label: `+${more} more` }] : []),
+      ],
+      label,
+      value: values.join(', '),
+    },
+  ];
+}
+
+/** A file size in the unit people read it in. */
+export function size(bytes: unknown): string {
+  if (typeof bytes !== 'number' || !Number.isFinite(bytes) || bytes <= 0) {
+    return '';
+  }
+  return bytes >= 1024 * 1024 * 1024
+    ? `${formatAmount(bytes / (1024 * 1024 * 1024))} GB`
+    : `${formatAmount(bytes / (1024 * 1024))} MB`;
 }
 
 export function metric(

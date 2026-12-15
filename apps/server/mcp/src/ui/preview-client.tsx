@@ -1022,7 +1022,10 @@ function Preview({ result, notice, bridge }: PreviewProps) {
   const fallback =
     result === undefined
       ? 'Loading content…'
-      : Array.isArray(record(result).content)
+      : // An error or a plain message is written for people. Text beside data
+        // is the model's summary of that data, not something to read in a card.
+        (record(result).isError || !record(result).structuredContent) &&
+          Array.isArray(record(result).content)
         ? (record(result).content as unknown[])
             .map((part) => {
               const row = record(part);
@@ -1358,7 +1361,7 @@ function Preview({ result, notice, bridge }: PreviewProps) {
             {notice ||
               (!view
                 ? fallback ||
-                  'No preview is available. The tool result remains available in the conversation.'
+                  'There is nothing to preview here. The assistant has the full result.'
                 : '')}
           </Text>
         )}

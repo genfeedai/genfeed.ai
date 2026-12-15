@@ -53,8 +53,13 @@ describe('cards the app already builds, shown over MCP', () => {
     ]);
   });
 
-  it('shows no card for a storyboard call the app shows no card for', () => {
-    expect(buildCardView('storyboard_video', { quote: 1 }, [])).toBeUndefined();
+  it('shows the result of a storyboard call the app shows no card for', () => {
+    expect(
+      buildCardView('storyboard_video', { quote: 1 }, [])?.cards[0],
+    ).toMatchObject({
+      facts: [{ label: 'Quote', value: '1' }],
+      title: 'Storyboard video',
+    });
   });
 
   it('shows the analytics snapshot with its figures and changes', () => {

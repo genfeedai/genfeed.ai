@@ -1,5 +1,9 @@
 import { createHash } from 'node:crypto';
-import { getMcpCardKind, type McpToolOutput } from '@genfeedai/actions';
+import {
+  getMcpCardKind,
+  isMcpCardedOperation,
+  type McpToolOutput,
+} from '@genfeedai/actions';
 import { TIKTOK_INBOX_DELIVERY_LABEL } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import {
   buildResultFollowUps,
@@ -46,6 +50,7 @@ import {
   withoutBrandLogos,
   words,
 } from '@mcp/ui/card-fields';
+import { buildGenericView } from '@mcp/ui/card-generic-view';
 import { CARD_MEDIA_MAX } from '@mcp/ui/card-preview-data';
 import {
   postScheduleReview,
@@ -865,10 +870,15 @@ export function buildCardView(
   input: Record<string, unknown> = {},
 ): McpCardView | undefined {
   const baseKind = getMcpCardKind(name);
-  if (!baseKind) return undefined;
+  if (!baseKind && !isMcpCardedOperation(name)) return undefined;
   const data = record(payload);
-  // The app's own card of the same call, or nothing: never the release view.
-  if (hasActionCardView(name)) return buildActionCardView(name, data, actions);
+  // The app's own card of the same call, else its data: never the release view.
+  if (hasActionCardView(name)) {
+    return (
+      buildActionCardView(name, data, actions) ??
+      buildGenericView(name, payload)
+    );
+  }
   if (name === 'get_account') return buildAccountView(data);
   if (name === 'get_brands') return buildBrandsView(data);
   if (name === 'get_orgs') {
@@ -891,6 +901,7 @@ export function buildCardView(
     };
   }
   if (toolView) return toolView;
+  if (!baseKind) return buildGenericView(name, payload);
   if (baseKind === 'summary') return buildReleaseView(data);
   if (name === 'get_posts' && Array.isArray(data.gapDays)) {
     return buildCalendarView(data);
