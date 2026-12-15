@@ -26,6 +26,11 @@ on:
         description: "exact public genfeed.ai source commit to build"
         required: true
         type: string
+      target:
+        description: "app, web or docs for one frontend; any other target means all three"
+        required: false
+        default: everything
+        type: string
     secrets:
       MARKETING_CONTENT_REPOSITORY:
         required: false
@@ -58,7 +63,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        label: [app, web, docs]
+        label: ${{ fromJSON(contains(fromJSON('["app","web","docs"]'), inputs.target) && format('["{0}"]', inputs.target) || '["app","web","docs"]') }}
     env:
       # Git auto-deploy is disabled in each vercel.json, so `vercel build` runs
       # without Git deployment context and Vercel leaves VERCEL_GIT_COMMIT_SHA="".
@@ -95,7 +100,7 @@ jobs:
           fi
 
       - name: Require selected Vercel project ids
-        if: ${{ inputs.source_sha != '' && (matrix.label == 'app' || matrix.label == 'web') }}
+        if: ${{ inputs.source_sha != '' && (matrix.label == 'app' || matrix.label == 'web' || inputs.target == 'docs') }}
         run: |
           set -euo pipefail
           if [ -z "${VERCEL_PROJECT_ID}" ]; then
@@ -111,7 +116,7 @@ jobs:
 
       - name: Skip optional frontend
         if: ${{ matrix.label == 'docs' && env.VERCEL_PROJECT_ID == '' }}
-        run: echo "No Vercel project configured for ${{ matrix.label }}; skipping."
+        run: echo "No Vercel project configured for docs; skipping."
 
       - name: Checkout exact frontend source
         if: ${{ env.VERCEL_PROJECT_ID != '' || matrix.label == 'web' }}
@@ -137,6 +142,8 @@ jobs:
 
       - name: Validate and inject production frontend environment
         if: ${{ env.VERCEL_PROJECT_ID != '' }}
+        env:
+          LABEL: ${{ matrix.label }}
         run: |
           env_file=".vercel/.env.production.local"
           if [ ! -f "$env_file" ]; then
@@ -155,7 +162,7 @@ jobs:
             printf 'NEXT_PUBLIC_POSTHOG_HOST=%s\n' "$NEXT_PUBLIC_POSTHOG_HOST"
           } >> "${env_file}.tmp"
 
-          if [ "${{ matrix.label }}" = "app" ]; then
+          if [ "${LABEL}" = "app" ]; then
             if [ -z "${SENTRY_AUTH_TOKEN}" ]; then
               echo "::error::SENTRY_AUTH_TOKEN is required to upload app source maps."
               exit 1

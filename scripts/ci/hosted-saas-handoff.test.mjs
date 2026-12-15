@@ -195,7 +195,7 @@ test('validates Genfeed against master without private Marketplace access', () =
   assert.match(publicDeployWorkflow, /\^\[0-9a-f\]\{40\}\$/);
   assert.match(
     publicDeployWorkflow,
-    /git -C public-source merge-base --is-ancestor "\$\{SOURCE_SHA\}" origin\/master/,
+    /node scripts\/deploy\/hosted-saas\/verify-source-commit\.mjs/,
   );
   assert.doesNotMatch(
     publicDeployWorkflow,
@@ -267,9 +267,9 @@ test('only the protected marketing reader consumes optional display inputs', () 
       assert.ok(!JSON.stringify([workflow.env, workflow.jobs]).includes(name));
     }
   }
-  assert.equal(
+  assert.match(
     core.jobs['deploy-vercel-frontends'].if,
-    `\${{ !inputs.dry_run }}`,
+    /^\$\{\{ !inputs\.dry_run && [^|]*\}\}$/,
   );
   const deploy = stage.jobs.deploy;
   assert.equal(deploy.environment, 'production');
@@ -1191,5 +1191,181 @@ test('caps pre-migration RDS snapshots before creating the next one', () => {
   assert.equal(
     result.stdout,
     'pre-migrate-aaa-20260901000000\npre-migrate-console-0f0a1efff301-1\n',
+  );
+});
+
+const FRONTENDS = ['frontend', 'app', 'web', 'docs'];
+const TARGETS = ['everything', ...FRONTENDS, 'server'];
+
+// Evaluates the expression subset these workflows use, as GitHub does.
+function evaluate(expression, { inputs, needs = {}, cancelled = false }) {
+  const body = expression
+    .replace(/^\$\{\{|\}\}$/g, '')
+    .replace(/needs\.([\w-]+)\.result/g, (_, job) => {
+      assert.ok(job in needs, `${job} is not in needs`);
+      return `needs['${job}']`;
+    });
+  return new Function(
+    'inputs',
+    'needs',
+    'contains',
+    'fromJSON',
+    'format',
+    'always',
+    'cancelled',
+    `return (${body});`,
+  )(
+    inputs,
+    needs,
+    (list, item) => list.includes(item),
+    JSON.parse,
+    (template, value) => template.replace('{0}', value),
+    () => true,
+    () => cancelled,
+  );
+}
+
+// Walks the core jobs in order. `outcomes` overrides the result of jobs that run.
+function runDeploy({ target, dry_run = false, outcomes = {}, cancelled }) {
+  const { jobs } = parseYaml(publicDeployCore);
+  const inputs = { target, dry_run };
+  const results = {};
+  for (const [name, job] of Object.entries(jobs)) {
+    const needs = Object.fromEntries(
+      [job.needs ?? []].flat().map((dependency) => {
+        assert.ok(dependency in results, `${dependency} must come first`);
+        return [dependency, results[dependency]];
+      }),
+    );
+    // Without a status function GitHub adds success(), which a skip fails.
+    const handlesStatus = /always\(\)|cancelled\(\)/.test(job.if);
+    const runs =
+      (handlesStatus ||
+        Object.values(needs).every((result) => result === 'success')) &&
+      evaluate(job.if, { inputs, needs, cancelled });
+    results[name] = runs ? (outcomes[name] ?? 'success') : 'skipped';
+  }
+  return results;
+}
+
+const ran = (results) =>
+  Object.keys(results).filter((job) => results[job] !== 'skipped');
+
+test('each deploy target runs only its own side, and smokes it', () => {
+  const frontendOnly = [
+    'verify-frontend-compatibility',
+    'deploy-vercel-frontends',
+    'promote-vercel-frontends',
+    'post-deploy-smoke',
+  ];
+  const expected = {
+    everything: [
+      'deploy',
+      'deploy-vercel-frontends',
+      'promote-vercel-frontends',
+      'post-deploy-smoke',
+      'promote-server-image',
+    ],
+    server: ['deploy', 'post-deploy-smoke', 'promote-server-image'],
+    ...Object.fromEntries(FRONTENDS.map((target) => [target, frontendOnly])),
+  };
+  for (const target of TARGETS)
+    assert.deepEqual(ran(runDeploy({ target })), expected[target], target);
+});
+
+test('a dry run of any target only runs its read-only check', () => {
+  for (const target of TARGETS)
+    assert.deepEqual(
+      ran(runDeploy({ target, dry_run: true })),
+      [FRONTENDS.includes(target) ? 'verify-frontend-compatibility' : 'deploy'],
+      target,
+    );
+});
+
+test('a failed or cancelled step never counts as a side the target left out', () => {
+  for (const result of ['failure', 'cancelled']) {
+    for (const target of TARGETS) {
+      for (const job of ['deploy', 'verify-frontend-compatibility']) {
+        const results = runDeploy({ target, outcomes: { [job]: result } });
+        if (results[job] !== result) continue;
+        assert.equal(results['promote-vercel-frontends'], 'skipped', target);
+        assert.equal(results['promote-server-image'], 'skipped', target);
+        assert.equal(results['post-deploy-smoke'], 'skipped', target);
+      }
+      for (const job of [
+        'deploy-vercel-frontends',
+        'promote-vercel-frontends',
+        'post-deploy-smoke',
+      ]) {
+        const results = runDeploy({ target, outcomes: { [job]: result } });
+        if (results[job] !== result) continue;
+        assert.equal(results['promote-server-image'], 'skipped', target);
+      }
+    }
+  }
+  // Half-promoted frontends are live, so they are still smoked.
+  const partial = runDeploy({
+    target: 'frontend',
+    outcomes: { 'promote-vercel-frontends': 'failure' },
+  });
+  assert.equal(partial['post-deploy-smoke'], 'success');
+});
+
+test('one frontend target stages and promotes just that frontend', () => {
+  const promote = readFileSync(
+    fileURLToPath(
+      new URL(
+        '../../.github/workflows/_deploy-hosted-saas-vercel-promote.yml',
+        import.meta.url,
+      ),
+    ),
+    'utf8',
+  );
+  for (const workflow of [publicDeployVercel, promote]) {
+    const [job] = Object.values(parseYaml(workflow).jobs);
+    for (const target of TARGETS)
+      assert.deepEqual(
+        evaluate(job.strategy.matrix.label, { inputs: { target } }),
+        ['app', 'web', 'docs'].includes(target)
+          ? [target]
+          : ['app', 'web', 'docs'],
+      );
+  }
+});
+
+test('targets default to everything, and releases and rollbacks never narrow them', () => {
+  const entry = parseYaml(publicDeployWorkflow);
+  assert.deepEqual(entry.on.workflow_dispatch.inputs.target.options, TARGETS);
+  for (const inputs of [
+    entry.on.workflow_dispatch.inputs,
+    entry.on.workflow_call.inputs,
+    parseYaml(publicDeployCore).on.workflow_call.inputs,
+  ])
+    assert.equal(inputs.target.default, 'everything');
+  assert.ok(!('target' in parseYaml(releaseWorkflow).jobs['deploy-saas'].with));
+  assert.ok(!('target' in parseYaml(rollbackWorkflow).jobs.deploy.with));
+  for (const [workflow, job] of [
+    [entry, 'deploy'],
+    [parseYaml(publicDeployCore), 'deploy-vercel-frontends'],
+    [parseYaml(publicDeployCore), 'promote-vercel-frontends'],
+  ])
+    assert.equal(workflow.jobs[job].with.target, `\${{ inputs.target }}`);
+});
+
+test('master supplies the source check, and only its result is deployed', () => {
+  const { jobs } = parseYaml(publicDeployWorkflow);
+  const { steps, outputs } = jobs['validate-and-resolve'];
+  const checkout = steps.find((step) =>
+    step.uses?.startsWith('actions/checkout'),
+  );
+  assert.equal(checkout.with.ref, undefined);
+  const verify = steps.findIndex((step) => step.id === 'resolve');
+  assert.ok(verify > steps.indexOf(checkout));
+  assert.match(steps[verify].run, /verify-source-commit\.mjs/);
+  assert.equal(steps[verify].env.RELEASE_TAG, `\${{ inputs.release_tag }}`);
+  assert.equal(outputs.source_sha, `\${{ steps.resolve.outputs.source_sha }}`);
+  assert.equal(
+    jobs.deploy.with.source_sha,
+    `\${{ needs.validate-and-resolve.outputs.source_sha }}`,
   );
 });

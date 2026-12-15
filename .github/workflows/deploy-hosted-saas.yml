@@ -1,5 +1,5 @@
 name: Deploy hosted SaaS
-run-name: ${{ inputs.dry_run && 'Deploy dry run' || 'Deploy hosted SaaS' }} | ${{ inputs.source_sha }} | ${{ inputs.correlation_id || 'manual' }}
+run-name: ${{ inputs.dry_run && 'Deploy dry run' || 'Deploy hosted SaaS' }}${{ inputs.target != 'everything' && format(' ({0} only)', inputs.target) || '' }} | ${{ inputs.source_sha }} | ${{ inputs.correlation_id || 'manual' }}
 
 # Public-repo hosted SaaS lane. Jobs, OpenTofu, and deploy scripts all live
 # here so GitHub bills free public minutes. Do not clone console.genfeed.ai.
@@ -12,9 +12,15 @@ on:
         default: ""
         type: string
       source_sha:
-        description: "exact public genfeed.ai source SHA to deploy (must be on master)"
+        description: "exact public genfeed.ai source SHA to deploy: on master, or a hotfix branch of exact master cherry-picks"
         required: true
         type: string
+      target:
+        description: "what to deploy: everything, only the frontends (all three, or app, web, docs), or only the server"
+        required: false
+        default: everything
+        type: choice
+        options: [everything, frontend, app, web, docs, server]
       image_tag:
         description: "optional existing server image tag (defaults to source_sha)"
         required: false
@@ -43,8 +49,13 @@ on:
         default: ""
         type: string
       source_sha:
-        description: "exact public genfeed.ai source SHA to deploy (must be on master)"
+        description: "exact public genfeed.ai source SHA to deploy: on master, or a hotfix branch of exact master cherry-picks"
         required: true
+        type: string
+      target:
+        description: "everything, frontend, app, web, docs or server; releases and rollbacks leave it at everything"
+        required: false
+        default: everything
         type: string
       image_tag:
         description: "optional existing server image tag (defaults to source_sha)"
@@ -115,10 +126,12 @@ jobs:
           fi
 
       - name: Validate inputs
-        id: resolve
         env:
           SOURCE_SHA: ${{ inputs.source_sha }}
           CORRELATION_ID: ${{ inputs.correlation_id }}
+          TARGET: ${{ inputs.target }}
+          IMAGE_TAG: ${{ inputs.image_tag }}
+          ALLOW_ROLLBACK: ${{ inputs.allow_rollback }}
         run: |
           set -euo pipefail
 
@@ -130,16 +143,49 @@ jobs:
             echo "::error::correlation_id contains unsupported characters or exceeds 128 characters."
             exit 1
           fi
+          case "${TARGET}" in
+            everything | server) ;;
+            frontend | app | web | docs)
+              if [ -n "${IMAGE_TAG}" ] || [ "${ALLOW_ROLLBACK}" = "true" ]; then
+                echo "::error::image_tag and allow_rollback select a server image; target ${TARGET} deploys none."
+                exit 1
+              fi
+              ;;
+            *)
+              echo "::error::target must be everything, frontend, app, web, docs or server."
+              exit 1
+              ;;
+          esac
 
-          git init public-source
-          git -C public-source remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
-          git -C public-source fetch --no-tags --filter=blob:none origin master
-          git -C public-source fetch --no-tags --filter=blob:none origin "${SOURCE_SHA}"
-          if ! git -C public-source merge-base --is-ancestor "${SOURCE_SHA}" origin/master; then
-            echo "::error::source_sha ${SOURCE_SHA} is not reachable from ${GITHUB_REPOSITORY} master."
+      - name: Checkout public deploy engine
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Full commit history to compare the source commit with master.
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+
+      # On master, or a hotfix: exact copies of master commits on top of one.
+      # The check itself always comes from master, never from the hotfix.
+      - name: Verify source commit
+        id: resolve
+        env:
+          SOURCE_SHA: ${{ inputs.source_sha }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          if ! result="$(node scripts/deploy/hosted-saas/verify-source-commit.mjs \
+            --source-sha "${SOURCE_SHA}" --release-tag "${RELEASE_TAG}" 2>&1)"; then
+            echo "${result}"
+            echo "::error::source_sha ${SOURCE_SHA} is neither on ${GITHUB_REPOSITORY} master nor a hotfix of exact master cherry-picks. The reason is above."
             exit 1
           fi
-
+          echo "${result}"
+          {
+            echo "## Source commit"
+            echo ""
+            echo "${result}"
+          } >> "${GITHUB_STEP_SUMMARY}"
           echo "source_sha=${SOURCE_SHA}" >>"${GITHUB_OUTPUT}"
 
   deploy:
@@ -154,6 +200,7 @@ jobs:
     with:
       release_tag: ${{ inputs.release_tag }}
       source_sha: ${{ needs.validate-and-resolve.outputs.source_sha }}
+      target: ${{ inputs.target }}
       image_tag: ${{ inputs.image_tag }}
       allow_rollback: ${{ inputs.allow_rollback }}
       dry_run: ${{ inputs.dry_run }}
