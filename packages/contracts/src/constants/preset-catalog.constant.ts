@@ -5,7 +5,7 @@ import { CINEMATIC_SHORTS } from './cinematic-shorts.constant';
 import {
   PRESET_COVER_DATA,
   PRESET_EXAMPLE_DATA,
-} from './preset-catalog.generated';
+} from './generated/preset-catalog';
 import { STUDIO_SYSTEM_PRESETS } from './studio-system-presets.constant';
 
 export type PresetCatalogKind = 'ad' | 'b2b' | 'cinematic' | 'studio';

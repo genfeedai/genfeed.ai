@@ -1,6 +1,6 @@
 'use client';
 import type { ButtonSize } from '@genfeedai/contracts';
-import type { FilmRecipient } from '@genfeedai/contracts/constants';
+import type { EventSlug, FilmRecipient } from '@genfeedai/contracts/constants';
 import { cn } from '@genfeedai/helpers';
 import { Button } from '@ui/primitives/button';
 import type { MarketingLocale } from '@website-src/i18n/locale-codes';
@@ -11,10 +11,12 @@ import { carryEventAttribution } from './christmas-attribution';
 import { filmCopy } from './film-copy';
 
 /**
- * The questionnaire's own page. Not under `/christmas/film/`: that is where
+ * The questionnaire's own page. Not under `/<event>/film/`: that is where
  * the private order links live, which analytics and the ad tags never see.
  */
-export const FILM_START_PATH = '/christmas/start';
+export function filmStartPath(slug: EventSlug): string {
+  return `/${slug}/start`;
+}
 
 /** A photos order adds a film from a page under its own private link. */
 export function filmUpsellPath(token: string): string {
@@ -32,18 +34,20 @@ const readNoSearch = () => '';
  */
 export function FilmStart({
   locale,
+  slug = 'christmas',
   recipient = 'partner',
   photoOrderToken,
   className,
   size,
 }: {
   locale: MarketingLocale;
+  slug?: EventSlug;
   recipient?: FilmRecipient;
   photoOrderToken?: string;
   className?: string;
   size?: ButtonSize;
 }) {
-  const { t } = filmCopy(locale);
+  const { t } = filmCopy(locale, slug);
   // The server has no address bar: the tags join the link once it hydrates.
   const search = useSyncExternalStore(subscribeNever, readSearch, readNoSearch);
   let href: string;
@@ -53,7 +57,7 @@ export function FilmStart({
     const params = new URLSearchParams({ recipient });
     for (const [key, value] of carryEventAttribution(search))
       params.set(key, value);
-    href = `${localizedPath(FILM_START_PATH, locale)}?${params.toString()}`;
+    href = `${localizedPath(filmStartPath(slug), locale)}?${params.toString()}`;
   }
   return (
     <Button

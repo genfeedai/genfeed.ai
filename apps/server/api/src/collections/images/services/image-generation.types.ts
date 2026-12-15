@@ -187,6 +187,18 @@ export interface ImageGenerationProviderAdapter {
   ): Promise<PreparedImageGenerationProvider>;
 }
 
+export interface ResolvedImageGenerationRequest {
+  /** Why Auto picked the model; absent when the request or a default named it. */
+  autoModel?: GenerationHarnessReceipt['autoModel'];
+  brand: ImageGenerationResolvedBrand;
+  model: string;
+  modelEndpoint: string;
+  modelInputSchema?: Record<string, unknown>;
+  modelProvider?: string;
+  modelSchemaFamily?: string;
+  promptOriginalText: string;
+}
+
 export interface ImageGenerationPreparedInputs {
   /** Brand references added because the caller attached none, with their roles. */
   brandReferences?: readonly BrandGenerationReference[];

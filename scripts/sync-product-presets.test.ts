@@ -3,7 +3,11 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { renderGenerated, syncPresets } from './sync-product-presets';
+import {
+  checkPins,
+  renderGenerated,
+  syncPresets,
+} from './sync-product-presets';
 
 const CLIP_EXAMPLE = {
   alt: 'A founder talks to camera.',
@@ -187,5 +191,13 @@ describe('syncPresets', () => {
     expect(
       pinned.map((file) => readFileSync(join(root, file), 'utf8')),
     ).toEqual(before);
+  });
+});
+
+describe('checkPins', () => {
+  // A preset whose key extends another ("a" and "a-b") sorts differently by
+  // folder than by path, and the repository now holds such a pair.
+  it('accepts the presets pinned in this repository', () => {
+    expect(() => checkPins()).not.toThrow();
   });
 });

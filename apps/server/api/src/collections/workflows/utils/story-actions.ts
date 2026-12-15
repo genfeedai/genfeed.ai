@@ -18,7 +18,7 @@ import {
   FileInputType,
   IngredientCategory,
 } from '@genfeedai/contracts';
-import { CHRISTMAS_FILM, FILM_TIERS } from '@genfeedai/contracts/constants';
+import { FILM_TIERS, filmSceneCount } from '@genfeedai/contracts/constants';
 import {
   buildActionExecutionInput,
   type WorkflowEngine,
@@ -151,7 +151,7 @@ export function registerStoryActions(
         default: {
           const scenes = scenesSchema.parse(input.scenes);
           const tier = FILM_TIERS.find(
-            (t) => CHRISTMAS_FILM.tiers[t].scenes === scenes.length,
+            (t) => filmSceneCount(t) === scenes.length,
           );
           if (!tier) throw new Error('Unsupported scene count');
           const voices = z

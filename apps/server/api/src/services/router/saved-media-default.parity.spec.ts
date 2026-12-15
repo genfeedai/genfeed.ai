@@ -99,15 +99,17 @@ function setup() {
     quote,
     runEdit: () =>
       resolveImageEditDefaultModel(dependencies, {} as EditImageDto, scope),
-    runImage: (dto: Partial<CreateImageDto>) =>
-      resolveImageGenerationModel(
-        dependencies,
-        dto as CreateImageDto,
-        'A red car',
-        brand as never,
-        null,
-        scope.organizationId,
-      ),
+    runImage: async (dto: Partial<CreateImageDto>) =>
+      (
+        await resolveImageGenerationModel(
+          dependencies,
+          dto as CreateImageDto,
+          'A red car',
+          brand as never,
+          null,
+          scope.organizationId,
+        )
+      ).model,
     runVideo: async (dto: Partial<CreateVideoDto>) =>
       (
         await video.resolve(

@@ -98,10 +98,7 @@ export class EventFulfilmentService {
     if (!paid.checkout.filmTier) this.advanceInBackground(orderId);
     void this.captureFirstPayment(orderId);
     if (!paid.firstPayment) return;
-    if (
-      paid.slug === 'christmas' &&
-      readMetaConsent(paid.checkout.metaConsent)
-    ) {
+    if (readMetaConsent(paid.checkout.metaConsent)) {
       try {
         await this.purchases.enqueue({
           orderId,

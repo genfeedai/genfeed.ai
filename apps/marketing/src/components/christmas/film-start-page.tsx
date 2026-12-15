@@ -40,6 +40,7 @@ export function FilmStartPage({
         isStandalone={isStandalone}
         locale={locale}
         photoOrderToken={photoOrderToken}
+        slug="christmas"
       />
     </ChristmasPageShell>
   );

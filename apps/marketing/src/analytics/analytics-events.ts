@@ -1,3 +1,4 @@
+import type { EventSlug } from '@genfeedai/contracts/constants';
 import type { MarketingLocale } from '@website-src/i18n/locale-codes';
 
 import type { FilmFunnelProperties } from './film-funnel';
@@ -69,7 +70,7 @@ export type WebsiteCtaPayload = Record<
  * and counts: never an email, a photo, a token or a look the visitor typed.
  */
 export interface EventPageAnalyticsProperties {
-  readonly slug: 'christmas';
+  readonly slug: EventSlug;
   readonly product?: 'photos' | 'film';
   readonly tier?: string;
   readonly addons?: string[];

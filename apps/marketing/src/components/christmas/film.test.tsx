@@ -1,4 +1,10 @@
-import { FILM_RECIPIENTS, FILM_TYPES } from '@genfeedai/contracts/constants';
+import { GIFT_ROUTES } from '@data/gift-paths';
+import {
+  CHRISTMAS_RECIPIENTS,
+  EVENT_PAGES,
+  FILM_TYPES,
+  VALENTINES_RECIPIENTS,
+} from '@genfeedai/contracts/constants';
 import {
   fireEvent,
   render,
@@ -60,8 +66,8 @@ function addPets(scope: ReturnType<typeof within>) {
   expect(isBlocked()).toBe(false);
 }
 
-const draftKey = filmDraftKey('partner');
-const page = <FilmQuestionnaire isStandalone locale="en" />;
+const draftKey = filmDraftKey('christmas', 'partner');
+const page = <FilmQuestionnaire slug="christmas" isStandalone locale="en" />;
 
 describe('Christmas film', () => {
   beforeEach(() => {
@@ -83,13 +89,13 @@ describe('Christmas film', () => {
     'has localized recipient examples, questions and samples in %s',
     (locale) => {
       const { example, gift } = filmCopy(locale);
-      expect(new Set(FILM_RECIPIENTS.map(gift)).size).toBe(6);
-      expect(new Set(FILM_RECIPIENTS.map(example)).size).toBe(6);
+      expect(new Set(CHRISTMAS_RECIPIENTS.map(gift)).size).toBe(6);
+      expect(new Set(CHRISTMAS_RECIPIENTS.map(example)).size).toBe(6);
       for (const type of FILM_TYPES) {
         const steps = questions(type);
         expect(steps.every((q) => q.label[locale])).toBe(true);
         expect(steps.filter((q) => !q.when).length).toBeGreaterThanOrEqual(15);
-        expect(sample(type, locale, ['Mia'])).toContain('Mia');
+        expect(sample('christmas', type, locale, ['Mia'])).toContain('Mia');
       }
     },
   );
@@ -102,7 +108,12 @@ describe('Christmas film', () => {
     // biome-ignore lint/suspicious/noDocumentCookie: synthetic consent
     document.cookie = 'genfeed_consent=granted; Path=/';
     render(
-      <FilmQuestionnaire isStandalone locale="en" photoOrderToken="secret" />,
+      <FilmQuestionnaire
+        slug="christmas"
+        isStandalone
+        locale="en"
+        photoOrderToken="secret"
+      />,
     ).unmount();
     window.history.replaceState(
       null,
@@ -371,7 +382,7 @@ describe('Christmas film', () => {
     expect(screen.getByRole('radio', { name: gift('mum') })).toBeChecked();
   });
   it('starts over from the gift in the link when the saved answers are unreadable', () => {
-    const kidsKey = filmDraftKey('kids');
+    const kidsKey = filmDraftKey('christmas', 'kids');
     window.localStorage.setItem(kidsKey, '{"version":1,"draft":{"cast":[]}}');
     window.history.replaceState(null, '', '/christmas/start?recipient=kids');
     render(page);
@@ -389,6 +400,7 @@ describe('Christmas film', () => {
 
   it('offers playback when the finished film arrives', async () => {
     get.mockResolvedValue({
+      slug: 'christmas',
       names: ['Mia'],
       paid: true,
       tier: 'classic',
@@ -400,7 +412,7 @@ describe('Christmas film', () => {
       videoUrl: 'https://test.invalid/movie.mp4',
       regenerations: 0,
     });
-    render(<FilmOrderPage token="private" locale="en" />);
+    render(<FilmOrderPage slug="christmas" token="private" locale="en" />);
     expect(
       await screen.findByRole('button', { name: 'Play video' }),
     ).toBeInTheDocument();
@@ -408,6 +420,7 @@ describe('Christmas film', () => {
 
   it('approves the edited narration and disables further changes at the limit', async () => {
     get.mockResolvedValue({
+      slug: 'christmas',
       names: ['Mia'],
       paid: true,
       tier: 'classic',
@@ -420,7 +433,7 @@ describe('Christmas film', () => {
       ],
       regenerations: 3,
     });
-    render(<FilmOrderPage token="private" locale="en" />);
+    render(<FilmOrderPage slug="christmas" token="private" locale="en" />);
     fireEvent.change(await screen.findByDisplayValue('Snow.'), {
       target: { value: 'The first snow.' },
     });
@@ -431,5 +444,89 @@ describe('Christmas film', () => {
     expect(update).toHaveBeenCalledWith('private', {
       lines: ['The first snow.'],
     });
+  });
+
+  it('asks a Valentine’s buyer about Valentine’s recipients only', () => {
+    window.history.replaceState(null, '', '/valentines-day/start');
+    render(
+      <FilmQuestionnaire
+        slug="valentines-day"
+        isStandalone={false}
+        locale="en"
+      />,
+    );
+    const { recipient: label } = filmCopy('en', 'valentines-day');
+    for (const recipient of VALENTINES_RECIPIENTS)
+      expect(screen.getByText(label(recipient))).toBeInTheDocument();
+    for (const recipient of ['kids', 'mum', 'grandparents'] as const)
+      expect(screen.queryByText(filmCopy('en').gift(recipient))).toBeNull();
+  });
+
+  it.each(GIFT_ROUTES)('asks a %s buyer about its own recipients', (slug) => {
+    window.history.replaceState(null, '', `/${slug}/start`);
+    render(<FilmQuestionnaire slug={slug} isStandalone={false} locale="en" />);
+    const { recipient: label, t } = filmCopy('en', slug);
+    const { recipients } = EVENT_PAGES[slug].film;
+    const labels = recipients.map(label);
+    expect(new Set(labels).size).toBe(recipients.length);
+    for (const text of labels) {
+      expect(text).toMatch(/^For /);
+      expect(screen.getByText(text)).toBeInTheDocument();
+    }
+    expect(`${t('title')} ${labels.join(' ')}`).not.toMatch(/christmas/i);
+  });
+
+  it('never warns a birthday buyer about a late arrival or a deadline', async () => {
+    get.mockResolvedValue({
+      slug: 'birthday',
+      names: ['Mia'],
+      paid: false,
+      tier: 'classic',
+      phase: 'preview',
+      filmType: 'two-adults',
+      addons: [],
+      extraPeople: 0,
+      hasLetter: false,
+      files: {},
+      regenerations: 0,
+      currency: 'eur',
+    });
+    render(<FilmOrderPage slug="birthday" token="private" locale="en" />);
+    const { t } = filmCopy('en', 'birthday');
+    expect(
+      await screen.findByRole('button', { name: new RegExp(t('buy')) }),
+    ).toBeEnabled();
+    expect(screen.queryByText(t('notGuaranteed'))).toBeNull();
+    expect(t('notice')).not.toContain('deadline');
+  });
+
+  it.each([
+    ['2027-02-13T10:59:00Z', false],
+    ['2027-02-13T11:01:00Z', true],
+    ['2027-12-20T12:00:00Z', true],
+  ])('sells at %s, warning about a late arrival: %s', async (at, isLate) => {
+    get.mockResolvedValue({
+      slug: 'valentines-day',
+      names: ['Mia'],
+      paid: false,
+      tier: 'classic',
+      phase: 'preview',
+      filmType: 'couple',
+      addons: [],
+      extraPeople: 0,
+      hasLetter: false,
+      files: {},
+      regenerations: 0,
+      currency: 'eur',
+    });
+    vi.spyOn(Date, 'now').mockReturnValue(Date.parse(at));
+    render(<FilmOrderPage slug="valentines-day" token="private" locale="en" />);
+    const { t } = filmCopy('en', 'valentines-day');
+    const buy = await screen.findByRole('button', {
+      name: new RegExp(t('buy')),
+    });
+    expect(buy).toBeEnabled();
+    expect(!!screen.queryByText(t('notGuaranteed'))).toBe(isLate);
+    expect(screen.queryByText(t('radio'))).toBeNull();
   });
 });

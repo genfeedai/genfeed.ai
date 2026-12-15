@@ -34,9 +34,8 @@ import {
 import { OpenRouterService } from '@api/services/integrations/openrouter/services/openrouter.service';
 import { ApiKeyCategory, FileInputType } from '@genfeedai/contracts';
 import {
-  CHRISTMAS_FILM,
   calculateAgentProviderCostUsd,
-  filmTier,
+  filmSceneCount,
   getAgentChatModel,
   MODEL_KEYS,
 } from '@genfeedai/contracts/constants';
@@ -156,10 +155,8 @@ export class EventFilmMediaService {
           return response.choices[0]?.message.content ?? '';
         };
         const messages = [{ role: 'user' as const, content: prompt }];
-        const schema = storySchema(
-          CHRISTMAS_FILM.tiers[filmTier(film.tier)].scenes,
-        );
-        const schemaName = 'christmas_story';
+        const schema = storySchema(filmSceneCount(film.tier));
+        const schemaName = 'film_story';
         const narration = script
           ? JSON.stringify(
               await runStructuredCompletion({
@@ -373,10 +370,7 @@ export class EventFilmMediaService {
             // The licence credit rides with the recording, so a resumed render credits what was recorded.
             narration: score.credit,
             storageKey: await this.store(
-              await fitScore(
-                data,
-                CHRISTMAS_FILM.tiers[filmTier(film.tier)].scenes * 16 + 55,
-              ),
+              await fitScore(data, filmSceneCount(film.tier) * 16 + 55),
               'musics',
               'audio/mpeg',
               'mp3',
@@ -475,7 +469,7 @@ export class EventFilmMediaService {
   }
   private scene(order: FilmOrder, position: number) {
     const item = order.film.items.find((row) => row.kind === 'script');
-    const count = CHRISTMAS_FILM.tiers[filmTier(order.film.tier)].scenes;
+    const count = filmSceneCount(order.film.tier);
     return storySchema(count).parse(JSON.parse(item?.narration ?? '')).scenes[
       position
     ];

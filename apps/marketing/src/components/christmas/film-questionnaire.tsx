@@ -1,11 +1,11 @@
 'use client';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import {
-  CHRISTMAS_FILM,
-  FILM_RECIPIENTS,
-  FILM_TYPES,
+  EVENT_PAGES,
+  type EventFilmConfig,
+  type EventSlug,
   type FilmRecipient,
-  type FilmType,
+  filmTypeFor,
   getEventCurrency,
 } from '@genfeedai/contracts/constants';
 import { cn } from '@genfeedai/helpers';
@@ -63,12 +63,11 @@ const person = (id: string): FilmPerson => ({
   role: '',
   description: '',
 });
-const suggest = (recipient: FilmRecipient): FilmType =>
-  recipient === 'partner'
-    ? 'couple'
-    : recipient === 'kids'
-      ? 'kids'
-      : 'two-adults';
+/** The event's recipient this value names, or the first it offers. */
+const recipientOf = (
+  { recipients }: EventFilmConfig,
+  value: string | null | undefined,
+): FilmRecipient => recipients.find((r) => r === value) ?? recipients[0];
 const readNoStep = () => null;
 
 /**
@@ -90,7 +89,7 @@ function startingDraft(
       : { ...saved, narrator: voices[0].id };
   }
   return {
-    answers: { recipient, filmType: suggest(recipient) },
+    answers: { recipient, filmType: filmTypeFor(recipient) },
     cast: [person('lead')],
     email: '',
     extras: [],
@@ -109,23 +108,25 @@ export default function FilmQuestionnaire({
   isStandalone,
   locale,
   photoOrderToken,
+  slug,
 }: {
   /** English pages have the slim see-through top bar to clear. */
   isStandalone: boolean;
   locale: MarketingLocale;
   photoOrderToken?: string;
+  slug: EventSlug;
 }) {
-  const { t, gift } = filmCopy(locale);
+  const { t, recipient } = filmCopy(locale, slug);
+  const config = EVENT_PAGES[slug].film;
   const turnstile = useEventTurnstile();
   // The gift in the link the buyer came from; their answers may change it.
-  const [linkRecipient] = useState(
-    () =>
-      FILM_RECIPIENTS.find(
-        (r) =>
-          r === new URLSearchParams(window.location.search).get('recipient'),
-      ) ?? 'partner',
+  const [linkRecipient] = useState(() =>
+    recipientOf(
+      config,
+      new URLSearchParams(window.location.search).get('recipient'),
+    ),
   );
-  const draftKey = filmDraftKey(linkRecipient, photoOrderToken);
+  const draftKey = filmDraftKey(slug, linkRecipient, photoOrderToken);
   const [draft, setDraft] = useState(() =>
     startingDraft(locale, linkRecipient, draftKey),
   );
@@ -138,7 +139,8 @@ export default function FilmQuestionnaire({
     readFilmStep,
     readNoStep,
   );
-  const type = FILM_TYPES.find((k) => k === answers.filmType) ?? 'couple';
+  const type =
+    config.types.find((k) => k === answers.filmType) ?? config.types[0];
   const all = questions(type);
   const visible = all.filter(
     (q) =>
@@ -186,8 +188,7 @@ export default function FilmQuestionnaire({
   const current = visible[step];
   const key = current?.key;
   const value = answers[key] ?? '';
-  const who =
-    FILM_RECIPIENTS.find((r) => r === answers.recipient) ?? 'everything';
+  const who = recipientOf(config, answers.recipient);
   const section = key === 'people' ? cast : extras;
   const update = (next: FilmPerson[]) =>
     change(key === 'people' ? { cast: next } : { extras: next });
@@ -218,9 +219,7 @@ export default function FilmQuestionnaire({
         [key]: next,
         ...(key === 'recipient'
           ? {
-              filmType: suggest(
-                FILM_RECIPIENTS.find((r) => r === next) ?? 'everything',
-              ),
+              filmType: filmTypeFor(recipientOf(config, next)),
             }
           : {}),
       },
@@ -261,6 +260,7 @@ export default function FilmQuestionnaire({
           uploadIds.push((await uploadEventPhoto(photos[i], proof)).uploadId);
         }
         trackChristmas(WEBSITE_ANALYTICS_EVENTS.EVENT_PHOTO_UPLOADED, {
+          slug,
           locale,
           product: 'film',
           photos: count,
@@ -280,6 +280,7 @@ export default function FilmQuestionnaire({
       stage = 'preview';
       track('preview_requested');
       ({ token } = await previewFilm({
+        slug,
         locale,
         recipient: who,
         filmType: type,
@@ -312,7 +313,7 @@ export default function FilmQuestionnaire({
     }
     track('submit_succeeded');
     clearFilmDraft(draftKey, submitted);
-    window.location.assign(localizedPath(`/christmas/film/${token}`, locale));
+    window.location.assign(localizedPath(`/${slug}/film/${token}`, locale));
   }
   const total = visible.length + 1;
   return (
@@ -358,11 +359,17 @@ export default function FilmQuestionnaire({
           onValueChange={answer}
         >
           {(key === 'recipient'
-            ? FILM_RECIPIENTS.map((r) => ({ value: r, text: gift(r) }))
-            : current.options?.map((o) => ({
-                value: o.value,
-                text: o.label[locale],
+            ? config.recipients.map((r) => ({
+                value: r,
+                text: recipient(r),
               }))
+            : current.options
+                ?.filter(
+                  (o) =>
+                    key !== 'filmType' ||
+                    config.types.some((k) => k === o.value),
+                )
+                .map((o) => ({ value: o.value, text: o.label[locale] }))
           )?.map((o) => (
             <OptionTile key={o.value} value={o.value} title={o.text} />
           ))}
@@ -376,10 +383,7 @@ export default function FilmQuestionnaire({
               isInline
               items={[
                 t('extraPerson'),
-                formatPrice(
-                  CHRISTMAS_FILM.addons.extraPerson[currency],
-                  locale,
-                ),
+                formatPrice(config.addons.extraPerson[currency], locale),
               ]}
             />
           )}
@@ -504,7 +508,7 @@ export default function FilmQuestionnaire({
               isInline
               items={[
                 t('letter'),
-                formatPrice(CHRISTMAS_FILM.addons.letter[currency], locale),
+                formatPrice(config.addons.letter[currency], locale),
               ]}
             />
           )}

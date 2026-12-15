@@ -1,5 +1,6 @@
 import { findProductionVocabularyTerm } from '@genfeedai/contracts/constants/production-vocabulary.constant';
 import type { GenerationBrandReferencesReceipt } from '@genfeedai/contracts/interfaces/content/generation-harness.interface';
+import type { GenerationHarnessReceiptProps } from '@genfeedai/props/ui/generation-setup/generation-harness.props';
 import { fireEvent, render, screen } from '@testing-library/react';
 import GenerationHarnessReceipt from '@ui/ingredients/tabs/prompts/GenerationHarnessReceipt';
 import { NextIntlClientProvider } from 'next-intl';
@@ -35,6 +36,43 @@ describe('GenerationHarnessReceipt', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('Prompt enhanced')).toBeInTheDocument();
     expect(screen.getByText('brand-fidelity · 1.0')).toBeInTheDocument();
+  });
+
+  it('says why Auto chose the model, and nothing when the model was named', () => {
+    const receipt: GenerationHarnessReceiptProps['receipt'] = {
+      appliedPacks: [],
+      brandId: 'brand-1',
+      enhancedPrompt: 'A cat.',
+      originalPrompt: 'A cat.',
+      source: 'brand',
+      status: 'applied',
+    };
+    const { rerender } = render(
+      <GenerationHarnessReceipt
+        receipt={{
+          ...receipt,
+          autoModel: {
+            prioritize: 'speed',
+            reasons: ['priority', 'prompt_strength'],
+            strengths: ['text-rendering', 'custom'],
+          },
+        }}
+      />,
+      { wrapper: EnglishMessages },
+    );
+
+    expect(screen.getByText('Why Auto chose this model')).toBeInTheDocument();
+    expect(screen.getByText('Best fit for fastest speed')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Strong at what the prompt asks for: Text rendering and custom',
+      ),
+    ).toBeInTheDocument();
+
+    rerender(<GenerationHarnessReceipt receipt={receipt} />);
+    expect(
+      screen.queryByText('Why Auto chose this model'),
+    ).not.toBeInTheDocument();
   });
 
   it('explains the production terms behind the user words', async () => {

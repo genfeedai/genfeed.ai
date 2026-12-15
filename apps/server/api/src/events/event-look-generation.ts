@@ -1,9 +1,10 @@
 import {
   EVENT_PAGES,
+  EVENT_SLUGS,
   type EventSlug,
   MODEL_KEYS,
 } from '@genfeedai/contracts/constants';
-import { SEASONAL_PRESET_DATA } from '@genfeedai/contracts/constants/preset-catalog.generated';
+import { SEASONAL_PRESET_DATA } from '@genfeedai/contracts/constants/generated/preset-catalog';
 
 /**
  * Server-only half of the event pages: what each look asks the image model to do
@@ -49,12 +50,9 @@ function buildEventLooks(slug: EventSlug): Record<string, EventLookGeneration> {
   return looks;
 }
 
-export const EVENT_LOOK_GENERATION: Record<
-  EventSlug,
-  Record<string, EventLookGeneration>
-> = {
-  christmas: buildEventLooks('christmas'),
-};
+export const EVENT_LOOK_GENERATION = Object.fromEntries(
+  EVENT_SLUGS.map((slug) => [slug, buildEventLooks(slug)]),
+) as Record<EventSlug, Record<string, EventLookGeneration>>;
 
 export function findEventLookGeneration(
   slug: EventSlug,

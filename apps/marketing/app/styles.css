@@ -172,7 +172,7 @@
   }
 
   :root:has(#consent-banner-title)
-    [data-christmas-page]:has([data-film-navigation]) {
+    :is([data-christmas-page], [data-gift-page]):has([data-film-navigation]) {
     padding-bottom: calc(40dvh + env(safe-area-inset-bottom));
   }
 }

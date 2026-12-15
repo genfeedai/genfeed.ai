@@ -7,7 +7,7 @@ import type {
   ImageGenerationCompletionPlan,
   ImageGenerationContext,
   ImageGenerationPreparedInputs,
-  ImageGenerationResolvedBrand,
+  ResolvedImageGenerationRequest,
 } from '@api/collections/images/services/image-generation.types';
 import { ImageGenerationAdmissionService } from '@api/collections/images/services/image-generation-admission.service';
 import {
@@ -282,6 +282,7 @@ export class ImageGenerationService {
     editing?: ImageEditingContext,
   ): Promise<JsonApiSingleResponse> {
     const {
+      autoModel,
       brand,
       model,
       modelEndpoint,
@@ -316,9 +317,7 @@ export class ImageGenerationService {
       user,
       createImageDto,
       request,
-      brand.id,
-      model,
-      promptOriginalText,
+      { autoModel, brandId: brand.id, model, promptOriginalText },
       editing,
     );
     const {
@@ -626,15 +625,7 @@ export class ImageGenerationService {
     request: Request,
     modelCategory: ModelCategory = ModelCategory.IMAGE,
     isAllowlistSkipped = false,
-  ): Promise<{
-    brand: ImageGenerationResolvedBrand;
-    model: string;
-    modelEndpoint: string;
-    modelInputSchema?: Record<string, unknown>;
-    modelProvider?: string;
-    modelSchemaFamily?: string;
-    promptOriginalText: string;
-  }> {
+  ): Promise<ResolvedImageGenerationRequest> {
     this.loggerService.log(`${this.constructorName} create`, {
       ...createImageDto,
     });
@@ -672,7 +663,7 @@ export class ImageGenerationService {
       },
     );
 
-    const model = await resolveImageGenerationModel(
+    const { autoModel, model } = await resolveImageGenerationModel(
       {
         mediaTaskModel: this.mediaTaskModel,
         routerService: this.routerService,
@@ -758,6 +749,7 @@ export class ImageGenerationService {
     }
 
     return {
+      autoModel,
       brand,
       model,
       modelEndpoint,
@@ -857,9 +849,15 @@ export class ImageGenerationService {
     user: User,
     createImageDto: CreateImageDto,
     request: Request,
-    brandId: string,
-    model: string,
-    promptOriginalText: string,
+    {
+      autoModel,
+      brandId,
+      model,
+      promptOriginalText,
+    }: Pick<
+      ResolvedImageGenerationRequest,
+      'autoModel' | 'model' | 'promptOriginalText'
+    > & { brandId: string },
     editing?: ImageEditingContext,
   ): Promise<ImageGenerationPreparedInputs> {
     const referenceIds = (createImageDto.references ?? []).map(String);
@@ -897,6 +895,7 @@ export class ImageGenerationService {
           model,
           promptOriginalText,
         );
+    if (autoModel) generationHarness.autoModel = autoModel;
 
     return {
       ...(await resolveImageReferenceInputs({

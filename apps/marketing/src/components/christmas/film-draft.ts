@@ -1,4 +1,5 @@
 import {
+  type EventSlug,
   FILM_MAX_PETS,
   FILM_PET_SPECIES,
 } from '@genfeedai/contracts/constants';
@@ -33,7 +34,6 @@ export interface FilmDraft {
  * Facebook's browser, which drops the session when it closes, and a buyer who
  * comes back from the ad a day later should find their answers.
  */
-const KEY = 'genfeed.christmas-film';
 const VERSION = 1;
 const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_CAST = 2;
@@ -55,12 +55,14 @@ function hash(text: string): string {
  * its own.
  */
 export function filmDraftKey(
+  slug: EventSlug,
   recipient: string,
   photoOrderToken?: string,
 ): string {
+  const key = `genfeed.${slug}-film`;
   return photoOrderToken
-    ? `${KEY}.order-${hash(photoOrderToken)}`
-    : `${KEY}.${recipient}`;
+    ? `${key}.order-${hash(photoOrderToken)}`
+    : `${key}.${recipient}`;
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {

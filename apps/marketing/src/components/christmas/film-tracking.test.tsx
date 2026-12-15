@@ -17,6 +17,7 @@ vi.mock('@website-src/analytics/posthog-client', () => ({
 }));
 
 const order = {
+  slug: 'christmas',
   names: ['Mia'],
   filmType: 'kids',
   tier: 'classic',
@@ -27,7 +28,7 @@ const order = {
 };
 const page = (
   <StrictMode>
-    <FilmOrderPage token="private" locale="en" />
+    <FilmOrderPage slug="christmas" token="private" locale="en" />
   </StrictMode>
 );
 const cases = [

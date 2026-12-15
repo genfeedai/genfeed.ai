@@ -91,8 +91,12 @@ describe('RouterService prompt fit, strengths and outcomes', () => {
         confidence: 0.9,
         label: 'portrait',
       });
-      expect(result.reason).toContain('prompt reads as portrait');
-      expect(result.reason).toContain('strong at portrait');
+      expect(result.autoModel).toEqual({
+        prioritize: 'balanced',
+        reasons: ['prompt_strength'],
+        strengths: ['portrait'],
+      });
+      expect(result.reason).toBe('strong at portrait');
     });
 
     it('lets the classifier override a misleading keyword', async () => {
@@ -121,7 +125,7 @@ describe('RouterService prompt fit, strengths and outcomes', () => {
       });
 
       expect(result.analysis.detectedFeatures).toEqual([]);
-      expect(result.reason).not.toContain('prompt reads as');
+      expect(result.autoModel.reasons).toEqual(['only_available']);
     });
 
     it('falls back to the keyword table when the classifier has no answer', async () => {
@@ -259,6 +263,7 @@ describe('RouterService prompt fit, strengths and outcomes', () => {
       });
 
       expect(result.selectedModel).toBe('z-reliable');
+      expect(result.autoModel.reasons).toEqual(['past_results']);
     });
 
     it('does not let a small nudge overturn the quality tier', async () => {
@@ -275,6 +280,9 @@ describe('RouterService prompt fit, strengths and outcomes', () => {
       });
 
       expect(result.selectedModel).toBe('a-ultra');
+      // The other model had the better results, so they are not a reason here.
+      expect(result.autoModel.reasons).toEqual(['priority']);
+      expect(result.reason).toBe('best fit for highest quality');
     });
 
     it('picks identically for quote and run with the same inputs', async () => {
@@ -293,6 +301,65 @@ describe('RouterService prompt fit, strengths and outcomes', () => {
       });
 
       expect(run.selectedModel).toBe(quote.selectedModel);
+    });
+  });
+
+  describe('why the model was chosen', () => {
+    it('leaves out a strength the next best model shares', async () => {
+      models = [
+        model({ key: 'a-photo', recommendedFor: ['photorealistic'] }),
+        model({
+          isDefault: true,
+          key: 'z-photo',
+          recommendedFor: ['photorealistic'],
+        }),
+      ];
+
+      const result = await build().selectModel({
+        category: ModelCategory.IMAGE,
+        prompt: 'a photorealistic lake',
+      });
+
+      expect(result.selectedModel).toBe('z-photo');
+      expect(result.autoModel).toEqual({
+        prioritize: 'balanced',
+        reasons: ['default'],
+      });
+    });
+
+    it('claims no advantage when the next best model scored the same', async () => {
+      models = [model({ key: 'a-model' }), model({ key: 'z-model' })];
+
+      const result = await build().selectModel({
+        category: ModelCategory.IMAGE,
+        prompt: 'A mountain lake',
+      });
+
+      expect(result.autoModel.reasons).toEqual(['tie']);
+    });
+
+    it('puts the factor with the largest lead first', async () => {
+      models = [
+        model({ key: 'a-plain' }),
+        model({
+          isDefault: true,
+          key: 'z-portrait',
+          recommendedFor: ['portrait'],
+        }),
+      ];
+      classify.mockResolvedValue({ confidence: 0.9, label: 'portrait' });
+      getAdjustments.mockResolvedValue(new Map([['z-portrait', 8]]));
+
+      const result = await build().selectModel({
+        category: ModelCategory.IMAGE,
+        prompt: 'Maya, 34, laughing at her desk',
+      });
+
+      expect(result.autoModel.reasons).toEqual([
+        'prompt_strength',
+        'past_results',
+        'default',
+      ]);
     });
   });
 });

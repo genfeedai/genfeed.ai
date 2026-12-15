@@ -5,6 +5,7 @@ import type { MediaTaskModelService } from '@api/services/router/media-task-mode
 import type { RouterService } from '@api/services/router/router.service';
 import { ModelCategory } from '@genfeedai/contracts';
 import { resolveDefaultImageEditModel } from '@genfeedai/contracts/constants';
+import type { GenerationAutoModelChoice } from '@genfeedai/contracts/interfaces';
 import type { LoggerService } from '@libs/logger/logger.service';
 import { traced } from '@libs/tracing/traced';
 
@@ -15,6 +16,12 @@ export interface ResolveImageGenerationModelDependencies {
   constructorName: string;
 }
 
+export interface ResolvedImageGenerationModel {
+  model: string;
+  /** Why Auto picked it; absent when the request or a default named it. */
+  autoModel?: GenerationAutoModelChoice;
+}
+
 export async function resolveImageGenerationModel(
   dependencies: ResolveImageGenerationModelDependencies,
   createImageDto: CreateImageDto,
@@ -23,13 +30,14 @@ export async function resolveImageGenerationModel(
   organizationSettings: { defaultImageModel?: unknown } | null,
   organizationId?: string,
   modelCategory: ModelCategory = ModelCategory.IMAGE,
-): Promise<string> {
+): Promise<ResolvedImageGenerationModel> {
   if (modelCategory === ModelCategory.IMAGE_EDIT) {
-    if (createImageDto.model) return createImageDto.model;
-    return imageEditDefaultKey(dependencies, {
+    if (createImageDto.model) return { model: createImageDto.model };
+    const model = await imageEditDefaultKey(dependencies, {
       brandId: brand.id,
       organizationId,
     });
+    return { model };
   }
   if (createImageDto.autoSelectModel) {
     // Auto model routing - let RouterService pick the best model
@@ -52,7 +60,10 @@ export async function resolveImageGenerationModel(
       service: dependencies.constructorName,
     });
 
-    return recommendation.selectedModel as string;
+    return {
+      autoModel: recommendation.autoModel,
+      model: recommendation.selectedModel,
+    };
   }
 
   // Manual selection runs through the one registry policy (#2422 Phase C):
@@ -80,7 +91,7 @@ export async function resolveImageGenerationModel(
     );
   }
 
-  return resolution.key;
+  return { model: resolution.key };
 }
 
 /** The editor saved for the brand or organization, else the registry default. */

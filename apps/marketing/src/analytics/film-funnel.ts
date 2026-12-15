@@ -1,3 +1,4 @@
+import { GIFT_ROUTES } from '@data/gift-paths';
 import { readConsentChoice } from '@ui/shell/consent';
 import type { MarketingLocale } from '@website-src/i18n/locale-codes';
 
@@ -38,7 +39,9 @@ export interface FilmFunnelProperties {
   stage?: (typeof stages)[number];
 }
 
-const PUBLIC_START = /^\/(?:de\/|fr\/|es\/)?christmas\/start\/?$/;
+const PUBLIC_START = new RegExp(
+  `^/(?:(?:de|fr|es)/)?(?:christmas|${GIFT_ROUTES.join('|')})/start/?$`,
+);
 
 export function isPublicFilmStart() {
   return (

@@ -309,6 +309,25 @@
   },
   "generationHarness": {
     "appliedContext": "Applied context",
+    "autoModel": {
+      "reasons": {
+        "default": "Recommended by default",
+        "only_available": "The only model available for this request",
+        "past_results": "Better recent results",
+        "priority": {
+          "balanced": "Best fit for a balanced result",
+          "cost": "Best fit for lowest cost",
+          "quality": "Best fit for highest quality",
+          "speed": "Best fit for fastest speed"
+        },
+        "prompt_strength": "Strong at what the prompt asks for: {strengths}",
+        "prompt_style": "Suits the style and detail of the prompt",
+        "quality_tier": "Higher quality tier",
+        "request_fit": "Fits the requested size, length or speech",
+        "tie": "Level with the next best model"
+      },
+      "title": "Why Auto chose this model"
+    },
     "brand": "This brand",
     "brandHintFollowsOff": "Follows the organization, which is off.",
     "brandHintFollowsOn": "Follows the organization, which is on.",

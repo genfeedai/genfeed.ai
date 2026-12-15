@@ -950,6 +950,35 @@ describe('ImageGenerationService', () => {
       );
     });
 
+    it('stores why Auto chose the model, and nothing when the request named it', async () => {
+      const { routerService, service, sharedService } = createService();
+      const autoModel = { prioritize: 'balanced', reasons: ['past_results'] };
+      routerService.selectModel.mockResolvedValue({
+        autoModel,
+        reason: 'better recent results',
+        selectedModel: FAL_MODEL,
+      });
+
+      await service.generateImage(
+        buildUser(),
+        baseDto({ autoSelectModel: true, model: undefined }),
+        buildRequest(),
+      );
+      await service.generateImage(
+        buildUser(),
+        baseDto({ model: FAL_MODEL }),
+        buildRequest(),
+      );
+
+      const receipts = sharedService.createMediaDocuments.mock.calls.map(
+        ([, input]) => input.generationHarness,
+      );
+      expect(receipts.map((receipt) => receipt.autoModel)).toEqual([
+        autoModel,
+        undefined,
+      ]);
+    });
+
     it('leaves auto-select on the scoring path', async () => {
       const { service, routerService } = createService();
 

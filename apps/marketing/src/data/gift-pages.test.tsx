@@ -10,6 +10,7 @@ import { importGiftContent } from '../../scripts/import-gift-content';
 import { readGiftContent } from './gift-content';
 import { parseGiftManifest } from './gift-manifest';
 import { giftPages, giftPreview, giftSitemap } from './gift-pages';
+import { giftOrder } from './gift-paths';
 import { giftRoutes } from './gift-routes';
 
 const recipient = { title: 'Recipient title', prompt: 'Question' };
@@ -128,8 +129,10 @@ describe('optional display content', () => {
     expect(pages.has('/ar/valentines-day/partner')).toBe(false);
     expect(giftSitemap(pages)).toHaveLength(8);
     for (const page of pages.values()) {
-      expect(hasPrivatePath(page.path)).toBe(true);
-      expect(hasPrivatePath(encodeURIComponent(page.path))).toBe(true);
+      // An event that takes orders is measured; the list of gifts is not.
+      const isPrivate = page.kind === 'hub';
+      expect(hasPrivatePath(page.path)).toBe(isPrivate);
+      expect(hasPrivatePath(encodeURIComponent(page.path))).toBe(isPrivate);
       for (const link of page.links) expect(pages.has(link.path)).toBe(true);
     }
     expect(pages.has('/valentines-day/film/key')).toBe(false);
@@ -153,11 +156,27 @@ describe('optional display content', () => {
       subtitle: recipient.title,
       locale: 'en',
     });
-    expect(
-      renderToStaticMarkup(<GiftDisplay now={now} page={child} />),
-    ).toContain('<textarea');
+    const order = renderToStaticMarkup(<GiftDisplay now={now} page={child} />);
+    expect(order).toContain('href="/valentines-day/start?recipient=partner"');
+    expect(order).not.toContain('<textarea');
     expect(html).toContain('2027-02-14');
     expect(html).not.toMatch(/checkout|<audio|@example|christmas/i);
+  });
+  it('takes orders for every gift event, only in a language the order flow speaks', () => {
+    expect(giftOrder('fr', 'valentines-day')).toEqual({
+      locale: 'fr',
+      slug: 'valentines-day',
+    });
+    expect(giftOrder('en', 'wedding')).toEqual({
+      locale: 'en',
+      slug: 'wedding',
+    });
+    for (const [language, occasion] of [
+      ['ar', 'valentines-day'],
+      ['en', 'christmas'],
+      ['en', 'gifts'],
+    ])
+      expect(giftOrder(language, occasion)).toBeUndefined();
   });
   it('verifies a scoped fetch before writing and never overwrites an input', async () => {
     const directory = mkdtempSync(join(tmpdir(), 'gift-import-'));

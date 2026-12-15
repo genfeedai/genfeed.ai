@@ -19,5 +19,5 @@ export async function generateMetadata(props: Props) {
 }
 export default async function FilmPage(props: Props) {
   const { locale, token } = await resolve(props);
-  return <FilmOrderPage locale={locale} token={token} />;
+  return <FilmOrderPage slug="christmas" locale={locale} token={token} />;
 }

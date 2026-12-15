@@ -1705,6 +1705,25 @@ describe('generated media cards', () => {
     expect(item.description).toContain('A lively authentic creator selfie');
   });
 
+  it('says why Auto chose the model', () => {
+    const [item] =
+      buildCardView('get_assets', {
+        assets: [
+          {
+            ...failedVideo,
+            generationHarness: {
+              autoModel: { prioritize: 'cost', reasons: ['priority'] },
+            },
+          },
+        ],
+      })?.cards ?? [];
+
+    expect(item.facts).toContainEqual({
+      label: 'Why Auto chose this model',
+      value: 'best fit for lowest cost',
+    });
+  });
+
   it('titles a card by its kind when the label only repeats the prompt', () => {
     const [item] =
       buildCardView('get_assets', { assets: [failedVideo] })?.cards ?? [];
