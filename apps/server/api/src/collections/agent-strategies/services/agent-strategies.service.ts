@@ -18,6 +18,7 @@ import {
   type PopulateInput,
 } from '@api/shared/services/base/base.service';
 import { AgentStrategyRunStatus } from '@genfeedai/contracts';
+import { resolveWeeklyCreditBudget } from '@genfeedai/contracts/constants';
 import type { IAgentStrategyPerformanceSnapshot } from '@genfeedai/contracts/interfaces';
 import { Prisma, toPrismaJson } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -233,8 +234,10 @@ export class AgentStrategiesService extends BaseService<
           createDto.opportunitySources?.trendWatchersEnabled ?? true,
       },
       // Defaults for counters that live in config
-      weeklyCreditBudget:
-        createDto.weeklyCreditBudget ?? (createDto.dailyCreditBudget ?? 0) * 5,
+      weeklyCreditBudget: resolveWeeklyCreditBudget(
+        createDto.dailyCreditBudget,
+        createDto.weeklyCreditBudget,
+      ),
       consecutiveFailures: 0,
       creditsUsedThisWeek: 0,
       creditsUsedToday: 0,
@@ -289,10 +292,12 @@ export class AgentStrategiesService extends BaseService<
           weeklyCreditBudget:
             updateDto.weeklyCreditBudget ??
             (updateDto.dailyCreditBudget !== undefined
-              ? updateDto.dailyCreditBudget * 5
+              ? resolveWeeklyCreditBudget(updateDto.dailyCreditBudget)
               : Number(
                   existingConfig.weeklyCreditBudget ??
-                    Number(existingConfig.dailyCreditBudget ?? 0) * 5,
+                    resolveWeeklyCreditBudget(
+                      Number(existingConfig.dailyCreditBudget ?? 0),
+                    ),
                 )),
         } as AgentStrategyWriteDto,
         'update',

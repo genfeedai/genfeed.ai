@@ -2,6 +2,7 @@ import type { AgentStrategy } from '@genfeedai/agent/models/agent-strategy.model
 import type { AgentStrategyApiService } from '@genfeedai/agent/services/agent-strategy-api.service';
 import { useAgentStrategyStore } from '@genfeedai/agent/stores/agent-strategy.store';
 import { ButtonVariant } from '@genfeedai/contracts';
+import { resolveWeeklyCreditBudget } from '@genfeedai/contracts/constants';
 import { Button } from '@ui/primitives/button';
 import Spinner from '@ui/primitives/spinner';
 import {
@@ -21,6 +22,8 @@ interface AgentStrategyConfigProps {
   apiService: AgentStrategyApiService;
 }
 
+const DEFAULT_DAILY_CREDIT_BUDGET = 100;
+
 export function AgentStrategyConfig({
   apiService,
 }: AgentStrategyConfigProps): ReactElement {
@@ -38,8 +41,12 @@ export function AgentStrategyConfig({
   const [postsPerWeek, setPostsPerWeek] = useState(14);
   const [runFrequency, setRunFrequency] = useState('daily');
   const [timezone, setTimezone] = useState('America/New_York');
-  const [dailyCreditBudget, setDailyCreditBudget] = useState(100);
-  const [weeklyCreditBudget, setWeeklyCreditBudget] = useState(500);
+  const [dailyCreditBudget, setDailyCreditBudget] = useState(
+    DEFAULT_DAILY_CREDIT_BUDGET,
+  );
+  const [weeklyCreditBudget, setWeeklyCreditBudget] = useState(
+    resolveWeeklyCreditBudget(DEFAULT_DAILY_CREDIT_BUDGET),
+  );
   const [isEngagementEnabled, setIsEngagementEnabled] = useState(false);
   const [engagementKeywords, setEngagementKeywords] = useState<string[]>([]);
   const [keywordInput, setKeywordInput] = useState('');

@@ -56,10 +56,14 @@ const SEEDANCE_MODEL_PATTERN =
 /**
  * Server-side only, never taken from a request body: `isAllowlistSkipped`
  * quotes a model the platform chose, so the organization's enabled-model list
- * does not apply.
+ * does not apply. `maxCredits` makes Auto pass over models that cost more for
+ * the next one that fits; when none fits it returns the cheapest quote found,
+ * which the caller must still compare with its budget. A named model is never
+ * swapped.
  */
 export interface AgentGenerationEstimateOptions {
   isAllowlistSkipped?: boolean;
+  maxCredits?: number;
 }
 
 export type PreparedAgentGenerationQuote = AgentGenerationQuote & {
@@ -93,6 +97,9 @@ const VIDEO_QUOTE_STAND_INS: Readonly<
 
 /** Models Auto may skip as unpriceable before it reports the price unavailable. */
 const MAX_AUTO_PRICING_ATTEMPTS = 8;
+
+/** Models Auto may price while looking for one that fits a credit limit. */
+const MAX_AUTO_BUDGET_ATTEMPTS = 50;
 
 function unavailableQuote(
   unavailableReason: AgentGenerationQuoteUnavailableReason,
@@ -185,26 +192,48 @@ export class AgentGenerationEstimateService {
       );
     }
     const isAuto = !input.modelKey && !isEdit && input.category !== 'music';
+    const maxCredits = isAuto
+      ? (options.maxCredits ?? Number.POSITIVE_INFINITY)
+      : Number.POSITIVE_INFINITY;
+    const maxAttempts = Number.isFinite(maxCredits)
+      ? MAX_AUTO_BUDGET_ATTEMPTS
+      : MAX_AUTO_PRICING_ATTEMPTS;
     const unpriced: string[] = [];
+    const skipped: string[] = [];
+    let cheapest: PreparedAgentGenerationQuote | undefined;
     // Auto must land on a model that quotes: one the router ranks first but
     // the exact tariff cannot price is skipped for the next, never reported
     // as the answer while a priced model exists.
-    for (let attempt = 0; attempt < MAX_AUTO_PRICING_ATTEMPTS; attempt += 1) {
+    for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
       let modelKey: string;
       try {
-        modelKey = await this.resolveModelKey(input, category, unpriced);
+        modelKey = await this.resolveModelKey(input, category, skipped);
       } catch (error: unknown) {
-        if (unpriced.length > 0) break;
+        if (skipped.length > 0) break;
         return this.unavailableFromError(error, input);
       }
       // A router that ignores the exclusion would only price the same row again.
-      if (unpriced.includes(modelKey)) break;
+      if (skipped.includes(modelKey)) break;
       const quote = await this.estimateModel(
         input,
         category,
         modelKey,
         options,
       );
+      if (
+        quote.isAvailable &&
+        quote.credits !== null &&
+        quote.credits > maxCredits
+      ) {
+        if (!cheapest || quote.credits < (cheapest.credits ?? Infinity))
+          cheapest = quote;
+        skipped.push(modelKey);
+        continue;
+      }
+      if (cheapest && !quote.isAvailable) {
+        skipped.push(modelKey);
+        continue;
+      }
       if (
         !isAuto ||
         quote.isAvailable ||
@@ -214,7 +243,9 @@ export class AgentGenerationEstimateService {
         return quote;
       }
       unpriced.push(modelKey);
+      skipped.push(modelKey);
     }
+    if (cheapest) return cheapest;
     // Every candidate Auto tried was unpriceable: name the first, the one the
     // user would have been sent to.
     return unavailableQuote(

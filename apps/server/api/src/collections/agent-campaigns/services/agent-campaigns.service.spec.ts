@@ -227,6 +227,14 @@ describe('AgentCampaignsService tenant boundaries', () => {
       expect(db.strategies.slice(3)).not.toContainEqual(
         expect.objectContaining({ nextRunAt: expect.anything() }),
       );
+      for (const strategy of db.strategies.slice(3)) {
+        const { dailyCreditBudget, weeklyCreditBudget } = strategy as Record<
+          string,
+          number
+        >;
+        expect(dailyCreditBudget).toBeGreaterThan(0);
+        expect(weeklyCreditBudget).toBe(dailyCreditBudget * 7);
+      }
       expect(campaign()).toMatchObject({
         agentIds: created,
         brandId: 'brand-1',

@@ -303,6 +303,69 @@ describe('AgentGenerationEstimateService', () => {
       expect.objectContaining({ excludedModelKeys: ['unpriced/model'] }),
     );
   });
+  describe('with a credit limit', () => {
+    function rank(costs: Record<string, number>) {
+      selectModel.mockImplementation(
+        async ({
+          excludedModelKeys = [],
+        }: {
+          excludedModelKeys?: string[];
+        }) => {
+          const key = Object.keys(costs).find(
+            (candidate) => !excludedModelKeys.includes(candidate),
+          );
+          if (!key) throw new ForbiddenException('No models enabled');
+          return { modelDetails: { key } };
+        },
+      );
+      let validated = model.key;
+      validateModelForOrg.mockImplementation(async (key?: string) => {
+        validated = key ?? validated;
+        return { ...model, key: validated, cost: costs[validated] };
+      });
+    }
+
+    it('moves Auto to the next ranked model that fits', async () => {
+      rank({ 'a/premium': 480, 'b/unpriced': 0, 'c/fits': 84, 'd/less': 20 });
+      expect(await service.estimate(input, { maxCredits: 99 })).toEqual({
+        credits: 84,
+        isAvailable: true,
+        modelKey: 'c/fits',
+      });
+    });
+
+    it('returns the cheapest price found when no model fits', async () => {
+      rank({ 'a/premium': 480, 'b/cheapest': 84, 'c/middle': 200 });
+      expect(await service.estimate(input, { maxCredits: 10 })).toEqual({
+        credits: 84,
+        isAvailable: true,
+        modelKey: 'b/cheapest',
+      });
+    });
+
+    it('finds a fitting model ranked below many expensive ones', async () => {
+      rank({
+        ...Object.fromEntries(
+          Array.from({ length: 12 }, (_, index) => [`a/${index}`, 400]),
+        ),
+        'z/fits': 50,
+      });
+      expect(await service.estimate(input, { maxCredits: 99 })).toMatchObject({
+        credits: 50,
+        modelKey: 'z/fits',
+      });
+    });
+
+    it('never swaps a model the caller named', async () => {
+      rank({ 'a/premium': 480, 'b/fits': 84 });
+      expect(
+        await service.estimate(
+          { ...input, modelKey: 'a/premium' },
+          { maxCredits: 99 },
+        ),
+      ).toMatchObject({ credits: 480, modelKey: 'a/premium' });
+    });
+  });
   it('reports the first unpriceable model when Auto runs out of models to try', async () => {
     selectModel
       .mockResolvedValueOnce({ modelDetails: { key: 'unpriced/first' } })

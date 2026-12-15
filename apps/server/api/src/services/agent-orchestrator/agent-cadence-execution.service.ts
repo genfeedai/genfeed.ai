@@ -110,7 +110,7 @@ export class AgentCadenceExecutionService {
                 creditsUsed: 0,
                 ...(media
                   ? {
-                      heldReason: `The ${media.kind} quote of ${mediaCredits} credits plus ${GENERATE_CONTENT_TEXT_CREDITS} for its caption exceeds the remaining run budget of ${input.creditBudget} credits; the opportunity is held without provider dispatch.`,
+                      heldReason: `The cheapest ${media.kind} quote of ${mediaCredits} credits plus ${GENERATE_CONTENT_TEXT_CREDITS} for its caption exceeds the remaining run budget of ${input.creditBudget} credits; the opportunity is held without provider dispatch.`,
                     }
                   : {}),
               };
@@ -371,6 +371,7 @@ export class AgentCadenceExecutionService {
         organizationId: state.organizationId,
         userId: state.userId,
       },
+      Math.max(0, input.creditBudget - GENERATE_CONTENT_TEXT_CREDITS),
     );
   }
 

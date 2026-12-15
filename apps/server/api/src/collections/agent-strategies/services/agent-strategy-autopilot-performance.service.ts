@@ -29,6 +29,10 @@ import {
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { scopedWhere } from '@api/index';
 import { TargetExecutionState } from '@genfeedai/contracts';
+import {
+  resolveMonthlyCreditBudget,
+  resolveWeeklyCreditBudget,
+} from '@genfeedai/contracts/constants';
 import type { AgentStrategyCadenceStatus } from '@genfeedai/contracts/interfaces';
 import { computePostingWindows } from '@genfeedai/helpers';
 import { Traced } from '@libs/tracing/traced';
@@ -478,7 +482,8 @@ export class AgentStrategyAutopilotPerformanceService {
     strategy: AgentStrategyDocument,
   ): Promise<AgentStrategyCadenceStatus> {
     const policy = resolveCadencePolicy(strategy);
-    const { start, end } = getCadenceWeek(strategy.timezone || 'UTC');
+    const now = new Date();
+    const { start, end } = getCadenceWeek(strategy.timezone || 'UTC', now);
     const scope = {
       agentStrategyId: getStrategyId(strategy),
       brandId: getStrategyBrandId(strategy) ?? '',
@@ -583,10 +588,15 @@ export class AgentStrategyAutopilotPerformanceService {
         if (item.decisionReason) reasons.push(item.decisionReason);
       const creditsRemaining = Math.min(
         (strategy.dailyCreditBudget ?? 0) - (strategy.dailyCreditsUsed ?? 0),
-        (strategy.weeklyCreditBudget ?? 0) -
-          (strategy.creditsUsedThisWeek ?? 0),
-        (strategy.budgetPolicy?.monthlyCreditBudget ?? 500) -
-          (strategy.monthToDateCreditsUsed ?? 0),
+        resolveWeeklyCreditBudget(
+          strategy.dailyCreditBudget,
+          strategy.weeklyCreditBudget,
+        ) - (strategy.creditsUsedThisWeek ?? 0),
+        resolveMonthlyCreditBudget(
+          strategy.dailyCreditBudget,
+          strategy.budgetPolicy?.monthlyCreditBudget,
+          now,
+        ) - (strategy.monthToDateCreditsUsed ?? 0),
       );
       if (creditsRemaining <= 0)
         reasons.push(

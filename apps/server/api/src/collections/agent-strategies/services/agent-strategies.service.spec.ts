@@ -406,7 +406,7 @@ describe('AgentStrategiesService budget and atomic run persistence', () => {
   });
 
   it.each([
-    [10, undefined, 50],
+    [10, undefined, 70],
     [10, 0, 0],
     [undefined, undefined, 0],
   ])(
@@ -439,11 +439,11 @@ describe('AgentStrategiesService budget and atomic run persistence', () => {
       12,
     ],
     [{ dailyCreditBudget: 10, weeklyCreditBudget: 0 }, { label: 'changed' }, 0],
-    [{ dailyCreditBudget: 10 }, { label: 'changed' }, 50],
+    [{ dailyCreditBudget: 10 }, { label: 'changed' }, 70],
     [
       { dailyCreditBudget: 10, weeklyCreditBudget: 12 },
       { dailyCreditBudget: 20 },
-      100,
+      140,
     ],
     [
       { dailyCreditBudget: 10 },
