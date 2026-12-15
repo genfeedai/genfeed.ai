@@ -49,7 +49,8 @@ function useSnapshotState(input: BrandedGenerationReceiptInspectorInput) {
   const getService = useAuthedService((token) =>
     BrandedGenerationReceiptsService.getInstance(token),
   );
-  const { organizationId, brandId, receiptId, revision, isOpen } = input;
+  const { organizationId, brandId, receiptId, revision, isOpen, refreshKey } =
+    input;
   const [refreshVersion, setRefreshVersion] = useState(0);
   const identity = useMemo(
     () => ({
@@ -60,6 +61,7 @@ function useSnapshotState(input: BrandedGenerationReceiptInspectorInput) {
       isOpen,
       getService,
       refreshVersion,
+      refreshKey,
     }),
     [
       organizationId,
@@ -69,6 +71,7 @@ function useSnapshotState(input: BrandedGenerationReceiptInspectorInput) {
       isOpen,
       getService,
       refreshVersion,
+      refreshKey,
     ],
   );
   const current = useRef(identity);

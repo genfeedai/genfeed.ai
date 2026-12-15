@@ -5,6 +5,7 @@ import type { IconComponent } from '@genfeedai/contracts/types/icon';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import type { ContainerProps } from '@genfeedai/props/ui/ui.props';
 import { deferredLogger } from '@genfeedai/services/core/deferred-logger';
+import { useOutputPaneHeader } from '@ui/layout/agent-output-layout/output-pane-header.context';
 import HeaderTabs from '@ui/layout/container/header-tabs';
 import ContainerTitle from '@ui/layout/container-title/ContainerTitle';
 import SectionTopbar from '@ui/layout/section-topbar/SectionTopbar';
@@ -18,6 +19,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { createPortal } from 'react-dom';
 
 const ContainerInsetContext = createContext(false);
 
@@ -67,8 +69,16 @@ export default function Container({
   const hasLeading = Boolean(leading);
   const { hasCanonicalBreadcrumb } = useSidebarNavigation();
   // A titled page always fills the shell's page header, so its title shows.
-  const hasPageHeaderTitle =
-    Boolean(usePageHeaderSlot()) && !isNested && Boolean(label);
+  const pageHeader = usePageHeaderSlot();
+  const outputPaneHeader = useOutputPaneHeader();
+  const hasLabel = Boolean(label);
+  const hasPageHeaderTitle = Boolean(pageHeader) && !isNested && hasLabel;
+  // A nested section's "..." menu and Refresh join the page header's icon
+  // buttons, right after the page's own, instead of a row of their own.
+  const nestedIconActionsElement =
+    isNested && !outputPaneHeader
+      ? (pageHeader?.iconActionsElement ?? null)
+      : null;
 
   const activeTab = controlledActiveTab ?? internalActiveTab;
   const onTabChange = controlledOnTabChange ?? setInternalActiveTab;
@@ -184,7 +194,7 @@ export default function Container({
       : undefined;
 
   const moduleTabsNode = resolvedHeaderTabs ? (
-    <div className="flex w-full min-w-0 justify-end">
+    <div className="flex min-w-0 justify-end">
       <HeaderTabs {...resolvedHeaderTabs} />
     </div>
   ) : null;
@@ -245,18 +255,37 @@ export default function Container({
         ) : null}
 
         {usesModuleLocalChrome && isNested ? (
-          <div className="mb-4 flex flex-wrap items-center justify-end gap-3">
-            {hasVisibleTitle ? (
-              <ContainerTitle title={label} icon={icon} />
-            ) : (
-              <h1 className="sr-only">{sectionTitle}</h1>
-            )}
-            {leading}
-            {overflow}
-            {refresh}
-            {moduleTabsNode}
-            {right}
-          </div>
+          <>
+            {nestedIconActionsElement && (overflow || refresh)
+              ? createPortal(
+                  <>
+                    {overflow}
+                    {refresh}
+                  </>,
+                  nestedIconActionsElement,
+                )
+              : null}
+            {hasVisibleTitle ||
+            hasLeading ||
+            moduleTabsNode ||
+            right ||
+            (!nestedIconActionsElement && (overflow || refresh)) ? (
+              <div className="mb-4 flex flex-wrap items-center justify-end gap-3">
+                {hasVisibleTitle ? (
+                  <ContainerTitle title={label} icon={icon} />
+                ) : (
+                  <h1 className="sr-only">{sectionTitle}</h1>
+                )}
+                {leading}
+                {nestedIconActionsElement ? null : overflow}
+                {nestedIconActionsElement ? null : refresh}
+                {moduleTabsNode}
+                {right}
+              </div>
+            ) : hasLabel ? (
+              <h1 className="sr-only">{label}</h1>
+            ) : null}
+          </>
         ) : usesModuleLocalChrome ? (
           isTopbarPinned ? (
             <div

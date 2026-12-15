@@ -22,7 +22,6 @@ import { useUnitEconomicsReport } from '@protected/economics/unit-economics/use-
 import AdminPageShell from '@ui/layout/admin-page-shell/AdminPageShell';
 import { Alert } from '@ui/primitives/alert';
 import DateRangePicker from '@ui/primitives/date-range-picker';
-import { SegmentedControl } from '@ui/primitives/segmented-control';
 import { Building2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { Suspense, useState } from 'react';
@@ -86,6 +85,42 @@ function OrganizationDetailPageContent({
     <AdminPageShell
       title={translate('detailTitle')}
       icon={Building2}
+      tabs={{
+        ariaLabel: translate('detailTitle'),
+        tabs: [
+          {
+            href: `${APP_ROUTES.ADMIN.CUSTOMERS.ORGANIZATIONS}/${organizationId}`,
+            label: translate('analyticsTab'),
+            matchMode: 'exact',
+            id: 'analytics',
+          },
+          {
+            href: `${APP_ROUTES.ADMIN.CUSTOMERS.ORGANIZATIONS}/${organizationId}/spending`,
+            label: translate('spendingTab'),
+            id: 'spending',
+          },
+          {
+            href: `${APP_ROUTES.ADMIN.CUSTOMERS.ORGANIZATIONS}/${organizationId}/learning`,
+            label: translate('learningTab'),
+            id: 'learning',
+          },
+          {
+            href: `${APP_ROUTES.ADMIN.CUSTOMERS.ORGANIZATIONS}/${organizationId}/library`,
+            label: translate('libraryTab'),
+            id: 'library',
+          },
+          {
+            href: `${APP_ROUTES.ADMIN.CUSTOMERS.ORGANIZATIONS}/${organizationId}/community`,
+            label: translate('communityTab'),
+            id: 'community',
+          },
+          {
+            href: `${APP_ROUTES.ADMIN.CUSTOMERS.ORGANIZATIONS}/${organizationId}/settings`,
+            label: translate('settingsTab'),
+            id: 'settings',
+          },
+        ],
+      }}
       onRefresh={
         isLibraryTab || isCommunityTab
           ? undefined
@@ -136,44 +171,6 @@ function OrganizationDetailPageContent({
         <OrganizationProfileHeader
           isLoading={isProfileLoading}
           profile={profile}
-        />
-        <SegmentedControl
-          ariaLabel={translate('detailTitle')}
-          className="self-start"
-          options={[
-            {
-              href: `${APP_ROUTES.ADMIN.CUSTOMERS.ORGANIZATIONS}/${organizationId}`,
-              label: translate('analyticsTab'),
-              matchMode: 'exact',
-              value: 'analytics',
-            },
-            {
-              href: `${APP_ROUTES.ADMIN.CUSTOMERS.ORGANIZATIONS}/${organizationId}/spending`,
-              label: translate('spendingTab'),
-              value: 'spending',
-            },
-            {
-              href: `${APP_ROUTES.ADMIN.CUSTOMERS.ORGANIZATIONS}/${organizationId}/learning`,
-              label: translate('learningTab'),
-              value: 'learning',
-            },
-            {
-              href: `${APP_ROUTES.ADMIN.CUSTOMERS.ORGANIZATIONS}/${organizationId}/library`,
-              label: translate('libraryTab'),
-              value: 'library',
-            },
-            {
-              href: `${APP_ROUTES.ADMIN.CUSTOMERS.ORGANIZATIONS}/${organizationId}/community`,
-              label: translate('communityTab'),
-              value: 'community',
-            },
-            {
-              href: `${APP_ROUTES.ADMIN.CUSTOMERS.ORGANIZATIONS}/${organizationId}/settings`,
-              label: translate('settingsTab'),
-              value: 'settings',
-            },
-          ]}
-          type="route"
         />
         {isLibraryTab ? (
           <OrganizationLibrary organizationId={organizationId} />

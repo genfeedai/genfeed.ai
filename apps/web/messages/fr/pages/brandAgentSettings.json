@@ -1,5 +1,6 @@
 {
   "brandMissing": "Marque introuvable.",
+  "title": "Paramètres de l’agent",
   "sectionsLabel": "Sections des paramètres de l’agent",
   "defaults": "Valeurs par défaut",
   "defaultsTitle": "Valeurs par défaut de l’agent",

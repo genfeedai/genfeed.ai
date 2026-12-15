@@ -3,7 +3,13 @@ import {
   createTestQueryClient,
   queryClientWrapper,
 } from '@app-tests/query-client.harness';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import BrandContentRulesPage from './content';
@@ -148,7 +154,7 @@ vi.mock('@ui/layout/container/Container', () => ({
           </button>
         ))}
       </nav>
-      {right}
+      <div data-testid="header-right">{right}</div>
       {children}
     </section>
   ),
@@ -186,6 +192,19 @@ describe('BrandContentRulesPage', () => {
       'true',
     );
     expect(await screen.findByLabelText('Label')).toBeInTheDocument();
+  });
+
+  it('titles the header and keeps status badges out of the header actions', async () => {
+    render(<BrandContentRulesPage />, { wrapper: queryClientWrapper() });
+
+    await screen.findByLabelText('Label');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/\S/);
+    const headerRight = screen.getByTestId('header-right');
+    expect(within(headerRight).queryByText('active')).not.toBeInTheDocument();
+    expect(
+      within(headerRight).getByRole('button', { name: 'Save content rules' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('active')).toBeInTheDocument();
   });
 
   it('switches tabs without losing edited draft state', async () => {

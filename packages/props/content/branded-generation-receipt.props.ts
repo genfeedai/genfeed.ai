@@ -42,6 +42,8 @@ export interface BrandedGenerationReceiptInspectorInput {
   receiptId: string;
   revision?: number;
   isOpen: boolean;
+  /** Bumped by the page header refresh to reload these details. */
+  refreshKey?: number;
 }
 export interface BrandedGenerationReceiptInspectorProps
   extends BrandedGenerationReceiptInspectorInput {}

@@ -6,7 +6,7 @@ import {
 import { SubscriptionStatus } from '@genfeedai/contracts';
 import type { IOrganizationBilling } from '@genfeedai/contracts/interfaces';
 
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import SubscriptionsList from './subscriptions-list';
@@ -402,6 +402,20 @@ describe('SubscriptionsList', () => {
         limit: 15,
         page: 1,
       }),
+    );
+  });
+  it('reloads the open credit holds from the header refresh', async () => {
+    mockRows([makeBilling()]);
+    const client = createTestQueryClient();
+    const holdsKey = ['admin', 'credit-holds', 'org-1', { cursor: null }];
+    client.setQueryData(holdsKey, { nextCursor: null, rows: [] });
+    render(<SubscriptionsList />, { wrapper: queryClientWrapper(client) });
+    await screen.findByTestId('organizationName-org-1');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+
+    await waitFor(() =>
+      expect(client.getQueryState(holdsKey)?.isInvalidated).toBe(true),
     );
   });
   it('paints the cached page with its own footer total when coming back', async () => {

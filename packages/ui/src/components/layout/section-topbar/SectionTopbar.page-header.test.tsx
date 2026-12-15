@@ -216,6 +216,71 @@ describe('SectionTopbar in the page header', () => {
     expect(slots.controls).toBeEmptyDOMElement();
   });
 
+  it('puts the tabs of a page without a search on the title row, after Refresh and before the buttons', () => {
+    renderInPageHeader(
+      <SectionTopbar
+        title="Agent settings"
+        refresh={<button type="button">Refresh</button>}
+        tabs={<nav aria-label="Agent sections">Defaults</nav>}
+        actions={
+          <SubbarControls
+            primaryAction={<button type="button">Save</button>}
+            secondaryActions={<button type="button">Writing voice</button>}
+          />
+        }
+      />,
+      slots,
+    );
+
+    const tabs = within(slots.icons).getByRole('navigation', {
+      name: 'Agent sections',
+    });
+    expect(
+      within(slots.icons).getByRole('button', { name: 'Refresh' }),
+    ).toBeInTheDocument();
+    expect(tabs.parentElement).toHaveClass('order-last');
+    expect(
+      within(slots.secondary).getByRole('button', { name: 'Writing voice' }),
+    ).toBeInTheDocument();
+    expect(
+      within(slots.primary).getByRole('button', { name: 'Save' }),
+    ).toBeInTheDocument();
+    expect(slots.tools).toBeEmptyDOMElement();
+  });
+
+  it('puts tabs alone on the title row with no row under it', () => {
+    renderInPageHeader(
+      <SectionTopbar
+        title="Agent settings"
+        tabs={<nav aria-label="Agent sections">Defaults</nav>}
+      />,
+      slots,
+    );
+
+    expect(
+      within(slots.icons).getByRole('navigation', { name: 'Agent sections' }),
+    ).toBeInTheDocument();
+    expect(slots.tools).toBeEmptyDOMElement();
+  });
+
+  it('keeps the tabs beside the search in the row under the title', () => {
+    renderInPageHeader(
+      <SectionTopbar
+        title="Knowledge"
+        leading={<input aria-label="Search sources" />}
+        tabs={<nav aria-label="Knowledge sections">All</nav>}
+      />,
+      slots,
+    );
+
+    expect(
+      within(slots.tools).getByRole('navigation', {
+        name: 'Knowledge sections',
+      }),
+    ).toBeInTheDocument();
+    expect(slots.icons).toBeEmptyDOMElement();
+  });
+
   it('paints nothing until the header has mounted', () => {
     renderInPageHeader(
       <SectionTopbar

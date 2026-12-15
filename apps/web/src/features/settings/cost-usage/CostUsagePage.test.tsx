@@ -202,11 +202,11 @@ describe('CostUsagePage', () => {
     });
   });
 
-  it('anchors the usage tabs to the start of the metrics column', () => {
+  it('lets the header place the usage tabs instead of pinning them left', () => {
     render(<CostUsagePage />);
-    expect(screen.getByRole('radiogroup', { name: 'Sections' })).toHaveClass(
-      'mr-auto',
-    );
+    expect(
+      screen.getByRole('radiogroup', { name: 'Sections' }),
+    ).not.toHaveClass('mr-auto');
   });
 
   it('paginates the ledger and resets the page when the brand changes', async () => {

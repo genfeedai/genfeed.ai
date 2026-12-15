@@ -326,12 +326,13 @@ export default defineConfig({
         replacement: path.resolve(appRoot, './app/(public)/$1'),
       },
       {
+        // Matches apps/web/tsconfig.json: `@protected` is the admin route tree.
         find: /^@protected$/,
-        replacement: path.resolve(appRoot, './app/(protected)'),
+        replacement: path.resolve(appRoot, './app/(protected)/admin'),
       },
       {
         find: /^@protected\/(.*)$/,
-        replacement: path.resolve(appRoot, './app/(protected)/$1'),
+        replacement: path.resolve(appRoot, './app/(protected)/admin/$1'),
       },
       {
         find: /^@pages$/,

@@ -32,6 +32,25 @@ describe('findSubbarSlotViolations', () => {
     ]);
   });
 
+  it('flags header tabs on a Container without a label', () => {
+    expect(
+      findSubbarSlotViolations(
+        FILE,
+        'export const a = <Container headerTabs={{ tabs: [] }} />;',
+      ),
+    ).toEqual([
+      expect.objectContaining({
+        message: expect.stringContaining('no `label`'),
+      }),
+    ]);
+    expect(
+      findSubbarSlotViolations(
+        FILE,
+        'export const a = <Container label="Agent" headerTabs={{ tabs: [] }} />;',
+      ),
+    ).toEqual([]);
+  });
+
   it('accepts a Filters menu and a refresh in their own slots', () => {
     expect(
       findSubbarSlotViolations(
