@@ -2921,6 +2921,9 @@
       "title": "Workflow ausführen"
     },
     "workflows": {
+      "bot": {
+        "backToAutomation": "Zurück zur Automatisierung"
+      },
       "actions": {
         "archive": "Archivieren",
         "delete": "Löschen",

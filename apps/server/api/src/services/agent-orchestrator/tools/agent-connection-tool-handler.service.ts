@@ -1,7 +1,10 @@
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { AgentConnectionRequestService } from '@api/services/agent-orchestrator/tools/agent-connection-request.service';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
-import { getConnectAccountLandingPath } from '@genfeedai/contracts/constants';
+import {
+  APP_ROUTES,
+  getConnectAccountLandingPath,
+} from '@genfeedai/contracts/constants';
 import type {
   AgentToolResult,
   AgentUiAction,
@@ -38,7 +41,13 @@ export class AgentConnectionToolHandler {
         ...result,
         nextActions: isAuthorized
           ? []
-          : [this.buildOAuthConnectCard(platform, '/agent', 'status')],
+          : [
+              this.buildOAuthConnectCard(
+                platform,
+                APP_ROUTES.AGENT.ROOT,
+                'status',
+              ),
+            ],
       };
     }
 
@@ -70,7 +79,13 @@ export class AgentConnectionToolHandler {
       },
       nextActions: credential
         ? []
-        : [this.buildOAuthConnectCard(platform, '/agent', 'status')],
+        : [
+            this.buildOAuthConnectCard(
+              platform,
+              APP_ROUTES.AGENT.ROOT,
+              'status',
+            ),
+          ],
       success: true,
     };
   }
@@ -82,7 +97,7 @@ export class AgentConnectionToolHandler {
     const platform = String(params.platform || '')
       .trim()
       .toLowerCase();
-    const returnTo = '/agent';
+    const returnTo = APP_ROUTES.AGENT.ROOT;
 
     if (platform && this.connectionRequests) {
       const result = await this.connectionRequests.start(params, ctx);

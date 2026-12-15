@@ -15,6 +15,7 @@ import {
   CardVariant,
 } from '@genfeedai/contracts';
 import {
+  APP_ROUTES,
   buildResultFollowUps,
   CONNECT_ACCOUNT_DIALOG_PARAM,
   parseScopedAppPath,
@@ -406,7 +407,7 @@ function ContentPreview({
           )}{' '}
           <a
             className="font-medium text-foreground underline underline-offset-2"
-            href={`${scopedHref('/settings/agent/receipts')}?receiptId=${encodeURIComponent(action.brandedReceipt.id)}`}
+            href={`${scopedHref(APP_ROUTES.SETTINGS.AGENT_RECEIPTS)}?receiptId=${encodeURIComponent(action.brandedReceipt.id)}`}
             rel="noopener noreferrer"
             target="_blank"
           >
@@ -555,7 +556,7 @@ function ContentPreview({
                 ? scopedHref(normalizedHref)
                 : normalizedHref;
             const label =
-              href.includes('/library/') &&
+              href.includes(`${APP_ROUTES.LIBRARY.ROOT}/`) &&
               cta.label.toLowerCase().includes('gallery')
                 ? 'View Library'
                 : cta.label;

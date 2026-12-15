@@ -137,7 +137,9 @@ export function useAppProtectedLayout(
   const isUniversalWorkspaceShell =
     Boolean(workspaceShellRoute) && !isAdminRoute;
 
-  const currentApp: AppContext = pathname?.startsWith('/newsletter')
+  const currentApp: AppContext = pathname?.startsWith(
+    APP_ROUTES.NEWSLETTER.ROOT,
+  )
     ? 'newsletter'
     : studioApp
       ? studioApp

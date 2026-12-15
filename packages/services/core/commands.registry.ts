@@ -8,6 +8,7 @@
  * - Personal settings: /settings
  */
 
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { AppRailCommandsOptions } from '@genfeedai/contracts/interfaces/ui/app-rail.interface';
 import type { ICommand } from '@genfeedai/contracts/interfaces/ui/command-palette.interface';
 import { buildAgentPromptHref } from '@genfeedai/utils/url/desktop-loop-url.util';
@@ -225,7 +226,7 @@ export function createOrgHelpCommands(orgSlug: string): ICommand[] {
 export const quickActionCommands: ICommand[] = [
   {
     action: () => {
-      window.location.href = '/logout';
+      window.location.href = APP_ROUTES.LOGOUT;
     },
     category: 'actions',
     description: 'Log out of your account',

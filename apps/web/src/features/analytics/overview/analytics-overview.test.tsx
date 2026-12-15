@@ -9,7 +9,10 @@ import type { UseLeaderboardsReturn } from '@/hooks/data/analytics/use-leaderboa
 import type { TopPostData } from '@/hooks/data/analytics/use-top-posts/use-top-posts';
 
 vi.mock('@/features/connectors/modal/use-connectors-modal', () => ({
-  useConnectorsModalHref: () => (section: string) => `?connectors=${section}`,
+  useConnectorsModalHref: () => (section: string) =>
+    section === 'socials' && !mockRoute.brandSlug
+      ? '/acme/~/settings/brands'
+      : `?connectors=${section}`,
 }));
 
 vi.mock('next-intl', async () => {
@@ -520,7 +523,7 @@ describe('AnalyticsOverview', () => {
       />,
     );
     expect(markup).toContain('?connectors=providers');
-    expect(markup).not.toContain('/acme/brand/settings/profile');
+    expect(markup).not.toContain('?connectors=socials');
     expect(markup).not.toContain('/acme/brand-x/publishing');
     expect(markup).toContain('href="/publishing');
     expect(markup).toContain('/admin/customers/brands');
@@ -553,7 +556,7 @@ describe('AnalyticsOverview', () => {
     expect(markup).toContain('Create content');
     expect(markup).toContain('Manage connections');
     expect(markup).toContain('/acme/brand-x/publishing');
-    expect(markup).toContain('/acme/brand/settings/profile');
+    expect(markup).toContain('?connectors=socials');
     expect(markup).not.toContain('?connectors=api-keys');
     expect(markup).not.toContain('Data is starting to come through');
     expect(markup).not.toContain('Coverage so far');
@@ -578,7 +581,7 @@ describe('AnalyticsOverview', () => {
     );
     expect(markup).not.toContain('Accounts are connected');
     expect(markup).not.toContain('Warming up');
-    expect(markup).toContain('href="/acme/brand/settings/profile"');
+    expect(markup).toContain('href="?connectors=socials"');
     expect(markup).toContain('Connect accounts');
     expect(markup).toContain('Create content');
   });

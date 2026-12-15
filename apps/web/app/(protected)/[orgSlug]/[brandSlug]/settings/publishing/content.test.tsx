@@ -134,7 +134,7 @@ vi.mock('@ui/primitives/switch', () => ({
 }));
 
 const STORED_CONFIG: PublishingConfig = {
-  autoPublish: { confidenceThreshold: 0.92, enabled: true },
+  autoPublish: { enabled: true },
   schedule: {
     cronExpression: '0 9 * * 1-5',
     enabled: true,
@@ -170,7 +170,7 @@ describe('BrandSettingsPublishingPage', () => {
     ).toBeVisible();
     expect(screen.getByLabelText('Recurring schedule')).toBeChecked();
     expect(screen.getByLabelText('Auto-publish')).toBeChecked();
-    expect(screen.getByLabelText('Confidence threshold')).toHaveValue('0.92');
+    expect(screen.queryByLabelText(/threshold/i)).toBeNull();
     expect(screen.queryByRole('button', { name: /save/i })).toBeNull();
     expect(screen.queryByText('Posting sets')).toBeNull();
     expect(screen.queryByText('RSS sources')).toBeNull();
@@ -184,7 +184,6 @@ describe('BrandSettingsPublishingPage', () => {
     await waitFor(() => {
       expect(mocks.updateAgentConfig).toHaveBeenCalledWith('brand-1', {
         autoPublish: {
-          confidenceThreshold: 0.92,
           enabled: true,
           isApprovalRequired: false,
         },
@@ -260,46 +259,24 @@ describe('BrandSettingsPublishingPage', () => {
     });
   });
 
-  it('saves the confidence threshold on blur and sends a number', async () => {
-    render(<BrandSettingsPublishingPage />);
-
-    const field = screen.getByLabelText('Confidence threshold');
-    fireEvent.change(field, { target: { value: '0.5' } });
-    expect(mocks.updateAgentConfig).not.toHaveBeenCalled();
-    fireEvent.blur(field);
-
-    await waitFor(() => {
-      expect(mocks.updateAgentConfig).toHaveBeenCalledWith(
-        'brand-1',
-        expect.objectContaining({
-          autoPublish: expect.objectContaining({ confidenceThreshold: 0.5 }),
-        }),
-      );
-    });
-  });
-
-  it('refuses a threshold outside 0 to 1 and puts the stored value back', () => {
-    render(<BrandSettingsPublishingPage />);
-
-    const field = screen.getByLabelText('Confidence threshold');
-    fireEvent.change(field, { target: { value: '7' } });
-    fireEvent.blur(field);
-
-    expect(mocks.updateAgentConfig).not.toHaveBeenCalled();
-    expect(mocks.error).toHaveBeenCalledWith('Enter a number between 0 and 1.');
-    expect(field).toHaveValue('0.92');
-  });
-
   it('keeps text typed into a field while the brand refreshes in the background', () => {
+    const customConfig: PublishingConfig = {
+      schedule: {
+        cronExpression: '15 7 * * *',
+        enabled: true,
+        timezone: 'UTC',
+      },
+    };
+    setBrand(customConfig);
     const { rerender } = render(<BrandSettingsPublishingPage />);
 
-    fireEvent.change(screen.getByLabelText('Confidence threshold'), {
-      target: { value: '0.4' },
+    fireEvent.change(screen.getByLabelText('Custom schedule'), {
+      target: { value: '30 7 * * *' },
     });
-    setBrand({ ...STORED_CONFIG });
+    setBrand({ ...customConfig });
     rerender(<BrandSettingsPublishingPage />);
 
-    expect(screen.getByLabelText('Confidence threshold')).toHaveValue('0.4');
+    expect(screen.getByLabelText('Custom schedule')).toHaveValue('30 7 * * *');
   });
 
   it('sends isApprovalRequired false when auto-publish is turned on, and drops the gate note', async () => {

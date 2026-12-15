@@ -1,4 +1,7 @@
-import { createBrandAppRoute } from '@genfeedai/contracts/constants';
+import {
+  APP_ROUTES,
+  createBrandAppRoute,
+} from '@genfeedai/contracts/constants';
 import type { MenuItemConfig } from '@genfeedai/contracts/interfaces/ui/menu-config.interface';
 import { useOrgUrl } from '@genfeedai/hooks/navigation/use-org-url';
 import { matchesMenuSearchParams } from '@helpers/navigation/menu-route-match.helper';
@@ -73,7 +76,7 @@ export function useMenuRouteResolution() {
 
   const resolveSettingsHref = useCallback(
     (path: string) => {
-      if (path.startsWith('/settings/brands/')) {
+      if (path.startsWith(`${APP_ROUTES.SETTINGS.BRANDS}/`)) {
         const [, , , routeBrandSlug, ...rest] = path.split('/');
 
         if (routeBrandSlug) {
@@ -81,7 +84,7 @@ export function useMenuRouteResolution() {
           return createBrandAppRoute(
             orgSlug,
             routeBrandSlug,
-            `/settings${suffix}`,
+            `${APP_ROUTES.SETTINGS.ROOT}${suffix}`,
           );
         }
       }
@@ -115,7 +118,7 @@ export function useMenuRouteResolution() {
         return brandHref(path);
       }
 
-      if (path.startsWith('/settings')) {
+      if (path.startsWith(APP_ROUTES.SETTINGS.ROOT)) {
         return resolveSettingsHref(path);
       }
 

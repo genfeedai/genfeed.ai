@@ -1,6 +1,7 @@
 'use client';
 
 import { ButtonVariant, ComponentSize } from '@genfeedai/contracts';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import {
   type AuthTokenGetter,
   resolveAuthToken,
@@ -282,7 +283,7 @@ function CliAuthPageContent() {
   const hasValidDesktopReturnTarget =
     isDesktopCallbackTargetValid(desktopReturnTo);
   const port = validatePort(portParam);
-  const callbackPath = `/oauth/cli${searchParams.toString() ? `?${searchParams.toString()}` : ''}`;
+  const callbackPath = `${APP_ROUTES.OAUTH_CLI}${searchParams.toString() ? `?${searchParams.toString()}` : ''}`;
   const authHref = `/${authIntent === 'signup' ? 'sign-up' : 'login'}?callbackUrl=${encodeURIComponent(callbackPath)}`;
   const callbackHost = isDesktopMode
     ? DESKTOP_CALLBACK_TARGET

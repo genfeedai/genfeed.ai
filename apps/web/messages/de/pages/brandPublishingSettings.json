@@ -16,17 +16,14 @@
     "eGWeekdaysAt9am": "z. B. werktags um 9 Uhr → 0 9 * * 1-5",
     "timezone": "Zeitzone",
     "selectTimezone": "Zeitzone auswählen",
-    "publishApprovedOutputsAutomaticallyWhen": "Workflows und Content-Agenten dürfen ohne Ihre Freigabe veröffentlichen.",
+    "publishApprovedOutputsAutomatically": "Workflows und Content-Agenten dürfen ohne Ihre Freigabe veröffentlichen.",
     "autoPublish": "Automatisch veröffentlichen",
-    "n01ScaleHigherMeans": "Skala von 0 bis 1. Ein höherer Wert bedeutet, dass nur Ergebnisse mit höherer Konfidenz ohne Prüfung veröffentlicht werden.",
-    "confidenceThreshold": "Konfidenzschwelle",
     "weekdaysAt9": "Werktags um 9:00 Uhr",
     "everyDayAt9": "Täglich um 9:00 Uhr",
     "everyDayAtNoon": "Täglich um 12:00 Uhr",
     "everyDayAt6Pm": "Täglich um 18:00 Uhr",
     "mondaysAt9": "Montags um 9:00 Uhr",
-    "twiceDaily": "Zweimal täglich (9:00 und 18:00 Uhr)",
-    "invalidConfidenceThreshold": "Gib eine Zahl zwischen 0 und 1 ein."
+    "twiceDaily": "Zweimal täglich (9:00 und 18:00 Uhr)"
   },
   "postingSets": {
     "postingSets": "Veröffentlichungsgruppen",

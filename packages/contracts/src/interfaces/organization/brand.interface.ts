@@ -203,7 +203,6 @@ export interface IBrandAgentAutoPublish {
   /** Backend stores as `enabled` — aliased here to match project boolean convention */
   isEnabled?: boolean;
   enabled?: boolean;
-  confidenceThreshold?: number;
   /**
    * Publish approval gate. Expert Path brands default to `true`: nothing
    * publishes without the expert's approval, including workflow-driven

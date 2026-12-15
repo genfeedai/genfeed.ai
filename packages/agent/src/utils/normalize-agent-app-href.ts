@@ -98,7 +98,11 @@ export function normalizeAgentAssetHref(
   assetId: string | undefined,
 ): string | undefined {
   const normalizedHref = normalizeAgentAppHref(href);
-  if (!normalizedHref || !assetId || !normalizedHref.includes('/library/')) {
+  if (
+    !normalizedHref ||
+    !assetId ||
+    !normalizedHref.includes(`${APP_ROUTES.LIBRARY.ROOT}/`)
+  ) {
     return normalizedHref;
   }
 

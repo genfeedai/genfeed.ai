@@ -7,7 +7,6 @@ import {
   PageScope,
   Platform,
 } from '@genfeedai/contracts';
-import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type {
   IAccountAnalyticsDetail,
   ITopContent,
@@ -35,6 +34,7 @@ import { useMemo } from 'react';
 import AnalyticsAccountXGrowth from '@/features/analytics/accounts/analytics-account-x-growth';
 import { useAccountAnalyticsDetail } from '@/features/analytics/accounts/use-account-analytics-detail';
 import { buildAnalyticsPerformanceQuery } from '@/features/analytics/reporting-selection';
+import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
 import PostDetailPanel from '@/features/posts/detail/PostDetailPanel';
 
 export default function AnalyticsAccountDetail() {
@@ -43,7 +43,8 @@ export default function AnalyticsAccountDetail() {
 
   const translate = useTranslations('pages.analytics.accounts');
   const router = useRouter();
-  const { activeHref, href } = useOrgUrl();
+  const { href } = useOrgUrl();
+  const connectorsHref = useConnectorsModalHref();
   const params = useRouteParams<{ id: string }>();
   const credentialId = params.id ?? '';
   const { triggerRefresh, dateRange, filters } = useAnalyticsContext();
@@ -135,13 +136,7 @@ export default function AnalyticsAccountDetail() {
             <Button
               label={translateText('manageAccount')}
               variant={ButtonVariant.SECONDARY}
-              onClick={() =>
-                router.push(
-                  activeHref(
-                    detail?.identity.manageHref ?? APP_ROUTES.SETTINGS.PROFILE,
-                  ),
-                )
-              }
+              onClick={() => router.push(connectorsHref('socials'))}
             />
           }
         />

@@ -1,6 +1,7 @@
 'use client';
 
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type {
   ICreateHarnessProfilePayload,
   IHarnessProfile,
@@ -389,7 +390,7 @@ export default function BrandContentRulesPage() {
                 variant={ButtonVariant.SECONDARY}
                 withWrapper={false}
               >
-                <Link href={href('/settings/agent/receipts')}>
+                <Link href={href(APP_ROUTES.SETTINGS.AGENT_RECEIPTS)}>
                   {receiptTranslate('open')}
                 </Link>
               </Button>
@@ -429,7 +430,7 @@ export default function BrandContentRulesPage() {
 
       {draft.positioning ? (
         <ContentRulesPositioningScorecard
-          interviewHref={href('/settings/brand-kit/setup')}
+          interviewHref={href(APP_ROUTES.SETTINGS.BRAND_KIT_SETUP)}
           positioning={draft.positioning}
         />
       ) : null}

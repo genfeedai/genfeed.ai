@@ -1,5 +1,6 @@
 'use client';
 
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { MenuItemConfig } from '@genfeedai/contracts/interfaces/ui/menu-config.interface';
 import MenuItem from '@/components/menus/item/MenuItem';
 import CollapsibleGroup from './CollapsibleGroup';
@@ -49,7 +50,7 @@ export default function MenuSharedGroupedItems({
                   const itemHref = prefixHref(item);
                   const itemKey = itemHref ?? `${item.label}-${index}`;
 
-                  if (item.href?.startsWith('/workspace/activity')) {
+                  if (item.href?.startsWith(APP_ROUTES.WORKSPACE.ACTIVITY)) {
                     return (
                       <WorkspaceActivityMenuItem
                         key={itemKey}
@@ -63,7 +64,7 @@ export default function MenuSharedGroupedItems({
                     );
                   }
 
-                  return item.href?.startsWith('/workspace/inbox') ? (
+                  return item.href?.startsWith(APP_ROUTES.WORKSPACE.INBOX) ? (
                     <WorkspaceInboxMenuItem
                       key={itemKey}
                       href={itemHref}

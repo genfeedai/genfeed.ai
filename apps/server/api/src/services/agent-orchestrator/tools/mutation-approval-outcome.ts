@@ -1,4 +1,7 @@
-import { createPublishingApprovalsRoute } from '@genfeedai/contracts/constants';
+import {
+  APP_ROUTES,
+  createPublishingApprovalsRoute,
+} from '@genfeedai/contracts/constants';
 import type {
   AgentToolResult,
   AgentUiAction,
@@ -39,7 +42,7 @@ export function buildApprovedMutationOutcome(
       typeof href !== 'string' ||
       !href.startsWith('/') ||
       href.startsWith('//') ||
-      !href.endsWith(`/publishing/posts/${encodeURIComponent(id)}`)
+      !href.endsWith(`${APP_ROUTES.PUBLISHING.POSTS}/${encodeURIComponent(id)}`)
     )
       return null;
     const linkTitle = (title || 'Untitled draft').replace(/([\\[\]])/g, '\\$1');

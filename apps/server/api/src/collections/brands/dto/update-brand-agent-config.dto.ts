@@ -13,14 +13,11 @@ import {
   IsArray,
   IsBoolean,
   IsIn,
-  IsNumber,
   IsObject,
   IsOptional,
   IsString,
   Matches,
-  Max,
   MaxLength,
-  Min,
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
@@ -378,15 +375,6 @@ export class UpdateBrandAgentAutoPublishDto {
   })
   enabled?: boolean;
 
-  @IsNumber()
-  @Min(0)
-  @Max(1)
-  @IsOptional()
-  @ApiProperty({
-    description: 'Confidence threshold for auto publishing',
-    required: false,
-  })
-  confidenceThreshold?: number;
   @IsBoolean()
   @IsOptional()
   @ApiProperty({

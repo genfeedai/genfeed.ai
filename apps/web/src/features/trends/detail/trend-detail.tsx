@@ -67,7 +67,7 @@ const TREND_KPI_METRICS = [
 ] as const;
 
 export default function TrendDetail({
-  backHref = '/discovery/trends',
+  backHref = APP_ROUTES.DISCOVERY.TRENDS,
   trendId,
 }: TrendDetailProps) {
   const router = useRouter();

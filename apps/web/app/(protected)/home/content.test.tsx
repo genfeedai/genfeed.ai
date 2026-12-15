@@ -34,6 +34,7 @@ type ReviewInboxItem =
   OverviewBootstrapPayload['reviewInbox']['recentItems'][number];
 
 const mocks = vi.hoisted(() => ({
+  pathname: '/acme/moonrise/workspace/overview',
   activities: [] as IActivity[],
   activityIsError: false,
   activityOptions: undefined as { scope?: string } | undefined,
@@ -99,6 +100,13 @@ const mocks = vi.hoisted(() => ({
   // `null` keeps the upcoming-schedule fetch pending so synchronous tests see
   // a stable loading panel with no post-test state updates.
   upcomingReleases: null as unknown[] | null,
+}));
+
+vi.mock('next/navigation', () => ({
+  useParams: () => ({}),
+  usePathname: () => mocks.pathname,
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
 }));
 
 vi.mock('@contexts/user/brand-context/brand-context', () => ({
@@ -273,6 +281,7 @@ describe('OperationalHomeContent', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     window.localStorage.clear();
+    mocks.pathname = '/acme/moonrise/workspace/overview';
     mocks.activities = [];
     mocks.accessState = { organizationId: 'org_1' };
     mocks.activityIsError = false;
@@ -414,6 +423,7 @@ describe('OperationalHomeContent', () => {
   });
 
   it('uses organization-level brand setup actions when no brand is available', () => {
+    mocks.pathname = '/acme/~/workspace/overview';
     mocks.executionsIsLoading = true;
     mocks.brandState.brands = [
       {
@@ -508,7 +518,10 @@ describe('OperationalHomeContent', () => {
     const accounts = screen.getByTestId('operational-home-credentials');
     expect(
       within(accounts).getByRole('link', { name: 'Connect account' }),
-    ).toHaveAttribute('href', '/acme/moonrise/settings/profile');
+    ).toHaveAttribute(
+      'href',
+      '/acme/moonrise/workspace/overview?connectors=socials',
+    );
   });
 
   it('opens the post editor from a publishing row and leads it with the account avatar', () => {
@@ -950,7 +963,7 @@ describe('OperationalHomeContent', () => {
     );
     expect(queue.getByRole('link', { name: 'Reconnect' })).toHaveAttribute(
       'href',
-      '/acme/moonrise/settings/profile',
+      '/acme/moonrise/workspace/overview?connectors=socials',
     );
 
     // The status badge sits in the same cluster as the action it explains.

@@ -55,6 +55,14 @@ describe('Cloud help article catalog', () => {
     }
   });
 
+  it('does not document the removed auto-publish confidence threshold', () => {
+    for (const article of HELP_ARTICLES) {
+      expect(article.content, article.slug).not.toMatch(
+        /confidence\s+threshold/i,
+      );
+    }
+  });
+
   it('ships structured HTML that links back to the Cloud help set', () => {
     const slugs = new Set(HELP_ARTICLES.map(({ slug }) => slug));
     for (const article of HELP_ARTICLES) {
