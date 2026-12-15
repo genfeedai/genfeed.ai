@@ -60,10 +60,7 @@ describe('PostAnalyticsCollectionStateService', () => {
       expect(updateMany.mock.calls).toEqual([
         [
           {
-            data: {
-              analyticsNextCollectAt: reconnectedAt,
-              isAnalyticsEnabled: true,
-            },
+            data: { analyticsNextCollectAt: reconnectedAt },
             where: {
               AND: [
                 { OR: [{ credentialId: 'cred-1' }, { credentialId: null }] },
@@ -78,6 +75,8 @@ describe('PostAnalyticsCollectionStateService', () => {
               ],
               analyticsCollectionState: TargetAnalyticsCollectionState.FAILED,
               brandId: 'brand-1',
+              // A post whose owner turned analytics off stays off.
+              isAnalyticsEnabled: true,
               isDeleted: false,
               organizationId: 'org-1',
               parentId: null,

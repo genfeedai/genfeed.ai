@@ -60,10 +60,7 @@ export class PostAnalyticsCollectionStateService
     input: ResumeAnalyticsAfterReconnectInput,
   ): Promise<void> {
     await this.prisma.post.updateMany({
-      data: {
-        analyticsNextCollectAt: input.reconnectedAt,
-        isAnalyticsEnabled: true,
-      },
+      data: { analyticsNextCollectAt: input.reconnectedAt },
       where: scopedWhere(input.organizationId, {
         AND: [
           {
@@ -77,6 +74,7 @@ export class PostAnalyticsCollectionStateService
         ],
         analyticsCollectionState: TargetAnalyticsCollectionState.FAILED,
         brandId: input.brandId,
+        isAnalyticsEnabled: true,
         parentId: null,
         platform: input.platform,
       }),
