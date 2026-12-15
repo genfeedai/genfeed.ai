@@ -387,6 +387,7 @@ export class AgentGenerationGatewayService implements IAgentGenerationGateway {
         hasRolesGuard: true,
         modelValidation: { category: ModelCategory.MUSIC },
         originalUrl: '/v1/musics',
+        shouldDeferCreditsUntilModelResolution: true,
       },
       input,
     );
