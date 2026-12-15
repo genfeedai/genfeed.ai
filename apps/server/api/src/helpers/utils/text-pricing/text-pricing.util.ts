@@ -122,7 +122,7 @@ function priceTextTokens(
 
     const cachedRate = isUsageCount(model.cachedInputCostPerMillionTokens)
       ? model.cachedInputCostPerMillionTokens
-      : 0;
+      : model.inputCostPerMillionTokens || 0;
 
     return roundUpTextCredits(
       ((uncachedPromptTokens + clampedCacheWrite) *
@@ -170,7 +170,7 @@ function priceTextTokens(
       },
       {
         completionTokens,
-        promptTokens: uncachedPromptTokens + clampedCacheWrite,
+        promptTokens,
       },
     );
   }
@@ -288,7 +288,6 @@ function resolvePromptTokenSplit(usage: ReportedTextUsage | undefined): {
   cachedTokens: number;
   cacheWriteTokens: number;
   promptTokens: number;
-  uncachedPromptTokens: number;
 } {
   const promptTokens = isUsageCount(usage?.prompt_tokens)
     ? usage.prompt_tokens
@@ -310,10 +309,6 @@ function resolvePromptTokenSplit(usage: ReportedTextUsage | undefined): {
     cachedTokens,
     cacheWriteTokens,
     promptTokens,
-    uncachedPromptTokens: Math.max(
-      0,
-      promptTokens - cachedTokens - cacheWriteTokens,
-    ),
   };
 }
 
@@ -326,7 +321,8 @@ function resolvePromptTokenSplit(usage: ReportedTextUsage | undefined): {
  *   × the agent-chat margin, exactly like an agent round. A $0 charge with
  *   positive tokens on a paid model falls through to token rates.
  * - Reported token counts without a reliable charge price at the row's rates,
- *   separating cached prompt tokens and avoiding double-counting reasoning
+ *   with cached prompt tokens at their cached rate, or the full input rate
+ *   when none is configured, and avoiding double-counting reasoning
  *   tokens already included in `completion_tokens`.
  * - No usage at all (a Replicate prediction) falls back to the estimate.
  */
@@ -412,23 +408,16 @@ export function calculateReportedTextCredits(
   if (hasReliableReportedCost(usage, isFree)) {
     providerCostUsd = usage.cost;
   } else if (pricing) {
-    const {
-      cachedTokens,
-      cacheWriteTokens,
-      promptTokens,
-      uncachedPromptTokens,
-    } = resolvePromptTokenSplit(usage);
-    const billablePromptTokens = modelKey.startsWith('anthropic/')
-      ? toBillablePromptTokens({
-          cacheReadTokens: cachedTokens,
-          cacheWriteTokens,
-          model: modelKey,
-          promptTokens,
-        })
-      : uncachedPromptTokens + cacheWriteTokens;
+    const { cachedTokens, cacheWriteTokens, promptTokens } =
+      resolvePromptTokenSplit(usage);
     providerCostUsd = calculateAgentProviderCostUsd(pricing, {
       completionTokens: resolveBillableCompletionTokens(usage),
-      promptTokens: billablePromptTokens,
+      promptTokens: toBillablePromptTokens({
+        cacheReadTokens: cachedTokens,
+        cacheWriteTokens,
+        model: modelKey,
+        promptTokens,
+      }),
     });
   }
 

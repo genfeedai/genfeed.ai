@@ -8,6 +8,7 @@ import {
   MINIMUM_ACTION_CREDITS,
   roundUpTextCredits,
 } from '@api/helpers/utils/text-pricing/text-pricing.util';
+import { AGENT_CHAT_MODELS } from '@genfeedai/contracts/constants';
 import { describe, expect, it } from 'vitest';
 
 describe('text-pricing.util', () => {
@@ -199,6 +200,21 @@ describe('calculateReportedTextCredits', () => {
     expect(withCacheAndReasoning).toBe(withCacheOnly);
   });
 
+  it('bills cached tokens in full for a model with no known cached rate', () => {
+    const gemini = AGENT_CHAT_MODELS.find(
+      ({ isFree, key }) => key.startsWith('google/') && !isFree,
+    );
+    const usage = { completion_tokens: 500, prompt_tokens: 10_000 };
+
+    expect(gemini).toBeDefined();
+    expect(
+      calculateReportedTextCredits(gemini?.key ?? '', {
+        ...usage,
+        prompt_tokens_details: { cached_tokens: 8_000 },
+      }),
+    ).toBe(calculateReportedTextCredits(gemini?.key ?? '', usage));
+  });
+
   it('falls back to the minimum when neither cost nor pricing is known', () => {
     expect(
       calculateReportedTextCredits('unknown/not-a-model', {
@@ -329,9 +345,9 @@ describe('calculateSettledTextCredits', () => {
     ).toBe(0);
   });
 
-  it('subtracts cached_tokens from uncached prompt tokens and applies cached pricing when configured', () => {
+  it('bills cached tokens at the configured cached rate, and at the full input rate without one', () => {
     // 10,000 prompt (8,000 cached, 2,000 uncached) + 500 completion.
-    // Without cached rate configured: 2,000 * $0.75/1M + 500 * $3.75/1M = $0.003375 -> x2 / 0.01 = 0.675 -> 0.68.
+    // Without cached rate configured: 10,000 * $0.75/1M + 500 * $3.75/1M = $0.009375 -> x2 / 0.01 = 1.875 -> 1.88.
     expect(
       calculateSettledTextCredits(geminiFlash, 'hi', 'ok', {
         completion_tokens: 500,
@@ -340,7 +356,7 @@ describe('calculateSettledTextCredits', () => {
         prompt_tokens_details: { cached_tokens: 8_000 },
         total_tokens: 10_500,
       }),
-    ).toBe(0.68);
+    ).toBe(1.88);
 
     // With cached rate configured ($0.075/1M): + 8,000 * $0.075/1M ($0.0006) -> $0.003975 -> x2 / 0.01 = 0.795 -> 0.80.
     expect(
@@ -356,6 +372,22 @@ describe('calculateSettledTextCredits', () => {
         },
       ),
     ).toBe(0.8);
+  });
+
+  it('never bills cached tokens at zero on a per-token row without a cached rate', () => {
+    const perToken = {
+      inputCostPerMillionTokens: 100,
+      outputCostPerMillionTokens: 200,
+      pricingType: 'per-token',
+    };
+    const usage = { completion_tokens: 0, prompt_tokens: 10_000 };
+
+    expect(
+      calculateSettledTextCredits(perToken, 'hi', 'ok', {
+        ...usage,
+        prompt_tokens_details: { cached_tokens: 10_000 },
+      }),
+    ).toBe(calculateSettledTextCredits(perToken, 'hi', 'ok', usage));
   });
 
   it('does not double-bill reasoning_tokens already included in completion_tokens', () => {
