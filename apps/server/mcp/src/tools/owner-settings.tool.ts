@@ -1,4 +1,10 @@
 import {
+  AGENT_VIDEO_PRESETS,
+  MAX_AGENT_VIDEOS_PER_DAY,
+} from '@genfeedai/contracts/constants';
+import {
+  type ContentAgentSummary,
+  type DailyVideoPlan,
   ORGANIZATION_SECRET_SETTINGS,
   type OrganizationSettingsValues,
   type OwnerSettingsClient,
@@ -237,5 +243,129 @@ export async function handleChannelSettingsTool(
       scheduledPostsAffected: preview.scheduledPostsTotal,
     },
     'Disconnected the channel.',
+  );
+}
+
+const contentAgentInput = z.discriminatedUnion('action', [
+  z.strictObject({
+    action: z.literal('list'),
+    brandId: z.string().trim().min(1),
+  }),
+  z
+    .strictObject({
+      action: z.literal('daily_videos'),
+      agentId: z.string().trim().min(1),
+      brandId: z.string().trim().min(1),
+      confirmed: z.boolean().optional(),
+      dailyCreditBudget: z.number().int().min(1).max(100000).optional(),
+      videoPreset: z.enum(AGENT_VIDEO_PRESETS).optional(),
+      videosPerDay: z
+        .number()
+        .int()
+        .min(0)
+        .max(MAX_AGENT_VIDEOS_PER_DAY)
+        .optional(),
+    })
+    .refine(
+      (input) =>
+        input.dailyCreditBudget !== undefined ||
+        input.videoPreset !== undefined ||
+        input.videosPerDay !== undefined,
+      'Send dailyCreditBudget, videosPerDay or videoPreset',
+    ),
+  z.strictObject({
+    action: z.literal('pause'),
+    agentId: z.string().trim().min(1),
+    brandId: z.string().trim().min(1),
+  }),
+]);
+
+type ContentAgentToolClient = Pick<
+  OwnerSettingsClient,
+  'listContentAgents' | 'pauseContentAgent' | 'updateDailyVideoPlan'
+>;
+
+const CREDITS_PER_DOLLAR = 100;
+const DAYS_PER_MONTH = 30;
+
+function dollars(credits: number): string {
+  return `$${(credits / CREDITS_PER_DOLLAR).toFixed(2)}`;
+}
+
+function describePlan(agent: ContentAgentSummary): string {
+  const name = agent.label ? `"${agent.label}"` : 'The agent';
+  const videos =
+    agent.videosPerDay > 0
+      ? `makes up to ${agent.videosPerDay} video${agent.videosPerDay === 1 ? '' : 's'} a day for review${agent.videoPreset ? ` in the ${agent.videoPreset} style` : ''}`
+      : 'has daily videos off';
+  const budget = agent.dailyCreditBudget;
+  return `${name} ${videos}, with up to ${budget} credits a day (${dollars(budget)}, about ${dollars(budget * DAYS_PER_MONTH)} a month).`;
+}
+
+const PAUSED_NOTE =
+  'The agent is paused, so it spends nothing until it is resumed in the Genfeed app (Automation, Agents).';
+
+export async function handleContentAgentTool(
+  client: ContentAgentToolClient,
+  args: Record<string, unknown>,
+) {
+  const input = contentAgentInput.parse(args);
+  const { action, brandId } = input;
+  if (input.action === 'list') {
+    const agents = await client.listContentAgents(brandId);
+    return toolResult(
+      { action, agents, brandId },
+      agents.length > 0
+        ? `The brand has ${agents.length} content agent${agents.length === 1 ? '' : 's'}.`
+        : 'The brand has no content agent yet. Create one in the Genfeed app (Automation, Agents).',
+    );
+  }
+  if (input.action === 'pause') {
+    const agent = await client.pauseContentAgent(brandId, input.agentId);
+    return toolResult(
+      { action, agent, brandId, changed: true },
+      'Paused the agent. Resume it in the Genfeed app (Automation, Agents).',
+    );
+  }
+
+  const current = (await client.listContentAgents(brandId)).find(
+    (agent) => agent.id === input.agentId,
+  );
+  if (!current) {
+    return toolResult(
+      { action, brandId, changed: false },
+      'Nothing was changed. This brand has no content agent with that agentId; use list to see its agents.',
+    );
+  }
+  const plan: DailyVideoPlan = {
+    ...(input.dailyCreditBudget !== undefined && {
+      dailyCreditBudget: input.dailyCreditBudget,
+    }),
+    ...(input.videoPreset !== undefined && { videoPreset: input.videoPreset }),
+    ...(input.videosPerDay !== undefined && {
+      videosPerDay: input.videosPerDay,
+    }),
+  };
+  const proposed: ContentAgentSummary = { ...current, ...plan };
+  const isSpendRaised =
+    proposed.dailyCreditBudget > current.dailyCreditBudget ||
+    proposed.videosPerDay > current.videosPerDay;
+  if (isSpendRaised && input.confirmed !== true) {
+    return toolResult(
+      {
+        action,
+        brandId,
+        changed: false,
+        current,
+        needsConfirmation: true,
+        proposed,
+      },
+      `Nothing was changed yet. With this change: ${describePlan(proposed)} ${current.isActive ? 'The spending repeats every day until the agent is paused.' : PAUSED_NOTE} Ask the person to confirm, in this conversation, that they want this daily spend. Only after they agree, repeat this call with confirmed true. Never set confirmed on your own.`,
+    );
+  }
+  const agent = await client.updateDailyVideoPlan(brandId, input.agentId, plan);
+  return toolResult(
+    { action, agent, brandId, changed: true },
+    `Saved. ${describePlan(agent)}${agent.isActive ? '' : ` ${PAUSED_NOTE}`}`,
   );
 }

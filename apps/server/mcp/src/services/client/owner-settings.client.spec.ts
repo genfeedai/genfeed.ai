@@ -8,6 +8,7 @@ import { BaseApiClient } from './base-api-client';
 import {
   BRAND_SETTINGS_REFUSED_MESSAGE,
   CHANNEL_SETTINGS_REFUSED_MESSAGE,
+  CONTENT_AGENT_REFUSED_MESSAGE,
   ORGANIZATION_SETTINGS_REFUSED_MESSAGE,
   OwnerSettingsClient,
   withoutSecretSettings,
@@ -296,4 +297,63 @@ describe('withoutSecretSettings', () => {
       'timezone',
     ]);
   });
+});
+
+describe('OwnerSettingsClient content agents', () => {
+  function createAgentClient(status?: number) {
+    const requests: Array<{ body?: unknown; method: string; url: string }> = [];
+    const answer =
+      (method: string, data: unknown) =>
+      async (url: string, body?: unknown) => {
+        requests.push({ body, method, url });
+        if (status) {
+          throw Object.assign(new Error('refused'), {
+            response: { data: {}, status },
+          });
+        }
+        return { data: { data } };
+      };
+    const http = {
+      interceptors: { request: { use: () => 0 } },
+      get: answer('get', [{ id: 'a1' }]),
+      patch: answer('patch', { id: 'a1', videosPerDay: 5 }),
+      post: answer('post', { id: 'a1', isActive: false }),
+    } as unknown as AxiosInstance;
+    const base = new BaseApiClient(
+      createMockLogger(),
+      { axiosRef: { create: () => http } } as unknown as HttpService,
+      asConfigService({ get: () => undefined }),
+    );
+    return { client: new OwnerSettingsClient(base), requests };
+  }
+
+  it('reads, changes and pauses agents under their brand', async () => {
+    const { client, requests } = createAgentClient();
+
+    expect(await client.listContentAgents('b1')).toEqual([{ id: 'a1' }]);
+    expect(
+      await client.updateDailyVideoPlan('b1', 'a1', { videosPerDay: 5 }),
+    ).toMatchObject({ videosPerDay: 5 });
+    expect(await client.pauseContentAgent('b1', 'a1')).toMatchObject({
+      isActive: false,
+    });
+    expect(requests).toEqual([
+      { method: 'get', url: '/brands/b1/content-agents' },
+      {
+        body: { videosPerDay: 5 },
+        method: 'patch',
+        url: '/brands/b1/content-agents/a1/daily-video-plan',
+      },
+      { method: 'post', url: '/brands/b1/content-agents/a1/pause' },
+    ]);
+  });
+
+  it.each([401, 403])(
+    'says what the connection lacks when the API answers %s',
+    async (status) => {
+      await expect(
+        createAgentClient(status).client.listContentAgents('b1'),
+      ).rejects.toThrow(CONTENT_AGENT_REFUSED_MESSAGE);
+    },
+  );
 });

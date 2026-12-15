@@ -157,6 +157,7 @@ function build() {
         return {
           deleteBrand: async () => undefined,
           disconnectChannel: async () => undefined,
+          listContentAgents: async () => [],
           previewChannelDisconnect: async () => ({
             channel: { id: 'credential-private' },
             scheduledPosts: [],
@@ -215,6 +216,7 @@ function argsFor(tool: CanonicalToolDefinition): Record<string, unknown> {
   if (tool.name === 'manage_brand_kit')
     args.fields = { primaryColor: '#AABBCC' };
   if (tool.name === 'manage_organization_settings') args.action = 'read';
+  if (tool.name === 'manage_content_agent') args.action = 'list';
   if (tool.name === 'manage_channel_settings') {
     args.action = 'posting_times';
     args.credentialId = 'credential-private';
