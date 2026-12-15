@@ -347,7 +347,7 @@ export function useGenerationActionCard({
         hasStartFrame: startFrameId !== null,
         models: filteredModels,
         organization: settings,
-      })
+      })?.modelKey
     : undefined;
   const modelKey = savedModelKey ?? modelChoice.modelKey;
   const isAutoMode = modelChoice.isAutoMode && !savedModelKey;

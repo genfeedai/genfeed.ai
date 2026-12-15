@@ -30,6 +30,7 @@ export default function StudioGenerationSummary({
   model,
   onOpen,
   retryCreditBackCredits = 0,
+  savedModelSource,
   type,
 }: StudioGenerationSummaryProps) {
   const translate = useTranslations('pages.studioPlayground');
@@ -165,6 +166,18 @@ export default function StudioGenerationSummary({
           className="flex flex-col gap-1.5"
         >
           <span>{label}</span>
+          {model && savedModelSource ? (
+            <InlineMessage
+              as="span"
+              data-testid="studio-saved-model"
+              size="xs"
+              tone="muted"
+            >
+              {translate(`summary.savedModel.${savedModelSource}`, {
+                model: model.label,
+              })}
+            </InlineMessage>
+          ) : null}
           <div
             className="flex min-w-0 flex-wrap items-center justify-end gap-x-2 gap-y-1 text-xs text-muted-foreground"
             data-testid="studio-generation-summary"

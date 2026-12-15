@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   filterStudioReferenceLibrary,
   getStudioReferenceKind,
+  hasStudioImageInput,
   resolveStudioUploadReferenceRole,
   studioAudioReferenceIds,
 } from './studio-reference-selection';
@@ -93,4 +94,27 @@ describe('Studio reference selection', () => {
       ]),
     ).toEqual(['voice-b', 'recording-a']);
   });
+
+  it.each([
+    ['nothing', [], [], false],
+    ['an uploaded still', ['image'], [], true],
+    ['an uploaded clip', ['video'], [], false],
+    ['uploaded audio', ['audio'], [], false],
+    ['a start frame from the library', [], ['startFrame'], true],
+    ['only an end frame', [], ['endFrame'], true],
+    ['a reference image from the library', [], ['reference'], true],
+    ['a reference clip from the library', [], ['videoReference'], false],
+  ] as const)(
+    'counts %s as image input for video: %#',
+    (_name, uploads, roles, expected) => {
+      expect(
+        hasStudioImageInput({
+          attachments: uploads.map((kind) => ({ id: kind, kind })),
+          contentReferences: roles.map((role) => ({ id: role, role })),
+          getAttachmentRole: () => undefined,
+          type: 'video',
+        } as unknown as Parameters<typeof hasStudioImageInput>[0]),
+      ).toBe(expected);
+    },
+  );
 });

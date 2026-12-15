@@ -51,6 +51,7 @@ import { useStudioPlaygroundSettings } from '@/features/studio/playground/hooks/
 import { useStudioPreviewNavigation } from '@/features/studio/playground/hooks/useStudioPreviewNavigation';
 import { useStudioReferenceSanitizer } from '@/features/studio/playground/hooks/useStudioReferenceSanitizer';
 import { useStudioReferenceSources } from '@/features/studio/playground/hooks/useStudioReferenceSources';
+import { useStudioSavedModel } from '@/features/studio/playground/hooks/useStudioSavedModel';
 import { useStudioStarterIdea } from '@/features/studio/playground/hooks/useStudioStarterIdea';
 import { useStudioSubmit } from '@/features/studio/playground/hooks/useStudioSubmit';
 import { useStudioUploadActions } from '@/features/studio/playground/hooks/useStudioUploadActions';
@@ -65,6 +66,7 @@ import {
   getStudioPlaygroundTypeConfig,
 } from '@/features/studio/playground/utils/studio-playground-types';
 import { openStudioPromptEntry } from '@/features/studio/playground/utils/studio-prompt-entry';
+import { hasStudioImageInput } from '@/features/studio/playground/utils/studio-reference-selection';
 import PromptGalleryModal from '@/features/studio/prompt-gallery/PromptGalleryModal';
 import { promptTextForBar } from '@/features/studio/prompt-gallery/prompt-gallery.util';
 import { useCreativeAppAgentContext } from '@/hooks/agent/use-creative-app-agent-context/use-creative-app-agent-context';
@@ -132,9 +134,10 @@ export default function StudioPlaygroundWorkspace(): ReactElement {
     isHydrated,
     resetSettings,
     restoreSettings,
-    settings,
+    settings: storedSettings,
     settingsByType,
     setType,
+    sources,
     type,
     updateSettings,
   } = useStudioPlaygroundSettings();
@@ -188,6 +191,31 @@ export default function StudioPlaygroundWorkspace(): ReactElement {
     [],
   );
 
+  const { capabilities, modelCategory } = getStudioPlaygroundTypeConfig(type);
+  const {
+    isLoadingModels,
+    isModelCatalogReady,
+    models: catalogModels,
+  } = useStudioPlaygroundModels(modelCategory, organizationId);
+  const models = useMemo(
+    () =>
+      filterStudioPlaygroundModels(
+        type,
+        catalogModels,
+        storedSettings.avatarRef,
+      ),
+    [catalogModels, storedSettings.avatarRef, type],
+  );
+  const { isAudioAccepted, resolveSavedModel } = useStudioSavedModel({
+    brand: selectedBrand,
+    isModelCatalogReady,
+    models,
+    organization: organizationSettings,
+    settings: storedSettings,
+    sources,
+    type,
+  });
+
   const {
     addFiles,
     attachments,
@@ -199,10 +227,17 @@ export default function StudioPlaygroundWorkspace(): ReactElement {
     removeAttachment,
   } = useStudioAttachmentUploads({
     agentApiService,
+    isAudioAccepted,
     restoredAttachments,
-    settings,
-    type,
   });
+  const { appliedModel, savedModel, settings } = resolveSavedModel(
+    hasStudioImageInput({
+      attachments,
+      contentReferences,
+      getAttachmentRole,
+      type,
+    }),
+  );
 
   const { isLoading: isContentLibraryLoading, mentions } =
     useContentMentions(agentApiService);
@@ -218,16 +253,6 @@ export default function StudioPlaygroundWorkspace(): ReactElement {
     stopListening,
   } = useStudioVoiceInput({ agentApiService, notificationsService, setPrompt });
 
-  const { capabilities, modelCategory } = getStudioPlaygroundTypeConfig(type);
-  const {
-    isLoadingModels,
-    isModelCatalogReady,
-    models: catalogModels,
-  } = useStudioPlaygroundModels(modelCategory, organizationId);
-  const models = useMemo(
-    () => filterStudioPlaygroundModels(type, catalogModels, settings.avatarRef),
-    [catalogModels, settings.avatarRef, type],
-  );
   const editSourceLimit = getImageEditMaxSources(
     models.find((model) => model.key === settings.modelKey)?.key ??
       models.find((model) => model.isDefault)?.key,
@@ -305,7 +330,8 @@ export default function StudioPlaygroundWorkspace(): ReactElement {
     isModelCatalogReady,
     models,
     notificationsService,
-    settings,
+    savedModel,
+    settings: storedSettings,
     type,
     updateSettings,
   });
@@ -792,6 +818,7 @@ export default function StudioPlaygroundWorkspace(): ReactElement {
                   setType(value);
                 }}
                 prompt={prompt}
+                savedModelSource={appliedModel?.source}
                 settings={settings}
                 isVoiceInputAvailable={isVoiceInputAvailable}
                 type={type}
