@@ -126,6 +126,7 @@ import {
 import {
   handleBrandSettingsTool,
   handleChannelSettingsTool,
+  handleContentAgentTool,
   handleOrganizationSettingsTool,
 } from '@mcp/tools/owner-settings.tool';
 import { handlePresetTool, PRESET_TOOL_NAMES } from '@mcp/tools/presets.tool';
@@ -471,6 +472,7 @@ export class ToolRegistryService implements OnModuleInit {
     if (name === 'manage_organization_settings') return 'owner-settings';
     if (name === 'manage_brand_settings') return 'brand-settings';
     if (name === 'manage_channel_settings') return 'channel-settings';
+    if (name === 'manage_content_agent') return 'content-agent';
     if (WORKFLOW_STATUS_TOOL_NAMES.has(name)) return 'workflow-status';
     if (AGENT_EXECUTOR_TOOL_NAMES.has(name)) return 'agent-executor';
     if (ONBOARDING_TOOL_NAMES.has(name)) return 'onboarding';
@@ -610,6 +612,8 @@ export class ToolRegistryService implements OnModuleInit {
         return handleBrandKitTool(this.clientService.brandKit, args);
       case 'brand-settings':
         return handleBrandSettingsTool(this.clientService.ownerSettings, args);
+      case 'content-agent':
+        return handleContentAgentTool(this.clientService.ownerSettings, args);
       case 'channel-settings':
         return handleChannelSettingsTool(
           this.clientService.ownerSettings,

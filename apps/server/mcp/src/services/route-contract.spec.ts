@@ -48,6 +48,10 @@ const API_CONTROLLERS: Record<string, { file: string; prefix: string }> = {
     file: 'collections/brands/controllers/brand-settings.controller.ts',
     prefix: 'brands/:id/settings',
   },
+  contentAgents: {
+    file: 'collections/agent-strategies/controllers/brand-content-agents.controller.ts',
+    prefix: 'brands/:brandId/content-agents',
+  },
   credentialSettings: {
     file: 'collections/credentials/controllers/credential-settings.controller.ts',
     prefix: 'credentials/:credentialId/settings',
@@ -822,6 +826,24 @@ const ROUTE_CONTRACT: ContractRoute[] = [
     sub: '',
     controller: 'brandSettings',
     tools: ['manage_brand_settings'],
+  },
+  {
+    method: 'Get',
+    sub: '',
+    controller: 'contentAgents',
+    tools: ['manage_content_agent'],
+  },
+  {
+    method: 'Patch',
+    sub: ':agentId/daily-video-plan',
+    controller: 'contentAgents',
+    tools: ['manage_content_agent'],
+  },
+  {
+    method: 'Post',
+    sub: ':agentId/pause',
+    controller: 'contentAgents',
+    tools: ['manage_content_agent'],
   },
   {
     method: 'Get',

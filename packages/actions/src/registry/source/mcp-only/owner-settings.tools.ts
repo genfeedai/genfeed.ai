@@ -1,3 +1,7 @@
+import {
+  AGENT_VIDEO_PRESETS,
+  MAX_AGENT_VIDEOS_PER_DAY,
+} from '@genfeedai/contracts/constants';
 import type { SourceTool } from '../../../interfaces/source-tool.interface';
 
 const bool = { type: 'boolean' } as const;
@@ -170,6 +174,51 @@ export const MCP_OWNER_SETTINGS_TOOLS: SourceTool[] = [
         },
       },
       required: ['action', 'credentialId'],
+    },
+  },
+  {
+    name: 'manage_content_agent',
+    description:
+      "Manage the content agents that work for a brand every day (owner or admin, brand-settings:write, inside the brand limit chosen at consent). list returns the brand's agents with their daily budget and daily video plan. daily_videos changes the credits an agent may spend per day, how many videos it makes per day, or their style; the agent picks topics from the brand, its news and trends, and every video waits for review. pause stops an agent. Starting or raising daily spend changes nothing on the first call: it returns what to confirm, and after the person agrees in this conversation, repeat it with confirmed true. Creating an agent and resuming a paused one are done in the Genfeed app.",
+    creditCost: 0,
+    requiredRole: 'user',
+    parameters: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {
+        action: { type: 'string', enum: ['list', 'daily_videos', 'pause'] },
+        agentId: {
+          type: 'string',
+          description:
+            'The ID of the content agent, from list. Required for daily_videos and pause.',
+        },
+        brandId: { type: 'string', description: 'The ID of the brand.' },
+        confirmed: {
+          type: 'boolean',
+          description:
+            'For daily_videos only. Set true only after the person has explicitly agreed, in this conversation, to this daily spend.',
+        },
+        dailyCreditBudget: {
+          type: 'integer',
+          minimum: 1,
+          maximum: 100000,
+          description:
+            'For daily_videos: credits the agent may spend per day on everything it makes. 1 credit is $0.01.',
+        },
+        videoPreset: {
+          type: 'string',
+          enum: AGENT_VIDEO_PRESETS,
+          description: 'For daily_videos: the style the videos follow.',
+        },
+        videosPerDay: {
+          type: 'integer',
+          minimum: 0,
+          maximum: MAX_AGENT_VIDEOS_PER_DAY,
+          description:
+            'For daily_videos: videos to make per day. The agent then makes only videos. 0 turns daily videos off. A small budget makes fewer videos.',
+        },
+      },
+      required: ['action', 'brandId'],
     },
   },
 ];
