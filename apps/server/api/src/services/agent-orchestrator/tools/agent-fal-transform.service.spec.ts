@@ -17,16 +17,23 @@ function harness() {
     state: 'completed',
     asset: { url: 'https://output.example/result' },
   });
+  const credits = {
+    reserveCredits: vi.fn().mockResolvedValue({ id: 'hold' }),
+    settleReservation: vi.fn().mockResolvedValue(undefined),
+    releaseReservation: vi.fn().mockResolvedValue(undefined),
+  };
   const service = new AgentFalTransformService(
     { ingredient: { findFirst } } as never,
     { lookupApiKeyWithIdentity } as never,
-    { submitQueuedMedia, readQueuedMedia } as never,
+    { submitQueuedMedia, readQueuedMedia, isConfigured: () => true } as never,
     {
       tokenEncryptionKey: 'test-only',
       mediaUrlConfig: { cdnUrl: 'https://cdn.example' },
     } as never,
+    credits as never,
   );
   return {
+    credits,
     service,
     findFirst,
     lookupApiKeyWithIdentity,
@@ -185,4 +192,97 @@ describe('Library fal transforms', () => {
     ).toBe(false);
     expect(submitQueuedMedia).not.toHaveBeenCalled();
   });
+});
+
+it.each([
+  ['segment_image', { imageId: 'source', prompt: 'ball' }],
+  ['segment_video', { videoId: 'source', prompt: 'ball' }],
+  ['video_sfx', { videoId: 'source', soundDuration: 12 }],
+] as const)(
+  'quotes and settles hosted %s once and polls without BYOK',
+  async (operation, params) => {
+    const {
+      service,
+      credits,
+      submitQueuedMedia,
+      readQueuedMedia,
+      lookupApiKeyWithIdentity,
+      findFirst,
+    } = harness();
+    findFirst.mockResolvedValue({
+      s3Key: 'owned/source',
+      metadata: { duration: 20, fps: 24 },
+    });
+    const quote = await service.run(
+      operation,
+      { ...params, maximumCredits: 0 },
+      ctx,
+    );
+    const amount = Number(quote.data?.credits);
+    expect(amount).toBeGreaterThan(1);
+    expect(
+      (
+        await service.run(
+          operation,
+          { ...params, maximumCredits: amount - 1 },
+          ctx,
+        )
+      ).success,
+    ).toBe(false);
+    expect(credits.reserveCredits).not.toHaveBeenCalled();
+    expect(submitQueuedMedia).not.toHaveBeenCalled();
+    const result = await service.run(
+      operation,
+      { ...params, maximumCredits: amount },
+      ctx,
+    );
+    expect(result).toMatchObject({
+      success: true,
+      creditsUsed: amount,
+      isBillingDelegated: true,
+      data: { billingMode: 'credits' },
+    });
+    expect(credits.settleReservation).toHaveBeenCalledWith(
+      expect.objectContaining({ actualAmount: amount, reservationId: 'hold' }),
+    );
+    expect(submitQueuedMedia).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.any(Object),
+      undefined,
+    );
+    const jobId = result.data?.jobId;
+    expect(
+      (
+        await service.run(
+          'transform_status',
+          { jobId },
+          { ...ctx, userId: 'other' },
+        )
+      ).success,
+    ).toBe(false);
+    expect(readQueuedMedia).not.toHaveBeenCalled();
+    expect(
+      (await service.run('transform_status', { jobId }, ctx)).creditsUsed,
+    ).toEqual(0);
+    expect(readQueuedMedia).toHaveBeenCalledWith(
+      expect.any(String),
+      undefined,
+      expect.any(String),
+    );
+    expect(lookupApiKeyWithIdentity).not.toHaveBeenCalled();
+    expect(credits.reserveCredits).toHaveBeenCalledTimes(1);
+  },
+);
+it('refuses unknown frame counts and releases the hold on submission failure', async () => {
+  const { service, credits, submitQueuedMedia } = harness();
+  const input = { videoId: 'source', prompt: 'ball', maximumCredits: 500 };
+  expect((await service.run('segment_video', input, ctx)).success).toBe(false);
+  expect(credits.reserveCredits).not.toHaveBeenCalled();
+  submitQueuedMedia.mockRejectedValueOnce(new Error('offline'));
+  expect((await service.run('video_sfx', input, ctx)).success).toBe(false);
+  expect(credits.releaseReservation).toHaveBeenCalledWith({
+    reservationId: 'hold',
+    organizationId: 'org',
+  });
+  expect(credits.settleReservation).not.toHaveBeenCalled();
 });

@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import { ByokService } from '@api/services/byok/byok.service';
 import { FalService } from '@api/services/integrations/fal/services/fal.service';
 import {
@@ -9,11 +10,17 @@ import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { FalTransform } from '@genfeedai/actions';
 import { ByokProvider } from '@genfeedai/contracts';
 import type { AgentToolResult } from '@genfeedai/contracts/interfaces';
+import { applyMargin } from '@genfeedai/pricing';
 import { ConfigService } from '@libs/config/config.service';
 import { buildMediaUrl } from '@libs/media/media-url.util';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 import { z } from 'zod';
+import {
+  releaseAgentToolCredits,
+  reserveAgentToolCredits,
+  settleAgentToolCredits,
+} from '../utils/agent-tool-credit-hold.util';
 import type { ToolExecutionContext } from './agent-tool-executor.service';
 
 const REQUEST_ID = /^[a-zA-Z0-9_-]+$/;
@@ -54,11 +61,20 @@ const sound = z.object({
 function fail(error: string): AgentToolResult {
   return { success: false, creditsUsed: 0, error };
 }
-function success(data: Record<string, unknown>): AgentToolResult {
+function success(
+  data: Record<string, unknown>,
+  hosted: boolean,
+  creditsUsed = 0,
+): AgentToolResult {
   return {
     success: true,
-    creditsUsed: 0,
-    data: { ...data, billingMode: 'byok', provider: 'fal' },
+    creditsUsed,
+    isBillingDelegated: true,
+    data: {
+      ...data,
+      billingMode: hosted ? 'credits' : 'byok',
+      provider: 'fal',
+    },
   };
 }
 
@@ -70,6 +86,7 @@ export class AgentFalTransformService {
     private readonly byok: ByokService,
     private readonly fal: FalService,
     private readonly config: ConfigService,
+    private readonly credits: CreditsUtilsService,
   ) {}
 
   async run(
@@ -80,14 +97,24 @@ export class AgentFalTransformService {
     const { organizationId, brandId, userId } = ctx;
     if (!brandId || !organizationId || !userId)
       return fail('Select a brand before transforming media.');
-    const key = await this.byok.lookupApiKeyWithIdentity(
-      organizationId,
-      ByokProvider.FAL,
-    );
-    if (!key?.apiKey)
+    // A credit ceiling selects hosted billing explicitly. Never switch payers
+    // because a key was disconnected or added between submission and polling.
+    const hosted =
+      operation === 'transform_status'
+        ? typeof params.jobId === 'string' && params.jobId.startsWith('fal1c.')
+        : params.maximumCredits !== undefined;
+    const key = hosted
+      ? undefined
+      : await this.byok.lookupApiKeyWithIdentity(
+          organizationId,
+          ByokProvider.FAL,
+        );
+    if (!hosted && !key?.apiKey)
       return fail(
-        'Connect an entitled fal API key. These transforms are billed directly by fal.',
+        'No connected fal key. Set maximumCredits to 0 for a free Genfeed credit estimate.',
       );
+    if (hosted && !this.fal.isConfigured())
+      return fail('Hosted fal transforms are unavailable.');
     // Bind the queue receipt to the initiating actor, brand and exact credential version.
     const secret = this.config.tokenEncryptionKey;
     const signature = (payload: string) =>
@@ -98,19 +125,19 @@ export class AgentFalTransformService {
             organizationId,
             userId,
             brandId,
-            key.credentialId,
+            key?.credentialId ?? 'hosted',
             payload,
           ]),
         )
         .digest('base64url');
     if (operation === 'transform_status') {
-      return this.poll(params.jobId, brandId, key.apiKey, signature);
+      return this.poll(params.jobId, brandId, key?.apiKey, signature);
     }
     return this.submit(
       operation,
       params,
-      { organizationId, brandId },
-      key.apiKey,
+      { organizationId, brandId, userId },
+      key?.apiKey,
       signature,
     );
   }
@@ -118,7 +145,7 @@ export class AgentFalTransformService {
   private async poll(
     jobId: unknown,
     brandId: string,
-    apiKey: string,
+    apiKey: string | undefined,
     signature: (payload: string) => string,
   ): Promise<AgentToolResult> {
     if (typeof jobId !== 'string' || jobId.length > 512)
@@ -128,7 +155,7 @@ export class AgentFalTransformService {
       .enum(['segment_image', 'segment_video', 'video_sfx'])
       .safeParse(op);
     if (
-      prefix !== 'fal1' ||
+      prefix !== (apiKey ? 'fal1' : 'fal1c') ||
       brand !== brandId ||
       !parsed.success ||
       !requestId ||
@@ -151,18 +178,21 @@ export class AgentFalTransformService {
         apiKey,
         kind,
       );
-      return success({
-        id: jobId,
-        jobId,
-        kind,
-        status:
-          result.state === 'completed'
-            ? 'COMPLETED'
-            : result.state === 'failed'
-              ? 'FAILED'
-              : 'PROCESSING',
-        ...(result.state === 'completed' ? { url: result.asset.url } : {}),
-      });
+      return success(
+        {
+          id: jobId,
+          jobId,
+          kind,
+          status:
+            result.state === 'completed'
+              ? 'COMPLETED'
+              : result.state === 'failed'
+                ? 'FAILED'
+                : 'PROCESSING',
+          ...(result.state === 'completed' ? { url: result.asset.url } : {}),
+        },
+        !apiKey,
+      );
     } catch {
       return fail(
         'Could not read the fal job. Retry check_job with the same jobId.',
@@ -173,8 +203,12 @@ export class AgentFalTransformService {
   private async submit(
     operation: keyof typeof models,
     params: Record<string, unknown>,
-    { organizationId, brandId }: { organizationId: string; brandId: string },
-    apiKey: string,
+    {
+      organizationId,
+      brandId,
+      userId,
+    }: { organizationId: string; brandId: string; userId: string },
+    apiKey: string | undefined,
     signature: (payload: string) => string,
   ): Promise<AgentToolResult> {
     const image = operation === 'segment_image';
@@ -255,26 +289,102 @@ export class AgentFalTransformService {
       };
     }
     const { endpoint, kind } = models[operation];
+    const billing = {
+      credits: this.credits,
+      organizationId,
+      actorUserId: userId,
+      toolName: operation,
+    };
+    let hold: Awaited<ReturnType<typeof reserveAgentToolCredits>> = null;
+    if (!apiKey) {
+      const ceiling = z.int().nonnegative().safeParse(params.maximumCredits);
+      if (!ceiling.success)
+        return fail('maximumCredits must be a nonnegative integer.');
+      const cost = falTransformCost(operation, source.metadata, input.duration);
+      if (cost === null)
+        return fail('Tracking needs a measured video duration and frame rate.');
+      const amount = applyMargin(cost);
+      if (ceiling.data < amount) {
+        return {
+          success: ceiling.data === 0,
+          creditsUsed: 0,
+          data: { billingMode: 'credits', credits: amount, status: 'QUOTE' },
+          ...(ceiling.data
+            ? { error: 'Transform exceeds maximumCredits.' }
+            : {}),
+        };
+      }
+      hold = await reserveAgentToolCredits({
+        ...billing,
+        amount,
+        brandId,
+        scopeId: brandId,
+      });
+      if (!hold) return fail('Insufficient Genfeed credits.');
+    }
+    const release = async () => {
+      if (hold) await releaseAgentToolCredits({ ...billing, hold });
+    };
+    let ref: ReturnType<typeof parseFalRequestRef>;
     try {
-      const ref = parseFalRequestRef(
+      ref = parseFalRequestRef(
         await this.fal.submitQueuedMedia(endpoint, input, apiKey),
       );
-      if (!ref || !REQUEST_ID.test(ref.requestId))
-        return fail(
-          'Invalid fal receipt. Check the provider before resubmitting.',
-        );
-      const payload = ['fal1', brandId, operation, ref.requestId].join('.');
-      const jobId = `${payload}.${signature(payload)}`;
-      return success({
-        jobId,
-        status: 'PROCESSING',
-        kind,
-        next: 'Poll check_job action job with jobId. Download the temporary provider URL when complete.',
-      });
     } catch {
+      await release();
       return fail(
         'Submission unconfirmed. Check fal before resubmitting to avoid a second charge.',
       );
     }
+    if (!ref || ref.endpoint !== endpoint || !REQUEST_ID.test(ref.requestId)) {
+      await release();
+      return fail(
+        'Invalid fal receipt. Check the provider before resubmitting.',
+      );
+    }
+    const payload = [
+      apiKey ? 'fal1' : 'fal1c',
+      brandId,
+      operation,
+      ref.requestId,
+    ].join('.');
+    const jobId = `${payload}.${signature(payload)}`;
+    const result = {
+      jobId,
+      status: 'PROCESSING',
+      kind,
+      next: 'Poll check_job action job with jobId. Download the temporary provider URL when complete.',
+    };
+    if (hold) {
+      try {
+        await settleAgentToolCredits({ ...billing, hold });
+      } catch {
+        return success(
+          {
+            ...result,
+            billingStatus: 'unconfirmed',
+            reservationId: hold.reservationId,
+          },
+          true,
+        );
+      }
+    }
+    return success(result, !apiKey, hold?.amount);
   }
+}
+
+// fal charges per image, per started block of 16 frames, or per generated
+// second for the single Mirelo sample. Never take video length from the caller.
+function falTransformCost(
+  operation: keyof typeof models,
+  metadata: { duration: number; fps: number | null } | null,
+  duration: unknown,
+): number | null {
+  if (operation === 'segment_image') return 0.005;
+  if (operation === 'video_sfx')
+    return typeof duration === 'number' ? duration * 0.015 : null;
+  if (!metadata?.fps || metadata.fps <= 0 || metadata.duration <= 0)
+    return null;
+  const blocks = Math.ceil((metadata.duration * metadata.fps) / 16);
+  return Number.isSafeInteger(blocks) && blocks > 0 ? blocks * 0.005 : null;
 }
