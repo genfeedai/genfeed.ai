@@ -42,6 +42,7 @@ export class OnboardingTextCreditsService {
       brandId: identity.brandId,
       organizationId: identity.organizationId,
       platform,
+      userId: identity.userId,
     });
     await assertOrganizationCreditsAvailable(
       this.creditsUtilsService,

@@ -2,6 +2,8 @@ import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticat
 import { NewslettersController } from '@api/collections/newsletters/controllers/newsletters.controller';
 import { NewslettersService } from '@api/collections/newsletters/services/newsletters.service';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
+import { testTextTaskModel } from '@api/services/text-task-model/text-task-model.fixture';
+import { TextTaskModelService } from '@api/services/text-task-model/text-task-model.service';
 import { testId } from '@helpers/testing/test-id.helper';
 import { Test, TestingModule } from '@nestjs/testing';
 import type { Request } from 'express';
@@ -54,6 +56,7 @@ describe('NewslettersController', () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [NewslettersController],
       providers: [
+        { provide: TextTaskModelService, useValue: testTextTaskModel() },
         {
           provide: NewslettersService,
           useValue: {

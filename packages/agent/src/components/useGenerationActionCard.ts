@@ -1,5 +1,6 @@
 import { findUiActionState } from '@genfeedai/agent/hooks/agent-chat-container.ui-actions';
 import { useGenerationDraftQuote } from '@genfeedai/agent/hooks/use-generation-draft-quote';
+import { useSavedGenerationModelKey } from '@genfeedai/agent/hooks/use-saved-generation-model-key';
 import type {
   AgentUiActionHandler,
   AgentUiActionOf,
@@ -23,7 +24,6 @@ import {
 } from '@genfeedai/agent/utils/generation-card-state.util';
 import {
   AUTO_MODEL_CHOICE,
-  findSavedGenerationModel,
   NO_MODEL_CHOICE,
   readAgentGenerationPreference,
   resolveGenerationModelStart,
@@ -340,15 +340,12 @@ export function useGenerationActionCard({
     !shouldOfferAutoModel(filteredModels);
 
   // Nobody chose a model: the card starts on the saved default, once known.
-  const savedModelKey = modelChoice.isUnchosen
-    ? findSavedGenerationModel({
-        brand: selectedBrand,
-        generationType,
-        hasStartFrame: startFrameId !== null,
-        models: filteredModels,
-        organization: settings,
-      })?.modelKey
-    : undefined;
+  const savedModelKey = useSavedGenerationModelKey({
+    generationType,
+    hasStartFrame: startFrameId !== null,
+    isUnchosen: modelChoice.isUnchosen,
+    models: filteredModels,
+  });
   const modelKey = savedModelKey ?? modelChoice.modelKey;
   const isAutoMode = modelChoice.isAutoMode && !savedModelKey;
 

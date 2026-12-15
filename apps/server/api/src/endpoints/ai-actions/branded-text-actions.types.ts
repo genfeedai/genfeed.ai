@@ -14,6 +14,8 @@ import type { TextActionGate } from '@genfeedai/helpers/content/text-action/text
 export interface TextActionRequestV1 {
   actor: BrandAccessActor;
   brandId: string;
+  /** Whose own default model applies. Left out for scheduled work. */
+  defaultsUserId?: string;
   mode: TextActionMode;
   platform: string;
   /** Caller-owned UUID: a repeat returns the first result and is never charged again. */
@@ -24,6 +26,8 @@ export interface TextActionRequestV1 {
 export interface ReplyVariantsRequestV1 {
   actor: BrandAccessActor;
   brandId: string;
+  /** Whose own default model applies. Left out for scheduled work. */
+  defaultsUserId?: string;
   platform: string;
   postAuthor?: string;
   postContent: string;
@@ -77,6 +81,8 @@ export interface SocialContentRequestV1 {
   actor: BrandAccessActor;
   additionalContext?: string[];
   brandId: string;
+  /** Whose own default model applies. Left out for scheduled work. */
+  defaultsUserId?: string;
   /** True for one multi-post thread; false for stand-alone posts. */
   isThread: boolean;
   knowledgeSourceIds?: string[];
@@ -92,6 +98,8 @@ export interface SocialContentRequestV1 {
 export interface ThreadRepliesRequestV1 {
   actor: BrandAccessActor;
   brandId: string;
+  /** Whose own default model applies. Left out for scheduled work. */
+  defaultsUserId?: string;
   /** Total posts in the thread including the original. */
   count: number;
   /** The text of the post that starts the thread. */
@@ -126,6 +134,8 @@ export type BrandedPostsOutcomeV1 =
 export interface BrandedTextRunSpecV1 {
   actor: BrandAccessActor;
   brandId: string;
+  /** Whose own default model applies. Left out for scheduled work. */
+  defaultsUserId?: string;
   /** `thread` saves each gate-normalized segment as its own linked post. */
   contentType: 'post' | 'reply' | 'thread';
   /** The gate on the provider answer; its result is what the artifact saves. */

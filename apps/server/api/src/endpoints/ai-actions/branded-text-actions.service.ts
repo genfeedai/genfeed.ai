@@ -65,6 +65,7 @@ export class BrandedTextActionsService {
     const outcome = await this.runner.run({
       actor: request.actor,
       brandId: request.brandId,
+      defaultsUserId: request.defaultsUserId,
       contentType: 'post',
       gate,
       task: 'rewriting',
@@ -136,6 +137,7 @@ export class BrandedTextActionsService {
     const outcome = await this.runner.run({
       actor: request.actor,
       brandId: request.brandId,
+      defaultsUserId: request.defaultsUserId,
       contentType: 'reply',
       gate,
       task: 'copywriting',

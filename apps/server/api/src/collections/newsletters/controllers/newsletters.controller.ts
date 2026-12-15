@@ -17,6 +17,7 @@ import {
   serializeCollection,
   serializeSingle,
 } from '@api/helpers/utils/response/response.util';
+import { TextTaskModelService } from '@api/services/text-task-model/text-task-model.service';
 import {
   RateLimit,
   RateLimitPresets,
@@ -41,7 +42,10 @@ import type { Request } from 'express';
 @UseGuards(RolesGuard)
 @OrganizationModule('publishing')
 export class NewslettersController {
-  constructor(private readonly newslettersService: NewslettersService) {}
+  constructor(
+    private readonly newslettersService: NewslettersService,
+    private readonly textTaskModel: TextTaskModelService,
+  ) {}
 
   @Get()
   async findAll(
@@ -138,8 +142,9 @@ export class NewslettersController {
     @Body() dto: GenerateNewsletterDraftDto,
   ) {
     const ctx = extractRequestContext(user);
+    const model = await this.textTaskModel.personalDefault('copywriting', ctx);
     const { notice, ...data } = await this.newslettersService.generateDraft(
-      dto,
+      { ...dto, model },
       ctx,
     );
     const serialized = serializeSingle(request, NewsletterSerializer, data);

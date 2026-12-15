@@ -158,6 +158,9 @@ const mocks = vi.hoisted(() => ({
         }
       | undefined,
   },
+  personalSettings: {
+    value: undefined as { defaultImageModel?: string } | undefined,
+  },
   organizationId: { value: 'org-1' },
   authIdentity: { value: 'identity-1' },
   getToken: vi.fn().mockResolvedValue('test-token'),
@@ -323,6 +326,12 @@ vi.mock('@contexts/user/brand-context/brand-context', () => ({
     brandId: mocks.brandId.value,
     organizationId: mocks.organizationId.value,
     selectedBrand: mocks.selectedBrand.value,
+  }),
+}));
+
+vi.mock('@contexts/user/user-context/user-context', () => ({
+  useOptionalUser: () => ({
+    currentUser: { settings: mocks.personalSettings.value },
   }),
 }));
 
@@ -919,6 +928,7 @@ describe('StudioPlaygroundWorkspace', () => {
     mocks.isHydrated.value = true;
     mocks.brandId.value = 'brand-1';
     mocks.selectedBrand.value = undefined;
+    mocks.personalSettings.value = undefined;
     mocks.organizationId.value = 'org-1';
     mocks.authIdentity.value = 'identity-1';
     mocks.getToken.mockResolvedValue('test-token');
@@ -2708,6 +2718,19 @@ describe('StudioPlaygroundWorkspace', () => {
         );
       },
     );
+
+    it("shows and runs the member's own default over the brand's", async () => {
+      start('image', AUTO_MODEL_OPTION_VALUE);
+      mocks.personalSettings.value = { defaultImageModel: 'provider/live' };
+      render(<StudioPlaygroundWorkspace />);
+      act(() => composer().onPromptChange('A coast'));
+      await act(async () => composer().onSubmit());
+
+      expect(composer().savedModelSource).toBe('personal');
+      expect(mocks.submittedSettings).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ modelKey: 'provider/live' }),
+      );
+    });
 
     it('runs the picked model instead of the brand default', async () => {
       start('image', 'provider/live', { modelKey: 'user' });

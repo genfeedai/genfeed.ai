@@ -1,6 +1,7 @@
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { MembersService } from '@api/collections/members/services/members.service';
+import { DefaultModelFieldsService } from '@api/collections/models/services/default-model-fields.service';
 import { OrganizationsService } from '@api/collections/organizations/services/organizations.service';
 import { SettingsService } from '@api/collections/settings/services/settings.service';
 import { UsersRelationshipsController } from '@api/collections/users/controllers/users-relationships.controller';
@@ -64,6 +65,7 @@ describe('UsersRelationshipsController tenant reads (#6176)', () => {
         },
         { provide: UserAccessCacheService, useValue: {} },
         { provide: NotificationPreferenceService, useValue: {} },
+        { provide: DefaultModelFieldsService, useValue: {} },
       ],
     })
       .overrideGuard(RolesGuard)

@@ -33,6 +33,7 @@ import {
   toMediaResponseRecord,
 } from '@api/services/agent-orchestrator/tools/agent-media-generation-response-readers';
 import {
+  interactiveUserId,
   readRequestedMediaModel,
   resolveAgentMediaModel,
   resolveAgentVideoModel,
@@ -47,6 +48,7 @@ import {
   IngredientCategory,
   RouterPriority,
   Status,
+  VoiceProvider,
 } from '@genfeedai/contracts';
 import {
   createLibraryAssetRoute,
@@ -54,6 +56,7 @@ import {
   DEFAULT_AGENT_VIDEO_ASPECT_RATIO,
   DEFAULT_AGENT_VIDEO_DURATION_SECONDS,
   resolveAgentGenerationDimensions,
+  voiceSpeechModelKeysFor,
 } from '@genfeedai/contracts/constants';
 import type {
   AgentToolResult,
@@ -322,7 +325,13 @@ export class AgentMediaAssetGenerationService {
       const response = toMediaResponseRecord(
         await this.generationGateway.editImage({
           resourceId: params.imageId,
-          body,
+          body: await this.mediaTaskModel.withPersonalEditDefault(
+            {
+              organizationId: ctx.organizationId,
+              userId: interactiveUserId(ctx),
+            },
+            body,
+          ),
           principal: this.toPrincipal(ctx),
         }),
       );
@@ -665,14 +674,24 @@ export class AgentMediaAssetGenerationService {
     ctx = resolvedContext.context;
     const response = toMediaResponseRecord(
       await this.generationGateway.generateVoice({
-        body: {
-          text: params.text as string,
-          voiceId: params.voiceId as string,
-          waitForCompletion: false,
-          ...pickMediaGenerationOverrides(params),
-          ...pickStructuredPromptDtoFields('voice', params),
-          ...(ctx.sourceActionId ? { sourceActionId: ctx.sourceActionId } : {}),
-        },
+        body: await this.mediaTaskModel.withPersonalDefault(
+          'voice',
+          {
+            organizationId: ctx.organizationId,
+            userId: interactiveUserId(ctx),
+          },
+          {
+            text: params.text as string,
+            voiceId: params.voiceId as string,
+            waitForCompletion: false,
+            ...pickMediaGenerationOverrides(params),
+            ...pickStructuredPromptDtoFields('voice', params),
+            ...(ctx.sourceActionId
+              ? { sourceActionId: ctx.sourceActionId }
+              : {}),
+          },
+          voiceSpeechModelKeysFor(VoiceProvider.ELEVENLABS),
+        ),
         principal: this.toPrincipal(ctx),
       }),
     );

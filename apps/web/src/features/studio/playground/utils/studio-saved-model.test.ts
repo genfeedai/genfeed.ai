@@ -32,6 +32,7 @@ function resolve(
     isModelCatalogReady: true,
     models,
     organization: null,
+    personal: null,
     settings: { ...getDefaultStudioPlaygroundSettings(type), modelKey },
     sources: {},
     type,
@@ -75,6 +76,13 @@ describe('resolveStudioSavedModel', () => {
     const unset = resolve('image', { brand: null });
     expect(unset.appliedModel).toBeUndefined();
     expect(unset.settings.modelKey).toBe(AUTO_MODEL_OPTION_VALUE);
+  });
+
+  it("starts on the member's own default ahead of the brand's", () => {
+    expect(
+      resolve('image', { personal: { defaultImageModel: 'user/pick' } })
+        .appliedModel,
+    ).toEqual({ modelKey: 'user/pick', source: 'personal' });
   });
 
   it('keeps a model the user or a preset picked', () => {
