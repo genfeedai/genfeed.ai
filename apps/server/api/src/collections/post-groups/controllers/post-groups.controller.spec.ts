@@ -121,10 +121,16 @@ describe('PostGroupsController', () => {
               })),
               errors: [],
             }),
-            describe: async () => ({
+            describe: async (
+              org: string,
+              reviewer: string,
+              releases: unknown[],
+            ) => ({
               brandIds: [],
               brandLabel: null,
-              posts: [],
+              posts: releases.map(() => ({
+                media: [{ url: `signed:${org}:${reviewer}` }],
+              })),
             }),
             validate: async () => [{ index: 1, message: 'no channel' }],
           },
@@ -581,6 +587,17 @@ describe('PostGroupsController', () => {
           releases: [{}],
         }),
       ).rejects.toThrow('idempotencyKey must be at most 200 characters.');
+    });
+
+    it('previews a batch with media signed for the member reading it', async () => {
+      await expect(
+        controller.previewBatch(
+          { ...user, id: 'auth-user' },
+          { releases: [{ title: 'Carousel' }] },
+        ),
+      ).resolves.toEqual({
+        posts: [{ media: [{ url: 'signed:org-1:user-1' }] }],
+      });
     });
 
     it('refuses a batch with no idempotency key, or no releases', async () => {
