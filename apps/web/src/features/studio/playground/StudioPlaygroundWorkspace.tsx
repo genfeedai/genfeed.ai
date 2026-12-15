@@ -2,6 +2,7 @@
 
 import { ContextSidebarPanel } from '@contexts/ui/context-sidebar-context';
 import { useBrand } from '@contexts/user/brand-context/brand-context';
+import { useOptionalUser } from '@contexts/user/user-context/user-context';
 import { useAgentApiService } from '@genfeedai/agent';
 import { useContentMentions } from '@genfeedai/agent/hooks/use-content-mentions';
 import { useStudioCharacterMentions } from '@genfeedai/agent/hooks/use-studio-character-mentions';
@@ -211,6 +212,7 @@ export default function StudioPlaygroundWorkspace(): ReactElement {
     isModelCatalogReady,
     models,
     organization: organizationSettings,
+    personal: useOptionalUser()?.currentUser?.settings,
     settings: storedSettings,
     sources,
     type,

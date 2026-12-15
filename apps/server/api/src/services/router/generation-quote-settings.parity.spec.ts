@@ -59,6 +59,7 @@ describe('generation quote settings (#8010)', () => {
     { getOrganizationCreditsBalance: vi.fn(async () => 500) } as never,
     estimate,
     { estimateSpeech: vi.fn() } as never,
+    testMediaTaskModel(),
   );
   const storedVideo = {
     findOne: vi.fn().mockResolvedValue({

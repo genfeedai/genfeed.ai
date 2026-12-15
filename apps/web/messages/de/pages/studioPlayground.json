@@ -115,7 +115,8 @@
     "balanceUnavailable": "Guthaben nicht verfügbar",
     "savedModel": {
       "brand": "{model} · Von deiner Marke festgelegt",
-      "organization": "{model} · Von deiner Organisation festgelegt"
+      "organization": "{model} · Von deiner Organisation festgelegt",
+      "personal": "{model} · Deine eigene Wahl"
     },
     "estimateAfterSelection": "Schätzung nach der Modellauswahl verfügbar",
     "estimateLoading": "Schätzung wird geladen…",

@@ -70,6 +70,24 @@
         "label": "Leiste",
         "reset": "Leiste auf Standard zurücksetzen"
       },
+      "defaultModels": {
+        "title": "Standardmodelle",
+        "description": "Nur für Sie. Jede Aufgabe startet in allen Marken mit dem hier gewählten Modell. Geplante Aufgaben behalten die Modelle der Marke.",
+        "inherit": "Standard der Marke oder Organisation verwenden",
+        "retired": "Eingestellt",
+        "retiredHelp": "Dieses Modell ist nicht mehr verfügbar. Wählen Sie ein anderes.",
+        "saveError": "Das Modell konnte nicht gespeichert werden",
+        "copywriting": "Texterstellung",
+        "copywritingDescription": "Beiträge, Bildunterschriften, Artikel, Skripte, Threads und Hooks.",
+        "rewriting": "Umschreiben und Bearbeiten",
+        "rewritingDescription": "Kürzt, korrigiert oder ändert vorhandenen Text.",
+        "image": "Bild",
+        "imageEdit": "Bildbearbeitung",
+        "video": "Video",
+        "imageToVideo": "Bild zu Video",
+        "voice": "Stimme",
+        "music": "Musik"
+      },
       "mcpApproval": {
         "cardTitle": "MCP-Freigaben",
         "label": "Freigabe für MCP-Anfragen verlangen",

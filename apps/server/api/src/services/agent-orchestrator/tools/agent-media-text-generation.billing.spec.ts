@@ -516,6 +516,7 @@ describe('AgentMediaTextGenerationService billing and brand scope', () => {
       expect(brandedTextActions.run).toHaveBeenCalledExactlyOnceWith({
         actor: { organizationId: 'org-1', userId: 'user-1' },
         brandId: 'brand-1',
+        defaultsUserId: 'user-1',
         mode: 'rewrite',
         platform: 'twitter',
         requestKey: params.requestKey,
@@ -684,6 +685,7 @@ describe('AgentMediaTextGenerationService billing and brand scope', () => {
       ).toHaveBeenCalledExactlyOnceWith({
         actor: { organizationId: 'org-1', userId: 'user-1' },
         brandId: 'brand-1',
+        defaultsUserId: 'user-1',
         platform: 'twitter',
         postAuthor: '@ada',
         postContent: 'We just launched.',

@@ -434,6 +434,7 @@ describe('PostDraftGenerationService', () => {
         brandId,
         organizationId,
         platform: brandedDto.platform,
+        userId,
       });
       expect(mockBrandedText.generate.mock.calls[0][0].input.model).toBe(
         'openai/saved',

@@ -83,6 +83,7 @@ describe('TurboRewriteCreditsGuard admission', () => {
       expect(textTaskModel.resolve).toHaveBeenCalledWith('rewriting', {
         brandId: 'brand-1',
         organizationId: 'org-1',
+        userId: 'user-1',
       });
       expect(prisma.turboRun.findFirst.mock.calls[0]?.[0].where).toMatchObject({
         id: 'run-1',

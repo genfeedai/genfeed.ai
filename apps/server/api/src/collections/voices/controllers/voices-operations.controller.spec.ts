@@ -6,6 +6,7 @@ import {
   CREDITS_DEFER_MODEL_RESOLUTION_KEY,
   CREDITS_KEY,
 } from '@api/helpers/decorators/credits/credits.decorator';
+import { testMediaTaskModel } from '@api/services/router/media-task-model.fixture';
 import { ActivitySource } from '@genfeedai/contracts';
 import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
@@ -30,6 +31,7 @@ describe('VoicesOperationsController', () => {
     controller = new VoicesOperationsController(
       cloneService as unknown as VoiceCloneService,
       generationService as unknown as VoiceGenerationService,
+      testMediaTaskModel(),
     );
   });
 

@@ -16,8 +16,14 @@ import { CreditsGuard } from '@api/helpers/guards/credits/credits.guard';
 import { CreditsInterceptor } from '@api/helpers/interceptors/credits/credits.interceptor';
 import { UploadValidationPipe } from '@api/helpers/pipes/upload-validation';
 import { serializeSingle } from '@api/helpers/utils/response/response.util';
+import { MediaTaskModelService } from '@api/services/router/media-task-model.service';
 import { RateLimit } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
-import { ActivitySource, ApiKeyScope } from '@genfeedai/contracts';
+import {
+  ActivitySource,
+  ApiKeyScope,
+  VoiceProvider,
+} from '@genfeedai/contracts';
+import { voiceSpeechModelKeysFor } from '@genfeedai/contracts/constants';
 import type { JsonApiSingleResponse } from '@genfeedai/contracts/interfaces';
 import { VoiceCloneSerializer, VoiceSerializer } from '@genfeedai/serializers';
 import {
@@ -40,6 +46,7 @@ export class VoicesOperationsController {
   constructor(
     private readonly voiceCloneService: VoiceCloneService,
     private readonly voiceGenerationService: VoiceGenerationService,
+    private readonly mediaTaskModel: MediaTaskModelService,
   ) {}
 
   @Post('generate')
@@ -62,7 +69,15 @@ export class VoicesOperationsController {
     @CurrentUser() user: User,
     @Body() dto: GenerateVoiceDto,
   ): Promise<JsonApiSingleResponse> {
-    const voice = await this.voiceGenerationService.generate(user, dto);
+    const voice = await this.voiceGenerationService.generate(
+      user,
+      await this.mediaTaskModel.withPersonalDefault(
+        'voice',
+        user,
+        dto,
+        voiceSpeechModelKeysFor(dto.voiceProvider ?? VoiceProvider.ELEVENLABS),
+      ),
+    );
     return serializeSingle(request, VoiceSerializer, voice);
   }
 

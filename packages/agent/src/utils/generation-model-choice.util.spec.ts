@@ -24,6 +24,7 @@ describe('findSavedGenerationModel', () => {
         hasStartFrame: false,
         models,
         organization: { defaultImageModel: 'org-model' },
+        personal: null,
       });
     expect(find('brand-model')).toEqual({
       modelKey: 'brand-model',
@@ -34,6 +35,23 @@ describe('findSavedGenerationModel', () => {
       source: 'organization',
     });
     expect(find('retired-model')?.modelKey).toBe('org-model');
+  });
+
+  it("puts the member's own default ahead of the brand's", () => {
+    const find = (personalModel: string) =>
+      findSavedGenerationModel({
+        brand: { defaultImageModel: 'brand-model' },
+        generationType: 'image',
+        hasStartFrame: false,
+        models: [...models, { key: 'my-model' } as GenerationModel],
+        organization: { defaultImageModel: 'org-model' },
+        personal: { defaultImageModel: personalModel },
+      });
+    expect(find('my-model')).toEqual({
+      modelKey: 'my-model',
+      source: 'personal',
+    });
+    expect(find('not-offered-here')?.source).toBe('brand');
   });
 
   it('uses the image-to-video default only with a start frame', () => {
@@ -47,6 +65,7 @@ describe('findSavedGenerationModel', () => {
         hasStartFrame,
         models,
         organization: null,
+        personal: null,
       });
     expect(find(true)?.modelKey).toBe('animate-model');
     expect(find(false)?.modelKey).toBe('brand-model');
@@ -64,6 +83,7 @@ describe('findSavedGenerationModel', () => {
         hasStartFrame: false,
         models,
         organization: null,
+        personal: null,
       });
     expect(find({ [field]: 'brand-model' })?.modelKey).toBe('brand-model');
     expect(find({ defaultImageModel: 'brand-model' })).toBeUndefined();
@@ -77,6 +97,7 @@ describe('findSavedGenerationModel', () => {
         hasStartFrame: false,
         models: undefined,
         organization: null,
+        personal: null,
       })?.modelKey,
     ).toBe('not-loaded-yet');
   });

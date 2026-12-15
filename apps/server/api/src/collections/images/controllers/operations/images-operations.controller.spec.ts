@@ -671,6 +671,7 @@ describe('ImagesOperationsController', () => {
       module.get(TagsService),
       imageGenerationService,
       module.get(AuthorizedMediaUrlService),
+      testMediaTaskModel(),
     );
     brandsService = module.get(BrandsService);
     imagesService = module.get(ImagesService);

@@ -26,6 +26,21 @@ export function readRequestedMediaModel(
 }
 
 /**
+ * The member whose own default models apply to this call. Proactive, strategy
+ * and scheduled runs act for the brand, so they follow no one's own choice.
+ */
+export function interactiveUserId(
+  ctx: ToolExecutionContext,
+): string | undefined {
+  return ctx.isProactive ||
+    ctx.strategyId ||
+    ctx.scheduledFireJobId ||
+    ctx.isWorkflowScoped
+    ? undefined
+    : ctx.userId;
+}
+
+/**
  * The model to send for a media task: the requested one, or the saved default
  * when the call names none. Undefined means Auto, so the router picks.
  */
@@ -41,6 +56,7 @@ export const resolveAgentMediaModel = traced(
       return mediaTaskModel.savedDefault(task, {
         brandId: ctx.brandId,
         organizationId: ctx.organizationId,
+        userId: interactiveUserId(ctx),
       });
     return isAutoStudioModelKey(requested.toLowerCase())
       ? undefined

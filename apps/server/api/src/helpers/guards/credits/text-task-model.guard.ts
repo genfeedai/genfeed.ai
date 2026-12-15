@@ -49,6 +49,7 @@ export class TextTaskModelGuard implements CanActivate {
       brandId: post?.brandId,
       organizationId,
       platform: post?.platform,
+      userId: request.user?.userId ?? request.user?.id,
     });
     return true;
   }

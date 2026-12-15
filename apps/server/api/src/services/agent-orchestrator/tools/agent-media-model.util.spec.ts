@@ -1,4 +1,5 @@
 import {
+  interactiveUserId,
   readRequestedMediaModel,
   resolveAgentMediaModel,
 } from '@api/services/agent-orchestrator/tools/agent-media-model.util';
@@ -22,6 +23,7 @@ describe('resolveAgentMediaModel', () => {
     expect(saved.savedDefault).toHaveBeenCalledWith('image-to-video', {
       brandId: 'brand',
       organizationId: 'org',
+      userId: 'user',
     });
   });
 
@@ -38,6 +40,33 @@ describe('resolveAgentMediaModel', () => {
     await expect(
       resolveAgentMediaModel(saved, 'image-to-video', ctx, 'named/model'),
     ).resolves.toBe('named/model');
+  });
+});
+
+describe('interactiveUserId', () => {
+  it('names the member in their own chat, which also has a run id', () => {
+    expect(interactiveUserId({ ...ctx, runId: 'run' })).toBe('user');
+  });
+
+  it.each([
+    { isProactive: true },
+    { strategyId: 'strategy' },
+    { scheduledFireJobId: 'job' },
+    { isWorkflowScoped: true },
+  ])('names no one when the agent acts for the brand: %o', async (flags) => {
+    const automatic = { ...ctx, ...flags } as ToolExecutionContext;
+    expect(interactiveUserId(automatic)).toBeUndefined();
+
+    const media = testMediaTaskModel(
+      { image: 'brand/image' },
+      { image: 'mine/image' },
+    );
+    await expect(
+      resolveAgentMediaModel(media, 'image', automatic, undefined),
+    ).resolves.toBe('brand/image');
+    await expect(
+      resolveAgentMediaModel(media, 'image', ctx, undefined),
+    ).resolves.toBe('mine/image');
   });
 });
 

@@ -97,6 +97,7 @@ export class BrandedTextRunnerService {
       brandId: spec.brandId,
       organizationId: actor.organizationId,
       platform: spec.platform,
+      userId: spec.defaultsUserId,
     });
     const isThread = spec.contentType === 'thread';
     const brandMode = await this.modeResolver.resolve(actor, spec.brandId);

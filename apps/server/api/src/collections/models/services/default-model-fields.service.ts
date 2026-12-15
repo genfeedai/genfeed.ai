@@ -4,7 +4,7 @@ import { isVoiceSpeechModel } from '@genfeedai/contracts/constants';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable } from '@nestjs/common';
 
-/** Saved default-model fields of organizations and brands, by what they run. */
+/** Saved default-model fields of organizations, brands and members, by what they run. */
 const DEFAULT_MODEL_FIELD_CATEGORIES = {
   defaultCopywritingModel: ModelCategory.TEXT,
   defaultImageEditModel: ModelCategory.IMAGE_EDIT,

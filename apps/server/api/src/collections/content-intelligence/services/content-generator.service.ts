@@ -268,8 +268,11 @@ type PlaybookInsightsView = {
   };
 };
 
+/** A content request, with the model picked for this run when there is one. */
+type ContentGenerationRequest = GenerateContentDto & { model?: string };
+
 type ContentGenerationContext = {
-  dto: GenerateContentDto;
+  dto: ContentGenerationRequest;
   knowledgeReceipts?: KnowledgeReceipt[];
   notice?: string;
   organizationId: string;
@@ -406,7 +409,7 @@ export class ContentGeneratorService implements OnModuleInit {
 
   async getSocialGenerationContext(
     organizationId: string,
-    dto: GenerateContentDto,
+    dto: ContentGenerationRequest,
   ): Promise<string[]> {
     const [patterns, performance] = await Promise.all([
       this.patternStoreService.findByOrganization(organizationId, {
@@ -430,7 +433,7 @@ export class ContentGeneratorService implements OnModuleInit {
   async generateContentWorkflow(
     userId: string | undefined,
     organizationId: string,
-    dto: GenerateContentDto,
+    dto: ContentGenerationRequest,
     requireBrandHarness = false,
   ): Promise<GeneratedContent[]> {
     const actionId =
@@ -458,7 +461,7 @@ export class ContentGeneratorService implements OnModuleInit {
 
   generateContent(
     organizationId: string,
-    dto: GenerateContentDto,
+    dto: ContentGenerationRequest,
   ): Promise<GeneratedContent[]> {
     return this.generateContentWorkflow(undefined, organizationId, dto);
   }
@@ -466,7 +469,7 @@ export class ContentGeneratorService implements OnModuleInit {
   private async loadGenerationContext(
     organizationId: string,
     userId: string,
-    dto: GenerateContentDto,
+    dto: ContentGenerationRequest,
     requireBrandHarness = false,
   ): Promise<ContentGenerationContext> {
     const brandContext = requireBrandHarness
@@ -608,7 +611,7 @@ export class ContentGeneratorService implements OnModuleInit {
 
   private async selectPatterns(
     organizationId: string,
-    dto: GenerateContentDto,
+    dto: ContentGenerationRequest,
   ): Promise<ContentPatternDocument[]> {
     // If specific pattern is requested
     if (dto.patternId) {
@@ -630,7 +633,7 @@ export class ContentGeneratorService implements OnModuleInit {
   private async buildHarnessSystemPrompt(
     organizationId: string,
     userId: string,
-    dto: GenerateContentDto,
+    dto: ContentGenerationRequest,
     requireBrandHarness = false,
   ): Promise<{
     knowledgeReceipts: KnowledgeReceipt[];
@@ -693,7 +696,7 @@ export class ContentGeneratorService implements OnModuleInit {
 
   private async buildTopPerformerSystemPrompt(
     organizationId: string,
-    dto: GenerateContentDto,
+    dto: ContentGenerationRequest,
   ): Promise<string | undefined> {
     if (!this.topPerformerPromptContextService || !dto.brandId) {
       return undefined;
@@ -716,7 +719,7 @@ export class ContentGeneratorService implements OnModuleInit {
   }
 
   private async generateFromPattern(
-    dto: GenerateContentDto,
+    dto: ContentGenerationRequest,
     pattern: ContentPatternDocument,
     organizationId: string,
     playbookInsights?: PlaybookInsightsView,
@@ -752,7 +755,7 @@ export class ContentGeneratorService implements OnModuleInit {
   }
 
   private async generateWithoutPatterns(
-    dto: GenerateContentDto,
+    dto: ContentGenerationRequest,
     count: number,
     organizationId: string,
     systemPrompt?: string,
@@ -788,7 +791,7 @@ export class ContentGeneratorService implements OnModuleInit {
   }
 
   private buildGenerationPrompt(
-    dto: GenerateContentDto,
+    dto: ContentGenerationRequest,
     pattern: ContentPatternDocument,
     playbookInsights?: PlaybookInsightsView,
   ): string {
@@ -847,7 +850,10 @@ where the post has them.`;
     return prompt;
   }
 
-  private buildFreeformPrompt(dto: GenerateContentDto, count: number): string {
+  private buildFreeformPrompt(
+    dto: ContentGenerationRequest,
+    count: number,
+  ): string {
     // Sanitize user-provided inputs to prevent prompt injection
     const safeTopic = SecurityUtil.sanitizePromptInput(dto.topic, 500);
     // 500 matches the pattern-path cap so batch diversity captions (≤280 for X)
@@ -886,7 +892,7 @@ Return one variation per post.`;
   }
 
   private async callStructuredLLM<TResult>(
-    dto: GenerateContentDto,
+    dto: ContentGenerationRequest,
     prompt: string,
     schema: ZodType<TResult>,
     schemaName: string,
@@ -904,6 +910,7 @@ Return one variation per post.`;
         ],
         model: await this.textTaskModel.resolve('copywriting', {
           brandId: dto.brandId,
+          explicit: dto.model,
           organizationId,
           platform: dto.platform,
         }),
@@ -916,7 +923,7 @@ Return one variation per post.`;
   }
 
   private fillPatternTemplate(
-    dto: GenerateContentDto,
+    dto: ContentGenerationRequest,
     pattern: ContentPatternDocument,
   ): GeneratedContent {
     let content = pattern.extractedFormula ?? dto.topic;
@@ -941,7 +948,7 @@ Return one variation per post.`;
   private readGenerationDto(
     value: unknown,
     defaultPlatform?: ContentIntelligencePlatform,
-  ): GenerateContentDto {
+  ): ContentGenerationRequest {
     const input =
       value !== null && typeof value === 'object' && !Array.isArray(value)
         ? (value as Record<string, unknown>)
@@ -967,7 +974,7 @@ Return one variation per post.`;
       ...input,
       platform,
       topic: input.topic.trim(),
-    } as GenerateContentDto;
+    } as ContentGenerationRequest;
   }
 
   private requireWorkflowRunner(): SystemWorkflowRunnerService {

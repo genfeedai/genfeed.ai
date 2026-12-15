@@ -11,6 +11,7 @@ import { ModelCreditQuoteService } from '@api/collections/models/services/model-
 import { ModelProviderOffersService } from '@api/collections/models/services/model-provider-offers.service';
 import { ModelRegistrationService } from '@api/collections/models/services/model-registration.service';
 import { ModelsService } from '@api/collections/models/services/models.service';
+import { PersonalDefaultModelService } from '@api/collections/models/services/personal-default-model.service';
 import { OrganizationSettingsModule } from '@api/collections/organization-settings/organization-settings.module';
 import { CrunCoreModule } from '@api/services/integrations/crun/crun-core.module';
 import { Module } from '@nestjs/common';
@@ -23,6 +24,7 @@ import { Module } from '@nestjs/common';
     ModelsService,
     ModelRegistrationService,
     ModelCreditQuoteService,
+    PersonalDefaultModelService,
   ],
   imports: [OrganizationSettingsModule, CrunCoreModule],
   providers: [
@@ -31,6 +33,7 @@ import { Module } from '@nestjs/common';
     ModelsService,
     ModelRegistrationService,
     ModelCreditQuoteService,
+    PersonalDefaultModelService,
   ],
 })
 export class ModelsModule {}

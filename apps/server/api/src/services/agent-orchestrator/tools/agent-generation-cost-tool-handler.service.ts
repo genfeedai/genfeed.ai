@@ -1,11 +1,15 @@
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import { VoiceGenerationService } from '@api/collections/voices/services/voice-generation.service';
 import { resolveVideoQuoteResolution } from '@api/helpers/utils/credits/video-quote-selectors.util';
+import { interactiveUserId } from '@api/services/agent-orchestrator/tools/agent-media-model.util';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { AgentGenerationEstimateService } from '@api/services/router/agent-generation-estimate.service';
+import { MediaTaskModelService } from '@api/services/router/media-task-model.service';
+import { VoiceProvider } from '@genfeedai/contracts';
 import {
   isFlux3ImageModel,
   resolveStudioGenerationDimensions,
+  voiceSpeechModelKeysFor,
 } from '@genfeedai/contracts/constants';
 import {
   AgentGenerationQuoteUnavailableReason,
@@ -62,6 +66,7 @@ export class AgentGenerationCostToolHandler {
     private readonly creditsUtilsService: CreditsUtilsService,
     private readonly estimateService: AgentGenerationEstimateService,
     private readonly voiceGeneration: VoiceGenerationService,
+    private readonly mediaTaskModel: MediaTaskModelService,
   ) {}
 
   async execute(
@@ -168,6 +173,7 @@ export class AgentGenerationCostToolHandler {
         ...(isAutoPick && modelKey.value ? { autoSelectModel: true } : {}),
         brandId: ctx.brandId,
         organizationId: ctx.organizationId,
+        userId: interactiveUserId(ctx),
       });
       return this.result(
         balance,
@@ -243,6 +249,7 @@ export class AgentGenerationCostToolHandler {
           : {}),
         organizationId: ctx.organizationId,
         ...(prompt ? { prompt } : {}),
+        userId: interactiveUserId(ctx),
       });
       if (pick.modelKey && pick.isAvailable)
         return {
@@ -311,7 +318,15 @@ export class AgentGenerationCostToolHandler {
     try {
       const quote = await this.voiceGeneration.estimateSpeech(
         { brandId: ctx.brandId, organizationId: ctx.organizationId },
-        { text: text.value, voiceId: voiceId.value },
+        await this.mediaTaskModel.withPersonalDefault(
+          'voice',
+          {
+            organizationId: ctx.organizationId,
+            userId: interactiveUserId(ctx),
+          },
+          { text: text.value, voiceId: voiceId.value },
+          voiceSpeechModelKeysFor(VoiceProvider.ELEVENLABS),
+        ),
       );
       return this.result(balance, {
         billingMode: quote.billingMode,

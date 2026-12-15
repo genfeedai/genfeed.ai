@@ -25,10 +25,12 @@ function setup({
   brand = null,
   inactive = [],
   organization = null,
+  personal = null,
 }: {
   brand?: Record<string, unknown> | null;
   inactive?: string[];
   organization?: Record<string, unknown> | null;
+  personal?: Record<string, string> | null;
 } = {}) {
   const prisma = {
     brand: { findFirst: vi.fn().mockResolvedValue(brand) },
@@ -46,15 +48,26 @@ function setup({
         : { key: 'registry/default', source: 'registry-default' };
     }),
   };
+  const personalDefaultModel = {
+    find: vi.fn(
+      async (
+        field: string,
+        { userId }: { userId?: string | null },
+      ): Promise<string | undefined> =>
+        userId === 'user-1' ? personal?.[field] : undefined,
+    ),
+  };
   const logger = { warn: vi.fn() };
   return {
     logger,
+    personalDefaultModel,
     prisma,
     router,
     service: new MediaTaskModelService(
       router as never,
       prisma as never,
       logger as never,
+      personalDefaultModel as never,
     ),
   };
 }
@@ -171,5 +184,99 @@ describe('MediaTaskModelService', () => {
     ).resolves.toBeUndefined();
     expect(prisma.brand.findFirst).not.toHaveBeenCalled();
     expect(prisma.organizationSetting.findFirst).not.toHaveBeenCalled();
+  });
+
+  describe("a member's own default", () => {
+    const mine = { ...scope, userId: 'user-1' };
+    const user = { organizationId: 'org-1', userId: 'user-1' };
+
+    it.each(TASKS)(
+      'runs %s on it ahead of the brand and organization',
+      async (task, category) => {
+        const { router, service } = setup({
+          brand: rows('brand'),
+          organization: rows('org'),
+          personal: rows('mine'),
+        });
+        await expect(service.savedDefault(task, mine)).resolves.toBe(
+          `mine/${task}`,
+        );
+        expect(router.resolveModelKey.mock.calls[0]?.[0].category).toBe(
+          category,
+        );
+      },
+    );
+
+    it.each(TASKS)(
+      'leaves %s on the brand default for shared and scheduled work',
+      async (task) => {
+        const { service } = setup({
+          brand: rows('brand'),
+          personal: rows('mine'),
+        });
+        await expect(service.savedDefault(task, scope)).resolves.toBe(
+          `brand/${task}`,
+        );
+      },
+    );
+
+    it('falls through to the brand default when it cannot run the request', async () => {
+      const { service } = setup({
+        brand: rows('brand'),
+        inactive: ['mine/image'],
+        personal: rows('mine'),
+      });
+      await expect(service.savedDefault('image', mine)).resolves.toBe(
+        'brand/image',
+      );
+    });
+
+    it.each(['image', 'video', 'image-to-video', 'music', 'voice'] as const)(
+      'fills a %s request that names no model',
+      async (task) => {
+        const { service } = setup({ personal: rows('mine') });
+        await expect(
+          service.withPersonalDefault(task, user, { text: 'Hi' }),
+        ).resolves.toEqual({ model: `mine/${task}`, text: 'Hi' });
+      },
+    );
+
+    it('fills an edit that names no model', async () => {
+      const { service } = setup({ personal: rows('mine') });
+      await expect(
+        service.withPersonalEditDefault(user, {}),
+      ).resolves.toMatchObject({ model: 'mine/image-edit' });
+    });
+
+    it('keeps a named model and Auto', async () => {
+      const { service } = setup({ personal: rows('mine') });
+      for (const request of [{ model: 'named' }, { autoSelectModel: true }]) {
+        await expect(
+          service.withPersonalDefault('image', user, request),
+        ).resolves.toBe(request);
+        await expect(
+          service.withPersonalEditDefault(user, request),
+        ).resolves.toBe(request);
+      }
+    });
+
+    it('leaves the request alone when it is unset or cannot run it', async () => {
+      const request = { text: 'Hi' };
+      await expect(
+        setup({ brand: rows('brand') }).service.withPersonalDefault(
+          'voice',
+          user,
+          request,
+        ),
+      ).resolves.toBe(request);
+      await expect(
+        setup({ personal: rows('mine') }).service.withPersonalDefault(
+          'voice',
+          user,
+          request,
+          ['other/voice'],
+        ),
+      ).resolves.toBe(request);
+    });
   });
 });

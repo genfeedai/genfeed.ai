@@ -13,6 +13,7 @@ import {
 } from '@api/collections/posts/services/posts.service';
 import { BrandedContentActionsService } from '@api/endpoints/ai-actions/branded-content-actions.service';
 import type { BrandedPostsOutcomeV1 } from '@api/endpoints/ai-actions/branded-text-actions.types';
+import { interactiveUserId } from '@api/services/agent-orchestrator/tools/agent-media-model.util';
 import {
   type AddThreadPostsInput,
   GROK_FEEDBACK_LABEL,
@@ -154,6 +155,7 @@ export class AgentThreadToolHandler {
         },
         brandId,
         count: input.count,
+        defaultsUserId: interactiveUserId(ctx),
         originalContent: stripMarkup(post.description),
         requestKey: randomUUID(),
         tone: input.tone ?? 'professional',
