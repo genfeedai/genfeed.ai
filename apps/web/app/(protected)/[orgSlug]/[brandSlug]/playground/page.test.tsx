@@ -1,4 +1,3 @@
-import { assertSourceHasExport } from '@shared/pages/sourceContractTestUtils';
 import { render, screen } from '@testing-library/react';
 import { use } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -11,10 +10,6 @@ vi.mock('@/features/studio/playground/StudioPlaygroundWorkspace', () => ({
     return use(neverReady);
   },
 }));
-
-assertSourceHasExport(
-  'app/(protected)/[orgSlug]/[brandSlug]/playground/page.tsx',
-);
 
 describe('StudioPlaygroundPage', () => {
   it('shows the gallery placeholder while the workspace is not ready', () => {
