@@ -1,6 +1,7 @@
 import { paginatedResponse } from '@app-tests/paginated-response';
 import { AgentAutonomyMode } from '@genfeedai/contracts';
 import { ITEMS_PER_PAGE } from '@genfeedai/contracts/constants';
+import type { AgentStrategy } from '@genfeedai/services/automation/agent-strategies.service';
 import { fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import AgentDetailPage from './AgentDetailPage';
@@ -242,7 +243,8 @@ const baseStrategy = {
 };
 
 function mockQueries(overrides: {
-  strategy?: Partial<typeof baseStrategy>;
+  strategy?: Partial<typeof baseStrategy> &
+    Pick<Partial<AgentStrategy>, 'minCreditThreshold' | 'pauseReason'>;
   posts?: Array<Record<string, unknown>>;
 }) {
   useQueryMock.mockImplementation(({ queryKey }: { queryKey: string[] }) => ({

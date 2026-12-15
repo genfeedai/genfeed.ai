@@ -819,6 +819,7 @@ export class AgentAutopilotWorkflowService {
   ): Promise<void> {
     const nextRunAt = this.resolveNextRunAt(frequency);
     const pausedAt = new Date().toISOString();
+    let isNewPause = false;
     let commit: RecordingCommit | undefined;
 
     await this.updateLockedConfig(
@@ -826,6 +827,7 @@ export class AgentAutopilotWorkflowService {
       strategy.organizationId,
       (existingConfig, isActive) => {
         if (!isActive) return null;
+        isNewPause = !existingConfig.pauseReason;
         return existingConfig.pauseReason
           ? { ...existingConfig, nextRunAt }
           : {
@@ -836,8 +838,8 @@ export class AgentAutopilotWorkflowService {
             };
       },
       ownership,
-      async (transaction, config) => {
-        if (config.pausedAt !== pausedAt) return;
+      async (transaction) => {
+        if (!isNewPause) return;
         const recorded = await this.activityRecorder.recordInTransaction(
           transaction,
           {
@@ -890,10 +892,7 @@ export class AgentAutopilotWorkflowService {
       isActive: boolean,
     ) => Record<string, unknown> | null,
     ownership?: ProactiveDispatchOwnership,
-    afterUpdate?: (
-      transaction: Prisma.TransactionClient,
-      config: Record<string, unknown>,
-    ) => Promise<void>,
+    afterUpdate?: (transaction: Prisma.TransactionClient) => Promise<void>,
   ): Promise<void> {
     await this.prisma.$transaction(async (transaction) => {
       await lockAgentStrategy(transaction, strategyId);
@@ -911,7 +910,7 @@ export class AgentAutopilotWorkflowService {
         data: { config: toPrismaJson(config) },
         where: scopedWhere(organizationId, { id: strategyId }),
       });
-      await afterUpdate?.(transaction, config);
+      await afterUpdate?.(transaction);
     });
   }
 

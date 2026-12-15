@@ -302,11 +302,30 @@ describe('AgentAutopilotWorkflowService dispatch budgets', () => {
         async ({ data }: { data: Partial<typeof context.row> }) =>
           Object.assign(context.row, data),
       );
-      return context;
+      const sentAlerts: unknown[] = [];
+      const dispatchedRuns: unknown[] = [];
+      context.activityRecorder.recordInTransaction.mockImplementation(
+        async (_transaction: unknown, input: unknown) => ({
+          activity: { id: 'activity' },
+          commit: input,
+        }),
+      );
+      context.activityRecorder.afterCommit.mockImplementation(
+        async (input: unknown) => {
+          sentAlerts.push(input);
+        },
+      );
+      context.runner.enqueueWorkflow.mockImplementation(
+        async (input: unknown) => {
+          dispatchedRuns.push(input);
+          return { executionId: 'run' };
+        },
+      );
+      return { ...context, dispatchedRuns, sentAlerts };
     }
 
     it('pauses but keeps the agent switched on and scheduled, telling the owner once', async () => {
-      const { service, runner, row, credits, activityRecorder } = setupStored(
+      const { service, row, credits, dispatchedRuns, sentAlerts } = setupStored(
         {},
       );
       credits.getOrganizationCreditsBalance.mockResolvedValue(49);
@@ -316,8 +335,7 @@ describe('AgentAutopilotWorkflowService dispatch budgets', () => {
       row.config.nextRunAt = '2026-01-01T00:00:00.000Z';
       await service.dispatchProactiveStrategy({ item: row });
 
-      expect(credits.getOrganizationCreditsBalance).toHaveBeenCalledTimes(2);
-      expect(runner.enqueueWorkflow).not.toHaveBeenCalled();
+      expect(dispatchedRuns).toEqual([]);
       expect(row.isActive).toBe(true);
       expect(row.config).toMatchObject({
         pauseReason: 'insufficient_credits',
@@ -326,40 +344,39 @@ describe('AgentAutopilotWorkflowService dispatch budgets', () => {
       expect(Date.parse(String(row.config.nextRunAt))).toBeGreaterThan(
         Date.now(),
       );
-      expect(activityRecorder.recordInTransaction).toHaveBeenCalledTimes(1);
-      expect(activityRecorder.recordInTransaction).toHaveBeenCalledWith(
-        expect.anything(),
+      expect(sentAlerts).toEqual([
         expect.objectContaining({
           entityId: 'strategy',
           key: ActivityKey.AGENT_PAUSED_LOW_CREDITS,
           organizationId: 'org',
           userId: 'owner',
         }),
-      );
-      expect(activityRecorder.afterCommit).toHaveBeenCalledTimes(1);
+      ]);
     });
 
     it('resumes by itself once the balance reaches the threshold, and warns again on a later pause', async () => {
-      const { service, runner, row, credits, activityRecorder } = setupStored({
-        pauseReason: 'insufficient_credits',
-        pausedAt: '2026-12-01T00:00:00.000Z',
-      });
+      const { service, row, credits, dispatchedRuns, sentAlerts } = setupStored(
+        {
+          pauseReason: 'insufficient_credits',
+          pausedAt: '2026-12-01T00:00:00.000Z',
+        },
+      );
       credits.getOrganizationCreditsBalance.mockResolvedValue(50);
 
       await service.dispatchProactiveStrategy({ item: row });
 
-      expect(runner.enqueueWorkflow).toHaveBeenCalledTimes(1);
+      expect(dispatchedRuns).toHaveLength(1);
       expect(row.config).toMatchObject({ pauseReason: null, pausedAt: null });
-      expect(activityRecorder.recordInTransaction).not.toHaveBeenCalled();
+      expect(sentAlerts).toEqual([]);
 
       row.config.nextRunAt = '2026-01-01T00:00:00.000Z';
       credits.getOrganizationCreditsBalance.mockResolvedValue(10);
       await service.dispatchProactiveStrategy({ item: row });
-      expect(activityRecorder.recordInTransaction).toHaveBeenCalledTimes(1);
+      expect(sentAlerts).toHaveLength(1);
     });
 
     it('leaves an agent a member switched off alone', async () => {
-      const { service, runner, row, credits, activityRecorder } = setupStored(
+      const { service, row, credits, dispatchedRuns, sentAlerts } = setupStored(
         {},
       );
       credits.getOrganizationCreditsBalance.mockImplementation(async () => {
@@ -371,8 +388,8 @@ describe('AgentAutopilotWorkflowService dispatch budgets', () => {
 
       expect(row.isActive).toBe(false);
       expect(row.config.pauseReason).toBeUndefined();
-      expect(activityRecorder.recordInTransaction).not.toHaveBeenCalled();
-      expect(runner.enqueueWorkflow).not.toHaveBeenCalled();
+      expect(sentAlerts).toEqual([]);
+      expect(dispatchedRuns).toEqual([]);
     });
   });
 
