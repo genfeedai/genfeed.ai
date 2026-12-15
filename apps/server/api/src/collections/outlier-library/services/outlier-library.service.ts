@@ -310,6 +310,7 @@ export class OutlierLibraryService {
     const drop = live.filter((row) => row.id !== keep).map((row) => row.id);
     const everyId = [...new Set([...live.map((row) => row.id), keep ?? ''])];
     const blocked = {
+      avatarUrl: null,
       displayName: null,
       externalId: blockKey,
       followersCount: null,
@@ -485,6 +486,9 @@ export class OutlierLibraryService {
         (count): count is number =>
           typeof count === 'number' && Number.isFinite(count) && count >= 0,
       );
+    const avatarUrl = posts
+      .map((post) => post.authorAvatarUrl)
+      .find((url): url is string => Boolean(url && isHttpUrl(url)));
     const results = new Map(baseline.posts.map((post) => [post.id, post]));
     const listed: Array<{
       input: OutlierLibraryPostInput;
@@ -503,6 +507,7 @@ export class OutlierLibraryService {
     }
 
     const isStillTracked = await this.writeListedRead({
+      avatarUrl,
       baseline,
       claimId,
       creator,
@@ -536,6 +541,7 @@ export class OutlierLibraryService {
    * `claimId`, when another worker now holds the creator.
    */
   private async writeListedRead({
+    avatarUrl,
     baseline,
     claimId,
     creator,
@@ -546,6 +552,7 @@ export class OutlierLibraryService {
     now,
     posts,
   }: {
+    avatarUrl?: string;
     baseline: { sampleSize: number };
     claimId?: string;
     creator: { platform: string };
@@ -567,6 +574,7 @@ export class OutlierLibraryService {
       // this read and a read that starts after a removal writes nothing.
       const tracked = await transaction.outlierCreator.updateMany({
         data: {
+          ...(avatarUrl ? { avatarUrl } : {}),
           // A read that returns the creator's followers keeps the account size
           // filter current; one that does not leaves the last count alone.
           ...(followersCount === undefined
@@ -628,6 +636,8 @@ export class OutlierLibraryService {
           captionExcerpt: toExcerpt(input.caption),
           comments: input.comments ?? null,
           countsReadAt: now,
+          coverUrl:
+            input.coverUrl && isHttpUrl(input.coverUrl) ? input.coverUrl : null,
           format: input.format ?? null,
           hashtags: [...new Set(input.hashtags ?? [])].slice(0, MAX_HASHTAGS),
           isDeleted: false,
@@ -639,6 +649,8 @@ export class OutlierLibraryService {
           publishedAt: input.publishedAt,
           rankRatio: Math.min(ratio, OUTLIER_RANK_RATIO_CAP),
           sampleSize: baseline.sampleSize,
+          saves: input.saves ?? null,
+          shares: input.shares ?? null,
           soundId: input.soundId ?? null,
           url: input.url,
           views: input.views as number,
@@ -679,6 +691,7 @@ export class OutlierLibraryService {
       include: {
         creator: {
           select: {
+            avatarUrl: true,
             displayName: true,
             followersCount: true,
             handle: true,
@@ -697,6 +710,7 @@ export class OutlierLibraryService {
       captionExcerpt: row.captionExcerpt,
       comments: row.comments,
       countsReadAt: row.countsReadAt,
+      coverUrl: row.coverUrl,
       creator: row.creator,
       externalId: row.externalId,
       format: row.format,
@@ -709,6 +723,8 @@ export class OutlierLibraryService {
       platform: row.platform as OutlierLibraryPlatform,
       publishedAt: row.publishedAt,
       sampleSize: row.sampleSize,
+      saves: row.saves,
+      shares: row.shares,
       soundId: row.soundId,
       url: row.url,
       views: row.views,

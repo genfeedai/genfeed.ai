@@ -47,6 +47,35 @@ describe('ApifySocialProvider', () => {
     ).resolves.toBe(false);
   });
 
+  it('takes a TikTok cover from the video, never from its sound', async () => {
+    apifyService.getTikTokUserVideos.mockResolvedValue([
+      {
+        authorMeta: { avatar: 'https://cdn.test/avatar.jpeg', name: 'dancer' },
+        id: '1',
+        musicMeta: { coverUrl: 'https://cdn.test/sound.jpeg' },
+        videoMeta: { coverUrl: 'https://cdn.test/video.jpeg' },
+        webVideoUrl: 'https://www.tiktok.com/@dancer/video/1',
+      },
+      {
+        id: '2',
+        musicMeta: { coverUrl: 'https://cdn.test/sound.jpeg' },
+        webVideoUrl: 'https://www.tiktok.com/@dancer/video/2',
+      },
+    ]);
+
+    const { posts } = await provider.collectTimeline(
+      SocialSourcePlatform.TIKTOK,
+      'dancer',
+      { limit: 2 },
+    );
+
+    expect(posts[0]).toMatchObject({
+      authorAvatarUrl: 'https://cdn.test/avatar.jpeg',
+      thumbnailUrl: 'https://cdn.test/video.jpeg',
+    });
+    expect(posts[1].thumbnailUrl).toBeUndefined();
+  });
+
   describe('LinkedIn', () => {
     it('maps profile posts by handle into collected posts', async () => {
       apifyService.getLinkedInProfilePosts.mockResolvedValue([

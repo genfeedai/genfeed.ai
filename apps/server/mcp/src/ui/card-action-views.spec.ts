@@ -258,7 +258,14 @@ describe('cards the app already builds, shown over MCP', () => {
       items: [
         {
           averageWatchSeconds: 11,
+          author: { handle: 'glow', name: 'Glow Studio' },
           id: 'post-1',
+          likes: 0,
+          media: {
+            ingredientId: 'ing-1',
+            kind: 'video',
+            url: 'https://cdn.genfeed.ai/reel.mp4',
+          },
           platform: 'instagram',
           postedAt: '2026-11-20T10:00:00.000Z',
           saves: 1200,
@@ -268,7 +275,10 @@ describe('cards the app already builds, shown over MCP', () => {
           views: 48_200,
         },
         {
+          comments: 320,
+          coverUrl: 'https://p16-sign.tiktokcdn.com/cover.jpeg',
           id: 'out-7',
+          likes: 61_000,
           multiple: 8.4,
           platform: 'tiktok',
           source: 'outlier',
@@ -290,26 +300,68 @@ describe('cards the app already builds, shown over MCP', () => {
       expect(own).toMatchObject({
         linkLabel: 'Open post',
         platform: 'instagram',
-        title: 'Three-step skincare reel',
+        author: { handle: 'glow', name: 'Glow Studio' },
+        description: 'Three-step skincare reel',
+        kind: 'post',
+        media: [
+          {
+            id: 'ing-1',
+            kind: 'video',
+            url: 'https://cdn.genfeed.ai/reel.mp4',
+          },
+        ],
+        status: 'published',
+        title: 'Your post',
         url: 'https://www.instagram.com/reel/abc',
       });
-      expect(own.facts).toContainEqual({
+      expect(outlier.title).toBe('Outlier');
+      expect(own.metrics).toContainEqual({
         label: 'Avg. watch time',
         value: '11s',
       });
       expect(own.actions).toEqual([
         {
+          isIndependent: true,
           kind: 'follow_up',
           label: 'Use as reference',
           prompt: expect.stringContaining('my post post-1'),
         },
+        {
+          isIndependent: true,
+          kind: 'follow_up',
+          label: 'Analyze',
+          prompt: expect.stringContaining('my post post-1'),
+        },
       ]);
-      expect(outlier.facts).toContainEqual({
+      expect(outlier.metrics).toContainEqual({
         label: 'Vs. typical post',
         value: '8.4×',
       });
+      // An outlier shows the platform's cover picture, linked and not copied.
+      expect(outlier.media).toEqual([
+        {
+          id: 'out-7-cover',
+          kind: 'image',
+          url: 'https://p16-sign.tiktokcdn.com/cover.jpeg',
+        },
+      ]);
       expect(outlier.actions?.[0]).toMatchObject({
         prompt: expect.stringContaining('the outlier post out-7'),
+      });
+    });
+
+    it('tells a real zero from a count the platform did not report', () => {
+      const [own, outlier] =
+        buildCardView('get_what_worked', {}, [whatWorked])?.cards ?? [];
+
+      expect(own.metrics).toContainEqual({ label: 'Likes', value: '0' });
+      expect(own.metrics).toContainEqual({
+        label: 'Comments',
+        value: 'Unavailable',
+      });
+      expect(outlier.metrics).toContainEqual({
+        label: 'Saves',
+        value: 'Unavailable',
       });
     });
 

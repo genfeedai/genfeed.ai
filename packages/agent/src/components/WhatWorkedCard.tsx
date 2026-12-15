@@ -10,6 +10,7 @@ import {
   formatPlatformLabel,
 } from '@genfeedai/contracts';
 import {
+  buildWhatWorkedAnalyzePrompt,
   buildWhatWorkedReferencePrompt,
   WHAT_WORKED_CONTINUE_WITHOUT_PROMPT,
 } from '@genfeedai/contracts/constants';
@@ -27,13 +28,17 @@ interface WhatWorkedCardProps {
   onUiAction?: AgentUiActionHandler;
 }
 
+const LEADING_AT_PATTERN = /^@/;
+
 function ItemRow({
   chosenId,
   item,
+  onAnalyze,
   onChoose,
 }: {
   chosenId: string | null;
   item: AgentWhatWorkedItem;
+  onAnalyze: (item: AgentWhatWorkedItem) => void;
   onChoose: (item: AgentWhatWorkedItem) => void;
 }): ReactElement {
   const translate = useTranslations('agent.whatWorkedCard');
@@ -49,17 +54,20 @@ function ItemRow({
         month: 'short',
       })
     : undefined;
+  const count = (value: number | undefined): string =>
+    value === undefined ? translate('unavailable') : compact.format(value);
   const stats: Array<[string, string]> = [
-    [translate('views'), compact.format(item.views)],
+    [translate('views'), count(item.views)],
+    [translate('likes'), count(item.likes)],
+    [translate('comments'), count(item.comments)],
+    [translate('reposts'), count(item.shares)],
+    [translate('saves'), count(item.saves)],
   ];
   if (item.averageWatchSeconds !== undefined) {
     stats.push([
       translate('averageWatch'),
       translate('seconds', { count: Math.round(item.averageWatchSeconds) }),
     ]);
-  }
-  if (item.saves !== undefined) {
-    stats.push([translate('saves'), compact.format(item.saves)]);
   }
   if (item.multiple !== undefined) {
     stats.push([
@@ -83,6 +91,9 @@ function ItemRow({
           as="p"
           items={[
             translate(item.source === 'own' ? 'ownPost' : 'outlierPost'),
+            item.author?.handle
+              ? `@${item.author.handle.replace(LEADING_AT_PATTERN, '')}`
+              : item.author?.name,
             platform,
             posted ? translate('posted', { date: posted }) : undefined,
           ]}
@@ -111,6 +122,14 @@ function ItemRow({
             withWrapper={false}
           />
         )}
+        <Button
+          isDisabled={chosenId !== null}
+          label={translate('analyze')}
+          onClick={() => onAnalyze(item)}
+          size={ButtonSize.SM}
+          variant={ButtonVariant.GHOST}
+          withWrapper={false}
+        />
         {item.url ? (
           <a
             className="inline-flex items-center gap-1 text-2xs text-muted-foreground hover:text-foreground"
@@ -157,6 +176,14 @@ export function WhatWorkedCard({
     void onUiAction?.('send_prompt', { prompt });
   };
 
+  const analyze = (item: AgentWhatWorkedItem): void => {
+    const prompt = buildWhatWorkedAnalyzePrompt({
+      id: item.id,
+      source: item.source,
+    });
+    if (prompt) void onUiAction?.('send_prompt', { prompt });
+  };
+
   return (
     <div
       className={cn(
@@ -177,6 +204,7 @@ export function WhatWorkedCard({
               chosenId={chosenId}
               item={item}
               key={`${item.source}-${item.id}`}
+              onAnalyze={analyze}
               onChoose={choose}
             />
           ))}

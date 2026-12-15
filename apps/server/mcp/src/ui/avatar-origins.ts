@@ -1,4 +1,4 @@
-/** Public profile-image CDN origins; API connectivity remains disabled. */
+/** Public platform image CDN origins (avatars, post covers); API connectivity remains disabled. */
 export const ACCOUNT_AVATAR_ORIGINS = [
   'https://pbs.twimg.com',
   'https://*.fbcdn.net',

@@ -115,6 +115,8 @@ interface McpResolveApprovalAction {
 /** Sends a follow-up in the conversation about this result: vary it, animate it, schedule it. */
 interface McpFollowUpAction {
   kind: 'follow_up';
+  /** Stays available after another button of the card was sent. */
+  isIndependent?: true;
   label: string;
   /** The message the button sends as the person; built by the server from fixed text and the asset id. */
   prompt: string;

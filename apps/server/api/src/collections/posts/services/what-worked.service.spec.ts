@@ -1,6 +1,11 @@
 import { AnalyticsAggregationService } from '@api/collections/posts/services/analytics-aggregation.service';
+import {
+  mapDailyPostMetrics,
+  mapInstagramPostMetrics,
+} from '@api/collections/posts/services/post-analytics-platform-metrics';
 import { WhatWorkedService } from '@api/collections/posts/services/what-worked.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { captureLearningMetrics } from '@genfeedai/contracts/interfaces/analytics/content-learning.interface';
 import { Test } from '@nestjs/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -31,7 +36,7 @@ describe('WhatWorkedService', () => {
   };
   const prisma = {
     post: { findMany: vi.fn() },
-    postAnalytics: { groupBy: vi.fn() },
+    postAnalytics: { findMany: vi.fn(), groupBy: vi.fn() },
     postIngredient: { findMany: vi.fn() },
     sourcePost: { findMany: vi.fn() },
   };
@@ -69,6 +74,7 @@ describe('WhatWorkedService', () => {
     ]);
     prisma.sourcePost.findMany.mockResolvedValue([]);
     prisma.post.findMany.mockResolvedValue([]);
+    prisma.postAnalytics.findMany.mockResolvedValue([]);
     prisma.postAnalytics.groupBy.mockResolvedValue([
       { _max: { averageWatchTimeSeconds: 11.6 }, postId: 'p-video' },
       { _max: { averageWatchTimeSeconds: 0 }, postId: 'p-image' },
@@ -106,6 +112,121 @@ describe('WhatWorkedService', () => {
     expect(items[1]).not.toHaveProperty('averageWatchSeconds');
     expect(items[3]).not.toHaveProperty('media');
     expect(items[3].title).toBe('Untitled description');
+  });
+
+  it('gives its media a link, so delivery can grant it', async () => {
+    prisma.postIngredient.findMany.mockResolvedValueOnce([
+      {
+        ingredient: {
+          category: 'VIDEO',
+          cdnUrl: 'https://cdn.genfeed.ai/v.mp4',
+        },
+        ingredientId: 'ing-v',
+        postId: 'p-video',
+      },
+    ]);
+
+    const [first] = await service.readOwn(base);
+
+    expect(first.media).toEqual({
+      ingredientId: 'ing-v',
+      kind: 'video',
+      url: 'https://cdn.genfeed.ai/v.mp4',
+    });
+  });
+
+  it('names the account a post went out on, never a removed or foreign one', async () => {
+    const credential = {
+      externalAvatar: 'https://pbs.twimg.com/a.png',
+      externalHandle: 'genfeed',
+      externalName: 'Genfeed',
+      isDeleted: false,
+      label: null,
+      organizationId: 'org-1',
+    };
+    prisma.post.findMany.mockResolvedValueOnce([
+      { credential, id: 'p-video' },
+      { credential: { ...credential, isDeleted: true }, id: 'p-image' },
+      {
+        credential: { ...credential, organizationId: 'org-2' },
+        id: 'p-tiktok',
+      },
+      { credential: null, id: 'p-link' },
+    ]);
+
+    const items = await service.readOwn(base);
+
+    expect(items[0].author).toEqual({
+      avatarUrl: 'https://pbs.twimg.com/a.png',
+      handle: 'genfeed',
+      name: 'Genfeed',
+    });
+    for (const item of items.slice(1))
+      expect(item).not.toHaveProperty('author');
+    expect(prisma.post.findMany.mock.calls[0][0].where).toMatchObject({
+      isDeleted: false,
+      organizationId: 'org-1',
+    });
+  });
+
+  it('never names a post after another brand’s account', async () => {
+    prisma.post.findMany.mockResolvedValueOnce([
+      {
+        brandId: 'brand-1',
+        credential: {
+          brandId: 'brand-2',
+          externalAvatar: null,
+          externalHandle: 'other',
+          externalName: 'Other',
+          isDeleted: false,
+          label: null,
+          organizationId: 'org-1',
+        },
+        id: 'p-video',
+      },
+    ]);
+
+    const [first] = await service.readOwn(base);
+
+    expect(first).not.toHaveProperty('author');
+  });
+
+  it('shows a stored zero only when the platform reported it', async () => {
+    aggregation.getTopPerformingContent.mockResolvedValueOnce([
+      { ...top('p-unread', 'instagram', 10), saves: 0 },
+      { ...top('p-read', 'instagram', 9), saves: 0 },
+    ]);
+    prisma.postAnalytics.findMany.mockResolvedValueOnce([
+      {
+        metricAvailability: mapDailyPostMetrics(
+          mapInstagramPostMetrics({
+            comments: 0,
+            learningMetrics: captureLearningMetrics(
+              { comments_count: 0, saved: 0 },
+              {
+                comments: 'comments_count',
+                likes: 'like_count',
+                saves: 'saved',
+              },
+            ),
+            likes: 0,
+            views: 9,
+          }),
+          'cred-1',
+        ).metricAvailability,
+        postId: 'p-read',
+      },
+    ]);
+
+    const [unread, read] = await service.readOwn(base);
+
+    for (const count of ['comments', 'likes', 'saves', 'shares'])
+      expect(unread).not.toHaveProperty(count);
+    expect(read).toMatchObject({ comments: 0, saves: 0 });
+    expect(read).not.toHaveProperty('likes');
+    expect(prisma.postAnalytics.findMany.mock.calls[0][0].where).toMatchObject({
+      organizationId: 'org-1',
+    });
   });
 
   it('keeps only the format asked for', async () => {
@@ -147,6 +268,9 @@ describe('WhatWorkedService', () => {
       overrides: Record<string, unknown> = {},
     ) {
       return {
+        authorAvatarUrl: null,
+        authorDisplayName: 'Glow Studio',
+        authorHandle: 'glow',
         contentType: 'reel',
         externalId: `ext-${id}`,
         id,
@@ -156,6 +280,7 @@ describe('WhatWorkedService', () => {
         publishedAt: new Date('2026-11-25T09:00:00.000Z'),
         sourceUrl: `https://instagram.com/reel/${id}`,
         text: `Reel ${id} caption`,
+        thumbnailUrl: `https://cdn.example.com/${id}.jpg`,
         ...overrides,
       };
     }
@@ -174,8 +299,12 @@ describe('WhatWorkedService', () => {
         'p-tiktok',
         'p-link',
       ]);
+      // Comments and shares were not reported, so neither is a zero.
       expect(items[1]).toEqual({
+        author: { handle: 'glow', name: 'Glow Studio' },
+        coverUrl: 'https://cdn.example.com/sp-reel.jpg',
         id: 'sp-reel',
+        likes: 10,
         platform: 'instagram',
         postedAt: '2026-11-25T09:00:00.000Z',
         saves: 42,
@@ -267,6 +396,35 @@ describe('WhatWorkedService', () => {
         media: { ingredientId: 'ing-saved', kind: 'video' },
         views: 6000,
       });
+    });
+
+    it('never shows an import under another brand’s post', async () => {
+      prisma.sourcePost.findMany.mockResolvedValueOnce([
+        imported('sp-mine', 6000, { brandId: 'brand-1', externalId: 'ig-789' }),
+      ]);
+      prisma.post.findMany.mockResolvedValueOnce([
+        {
+          brandId: 'brand-2',
+          externalId: 'ig-789',
+          id: 'p-theirs',
+          platform: 'instagram',
+        },
+      ]);
+
+      const items = await service.readOwn({ ...base, brandId: 'brand-1' });
+
+      expect(items[0].id).toBe('sp-mine');
+    });
+
+    it('ranks by impressions without calling them views', async () => {
+      prisma.sourcePost.findMany.mockResolvedValueOnce([
+        imported('sp-seen', 0, { metrics: { impressions: 4500, likes: 10 } }),
+      ]);
+
+      const items = await service.readOwn(base);
+
+      expect(items[1]).toMatchObject({ id: 'sp-seen', likes: 10 });
+      expect(items[1]).not.toHaveProperty('views');
     });
 
     it('never ranks a reply or a thread segment as a reference', async () => {

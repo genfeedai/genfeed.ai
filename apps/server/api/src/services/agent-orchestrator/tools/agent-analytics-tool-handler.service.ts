@@ -666,8 +666,9 @@ export class AgentAnalyticsToolHandler {
   }
   /**
    * What worked for this brand: its own best posts for a format over a period,
-   * and the strongest outliers from the library, with their numbers. Numbers
-   * and links only for an outlier, never its footage. The card it returns is
+   * and the strongest outliers from the library, with their numbers. An
+   * outlier carries numbers, a link and its linked cover, never its footage.
+   * The card it returns is
    * where the person picks a reference.
    */
   async getWhatWorked(
@@ -763,10 +764,22 @@ export class AgentAnalyticsToolHandler {
       ...(type ? { type } : {}),
     });
     return posts.map((post) => ({
+      author: {
+        ...(post.creator.avatarUrl
+          ? { avatarUrl: post.creator.avatarUrl }
+          : {}),
+        handle: post.creator.handle,
+        ...(post.creator.displayName ? { name: post.creator.displayName } : {}),
+      },
+      ...(post.comments === null ? {} : { comments: post.comments }),
+      ...(post.coverUrl ? { coverUrl: post.coverUrl } : {}),
       id: post.id,
+      ...(post.likes === null ? {} : { likes: post.likes }),
       multiple: post.outlierRatio,
       platform: post.platform,
       postedAt: post.publishedAt.toISOString(),
+      ...(post.saves === null ? {} : { saves: post.saves }),
+      ...(post.shares === null ? {} : { shares: post.shares }),
       source: 'outlier' as const,
       title: post.captionExcerpt || `@${post.creator.handle}`,
       url: post.url,

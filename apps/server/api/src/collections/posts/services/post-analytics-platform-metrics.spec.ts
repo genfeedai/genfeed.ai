@@ -1,6 +1,8 @@
 import {
   mapBreakoutExposureMetrics,
+  mapDailyPostMetrics,
   mapInstagramPostMetrics,
+  mapMastodonPostMetrics,
   mapTikTokPostMetrics,
   mapTwitterPostMetrics,
   mapYouTubePostMetrics,
@@ -124,6 +126,43 @@ describe('provider learning availability survives descriptive metric mapping', (
     );
     expect(mapped.learningMetrics?.isPaid).toBeUndefined();
     expect(mapped.totalComments).toBe(0);
+  });
+  it('stores which counts the platform reported beside the totals', () => {
+    const tiktok = mapTikTokPostMetrics({
+      comments: 0,
+      likes: 0,
+      learningMetrics: captureLearningMetrics(
+        { comment_count: 0 },
+        { comments: 'comment_count', likes: 'like_count' },
+      ),
+      shares: 4,
+      views: 20,
+    });
+    expect(
+      mapDailyPostMetrics(tiktok, 'cred').metricAvailability,
+    ).toMatchObject({
+      comments: 'observed',
+      likes: 'unavailable',
+      saves: 'unavailable',
+      shares: 'observed',
+      views: 'observed',
+    });
+
+    const mastodon = mapMastodonPostMetrics({
+      boosts: 0,
+      comments: 0,
+      likes: 0,
+      views: 0,
+    });
+    expect(
+      mapDailyPostMetrics(mastodon, 'cred').metricAvailability,
+    ).toMatchObject({
+      comments: 'observed',
+      likes: 'observed',
+      saves: 'unavailable',
+      shares: 'observed',
+      views: 'unavailable',
+    });
   });
   it('retains missing watch evidence despite the daily TikTok view fallback', () => {
     const learningMetrics = captureLearningMetrics(

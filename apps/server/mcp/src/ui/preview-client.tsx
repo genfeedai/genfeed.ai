@@ -27,6 +27,12 @@ import type {
   VersionReviewItemProps,
 } from '@mcp/shared/interfaces/mcp-preview.interface';
 import {
+  APPROVAL_REFUSED,
+  approvalFailureNotice,
+  reviewOutcomeMessage,
+  withLeftOutCount,
+} from '@mcp/ui/card-approval-answer';
+import {
   CARD_APPROVAL_PROOF_ARGUMENT,
   CARD_APPROVAL_PROOF_META_KEY,
   CARD_DIRECT_ANSWER_META_KEY,
@@ -40,9 +46,11 @@ import {
 } from '@mcp/ui/card-calendar';
 import { CalendarSlot } from '@mcp/ui/card-calendar-slot';
 import { answerDirectly } from '@mcp/ui/card-direct-answer';
-import { scheduleApproveLabel } from '@mcp/ui/card-fields';
 import {
+  countByStatus,
   FollowUpButtons,
+  isFollowUpLocked,
+  MetricList,
   OrganizationSwitcher,
   PendingPreview,
   presentStatus,
@@ -58,11 +66,12 @@ import {
   SummaryCard,
 } from '@mcp/ui/card-summary';
 import {
+  isPlatformCover,
   mediaUrl,
   record,
   safeUrl,
   text,
-  trustedAvatarUrl,
+  trustedImageUrl,
 } from '@mcp/ui/card-urls';
 import { VersionSplit, VersionsReview } from '@mcp/ui/card-versions';
 import {
@@ -186,69 +195,6 @@ function persistResolvedApprovals(
 
 /** How long the card waits on an answer before it says the outcome is unknown. */
 const APPROVAL_ANSWER_TIMEOUT_MS = 10 * 60 * 1000;
-/** Marks an answer Genfeed refused, as opposed to one the host never confirmed. */
-const APPROVAL_REFUSED = 'ApprovalRefused';
-
-/**
- * What the card says when an answer did not go through. Only a refusal from
- * Genfeed proves nothing ran; a cancelled, failed or unanswered host call
- * could have reached Genfeed, so the card sends the person to check.
- */
-function approvalFailureNotice(
-  error: unknown,
-  action: Extract<McpCardAction, { kind: 'resolve_approval' }>,
-  isScheduleReview: boolean,
-): string {
-  if (!(error instanceof Error) || error.name !== APPROVAL_REFUSED)
-    return 'This client did not confirm the answer, so Genfeed may not have it. Check the review in Genfeed before answering again.';
-  if (error.message === 'approval_card_expired')
-    return 'This card expired, so nothing was run. Ask to see it again, or review it in Genfeed.';
-  if (action.approvalId.startsWith(WORKFLOW_REVIEW_PREFIX))
-    return error.message === 'approval_stale'
-      ? 'This workflow review changed or was already answered. Check the run again.'
-      : 'The answer was not confirmed. Check the workflow run, organization and your permissions before trying again.';
-  if (error.message === 'approval_stale')
-    return 'These posts changed after this card was shown, so nothing was scheduled. Ask to review them again.';
-  if (error.message === 'scheduling_failed')
-    return 'Genfeed could not schedule any of these posts, so nothing was scheduled. Ask why to see the reason for each post.';
-  if (action.decision !== 'approve')
-    return 'This client could not answer the review. Review it in Genfeed instead.';
-  return isScheduleReview
-    ? 'Genfeed did not schedule these posts. Nothing was scheduled; they are still waiting for review in Genfeed.'
-    : 'Genfeed did not approve the action. Only the member who asked for it, as an owner or admin, can approve it here. It is still waiting in Genfeed.';
-}
-
-/**
- * A review card's Approve counts only the posts still in the batch, so the
- * person sees how many they schedule after leaving some out.
- */
-function withLeftOutCount(
-  item: McpCard,
-  leftOut: readonly number[] | undefined,
-): McpCard {
-  if (!leftOut?.length || !item.actions) return item;
-  return {
-    ...item,
-    actions: item.actions.map((action) =>
-      action.kind === 'resolve_approval' &&
-      action.decision === 'approve' &&
-      action.postCount !== undefined
-        ? {
-            ...action,
-            label: scheduleApproveLabel(action.postCount - leftOut.length),
-          }
-        : action,
-    ),
-  };
-}
-/** What the card tells the model after the person answers a scheduling review. */
-function reviewOutcomeMessage(decision: McpApprovalDecision): string {
-  if (decision === 'approve')
-    return 'I approved the scheduling review card, and it scheduled the posts I kept. Do not schedule them again.';
-  if (decision === 'request_changes')
-    return 'I requested changes on the scheduling review card. Nothing was scheduled. Ask me what to change, revise the posts, then show a new review.';
-  return 'I rejected the scheduling review card. Nothing was scheduled. Do not schedule these posts.';
-}
 function readOrganizations(
   value: unknown,
 ): McpOrganizationSwitcher | undefined {
@@ -339,7 +285,7 @@ function BrandList({
     <Card padding={CardPadding.SM} className="brands col-span-full min-w-0">
       <ul className="flex flex-col divide-y divide-border">
         {items.map((item) => {
-          const avatarUrl = trustedAvatarUrl(item.avatarUrl, bridge.origins);
+          const avatarUrl = trustedImageUrl(item.avatarUrl, bridge.origins);
           const handle = item.facts
             ?.find((fact) => fact.label === 'Handle')
             ?.value.replace(LEADING_AT_SIGN_PATTERN, '');
@@ -467,10 +413,10 @@ function MediaPreview({
     ratio: number;
   } | null>(null);
   const src =
-    mediaUrl(item.url, bridge.origins) ||
-    (item.kind === 'image'
-      ? mediaUrl(item.thumbnailUrl, bridge.origins)
-      : undefined);
+    item.kind === 'image'
+      ? trustedImageUrl(item.url, bridge.origins) ||
+        trustedImageUrl(item.thumbnailUrl, bridge.origins)
+      : mediaUrl(item.url, bridge.origins);
   const aspectRatio = loadedFrame?.src === src ? loadedFrame?.ratio : undefined;
   if (!src) return null;
   if (item.kind === 'image')
@@ -580,6 +526,9 @@ function CardPreview({
   onToggleLeaveOut,
 }: CardPreviewProps) {
   const { current, isUntrackable, refresh } = usePendingCard(item, bridge);
+  // A platform's cover link expires and cannot be read again, so the post then
+  // shows as text with its public link.
+  const [failedCoverId, setFailedCoverId] = useState<string | null>(null);
   const {
     hasError: failed,
     isReloading,
@@ -639,7 +588,7 @@ function CardPreview({
       />
     );
   if (current.kind === 'post') {
-    const avatarUrl = trustedAvatarUrl(
+    const avatarUrl = trustedImageUrl(
       current.author?.avatarUrl,
       bridge.origins,
     );
@@ -676,6 +625,7 @@ function CardPreview({
         )}
         <PlatformPreview
           className="min-w-0"
+          isPublished={current.status.toLowerCase() === 'published'}
           target={{
             id: current.id,
             platform: current.platform || 'social',
@@ -683,7 +633,7 @@ function CardPreview({
             title,
             author: current.account
               ? {
-                  avatarUrl: trustedAvatarUrl(
+                  avatarUrl: trustedImageUrl(
                     current.account.avatarUrl,
                     bridge.origins,
                   ),
@@ -693,7 +643,7 @@ function CardPreview({
               : { ...current.author, avatarUrl },
             media: media.filter(
               (item): item is McpCardMedia & { kind: 'image' | 'video' } =>
-                item.kind !== 'audio',
+                item.kind !== 'audio' && item.id !== failedCoverId,
             ),
           }}
           statusLabel={
@@ -718,7 +668,8 @@ function CardPreview({
           renderMedia={(mediaItem) =>
             mediaUrl(mediaItem.url, bridge.origins) ||
             (mediaItem.kind === 'image' &&
-              mediaUrl(mediaItem.thumbnailUrl, bridge.origins)) ? (
+              (trustedImageUrl(mediaItem.url, bridge.origins) ||
+                trustedImageUrl(mediaItem.thumbnailUrl, bridge.origins))) ? (
               <MediaPreview
                 isFill
                 item={{
@@ -734,7 +685,14 @@ function CardPreview({
                 }}
                 bridge={bridge}
                 openImage={openImage}
-                onError={onMediaError}
+                onError={
+                  isPlatformCover(mediaItem, bridge.origins)
+                    ? () => {
+                        setFailedCoverId(mediaItem.id);
+                        bridge.resize();
+                      }
+                    : onMediaError
+                }
               />
             ) : (
               <Text as="p" size="xs" color="muted">
@@ -770,6 +728,16 @@ function CardPreview({
             />
           ))}
         {failedNotice}
+        {current.metrics?.length ? (
+          <MetricList metrics={current.metrics} />
+        ) : null}
+        <FollowUpButtons
+          actions={current.actions}
+          isDisabled={Boolean(isActionPending)}
+          state={followUpState}
+          onAction={onAction}
+          title={current.description}
+        />
       </article>
     );
   }
@@ -1032,6 +1000,7 @@ function Preview({ result, notice, bridge }: PreviewProps) {
     bridge.resize();
   }, [result, bridge]);
   const days = localCalendarDays(view?.calendar?.days || []);
+  const calendarPosts = days.flatMap((day) => day.posts);
   const fallback =
     result === undefined
       ? 'Loading content…'
@@ -1205,7 +1174,7 @@ function Preview({ result, notice, bridge }: PreviewProps) {
   ) {
     if (isSelectingRef.current) return;
     const previous = followUpsRef.current.get(cardId);
-    if (previous && previous.status !== 'failed') return;
+    if (isFollowUpLocked(action, previous)) return;
     isSelectingRef.current = true;
     function update(status: FollowUpState['status']) {
       const next = new Map(followUpsRef.current);
@@ -1325,7 +1294,14 @@ function Preview({ result, notice, bridge }: PreviewProps) {
             id="summary"
             className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground"
           >
-            <StatusText status="scheduled" label={`${view.total} scheduled`} />
+            {countByStatus(calendarPosts).map(({ label, status }) => (
+              <StatusText key={label} status={status} label={label} />
+            ))}
+            {view.total > calendarPosts.length && (
+              <Text size="xs" color="muted">
+                {`${view.total} posts in total`}
+              </Text>
+            )}
             <StatusText
               status="needs_attention"
               label={`${days.filter((day) => !day.posts.length).length} open ${
@@ -1464,13 +1440,13 @@ function Preview({ result, notice, bridge }: PreviewProps) {
                           key={post.id || `${post.date}-${post.description}`}
                           className="slot py-1 first:pt-0 last:pb-0"
                         >
-                          <CalendarSlot origins={bridge.origins} post={post} />
+                          <CalendarSlot bridge={bridge} post={post} />
                         </li>
                       ))}
                     </ul>
                   ) : (
                     <Text size="xs" color="muted">
-                      Nothing scheduled
+                      No posts
                     </Text>
                   )}
                 </Card>

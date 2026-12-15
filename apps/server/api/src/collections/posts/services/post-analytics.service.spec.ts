@@ -275,6 +275,11 @@ describe('PostAnalyticsService provider metric mapping', () => {
         metricAvailability: {
           impressions: impressions === undefined ? 'unavailable' : 'observed',
           views: 'unavailable',
+          // X returned none of these, so their stored 0 is not a real zero.
+          comments: 'unavailable',
+          likes: 'unavailable',
+          saves: 'unavailable',
+          shares: 'unavailable',
         },
       };
       expect(upsert).toHaveBeenCalledWith(

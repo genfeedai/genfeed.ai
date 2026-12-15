@@ -9789,6 +9789,8 @@ model OutlierCreator {
   externalId     String
   handle         String
   displayName    String?
+  /// The platform's own link to the profile picture, never a re-hosted copy.
+  avatarUrl      String?
   followersCount Int?
   nicheTags      String[]      @default([])
   /// Where nicheTags came from: seed (the hand list) | rules (hashtags) | model.
@@ -9841,7 +9843,8 @@ model OutlierReadBudget {
 
 /// A listed post of a tracked creator: it beat that creator's typical post by
 /// the outlier threshold or more (#11641). Numbers, a link and short text
-/// only: never a video file or a re-hosted thumbnail.
+/// only: never a video file or a re-hosted thumbnail. `coverUrl` is the
+/// platform's own link to the cover and can expire between reads.
 model OutlierPost {
   id             String         @id @default(cuid())
   creatorId      String
@@ -9853,6 +9856,9 @@ model OutlierPost {
   views          Float
   likes          Float?
   comments       Float?
+  shares         Float?
+  saves          Float?
+  coverUrl       String?
   /// When the counts above were read; they are refreshed at least every 30 days.
   countsReadAt   DateTime
   medianViews    Float

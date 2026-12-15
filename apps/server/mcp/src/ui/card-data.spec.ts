@@ -149,6 +149,25 @@ describe('MCP Apps card contract', () => {
   });
 
   it.each([
+    ['scheduled', 'cancelled', 'cancelled'],
+    ['scheduled', 'paused', 'paused'],
+    ['scheduled', 'skipped', 'skipped'],
+    ['public', 'published', 'published'],
+    // Only the legacy status says a live post is not public.
+    ['unlisted', 'published', 'unlisted'],
+  ])(
+    'reads a post with status %s and state %s as %s',
+    (status, state, shown) => {
+      const view = buildCardView('get_posts', {
+        posts: [{ id: 'post', label: 'Post', platform: 'x', state, status }],
+        total: 1,
+      });
+
+      expect(view?.cards[0].status).toBe(shown);
+    },
+  );
+
+  it.each([
     ['image', 'image'],
     ['video', 'video'],
     ['music', 'audio'],

@@ -92,6 +92,35 @@ describe('OutlierCreatorReaderService', () => {
     ]);
   });
 
+  it('keeps the cover link, the avatar and only the counts the platform gave', async () => {
+    const { service } = reader({
+      tiktokPosts: [
+        {
+          authorAvatarUrl: 'https://cdn.test/avatar.jpeg',
+          contentType: 'video',
+          contentUrl: 'https://tiktok.test/v/1',
+          createdAt: PUBLISHED,
+          id: '1',
+          mediaUrls: ['https://cdn.test/1.mp4'],
+          metrics: { shares: 0, views: 1_000 },
+          thumbnailUrl: 'https://cdn.test/1.jpeg',
+        },
+      ],
+    });
+
+    const [post] = await service.read({
+      handle: 'dancer',
+      platform: Platform.TIKTOK,
+    });
+
+    expect(post).toMatchObject({
+      authorAvatarUrl: 'https://cdn.test/avatar.jpeg',
+      coverUrl: 'https://cdn.test/1.jpeg',
+      saves: null,
+      shares: 0,
+    });
+  });
+
   it('reads TikTok as a platform system read, with no organization to gate it', async () => {
     const { service, tiktokContexts } = reader({ account: true });
 

@@ -155,6 +155,15 @@ describe('agent post preview projection', () => {
     ).toBeUndefined();
   });
 
+  it('carries the public link of a live post, and only a web link', () => {
+    const live = 'https://x.com/genfeed/status/1';
+    expect(serializeAgentPost({ ...post, url: live }).publishedUrl).toBe(live);
+    expect(serializeAgentPost(post).publishedUrl).toBeNull();
+    expect(
+      serializeAgentPost({ ...post, url: 'javascript:alert(1)' }).publishedUrl,
+    ).toBeNull();
+  });
+
   it('says a TikTok Inbox receipt is not a live post', () => {
     const inbox = serializeAgentPost({
       id: 'post-2',
@@ -167,6 +176,7 @@ describe('agent post preview projection', () => {
     });
 
     expect(inbox.isInboxDelivery).toBe(true);
+    expect(inbox.publishedUrl).toBeNull();
     expect(inbox.stateLabel).toBe('Delivered to TikTok Inbox');
     expect(inbox.targets).toEqual([
       expect.objectContaining({ isInboxDelivery: true, state: 'published' }),
