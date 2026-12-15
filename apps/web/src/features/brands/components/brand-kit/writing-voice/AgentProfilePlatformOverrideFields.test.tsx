@@ -4,6 +4,7 @@ import type {
 } from '@props/pages/brand-detail.props';
 import { render, screen, waitFor } from '@testing-library/react';
 import AgentProfilePlatformOverrideFields from '@/features/brands/components/brand-kit/writing-voice/AgentProfilePlatformOverrideFields';
+import AgentProfilePlatformOverride from './AgentProfilePlatformOverride';
 import '@testing-library/jest-dom/vitest';
 import userEvent from '@testing-library/user-event';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -167,6 +168,26 @@ describe('AgentProfilePlatformOverrideFields', () => {
         'anthropic/claude-opus-5',
       ),
     );
+  });
+
+  it('offers the text models it is given inside the platform override', async () => {
+    const user = userEvent.setup();
+    render(
+      <AgentProfilePlatformOverride
+        label="X"
+        onSave={onSave}
+        onSelectChange={onSelectChange}
+        override={override}
+        platformValue="twitter"
+        textModelOptions={[{ label: 'Opus', value: 'anthropic/claude-opus-5' }]}
+      />,
+    );
+
+    await user.click(screen.getByRole('combobox', { name: /model override/i }));
+
+    expect(
+      screen.getAllByRole('option').map((option) => option.textContent),
+    ).toEqual(['Auto', 'Opus']);
   });
 
   it('disables the override controls when isDisabled is set', () => {
