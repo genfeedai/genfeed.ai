@@ -24,7 +24,10 @@ describe('NewsRadarService', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     news.isConfigured = true;
-    brandNiche.read.mockResolvedValue({ terms: ['coffee', 'tea'] });
+    brandNiche.read.mockResolvedValue({
+      matchTerms: ['coffee', 'tea'],
+      terms: ['coffee', 'tea'],
+    });
     cache.get.mockResolvedValue(null);
     news.searchNews.mockResolvedValue([]);
     prisma.rssFeedItem.findMany.mockResolvedValue([]);
@@ -101,6 +104,52 @@ describe('NewsRadarService', () => {
     expect(cache.set.mock.calls[0]?.[2]).toEqual({ ttl: 3600 });
     expect(radar.items).toHaveLength(2);
     expect(radar.items.every((item) => item.origin === 'search')).toBe(true);
+  });
+
+  it("searches an agent's first three topics too, and matches on all of them", async () => {
+    news.searchNews.mockImplementation(async (term: string) =>
+      term === 'coffee'
+        ? [{ title: 'Grinders recalled', url: 'https://n.example/grinders' }]
+        : [],
+    );
+
+    const radar = await service.read({
+      ...INPUT,
+      topics: ['espresso', 'roasting', 'latte art', 'grinders'],
+    });
+
+    expect(news.searchNews.mock.calls.map(([term]) => term)).toEqual([
+      'coffee',
+      'tea',
+      'espresso',
+      'roasting',
+      'latte art',
+    ]);
+    expect(radar.items[0]?.matchedTerms).toEqual(['coffee', 'grinders']);
+    expect(radar.summary.nicheTerms).toEqual(['coffee', 'tea']);
+  });
+
+  it('matches a feed story on one word of a description-only niche', async () => {
+    news.isConfigured = false;
+    brandNiche.read.mockResolvedValue({
+      matchTerms: ['specialty', 'coffee', 'roaster'],
+      terms: ['specialty coffee roaster'],
+    });
+    prisma.rssFeedItem.findMany.mockResolvedValue([
+      {
+        createdAt: new Date(),
+        imageUrl: null,
+        publishedAt: new Date(),
+        rssSource: { label: 'My feed' },
+        summary: null,
+        title: 'Coffee prices fall',
+        url: 'https://a.example/1',
+      },
+    ]);
+
+    const radar = await service.read(INPUT);
+
+    expect(radar.items[0]?.matchedTerms).toEqual(['coffee']);
   });
 
   it('reuses a kept search', async () => {

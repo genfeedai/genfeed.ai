@@ -15,10 +15,12 @@ import { AgentStrategyWorkflowRunService } from '@api/collections/agent-strategi
 import { ContentPerformanceModule } from '@api/collections/content-performance/content-performance.module';
 import { CredentialsCoreModule } from '@api/collections/credentials/credentials-core.module';
 import { EvaluationsModule } from '@api/collections/evaluations/evaluations.module';
+import { NewsRadarModule } from '@api/collections/news-radar/news-radar.module';
 import { OptimizersModule } from '@api/collections/optimizers/optimizers.module';
 import { PostAccountFanoutModule } from '@api/collections/posts/post-account-fanout.module';
 import { PostsCoreModule } from '@api/collections/posts/posts-core.module';
 import { TrendsModule } from '@api/collections/trends/trends.module';
+import { OrganizationModuleAccessModule } from '@api/common/organization-modules/organization-module-access.module';
 import { AutonomousPublishingModule } from '@api/services/autonomous-publishing/autonomous-publishing.module';
 import { ContentGatewayModule } from '@api/services/content-gateway/content-gateway.module';
 import { TurboRunModule } from '@api/services/turbo-run/turbo-run.module';
@@ -42,7 +44,9 @@ import { Module } from '@nestjs/common';
     ContentPerformanceModule,
     CredentialsCoreModule,
     EvaluationsModule,
+    NewsRadarModule,
     OptimizersModule,
+    OrganizationModuleAccessModule,
     PostAccountFanoutModule,
     PostsCoreModule,
     TrendsModule,

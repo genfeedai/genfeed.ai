@@ -108,7 +108,13 @@ describe('AgentStrategyAutopilotService', () => {
       getTrendSourceItems: vi.fn().mockResolvedValue([]),
     };
     const brandNiche = {
-      terms: vi.fn().mockResolvedValue([]),
+      matchTerms: vi.fn().mockResolvedValue([]),
+    };
+    const newsRadar = {
+      read: vi.fn().mockResolvedValue({ items: [] }),
+    };
+    const moduleAccess = {
+      canStartWork: vi.fn().mockResolvedValue(true),
     };
     const contentGatewayService = {
       processManualRequest: vi.fn(),
@@ -227,6 +233,8 @@ describe('AgentStrategyAutopilotService', () => {
       trendsService as never,
       brandNiche as never,
       performanceService,
+      newsRadar as never,
+      moduleAccess as never,
       logger as never,
     );
     const executionService = new AgentStrategyAutopilotExecutionService(
@@ -257,6 +265,8 @@ describe('AgentStrategyAutopilotService', () => {
       planningService,
       performanceService,
       logger,
+      moduleAccess,
+      newsRadar,
       trendsService,
       agentStrategiesService,
       turboRunService,
@@ -2366,7 +2376,7 @@ describe('AgentStrategyAutopilotService', () => {
     it('queues only the trends that match the brand niche', async () => {
       const deps = createService();
       deps.opportunitiesService.listOpenByStrategy.mockResolvedValue([]);
-      deps.brandNiche.terms.mockResolvedValue([
+      deps.brandNiche.matchTerms.mockResolvedValue([
         'ai video',
         'content marketing',
       ]);
@@ -2383,7 +2393,7 @@ describe('AgentStrategyAutopilotService', () => {
     it('queues a trend that matches a topic of the agent when the brand has no niche', async () => {
       const deps = createService();
       deps.opportunitiesService.listOpenByStrategy.mockResolvedValue([]);
-      deps.brandNiche.terms.mockResolvedValue([]);
+      deps.brandNiche.matchTerms.mockResolvedValue([]);
       deps.trendsService.getTrends.mockResolvedValue(trendRows);
 
       await deps.planningService.refreshOpportunities({
@@ -2397,7 +2407,7 @@ describe('AgentStrategyAutopilotService', () => {
     it('queues nothing, and does not read trends, when neither the brand nor the agent has a niche', async () => {
       const deps = createService();
       deps.opportunitiesService.listOpenByStrategy.mockResolvedValue([]);
-      deps.brandNiche.terms.mockResolvedValue([]);
+      deps.brandNiche.matchTerms.mockResolvedValue([]);
       deps.trendsService.getTrends.mockResolvedValue(trendRows);
 
       await deps.planningService.refreshOpportunities({
@@ -2412,7 +2422,7 @@ describe('AgentStrategyAutopilotService', () => {
     it('stores the posts behind a trend on the opportunity', async () => {
       const deps = createService();
       deps.opportunitiesService.listOpenByStrategy.mockResolvedValue([]);
-      deps.brandNiche.terms.mockResolvedValue(['ai video']);
+      deps.brandNiche.matchTerms.mockResolvedValue(['ai video']);
       deps.trendsService.getTrends.mockResolvedValue(trendRows);
       deps.trendsService.getTrendSourceItems.mockResolvedValue([
         {
@@ -2455,7 +2465,7 @@ describe('AgentStrategyAutopilotService', () => {
     it('still queues the trend when its posts cannot be read', async () => {
       const deps = createService();
       deps.opportunitiesService.listOpenByStrategy.mockResolvedValue([]);
-      deps.brandNiche.terms.mockResolvedValue(['ai video']);
+      deps.brandNiche.matchTerms.mockResolvedValue(['ai video']);
       deps.trendsService.getTrends.mockResolvedValue(trendRows);
       deps.trendsService.getTrendSourceItems.mockRejectedValue(
         new Error('Read failed'),
@@ -2476,7 +2486,7 @@ describe('AgentStrategyAutopilotService', () => {
     it('queues no off-topic trend after a refresh either', async () => {
       const deps = createService();
       deps.opportunitiesService.listOpenByStrategy.mockResolvedValue([]);
-      deps.brandNiche.terms.mockResolvedValue(['ai video']);
+      deps.brandNiche.matchTerms.mockResolvedValue(['ai video']);
       deps.trendsService.fetchAndCachePlatformTrends.mockResolvedValue(
         trendRows.slice(0, 2),
       );
@@ -2490,13 +2500,113 @@ describe('AgentStrategyAutopilotService', () => {
     });
   });
 
+  describe('news opportunities', () => {
+    const newsStrategy = {
+      ...baseStrategy,
+      opportunitySources: {
+        ...baseStrategy.opportunitySources,
+        trendWatchersEnabled: true,
+      },
+      postsPerWeek: 0,
+      topics: ['espresso'],
+    };
+    const story = (id: string, matchedTerms: string[]) => ({
+      id,
+      matchedTerms,
+      sourceName: 'Daily Bean',
+      summary: `Summary\nof ${id}`,
+      title: `Story ${id}`,
+      url: `https://n.example/${id}`,
+    });
+    const queued = (deps: ReturnType<typeof createService>) =>
+      deps.opportunitiesService.createIfMissing.mock.calls.map(
+        ([input]) => input,
+      );
+    const plan = async (
+      deps: ReturnType<typeof createService>,
+      strategy: object = newsStrategy,
+    ) => {
+      deps.opportunitiesService.listOpenByStrategy.mockResolvedValue([]);
+      await deps.planningService.refreshOpportunities(strategy as never);
+      return queued(deps);
+    };
+
+    it('queues the first three stories that match, with the story to write from', async () => {
+      const deps = createService();
+      deps.newsRadar.read.mockImplementation(async ({ topics }) => ({
+        items: [
+          story('n1', topics),
+          story('n2', []),
+          story('n3', ['coffee']),
+          story('n4', ['coffee']),
+          story('n5', ['coffee']),
+        ],
+      }));
+
+      const inputs = await plan(deps);
+
+      expect(inputs.map((input) => input.sourceRef)).toEqual([
+        'event:news:n1',
+        'event:news:n3',
+        'event:news:n4',
+      ]);
+      expect(inputs[0]).toMatchObject({
+        metadata: {
+          story: {
+            sourceName: 'Daily Bean',
+            summary: 'Summary of n1',
+            title: 'Story n1',
+            url: 'https://n.example/n1',
+          },
+          trigger: 'news',
+        },
+        sourceType: 'event',
+        topic: 'Story n1',
+      });
+    });
+
+    it('queues no news when the agent does not watch trends', async () => {
+      const deps = createService();
+      deps.newsRadar.read.mockResolvedValue({ items: [story('n1', ['a'])] });
+
+      expect(
+        await plan(deps, {
+          ...newsStrategy,
+          opportunitySources: {
+            ...newsStrategy.opportunitySources,
+            trendWatchersEnabled: false,
+          },
+        }),
+      ).toEqual([]);
+    });
+
+    it('queues no news for an organization without Discovery', async () => {
+      const deps = createService();
+      deps.moduleAccess.canStartWork.mockResolvedValue(false);
+      deps.newsRadar.read.mockResolvedValue({ items: [story('n1', ['a'])] });
+
+      expect(await plan(deps)).toEqual([]);
+    });
+
+    it('still queues trends when the news cannot be read', async () => {
+      const deps = createService();
+      deps.newsRadar.read.mockRejectedValue(new Error('news down'));
+      deps.trendsService.getTrends.mockResolvedValue([
+        { id: 't1', topic: 'Espresso at home', viralityScore: 60 },
+      ]);
+
+      expect((await plan(deps)).map((input) => input.sourceRef)).toEqual([
+        't1',
+      ]);
+    });
+  });
+
   describe('winning hook opportunities', () => {
     const hookStrategy = {
       ...baseStrategy,
       opportunitySources: {
         ...baseStrategy.opportunitySources,
-        eventTriggersEnabled: true,
-        evergreenCadenceEnabled: false,
+        evergreenCadenceEnabled: true,
         trendWatchersEnabled: false,
       },
       postsPerWeek: 0,
