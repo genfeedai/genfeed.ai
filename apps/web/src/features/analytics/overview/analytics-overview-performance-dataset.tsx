@@ -20,12 +20,14 @@ import PerformanceDatasetBadge, {
   LOW_CONFIDENCE_STATES,
 } from '@/components/analytics/performance-dataset-badge/PerformanceDatasetBadge';
 import { WorkspaceSurface } from '@/components/overview/WorkspaceSurface';
+import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
 
 export default function AnalyticsOverviewPerformanceDataset() {
   const translate = useTranslations('pages.analytics.performanceDataset');
   const scope = useCollectionScope();
   const { brandId } = scope;
-  const { brandSlug, href, orgHref, activeHref } = useOrgUrl();
+  const { href } = useOrgUrl();
+  const connectorsHref = useConnectorsModalHref();
   const { dateRange, refreshTrigger } = useAnalyticsContext();
   const { startDate, endDate } = getDateRangeWithDefaults(
     dateRange.startDate ?? undefined,
@@ -101,11 +103,7 @@ export default function AnalyticsOverviewPerformanceDataset() {
 
         {isLowConfidence ? (
           <Link
-            href={
-              brandSlug
-                ? activeHref(APP_ROUTES.SETTINGS.PROFILE)
-                : orgHref(APP_ROUTES.SETTINGS.BRANDS)
-            }
+            href={connectorsHref('socials')}
             className="text-sm font-medium text-foreground underline underline-offset-2"
           >
             {translate('coldStartHintLink')}

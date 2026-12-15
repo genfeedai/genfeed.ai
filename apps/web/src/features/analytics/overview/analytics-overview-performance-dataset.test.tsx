@@ -41,6 +41,10 @@ vi.mock('@contexts/analytics/analytics-context', () => ({
   }),
 }));
 
+vi.mock('@/features/connectors/modal/use-connectors-modal', () => ({
+  useConnectorsModalHref: () => (section: string) => `?connectors=${section}`,
+}));
+
 vi.mock('@hooks/navigation/use-org-url', () => ({
   useOrgUrl: () => ({
     brandSlug: 'brand',
@@ -182,7 +186,7 @@ describe('AnalyticsOverviewPerformanceDataset', () => {
     const link = await screen.findByRole('link', {
       name: 'Connect more accounts',
     });
-    expect(link).toHaveAttribute('href', '/acme/brand/settings/profile');
+    expect(link).toHaveAttribute('href', '?connectors=socials');
   });
 
   it('does not show the connect-accounts link for high confidence', async () => {

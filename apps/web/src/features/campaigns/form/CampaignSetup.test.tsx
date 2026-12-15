@@ -30,6 +30,10 @@ vi.mock('@hooks/navigation/use-collection-scope/use-collection-scope', () => ({
   }),
   isBrandResourceReady: () => true,
 }));
+vi.mock('@/features/connectors/modal/use-connectors-modal', () => ({
+  useConnectorsModalHref: () => (section: string) => `?connectors=${section}`,
+}));
+
 vi.mock('@hooks/navigation/use-org-url', () => ({
   useOrgUrl: () => ({
     href: (path: string) => `/org/brand${path}`,
@@ -227,7 +231,7 @@ describe('Campaign setup', () => {
     expect(screen.getByRole('button', { name: 'generate' })).toBeDisabled();
     expect(
       screen.getByRole('link', { name: 'accounts.manage' }),
-    ).toHaveAttribute('href', '/org/brand/settings/profile');
+    ).toHaveAttribute('href', '?connectors=socials');
   });
   it('announces account loading through the shared loader', () => {
     mocks.accounts.mockReturnValue({

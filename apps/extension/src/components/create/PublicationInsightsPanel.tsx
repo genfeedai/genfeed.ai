@@ -6,8 +6,8 @@ import {
   ComponentSize,
 } from '@genfeedai/contracts';
 import {
-  APP_ROUTES,
   createBrandAppRoute,
+  getConnectorsLandingPath,
 } from '@genfeedai/contracts/constants';
 import { formatShortDate } from '@genfeedai/helpers/formatting/date/short-date.helper';
 import type { PublicationInsightDetailsProps } from '@genfeedai/props/extension/publication-insights.props';
@@ -208,7 +208,7 @@ export function PublicationInsightsPanel() {
           createBrandAppRoute(
             encodeURIComponent(organization.slug),
             encodeURIComponent(brand.slug),
-            APP_ROUTES.SETTINGS.PROFILE,
+            getConnectorsLandingPath('socials'),
           ),
           appDomain,
         ).href

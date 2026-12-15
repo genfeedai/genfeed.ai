@@ -31,6 +31,10 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: mocks.push }),
 }));
 
+vi.mock('@/features/connectors/modal/use-connectors-modal', () => ({
+  useConnectorsModalHref: () => (section: string) => `?connectors=${section}`,
+}));
+
 vi.mock('@hooks/navigation/use-org-url', () => ({
   useOrgUrl: () => ({
     activeHref: (path: string) => `/acme/moonrise${path}`,
@@ -72,7 +76,7 @@ const getService = async () => ({
               firstTrackedAt: null,
               isConnected: true,
               label: 'Account',
-              manageHref: '/settings/profile?credential=cred-1',
+              manageHref: '/agent?connectors=socials',
               platform: 'instagram',
             },
             metrics: requestState.hasMetrics
@@ -154,16 +158,14 @@ describe('AnalyticsAccountDetail', () => {
     );
   });
 
-  it('opens Manage account on the brand Profile', async () => {
+  it('opens Manage account on Connectors > Socials over the current page', async () => {
     render(<AnalyticsAccountDetail />);
 
     fireEvent.click(
       await screen.findByRole('button', { name: 'Manage account' }),
     );
 
-    expect(mocks.push).toHaveBeenCalledWith(
-      '/acme/moonrise/settings/profile?credential=cred-1',
-    );
+    expect(mocks.push).toHaveBeenCalledWith('?connectors=socials');
   });
 
   it('opens a top post in the sidebar from the row and links its name to the post page', async () => {

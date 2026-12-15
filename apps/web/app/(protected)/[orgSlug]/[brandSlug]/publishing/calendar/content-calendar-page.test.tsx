@@ -759,7 +759,7 @@ describe('ContentCalendarPage', () => {
 
     expect(screen.getByTestId('drawer-release')).toHaveTextContent('release-1');
     expect(screen.getByTestId('reconnect-href')).toHaveTextContent(
-      '/acme-org/acme-creator/settings/profile',
+      '/acme-org/acme-creator/publishing/posts?connectors=socials',
     );
     // A one-off post has no series, so the drawer gets no series controls.
     expect(
