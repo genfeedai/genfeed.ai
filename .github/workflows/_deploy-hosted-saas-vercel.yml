@@ -229,7 +229,7 @@ jobs:
           [[ -f apps/marketing/scripts/import-gift-content.ts && -f apps/marketing/src/data/gift-manifest.ts ]] || exit 1
           [[ "$GITHUB_REF" == refs/heads/master && "$GITHUB_EVENT_NAME" == workflow_dispatch ]] || exit 1
           [[ "$CONTENT_REPOSITORY" =~ ^[A-Za-z0-9_-][A-Za-z0-9_.-]*$ ]] || exit 1
-          [[ "$CONTENT_COMMIT" =~ ^[a-f0-9]{40}$ && "$CONTENT_DIGEST" =~ ^[a-f0-9]{64}$ ]] || exit 1
+          [[ "$CONTENT_COMMIT" =~ ^[a-f0-9]{40}$ && "$CONTENT_DIGEST" =~ ^(v1:[a-f0-9]{64}:)?[a-f0-9]{64}$ ]] || exit 1
           echo 'enabled=true' >> "$GITHUB_OUTPUT"
           echo 'TURBO_CACHE=local:rw' >> "$GITHUB_ENV"
           echo 'TURBO_TOKEN=' >> "$GITHUB_ENV"
@@ -252,7 +252,14 @@ jobs:
           CONTENT_COMMIT: ${{ secrets.MARKETING_CONTENT_COMMIT }}
           CONTENT_DIGEST: ${{ secrets.MARKETING_CONTENT_DIGEST }}
           GH_TOKEN: ${{ steps.display-token.outputs.token }}
-        run: bun apps/marketing/scripts/import-gift-content.ts
+        run: |
+          set -euo pipefail
+          # A rollback to a single-file reader still verifies its own digest.
+          if [[ "$CONTENT_DIGEST" == v1:* && ! -f apps/marketing/src/data/christmas-content.ts ]]; then
+            single="${CONTENT_DIGEST#v1:}"
+            export CONTENT_DIGEST="${single%%:*}"
+          fi
+          bun apps/marketing/scripts/import-gift-content.ts
 
       - name: Require verified input on direct runs
         if: ${{ !inputs.source_sha && matrix.label == 'web' && steps.display.outputs.enabled != 'true' }}

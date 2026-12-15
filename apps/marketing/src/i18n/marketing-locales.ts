@@ -12,6 +12,7 @@ export {
   LOCALIZED_MARKETING_LOCALE_PATTERN,
   LOCALIZED_MARKETING_LOCALES,
   type LocalizedMarketingLocale,
+  MARKETING_OG_LOCALES,
   type MarketingLocale,
 } from './locale-codes';
 export {
@@ -27,14 +28,6 @@ export {
   MARKETING_LOCALE_LABELS,
   splitLocalePath,
 } from './locale-pages';
-
-/** `og:locale` value for each language. */
-export const MARKETING_OG_LOCALES: Readonly<Record<MarketingLocale, string>> = {
-  de: 'de_DE',
-  en: 'en_US',
-  es: 'es_ES',
-  fr: 'fr_FR',
-};
 
 export function localizedUrl(path: string, locale: MarketingLocale): string {
   return `${metadata.url}${localizedPath(path, locale) === '/' ? '' : localizedPath(path, locale)}`;

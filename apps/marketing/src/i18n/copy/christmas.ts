@@ -5,12 +5,18 @@ import { CHRISTMAS_COPY_ES } from './christmas.es';
 import { CHRISTMAS_COPY_FR } from './christmas.fr';
 import type { ChristmasCopy } from './christmas-types';
 
-const COPY: Readonly<Record<MarketingLocale, ChristmasCopy>> = {
+const FALLBACK: Readonly<Record<MarketingLocale, ChristmasCopy>> = {
   de: CHRISTMAS_COPY_DE,
   en: CHRISTMAS_COPY_EN,
   es: CHRISTMAS_COPY_ES,
   fr: CHRISTMAS_COPY_FR,
 };
+
+declare const __CHRISTMAS_PHOTOS__: string;
+const COPY: typeof FALLBACK =
+  typeof __CHRISTMAS_PHOTOS__ === 'string'
+    ? JSON.parse(__CHRISTMAS_PHOTOS__)
+    : FALLBACK;
 
 /** The words of the Christmas pages in one language. */
 export function getChristmasCopy(locale: MarketingLocale): ChristmasCopy {

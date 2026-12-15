@@ -40,32 +40,51 @@ export type LocalizedPages = Readonly<
  */
 const ALL_LANGUAGES = ['fr', 'de', 'es'] as const;
 
+export const christmasDirectory = {
+  '/christmas': 'Christmas films',
+  '/christmas/photos': 'Christmas photos',
+  '/christmas/partner': 'Christmas film for your partner',
+  '/christmas/kids': 'Christmas film for kids',
+  '/christmas/mum': 'Christmas film for mum',
+  '/christmas/parents': 'Christmas film for parents',
+  '/christmas/grandparents': 'Christmas film for grandparents',
+  '/christmas/everything': 'Christmas film for someone who has everything',
+};
+declare const __CHRISTMAS_DIRECTORY__: string;
+const titles: typeof christmasDirectory =
+  typeof __CHRISTMAS_DIRECTORY__ === 'string'
+    ? JSON.parse(__CHRISTMAS_DIRECTORY__)
+    : christmasDirectory;
+
 export const LOCALIZED_PAGES: LocalizedPages = {
   '/': { locales: ['fr', 'de', 'es'], title: 'Home' },
   '/agent': { locales: ['fr', 'de', 'es'], title: 'Agent' },
   '/chatgpt': { locales: ALL_LANGUAGES, title: 'ChatGPT' },
-  '/christmas': { locales: ALL_LANGUAGES, title: 'Christmas films' },
-  '/christmas/photos': { locales: ALL_LANGUAGES, title: 'Christmas photos' },
+  '/christmas': { locales: ALL_LANGUAGES, title: titles['/christmas'] },
+  '/christmas/photos': {
+    locales: ALL_LANGUAGES,
+    title: titles['/christmas/photos'],
+  },
   '/christmas/partner': {
     locales: ALL_LANGUAGES,
-    title: 'Christmas film for your partner',
+    title: titles['/christmas/partner'],
   },
   '/christmas/kids': {
     locales: ALL_LANGUAGES,
-    title: 'Christmas film for kids',
+    title: titles['/christmas/kids'],
   },
-  '/christmas/mum': { locales: ALL_LANGUAGES, title: 'Christmas film for mum' },
+  '/christmas/mum': { locales: ALL_LANGUAGES, title: titles['/christmas/mum'] },
   '/christmas/parents': {
     locales: ALL_LANGUAGES,
-    title: 'Christmas film for parents',
+    title: titles['/christmas/parents'],
   },
   '/christmas/grandparents': {
     locales: ALL_LANGUAGES,
-    title: 'Christmas film for grandparents',
+    title: titles['/christmas/grandparents'],
   },
   '/christmas/everything': {
     locales: ALL_LANGUAGES,
-    title: 'Christmas film for someone who has everything',
+    title: titles['/christmas/everything'],
   },
   '/claude': { locales: ALL_LANGUAGES, title: 'Claude' },
   '/claude-code': { locales: ALL_LANGUAGES, title: 'Claude Code' },
