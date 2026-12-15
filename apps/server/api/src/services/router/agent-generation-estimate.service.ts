@@ -347,7 +347,11 @@ export class AgentGenerationEstimateService {
       isImageToVideoRequest({ references: input.referenceUrls });
     const saved = await this.mediaTaskModel.savedDefault(
       isImageToVideo ? 'image-to-video' : input.category,
-      { brandId: input.brandId, organizationId: input.organizationId },
+      {
+        brandId: input.brandId,
+        organizationId: input.organizationId,
+        userId: input.userId,
+      },
     );
     return saved && input.category === 'image-edit'
       ? this.resolveImageEditModelKey(saved, input)

@@ -369,6 +369,52 @@ describe('AutonomousPublishPolicyService', () => {
     ).toBe(AgentPublishDecision.DENIED);
   });
 
+  it('clears only the required approval when a person confirmed the publish', async () => {
+    db.agentStrategy.findFirst.mockResolvedValue({
+      id: 'strategy-1',
+      isActive: true,
+      config: { autonomyMode: AgentAutonomyMode.AUTO_PUBLISH },
+      policies,
+    });
+    db.brandOsRevision.findFirst.mockResolvedValue(
+      approvedPolicy({
+        ...createDefaultBrandPublishPolicy(),
+        isMemberApprovalRequired: true,
+      }),
+    );
+    const rulesFor = async (
+      isMemberApproved: boolean,
+      postCategory?: PostCategory,
+    ) => {
+      const { result } = await service.resolveForTarget({
+        organizationId: 'org-1',
+        brandId: 'brand-1',
+        credentialId: 'credential-1',
+        strategyId: 'strategy-1',
+        platform: 'instagram',
+        isMemberApproved,
+        postCategory,
+      });
+      return {
+        decision: result.decision,
+        rules: (result.policyViolations ?? []).map(({ rule }) => rule),
+      };
+    };
+
+    await expect(rulesFor(false)).resolves.toEqual({
+      decision: AgentPublishDecision.DENIED,
+      rules: ['member_approval_required'],
+    });
+    await expect(rulesFor(true)).resolves.toEqual({
+      decision: AgentPublishDecision.PERMITTED,
+      rules: [],
+    });
+    await expect(rulesFor(true, PostCategory.VIDEO)).resolves.toEqual({
+      decision: AgentPublishDecision.DENIED,
+      rules: ['video_always_reviewed'],
+    });
+  });
+
   it('target resolution refuses ambiguous accounts despite a caller permission boolean', async () => {
     db.agentStrategy.findFirst.mockResolvedValue({
       id: 'strategy-1',

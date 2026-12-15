@@ -25,6 +25,14 @@ export class Setting extends BaseEntity implements ISetting {
   declare public railAppOrder?: string[];
   declare public hiddenAppIds?: string[];
   declare public homeAppId?: string | null;
+  declare public defaultImageModel?: string | null;
+  declare public defaultImageEditModel?: string | null;
+  declare public defaultVideoModel?: string | null;
+  declare public defaultImageToVideoModel?: string | null;
+  declare public defaultMusicModel?: string | null;
+  declare public defaultVoiceModel?: string | null;
+  declare public defaultCopywritingModel?: string | null;
+  declare public defaultRewritingModel?: string | null;
   declare public isAgentAssetsPanelOpen?: boolean;
   declare public dashboardPreferences?: DashboardPreferences;
 

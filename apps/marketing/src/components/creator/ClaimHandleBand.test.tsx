@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
+import { hydrateAfterTyping } from '@web-hooks/ui/use-early-input/hydrate-after-typing.testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import ClaimHandleBand, { buildClaimSignUpHref } from './ClaimHandleBand';
 
@@ -55,5 +56,16 @@ describe('ClaimHandleBand', () => {
 
   it('builds the sign-up link for a handle', () => {
     expect(new URL(buildClaimSignUpHref('acme')).search).toBe('?handle=acme');
+  });
+
+  it('claims a handle typed before the page finished loading', async () => {
+    const assign = vi.fn();
+    vi.stubGlobal('location', { ...window.location, assign });
+    await hydrateAfterTyping(<ClaimHandleBand />, 'Your handle', 'shayla');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Claim handle' }));
+
+    const url = new URL(assign.mock.calls[0]?.[0] as string);
+    expect(url.searchParams.get('handle')).toBe('shayla');
   });
 });

@@ -1,3 +1,4 @@
+import type { SavedGenerationModel } from '@genfeedai/agent/utils/generation-model-choice.util';
 import type { IngredientFormat } from '@genfeedai/contracts';
 import type { SeasonalPreset } from '@genfeedai/contracts/constants/seasonal-presets.constant';
 import type { StudioSystemPreset } from '@genfeedai/contracts/constants/studio-system-presets.constant';
@@ -84,6 +85,8 @@ export interface StudioPlaygroundComposerContextGroups {
 }
 
 export interface StudioPlaygroundComposerProps {
+  /** Whose saved default model applies; absent when the user picked or nothing is saved. */
+  savedModelSource?: SavedGenerationModel['source'];
   /** Blocks before quote/spend confirmation when inline prompt validation fails. */
   isPromptInvalid?: boolean;
   isCrunRestoreBlocked?: boolean;
@@ -402,6 +405,8 @@ export interface StudioGenerationSummaryProps {
   onOpen?: () => void;
   /** Credits a retry of this exact brief earns back; 0 or absent shows nothing. */
   retryCreditBackCredits?: number;
+  /** Names the model and says whose saved default set it. */
+  savedModelSource?: SavedGenerationModel['source'];
   type: StudioPlaygroundType;
 }
 

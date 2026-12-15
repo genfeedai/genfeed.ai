@@ -488,6 +488,37 @@ describe('StudioPlaygroundComposer', () => {
       });
     });
 
+    it.each([
+      ['brand', 'Nano Banana 2 Lite · Set by your brand'],
+      ['organization', 'Nano Banana 2 Lite · Set by your organization'],
+    ] as const)(
+      'names the %s default and keeps its estimate in Auto',
+      (source, text) => {
+        advancedModeMocks.isAdvancedMode = false;
+        const view = (savedModelSource?: typeof source) => (
+          <StudioPlaygroundComposer
+            {...baseProps}
+            models={[{ key: 'banana', label: 'Nano Banana 2 Lite' } as IModel]}
+            prompt="A green apple"
+            savedModelSource={savedModelSource}
+            settings={{ ...settings, modelKey: 'banana' }}
+            type="image"
+          />
+        );
+        const { rerender } = render(view(source));
+        const withDefault = screen.getByTestId(
+          'studio-generation-summary',
+        ).textContent;
+        expect(screen.getByTestId('studio-saved-model').textContent).toBe(text);
+
+        rerender(view());
+        expect(screen.queryByTestId('studio-saved-model')).toBeNull();
+        expect(
+          screen.getByTestId('studio-generation-summary').textContent,
+        ).not.toBe(withDefault);
+      },
+    );
+
     it('has no Reset all button in the bar; Advanced hands Reset to defaults to the Presets panel', () => {
       advancedModeMocks.isAdvancedMode = true;
       render(
@@ -844,7 +875,7 @@ describe('StudioPlaygroundComposer', () => {
           {...baseProps}
           onTypeChange={onTypeChange}
           prompt="A product photo"
-          settings={settings}
+          settings={{ ...settings, modelKey: 'studio/preset-model' }}
           type="image"
         />,
       );
@@ -865,7 +896,7 @@ describe('StudioPlaygroundComposer', () => {
           {...baseProps}
           onTypeChange={onTypeChange}
           prompt="A product photo"
-          settings={settings}
+          settings={{ ...settings, modelKey: 'studio/preset-model' }}
           type="image"
         />,
       );

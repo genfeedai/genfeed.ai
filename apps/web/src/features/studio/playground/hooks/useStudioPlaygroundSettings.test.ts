@@ -4,6 +4,7 @@ import {
   buildStudioGenerationSetupScope,
   useGenerationSetupStore,
 } from '@ui/dropdowns/generation-setup/generation-setup.store';
+import { AUTO_MODEL_OPTION_VALUE } from '@ui/dropdowns/model-selector/model-selector.constants';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   getDefaultStudioPlaygroundState,
@@ -160,4 +161,26 @@ describe('useStudioPlaygroundSettings', () => {
     expect(result.current.settings.folder).toBeUndefined();
     expect(result.current.settings.voiceId).toBeUndefined();
   });
+
+  it.each(['image', 'music'] as const)(
+    'treats its own return to Auto as no pick for %s',
+    async (type) => {
+      const { result } = renderHook(() => useStudioPlaygroundSettings());
+      await waitFor(() => expect(result.current.isHydrated).toBe(true));
+      act(() => result.current.setType(type));
+      act(() =>
+        result.current.updateSettings({
+          modelKey: MODEL_KEYS.FAL_ELEVENLABS_MUSIC,
+        }),
+      );
+      expect(result.current.sources.modelKey).toBe('user');
+
+      act(() =>
+        result.current.updateSettings({ modelKey: AUTO_MODEL_OPTION_VALUE }),
+      );
+
+      expect(result.current.settings.modelKey).toBe(AUTO_MODEL_OPTION_VALUE);
+      expect(result.current.sources.modelKey).toBeUndefined();
+    },
+  );
 });

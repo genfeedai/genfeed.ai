@@ -5,6 +5,7 @@
  * The route's own guards are replaced by a sentinel that answers 403, so an
  * allowed key proves it got past the scope boundary without skipping them.
  */
+
 import { BetterAuthGuard } from '@api/auth/better-auth/guards/better-auth.guard';
 import type { ApiKeyDocument } from '@api/collections/api-keys/schemas/api-key.schema';
 import { ApiKeysService } from '@api/collections/api-keys/services/api-keys.service';
@@ -22,6 +23,8 @@ import { CreditsInterceptor } from '@api/helpers/interceptors/credits/credits.in
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
+import { testMediaTaskModel } from '@api/services/router/media-task-model.fixture';
+import { MediaTaskModelService } from '@api/services/router/media-task-model.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { SharedService } from '@api/shared/services/shared/shared.service';
 import { ActionOrigin, ApiKeyCategory } from '@genfeedai/contracts';
@@ -105,6 +108,7 @@ describe('POST /images through the global auth guard', () => {
     const module = await Test.createTestingModule({
       controllers: [ImagesOperationsController],
       providers: [
+        { provide: MediaTaskModelService, useValue: testMediaTaskModel() },
         { provide: ApiKeysService, useValue: apiKeysService },
         ApiKeyAuthGuard,
         {

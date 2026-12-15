@@ -1,10 +1,14 @@
 'use client';
 
-import type { GenerationSetupValues } from '@genfeedai/contracts/interfaces/studio/generation-setup.interface';
+import type {
+  GenerationSetup,
+  GenerationSetupValues,
+} from '@genfeedai/contracts/interfaces/studio/generation-setup.interface';
 import {
   buildStudioGenerationSetupScope,
   normalizeGenerationSetupValues,
   resetGenerationSetupAll,
+  resetGenerationSetupField,
   setGenerationSetupField,
   useGenerationSetupStore,
 } from '@ui/dropdowns/generation-setup/generation-setup.store';
@@ -49,9 +53,13 @@ export interface UseStudioPlaygroundSettingsReturn {
   /** Every type's effective settings, for the server-side composer draft. */
   settingsByType: StudioPlaygroundSettingsByType;
   setType: (type: StudioPlaygroundType) => void;
+  /** Who set each field of the active type's setup. */
+  sources: GenerationSetup['sources'];
   type: StudioPlaygroundType;
   updateSettings: (patch: Partial<StudioPlaygroundSettings>) => void;
 }
+
+const NO_SOURCES: GenerationSetup['sources'] = {};
 
 function applyBridgedPatch(
   scope: string,
@@ -60,13 +68,18 @@ function applyBridgedPatch(
 ): void {
   if (defaults.type === 'music') {
     useGenerationSetupStore.getState().patchMusicFields(scope, patch, defaults);
-    return;
-  }
-  for (const key of Object.keys(patch) as (keyof GenerationSetupValues)[]) {
-    const value = patch[key];
-    if (value !== undefined) {
-      setGenerationSetupField(scope, key, value, defaults);
+  } else {
+    for (const key of Object.keys(patch) as (keyof GenerationSetupValues)[]) {
+      const value = patch[key];
+      if (value !== undefined) {
+        setGenerationSetupField(scope, key, value, defaults);
+      }
     }
+  }
+  // Studio itself falls back to Auto here; the picker writes to the store
+  // directly. So this Auto means "no pick" and leaves room for a saved default.
+  if (patch.modelKey === '') {
+    resetGenerationSetupField(scope, 'modelKey', defaults);
   }
 }
 
@@ -251,6 +264,7 @@ export function useStudioPlaygroundSettings(): UseStudioPlaygroundSettingsReturn
     settings,
     settingsByType,
     setType,
+    sources: setup?.sources ?? NO_SOURCES,
     type,
     updateSettings,
   };

@@ -12,7 +12,8 @@ import { FilmStart } from './film-start';
 
 const draft: FilmDraft = {
   answers: { recipient: 'mum' },
-  cast: [{ id: 'lead', name: 'Mia', age: '33', role: 'mum', description: '' }],
+  asksRecipient: false,
+  cast: [{ id: 'lead', name: 'Mia', age: '33', role: 'mum', looks: {} }],
   email: '',
   extras: [],
   narrator: 'voice',

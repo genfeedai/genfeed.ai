@@ -1,0 +1,121 @@
+import type { IModel } from '@genfeedai/contracts/interfaces';
+import type { StudioPlaygroundType } from '@genfeedai/contracts/interfaces/studio/studio-playground.interface';
+import { AUTO_MODEL_OPTION_VALUE } from '@ui/dropdowns/model-selector/model-selector.constants';
+import { describe, expect, it } from 'vitest';
+import { getDefaultStudioPlaygroundSettings } from '@/features/studio/playground/utils/studio-playground-settings';
+import { resolveStudioSavedModel } from '@/features/studio/playground/utils/studio-saved-model';
+import type { StudioSavedModelParams } from '@/features/studio/props/studio-saved-model.props';
+
+const brand = {
+  defaultImageEditModel: 'brand/edit',
+  defaultImageModel: 'brand/image',
+  defaultImageToVideoModel: 'brand/animate',
+  defaultMusicModel: 'brand/music',
+  defaultVideoModel: 'brand/video',
+  defaultVoiceModel: 'brand/voice',
+};
+const models = [...Object.values(brand), 'org/image', 'user/pick'].map(
+  (key) => ({ key }) as IModel,
+);
+
+function resolve(
+  type: StudioPlaygroundType,
+  {
+    modelKey = AUTO_MODEL_OPTION_VALUE,
+    ...params
+  }: Partial<StudioSavedModelParams> & { modelKey?: string } = {},
+) {
+  return resolveStudioSavedModel({
+    brand,
+    hasImageInput: false,
+    isAdvancedMode: true,
+    isModelCatalogReady: true,
+    models,
+    organization: null,
+    personal: null,
+    settings: { ...getDefaultStudioPlaygroundSettings(type), modelKey },
+    sources: {},
+    type,
+    ...params,
+  });
+}
+
+describe('resolveStudioSavedModel', () => {
+  it.each([
+    ['image', false, 'brand/image'],
+    ['image-edit', true, 'brand/edit'],
+    ['video', false, 'brand/video'],
+    ['video', true, 'brand/animate'],
+    ['music', false, 'brand/music'],
+    ['voice', false, 'brand/voice'],
+  ] as const)(
+    'runs the saved %s default (image input: %s)',
+    (type, hasImageInput, expected) => {
+      const { appliedModel, settings } = resolve(type, { hasImageInput });
+      expect(settings.modelKey).toBe(expected);
+      expect(appliedModel).toEqual({ modelKey: expected, source: 'brand' });
+    },
+  );
+
+  it('replaces the built-in editor, which nobody picked', () => {
+    const builtIn = getDefaultStudioPlaygroundSettings('image-edit').modelKey;
+    expect(builtIn).not.toBe(AUTO_MODEL_OPTION_VALUE);
+    expect(resolve('image-edit', { modelKey: builtIn }).settings.modelKey).toBe(
+      'brand/edit',
+    );
+  });
+
+  it('falls through to the organization, then leaves the settings alone', () => {
+    expect(
+      resolve('image', {
+        brand: null,
+        organization: { defaultImageModel: 'org/image' },
+      }).appliedModel,
+    ).toEqual({ modelKey: 'org/image', source: 'organization' });
+
+    const unset = resolve('image', { brand: null });
+    expect(unset.appliedModel).toBeUndefined();
+    expect(unset.settings.modelKey).toBe(AUTO_MODEL_OPTION_VALUE);
+  });
+
+  it("starts on the member's own default ahead of the brand's", () => {
+    expect(
+      resolve('image', { personal: { defaultImageModel: 'user/pick' } })
+        .appliedModel,
+    ).toEqual({ modelKey: 'user/pick', source: 'personal' });
+  });
+
+  it('keeps a model the user or a preset picked', () => {
+    for (const source of ['user', 'preset'] as const) {
+      const { appliedModel, settings } = resolve('image', {
+        modelKey: 'user/pick',
+        sources: { modelKey: source },
+      });
+      expect(settings.modelKey).toBe('user/pick');
+      expect(appliedModel).toBeUndefined();
+    }
+  });
+
+  it('honours a picked Auto only where the choice is visible', () => {
+    const pickedAuto = { sources: { modelKey: 'user' } } as const;
+    expect(resolve('image', pickedAuto).settings.modelKey).toBe(
+      AUTO_MODEL_OPTION_VALUE,
+    );
+    expect(
+      resolve('image', { ...pickedAuto, isAdvancedMode: false }).settings
+        .modelKey,
+    ).toBe('brand/image');
+  });
+
+  it('skips a default that is no longer offered, but not while loading', () => {
+    expect(resolve('image', { models: [] }).appliedModel).toBeUndefined();
+    expect(
+      resolve('image', { isModelCatalogReady: false, models: [] }).settings
+        .modelKey,
+    ).toBe('brand/image');
+  });
+
+  it('has no default for avatars', () => {
+    expect(resolve('avatar').appliedModel).toBeUndefined();
+  });
+});

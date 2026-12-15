@@ -48,6 +48,8 @@ export interface ResolveAutonomousTargetPolicyInput {
   platform: string;
   credentialId?: string | null;
   channelAllowsAutoPublish?: boolean;
+  /** A signed-in person confirmed this publish; clears only the required approval. */
+  isMemberApproved?: boolean;
   /**
    * Media attached to the publish. When present, the media assessment
    * (#4881) can only tighten the decision to review-required.
@@ -312,10 +314,19 @@ export class AutonomousPublishPolicyService {
         isJudgeEnabled:
           evaluateAgentPublishPolicy(decided).decision ===
           AgentPublishDecision.PERMITTED,
+        isMemberApproved: input.isMemberApproved,
       },
       db,
     );
-    const result = evaluateAgentPublishPolicy({ ...decided, brandPolicy });
+    const result = evaluateAgentPublishPolicy({
+      ...decided,
+      brandPolicy: input.isMemberApproved
+        ? {
+            ...brandPolicy,
+            policy: { ...brandPolicy.policy, isMemberApprovalRequired: false },
+          }
+        : brandPolicy,
+    });
     if (input.postId)
       await this.brandPublishPolicy.recordViolations(
         input.organizationId,

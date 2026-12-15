@@ -423,7 +423,12 @@ function policyMessage(
   const lines = (isCleared: boolean): string[] => [
     ...new Set(
       policy.holds
-        .filter((hold) => hold.isClearedByConfirmation === isCleared)
+        .filter(
+          (hold) =>
+            (hold.isClearedByConfirmation ||
+              (isCardReview && hold.rule === 'member_approval_required')) ===
+            isCleared,
+        )
         .map((hold) => `- ${holdLabel(hold, policy.titles)}: ${hold.detail}`),
     ),
   ];
@@ -792,6 +797,14 @@ export function classifyMcpToolFailure(
     });
   }
 
+  if (domainCode === MEMBER_APPROVAL_REQUIRED_CODE) {
+    return compactToolError({
+      code: 'publishing_held',
+      message:
+        'This brand requires a person to approve every post, and a yes reported by an agent does not count. Nothing was published. If this created a release, it is paused: ask the person to open it in Genfeed and approve it there. Do not create another release.',
+    });
+  }
+
   if (
     domainCode === 'brand_policy_held' ||
     domainCode === 'branded_receipt_held'
@@ -921,14 +934,25 @@ export function isMcpToolRefusal(error: unknown): boolean {
 /** The code the API answers a YouTube call with when no member approved it. */
 const YOUTUBE_APPROVAL_REQUIRED_CODE = 'youtube_member_approval_required';
 
+/** The code the API answers with when the brand requires a person's approval. */
+const MEMBER_APPROVAL_REQUIRED_CODE = 'member_approval_required';
+
 /**
- * Whether the API refused this call only because it acts on YouTube and no
- * member approved it, so the call can be queued for the member's approval.
+ * Whether the API refused this call only because no member approved it, for
+ * YouTube or for a brand that requires it, so the call can be queued for the
+ * member's approval. A refused create already left a paused release for that
+ * brand, so queueing it would schedule the posts twice: only a call on an
+ * existing release is queued.
  */
-export function isYoutubeApprovalRequired(error: unknown): boolean {
+export function isMemberApprovalQueueable(
+  error: unknown,
+  name: string,
+): boolean {
+  const { domainCode } = readMcpToolFailureSignals(error);
   return (
-    readMcpToolFailureSignals(error).domainCode ===
-    YOUTUBE_APPROVAL_REQUIRED_CODE
+    domainCode === YOUTUBE_APPROVAL_REQUIRED_CODE ||
+    (domainCode === MEMBER_APPROVAL_REQUIRED_CODE &&
+      name === 'control_scheduled_release')
   );
 }
 

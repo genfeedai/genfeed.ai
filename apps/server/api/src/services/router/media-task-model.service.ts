@@ -1,8 +1,10 @@
+import { PersonalDefaultModelService } from '@api/collections/models/services/personal-default-model.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { scopedWhere } from '@api/index';
 import { RouterService } from '@api/services/router/router.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ModelCategory } from '@genfeedai/contracts';
+import { resolveDefaultImageEditModel } from '@genfeedai/contracts/constants';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
@@ -20,7 +22,24 @@ export interface MediaTaskModelScope {
   /** Models that can run this request. A saved default outside them is passed over. */
   eligibleModelKeys?: readonly string[];
   organizationId?: string | null;
+  /**
+   * Whose own default wins over the brand's. Left out for scheduled and shared
+   * work, which follows the brand.
+   */
+  userId?: string | null;
 }
+
+interface MediaModelRequest {
+  readonly autoSelectModel?: boolean;
+  readonly model?: string;
+}
+
+type ImageEditRequest = MediaModelRequest &
+  Readonly<Parameters<typeof resolveDefaultImageEditModel>[1]>;
+
+type MediaModelUser = Pick<MediaTaskModelScope, 'organizationId' | 'userId'> & {
+  id?: string;
+};
 
 const MEDIA_TASKS = {
   image: { category: ModelCategory.IMAGE, field: 'defaultImageModel' },
@@ -50,10 +69,11 @@ const DEFAULT_FIELDS = {
 } as const;
 
 /**
- * The model saved for a media task: the brand's, then the organization's
- * (#13313). Quotes and dispatch both read it here, so the quoted model is the
- * one that runs. Callers apply it only when the request names no model and
- * does not ask for Auto, and keep their own fallback when nothing is saved.
+ * The model saved for a media task: the member's own, then the brand's, then
+ * the organization's (#13313). Quotes and dispatch both read it here, so the
+ * quoted model is the one that runs. Callers apply it only when the request
+ * names no model and does not ask for Auto, and keep their own fallback when
+ * nothing is saved.
  */
 @Traced()
 @Injectable()
@@ -62,15 +82,65 @@ export class MediaTaskModelService {
     private readonly routerService: RouterService,
     private readonly prisma: PrismaService,
     private readonly logger: LoggerService,
+    private readonly personalDefaultModel: PersonalDefaultModelService,
   ) {}
+
+  /**
+   * Only the member's own default. For entry points a member calls directly,
+   * ahead of services that shared and scheduled work also runs through.
+   */
+  async personalDefault(
+    task: MediaTask,
+    { eligibleModelKeys, organizationId, userId }: MediaTaskModelScope,
+  ): Promise<string | undefined> {
+    const personal = await this.personalDefaultModel.find(
+      MEDIA_TASKS[task].field,
+      { organizationId, userId },
+    );
+    return personal && organizationId
+      ? this.firstUsable(task, [personal], organizationId, eligibleModelKeys)
+      : undefined;
+  }
+
+  /** The request with the member's own default filled in when it names no model. */
+  async withPersonalDefault<T extends object>(
+    task: Exclude<MediaTask, 'image-edit'>,
+    user: MediaModelUser,
+    request: T & MediaModelRequest,
+    eligibleModelKeys?: readonly string[],
+  ): Promise<T> {
+    if (request.model || request.autoSelectModel) return request;
+    const model = await this.personalDefault(task, {
+      eligibleModelKeys,
+      organizationId: user.organizationId,
+      userId: user.userId ?? user.id,
+    });
+    return model ? { ...request, model } : request;
+  }
+
+  /** As above for an edit, whose controls decide which variant of a model runs. */
+  async withPersonalEditDefault<T extends ImageEditRequest>(
+    user: MediaModelUser,
+    request: T,
+  ): Promise<T> {
+    if (request.model || request.autoSelectModel) return request;
+    const model = await this.personalDefault('image-edit', {
+      organizationId: user.organizationId,
+      userId: user.userId ?? user.id,
+    });
+    return model
+      ? { ...request, model: resolveDefaultImageEditModel(model, request) }
+      : request;
+  }
 
   async savedDefault(
     task: MediaTask,
-    { brandId, eligibleModelKeys, organizationId }: MediaTaskModelScope,
+    { brandId, eligibleModelKeys, organizationId, userId }: MediaTaskModelScope,
   ): Promise<string | undefined> {
     if (!organizationId) return undefined;
-    const { category, field } = MEDIA_TASKS[task];
-    const [brand, organization] = await Promise.all([
+    const { field } = MEDIA_TASKS[task];
+    const [personal, brand, organization] = await Promise.all([
+      this.personalDefaultModel.find(field, { organizationId, userId }),
       brandId
         ? this.prisma.brand.findFirst({
             select: DEFAULT_FIELDS,
@@ -82,15 +152,26 @@ export class MediaTaskModelService {
         where: { organizationId },
       }),
     ]);
-    const candidates = [brand?.[field], organization?.[field]].flatMap(
-      (key) => key?.trim() || [],
-    );
-    if (candidates.length === 0) return undefined;
+    const candidates = [
+      personal,
+      brand?.[field],
+      organization?.[field],
+    ].flatMap((key) => key?.trim() || []);
+    return candidates.length > 0
+      ? this.firstUsable(task, candidates, organizationId, eligibleModelKeys)
+      : undefined;
+  }
 
+  private async firstUsable(
+    task: MediaTask,
+    candidates: string[],
+    organizationId: string,
+    eligibleModelKeys?: readonly string[],
+  ): Promise<string | undefined> {
     try {
       const resolution = await this.routerService.resolveModelKey({
         candidates,
-        category,
+        category: MEDIA_TASKS[task].category,
         ...(eligibleModelKeys
           ? { eligibleModelKeys: [...eligibleModelKeys] }
           : {}),

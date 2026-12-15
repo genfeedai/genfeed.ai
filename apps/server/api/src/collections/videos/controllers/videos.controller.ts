@@ -33,6 +33,7 @@ import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenan
 import { resolveTenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.context';
 import { CollectionFilterUtil } from '@api/helpers/utils/collection-filter/collection-filter.util';
 import { EntityIdUtil } from '@api/helpers/utils/entity-id/entity-id.util';
+import { isImageToVideoRequest } from '@api/helpers/utils/generation-defaults/generation-defaults.util';
 import { IngredientFilterUtil } from '@api/helpers/utils/ingredient-filter/ingredient-filter.util';
 import { customLabels } from '@api/helpers/utils/pagination.util';
 import { QueryDefaultsUtil } from '@api/helpers/utils/query-defaults/query-defaults.util';
@@ -44,6 +45,7 @@ import {
 import { scopedWhere } from '@api/index';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
+import { MediaTaskModelService } from '@api/services/router/media-task-model.service';
 import { RateLimit } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { PopulatePatterns } from '@api/shared/utils/populate/populate.util';
 import {
@@ -105,6 +107,7 @@ export class VideosController {
     private readonly metadataService: MetadataService,
     private readonly videoGenerationService: VideoGenerationService,
     private readonly mediaIssuer: AuthorizedMediaUrlService,
+    private readonly mediaTaskModel: MediaTaskModelService,
     @Optional()
     private readonly evaluationProjection?: ContentEvaluationProjectionService,
     @Optional()
@@ -453,7 +456,14 @@ export class VideosController {
   ): Promise<JsonApiSingleResponse> {
     return this.videoGenerationService.generateVideo(
       user,
-      createVideoDto,
+      // Editing a clip needs its own model, so no saved default applies there.
+      createVideoDto.sourceVideoId
+        ? createVideoDto
+        : await this.mediaTaskModel.withPersonalDefault(
+            isImageToVideoRequest(createVideoDto) ? 'image-to-video' : 'video',
+            user,
+            createVideoDto,
+          ),
       request,
     );
   }

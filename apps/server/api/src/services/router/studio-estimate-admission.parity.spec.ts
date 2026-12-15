@@ -328,6 +328,7 @@ describe('Studio estimate parity with admission', () => {
       { getOrganizationCreditsBalance: vi.fn(async () => 1) } as never,
       estimateService,
       { estimateSpeech: vi.fn() } as never,
+      testMediaTaskModel(),
     ).execute(
       { aspectRatio: '1:1', modelKey, resolution: '2K', type: 'image' },
       ctx,
@@ -362,6 +363,7 @@ describe('Studio estimate parity with admission', () => {
       { getOrganizationCreditsBalance: vi.fn(async () => 1) } as never,
       autoService,
       { estimateSpeech: vi.fn() } as never,
+      testMediaTaskModel(),
     ).execute(
       { duration: 8, prompt: 'A drone shot over a bay', type: 'video' },
       ctx,

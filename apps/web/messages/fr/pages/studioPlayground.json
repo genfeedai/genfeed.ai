@@ -113,6 +113,11 @@
     "availableCredits": "{credits} disponibles",
     "balanceLoading": "Chargement du solde…",
     "balanceUnavailable": "Solde indisponible",
+    "savedModel": {
+      "brand": "{model} · Défini par votre marque",
+      "organization": "{model} · Défini par votre organisation",
+      "personal": "{model} · Votre propre choix"
+    },
     "estimateAfterSelection": "Estimation disponible après le choix du modèle",
     "estimateLoading": "Chargement de l’estimation…",
     "estimateUnavailable": "Estimation indisponible",

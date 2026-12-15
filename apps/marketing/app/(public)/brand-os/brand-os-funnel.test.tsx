@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { hydrateAfterTyping } from '@web-hooks/ui/use-early-input/hydrate-after-typing.testing';
 import type { AnchorHTMLAttributes } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BrandOsFunnel } from './brand-os-funnel';
@@ -105,4 +106,26 @@ describe('BrandOsFunnel', () => {
     });
     expect(screen.getByLabelText('Website URL')).toHaveValue('');
   });
+
+  it.each([
+    ['Website URL', 'https://example.com', { url: 'https://example.com' }],
+    [
+      'Manual brand guidance',
+      'Warm and direct',
+      { guidance: 'Warm and direct' },
+    ],
+  ])(
+    'previews a %s typed before the page finished loading',
+    async (label, typed, request) => {
+      await hydrateAfterTyping(<BrandOsFunnel />, label, typed);
+
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Build Brand OS preview' }),
+      );
+
+      await waitFor(() => {
+        expect(mocks.previewBrandOs).toHaveBeenCalledWith(request);
+      });
+    },
+  );
 });

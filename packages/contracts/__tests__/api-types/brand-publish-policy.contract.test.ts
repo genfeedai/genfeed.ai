@@ -9,6 +9,7 @@ import {
   needsBrandPolicyJudge,
   parseBrandPublishPolicy,
   resolveBrandPolicyWindows,
+  withoutConversationClearedViolations,
 } from '../../src/api-types/contracts/brand-publish-policy.contract';
 import type { IBrandPublishPolicy } from '../../src/interfaces/organization/brand-publish-policy.interface';
 
@@ -208,5 +209,38 @@ describe('needsBrandPolicyJudge', () => {
     expect(
       needsBrandPolicyJudge({ ...policy, requiredChecks: ['moderation'] }),
     ).toBe(true);
+  });
+});
+
+describe('a Policy that requires a person to approve every post', () => {
+  const required: IBrandPublishPolicy = {
+    ...createDefaultBrandPublishPolicy(),
+    isMemberApprovalRequired: true,
+  };
+
+  it('holds every post when on, and none when off or absent', () => {
+    expect(rules(input(required))).toEqual(['member_approval_required']);
+    expect(
+      rules(input({ ...required, isMemberApprovalRequired: false })),
+    ).toEqual([]);
+    expect(rules(input(createDefaultBrandPublishPolicy()))).toEqual([]);
+  });
+
+  it('keeps a stored Policy without the setting as it was', () => {
+    const stored = createDefaultBrandPublishPolicy();
+    expect(parseBrandPublishPolicy(stored)).toEqual(stored);
+    expect(parseBrandPublishPolicy(required)).toEqual(required);
+  });
+
+  it("is cleared by the person's own approval, not by a reported yes", () => {
+    const violations = evaluateBrandPublishPolicyRules(
+      input({ ...required, bannedPhrases: ['clean draft'] }),
+    );
+    const left = (isMemberApproved: boolean) =>
+      withoutConversationClearedViolations(violations, isMemberApproved).map(
+        ({ rule }) => rule,
+      );
+    expect(left(false)).toEqual(['member_approval_required', 'banned_phrase']);
+    expect(left(true)).toEqual(['banned_phrase']);
   });
 });

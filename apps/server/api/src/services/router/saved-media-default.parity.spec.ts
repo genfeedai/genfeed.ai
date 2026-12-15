@@ -24,7 +24,7 @@ const brand = {
 };
 const scope = { brandId: brand.id, organizationId: 'org-1' };
 
-function setup() {
+function setup(personal: Record<string, string> = {}) {
   const router = {
     getDefaultModel: vi.fn().mockResolvedValue(REGISTRY),
     resolveModelKey: vi.fn(
@@ -48,6 +48,12 @@ function setup() {
       organizationSetting: { findFirst: vi.fn().mockResolvedValue(null) },
     } as never,
     logger as never,
+    {
+      find: vi.fn(
+        async (field: string, { userId }: { userId?: string | null }) =>
+          userId ? personal[field] : undefined,
+      ),
+    } as never,
   );
   const validateModelForOrg = vi.fn(async (key: string) => ({
     category: key.includes('video')
@@ -96,6 +102,7 @@ function setup() {
     routerService: router as never,
   };
   return {
+    mediaTaskModel,
     quote,
     runEdit: () =>
       resolveImageEditDefaultModel(dependencies, {} as EditImageDto, scope),
@@ -173,5 +180,31 @@ describe('saved media defaults: the quoted model is the model that runs', () => 
     }
     expect(await runImage({ autoSelectModel: true })).toBe('router/image');
     expect(await runVideo({ autoSelectModel: true })).toBe('router/video');
+  });
+
+  it("quotes and runs the member's own model ahead of the brand's", async () => {
+    const { mediaTaskModel, quote, runImage, runVideo } = setup({
+      defaultImageModel: 'mine/image',
+      defaultVideoModel: 'mine/video',
+    });
+    const user = { organizationId: scope.organizationId, userId: 'user-1' };
+    for (const category of ['image', 'video'] as const) {
+      expect(
+        (await quote.estimate({ ...scope, category, userId: 'user-1' }))
+          .modelKey,
+      ).toBe(`mine/${category}`);
+    }
+    expect(
+      await runImage(
+        await mediaTaskModel.withPersonalDefault('image', user, {}),
+      ),
+    ).toBe('mine/image');
+    expect(
+      await runVideo(
+        await mediaTaskModel.withPersonalDefault('video', user, {}),
+      ),
+    ).toBe('mine/video');
+    // Scheduled work names no member, so it stays on the brand's model.
+    expect(await runImage({})).toBe('saved/image');
   });
 });

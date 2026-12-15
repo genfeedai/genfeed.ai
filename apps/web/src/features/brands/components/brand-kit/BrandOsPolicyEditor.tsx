@@ -192,6 +192,22 @@ export default function BrandOsPolicyEditor({
         <p className="text-sm text-muted-foreground">{t('description')}</p>
       </div>
 
+      <div className="space-y-1">
+        <Checkbox
+          label={t('memberApproval')}
+          isChecked={current.isMemberApprovalRequired === true}
+          isDisabled={isDisabled}
+          onCheckedChange={(checked) =>
+            update({
+              isMemberApprovalRequired: checked === true ? true : undefined,
+            })
+          }
+        />
+        <p className="text-sm text-muted-foreground">
+          {t('memberApprovalDescription')}
+        </p>
+      </div>
+
       <div className="space-y-2">
         <h4 className="text-sm font-medium">{t('formatsTitle')}</h4>
         {POLICY_FORMATS.map((format) => (

@@ -2,6 +2,7 @@ import { IngredientsService } from '@api/collections/ingredients/services/ingred
 import type { McpApprovalPricingEvidence } from '@api/collections/mcp-approvals/schemas/mcp-approval-pricing.schema';
 import { resolveSourceVideoEdit } from '@api/collections/videos/services/source-video-edit.util';
 import { quoteSnapshotHash } from '@api/helpers/utils/credits/quote-snapshot.util';
+import { interactiveUserId } from '@api/services/agent-orchestrator/tools/agent-media-model.util';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { ByokService } from '@api/services/byok/byok.service';
 import { resolveModelByokProvider } from '@api/services/byok/byok-provider-map.util';
@@ -169,6 +170,7 @@ export class McpApprovalPricingService {
       // Execution resolves the brand the same way: an explicit brandId wins.
       brandId: this.string(args.brandId) ?? context.brandId,
       organizationId: context.organizationId,
+      userId: interactiveUserId(context),
       category: args.type,
       ...(isRouted
         ? {

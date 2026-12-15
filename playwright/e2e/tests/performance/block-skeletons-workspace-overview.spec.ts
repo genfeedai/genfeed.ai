@@ -77,12 +77,12 @@ test.describe('Workspace overview — block skeletons', () => {
       activity.locator('[data-slot="skeleton"]').first(),
     ).toBeVisible();
 
-    const modules = activity.getByRole('group', { name: 'Activity modules' });
-    await expect(modules).toBeVisible();
+    const filters = activity.getByRole('button', { name: 'Filters' });
+    await expect(filters).toBeVisible();
     const whileLoading = await measureBlock(activity);
     held.release();
     await expect(activity.locator('[data-slot="skeleton"]')).toHaveCount(0);
-    await expect(modules).toBeVisible();
+    await expect(filters).toBeVisible();
     await expectBlockWithinShiftBudget(
       whileLoading,
       await measureBlock(activity),

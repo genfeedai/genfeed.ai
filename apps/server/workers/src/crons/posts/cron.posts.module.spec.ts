@@ -189,7 +189,11 @@ describe('CronPostsModule publish approvals provider', () => {
       // No brand Policy facts for the post, so only the media gate can hold it.
       [
         BrandPublishPolicyService,
-        { describePost: vi.fn().mockResolvedValue(null) },
+        {
+          describePost: vi.fn().mockResolvedValue(null),
+          clearMemberApprovalViolation: vi.fn().mockResolvedValue(undefined),
+          findMemberApprovalBrandId: vi.fn().mockResolvedValue(null),
+        },
       ],
     ]);
     const providers = Reflect.getMetadata('providers', CronPostsModule) as

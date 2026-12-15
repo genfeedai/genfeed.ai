@@ -8,6 +8,7 @@ import {
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { scopedWhere } from '@api/index';
 import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
+import { TextTaskModelService } from '@api/services/text-task-model/text-task-model.service';
 import { TurboRunService } from '@api/services/turbo-run/turbo-run.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { PopulatePatterns } from '@api/shared/utils/populate/populate.util';
@@ -115,6 +116,7 @@ export class PostRepurposeService {
     private readonly turboRunService: TurboRunService,
     private readonly postGroupPersistenceService: PostGroupPersistenceService,
     private readonly mediaIssuer: AuthorizedMediaUrlService,
+    private readonly textTaskModel: TextTaskModelService,
   ) {}
 
   async repurpose(params: RepurposePostParams): Promise<RepurposePostResult> {
@@ -209,6 +211,10 @@ export class PostRepurposeService {
       {
         additionalContext: this.buildSourceContext(source),
         brandId: source.brandId ?? undefined,
+        model: await this.textTaskModel.personalDefault('copywriting', {
+          organizationId: params.organizationId,
+          userId: params.userId,
+        }),
         platform: enginePlatform,
         topic: this.buildRewriteInstruction(params.platform, source),
         variationsCount: 1,

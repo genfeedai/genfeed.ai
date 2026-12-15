@@ -14,6 +14,7 @@ import { Input } from '@ui/primitives/input';
 import { OptionTile, OptionTileGroup } from '@ui/primitives/option-tile';
 import { Heading } from '@ui/typography/heading';
 import { Text } from '@ui/typography/text';
+import { useEarlyInput } from '@web-hooks/ui/use-early-input';
 import {
   WEBSITE_ANALYTICS_EVENTS,
   type WebsiteAnalyticsEventProperties,
@@ -67,6 +68,7 @@ const loadRequests = () => import('./long-form-requests');
 
 export default function YoutubeLongFormContent(): React.ReactElement {
   const [youtubeUrl, setYoutubeUrl] = useState('');
+  const urlRef = useEarlyInput(setYoutubeUrl);
   const [outputType, setOutputType] =
     useState<PublicYoutubeLongFormOutputType>('article');
   const [result, setResult] = useState<IPublicYoutubeLongFormToolResult | null>(
@@ -156,6 +158,7 @@ export default function YoutubeLongFormContent(): React.ReactElement {
             label="YouTube URL"
           >
             <Input
+              ref={urlRef}
               autoComplete="url"
               maxLength={2048}
               onChange={(event) => setYoutubeUrl(event.target.value)}

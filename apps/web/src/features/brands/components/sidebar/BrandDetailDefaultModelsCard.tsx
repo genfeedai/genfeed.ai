@@ -1,8 +1,7 @@
 'use client';
 
 import { useBrand } from '@contexts/user/brand-context/brand-context';
-import { ModelCategory } from '@genfeedai/contracts';
-import { isVoiceSpeechModel } from '@genfeedai/contracts/constants';
+import type { ModelCategory } from '@genfeedai/contracts';
 import type { IModel } from '@genfeedai/contracts/interfaces';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import type { BrandDetailDefaultModelsCardProps } from '@props/pages/brand-detail.props';
@@ -25,54 +24,18 @@ import { useCallback, useState } from 'react';
 import { ModelBrowserModal } from '@/components/models/ModelBrowserModal';
 import RetiredModelAlert from '@/components/models/RetiredModelAlert';
 import TextModelSelectItems from '@/features/models/components/models/TextModelSelectItems';
+import {
+  MEDIA_MODEL_CATEGORIES,
+  MEDIA_MODEL_ROWS,
+  modelsForDefaultRow,
+} from '@/features/models/constants/default-model-rows';
 import { useRetiredModels } from '@/features/models/hooks/useRetiredModels';
 import { useWorkflowModelCatalog } from '@/features/workflows/hooks/useWorkflowModelCatalog';
 import { useOrganization } from '@/hooks/data/organization/use-organization/use-organization';
 
 const INHERIT_VALUE = 'inherit';
 
-const MEDIA_CATEGORIES = [
-  ModelCategory.IMAGE,
-  ModelCategory.IMAGE_EDIT,
-  ModelCategory.VIDEO,
-  ModelCategory.VOICE,
-  ModelCategory.MUSIC,
-] as const;
-
-const MEDIA_ROWS = [
-  {
-    category: ModelCategory.IMAGE,
-    field: 'defaultImageModel',
-    labelKey: 'image',
-  },
-  {
-    category: ModelCategory.IMAGE_EDIT,
-    field: 'defaultImageEditModel',
-    labelKey: 'imageEdit',
-  },
-  {
-    category: ModelCategory.VIDEO,
-    field: 'defaultVideoModel',
-    labelKey: 'video',
-  },
-  {
-    category: ModelCategory.VIDEO,
-    field: 'defaultImageToVideoModel',
-    labelKey: 'imageToVideo',
-  },
-  {
-    category: ModelCategory.VOICE,
-    field: 'defaultVoiceModel',
-    labelKey: 'voice',
-  },
-  {
-    category: ModelCategory.MUSIC,
-    field: 'defaultMusicModel',
-    labelKey: 'music',
-  },
-] as const;
-
-type DefaultModelField = (typeof MEDIA_ROWS)[number]['field'];
+type DefaultModelField = (typeof MEDIA_MODEL_ROWS)[number]['field'];
 
 interface RetiredPick {
   category: ModelCategory;
@@ -95,7 +58,7 @@ export default function BrandDetailDefaultModelsCard({
   const { getRetiredModel } = useRetiredModels();
   const [pick, setPick] = useState<RetiredPick | null>(null);
   const [isSaving, setIsSaving] = useState(false);
-  const catalog = useWorkflowModelCatalog(MEDIA_CATEGORIES);
+  const catalog = useWorkflowModelCatalog(MEDIA_MODEL_CATEGORIES);
   const getBrandsService = useAuthedService((token: string) =>
     BrandsService.getInstance(token),
   );
@@ -104,11 +67,7 @@ export default function BrandDetailDefaultModelsCard({
   );
 
   const modelsFor = (category: ModelCategory) =>
-    catalog.models.filter(
-      (model) =>
-        model.category === category &&
-        (category !== ModelCategory.VOICE || isVoiceSpeechModel(model.key)),
-    );
+    modelsForDefaultRow(catalog.models, category);
 
   const handleChange = async (field: DefaultModelField, value: string) => {
     setIsSaving(true);
@@ -171,7 +130,7 @@ export default function BrandDetailDefaultModelsCard({
       description={translateText('description')}
       title={translateText('defaultModels')}
     >
-      {MEDIA_ROWS.map(({ category, field, labelKey }) => {
+      {MEDIA_MODEL_ROWS.map(({ category, field, labelKey }) => {
         const brandValue = brand[field];
         const orgValue = settings?.[field];
         const retired = getRetiredModel(brandValue || orgValue);

@@ -44,6 +44,7 @@ import {
 } from '@api/services/agent-orchestrator/tools/agent-publish-target.util';
 import { AgentRepurposeToolHandler } from '@api/services/agent-orchestrator/tools/agent-repurpose-tool-handler.service';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
+import { isMemberConfirmedInThread } from '@api/services/agent-orchestrator/tools/agent-tool-mutation-approval.util';
 import { readOptionalString } from '@api/services/agent-orchestrator/tools/agent-tool-parameter-readers';
 import {
   persistPendingToolConfirmation,
@@ -423,6 +424,7 @@ export class AgentPublishToolHandler {
             platform: String(target.platform),
             credentialId: target.credentialId,
             channelAllowsAutoPublish,
+            isMemberApproved: isMemberConfirmedInThread(params.ctx),
           }),
         ),
       );

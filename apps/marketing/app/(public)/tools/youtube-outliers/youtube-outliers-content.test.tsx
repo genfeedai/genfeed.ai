@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { hydrateAfterTyping } from '@web-hooks/ui/use-early-input/hydrate-after-typing.testing';
 import type { AnchorHTMLAttributes } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import YoutubeOutliersContent from './youtube-outliers-content';
@@ -144,5 +145,18 @@ describe('YoutubeOutliersContent', () => {
       screen.getByRole('button', { name: 'Find outlier videos' }),
     ).toBeDisabled();
     expect(mocks.find).not.toHaveBeenCalled();
+  });
+
+  it('can be submitted with text typed before the page finished loading', async () => {
+    await hydrateAfterTyping(
+      <YoutubeOutliersContent />,
+      'YouTube channel',
+      '@achannel',
+    );
+
+    expect(screen.getByLabelText('YouTube channel')).toHaveValue('@achannel');
+    expect(
+      screen.getByRole('button', { name: 'Find outlier videos' }),
+    ).toBeEnabled();
   });
 });

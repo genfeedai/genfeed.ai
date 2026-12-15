@@ -134,6 +134,7 @@ describe('AgentThreadToolHandler', () => {
         actor: { organizationId: 'org-1', userId: 'user-1' },
         brandId: 'brand-1',
         count: 3,
+        defaultsUserId: 'user-1',
         originalContent: 'Launch day',
         requestKey: expect.stringMatching(/^[0-9a-f-]{36}$/u),
         tone: 'viral',

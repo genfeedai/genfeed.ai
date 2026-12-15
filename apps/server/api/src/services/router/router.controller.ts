@@ -201,6 +201,7 @@ export class RouterController {
       prompt: body.prompt,
       quality: body.quality,
       resolution: body.resolution,
+      userId: user.userId ?? user.id,
       width: body.width,
     });
 
