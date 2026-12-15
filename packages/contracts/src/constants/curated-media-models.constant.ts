@@ -398,6 +398,34 @@ export const CURATED_MEDIA_MODELS = [
     providerCostUsd: 0.02,
   },
   /**
+   * fal list price (2026-12-15): $0.197/s at 1080p, $0.049/s for a 480p
+   * draft. Text and image endpoints match. Seeded at the default 1080p band;
+   * the resolution quote discounts the draft. `minCost` is a 3 s draft.
+   */
+  {
+    category: ModelCategory.VIDEO,
+    cost: 657,
+    costPerUnit: 66,
+    costTier: CostTier.HIGH,
+    qualityTier: QualityTier.ULTRA,
+    speedTier: SpeedTier.SLOW,
+    description:
+      'Kling 4.5 Preview via fal — 3–45 second multi-shot video in one generation, with 480p drafts, 1080p output, and optional start/end frames.',
+    endpoint: 'kling/v4.5-preview/text-to-video',
+    isDefault: false,
+    isHighlighted: true,
+    key: MODEL_KEYS.FAL_KLING_V4_5_PREVIEW,
+    label: 'Kling 4.5 Preview',
+    minCost: 49,
+    pricingType: PricingType.PER_SECOND,
+    provider: ModelProvider.FAL,
+    providerConfig: {
+      name: 'kling-v4.5-preview/text-to-video',
+      owner: 'kwaivgi',
+    },
+    providerCostUsd: 0.197,
+  },
+  /**
    * fal list price after the October 15, 2026 promotion: $0.05/s at 480P,
    * $0.08/s at 768P, $0.16/s at 1080P. Text and image endpoints match.
    * Seed the default 768P band; the resolution quote discounts 480P and

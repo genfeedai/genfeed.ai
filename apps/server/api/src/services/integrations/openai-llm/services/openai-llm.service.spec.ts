@@ -8,6 +8,9 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import type { ChatCompletionMessageToolCall } from 'openai/resources/chat/completions';
 
 const mockCreate = vi.fn();
+const mockFileCreate = vi.fn();
+const mockFileDelete = vi.fn();
+const mockResponseCreate = vi.fn();
 
 vi.mock('openai', () => {
   const MockOpenAI = vi.fn(function OpenAIMock() {
@@ -17,9 +20,14 @@ vi.mock('openai', () => {
           create: mockCreate,
         },
       },
+      files: { create: mockFileCreate, delete: mockFileDelete },
+      responses: { create: mockResponseCreate },
     };
   });
-  return { default: MockOpenAI };
+  return {
+    default: MockOpenAI,
+    toFile: async (bytes: Buffer, name: string) => ({ bytes, name }),
+  };
 });
 
 import { OpenAiLlmService } from './openai-llm.service';
@@ -380,6 +388,94 @@ describe('OpenAiLlmService', () => {
         expect.stringContaining('streamChatCompletionAggregated failed'),
         expect.objectContaining({ status: 500 }),
       );
+    });
+  });
+
+  describe('videoCompletion', () => {
+    const videoParams = {
+      format: { name: 'review', schema: { type: 'object' }, strict: true },
+      instructions: 'Judge the clip',
+      maxOutputTokens: 4096,
+      media: {
+        type: 'input_video' as const,
+        video_url: `data:video/mp4;base64,${Buffer.from('clip').toString('base64')}`,
+      },
+      model: 'openai/gpt-6.3-astra',
+      prompt: 'brief',
+    };
+
+    beforeEach(() => {
+      mockFileCreate.mockReset().mockResolvedValue({ id: 'file-1' });
+      mockFileDelete.mockReset().mockResolvedValue({ deleted: true });
+      mockResponseCreate.mockReset().mockResolvedValue({
+        id: 'resp-1',
+        model: 'gpt-6.3-astra',
+        output: [
+          { type: 'video_read_call' },
+          {
+            content: [{ text: '{"score":8}', type: 'output_text' }],
+            type: 'message',
+          },
+        ],
+        status: 'completed',
+        usage: { input_tokens: 900, output_tokens: 20, total_tokens: 920 },
+      });
+    });
+
+    it('uploads the clip, has Astra watch it and removes the upload', async () => {
+      const result = await service.videoCompletion(videoParams);
+
+      expect(mockFileCreate.mock.calls[0][0]).toMatchObject({
+        file: { bytes: Buffer.from('clip') },
+        purpose: 'user_data',
+      });
+      expect(mockResponseCreate.mock.calls[0][0]).toMatchObject({
+        input: [
+          {
+            content: [
+              { text: 'brief', type: 'input_text' },
+              {
+                execution: 'server',
+                file_id: 'file-1',
+                type: 'input_video_reference',
+              },
+            ],
+          },
+        ],
+        model: 'gpt-6.3-astra',
+        store: false,
+        tools: [{ execution: 'server', type: 'video_read' }],
+      });
+      expect(result.choices[0]?.message.content).toBe('{"score":8}');
+      expect(result.usage.total_tokens).toBe(920);
+      expect(mockFileDelete).toHaveBeenCalledWith('file-1');
+    });
+
+    it('removes the upload when the review fails', async () => {
+      mockResponseCreate.mockRejectedValue(new Error('overloaded'));
+      await expect(service.videoCompletion(videoParams)).rejects.toThrow(
+        'overloaded',
+      );
+      expect(mockFileDelete).toHaveBeenCalledWith('file-1');
+    });
+
+    it('keeps the answer when removing the upload fails', async () => {
+      mockFileDelete.mockRejectedValue(new Error('gone'));
+      const result = await service.videoCompletion(videoParams);
+      expect(result.choices[0]?.message.content).toBe('{"score":8}');
+    });
+
+    it('refuses a container OpenAI cannot read before uploading it', async () => {
+      await expect(
+        service.videoCompletion({
+          ...videoParams,
+          media: {
+            type: 'input_video',
+            video_url: 'data:video/webm;base64,AAAA',
+          },
+        }),
+      ).rejects.toThrow('MP4');
+      expect(mockFileCreate).not.toHaveBeenCalled();
     });
   });
 });
