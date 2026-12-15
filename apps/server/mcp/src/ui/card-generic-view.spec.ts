@@ -3,6 +3,7 @@ import {
   getMcpCatalogOperations,
   MCP_CATALOG_TOOL_NAMES,
 } from '@genfeedai/actions';
+import { testId } from '@helpers/testing/test-id.helper';
 import { buildCardView } from '@mcp/ui/card-data';
 
 const CARDED_OPERATIONS = MCP_CATALOG_TOOL_NAMES.filter((name) =>
@@ -11,7 +12,7 @@ const CARDED_OPERATIONS = MCP_CATALOG_TOOL_NAMES.filter((name) =>
   getMcpCatalogOperations(name).map((operation) => operation.executionName),
 );
 
-const ID = 'cmabc123def456ghi789jkl01';
+const ID = testId('generic-card');
 
 function shownText(view: ReturnType<typeof buildCardView>): string {
   return JSON.stringify(
@@ -79,7 +80,8 @@ describe('cards of operations with no card of their own', () => {
       platform: 'linkedin',
       title: 'Draft unreviewed',
     });
-    expect(shownText(view)).not.toMatch(/cmabc|vendor|example\.com|_|<p>/);
+    expect(shownText(view)).not.toContain(ID);
+    expect(shownText(view)).not.toMatch(/vendor|example\.com|_|<p>/);
   });
 
   it('keeps the full total and at most 24 cards of a long list', () => {
