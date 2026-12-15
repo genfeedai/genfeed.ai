@@ -1,3 +1,4 @@
+import { findProductionVocabularyTerm } from '@genfeedai/contracts/constants/production-vocabulary.constant';
 import { isRecord } from '@genfeedai/utils/data/extract.util';
 import type { McpCardFact } from '@mcp/shared/interfaces/mcp-app.interface';
 
@@ -129,6 +130,20 @@ function formatStructuredPromptBlocks(raw: unknown): string | undefined {
   return blocks.length > 0 ? blocks.join('\n\n') : undefined;
 }
 
+/** The receipt's production terms, with the user's words and the meaning. */
+export function productionVocabularyLines(receipt: unknown): string[] {
+  const entries = isRecord(receipt) ? receipt.vocabulary : undefined;
+  if (!Array.isArray(entries)) return [];
+  return entries.flatMap((entry) => {
+    const term = isRecord(entry)
+      ? findProductionVocabularyTerm(String(entry.termId))
+      : undefined;
+    if (!term) return [];
+    const heard = text(entry.heard);
+    return [`${heard ? `"${heard}" → ` : ''}${term.name}: ${term.definition}`];
+  });
+}
+
 /**
  * Announces what a generation actually sent to the provider, so clients that
  * show only text content still see it. Identifiers, Knowledge and learning
@@ -154,6 +169,7 @@ export function harnessReceiptText(payload: unknown): string | undefined {
   const structuredBlocks = formatStructuredPromptBlocks(
     receipt.structuredPrompt,
   );
+  const vocabulary = productionVocabularyLines(receipt);
   return [
     `Prompt enhancement: ${isApplied ? 'applied' : 'skipped'}${source ? ` (${source})` : ''}`,
     ...(structuredBlocks ? ['Structured prompt:', structuredBlocks] : []),
@@ -161,6 +177,9 @@ export function harnessReceiptText(payload: unknown): string | undefined {
     sent,
     ...(isApplied && original && original !== sent
       ? ['Your original prompt:', original]
+      : []),
+    ...(vocabulary.length > 0
+      ? ['Production terms in the prompt:', ...vocabulary]
       : []),
     ...(packs ? [`Applied packs: ${packs}`] : []),
   ].join('\n');

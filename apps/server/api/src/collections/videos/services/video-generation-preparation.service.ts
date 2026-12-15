@@ -69,6 +69,7 @@ import { toRedactedVideoGenerationBriefProviderData } from '@api/services/genera
 import { MediaPromptEnhancementService } from '@api/services/harness/media-prompt-enhancement.service';
 import { PromptBuilderService } from '@api/services/prompt-builder/prompt-builder.service';
 import { buildVideoGenerationContext } from '@api/services/prompt-enhancement/media-generation-context.util';
+import { alignVocabularyWithSubmission } from '@api/services/prompt-enhancement/production-vocabulary.util';
 import { RouterService } from '@api/services/router/router.service';
 import { SharedService } from '@api/shared/services/shared/shared.service';
 import {
@@ -344,6 +345,7 @@ export class VideoGenerationPreparationService {
     }
     promptParams.prompt = generationHarness.enhancedPrompt;
     Object.assign(generationHarness, requestedHarnessFields(createVideoDto));
+    alignVocabularyWithSubmission(generationHarness);
     assertReferenceMentionInvariant({
       originalText: promptText,
       preparedText: generationHarness.enhancedPrompt,

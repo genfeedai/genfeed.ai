@@ -1,3 +1,4 @@
+import { findProductionVocabularyTerm } from '@genfeedai/contracts/constants/production-vocabulary.constant';
 import { dataToolResult, toolDataText } from '@mcp/ui/card-text';
 
 const ID = '3f2b8c1d-5e6f-4a7b-8c9d-0e1f2a3b4c5d';
@@ -304,5 +305,38 @@ describe('tool result text', () => {
     expect(text).toContain('Status: Processing');
     expect(text.split(prompt)).toHaveLength(2);
     expect(text).not.toContain('private');
+  });
+
+  it('explains each production term once', () => {
+    const termIds = ['dolly-in', 'close-up', 'pan', 'tilt', 'whip-pan'];
+    const result = dataToolResult(
+      {
+        generationHarness: {
+          appliedPacks: [],
+          enhancedPrompt: 'A portrait, dolly in to a close-up.',
+          originalPrompt: 'move closer to the face',
+          source: 'brand',
+          status: 'applied',
+          vocabulary: termIds.map((termId) => ({
+            category: 'camera-movement',
+            source: 'enhanced',
+            term: termId,
+            termId,
+            ...(termId === 'dolly-in' ? { heard: 'move closer' } : {}),
+          })),
+        },
+        id: ID,
+        kind: 'image',
+        status: 'PROCESSING',
+      },
+      { name: 'get_job_status' },
+    );
+    const { text } = result.content[0];
+    expect(text.split('"move closer" → ')).toHaveLength(2);
+    for (const termId of termIds) {
+      const definition = findProductionVocabularyTerm(termId)?.definition;
+      expect(definition).toBeTruthy();
+      expect(text.split(String(definition))).toHaveLength(2);
+    }
   });
 });

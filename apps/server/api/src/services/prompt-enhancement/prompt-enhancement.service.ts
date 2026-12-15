@@ -6,7 +6,10 @@ import {
 import { TemplatesService } from '@api/collections/templates/services/templates.service';
 import { DEFAULT_TEXT_MODEL } from '@api/constants/default-text-model.constant';
 import { TEXT_GENERATION_LIMITS } from '@api/constants/text-generation-limits.constant';
-import { resolveEnhancePromptSystemPrompt } from '@api/endpoints/ai-actions/prompts/cinematic-enhancement';
+import {
+  loadCinematicLexiconGuidance,
+  resolveEnhancePromptSystemPrompt,
+} from '@api/endpoints/ai-actions/prompts/cinematic-enhancement';
 import { PromptParser } from '@api/helpers/utils/prompt-parser/prompt-parser.util';
 import { AgentChatModelRegistryService } from '@api/services/agent-orchestrator/agent-chat-model-registry.service';
 import { OpenRouterService } from '@api/services/integrations/openrouter/services/openrouter.service';
@@ -32,6 +35,7 @@ import {
 } from '@genfeedai/contracts';
 import type {
   CanonicalStructuredPrompt,
+  ReportedVocabularyTerm,
   StructuredPromptAssetType,
   StructuredPromptSlotProvenance,
 } from '@genfeedai/contracts/api-types/contracts/structured-asset-prompt.contract';
@@ -116,6 +120,8 @@ export interface PromptEnhancementResult {
   structuredPrompt?: CanonicalStructuredPrompt;
   /** Per-slot source provenance (`user`, `brand`, `enhanced`). */
   slotProvenance?: StructuredPromptSlotProvenance;
+  /** Image and video only: terms the enhancer says it translated. Unverified. */
+  vocabulary?: ReportedVocabularyTerm[];
   /** Voice enhancement only: compiled delivery/pacing/speed settings derived from structured slots. */
   voiceSettings?: CompiledVoiceSettings;
   /** Media enhancement only: exclusions the model asked for, kept out of `result`. */
@@ -281,8 +287,15 @@ export class PromptEnhancementService {
       : input.contentType === 'image' || input.contentType === 'video'
         ? resolveMediaPromptOutputContract(input.contentType)
         : resolveStructuredMediaPromptContract(input.contentType);
+    const vocabulary =
+      input.contentType === 'image' || input.contentType === 'video'
+        ? loadCinematicLexiconGuidance()
+        : '';
     return [
       guidance,
+      // Organization templates and skills replace the default guidance, and the
+      // vocabulary with it.
+      guidance.includes(vocabulary) ? '' : vocabulary,
       contract,
       input.subjectRule?.trim()
         ? `Subject rule (applies to what is depicted, never to be quoted):\n${input.subjectRule.trim()}`
@@ -321,6 +334,7 @@ export class PromptEnhancementService {
           result: structured.prompt,
           slotProvenance: structured.slotProvenance,
           structuredPrompt: structured.structuredPrompt,
+          vocabulary: structured.vocabulary,
           ...(structured.negativePrompt
             ? { negativePrompt: structured.negativePrompt }
             : {}),

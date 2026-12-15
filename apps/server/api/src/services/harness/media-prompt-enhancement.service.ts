@@ -14,6 +14,10 @@ import {
   type MediaGenerationContext,
 } from '@api/services/prompt-enhancement/media-prompt-output.util';
 import {
+  type ResolveProductionVocabularyInput,
+  resolveProductionVocabulary,
+} from '@api/services/prompt-enhancement/production-vocabulary.util';
+import {
   PromptEnhancementResponseError,
   type PromptEnhancementResult,
   PromptEnhancementService,
@@ -27,6 +31,7 @@ import type {
   BrandIdentitySnapshotV1,
   GenerationBrandMode,
   GenerationHarnessReceipt,
+  GenerationHarnessSettings,
   GenerationPromptAuthor,
   KnowledgeSelection,
 } from '@genfeedai/contracts/interfaces';
@@ -184,6 +189,48 @@ function buildLockedUserReceiptFields(
   return { slotProvenance, structuredPrompt: normalized };
 }
 
+/** Whether this request enhances, and which setting decided it. */
+function resolveEnhancementSwitch(
+  input: MediaPromptEnhancementInput,
+  preferences: GenerationHarnessSettings,
+  hasKnowledge: boolean,
+): Pick<GenerationHarnessReceipt, 'source'> & {
+  isEnabled: boolean;
+  isRaw: boolean;
+} {
+  const isRaw = input.brandMode === 'raw';
+  // An explicit Knowledge pick only reaches the prompt through enhancement,
+  // so it turns enhancement on for this request unless the request itself
+  // turned it off. A raw request never enhances.
+  const isEnabled =
+    !isRaw &&
+    (input.harness ??
+      (preferences.isEnabled || hasKnowledge || Boolean(input.keepWording)));
+  const isRequestChoice =
+    isRaw ||
+    input.harness !== undefined ||
+    (hasKnowledge && !preferences.isEnabled);
+  return {
+    isEnabled,
+    isRaw,
+    source: isRequestChoice ? 'request' : preferences.source,
+  };
+}
+
+/** Receipt terms for an image or video prompt; the caller's text by default. */
+function visualVocabulary(
+  input: MediaPromptEnhancementInput,
+  enhanced?: Omit<ResolveProductionVocabularyInput, 'originalPrompt'>,
+): Pick<GenerationHarnessReceipt, 'vocabulary'> {
+  if (input.contentType !== 'image' && input.contentType !== 'video') return {};
+  const vocabulary = resolveProductionVocabulary({
+    finalPrompt: input.prompt,
+    ...enhanced,
+    originalPrompt: input.prompt,
+  });
+  return vocabulary.length > 0 ? { vocabulary } : {};
+}
+
 @Traced()
 @Injectable()
 export class MediaPromptEnhancementService {
@@ -210,22 +257,11 @@ export class MediaPromptEnhancementService {
     const knowledgeSelection = hasKnowledgeSelection(input.knowledgeSelection)
       ? input.knowledgeSelection
       : undefined;
-    const isRaw = input.brandMode === 'raw';
-    // An explicit Knowledge pick only reaches the prompt through enhancement,
-    // so it turns enhancement on for this request unless the request itself
-    // turned it off. A raw request never enhances.
-    const isEnabled =
-      !isRaw &&
-      (input.harness ??
-        (preferences.isEnabled ||
-          Boolean(knowledgeSelection) ||
-          Boolean(input.keepWording)));
-    const source =
-      isRaw ||
-      input.harness !== undefined ||
-      (knowledgeSelection && !preferences.isEnabled)
-        ? 'request'
-        : preferences.source;
+    const { isEnabled, isRaw, source } = resolveEnhancementSwitch(
+      input,
+      preferences,
+      Boolean(knowledgeSelection),
+    );
     const lockedReceiptFields = buildLockedUserReceiptFields(
       input.contentType,
       input.lockedSlots,
@@ -248,7 +284,7 @@ export class MediaPromptEnhancementService {
             ? 'Remove selected skills and Knowledge to generate without brand.'
             : 'Enable enhancement or remove selected skills and Knowledge before generating.',
         );
-      return receipt;
+      return { ...receipt, ...visualVocabulary(input) };
     }
     let stage: MediaPromptEnhancementStage = 'brand_identity';
     try {
@@ -289,8 +325,13 @@ export class MediaPromptEnhancementService {
         requestedSkillSlugs,
         subjectLock,
       });
-      const { result, negativePrompt, structuredPrompt, slotProvenance } =
-        enhancement;
+      const {
+        result,
+        negativePrompt,
+        structuredPrompt,
+        slotProvenance,
+        vocabulary,
+      } = enhancement;
       stage = 'response';
       // Spoken TTS scripts must never have brand guidance suffixes appended.
       const enhancedPrompt =
@@ -309,6 +350,12 @@ export class MediaPromptEnhancementService {
         enhancedPrompt,
         ...(structuredPrompt ? { structuredPrompt } : {}),
         ...(slotProvenance ? { slotProvenance } : {}),
+        ...visualVocabulary(input, {
+          finalPrompt: enhancedPrompt,
+          reported: vocabulary,
+          slotProvenance,
+          structuredPrompt,
+        }),
         ...(negativePrompt ? { negativePrompt } : {}),
         ...(enhancerBrief ? { enhancerBrief } : {}),
         wordingMode: input.keepWording ? 'kept' : 'rewritten',
@@ -331,7 +378,11 @@ export class MediaPromptEnhancementService {
         throw error;
       if (error instanceof PromptEnhancementResponseError) stage = 'response';
       await this.logEnhancementFailure(input, stage, error);
-      return { ...receipt, isEnhancementFailed: true };
+      return {
+        ...receipt,
+        ...visualVocabulary(input),
+        isEnhancementFailed: true,
+      };
     }
   }
 
@@ -349,7 +400,11 @@ export class MediaPromptEnhancementService {
   ): Promise<
     Pick<
       PromptEnhancementResult,
-      'negativePrompt' | 'result' | 'slotProvenance' | 'structuredPrompt'
+      | 'negativePrompt'
+      | 'result'
+      | 'slotProvenance'
+      | 'structuredPrompt'
+      | 'vocabulary'
     >
   > {
     const { enhancerBrief, requestedSkillSlugs, subjectLock } = guidance;

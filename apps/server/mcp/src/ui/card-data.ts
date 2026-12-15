@@ -19,13 +19,11 @@ import type {
   McpAppResult,
   McpCalendarDay,
   McpCard,
-  McpCardFact,
   McpCardKind,
   McpCardLayout,
   McpCardView,
   McpMediaKind,
 } from '@mcp/shared/interfaces/mcp-app.interface';
-import { structuredPromptSections } from '@mcp/shared/utils/tool-result-text.util';
 import {
   buildAccountView,
   buildBrandsView,
@@ -48,8 +46,10 @@ import {
   record,
   rows,
   safeCardUrl,
+  structuredPromptFacts,
   summaryCard,
   text,
+  vocabularyFacts,
   withoutBrandLogos,
   words,
 } from '@mcp/ui/card-fields';
@@ -255,19 +255,6 @@ function isPromptEcho(title: string, row: Record<string, unknown>): boolean {
   return Boolean(prompt && head) && prompt.startsWith(head);
 }
 
-/**
- * The structured prompt the generation sent (SUBJECT, CAMERA, …), as the
- * card's labelled rows. A failed job keeps them: they say what was asked for.
- */
-function structuredPromptFacts(row: Record<string, unknown>): McpCardFact[] {
-  return structuredPromptSections(
-    record(row.generationHarness).structuredPrompt,
-  ).map(({ label, value }) => ({
-    label: `${label.charAt(0)}${label.slice(1).toLowerCase()}`,
-    value: value.slice(0, 600),
-  }));
-}
-
 function card(row: Record<string, unknown>, kind: McpCardKind): McpCard {
   // `published` is also what a TikTok Inbox receipt reads; it is not live.
   const status =
@@ -281,6 +268,9 @@ function card(row: Record<string, unknown>, kind: McpCardKind): McpCard {
     isMedia && !url && PENDING_STATUSES.has(status.toLowerCase());
   const stage = text(row, 'stage', 'generationStage');
   const promptFacts = isMedia ? structuredPromptFacts(row) : [];
+  const facts = isMedia
+    ? [...promptFacts, ...vocabularyFacts(row.generationHarness)]
+    : [];
   // The readable sections replace the prompt prose they were made from.
   const description = text(
     row,
@@ -302,7 +292,7 @@ function card(row: Record<string, unknown>, kind: McpCardKind): McpCard {
       : {}),
     ...(isPending ? { isPending, progress: progress(row) } : {}),
     ...(isPending && stage ? { stage } : {}),
-    ...(promptFacts.length ? { facts: promptFacts } : {}),
+    ...(facts.length ? { facts } : {}),
     ...(failureReason ? { failureReason: failureReason.slice(0, 600) } : {}),
     ...(resolvedKind === 'article' && text(row, 'content')
       ? { body: stripHtmlToPlainText(text(row, 'content')).slice(0, 60000) }

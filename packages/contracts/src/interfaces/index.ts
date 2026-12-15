@@ -200,6 +200,7 @@ export * from './content/post-platform-edit.interface';
 export * from './content/post-quick-action.interface';
 export * from './content/post-removal.interface';
 export * from './content/posting-cadence.interface';
+export * from './content/production-vocabulary.interface';
 export * from './content/prompt.interface';
 export * from './content/prompts-content.interface';
 export * from './content/public-youtube-clipper-tool.interface';

@@ -1,13 +1,9 @@
-import { OPTICS_AND_GRADE_LEXICON } from '@api/endpoints/ai-actions/prompts/cinematic-lexicon.optics-grade';
-import {
-  type CinematicLexiconCategory,
-  type CinematicTechnique,
-  technique,
-} from '@api/endpoints/ai-actions/prompts/cinematic-lexicon.types';
+import type { ProductionVocabularyTerm } from '../interfaces/content/production-vocabulary.interface';
+import { OPTICS_AND_GRADE_VOCABULARY } from './production-vocabulary-optics.constant';
+import { GENRE_AND_ART_STYLE_VOCABULARY } from './production-vocabulary-style.constant';
+import { technique } from './production-vocabulary-term';
 
-export type { CinematicLexiconCategory, CinematicTechnique };
-
-const BASE_LEXICON: readonly CinematicTechnique[] = [
+const BASE_VOCABULARY: readonly ProductionVocabularyTerm[] = [
   // Camera movement
   technique(
     'camera-movement',
@@ -77,7 +73,8 @@ const BASE_LEXICON: readonly CinematicTechnique[] = [
     'whip pan',
     'A pan so fast that frames smear into a directional blur.',
     'Use as an energetic connector between two related beats in the same location.',
-    ['fast pan', 'swish pan'],
+    ['fast pan'],
+    ['swish pan'],
   ),
   technique(
     'camera-movement',
@@ -110,6 +107,8 @@ const BASE_LEXICON: readonly CinematicTechnique[] = [
     'steadicam follow',
     'A stabilized operator walk that floats behind, beside, or ahead of the subject.',
     'Use for long takes through architecture or crowds without handheld shake.',
+    [],
+    ['steadicam'],
   ),
   technique(
     'camera-movement',
@@ -129,7 +128,7 @@ const BASE_LEXICON: readonly CinematicTechnique[] = [
     'locked-off',
     'The camera is fixed on a tripod or mount with no pan, tilt, or travel.',
     'Use for graphic compositions, comedy deadpan, and surveillance-like observation.',
-    ['static camera', 'locked off', 'tripod locked'],
+    ['static camera', 'tripod locked'],
   ),
   technique(
     'camera-movement',
@@ -142,7 +141,8 @@ const BASE_LEXICON: readonly CinematicTechnique[] = [
     'FPV drone',
     'A first-person racing-drone path that weaves through tight architecture at speed.',
     'Use when the audience should feel like a projectile through a space.',
-    ['drone flythrough', 'fpv'],
+    ['drone flythrough'],
+    ['fpv'],
   ),
   technique(
     'camera-movement',
@@ -162,7 +162,8 @@ const BASE_LEXICON: readonly CinematicTechnique[] = [
     'slow motion',
     'Action is captured or played back well below real-time speed.',
     'Use to ritualize violence, beauty, or a walk that should feel mythic.',
-    ['in slow motion', 'slow-mo', 'slo-mo'],
+    ['in slow motion'],
+    ['slow-mo', 'slo-mo'],
   ),
   technique(
     'camera-movement',
@@ -175,6 +176,7 @@ const BASE_LEXICON: readonly CinematicTechnique[] = [
     'dolly zoom',
     'The camera dollies while the lens zooms the opposite way, warping perspective around a still subject.',
     'Use for vertigo, dread, or a sudden rewrite of how the character sees the world.',
+    [],
     ['vertigo shot', 'zolly'],
   ),
 
@@ -184,14 +186,15 @@ const BASE_LEXICON: readonly CinematicTechnique[] = [
     'extreme close-up',
     'A frame that fills with one feature — an eye, a mouth, a ring, a trigger.',
     'Use when a tiny detail carries the scene’s meaning.',
-    ['ecu', 'macro on'],
+    ['macro on'],
   ),
   technique(
     'framing-composition',
     'close-up',
     'Head and shoulders, or an object large enough to read emotion or texture.',
     'Use for dialogue beats, identity, and reaction.',
-    ['close on', 'closeup', 'close up', 'tight on'],
+    ['close on', 'tight on'],
+    ['closeup'],
   ),
   technique(
     'framing-composition',
@@ -230,41 +233,44 @@ const BASE_LEXICON: readonly CinematicTechnique[] = [
     'extreme wide shot',
     'A landscape-scale frame where figures are tiny or absent.',
     'Use as an establishing image that sells climate, city, or isolation.',
-    ['establishing shot', 'establishing'],
+    ['establishing'],
+    ['establishing shot'],
   ),
   technique(
     'framing-composition',
     'ultra wide',
     'An extremely short focal length that stretches space and exaggerates near objects.',
     'Use for immersive interiors, skate, or a slightly unhinged point of view.',
-    ['ultrawide', 'ultra-wide'],
+    [],
+    ['ultrawide'],
   ),
   technique(
     'framing-composition',
     'two shot',
     'Two people share the frame at roughly equal weight.',
     'Use for relationships, arguments, and paired presence.',
-    ['two-shot', 'two shot of', 'both in frame'],
+    ['two shot of', 'both in frame'],
   ),
   technique(
     'framing-composition',
     'over-the-shoulder',
     'The camera looks past one person’s shoulder and cheek onto the facing subject.',
     'Use for conversation coverage that keeps both parties connected.',
-    ['ots', 'over the shoulder'],
   ),
   technique(
     'framing-composition',
     'point of view',
     'The frame is what a character sees, including blink, height, and obstruction.',
     'Use to lock the audience into one person’s perception.',
-    ['pov', "character's view"],
+    ["character's view"],
+    ['pov'],
   ),
   technique(
     'framing-composition',
     'dutch angle',
     'The horizon is canted so verticals lean.',
     'Use for unease, intoxication, or a world whose rules have slipped.',
+    [],
     ['dutch tilt', 'canted angle'],
   ),
   technique(
@@ -272,28 +278,31 @@ const BASE_LEXICON: readonly CinematicTechnique[] = [
     'high-angle shot',
     'The camera looks down at the subject from above eye level.',
     'Use to shrink a character, survey a table, or read a floor plan of action.',
-    ['from above', 'looking down', 'shot from above', 'high angle'],
+    ['from above', 'looking down', 'shot from above'],
+    ['high angle'],
   ),
   technique(
     'framing-composition',
     'low-angle shot',
     'The camera looks up at the subject from below eye level.',
     'Use to enlarge power, monumentality, or menace.',
-    ['from below', 'looking up', 'low angle'],
+    ['from below', 'looking up'],
+    ['low angle'],
   ),
   technique(
     'framing-composition',
     "worm's-eye",
     'An extreme low angle from ground level, often with sky or ceiling dominating.',
     'Use when the world should tower over the viewer.',
-    ['worms-eye', "worm's eye", 'ground level looking up'],
+    ['ground level looking up'],
   ),
   technique(
     'framing-composition',
     'overhead shot',
     'A top-down frame perpendicular to the floor, sometimes called bird’s-eye.',
     'Use for maps of movement, ritual layouts, and graphic tableaus.',
-    ["bird's-eye", 'birds-eye', 'top down', 'top-down', 'from directly above'],
+    ['from directly above'],
+    ["bird's-eye", 'top-down'],
   ),
   technique(
     'framing-composition',
@@ -359,20 +368,22 @@ const BASE_LEXICON: readonly CinematicTechnique[] = [
     'A small, sharp source that throws crisp shadows and specular hits.',
     'Use for noon sun, interrogation, and graphic contrast.',
     ['harsh light', 'sharp shadows', 'hard shadows'],
+    ['hard lighting'],
   ),
   technique(
     'lighting',
     'soft light',
     'A large, diffused source that wraps the subject and melts shadow edges.',
     'Use for beauty, overcast days, and gentle interiors.',
-    ['soft lighting', 'diffused light', 'gentle light'],
+    ['diffused light', 'gentle light'],
+    ['soft lighting'],
   ),
   technique(
     'lighting',
     'high-key',
     'A bright, low-contrast scheme with open shadows and pale backgrounds.',
     'Use for comedy, retail, wellness, and optimistic advertising.',
-    ['bright and airy', 'high key'],
+    ['bright and airy'],
   ),
   technique(
     'lighting',
@@ -404,7 +415,8 @@ const BASE_LEXICON: readonly CinematicTechnique[] = [
     'rim light',
     'A backlight that traces the subject’s edge with a thin highlight.',
     'Use to separate dark hair or clothing from a dark background.',
-    ['hair light', 'edge light', 'kicker'],
+    [],
+    ['hair light', 'edge light'],
   ),
   technique(
     'lighting',
@@ -424,7 +436,8 @@ const BASE_LEXICON: readonly CinematicTechnique[] = [
     'practicals',
     'Lamps, neon, screens, and other sources that exist in the set and are photographed on.',
     'Use to motivate night interiors and keep light grounded in the world.',
-    ['practical lighting', 'lamps in frame'],
+    ['lamps in frame'],
+    ['practical lighting'],
   ),
   technique(
     'lighting',
@@ -516,7 +529,8 @@ const BASE_LEXICON: readonly CinematicTechnique[] = [
     'volumetric light',
     'Visible beams carved through haze, dust, or smoke.',
     'Use when the air itself should feel thick and directional.',
-    ['god rays', 'light shafts', 'crepuscular rays'],
+    [],
+    ['god rays', 'light shafts', 'crepuscular rays', 'volumetric lighting'],
   ),
 
   // Editing / transitions
@@ -551,7 +565,8 @@ const BASE_LEXICON: readonly CinematicTechnique[] = [
     'cross dissolve',
     'One image fades in as the other fades out, overlapping in time.',
     'Use for memory, elapsed time, or a gentle change of place.',
-    ['dissolve', 'crossfade'],
+    ['dissolve'],
+    ['crossfade'],
   ),
   technique(
     'editing-transitions',
@@ -594,6 +609,7 @@ const BASE_LEXICON: readonly CinematicTechnique[] = [
     'parallel action',
     'Two or more lines of action intercut so they feel simultaneous.',
     'Use for chases, countdowns, and destinies that are about to collide.',
+    [],
     ['cross cutting', 'intercut'],
   ),
   technique(
@@ -664,7 +680,7 @@ const BASE_LEXICON: readonly CinematicTechnique[] = [
     'tilt-shift',
     'Selective focus and often a miniature-like perspective.',
     'Use to make a city look like a model or to isolate a thin plane of sharpness.',
-    ['tilt shift', 'miniature look'],
+    ['miniature look'],
   ),
   technique(
     'stylistic-effects',
@@ -678,7 +694,7 @@ const BASE_LEXICON: readonly CinematicTechnique[] = [
     'anamorphic flare',
     'Horizontal streaks from a bright source, characteristic of anamorphic glass.',
     'Use for widescreen cinema texture and night headlights.',
-    ['anamorphic', 'horizontal flare'],
+    ['horizontal flare'],
   ),
   technique(
     'stylistic-effects',
@@ -691,7 +707,7 @@ const BASE_LEXICON: readonly CinematicTechnique[] = [
     'teal-and-orange grade',
     'Shadows push cyan-teal while skin and practicals hold orange.',
     'Use as a contemporary blockbuster color contrast, not a default for every scene.',
-    ['teal and orange', 'blockbuster grade'],
+    ['blockbuster grade'],
   ),
   technique(
     'stylistic-effects',
@@ -730,6 +746,7 @@ const BASE_LEXICON: readonly CinematicTechnique[] = [
     'rack focus',
     'Focus travels from one plane to another during the shot.',
     'Use to hand attention from a face to a clue, or from a gun to a reaction.',
+    [],
     ['focus pull', 'pull focus'],
   ),
   technique(
@@ -767,6 +784,7 @@ const BASE_LEXICON: readonly CinematicTechnique[] = [
     'chromatic aberration',
     'Color channels misregister at high-contrast edges.',
     'Use lightly for cheap optics, VR, or a world slightly out of calibration.',
+    [],
     ['color fringing'],
   ),
   technique(
@@ -783,7 +801,49 @@ const BASE_LEXICON: readonly CinematicTechnique[] = [
   ),
 ];
 
-export const CINEMATIC_LEXICON: readonly CinematicTechnique[] = [
-  ...BASE_LEXICON,
-  ...OPTICS_AND_GRADE_LEXICON,
+export const PRODUCTION_VOCABULARY: readonly ProductionVocabularyTerm[] = [
+  ...BASE_VOCABULARY,
+  ...OPTICS_AND_GRADE_VOCABULARY,
+  ...GENRE_AND_ART_STYLE_VOCABULARY,
 ];
+
+/**
+ * Terms whose name is also an everyday word. Finding the word is not proof of
+ * the technique: "frying pan" holds no camera move.
+ */
+const AMBIGUOUS_TERM_NAMES: ReadonlySet<string> = new Set([
+  'cutaway',
+  'glitch',
+  'handheld',
+  'haze',
+  'infrared',
+  'iris',
+  'orbit',
+  'pan',
+  'practicals',
+  'pull-out',
+  'push-in',
+  'roll',
+  'silhouette',
+  'spotlight',
+  'thermal',
+  'tilt',
+  'vignette',
+  'wipe',
+]);
+
+export function isAmbiguousProductionTerm(
+  term: ProductionVocabularyTerm,
+): boolean {
+  return AMBIGUOUS_TERM_NAMES.has(term.name);
+}
+
+const TERM_BY_ID: ReadonlyMap<string, ProductionVocabularyTerm> = new Map(
+  PRODUCTION_VOCABULARY.map((term) => [term.id, term]),
+);
+
+export function findProductionVocabularyTerm(
+  termId: string,
+): ProductionVocabularyTerm | undefined {
+  return TERM_BY_ID.get(termId);
+}
