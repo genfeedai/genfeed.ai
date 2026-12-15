@@ -7,8 +7,8 @@ import {
 } from '@api/collections/workflow-executions/services/workflow-accounting.context';
 import { captureWorkflowCostEstimate } from '@api/collections/workflow-executions/services/workflow-cost-estimate';
 import { reconcileWorkflowMediaCosts } from '@api/collections/workflow-executions/services/workflow-media-accounting-reconciliation';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { createExecutableActionNode } from '@genfeedai/workflows/engine';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.unmock('@genfeedai/prisma');
@@ -58,7 +58,7 @@ describe('workflow accounting', () => {
     await runWithWorkflowAccounting(scope, async () => {
       expect(
         await validatedWorkflowFundingAttribution(
-          prisma as unknown as PrismaService,
+          asPrismaService(prisma),
           'org',
           'funded-run',
         ),
@@ -75,7 +75,7 @@ describe('workflow accounting', () => {
     };
     await expect(
       validatedWorkflowFundingAttribution(
-        prisma as unknown as PrismaService,
+        asPrismaService(prisma),
         'org',
         'foreign',
       ),
@@ -107,13 +107,13 @@ describe('workflow accounting', () => {
     await runWithWorkflowAccounting(scope, async () => {
       expect(
         await validatedWorkflowAccountingAttribution(
-          prisma as unknown as PrismaService,
+          asPrismaService(prisma),
           'org',
         ),
       ).toEqual({});
       expect(
         await validatedWorkflowAccountingAttribution(
-          prisma as unknown as PrismaService,
+          asPrismaService(prisma),
           'foreign',
         ),
       ).toEqual({});
@@ -141,7 +141,7 @@ describe('workflow accounting', () => {
     };
     db.creditTransaction.findMany.mockResolvedValue([refund]);
     const incomplete = await readWorkflowAccounting(
-      db as unknown as PrismaService,
+      asPrismaService(db),
       'org',
       'run',
     );
@@ -154,13 +154,8 @@ describe('workflow accounting', () => {
       { ...refund, amount: 5, category: 'deduct' },
     ]);
     expect(
-      (
-        await readWorkflowAccounting(
-          db as unknown as PrismaService,
-          'org',
-          'run',
-        )
-      )?.nodes[0]?.actualCredits,
+      (await readWorkflowAccounting(asPrismaService(db), 'org', 'run'))
+        ?.nodes[0]?.actualCredits,
     ).toBe(3);
   });
   it('quotes real action envelopes and retains unresolved runtime duration', async () => {
@@ -173,7 +168,7 @@ describe('workflow accounting', () => {
       }),
     ];
     const first = await captureWorkflowCostEstimate(
-      db as unknown as PrismaService,
+      asPrismaService(db),
       'org',
       nodes,
     );
@@ -190,7 +185,7 @@ describe('workflow accounting', () => {
       },
     ]);
     const dynamic = await captureWorkflowCostEstimate(
-      db as unknown as PrismaService,
+      asPrismaService(db),
       'org',
       nodes,
     );
@@ -228,7 +223,7 @@ describe('workflow accounting', () => {
       },
     ]);
     const result = await readWorkflowAccounting(
-      db as unknown as PrismaService,
+      asPrismaService(db),
       'org',
       'run',
     );
@@ -265,13 +260,8 @@ describe('workflow accounting', () => {
       },
     ]);
     expect(
-      (
-        await readWorkflowAccounting(
-          db as unknown as PrismaService,
-          'org',
-          'run',
-        )
-      )?.nodes[0]?.state,
+      (await readWorkflowAccounting(asPrismaService(db), 'org', 'run'))
+        ?.nodes[0]?.state,
     ).toBe('reserved');
     db.creditReservation.findMany.mockResolvedValue([]);
     db.creditTransaction.findMany.mockResolvedValue([
@@ -283,13 +273,8 @@ describe('workflow accounting', () => {
       },
     ]);
     expect(
-      (
-        await readWorkflowAccounting(
-          db as unknown as PrismaService,
-          'org',
-          'run',
-        )
-      )?.actualCredits,
+      (await readWorkflowAccounting(asPrismaService(db), 'org', 'run'))
+        ?.actualCredits,
     ).toBe(1.25);
   });
 
@@ -316,13 +301,8 @@ describe('workflow accounting', () => {
       },
     ]);
     expect(
-      (
-        await readWorkflowAccounting(
-          db as unknown as PrismaService,
-          'org',
-          'run',
-        )
-      )?.nodes[0]?.actualCredits,
+      (await readWorkflowAccounting(asPrismaService(db), 'org', 'run'))
+        ?.nodes[0]?.actualCredits,
     ).toBeNull();
     db.creditTransaction.findMany.mockResolvedValue([
       {
@@ -333,13 +313,8 @@ describe('workflow accounting', () => {
       },
     ]);
     expect(
-      (
-        await readWorkflowAccounting(
-          db as unknown as PrismaService,
-          'org',
-          'run',
-        )
-      )?.nodes[0]?.actualCredits,
+      (await readWorkflowAccounting(asPrismaService(db), 'org', 'run'))
+        ?.nodes[0]?.actualCredits,
     ).toBe(5);
   });
   it('does not infer platform spend from an avatar snapshot with unknown key ownership', async () => {
@@ -361,20 +336,14 @@ describe('workflow accounting', () => {
         metadata: { width: 1, height: 1, duration: 1, isDeleted: false },
       },
     ]);
-    await reconcileWorkflowMediaCosts(db as unknown as PrismaService, 'org', [
-      'run',
-    ]);
+    await reconcileWorkflowMediaCosts(asPrismaService(db), 'org', ['run']);
     expect(db.mediaVendorCost.updateMany).not.toHaveBeenCalled();
   });
   it('does not query ledgers for another tenant execution', async () => {
     const db = fixture();
     db.workflowExecution.findMany.mockResolvedValue([]);
     expect(
-      await readWorkflowAccounting(
-        db as unknown as PrismaService,
-        'org',
-        'foreign',
-      ),
+      await readWorkflowAccounting(asPrismaService(db), 'org', 'foreign'),
     ).toBeNull();
     expect(db.creditTransaction.findMany).not.toHaveBeenCalled();
   });
@@ -397,9 +366,7 @@ describe('workflow accounting', () => {
         metadata: { duration: 2.5, width: 100, height: 100, isDeleted: false },
       },
     ]);
-    await reconcileWorkflowMediaCosts(db as unknown as PrismaService, 'org', [
-      'run',
-    ]);
+    await reconcileWorkflowMediaCosts(asPrismaService(db), 'org', ['run']);
     expect(db.mediaVendorCost.updateMany).toHaveBeenCalledWith({
       where: {
         id: 'intent',

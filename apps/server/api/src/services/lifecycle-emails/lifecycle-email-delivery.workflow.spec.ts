@@ -13,7 +13,7 @@ vi.mock('@genfeedai/config', async (importOriginal) => ({
 
 import type { ServerConfig, ServerLogger } from '@api/server.dependencies';
 import { LifecycleEmailDeliveryService } from '@api/services/lifecycle-emails/lifecycle-email-delivery.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 type PrismaSelectArgs = {
@@ -128,7 +128,7 @@ describe('LifecycleEmailDeliveryService workflow actions', () => {
     };
     queueEmail = vi.fn().mockResolvedValue('email-message-1');
     service = new LifecycleEmailDeliveryService(
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       { queueEmail } as unknown as EmailPerformanceService,
       {
         apiUrl: 'https://api.public.genfeed.ai',

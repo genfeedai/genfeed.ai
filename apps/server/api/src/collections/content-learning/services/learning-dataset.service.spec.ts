@@ -7,7 +7,7 @@ import {
   LearningDatasetGraph,
 } from '@api/collections/content-learning/services/learning-dataset-graph.service';
 import { LearningDependencyService } from '@api/collections/content-learning/services/learning-dependency.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('node:crypto', async (original) => ({
@@ -132,7 +132,7 @@ describe('immutable dataset operation retries', () => {
       $transaction: vi.fn().mockImplementation((callback) => callback(tx)),
     };
     const service = new LearningDatasetService(
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       {} as LearningDependencyService,
     );
     const input = {
@@ -180,14 +180,11 @@ describe('consented source account identities', () => {
     };
     return {
       tx,
-      service: new LearningDatasetService(
-        prisma as unknown as PrismaService,
-        {
-          valid: vi.fn().mockResolvedValue(true),
-          link: vi.fn(),
-          resolve: vi.fn(),
-        } as unknown as LearningDependencyService,
-      ),
+      service: new LearningDatasetService(asPrismaService(prisma), {
+        valid: vi.fn().mockResolvedValue(true),
+        link: vi.fn(),
+        resolve: vi.fn(),
+      } as unknown as LearningDependencyService),
     };
   }
   const input = {
@@ -414,7 +411,7 @@ describe('dataset pin parity with the shared resolver', () => {
       ]),
     );
     Object.assign(tx, { $queryRaw: vi.fn().mockResolvedValue([value]) });
-    const prisma = tx as unknown as PrismaService;
+    const prisma = asPrismaService(tx);
     const shared = new LearningDependencyService(prisma);
     const graph = new LearningDatasetGraph(prisma);
     const bulk = new LearningDatasetGraph(prisma, undefined, true);
@@ -470,9 +467,9 @@ describe('dataset envelope and immutable split parity', () => {
       $executeRaw: vi.fn().mockResolvedValue(0),
     };
     const service = new LearningDatasetService(
-      {
+      asPrismaService({
         $transaction: vi.fn().mockImplementation((callback) => callback(tx)),
-      } as unknown as PrismaService,
+      }),
       {} as LearningDependencyService,
     );
     return { tx, service };
@@ -766,9 +763,9 @@ describe('candidate eligibility paging', () => {
       },
     };
     const service = new LearningDatasetService(
-      {
+      asPrismaService({
         $transaction: vi.fn().mockImplementation((callback) => callback(tx)),
-      } as unknown as PrismaService,
+      }),
       {} as LearningDependencyService,
     );
     const result = await service.create({

@@ -3,7 +3,7 @@ import type { ActivityRecorderService } from '@api/services/activity-recording/a
 import type { RecordActivityInput } from '@api/services/activity-recording/activity-recording.types';
 import { ActivityKey, CredentialPlatform } from '@genfeedai/contracts';
 import { createMockLogger } from '@libs/logger/logger.mock';
-import type { PrismaService } from '@libs/prisma/prisma.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { ScheduledPostFailureService } from '@workers/services/scheduled-post-failure.service';
 import { deferKeptUnsettledApproval } from '@workers/services/scheduled-post-unsettled-approval';
 import type { SchedulerPublishStateService } from '@workers/services/scheduler-publish-state.service';
@@ -27,7 +27,7 @@ function createHarness(receipt: Record<string, unknown> | null) {
   const alerts: RecordActivityInput[] = [];
   const writes: WrittenData[] = [];
   const state = { isPostStillPublishing: true };
-  const prisma = {
+  const prisma = asPrismaService({
     post: {
       updateMany: async ({ data }: { data: WrittenData }) => {
         writes.push(data);
@@ -37,7 +37,7 @@ function createHarness(receipt: Record<string, unknown> | null) {
     postProviderPublishReceipt: {
       findFirst: async () => receipt,
     },
-  } as unknown as PrismaService;
+  });
   const failures = new ScheduledPostFailureService(
     createMockLogger(),
     {

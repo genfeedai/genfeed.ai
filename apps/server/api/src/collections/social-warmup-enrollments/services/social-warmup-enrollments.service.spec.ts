@@ -6,7 +6,6 @@ vi.mock('@genfeedai/prisma', async () => {
 });
 
 import { SocialWarmupEnrollmentsService } from '@api/collections/social-warmup-enrollments/services/social-warmup-enrollments.service';
-import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   CredentialPlatform,
   SocialWarmupEnrollmentState,
@@ -27,6 +26,7 @@ import { SOCIAL_WARMUP_TELEMETRY_EVENT } from '@genfeedai/contracts/api-types/co
 import type { TwitterAuthorizedSignalsSnapshot } from '@genfeedai/contracts/api-types/contracts/twitter-authorized-signals.contract';
 import { youtubeAuthorizedSignalsSnapshotSchema } from '@genfeedai/contracts/api-types/contracts/youtube-authorized-signals.contract';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 const context = {
   brandId: 'brand-1',
@@ -110,9 +110,7 @@ describe('SocialWarmupEnrollmentsService', () => {
       startedAt: new Date('2026-08-11T00:00:00.000Z'),
       state: data.state,
     }));
-    service = new SocialWarmupEnrollmentsService(
-      prisma as unknown as PrismaService,
-    );
+    service = new SocialWarmupEnrollmentsService(asPrismaService(prisma));
   });
 
   it('persists credential, pinned blueprint, start date, phase, state, and actor', async () => {
@@ -141,7 +139,7 @@ describe('SocialWarmupEnrollmentsService', () => {
   it('records enrollment telemetry without tokens or private activity', async () => {
     const log = vi.fn();
     const observed = new SocialWarmupEnrollmentsService(
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       createMockLogger({ log }),
     );
 

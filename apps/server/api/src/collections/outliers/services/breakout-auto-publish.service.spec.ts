@@ -1,12 +1,12 @@
 import type { PostsService } from '@api/collections/posts/services/posts.service';
 import type { AutonomousPublishPolicyService } from '@api/services/autonomous-publishing/autonomous-publish-policy.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   AgentPublishDecision,
   Platform,
   TargetExecutionState,
 } from '@genfeedai/contracts';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Recovery = Record<string, unknown>;
@@ -171,7 +171,7 @@ describe('BreakoutAutoPublishService (#6526)', () => {
       },
     };
     service = new BreakoutAutoPublishService(
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       {
         patch: async (id: string, update: Partial<PostRow>) => {
           if (scheduleFailure) throw scheduleFailure;

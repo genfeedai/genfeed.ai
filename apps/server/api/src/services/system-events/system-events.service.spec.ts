@@ -8,9 +8,9 @@ import {
   SystemEventsService,
 } from '@api/services/system-events/system-events.service';
 import type { SystemNotificationDestinationsService } from '@api/services/system-events/system-notification-destinations.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { DEFAULT_PLATFORM_FEATURE_SETTINGS } from '@genfeedai/contracts/constants';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { BadRequestException } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -70,7 +70,7 @@ function setup(
       retry: async () => false,
     } as unknown as SystemEventDeliveryService,
     {} as SystemNotificationDestinationsService,
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
     featureSettings as unknown as PlatformSettingsService,
     logger,
     notifications as unknown as NotificationsService,

@@ -39,7 +39,7 @@ import type {
 } from '@genfeedai/prisma';
 import type { LoggerService } from '@libs/logger/logger.service';
 import { createMediaUrlExtension } from '@libs/prisma/media-url.extension';
-import type { PrismaService } from '@libs/prisma/prisma.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { SchedulerPublishStateService } from '@workers/services/scheduler-publish-state.service';
 
 const logger: ServerLogger = { error: () => {}, log: () => {}, warn: () => {} };
@@ -182,7 +182,7 @@ export async function createLearningDatasetPublication(
   const executionStartedAt = claim.executionStartedAt;
   const lifecycle = new PostLifecycleService(prisma, logger);
   const scheduler = new SchedulerPublishStateService(
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
     logger as LoggerService,
     lifecycle,
   );
@@ -402,7 +402,7 @@ export async function withdrawLearningDatasetPublication(
 ) {
   const lifecycle = new PostLifecycleService(prisma, logger);
   const scheduler = new SchedulerPublishStateService(
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
     logger as LoggerService,
     lifecycle,
   );

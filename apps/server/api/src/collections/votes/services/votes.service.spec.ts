@@ -1,7 +1,7 @@
 import { VotesService } from '@api/collections/votes/services/votes.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { VoteEntityModel } from '@genfeedai/contracts';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 interface VoteRow {
@@ -137,7 +137,7 @@ describe('VotesService votes', () => {
     vi.clearAllMocks();
     fake = createFakeVoteDelegate();
     service = new VotesService(
-      { vote: fake.delegate } as unknown as PrismaService,
+      asPrismaService({ vote: fake.delegate }),
       logger,
     );
   });
@@ -259,7 +259,7 @@ describe('VotesService.isEntityInOrganization', () => {
   }
 
   const service = new VotesService(
-    {
+    asPrismaService({
       ingredient: fakeEntityDelegate([
         { id: 'ingredient-1', isDeleted: false, organizationId: 'org-1' },
         { id: 'ingredient-deleted', isDeleted: true, organizationId: 'org-1' },
@@ -267,7 +267,7 @@ describe('VotesService.isEntityInOrganization', () => {
       prompt: fakeEntityDelegate([
         { id: 'prompt-1', isDeleted: false, organizationId: 'org-1' },
       ]),
-    } as unknown as PrismaService,
+    }),
     createMockLogger(),
   );
 

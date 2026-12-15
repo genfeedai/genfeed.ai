@@ -5,9 +5,9 @@ import {
 } from '@api/services/agent-source-ingest/agent-source-download.service';
 import type { AgentSourceIngestContext } from '@api/services/agent-source-ingest/agent-source-ingest.interface';
 import { AgentSourceIngestService } from '@api/services/agent-source-ingest/agent-source-ingest.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { IngredientOrigin } from '@genfeedai/contracts';
 import { IngredientStatus, Prisma } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 describe('AgentSourceIngestService', () => {
   const context: AgentSourceIngestContext = {
@@ -27,7 +27,7 @@ describe('AgentSourceIngestService', () => {
   };
   const downloader = { normalizeUrl: vi.fn(), download: vi.fn() };
   const service = new AgentSourceIngestService(
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
     downloader as unknown as AgentSourceDownloadService,
   );
   beforeEach(() => {

@@ -5,8 +5,8 @@ import type { ExpertCorpusService } from '@api/services/expert-path/services/exp
 import type { ExpertFirstSystemService } from '@api/services/expert-path/services/expert-first-system.service';
 import { ExpertPathService } from '@api/services/expert-path/services/expert-path.service';
 import type { ExpertPositioningService } from '@api/services/expert-path/services/expert-positioning.service';
-import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { IExpertFirstSystemReadiness } from '@genfeedai/contracts/interfaces';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const READINESS: IExpertFirstSystemReadiness = {
@@ -56,10 +56,10 @@ describe('ExpertPathService', () => {
     };
 
     service = new ExpertPathService(
-      {
+      asPrismaService({
         brand: brandDelegate,
         organization: organizationDelegate,
-      } as unknown as PrismaService,
+      }),
       expertCorpusService as unknown as ExpertCorpusService,
       expertFirstSystemService as unknown as ExpertFirstSystemService,
       expertPositioningService as unknown as ExpertPositioningService,

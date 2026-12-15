@@ -1,9 +1,9 @@
 import { BrandRenderEvidenceService } from '@api/services/brand-render-evidence/brand-render-evidence.service';
 import type { BrandIdentitySnapshotService } from '@api/services/branded-generation-receipts/brand-identity-snapshot.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import realRender from '@api-test/fixtures/brand-render-evidence/visual-code-still.fixture.json';
 import type { IVisualSandboxMedia } from '@genfeedai/contracts/interfaces';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import {
   ConflictException,
   ForbiddenException,
@@ -30,7 +30,7 @@ function setup() {
   const findFirst = vi.fn();
   const warn = vi.fn();
   const service = new BrandRenderEvidenceService(
-    { ingredient: { findFirst } } as unknown as PrismaService,
+    asPrismaService({ ingredient: { findFirst } }),
     { preview } as unknown as BrandIdentitySnapshotService,
     createMockLogger({ warn }),
   );

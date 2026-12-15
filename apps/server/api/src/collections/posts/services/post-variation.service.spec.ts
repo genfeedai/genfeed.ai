@@ -12,8 +12,8 @@ import { TrendReferenceCorpusService } from '@api/collections/trends/services/tr
 import type { CacheInvalidationService } from '@api/common/services/cache-invalidation.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { TurboRunService } from '@api/services/turbo-run/turbo-run.service';
-import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ContentIntelligencePlatform } from '@genfeedai/contracts';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 describe('PostVariationService', () => {
   const contentGeneratorService = { generateContent: vi.fn() };
@@ -44,7 +44,7 @@ describe('PostVariationService', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     service = new PostVariationService(
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       contentGeneratorService as unknown as ContentGeneratorService,
       turboRunService as unknown as TurboRunService,
       postsService as unknown as PostsService,

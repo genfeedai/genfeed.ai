@@ -5,10 +5,10 @@ import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { ExpertPositioningService } from '@api/services/expert-path/services/expert-positioning.service';
 import { buildExpertHarnessDraft } from '@api/services/expert-path/utils/expert-harness-draft.util';
 import { scoreExpertPositioning } from '@api/services/expert-path/utils/expert-positioning-score.util';
-import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { ExpertPositioningAnswers } from '@genfeedai/contracts/constants';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 function makeTypedEntry(overrides: {
@@ -53,7 +53,7 @@ describe('ExpertPositioningService', () => {
     logger = createMockLogger();
 
     service = new ExpertPositioningService(
-      { brand: brandDelegate } as unknown as PrismaService,
+      asPrismaService({ brand: brandDelegate }),
       brandMemoryService as unknown as BrandMemoryService,
       harnessProfilesService as unknown as HarnessProfilesService,
       logger,

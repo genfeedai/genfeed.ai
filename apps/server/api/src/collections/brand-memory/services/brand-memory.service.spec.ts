@@ -8,8 +8,8 @@ vi.mock('@genfeedai/prisma', async () => {
 });
 
 import { BrandMemoryService } from '@api/collections/brand-memory/services/brand-memory.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import { assertTenantScopedQuery } from '@libs/prisma/tenant-guard';
 
@@ -157,10 +157,7 @@ describe('BrandMemoryService', () => {
     };
     const logger = createMockLogger();
 
-    service = new BrandMemoryService(
-      { brandMemory } as unknown as PrismaService,
-      logger,
-    );
+    service = new BrandMemoryService(asPrismaService({ brandMemory }), logger);
   });
 
   describe('typed entries', () => {

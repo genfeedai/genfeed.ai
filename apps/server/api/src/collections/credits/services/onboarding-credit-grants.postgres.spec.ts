@@ -10,7 +10,6 @@ import type { AccessBootstrapCacheService } from '@api/common/services/access-bo
 import type { CacheInvalidationService } from '@api/common/services/cache-invalidation.service';
 import { TransactionUtil } from '@api/helpers/utils/transaction/transaction.util';
 import type { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   CreditReservationStatus,
   CreditTransactionCategory,
@@ -21,6 +20,7 @@ import {
 } from '@genfeedai/contracts/types';
 import { PrismaClient } from '@genfeedai/prisma';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import {
   afterAll,
@@ -111,7 +111,7 @@ describe.skipIf(!connectionString)(
           },
         });
       }
-      const prismaService = db as unknown as PrismaService;
+      const prismaService = asPrismaService(db);
       transaction = new TransactionUtil(prismaService, logger);
       balance = new CreditBalanceService(prismaService, logger);
       const ledger = new CreditTransactionsService(

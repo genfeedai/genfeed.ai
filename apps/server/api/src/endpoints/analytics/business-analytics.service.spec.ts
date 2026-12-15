@@ -1,11 +1,11 @@
 import { StripeService } from '@api/services/integrations/stripe/services/stripe.service';
-import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   ActivitySource,
   CreditTransactionCategory,
 } from '@genfeedai/contracts';
 import { REFERRAL_REWARD_REVERSAL_REFERENCE_TYPE } from '@genfeedai/contracts/constants';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { BusinessAnalyticsService } from './business-analytics.service';
 
 type CreditRow = {
@@ -324,7 +324,7 @@ describe('BusinessAnalyticsService', () => {
 
   it('computes business analytics with database aggregations', async () => {
     const service = new BusinessAnalyticsService(
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       loggerService,
       stripeServiceWithoutClient as unknown as StripeService,
     );
@@ -424,7 +424,7 @@ describe('BusinessAnalyticsService', () => {
     });
 
     const service = new BusinessAnalyticsService(
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       loggerService,
       stripeServiceWithClient as unknown as StripeService,
     );
@@ -457,7 +457,7 @@ describe('BusinessAnalyticsService', () => {
     stripeChargesList.mockRejectedValue(new Error('stripe down'));
 
     const service = new BusinessAnalyticsService(
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       loggerService,
       stripeServiceWithClient as unknown as StripeService,
     );

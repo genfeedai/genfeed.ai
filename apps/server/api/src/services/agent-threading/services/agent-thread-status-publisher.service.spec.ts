@@ -20,7 +20,6 @@ import { AgentThreadEngineService } from '@api/services/agent-threading/services
 import { AgentThreadProjectorService } from '@api/services/agent-threading/services/agent-thread-projector.service';
 import { AgentThreadStatusPublisherService } from '@api/services/agent-threading/services/agent-thread-status-publisher.service';
 import type { AgentThreadEventType } from '@api/services/agent-threading/types/agent-thread.types';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { AgentThreadStatus } from '@genfeedai/contracts';
 import {
   AGENT_CHAT_CHANNEL,
@@ -28,6 +27,7 @@ import {
 } from '@genfeedai/contracts/constants';
 import type { AgentThreadStatusEvent } from '@genfeedai/contracts/interfaces';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import type { RedisService } from '@libs/redis/redis.service';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -99,7 +99,6 @@ function createDatabase() {
     agentThread: { count: vi.fn().mockResolvedValue(1), findMany: vi.fn() },
     brand: { findMany: vi.fn().mockResolvedValue([]) },
     ingredient: { findMany: vi.fn().mockResolvedValue([]) },
-    snapshots,
   };
 }
 
@@ -155,7 +154,7 @@ describe('AgentThreadStatusPublisherService', () => {
     };
 
     threadsService = new AgentThreadsService(
-      database as unknown as PrismaService,
+      asPrismaService(database),
       logger,
       {} as AgentMessagesService,
     );
@@ -172,7 +171,7 @@ describe('AgentThreadStatusPublisherService', () => {
       logger,
     );
     engine = new AgentThreadEngineService(
-      database as unknown as PrismaService,
+      asPrismaService(database),
       threadsService,
       {} as AgentMemoriesService,
       {
@@ -443,7 +442,7 @@ describe('AgentThreadStatusPublisherService', () => {
       { resolve } as never,
     );
     engine = new AgentThreadEngineService(
-      database as unknown as PrismaService,
+      asPrismaService(database),
       threadsService,
       {} as AgentMemoriesService,
       {

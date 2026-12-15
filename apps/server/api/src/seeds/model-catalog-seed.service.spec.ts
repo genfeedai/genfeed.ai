@@ -1,4 +1,3 @@
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ModelLifecycle, PricingType } from '@genfeedai/contracts';
 import {
   AGENT_CHAT_MODEL_KEYS,
@@ -13,6 +12,7 @@ import {
 } from '@genfeedai/contracts/constants';
 import type { ConfigService } from '@libs/config/config.service';
 import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 import { ModelCatalogSeedService } from './model-catalog-seed.service';
 
@@ -58,11 +58,9 @@ describe('ModelCatalogSeedService', () => {
     };
     logger = createMockLogger();
 
-    service = new ModelCatalogSeedService(
-      prisma as unknown as PrismaService,
-      logger,
-      { get: () => 'test' } as unknown as ConfigService,
-    );
+    service = new ModelCatalogSeedService(asPrismaService(prisma), logger, {
+      get: () => 'test',
+    } as unknown as ConfigService);
   });
 
   it('keeps reconciling after one entry fails, names the failing key, and fails closed', async () => {

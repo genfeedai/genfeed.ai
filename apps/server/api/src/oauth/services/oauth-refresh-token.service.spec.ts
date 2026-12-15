@@ -2,8 +2,8 @@ import 'reflect-metadata';
 
 import { hashToken } from '@api/auth/shared/pkce.util';
 import type { ApiKeysService } from '@api/collections/api-keys/services/api-keys.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { OAuthRevokeTokenDto } from '../dto/revoke-token.dto';
@@ -223,7 +223,7 @@ function buildHarness() {
     }
   }
 
-  const prisma = {
+  const prisma = asPrismaService({
     $transaction: vi.fn(runTransaction),
     mcpOAuthRefreshToken: {
       create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
@@ -275,7 +275,7 @@ function buildHarness() {
         },
       ),
     },
-  } as unknown as PrismaService;
+  });
 
   return {
     apiKeys,

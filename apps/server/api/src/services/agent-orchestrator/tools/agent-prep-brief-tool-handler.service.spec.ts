@@ -2,12 +2,12 @@ import type { AgentMemoriesService } from '@api/collections/agent-memories/servi
 import type { AgentKnowledgeToolHandler } from '@api/services/agent-orchestrator/tools/agent-knowledge-tool-handler.service';
 import { AgentPrepBriefToolHandler } from '@api/services/agent-orchestrator/tools/agent-prep-brief-tool-handler.service';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { TargetExecutionState } from '@genfeedai/contracts';
 import type {
   AgentPrepBrief,
   AgentToolResult,
 } from '@genfeedai/contracts/interfaces';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it } from 'vitest';
 
 type Row = Record<string, unknown>;
@@ -143,7 +143,7 @@ function createHandler(world: Partial<World> = {}) {
   return new AgentPrepBriefToolHandler(
     knowledge as unknown as AgentKnowledgeToolHandler,
     memories as unknown as AgentMemoriesService,
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
   );
 }
 

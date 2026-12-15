@@ -1,6 +1,6 @@
 import { GenerationHarnessSettingsService } from '@api/services/harness/generation-harness-settings.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { UpdateGenerationHarnessSettings } from '@genfeedai/contracts/interfaces';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it } from 'vitest';
 
 interface Row {
@@ -78,9 +78,7 @@ function setup() {
   return {
     brands,
     organizationSettings,
-    service: new GenerationHarnessSettingsService(
-      prisma as unknown as PrismaService,
-    ),
+    service: new GenerationHarnessSettingsService(asPrismaService(prisma)),
   };
 }
 
@@ -221,7 +219,7 @@ describe('GenerationHarnessSettingsService', () => {
       },
     };
     const service = new GenerationHarnessSettingsService(
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
     );
 
     const result = await service.get('org', 'brand');

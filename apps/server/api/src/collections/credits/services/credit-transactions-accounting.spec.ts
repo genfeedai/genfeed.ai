@@ -6,6 +6,7 @@ import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { CreditTransactionCategory, Platform } from '@genfeedai/contracts';
 import type { Prisma } from '@genfeedai/prisma';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 it('acknowledges a concurrent BYOK replay after the unique key wins elsewhere', async () => {
@@ -30,7 +31,7 @@ it('acknowledges a concurrent BYOK replay after the unique key wins elsewhere', 
     ),
   };
   const service = new CreditTransactionsService(
-    database as unknown as PrismaService,
+    asPrismaService(database),
     createMockLogger(),
     {} as CreditBalanceService,
     { invalidate: vi.fn() } as unknown as CacheInvalidationService,

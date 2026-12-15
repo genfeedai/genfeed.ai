@@ -15,7 +15,6 @@ import { BrandedGenerationReceiptsService } from '@api/services/branded-generati
 import type { BrandedGenerationActorV1 } from '@api/services/branded-generation-receipts/branded-generation-receipts.types';
 import type { BrandedGenerationCompilerRecipeV1 } from '@api/services/branded-generation-receipts/branded-generation-recompile.types';
 import { compileSnapshotBriefResolution } from '@api/services/harness/branded-generation-compiler';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   assertControllerOwnedMigrationConnection,
   assertControllerOwnedMigrationIdentity,
@@ -30,6 +29,7 @@ import type {
   BrandedGenerationResolutionV1,
 } from '@genfeedai/contracts/interfaces/content/branded-generation.interface';
 import { PrismaClient } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
 import { ConflictException } from '@nestjs/common';
 import { PrismaPg } from '@prisma/adapter-pg';
@@ -250,7 +250,7 @@ async function readPrivateCompiled(
 ) {
   const store = new BrandedGenerationPromptStoreService(
     new BrandedGenerationReceiptAccessService(
-      brandAccessFixture(clients[0] as unknown as PrismaService),
+      brandAccessFixture(asPrismaService(clients[0])),
     ),
   );
   return clients[0].$transaction((tx) =>
@@ -427,18 +427,18 @@ describe('branded receipt full-migration service and relocation acceptance', () 
       >`SELECT current_database() AS database, current_schema() AS schema`;
       assertControllerOwnedMigrationIdentity(current[0], 'brand-acceptance');
       const access = new BrandedGenerationReceiptAccessService(
-        brandAccessFixture(clients[0] as unknown as PrismaService),
+        brandAccessFixture(asPrismaService(clients[0])),
       );
       services.push(
         new BrandedGenerationReceiptsService(
-          prisma as unknown as PrismaService,
+          asPrismaService(prisma),
           access,
           new BrandedGenerationPromptStoreService(access),
         ),
       );
       relocations.push(
         new BrandRelocationService(
-          prisma as unknown as PrismaService,
+          asPrismaService(prisma),
           {
             log: vi.fn(),
             debug: vi.fn(),
@@ -1193,7 +1193,7 @@ describe('branded receipt full-migration service and relocation acceptance', () 
           [id, EncryptionUtil.encrypt(JSON.stringify(envelope)), original.id],
         );
         const access = new BrandedGenerationReceiptAccessService(
-          brandAccessFixture(clients[0] as unknown as PrismaService),
+          brandAccessFixture(asPrismaService(clients[0])),
         );
         const store = new BrandedGenerationPromptStoreService(access);
         // Commit the scoped fixture row so the real Prisma read transaction can observe it.

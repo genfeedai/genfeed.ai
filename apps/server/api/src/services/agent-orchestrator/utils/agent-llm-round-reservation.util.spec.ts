@@ -1,7 +1,6 @@
 import { AgentChatModelRegistryService } from '@api/services/agent-orchestrator/agent-chat-model-registry.service';
 import { runReservedAgentLlmRound } from '@api/services/agent-orchestrator/utils/agent-llm-round-reservation.util';
 import type { OpenRouterChatCompletionResponse } from '@api/services/integrations/openrouter/dto/openrouter.dto';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   ActivitySource,
   ModelLifecycle,
@@ -18,10 +17,11 @@ import {
   setRuntimeAgentChatMarginMultiplier,
 } from '@genfeedai/pricing';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 const createRegistry = async () => {
   const registry = new AgentChatModelRegistryService(
-    {
+    asPrismaService({
       model: {
         findMany: async () =>
           AGENT_CHAT_MODELS.map((model) => ({
@@ -40,7 +40,7 @@ const createRegistry = async () => {
             supportsFeatures: [],
           })),
       },
-    } as unknown as PrismaService,
+    }),
     createMockLogger(),
   );
   await registry.refresh();

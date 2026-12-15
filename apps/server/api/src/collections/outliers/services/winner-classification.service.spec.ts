@@ -1,6 +1,6 @@
 import type { OutlierConfigurationService } from '@api/collections/outliers/services/outlier-configuration.service';
 import { WinnerClassificationService } from '@api/collections/outliers/services/winner-classification.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 const NOW = new Date('2026-10-10T00:00:00.000Z');
 const DAY = 24 * 60 * 60 * 1000;
@@ -59,10 +59,10 @@ function createService(rows: unknown[], latestIds = [{ id: 'latest-1' }]) {
   const queryRaw = vi.fn().mockResolvedValue(latestIds);
   const resolve = vi.fn().mockResolvedValue(CONFIG);
   const service = new WinnerClassificationService(
-    {
+    asPrismaService({
       $queryRaw: queryRaw,
       postAnalytics: { findMany },
-    } as unknown as PrismaService,
+    }),
     { resolve } as unknown as OutlierConfigurationService,
   );
   return { findMany, queryRaw, resolve, service };

@@ -7,10 +7,10 @@ import {
   readNicheAnswer,
 } from '@api/collections/outlier-library/services/outlier-creator-niche.service';
 import { OutlierLibraryService } from '@api/collections/outlier-library/services/outlier-library.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { Platform } from '@genfeedai/contracts';
 import type { OutlierLibraryPostInput } from '@genfeedai/contracts/interfaces';
 import { PrismaClient } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -106,7 +106,7 @@ describe.skipIf(!connectionString)(
       prisma = new PrismaClient({
         adapter: new PrismaPg({ connectionString: url.toString() }, { schema }),
       });
-      service = new OutlierLibraryService(prisma as unknown as PrismaService);
+      service = new OutlierLibraryService(asPrismaService(prisma));
     });
 
     afterAll(async () => {
@@ -511,7 +511,7 @@ describe.skipIf(!connectionString)(
 
       beforeAll(() => {
         niches = new OutlierCreatorNicheService(
-          prisma as unknown as PrismaService,
+          asPrismaService(prisma),
           { chatCompletion } as never,
           logger as never,
         );

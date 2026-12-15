@@ -1,4 +1,4 @@
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { vi } from 'vitest';
 
 export interface StoredHarnessProfile {
@@ -158,7 +158,7 @@ export function createHarnessProfileStore(
   };
 
   return {
-    prisma: prisma as unknown as PrismaService,
+    prisma: asPrismaService(prisma),
     profiles,
     revisions,
   };

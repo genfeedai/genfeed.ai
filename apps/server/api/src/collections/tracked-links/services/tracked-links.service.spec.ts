@@ -1,6 +1,6 @@
 import { TrackedLinksService } from '@api/collections/tracked-links/services/tracked-links.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
-import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import {
   isCrossOrgUnsafe,
   runWithTenantContext,
@@ -44,7 +44,7 @@ describe('TrackedLinksService', () => {
 
     return {
       prisma,
-      service: new TrackedLinksService(prisma as unknown as PrismaService),
+      service: new TrackedLinksService(asPrismaService(prisma)),
       transaction,
     };
   };

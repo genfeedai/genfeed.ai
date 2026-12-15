@@ -10,8 +10,8 @@ import {
   OPENROUTER_TEXT_CONTRACT_SEED,
   seedOpenRouterTextContracts,
 } from '@api/seeds/openrouter-text-contracts-seed';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 const GEMINI = MODEL_KEYS.OPENROUTER_GOOGLE_GEMINI_3_8_FLASH;
@@ -33,7 +33,7 @@ function harness(
       upsert: vi.fn().mockResolvedValue({}),
     },
   };
-  return { prisma, service: prisma as unknown as PrismaService };
+  return { prisma, service: asPrismaService(prisma) };
 }
 
 describe('seedOpenRouterTextContracts', () => {
@@ -78,7 +78,7 @@ describe('seedOpenRouterTextContracts', () => {
       reviewedBy: _reviewer,
       ...create
     } = stored;
-    const reader = {
+    const reader = asPrismaService({
       model: {
         findFirst: vi.fn().mockResolvedValue({
           endpoint: GEMINI,
@@ -92,7 +92,7 @@ describe('seedOpenRouterTextContracts', () => {
           reviewedProviderContractVersion: create.version,
         }),
       },
-    } as unknown as PrismaService;
+    });
     const result = await findReviewedOpenRouterTextContract(reader, GEMINI);
     expect(result.status).toBe('reviewed');
   });
@@ -108,7 +108,7 @@ describe('seedOpenRouterTextContracts', () => {
       reviewedBy: _reviewer,
       ...create
     } = stored;
-    const reader = {
+    const reader = asPrismaService({
       model: {
         findFirst: vi.fn().mockResolvedValue({
           endpoint: GEMINI,
@@ -122,7 +122,7 @@ describe('seedOpenRouterTextContracts', () => {
           reviewedProviderContractVersion: create.version,
         }),
       },
-    } as unknown as PrismaService;
+    });
     const result = await findReviewedOpenRouterTextContract(reader, GEMINI);
     if (result.status !== 'reviewed') throw new Error('contract not reviewed');
 

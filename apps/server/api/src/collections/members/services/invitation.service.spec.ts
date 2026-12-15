@@ -7,6 +7,7 @@ import type { ChannelDispatchInput } from '@api/services/activity-recording/acti
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { ConfigService } from '@libs/config/config.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { ConflictException, GoneException } from '@nestjs/common';
 
 const now = new Date('2026-06-23T12:00:00.000Z');
@@ -239,7 +240,7 @@ function buildService(prisma = buildPrisma()) {
     notificationsService,
     prisma,
     service: new InvitationService(
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       configService,
       activityRecorder as unknown as ActivityRecorderService,
       logger,

@@ -1,5 +1,5 @@
 import type { LlmDispatcherService } from '@api/services/integrations/llm/llm-dispatcher.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
 import { VideoQaContinuityResolverService } from './video-qa-continuity-resolver.service';
 
@@ -11,7 +11,7 @@ function createHarness() {
   };
   const service = new VideoQaContinuityResolverService(
     llm as unknown as LlmDispatcherService,
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
   );
   return { llm, prisma, service };
 }

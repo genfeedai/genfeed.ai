@@ -7,12 +7,12 @@ import {
 } from '@api/collections/content-learning/services/learning-operation.service';
 import type { LearningPolicyService } from '@api/collections/content-learning/services/learning-policy.service';
 import { LearningScopeStateService } from '@api/collections/content-learning/services/learning-scope-state.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   learningDescriptorTuple,
   learningRegisteredProfiles,
 } from '@genfeedai/harness';
 import type { ContentLearningOperation, Prisma } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@api/shared/modules/prisma/prisma.service', () => ({
@@ -159,12 +159,12 @@ function fixture() {
       link: vi.fn(),
     },
     scopes = new LearningScopeStateService(
-      root as unknown as PrismaService,
+      asPrismaService(root),
       dependencies as unknown as LearningDependencyService,
     ),
-    operations = new LearningOperationService(root as unknown as PrismaService);
+    operations = new LearningOperationService(asPrismaService(root));
   const service = new LearningAccountService(
-    root as unknown as PrismaService,
+    asPrismaService(root),
     operations,
     dependencies as unknown as LearningDependencyService,
     scopes,
@@ -505,7 +505,7 @@ function readFixture() {
         ),
     };
   const service = new LearningAccountService(
-    tx as unknown as PrismaService,
+    asPrismaService(tx),
     operations as unknown as LearningOperationService,
     dependencies as unknown as LearningDependencyService,
     {} as LearningScopeStateService,
@@ -1366,11 +1366,9 @@ function brandReceivingFixture() {
     contentLearningOperation: { findFirst: vi.fn(), create: vi.fn() },
   };
   const dependencies = { valid: vi.fn().mockResolvedValue(true) };
-  const operations = new LearningOperationService(
-    root as unknown as PrismaService,
-  );
+  const operations = new LearningOperationService(asPrismaService(root));
   const service = new LearningAccountService(
-    root as unknown as PrismaService,
+    asPrismaService(root),
     operations,
     dependencies as unknown as LearningDependencyService,
     {} as LearningScopeStateService,

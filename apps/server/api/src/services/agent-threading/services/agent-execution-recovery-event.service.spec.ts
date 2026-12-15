@@ -1,8 +1,8 @@
 import type { AgentThreadsService } from '@api/collections/agent-threads/services/agent-threads.service';
 import { AgentExecutionRecoveryEventService } from '@api/services/agent-threading/services/agent-execution-recovery-event.service';
 import type { AgentThreadEngineService } from '@api/services/agent-threading/services/agent-thread-engine.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 const orgId = 'a'.repeat(24);
@@ -40,12 +40,12 @@ describe('AgentExecutionRecoveryEventService', () => {
     isEventStoreDown = false;
 
     service = new AgentExecutionRecoveryEventService(
-      {
+      asPrismaService({
         workflowExecution: {
           findUnique: async ({ where }: { where: { id: string } }) =>
             executions.get(where.id) ?? null,
         },
-      } as unknown as PrismaService,
+      }),
       {
         findOneSelect: async (where: Omit<ThreadRow, 'userId'>) => {
           const row = threads.find(

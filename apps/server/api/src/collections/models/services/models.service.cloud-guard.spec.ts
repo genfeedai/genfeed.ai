@@ -16,13 +16,13 @@ import {
   findUnpriceableModelIds,
   unpriceableModelsScope,
 } from '@api/collections/models/utils/model-pricing-attention.util';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   ModelCategory,
   ModelLifecycle,
   ModelProvider,
 } from '@genfeedai/contracts';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import { TenantIsolationError } from '@libs/prisma/tenant-guard';
 
@@ -61,7 +61,7 @@ function setup() {
     makeRow({ id: 'theirs', organizationId: OTHER_ORG }),
   ];
   const delegate = buildGuardedDelegate('Model', rows);
-  const prisma = { model: delegate } as unknown as PrismaService;
+  const prisma = asPrismaService({ model: delegate });
   const logger = createMockLogger();
   const inTenant = <T>(callback: () => Promise<T>) =>
     runWithTenantContext({ organizationId: ORG }, callback);
@@ -245,9 +245,9 @@ describe('ModelsService under the CLOUD tenant guard', () => {
         }),
         makeRow({ cost: 0, id: 'red-deleted', isDeleted: true, ...pricing }),
       ];
-      const prisma = {
+      const prisma = asPrismaService({
         model: buildGuardedDelegate('Model', rows),
-      } as unknown as PrismaService;
+      });
       return prisma;
     }
 

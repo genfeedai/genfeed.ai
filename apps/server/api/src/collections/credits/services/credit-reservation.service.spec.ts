@@ -8,10 +8,10 @@ import { BusinessLogicException } from '@api/exceptions/business-logic.exception
 import { billableProfile } from '@api/helpers/utils/credits/model-billable-quote.fixture';
 import type { PrismaTransactionClient } from '@api/helpers/utils/transaction/transaction.util';
 import { TransactionUtil } from '@api/helpers/utils/transaction/transaction.util';
-import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { CreditReservationStatus, Platform } from '@genfeedai/contracts';
 import { quoteModelBillablePricing } from '@genfeedai/pricing';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 describe('CreditReservationService', () => {
   const prisma = {
@@ -62,7 +62,7 @@ describe('CreditReservationService', () => {
   };
 
   const service = new CreditReservationService(
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
     logger,
     creditBalanceService as unknown as CreditBalanceService,
     creditTransactionsService as unknown as CreditTransactionsService,
@@ -338,15 +338,15 @@ describe('CreditReservationService', () => {
         error: () => levels.push('error'),
       });
       const transactions = new TransactionUtil(
-        {
+        asPrismaService({
           $transaction: (
             fn: (tx: PrismaTransactionClient) => Promise<unknown>,
           ) => fn(txClient),
-        } as unknown as PrismaService,
+        }),
         log,
       );
       const reservations = new CreditReservationService(
-        prisma as unknown as PrismaService,
+        asPrismaService(prisma),
         log,
         creditBalanceService as unknown as CreditBalanceService,
         creditTransactionsService as unknown as CreditTransactionsService,

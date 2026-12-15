@@ -2,8 +2,8 @@ import type { IngredientsService } from '@api/collections/ingredients/services/i
 import type { PostPlatformDeletionService } from '@api/collections/posts/services/post-platform-deletion.service';
 import { PostRemovalService } from '@api/collections/posts/services/post-removal.service';
 import type { PostsService } from '@api/collections/posts/services/posts.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 interface PostRow {
@@ -176,7 +176,7 @@ function build(options: {
   };
   const logger = createMockLogger();
   const service = new PostRemovalService(
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
     postsService as unknown as PostsService,
     ingredientsService as unknown as IngredientsService,
     platformDeletion as unknown as PostPlatformDeletionService,

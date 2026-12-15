@@ -1,16 +1,18 @@
 import { IngredientGenerationCostService } from '@api/collections/ingredients/services/ingredient-generation-cost.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { CreditReservationStatus } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 const organizationId = testId('org');
 const ingredientId = testId('ingredient');
 
 function setup(hold: unknown) {
   const findFirst = vi.fn().mockResolvedValue(hold);
-  const service = new IngredientGenerationCostService({
-    creditReservation: { findFirst },
-  } as unknown as PrismaService);
+  const service = new IngredientGenerationCostService(
+    asPrismaService({
+      creditReservation: { findFirst },
+    }),
+  );
   return { findFirst, service };
 }
 

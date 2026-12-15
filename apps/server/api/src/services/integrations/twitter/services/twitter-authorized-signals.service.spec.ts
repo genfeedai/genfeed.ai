@@ -10,7 +10,6 @@ import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { CacheService } from '@api/services/cache/cache.service';
 import { TwitterService } from '@api/services/integrations/twitter/services/twitter.service';
 import { TwitterAuthorizedSignalsService } from '@api/services/integrations/twitter/services/twitter-authorized-signals.service';
-import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { CredentialPlatform, TargetExecutionState } from '@genfeedai/contracts';
 import {
   type TwitterAuthorizedSignalEvidence,
@@ -18,6 +17,7 @@ import {
   twitterAuthorizedSignalsSnapshotSchema,
 } from '@genfeedai/contracts/api-types/contracts/twitter-authorized-signals.contract';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
 import { HttpService } from '@nestjs/axios';
 import { of, throwError } from 'rxjs';
@@ -294,7 +294,7 @@ describe('TwitterAuthorizedSignalsService', () => {
       credentialsService as unknown as CredentialsService,
       httpService as unknown as HttpService,
       createMockLogger(),
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       twitterService as unknown as TwitterService,
       enrollmentsService as unknown as SocialWarmupEnrollmentsService,
     );

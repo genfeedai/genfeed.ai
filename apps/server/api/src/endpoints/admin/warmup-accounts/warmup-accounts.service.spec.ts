@@ -9,9 +9,9 @@ import {
   warmupReadiness,
   warmupReadinessBatch,
 } from '@api/endpoints/admin/warmup-accounts/warmup-workspace';
-import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { WarmupAccountStatus } from '@genfeedai/prisma';
 import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { ConflictException, GoneException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -230,7 +230,7 @@ describe('AdminWarmupAccountsService', () => {
 
     prisma.warmupAccount.findFirst.mockResolvedValue(makeWarmupAccount());
     service = new AdminWarmupAccountsService(
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       invitationService as unknown as InvitationService,
       logger,
     );

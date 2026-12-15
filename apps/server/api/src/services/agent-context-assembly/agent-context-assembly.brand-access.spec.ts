@@ -2,9 +2,9 @@ import { organizationIssuerLookup } from '@api/authorization/brand-access/actor-
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { AgentContextAssemblyService } from '@api/services/agent-context-assembly/agent-context-assembly.service';
 import type { AssembleContextParams } from '@api/services/agent-context-assembly/interfaces/context-assembly.interface';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
 import { MemberRole } from '@genfeedai/contracts';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { ForbiddenException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -33,27 +33,29 @@ function fixture() {
       return value;
     };
 
-  const policy = new BrandAccessService({
-    organization: {
-      findFirst: organizationIssuerLookup(
-        vi.fn().mockResolvedValue({ scopes: [] }),
-        'org-a',
-      ),
-    },
-    brand: {
-      findFirst: async ({
-        where,
-      }: {
-        where: { AND: Array<{ id?: { in: string[] } }> };
-      }) => {
-        const predicate = where.AND[0];
-        return !predicate?.id || predicate.id.in.includes('brand-a')
-          ? { id: 'brand-a' }
-          : null;
+  const policy = new BrandAccessService(
+    asPrismaService({
+      organization: {
+        findFirst: organizationIssuerLookup(
+          vi.fn().mockResolvedValue({ scopes: [] }),
+          'org-a',
+        ),
       },
-    },
-    member: { findFirst: async () => member },
-  } as unknown as PrismaService);
+      brand: {
+        findFirst: async ({
+          where,
+        }: {
+          where: { AND: Array<{ id?: { in: string[] } }> };
+        }) => {
+          const predicate = where.AND[0];
+          return !predicate?.id || predicate.id.in.includes('brand-a')
+            ? { id: 'brand-a' }
+            : null;
+        },
+      },
+      member: { findFirst: async () => member },
+    }),
+  );
 
   const service = new AgentContextAssemblyService(
     ...([

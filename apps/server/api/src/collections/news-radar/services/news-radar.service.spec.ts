@@ -3,9 +3,9 @@ import type { TrendBrandNicheService } from '@api/collections/trends/services/mo
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { CacheService } from '@api/services/cache/cache.service';
 import type { NewsService } from '@api/services/integrations/news/news.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { Timeframe } from '@genfeedai/contracts';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const INPUT = { brandId: 'brand-1', organizationId: 'org-1' };
@@ -34,7 +34,7 @@ describe('NewsRadarService', () => {
       cache as unknown as CacheService,
       logger,
       news as unknown as NewsService,
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
     );
   });
 

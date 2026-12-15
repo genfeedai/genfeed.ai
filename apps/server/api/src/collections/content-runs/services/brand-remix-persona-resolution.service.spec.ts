@@ -1,5 +1,4 @@
 import { BrandRemixPersonaResolutionService } from '@api/collections/content-runs/services/brand-remix-persona-resolution.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   BrandRemixAdPlatform,
   type BrandRemixDraft,
@@ -7,6 +6,7 @@ import {
   type BrandRemixTarget,
 } from '@genfeedai/contracts/api-types/contracts/brand-remix-run.contract';
 import { CredentialPlatform, PersonaStatus } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { BadRequestException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -77,9 +77,7 @@ describe('BrandRemixPersonaResolutionService', () => {
     vi.resetAllMocks();
     prisma.credential.findFirst.mockResolvedValue({ id: 'credential-1' });
     prisma.persona.findMany.mockResolvedValue([]);
-    resolver = new BrandRemixPersonaResolutionService(
-      prisma as unknown as PrismaService,
-    );
+    resolver = new BrandRemixPersonaResolutionService(asPrismaService(prisma));
   });
 
   it('uses brand defaults without querying when there is no destination', async () => {

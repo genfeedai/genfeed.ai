@@ -1,9 +1,9 @@
 import { ContentRunRecommendationsService } from '@api/collections/content-runs/services/content-run-recommendations.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { ContentOptimizationService } from '@api/services/content-optimization/content-optimization.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ContentRunStatus } from '@genfeedai/contracts';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { ConflictException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -52,10 +52,10 @@ describe('ContentRunRecommendationsService', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     service = new ContentRunRecommendationsService(
-      {
+      asPrismaService({
         contentPerformance,
         contentRun,
-      } as unknown as PrismaService,
+      }),
       contentOptimization as unknown as ContentOptimizationService,
       logger,
     );

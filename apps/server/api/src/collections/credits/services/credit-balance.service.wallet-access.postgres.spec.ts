@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { CreditBalanceService } from '@api/collections/credits/services/credit-balance.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { BillingAccountOrganizationStatus } from '@genfeedai/contracts';
 import { PrismaClient } from '@genfeedai/prisma';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import {
   afterAll,
@@ -135,10 +135,7 @@ describe.skipIf(!connectionString)(
         },
       });
 
-      service = new CreditBalanceService(
-        db as unknown as PrismaService,
-        logger,
-      );
+      service = new CreditBalanceService(asPrismaService(db), logger);
     });
 
     afterEach(async () => {

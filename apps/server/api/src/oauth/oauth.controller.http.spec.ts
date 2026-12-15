@@ -13,11 +13,11 @@ import { OAuthEnterpriseAuthService } from '@api/oauth/services/oauth-enterprise
 import { OAuthRefreshTokenService } from '@api/oauth/services/oauth-refresh-token.service';
 import type { CacheService } from '@api/services/cache/cache.service';
 import { RateLimitGuard } from '@api/shared/guards/rate-limit/rate-limit.guard';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ConfigService } from '@libs/config/config.service';
 import { getGenfeedCorsOptions } from '@libs/config/cors.config';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { BadRequestException, type INestApplication } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
@@ -89,10 +89,7 @@ describe('OAuth endpoints real HTTP pipeline', () => {
       providers: [
         {
           provide: OAuthClientService,
-          useValue: new OAuthClientService(
-            logger,
-            prisma as unknown as PrismaService,
-          ),
+          useValue: new OAuthClientService(logger, asPrismaService(prisma)),
         },
         { provide: OAuthAuthorizeService, useValue: authorizeService },
         {

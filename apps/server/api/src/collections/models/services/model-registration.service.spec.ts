@@ -6,6 +6,7 @@ import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ModelLifecycle } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { ForbiddenException } from '@nestjs/common';
 
 vi.mock('@api/collections/models/utils/model-pricing-attention.util', () => ({
@@ -198,7 +199,7 @@ describe('ModelRegistrationService.listCallableGenerationModels', () => {
       resolveEnabledModelIds: vi.fn(),
     };
     const service = new ModelRegistrationService(
-      { model: { findMany } } as unknown as PrismaService,
+      asPrismaService({ model: { findMany } }),
       orgSettingsService as unknown as OrganizationSettingsService,
       createMockLogger(),
       { findOne: vi.fn() } as unknown as ModelsService,

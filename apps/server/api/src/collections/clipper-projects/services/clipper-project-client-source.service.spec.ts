@@ -6,8 +6,8 @@ vi.mock('@genfeedai/prisma', async () => {
 });
 
 import { ClipperProjectClientSourceService } from '@api/collections/clipper-projects/services/clipper-project-client-source.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { ConfigService } from '@libs/config/config.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 // A real pair of tenant records: authorization is decided by the service's
 // query rather than a permission mock that accepts every requested key.
@@ -32,7 +32,7 @@ const videos = [
 describe('ClipperProjectClientSourceService', () => {
   const ingredient = { findFirst: vi.fn() };
   const service = new ClipperProjectClientSourceService(
-    { ingredient } as unknown as PrismaService,
+    asPrismaService({ ingredient }),
     { cdnUrl: 'https://cdn.example.com' } as ConfigService,
   );
   beforeEach(() => {

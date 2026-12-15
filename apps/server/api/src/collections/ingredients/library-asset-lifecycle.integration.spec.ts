@@ -59,7 +59,6 @@ import { HedraService } from '@api/services/integrations/hedra/services/hedra.se
 import { HeyGenService } from '@api/services/integrations/heygen/services/heygen.service';
 import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
 import { PresignedUploadService } from '@api/services/uploads/presigned-upload.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { SharedService } from '@api/shared/services/shared/shared.service';
 import {
   IngredientCategory,
@@ -83,6 +82,7 @@ import {
 } from '@genfeedai/serializers';
 import { ValidationConfigService } from '@libs/config/services/validation.config';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { HttpException, HttpStatus } from '@nestjs/common';
 import type { ModuleRef } from '@nestjs/core';
 import type { Request } from 'express';
@@ -459,7 +459,7 @@ describe('Library asset lifecycle', () => {
       }),
     } as unknown as ModuleRef;
 
-    const prisma = {
+    const prisma = asPrismaService({
       caption: createMemoryDelegate(captionRows),
       folder: createMemoryDelegate(folderRows),
       ingredient: {
@@ -486,7 +486,7 @@ describe('Library asset lifecycle', () => {
           return Promise.resolve(row);
         }),
       },
-    } as unknown as PrismaService;
+    });
 
     imagesService = new ImagesService(prisma, logger, moduleRef);
     const videosService = new VideosService(prisma, logger, moduleRef);

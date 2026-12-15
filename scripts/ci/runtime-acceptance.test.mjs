@@ -3422,7 +3422,7 @@ test('prepared owner revisions retain only the exact approved source hashes', ()
         entry.path ===
         'apps/server/api/src/services/branded-generation-receipts/branded-generation-receipts.service.spec.ts',
     )?.sha256,
-    '48e47d70f80eca75fb6acc16cfa11e325f54666780d117dbc175a1e2721f7d0c',
+    '48c099933555ea65ec2a173fa9bb04ca7c29072116e0986ecc0e8264c679b233',
   );
   assert.equal(
     BRAND_SOURCE_CONTRACT.unitFiles.find(
@@ -3446,7 +3446,7 @@ test('prepared owner revisions retain only the exact approved source hashes', ()
   );
   assert.equal(
     BRAND_SOURCE_CONTRACT.brand.sha256,
-    '2cc0588bae012b905ff4e04a61c6844cd5c5371128535a974d6396f5fb03522e',
+    '739e0ccf85af130b1df9399bc5ed8aecb2cd69d903ec64da3f6c231e6c461408',
   );
 });
 test('migration diagnostics helper is an exact frozen dependency for learning and brand', () => {
@@ -3475,7 +3475,7 @@ test('migration diagnostics helper is an exact frozen dependency for learning an
     {
       path: 'apps/server/api/src/shared/testing/brand-access.fixture.ts',
       sha256:
-        '0715b4c64712ad5708cac482e000cd65f3f016a34435e879d327a3729e6e6e00',
+        '8dcdb14ca19ea74179f11bcb2e3b7c622727aadfd6049bf3cde79075be2108f3',
     },
   ]);
   assert.deepEqual(
@@ -5184,7 +5184,7 @@ test('actual spawn guard is synchronous and immediately precedes spawn, while ex
 const FROZEN_CRUN = {
   image: {
     path: 'apps/server/api/src/services/integrations/crun/crun-image-flow.integration.spec.ts',
-    sha256: '477f150b983f97a09faef2893337dffb196d66b37dfcd0dfc1781f971b038b1c',
+    sha256: '8babc90a8bba88e96ada8af55a3898fa8b6a58e4e9fcd0ccd8c8b62f80a9851c',
     count: 17,
     passedTitles: [
       'Crun image quote through durable owned output and accounting model 0 outputs 1 funding hosted scenario success: frozen quote, restart, owned storage and exact accounting',
@@ -5208,7 +5208,7 @@ const FROZEN_CRUN = {
   },
   video: {
     path: 'apps/server/api/src/services/integrations/crun/crun-video-flow.integration.spec.ts',
-    sha256: 'a81cbd738ff3f023d5972b8616800eb4849bd92bf974ed745b2b9e8e18a57a79',
+    sha256: '141e0e213b61e40907086d552d49b759eb43dfc25f0eaf8189cd68ced507fff7',
     count: 22,
     passedTitles: [
       'Crun video quote through durable owned output and accounting model 0 outputs 1 funding hosted scenario success variant default: frozen quote, restart, owned storage and exact accounting',

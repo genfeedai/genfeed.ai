@@ -22,9 +22,9 @@ import { ArticlesService } from '@api/collections/articles/services/articles.ser
 import type { OrganizationsService } from '@api/collections/organizations/services/organizations.service';
 import { CacheInvalidationService } from '@api/common/services/cache-invalidation.service';
 import { CacheService } from '@api/services/cache/cache.service';
-import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ConfigService } from '@libs/config/config.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 interface ArticleQuery {
   orderBy?: unknown;
@@ -70,26 +70,9 @@ describe('ArticlesService cache invalidation', () => {
       }) => ({ ...input.data, id: input.where.id }),
     };
 
-    const prisma = {
-      _runtimeDataModel: {
-        models: {
-          Article: {
-            fields: [
-              { name: 'id' },
-              { name: 'userId' },
-              { name: 'organizationId' },
-              { name: 'brandId' },
-              { name: 'isDeleted' },
-              { name: 'category' },
-              { name: 'content' },
-              { name: 'label' },
-              { name: 'summary' },
-            ],
-          },
-        },
-      },
+    const prisma = asPrismaService({
       article: delegate,
-    } as unknown as PrismaService;
+    });
 
     const noop = () => undefined;
     const logger = createMockLogger({

@@ -4,6 +4,7 @@ import {
 } from '@api/collections/content-runs/services/brand-remix-run-placeholder';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { BrandRemixRunConfig } from '@genfeedai/contracts/api-types/contracts/brand-remix-run.contract';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 interface IngredientRow {
@@ -48,7 +49,7 @@ describe('brand remix placeholder binding', () => {
       row('csource00000001'),
       row('cmedia000000001'),
     ];
-    prisma = {
+    prisma = asPrismaService({
       ingredient: {
         findMany: async ({ where }: { where: Where }) =>
           ingredients
@@ -82,7 +83,7 @@ describe('brand remix placeholder binding', () => {
           return { count: targets.length };
         },
       },
-    } as unknown as PrismaService;
+    });
   });
 
   function configFor(

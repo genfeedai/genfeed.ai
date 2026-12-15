@@ -15,6 +15,7 @@ import { ConfigService } from '@libs/config/config.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
 import { tenantModelsFromMetadata } from '@libs/prisma/discover-tenant-models';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { getTenantContext } from '@libs/prisma/tenant-context';
 import { assertTenantScopedQuery } from '@libs/prisma/tenant-guard';
 import { type ExecutionContext, type INestApplication } from '@nestjs/common';
@@ -153,7 +154,7 @@ function buildHarness() {
       throw error;
     }
   };
-  const prisma = {
+  const prisma = asPrismaService({
     $transaction: vi.fn(runTransaction),
     brand: {
       findFirst: vi.fn(
@@ -273,7 +274,7 @@ function buildHarness() {
         },
       ),
     },
-  } as unknown as PrismaService;
+  });
 
   const refreshTokenService = {
     issue: vi

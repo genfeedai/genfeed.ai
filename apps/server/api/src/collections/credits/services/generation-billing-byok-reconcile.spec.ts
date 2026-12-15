@@ -3,9 +3,9 @@ import {
   type GenerationOutputTerminalEvent,
 } from '@api/collections/credits/constants/generation-output-events.constants';
 import { GenerationBillingService } from '@api/collections/credits/services/generation-billing.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ActivitySource, IngredientStatus } from '@genfeedai/contracts';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -99,7 +99,7 @@ describe('GenerationBillingService BYOK reconciliation', () => {
     service = new GenerationBillingService(
       {} as never,
       { queueByokUsage: vi.fn().mockResolvedValue(undefined) } as never,
-      store.prisma as unknown as PrismaService,
+      asPrismaService(store.prisma),
       createMockLogger(),
       { reconcile: vi.fn().mockResolvedValue(0) } as never,
       undefined,

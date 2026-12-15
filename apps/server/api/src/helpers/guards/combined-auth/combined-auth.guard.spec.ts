@@ -2,7 +2,6 @@ import type { BetterAuthGuard } from '@api/auth/better-auth/guards/better-auth.g
 import type { RequestContextMiddleware } from '@api/common/middleware/request-context.middleware';
 import { OPTIONAL_AUTH_KEY } from '@api/helpers/decorators/optional-auth.decorator';
 import type { ApiKeyAuthGuard } from '@api/helpers/guards/api-key/api-key.guard';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { createMockExecutionContext } from '@api-test/mocks/controller.mocks';
 import {
   UNATTRIBUTED_FORWARDED_HEADER,
@@ -10,6 +9,7 @@ import {
 } from '@genfeedai/contracts/constants';
 import { testId } from '@helpers/testing/test-id.helper';
 import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import {
   type ExecutionContext,
   ForbiddenException,
@@ -67,7 +67,7 @@ describe('CombinedAuthGuard', () => {
     return new CombinedAuthGuard(
       reflector as unknown as Reflector,
       apiKeyAuthGuard as unknown as ApiKeyAuthGuard,
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       logger,
       betterAuthGuard as unknown as BetterAuthGuard,
       requestContextMiddleware as unknown as RequestContextMiddleware,

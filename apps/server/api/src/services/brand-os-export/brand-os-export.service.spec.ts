@@ -1,10 +1,10 @@
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import { BrandOsExportService } from '@api/services/brand-os-export/brand-os-export.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ApiKeyScope, MemberRole } from '@genfeedai/contracts';
 import { Prisma } from '@genfeedai/prisma';
 import type { ConfigService } from '@libs/config/config.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 
 const actor: AuthenticatedUser = {
@@ -138,7 +138,7 @@ describe('Brand OS export publication boundary', () => {
     );
     log = vi.fn();
     service = new BrandOsExportService(
-      db as unknown as PrismaService,
+      asPrismaService(db),
       {
         apiUrl: 'https://api.public.example.com',
         get: () => 'http://api.genfeed.internal:3010',

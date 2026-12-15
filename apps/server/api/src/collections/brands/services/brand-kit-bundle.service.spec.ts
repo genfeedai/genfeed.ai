@@ -12,9 +12,9 @@ import {
 } from '@api/collections/brands/utils/brand-kit-bundle.util';
 import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { fakeProcessImage } from '@api/services/files-microservice/client/image-process.fixture';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { BrandKitSlot, FontFamily } from '@genfeedai/contracts';
 import type { BrandKitBundleManifest } from '@genfeedai/contracts/api-types/contracts/brand-kit-bundle.contract';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import sharp from 'sharp';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -85,7 +85,7 @@ function harness(
     secondaryColor: '#FFFFFF',
     slug: 'Acme Co',
   };
-  const prisma = {
+  const prisma = asPrismaService({
     asset: {
       findMany: async () => [
         { cloudObjectKey: null, id: 'logo-1' },
@@ -99,7 +99,7 @@ function harness(
         return { count: 1 };
       },
     },
-  } as unknown as PrismaService;
+  });
   const kitAssets = {
     invalidateBrandAssetCaches: async () => undefined,
     replaceSlotImage: async (write: BrandKitSlotImageWrite) => {

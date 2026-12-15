@@ -4,7 +4,7 @@ import type {
   PublicationInsight,
   PublicationInsightsQuery,
 } from '@genfeedai/contracts/interfaces/content/publication-insights.interface';
-import type { PrismaService } from '@libs/prisma/prisma.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 const NOW = new Date('2026-10-27T12:00:00.000Z');
 const SCOPE = { brandId: 'brand-1', organizationId: 'org-1', userId: 'user-1' };
@@ -44,7 +44,7 @@ function setup(options: {
       organizationId: 'org-1',
     },
   ];
-  const prisma = {
+  const prisma = asPrismaService({
     accountAnalyticsSnapshot: { findMany: async () => [] },
     post: {
       findMany: async ({ where }: { where: Record<string, unknown> }) =>
@@ -64,7 +64,7 @@ function setup(options: {
             row.organizationId === where.organizationId,
         ) ?? null,
     },
-  } as unknown as PrismaService;
+  });
   return { queries, service: new XGrowthReportService(postsService, prisma) };
 }
 

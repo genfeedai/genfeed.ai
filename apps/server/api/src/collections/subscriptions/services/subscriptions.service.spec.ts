@@ -15,7 +15,6 @@ import {
   StripeUpcomingInvoiceError,
   StripeUpcomingInvoiceErrorCode,
 } from '@api/services/integrations/stripe/services/stripe-upcoming-invoice.error';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { SubscriptionPlan, SubscriptionStatus } from '@genfeedai/contracts';
 import {
   type ISubscriptionOssReadModel,
@@ -25,6 +24,7 @@ import {
 } from '@genfeedai/contracts/interfaces/billing';
 import { Prisma } from '@genfeedai/prisma';
 import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { BadRequestException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 import { SubscriptionsService } from './subscriptions.service';
@@ -215,11 +215,11 @@ describe('SubscriptionsService', () => {
     logger = createMockLogger();
 
     service = new SubscriptionsService(
-      {
+      asPrismaService({
         customer: customerDelegate,
         organizationSetting: organizationSettingDelegate,
         subscription: subscriptionDelegate,
-      } as unknown as PrismaService,
+      }),
       logger,
       creditGrantService as unknown as SubscriptionCreditGrantService,
       stripeService as unknown as StripeService,

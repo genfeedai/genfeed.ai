@@ -1,13 +1,13 @@
 import type { PostsService } from '@api/collections/posts/services/posts.service';
 import { ReviewablePostsService } from '@api/collections/posts/services/reviewable-posts.service';
 import type { TrendReferenceCorpusService } from '@api/collections/trends/services/trend-reference-corpus.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   CredentialPlatform,
   PostCategory,
   PostVisibility,
   TargetExecutionState,
 } from '@genfeedai/contracts';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { BadRequestException } from '@nestjs/common';
 
 type Row = Record<string, unknown>;
@@ -57,11 +57,11 @@ describe('ReviewablePostsService', () => {
     });
 
     service = new ReviewablePostsService(
-      {
+      asPrismaService({
         brand: table(() => brands),
         member: table(() => members),
         post: table(() => posts),
-      } as unknown as PrismaService,
+      }),
       {
         create: async (input: Row) => {
           const post = {

@@ -2,7 +2,7 @@ import {
   findPublicationInsight,
   listPublicationInsights,
 } from '@api/collections/posts/services/post-publication-insights.read';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 const scope = { organizationId: 'org', brandId: 'brand', userId: 'user' };
@@ -45,12 +45,12 @@ function fixture(rows: object[] = [row], samples: object[] = []) {
     credential,
     raw,
     brand,
-    prisma: {
+    prisma: asPrismaService({
       post,
       credential,
       brand,
       $queryRaw: raw,
-    } as unknown as PrismaService,
+    }),
   };
 }
 describe('publication insights scoped read model', () => {

@@ -9,7 +9,6 @@ import { SuperAdminGuard } from '@api/common/guards/super-admin.guard';
 import { AdminCreditHoldsController } from '@api/endpoints/admin/credit-holds/credit-holds.controller';
 import { TransactionUtil } from '@api/helpers/utils/transaction/transaction.util';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
-import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   ActivitySource,
   CreditHoldRecoveryAction,
@@ -17,6 +16,7 @@ import {
   CreditTransactionCategory,
 } from '@genfeedai/contracts';
 import { PrismaClient } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import { createTenantGuardExtension } from '@libs/prisma/tenant-guard.extension';
 import { PrismaPg } from '@prisma/adapter-pg';
@@ -119,19 +119,21 @@ describe.skipIf(!connectionString)(
           },
         },
       });
-      const prisma = client.$extends(
-        createTenantGuardExtension({
-          isCloud: true,
-          tenantModelNames: new Set([
-            'CreditReservation',
-            'CreditBalance',
-            'CreditTransaction',
-            'Ingredient',
-            'CrunGenerationTask',
-            'Activity',
-          ]),
-        }),
-      ) as unknown as PrismaService;
+      const prisma = asPrismaService(
+        client.$extends(
+          createTenantGuardExtension({
+            isCloud: true,
+            tenantModelNames: new Set([
+              'CreditReservation',
+              'CreditBalance',
+              'CreditTransaction',
+              'Ingredient',
+              'CrunGenerationTask',
+              'Activity',
+            ]),
+          }),
+        ),
+      );
       balance = new CreditBalanceService(prisma, logger as never);
       const ledger = new CreditTransactionsService(
         prisma,

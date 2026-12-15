@@ -4,9 +4,9 @@ import {
 } from '@api/collections/campaigns/services/campaign-planning.service';
 import { CampaignsService } from '@api/collections/campaigns/services/campaigns.service';
 import { BRAND_CONTEXT_CHARACTER_BUDGET } from '@api/services/agent-context-assembly/brand-context-budget.util';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ContentCampaignStatus } from '@genfeedai/contracts';
 import type { Prisma } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import {
   BadRequestException,
   ConflictException,
@@ -22,7 +22,7 @@ describe('CampaignPlanningService', () => {
   };
   const context = { assembleContext: vi.fn(), buildSystemPrompt: vi.fn() };
   const llm = { completeStructured: vi.fn() };
-  const campaigns = new CampaignsService(prisma as unknown as PrismaService);
+  const campaigns = new CampaignsService(asPrismaService(prisma));
   const createCampaign = vi.spyOn(campaigns, 'create');
   const models = { findOne: vi.fn() };
   const cache = { withLock: vi.fn() };

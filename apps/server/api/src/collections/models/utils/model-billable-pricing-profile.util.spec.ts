@@ -3,13 +3,13 @@ import {
   projectModelBillablePricingProfile,
 } from '@api/collections/models/utils/model-billable-pricing-profile.util';
 import { classifyModelRowPricingAttention } from '@api/collections/models/utils/model-pricing-attention.util';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { UNIFIED_MODEL_CATALOG } from '@genfeedai/contracts/constants';
 import {
   classifyModelPricingAttention,
   quoteModelBillablePricing,
 } from '@genfeedai/pricing';
 import type { Model, ModelProviderContract } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 const model = {
@@ -521,10 +521,10 @@ describe('findModelBillablePricingProfile contract loading', () => {
     const contractFindMany = vi
       .fn()
       .mockResolvedValue([{ ...contract, modelId: 'model-1' }]);
-    const prisma = {
+    const prisma = asPrismaService({
       model: { findFirst: modelFindFirst },
       modelProviderContract: { findMany: contractFindMany },
-    } as unknown as PrismaService;
+    });
 
     const profile = await findModelBillablePricingProfile(prisma, model.key);
 
@@ -541,10 +541,10 @@ describe('findModelBillablePricingProfile contract loading', () => {
 
   it('returns null without a contract query when the model is unknown', async () => {
     const contractFindMany = vi.fn();
-    const prisma = {
+    const prisma = asPrismaService({
       model: { findFirst: vi.fn().mockResolvedValue(null) },
       modelProviderContract: { findMany: contractFindMany },
-    } as unknown as PrismaService;
+    });
 
     await expect(
       findModelBillablePricingProfile(prisma, 'missing'),

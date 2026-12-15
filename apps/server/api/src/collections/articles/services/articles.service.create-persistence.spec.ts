@@ -19,11 +19,11 @@ import { ArticleRemixService } from '@api/collections/articles/services/article-
 import { ArticleVersionService } from '@api/collections/articles/services/article-version.service';
 import { ArticlesService } from '@api/collections/articles/services/articles.service';
 import { ARTICLE_CREATE_UNKNOWN_PRISMA_FIELDS } from '@api/helpers/utils/article-filter/article-filter.util';
-import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ArticleCategory, ArticleStatus } from '@genfeedai/contracts';
 import { getModelMeta } from '@genfeedai/prisma';
 import { ConfigService } from '@libs/config/config.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 /**
  * Regression coverage for #2767. `articles` persisted `title`/`excerpt` while
@@ -66,9 +66,9 @@ describe('ArticlesService create persistence', () => {
       findFirst: vi.fn().mockResolvedValue(null),
     };
 
-    const prisma = {
+    const prisma = asPrismaService({
       article: delegate,
-    } as unknown as PrismaService;
+    });
 
     const logger = createMockLogger();
 

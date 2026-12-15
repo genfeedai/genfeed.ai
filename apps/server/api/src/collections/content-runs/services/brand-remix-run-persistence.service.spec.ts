@@ -1,8 +1,8 @@
 import { isDeepStrictEqual } from 'node:util';
 import { BrandRemixRunPersistenceService } from '@api/collections/content-runs/services/brand-remix-run-persistence.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ContentRunStatus } from '@genfeedai/contracts';
 import { brandRemixRunConfigSchema } from '@genfeedai/contracts/api-types/contracts/brand-remix-run.contract';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { ConflictException } from '@nestjs/common';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -196,9 +196,7 @@ describe('BrandRemixRunPersistenceService', () => {
       contentRun,
     };
 
-    persistence = new BrandRemixRunPersistenceService(
-      prisma as unknown as PrismaService,
-    );
+    persistence = new BrandRemixRunPersistenceService(asPrismaService(prisma));
   });
 
   it('returns a run inside the tenant organization', async () => {

@@ -3,9 +3,9 @@ import type { PlatformSettingsService } from '@api/collections/platform-settings
 import { ThreadContextCompressorService } from '@api/services/agent-threading/services/thread-context-compressor.service';
 import type { CacheService } from '@api/services/cache/cache.service';
 import type { LlmDispatcherService } from '@api/services/integrations/llm/llm-dispatcher.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { DEFAULT_PLATFORM_FEATURE_SETTINGS } from '@genfeedai/contracts/constants';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import { assertTenantScopedQuery } from '@libs/prisma/tenant-guard';
 import { describe, expect, it } from 'vitest';
@@ -74,7 +74,7 @@ function buildService(
   };
   const silent = () => undefined;
   const service = new ThreadContextCompressorService(
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
     agentMessagesService as unknown as AgentMessagesService,
     {} as LlmDispatcherService,
     cacheService as unknown as CacheService,

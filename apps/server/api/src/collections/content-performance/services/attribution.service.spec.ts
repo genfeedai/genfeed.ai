@@ -1,13 +1,13 @@
 import { AttributionService } from '@api/collections/content-performance/services/attribution.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { LoggerService } from '@libs/logger/logger.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 function createService(groups: unknown[]) {
   const groupBy = vi.fn().mockResolvedValue(groups);
   const findMany = vi.fn();
   const service = new AttributionService(
-    { contentPerformance: { findMany, groupBy } } as unknown as PrismaService,
+    asPrismaService({ contentPerformance: { findMany, groupBy } }),
     {} as LoggerService,
   );
 

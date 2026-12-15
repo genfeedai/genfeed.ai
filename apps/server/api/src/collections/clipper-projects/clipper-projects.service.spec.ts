@@ -1,5 +1,5 @@
 // This spec constructs ClipperProjectsService directly with a hand-built
-// `_runtimeDataModel`/delegate fake (see createPrisma() below) rather than
+// delegate fake (see createPrisma() below) rather than
 // going through BaseService's getModelMeta() normalization path, so the
 // real, schema-derived getModelMeta/PRISMA_MODEL_METADATA.ClipperProject this
 // swap provides is never read by these assertions — only PrismaClient is.
@@ -16,38 +16,13 @@ import type { ClipperContinuityWorkflowService } from '@api/collections/clipper-
 import type { ClipperResultsService } from '@api/collections/clipper-results/clipper-results.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { ValidationException } from '@api/exceptions/validation.exception';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { ConflictException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 function createPrisma() {
   return {
-    _runtimeDataModel: {
-      models: {
-        ClipperProject: {
-          fields: [
-            { name: 'id' },
-            { name: 'organizationId' },
-            { name: 'brandId' },
-            { name: 'userId' },
-            { name: 'workflowExecutionId' },
-            { name: 'continuityQaStatus' },
-            { name: 'continuityWorkflowExecutionId' },
-            { name: 'status' },
-            { name: 'progress' },
-            { name: 'error' },
-            { name: 'readyClipCount' },
-            { name: 'failedClipCount' },
-            { name: 'pendingClipCount' },
-            { name: 'readiness' },
-            { name: 'terminalAt' },
-            { name: 'config' },
-            { name: 'isDeleted' },
-          ],
-        },
-      },
-    },
     clipperProject: {
       create: vi.fn(),
       findFirst: vi.fn(),
@@ -75,7 +50,7 @@ describe('ClipperProjectsService', () => {
       queueIfReady: vi.fn().mockResolvedValue(false),
     };
     service = new ClipperProjectsService(
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       createMockLogger(),
       clipperResultsService as unknown as ClipperResultsService,
       continuityWorkflow as unknown as ClipperContinuityWorkflowService,

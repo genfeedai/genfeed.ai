@@ -10,7 +10,6 @@ import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { CacheService } from '@api/services/cache/cache.service';
 import { YoutubeAuthService } from '@api/services/integrations/youtube/services/modules/youtube-auth.service';
 import { YoutubeAuthorizedSignalsService } from '@api/services/integrations/youtube/services/youtube-authorized-signals.service';
-import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { CredentialPlatform, TargetExecutionState } from '@genfeedai/contracts';
 import {
   type YoutubeAuthorizedSignalEvidence,
@@ -18,6 +17,7 @@ import {
   youtubeAuthorizedSignalsSnapshotSchema,
 } from '@genfeedai/contracts/api-types/contracts/youtube-authorized-signals.contract';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
 import { HttpService } from '@nestjs/axios';
 import { of, throwError } from 'rxjs';
@@ -350,7 +350,7 @@ describe('YoutubeAuthorizedSignalsService', () => {
       credentialsService as unknown as CredentialsService,
       httpService as unknown as HttpService,
       createMockLogger(),
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       enrollmentsService as unknown as SocialWarmupEnrollmentsService,
       youtubeAuthService as unknown as YoutubeAuthService,
     );

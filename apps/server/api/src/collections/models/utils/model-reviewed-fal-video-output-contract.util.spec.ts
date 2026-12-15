@@ -1,5 +1,5 @@
 import { findReviewedFalVideoOutputContract as readContract } from '@api/collections/models/utils/model-reviewed-fal-video-output-contract.util';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { hashProviderContract } from '@libs/utils/provider-contract.util';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -41,7 +41,7 @@ function fixture() {
     providerContracts: [snapshot],
   };
   const findFirst = vi.fn().mockResolvedValue(model);
-  const prisma = { model: { findFirst } } as unknown as PrismaService;
+  const prisma = asPrismaService({ model: { findFirst } });
   return { model, snapshot, findFirst, prisma };
 }
 

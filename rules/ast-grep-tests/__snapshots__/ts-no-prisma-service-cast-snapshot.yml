@@ -1,0 +1,20 @@
+id: ts-no-prisma-service-cast
+snapshots:
+  "const prisma = { post: { findFirst } } as unknown as PrismaService;":
+    labels:
+    - source: "{ post: { findFirst } } as unknown as PrismaService"
+      style: primary
+      start: 15
+      end: 66
+  const service = new Service(prisma as never as PrismaService);:
+    labels:
+    - source: prisma as never as PrismaService
+      style: primary
+      start: 28
+      end: 60
+  const service = new Service(prisma as unknown as PrismaService);:
+    labels:
+    - source: prisma as unknown as PrismaService
+      style: primary
+      start: 28
+      end: 62

@@ -1,13 +1,13 @@
 import { OutreachCampaignsService } from '@api/collections/outreach-campaigns/services/outreach-campaigns.service';
 import { REPLY_SLOT_HOUR_MS } from '@api/collections/outreach-campaigns/services/outreach-reply-slot.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
-import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   CampaignPlatform,
   CampaignStatus,
   CampaignType,
 } from '@genfeedai/contracts';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { BadRequestException } from '@nestjs/common';
 
 type OutreachCampaignRow = {
@@ -62,10 +62,7 @@ describe('OutreachCampaignsService', () => {
     return {
       logger,
       prisma,
-      service: new OutreachCampaignsService(
-        prisma as unknown as PrismaService,
-        logger,
-      ),
+      service: new OutreachCampaignsService(asPrismaService(prisma), logger),
     };
   };
 
@@ -819,7 +816,7 @@ describe('OutreachCampaignsService', () => {
         },
       );
       const service = new OutreachCampaignsService(
-        prisma as unknown as PrismaService,
+        asPrismaService(prisma),
         createMockLogger(),
       );
 

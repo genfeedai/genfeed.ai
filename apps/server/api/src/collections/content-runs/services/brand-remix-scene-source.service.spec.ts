@@ -1,7 +1,7 @@
 import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import type { MediaUrlService } from '@api/services/media-urls/media-url.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { BrandRemixRunConfig } from '@genfeedai/contracts/api-types/contracts/brand-remix-run.contract';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
 import { BrandRemixSceneSourceService } from './brand-remix-scene-source.service';
 import type { BrandRemixSourceResolverService } from './brand-remix-source-resolver.service';
@@ -31,7 +31,7 @@ function setup() {
   const buildUrl = vi.fn().mockReturnValue('https://cdn.test/owned-video');
   const service = new BrandRemixSceneSourceService(
     source as unknown as BrandRemixSourceResolverService,
-    { ingredient: { findFirst } } as unknown as PrismaService,
+    asPrismaService({ ingredient: { findFirst } }),
     { buildUrl } as unknown as MediaUrlService,
     { probeMediaFromUrl } as unknown as FilesClientService,
   );

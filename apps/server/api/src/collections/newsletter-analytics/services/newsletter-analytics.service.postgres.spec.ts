@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import type { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { type Prisma, PrismaClient } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import {
   afterAll,
@@ -38,7 +38,7 @@ describe.skipIf(!connectionString)(
     };
     const access = { assert: vi.fn(async () => undefined) };
     const service = new NewsletterAnalyticsService(
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma ?? {}),
       access as unknown as BrandAccessService,
     );
     let userId: string;

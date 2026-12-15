@@ -8,10 +8,10 @@ import type { FileQueueService } from '@api/services/files-microservice/queue/fi
 import type { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import type { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
 import type { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { IngredientCategory } from '@genfeedai/contracts';
 import type { ConfigService } from '@libs/config/config.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 vi.mock('node:fs', () => ({
   default: {
@@ -78,7 +78,7 @@ describe('Training source media delivery', () => {
     const unused = {};
     const service = new TrainingsService(
       unused as unknown as PlatformSettingsService,
-      unused as unknown as PrismaService,
+      asPrismaService(unused),
       createMockLogger({ error: silent, log: silent, warn: silent }),
       { isAuthorizedMediaDeliveryEnabled: true } as unknown as ConfigService,
       files as unknown as FilesClientService,

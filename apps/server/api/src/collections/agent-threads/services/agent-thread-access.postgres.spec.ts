@@ -11,7 +11,6 @@ import { prepareAgentThreadsForRelocation } from '@api/collections/agent-threads
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { AgentOrchestratorContextService } from '@api/services/agent-orchestrator/agent-orchestrator-context.service';
 import { AgentThreadRuntimeController } from '@api/services/agent-threading/controllers/agent-thread-runtime.controller';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   AgentThreadAccessLevel,
   AgentThreadKind,
@@ -26,6 +25,7 @@ import {
 } from '@genfeedai/contracts/constants';
 import type { ValidatedAgentScope } from '@genfeedai/contracts/interfaces';
 import { PrismaClient } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -71,15 +71,12 @@ describe.skipIf(!connectionString)(
     };
 
     const brandAccess = () =>
-      new BrandAccessService(database() as unknown as PrismaService);
+      new BrandAccessService(asPrismaService(database()));
     const access = () =>
-      new AgentThreadAccessService(
-        database() as unknown as PrismaService,
-        brandAccess(),
-      );
+      new AgentThreadAccessService(asPrismaService(database()), brandAccess());
     const threads = () =>
       new AgentThreadsService(
-        database() as unknown as PrismaService,
+        asPrismaService(database()),
         logger as never,
         {} as never,
       );
@@ -92,7 +89,7 @@ describe.skipIf(!connectionString)(
     };
     const audience = () =>
       new AgentThreadAudienceService(
-        database() as unknown as PrismaService,
+        asPrismaService(database()),
         access(),
         threads(),
         redis as never,
@@ -100,7 +97,7 @@ describe.skipIf(!connectionString)(
       );
     const shares = (live = audience()) =>
       new AgentThreadSharesService(
-        database() as unknown as PrismaService,
+        asPrismaService(database()),
         access(),
         brandAccess(),
         live,
@@ -938,7 +935,7 @@ describe.skipIf(!connectionString)(
     describe('shared history across a brand change (#10148)', () => {
       const messages = () =>
         new AgentMessagesService(
-          database() as unknown as PrismaService,
+          asPrismaService(database()),
           logger as never,
           {} as never,
         );
@@ -1108,7 +1105,7 @@ describe.skipIf(!connectionString)(
       const compressed = vi.fn();
       const messages = () =>
         new AgentMessagesService(
-          database() as unknown as PrismaService,
+          asPrismaService(database()),
           logger as never,
           {} as never,
         );
@@ -1262,7 +1259,7 @@ describe.skipIf(!connectionString)(
       const controllerFor = () => {
         saved = [];
         const messages = new AgentMessagesService(
-          database() as unknown as PrismaService,
+          asPrismaService(database()),
           logger as never,
           {
             resolveReferencesFromMetadata: async () => [],
@@ -1282,7 +1279,7 @@ describe.skipIf(!connectionString)(
           } as never,
           {} as never,
           new AgentThreadsService(
-            database() as unknown as PrismaService,
+            asPrismaService(database()),
             logger as never,
             messages,
           ),

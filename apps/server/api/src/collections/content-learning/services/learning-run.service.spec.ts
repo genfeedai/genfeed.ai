@@ -4,8 +4,8 @@ import {
   parseLearningRunDispatch,
 } from '@api/collections/content-learning/services/learning-run.service';
 import { LearningRunControlService } from '@api/collections/content-learning/services/learning-run-control.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { LEARNING_ARMS } from '@genfeedai/harness';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@api/shared/modules/prisma/prisma.service', () => ({
@@ -92,10 +92,10 @@ function fixture(status = 'running', attempts = 1) {
     tx,
     dependencies,
     service: new LearningRunService(
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       dependencies as unknown as LearningDependencyService,
       new LearningRunControlService(
-        prisma as unknown as PrismaService,
+        asPrismaService(prisma),
         dependencies as unknown as LearningDependencyService,
       ),
     ),

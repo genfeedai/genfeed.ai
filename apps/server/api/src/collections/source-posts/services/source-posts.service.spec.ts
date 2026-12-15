@@ -14,7 +14,6 @@ vi.mock('@genfeedai/prisma', async () => {
 });
 
 import { SourcePostsService } from '@api/collections/source-posts/services/source-posts.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   Platform,
   SocialSourcePlatform,
@@ -22,6 +21,7 @@ import {
   SourcePostActionType,
 } from '@genfeedai/contracts';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 vi.mock(
   '@api/collections/outliers/services/native-source-exposure-observation.util',
@@ -74,7 +74,7 @@ describe('SourcePostsService', () => {
     vi.clearAllMocks();
     sourcePost.findMany.mockResolvedValue([]);
     service = new SourcePostsService(
-      {
+      asPrismaService({
         ingredient,
         listeningTheme,
         post,
@@ -82,7 +82,7 @@ describe('SourcePostsService', () => {
         socialSource: {
           findFirst: vi.fn().mockResolvedValue({ sourceType: 'account' }),
         },
-      } as unknown as PrismaService,
+      }),
       logger,
       credentialsService as never,
       outliers as unknown as OutliersService,
@@ -154,11 +154,11 @@ describe('SourcePostsService', () => {
       credentialId: scope.credentialId,
     };
     service = new SourcePostsService(
-      {
+      asPrismaService({
         sourcePost,
         socialSource: { findFirst: vi.fn(async () => currentSource) },
         $transaction: transaction,
-      } as unknown as PrismaService,
+      }),
       logger,
       credentialsService as never,
       outliers as unknown as OutliersService,
@@ -281,7 +281,7 @@ describe('SourcePostsService', () => {
         id: 'native-a',
       });
       return new SourcePostsService(
-        {
+        asPrismaService({
           credential: { findFirst: credentialFindFirst },
           $transaction: vi.fn(async (callback: (tx: unknown) => unknown) =>
             callback({}),
@@ -293,7 +293,7 @@ describe('SourcePostsService', () => {
             })),
           },
           sourcePost,
-        } as unknown as PrismaService,
+        }),
         logger,
         credentialsService as never,
         outliers as unknown as OutliersService,

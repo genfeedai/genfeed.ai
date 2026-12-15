@@ -13,6 +13,7 @@ import {
   IngredientStatus,
   WorkflowExecutionStatus,
 } from '@genfeedai/contracts';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it } from 'vitest';
 
 const ORG = 'org-1';
@@ -159,7 +160,7 @@ function createStore(input: {
   const ingredients = { ...input.ingredients };
   const messages: FakeMessage[] = [];
 
-  const prisma = {
+  const prisma = asPrismaService({
     agentMessage: {
       create: async ({ data }: { data: FakeMessage }) => {
         messages.push(data);
@@ -250,7 +251,7 @@ function createStore(input: {
             ]
           : [],
     },
-  } as unknown as PrismaService;
+  });
   Object.assign(prisma, {
     $transaction: (run: (tx: PrismaService) => Promise<unknown>) => run(prisma),
   });
@@ -575,7 +576,7 @@ describe('recovering a stalled hand-off', () => {
       },
     ];
     const messages: FakeMessage[] = [];
-    const prisma = {
+    const prisma = asPrismaService({
       agentMessage: {
         create: async ({ data }: { data: FakeMessage }) => {
           messages.push(data);
@@ -642,7 +643,7 @@ describe('recovering a stalled hand-off', () => {
               where.id.in.includes(row.id),
           ),
       },
-    } as unknown as PrismaService;
+    });
     Object.assign(prisma, {
       $transaction: (run: (tx: PrismaService) => Promise<unknown>) =>
         run(prisma),

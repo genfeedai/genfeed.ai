@@ -7,13 +7,13 @@ vi.mock('@genfeedai/prisma', async () => {
 
 import { ReplyBotConfigsService } from '@api/collections/reply-bot-configs/services/reply-bot-configs.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   ReplyBotActionType,
   ReplyBotPlatform,
   ReplyBotType,
 } from '@genfeedai/contracts';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import { assertTenantScopedQuery } from '@libs/prisma/tenant-guard';
 
@@ -46,7 +46,7 @@ describe('ReplyBotConfigsService persistence', () => {
     let nextId = 1;
 
     service = new ReplyBotConfigsService(
-      {
+      asPrismaService({
         isCloudTenantGuard: true,
         replyBotConfig: {
           create: async (args: { data: Record<string, unknown> }) => {
@@ -80,7 +80,7 @@ describe('ReplyBotConfigsService persistence', () => {
             return row;
           },
         },
-      } as unknown as PrismaService,
+      }),
       createMockLogger(),
     );
   });
@@ -201,7 +201,7 @@ describe('ReplyBotConfigsService persistence', () => {
       return {
         findFirst,
         service: new ReplyBotConfigsService(
-          { credential: { findFirst } } as unknown as PrismaService,
+          asPrismaService({ credential: { findFirst } }),
           { error: vi.fn(), log: vi.fn(), warn: vi.fn() } as never,
         ),
       };

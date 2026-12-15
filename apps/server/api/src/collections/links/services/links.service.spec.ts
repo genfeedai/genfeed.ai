@@ -1,7 +1,7 @@
 import { LinksService } from '@api/collections/links/services/links.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { LinkCategory } from '@genfeedai/contracts';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 describe('LinksService', () => {
@@ -12,9 +12,9 @@ describe('LinksService', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     const delegate = { create, update };
-    const prisma = {
+    const prisma = asPrismaService({
       link: delegate,
-    } as unknown as PrismaService;
+    });
     const logger = createMockLogger();
 
     service = new LinksService(prisma, logger);

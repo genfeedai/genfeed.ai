@@ -4,7 +4,6 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SkillLibraryService } from '@api/collections/skills/services/skill-library.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { assertIsolatedDatabaseUrl } from '@api-test/../scripts/assert-isolated-db-url';
 import {
   assertControllerOwnedMigrationInventory,
@@ -12,6 +11,7 @@ import {
 } from '@api-test/helpers/controller-owned-migration-database';
 import { formatMigrationDeployDiagnostic } from '@api-test/helpers/migration-deploy-diagnostics';
 import { PrismaClient } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -233,8 +233,8 @@ beforeAll(async () => {
       RETURN NEW;
     END $$;
     CREATE TRIGGER zz_import_fixture_barrier BEFORE INSERT ON skills FOR EACH ROW EXECUTE FUNCTION import_fixture_barrier()`);
-  firstService = new SkillLibraryService(first as unknown as PrismaService);
-  secondService = new SkillLibraryService(second as unknown as PrismaService);
+  firstService = new SkillLibraryService(asPrismaService(first));
+  secondService = new SkillLibraryService(asPrismaService(second));
 }, 150000);
 
 afterAll(async () => {

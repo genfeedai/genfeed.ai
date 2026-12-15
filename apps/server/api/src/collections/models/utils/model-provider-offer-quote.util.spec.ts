@@ -8,11 +8,11 @@ import {
   FLIQ_SEEDANCE_INPUT_SCHEMA,
   FLIQ_SEEDREAM_INPUT_SCHEMA,
 } from '@api/seeds/model-provider-offers.seed';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   findReviewedRateSheetEntry,
   setRuntimeMarginMultiplier,
 } from '@genfeedai/pricing';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import falKlingSchemas from './fixtures/fal-kling-v3-input-schemas.json';
 
@@ -87,10 +87,10 @@ function fixture() {
   };
   const findFirst = vi.fn().mockResolvedValue(model);
   const findMany = vi.fn().mockResolvedValue([]);
-  const prisma = {
+  const prisma = asPrismaService({
     model: { findFirst },
     providerRoutingSetting: { findMany },
-  } as unknown as PrismaService;
+  });
   const quote = () =>
     findModelProviderOfferQuote(prisma, primary.key, 'org-1', {
       duration: 8,
@@ -200,7 +200,7 @@ describe('Kling v3 routing to fal', () => {
       isActive: true,
       priority,
     }));
-    const prisma = {
+    const prisma = asPrismaService({
       model: {
         findFirst: vi.fn().mockResolvedValue({
           ...replicate,
@@ -209,7 +209,7 @@ describe('Kling v3 routing to fal', () => {
         }),
       },
       providerRoutingSetting: { findMany: vi.fn().mockResolvedValue([]) },
-    } as unknown as PrismaService;
+    });
     return (providerInput: Record<string, unknown>) =>
       findModelProviderOfferQuote(prisma, replicate.key, 'org-1', {
         duration: 5,
@@ -317,7 +317,7 @@ describe('reviewed video offers', () => {
         priority,
       }),
     );
-    const prisma = {
+    const prisma = asPrismaService({
       model: {
         findFirst: vi.fn().mockResolvedValue({
           ...replicate,
@@ -332,7 +332,7 @@ describe('reviewed video offers', () => {
             isActive ? [] : [{ provider: alternative.provider }],
           ),
       },
-    } as unknown as PrismaService;
+    });
     return (providerInput: Record<string, unknown>) =>
       findModelProviderOfferQuote(prisma, replicate.key, 'org-1', {
         duration: 5,
@@ -545,7 +545,7 @@ describe('Seedream 5.5 routing to Fliq', () => {
       isActive: true,
       priority,
     }));
-    const prisma = {
+    const prisma = asPrismaService({
       model: {
         findFirst: vi.fn().mockResolvedValue({
           ...fal,
@@ -558,7 +558,7 @@ describe('Seedream 5.5 routing to Fliq', () => {
           .fn()
           .mockResolvedValue(isFliqActive ? [] : [{ provider: 'fliq' }]),
       },
-    } as unknown as PrismaService;
+    });
     return (input: { height: number; width: number }) =>
       findModelProviderOfferQuote(prisma, fal.key, 'org-1', {
         ...input,
@@ -694,7 +694,7 @@ describe('HappyWan routing between Replicate and fal', () => {
         ),
       },
     ];
-    const prisma = {
+    const prisma = asPrismaService({
       model: {
         findFirst: vi.fn().mockResolvedValue({
           ...replicate,
@@ -708,7 +708,7 @@ describe('HappyWan routing between Replicate and fal', () => {
           })),
         ),
       },
-    } as unknown as PrismaService;
+    });
     return (providerInput: Record<string, unknown>) =>
       findModelProviderOfferQuote(prisma, replicate.key, 'org-1', {
         duration: Number(providerInput.duration ?? 5),

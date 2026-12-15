@@ -4,7 +4,6 @@ import type {
 } from '@api/collections/content-runs/services/brand-remix-runs.types';
 import { BrandRemixSourceMediaService } from '@api/collections/content-runs/services/brand-remix-source-media.service';
 import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { SharedService } from '@api/shared/services/shared/shared.service';
 import {
   FileInputType,
@@ -14,6 +13,7 @@ import {
 } from '@genfeedai/contracts';
 import { BrandRemixAdPlatform } from '@genfeedai/contracts/api-types/contracts/brand-remix-run.contract';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const source: ResolvedSource & { sourceMedia: ResolvedSourceMedia } = {
@@ -39,7 +39,7 @@ const source: ResolvedSource & { sourceMedia: ResolvedSourceMedia } = {
 
 describe('BrandRemixSourceMediaService', () => {
   const ingredient = { findFirst: vi.fn(), updateMany: vi.fn() };
-  const prisma = { ingredient } as unknown as PrismaService;
+  const prisma = asPrismaService({ ingredient });
   const files = { uploadToS3: vi.fn() } as unknown as FilesClientService;
   const shared = {
     createMediaDocumentsInternal: vi.fn(),

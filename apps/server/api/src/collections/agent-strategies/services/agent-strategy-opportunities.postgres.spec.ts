@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { AgentStrategyOpportunitiesService } from '@api/collections/agent-strategies/services/agent-strategy-opportunities.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { PrismaClient } from '@genfeedai/prisma';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -103,7 +103,7 @@ describe.skipIf(!connectionString)(
         ),
       });
       service = new AgentStrategyOpportunitiesService(
-        prisma as unknown as PrismaService,
+        asPrismaService(prisma),
         createMockLogger(),
       );
     });
@@ -260,7 +260,7 @@ describe.skipIf(!connectionString)(
         ),
       });
       service = new AgentStrategyOpportunitiesService(
-        prisma as unknown as PrismaService,
+        asPrismaService(prisma),
         createMockLogger(),
       );
     });

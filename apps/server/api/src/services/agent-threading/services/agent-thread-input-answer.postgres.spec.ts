@@ -3,7 +3,6 @@ import { BrandAccessService } from '@api/authorization/brand-access/brand-access
 import { AgentThreadAccessService } from '@api/collections/agent-threads/services/agent-thread-access.service';
 import { AgentThreadSharesService } from '@api/collections/agent-threads/services/agent-thread-shares.service';
 import { AgentThreadsService } from '@api/collections/agent-threads/services/agent-threads.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   AgentThreadKind,
   AgentThreadShareLevel,
@@ -11,6 +10,7 @@ import {
   MemberRole,
 } from '@genfeedai/contracts';
 import { PrismaClient } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AgentThreadEngineService } from './agent-thread-engine.service';
@@ -51,24 +51,21 @@ describe.skipIf(!connectionString)(
       warn: vi.fn(),
     };
     const brandAccess = () =>
-      new BrandAccessService(database() as unknown as PrismaService);
+      new BrandAccessService(asPrismaService(database()));
     const access = () =>
-      new AgentThreadAccessService(
-        database() as unknown as PrismaService,
-        brandAccess(),
-      );
+      new AgentThreadAccessService(asPrismaService(database()), brandAccess());
     const shares = () =>
       new AgentThreadSharesService(
-        database() as unknown as PrismaService,
+        asPrismaService(database()),
         access(),
         brandAccess(),
         { refresh: async () => null } as never,
       );
     const engine = () =>
       new AgentThreadEngineService(
-        database() as unknown as PrismaService,
+        asPrismaService(database()),
         new AgentThreadsService(
-          database() as unknown as PrismaService,
+          asPrismaService(database()),
           logger as never,
           {} as never,
         ),

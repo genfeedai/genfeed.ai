@@ -29,6 +29,7 @@ import {
 } from '@genfeedai/prisma';
 import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 import { createMediaUrlExtension } from '@libs/prisma/media-url.extension';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import type { PrismaService as LibsPrismaService } from '@libs/prisma/prisma.service';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { SchedulerPublishStateService } from '@workers/services/scheduler-publish-state.service';
@@ -119,7 +120,7 @@ export function openAcceptanceDatabase(connectionString: string): {
       await lock.end();
     },
     db,
-    prisma: db as unknown as PrismaService,
+    prisma: asPrismaService(db),
   };
 }
 

@@ -1,6 +1,6 @@
 import { BotActivitiesService } from '@api/collections/bot-activities/services/bot-activities.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 describe('BotActivitiesService', () => {
@@ -16,13 +16,13 @@ describe('BotActivitiesService', () => {
     findMany = vi.fn().mockResolvedValue([]);
     count = vi.fn().mockResolvedValue(0);
     service = new BotActivitiesService(
-      {
+      asPrismaService({
         botActivity: {
           count,
           create,
           findMany,
         },
-      } as unknown as PrismaService,
+      }),
       createMockLogger(),
     );
   });

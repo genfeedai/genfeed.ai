@@ -12,7 +12,7 @@ import type {
   TypedDecisionMode,
 } from '@genfeedai/contracts/interfaces';
 import { createMockLogger } from '@libs/logger/logger.mock';
-import type { PrismaService } from '@libs/prisma/prisma.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 const HASH = 'e'.repeat(64);
 const JOB = { ingredientId: 'asset-1', organizationId: 'org-1' };
@@ -68,7 +68,7 @@ function makeHarness(
     })),
   };
   const service = new MediaTextDecisionService(
-    {
+    asPrismaService({
       ingredient: {
         findMany: ingredientFindMany,
         findFirst: vi.fn().mockResolvedValue({
@@ -87,7 +87,7 @@ function makeHarness(
             options.posts ?? [{ description: 'Sunset yoga on the beach' }],
           ),
       },
-    } as unknown as PrismaService,
+    }),
     {
       getForAsset: vi
         .fn()

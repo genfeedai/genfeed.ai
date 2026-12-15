@@ -4,6 +4,7 @@ import { AssetGateService } from '@api/collections/organization-settings/service
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { IngredientStatus } from '@genfeedai/contracts';
 import { LoggerService } from '@libs/logger/logger.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -101,7 +102,7 @@ describe('IngredientsService — asset-gate interception', () => {
         IngredientsService,
         {
           provide: PrismaService,
-          useValue: { ingredient: delegate } as unknown as PrismaService,
+          useValue: asPrismaService({ ingredient: delegate }),
         },
         {
           provide: LoggerService,

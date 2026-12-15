@@ -1,7 +1,6 @@
 import { CampaignGenerationService } from '@api/collections/campaigns/services/campaign-generation.service';
 import type { ContentGeneratorService } from '@api/collections/content-intelligence/services/content-generator.service';
 import type { PostGroupsService } from '@api/collections/post-groups/services/post-groups.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   ContentCampaignItemOutcomeStatus,
   ContentCampaignLifecycleAction,
@@ -10,6 +9,7 @@ import {
   ReleaseStatus,
   TargetExecutionState,
 } from '@genfeedai/contracts';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const ORG_ID = 'org-1';
@@ -43,11 +43,11 @@ function asMock(fn: unknown) {
 }
 
 describe('CampaignGenerationService', () => {
-  const prisma = {
+  const prisma = asPrismaService({
     campaign: { findFirst: vi.fn() },
     credential: { findMany: vi.fn() },
     post: { findMany: vi.fn(), updateMany: vi.fn() },
-  } as unknown as PrismaService;
+  });
   const contentGeneratorService = { generateContent: vi.fn() };
   const postGroupsService = { create: vi.fn() };
   const logger = { log: vi.fn(), warn: vi.fn() };

@@ -28,11 +28,11 @@ import { BrandSubscribersService } from '@api/collections/newsletter-subscribers
 import type { NewslettersService } from '@api/collections/newsletters/services/newsletters.service';
 import { EmailPerformanceService } from '@api/services/email-performance/email-performance.service';
 import type { NotificationsService } from '@api/services/notifications/notifications.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { IEmailDeliveryRequest } from '@genfeedai/contracts/interfaces';
 import { PrismaClient } from '@genfeedai/prisma';
 import type { ConfigService } from '@libs/config/config.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import type { Request } from 'express';
 import { Pool } from 'pg';
@@ -140,7 +140,7 @@ describe.skipIf(!connectionString)(
       prisma = new PrismaClient({
         adapter: new PrismaPg({ connectionString: url.toString() }, { schema }),
       });
-      const db = prisma as unknown as PrismaService;
+      const db = asPrismaService(prisma);
       const notifications = {
         deliverEmail: async (request: IEmailDeliveryRequest) => {
           if (rejectNextDelivery) {

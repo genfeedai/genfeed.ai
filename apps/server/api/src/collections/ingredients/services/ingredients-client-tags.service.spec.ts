@@ -1,7 +1,7 @@
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
-import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { testId } from '@helpers/testing/test-id.helper';
 import { LoggerService } from '@libs/logger/logger.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { BadRequestException } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 
@@ -10,7 +10,7 @@ describe('ingredient tag assignment ownership', () => {
   const brandId = testId('brand');
   const findMany = vi.fn();
   const service = new IngredientsService(
-    { tag: { findMany } } as unknown as PrismaService,
+    asPrismaService({ tag: { findMany } }),
     {} as LoggerService,
     {} as ModuleRef,
   );

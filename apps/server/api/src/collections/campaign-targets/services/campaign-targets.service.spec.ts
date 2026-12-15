@@ -1,6 +1,5 @@
 import { CampaignTargetsService } from '@api/collections/campaign-targets/services/campaign-targets.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
-import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   CampaignDiscoverySource,
   CampaignPlatform,
@@ -9,6 +8,7 @@ import {
   CampaignTargetType,
 } from '@genfeedai/contracts';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { BadRequestException } from '@nestjs/common';
 
 type CampaignTargetRow = {
@@ -62,10 +62,7 @@ describe('CampaignTargetsService tenant persistence', () => {
 
     return {
       prisma,
-      service: new CampaignTargetsService(
-        prisma as unknown as PrismaService,
-        logger,
-      ),
+      service: new CampaignTargetsService(asPrismaService(prisma), logger),
     };
   };
 

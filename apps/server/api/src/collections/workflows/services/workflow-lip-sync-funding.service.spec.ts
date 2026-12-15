@@ -17,6 +17,7 @@ import type { ICreditReservation } from '@genfeedai/contracts/interfaces/billing
 import type { QueuedCreditChargeData } from '@genfeedai/contracts/queue';
 import { quoteModelBillablePricing } from '@genfeedai/pricing';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { BadRequestException } from '@nestjs/common';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -92,7 +93,7 @@ describe('WorkflowLipSyncFundingService', () => {
     errors = [];
     isWalletDown = false;
 
-    prisma = {
+    prisma = asPrismaService({
       ingredient: {
         findFirst: async ({ where }: { where: Row }) =>
           voices.find(
@@ -102,7 +103,7 @@ describe('WorkflowLipSyncFundingService', () => {
               voice.isDeleted === where.isDeleted,
           ) ?? null,
       },
-    } as unknown as PrismaService;
+    });
     const generationBilling = {
       bindOutput: async (request: PoolRequest, binding: Row) => {
         boundOutputs.push({

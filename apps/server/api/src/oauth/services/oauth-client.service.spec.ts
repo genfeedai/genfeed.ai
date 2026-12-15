@@ -1,5 +1,5 @@
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import {
   DestinationGuardError,
   safeFetch,
@@ -21,7 +21,7 @@ const logger = createMockLogger();
 
 function buildService() {
   const clients = new Map<string, Record<string, unknown>>();
-  const prisma = {
+  const prisma = asPrismaService({
     oAuthClient: {
       upsert: vi.fn(
         async (args: {
@@ -47,7 +47,7 @@ function buildService() {
           clients.get(where.clientId) ?? null,
       ),
     },
-  } as unknown as PrismaService;
+  });
   const service = new OAuthClientService(logger, prisma);
   return Object.assign(service, { clients, upsert: prisma.oAuthClient.upsert });
 }

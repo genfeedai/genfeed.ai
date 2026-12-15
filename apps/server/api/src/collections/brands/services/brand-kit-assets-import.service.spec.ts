@@ -2,8 +2,8 @@ import { generateKeyPairSync } from 'node:crypto';
 import { BrandKitAssetsService } from '@api/collections/brands/services/brand-kit-assets.service';
 import type { CacheInvalidationService } from '@api/common/services/cache-invalidation.service';
 import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { ConfigService } from '@libs/config/config.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { probeImageMimeType } = vi.hoisted(() => ({
@@ -38,14 +38,14 @@ describe('BrandKitAssetsService.importBrandKitAssets CDN fetch', () => {
 
   function createService(isDeliveryEnabled: boolean): BrandKitAssetsService {
     return new BrandKitAssetsService(
-      {
+      asPrismaService({
         asset: {
           create: assetCreate,
           findFirst: assetFindFirst,
           update: assetUpdate,
           updateMany: assetUpdateMany,
         },
-      } as unknown as PrismaService,
+      }),
       {
         invalidate: vi.fn(),
         invalidateByTags: vi.fn(),

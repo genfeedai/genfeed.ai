@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
 import { recordExternalPublicationWrite } from '@api/collections/posts/services/post-publication-capture.write';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { PostVisibility, TargetExecutionState } from '@genfeedai/contracts';
 import { projectLegacyPostStatus } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import type { ExtensionPublicationCaptureInput } from '@genfeedai/contracts/interfaces/content/extension-publication.interface';
@@ -9,6 +8,7 @@ import {
   PostCategory,
   PrismaClient,
 } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -84,7 +84,7 @@ describe.skipIf(!connectionString)(
       tenant = scope,
     ) {
       return recordExternalPublicationWrite(
-        db() as unknown as PrismaService,
+        asPrismaService(db()),
         capture(tweetId, tenant.brandId, minute),
         tenant,
         { origin: 'link', ...(thread ? { thread } : {}) },
@@ -93,7 +93,7 @@ describe.skipIf(!connectionString)(
     /** The extension and agent path: it reports no conversation ids. */
     async function captureFromExtension(tweetId: string, minute: number) {
       return recordExternalPublicationWrite(
-        db() as unknown as PrismaService,
+        asPrismaService(db()),
         capture(tweetId, brandId, minute),
         scope,
       );

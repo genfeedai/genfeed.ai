@@ -1,8 +1,8 @@
 import { VoyagerOrgModelsService } from '@api/collections/organization-settings/services/voyager-org-models.service';
 import type { VoyagerService } from '@api/services/integrations/voyager/voyager.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ByokProvider } from '@genfeedai/contracts';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 const ORG = 'org_1';
@@ -31,7 +31,7 @@ function fixture(
   };
   const logger = createMockLogger();
   const service = new VoyagerOrgModelsService(
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
     voyager as unknown as VoyagerService,
     logger,
   );

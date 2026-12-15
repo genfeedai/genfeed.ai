@@ -7,7 +7,6 @@ import {
   learningOrgFence,
 } from '@api/collections/content-learning/services/learning-dependency.service';
 import { PostLifecycleService } from '@api/post-lifecycle/post-lifecycle.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   Platform,
   PostCategory,
@@ -16,6 +15,7 @@ import {
   TargetExecutionState,
 } from '@genfeedai/contracts';
 import { PrismaClient } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { SchedulerPublishStateService } from '@workers/services/scheduler-publish-state.service';
 import { Client } from 'pg';
@@ -151,7 +151,7 @@ describe('Per-organization learning fence (real Postgres)', () => {
       ),
     });
     scheduler = new SchedulerPublishStateService(
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       logger as never,
       new PostLifecycleService(prisma as never, logger as never),
     );

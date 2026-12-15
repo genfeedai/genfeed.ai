@@ -3,7 +3,7 @@ import type { PostEntity } from '@api/collections/posts/entities/post.entity';
 import type { EmailMediaUrlService } from '@api/services/email-media/email-media-url.service';
 import { PrismaClient } from '@genfeedai/prisma';
 import { createMockLogger } from '@libs/logger/logger.mock';
-import type { PrismaService } from '@libs/prisma/prisma.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { ScheduledPostWorkflowService } from '@workers/services/scheduled-post-workflow.service';
 import { createFixtureTables } from '@workers/testing/schema-fixture-tables';
@@ -111,7 +111,7 @@ describe.skipIf(!connection)('Post Published card media (PostgreSQL)', () => {
       createMockLogger({ warn }),
       {} as never,
       {} as never,
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       {} as never,
       {} as never,
     );

@@ -33,6 +33,7 @@ import {
   discoverBillingAccountModelNames,
   discoverTenantModels,
 } from '@libs/prisma/discover-tenant-models';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import { createTenantGuardExtension } from '@libs/prisma/tenant-guard.extension';
 import { PrismaPg } from '@prisma/adapter-pg';
@@ -183,15 +184,17 @@ describe.skipIf(!connectionString)(
         })
       ).id;
       handle = `sub-creator-${suffix}`;
-      const prisma = database().$extends(
-        createTenantGuardExtension({
-          billingAccountModelNames: discoverBillingAccountModelNames(schema),
-          isCloud: true,
-          tenantModelNames: new Set(
-            discoverTenantModels(schema).map(({ model }) => model),
-          ),
-        }),
-      ) as unknown as PrismaService;
+      const prisma = asPrismaService(
+        database().$extends(
+          createTenantGuardExtension({
+            billingAccountModelNames: discoverBillingAccountModelNames(schema),
+            isCloud: true,
+            tenantModelNames: new Set(
+              discoverTenantModels(schema).map(({ model }) => model),
+            ),
+          }),
+        ),
+      );
       guardedPrisma = prisma;
       const balance = new CreditBalanceService(prisma, logger);
       const ledger = new CreditTransactionsService(prisma, logger, balance, {

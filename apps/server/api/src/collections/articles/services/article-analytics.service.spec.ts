@@ -6,8 +6,8 @@ vi.mock('@genfeedai/prisma', async () => {
 });
 
 import { ArticleAnalyticsService } from '@api/collections/articles/services/article-analytics.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import { assertTenantScopedQuery } from '@libs/prisma/tenant-guard';
 
@@ -15,9 +15,9 @@ describe('ArticleAnalyticsService', () => {
   const aggregate = vi.fn();
   const findFirst = vi.fn();
   const service = new ArticleAnalyticsService(
-    {
+    asPrismaService({
       articleAnalytics: { aggregate, findFirst },
-    } as unknown as PrismaService,
+    }),
     createMockLogger(),
   );
 
@@ -137,7 +137,7 @@ describe('ArticleAnalyticsService tenant scope (CLOUD tenant guard)', () => {
     }),
   };
   const service = new ArticleAnalyticsService(
-    { article, articleAnalytics } as unknown as PrismaService,
+    asPrismaService({ article, articleAnalytics }),
     createMockLogger(),
   );
 

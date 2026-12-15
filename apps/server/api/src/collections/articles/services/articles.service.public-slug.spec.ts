@@ -15,10 +15,10 @@ import { ArticleInsightsService } from '@api/collections/articles/services/artic
 import { ArticleRemixService } from '@api/collections/articles/services/article-remix.service';
 import { ArticleVersionService } from '@api/collections/articles/services/article-version.service';
 import { ArticlesService } from '@api/collections/articles/services/articles.service';
-import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ArticleStatus } from '@genfeedai/contracts';
 import { ConfigService } from '@libs/config/config.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { ConflictException } from '@nestjs/common';
 
 type Row = Record<string, unknown>;
@@ -114,7 +114,7 @@ describe('ArticlesService public slug uniqueness', () => {
     } as unknown as ConfigService;
 
     const service = new ArticlesService(
-      { article: delegate } as unknown as PrismaService,
+      asPrismaService({ article: delegate }),
       logger,
       configService,
       new ArticleVersionService(logger),

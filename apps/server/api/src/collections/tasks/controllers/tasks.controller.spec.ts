@@ -9,12 +9,12 @@ import type { TaskDocument } from '@api/collections/tasks/schemas/task.schema';
 import { TaskReviewAccessService } from '@api/collections/tasks/services/task-review-access.service';
 import { TasksService } from '@api/collections/tasks/services/tasks.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
 import { MemberRole } from '@genfeedai/contracts';
 import { TaskSerializer } from '@genfeedai/serializers';
 import { testId } from '@helpers/testing/test-id.helper';
 import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import type { Request } from 'express';
 
@@ -104,7 +104,7 @@ describe('TasksController', () => {
       taskCountersService as unknown as TaskCountersService,
       organizationsService as unknown as OrganizationsService,
       new TaskReviewAccessService(
-        { task: taskRow } as unknown as PrismaService,
+        asPrismaService({ task: taskRow }),
         brandAccess as unknown as BrandAccessService,
       ),
     );
