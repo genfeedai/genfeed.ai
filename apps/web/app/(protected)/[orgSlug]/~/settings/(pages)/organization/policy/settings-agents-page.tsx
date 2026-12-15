@@ -13,6 +13,15 @@ import { Skeleton } from '@ui/primitives/skeleton';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
 import { useOptionalModalOrganizationScope } from '@/components/shell/modal-organization-scope.context';
+import {
+  AGENT_GENERATION_MODEL_CATEGORIES,
+  AGENT_REVIEW_MODEL_CATEGORIES,
+  AGENT_THINKING_MODEL_CATEGORIES,
+  getUnresolvedOverrideKey,
+  resolveEnabledModelOptions,
+  resolveEnabledModelsForCategory,
+  resolveStoredAgentModelKey,
+} from '@/features/models/utils/resolve-enabled-model-options';
 import { useAgentModelAccess } from '@/features/settings/hooks/use-agent-model-access/use-agent-model-access';
 import { resolveMultiOrgField } from '@/features/settings/modal/multi-org-settings.util';
 import type {
@@ -22,19 +31,9 @@ import type {
   PolicyFormState,
 } from '@/features/settings/props/policy.props';
 import { useOrganization } from '@/hooks/data/organization/use-organization/use-organization';
-
 import AdvancedRoutingCard from './advanced-routing-card';
 import AgentPolicyCard from './agent-policy-card';
 import CreditGovernanceCard from './credit-governance-card';
-import {
-  AGENT_GENERATION_MODEL_CATEGORIES,
-  AGENT_REVIEW_MODEL_CATEGORIES,
-  AGENT_THINKING_MODEL_CATEGORIES,
-  getUnresolvedOverrideKey,
-  resolveEnabledModelOptions,
-  resolveEnabledModelsForCategory,
-  resolveStoredAgentModelKey,
-} from './resolve-enabled-model-options';
 
 type OverrideField =
   | 'generationModelOverride'

@@ -8,11 +8,12 @@ import {
 import SettingsRow from '@ui/settings/SettingsRow';
 import SettingsSection from '@ui/settings/SettingsSection';
 import { useTranslations } from 'next-intl';
+import TextModelSelectItems from '@/features/models/components/models/TextModelSelectItems';
 import MixedBadge from '@/features/settings/modal/MixedBadge';
 import type { TextSectionProps } from '@/features/settings/props/organization-generation-defaults-text-section.props';
 
 export default function OrganizationGenerationDefaultsTextSection({
-  enabledModelIds,
+  textModelOptions,
   defaultModel,
   defaultModelReview,
   defaultModelUpdate,
@@ -68,11 +69,10 @@ export default function OrganizationGenerationDefaultsTextSection({
             <SelectItem value="none">
               {translate('useSystemDefault')}
             </SelectItem>
-            {enabledModelIds.map((model) => (
-              <SelectItem key={model} value={model}>
-                {model}
-              </SelectItem>
-            ))}
+            <TextModelSelectItems
+              options={textModelOptions}
+              savedKey={defaultModel}
+            />
           </SelectContent>
         </Select>
       </SettingsRow>
@@ -108,11 +108,10 @@ export default function OrganizationGenerationDefaultsTextSection({
             <SelectItem value="none">
               {translate('useSystemDefault')}
             </SelectItem>
-            {enabledModelIds.map((model) => (
-              <SelectItem key={model} value={model}>
-                {model}
-              </SelectItem>
-            ))}
+            <TextModelSelectItems
+              options={textModelOptions}
+              savedKey={defaultModelReview}
+            />
           </SelectContent>
         </Select>
       </SettingsRow>
@@ -148,11 +147,10 @@ export default function OrganizationGenerationDefaultsTextSection({
             <SelectItem value="none">
               {translate('useSystemDefault')}
             </SelectItem>
-            {enabledModelIds.map((model) => (
-              <SelectItem key={model} value={model}>
-                {model}
-              </SelectItem>
-            ))}
+            <TextModelSelectItems
+              options={textModelOptions}
+              savedKey={defaultModelUpdate}
+            />
           </SelectContent>
         </Select>
       </SettingsRow>

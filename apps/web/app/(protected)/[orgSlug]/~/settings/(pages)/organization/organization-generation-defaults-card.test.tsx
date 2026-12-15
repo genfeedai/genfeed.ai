@@ -1,5 +1,11 @@
 import '@testing-library/jest-dom/vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import OrganizationGenerationDefaultsCard from './organization-generation-defaults-card';
@@ -21,7 +27,7 @@ const mocks = vi.hoisted(() => ({
     defaultModelUpdate: 'gpt-4o-mini',
     defaultMusicModel: 'suno',
     defaultVideoModel: 'runway',
-    enabledModelIds: ['gpt-4o', 'gpt-4o-mini', 'claude-3-5'],
+    enabledModelIds: ['text-1', 'text-2', 'text-3'],
   } as Record<string, unknown>,
 }));
 
@@ -37,6 +43,19 @@ vi.mock('@/features/models/hooks/useRetiredModels', () => ({
         ? { key, label: mocks.retiredKeys[key] }
         : null,
     isLoading: false,
+  }),
+}));
+
+vi.mock('@/features/workflows/hooks/useWorkflowModelCatalog', () => ({
+  useWorkflowModelCatalog: () => ({
+    hasError: false,
+    isLoading: false,
+    models: [
+      { category: 'text', id: 'text-1', key: 'gpt-4o', label: 'GPT-4o' },
+      { category: 'text', id: 'text-2', key: 'gpt-4o-mini', label: 'Mini' },
+      { category: 'text', id: 'text-3', key: 'claude-3-5', label: 'Claude' },
+      { category: 'text', id: 'text-4', key: 'disabled', label: 'Disabled' },
+    ],
   }),
 }));
 
@@ -173,7 +192,7 @@ describe('OrganizationGenerationDefaultsCard', () => {
       defaultModelUpdate: 'gpt-4o-mini',
       defaultMusicModel: 'suno',
       defaultVideoModel: 'runway',
-      enabledModelIds: ['gpt-4o', 'gpt-4o-mini', 'claude-3-5'],
+      enabledModelIds: ['text-1', 'text-2', 'text-3'],
     };
     mocks.getOrganizationsService.mockResolvedValue({
       patchSettings: mocks.patchSettings,
@@ -230,6 +249,27 @@ describe('OrganizationGenerationDefaultsCard', () => {
         'Organization generation defaults saved',
       );
     });
+  });
+
+  it('names the enabled text models instead of showing their record ids', () => {
+    render(<OrganizationGenerationDefaultsCard />);
+
+    const [writing] = screen.getAllByRole('combobox');
+    expect(
+      within(writing)
+        .getAllByRole('option')
+        .slice(1)
+        .map((option) => option.textContent),
+    ).toEqual(['Claude', 'GPT-4o', 'Mini']);
+  });
+
+  it('keeps a saved model that is no longer enabled selected', () => {
+    mocks.settings = { ...mocks.settings, defaultModel: 'vendor/gone' };
+
+    render(<OrganizationGenerationDefaultsCard />);
+
+    const [writing] = screen.getAllByRole('combobox');
+    expect(writing).toHaveValue('vendor/gone');
   });
 
   it('reports missing organization context and save failures', async () => {

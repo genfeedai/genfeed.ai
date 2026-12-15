@@ -1,7 +1,13 @@
 import '@testing-library/jest-dom/vitest';
 import { AgentAutonomyMode } from '@genfeedai/contracts';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -582,6 +588,25 @@ describe('SettingsAgentsPage', () => {
     );
 
     expect(field()).toHaveValue(7512);
+  });
+
+  it('offers only the enabled models of each picker, by name', async () => {
+    mocks.settings = {
+      ...mocks.settings,
+      enabledModelIds: ['gpt-5.5-id', 'gpt-5.4-mini-id', 'nano-id'],
+    };
+    renderPage();
+
+    const optionNames = (index: number) =>
+      within(screen.getAllByRole('combobox')[index])
+        .getAllByRole('option')
+        .slice(1)
+        .map((option) => option.textContent);
+
+    await waitFor(() =>
+      expect(optionNames(2)).toEqual(['GPT-5.4 Mini', 'GPT-5.5']),
+    );
+    expect(optionNames(3)).toEqual(['Nano Banana 2 Lite']);
   });
 
   it('shows per-message estimates on thinking model options for subscribers', async () => {

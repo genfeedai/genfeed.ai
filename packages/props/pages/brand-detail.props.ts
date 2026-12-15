@@ -13,6 +13,7 @@ import type {
   IBrandKitDraft,
   IBrandPromptSeed,
   IClockTime,
+  IFieldOption,
   ILink,
 } from '@genfeedai/contracts/interfaces';
 import type { ReactNode } from 'react';
@@ -226,7 +227,7 @@ export interface AgentProfileVoiceFieldsProps {
 }
 
 export interface AgentProfilePlatformOverrideProps {
-  enabledModelIds: string[];
+  textModelOptions: readonly IFieldOption[];
   isDisabled?: boolean;
   label: string;
   onSave: (
@@ -246,7 +247,7 @@ export interface AgentProfilePlatformOverrideProps {
 }
 
 export interface AgentProfilePlatformOverrideFieldsProps {
-  enabledModelIds: string[];
+  textModelOptions: readonly IFieldOption[];
   isDisabled?: boolean;
   onSave: AgentProfilePlatformOverrideProps['onSave'];
   onSelectChange: AgentProfilePlatformOverrideProps['onSelectChange'];
