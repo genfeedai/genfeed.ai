@@ -1,4 +1,8 @@
 import { AgentRunFrequency, AgentType } from '@genfeedai/contracts';
+import {
+  AGENT_VIDEO_PRESETS,
+  MAX_AGENT_VIDEOS_PER_DAY,
+} from '@genfeedai/contracts/constants';
 import type { SourceTool } from '../../../interfaces/source-tool.interface';
 
 export const AGENT_PROACTIVE_TOOLS: SourceTool[] = [
@@ -175,7 +179,7 @@ export const AGENT_PROACTIVE_TOOLS: SourceTool[] = [
   {
     creditCost: 0,
     description:
-      'Create or update a content agent for a brand. Ask for the role, topics, platforms, and posts per week when they are missing. New agents stay supervised. Set autoPublish only after the user explicitly allows the agent to publish on its own. Pass strategyId to update an existing agent and leave out fields that should stay unchanged.',
+      'Create or update a content agent for a brand. Ask for the role, topics, platforms, and posts per week when they are missing. New agents stay supervised. For daily videos set videosPerDay with dailyCreditBudget, and confirm the daily amount with the user first; every video waits for review. Set autoPublish only after the user explicitly allows the agent to publish on its own. Pass strategyId to update an existing agent and leave out fields that should stay unchanged.',
     name: 'save_content_agent',
     parameters: {
       properties: {
@@ -192,6 +196,11 @@ export const AGENT_PROACTIVE_TOOLS: SourceTool[] = [
         brandId: {
           description: 'Brand that owns the agent. Required when creating.',
           type: 'string',
+        },
+        dailyCreditBudget: {
+          description:
+            'Most credits the agent may spend per day across everything it makes. 100 credits are $1. Defaults to 100 on create.',
+          type: 'number',
         },
         label: {
           description: 'Name of the content agent. Required when creating.',
@@ -220,6 +229,15 @@ export const AGENT_PROACTIVE_TOOLS: SourceTool[] = [
           description: 'Subjects the agent should publish about.',
           items: { type: 'string' },
           type: 'array',
+        },
+        videoPreset: {
+          description: 'Visual style the daily videos follow.',
+          enum: AGENT_VIDEO_PRESETS,
+          type: 'string',
+        },
+        videosPerDay: {
+          description: `Videos to create per day for review, from 1 to ${MAX_AGENT_VIDEOS_PER_DAY}. The agent then makes only videos. 0 turns daily videos off. A small budget makes fewer videos.`,
+          type: 'number',
         },
         voice: {
           description: 'Optional voice note for this agent.',

@@ -60,6 +60,7 @@ import {
   useOpenContentAgentConversation,
 } from '../open-content-agent-conversation';
 import AgentActivitySection from './AgentActivitySection';
+import AgentDailyVideoBudgetCard from './AgentDailyVideoBudgetCard';
 import AgentDetailNeedsYou from './AgentDetailNeedsYou';
 import AgentLatestReport from './AgentLatestReport';
 import AgentOpportunityPanel from './AgentOpportunityPanel';
@@ -135,7 +136,8 @@ function AgentDetailPageContent({ agentId }: AgentDetailPageProps) {
   const cadenceEnabled = Boolean(
     strategy &&
       (strategy.publishingCeilingPerWeek !== undefined ||
-        strategy.readyDraftReserve !== undefined),
+        strategy.readyDraftReserve !== undefined ||
+        (strategy.videosPerDay ?? 0) > 0),
   );
   const {
     data: performance,
@@ -478,6 +480,12 @@ function AgentDetailPageContent({ agentId }: AgentDetailPageProps) {
         />
 
         <AgentStrategyPublishToggles
+          agentId={agentId}
+          strategy={strategy}
+          onSaved={refresh}
+        />
+
+        <AgentDailyVideoBudgetCard
           agentId={agentId}
           strategy={strategy}
           onSaved={refresh}

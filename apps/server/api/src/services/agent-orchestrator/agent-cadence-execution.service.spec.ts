@@ -9,7 +9,10 @@ import {
   PostCategory,
   TargetExecutionState,
 } from '@genfeedai/contracts';
-import { GENERATE_CONTENT_TEXT_CREDITS } from '@genfeedai/contracts/constants';
+import {
+  AGENT_VIDEO_PRESET_DIRECTIONS,
+  GENERATE_CONTENT_TEXT_CREDITS,
+} from '@genfeedai/contracts/constants';
 import { describe, expect, it, vi } from 'vitest';
 
 const state: PreparedAgentTurnState = {
@@ -324,6 +327,31 @@ describe('active cadence workflow execution', () => {
       expect(s.posts.create).not.toHaveBeenCalled();
     },
   );
+  it('prices and generates a video in the style the owner picked', async () => {
+    const s = setup();
+    s.media.quote.mockResolvedValue({
+      isAvailable: true,
+      brandId: 'brand',
+      constraint: { model: 'video-model' },
+      credits: 4,
+      kind: 'video',
+      modelKey: 'video-model',
+    });
+    s.autopilot.executeQueuedRun.mockImplementation(
+      async ({ draftGenerator }) => {
+        await draftGenerator({
+          ...s.input,
+          format: 'video',
+          strategy: { ...s.input.strategy, videoPreset: 'ugc' },
+        });
+        return { summary: 'Replenished' };
+      },
+    );
+    await s.service.tryExecute(state);
+    const direction = AGENT_VIDEO_PRESET_DIRECTIONS.ugc;
+    expect(s.media.quote.mock.calls[0]?.[2]).toContain(direction);
+    expect(s.media.generate.mock.calls[0]?.[1]).toContain(direction);
+  });
   it('dispatches an image opportunity within budget and adopts an image draft', async () => {
     const s = setup();
     let generated: Awaited<ReturnType<CadenceDraftGenerator>> | undefined;

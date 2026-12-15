@@ -103,6 +103,8 @@ const CONFIG_BACKED_KEYS = [
   'postsPerWeek',
   'publishingCeilingPerWeek',
   'readyDraftReserve',
+  'videoPreset',
+  'videosPerDay',
   'preferredPostingTimes',
   'qualityTier',
   'reportsToLabel',

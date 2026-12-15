@@ -11,10 +11,13 @@ import {
 import type { AgentStrategyPerformanceSnapshot } from '@api/collections/agent-strategies/services/agent-strategy-autopilot.types';
 import {
   cadencePublicationDate,
+  getCadenceDayStart,
   getCadenceDemand,
   getCadenceWeek,
+  getDailyVideoSlots,
   isReadyCadenceDraft,
   resolveCadencePolicy,
+  resolveVideosPerDay,
 } from '@api/collections/agent-strategies/services/agent-strategy-cadence.util';
 import { AgentStrategyOpportunitiesService } from '@api/collections/agent-strategies/services/agent-strategy-opportunities.service';
 import { AgentStrategyReportsService } from '@api/collections/agent-strategies/services/agent-strategy-reports.service';
@@ -28,7 +31,11 @@ import {
 } from '@api/collections/schedules/utils/posting-time-recommendation.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { scopedWhere } from '@api/index';
-import { TargetExecutionState } from '@genfeedai/contracts';
+import {
+  PersistedReviewDecision,
+  PostCategory,
+  TargetExecutionState,
+} from '@genfeedai/contracts';
 import {
   resolveMonthlyCreditBudget,
   resolveWeeklyCreditBudget,
@@ -42,6 +49,11 @@ import { Injectable } from '@nestjs/common';
 const POSTING_WINDOW_LOOKBACK_DAYS = 90;
 const POSTING_WINDOW_SAMPLE_LIMIT = 500;
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** A post sent to several channels is one piece of content. */
+function countContentGroups(posts: readonly PostDocument[]): number {
+  return new Set(posts.map((post) => post.groupId || post.id)).size;
+}
 
 interface SnapshotSources {
   posts: PostDocument[];
@@ -478,6 +490,51 @@ export class AgentStrategyAutopilotPerformanceService {
       if (dayKey(new Date(date)) === dayKey(now)) today.add(key);
     }
     return { today: today.size, week: week.size };
+  }
+
+  /** Videos the daily plan may still create now; see `getDailyVideoSlots`. */
+  async getDailyVideoSlots(strategy: AgentStrategyDocument): Promise<number> {
+    const videosPerDay = resolveVideosPerDay(strategy);
+    if (videosPerDay === 0) return 0;
+    const scope = {
+      agentStrategyId: getStrategyId(strategy),
+      brandId: getStrategyBrandId(strategy) ?? '',
+      category: PostCategory.VIDEO,
+      parentId: null,
+    };
+    const organizationId = getStrategyOrganizationId(strategy);
+    const [today, drafts] = await Promise.all([
+      this.postsService.findAll(
+        {
+          where: scopedWhere(organizationId, {
+            ...scope,
+            createdAt: { gte: getCadenceDayStart(strategy.timezone || 'UTC') },
+          }),
+        },
+        { page: 1, limit: 201, pagination: true },
+        false,
+      ),
+      this.postsService.findAll(
+        {
+          where: scopedWhere(organizationId, {
+            ...scope,
+            scheduledDate: null,
+            targetExecutionState: TargetExecutionState.DRAFT,
+          }),
+        },
+        { page: 1, limit: 201, pagination: true },
+        false,
+      ),
+    ]);
+    if (today.hasNextPage || drafts.hasNextPage) return 0;
+    return getDailyVideoSlots(videosPerDay, {
+      createdToday: countContentGroups(today.docs),
+      waitingForReview: countContentGroups(
+        drafts.docs.filter(
+          (post) => post.reviewDecision !== PersistedReviewDecision.REJECTED,
+        ),
+      ),
+    });
   }
 
   async getCadenceStatus(

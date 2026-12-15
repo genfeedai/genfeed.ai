@@ -9,6 +9,7 @@ import { AutonomousPublishPolicyService } from '@api/services/autonomous-publish
 import {
   AgentAutonomyMode,
   Platform,
+  PostCategory,
   TargetExecutionState,
 } from '@genfeedai/contracts';
 import { createDefaultBrandPublishPolicy } from '@genfeedai/contracts/api-types/contracts/brand-publish-policy.contract';
@@ -1863,6 +1864,99 @@ describe('AgentStrategyAutopilotService', () => {
     });
     expect(spent).toEqual([45, 45]);
     expect(result).toMatchObject({ contentGenerated: 2, creditsUsed: 90 });
+  });
+
+  describe('daily video plan', () => {
+    const strategy = () => ({
+      ...baseStrategy,
+      dailyCreditBudget: 300,
+      opportunitySources: {
+        ...baseStrategy.opportunitySources,
+        evergreenCadenceEnabled: true,
+      },
+      topics: ['First', 'Second'],
+      videosPerDay: 3,
+    });
+
+    async function runPlan(videos: { today: object[]; waiting: object[] }) {
+      const deps = createService();
+      deps.agentStrategiesService.findOneById.mockResolvedValue(strategy());
+      deps.postsService.findAll.mockImplementation(
+        async ({ where }: { where: Record<string, unknown> }) => ({
+          docs:
+            where.category !== PostCategory.VIDEO
+              ? []
+              : where.createdAt
+                ? videos.today
+                : videos.waiting,
+          hasNextPage: false,
+        }),
+      );
+      const queued: Record<string, unknown>[] = [];
+      deps.opportunitiesService.createIfMissing.mockImplementation(
+        async (input: Record<string, unknown>) => {
+          queued.push({ ...input, id: input.sourceRef, status: 'queued' });
+        },
+      );
+      deps.opportunitiesService.listOpenByStrategy.mockImplementation(
+        async () => queued,
+      );
+      const formats: string[] = [];
+      const result = await deps.service.executeQueuedRun({
+        organizationId,
+        strategyId,
+        userId,
+        runId: 'run',
+        creditBudget: 300,
+        draftGenerator: (async ({ format }: { format: string }) => {
+          formats.push(format);
+          return {
+            draft: {
+              id: `${draftId}-${formats.length}`,
+              description: 'Watch the teaser',
+              targetAttachments: ['https://cdn.example/video.mp4'],
+              targetSettings: { generation: { metadata: {} } },
+            },
+            creditsUsed: 75,
+          };
+        }) as unknown as CadenceDraftGenerator,
+      });
+      return { formats, queued, result };
+    }
+
+    it('creates the whole count from rotating topics on a fresh day', async () => {
+      const { formats, queued } = await runPlan({ today: [], waiting: [] });
+      expect(formats).toEqual(['video', 'video', 'video']);
+      expect(new Set(queued.map(({ topic }) => topic))).toEqual(
+        new Set(['First', 'Second']),
+      );
+    });
+
+    it('counts earlier runs, and a video for several channels only once', async () => {
+      const today = [
+        { groupId: 'one', id: 'a' },
+        { groupId: 'one', id: 'b' },
+        { id: 'c' },
+      ];
+      const { formats } = await runPlan({ today, waiting: today });
+      expect(formats).toEqual(['video']);
+    });
+
+    it('stops while a week of videos waits for review', async () => {
+      const waiting = Array.from({ length: 21 }, (_, id) => ({ id: `${id}` }));
+      const { formats, queued } = await runPlan({ today: [], waiting });
+      expect(formats).toEqual([]);
+      expect(queued).toEqual([]);
+    });
+
+    it('does not count rejected videos as waiting', async () => {
+      const waiting = Array.from({ length: 21 }, (_, id) => ({
+        id: `${id}`,
+        reviewDecision: 'REJECTED',
+      }));
+      const { formats } = await runPlan({ today: [], waiting });
+      expect(formats).toHaveLength(3);
+    });
   });
 
   it('records the generator hold reason when no draft is produced', async () => {
