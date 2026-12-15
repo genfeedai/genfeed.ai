@@ -12,12 +12,23 @@ import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
 /**
- * Finds system-workflow executions (`agent.turn.execute` and friends carry a
- * deterministic `system-workflow-${id}` BullMQ jobId) that have sat
- * `PENDING` past a staleness threshold — candidates for
- * `PendingWorkflowExecutionReconcileService` to check for a live BullMQ job
- * and, if none exists, fail loudly instead of leaving the caller polling a
- * run that will never be claimed (#5162).
+ * Finds workflow executions that have sat `PENDING` past a staleness
+ * threshold — candidates for `PendingWorkflowExecutionReconcileService` to
+ * check for a live BullMQ job and, if none exists, close instead of leaving
+ * the caller polling a run that will never move (#5162).
+ *
+ * Two populations, each with its own method family:
+ * - System-workflow executions (`isSystemAction: true`; `agent.turn.execute`
+ *   and friends carry a deterministic `system-workflow-${id}` BullMQ jobId):
+ *   `findMany`, `findManyAncient`, `findUpperBoundary`,
+ *   `findUpperBoundaryAncient`.
+ * - User workflow executions (`isSystemAction: false`): the `*User` variants.
+ *   A user run's row is created and started inside one runner call
+ *   (`WorkflowExecutionRunnerService.prepareExecution` then `startExecution`)
+ *   and is never tied to a BullMQ job by execution id, so a user run that is
+ *   still `PENDING` minutes later was refused or abandoned before it started.
+ *   Runs that legitimately wait (delay, review gate, running graph) are
+ *   `RUNNING`, never `PENDING`, so the status filter already excludes them.
  *
  * Split out of `WorkflowExecutionsService` (already ~1000 lines) rather than
  * growing it further; this query has no other relationship to that service's
@@ -47,7 +58,24 @@ export class StalePendingSystemExecutionFinderService {
     createdAfter: Date,
     options: StalePendingSystemExecutionQueryOptions = {},
   ): Promise<StalePendingSystemExecutionCandidate[]> {
-    return this.queryPage({ gte: createdAfter, lt: staleBefore }, options);
+    return this.queryPage(
+      { gte: createdAfter, lt: staleBefore },
+      options,
+      true,
+    );
+  }
+
+  /** `findMany` for user workflow executions (`isSystemAction: false`). */
+  async findManyUser(
+    staleBefore: Date,
+    createdAfter: Date,
+    options: StalePendingSystemExecutionQueryOptions = {},
+  ): Promise<StalePendingSystemExecutionCandidate[]> {
+    return this.queryPage(
+      { gte: createdAfter, lt: staleBefore },
+      options,
+      false,
+    );
   }
 
   /**
@@ -63,7 +91,15 @@ export class StalePendingSystemExecutionFinderService {
     createdBefore: Date,
     options: StalePendingSystemExecutionQueryOptions = {},
   ): Promise<StalePendingSystemExecutionCandidate[]> {
-    return this.queryPage({ lt: createdBefore }, options);
+    return this.queryPage({ lt: createdBefore }, options, true);
+  }
+
+  /** `findManyAncient` for user workflow executions (`isSystemAction: false`). */
+  async findManyAncientUser(
+    createdBefore: Date,
+    options: StalePendingSystemExecutionQueryOptions = {},
+  ): Promise<StalePendingSystemExecutionCandidate[]> {
+    return this.queryPage({ lt: createdBefore }, options, false);
   }
 
   /**
@@ -93,7 +129,10 @@ export class StalePendingSystemExecutionFinderService {
       where: {
         AND: [
           {
-            ...this.buildBaseWhere({ gte: createdAfter, lt: createdBefore }),
+            ...this.buildBaseWhere(
+              { gte: createdAfter, lt: createdBefore },
+              true,
+            ),
             cancelRequestedAt: null,
           },
           {
@@ -117,36 +156,59 @@ export class StalePendingSystemExecutionFinderService {
     staleBefore: Date,
     createdAfter: Date,
   ): Promise<StalePendingSystemExecutionCursor | undefined> {
-    return this.queryUpperBoundary({ gte: createdAfter, lt: staleBefore });
+    return this.queryUpperBoundary(
+      { gte: createdAfter, lt: staleBefore },
+      true,
+    );
+  }
+
+  /** `findUpperBoundary` for user workflow executions. */
+  async findUpperBoundaryUser(
+    staleBefore: Date,
+    createdAfter: Date,
+  ): Promise<StalePendingSystemExecutionCursor | undefined> {
+    return this.queryUpperBoundary(
+      { gte: createdAfter, lt: staleBefore },
+      false,
+    );
   }
 
   /** The ancient cohort's mirror of `findUpperBoundary` (#5319). */
   async findUpperBoundaryAncient(
     createdBefore: Date,
   ): Promise<StalePendingSystemExecutionCursor | undefined> {
-    return this.queryUpperBoundary({ lt: createdBefore });
+    return this.queryUpperBoundary({ lt: createdBefore }, true);
+  }
+
+  /** `findUpperBoundaryAncient` for user workflow executions. */
+  async findUpperBoundaryAncientUser(
+    createdBefore: Date,
+  ): Promise<StalePendingSystemExecutionCursor | undefined> {
+    return this.queryUpperBoundary({ lt: createdBefore }, false);
   }
 
   private buildBaseWhere(
     createdAt: Prisma.WorkflowExecutionWhereInput['createdAt'],
+    isSystemAction: boolean,
   ): Prisma.WorkflowExecutionWhereInput {
     return {
       createdAt,
       isDeleted: false,
-      isSystemAction: true,
+      isSystemAction,
       status: PrismaWorkflowExecutionStatus.PENDING,
     };
   }
 
   private async queryUpperBoundary(
     createdAt: Prisma.WorkflowExecutionWhereInput['createdAt'],
+    isSystemAction: boolean,
   ): Promise<StalePendingSystemExecutionCursor | undefined> {
     // tenant-scope-ignore: this reconcile runs once per platform sweep tick across every organization, mirroring the other global reconcile jobs in apps/server/workers/src/scheduling
     const [last] = await this.prisma.workflowExecution.findMany({
       select: { createdAt: true, id: true },
       take: 1,
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-      where: this.buildBaseWhere(createdAt),
+      where: this.buildBaseWhere(createdAt, isSystemAction),
     });
     return last;
   }
@@ -172,9 +234,10 @@ export class StalePendingSystemExecutionFinderService {
       cursor,
       upperBoundary,
     }: StalePendingSystemExecutionQueryOptions,
+    isSystemAction: boolean,
   ): Promise<StalePendingSystemExecutionCandidate[]> {
     const conditions: Prisma.WorkflowExecutionWhereInput[] = [
-      this.buildBaseWhere(createdAt),
+      this.buildBaseWhere(createdAt, isSystemAction),
     ];
     if (cursor) {
       conditions.push({
