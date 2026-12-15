@@ -38,11 +38,31 @@
     },
     {
       "path": "catalog.json",
-      "sha256": "7070093a81d24daebc7d515d84c81fd3e7665c88d8b15f42d4a9a9ff1fe2e9c8"
+      "sha256": "0b8eeb91e392624e06c7d4d6187c98d0610489a45183117f6c5ca88b18137b83"
     },
     {
       "path": "cinematic/cinematic-anime-short/preset.json",
       "sha256": "42a077858f43cf40036900625fcc003626f2ea9b281505e607d669868c487d89"
+    },
+    {
+      "path": "seasonal/anniversary-film-couple/preset.json",
+      "sha256": "db82a999a3100961b68c4a0264f78d24ec02ad2a9a680290e9b9ad18f57f1e35"
+    },
+    {
+      "path": "seasonal/anniversary-film-two-adults/preset.json",
+      "sha256": "48d711da69b7ab4b6909b4ca38fde1efd3dbdebb8dd561e234578eb12d69dae6"
+    },
+    {
+      "path": "seasonal/birthday-film-couple/preset.json",
+      "sha256": "006acca7b3805b67e9b32bdb8892b6c5b4f52821764f6c1f4483c048c8065af8"
+    },
+    {
+      "path": "seasonal/birthday-film-kids/preset.json",
+      "sha256": "39ea22c20226d8d43d9d5d2da383c2e0a77898b58c6ff23d420c090b2265ce91"
+    },
+    {
+      "path": "seasonal/birthday-film-two-adults/preset.json",
+      "sha256": "1169ae8fe2b1fd7e79cccf27abcd50c8f584c3f991b92335225a15fe5a5f9b75"
     },
     {
       "path": "seasonal/christmas-card/preset.json",
@@ -81,12 +101,124 @@
       "sha256": "6d147326b1f2e379f3d52969f5e51a585b1d917147ad23ba7d844d80c5e3c737"
     },
     {
+      "path": "seasonal/diwali-film-couple/preset.json",
+      "sha256": "61db817a25fe36662016ed5fc945857e6d8e04b34bc35aac68b64599494cd298"
+    },
+    {
+      "path": "seasonal/diwali-film-kids/preset.json",
+      "sha256": "5ce356e7d05e3d954819e7eaa3d8dbbe8deac8ab1138b57536b8bd542a2f05ee"
+    },
+    {
+      "path": "seasonal/diwali-film-two-adults/preset.json",
+      "sha256": "79ee4119135ae5df37a87869576a3bbda362d28e6d4bf0a5511c924952206d84"
+    },
+    {
+      "path": "seasonal/easter-film-kids/preset.json",
+      "sha256": "7e7385aa2900340cff06cd05f32617f8887655a0c1a4a89939d2fda8c28fd044"
+    },
+    {
+      "path": "seasonal/easter-film-two-adults/preset.json",
+      "sha256": "59ca347f2def75f3068a2951d284b3dc975b1040028b008d7911585920050e62"
+    },
+    {
+      "path": "seasonal/eid-al-adha-film-couple/preset.json",
+      "sha256": "ffcbeef5f27c7067e9c273c78d2794aae7a6cc474358d920fb88522113686252"
+    },
+    {
+      "path": "seasonal/eid-al-adha-film-kids/preset.json",
+      "sha256": "18b9689bcce1fb8f8cd097151791ed44e3590f3cb52fb42b0f372e8c5c1551ff"
+    },
+    {
+      "path": "seasonal/eid-al-adha-film-two-adults/preset.json",
+      "sha256": "d0ef281099e6966c252c46cbe77c32aff99aee872b0b8517e5947093119c8df8"
+    },
+    {
+      "path": "seasonal/eid-al-fitr-film-couple/preset.json",
+      "sha256": "bb0090b227bff84c2113030806d04a815b8aec5a470f63b625ea721407910f20"
+    },
+    {
+      "path": "seasonal/eid-al-fitr-film-kids/preset.json",
+      "sha256": "74d3a30e1605df4df47b1f8b1f5fcb3739a25101374e8ea8fcbd01c8b956844f"
+    },
+    {
+      "path": "seasonal/eid-al-fitr-film-two-adults/preset.json",
+      "sha256": "312f96cb2cbb88bcd0365e42064672572d68c271065275d08f92af50ef959cb6"
+    },
+    {
+      "path": "seasonal/fathers-day-film-two-adults/preset.json",
+      "sha256": "89c03d4589768aa9f6f0bd14bc656a541aff72dd1c1c0a7dd4a8539b75472003"
+    },
+    {
+      "path": "seasonal/hanukkah-film-couple/preset.json",
+      "sha256": "57c9fab8310dc360b640b1fb9a2d94f8ed419039b5494b62407c1c93ffefe4f0"
+    },
+    {
+      "path": "seasonal/hanukkah-film-kids/preset.json",
+      "sha256": "04ac1668fa51fd064ba573c9383bdd9c3f1d8fa339a535908063eb5bf6971611"
+    },
+    {
+      "path": "seasonal/hanukkah-film-two-adults/preset.json",
+      "sha256": "cb3967213f15e9c6da0a39348432f7196e06c0b9f4e183fcb9a401a2adb7756c"
+    },
+    {
+      "path": "seasonal/mothers-day-film-two-adults/preset.json",
+      "sha256": "b994fbb08f235f3b2a9825aa591001898a60afacc4dfe4f5bff83ee832248aa9"
+    },
+    {
+      "path": "seasonal/new-baby-film-two-adults/preset.json",
+      "sha256": "10690017453c4c912c510de9157ab46e42889558a24c77e7a4fac5e2850bba6e"
+    },
+    {
+      "path": "seasonal/pet-memorial-film-two-adults/preset.json",
+      "sha256": "083a21597e0d3920f937274ddf9d3b9cdee967646bf50cb8908f2877f02a3a35"
+    },
+    {
+      "path": "seasonal/retirement-film-two-adults/preset.json",
+      "sha256": "f9b75ac41cadf3fc15e69b48fdc5afb8513d3c06bd7ece6d19b735e0b47f9f2f"
+    },
+    {
+      "path": "seasonal/thanksgiving-ca-film-couple/preset.json",
+      "sha256": "f290cc9ce92a3cb5e4f1ea30c5150ebc34262b734d18053e1765c18beb73178b"
+    },
+    {
+      "path": "seasonal/thanksgiving-ca-film-kids/preset.json",
+      "sha256": "55fc5553c6a25af7055e5142c9e2374424066756d8d93c6eb49f8790ce75871b"
+    },
+    {
+      "path": "seasonal/thanksgiving-ca-film-two-adults/preset.json",
+      "sha256": "6417cc8c5fa61e11c0b8a0d8a2e14585ef9734f754e9db2397caf7e1f1aecd53"
+    },
+    {
+      "path": "seasonal/thanksgiving-film-couple/preset.json",
+      "sha256": "48ca638f3cf99e76febef110623f9834984cb858dc071ecf1c48c8e490ddbd3a"
+    },
+    {
+      "path": "seasonal/thanksgiving-film-kids/preset.json",
+      "sha256": "32f75adb73eff766c3aecb20d6ef4d419bcaf57d30775cb57d2c0ccd13a95752"
+    },
+    {
+      "path": "seasonal/thanksgiving-film-two-adults/preset.json",
+      "sha256": "9ec26e53cacc2fbe8f643ffd7119f04925fc530cff16d931d7ecf41d96bc33e4"
+    },
+    {
       "path": "seasonal/valentines-film-couple/preset.json",
       "sha256": "9fafd235687a8adbeafb0dd6eba77307d91bc19ef4dea8e20e74f3ee47507316"
     },
     {
       "path": "seasonal/valentines-film-two-adults/preset.json",
       "sha256": "65e35956e18075544ac9d17b2d2e7efec626303198b27c44750dd8844c5d2b8f"
+    },
+    {
+      "path": "seasonal/wedding-film-couple/preset.json",
+      "sha256": "16b5c5d8c8f32cea24012380b7f40b65cc6d738de588226c8eb764d45d105c2b"
+    },
+    {
+      "path": "seasonal/wedding-film-two-adults/preset.json",
+      "sha256": "62e83a675bd36380ae954919e5fcc44bba79273fa549680801b33f877d26f4ea"
+    },
+    {
+      "path": "story-film/story-film-music-occasions/preset.json",
+      "sha256": "344c3d490f10a6893fbffb5f31b2f55adb53eb9f121ec1d8debc76cac186c031"
     },
     {
       "path": "story-film/story-film-music-valentines/preset.json",
@@ -139,6 +271,10 @@
     {
       "path": "story-film/story-film-style-animated/preset.json",
       "sha256": "641f24d89d582521a3b5724894c1cb35c6f2b918bdf5d9b99a522a7905c6e802"
+    },
+    {
+      "path": "story-film/story-film-style-feature/preset.json",
+      "sha256": "269c1daa4f83f0b573080ac4c74e0e8b41ed24512294a52a869a06ab2c8bb9ac"
     },
     {
       "path": "story-film/story-film-style-paper-cut/preset.json",
@@ -194,7 +330,7 @@
     }
   ],
   "schemaVersion": 1,
-  "sourceCommit": "613f40c2323ae06896155238fc37eaa3dd6faec2",
-  "sourceCommittedAt": "2026-12-15T17:52:54.000Z",
+  "sourceCommit": "6a4a1865bdcf8ff37c0f3d167a3ce397e1595932",
+  "sourceCommittedAt": "2026-12-15T20:23:36.000Z",
   "sourceRepository": "https://github.com/genfeedai/catalog"
 }

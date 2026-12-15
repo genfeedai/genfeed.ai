@@ -1,0 +1,27 @@
+{
+  "key": "anniversary-film-two-adults",
+  "label": "Anniversary film · Two adults",
+  "type": "video",
+  "description": "A narrated Anniversary story with a personalized poster and illustrated scenes.",
+  "cover": "https://cdn.genfeed.ai/assets/cards/presets/anniversary-film-two-adults.webp",
+  "prompt": "Turn a familiar rhythm into a bridge between then and now. End on a shared beat. Quote no lyrics and assume no marriage. Show the stated bond through two viewpoints, including chosen family or friends. Assume no romance. Preserve supplied clothing and head coverings. Never infer beliefs, customs, ancestry or relationships. No invented rites, blessings, sacred text or religious figures.",
+  "values": {
+    "filmType": "two-adults",
+    "questionsKey": "story-film-questions-two-adults",
+    "scenesKey": "story-film-scenes-two-adults",
+    "styleKey": "story-film-style-feature",
+    "musicKey": "story-film-music-occasions",
+    "title": {
+      "en": "An anniversary film for {{names}}",
+      "de": "Ein Jubiläumsfilm für {{names}}",
+      "fr": "Un film d’anniversaire de rencontre pour {{names}}",
+      "es": "Una película de aniversario para {{names}}"
+    },
+    "sample": {
+      "en": "For {{names}}: an old tune brought the first day back.",
+      "de": "Für {{names}}: Eine vertraute Melodie holte den ersten Tag zurück.",
+      "fr": "Pour {{names}} : un vieil air a fait revivre le premier jour.",
+      "es": "Para {{names}}: una vieja melodía trajo de vuelta el primer día."
+    }
+  }
+}

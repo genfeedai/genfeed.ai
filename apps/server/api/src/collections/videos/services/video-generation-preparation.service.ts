@@ -170,7 +170,7 @@ export class VideoGenerationPreparationService {
         organizationId: user.organizationId,
       },
     );
-    const model = await this.resolveVideoModel(
+    const { autoModel, model } = await this.resolveVideoModel(
       createVideoDto,
       brand,
       organizationSettings,
@@ -249,6 +249,7 @@ export class VideoGenerationPreparationService {
         : undefined;
 
     return {
+      autoModel,
       sourceVideo: edited.sourceVideo,
       audioReferenceUrls,
       brand,
@@ -344,7 +345,7 @@ export class VideoGenerationPreparationService {
       generationHarness.enhancedPrompt = promptParams.prompt;
     }
     promptParams.prompt = generationHarness.enhancedPrompt;
-    Object.assign(generationHarness, requestedHarnessFields(createVideoDto));
+    Object.assign(generationHarness, requestedHarnessFields(resolved));
     alignVocabularyWithSubmission(generationHarness);
     assertReferenceMentionInvariant({
       originalText: promptText,
@@ -776,7 +777,7 @@ export class VideoGenerationPreparationService {
     } | null,
     referenceIds: string[],
     organizationId?: string,
-  ): Promise<string> {
+  ): Promise<Pick<ResolvedVideoGenerationRequest, 'autoModel' | 'model'>> {
     if (createVideoDto.autoSelectModel) {
       const recommendation = await this.routerService.selectModel({
         category: ModelCategory.VIDEO,
@@ -795,14 +796,17 @@ export class VideoGenerationPreparationService {
         'Auto model routing selected',
         recommendation.reason,
       );
-      return recommendation.selectedModel as string;
+      return {
+        autoModel: recommendation.autoModel,
+        model: recommendation.selectedModel,
+      };
     }
 
     const isImageToVideo = isImageToVideoRequest({
       endFrame: createVideoDto.endFrame,
       references: referenceIds,
     });
-    return resolveGenerationDefaultModel<string>({
+    const model = resolveGenerationDefaultModel<string>({
       brandDefault: pickVideoModelPreference(isImageToVideo, brand),
       explicit: createVideoDto.model as string | undefined,
       organizationDefault: pickVideoModelPreference(
@@ -813,16 +817,22 @@ export class VideoGenerationPreparationService {
         ModelCategory.VIDEO,
       )) as string,
     });
+    return { model };
   }
 }
 
-/** Receipt fields the post-generation checks read back: dialogue and the requested end frame. */
-function requestedHarnessFields(
-  dto: CreateVideoDto,
-): Pick<GenerationHarnessReceipt, 'adDialogue' | 'requestedEndFrameId'> {
+/** Receipt fields that come from the request: why Auto picked the model, dialogue and the requested end frame. */
+function requestedHarnessFields({
+  autoModel,
+  createVideoDto: dto,
+}: ResolvedVideoGenerationRequest): Pick<
+  GenerationHarnessReceipt,
+  'adDialogue' | 'autoModel' | 'requestedEndFrameId'
+> {
   const adDialogue = pendingAdDialogue(dto);
   return {
     ...(adDialogue ? { adDialogue } : {}),
+    ...(autoModel ? { autoModel } : {}),
     ...(dto.endFrame ? { requestedEndFrameId: String(dto.endFrame) } : {}),
   };
 }

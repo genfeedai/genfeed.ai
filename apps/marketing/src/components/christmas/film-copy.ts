@@ -3,7 +3,6 @@ import type {
   ChristmasRecipient,
   EventSlug,
   FilmRecipient,
-  ValentinesRecipient,
 } from '@genfeedai/contracts/constants';
 import type { MarketingLocale } from '@website-src/i18n/locale-codes';
 
@@ -688,7 +687,26 @@ const VALENTINES_TITLE = [
   'Tu película de San Valentín, contigo en el papel protagonista',
 ] as const;
 
-const valentines: Record<ValentinesRecipient, readonly string[]> = {
+const OCCASION_TITLE = [
+  'Your own film, starring you',
+  'Euer eigener Film mit euch in den Hauptrollen',
+  'Votre propre film, avec vous dans le premier rôle',
+  'Tu propia película, contigo en el papel protagonista',
+] as const;
+
+/** The email notice of an event without an order date, which sends no deadline email. */
+const UNDATED_NOTICE = [
+  'We’ll email your private preview link and up to three reminders. Unsubscribe at any time. Unpurchased previews are deleted after 12 months.',
+  'Du erhältst deinen privaten Vorschaulink und bis zu drei Erinnerungen. Jederzeit abbestellbar. Ungekaufte Vorschauen werden nach 12 Monaten gelöscht.',
+  'Vous recevrez votre lien privé et jusqu’à trois rappels. Désabonnement à tout moment. Les aperçus sans achat sont effacés après 12 mois.',
+  'Te enviaremos el enlace privado y hasta tres recordatorios. Puedes darte de baja cuando quieras. Las vistas previas sin compra se eliminan a los 12 meses.',
+] as const;
+
+/** The recipients of every event but Christmas, which has its own. */
+const recipientLabels: Record<
+  Exclude<FilmRecipient, 'everything'>,
+  readonly string[]
+> = {
   partner: [
     'For your partner',
     'Für deine große Liebe',
@@ -706,6 +724,56 @@ const valentines: Record<ValentinesRecipient, readonly string[]> = {
     'Für einen lieben Menschen, der weit weg wohnt',
     'Pour un proche qui vit loin de vous',
     'Para alguien a quien quieres y que vive lejos',
+  ],
+  kids: [
+    'For your children',
+    'Für deine Kinder',
+    'Pour vos enfants',
+    'Para tus hijos',
+  ],
+  parents: [
+    'For your parents',
+    'Für deine Eltern',
+    'Pour vos parents',
+    'Para tus padres',
+  ],
+  grandparents: [
+    'For your grandparents',
+    'Für deine Großeltern',
+    'Pour vos grands-parents',
+    'Para tus abuelos',
+  ],
+  siblings: [
+    'For your brother or sister',
+    'Für deinen Bruder oder deine Schwester',
+    'Pour votre frère ou votre sœur',
+    'Para tu hermano o hermana',
+  ],
+  family: [
+    'For the whole family',
+    'Für die ganze Familie',
+    'Pour toute la famille',
+    'Para toda la familia',
+  ],
+  host: [
+    'For your host',
+    'Für deine Gastgeber',
+    'Pour vos hôtes',
+    'Para tus anfitriones',
+  ],
+  mum: ['For your mother', 'Für Mama', 'Pour maman', 'Para mamá'],
+  dad: ['For your father', 'Für Papa', 'Pour papa', 'Para papá'],
+  couple: [
+    'For the newlyweds',
+    'Für das Brautpaar',
+    'Pour les jeunes mariés',
+    'Para los recién casados',
+  ],
+  colleague: [
+    'For a colleague',
+    'Für eine Kollegin oder einen Kollegen',
+    'Pour un ou une collègue',
+    'Para un compañero o compañera de trabajo',
   ],
 };
 
@@ -727,27 +795,23 @@ export function filmCopy(
   const copy = imported?.[locale];
   const gift = (key: ChristmasRecipient) =>
     copy?.recipients[key].title ?? gifts[key][i];
-  const recipients: Partial<Record<FilmRecipient, string>> =
-    slug === 'valentines-day'
-      ? {
-          partner: valentines.partner[i],
-          friends: valentines.friends[i],
-          abroad: valentines.abroad[i],
-        }
-      : Object.fromEntries(
-          (Object.keys(gifts) as ChristmasRecipient[]).map((key) => [
-            key,
-            gift(key),
-          ]),
-        );
+  const isChristmas = slug === 'christmas';
+  const labels: Partial<Record<FilmRecipient, readonly string[]>> = isChristmas
+    ? gifts
+    : recipientLabels;
+  const own: Partial<Record<keyof typeof phrases, string>> = isChristmas
+    ? {}
+    : slug === 'valentines-day'
+      ? { title: VALENTINES_TITLE[i] }
+      : { title: OCCASION_TITLE[i], notice: UNDATED_NOTICE[i] };
   return {
     t: (key: keyof typeof phrases) =>
-      key === 'title' && slug === 'valentines-day'
-        ? VALENTINES_TITLE[i]
-        : (copy?.film[key] ?? phrases[key][i]),
+      own[key] ?? copy?.film[key] ?? phrases[key][i],
     gift,
     /** The questionnaire's option for one of the event's recipients. */
-    recipient: (key: FilmRecipient) => recipients[key] ?? key,
+    recipient: (key: FilmRecipient) =>
+      (isChristmas && copy?.recipients[key as ChristmasRecipient]?.title) ||
+      (labels[key]?.[i] ?? key),
     example: (key: ChristmasRecipient) =>
       copy?.recipients[key].example ?? examples[key][i],
   };

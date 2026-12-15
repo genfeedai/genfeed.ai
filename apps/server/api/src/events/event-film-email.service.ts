@@ -48,10 +48,52 @@ type EventFilmCopy = Record<
   'reminder' | 'deadline' | 'unsubscribe' | 'preview' | 'review' | 'ready',
   string
 >;
-const EVENT_COPY: Record<
-  EventSlug,
-  Record<keyof typeof COPY, EventFilmCopy>
-> = {
+type LocalizedFilmCopy = Record<keyof typeof COPY, EventFilmCopy>;
+
+/** Every event without copy of its own: no date to order by, and no season named. */
+const OCCASION_COPY: LocalizedFilmCopy = {
+  en: {
+    reminder:
+      'Your poster is waiting. Give someone you love a film of their own.',
+    deadline: 'Your film poster is still waiting for you',
+    unsubscribe: 'Stop reminders about this film',
+    preview: 'Your film poster is ready',
+    review:
+      'Your story is ready to review. Make any changes within 12 hours before filming begins.',
+    ready: 'Your film is ready to watch and download',
+  },
+  de: {
+    reminder:
+      'Dein Plakat wartet auf dich. Verschenke einen ganz persönlichen Film.',
+    deadline: 'Dein Filmplakat wartet noch auf dich',
+    unsubscribe: 'Erinnerungen zu diesem Film abbestellen',
+    preview: 'Dein Filmplakat ist fertig',
+    review:
+      'Deine Geschichte ist fertig. Du hast 12 Stunden für Änderungen, bevor wir den Film erstellen.',
+    ready: 'Dein Film ist fertig zum Anschauen und Herunterladen',
+  },
+  fr: {
+    reminder:
+      'Votre affiche vous attend. Offrez à un être cher son propre film.',
+    deadline: 'Votre affiche de film vous attend toujours',
+    unsubscribe: 'Ne plus recevoir de rappels pour ce film',
+    preview: 'Votre affiche de film est prête',
+    review:
+      'Votre histoire est prête. Vous avez 12 heures pour la modifier avant la création du film.',
+    ready: 'Votre film est prêt à regarder et à télécharger',
+  },
+  es: {
+    reminder: 'Tu cartel te espera. Regala una película hecha a su medida.',
+    deadline: 'Tu cartel de película te sigue esperando',
+    unsubscribe: 'Dejar de recibir recordatorios de esta película',
+    preview: 'El cartel de tu película está listo',
+    review:
+      'Tu historia está lista. Tienes 12 horas para hacer cambios antes de que creemos la película.',
+    ready: 'Ya puedes ver y descargar tu película',
+  },
+};
+
+const EVENT_COPY: Partial<Record<EventSlug, LocalizedFilmCopy>> = {
   christmas: {
     en: {
       reminder:
@@ -161,7 +203,10 @@ export class EventFilmEmailService {
   ) {
     const locale = eventEmailLocale(order.locale);
     if (!isEventSlug(order.slug)) throw new Error('Unknown film event');
-    const copy = { ...COPY[locale], ...EVENT_COPY[order.slug][locale] };
+    const copy = {
+      ...COPY[locale],
+      ...(EVENT_COPY[order.slug] ?? OCCASION_COPY)[locale],
+    };
     const url = this.links.filmUrl(order.slug, order.id, locale);
     const title = copy[phase];
     const optOut =

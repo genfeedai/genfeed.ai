@@ -1,0 +1,27 @@
+{
+  "key": "pet-memorial-film-two-adults",
+  "label": "Pet memorial film · Two adults",
+  "type": "video",
+  "description": "A narrated Pet memorial story with a personalized poster and illustrated scenes.",
+  "cover": "https://cdn.genfeed.ai/assets/cards/presets/pet-memorial-film-two-adults.webp",
+  "prompt": "Centre the named animal and one real habit in a remembered patch of light. Stay in memory, without imagined reunions, speech from the pet, causes of death, afterlife claims or advice about grief. Keep child perspectives reassuring. Preserve the stated bond and pet markings.",
+  "values": {
+    "filmType": "two-adults",
+    "questionsKey": "story-film-questions-two-adults",
+    "scenesKey": "story-film-scenes-two-adults",
+    "styleKey": "story-film-style-feature",
+    "musicKey": "story-film-music-occasions",
+    "title": {
+      "en": "A film to remember, for {{names}}",
+      "de": "Ein Erinnerungsfilm für {{names}}",
+      "fr": "Un film souvenir pour {{names}}",
+      "es": "Una película de recuerdo para {{names}}"
+    },
+    "sample": {
+      "en": "For {{names}}: a familiar patch of sunlight held a whole story.",
+      "de": "Für {{names}}: Ein vertrauter Sonnenfleck bewahrte eine ganze Geschichte.",
+      "fr": "Pour {{names}} : un coin de soleil familier gardait toute une histoire.",
+      "es": "Para {{names}}: un rincón de sol guardaba toda una historia."
+    }
+  }
+}

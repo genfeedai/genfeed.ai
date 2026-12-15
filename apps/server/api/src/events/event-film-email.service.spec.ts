@@ -51,6 +51,29 @@ describe('EventFilmEmailService', () => {
   );
 
   it.each(['en', 'de', 'fr', 'es'])(
+    'names no other event and no deadline in an occasion film email (%s)',
+    async (locale) => {
+      const { messages, order, service } = setup(locale, 'birthday');
+      for (const phase of [
+        'preview',
+        'review',
+        'ready',
+        'reminder',
+        'failed',
+      ] as const) {
+        await service.send(order, phase);
+      }
+      expect(messages).toHaveLength(5);
+      for (const { html, subject, text } of messages) {
+        expect(`${subject} ${text} ${html}`).not.toMatch(
+          /christmas|weihnacht|noël|navidad|valentin/i,
+        );
+        expect(text).toContain('https://genfeed.ai/birthday/film/order-1');
+      }
+    },
+  );
+
+  it.each(['en', 'de', 'fr', 'es'])(
     "never mentions Christmas in a Valentine's film email (%s)",
     async (locale) => {
       const { messages, order, service } = setup(locale, 'valentines-day');

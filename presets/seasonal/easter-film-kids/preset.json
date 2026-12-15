@@ -1,0 +1,27 @@
+{
+  "key": "easter-film-kids",
+  "label": "Easter film · Children",
+  "type": "video",
+  "description": "A narrated Easter story with a personalized poster and illustrated scenes.",
+  "cover": "https://cdn.genfeed.ai/assets/cards/presets/easter-film-kids.webp",
+  "prompt": "Follow a painted pattern to a hidden kindness. Use a family-supplied custom if given and never assume worship or a particular season. Let a child solve a gentle puzzle with help from a familiar companion. Keep the adventure safe and nonromantic. Preserve supplied clothing and head coverings. Never infer beliefs, customs, ancestry or relationships. No invented rites, blessings, sacred text or religious figures.",
+  "values": {
+    "filmType": "kids",
+    "questionsKey": "story-film-questions-kids",
+    "scenesKey": "story-film-scenes-kids",
+    "styleKey": "story-film-style-feature",
+    "musicKey": "story-film-music-occasions",
+    "title": {
+      "en": "An Easter film for {{names}}",
+      "de": "Ein Osterfilm für {{names}}",
+      "fr": "Un film de Pâques pour {{names}}",
+      "es": "Una película de Pascua para {{names}}"
+    },
+    "sample": {
+      "en": "For {{names}}: a little painted egg held a clue.",
+      "de": "Für {{names}}: Ein kleines bemaltes Ei barg einen Hinweis.",
+      "fr": "Pour {{names}} : un petit œuf peint cachait un indice.",
+      "es": "Para {{names}}: un huevito pintado guardaba una pista."
+    }
+  }
+}

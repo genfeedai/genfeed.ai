@@ -1,0 +1,27 @@
+{
+  "key": "eid-al-adha-film-two-adults",
+  "label": "Eid al-Adha film · Two adults",
+  "type": "video",
+  "description": "A narrated Eid al-Adha story with a personalized poster and illustrated scenes.",
+  "cover": "https://cdn.genfeed.ai/assets/cards/presets/eid-al-adha-film-two-adults.webp",
+  "prompt": "Trace a handmade gift from one pair of hands to another. Show how a lesson in generosity makes space for someone at a gathering. Show the stated bond through two viewpoints, including chosen family or friends. Assume no romance. Preserve supplied clothing and head coverings. Never infer beliefs, customs, ancestry or relationships. No invented rites, blessings, sacred text or religious figures. No sacrifices, prophets, pilgrimage scenes, ritual reenactments, recitations, calls to prayer or decorative script.",
+  "values": {
+    "filmType": "two-adults",
+    "questionsKey": "story-film-questions-two-adults",
+    "scenesKey": "story-film-scenes-two-adults",
+    "styleKey": "story-film-style-feature",
+    "musicKey": "story-film-music-occasions",
+    "title": {
+      "en": "An Eid al-Adha film for {{names}}",
+      "de": "Ein Film zum Opferfest für {{names}}",
+      "fr": "Un film de l’Aïd al-Adha pour {{names}}",
+      "es": "Una película de Eid al-Adha para {{names}}"
+    },
+    "sample": {
+      "en": "For {{names}}: someone pulled up one more chair.",
+      "de": "Für {{names}}: Jemand rückte noch einen Stuhl heran.",
+      "fr": "Pour {{names}} : quelqu’un a ajouté une chaise.",
+      "es": "Para {{names}}: alguien acercó otra silla."
+    }
+  }
+}

@@ -12,7 +12,7 @@
  * 2026-12-10; the link lifetime is still a placeholder.
  */
 
-export type EventSlug = 'christmas' | 'valentines-day';
+export type EventSlug = 'christmas' | 'valentines-day' | OccasionSlug;
 
 export interface EventLook {
   /** Stable, never renamed. */
@@ -55,6 +55,12 @@ export const FILM_RECIPIENTS = [
   ...CHRISTMAS_RECIPIENTS,
   'friends',
   'abroad',
+  'siblings',
+  'family',
+  'host',
+  'dad',
+  'couple',
+  'colleague',
 ] as const;
 export type FilmRecipient = (typeof FILM_RECIPIENTS)[number];
 
@@ -82,8 +88,11 @@ export interface EventFilmConfig {
   >;
   addons: Record<FilmAddon, Record<EventCurrency, number>>;
   sampleUrl: string | null;
-  /** Orders paid before this arrive in time. Later orders are sold without that promise. */
-  cutoff: string;
+  /**
+   * Orders paid before this arrive in time. Later orders are sold without that promise.
+   * Null when the event never promises an arrival date.
+   */
+  cutoff: string | null;
 }
 
 /** Story length and price; the same for every event. */
@@ -93,7 +102,7 @@ export const FILM_TIER_DETAILS: EventFilmConfig['tiers'] = {
   keepsake: { seconds: 180, scenes: 24, prices: { eur: 5990, usd: 5999 } },
 };
 
-export const CHRISTMAS_FILM: EventFilmConfig = {
+export const CHRISTMAS_FILM: EventFilmConfig & { cutoff: string } = {
   recipients: CHRISTMAS_RECIPIENTS,
   types: FILM_TYPES,
   presetPrefix: 'christmas-film',
@@ -119,6 +128,92 @@ export const VALENTINES_FILM: EventFilmConfig = {
   sampleUrl: null,
   cutoff: '2027-02-13T11:00:00Z',
 };
+
+/** The film that suits a recipient. */
+export function filmTypeFor(recipient: FilmRecipient): FilmType {
+  if (recipient === 'partner' || recipient === 'couple') return 'couple';
+  return recipient === 'kids' ? 'kids' : 'two-adults';
+}
+
+const EVERYONE = [
+  'parents',
+  'grandparents',
+  'kids',
+  'partner',
+  'siblings',
+  'family',
+  'abroad',
+] as const;
+const THANKSGIVING = [
+  'parents',
+  'grandparents',
+  'partner',
+  'host',
+  'friends',
+  'kids',
+  'abroad',
+] as const;
+
+/** Occasions that sell the same films at the same prices and never promise an arrival date. */
+const OCCASIONS = {
+  anniversary: {
+    label: 'Anniversary',
+    recipients: ['partner', 'parents', 'grandparents'],
+  },
+  birthday: { label: 'Birthday', recipients: [...EVERYONE, 'friends'] },
+  diwali: { label: 'Diwali', recipients: EVERYONE },
+  easter: { label: 'Easter', recipients: ['kids', 'family', 'grandparents'] },
+  'eid-al-adha': { label: 'Eid al-Adha', recipients: EVERYONE },
+  'eid-al-fitr': { label: 'Eid al-Fitr', recipients: EVERYONE },
+  'fathers-day': {
+    label: "Father's Day",
+    recipients: ['dad', 'grandparents', 'family'],
+  },
+  hanukkah: { label: 'Hanukkah', recipients: [...EVERYONE, 'friends'] },
+  'mothers-day': {
+    label: "Mother's Day",
+    recipients: ['mum', 'grandparents', 'family'],
+  },
+  'new-baby': {
+    label: 'New baby',
+    recipients: ['parents', 'grandparents', 'siblings'],
+  },
+  'pet-memorial': { label: 'Pet memorial', recipients: ['family', 'friends'] },
+  retirement: {
+    label: 'Retirement',
+    recipients: ['colleague', 'parents', 'friends'],
+  },
+  thanksgiving: { label: 'Thanksgiving', recipients: THANKSGIVING },
+  'thanksgiving-ca': {
+    label: 'Canadian Thanksgiving',
+    recipients: THANKSGIVING,
+  },
+  wedding: { label: 'Wedding', recipients: ['couple', 'partner', 'friends'] },
+} as const satisfies Record<
+  string,
+  { label: string; recipients: readonly FilmRecipient[] }
+>;
+type OccasionSlug = keyof typeof OCCASIONS;
+
+function occasionPage(slug: OccasionSlug): EventPageConfig {
+  const { label } = OCCASIONS[slug];
+  const recipients: readonly FilmRecipient[] = OCCASIONS[slug].recipients;
+  return {
+    slug,
+    label,
+    film: {
+      ...CHRISTMAS_FILM,
+      recipients,
+      types: FILM_TYPES.filter((type) =>
+        recipients.some((recipient) => filmTypeFor(recipient) === type),
+      ),
+      presetPrefix: `${slug}-film`,
+      sampleUrl: null,
+      cutoff: null,
+    },
+    ...FILMS_ONLY,
+  };
+}
 
 export function filmTier(value: string): FilmTier {
   const tier = FILM_TIERS.find((key) => key === value);
@@ -202,6 +297,13 @@ export interface EventPageConfig {
   looks: EventLook[];
 }
 
+/** Films only: no photo packs, so no looks. */
+const FILMS_ONLY: Pick<EventPageConfig, 'linkTtlDays' | 'looks' | 'pricing'> = {
+  pricing: { prices: { eur: [], usd: [] } },
+  linkTtlDays: 30,
+  looks: [],
+};
+
 export const EVENT_PAGES: Record<EventSlug, EventPageConfig> = {
   christmas: {
     slug: 'christmas',
@@ -271,11 +373,23 @@ export const EVENT_PAGES: Record<EventSlug, EventPageConfig> = {
     slug: 'valentines-day',
     film: VALENTINES_FILM,
     label: "Valentine's Day",
-    // Films only: no photo packs, so no looks.
-    pricing: { prices: { eur: [], usd: [] } },
-    linkTtlDays: 30,
-    looks: [],
+    ...FILMS_ONLY,
   },
+  anniversary: occasionPage('anniversary'),
+  birthday: occasionPage('birthday'),
+  diwali: occasionPage('diwali'),
+  easter: occasionPage('easter'),
+  'eid-al-adha': occasionPage('eid-al-adha'),
+  'eid-al-fitr': occasionPage('eid-al-fitr'),
+  'fathers-day': occasionPage('fathers-day'),
+  hanukkah: occasionPage('hanukkah'),
+  'mothers-day': occasionPage('mothers-day'),
+  'new-baby': occasionPage('new-baby'),
+  'pet-memorial': occasionPage('pet-memorial'),
+  retirement: occasionPage('retirement'),
+  thanksgiving: occasionPage('thanksgiving'),
+  'thanksgiving-ca': occasionPage('thanksgiving-ca'),
+  wedding: occasionPage('wedding'),
 };
 
 export const EVENT_SLUGS = Object.keys(EVENT_PAGES) as EventSlug[];

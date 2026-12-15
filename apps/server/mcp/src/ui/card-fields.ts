@@ -7,6 +7,7 @@ import type {
   McpCardView,
 } from '@mcp/shared/interfaces/mcp-app.interface';
 import {
+  autoModelText,
   productionVocabularyLines,
   structuredPromptSections,
 } from '@mcp/shared/utils/tool-result-text.util';
@@ -85,6 +86,11 @@ export function vocabularyFacts(receipt: unknown): McpCardFact[] {
   return lines.length > 0
     ? [{ label: 'Production terms', value: lines.join('\n') }]
     : [];
+}
+
+export function autoModelFacts(receipt: unknown): McpCardFact[] {
+  const value = autoModelText(receipt);
+  return value ? [{ label: 'Why Auto chose this model', value }] : [];
 }
 
 export function words(value: string): string {

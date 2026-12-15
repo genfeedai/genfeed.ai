@@ -1,10 +1,12 @@
 import { expect, it } from 'vitest';
 import {
   CHRISTMAS_FILM,
+  EVENT_PAGES,
   FILM_ADDONS,
   FILM_TIERS,
   FILM_TYPES,
   filmOffered,
+  filmTypeFor,
   getEventCurrency,
   VALENTINES_FILM,
 } from './event-pages.constant';
@@ -45,4 +47,30 @@ it('offers each event only its own recipients', () => {
   expect(filmOffered(VALENTINES_FILM, 'couple', 'kids')).toBe(false);
   expect(filmOffered(CHRISTMAS_FILM, 'couple', 'abroad')).toBe(false);
   expect(filmOffered(CHRISTMAS_FILM, 'kids', 'kids')).toBe(true);
+});
+
+it('sells every other occasion at the Christmas prices with no arrival date', () => {
+  const { christmas, 'valentines-day': valentines, ...rest } = EVENT_PAGES;
+  expect([christmas.film.cutoff, valentines.film.cutoff]).not.toContain(null);
+  expect(Object.keys(rest)).toHaveLength(15);
+  for (const [slug, page] of Object.entries(rest)) {
+    expect(page.slug).toBe(slug);
+    expect(page.film).toMatchObject({
+      addons: CHRISTMAS_FILM.addons,
+      cutoff: null,
+      presetPrefix: `${slug}-film`,
+      tiers: CHRISTMAS_FILM.tiers,
+    });
+    expect(page.pricing.prices).toEqual({ eur: [], usd: [] });
+  }
+});
+
+it('sells the film that suits each recipient, and no film nobody needs', () => {
+  for (const { film } of Object.values(EVENT_PAGES)) {
+    const suited = film.recipients.map(filmTypeFor);
+    expect(new Set(film.types)).toEqual(new Set(suited));
+  }
+  expect(EVENT_PAGES.easter.film.types).toEqual(['two-adults', 'kids']);
+  expect(EVENT_PAGES.wedding.film.types).toEqual(['couple', 'two-adults']);
+  expect(EVENT_PAGES['pet-memorial'].film.types).toEqual(['two-adults']);
 });

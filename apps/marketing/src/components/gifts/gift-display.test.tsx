@@ -1,7 +1,6 @@
 import { orderByDate, upcomingDates } from '@data/gift-calendar';
 import { parseGiftManifest } from '@data/gift-manifest';
 import { giftPages } from '@data/gift-pages';
-import type { GiftOrder } from '@data/gift-paths';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { GiftDisplay } from './gift-display';
@@ -91,12 +90,9 @@ const manifest = (occasions: object[], more: object = {}) =>
 function render(
   path: string,
   occasions: object[],
-  {
-    orderable,
-    at = now,
-  }: { orderable?: GiftOrder['slug'][]; at?: number } = {},
+  { at = now }: { at?: number } = {},
 ) {
-  const page = giftPages(manifest(occasions), orderable).get(path);
+  const page = giftPages(manifest(occasions)).get(path);
   if (!page) throw new Error(`No page at ${path}`);
   return renderToStaticMarkup(<GiftDisplay now={at} page={page} />);
 }
@@ -137,9 +133,9 @@ describe('event page', () => {
     expect(html).toContain(`https://cdn.genfeed.ai${video}`);
   });
 
-  it('keeps prices off the page until the event can be ordered', () => {
-    const occasions = [occasion('valentines-day', [], filled)];
-    const html = render('/valentines-day', occasions, { orderable: [] });
+  it('keeps prices off the page in a language that cannot order', () => {
+    const occasions = [occasion('valentines-day', [], filled, { he: filled })];
+    const html = render('/he/valentines-day', occasions);
     for (const text of PRICED_TITLES) expect(html).not.toContain(text);
     expect(html).not.toMatch(
       /[€$£]|checkout|coming soon|\/start|<button[^>]* disabled=""/i,
@@ -181,6 +177,30 @@ describe('event page', () => {
     );
   });
 
+  it('never leaves one person alone on the last row', () => {
+    const everyone = [
+      'parents',
+      'grandparents',
+      'kids',
+      'partner',
+      'siblings',
+      'family',
+      'abroad',
+    ];
+    const html = render('/eid-al-fitr', [
+      occasion('eid-al-fitr', [], {
+        ...minimal,
+        recipients: Object.fromEntries(
+          everyone.map((id) => [id, { title: id, prompt: 'A question' }]),
+        ),
+      }),
+    ]);
+    const people = html.slice(html.indexOf('id="recipients"'));
+    const widths = people.match(/<li class="[^"]*lg:w-\[calc\(25%/g) ?? [];
+    // Four to a row: seven people make a row of four and a row of three.
+    expect(widths).toHaveLength(everyone.length);
+  });
+
   it('shows the picture an example became', () => {
     const html = render('/valentines-day', [
       occasion('valentines-day', [], {
@@ -195,7 +215,13 @@ describe('event page', () => {
     const html = render('/wedding', [occasion('wedding', [], filled)]);
     const targets = [...html.matchAll(/href="([^"]+)"/g)].map(([, to]) => to);
     expect(new Set(targets)).toEqual(
-      new Set(['/', '/gifts', '/wedding/partner', '#recipients']),
+      new Set([
+        '/',
+        '/gifts',
+        '/wedding/partner',
+        '/wedding/start?recipient=partner',
+        '#recipients',
+      ]),
     );
   });
 });

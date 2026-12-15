@@ -1,5 +1,7 @@
+import { GIFT_ROUTES } from '@data/gift-paths';
 import {
   CHRISTMAS_RECIPIENTS,
+  EVENT_PAGES,
   FILM_TYPES,
   VALENTINES_RECIPIENTS,
 } from '@genfeedai/contracts/constants';
@@ -458,6 +460,44 @@ describe('Christmas film', () => {
       expect(screen.getByText(label(recipient))).toBeInTheDocument();
     for (const recipient of ['kids', 'mum', 'grandparents'] as const)
       expect(screen.queryByText(filmCopy('en').gift(recipient))).toBeNull();
+  });
+
+  it.each(GIFT_ROUTES)('asks a %s buyer about its own recipients', (slug) => {
+    window.history.replaceState(null, '', `/${slug}/start`);
+    render(<FilmQuestionnaire slug={slug} isStandalone={false} locale="en" />);
+    const { recipient: label, t } = filmCopy('en', slug);
+    const { recipients } = EVENT_PAGES[slug].film;
+    const labels = recipients.map(label);
+    expect(new Set(labels).size).toBe(recipients.length);
+    for (const text of labels) {
+      expect(text).toMatch(/^For /);
+      expect(screen.getByText(text)).toBeInTheDocument();
+    }
+    expect(`${t('title')} ${labels.join(' ')}`).not.toMatch(/christmas/i);
+  });
+
+  it('never warns a birthday buyer about a late arrival or a deadline', async () => {
+    get.mockResolvedValue({
+      slug: 'birthday',
+      names: ['Mia'],
+      paid: false,
+      tier: 'classic',
+      phase: 'preview',
+      filmType: 'two-adults',
+      addons: [],
+      extraPeople: 0,
+      hasLetter: false,
+      files: {},
+      regenerations: 0,
+      currency: 'eur',
+    });
+    render(<FilmOrderPage slug="birthday" token="private" locale="en" />);
+    const { t } = filmCopy('en', 'birthday');
+    expect(
+      await screen.findByRole('button', { name: new RegExp(t('buy')) }),
+    ).toBeEnabled();
+    expect(screen.queryByText(t('notGuaranteed'))).toBeNull();
+    expect(t('notice')).not.toContain('deadline');
   });
 
   it.each([
