@@ -10,7 +10,7 @@ import {
   CreditsGuard,
   type CreditsGuardRequest,
 } from '@api/helpers/guards/credits/credits.guard';
-import { TextTaskCreditsGuard } from '@api/helpers/guards/credits/text-task-credits.guard';
+import { TextTaskModelGuard } from '@api/helpers/guards/credits/text-task-model.guard';
 import type { ByokService } from '@api/services/byok/byok.service';
 import { isOpenRouterTextModel } from '@api/services/integrations/openrouter/openrouter-model.util';
 import { testTextTaskModel } from '@api/services/text-task-model/text-task-model.fixture';
@@ -91,22 +91,24 @@ function billingProfile(row: ModelDocument): ModelBillablePricingProfile {
   );
 }
 
-/** Admits the route's own metadata through its guard, on the model saved for it. */
-function admitRoute(
+/** Runs the route's own metadata through its two guards, as Nest does. */
+async function admitRoute(
   guard: CreditsGuard,
   request: CreditsGuardRequest,
   handler: (...args: never[]) => unknown,
   model = testTextTaskModel(),
 ): Promise<boolean> {
-  return new TextTaskCreditsGuard(
-    guard,
+  const context = {
+    getClass: () => Object,
+    getHandler: () => handler,
+    switchToHttp: () => ({ getRequest: () => request }),
+  } as unknown as ExecutionContext;
+  await new TextTaskModelGuard(
     { post: { findFirst: vi.fn().mockResolvedValue(null) } } as never,
     new Reflector(),
     model,
-  ).canActivate({
-    getHandler: () => handler,
-    switchToHttp: () => ({ getRequest: () => request }),
-  } as unknown as ExecutionContext);
+  ).canActivate(context);
+  return guard.canActivate(context);
 }
 
 function buildGuard(row: ModelDocument | null): {
@@ -212,6 +214,21 @@ describe('POST /posts/:postId/enhancements credits pricing', () => {
       modelKey: row.key,
       modelQuote: { modelKey: row.key },
     });
+  });
+
+  it('refuses to price a task route whose model was not resolved', async () => {
+    const { guard } = buildGuard(seededRow);
+    const request = buildRequest();
+    request.body.data.attributes.model = DEFAULT_MINI_TEXT_MODEL;
+
+    await expect(
+      guard.canActivate({
+        getClass: () => Object,
+        getHandler: () => enhancePost,
+        switchToHttp: () => ({ getRequest: () => request }),
+      } as unknown as ExecutionContext),
+    ).rejects.toThrow('No model was resolved');
+    expect(request.creditsConfig).toBeUndefined();
   });
 
   describe('regressions', () => {

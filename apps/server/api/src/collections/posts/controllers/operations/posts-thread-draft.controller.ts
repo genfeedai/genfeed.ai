@@ -16,7 +16,8 @@ import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
-import { UseTextTaskCredits } from '@api/helpers/guards/credits/text-task-credits.guard';
+import { CreditsGuard } from '@api/helpers/guards/credits/credits.guard';
+import { TextTaskModelGuard } from '@api/helpers/guards/credits/text-task-model.guard';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { CreditsInterceptor } from '@api/helpers/interceptors/credits/credits.interceptor';
 import { API_KEY_POST_DRAFTING_SCOPES } from '@api/helpers/utils/auth/api-key-publishing-scope.util';
@@ -57,8 +58,9 @@ export class PostsThreadDraftController {
     description: 'Thread draft (text model)',
     provider: ByokProvider.OPENROUTER,
     source: ActivitySource.POST_ENHANCEMENT,
+    textTask: 'copywriting',
   })
-  @UseTextTaskCredits('copywriting')
+  @UseGuards(TextTaskModelGuard, CreditsGuard)
   @UseInterceptors(CreditsInterceptor)
   @LogMethod({ logEnd: false, logError: true, logStart: true })
   async draftThread(

@@ -50,7 +50,7 @@ import { PublishApprovalsModule } from '@api/collections/publish-approvals/publi
 import { TemplatesModule } from '@api/collections/templates/templates.module';
 import { TrendsModule } from '@api/collections/trends/trends.module';
 import { CreditsGuard } from '@api/helpers/guards/credits/credits.guard';
-import { TextTaskCreditsGuard } from '@api/helpers/guards/credits/text-task-credits.guard';
+import { TextTaskModelGuard } from '@api/helpers/guards/credits/text-task-model.guard';
 import { CreditsInterceptor } from '@api/helpers/interceptors/credits/credits.interceptor';
 import { QueuesModule } from '@api/queues/core/queues.module';
 import { AgentContextAssemblyModule } from '@api/services/agent-context-assembly/agent-context-assembly.module';
@@ -161,7 +161,7 @@ import { Module } from '@nestjs/common';
     PostRepurposeService,
     PostVariationService,
     PostVariationSourceGuard,
-    TextTaskCreditsGuard,
+    TextTaskModelGuard,
     ReviewablePostsService,
   ],
 })

@@ -1,7 +1,7 @@
 import { PostAccountGenerationService } from '@api/collections/posts/services/post-account-generation.service';
 import { PostDraftGenerationService } from '@api/collections/posts/services/post-draft-generation.service';
 import { ORGANIZATION_MODULE_KEY } from '@api/common/organization-modules/organization-module.decorator';
-import { TextTaskCreditsGuard } from '@api/helpers/guards/credits/text-task-credits.guard';
+import { TextTaskModelGuard } from '@api/helpers/guards/credits/text-task-model.guard';
 import { testTextTaskModel } from '@api/services/text-task-model/text-task-model.fixture';
 import { TextTaskModelService } from '@api/services/text-task-model/text-task-model.service';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
@@ -439,7 +439,7 @@ Tweet 3: Tech innovation is changing the world.`,
       .useValue({ canActivate: vi.fn().mockResolvedValue(true) })
       .overrideGuard(CreditsGuard)
       .useValue({ canActivate: vi.fn().mockResolvedValue(true) })
-      .overrideGuard(TextTaskCreditsGuard)
+      .overrideGuard(TextTaskModelGuard)
       .useValue({ canActivate: vi.fn().mockResolvedValue(true) })
       .overrideInterceptor(CreditsInterceptor)
       .useValue({
@@ -504,17 +504,17 @@ Tweet 3: Tech innovation is changing the world.`,
   });
 
   it.each([
-    ['expandToThread', TextTaskCreditsGuard],
-    ['enhancePost', TextTaskCreditsGuard],
-    ['repurposePost', CreditsGuard],
-    ['scoreSeo', CreditsGuard],
-    ['generateHookVariations', CreditsGuard],
+    ['expandToThread', [TextTaskModelGuard, CreditsGuard]],
+    ['enhancePost', [TextTaskModelGuard, CreditsGuard]],
+    ['repurposePost', [CreditsGuard]],
+    ['scoreSeo', [CreditsGuard]],
+    ['generateHookVariations', [CreditsGuard]],
   ] as const)(
     'preserves credits guards and interceptor on %s',
-    (methodName, guard) => {
+    (methodName, guards) => {
       const handler = PostsGenerationController.prototype[methodName];
 
-      expect(Reflect.getMetadata(GUARDS_METADATA, handler)).toEqual([guard]);
+      expect(Reflect.getMetadata(GUARDS_METADATA, handler)).toEqual(guards);
       expect(Reflect.getMetadata(INTERCEPTORS_METADATA, handler)).toEqual([
         CreditsInterceptor,
       ]);
