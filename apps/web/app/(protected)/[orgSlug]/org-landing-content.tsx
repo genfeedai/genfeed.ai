@@ -182,7 +182,7 @@ export default function OrgLandingContent() {
               variant={ButtonVariant.DEFAULT}
               withWrapper={false}
             >
-              <Link href={orgHref('/settings/brands')}>
+              <Link href={orgHref(APP_ROUTES.SETTINGS.BRANDS)}>
                 <Plus className="size-4" />
                 {translate('newBrand')}
               </Link>

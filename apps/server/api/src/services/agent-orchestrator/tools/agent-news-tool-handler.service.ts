@@ -3,6 +3,7 @@ import { NewsRadarService } from '@api/collections/news-radar/services/news-rada
 import { TrendBrandNicheService } from '@api/collections/trends/services/modules/trend-brand-niche.service';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { Timeframe } from '@genfeedai/contracts';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type {
   AgentToolResult,
   INewsRadar,
@@ -104,7 +105,7 @@ export class AgentNewsToolHandler {
         .map(({ sourceName, title }) =>
           [title, sourceName].filter(Boolean).join(' · '),
         ),
-      primaryCta: { href: '/discovery/news', label: 'Open news' },
+      primaryCta: { href: APP_ROUTES.DISCOVERY.NEWS, label: 'Open news' },
       status: 'completed' as const,
       summaryText:
         totalItems === 0

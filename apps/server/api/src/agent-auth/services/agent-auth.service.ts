@@ -5,7 +5,10 @@ import { ApiKeysService } from '@api/collections/api-keys/services/api-keys.serv
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { isCloudDeployment } from '@genfeedai/config';
 import { ApiKeyCategory, PlatformRole } from '@genfeedai/contracts';
-import { API_KEY_SCOPE_PRESETS } from '@genfeedai/contracts/constants';
+import {
+  API_KEY_SCOPE_PRESETS,
+  APP_ROUTES,
+} from '@genfeedai/contracts/constants';
 import { hasApiAccess, PLAN_LABELS } from '@genfeedai/pricing';
 import { ConfigService } from '@libs/config/config.service';
 import { Traced } from '@libs/tracing/traced';
@@ -118,7 +121,7 @@ export class AgentAuthService {
     });
 
     const verificationUrl = new URL(
-      '/agent-auth/claim',
+      APP_ROUTES.AGENT_AUTH_CLAIM,
       `${this.resolveAppUrl()}/`,
     );
     verificationUrl.searchParams.set('claim_attempt_token', claimAttemptToken);

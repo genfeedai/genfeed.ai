@@ -2453,6 +2453,9 @@
       "title": "Run workflow"
     },
     "workflows": {
+      "bot": {
+        "backToAutomation": "Back to automation"
+      },
       "actions": {
         "archive": "Archive",
         "delete": "Delete",

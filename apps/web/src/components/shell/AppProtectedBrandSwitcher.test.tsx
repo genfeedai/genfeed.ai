@@ -40,7 +40,8 @@ vi.mock('@genfeedai/contracts', () => ({
   },
 }));
 
-vi.mock('@genfeedai/contracts/constants', () => ({
+vi.mock('@genfeedai/contracts/constants', async () => ({
+  ...(await import('@genfeedai/contracts/constants/routes.constant')),
   carryModalParams: (href: string) => href,
   APP_DISPLAY_LABELS: {
     admin: 'Admin',
@@ -54,37 +55,6 @@ vi.mock('@genfeedai/contracts/constants', () => ({
     studio: 'Studio',
     workspace: 'Workspace',
   },
-  APP_ROUTE_PREFIXES: {
-    ADMIN: '/admin',
-    SETTINGS: '/settings',
-    WORKSPACE: '/workspace',
-  },
-  APP_ROUTES: {
-    AGENT: {
-      JOURNEY: '/agent/journey',
-      NEW: '/agent/new',
-      ROOT: '/agent',
-    },
-    LOGIN: '/login',
-    LOGOUT: '/logout',
-    OAUTH: '/oauth',
-    SETTINGS: {
-      BRANDS: '/settings/brands',
-      PUBLISHING: '/settings/publishing',
-    },
-    SIGN_UP: '/signup',
-    WORKSPACE: {
-      ACTIVITY: '/workspace/activity',
-      OVERVIEW: '/workspace/overview',
-    },
-  },
-  createBrandAppRoute: (orgSlug: string, brandSlug: string, routePath = '/') =>
-    `/${orgSlug}/${brandSlug}${routePath.startsWith('/') ? routePath : `/${routePath}`}`,
-  createOrganizationAppRoute: (orgSlug: string, routePath = '/') =>
-    `/${orgSlug}/~${routePath.startsWith('/') ? routePath : `/${routePath}`}`,
-  isBrandOnlySettingsPath: (pathname: string) =>
-    pathname === '/settings/publishing' ||
-    pathname.startsWith('/settings/publishing/'),
 }));
 
 vi.mock('@hooks/navigation/use-org-url', () => ({

@@ -1,6 +1,7 @@
 'use client';
 
 import { ButtonVariant, CardPadding } from '@genfeedai/contracts';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { cn } from '@helpers/formatting/cn/cn.util';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { usePrefetchOnIntent } from '@hooks/navigation/use-prefetch-on-intent/use-prefetch-on-intent';
@@ -12,6 +13,7 @@ import { Switch } from '@ui/primitives/switch';
 import { ArrowLeft, Settings } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import { type ReactNode, useState } from 'react';
 
 interface ConfigItem {
@@ -68,6 +70,7 @@ export default function BotToggle({
   disabledMessage = 'Bot is currently disabled',
   configItems,
 }: BotToggleProps): React.JSX.Element {
+  const translate = useTranslations('common.automation.workflows.bot');
   const { push } = useRouter();
   const getIntentProps = usePrefetchOnIntent();
   const { href } = useOrgUrl();
@@ -86,7 +89,8 @@ export default function BotToggle({
     <div className="space-y-6">
       <div className="flex items-center gap-4">
         <Link
-          href={href('/bots')}
+          href={href(APP_ROUTES.AUTOMATION.OVERVIEW)}
+          aria-label={translate('backToAutomation')}
           className="p-2 hover:bg-muted transition-colors"
         >
           <ArrowLeft className="size-5" />

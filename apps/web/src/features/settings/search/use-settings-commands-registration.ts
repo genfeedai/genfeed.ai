@@ -107,8 +107,9 @@ export function useSettingsCommandsRegistration(currentApp?: AppContext): void {
   );
   const navigate = useSettingsNavigation();
   const pathname = usePathname();
-  const { canRender, redirectTarget } =
-    useOnboardingRouteAccess('/settings/personal');
+  const { canRender, redirectTarget } = useOnboardingRouteAccess(
+    APP_ROUTES.SETTINGS.PERSONAL,
+  );
   const isDesktop = useIsDesktopClient();
   const isAccessible = isDesktop || (canRender && !redirectTarget);
   const { selectedBrand } = useBrand();

@@ -2,6 +2,7 @@
 import { useBrand } from '@genfeedai/contexts/user/brand-context/brand-context';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { learningContractIdSchema } from '@genfeedai/contracts/api-types/contracts/content-learning-generation.contract';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type {
   BrandedGenerationReceiptReadV1,
   BrandedGenerationReceiptRevisionReadV1,
@@ -251,7 +252,7 @@ function ReceiptHistory(
           <h2 className="text-base font-semibold">{t('history')}</h2>
           <Link
             href={href(
-              `/settings/agent/receipts?receiptId=${encodeURIComponent(receiptId)}`,
+              `${APP_ROUTES.SETTINGS.AGENT_RECEIPTS}?receiptId=${encodeURIComponent(receiptId)}`,
             )}
           >
             {t('latest')}
@@ -264,7 +265,7 @@ function ReceiptHistory(
               <li key={item.id}>
                 <Link
                   href={href(
-                    `/settings/agent/receipts?receiptId=${encodeURIComponent(receiptId)}&revision=${item.revision}`,
+                    `${APP_ROUTES.SETTINGS.AGENT_RECEIPTS}?receiptId=${encodeURIComponent(receiptId)}&revision=${item.revision}`,
                   )}
                 >
                   <MetaLine
@@ -360,7 +361,7 @@ export default function GenerationReceiptsContent() {
                 key={item.id}
                 receipt={item}
                 href={href(
-                  `/settings/agent/receipts?receiptId=${encodeURIComponent(item.id)}`,
+                  `${APP_ROUTES.SETTINGS.AGENT_RECEIPTS}?receiptId=${encodeURIComponent(item.id)}`,
                 )}
                 media={mediaId ? (media.get(mediaId) ?? null) : null}
               />

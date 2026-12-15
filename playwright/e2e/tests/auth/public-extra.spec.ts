@@ -58,7 +58,7 @@ test.describe('Public Routes (Unauthenticated)', () => {
   });
 
   test('forgot-password stays interactive', async ({ unauthenticatedPage }) => {
-    await assertRouteRenders(unauthenticatedPage, '/forgot-password');
+    await assertRouteRenders(unauthenticatedPage, APP_ROUTES.FORGOT_PASSWORD);
     await unauthenticatedPage.getByLabel('Email').fill('qa@example.com');
     const sendLink = unauthenticatedPage.getByRole('button', {
       name: 'Send link',

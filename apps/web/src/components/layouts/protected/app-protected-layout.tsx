@@ -13,6 +13,7 @@ import {
 } from '@contexts/ui/breadcrumb-leaf-context';
 import { ContextSidebarProvider } from '@contexts/ui/context-sidebar-context';
 import { useBrand } from '@contexts/user/brand-context/brand-context';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { AppContext } from '@genfeedai/contracts/interfaces';
 import type { LayoutProps } from '@props/layout/layout.props';
 import type { ProtectedBootstrapData } from '@props/layout/protected-bootstrap.props';
@@ -246,7 +247,9 @@ function AppLayoutWithDynamicMenu({
   );
   const isMessagesInboxRoute =
     isMessagesRoute &&
-    sidebarPathname.replace(TRAILING_SLASH_PATTERN, '').endsWith('/messages');
+    sidebarPathname
+      .replace(TRAILING_SLASH_PATTERN, '')
+      .endsWith(APP_ROUTES.MESSAGES.ROOT);
   const messagesNavPanel = useMemo<SidebarNavPanel | null>(
     () =>
       isMessagesInboxRoute

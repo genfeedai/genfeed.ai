@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { NotificationsService } from '@api/services/notifications/notifications.service';
 import { isSafeBrowserAuthCallbackURL } from '@genfeedai/auth-client/callback';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import {
   buildSystemEmailHtml,
   buildSystemEmailParagraph,
@@ -41,8 +42,8 @@ export function resolveBrowserAuthActionUrl(
     const allowedCallbackPathnames = action.pathname.includes(
       '/reset-password/',
     )
-      ? ['/', '/reset-password']
-      : ['/'];
+      ? [APP_ROUTES.ROOT, APP_ROUTES.RESET_PASSWORD]
+      : [APP_ROUTES.ROOT];
     for (const callbackParam of [
       'callbackURL',
       'newUserCallbackURL',
@@ -202,7 +203,7 @@ export class BetterAuthMailerService {
 
     try {
       const loginUrl = new URL(
-        '/login',
+        APP_ROUTES.LOGIN,
         this.configService.get('GENFEEDAI_APP_URL'),
       ).toString();
       await this.notificationsService.deliverEmail({

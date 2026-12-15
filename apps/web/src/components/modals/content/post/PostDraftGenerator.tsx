@@ -1,4 +1,5 @@
 import { useBrand } from '@genfeedai/contexts/user/brand-context/brand-context';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { useAuthedService } from '@genfeedai/hooks/auth/use-authed-service/use-authed-service';
 import { useOrgUrl } from '@genfeedai/hooks/navigation/use-org-url';
 import type { PostDraftGeneratorProps } from '@genfeedai/props/modals/modal.props';
@@ -149,7 +150,7 @@ export default function PostDraftGenerator({
           )}{' '}
           <Link
             className="font-medium text-foreground underline underline-offset-2"
-            href={`${href('/settings/agent/receipts')}?receiptId=${encodeURIComponent(receipt.id)}`}
+            href={`${href(APP_ROUTES.SETTINGS.AGENT_RECEIPTS)}?receiptId=${encodeURIComponent(receipt.id)}`}
           >
             {translate('viewReceipt')}
           </Link>

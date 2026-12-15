@@ -215,10 +215,16 @@ const config = createAppNextConfig({
   ],
   redirects: async () => [
     ...[
-      ['/publishing/newsletter/settings', '/newsletter/settings'],
-      ['/publishing/newsletter', '/newsletter/subscribers'],
-      ['/analytics/newsletter', '/newsletter/analytics'],
-      ['/edit/newsletter/:id', '/newsletter/issues/:id'],
+      [
+        APP_ROUTES.PUBLISHING.NEWSLETTER_SETTINGS,
+        APP_ROUTES.NEWSLETTER.SETTINGS,
+      ],
+      [APP_ROUTES.PUBLISHING.NEWSLETTER, APP_ROUTES.NEWSLETTER.SUBSCRIBERS],
+      [APP_ROUTES.ANALYTICS.NEWSLETTER, APP_ROUTES.NEWSLETTER.ANALYTICS],
+      [
+        `${APP_ROUTES.EDIT.ROOT}/newsletter/:id`,
+        `${APP_ROUTES.NEWSLETTER.ISSUES}/:id`,
+      ],
     ].map(([source, destination]) => ({
       source: createBrandAppRoute(GUARDED_ORG_SLUG, ':brandSlug', source),
       destination: createBrandAppRoute(':orgSlug', ':brandSlug', destination),
@@ -235,22 +241,33 @@ const config = createAppNextConfig({
     {
       destination: APP_ROUTES.ADMIN.OVERVIEW.ROOT,
       permanent: true,
-      source: createBrandAppRoute(':orgSlug', ':brandSlug', '/admin'),
+      source: createBrandAppRoute(
+        ':orgSlug',
+        ':brandSlug',
+        APP_ROUTES.ADMIN.ROOT,
+      ),
     },
     {
       destination: APP_ROUTES.ADMIN.OVERVIEW.ROOT,
       permanent: true,
-      source: createBrandAppRoute(':orgSlug', ':brandSlug', '/admin/:path*'),
+      source: createBrandAppRoute(
+        ':orgSlug',
+        ':brandSlug',
+        `${APP_ROUTES.ADMIN.ROOT}/:path*`,
+      ),
     },
     {
       destination: APP_ROUTES.ADMIN.OVERVIEW.ROOT,
       permanent: true,
-      source: createOrganizationAppRoute(':orgSlug', '/admin'),
+      source: createOrganizationAppRoute(':orgSlug', APP_ROUTES.ADMIN.ROOT),
     },
     {
       destination: APP_ROUTES.ADMIN.OVERVIEW.ROOT,
       permanent: true,
-      source: createOrganizationAppRoute(':orgSlug', '/admin/:path*'),
+      source: createOrganizationAppRoute(
+        ':orgSlug',
+        `${APP_ROUTES.ADMIN.ROOT}/:path*`,
+      ),
     },
     {
       destination: APP_ROUTES.DISCOVERY.FEED,

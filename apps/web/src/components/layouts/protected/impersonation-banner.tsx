@@ -2,12 +2,13 @@
 
 import { authClient, useSession } from '@genfeedai/auth-client';
 import { ButtonVariant } from '@genfeedai/contracts';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { logger } from '@services/core/logger.service';
 import { Button } from '@ui/primitives/button';
 import { VenetianMask } from 'lucide-react';
 import { useState } from 'react';
 
-const ADMIN_USERS_PATH = '/admin/customers/users';
+const ADMIN_USERS_PATH = APP_ROUTES.ADMIN.CUSTOMERS.USERS;
 
 /**
  * App-shell-wide banner shown while a superadmin impersonates a user via the

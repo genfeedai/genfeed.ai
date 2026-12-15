@@ -6,6 +6,7 @@ import {
 } from '@contexts/analytics/analytics-context';
 import { AnalyticsMetric } from '@genfeedai/contracts';
 import {
+  APP_ROUTES,
   EMPTY_PAGE_TOTALS,
   ITEMS_PER_PAGE,
 } from '@genfeedai/contracts/constants';
@@ -58,7 +59,7 @@ const SORT_OPTIONS = [
 ] as const;
 
 export default function AnalyticsBrandsList({
-  basePath = '/analytics',
+  basePath = APP_ROUTES.ANALYTICS.ROOT,
   isBrandScoped = true,
 }: AnalyticsBrandsListProps) {
   const translate = useTranslations('pages.analytics.brandsList');

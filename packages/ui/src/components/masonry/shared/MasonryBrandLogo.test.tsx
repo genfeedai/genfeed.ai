@@ -1,5 +1,5 @@
 import type { IIngredient } from '@genfeedai/contracts/interfaces';
-import { render } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import MasonryBrandLogo from '@ui/masonry/shared/MasonryBrandLogo';
 import { describe, expect, it } from 'vitest';
 
@@ -26,9 +26,11 @@ describe('MasonryBrandLogo', () => {
   });
 
   it('should render logo in public gallery mode', () => {
-    const { container } = render(
+    render(
       <MasonryBrandLogo ingredient={mockIngredient} isPublicGallery={true} />,
     );
-    expect(container.firstChild).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'Brand logo' })).toBeInTheDocument();
+    // Brands have no public page, so the logo must not offer a link.
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 });

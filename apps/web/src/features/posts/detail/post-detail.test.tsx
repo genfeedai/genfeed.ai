@@ -51,6 +51,10 @@ vi.mock(
   }),
 );
 
+vi.mock('@/features/connectors/modal/use-connectors-modal', () => ({
+  useConnectorsModalHref: () => (section: string) => `?connectors=${section}`,
+}));
+
 vi.mock('@hooks/navigation/use-org-url', () => ({
   useOrgUrl: () => ({ href: (path: string) => path }),
 }));
@@ -103,11 +107,13 @@ vi.mock(
   '@/features/posts/components/posts/post-detail-sidebar/PostDetailSidebar',
   () => ({
     default: ({
+      connectChannelHref,
       headerAction,
       onTikTokReadinessChange,
       preview,
       publishedPage,
     }: {
+      connectChannelHref?: string;
       headerAction?: ReactNode;
       onTikTokReadinessChange?: (isReady: boolean) => void;
       preview?: ReactNode;
@@ -115,6 +121,7 @@ vi.mock(
     }) => (
       <div data-testid="post-sidebar">
         {headerAction}
+        <a href={connectChannelHref}>Connect a channel</a>
         {preview}
         {publishedPage ? (
           <>
@@ -936,6 +943,14 @@ describe('PostDetail standalone composer', () => {
     );
 
     expect(patch).toHaveBeenCalledWith('post-1', { isHiddenFromProfile: true });
+  });
+
+  it('opens the Connectors modal from the sidebar connect-a-channel link', () => {
+    render(<PostDetail postId="post-1" scope={PageScope.PUBLISHING} />);
+
+    expect(
+      screen.getByRole('link', { name: 'Connect a channel' }),
+    ).toHaveAttribute('href', '?connectors=socials');
   });
 
   it('does not hand the sidebar a published page for a draft', () => {

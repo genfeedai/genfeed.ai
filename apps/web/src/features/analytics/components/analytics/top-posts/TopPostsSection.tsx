@@ -1,6 +1,6 @@
 'use client';
 
-import { EMPTY_STATES } from '@genfeedai/contracts/constants';
+import { APP_ROUTES, EMPTY_STATES } from '@genfeedai/contracts/constants';
 import { formatCompactNumber } from '@genfeedai/helpers/formatting/format/format.helper';
 import { stripHtmlToPlainText } from '@genfeedai/helpers/security/strip-html.helper';
 import { getPlatformIcon } from '@genfeedai/helpers/ui/platform-icon/platform-icon.helper';
@@ -44,7 +44,7 @@ export default function TopPostsSection({
   posts,
   performanceQuery,
   isLoading = false,
-  basePath = '/publishing/posts',
+  basePath = APP_ROUTES.PUBLISHING.POSTS,
   className,
   viewAllHref,
 }: TopPostsSectionProps) {
