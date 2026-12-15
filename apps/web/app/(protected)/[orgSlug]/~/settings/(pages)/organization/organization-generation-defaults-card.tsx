@@ -12,6 +12,7 @@ import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
 import RetiredModelAlert from '@/components/models/RetiredModelAlert';
 import { useOptionalModalOrganizationScope } from '@/components/shell/modal-organization-scope.context';
+import { useEnabledTextModelOptions } from '@/features/models/hooks/useEnabledTextModelOptions';
 import { useRetiredModels } from '@/features/models/hooks/useRetiredModels';
 import { resolveMultiOrgField } from '@/features/settings/modal/multi-org-settings.util';
 import type {
@@ -71,6 +72,7 @@ export default function OrganizationGenerationDefaultsCard() {
     isAllOrganizations,
     settingsWithContentDefaults?.enabledModelIds,
   ]);
+  const textModelOptions = useEnabledTextModelOptions(enabledModelIds);
   const { getRetiredModel } = useRetiredModels();
   const getOrganizationsService = useAuthedService((token: string) =>
     OrganizationsService.getInstance(token),
@@ -318,7 +320,7 @@ export default function OrganizationGenerationDefaultsCard() {
             ))}
 
         <OrganizationGenerationDefaultsTextSection
-          enabledModelIds={enabledModelIds}
+          textModelOptions={textModelOptions}
           defaultModel={defaults.defaultModel}
           defaultModelReview={defaults.defaultModelReview}
           defaultModelUpdate={defaults.defaultModelUpdate}

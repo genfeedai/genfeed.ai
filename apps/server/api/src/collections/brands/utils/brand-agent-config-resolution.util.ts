@@ -225,10 +225,12 @@ export const resolveEffectiveBrandAgentConfig = ({
 
   return {
     autoPublish: brandAgentConfig?.autoPublish,
+    // A cleared picker saves an empty string, which means "inherit".
     defaultModel:
-      asOptionalString(platformOverride?.defaultModel) ??
-      asOptionalString(brandAgentConfig?.defaultModel) ??
-      asOptionalString(organizationSettings?.defaultModel),
+      asOptionalString(platformOverride?.defaultModel) ||
+      asOptionalString(brandAgentConfig?.defaultModel) ||
+      asOptionalString(organizationSettings?.defaultModel) ||
+      undefined,
     identityDefaults: {
       brand: brandIdentityDefaults,
       effective: mergeIdentityDefaults(

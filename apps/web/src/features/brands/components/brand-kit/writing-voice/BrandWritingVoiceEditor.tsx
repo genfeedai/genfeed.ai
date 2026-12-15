@@ -24,6 +24,7 @@ import { MetaLine } from '@ui/typography/meta-line';
 import { Sparkles } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
+import TextModelSelectItems from '@/features/models/components/models/TextModelSelectItems';
 import AgentProfilePlatformOverride from './AgentProfilePlatformOverride';
 import AgentProfilePromptingFields from './AgentProfilePromptingFields';
 import AgentProfileVoiceFields from './AgentProfileVoiceFields';
@@ -48,7 +49,6 @@ export default function BrandWritingVoiceEditor({
 
   const {
     AUTO_MODEL_SELECT_VALUE,
-    enabledModelIds,
     form,
     handleCanonicalSourceChange,
     handleDefaultModelChange,
@@ -58,6 +58,7 @@ export default function BrandWritingVoiceEditor({
     handlePlatformOverrideSelectChange,
     handlePromptingSave,
     isGenerating,
+    textModelOptions,
     voiceCorpus,
   } = useBrandWritingProfile({ brand, brandId, onRefreshBrand });
   const translate = useTranslations('pages.brandAgentProfile');
@@ -173,11 +174,10 @@ export default function BrandWritingVoiceEditor({
                 <SelectItem value={AUTO_MODEL_SELECT_VALUE}>
                   {translateText('auto')}
                 </SelectItem>
-                {enabledModelIds.map((model) => (
-                  <SelectItem key={model} value={model}>
-                    {model}
-                  </SelectItem>
-                ))}
+                <TextModelSelectItems
+                  options={textModelOptions}
+                  savedKey={form.defaultModel}
+                />
               </SelectContent>
             </Select>
           </SettingsSection>
@@ -404,7 +404,7 @@ export default function BrandWritingVoiceEditor({
                 {selectedPlatformOption ? (
                   <AgentProfilePlatformOverride
                     key={selectedPlatformOption.value}
-                    enabledModelIds={enabledModelIds}
+                    textModelOptions={textModelOptions}
                     label={selectedPlatformOption.label}
                     override={selectedOverride}
                     platformValue={selectedPlatformOption.value}

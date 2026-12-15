@@ -13,7 +13,6 @@ import {
   Status,
   TargetExecutionState,
 } from '@genfeedai/contracts';
-import { LLM_DEFAULTS } from '@genfeedai/contracts/constants';
 import type { BrandedGenerationReceiptV1 } from '@genfeedai/contracts/interfaces/content/branded-generation.interface';
 import { Prisma } from '@genfeedai/prisma';
 import { HttpException, HttpStatus } from '@nestjs/common';
@@ -69,7 +68,7 @@ describe('PostAccountGenerationService', () => {
   let nextId: number;
   const accountContext = { resolve: vi.fn() };
   const activityRecorder = { record: vi.fn(), update: vi.fn() };
-  const registry = { resolveModelKey: vi.fn() };
+  const writingModel = { resolveModelKey: vi.fn() };
   const billing = {
     assertBatchSize: vi.fn(),
     queuedApiKey: vi.fn(),
@@ -178,7 +177,7 @@ describe('PostAccountGenerationService', () => {
     accountContext.resolve.mockResolvedValue(context);
     activityRecorder.record.mockResolvedValue({ id: 'activity-1' });
     activityRecorder.update.mockResolvedValue(undefined);
-    registry.resolveModelKey.mockResolvedValue('openai/gpt-5-mini');
+    writingModel.resolveModelKey.mockResolvedValue('openai/gpt-5-mini');
     modeResolver.resolve.mockResolvedValue({ mode: 'approved_brand' });
     billing.reserveRun.mockResolvedValue(funding());
     billing.bindDispatch.mockImplementation(
@@ -256,7 +255,7 @@ describe('PostAccountGenerationService', () => {
     service = new PostAccountGenerationService(
       accountContext as never,
       activityRecorder as never,
-      registry as never,
+      writingModel as never,
       billing as never,
       modeResolver as never,
       seam as never,
@@ -486,17 +485,26 @@ describe('PostAccountGenerationService', () => {
       expect(seam.generate).not.toHaveBeenCalled();
     });
 
-    it('bills the content writing model, not the agent chat default', async () => {
+    it('bills and runs the model saved for the account platform', async () => {
       seam.generate.mockImplementation(seamAnswers(async () => 'ok'));
-      registry.resolveModelKey.mockImplementation(
-        async (key?: string) => key ?? 'openai/agent-chat-default',
+      writingModel.resolveModelKey.mockImplementation(
+        async (params: {
+          brandId: string;
+          organizationId: string;
+          platform: string;
+        }) =>
+          `openai/${params.organizationId}-${params.brandId}-${params.platform}`,
       );
 
       await run();
 
+      const model = `openai/${organizationId}-${brandId}-twitter`;
       expect(billing.reserveRun).toHaveBeenCalledWith(
-        expect.objectContaining({ model: LLM_DEFAULTS.contentWriting }),
+        expect.objectContaining({ model }),
       );
+      expect(
+        seam.generate.mock.calls.map(([request]) => request.input.model),
+      ).toEqual([model, model, model]);
     });
 
     it('takes ONE hold covering every dispatch of the run', async () => {
@@ -524,7 +532,9 @@ describe('PostAccountGenerationService', () => {
     });
 
     it('refuses a model that cannot dispatch through the seam, with nothing held', async () => {
-      registry.resolveModelKey.mockResolvedValueOnce('replicate/some-model');
+      writingModel.resolveModelKey.mockResolvedValueOnce(
+        'replicate/some-model',
+      );
 
       await expect(service.start(dto, identity)).rejects.toMatchObject({
         status: HttpStatus.UNPROCESSABLE_ENTITY,

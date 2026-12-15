@@ -46,6 +46,48 @@ describe('PostAnalyticsCollectionStateService', () => {
     findMany.mockResolvedValue([]);
   });
 
+  describe('resumeAfterReconnect', () => {
+    it('makes the posts an unusable account stopped due again', async () => {
+      const reconnectedAt = new Date('2026-08-02T00:00:00.000Z');
+      await service.resumeAfterReconnect({
+        brandId: 'brand-1',
+        credentialId: 'cred-1',
+        organizationId: 'org-1',
+        platform: CredentialPlatform.INSTAGRAM,
+        reconnectedAt,
+      });
+
+      expect(updateMany.mock.calls).toEqual([
+        [
+          {
+            data: { analyticsNextCollectAt: reconnectedAt },
+            where: {
+              AND: [
+                { OR: [{ credentialId: 'cred-1' }, { credentialId: null }] },
+                {
+                  OR: [
+                    'analytics.authentication_failed',
+                    'analytics.account_missing',
+                  ].map((code) => ({
+                    analyticsCollectionError: { equals: code, path: ['code'] },
+                  })),
+                },
+              ],
+              analyticsCollectionState: TargetAnalyticsCollectionState.FAILED,
+              brandId: 'brand-1',
+              // A post whose owner turned analytics off stays off.
+              isAnalyticsEnabled: true,
+              isDeleted: false,
+              organizationId: 'org-1',
+              parentId: null,
+              platform: CredentialPlatform.INSTAGRAM,
+            },
+          },
+        ],
+      ]);
+    });
+  });
+
   describe('markPending', () => {
     it('writes one tenant-scoped update per organization/brand/platform group', async () => {
       await service.markPending({
