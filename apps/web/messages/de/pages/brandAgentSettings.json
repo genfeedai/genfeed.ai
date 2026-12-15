@@ -14,7 +14,15 @@
     "image": "Bild",
     "imageToVideo": "Bild zu Video",
     "music": "Musik",
-    "defaultModels": "Standardmodelle"
+    "defaultModels": "Standardmodelle",
+    "imageEdit": "Bildbearbeitung",
+    "voice": "Stimme",
+    "description": "Wähle die Modelle, mit denen diese Marke Inhalte erstellt. Erben verwendet den Organisationsstandard.",
+    "inherit": "Übernehmen",
+    "saveError": "Das Modell konnte nicht gespeichert werden",
+    "fromBrand": "Von dieser Marke festgelegt",
+    "fromOrganization": "Von der Organisation festgelegt",
+    "fromSystem": "Von Genfeed festgelegt"
   },
   "writingModels": {
     "title": "Schreibmodelle",

@@ -215,4 +215,24 @@ export class CreateBrandDto {
     type: String,
   })
   readonly defaultRewritingModel?: string | null;
+
+  @IsString()
+  @IsOptional()
+  @ApiProperty({
+    description: 'Image model that changes an existing image for the brand',
+    nullable: true,
+    required: false,
+    type: String,
+  })
+  readonly defaultImageEditModel?: string | null;
+
+  @IsString()
+  @IsOptional()
+  @ApiProperty({
+    description: 'Speech model that speaks for the brand',
+    nullable: true,
+    required: false,
+    type: String,
+  })
+  readonly defaultVoiceModel?: string | null;
 }

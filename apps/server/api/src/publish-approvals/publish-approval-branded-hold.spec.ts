@@ -314,6 +314,30 @@ describe('PublishApprovalsService branded publish hold', () => {
       );
     });
 
+    it('records a card the member approved over a yes an agent reported', async () => {
+      const { publishApproval, service } = reuseFixture({
+        isConfirmedInConversation: true,
+        origin: ActionOrigin.MCP,
+        source: 'typed-publish-approval',
+      });
+
+      const approval = await runWithActionOrigin(
+        {
+          isConfirmedInConversation: true,
+          origin: ActionOrigin.MCP,
+          youtubeApprovalId: 'approval-9',
+        },
+        () => approve(service),
+      );
+
+      expect(approval.provenance).toEqual(
+        expect.objectContaining({ youtubeApprovalId: 'approval-9' }),
+      );
+      expect(publishApproval.update.mock.calls[0]?.[0].data.provenance).toEqual(
+        approval.provenance,
+      );
+    });
+
     it('never lowers a confirmation the approval already carries', async () => {
       const { publishApproval, service } = reuseFixture({
         isConfirmedInConversation: true,

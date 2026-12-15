@@ -1,6 +1,7 @@
 import type { CreateImageDto } from '@api/collections/images/dto/create-image.dto';
 import type { EditImageDto } from '@api/collections/images/dto/edit-image.dto';
 import type { ImageGenerationResolvedBrand } from '@api/collections/images/services/image-generation.types';
+import type { MediaTaskModelService } from '@api/services/router/media-task-model.service';
 import type { RouterService } from '@api/services/router/router.service';
 import { ModelCategory } from '@genfeedai/contracts';
 import { resolveDefaultImageEditModel } from '@genfeedai/contracts/constants';
@@ -9,6 +10,7 @@ import type { LoggerService } from '@libs/logger/logger.service';
 import { traced } from '@libs/tracing/traced';
 
 export interface ResolveImageGenerationModelDependencies {
+  mediaTaskModel: MediaTaskModelService;
   routerService: RouterService;
   loggerService: LoggerService;
   constructorName: string;
@@ -31,11 +33,11 @@ export async function resolveImageGenerationModel(
 ): Promise<ResolvedImageGenerationModel> {
   if (modelCategory === ModelCategory.IMAGE_EDIT) {
     if (createImageDto.model) return { model: createImageDto.model };
-    const resolution = await dependencies.routerService.resolveModelKey({
-      category: ModelCategory.IMAGE_EDIT,
+    const model = await imageEditDefaultKey(dependencies, {
+      brandId: brand.id,
       organizationId,
     });
-    return { model: resolution.key };
+    return { model };
   }
   if (createImageDto.autoSelectModel) {
     // Auto model routing - let RouterService pick the best model
@@ -92,18 +94,39 @@ export async function resolveImageGenerationModel(
   return { model: resolution.key };
 }
 
-/** The editor an edit request that names no model runs on: the registry default, unless the request needs a control only another editor accepts. */
+/** The editor saved for the brand or organization, else the registry default. */
+async function imageEditDefaultKey(
+  {
+    mediaTaskModel,
+    routerService,
+  }: Pick<
+    ResolveImageGenerationModelDependencies,
+    'mediaTaskModel' | 'routerService'
+  >,
+  scope: { brandId?: string; organizationId?: string },
+): Promise<string> {
+  const saved = await mediaTaskModel.savedDefault('image-edit', scope);
+  if (saved) return saved;
+  const { key } = await routerService.resolveModelKey({
+    category: ModelCategory.IMAGE_EDIT,
+    organizationId: scope.organizationId,
+  });
+  return key;
+}
+
+/** The editor an edit request that names no model runs on: the saved or registry default, unless the request needs a control only another editor accepts. */
 export const resolveImageEditDefaultModel = traced(
   'resolveImageEditDefaultModel',
   async (
-    routerService: RouterService,
+    dependencies: Pick<
+      ResolveImageGenerationModelDependencies,
+      'mediaTaskModel' | 'routerService'
+    >,
     dto: EditImageDto,
-    organizationId: string,
-  ): Promise<string> => {
-    const { key } = await routerService.resolveModelKey({
-      category: ModelCategory.IMAGE_EDIT,
-      organizationId,
-    });
-    return resolveDefaultImageEditModel(key, dto);
-  },
+    scope: { brandId: string; organizationId: string },
+  ): Promise<string> =>
+    resolveDefaultImageEditModel(
+      await imageEditDefaultKey(dependencies, scope),
+      dto,
+    ),
 );

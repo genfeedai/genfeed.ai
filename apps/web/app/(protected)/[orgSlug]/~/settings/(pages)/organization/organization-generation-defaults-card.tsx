@@ -1,4 +1,5 @@
 import { useBrand } from '@contexts/user/brand-context/brand-context';
+import { isVoiceSpeechModel } from '@genfeedai/contracts/constants';
 import type { IOrganizationSetting } from '@genfeedai/contracts/interfaces';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useElements } from '@hooks/data/elements/use-elements/use-elements';
@@ -18,6 +19,7 @@ import { resolveMultiOrgField } from '@/features/settings/modal/multi-org-settin
 import {
   type ExtendedOrganizationSettings,
   type GenerationDefaultsState,
+  MEDIA_DEFAULT_FIELDS,
   TEXT_DEFAULT_FIELDS,
 } from '@/features/settings/props/organization-generation-defaults-card.props';
 import { useOrganization } from '@/hooks/data/organization/use-organization/use-organization';
@@ -26,10 +28,7 @@ import OrganizationGenerationDefaultsTextSection from './organization-generation
 
 const GENERATION_DEFAULT_KEYS: ReadonlyArray<keyof GenerationDefaultsState> = [
   ...TEXT_DEFAULT_FIELDS,
-  'defaultImageModel',
-  'defaultVideoModel',
-  'defaultImageToVideoModel',
-  'defaultMusicModel',
+  ...MEDIA_DEFAULT_FIELDS,
 ];
 
 function readGenerationField(
@@ -54,7 +53,21 @@ export default function OrganizationGenerationDefaultsCard() {
   const settingsWithContentDefaults = settings as
     | (typeof settings & ExtendedOrganizationSettings)
     | undefined;
-  const { imageModels, musicModels, videoModels } = useElements();
+  const {
+    imageEditModels,
+    imageModels,
+    musicModels,
+    videoModels,
+    voiceModels,
+  } = useElements();
+  const mediaModels = {
+    defaultImageEditModel: imageEditModels,
+    defaultImageModel: imageModels,
+    defaultImageToVideoModel: videoModels,
+    defaultMusicModel: musicModels,
+    defaultVideoModel: videoModels,
+    defaultVoiceModel: voiceModels.filter(({ key }) => isVoiceSpeechModel(key)),
+  };
   const enabledModelIds = useMemo(() => {
     if (!isAllOrganizations) {
       return settingsWithContentDefaults?.enabledModelIds ?? [];
@@ -241,17 +254,7 @@ export default function OrganizationGenerationDefaultsCard() {
     [mixedFields],
   );
   const mediaMixedFields = useMemo(
-    () =>
-      new Set(
-        (
-          [
-            'defaultImageModel',
-            'defaultVideoModel',
-            'defaultImageToVideoModel',
-            'defaultMusicModel',
-          ] as const
-        ).filter((key) => mixedFields.has(key)),
-      ),
+    () => new Set(MEDIA_DEFAULT_FIELDS.filter((key) => mixedFields.has(key))),
     [mixedFields],
   );
 
@@ -272,26 +275,10 @@ export default function OrganizationGenerationDefaultsCard() {
         />
 
         <OrganizationGenerationDefaultsMediaSection
-          imageModels={imageModels}
-          videoModels={videoModels}
-          musicModels={musicModels}
-          defaultImageModel={defaults.defaultImageModel}
-          defaultVideoModel={defaults.defaultVideoModel}
-          defaultImageToVideoModel={defaults.defaultImageToVideoModel}
-          defaultMusicModel={defaults.defaultMusicModel}
+          models={mediaModels}
+          values={defaults}
           mixedFields={mediaMixedFields}
-          onDefaultImageModelChange={(value) =>
-            updateField('defaultImageModel', value)
-          }
-          onDefaultVideoModelChange={(value) =>
-            updateField('defaultVideoModel', value)
-          }
-          onDefaultImageToVideoModelChange={(value) =>
-            updateField('defaultImageToVideoModel', value)
-          }
-          onDefaultMusicModelChange={(value) =>
-            updateField('defaultMusicModel', value)
-          }
+          onChange={updateField}
         />
 
         <p className="text-xs text-muted-foreground">

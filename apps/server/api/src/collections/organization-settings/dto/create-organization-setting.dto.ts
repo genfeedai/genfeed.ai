@@ -712,6 +712,27 @@ export class CreateOrganizationSettingDto {
   })
   readonly defaultRewritingModel?: string | null;
 
+  @IsString()
+  @IsOptional()
+  @ApiProperty({
+    description:
+      'Image model that changes an existing image for the organization',
+    nullable: true,
+    required: false,
+    type: String,
+  })
+  readonly defaultImageEditModel?: string | null;
+
+  @IsString()
+  @IsOptional()
+  @ApiProperty({
+    description: 'Speech model that speaks for the organization',
+    nullable: true,
+    required: false,
+    type: String,
+  })
+  readonly defaultVoiceModel?: string | null;
+
   @ValidateNested()
   @Type(() => AgentPolicyDto)
   @IsOptional()

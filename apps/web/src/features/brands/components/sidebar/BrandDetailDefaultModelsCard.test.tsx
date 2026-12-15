@@ -38,7 +38,12 @@ vi.mock('@/features/workflows/hooks/useWorkflowModelCatalog', () => ({
   useWorkflowModelCatalog: () => ({
     hasError: false,
     isLoading: false,
-    models: [{ key: 'new-video', label: 'New Video' }],
+    models: [
+      { category: 'video', key: 'new-video', label: 'New Video' },
+      { category: 'image-edit', key: 'new-edit', label: 'New Edit' },
+      { category: 'voice', key: 'elevenlabs/eleven_v4', label: 'Speech' },
+      { category: 'voice', key: 'heygen/avatar', label: 'Avatar' },
+    ],
   }),
 }));
 
@@ -51,6 +56,14 @@ vi.mock('@/hooks/data/organization/use-organization/use-organization', () => ({
     },
   })),
 }));
+
+async function pickOption(row: string, option: string) {
+  await waitFor(() =>
+    expect(screen.getByRole('combobox', { name: row })).toBeEnabled(),
+  );
+  fireEvent.click(screen.getByRole('combobox', { name: row }));
+  fireEvent.click(await screen.findByRole('option', { name: option }));
+}
 
 describe('BrandDetailDefaultModelsCard', () => {
   beforeEach(() => {
@@ -68,11 +81,32 @@ describe('BrandDetailDefaultModelsCard', () => {
     expect(screen.getByText('Video')).toBeInTheDocument();
   });
 
-  it('should handle user interactions correctly', () => {
-    const { container } = render(
-      <BrandDetailDefaultModelsCard brand={brand} />,
+  it('saves a model for one task, and null to inherit again', async () => {
+    mocks.patch.mockResolvedValue({});
+    render(
+      <BrandDetailDefaultModelsCard brand={{ ...brand, id: 'brand-1' }} />,
     );
-    expect(container.firstChild).toBeInTheDocument();
+
+    await pickOption('Image edits', 'New Edit');
+    expect(mocks.patch).toHaveBeenLastCalledWith('brand-1', {
+      defaultImageEditModel: 'new-edit',
+    });
+
+    await pickOption('Video', 'Inherit');
+    expect(mocks.patch).toHaveBeenLastCalledWith('brand-1', {
+      defaultVideoModel: null,
+    });
+  });
+
+  it('offers speech models only for voice', () => {
+    render(<BrandDetailDefaultModelsCard brand={brand} />);
+
+    fireEvent.click(screen.getByRole('combobox', { name: 'Voice' }));
+
+    expect(screen.getByRole('option', { name: 'Speech' })).toBeInTheDocument();
+    expect(
+      screen.queryByRole('option', { name: 'Avatar' }),
+    ).not.toBeInTheDocument();
   });
 
   it('lists the models as rows of a titled section, not inside a card', () => {
@@ -96,10 +130,11 @@ describe('BrandDetailDefaultModelsCard', () => {
     );
 
     expect(screen.getByText('Image')).toBeInTheDocument();
-    expect(screen.getByText('org-image-model')).toBeInTheDocument();
-    expect(screen.getAllByText('Organization default').length).toBeGreaterThan(
-      0,
+    expect(screen.getByRole('combobox', { name: 'Image' })).toHaveTextContent(
+      'Inherit (org-image-model)',
     );
+    expect(screen.getAllByText('Set by the organization')).toHaveLength(2);
+    expect(screen.getAllByText('Set by Genfeed')).toHaveLength(4);
   });
 
   it('flags a retired brand override and saves the model picked instead', async () => {

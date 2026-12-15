@@ -24,6 +24,8 @@ import {
 } from '@api/services/harness/media-prompt-enhancement.service';
 import { MediaGenerationReceiptsService } from '@api/services/media-generation-receipts/media-generation-receipts.service';
 import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
+import { testMediaTaskModel } from '@api/services/router/media-task-model.fixture';
+import { MediaTaskModelService } from '@api/services/router/media-task-model.service';
 import { personasServiceStub } from '@api/shared/testing/personas-service.stub';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
 import type { Vote } from '@genfeedai/prisma';
@@ -510,6 +512,10 @@ describe('VideosController', () => {
           useValue: {
             invalidateByTags: vi.fn().mockResolvedValue(0),
           },
+        },
+        {
+          provide: MediaTaskModelService,
+          useValue: testMediaTaskModel({ video: MODEL_KEYS.KLINGAI_V2 }),
         },
         {
           provide: RouterService,
@@ -2120,6 +2126,10 @@ beforeAll(async () => {
         useValue: { findOne: vi.fn(), findOneSelect: delegateFindOneSelect() },
       },
       { provide: CacheService, useValue: { invalidateByTags: vi.fn() } },
+      {
+        provide: MediaTaskModelService,
+        useValue: testMediaTaskModel({ video: MODEL_KEYS.KLINGAI_V2 }),
+      },
       {
         provide: RouterService,
         useValue: { getDefaultModel: vi.fn(), selectModel: vi.fn() },

@@ -64,6 +64,7 @@ export * from '@serializers/server/content/public-youtube-clipper-tool.serialize
 export * from '@serializers/server/content/public-youtube-long-form-tool.serializer';
 export * from '@serializers/server/content/public-youtube-outliers-tool.serializer';
 export * from '@serializers/server/content/publish-approval.serializer';
+export * from '@serializers/server/content/publish-approval-history.serializer';
 export * from '@serializers/server/content/recurrence-rule.serializer';
 export * from '@serializers/server/content/release-attachment.serializer';
 export * from '@serializers/server/content/release-group.serializer';

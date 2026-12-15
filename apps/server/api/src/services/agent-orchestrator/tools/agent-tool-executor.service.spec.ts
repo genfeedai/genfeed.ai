@@ -7,6 +7,7 @@ import {
   agentPostPreviewPopulate,
 } from '@api/services/agent-orchestrator/tools/agent-post-preview.util';
 import { agentToolCreditEstimate } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
+import { testMediaTaskModel } from '@api/services/router/media-task-model.fixture';
 import { testTextTaskModel } from '@api/services/text-task-model/text-task-model.fixture';
 import { brandAccessFixture } from '@api/shared/testing/brand-access.fixture';
 import { requireUiAction } from '@api-test/helpers/agent-ui-action';
@@ -1144,6 +1145,7 @@ describe('AgentToolExecutorService', () => {
       generationGateway as never,
       onboardingHandler,
       brandsService as never,
+      testMediaTaskModel(),
       contentQualityScorerService as never,
     );
     const mediaGenerationHandler = new AgentMediaGenerationToolHandler(
@@ -6789,6 +6791,7 @@ describe('AgentToolExecutorService', () => {
           generationGatewayWithoutScorer as never,
           onboardingWithoutScorer,
           brandsService as never,
+          testMediaTaskModel(),
           undefined, // contentQualityScorerService intentionally absent
         ),
         new AgentMediaTurboRunService(

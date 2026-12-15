@@ -1,33 +1,18 @@
-import { AgentMediaAssetGenerationService } from '@api/services/agent-orchestrator/tools/agent-media-asset-generation.service';
+import { buildImageGenerationBody } from '@api/services/agent-orchestrator/tools/agent-image-generation-body.util';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { describe, expect, it } from 'vitest';
 
-type ImageBodyBuilder = {
-  buildImageGenerationBody(input: {
-    ctx: ToolExecutionContext;
-    params: Record<string, unknown>;
-    prompt: string;
-    references: string[];
-  }): Record<string, unknown>;
-};
-
-function imageBody(params: Record<string, unknown>) {
-  const service = new AgentMediaAssetGenerationService(
-    {} as never,
-    {} as never,
-    {} as never,
-    {} as never,
-    {} as never,
-  );
-  return (service as unknown as ImageBodyBuilder).buildImageGenerationBody({
+function imageBody(params: Record<string, unknown>, model?: string) {
+  return buildImageGenerationBody({
     ctx: { organizationId: 'org', userId: 'user' } as ToolExecutionContext,
+    model,
     params,
     prompt: 'a logo',
     references: [],
   });
 }
 
-describe('AgentMediaAssetGenerationService image body', () => {
+describe('buildImageGenerationBody', () => {
   it('asks for a transparent background only when the caller did', () => {
     expect(imageBody({ transparentBackground: true })).toMatchObject({
       transparentBackground: true,
@@ -36,5 +21,12 @@ describe('AgentMediaAssetGenerationService image body', () => {
     expect(imageBody({ transparentBackground: false })).not.toHaveProperty(
       'transparentBackground',
     );
+  });
+
+  it('routes only when no model is chosen', () => {
+    expect(imageBody({})).toMatchObject({ autoSelectModel: true });
+    const named = imageBody({}, 'openai/gpt-image-2');
+    expect(named).toMatchObject({ model: 'openai/gpt-image-2' });
+    expect(named).not.toHaveProperty('autoSelectModel');
   });
 });
