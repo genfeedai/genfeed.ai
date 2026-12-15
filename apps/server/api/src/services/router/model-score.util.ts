@@ -14,7 +14,7 @@ import type {
 /** The reasons that carry points; the rest describe how the ranking ended. */
 type ScoredReason = Exclude<AutoModelReason, 'only_available' | 'tie'>;
 
-export interface ModelScore {
+interface ModelScore {
   total: number;
   parts: Partial<Record<ScoredReason, number>>;
 }
