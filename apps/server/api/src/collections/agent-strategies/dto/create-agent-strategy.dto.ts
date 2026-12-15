@@ -12,6 +12,11 @@ import {
   AgentType,
   Platform,
 } from '@genfeedai/contracts';
+import {
+  AGENT_VIDEO_PRESETS,
+  type AgentVideoPreset,
+  MAX_AGENT_VIDEOS_PER_DAY,
+} from '@genfeedai/contracts/constants';
 import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
@@ -499,6 +504,26 @@ export class CreateAgentStrategyDto {
     required: false,
   })
   readyDraftReserve?: number;
+
+  @IsInt()
+  @IsOptional()
+  @Min(0)
+  @Max(MAX_AGENT_VIDEOS_PER_DAY)
+  @ApiProperty({
+    description:
+      'Videos to create per local day for review; 0 turns the daily video plan off',
+    required: false,
+  })
+  videosPerDay?: number;
+
+  @IsIn(AGENT_VIDEO_PRESETS)
+  @IsOptional()
+  @ApiProperty({
+    description: 'Visual style the daily videos follow',
+    enum: AGENT_VIDEO_PRESETS,
+    required: false,
+  })
+  videoPreset?: AgentVideoPreset | null;
 
   @IsBoolean()
   @IsOptional()

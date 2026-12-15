@@ -6,6 +6,7 @@ import {
   strategyId as getStrategyId,
   strategyOrganizationId as getStrategyOrganizationId,
   resolveCreditShare,
+  selectPlannedFormats,
 } from '@api/collections/agent-strategies/services/agent-strategy-autopilot.helpers';
 import type {
   AgentStrategyPerformanceSnapshot,
@@ -20,6 +21,7 @@ import {
   getCadenceDemand,
   resolveCadencePolicy,
   resolveEffectivePostsPerWeek,
+  resolveVideosPerDay,
 } from '@api/collections/agent-strategies/services/agent-strategy-cadence.util';
 import { AgentStrategyOpportunitiesService } from '@api/collections/agent-strategies/services/agent-strategy-opportunities.service';
 import { AgentStrategyWorkflowRunService } from '@api/collections/agent-strategies/services/agent-strategy-workflow-run.service';
@@ -133,9 +135,9 @@ export class AgentStrategyAutopilotService {
       );
 
     await this.opportunitiesService.expireStaleOpportunities(strategy);
-    const discovered = await this.planningService.refreshOpportunities(
+    const discovered = selectPlannedFormats(
       strategy,
-      true,
+      await this.planningService.refreshOpportunities(strategy, true),
     );
     const opportunities = cadencePolicy.separate
       ? this.quoteCadenceOpportunities(discovered)
@@ -276,6 +278,10 @@ export class AgentStrategyAutopilotService {
     opportunityCount: number,
   ): Promise<{ remainingSlots: number; postingDemand: number }> {
     const policy = resolveCadencePolicy(strategy);
+    if (resolveVideosPerDay(strategy) > 0) {
+      const slots = await this.performanceService.getDailyVideoSlots(strategy);
+      return { remainingSlots: slots, postingDemand: slots };
+    }
     if (policy.separate) {
       const status = await this.performanceService.getCadenceStatus(strategy);
       const demand = getCadenceDemand(policy, status);

@@ -1,4 +1,5 @@
 import type { AgentAutonomyMode, AgentType } from '../..';
+import type { AgentVideoPreset } from '../../constants/agent-video-preset.constant';
 
 /** Why a switched-on agent is waiting instead of running. */
 export type AgentStrategyPauseReason = 'insufficient_credits';
@@ -22,6 +23,8 @@ export interface IAgentStrategy {
   postsPerWeek?: number;
   publishingCeilingPerWeek?: number;
   readyDraftReserve?: number;
+  videoPreset?: AgentVideoPreset | null;
+  videosPerDay?: number;
   dailyCreditBudget: number;
   minCreditThreshold?: number;
   weeklyCreditBudget: number;
@@ -46,6 +49,8 @@ export interface ICreateAgentStrategyDto {
   postsPerWeek?: number;
   publishingCeilingPerWeek?: number;
   readyDraftReserve?: number;
+  videoPreset?: AgentVideoPreset | null;
+  videosPerDay?: number;
   label: string;
   agentType?: AgentType;
   autonomyMode?: AgentAutonomyMode;

@@ -18,6 +18,7 @@ import {
   getCadenceDemand,
   resolveCadencePolicy,
   resolveEffectivePostsPerWeek,
+  resolveVideosPerDay,
 } from '@api/collections/agent-strategies/services/agent-strategy-cadence.util';
 import { AgentStrategyOpportunitiesService } from '@api/collections/agent-strategies/services/agent-strategy-opportunities.service';
 import {
@@ -467,6 +468,38 @@ export class AgentStrategyAutopilotPlanningService {
       !strategy.opportunitySources?.evergreenCadenceEnabled
     )
       return;
+    const videosPerDay = resolveVideosPerDay(strategy);
+    if (videosPerDay > 0) {
+      if ((await this.performanceService.getDailyVideoSlots(strategy)) === 0)
+        return;
+      const formats = resolveFormatsForStrategy(strategy);
+      for (let index = 0; index < videosPerDay; index++) {
+        const topic =
+          context.topics[(context.dayIndex + index) % context.topics.length] ??
+          defaultTopic;
+        await this.opportunitiesService.createIfMissing({
+          brandId: strategyBrandId ?? '',
+          decisionReason: 'Daily video plan.',
+          expiresAt,
+          estimatedCreditCost: estimateOpportunityCost(formats),
+          expectedTrafficScore: 55,
+          formatCandidates: formats,
+          metadata: {
+            trigger: 'cadence-gap',
+            cadencePurpose: 'posting-target',
+          },
+          organizationId: strategyOrganizationId,
+          platformCandidates: platforms,
+          priorityScore: 55,
+          relevanceScore: computeTopicRelevance(strategy, topic),
+          sourceRef: `cadence:${day}:video:${index}`,
+          sourceType: 'evergreen',
+          strategyId,
+          topic,
+        });
+      }
+      return;
+    }
     if (policy.separate) {
       const status = await this.performanceService.getCadenceStatus(strategy);
       if (status.truncated) return;

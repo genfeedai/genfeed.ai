@@ -2584,6 +2584,24 @@
       }
     },
     "agentDetail": {
+      "dailyVideos": {
+        "budget": "Tagesbudget",
+        "count": "Videos pro Tag",
+        "countOff": "Aus",
+        "off": "Aktiviere tägliche Videos, um jeden Tag neue Videos zur Freigabe zu erhalten, basierend auf deiner Marke, Nachrichten und Trends.",
+        "on": "Jedes Video wartet auf deine Freigabe. Das Budget deckt alles ab, was dieser Agent erstellt. Ein kleines Budget bedeutet an dem Tag weniger Videos.",
+        "saveError": "Der tägliche Videoplan konnte nicht gespeichert werden",
+        "saved": "Täglicher Videoplan gespeichert",
+        "style": "Stil",
+        "styles": {
+          "cinematic": "Filmisch",
+          "news_explainer": "Nachrichten erklärt",
+          "none": "Agent entscheidet",
+          "product_demo": "Produktdemo",
+          "ugc": "Nutzerinhalte (UGC)"
+        },
+        "title": "Tägliche Videos"
+      },
       "activate": "Aktivieren",
       "activityDailyReport": "Tagesbericht",
       "activityExecution": "Ausführung — {status}",

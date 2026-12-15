@@ -26,6 +26,10 @@ vi.mock('./AgentStrategyPublishToggles', () => ({
   ),
 }));
 
+vi.mock('./AgentDailyVideoBudgetCard', () => ({
+  default: () => <div data-testid="agent-daily-video-budget" />,
+}));
+
 vi.mock('./AgentActivitySection', () => ({
   default: () => <div data-testid="agent-activity-section" />,
 }));

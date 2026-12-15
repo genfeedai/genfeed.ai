@@ -2584,6 +2584,24 @@
       }
     },
     "agentDetail": {
+      "dailyVideos": {
+        "budget": "Presupuesto diario",
+        "count": "Vídeos al día",
+        "countOff": "Desactivado",
+        "off": "Activa los vídeos diarios para recibir cada día vídeos nuevos que aprobar, basados en tu marca, las noticias y las tendencias.",
+        "on": "Cada vídeo espera tu aprobación. El presupuesto cubre todo lo que crea este agente, así que uno pequeño da menos vídeos ese día.",
+        "saveError": "No se pudo guardar el plan de vídeos diarios",
+        "saved": "Plan de vídeos diarios guardado",
+        "style": "Estilo",
+        "styles": {
+          "cinematic": "Cinematográfico",
+          "news_explainer": "Noticia explicada",
+          "none": "Decide el agente",
+          "product_demo": "Demostración de producto",
+          "ugc": "Contenido de usuario (UGC)"
+        },
+        "title": "Vídeos diarios"
+      },
       "activate": "Activar",
       "activityDailyReport": "Informe diario",
       "activityExecution": "Ejecución — {status}",

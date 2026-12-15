@@ -39,6 +39,8 @@ export const agentStrategyAttributes = createEntityAttributes([
   'postsPerWeek',
   'publishingCeilingPerWeek',
   'readyDraftReserve',
+  'videoPreset',
+  'videosPerDay',
   'preferredPostingTimes',
   'autoPublishConfidenceThreshold',
   'budgetPolicy',

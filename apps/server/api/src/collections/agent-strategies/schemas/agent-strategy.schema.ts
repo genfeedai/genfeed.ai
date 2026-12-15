@@ -1,4 +1,5 @@
 import type { AgentAutonomyMode } from '@genfeedai/contracts';
+import type { AgentVideoPreset } from '@genfeedai/contracts/constants';
 import type { AgentStrategyPauseReason } from '@genfeedai/contracts/interfaces';
 import type { AgentStrategy as PrismaAgentStrategy } from '@genfeedai/prisma';
 
@@ -99,6 +100,8 @@ export type AgentStrategyDocument = Omit<
   postsPerWeek?: number;
   publishingCeilingPerWeek?: number;
   readyDraftReserve?: number;
+  videoPreset?: AgentVideoPreset | null;
+  videosPerDay?: number;
   preferredPostingTimes?: string[];
   preferredWorkflowId?: string | null;
   preferredWorkflowTemplateId?: string | null;

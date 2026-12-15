@@ -171,11 +171,28 @@ export function estimateOpportunityCost(formats: string[]): number {
 export function resolveFormatsForStrategy(
   strategy: AgentStrategyDocument,
 ): string[] {
+  if ((strategy.videosPerDay ?? 0) > 0) return ['video'];
   if (String(strategy.agentType).includes('image')) return ['image'];
   if (String(strategy.agentType).includes('video')) return ['video'];
   return (strategy.contentMix?.imagePercent ?? 0) > 50
     ? ['image', 'text']
     : ['text'];
+}
+
+/**
+ * Open opportunities keep the format they were planned in, so switching the
+ * daily video plan on or off would otherwise run the other plan's leftovers.
+ */
+export function selectPlannedFormats(
+  strategy: AgentStrategyDocument,
+  opportunities: AgentStrategyOpportunityDocument[],
+): AgentStrategyOpportunityDocument[] {
+  if (strategy.videosPerDay == null) return opportunities;
+  const isVideoPlan = resolveFormatsForStrategy(strategy)[0] === 'video';
+  if (isVideoPlan && strategy.videosPerDay === 0) return opportunities;
+  return opportunities.filter(
+    (item) => (item.formatCandidates[0] === 'video') === isVideoPlan,
+  );
 }
 
 /**
