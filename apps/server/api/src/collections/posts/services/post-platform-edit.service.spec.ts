@@ -1066,6 +1066,7 @@ describe('PostPlatformEditService', () => {
           localOnly: true,
         }),
       ).rejects.toBeInstanceOf(NotFoundException);
+      expect(wrongBrand.genfeed.description).toBe('<p>Old text</p>');
     });
   });
 });

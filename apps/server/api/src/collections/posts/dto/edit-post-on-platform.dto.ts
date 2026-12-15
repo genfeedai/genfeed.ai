@@ -1,10 +1,10 @@
+import { IsEntityId } from '@api/helpers/validation/entity-id.validator';
 import { ApiProperty } from '@nestjs/swagger';
 import { IsBoolean, IsOptional, IsString, MaxLength } from 'class-validator';
 
 export class EditPostOnPlatformDto {
   @IsOptional()
-  @IsString()
-  @MaxLength(160)
+  @IsEntityId()
   @ApiProperty({
     description:
       'Optional brand the post belongs to. A post of another brand is then not found.',

@@ -246,6 +246,13 @@ export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGrou
       fields: ['CreateNewsDraftDto.brandId'],
       spec: 'collections/news-radar/services/news-draft.service.spec.ts',
     },
+    {
+      // The post is looked up inside the caller's organization and optional
+      // brandId: a brand of another organization or another brand matches no
+      // post, so the edit is refused with 404 and nothing is changed.
+      fields: ['EditPostOnPlatformDto.brandId'],
+      spec: 'collections/posts/services/post-platform-edit.service.spec.ts',
+    },
   ];
 
 export const COVERED_FOREIGN_ID_FIELDS: readonly string[] =
