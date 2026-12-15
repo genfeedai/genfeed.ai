@@ -54,7 +54,7 @@ function EventGrid({
                   'flex h-full flex-col',
                   isWide && 'lg:flex-row',
                 )}
-                className="h-full overflow-hidden text-start"
+                className="h-full overflow-hidden"
                 isInteractive
                 padding={CardPadding.NONE}
                 variant={CardVariant.BORDERED}

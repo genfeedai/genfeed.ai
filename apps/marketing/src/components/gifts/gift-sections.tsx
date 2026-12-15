@@ -195,7 +195,7 @@ export function GiftSteps({ steps }: { steps: GiftSection<'steps'> }) {
         {items.map(({ description, image, title }, index) => (
           <Card
             as="li"
-            className="overflow-hidden text-start"
+            className="overflow-hidden"
             key={title}
             padding={CardPadding.NONE}
             variant={CardVariant.BORDERED}
@@ -253,7 +253,7 @@ export function GiftRecipients({
               href={link.path}
             >
               <Card
-                className="h-full overflow-hidden text-start"
+                className="h-full overflow-hidden"
                 isInteractive
                 padding={CardPadding.NONE}
                 variant={CardVariant.BORDERED}
@@ -323,7 +323,6 @@ export function GiftTiers({ tiers }: { tiers: GiftSection<'tiers'> }) {
         {tiers.items.map(({ description, features, name, price }) => (
           <Card
             as="li"
-            className="text-start"
             key={name}
             padding={CardPadding.LG}
             variant={CardVariant.BORDERED}
@@ -369,7 +368,7 @@ export function GiftAddOns({ addOns }: { addOns: GiftSection<'addOns'> }) {
         {items.map(({ description, image, name, price }) => (
           <Card
             as="li"
-            className="overflow-hidden text-start"
+            className="overflow-hidden"
             key={name}
             padding={CardPadding.NONE}
             variant={CardVariant.BORDERED}
@@ -410,11 +409,7 @@ export function GiftPhotoPack({
   const { description, images, title } = photoPack;
   return (
     <section className="container mx-auto px-6 py-16 md:py-24">
-      <Card
-        className="text-start"
-        padding={CardPadding.LG}
-        variant={CardVariant.BORDERED}
-      >
+      <Card padding={CardPadding.LG} variant={CardVariant.BORDERED}>
         <div className="grid items-center gap-8 md:grid-cols-2 md:gap-12">
           <ul className="flex gap-3">
             {images.map((image) => (
@@ -451,24 +446,30 @@ export function GiftGuarantee({
   const { description, image, title } = guarantee;
   return (
     <section className="container mx-auto px-6 pb-16 md:pb-24">
-      <div className="relative isolate overflow-hidden rounded-3xl border border-border bg-card px-6 py-14 text-center md:px-16 md:py-20">
+      <Card
+        className="isolate overflow-hidden"
+        padding={CardPadding.NONE}
+        variant={CardVariant.BORDERED}
+      >
         {image && (
           <>
             <GiftPicture className="-z-10" sizes="100vw" src={image} />
             <div className="absolute inset-0 -z-10 bg-background/80" />
           </>
         )}
-        <ShieldCheck
-          aria-hidden="true"
-          className="mx-auto mb-5 size-5 text-primary"
-        />
-        <Heading as="h2" className="font-serif font-normal" size="3xl">
-          {title}
-        </Heading>
-        <Text as="p" className="mx-auto mt-4 max-w-2xl" variant="lede">
-          {description}
-        </Text>
-      </div>
+        <div className="px-6 py-14 text-center md:px-16 md:py-20">
+          <ShieldCheck
+            aria-hidden="true"
+            className="mx-auto mb-5 size-5 text-primary"
+          />
+          <Heading as="h2" className="font-serif font-normal" size="3xl">
+            {title}
+          </Heading>
+          <Text as="p" className="mx-auto mt-4 max-w-2xl" variant="lede">
+            {description}
+          </Text>
+        </div>
+      </Card>
     </section>
   );
 }
