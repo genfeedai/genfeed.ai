@@ -1,7 +1,7 @@
 'use client';
 
 import { ModelCategory } from '@genfeedai/contracts';
-import { PRESET_COVER_DATA } from '@genfeedai/contracts/constants/preset-catalog.generated';
+import { PRESET_COVER_DATA } from '@genfeedai/contracts/constants/generated/preset-catalog';
 import { resolveSeasonalPresetCollections } from '@genfeedai/contracts/constants/seasonal-presets.constant';
 import {
   resolveStudioSystemPresets,

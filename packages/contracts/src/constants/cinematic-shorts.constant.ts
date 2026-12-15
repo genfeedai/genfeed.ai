@@ -1,5 +1,5 @@
 import type { CinematicShort } from '../api-types/contracts/cinematic-short.contract';
-import { CINEMATIC_SHORT_DATA } from './preset-catalog.generated';
+import { CINEMATIC_SHORT_DATA } from './generated/preset-catalog';
 
 /** Defined in genfeedai/catalog and pinned into `presets/`; see `scripts/sync-product-presets.ts`. */
 export const CINEMATIC_SHORTS =

@@ -9,7 +9,7 @@ import {
   petCast,
 } from '@api/events/event-film-pets';
 import { filmSceneCount } from '@genfeedai/contracts/constants';
-import * as presets from '@genfeedai/contracts/constants/preset-catalog.generated';
+import * as presets from '@genfeedai/contracts/constants/generated/preset-catalog';
 import { readRecord } from '@genfeedai/utils/data/extract.util';
 import { z } from 'zod';
 

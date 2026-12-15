@@ -6,7 +6,7 @@ import {
 import {
   SEASONAL_FILM_PRESET_DATA,
   STORY_FILM_PRESET_DATA,
-} from '@genfeedai/contracts/constants/preset-catalog.generated';
+} from '@genfeedai/contracts/constants/generated/preset-catalog';
 import type { MarketingLocale } from '@website-src/i18n/locale-codes';
 
 type LocalText = Record<MarketingLocale, string>;

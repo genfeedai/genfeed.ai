@@ -3,7 +3,7 @@ import {
   type EventSlug,
   MODEL_KEYS,
 } from '@genfeedai/contracts/constants';
-import { SEASONAL_PRESET_DATA } from '@genfeedai/contracts/constants/preset-catalog.generated';
+import { SEASONAL_PRESET_DATA } from '@genfeedai/contracts/constants/generated/preset-catalog';
 
 /**
  * Server-only half of the event pages: what each look asks the image model to do
