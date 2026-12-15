@@ -2,14 +2,19 @@
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import {
   EVENT_PAGES,
-  type EventFilmConfig,
   type EventSlug,
   type FilmRecipient,
+  type FilmType,
   filmTypeFor,
   getEventCurrency,
 } from '@genfeedai/contracts/constants';
 import { cn } from '@genfeedai/helpers';
 import { Button } from '@ui/primitives/button';
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from '@ui/primitives/collapsible';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import { OptionTile, OptionTileGroup } from '@ui/primitives/option-tile';
@@ -20,28 +25,38 @@ import type { FilmFunnelProperties } from '@website-src/analytics/film-funnel';
 import type { MarketingLocale } from '@website-src/i18n/locale-codes';
 import { localizedPath } from '@website-src/i18n/locale-pages';
 import dynamic from 'next/dynamic';
+import { useSearchParams } from 'next/navigation';
 import { useState, useSyncExternalStore } from 'react';
 import { EventApiError, previewFilm, uploadEventPhoto } from './christmas-api';
 import { readEventAttribution } from './christmas-attribution';
-import {
-  EMAIL_PATTERN,
-  formatPrice,
-  PHOTO_MAX_BYTES,
-  PHOTO_TYPES,
-} from './christmas-format';
+import { EMAIL_PATTERN, formatPrice } from './christmas-format';
 import { trackChristmas, WEBSITE_ANALYTICS_EVENTS } from './christmas-track';
 import { filmFailure, useFilmAnalytics } from './film-analytics';
+import { FilmChoiceField } from './film-choice-field';
 import { filmCopy } from './film-copy';
 import {
   clearFilmDraft,
   type FilmDraft,
-  type FilmPerson,
   filmDraftKey,
+  MAX_CAST,
   readFilmDraft,
   saveFilmDraft,
 } from './film-draft';
+import {
+  drawnLooks,
+  type FilmStep,
+  filmPeople,
+  filmSteps,
+  hasLooks,
+  storyAnswers,
+  suggestionOf,
+} from './film-flow';
+import { flowCopy } from './film-flow-copy';
+import { FilmLooksField } from './film-looks-field';
+import { FilmNamesField, filmPerson } from './film-names-field';
 import { FilmPetFields, filmPet, isFilmPetComplete } from './film-pet-fields';
-import { type FilmQuestion, narrators, questions } from './film-questions';
+import { type FilmPhoto, FilmPhotoField } from './film-photo-field';
+import { narrators, questions, sample } from './film-questions';
 import {
   backFilmStep,
   pushFilmStep,
@@ -51,24 +66,23 @@ import {
 } from './film-step';
 import { useEventTurnstile } from './use-event-turnstile';
 
-// Only the last step shows the voices, so the sample player loads with it.
+// Few buyers change the voice, so the sample player loads when they open it.
 const FilmNarratorField = dynamic(() => import('./film-narrator-field'), {
   ssr: false,
 });
 
-const person = (id: string): FilmPerson => ({
-  id,
-  name: '',
-  age: '',
-  role: '',
-  description: '',
-});
-/** The event's recipient this value names, or the first it offers. */
-const recipientOf = (
-  { recipients }: EventFilmConfig,
-  value: string | null | undefined,
-): FilmRecipient => recipients.find((r) => r === value) ?? recipients[0];
+/** The key of the one photo that shows everyone. */
+const TOGETHER = 'together';
+
 const readNoStep = () => null;
+
+/** Films for two open with a row for each; a kids' film has one hero. */
+const castFor = (type: FilmType, cast: FilmDraft['cast'] = []) => {
+  const named = cast.filter((p, i) => i === 0 || p.name.trim());
+  const size = type === 'kids' ? 1 : MAX_CAST;
+  while (named.length < size) named.push(filmPerson());
+  return named;
+};
 
 /**
  * The answers saved on this device, or a fresh questionnaire for the gift
@@ -77,7 +91,8 @@ const readNoStep = () => null;
  */
 function startingDraft(
   locale: MarketingLocale,
-  recipient: FilmRecipient,
+  recipient: FilmRecipient | undefined,
+  type: FilmType,
   key: string,
 ): FilmDraft {
   const voices = narrators(locale);
@@ -89,8 +104,9 @@ function startingDraft(
       : { ...saved, narrator: voices[0].id };
   }
   return {
-    answers: { recipient, filmType: filmTypeFor(recipient) },
-    cast: [person('lead')],
+    answers: recipient ? { recipient } : {},
+    asksRecipient: !recipient,
+    cast: castFor(type),
     email: '',
     extras: [],
     narrator: voices[0].id,
@@ -100,9 +116,9 @@ function startingDraft(
 }
 
 /**
- * The film questionnaire, one question per step. The step is in the address
- * and the answers are saved on the device, so Back, a reload or a return
- * from the ad a day later all keep them.
+ * The film questionnaire, one question per step and most of them one tap. The
+ * step is in the address and the answers are saved on the device, so Back, a
+ * reload or a return from the ad a day later all keep them.
  */
 export default function FilmQuestionnaire({
   isStandalone,
@@ -117,21 +133,29 @@ export default function FilmQuestionnaire({
   slug: EventSlug;
 }) {
   const { t, recipient } = filmCopy(locale, slug);
+  const f = flowCopy(locale);
   const config = EVENT_PAGES[slug].film;
   const turnstile = useEventTurnstile();
+  const params = useSearchParams();
+  const recipientOf = (value: string | null | undefined) =>
+    config.recipients.find((r) => r === value);
+  const typeOf = (value: FilmRecipient) =>
+    config.types.find((k) => k === filmTypeFor(value)) ?? config.types[0];
   // The gift in the link the buyer came from; their answers may change it.
-  const [linkRecipient] = useState(() =>
-    recipientOf(
-      config,
-      new URLSearchParams(window.location.search).get('recipient'),
+  // From the router: on a click from the landing page, the address bar still
+  // shows the landing page while this first renders.
+  const [linkRecipient] = useState(() => recipientOf(params.get('recipient')));
+  const draftKey = filmDraftKey(slug, linkRecipient ?? 'any', photoOrderToken);
+  const [draft, setDraft] = useState(() =>
+    startingDraft(
+      locale,
+      linkRecipient,
+      typeOf(linkRecipient ?? config.recipients[0]),
+      draftKey,
     ),
   );
-  const draftKey = filmDraftKey(slug, linkRecipient, photoOrderToken);
-  const [draft, setDraft] = useState(() =>
-    startingDraft(locale, linkRecipient, draftKey),
-  );
-  const { answers, cast, extras, pets, narrator, email } = draft;
-  const [photos, setPhotos] = useState<Record<number, File>>({});
+  const { answers, asksRecipient, cast, extras, pets, narrator, email } = draft;
+  const [photos, setPhotos] = useState<Record<string, FilmPhoto>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const urlStep = useSyncExternalStore(
@@ -139,42 +163,88 @@ export default function FilmQuestionnaire({
     readFilmStep,
     readNoStep,
   );
-  const type =
-    config.types.find((k) => k === answers.filmType) ?? config.types[0];
+  const who = recipientOf(answers.recipient) ?? config.recipients[0];
+  const type = typeOf(who);
   const all = questions(type);
-  const visible = all.filter(
-    (q) =>
-      !(photoOrderToken && (q.key === 'photoMode' || q.when)) &&
-      (!q.when || answers[q.when.key] === q.when.equals),
-  );
-  const people = [...cast, ...extras];
+  const photoMode = answers.photoMode ?? TOGETHER;
+  const isDescribed = photoMode === 'describe';
+  const steps = filmSteps({
+    asksRecipient,
+    hasPhotoOrder: photoOrderToken !== undefined,
+    isDescribed,
+    type,
+  });
+  const last = steps.length - 1;
+  // A row left blank is nobody.
+  const isNamed = (p: FilmDraft['cast'][number]) => Boolean(p.name.trim());
+  const people = [...cast, ...extras].filter(isNamed);
+  const names = people.map((p) => p.name.trim());
+  const subjects =
+    photoMode === 'separate'
+      ? people.map((p) => ({ key: p.id, name: p.name.trim() }))
+      : [{ key: TOGETHER, name: names.join(' & ') }];
 
-  function isComplete(q: FilmQuestion): boolean {
-    if (q.type === 'people')
-      return (q.key === 'people' ? cast : extras).every(
-        (p) => p.name.trim() && p.role.trim() && p.age.trim(),
-      );
-    if (q.type === 'descriptions')
-      return people.every((p) => p.description.trim());
-    if (q.type === 'photos')
-      return (q.key === 'groupPhoto' ? [cast[0]] : people).every(
-        (_, i) => photos[i],
-      );
-    if (q.type === 'pets') return pets.every(isFilmPetComplete);
-    return !q.required || Boolean(answers[q.key]?.trim());
+  function isComplete(s: FilmStep): boolean {
+    switch (s.kind) {
+      case 'recipient':
+        return recipientOf(answers.recipient) !== undefined;
+      case 'choice':
+        // An empty answer is the buyer leaving it to us.
+        return answers[s.key] === ''
+          ? s.isOpen === true
+          : Boolean(answers[s.key]?.trim());
+      case 'names':
+        return isNamed(cast[0]);
+      case 'photo':
+        return isDescribed || subjects.every(({ key }) => photos[key]);
+      case 'looks':
+        return people.every(hasLooks);
+      case 'email':
+        return (
+          pets.every(isFilmPetComplete) &&
+          (photoOrderToken !== undefined || EMAIL_PATTERN.test(email.trim()))
+        );
+    }
   }
 
   // A step is only reachable once every step before it is answered: photos
   // are never saved, so a reload past the photo step goes back to it.
-  const firstOpen = visible.findIndex((q) => !isComplete(q));
+  const firstOpen = steps.findIndex((s, i) => i === last || !isComplete(s));
   // While the preview is on its way, the phone's Back cannot reopen a question:
   // a photo or answer changed then would not be in the film.
-  const step = busy
-    ? visible.length
-    : Math.min(
-        urlStep ?? draft.step,
-        firstOpen === -1 ? visible.length : firstOpen,
-      );
+  const step = busy ? last : Math.min(urlStep ?? draft.step, firstOpen);
+  const current = steps[step];
+  const question =
+    current.kind === 'choice'
+      ? all.find((q) => q.key === current.key)
+      : undefined;
+  const isValid = isComplete(current);
+  const currency = getEventCurrency(locale);
+  const { track, observe } = useFilmAnalytics(
+    locale,
+    step + 1,
+    photoOrderToken !== undefined,
+  );
+
+  function blockedBy(): FilmFunnelProperties['reason'] {
+    switch (current.kind) {
+      case 'recipient':
+        return 'choice';
+      case 'choice':
+        return answers[current.key] &&
+          !suggestionOf(current, answers[current.key])
+          ? 'text'
+          : 'choice';
+      case 'names':
+        return 'people';
+      case 'photo':
+        return 'photos';
+      case 'looks':
+        return 'descriptions';
+      case 'email':
+        return pets.every(isFilmPetComplete) ? 'email' : 'pets';
+    }
+  }
   // Every answer and every move is saved as it happens, so a reload or a
   // return from the ad picks up where the buyer left off.
   function change(next: Partial<FilmDraft>) {
@@ -184,46 +254,30 @@ export default function FilmQuestionnaire({
     setDraft(saved);
     saveFilmDraft(draftKey, saved);
   }
-
-  const current = visible[step];
-  const key = current?.key;
-  const value = answers[key] ?? '';
-  const who = recipientOf(config, answers.recipient);
-  const section = key === 'people' ? cast : extras;
-  const update = (next: FilmPerson[]) =>
-    change(key === 'people' ? { cast: next } : { extras: next });
-  const subjects = key === 'groupPhoto' ? [cast[0]] : people;
-  const currency = getEventCurrency(locale);
-  const isValid = current
-    ? isComplete(current)
-    : Boolean(photoOrderToken) || EMAIL_PATTERN.test(email.trim());
-  const { track, observe } = useFilmAnalytics(
-    locale,
-    step + 1,
-    photoOrderToken !== undefined,
-  );
-  function edit(i: number, field: keyof FilmPerson, next: string) {
-    const set = (p: FilmPerson) => ({ ...p, [field]: next });
-    if (i < cast.length)
-      change({ cast: cast.map((p, j) => (j === i ? set(p) : p)) });
-    else
-      change({
-        extras: extras.map((p, j) => (j + cast.length === i ? set(p) : p)),
-      });
+  function withAnswer(key: string, value: string | undefined) {
+    const { [key]: _, ...others } = answers;
+    return value === undefined ? others : { ...others, [key]: value };
   }
-  function answer(next: string) {
-    if (key === 'photoMode') setPhotos({});
-    change({
+  /** Another kind of film asks other questions, so its answers start over. */
+  function withRecipient(value: string): Partial<FilmDraft> {
+    const next = recipientOf(value) ?? who;
+    const nextType = typeOf(next);
+    if (nextType === type) return { answers: { ...answers, recipient: next } };
+    return {
       answers: {
-        ...answers,
-        [key]: next,
-        ...(key === 'recipient'
-          ? {
-              filmType: filmTypeFor(recipientOf(config, next)),
-            }
-          : {}),
+        recipient: next,
+        ...(answers.photoMode ? { photoMode: answers.photoMode } : {}),
       },
-    });
+      cast: castFor(nextType, cast),
+    };
+  }
+  function advance(next: Partial<FilmDraft> = {}) {
+    if (busy) return;
+    setError('');
+    track('step_completed');
+    change({ ...next, step: step + 1 });
+    pushFilmStep(step + 1);
+    window.scrollTo({ top: 0 });
   }
   function back() {
     setError('');
@@ -231,16 +285,9 @@ export default function FilmQuestionnaire({
     backFilmStep(step);
     window.scrollTo({ top: 0 });
   }
-  async function next() {
+  async function submit() {
     if (!isValid || busy) return;
     setError('');
-    if (current) {
-      track('step_completed');
-      change({ step: step + 1 });
-      pushFilmStep(step + 1);
-      window.scrollTo({ top: 0 });
-      return;
-    }
     // These exact answers are cleared once the preview exists.
     const submitted = { ...draft, step };
     saveFilmDraft(draftKey, submitted);
@@ -250,29 +297,31 @@ export default function FilmQuestionnaire({
     let token: string;
     try {
       const uploadIds: string[] = [];
-      if (!photoOrderToken && answers.photoMode !== 'describe') {
-        const count = answers.photoMode === 'together' ? 1 : people.length;
-        for (let i = 0; i < count; i++) {
+      if (!photoOrderToken && !isDescribed) {
+        for (const { key } of subjects) {
           stage = 'turnstile';
           const proof = await turnstile();
           stage = 'upload';
           track('upload_requested');
-          uploadIds.push((await uploadEventPhoto(photos[i], proof)).uploadId);
+          uploadIds.push(
+            (await uploadEventPhoto(photos[key].file, proof)).uploadId,
+          );
         }
         trackChristmas(WEBSITE_ANALYTICS_EVENTS.EVENT_PHOTO_UPLOADED, {
           slug,
           locale,
           product: 'film',
-          photos: count,
+          photos: subjects.length,
           surface: 'flow',
         });
       }
-      const details = (group: FilmPerson[]) =>
-        group.map((p) => [p.name, p.age, p.role].join(', ')).join(' / ');
       const fields = {
-        ...answers,
-        people: details(cast),
-        extraPeople: details(extras),
+        ...storyAnswers(type, answers, locale),
+        recipient: who,
+        filmType: type,
+        photoMode: photoOrderToken ? '' : photoMode,
+        people: filmPeople(cast.filter(isNamed)),
+        extraPeople: filmPeople(extras.filter(isNamed)),
         letter: '',
       } as Record<string, string>;
       stage = 'turnstile';
@@ -285,7 +334,7 @@ export default function FilmQuestionnaire({
         recipient: who,
         filmType: type,
         tier: 'keepsake',
-        names: people.map((p) => p.name.trim()),
+        names,
         pets: pets.length ? pets.map(filmPet) : undefined,
         narrator,
         answers: all.map((q) => fields[q.key] ?? ''),
@@ -294,9 +343,7 @@ export default function FilmQuestionnaire({
         photoOrderToken,
         uploadIds: uploadIds.length ? uploadIds : undefined,
         descriptions:
-          !photoOrderToken && answers.photoMode === 'describe'
-            ? people.map((p) => p.description.trim())
-            : undefined,
+          !photoOrderToken && isDescribed ? people.map(drawnLooks) : undefined,
         // The landing page's ad tags came along in the address; the step did not.
         attribution: photoOrderToken
           ? undefined
@@ -315,16 +362,45 @@ export default function FilmQuestionnaire({
     clearFilmDraft(draftKey, submitted);
     window.location.assign(localizedPath(`/${slug}/film/${token}`, locale));
   }
-  const total = visible.length + 1;
+  const total = steps.length;
+  const tale = sample(slug, type, locale, names);
+  const asked = new Set(steps.map((s) => (s.kind === 'choice' ? s.key : '')));
+  const details = all.filter(
+    (q) => q.type === 'text' && q.key !== 'letter' && !asked.has(q.key),
+  );
+  const letter =
+    type === 'kids' ? undefined : all.find((q) => q.key === 'letter');
+  const writing = (q: (typeof all)[number]) => (
+    <Textarea
+      aria-label={q.label[locale]}
+      disabled={busy}
+      maxLength={q.maxLength ?? 400}
+      value={answers[q.key] ?? ''}
+      onChange={(e) =>
+        change({ answers: withAnswer(q.key, e.target.value || undefined) })
+      }
+    />
+  );
+  const [title, help] = {
+    recipient: () => [
+      all.find((q) => q.key === 'recipient')?.label[locale] ?? '',
+      f('tapHelp'),
+    ],
+    choice: () => [question?.label[locale] ?? '', f('tapHelp')],
+    names: () => [f('names'), f('namesHelp')],
+    photo: () => [f('photo'), f('photoHelp')],
+    looks: () => [f('looks'), f('looksHelp')],
+    email: () =>
+      photoOrderToken ? [f('ready'), t('notice')] : [t('email'), f('free')],
+  }[current.kind]();
   return (
     <div
       ref={(node) => {
-        if (node && !busy)
-          observe(isValid ? undefined : (current?.type ?? 'email'));
+        if (node && !busy) observe(isValid ? undefined : blockedBy());
       }}
       className={cn(
-        'mx-auto w-full max-w-lg space-y-5 px-6 pb-36',
-        isStandalone ? 'pt-24 md:pt-32' : 'pt-10 md:pt-16',
+        'mx-auto w-full max-w-lg space-y-3 px-6 pb-36 md:space-y-5',
+        isStandalone ? 'pt-20 md:pt-32' : 'pt-4 md:pt-16',
       )}
     >
       <div className="flex items-center gap-4 text-sm">
@@ -337,231 +413,221 @@ export default function FilmQuestionnaire({
           {step + 1}/{total}
         </span>
       </div>
-      <h1 className="text-3xl font-semibold leading-tight tracking-tight">
-        {current
-          ? current.label[locale]
-          : t(photoOrderToken ? 'preview' : 'email')}
+      {step === 0 && !asksRecipient && (
+        <div className="flex items-center justify-between gap-4">
+          <p className="font-medium">{recipient(who)}</p>
+          <Button
+            size={ButtonSize.SM}
+            type="button"
+            variant={ButtonVariant.GHOST}
+            onClick={() => change({ asksRecipient: true, step: 0 })}
+          >
+            {f('change')}
+          </Button>
+        </div>
+      )}
+      {current.kind === 'email' && tale && (
+        <figure className="rounded-xl border border-border p-5">
+          <figcaption className="text-sm text-foreground/70">
+            {t('sample')}
+          </figcaption>
+          <p className="mt-2 font-serif text-lg italic">{tale}</p>
+        </figure>
+      )}
+      <h1 className="text-2xl font-semibold leading-tight tracking-tight md:text-3xl">
+        {title}
       </h1>
-      <p className="text-foreground/70">
-        {!current
-          ? t('notice')
-          : current.type === 'people'
-            ? t('photoA')
-            : !current.required
-              ? t('optional')
-              : t('preview')}
-      </p>
-      {current?.type === 'choice' && (
+      <p className="text-foreground/70">{help}</p>
+      {current.kind === 'recipient' && (
         <OptionTileGroup
-          ariaLabel={current.label[locale]}
+          ariaLabel={title}
           columns={1}
-          value={value}
-          onValueChange={answer}
+          value={answers.recipient}
+          onValueChange={(value) => change(withRecipient(value))}
+          onValueTap={(value) => advance(withRecipient(value))}
         >
-          {(key === 'recipient'
-            ? config.recipients.map((r) => ({
-                value: r,
-                text: recipient(r),
-              }))
-            : current.options
-                ?.filter(
-                  (o) =>
-                    key !== 'filmType' ||
-                    config.types.some((k) => k === o.value),
-                )
-                .map((o) => ({ value: o.value, text: o.label[locale] }))
-          )?.map((o) => (
-            <OptionTile key={o.value} value={o.value} title={o.text} />
+          {config.recipients.map((r) => (
+            <OptionTile key={r} size="lg" title={recipient(r)} value={r} />
           ))}
         </OptionTileGroup>
       )}
-      {current?.type === 'people' && (
+      {current.kind === 'choice' && question && (
+        <FilmChoiceField
+          answer={answers[current.key]}
+          key={current.key}
+          locale={locale}
+          question={question}
+          step={current}
+          onChange={(value) =>
+            change({ answers: withAnswer(current.key, value) })
+          }
+          onTap={(value) =>
+            advance({ answers: withAnswer(current.key, value) })
+          }
+        />
+      )}
+      {current.kind === 'names' && (
+        <FilmNamesField
+          cast={cast}
+          extraPrice={formatPrice(config.addons.extraPerson[currency], locale)}
+          extras={extras}
+          hasAges={type === 'kids'}
+          locale={locale}
+          onChange={change}
+        />
+      )}
+      {current.kind === 'photo' && (
         <>
-          {key === 'extraPeople' && (
-            <MetaLine
-              as="p"
-              isInline
-              items={[
-                t('extraPerson'),
-                formatPrice(config.addons.extraPerson[currency], locale),
-              ]}
-            />
-          )}
-          {section.map((p, i) => (
-            <fieldset
-              key={p.id}
-              className="grid gap-2 rounded-xl border border-border p-3"
-            >
-              <legend>{i + 1}</legend>
-              {(['name', 'age', 'role'] as const).map((field) => (
-                <label key={field}>
-                  {t(field)}
-                  <Input
-                    maxLength={field === 'age' ? 4 : field === 'name' ? 32 : 22}
-                    value={p[field]}
-                    onChange={(e) =>
-                      edit(
-                        (key === 'people' ? 0 : cast.length) + i,
-                        field,
-                        e.target.value,
-                      )
-                    }
-                  />
-                </label>
-              ))}
-              {(i > 0 || key === 'extraPeople') && (
-                <Button
-                  type="button"
-                  variant={ButtonVariant.GHOST}
-                  onClick={() => {
-                    update(section.filter((_, j) => i !== j));
-                    setPhotos({});
-                  }}
-                >
-                  {t('remove')}
-                </Button>
-              )}
-            </fieldset>
-          ))}
-          {section.length < (key === 'people' ? 2 : 6) && (
-            <Button
-              type="button"
-              variant={ButtonVariant.SECONDARY}
-              onClick={() => {
-                update([...section, person(crypto.randomUUID())]);
-                setPhotos({});
+          {subjects.map(({ key, name }) => (
+            <FilmPhotoField
+              key={key}
+              locale={locale}
+              name={name}
+              photo={photos[key]}
+              onChange={(photo) => {
+                setError('');
+                setPhotos({ ...photos, [key]: photo });
+                if (isDescribed)
+                  change({ answers: withAnswer('photoMode', TOGETHER) });
               }}
+              onReject={(reason) => {
+                track('validation_blocked', reason);
+                setError(f('photoProblem'));
+              }}
+            />
+          ))}
+          <div className="flex flex-col gap-2">
+            {people.length > 1 && (
+              <Button
+                className="tracking-normal"
+                size={ButtonSize.PUBLIC}
+                type="button"
+                textTransform="none"
+                variant={ButtonVariant.GHOST}
+                onClick={() =>
+                  change({
+                    answers: withAnswer(
+                      'photoMode',
+                      photoMode === 'separate' ? TOGETHER : 'separate',
+                    ),
+                  })
+                }
+              >
+                {f(photoMode === 'separate' ? 'together' : 'separate')}
+              </Button>
+            )}
+            <Button
+              className="tracking-normal"
+              size={ButtonSize.PUBLIC}
+              type="button"
+              textTransform="none"
+              variant={ButtonVariant.GHOST}
+              onClick={() =>
+                advance({ answers: withAnswer('photoMode', 'describe') })
+              }
             >
-              {t('add')}
+              {f('noPhoto')}
             </Button>
-          )}
+          </div>
         </>
       )}
-      {current?.type === 'photos' &&
-        subjects.map((p, i) => (
-          <label className="block" key={p.id}>
-            <MetaLine
-              isInline
-              items={[
-                key === 'groupPhoto'
-                  ? people.map((x) => x.name).join(' & ')
-                  : p.name,
-                'JPG, PNG, WebP',
-                <>
-                  10 MB
-                  <Input
-                    type="file"
-                    accept={PHOTO_TYPES.join(',')}
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      const next = { ...photos };
-                      delete next[i];
-                      if (
-                        file &&
-                        file.size <= PHOTO_MAX_BYTES &&
-                        PHOTO_TYPES.some((x) => x === file.type)
-                      ) {
-                        next[i] = file;
-                        setError('');
-                      } else {
-                        if (file)
-                          track(
-                            'validation_blocked',
-                            file.size > PHOTO_MAX_BYTES
-                              ? 'file_size'
-                              : 'file_type',
-                          );
-                        setError(t('error'));
-                      }
-                      setPhotos(next);
-                    }}
-                  />
-                  {photos[i]?.name}
-                </>,
-              ]}
-            />
-          </label>
-        ))}
-      {current?.type === 'descriptions' &&
-        people.map((p, i) => (
-          <label className="block" key={p.id}>
-            {p.name}
-            <Textarea
-              maxLength={250}
-              value={p.description}
-              onChange={(e) => edit(i, 'description', e.target.value)}
-            />
-          </label>
-        ))}
-      {current?.type === 'pets' && (
-        <FilmPetFields
-          locale={locale}
-          pets={pets}
-          onChange={(next) => change({ pets: next })}
-        />
-      )}
-      {current?.type === 'text' && (
-        <>
-          {key === 'letter' && (
-            <MetaLine
-              as="p"
-              isInline
-              items={[
-                t('letter'),
-                formatPrice(config.addons.letter[currency], locale),
-              ]}
-            />
-          )}
-          <Textarea
-            aria-label={current.label[locale]}
-            value={value}
-            onChange={(e) => answer(e.target.value)}
-            maxLength={current.maxLength ?? 400}
+      {current.kind === 'looks' &&
+        people.map((p) => (
+          <FilmLooksField
+            key={p.id}
+            locale={locale}
+            person={p}
+            onChange={(looks) => {
+              const set = (other: typeof p) =>
+                other.id === p.id ? { ...other, looks } : other;
+              change({ cast: cast.map(set), extras: extras.map(set) });
+            }}
           />
+        ))}
+      {current.kind === 'email' && (
+        <>
+          {!photoOrderToken && (
+            <>
+              <Input
+                type="email"
+                autoComplete="email"
+                size="touch"
+                aria-label={t('email')}
+                placeholder="name@example.com"
+                value={email}
+                disabled={busy}
+                onChange={(e) => change({ email: e.target.value })}
+              />
+              <p className="text-sm text-foreground/70">{t('notice')}</p>
+            </>
+          )}
+          <Collapsible className="border-y border-border">
+            <CollapsibleTrigger className="min-h-11 text-left">
+              {f('more')}
+            </CollapsibleTrigger>
+            <CollapsibleContent>
+              <div className="space-y-5">
+                <FilmNarratorField
+                  locale={locale}
+                  value={narrator}
+                  onChange={(next) => change({ narrator: next })}
+                />
+                <FilmPetFields
+                  locale={locale}
+                  pets={pets}
+                  onChange={(next) => change({ pets: next })}
+                />
+                {details.map((q) => (
+                  <div className="space-y-2" key={q.key}>
+                    <p className="font-medium">{q.label[locale]}</p>
+                    {writing(q)}
+                  </div>
+                ))}
+                {letter && (
+                  <div className="space-y-2">
+                    <p className="font-medium">{letter.label[locale]}</p>
+                    <MetaLine
+                      as="p"
+                      isInline
+                      items={[
+                        t('letter'),
+                        formatPrice(config.addons.letter[currency], locale),
+                      ]}
+                    />
+                    {writing(letter)}
+                  </div>
+                )}
+              </div>
+            </CollapsibleContent>
+          </Collapsible>
         </>
-      )}
-      {!current && (
-        <FilmNarratorField
-          locale={locale}
-          value={narrator}
-          onChange={(next) => change({ narrator: next })}
-        />
-      )}
-      {!current && !photoOrderToken && (
-        <Input
-          type="email"
-          autoComplete="email"
-          size="touch"
-          aria-label={t('email')}
-          placeholder="name@example.com"
-          value={email}
-          disabled={busy}
-          onChange={(e) => change({ email: e.target.value })}
-        />
       )}
       {error && <InlineMessage tone="error">{error}</InlineMessage>}
       <div
         data-film-navigation={photoOrderToken ? undefined : true}
         className="fixed inset-x-0 bottom-0 z-10 border-t border-border bg-background"
       >
-        <div className="mx-auto flex max-w-lg justify-between gap-2.5 px-6 pb-4 pt-3">
+        <div className="mx-auto flex max-w-lg items-center justify-between gap-2.5 px-6 pb-4 pt-3">
           <Button
             type="button"
             variant={ButtonVariant.GHOST}
             disabled={busy || !step}
             onClick={back}
+            className="px-4 tracking-normal"
             size={ButtonSize.PUBLIC}
+            textTransform="none"
           >
             {t('back')}
           </Button>
           <Button
             type="button"
-            className="flex-1 sm:flex-none"
+            className="h-auto min-h-12 min-w-0 flex-1 whitespace-normal px-4 py-2 text-center leading-tight tracking-normal sm:flex-none"
             disabled={busy || !isValid}
-            onClick={next}
+            onClick={() => (step === last ? void submit() : advance())}
             size={ButtonSize.PUBLIC}
+            textTransform="none"
           >
-            {busy ? t('busy') : current ? t('next') : t('start')}
+            {busy ? t('busy') : step === last ? t('start') : t('next')}
           </Button>
         </div>
       </div>

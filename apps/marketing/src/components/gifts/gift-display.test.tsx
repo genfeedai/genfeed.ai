@@ -144,7 +144,7 @@ describe('event page', () => {
     for (const text of [...PRICED_TITLES, '€11', '€22'])
       expect(ordered).toContain(text);
     expect(ordered).toContain('$39.99');
-    expect(ordered).toContain('href="/valentines-day/start?recipient=partner');
+    expect(ordered).toContain('href="/valentines-day/start"');
   });
 
   it('keeps selling after the date and the deadline have passed', () => {
@@ -155,7 +155,7 @@ describe('event page', () => {
     const html = render('/valentines-day', [past], {
       at: Date.parse('2027-12-20T12:00:00Z'),
     });
-    expect(html).toContain('href="/valentines-day/start?recipient=partner');
+    expect(html).toContain('href="/valentines-day/start"');
     expect(html).toContain('$39.99');
   });
 
@@ -219,7 +219,7 @@ describe('event page', () => {
         '/',
         '/gifts',
         '/wedding/partner',
-        '/wedding/start?recipient=partner',
+        '/wedding/start',
         '#recipients',
       ]),
     );

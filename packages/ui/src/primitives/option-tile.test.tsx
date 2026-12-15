@@ -43,6 +43,54 @@ describe('OptionTile', () => {
     expect(screen.getByRole('radiogroup', { name: 'Format' })).toBeVisible();
   });
 
+  it('reports a pointer tap after the change, and never a keyboard choice', async () => {
+    const calls: string[] = [];
+    render(
+      <OptionTileGroup
+        ariaLabel="Format"
+        onValueChange={(value) => calls.push(`change ${value}`)}
+        onValueTap={(value) => calls.push(`tap ${value}`)}
+        value="csv"
+      >
+        <OptionTile title="CSV" value="csv" />
+        <OptionTile title="XLSX" value="xlsx" />
+        <OptionTile isUnavailable title="PDF" value="pdf" />
+      </OptionTileGroup>,
+    );
+
+    await userEvent.click(screen.getByText('XLSX'));
+    expect(calls).toEqual(['change xlsx', 'tap xlsx']);
+
+    // The selected tile can be tapped again to confirm it.
+    await userEvent.click(screen.getByRole('radio', { name: 'CSV' }));
+    expect(calls.at(-1)).toBe('tap csv');
+
+    calls.length = 0;
+    await userEvent.click(screen.getByRole('radio', { name: 'PDF' }));
+    expect(calls).toEqual([]);
+
+    screen.getByRole('radio', { name: 'XLSX' }).focus();
+    await userEvent.keyboard('[Space]');
+    expect(calls).toEqual(['change xlsx']);
+  });
+
+  it('drops the second press of a double tap', async () => {
+    const onValueTap = vi.fn();
+    render(
+      <OptionTileGroup
+        ariaLabel="Format"
+        onValueChange={() => undefined}
+        onValueTap={onValueTap}
+        value={undefined}
+      >
+        <OptionTile title="CSV" value="csv" />
+      </OptionTileGroup>,
+    );
+
+    await userEvent.dblClick(screen.getByRole('radio', { name: 'CSV' }));
+    expect(onValueTap).toHaveBeenCalledOnce();
+  });
+
   it('checks the tile an arrow key moves focus to, and skips unavailable tiles', async () => {
     render(<ArrowHarness />);
 

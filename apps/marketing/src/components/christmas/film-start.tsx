@@ -35,13 +35,14 @@ const readNoSearch = () => '';
 export function FilmStart({
   locale,
   slug = 'christmas',
-  recipient = 'partner',
+  recipient,
   photoOrderToken,
   className,
   size,
 }: {
   locale: MarketingLocale;
   slug?: EventSlug;
+  /** Left out, the questionnaire asks who the film is for. */
   recipient?: FilmRecipient;
   photoOrderToken?: string;
   className?: string;
@@ -54,10 +55,11 @@ export function FilmStart({
   if (photoOrderToken) {
     href = localizedPath(filmUpsellPath(photoOrderToken), locale);
   } else {
-    const params = new URLSearchParams({ recipient });
+    const params = new URLSearchParams(recipient && { recipient });
     for (const [key, value] of carryEventAttribution(search))
       params.set(key, value);
-    href = `${localizedPath(filmStartPath(slug), locale)}?${params.toString()}`;
+    const query = params.toString();
+    href = `${localizedPath(filmStartPath(slug), locale)}${query && `?${query}`}`;
   }
   return (
     <Button
