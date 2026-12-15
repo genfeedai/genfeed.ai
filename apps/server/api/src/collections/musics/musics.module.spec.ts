@@ -1,5 +1,6 @@
 import { MusicsModule } from '@api/collections/musics/musics.module';
 import { MusicGenerationService } from '@api/collections/musics/services/music-generation.service';
+import { MusicGenerationCreditsService } from '@api/collections/musics/services/music-generation-credits.service';
 import { WebhooksMediaModule } from '@api/endpoints/webhooks/webhooks-media.module';
 import { MODULE_METADATA } from '@nestjs/common/constants';
 
@@ -13,6 +14,7 @@ describe('MusicsModule', () => {
       Reflect.getMetadata(MODULE_METADATA.PROVIDERS, MusicsModule) ?? [];
 
     expect(providers).toContain(MusicGenerationService);
+    expect(providers).toContain(MusicGenerationCreditsService);
   });
 
   it('imports the webhook media leaf statically instead of resolving it at runtime', () => {
