@@ -1,5 +1,6 @@
 import { findProductionVocabularyTerm } from '@genfeedai/contracts/constants/production-vocabulary.constant';
 import type { GenerationBrandReferencesReceipt } from '@genfeedai/contracts/interfaces/content/generation-harness.interface';
+import type { GenerationHarnessReceiptProps } from '@genfeedai/props/ui/generation-setup/generation-harness.props';
 import { fireEvent, render, screen } from '@testing-library/react';
 import GenerationHarnessReceipt from '@ui/ingredients/tabs/prompts/GenerationHarnessReceipt';
 import { NextIntlClientProvider } from 'next-intl';
@@ -38,14 +39,14 @@ describe('GenerationHarnessReceipt', () => {
   });
 
   it('says why Auto chose the model, and nothing when the model was named', () => {
-    const receipt = {
+    const receipt: GenerationHarnessReceiptProps['receipt'] = {
       appliedPacks: [],
       brandId: 'brand-1',
       enhancedPrompt: 'A cat.',
       originalPrompt: 'A cat.',
       source: 'brand',
       status: 'applied',
-    } as const;
+    };
     const { rerender } = render(
       <GenerationHarnessReceipt
         receipt={{
