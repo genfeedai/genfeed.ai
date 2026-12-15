@@ -174,7 +174,7 @@ describe('workflow reviews in MCP', () => {
   it('reports a tenant-scoped read refusal without disclosing the other run', async () => {
     const { registry, client, card, writes } = setup();
     const args = await card();
-    vi.spyOn(client, 'getWorkflowRun').mockRejectedValue(
+    vi.spyOn(client.workflows, 'getWorkflowRun').mockRejectedValue(
       new McpUpstreamError('private', { status: 404 }),
     );
     const answer = await registry.handleToolCall({
@@ -189,7 +189,7 @@ describe('workflow reviews in MCP', () => {
   });
   it('does not present a stale answer as success when the API wins the race', async () => {
     const { registry, client, card } = setup();
-    vi.spyOn(client, 'submitWorkflowReview').mockRejectedValue(
+    vi.spyOn(client.workflows, 'submitWorkflowReview').mockRejectedValue(
       new McpUpstreamError('already resolved', { status: 400 }),
     );
     expect(

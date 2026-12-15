@@ -55,7 +55,6 @@ import {
   Description,
   IconAction,
   LEADING_AT_SIGN_PATTERN,
-  openExternal,
   SummaryCard,
 } from '@mcp/ui/card-summary';
 import {
@@ -629,33 +628,15 @@ function CardPreview({
           approvalId ? resolvedApprovals?.[approvalId] : undefined
         }
         when={when}
-      >
-        {current.media?.map(
-          ({ id, kind, url }, index) =>
-            url && (
-              <div key={id} className="flex flex-col gap-1">
-                <MediaPreview
-                  item={{
-                    ...current,
-                    kind,
-                    url,
-                    title: `Reference ${index + 1}`,
-                  }}
-                  bridge={bridge}
-                  openImage={openImage}
-                  onError={onMediaError}
-                />
-                <Button
-                  variant={ButtonVariant.GHOST}
-                  withWrapper={false}
-                  onClick={() => openExternal(bridge, url)}
-                >
-                  Open reference {index + 1}
-                </Button>
-              </div>
-            ),
+        renderMedia={(item) => (
+          <MediaPreview
+            item={item}
+            bridge={bridge}
+            openImage={openImage}
+            onError={onMediaError}
+          />
         )}
-      </SummaryCard>
+      />
     );
   if (current.kind === 'post') {
     const avatarUrl = trustedAvatarUrl(

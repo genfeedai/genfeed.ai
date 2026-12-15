@@ -60,7 +60,7 @@ export interface CardPreviewProps {
   onAction(action: McpCardAction): void;
 }
 export interface SummaryCardProps {
-  children?: ReactNode;
+  renderMedia(item: McpCard): ReactNode;
   item: McpCard;
   bridge: PreviewBridge;
   isActionPending: boolean;

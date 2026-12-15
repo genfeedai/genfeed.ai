@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { ClientService } from '@mcp/services/client.service';
+import type { WorkflowClient } from '@mcp/services/client/workflow.client';
 import type { McpApprovalAnswer } from '@mcp/shared/interfaces/approval.interface';
 import type { McpCardMedia } from '@mcp/shared/interfaces/mcp-app.interface';
 import {
@@ -176,7 +176,7 @@ function staleReview() {
 
 /** Called only after verification of a card proof or signed elicitation state. */
 export async function answerWorkflowReview(
-  client: Pick<ClientService, 'getWorkflowRun' | 'submitWorkflowReview'>,
+  client: Pick<WorkflowClient, 'getWorkflowRun' | 'submitWorkflowReview'>,
   answer: McpApprovalAnswer,
   requestedRunId?: unknown,
 ) {

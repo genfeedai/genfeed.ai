@@ -44,7 +44,7 @@ import { Text } from '@ui/typography/text';
 import { ExternalLink } from 'lucide-react';
 
 export const LEADING_AT_SIGN_PATTERN = /^@/;
-export function openExternal(bridge: PreviewBridge, url: string) {
+function openExternal(bridge: PreviewBridge, url: string) {
   bridge
     .request('ui/open-link', { url })
     .then((result) => {
@@ -211,7 +211,7 @@ function withTrustedAvatars(
   };
 }
 export function SummaryCard({
-  children,
+  renderMedia,
   item,
   bridge,
   isActionPending,
@@ -294,7 +294,26 @@ export function SummaryCard({
         {item.description && (
           <Description content={item.description} bridge={bridge} />
         )}
-        {children}
+        {item.media?.map(
+          ({ id, kind, url }, index) =>
+            url && (
+              <div key={id} className="flex flex-col gap-1">
+                {renderMedia({
+                  ...item,
+                  kind,
+                  url,
+                  title: `Reference ${index + 1}`,
+                })}
+                <Button
+                  variant={ButtonVariant.GHOST}
+                  withWrapper={false}
+                  onClick={() => openExternal(bridge, url)}
+                >
+                  Open reference {index + 1}
+                </Button>
+              </div>
+            ),
+        )}
         {item.composer && !resolvedDecision ? (
           <BriefComposer
             composer={item.composer}

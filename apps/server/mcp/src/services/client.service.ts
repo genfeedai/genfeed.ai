@@ -113,7 +113,6 @@ import type {
   WorkflowCreateParams,
   WorkflowListParams,
   WorkflowResponse,
-  WorkflowReviewDecision,
   WorkflowRunListParams,
   WorkflowRunResponse,
   WorkflowScheduleParams,
@@ -153,7 +152,7 @@ export class ClientService {
   private readonly models3d: Models3dClient;
   /** The remix proxy; the ad import (#13240) calls it directly. */
   readonly remix: RemixClient;
-  private readonly workflows: WorkflowClient;
+  readonly workflows: WorkflowClient;
   private readonly workspace: WorkspaceClient;
   readonly ads: AdsClient;
   private readonly socialMessages: SocialMessagesClient;
@@ -681,14 +680,6 @@ export class ClientService {
     params: WorkflowRunListParams = {},
   ): Promise<WorkflowRunResponse[]> {
     return this.workflows.listWorkflowRuns(params);
-  }
-
-  submitWorkflowReview(
-    workflowId: string,
-    runId: string,
-    decision: WorkflowReviewDecision,
-  ) {
-    return this.workflows.submitWorkflowReview(workflowId, runId, decision);
   }
 
   getWorkflowRun(runId: string): Promise<WorkflowRunResponse> {

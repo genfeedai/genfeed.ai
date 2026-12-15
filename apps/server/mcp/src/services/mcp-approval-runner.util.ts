@@ -134,7 +134,7 @@ export class McpApprovalRunner {
         });
       }
       return answerWorkflowReview(
-        this.deps.client,
+        this.deps.client.workflows,
         answer,
         toolName === 'get_workflow_run' ? args?.runId : undefined,
       );
