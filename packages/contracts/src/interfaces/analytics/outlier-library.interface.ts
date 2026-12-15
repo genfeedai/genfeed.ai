@@ -98,6 +98,10 @@ export interface OutlierLibraryPostInput {
   views: number | null;
   likes?: number | null;
   comments?: number | null;
+  shares?: number | null;
+  saves?: number | null;
+  /** The platform's own link to the post's cover picture, never a video. */
+  coverUrl?: string | null;
   isPinned?: boolean | null;
   /** `null` is unknown, as Instagram Business Discovery returns it. */
   isPromoted?: boolean | null;
@@ -107,6 +111,8 @@ export interface OutlierLibraryPostInput {
   format?: string | null;
   /** The creator's followers when the read returned them. */
   authorFollowersCount?: number | null;
+  /** The creator's profile picture link when the read returned it. */
+  authorAvatarUrl?: string | null;
 }
 
 export interface OutlierLibraryReadResult {
@@ -144,6 +150,10 @@ export interface OutlierLibraryPostRecord {
   views: number;
   likes: number | null;
   comments: number | null;
+  shares: number | null;
+  saves: number | null;
+  /** The platform's own cover link. It can expire between weekly reads. */
+  coverUrl: string | null;
   countsReadAt: Date;
   medianViews: number;
   sampleSize: number;
@@ -157,6 +167,7 @@ export interface OutlierLibraryPostRecord {
     id: string;
     handle: string;
     displayName: string | null;
+    avatarUrl: string | null;
     followersCount: number | null;
     /** The creator's niche, or empty while none could be told. */
     nicheTags: string[];

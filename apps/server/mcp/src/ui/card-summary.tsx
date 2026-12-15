@@ -22,7 +22,7 @@ import {
   MetricList,
   StatusText,
 } from '@mcp/ui/card-parts';
-import { record, safeUrl, trustedAvatarUrl } from '@mcp/ui/card-urls';
+import { record, safeUrl, trustedImageUrl } from '@mcp/ui/card-urls';
 import Card from '@ui/card/Card';
 import ConnectedAccount from '@ui/display/connected-account/ConnectedAccount';
 import ConnectedAccountAvatar from '@ui/display/connected-account/ConnectedAccountAvatar';
@@ -141,7 +141,7 @@ function SummaryIdentity({
 }) {
   const account = item.account && {
     ...item.account,
-    avatarUrl: trustedAvatarUrl(item.account.avatarUrl, bridge.origins),
+    avatarUrl: trustedImageUrl(item.account.avatarUrl, bridge.origins),
   };
   const handle = item.facts?.find((fact) => fact.label === 'Handle')?.value;
   if (account)
@@ -164,7 +164,7 @@ function SummaryIdentity({
           name={item.title}
           onLoadingStatusChange={() => bridge.resize()}
           size="lg"
-          src={trustedAvatarUrl(item.avatarUrl, bridge.origins)}
+          src={trustedImageUrl(item.avatarUrl, bridge.origins)}
         />
         <span className="min-w-0 leading-tight">
           <Heading as="h2" size="sm" className="truncate">
@@ -204,9 +204,9 @@ function withTrustedAvatars(
       ...item,
       account: item.account && {
         ...item.account,
-        avatarUrl: trustedAvatarUrl(item.account.avatarUrl, origins),
+        avatarUrl: trustedImageUrl(item.account.avatarUrl, origins),
       },
-      avatarUrl: trustedAvatarUrl(item.avatarUrl, origins),
+      avatarUrl: trustedImageUrl(item.avatarUrl, origins),
     })),
   };
 }

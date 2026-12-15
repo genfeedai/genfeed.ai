@@ -34,6 +34,12 @@ export function isWhatWorkedId(value: unknown): value is string {
   return typeof value === 'string' && WHAT_WORKED_ID_PATTERN.test(value);
 }
 
+function describePick(pick: WhatWorkedReferencePick): string {
+  return pick.source === 'own'
+    ? `my post ${pick.id}`
+    : `the outlier post ${pick.id} from the outlier library`;
+}
+
 /**
  * The prompt a "Use as reference" button sends. It names the pick by id only:
  * a caption comes from a stranger's post and never goes into a prompt. Empty
@@ -43,11 +49,15 @@ export function buildWhatWorkedReferencePrompt(
   pick: WhatWorkedReferencePick,
 ): string {
   if (!isWhatWorkedId(pick.id)) return '';
-  const subject =
-    pick.source === 'own'
-      ? `my post ${pick.id}`
-      : `the outlier post ${pick.id} from the outlier library`;
-  return `Use ${subject} as the reference for what we make next. Tell me what you will take from it, its hook, pacing and structure, then carry on. Do not copy its footage or words.`;
+  return `Use ${describePick(pick)} as the reference for what we make next. Tell me what you will take from it, its hook, pacing and structure, then carry on. Do not copy its footage or words.`;
+}
+
+/** The prompt an "Analyze" button sends. Names the pick by id only, as above. */
+export function buildWhatWorkedAnalyzePrompt(
+  pick: WhatWorkedReferencePick,
+): string {
+  if (!isWhatWorkedId(pick.id)) return '';
+  return `Analyze ${describePick(pick)}. Using its numbers, caption and cover from the result above, tell me why it worked: its hook, format and timing, and what we could learn from it. Say what you cannot see. Do not create anything yet.`;
 }
 
 /** What the empty state's button sends: carry on with no reference. */
@@ -58,6 +68,8 @@ export const WHAT_WORKED_CONTINUE_WITHOUT_LABEL =
   'Continue without a reference';
 
 export const WHAT_WORKED_REFERENCE_LABEL = 'Use as reference';
+
+export const WHAT_WORKED_ANALYZE_LABEL = 'Analyze';
 
 /**
  * The rule every agent surface that creates content over MCP carries: the MCP

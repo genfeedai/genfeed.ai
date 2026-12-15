@@ -43,6 +43,7 @@ import { answerDirectly } from '@mcp/ui/card-direct-answer';
 import { scheduleApproveLabel } from '@mcp/ui/card-fields';
 import {
   FollowUpButtons,
+  MetricList,
   OrganizationSwitcher,
   PendingPreview,
   presentStatus,
@@ -62,7 +63,7 @@ import {
   record,
   safeUrl,
   text,
-  trustedAvatarUrl,
+  trustedImageUrl,
 } from '@mcp/ui/card-urls';
 import { VersionSplit, VersionsReview } from '@mcp/ui/card-versions';
 import {
@@ -339,7 +340,7 @@ function BrandList({
     <Card padding={CardPadding.SM} className="brands col-span-full min-w-0">
       <ul className="flex flex-col divide-y divide-border">
         {items.map((item) => {
-          const avatarUrl = trustedAvatarUrl(item.avatarUrl, bridge.origins);
+          const avatarUrl = trustedImageUrl(item.avatarUrl, bridge.origins);
           const handle = item.facts
             ?.find((fact) => fact.label === 'Handle')
             ?.value.replace(LEADING_AT_SIGN_PATTERN, '');
@@ -467,10 +468,10 @@ function MediaPreview({
     ratio: number;
   } | null>(null);
   const src =
-    mediaUrl(item.url, bridge.origins) ||
-    (item.kind === 'image'
-      ? mediaUrl(item.thumbnailUrl, bridge.origins)
-      : undefined);
+    item.kind === 'image'
+      ? trustedImageUrl(item.url, bridge.origins) ||
+        trustedImageUrl(item.thumbnailUrl, bridge.origins)
+      : mediaUrl(item.url, bridge.origins);
   const aspectRatio = loadedFrame?.src === src ? loadedFrame?.ratio : undefined;
   if (!src) return null;
   if (item.kind === 'image')
@@ -566,6 +567,33 @@ function MediaPreview({
     );
   return null;
 }
+/** A picture on the platform's own CDN rather than on a Genfeed media origin. */
+function isPlatformCover(
+  media: { kind: string; url?: string },
+  origins: readonly string[],
+): boolean {
+  return (
+    media.kind === 'image' &&
+    !mediaUrl(media.url, origins) &&
+    Boolean(trustedImageUrl(media.url, origins))
+  );
+}
+/** "2 Published", "1 Scheduled": what the loaded posts really are. */
+function countByStatus(posts: readonly McpCard[]) {
+  const counts = new Map<string, { count: number; status: string }>();
+  for (const { status } of posts) {
+    const label = status ? presentStatus(status).label : '';
+    const entry = counts.get(label);
+    if (entry) entry.count += 1;
+    else counts.set(label, { count: 1, status });
+  }
+  return [...counts].map(([label, { count, status }]) => ({
+    label: label
+      ? `${count} ${label.toLowerCase()}`
+      : `${count} ${count === 1 ? 'post' : 'posts'}`,
+    status,
+  }));
+}
 function CardPreview({
   item,
   bridge,
@@ -580,6 +608,9 @@ function CardPreview({
   onToggleLeaveOut,
 }: CardPreviewProps) {
   const { current, isUntrackable, refresh } = usePendingCard(item, bridge);
+  // A platform's cover link expires and cannot be read again, so the post then
+  // shows as text with its public link.
+  const [failedCoverId, setFailedCoverId] = useState<string | null>(null);
   const {
     hasError: failed,
     isReloading,
@@ -639,7 +670,7 @@ function CardPreview({
       />
     );
   if (current.kind === 'post') {
-    const avatarUrl = trustedAvatarUrl(
+    const avatarUrl = trustedImageUrl(
       current.author?.avatarUrl,
       bridge.origins,
     );
@@ -683,7 +714,7 @@ function CardPreview({
             title,
             author: current.account
               ? {
-                  avatarUrl: trustedAvatarUrl(
+                  avatarUrl: trustedImageUrl(
                     current.account.avatarUrl,
                     bridge.origins,
                   ),
@@ -693,7 +724,7 @@ function CardPreview({
               : { ...current.author, avatarUrl },
             media: media.filter(
               (item): item is McpCardMedia & { kind: 'image' | 'video' } =>
-                item.kind !== 'audio',
+                item.kind !== 'audio' && item.id !== failedCoverId,
             ),
           }}
           statusLabel={
@@ -718,7 +749,8 @@ function CardPreview({
           renderMedia={(mediaItem) =>
             mediaUrl(mediaItem.url, bridge.origins) ||
             (mediaItem.kind === 'image' &&
-              mediaUrl(mediaItem.thumbnailUrl, bridge.origins)) ? (
+              (trustedImageUrl(mediaItem.url, bridge.origins) ||
+                trustedImageUrl(mediaItem.thumbnailUrl, bridge.origins))) ? (
               <MediaPreview
                 isFill
                 item={{
@@ -734,7 +766,14 @@ function CardPreview({
                 }}
                 bridge={bridge}
                 openImage={openImage}
-                onError={onMediaError}
+                onError={
+                  isPlatformCover(mediaItem, bridge.origins)
+                    ? () => {
+                        setFailedCoverId(mediaItem.id);
+                        bridge.resize();
+                      }
+                    : onMediaError
+                }
               />
             ) : (
               <Text as="p" size="xs" color="muted">
@@ -770,6 +809,16 @@ function CardPreview({
             />
           ))}
         {failedNotice}
+        {current.metrics?.length ? (
+          <MetricList metrics={current.metrics} />
+        ) : null}
+        <FollowUpButtons
+          actions={current.actions}
+          isDisabled={Boolean(isActionPending)}
+          state={followUpState}
+          onAction={onAction}
+          title={current.description}
+        />
       </article>
     );
   }
@@ -1032,6 +1081,7 @@ function Preview({ result, notice, bridge }: PreviewProps) {
     bridge.resize();
   }, [result, bridge]);
   const days = localCalendarDays(view?.calendar?.days || []);
+  const calendarPosts = days.flatMap((day) => day.posts);
   const fallback =
     result === undefined
       ? 'Loading content…'
@@ -1325,7 +1375,14 @@ function Preview({ result, notice, bridge }: PreviewProps) {
             id="summary"
             className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground"
           >
-            <StatusText status="scheduled" label={`${view.total} scheduled`} />
+            {countByStatus(calendarPosts).map(({ label, status }) => (
+              <StatusText key={label} status={status} label={label} />
+            ))}
+            {view.total > calendarPosts.length && (
+              <Text size="xs" color="muted">
+                {`${view.total} posts in total`}
+              </Text>
+            )}
             <StatusText
               status="needs_attention"
               label={`${days.filter((day) => !day.posts.length).length} open ${
@@ -1464,13 +1521,13 @@ function Preview({ result, notice, bridge }: PreviewProps) {
                           key={post.id || `${post.date}-${post.description}`}
                           className="slot py-1 first:pt-0 last:pb-0"
                         >
-                          <CalendarSlot origins={bridge.origins} post={post} />
+                          <CalendarSlot bridge={bridge} post={post} />
                         </li>
                       ))}
                     </ul>
                   ) : (
                     <Text size="xs" color="muted">
-                      Nothing scheduled
+                      No posts
                     </Text>
                   )}
                 </Card>

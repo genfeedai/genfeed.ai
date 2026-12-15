@@ -870,6 +870,7 @@ it('renders the content calendar with gap days and draft counts', () => {
         id: 'p1',
         platform: 'instagram',
         scheduledDate: '2026-10-04T09:00:00.000Z',
+        status: 'scheduled',
       },
     ],
   });
@@ -881,8 +882,7 @@ it('renders the content calendar with gap days and draft counts', () => {
   expect(days).toHaveLength(2);
   expect(days[0]?.querySelector('.slot')?.textContent).not.toContain('Launch');
   expect(days[0]?.querySelector('b')).toBeNull();
-  expect(days[1]?.textContent).toContain('Nothing scheduled');
-  expect(days[1]?.textContent).toContain('Nothing scheduled');
+  expect(days[1]?.textContent).toContain('No posts');
   expect(document.getElementById('summary')?.textContent).toContain(
     '1 scheduled',
   );
@@ -1197,6 +1197,72 @@ describe('calendar slots', () => {
     expect(card?.textContent).toContain('First line.');
     expect(card?.textContent).toContain('Second line, in full.');
   });
+
+  describe('of a published post', () => {
+    const publishedUrl = 'https://x.com/genfeed/status/1';
+    beforeEach(() => {
+      result('get_posts', {
+        days: 1,
+        draftsCount: 0,
+        gapDays: [],
+        scheduled: [
+          {
+            description: 'It is live',
+            id: 'p1',
+            media: [
+              {
+                id: 'm1',
+                kind: 'image',
+                url: 'https://cdn.genfeed.ai/live.png',
+              },
+            ],
+            platform: 'x',
+            publishedUrl,
+            scheduledDate: '2026-10-04T14:30:00.000Z',
+            status: 'published',
+          },
+          {
+            description: 'Still to come',
+            id: 'p2',
+            platform: 'x',
+            scheduledDate: '2026-10-04T15:30:00.000Z',
+            status: 'scheduled',
+          },
+        ],
+      });
+    });
+
+    it('shows its real status and counts each status apart', () => {
+      const slots = document.querySelectorAll('.slot');
+      expect(slots[0]?.textContent).toContain('Published');
+      expect(slots[0]?.textContent).not.toContain('Scheduled');
+      expect(slots[1]?.textContent).toContain('Scheduled');
+      const summary = document.getElementById('summary')?.textContent;
+      expect(summary).toContain('1 published');
+      expect(summary).toContain('1 scheduled');
+    });
+
+    it('opens the public post, and offers no link for one that is not live', async () => {
+      const links = document.querySelectorAll<HTMLElement>(
+        '[aria-label="Open published post"]',
+      );
+      expect(links).toHaveLength(1);
+      links[0]?.click();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(hostCalls('ui/open-link')[0]?.params).toEqual({
+        url: publishedUrl,
+      });
+    });
+
+    it('shows its picture with the text when hovered or focused', async () => {
+      slot()?.focus();
+      await vi.advanceTimersByTimeAsync(300);
+      const card = document.querySelector(
+        '[data-radix-popper-content-wrapper]',
+      );
+      expect(card?.querySelector('img[alt="Post media"]')).not.toBeNull();
+    });
+  });
 });
 
 it('lets a draft without a channel browse every slide in publishing order', () => {
@@ -1357,7 +1423,7 @@ it('marks the viewer-local current calendar day with a shared badge', () => {
   });
   const today = document.querySelector('section[aria-current="date"]');
   expect(today?.textContent).toContain('Today');
-  expect(today?.textContent).toContain('Nothing scheduled');
+  expect(today?.textContent).toContain('No posts');
   expect(today?.querySelector('h2')).not.toBeNull();
 });
 
@@ -2214,7 +2280,9 @@ describe('follow-up feedback on a summary card', () => {
     });
   }
   const pick = () =>
-    document.querySelector<HTMLButtonElement>('.content-card button');
+    Array.from(
+      document.querySelectorAll<HTMLButtonElement>('article.post button'),
+    ).find((button) => /use as reference/i.test(button.textContent ?? ''));
 
   it('marks the chosen action as sending, then accepted, and locks it', async () => {
     showPicks();
@@ -2242,6 +2310,59 @@ describe('follow-up feedback on a summary card', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(pick()?.textContent).toBe('Retry use as reference');
     expect(pick()?.disabled).toBe(false);
+  });
+});
+
+describe('an outlier shown as a post', () => {
+  const coverUrl = 'https://p16-sign.tiktokcdn.com/cover.jpeg';
+  const cover = () =>
+    document.querySelector<HTMLImageElement>(`img[src="${coverUrl}"]`);
+  beforeEach(() => {
+    message('ui/notifications/tool-result', {
+      structuredContent: {
+        genfeedCards: buildCardView('get_what_worked', {}, [
+          {
+            id: 'what-worked-post',
+            items: [
+              {
+                author: { handle: 'creator' },
+                coverUrl,
+                id: 'out-7',
+                likes: 61_000,
+                multiple: 8.4,
+                platform: 'tiktok',
+                source: 'outlier',
+                title: 'Morning routine',
+                views: 910_000,
+              },
+            ],
+            periodDays: 30,
+            title: 'What worked',
+            type: 'what_worked_card',
+          },
+        ]),
+      },
+    });
+  });
+
+  it('shows its cover, creator and numbers', () => {
+    const post = document.querySelector('article.post');
+    expect(cover()).not.toBeNull();
+    expect(post?.textContent).toContain('creator');
+    expect(post?.textContent).toContain('Morning routine');
+    expect(post?.textContent).toContain('Likes');
+    expect(post?.textContent).toContain('Unavailable');
+    expect(post?.textContent).toContain('Analyze');
+  });
+
+  it('falls back to the text once the cover link has expired', async () => {
+    cover()?.dispatchEvent(new Event('error'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(cover()).toBeNull();
+    expect(document.querySelector('article.post')?.textContent).toContain(
+      'Morning routine',
+    );
+    expect(document.body.textContent).not.toContain('Unable to load');
   });
 });
 

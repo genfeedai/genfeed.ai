@@ -11,9 +11,11 @@ import {
   buildOnBrandLine,
   buildResultFollowUps,
   buildVersionsMorePrompt,
+  buildWhatWorkedAnalyzePrompt,
   buildWhatWorkedReferencePrompt,
   isBriefId,
   VERSIONS_MORE_LABEL,
+  WHAT_WORKED_ANALYZE_LABEL,
   WHAT_WORKED_CONTINUE_WITHOUT_LABEL,
   WHAT_WORKED_CONTINUE_WITHOUT_PROMPT,
   WHAT_WORKED_REFERENCE_LABEL,
@@ -27,12 +29,14 @@ import type {
   AgentUiActionCta,
   AgentVersionsCardAction,
   AgentWhatWorkedCardAction,
+  AgentWhatWorkedItem,
 } from '@genfeedai/contracts/interfaces';
 import { getPublicAppUrl } from '@mcp/mcp/setup-page';
 import { workflowReview } from '@mcp/services/mcp-workflow-review.util';
 import type {
   McpCard,
   McpCardFact,
+  McpCardMedia,
   McpCardMetric,
   McpCardView,
 } from '@mcp/shared/interfaces/mcp-app.interface';
@@ -279,9 +283,38 @@ function oauthCards(action: AgentOAuthConnectCardAction): McpCard[] {
   ];
 }
 
+/** A count the platform did not report says so; it is never shown as zero. */
+function reportedMetric(label: string, value: number | undefined) {
+  return {
+    label,
+    value: value === undefined ? 'Unavailable' : formatAmount(value),
+  };
+}
+
+/** The post's own Library file, or the platform's cover picture of it. */
+function whatWorkedMedia(item: AgentWhatWorkedItem): McpCardMedia[] {
+  if (item.media) {
+    const url = safeCardUrl(item.media.url ?? '');
+    const thumbnailUrl = safeCardUrl(item.media.thumbnailUrl ?? '');
+    return [
+      {
+        id: item.media.ingredientId,
+        kind: item.media.kind,
+        ...(url ? { url } : {}),
+        ...(thumbnailUrl ? { thumbnailUrl } : {}),
+      },
+    ];
+  }
+  const coverUrl = safeCardUrl(item.coverUrl ?? '');
+  return coverUrl
+    ? [{ id: `${item.id}-cover`, kind: 'image', url: coverUrl }]
+    : [];
+}
+
 /**
- * What worked: one card per post, each with its numbers and a "Use as
- * reference" button that sends the same prompt the app's card sends. With
+ * What worked: one card per post, showing the post itself with its media,
+ * author and numbers. "Use as reference" and "Analyze" send the same prompts the
+ * app's card sends. With
  * nothing to show, one card says so and offers to carry on without one.
  */
 function whatWorkedCards(action: AgentWhatWorkedCardAction): McpCard[] {
@@ -301,44 +334,66 @@ function whatWorkedCards(action: AgentWhatWorkedCardAction): McpCard[] {
     ];
   }
   return action.items.map((item) => {
-    const prompt = buildWhatWorkedReferencePrompt({
-      id: item.id,
-      source: item.source,
-    });
+    const pick = { id: item.id, source: item.source };
     const url = safeCardUrl(item.url ?? '');
-    return summaryCard(
-      item.title,
-      [
-        ...fact('Source', item.source === 'own' ? 'Your post' : 'Outlier post'),
-        ...fact('Views', formatAmount(item.views)),
-        ...(item.averageWatchSeconds === undefined
-          ? []
-          : fact('Avg. watch time', `${item.averageWatchSeconds}s`)),
-        ...(item.saves === undefined
-          ? []
-          : fact('Saves', formatAmount(item.saves))),
-        ...(item.multiple === undefined
-          ? []
-          : fact('Vs. typical post', `${formatAmount(item.multiple)}×`)),
-      ],
+    const media = whatWorkedMedia(item);
+    const actions = [
       {
-        ...(prompt
-          ? {
-              actions: [
-                {
-                  kind: 'follow_up' as const,
-                  label: WHAT_WORKED_REFERENCE_LABEL,
-                  prompt,
-                },
-              ],
-            }
-          : {}),
-        date: item.postedAt ?? '',
-        id: `${action.id}-${item.source}-${item.id}`,
-        platform: item.platform,
-        ...(url ? { linkLabel: 'Open post', url } : {}),
+        label: WHAT_WORKED_REFERENCE_LABEL,
+        prompt: buildWhatWorkedReferencePrompt(pick),
       },
+      {
+        label: WHAT_WORKED_ANALYZE_LABEL,
+        prompt: buildWhatWorkedAnalyzePrompt(pick),
+      },
+    ].flatMap(({ label, prompt }) =>
+      prompt ? [{ kind: 'follow_up' as const, label, prompt }] : [],
     );
+    return {
+      ...(actions.length ? { actions } : {}),
+      ...(item.author
+        ? {
+            author: {
+              ...(item.author.avatarUrl
+                ? { avatarUrl: item.author.avatarUrl }
+                : {}),
+              ...(item.author.handle ? { handle: item.author.handle } : {}),
+              ...(item.author.name ? { name: item.author.name } : {}),
+            },
+          }
+        : {}),
+      date: item.postedAt ?? '',
+      description: item.title,
+      id: `${action.id}-${item.source}-${item.id}`,
+      kind: 'post' as const,
+      ...(media.length ? { media } : {}),
+      metrics: [
+        { ...reportedMetric('Views', item.views), isPrimary: true },
+        reportedMetric('Likes', item.likes),
+        reportedMetric('Comments', item.comments),
+        reportedMetric('Reposts', item.shares),
+        reportedMetric('Saves', item.saves),
+        ...(item.multiple !== undefined
+          ? [
+              {
+                label: 'Vs. typical post',
+                value: `${formatAmount(item.multiple)}×`,
+              },
+            ]
+          : item.averageWatchSeconds !== undefined
+            ? [
+                {
+                  label: 'Avg. watch time',
+                  value: `${item.averageWatchSeconds}s`,
+                },
+              ]
+            : []),
+      ],
+      platform: item.platform,
+      status: 'published',
+      title: 'Post',
+      ...(url ? { linkLabel: 'Open post', url } : {}),
+    };
   });
 }
 

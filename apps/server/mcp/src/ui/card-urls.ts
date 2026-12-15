@@ -30,8 +30,11 @@ export function mediaUrl(
   const url = parseSafeUrl(value);
   return url && origins.includes(url.origin) ? url.href : undefined;
 }
-/** A safe avatar on a bridge media origin or a known account-avatar CDN. */
-export function trustedAvatarUrl(
+/**
+ * A safe picture on a bridge media origin or on a platform's own image CDN: an
+ * account avatar, or the cover of a post Genfeed links to and never re-hosts.
+ */
+export function trustedImageUrl(
   value: unknown,
   origins: readonly string[],
 ): string | undefined {

@@ -92,7 +92,9 @@ function post(
     captionExcerpt: `Caption ${id}`,
     comments: null,
     countsReadAt: '2026-11-27T06:00:00.000Z',
+    coverUrl: null,
     creator: {
+      avatarUrl: null,
       displayName: null,
       followersCount: null,
       handle: `creator-${id}`,
@@ -110,6 +112,8 @@ function post(
     platform: Platform.TIKTOK,
     publishedAt: '2026-11-20T09:00:00.000Z',
     sampleSize: 20,
+    saves: null,
+    shares: null,
     soundId: null,
     url: `https://www.tiktok.com/@creator-${id}/video/7300000000000000000`,
     views: 12_000,

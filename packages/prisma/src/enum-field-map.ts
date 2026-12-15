@@ -6595,6 +6595,7 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
   },
   OutlierCreator: {
     allFields: [
+      'avatarUrl',
       'createdAt',
       'displayName',
       'externalId',
@@ -6624,6 +6625,7 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'captionExcerpt',
       'comments',
       'countsReadAt',
+      'coverUrl',
       'createdAt',
       'creator',
       'creatorId',
@@ -6640,6 +6642,8 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'publishedAt',
       'rankRatio',
       'sampleSize',
+      'saves',
+      'shares',
       'soundId',
       'updatedAt',
       'url',
