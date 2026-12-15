@@ -149,7 +149,14 @@ const mocks = vi.hoisted(() => ({
   applyTypeSettings: vi.fn(),
   brandId: { value: 'brand-1' },
   selectedBrand: {
-    value: undefined as { references?: readonly unknown[] } | undefined,
+    value: undefined as
+      | {
+          defaultImageModel?: string;
+          defaultImageToVideoModel?: string;
+          defaultVideoModel?: string;
+          references?: readonly unknown[];
+        }
+      | undefined,
   },
   organizationId: { value: 'org-1' },
   authIdentity: { value: 'identity-1' },
@@ -215,6 +222,7 @@ const mocks = vi.hoisted(() => ({
     skillSlugs: [],
   })),
   submit: vi.fn(),
+  submittedSettings: vi.fn(),
   type: { value: 'image' },
   preserveSettings: { value: false },
   isHydrated: { value: true },
@@ -671,6 +679,7 @@ vi.mock(
         },
         settingsByType: legacy.settingsByType ?? { image: { outputs: 2 } },
         setType: mocks.setType,
+        sources: legacy.sources ?? {},
         type: mocks.type.value,
         updateSettings: mocks.updateSettings,
       };
@@ -698,11 +707,14 @@ vi.mock('@/features/studio/prompt-gallery/PromptGalleryModal', () => ({
 }));
 
 vi.mock('@/features/studio/playground/hooks/useStudioGeneration', () => ({
-  useStudioGeneration: () => ({
+  useStudioGeneration: ({ settings }: { settings: unknown }) => ({
     jobs: [],
     rehydratePending: mocks.rehydratePending,
     removeJob: mocks.removeJob,
-    submit: mocks.submit,
+    submit: (...submission: unknown[]) => {
+      mocks.submittedSettings(settings);
+      return mocks.submit(...submission);
+    },
   }),
 }));
 
@@ -2643,6 +2655,100 @@ describe('StudioPlaygroundWorkspace', () => {
         modelKey: AUTO_MODEL_OPTION_VALUE,
       });
     }
+  });
+
+  describe('saved default models', () => {
+    const catalog = [
+      { key: 'provider/saved', label: 'Saved model' },
+      { key: 'provider/animate', label: 'Animate model' },
+      { key: 'provider/live', label: 'Live model' },
+    ];
+    const start = (
+      type: 'image' | 'video',
+      modelKey: string,
+      sources: Record<string, string> = {},
+    ) => {
+      mocks.type.value = type;
+      mocks.models.value = {
+        isLoadingModels: false,
+        isModelCatalogReady: true,
+        models: catalog,
+      };
+      mocks.selectedBrand.value = {
+        defaultImageModel: 'provider/saved',
+        defaultImageToVideoModel: 'provider/animate',
+        defaultVideoModel: 'provider/saved',
+      };
+      mocks.settings.mockReturnValue({
+        resetSettings: vi.fn(),
+        settings: { ...getDefaultStudioPlaygroundSettings(type), modelKey },
+        sources,
+        updateSettings: vi.fn(),
+      });
+    };
+    const composer = () => mocks.composer.mock.calls.at(-1)?.[0];
+
+    it.each([true, false])(
+      'shows and runs the brand default with no pick (Advanced: %s)',
+      async (isAdvancedMode) => {
+        mocks.advancedMode.value = {
+          isAdvancedMode,
+          isLoaded: true,
+          setAdvancedMode: vi.fn(),
+        };
+        start('image', AUTO_MODEL_OPTION_VALUE);
+        render(<StudioPlaygroundWorkspace />);
+        act(() => composer().onPromptChange('A coast'));
+        await act(async () => composer().onSubmit());
+
+        expect(composer().savedModelSource).toBe('brand');
+        expect(composer().settings.modelKey).toBe('provider/saved');
+        expect(mocks.submittedSettings).toHaveBeenCalledExactlyOnceWith(
+          expect.objectContaining({ modelKey: 'provider/saved' }),
+        );
+      },
+    );
+
+    it('runs the picked model instead of the brand default', async () => {
+      start('image', 'provider/live', { modelKey: 'user' });
+      render(<StudioPlaygroundWorkspace />);
+      act(() => composer().onPromptChange('A coast'));
+      await act(async () => composer().onSubmit());
+
+      expect(composer().savedModelSource).toBeUndefined();
+      expect(mocks.submittedSettings).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ modelKey: 'provider/live' }),
+      );
+    });
+
+    it('moves to the image-to-video default once a still is attached', () => {
+      start('video', AUTO_MODEL_OPTION_VALUE);
+      const { rerender } = render(<StudioPlaygroundWorkspace />);
+      expect(composer().settings.modelKey).toBe('provider/saved');
+
+      mocks.attachments.mockReturnValue({
+        ...mocks.attachments(),
+        attachments: [{ id: 'upload-1', kind: 'image', status: 'completed' }],
+      });
+      rerender(<StudioPlaygroundWorkspace />);
+
+      expect(composer().settings.modelKey).toBe('provider/animate');
+    });
+
+    it('names the brand default when a retired pick is replaced by it', async () => {
+      start('image', 'provider/retired', { modelKey: 'user' });
+      render(<StudioPlaygroundWorkspace />);
+      await act(async () => {});
+
+      expect(mocks.updateSettings).toHaveBeenCalledWith({
+        modelKey: AUTO_MODEL_OPTION_VALUE,
+      });
+      expect(
+        notifications().getByText(
+          'Your saved model is no longer available — Studio switched to Saved model.',
+        ),
+      ).toBeInTheDocument();
+    });
   });
 
   it('returns a hidden saved model to Auto in simple mode', async () => {

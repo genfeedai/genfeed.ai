@@ -26,7 +26,10 @@ import {
   setGenerationSetupField,
   useGenerationSetupStore,
 } from '@ui/dropdowns/generation-setup/generation-setup.store';
-import { AUTO_MODEL_OPTION_VALUE } from '@ui/dropdowns/model-selector/model-selector.constants';
+import {
+  AUTO_MODEL_OPTION_VALUE,
+  toGenerationSetupModelKey,
+} from '@ui/dropdowns/model-selector/model-selector.constants';
 import { useCallback, useEffect } from 'react';
 import { recommendGenerationSetup } from '@/features/studio/components/dropdowns/generation-setup/generation-setup.recommend';
 import {
@@ -52,6 +55,7 @@ interface UseStudioComposerSetupParams {
   /** The type's model rows: a model approved from the provider list carries its choices on its row. */
   models: readonly IModel[];
   prompt: string;
+  resolution: string;
   type: StudioPlaygroundType;
 }
 
@@ -66,6 +70,7 @@ export function useStudioComposerSetup({
   modelKey,
   models,
   prompt,
+  resolution,
   type,
 }: UseStudioComposerSetupParams) {
   const scope = buildStudioGenerationSetupScope(type);
@@ -78,7 +83,13 @@ export function useStudioComposerSetup({
   const setup = setupFromStore ?? { sources: {}, values: defaults };
   const setupForComposer = {
     ...setup,
-    values: { ...setup.values, type },
+    // The chips name what will run, which a saved default can decide.
+    values: {
+      ...setup.values,
+      modelKey: toGenerationSetupModelKey(modelKey),
+      resolution,
+      type,
+    },
   };
   const {
     deleteLook,

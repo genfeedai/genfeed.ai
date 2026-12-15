@@ -151,13 +151,12 @@
   backdrop-filter: none;
 }
 
-@media (width < 48rem) {
-  /* The locale layout supplies a signup bar. Film entry has its own action. */
-  :root:has([data-film-mobile-header])
-    [data-site-topbar]:not([data-film-mobile-header] *) {
-    display: none;
-  }
+/* The locale layout supplies a signup bar. Film entry has its own action. */
+:root:has([data-film-header]) [data-site-topbar]:not([data-film-header] *) {
+  display: none;
+}
 
+@media (width < 48rem) {
   /* Keep the answer controls in place when the region check resolves. Leave
      room to scroll the last answer above both fixed surfaces. */
   :root:has([data-film-navigation])

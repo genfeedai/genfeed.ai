@@ -6,6 +6,7 @@ import { useMounted } from '@ui/lib/hooks';
 import { Button } from '@ui/primitives/button';
 import TopbarLogo from '@ui/topbars/logo/TopbarLogo';
 import { useChromeCopy } from '@website-src/i18n/locale-context';
+import { publicPathname } from '@website-src/i18n/locale-pages';
 import { ChevronDown, Menu, X } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -129,7 +130,7 @@ export default function TopbarPublic({
   mobileActions,
   logoHref = '/',
 }: TopbarPublicProps): React.ReactElement {
-  const pathname = usePathname();
+  const pathname = publicPathname(usePathname());
   const copy = useChromeCopy().topbar;
   const [openDropdown, setOpenDropdown] = useState<string | null>(null);
   const [dropdownPosition, setDropdownPosition] = useState<DropdownPosition>({

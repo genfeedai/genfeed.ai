@@ -8,6 +8,7 @@ import { Form } from '@ui/primitives/form';
 import { Input } from '@ui/primitives/input';
 import { Textarea } from '@ui/primitives/textarea';
 import { Text } from '@ui/typography/text';
+import { useEarlyInput } from '@web-hooks/ui/use-early-input';
 import {
   WEBSITE_ANALYTICS_EVENTS,
   type WebsiteAnalyticsEventProperties,
@@ -90,6 +91,29 @@ export function BrandOsFunnel(): React.ReactElement {
     }
   };
 
+  const handleUrlChange = (value: string) => {
+    setUrl(value);
+    if (value.trim()) {
+      setGuidance('');
+      handleInputStarted('url');
+    } else if (!guidance.trim()) {
+      setState('idle');
+    }
+  };
+
+  const handleGuidanceChange = (value: string) => {
+    setGuidance(value);
+    if (value.trim()) {
+      setUrl('');
+      handleInputStarted('manual');
+    } else if (!url.trim()) {
+      setState('idle');
+    }
+  };
+
+  const urlRef = useEarlyInput(handleUrlChange);
+  const guidanceRef = useEarlyInput<HTMLTextAreaElement>(handleGuidanceChange);
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (previewInFlightRef.current) {
@@ -160,20 +184,13 @@ export function BrandOsFunnel(): React.ReactElement {
           label="Website URL"
         >
           <Input
+            ref={urlRef}
             autoComplete="url"
             maxLength={2048}
             placeholder="https://example.com"
             type="url"
             value={url}
-            onChange={(event) => {
-              setUrl(event.target.value);
-              if (event.target.value.trim()) {
-                setGuidance('');
-                handleInputStarted('url');
-              } else if (!guidance.trim()) {
-                setState('idle');
-              }
-            }}
+            onChange={(event) => handleUrlChange(event.target.value)}
           />
         </Field>
 
@@ -189,19 +206,12 @@ export function BrandOsFunnel(): React.ReactElement {
           label="Manual brand guidance"
         >
           <Textarea
+            ref={guidanceRef}
             maxLength={12000}
             placeholder="Describe your audience, voice, positioning, and visual direction."
             rows={5}
             value={guidance}
-            onChange={(event) => {
-              setGuidance(event.target.value);
-              if (event.target.value.trim()) {
-                setUrl('');
-                handleInputStarted('manual');
-              } else if (!url.trim()) {
-                setState('idle');
-              }
-            }}
+            onChange={(event) => handleGuidanceChange(event.target.value)}
           />
         </Field>
 

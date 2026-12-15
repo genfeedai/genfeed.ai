@@ -27,6 +27,16 @@ const subscribeNever = () => () => {};
 const readSearch = () => window.location.search;
 const readNoSearch = () => '';
 
+export interface FilmStartProps {
+  locale: MarketingLocale;
+  slug?: EventSlug;
+  /** Left out, the questionnaire asks who the film is for. */
+  recipient?: FilmRecipient;
+  photoOrderToken?: string;
+  className?: string;
+  size?: ButtonSize;
+}
+
 /**
  * The button that starts the film questionnaire. It leads to the
  * questionnaire's page with the gift it is for and the landing page's ad
@@ -35,18 +45,11 @@ const readNoSearch = () => '';
 export function FilmStart({
   locale,
   slug = 'christmas',
-  recipient = 'partner',
+  recipient,
   photoOrderToken,
   className,
   size,
-}: {
-  locale: MarketingLocale;
-  slug?: EventSlug;
-  recipient?: FilmRecipient;
-  photoOrderToken?: string;
-  className?: string;
-  size?: ButtonSize;
-}) {
+}: FilmStartProps) {
   const { t } = filmCopy(locale, slug);
   // The server has no address bar: the tags join the link once it hydrates.
   const search = useSyncExternalStore(subscribeNever, readSearch, readNoSearch);
@@ -54,10 +57,11 @@ export function FilmStart({
   if (photoOrderToken) {
     href = localizedPath(filmUpsellPath(photoOrderToken), locale);
   } else {
-    const params = new URLSearchParams({ recipient });
+    const params = new URLSearchParams(recipient && { recipient });
     for (const [key, value] of carryEventAttribution(search))
       params.set(key, value);
-    href = `${localizedPath(filmStartPath(slug), locale)}?${params.toString()}`;
+    const query = params.toString();
+    href = `${localizedPath(filmStartPath(slug), locale)}${query && `?${query}`}`;
   }
   return (
     <Button

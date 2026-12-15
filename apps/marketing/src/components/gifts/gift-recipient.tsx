@@ -7,6 +7,7 @@ import { filmCopy } from '@web-components/christmas/film-copy';
 import { FilmStart } from '@web-components/christmas/film-start';
 import { giftLabels } from './gift-labels';
 import { GiftLetter } from './gift-sections';
+import { GiftStartBar } from './gift-start-bar';
 import { GiftMedallion, GiftPicture } from './gift-visual';
 
 export interface GiftRecipientProps {
@@ -17,6 +18,12 @@ export interface GiftRecipientProps {
 export function GiftRecipient({ page }: GiftRecipientProps) {
   const { example, locale, order, slug, subject, subtitle, title } = page;
   const image = page.image ?? page.ogImage;
+  const start = order && {
+    ...order,
+    recipient: EVENT_PAGES[order.slug].film.recipients.find(
+      (recipient) => recipient === subject,
+    ),
+  };
   return (
     <div className="container mx-auto grid items-start gap-12 px-6 pb-16 pt-4 md:pb-24 md:pt-12 lg:grid-cols-2 lg:gap-16">
       <div className="min-w-0">
@@ -26,17 +33,11 @@ export function GiftRecipient({ page }: GiftRecipientProps) {
         <Text as="p" className="mb-10 mt-6" variant="lede">
           {subtitle}
         </Text>
-        {order && (
+        {start && (
           <>
-            <FilmStart
-              {...order}
-              recipient={EVENT_PAGES[order.slug].film.recipients.find(
-                (recipient) => recipient === subject,
-              )}
-              size={ButtonSize.PUBLIC}
-            />
+            <FilmStart {...start} size={ButtonSize.PUBLIC} />
             <Text as="p" className="mt-4" color="muted" size="sm">
-              {filmCopy(order.locale, order.slug).t('preview')}
+              {filmCopy(start.locale, start.slug).t('preview')}
             </Text>
           </>
         )}
@@ -71,6 +72,7 @@ export function GiftRecipient({ page }: GiftRecipientProps) {
           />
         )}
       </div>
+      {start && <GiftStartBar {...start} />}
     </div>
   );
 }

@@ -1,10 +1,13 @@
 import '@testing-library/jest-dom/vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import TopbarPublic from '@web-components/topbars/public/TopbarPublic';
-import { describe, expect, it, vi } from 'vitest';
+import { renderToString } from 'react-dom/server';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
+
+const navigation = vi.hoisted(() => ({ pathname: '/' }));
 
 vi.mock('next/navigation', () => ({
-  usePathname: () => '/',
+  usePathname: () => navigation.pathname,
 }));
 
 vi.mock('@ui/topbars/logo/TopbarLogo', () => ({
@@ -134,5 +137,23 @@ describe('TopbarPublic scroll surface', () => {
     scrollTo(0);
     expect(header.style.getPropertyValue('--topbar-surface')).toBe('0.000');
     Object.defineProperty(window, 'scrollY', { configurable: true, value: 0 });
+  });
+});
+
+describe('TopbarPublic on a translated page', () => {
+  it('renders the same bar on the server and in the browser', () => {
+    onTestFinished(() => {
+      navigation.pathname = '/';
+    });
+    const renderAt = (pathname: string): string => {
+      navigation.pathname = pathname;
+      return renderToString(
+        <TopbarPublic navLinks={[{ href: '/fr/pricing', label: 'Tarifs' }]} />,
+      );
+    };
+
+    // Prerendering sees the internal address; the browser sees the public one.
+    expect(renderAt('/locales/fr/pricing')).toBe(renderAt('/fr/pricing'));
+    expect(renderAt('/fr/pricing')).not.toBe(renderAt('/fr'));
   });
 });
