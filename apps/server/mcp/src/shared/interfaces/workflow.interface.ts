@@ -123,6 +123,8 @@ export interface WorkflowRunResponse {
     actualCredits?: number;
     usedCredits?: number;
   };
+  /** Library assets a pending review names by id, keyed by that id. */
+  reviewAssets?: Record<string, { kind: string; url: string }>;
   /** Set when the run is a run over a list. */
   batch?: WorkflowBatchResults;
   /** Set when the workflow declares variation branches. */

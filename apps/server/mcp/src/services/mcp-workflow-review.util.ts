@@ -13,12 +13,43 @@ import { CARD_MEDIA_MAX } from '@mcp/ui/card-preview-data';
 const VIDEO = /\.(?:mp4|mov|webm|m4v)$/i;
 const AUDIO = /\.(?:mp3|wav|m4a|ogg|aac)$/i;
 
+const LIBRARY_ID = /^[A-Za-z0-9_-]+$/;
+
+/** What the gate is asking about: Library asset ids or URLs, as the run saved them. */
+function reviewSources(run: Record<string, unknown>) {
+  const gate = record(record(run.metadata).pendingApproval);
+  const node = Array.isArray(run.nodeResults)
+    ? run.nodeResults.map(record).find((row) => row.nodeId === gate.nodeId)
+    : undefined;
+  const output = record(node?.output);
+  const sources: unknown[] =
+    Array.isArray(output.inputMediaUrls) && output.inputMediaUrls.length
+      ? output.inputMediaUrls
+      : gate.inputMedia
+        ? [gate.inputMedia]
+        : [];
+  return { output, sources };
+}
+
+/** Library assets the gate names by id, which need a URL before a person can see them. */
+export function workflowReviewAssetIds(value: unknown): string[] {
+  const ids = reviewSources(record(value)).sources.filter(
+    (source): source is string =>
+      typeof source === 'string' && LIBRARY_ID.test(source),
+  );
+  return [...new Set(ids)].slice(0, CARD_MEDIA_MAX);
+}
+
 function reference(
   value: unknown,
   index: number,
-  kind: unknown,
+  inputType: unknown,
+  assets: Record<string, unknown>,
 ): McpCardMedia[] {
-  const url = typeof value === 'string' ? safeCardUrl(value) : undefined;
+  if (typeof value !== 'string') return [];
+  const asset = record(assets[value]);
+  const url = safeCardUrl(text(asset, 'url') || value);
+  const kind = text(asset, 'kind') || inputType;
   if (!url) return [];
   const path = new URL(url).pathname;
   return [
@@ -94,18 +125,9 @@ export function workflowReview(value: unknown) {
     version >= 1
       ? { threadId, expectedContextVersion: version }
       : undefined;
-  const node = Array.isArray(run.nodeResults)
-    ? run.nodeResults.map(record).find((row) => row.nodeId === nodeId)
-    : undefined;
-  const output = record(node?.output);
-  const urls =
-    Array.isArray(output.inputMediaUrls) && output.inputMediaUrls.length
-      ? output.inputMediaUrls
-      : gate.inputMedia
-        ? [gate.inputMedia]
-        : [];
-  const media = urls.flatMap((url, index) =>
-    reference(url, index, output.inputType),
+  const { output, sources } = reviewSources(run);
+  const media = sources.flatMap((source, index) =>
+    reference(source, index, output.inputType, record(run.reviewAssets)),
   );
   const costs = record(run.reviewCosts);
   const caption =
@@ -133,7 +155,7 @@ export function workflowReview(value: unknown) {
       (metadata.agentScope === undefined ||
         (context && scope.organizationId === run.organizationId)) &&
       (!output.approvalStatus || output.approvalStatus === 'pending') &&
-      urls.length === media.length &&
+      sources.length === media.length &&
       media.length <= CARD_MEDIA_MAX,
   );
   const digest = createHash('sha256')
@@ -147,7 +169,10 @@ export function workflowReview(value: unknown) {
         gate.rawCaption,
         gate.rawMedia,
         caption,
-        media,
+        // The saved sources, not the shown URLs: a Library URL is signed again
+        // on every read, which would make each answer look stale.
+        sources,
+        output.inputType,
         facts,
         context,
       ]),
