@@ -152,6 +152,7 @@ describe('provider learning availability survives descriptive metric mapping', (
       boosts: 0,
       comments: 0,
       likes: 0,
+      views: 0,
     });
     expect(
       mapDailyPostMetrics(mastodon, 'cred').metricAvailability,
