@@ -1,5 +1,5 @@
 import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { BaseApiClient } from '@mcp/services/client/base-api-client';
 import { RemixClient } from '@mcp/services/client/remix.client';
 import { McpUpstreamError } from '@mcp/tools/mcp-tool-error';
@@ -184,11 +184,7 @@ describe('RemixClient', () => {
       post: (path: string, body: Body) => handle('post', path, body),
     };
     const base = new BaseApiClient(
-      {
-        debug: () => undefined,
-        error: () => undefined,
-        warn: () => undefined,
-      } as unknown as LoggerService,
+      createMockLogger(),
       { axiosRef: { create: () => http } } as unknown as HttpService,
       { get: () => undefined } as unknown as ConfigService,
     );

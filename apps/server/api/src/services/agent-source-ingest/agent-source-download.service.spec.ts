@@ -5,7 +5,7 @@ import {
 } from '@api/services/agent-source-ingest/agent-source-download.service';
 import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { HttpService } from '@nestjs/axios';
 import { ConflictException } from '@nestjs/common';
 import { of, throwError } from 'rxjs';
@@ -20,7 +20,7 @@ describe('AgentSourceDownloadService', () => {
   const files = { uploadStreamToS3: vi.fn(), extractMetadataFromUrl: vi.fn() };
   const http = { get: vi.fn(), post: vi.fn() };
   const config = { get: vi.fn() };
-  const logger = { error: vi.fn() };
+  const logger = createMockLogger();
   const context = {
     organizationId: 'org-1',
     userId: 'user-1',
@@ -30,7 +30,7 @@ describe('AgentSourceDownloadService', () => {
     files as unknown as FilesClientService,
     http as unknown as HttpService,
     config as unknown as ConfigService,
-    logger as unknown as LoggerService,
+    logger,
   );
   beforeEach(() => {
     vi.resetAllMocks();
@@ -556,7 +556,7 @@ describe('imported source correlated Files observation', () => {
   const files = { extractMetadataFromUrl: vi.fn() };
   const http = { get: vi.fn(), post: vi.fn() };
   const config = { get: vi.fn() };
-  const logger = { error: vi.fn() };
+  const logger = createMockLogger();
   const scope = { organizationId: 'org-1', userId: 'initiating-user' };
   const url = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ';
   const id = 'cstorage12345678';
@@ -565,7 +565,7 @@ describe('imported source correlated Files observation', () => {
     files as unknown as FilesClientService,
     http as unknown as HttpService,
     config as unknown as ConfigService,
-    logger as unknown as LoggerService,
+    logger,
   );
   function job(state = 'completed') {
     return {

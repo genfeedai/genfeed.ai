@@ -11,7 +11,7 @@ import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { AgentMessageRole, AgentThreadStatus } from '@genfeedai/contracts';
 import { AGENT_EXTERNAL_RUNTIME_KEYS } from '@genfeedai/contracts/constants';
 import type { IAgentExternalTurnInput } from '@genfeedai/contracts/interfaces';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 const baseInput: IAgentExternalTurnInput = {
   assistantMessage: 'Here is a launch post in your brand voice.',
@@ -64,12 +64,7 @@ describe('AgentThreadsService.appendExternalTurn', () => {
 
     service = new AgentThreadsService(
       prisma as unknown as PrismaService,
-      {
-        debug: vi.fn(),
-        error: vi.fn(),
-        log: vi.fn(),
-        warn: vi.fn(),
-      } as unknown as LoggerService,
+      createMockLogger(),
       { addMessage } as unknown as AgentMessagesService,
     );
   });
@@ -224,7 +219,7 @@ describe('AgentThreadsService.appendExternalTurn', () => {
     });
     const trackedService = new AgentThreadsService(
       trackingPrisma as unknown as PrismaService,
-      { debug: vi.fn(), warn: vi.fn() } as unknown as LoggerService,
+      createMockLogger(),
       { addMessage } as unknown as AgentMessagesService,
     );
 

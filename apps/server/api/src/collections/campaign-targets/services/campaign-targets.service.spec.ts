@@ -8,7 +8,7 @@ import {
   CampaignTargetStatus,
   CampaignTargetType,
 } from '@genfeedai/contracts';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { BadRequestException } from '@nestjs/common';
 
 type CampaignTargetRow = {
@@ -58,18 +58,13 @@ describe('CampaignTargetsService tenant persistence', () => {
 
   const makeService = () => {
     const { prisma } = createPrismaStub();
-    const logger = {
-      debug: vi.fn(),
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    };
+    const logger = createMockLogger();
 
     return {
       prisma,
       service: new CampaignTargetsService(
         prisma as unknown as PrismaService,
-        logger as unknown as LoggerService,
+        logger,
       ),
     };
   };

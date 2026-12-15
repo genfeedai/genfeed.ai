@@ -3,7 +3,7 @@ import type { ModelsService } from '@api/collections/models/services/models.serv
 import { PostAccountGenerationBillingService } from '@api/collections/posts/services/post-account-generation-billing.service';
 import { BusinessLogicException } from '@api/exceptions/business-logic.exception';
 import type { TextGenerationCreditsService } from '@api/services/byok/text-generation-credits.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 interface Hold {
@@ -155,11 +155,11 @@ describe('PostAccountGenerationBillingService', () => {
       credits as unknown as CreditsUtilsService,
       models as unknown as ModelsService,
       textCredits as unknown as TextGenerationCreditsService,
-      {
+      createMockLogger({
         warn: (message: string) => {
           warnings.push(message);
         },
-      } as unknown as LoggerService,
+      }),
     );
   });
 

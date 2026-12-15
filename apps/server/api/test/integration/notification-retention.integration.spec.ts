@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { PrismaClient } from '@genfeedai/prisma';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { PrismaService } from '@libs/prisma/prisma.service';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { CronNotificationRetentionService } from '@workers/crons/notification-retention/cron.notification-retention.service';
@@ -63,7 +63,7 @@ describe('Notification retention (real Postgres)', () => {
       adapter: new PrismaPg({ connectionString }, { schema }),
     });
     service = new CronNotificationRetentionService(
-      { log: () => undefined } as unknown as LoggerService,
+      createMockLogger(),
       prisma as unknown as PrismaService,
     );
     await prisma.user.create({ data: { id: 'alice', handle: 'alice' } });

@@ -23,7 +23,7 @@ import {
 import type { Prompt } from '@genfeedai/prisma';
 import { testId } from '@helpers/testing/test-id.helper';
 import { ConfigService } from '@libs/config/config.service';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { getUserRoomName } from '@libs/websockets/room-name.util';
 import { HttpStatus } from '@nestjs/common';
 import type { Request } from 'express';
@@ -72,11 +72,7 @@ describe('PromptTransformationService', () => {
   };
   const brandsService = { findOne: vi.fn() };
   const creditsUtilsService = { refundOrganizationCredits: vi.fn() };
-  const loggerService = {
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  };
+  const loggerService = createMockLogger();
   const replicateService = { generateTextCompletionSync: vi.fn() };
   const promptBuilderService = { buildPrompt: vi.fn() };
   const promptsService = {
@@ -95,7 +91,7 @@ describe('PromptTransformationService', () => {
     {} as ConfigService,
     brandsService as unknown as BrandsService,
     creditsUtilsService as unknown as CreditsUtilsService,
-    loggerService as unknown as LoggerService,
+    loggerService,
     replicateService as unknown as ReplicateService,
     promptBuilderService as unknown as PromptBuilderService,
     promptsService as unknown as PromptsService,
@@ -435,7 +431,7 @@ describe('PromptTransformationService', () => {
       {} as ConfigService,
       brandsService as unknown as BrandsService,
       creditsUtilsService as unknown as CreditsUtilsService,
-      loggerService as unknown as LoggerService,
+      loggerService,
       replicateService as unknown as ReplicateService,
       promptBuilderService as unknown as PromptBuilderService,
       promptsService as unknown as PromptsService,

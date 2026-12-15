@@ -17,7 +17,7 @@ import {
   type LinkedinAuthorizedSignalsSnapshot,
   linkedinAuthorizedSignalsSnapshotSchema,
 } from '@genfeedai/contracts/api-types/contracts/linkedin-authorized-signals.contract';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
 import { HttpService } from '@nestjs/axios';
 import { of, throwError } from 'rxjs';
@@ -268,7 +268,7 @@ describe('LinkedInAuthorizedSignalsService', () => {
       credentialsService as unknown as CredentialsService,
       httpService as unknown as HttpService,
       linkedInService as unknown as LinkedInService,
-      { log: vi.fn(), warn: vi.fn() } as unknown as LoggerService,
+      createMockLogger(),
       prisma as unknown as PrismaService,
       enrollmentsService as unknown as SocialWarmupEnrollmentsService,
     );

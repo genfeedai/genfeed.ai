@@ -1,7 +1,7 @@
 import { EditorProjectsService } from '@api/collections/editor-projects/editor-projects.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { ConflictException } from '@nestjs/common';
 
 interface CapturedSql {
@@ -44,11 +44,7 @@ function setup(readRow: () => Record<string, unknown> | null) {
   };
   const service = new EditorProjectsService(
     prisma as unknown as PrismaService,
-    {
-      debug: vi.fn(),
-      error: vi.fn(),
-      log: vi.fn(),
-    } as unknown as LoggerService,
+    createMockLogger(),
   );
   return { prisma, service, steps, tx };
 }
@@ -303,11 +299,7 @@ describe('EditorProjectsService render-state writers', () => {
     };
     const service = new EditorProjectsService(
       prisma as unknown as PrismaService,
-      {
-        debug: vi.fn(),
-        error: vi.fn(),
-        log: vi.fn(),
-      } as unknown as LoggerService,
+      createMockLogger(),
     );
     return { delegate, service, tx, writes };
   }

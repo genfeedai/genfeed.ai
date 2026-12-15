@@ -20,7 +20,7 @@ import {
   ONBOARDING_JOURNEY_MISSIONS,
 } from '@genfeedai/contracts/types';
 import { PrismaClient } from '@genfeedai/prisma';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import {
   afterAll,
@@ -50,12 +50,7 @@ describe.skipIf(!connectionString)(
         throw new Error('ONBOARDING_CREDITS_TEST_DATABASE_URL is required');
       return prisma;
     };
-    const logger = {
-      log: vi.fn(),
-      warn: vi.fn(),
-      error: vi.fn(),
-      debug: vi.fn(),
-    } as unknown as LoggerService;
+    const logger = createMockLogger();
     const socket = { emit: vi.fn().mockResolvedValue(undefined) };
     const cache = {
       invalidateForOrganization: vi.fn().mockResolvedValue(undefined),

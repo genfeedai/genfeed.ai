@@ -32,7 +32,7 @@ import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { IEmailDeliveryRequest } from '@genfeedai/contracts/interfaces';
 import { PrismaClient } from '@genfeedai/prisma';
 import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import type { Request } from 'express';
 import { Pool } from 'pg';
@@ -211,7 +211,7 @@ describe.skipIf(!connectionString)(
         hasSubscriberCapacity: checkCapacity,
         remainingEmails: capacity,
       } as unknown as NewsletterUsageService;
-      const logger = { warn: () => undefined } as unknown as LoggerService;
+      const logger = createMockLogger();
       const brandAccess = {
         assert: async () => undefined,
       } as unknown as BrandAccessService;

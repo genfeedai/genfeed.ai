@@ -1,6 +1,6 @@
 import { AgentStrategyOpportunitiesService } from '@api/collections/agent-strategies/services/agent-strategy-opportunities.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 describe('AgentStrategyOpportunitiesService', () => {
   const count = vi.fn();
@@ -28,7 +28,7 @@ describe('AgentStrategyOpportunitiesService', () => {
           callback(transaction),
       ),
     } as unknown as PrismaService,
-    { log: vi.fn() } as unknown as LoggerService,
+    createMockLogger(),
   );
 
   beforeEach(() => {

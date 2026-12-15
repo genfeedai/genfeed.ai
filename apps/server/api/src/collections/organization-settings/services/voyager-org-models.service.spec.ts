@@ -2,7 +2,7 @@ import { VoyagerOrgModelsService } from '@api/collections/organization-settings/
 import type { VoyagerService } from '@api/services/integrations/voyager/voyager.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ByokProvider } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 const ORG = 'org_1';
@@ -29,11 +29,11 @@ function fixture(
         ? vi.fn().mockRejectedValue(available)
         : vi.fn().mockResolvedValue(available),
   };
-  const logger = { warn: vi.fn() };
+  const logger = createMockLogger();
   const service = new VoyagerOrgModelsService(
     prisma as unknown as PrismaService,
     voyager as unknown as VoyagerService,
-    logger as unknown as LoggerService,
+    logger,
   );
   return { logger, service, update };
 }

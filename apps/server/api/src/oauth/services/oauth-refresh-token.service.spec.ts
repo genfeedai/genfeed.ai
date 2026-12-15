@@ -3,7 +3,7 @@ import 'reflect-metadata';
 import { hashToken } from '@api/auth/shared/pkce.util';
 import type { ApiKeysService } from '@api/collections/api-keys/services/api-keys.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { OAuthRevokeTokenDto } from '../dto/revoke-token.dto';
@@ -193,11 +193,7 @@ function buildHarness() {
   const clientService = {
     requireClient: vi.fn().mockResolvedValue(client),
   } as unknown as OAuthClientService;
-  const logger = {
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  } as unknown as LoggerService;
+  const logger = createMockLogger();
 
   // A transaction that commits what its callback wrote, or restores every row
   // to its state at the start when the callback throws.

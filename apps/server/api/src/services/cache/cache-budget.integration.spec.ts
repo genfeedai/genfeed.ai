@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { CacheService } from '@api/services/cache/cache.service';
 import type { CacheClientService } from '@api/services/cache/cache-client.service';
 import type { CacheTagsService } from '@api/services/cache/cache-tags.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import Redis from 'ioredis';
 
 const redisUrl = process.env.APIFY_BUDGET_TEST_REDIS_URL;
@@ -43,7 +43,7 @@ describe.skipIf(!redisUrl)('atomic counter budget with isolated Redis', () => {
         new CacheService(
           { instance: redis, isReady: true } as unknown as CacheClientService,
           {} as CacheTagsService,
-          { error: vi.fn() } as unknown as LoggerService,
+          createMockLogger(),
         ),
     );
   });

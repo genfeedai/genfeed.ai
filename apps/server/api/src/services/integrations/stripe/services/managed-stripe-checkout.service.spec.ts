@@ -14,7 +14,7 @@ import type { CreateManagedCheckoutDto } from '@api/services/integrations/stripe
 import { ManagedStripeCheckoutService } from '@api/services/integrations/stripe/services/managed-stripe-checkout.service';
 import { StripeService } from '@api/services/integrations/stripe/services/stripe.service';
 import { ConfigService } from '@libs/config/config.service';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import {
   BadRequestException,
   ServiceUnavailableException,
@@ -50,7 +50,7 @@ function buildService(cache: ReturnType<typeof buildCache>) {
     { get: vi.fn() } as unknown as ConfigService,
     {} as unknown as StripeService,
     cache as unknown as CacheService,
-    { warn: vi.fn() } as unknown as LoggerService,
+    createMockLogger(),
   );
 }
 
@@ -78,7 +78,7 @@ function buildCloudCheckout() {
       },
     } as unknown as StripeService,
     {} as unknown as CacheService,
-    { warn: vi.fn() } as unknown as LoggerService,
+    createMockLogger(),
   );
 
   return { service, sessions };
@@ -180,7 +180,7 @@ describe('ManagedStripeCheckoutService', () => {
         createManagedPaymentSession: vi.fn(),
       } as unknown as StripeService,
       {} as unknown as CacheService,
-      { warn: vi.fn() } as unknown as LoggerService,
+      createMockLogger(),
     );
 
     await expect(
@@ -255,7 +255,7 @@ describe('ManagedStripeCheckoutService', () => {
         { get: vi.fn() } as unknown as ConfigService,
         {} as unknown as StripeService,
         cache as unknown as CacheService,
-        { warn: vi.fn() } as unknown as LoggerService,
+        createMockLogger(),
       );
 
       return { held, service };

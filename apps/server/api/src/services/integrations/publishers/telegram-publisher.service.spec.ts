@@ -12,7 +12,7 @@ import {
   PublishErrorKind,
 } from '@genfeedai/contracts';
 import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { describe, expect, it } from 'vitest';
 
 type Sent = { botToken: string; input: TelegramSendInput };
@@ -42,7 +42,7 @@ function buildPublisher(
       ingredientsEndpoint: 'https://cdn.example.test',
       isAuthorizedMediaDeliveryEnabled: false,
     } as unknown as ConfigService,
-    { error: silent, log: silent, warn: silent } as unknown as LoggerService,
+    createMockLogger({ error: silent, log: silent, warn: silent }),
     telegramBotApi as unknown as TelegramBotApiService,
     credentialsService as unknown as CredentialsService,
   );

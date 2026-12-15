@@ -4,7 +4,7 @@ import { NullTypedDecisionProvider } from '@api/services/typed-decisions/provide
 import { TypedDecisionProviderResolver } from '@api/services/typed-decisions/typed-decision-provider.resolver';
 import { TYPED_DECISION_PROVIDER_CACHE_TTL_MS } from '@api/services/typed-decisions/typed-decisions.constants';
 import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const TYPESAFE_KEY_ENV = { TYPESAFE_API_KEY: 'typesafe-key' };
@@ -15,7 +15,7 @@ function build(env: Record<string, string> = TYPESAFE_KEY_ENV) {
   const resolver = new TypedDecisionProviderResolver(
     { getSingleton } as unknown as PlatformSettingsService,
     { get: vi.fn((key: string) => env[key] ?? '') } as unknown as ConfigService,
-    { log: vi.fn(), warn } as unknown as LoggerService,
+    createMockLogger({ warn }),
   );
 
   return { getSingleton, resolver, warn };

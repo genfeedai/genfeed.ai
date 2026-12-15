@@ -2,7 +2,7 @@ import type { CredentialDocument } from '@api/collections/credentials/credential
 import { InstagramAnalyticsService } from '@api/services/integrations/instagram/services/instagram-analytics.service';
 import { TiktokAnalyticsService } from '@api/services/integrations/tiktok/services/tiktok-analytics.service';
 import type { InstagramCredentialResponse } from '@genfeedai/contracts/interfaces/integrations/instagram.interface';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
 import type { HttpService } from '@nestjs/axios';
 import { of } from 'rxjs';
@@ -19,19 +19,19 @@ describe('real resource structure precedes provider observation authority', () =
         accessToken: 'encrypted',
       } as InstagramCredentialResponse;
       const http = { get: vi.fn(), post: vi.fn() },
-        logger = { error: vi.fn(), log: vi.fn() };
+        logger = createMockLogger();
       const service =
         platform === 'instagram'
           ? new InstagramAnalyticsService(
               http as unknown as HttpService,
-              logger as unknown as LoggerService,
+              logger,
               'https://provider.invalid',
               'v1',
               async () => instagramCredential,
             )
           : new TiktokAnalyticsService(
               http as unknown as HttpService,
-              logger as unknown as LoggerService,
+              logger,
               'https://provider.invalid',
               async () => credential,
               async () => false,

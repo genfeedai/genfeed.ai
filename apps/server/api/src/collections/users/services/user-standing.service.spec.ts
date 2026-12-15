@@ -3,12 +3,12 @@ import type { UserAccessCacheService } from '@api/common/services/user-access-ca
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { StripeService } from '@api/services/integrations/stripe/services/stripe.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import {
   BadRequestException,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
 interface UserRow {
   banExpires: Date | null;
@@ -189,7 +189,7 @@ describe('UserStandingService', () => {
           invalidated.push(userId);
         },
       } as unknown as UserAccessCacheService,
-      { error: vi.fn() } as unknown as LoggerService,
+      createMockLogger(),
       {
         cancelSubscription: async (id: string) => {
           if (stripeRefuses.has(id)) throw new Error('stripe down');
@@ -373,7 +373,7 @@ describe('UserStandingService', () => {
             invalidated.push(userId);
           },
         } as unknown as UserAccessCacheService,
-        { error: vi.fn() } as unknown as LoggerService,
+        createMockLogger(),
       );
 
       await expect(withoutStripe.markChurned('user_1')).rejects.toBeInstanceOf(
@@ -390,7 +390,7 @@ describe('UserStandingService', () => {
         {
           invalidateAll: async () => undefined,
         } as unknown as UserAccessCacheService,
-        { error: vi.fn() } as unknown as LoggerService,
+        createMockLogger(),
       );
 
       const result = await withoutStripe.markChurned('user_1');

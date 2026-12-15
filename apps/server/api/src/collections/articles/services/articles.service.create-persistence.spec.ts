@@ -23,7 +23,7 @@ import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ArticleCategory, ArticleStatus } from '@genfeedai/contracts';
 import { getModelMeta } from '@genfeedai/prisma';
 import { ConfigService } from '@libs/config/config.service';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 /**
  * Regression coverage for #2767. `articles` persisted `title`/`excerpt` while
@@ -70,12 +70,7 @@ describe('ArticlesService create persistence', () => {
       article: delegate,
     } as unknown as PrismaService;
 
-    const logger = {
-      debug: vi.fn(),
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    } as unknown as LoggerService;
+    const logger = createMockLogger();
 
     const configService = {
       get: vi.fn().mockReturnValue('https://genfeed.ai'),

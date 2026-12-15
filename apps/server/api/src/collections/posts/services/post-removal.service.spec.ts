@@ -3,7 +3,7 @@ import type { PostPlatformDeletionService } from '@api/collections/posts/service
 import { PostRemovalService } from '@api/collections/posts/services/post-removal.service';
 import type { PostsService } from '@api/collections/posts/services/posts.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 interface PostRow {
@@ -174,13 +174,13 @@ function build(options: {
       return 'deleted' as const;
     },
   };
-  const logger = { log: vi.fn(), warn: vi.fn() };
+  const logger = createMockLogger();
   const service = new PostRemovalService(
     prisma as unknown as PrismaService,
     postsService as unknown as PostsService,
     ingredientsService as unknown as IngredientsService,
     platformDeletion as unknown as PostPlatformDeletionService,
-    logger as unknown as LoggerService,
+    logger,
   );
   return { assets, network, posts, releases, service };
 }

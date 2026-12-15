@@ -14,7 +14,7 @@ import {
   UsersService,
 } from '@api/collections/users/services/users.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 interface UserRow {
   createdAt: Date;
@@ -88,12 +88,7 @@ describe('UsersService', () => {
 
     service = new UsersService(
       { user, userSignupAttribution } as unknown as PrismaService,
-      {
-        debug: () => undefined,
-        error: () => undefined,
-        log: () => undefined,
-        warn: () => undefined,
-      } as unknown as LoggerService,
+      createMockLogger(),
     );
   });
 

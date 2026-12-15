@@ -1,4 +1,4 @@
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { CronPatternExtractionService } from '@workers/crons/pattern-extraction/cron.pattern-extraction.service';
 import type { PatternExtractionWorkflowService } from '@workers/processors/api/queues/pattern-extraction/pattern-extraction-workflow.service';
 
@@ -24,14 +24,13 @@ function cronWith(options: {
       return `execution-${organizationId}`;
     },
   };
-  const logger = {
+  const logger = createMockLogger({
     error: (message: string, detail: unknown) => {
       errors.push([message, detail]);
     },
-    log: () => undefined,
-  };
+  });
   const service = new CronPatternExtractionService(
-    logger as unknown as LoggerService,
+    logger,
     workflow as unknown as PatternExtractionWorkflowService,
   );
   return { errors, queued, service };

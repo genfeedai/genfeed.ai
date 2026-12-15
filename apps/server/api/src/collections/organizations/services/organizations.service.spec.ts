@@ -12,7 +12,7 @@ vi.mock('@genfeedai/prisma', async () => {
 import { OrganizationsService } from '@api/collections/organizations/services/organizations.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { OrganizationCategory } from '@genfeedai/contracts';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import {
   getTenantContext,
   runWithTenantContext,
@@ -38,10 +38,7 @@ describe('OrganizationsService', () => {
     brand: brandDelegate,
     organization: organizationDelegate,
   } as unknown as PrismaService;
-  const logger = {
-    debug: vi.fn(),
-    error: vi.fn(),
-  } as unknown as LoggerService;
+  const logger = createMockLogger();
 
   let service: OrganizationsService;
 

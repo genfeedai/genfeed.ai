@@ -1,4 +1,4 @@
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { ConfigService } from '@mcp/config/config.service';
 import { createCardApprovalProofs } from '@mcp/services/mcp-card-approval-proof.util';
 import { createCardDirectAnswers } from '@mcp/services/mcp-card-direct-answer.util';
@@ -60,9 +60,9 @@ function makeService(isEnabled = true) {
   const configService = {
     get: (name: string) => config[name],
   };
-  const logger = { error: vi.fn(), log: vi.fn(), warn: vi.fn() };
+  const logger = createMockLogger();
   const service = new StreamableHttpService(
-    logger as unknown as LoggerService,
+    logger,
     httpService as unknown as HttpService,
     configService as unknown as ConfigService,
     {} as PostHogAnalyticsService,

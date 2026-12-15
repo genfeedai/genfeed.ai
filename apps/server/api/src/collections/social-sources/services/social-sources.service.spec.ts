@@ -19,15 +19,10 @@ import type { SourceCollectorFailure } from '@api/services/source-collector/sour
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { tenantReadQuery } from '@api-test/helpers/tenant-read.fixture';
 import { SocialSourcePlatform, SocialSourceType } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 describe('SocialSourcesService', () => {
-  const logger = {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  } as unknown as LoggerService;
+  const logger = createMockLogger();
 
   const sourcePostsService = {
     findByExternalIdScoped: vi.fn(),

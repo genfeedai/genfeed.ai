@@ -3,7 +3,7 @@ import type { BrandAccessService } from '@api/authorization/brand-access/brand-a
 import { AgentStrategyScheduleAuthorityService } from '@api/services/agent-orchestrator/tools/agent-strategy-schedule-authority.service';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 import { ForbiddenException } from '@nestjs/common';
 
 vi.mock('@genfeedai/config', async (original) => ({
@@ -35,7 +35,7 @@ describe('AgentStrategyScheduleAuthorityService (#6689)', () => {
     assert: ReturnType<typeof vi.fn>;
     resolve: ReturnType<typeof vi.fn>;
   };
-  let logger: { warn: ReturnType<typeof vi.fn> };
+  let logger: MockLogger;
   let service: AgentStrategyScheduleAuthorityService;
 
   function strategy(overrides: Record<string, unknown> = {}) {
@@ -60,11 +60,11 @@ describe('AgentStrategyScheduleAuthorityService (#6689)', () => {
       assert: vi.fn().mockResolvedValue(undefined),
       resolve: vi.fn().mockResolvedValue({}),
     };
-    logger = { warn: vi.fn() };
+    logger = createMockLogger();
     service = new AgentStrategyScheduleAuthorityService(
       prisma as unknown as PrismaService,
       brandAccess as unknown as BrandAccessService,
-      logger as unknown as LoggerService,
+      logger,
     );
   });
 

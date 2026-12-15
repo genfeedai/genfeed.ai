@@ -17,7 +17,7 @@ import {
   getRuntimeAgentChatMarginMultiplier,
   setRuntimeAgentChatMarginMultiplier,
 } from '@genfeedai/pricing';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 const createRegistry = async () => {
   const registry = new AgentChatModelRegistryService(
@@ -41,7 +41,7 @@ const createRegistry = async () => {
           })),
       },
     } as unknown as PrismaService,
-    { warn: () => undefined } as unknown as LoggerService,
+    createMockLogger(),
   );
   await registry.refresh();
   return registry;

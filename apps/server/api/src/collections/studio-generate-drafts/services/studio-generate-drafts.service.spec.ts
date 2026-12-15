@@ -10,7 +10,7 @@ import { StudioGenerateDraftsService } from '@api/collections/studio-generate-dr
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { MemberRole } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -66,7 +66,7 @@ describe('StudioGenerateDraftsService', () => {
     findFirst: vi.fn(),
     updateMany: vi.fn(),
   };
-  const logger = { warn: vi.fn() };
+  const logger = createMockLogger();
   let service: StudioGenerateDraftsService;
 
   beforeEach(() => {
@@ -84,7 +84,7 @@ describe('StudioGenerateDraftsService', () => {
         member,
         studioGenerateDraft,
       } as unknown as PrismaService,
-      logger as unknown as LoggerService,
+      logger,
     );
   });
 

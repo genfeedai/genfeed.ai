@@ -11,6 +11,7 @@ import { OpenRouterService } from '@api/services/integrations/openrouter/service
 import { ByokProvider } from '@genfeedai/contracts';
 import { LLM_DEFAULTS } from '@genfeedai/contracts/constants';
 import { ConfigService } from '@libs/config/config.service';
+import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -50,12 +51,7 @@ describe('LlmDispatcherService', () => {
     isDedicatedModel: ReturnType<typeof vi.fn>;
     resolve: ReturnType<typeof vi.fn>;
   };
-  let loggerService: {
-    debug: ReturnType<typeof vi.fn>;
-    error: ReturnType<typeof vi.fn>;
-    log: ReturnType<typeof vi.fn>;
-    warn: ReturnType<typeof vi.fn>;
-  };
+  let loggerService: MockLogger;
 
   const orgId = 'test-object-id';
 
@@ -122,12 +118,7 @@ describe('LlmDispatcherService', () => {
         return '';
       }),
     };
-    loggerService = {
-      debug: vi.fn(),
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    };
+    loggerService = createMockLogger();
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -195,10 +186,7 @@ describe('LlmDispatcherService', () => {
           cost: 0.0001,
         },
       });
-    const judge = new BrandPolicyJudgeService(
-      service,
-      loggerService as unknown as LoggerService,
-    );
+    const judge = new BrandPolicyJudgeService(service, loggerService);
     const request = {
       brandId: 'brand-1',
       organizationId: orgId,

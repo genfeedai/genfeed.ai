@@ -7,7 +7,7 @@ import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { ReportedTextUsage } from '@api/helpers/utils/text-pricing/text-pricing.util';
 import type { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 type Row = Record<string, unknown>;
@@ -311,7 +311,7 @@ describe('TemplatesService persistence', () => {
       prisma,
       usage as unknown as TemplateUsageService,
       new TemplateMetadataService(prisma),
-      { debug: silent, error: silent } as unknown as LoggerService,
+      createMockLogger({ debug: silent, error: silent }),
       models as unknown as ModelsService,
       replicate as unknown as ReplicateService,
     );

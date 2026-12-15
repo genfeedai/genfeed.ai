@@ -15,7 +15,7 @@ import { MastodonController } from '@api/services/integrations/mastodon/controll
 import type { MastodonService } from '@api/services/integrations/mastodon/services/mastodon.service';
 import { CredentialPlatform } from '@genfeedai/contracts';
 import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { Request } from 'express';
 
 type Row = Record<string, unknown>;
@@ -131,7 +131,7 @@ describe('MastodonController', () => {
 
     controller = new MastodonController(
       mastodonService as unknown as MastodonService,
-      { log: () => undefined } as unknown as LoggerService,
+      createMockLogger(),
       { get: () => 'https://app.genfeed.ai/' } as unknown as ConfigService,
       {
         findOne: async (where: Row) =>

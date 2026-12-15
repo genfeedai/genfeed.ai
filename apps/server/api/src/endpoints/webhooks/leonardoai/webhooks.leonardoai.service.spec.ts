@@ -1,7 +1,7 @@
 import type { MetadataService } from '@api/collections/metadata/services/metadata.service';
 import { LeonardoaiWebhookService } from '@api/endpoints/webhooks/leonardoai/webhooks.leonardoai.service';
 import type { LeonardoAIWebhookPayload } from '@libs/interfaces/webhook-payload.interface';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 interface Metadata {
@@ -41,10 +41,7 @@ describe('LeonardoaiWebhookService', () => {
         return row;
       },
     } as unknown as MetadataService;
-    const logger = {
-      log: () => undefined,
-      warn: () => undefined,
-    } as unknown as LoggerService;
+    const logger = createMockLogger();
 
     service = new LeonardoaiWebhookService(logger, metadataService);
   });

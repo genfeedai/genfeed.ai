@@ -1,6 +1,6 @@
 import { runtimeSettingsMock } from '@api-test/helpers/runtime-settings.mock';
 import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { HttpService } from '@nestjs/axios';
 import { of, throwError } from 'rxjs';
 import {
@@ -24,11 +24,7 @@ function createHarness(
     get: vi.fn((key: string) => values[key]),
     ingredientsEndpoint: 'https://ingredients.test',
   } as unknown as ConfigService;
-  const loggerService = {
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  } as unknown as LoggerService;
+  const loggerService = createMockLogger();
   const post = vi.fn().mockReturnValue(
     of({
       data: { request_id: 'req-1', data: { task_id: 'task-1' } },

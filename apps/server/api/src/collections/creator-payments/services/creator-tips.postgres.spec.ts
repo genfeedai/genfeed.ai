@@ -18,7 +18,7 @@ import {
   CreditTransactionCategory,
 } from '@genfeedai/contracts';
 import { ArticleStatus, AssetScope, PrismaClient } from '@genfeedai/prisma';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import {
   discoverBillingAccountModelNames,
   discoverTenantModels,
@@ -66,12 +66,7 @@ describe.skipIf(!connectionString)(
       if (!client) throw new Error('A test database URL is required');
       return client;
     };
-    const logger = {
-      debug: vi.fn(),
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    } as unknown as LoggerService;
+    const logger = createMockLogger();
     let suffix: string;
     let reader: Workspace;
     let creator: Workspace;

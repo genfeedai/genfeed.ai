@@ -3,7 +3,7 @@ import { connect, createServer } from 'node:net';
 import { CacheService } from '@api/services/cache/cache.service';
 import type { CacheClientService } from '@api/services/cache/cache-client.service';
 import { CacheTagsService } from '@api/services/cache/cache-tags.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import Redis from 'ioredis';
 
 const hasRedisServer =
@@ -70,10 +70,7 @@ describe.skipIf(!hasRedisServer)('guarded cache store on a real Redis', () => {
       instance: redis,
       isReady: true,
     } as unknown as CacheClientService;
-    const logger = {
-      debug: vi.fn(),
-      error: vi.fn(),
-    } as unknown as LoggerService;
+    const logger = createMockLogger();
     cache = new CacheService(
       client,
       new CacheTagsService(client, logger),

@@ -1,4 +1,4 @@
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { ClientService } from '@mcp/services/client.service';
 import { ToolRegistryService } from '@mcp/services/tool-registry.service';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -9,16 +9,11 @@ describe('ToolRegistryService on a local CLI turn', () => {
     executeAgentTool: vi.fn(),
     isApprovalRequired: vi.fn().mockResolvedValue(false),
   };
-  const logger = {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  };
+  const logger = createMockLogger();
   const registry = (localTurn?: { threadId: string; turnId: string }) =>
     new ToolRegistryService(
       client as unknown as ClientService,
-      logger as unknown as LoggerService,
+      logger,
       'user',
       undefined,
       'standard',

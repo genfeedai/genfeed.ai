@@ -6,6 +6,7 @@ import {
   WEBHOOK_CLIENT_QUEUE,
   type WebhookJobData,
 } from '@genfeedai/contracts/queue';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
 import { getQueueToken } from '@nestjs/bullmq';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -477,11 +478,7 @@ describe('captureFirstSuccessfulPublishBestEffort (genfeedai/genfeed.ai#4969)', 
         capture: ReturnType<typeof vi.fn>;
       });
     const service = new PublishEventWebhookService(
-      {
-        error: vi.fn(),
-        log: vi.fn(),
-        warn: vi.fn(),
-      } as unknown as LoggerService,
+      createMockLogger(),
       {
         findAll: vi.fn().mockResolvedValue({ docs: [] }),
       } as unknown as PostsService,

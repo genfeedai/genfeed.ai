@@ -3,7 +3,7 @@ import type { FFmpegService } from '@files/services/ffmpeg/services/ffmpeg.servi
 import type { FileRuntimeSettingsService } from '@files/services/runtime-settings/file-runtime-settings.service';
 import { UploadService } from '@files/services/upload/upload.service';
 import type { StorageProvider } from '@genfeedai/storage';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { safeFetch } from '@libs/security/destination-guard';
 import sharp from 'sharp';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -44,11 +44,7 @@ describe('UploadService SVG uploads', () => {
       } as unknown as FileRuntimeSettingsService,
       { get: () => undefined } as unknown as ConfigService,
       {} as FFmpegService,
-      {
-        error: vi.fn(),
-        log: vi.fn(),
-        warn: vi.fn(),
-      } as unknown as LoggerService,
+      createMockLogger(),
       storage,
     );
   });

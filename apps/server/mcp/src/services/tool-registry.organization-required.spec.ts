@@ -1,5 +1,5 @@
 import { getToolsForSurface, toMcpTools } from '@genfeedai/actions';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { ClientService } from '@mcp/services/client.service';
 import { ToolRegistryService } from '@mcp/services/tool-registry.service';
 
@@ -35,10 +35,10 @@ function build(canSwitchOrganizations: boolean) {
       },
     ),
   };
-  const logger = { debug: vi.fn(), error: vi.fn(), warn: vi.fn() };
+  const logger = createMockLogger();
   const registry = new ToolRegistryService(
     client as unknown as ClientService,
-    logger as unknown as LoggerService,
+    logger,
     'user',
     undefined,
     'standard',

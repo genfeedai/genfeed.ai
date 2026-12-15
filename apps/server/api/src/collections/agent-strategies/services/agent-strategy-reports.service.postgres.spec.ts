@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { AgentStrategyReportsService } from '@api/collections/agent-strategies/services/agent-strategy-reports.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { PrismaClient } from '@genfeedai/prisma';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -36,7 +36,7 @@ describe.skipIf(!connectionString)(
     const strategyId = `reports-strategy-${suffix}`;
     const service = new AgentStrategyReportsService(
       (prisma ?? {}) as unknown as PrismaService,
-      { log: () => undefined } as unknown as LoggerService,
+      createMockLogger(),
     );
 
     // Oldest first: d1, w1, d2, w2, d3, then a deleted daily report and one

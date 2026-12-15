@@ -6,7 +6,7 @@ import {
   Platform,
   TargetExecutionState,
 } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Recovery = Record<string, unknown>;
@@ -182,11 +182,11 @@ describe('BreakoutAutoPublishService (#6526)', () => {
         },
       } as unknown as PostsService,
       policy as unknown as AutonomousPublishPolicyService,
-      {
+      createMockLogger({
         warn: (message: string, context: Record<string, unknown>) => {
           warnings.push([message, context]);
         },
-      } as unknown as LoggerService,
+      }),
     );
   });
 

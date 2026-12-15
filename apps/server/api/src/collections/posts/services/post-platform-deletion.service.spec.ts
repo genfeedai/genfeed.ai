@@ -5,7 +5,7 @@ import {
 import type { MastodonService } from '@api/services/integrations/mastodon/services/mastodon.service';
 import type { TwitterService } from '@api/services/integrations/twitter/services/twitter.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { BadGatewayException, BadRequestException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -61,7 +61,7 @@ function build(
     prisma as unknown as PrismaService,
     twitter as unknown as TwitterService,
     mastodon as unknown as MastodonService,
-    { error: () => undefined } as unknown as LoggerService,
+    createMockLogger(),
   );
   return { asked, live, service };
 }

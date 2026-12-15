@@ -11,7 +11,7 @@ import type {
   IMediaPerception,
   TypedDecisionMode,
 } from '@genfeedai/contracts/interfaces';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { PrismaService } from '@libs/prisma/prisma.service';
 
 const HASH = 'e'.repeat(64);
@@ -100,7 +100,7 @@ function makeHarness(
       isProviderBound: vi.fn().mockResolvedValue(options.isBound ?? true),
     } as unknown as TypedDecisionService,
     platformSettingsService as unknown as PlatformSettingsService,
-    { warn: vi.fn() } as unknown as LoggerService,
+    createMockLogger(),
   );
   return { decide, ingredientFindMany, service, upsert };
 }

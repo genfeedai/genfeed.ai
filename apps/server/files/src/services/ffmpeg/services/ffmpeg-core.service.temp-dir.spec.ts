@@ -2,19 +2,14 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { FILES_TMP_ROOT } from '@files/constants/path.constants';
 import { FFmpegCoreService } from '@files/services/ffmpeg/services/ffmpeg-core.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 /** The job's temp directory is the one `getTempPath` made, on a real disk. */
 describe('FFmpegCoreService.removeTempDir', () => {
   const type = 'remove-temp-dir-spec';
-  const logger = {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  };
+  const logger = createMockLogger();
   const service = new FFmpegCoreService(
-    logger as unknown as LoggerService,
+    logger,
     { getBinaryPaths: () => ({ ffmpegPath: '', ffprobePath: '' }) } as never,
     { get: () => undefined } as never,
   );

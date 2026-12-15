@@ -25,7 +25,7 @@ import type { AccessBootstrapCacheService } from '@api/common/services/access-bo
 import type { CacheInvalidationService } from '@api/common/services/cache-invalidation.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { Prisma } from '@genfeedai/prisma';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 import {
   ConflictException,
   ForbiddenException,
@@ -86,12 +86,7 @@ describe('BrandRelocationService', () => {
   };
   let prismaProxy: unknown;
   let service: BrandRelocationService;
-  let logger: {
-    debug: ReturnType<typeof vi.fn>;
-    error: ReturnType<typeof vi.fn>;
-    log: ReturnType<typeof vi.fn>;
-    warn: ReturnType<typeof vi.fn>;
-  };
+  let logger: MockLogger;
   let unscheduleWorkflow: ReturnType<typeof vi.fn>;
   let moduleRef: { get: ReturnType<typeof vi.fn> };
 
@@ -149,12 +144,7 @@ describe('BrandRelocationService', () => {
       },
     );
 
-    logger = {
-      debug: vi.fn(),
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    };
+    logger = createMockLogger();
     unscheduleWorkflow = vi.fn().mockResolvedValue(undefined);
     moduleRef = {
       get: vi.fn(() => ({ unscheduleWorkflow })),
@@ -162,7 +152,7 @@ describe('BrandRelocationService', () => {
 
     service = new BrandRelocationService(
       prismaProxy as unknown as PrismaService,
-      logger as unknown as LoggerService,
+      logger,
       cacheInvalidationService as unknown as CacheInvalidationService,
       accessBootstrapCacheService as unknown as AccessBootstrapCacheService,
       moduleRef as unknown as ModuleRef,

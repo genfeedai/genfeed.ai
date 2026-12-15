@@ -2,7 +2,7 @@ import {
   ADMIN_MCP_TOOL_NAMES,
   CLAUDE_MCP_TOOL_NAMES,
 } from '@genfeedai/actions';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { McpResourceUri } from '@mcp/mcp/resource-catalog';
 import type { ClientService } from '@mcp/services/client.service';
 import { withMergedToolCalls } from '@mcp/services/tool-registry.endpoints.testing';
@@ -19,11 +19,11 @@ function build() {
     executeAgentTool: vi.fn(),
     resolveApproval: vi.fn(),
   };
-  const logger = { debug: vi.fn(), error: vi.fn(), warn: vi.fn() };
+  const logger = createMockLogger();
   const registry = withMergedToolCalls(
     new ToolRegistryService(
       client as unknown as ClientService,
-      logger as unknown as LoggerService,
+      logger,
       'superadmin',
       undefined,
       'claude',

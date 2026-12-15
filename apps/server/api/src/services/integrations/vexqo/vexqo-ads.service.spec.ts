@@ -2,7 +2,7 @@ import type { ByokService } from '@api/services/byok/byok.service';
 import type { ApifyAdsService } from '@api/services/integrations/apify/services/modules/apify-ads.service';
 import { MetaAdLibraryProvider } from '@api/services/paid-creative-research/providers/meta-ad-library.provider';
 import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { HttpService } from '@nestjs/axios';
 import {
   BadRequestException,
@@ -46,11 +46,11 @@ function setup() {
     ),
     incrementUsage: vi.fn().mockResolvedValue(undefined),
   };
-  const logger = { warn: vi.fn() };
+  const logger = createMockLogger();
   const service = new VexqoAdsService(
     http as unknown as HttpService,
     byok as unknown as ByokService,
-    logger as unknown as LoggerService,
+    logger,
   );
   const apify = {
     fetchMetaAdLibraryCreatives: vi

@@ -1,7 +1,7 @@
 import { CreditBalanceService } from '@api/collections/credits/services/credit-balance.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { PrismaClient } from '@genfeedai/prisma';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 
@@ -33,7 +33,7 @@ describe('CreditBalanceService wallet-lookup argument shapes (real Prisma client
   const client = new PrismaClient({
     adapter: new PrismaPg({ connectionString: UNREACHABLE_DATABASE_URL }),
   });
-  const logger = { error: vi.fn(), warn: vi.fn() } as unknown as LoggerService;
+  const logger = createMockLogger();
   // The constructor's PrismaService is never used by the paths under test:
   // every wallet-lookup method below takes its Prisma client as an explicit
   // parameter, so the real (if unreachable) `client` is passed directly.

@@ -1,4 +1,4 @@
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { ConfigService } from '@notifications/config/config.service';
 import { ChatBotService } from '@notifications/services/chatbot/chatbot.service';
 import type { GenFeedService } from '@notifications/services/genfeed/genfeed.service';
@@ -43,7 +43,7 @@ describe('ChatBotService', () => {
         get: (key: string) =>
           key === 'TWITCH_CLIENT_ID' ? 'client' : undefined,
       } as unknown as ConfigService,
-      { error: () => {}, log: () => {} } as unknown as LoggerService,
+      createMockLogger(),
       {
         generateResponse: async (request: { prompt: string }) => {
           if (isGenerationDown) throw new Error('api down');

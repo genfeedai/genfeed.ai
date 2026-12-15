@@ -9,7 +9,7 @@ import {
 import type { RemotionRenderJobService } from '@files/services/remotion/remotion-render-job.service';
 import type { VideoJobData } from '@files/shared/interfaces/job.interface';
 import { FILE_JOB_TYPES as JOB_TYPES } from '@genfeedai/contracts/queue';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { DelayedError, type Job } from 'bullmq';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -21,7 +21,7 @@ const renderJob = vi.fn(async (job: Job) => ({
 const processor = new EditorRenderProcessor(
   { process: renderJob } as unknown as RemotionRenderJobService,
   { whileRendering } as unknown as RenderTaskProtectionService,
-  { log: () => undefined, warn: () => undefined } as unknown as LoggerService,
+  createMockLogger(),
 );
 
 const moveToDelayed = vi.fn(async () => undefined);

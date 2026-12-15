@@ -14,7 +14,7 @@ import { IngredientStatus, TrainingStatus } from '@genfeedai/contracts';
 import type { ReplicateWebhookJobData } from '@genfeedai/contracts/queue';
 import type { ConfigService } from '@libs/config/config.service';
 import type { ReplicateWebhookPayload } from '@libs/interfaces/webhook-payload.interface';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { RawBodyRequest } from '@nestjs/common';
 import type { JobsOptions, Queue } from 'bullmq';
 import type { Request } from 'express';
@@ -113,13 +113,11 @@ describe('ReplicateWebhookController', () => {
     queuedJobs = new Map();
     enqueueFailure = null;
 
-    const logger = {
+    const logger = createMockLogger({
       error: (...entry: unknown[]) => {
         errors.push(entry);
       },
-      log: () => undefined,
-      warn: () => undefined,
-    } as unknown as LoggerService;
+    });
 
     const verificationService = {
       deferUntrustedDelivery: async (payload: Row) => {

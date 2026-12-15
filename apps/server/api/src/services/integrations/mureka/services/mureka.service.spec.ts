@@ -3,7 +3,7 @@ import { PollTimeoutException } from '@api/shared/services/poll-until/poll-until
 import type { PollUntilService } from '@api/shared/services/poll-until/poll-until.service';
 import { runtimeSettingsMock } from '@api-test/helpers/runtime-settings.mock';
 import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { HttpService } from '@nestjs/axios';
 import { of, throwError } from 'rxjs';
 
@@ -19,11 +19,7 @@ function createHarness(
   const configService = {
     get: vi.fn((key: string) => configValues[key]),
   } as unknown as ConfigService;
-  const loggerService = {
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  } as unknown as LoggerService;
+  const loggerService = createMockLogger();
   const get = vi.fn();
   const post = vi.fn();
   const httpService = { get, post } as unknown as HttpService;

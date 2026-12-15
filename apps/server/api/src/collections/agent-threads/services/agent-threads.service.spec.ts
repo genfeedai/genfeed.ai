@@ -11,7 +11,7 @@ import { AgentThreadsService } from '@api/collections/agent-threads/services/age
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { AgentThreadStatus } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 type AgentThreadDelegate = {
   count: ReturnType<typeof vi.fn>;
@@ -60,12 +60,7 @@ describe('AgentThreadsService Prisma row contract', () => {
         ingredient: ingredientDelegate,
         workflowExecution: { findMany: executionFindMany },
       } as unknown as PrismaService,
-      {
-        debug: vi.fn(),
-        error: vi.fn(),
-        log: vi.fn(),
-        warn: vi.fn(),
-      } as unknown as LoggerService,
+      createMockLogger(),
       {
         copyMessages: vi.fn(),
       } as unknown as AgentMessagesService,

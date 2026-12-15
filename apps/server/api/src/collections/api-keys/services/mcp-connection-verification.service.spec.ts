@@ -5,7 +5,7 @@ import { CredentialsService } from '@api/collections/credentials/services/creden
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
 import { API_KEY_SCOPE_PRESETS } from '@genfeedai/contracts/constants';
 import { ConfigService } from '@libs/config/config.service';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import axios from 'axios';
 
 vi.mock('axios');
@@ -34,9 +34,7 @@ describe('McpConnectionVerificationService', () => {
   };
   const get = vi.fn();
   const post = vi.fn();
-  const logger = {
-    warn: vi.fn(),
-  };
+  const logger = createMockLogger();
   let service: McpConnectionVerificationService;
 
   beforeEach(() => {
@@ -64,7 +62,7 @@ describe('McpConnectionVerificationService', () => {
       apiKeysService as unknown as ApiKeysService,
       configService as unknown as ConfigService,
       credentialsService as unknown as CredentialsService,
-      logger as unknown as LoggerService,
+      logger,
     );
   });
 

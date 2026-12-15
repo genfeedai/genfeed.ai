@@ -3,7 +3,7 @@ import { StripeService } from '@api/services/integrations/stripe/services/stripe
 import { SubscriptionPlan, SubscriptionTier } from '@genfeedai/contracts';
 import { TIER_INCLUDED_MONTHLY_CREDITS } from '@genfeedai/pricing';
 import { ConfigService } from '@libs/config/config.service';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const CREATOR_MONTHLY_PRICE_ID = 'price_creator_monthly';
@@ -13,7 +13,7 @@ describe('SubscriptionCreditGrantService', () => {
   let service: SubscriptionCreditGrantService;
 
   const configService = { get: vi.fn() };
-  const loggerService = { error: vi.fn(), log: vi.fn(), warn: vi.fn() };
+  const loggerService = createMockLogger();
   const stripeService = { getPrice: vi.fn() };
 
   const configuredPrices: Record<string, string> = {
@@ -31,7 +31,7 @@ describe('SubscriptionCreditGrantService', () => {
 
     service = new SubscriptionCreditGrantService(
       configService as unknown as ConfigService,
-      loggerService as unknown as LoggerService,
+      loggerService,
       stripeService as unknown as StripeService,
     );
   });

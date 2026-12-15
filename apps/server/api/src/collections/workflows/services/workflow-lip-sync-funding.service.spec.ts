@@ -16,7 +16,7 @@ import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import type { ICreditReservation } from '@genfeedai/contracts/interfaces/billing';
 import type { QueuedCreditChargeData } from '@genfeedai/contracts/queue';
 import { quoteModelBillablePricing } from '@genfeedai/pricing';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { BadRequestException } from '@nestjs/common';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -139,11 +139,11 @@ describe('WorkflowLipSyncFundingService', () => {
         return tariff(duration);
       },
     } as unknown as ModelCreditQuoteService;
-    const logger = {
+    const logger = createMockLogger({
       error: (message: string) => {
         errors.push(message);
       },
-    } as unknown as LoggerService;
+    });
     const heygen = {
       resolveOrganizationConnection: async () => heygenConnection,
     } as unknown as HeyGenService;
@@ -213,10 +213,7 @@ describe('WorkflowLipSyncFundingService', () => {
       const settlements: QueuedCreditChargeData[] = [];
       await queueHoldSettlement(
         {
-          logger: {
-            log: () => undefined,
-            warn: () => undefined,
-          } as unknown as LoggerService,
+          logger: createMockLogger(),
           prisma,
           queue: {
             queueDeduction: async (charge: QueuedCreditChargeData) => {

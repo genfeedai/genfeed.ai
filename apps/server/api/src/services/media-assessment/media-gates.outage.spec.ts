@@ -33,7 +33,7 @@ import type {
   TypedDecisionProvider,
 } from '@genfeedai/contracts/interfaces';
 import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { PrismaService } from '@libs/prisma/prisma.service';
 
 /**
@@ -154,14 +154,6 @@ function moderationProviders(outage: Outage): ModerationProviders {
   };
 }
 
-function logger(): LoggerService {
-  return {
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  } as unknown as LoggerService;
-}
-
 function perception(): IMediaPerception {
   return {
     assetHash: HASH,
@@ -249,7 +241,7 @@ describe.each<Outage>(['none', 'timeout'])(
         moderationProviders(outage),
         { record: w.activityRecord } as unknown as ActivityRecorderService,
         platformSettings(outage),
-        logger(),
+        createMockLogger(),
       );
 
       const run = service.moderate(JOB);
@@ -298,7 +290,7 @@ describe.each<Outage>(['none', 'timeout'])(
           ),
         } as unknown as ContentQualityScorerService,
         platformSettings(outage),
-        logger(),
+        createMockLogger(),
       );
 
       await expect(service.evaluate(JOB)).resolves.toBe('failed');
@@ -319,7 +311,7 @@ describe.each<Outage>(['none', 'timeout'])(
         {
           resolve: vi.fn(async () => provider),
         } as unknown as TypedDecisionProviderResolver,
-        logger(),
+        createMockLogger(),
       );
       const service = new MediaTextDecisionService(
         {
@@ -342,7 +334,7 @@ describe.each<Outage>(['none', 'timeout'])(
         perceptionService(),
         typedDecisions,
         platformSettings(outage),
-        logger(),
+        createMockLogger(),
       );
 
       try {
@@ -395,7 +387,7 @@ describe.each<Outage>(['none', 'timeout'])(
             {
               resolve: vi.fn(async () => provider),
             } as unknown as TypedDecisionProviderResolver,
-            logger(),
+            createMockLogger(),
           ),
           platformSettings(outage, overrides),
         );

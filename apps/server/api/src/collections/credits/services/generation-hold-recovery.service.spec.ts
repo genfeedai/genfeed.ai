@@ -16,7 +16,7 @@ import {
 } from '@genfeedai/contracts';
 import { MEDIA_GENERATION_GROUP_WORKLOAD_TYPE } from '@genfeedai/contracts/constants';
 import type { CreditHoldRecoveryInput } from '@genfeedai/contracts/interfaces';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { HttpService } from '@nestjs/axios';
 import { type Observable, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -289,14 +289,14 @@ describe('media hold provider and operator recovery', () => {
           return providerResponse();
         },
       } as unknown as HttpService,
-      {
+      createMockLogger({
         error: (message: string, context: Row) => {
           errors.push([message, context]);
         },
         warn: (message: string, context: Row) => {
           warnings.push([message, context]);
         },
-      } as unknown as LoggerService,
+      }),
       {
         invalidateForOrganization: async (organizationId: string) => {
           invalidated.push(organizationId);

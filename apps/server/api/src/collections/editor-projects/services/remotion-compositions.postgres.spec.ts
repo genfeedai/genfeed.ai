@@ -10,7 +10,7 @@ import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { EditorProjectStatus, MemberRole } from '@genfeedai/contracts';
 import { EDITOR_RENDERER_VERSION } from '@genfeedai/contracts/interfaces';
 import { PrismaClient } from '@genfeedai/prisma';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
 
@@ -69,11 +69,7 @@ describePostgres('Remotion durable submission with PostgreSQL', () => {
     });
     projects = new EditorProjectsService(
       prisma as unknown as PrismaService,
-      {
-        log: vi.fn(),
-        error: vi.fn(),
-        debug: vi.fn(),
-      } as unknown as LoggerService,
+      createMockLogger(),
     );
     const scopedPrisma = {
       $transaction: prisma.$transaction.bind(prisma),

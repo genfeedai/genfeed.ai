@@ -7,7 +7,7 @@ import {
 import { UNCONFIGURED_SECRET_SENTINEL } from '@genfeedai/config';
 import type { TypedDecisionProviderName } from '@genfeedai/contracts/interfaces';
 import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 function configFor(env: Record<string, string>): ConfigService {
@@ -20,7 +20,7 @@ function bind(
   provider: TypedDecisionProviderName,
   env: Record<string, string>,
 ) {
-  const logger = { log: vi.fn(), warn: vi.fn() } as unknown as LoggerService;
+  const logger = createMockLogger();
 
   return createTypedDecisionProvider(provider, configFor(env), logger);
 }
@@ -71,7 +71,7 @@ describe('createTypedDecisionProvider', () => {
   });
 
   it('warns when a selected provider has no credential', () => {
-    const logger = { log: vi.fn(), warn: vi.fn() } as unknown as LoggerService;
+    const logger = createMockLogger();
     createTypedDecisionProvider('jev', configFor({}), logger);
 
     expect(logger.warn).toHaveBeenCalledWith(

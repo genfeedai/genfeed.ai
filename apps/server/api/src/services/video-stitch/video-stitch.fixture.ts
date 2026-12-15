@@ -11,7 +11,7 @@ import type { SharedService } from '@api/shared/services/shared/shared.service';
 import { IngredientStatus, JobState } from '@genfeedai/contracts';
 import type { IFileProcessingJob } from '@genfeedai/contracts/interfaces';
 import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 /**
  * In-memory collaborators for specs that drive the real VideoStitchService
@@ -151,7 +151,7 @@ export class VideoStitchFixture {
       this.assetGate() as unknown as AssetGateService,
       this.captions() as unknown as CaptionsService,
       this.queue() as unknown as FileQueueService,
-      this.logger() as unknown as LoggerService,
+      createMockLogger(this.logger()),
       this.prisma() as unknown as PrismaService,
       this.shared() as unknown as SharedService,
       this.publisher() as unknown as NotificationsPublisherService,

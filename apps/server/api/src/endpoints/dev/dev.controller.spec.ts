@@ -5,18 +5,14 @@ import type { ActivityRecorderService } from '@api/services/activity-recording/a
 import { IngredientCategory } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
 import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 import { HttpException } from '@nestjs/common';
 
 describe('DevController', () => {
   const user = { organizationId: 'org-1' } as User;
   let controller: DevController;
   let configService: { ingredientsEndpoint: string; isProduction: boolean };
-  let loggerService: {
-    error: ReturnType<typeof vi.fn>;
-    log: ReturnType<typeof vi.fn>;
-    warn: ReturnType<typeof vi.fn>;
-  };
+  let loggerService: MockLogger;
   let notificationsService: { dispatch: ReturnType<typeof vi.fn> };
   let ingredientsService: { findOne: ReturnType<typeof vi.fn> };
 
@@ -25,7 +21,7 @@ describe('DevController', () => {
       ingredientsEndpoint: 'https://cdn.example.com',
       isProduction: false,
     };
-    loggerService = { error: vi.fn(), log: vi.fn(), warn: vi.fn() };
+    loggerService = createMockLogger();
     notificationsService = {
       dispatch: vi.fn().mockResolvedValue(undefined),
     };
@@ -33,7 +29,7 @@ describe('DevController', () => {
 
     controller = new DevController(
       configService as unknown as ConfigService,
-      loggerService as unknown as LoggerService,
+      loggerService,
       notificationsService as unknown as ActivityRecorderService,
       ingredientsService as unknown as IngredientsService,
     );
@@ -47,7 +43,7 @@ describe('DevController', () => {
     configService.isProduction = true;
     controller = new DevController(
       configService as unknown as ConfigService,
-      loggerService as unknown as LoggerService,
+      loggerService,
       notificationsService as unknown as ActivityRecorderService,
       ingredientsService as unknown as IngredientsService,
     );
@@ -183,7 +179,7 @@ describe('DevController', () => {
     configService.isProduction = true;
     new DevController(
       configService as unknown as ConfigService,
-      loggerService as unknown as LoggerService,
+      loggerService,
       notificationsService as unknown as ActivityRecorderService,
       ingredientsService as unknown as IngredientsService,
     );

@@ -3,7 +3,7 @@ import type { ByokService } from '@api/services/byok/byok.service';
 import { VexqoAdsService } from '@api/services/integrations/vexqo/vexqo-ads.service';
 import { ResearchScanService } from '@api/services/research-access/research-scan.service';
 import { SubscriptionTier } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { HttpService } from '@nestjs/axios';
 import { ServiceUnavailableException } from '@nestjs/common';
 import { of, throwError } from 'rxjs';
@@ -79,7 +79,7 @@ function setup() {
       incrementUsage: vi.fn().mockResolvedValue(undefined),
       lookupApiKey: vi.fn().mockResolvedValue({ apiKey: 'fixture-key' }),
     } as unknown as ByokService,
-    { warn: vi.fn() } as unknown as LoggerService,
+    createMockLogger(),
   );
   const poll = (at: Date, query = 'coffee', limit = 3) =>
     scans.runScan(

@@ -9,7 +9,7 @@ import {
   UNATTRIBUTED_FORWARDED_VALUE,
 } from '@genfeedai/contracts/constants';
 import { testId } from '@helpers/testing/test-id.helper';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 import {
   type ExecutionContext,
   ForbiddenException,
@@ -47,10 +47,7 @@ describe('CombinedAuthGuard', () => {
     organization: { findFirst: ReturnType<typeof vi.fn> };
     user: { findFirst: ReturnType<typeof vi.fn> };
   };
-  let logger: {
-    error: ReturnType<typeof vi.fn>;
-    warn: ReturnType<typeof vi.fn>;
-  };
+  let logger: MockLogger;
   let reflector: {
     getAllAndOverride: ReturnType<typeof vi.fn>;
   };
@@ -71,7 +68,7 @@ describe('CombinedAuthGuard', () => {
       reflector as unknown as Reflector,
       apiKeyAuthGuard as unknown as ApiKeyAuthGuard,
       prisma as unknown as PrismaService,
-      logger as unknown as LoggerService,
+      logger,
       betterAuthGuard as unknown as BetterAuthGuard,
       requestContextMiddleware as unknown as RequestContextMiddleware,
     ) as {
@@ -97,10 +94,7 @@ describe('CombinedAuthGuard', () => {
     prisma.organization.findFirst.mockResolvedValue({ id: 'org_1' });
     prisma.user.findFirst.mockResolvedValue({ id: 'user_1' });
     prisma.brand.findFirst.mockResolvedValue({ id: 'brand_1' });
-    logger = {
-      error: vi.fn(),
-      warn: vi.fn(),
-    };
+    logger = createMockLogger();
     reflector = {
       getAllAndOverride: vi.fn().mockReturnValue(false),
     };

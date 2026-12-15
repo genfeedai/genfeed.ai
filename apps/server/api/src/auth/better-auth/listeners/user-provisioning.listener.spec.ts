@@ -7,7 +7,7 @@ import type { ActivityRecorderService } from '@api/services/activity-recording/a
 import type { LifecycleEmailService } from '@api/services/lifecycle-emails/lifecycle-email.service';
 import type { SignupPrefillWorkflowService } from '@api/services/signup-prefill/signup-prefill-workflow.service';
 import { isSelfHostedDeployment } from '@genfeedai/config';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 import * as Sentry from '@sentry/nestjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -66,11 +66,7 @@ describe('UserProvisioningListener', () => {
     findSignupNetwork: ReturnType<typeof vi.fn>;
     promoteFirstAccountToSuperAdmin: ReturnType<typeof vi.fn>;
   };
-  let logger: {
-    error: ReturnType<typeof vi.fn>;
-    log: ReturnType<typeof vi.fn>;
-    warn: ReturnType<typeof vi.fn>;
-  };
+  let logger: MockLogger;
   let listener: UserProvisioningListener;
 
   beforeEach(() => {
@@ -90,14 +86,14 @@ describe('UserProvisioningListener', () => {
       findSignupNetwork: vi.fn().mockResolvedValue(null),
       promoteFirstAccountToSuperAdmin: vi.fn().mockResolvedValue(true),
     };
-    logger = { error: vi.fn(), log: vi.fn(), warn: vi.fn() };
+    logger = createMockLogger();
 
     listener = new UserProvisioningListener(
       userSetupService as unknown as UserSetupService,
       lifecycleEmailService as unknown as LifecycleEmailService,
       signupPrefillQueueService as unknown as SignupPrefillWorkflowService,
       notificationsService as unknown as ActivityRecorderService,
-      logger as unknown as LoggerService,
+      logger,
       usersService as unknown as UsersService,
     );
   });

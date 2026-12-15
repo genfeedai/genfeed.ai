@@ -17,7 +17,7 @@ import type { HeyGenService } from '@api/services/integrations/heygen/services/h
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { VoiceProvider } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import {
   BadRequestException,
   ServiceUnavailableException,
@@ -33,7 +33,7 @@ describe('AvatarVideoBillingService.fundLipSync', () => {
     {} as CreditsUtilsService,
     { holdForService } as unknown as GenerationBillingService,
     { quoteSnapshotByKey } as unknown as ModelCreditQuoteService,
-    { error: vi.fn(), warn: vi.fn() } as unknown as LoggerService,
+    createMockLogger(),
     {} as AvatarVideoModelService,
     {} as ByokService,
     {} as HeyGenService,
@@ -174,7 +174,7 @@ describe('AvatarVideoBillingService.quoteRender', () => {
     {} as CreditsUtilsService,
     {} as GenerationBillingService,
     modelCreditQuote as unknown as ModelCreditQuoteService,
-    { error: vi.fn() } as unknown as LoggerService,
+    createMockLogger(),
     {} as AvatarVideoModelService,
     {} as ByokService,
     {} as HeyGenService,
@@ -387,7 +387,7 @@ describe('AvatarVideoBillingService photo animation against the catalog row', ()
       new ModelCreditQuoteService({
         findBillablePricingProfile: vi.fn().mockResolvedValue(profile),
       } as unknown as ModelsService),
-      { error: vi.fn() } as unknown as LoggerService,
+      createMockLogger(),
       {} as AvatarVideoModelService,
       {} as ByokService,
       {} as HeyGenService,
@@ -439,7 +439,7 @@ describe('AvatarVideoBillingService.resolveFunding', () => {
     {} as CreditsUtilsService,
     {} as GenerationBillingService,
     { quoteSnapshotByKey } as unknown as ModelCreditQuoteService,
-    { error: vi.fn(), warn: vi.fn() } as unknown as LoggerService,
+    createMockLogger(),
     {
       resolve: vi
         .fn()

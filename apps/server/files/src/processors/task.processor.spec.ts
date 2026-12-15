@@ -4,7 +4,7 @@ import type { TaskJobData } from '@files/queues/task-queue.service';
 import type { FFmpegService } from '@files/services/ffmpeg/services/ffmpeg.service';
 import type { S3Service } from '@files/services/s3/s3.service';
 import type { WebSocketService } from '@files/services/websocket/websocket.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 import type { Job } from 'bullmq';
 
 vi.mock('node:fs/promises', () => ({
@@ -57,10 +57,7 @@ describe('TaskProcessor', () => {
     emitProgress: ReturnType<typeof vi.fn>;
     emitSuccess: ReturnType<typeof vi.fn>;
   };
-  let logger: {
-    error: ReturnType<typeof vi.fn>;
-    log: ReturnType<typeof vi.fn>;
-  };
+  let logger: MockLogger;
 
   beforeEach(() => {
     ffmpegService = {
@@ -121,16 +118,13 @@ describe('TaskProcessor', () => {
       emitProgress: vi.fn(),
       emitSuccess: vi.fn(),
     };
-    logger = {
-      error: vi.fn(),
-      log: vi.fn(),
-    };
+    logger = createMockLogger();
 
     processor = new TaskProcessor(
       ffmpegService as unknown as FFmpegService,
       s3Service as unknown as S3Service,
       websocketService as unknown as WebSocketService,
-      logger as unknown as LoggerService,
+      logger,
     );
   });
 

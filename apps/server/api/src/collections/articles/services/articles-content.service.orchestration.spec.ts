@@ -25,7 +25,7 @@ import {
 } from '@genfeedai/contracts';
 import type { AccountPublishingContext } from '@genfeedai/contracts/interfaces';
 import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
@@ -69,12 +69,7 @@ describe('ArticlesContentService generation orchestration', () => {
     generationText?: string;
     publishingContext?: AccountPublishingContext;
   }) {
-    const logger = {
-      debug: vi.fn(),
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    } as unknown as LoggerService;
+    const logger = createMockLogger();
 
     const configService = {
       get: vi.fn().mockReturnValue(4096),

@@ -13,7 +13,7 @@ import type { CacheService } from '@api/services/cache/cache.service';
 import { ApiKeyScope, TargetExecutionState } from '@genfeedai/contracts';
 import { PostSerializer } from '@genfeedai/serializers';
 import { testId } from '@helpers/testing/test-id.helper';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { Request } from 'express';
 
 type Row = Record<string, unknown>;
@@ -93,12 +93,12 @@ function buildController() {
   };
   const silent = () => undefined;
   const controller = new PostsRetryController(
-    {
+    createMockLogger({
       debug: silent,
       error: silent,
       log: silent,
       warn: silent,
-    } as unknown as LoggerService,
+    }),
     new PostRetryService(
       postsService as unknown as PostsService,
       {

@@ -18,7 +18,7 @@ import {
   instagramAuthorizedSignalsSnapshotSchema,
 } from '@genfeedai/contracts/api-types/contracts/instagram-authorized-signals.contract';
 import { ConfigService } from '@libs/config/config.service';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
 import { HttpService } from '@nestjs/axios';
 import { of, throwError } from 'rxjs';
@@ -269,7 +269,7 @@ describe('InstagramAuthorizedSignalsService', () => {
       credentialsService as unknown as CredentialsService,
       httpService as unknown as HttpService,
       instagramService as unknown as InstagramService,
-      { log: vi.fn(), warn: vi.fn() } as unknown as LoggerService,
+      createMockLogger(),
       prisma as unknown as PrismaService,
       enrollmentsService as unknown as SocialWarmupEnrollmentsService,
     );

@@ -1,6 +1,6 @@
 import { CacheClientService } from '@api/services/cache/cache-client.service';
 import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Handler = (...args: unknown[]) => void;
@@ -85,11 +85,11 @@ describe('CacheClientService', () => {
   const build = () =>
     new CacheClientService(
       { get: (key: string) => env[key] } as unknown as ConfigService,
-      {
+      createMockLogger({
         error: (message: string) => logs.push(['error', message]),
         log: (message: string) => logs.push(['log', message]),
         warn: (message: string) => logs.push(['warn', message]),
-      } as unknown as LoggerService,
+      }),
     );
   /** One failed reconnect attempt: ioredis asks for a delay, then reports. */
   const failAttempt = (retries: number) => {

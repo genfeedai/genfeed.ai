@@ -5,6 +5,7 @@
  */
 
 import { fakeProcessImage } from '@api/services/files-microservice/client/image-process.fixture';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { vi } from 'vitest';
 
 export const createMockReplicateService = () => ({
@@ -690,14 +691,6 @@ export const createMockQueue = () => ({
   resume: vi.fn().mockResolvedValue(undefined),
 });
 
-export const createMockLoggerService = () => ({
-  debug: vi.fn(),
-  error: vi.fn(),
-  log: vi.fn(),
-  verbose: vi.fn(),
-  warn: vi.fn(),
-});
-
 export const createMockConfigService = (
   config: Record<string, unknown> = {},
 ) => {
@@ -878,7 +871,7 @@ export const createAllExternalServiceMocks = () => ({
   klingAIService: createMockKlingAIService(),
   leonardoAIService: createMockLeonardoAIService(),
   linkedInService: createMockLinkedInService(),
-  loggerService: createMockLoggerService(),
+  loggerService: createMockLogger(),
   mediumService: createMockMediumService(),
   newsService: createMockNewsService(),
   notificationsService: createMockNotificationsService(),

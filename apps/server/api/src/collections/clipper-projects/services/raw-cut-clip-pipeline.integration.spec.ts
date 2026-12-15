@@ -20,22 +20,12 @@ import type {
 } from '@api/services/files-microservice/queue/file-queue.service';
 import { Status, WorkflowExecutionStatus } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { ModuleRef } from '@nestjs/core';
 
 const ORGANIZATION_ID = testId('org');
 const PROJECT_ID = testId('project');
 const USER_ID = testId('user');
-
-function createMockLogger(): LoggerService {
-  return {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    verbose: vi.fn(),
-    warn: vi.fn(),
-  } as unknown as LoggerService;
-}
 
 function createInMemoryClipperResultsService() {
   const records = new Map<string, ClipperResultDocument>();

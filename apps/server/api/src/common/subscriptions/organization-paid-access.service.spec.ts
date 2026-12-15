@@ -8,7 +8,7 @@ import {
   SubscriptionStatus,
   SubscriptionTier,
 } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { ConflictException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -100,10 +100,10 @@ function createFakePrisma(overrides: {
 }
 
 function createService(prisma: ReturnType<typeof createFakePrisma>) {
-  const logger = { warn: vi.fn() };
+  const logger = createMockLogger();
   const service = new OrganizationPaidAccessService(
     prisma as unknown as PrismaService,
-    logger as unknown as LoggerService,
+    logger,
   );
   return { logger, service };
 }

@@ -14,7 +14,7 @@ import type {
 import { AdsGatewayWriteController } from '@api/services/ads-gateway/ads-gateway-write.controller';
 import type { AdsPlatform } from '@genfeedai/contracts/interfaces';
 import { testId } from '@helpers/testing/test-id.helper';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { BadRequestException } from '@nestjs/common';
 
 describe('AdsGatewayWriteController', () => {
@@ -77,9 +77,7 @@ describe('AdsGatewayWriteController', () => {
     controller = new AdsGatewayWriteController(
       { getAdapter: adapterFor } as unknown as AdsGatewayService,
       requestContext as unknown as AdsGatewayRequestContextService,
-      {
-        log: (message: string) => logs.push(message),
-      } as unknown as LoggerService,
+      createMockLogger({ log: (message: string) => logs.push(message) }),
     );
   });
 

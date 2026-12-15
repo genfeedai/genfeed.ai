@@ -12,10 +12,10 @@ import { NotificationsPublisherService } from '@api/services/notifications/publi
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
 import { ActivitySource } from '@genfeedai/contracts';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 describe('CreditsUtilsService', () => {
-  const loggerService = { error: vi.fn(), log: vi.fn(), warn: vi.fn() };
+  const loggerService = createMockLogger();
   const prisma = {
     brand: { findFirst: vi.fn() },
     creditTransaction: { findFirst: vi.fn() },
@@ -72,7 +72,7 @@ describe('CreditsUtilsService', () => {
 
   function buildService(): CreditsUtilsService {
     return new CreditsUtilsService(
-      loggerService as unknown as LoggerService,
+      loggerService,
       prisma as unknown as PrismaService,
       billingAccountsService as unknown as BillingAccountsService,
       creditBalanceService as unknown as CreditBalanceService,

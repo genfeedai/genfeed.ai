@@ -84,6 +84,7 @@ import {
 } from '@api/helpers/utils/response/response.util';
 import { IngredientSerializer } from '@genfeedai/serializers';
 import { testId } from '@helpers/testing/test-id.helper';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
 import { HttpException, HttpStatus } from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
@@ -451,7 +452,7 @@ describe('ImagesController', () => {
     it('fails closed when the character resolver is not wired', async () => {
       const unwired = new ImagesController(
         imagesService as unknown as ImagesService,
-        { log: vi.fn() } as unknown as LoggerService,
+        createMockLogger(),
         {} as unknown as VotesService,
       );
       const query = {

@@ -30,11 +30,11 @@ import { TestIdFactory } from '@api-test/factories/base.factory';
 import {
   mockCacheService,
   mockConfigService,
-  mockLoggerService,
 } from '@api-test/mocks/service.mocks';
 import { IngredientStatus } from '@genfeedai/contracts';
 import { ConfigModule } from '@libs/config/config.module';
 import { ConfigService } from '@libs/config/config.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
 import { INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -214,7 +214,7 @@ integrationDescribe('Social Media Publishing Integration Tests', () => {
         },
         {
           provide: LoggerService,
-          useValue: mockLoggerService(),
+          useValue: createMockLogger(),
         },
         {
           provide: ConfigService,

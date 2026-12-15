@@ -1,6 +1,6 @@
 import { ValidationException } from '@api/exceptions/validation.exception';
 import type { ModelFieldMeta } from '@genfeedai/prisma';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 
 const { getModelMetaMock } = vi.hoisted(() => ({
   getModelMetaMock: vi.fn<(modelName: string) => ModelFieldMeta | undefined>(),
@@ -45,7 +45,7 @@ function makeModelMeta(
 
 describe('BaseQueryNormalizationAdapter', () => {
   let adapter: BaseQueryNormalizationAdapter;
-  let logger: { warn: ReturnType<typeof vi.fn> };
+  let logger: MockLogger;
 
   beforeEach(() => {
     getModelMetaMock.mockReturnValue(
@@ -58,11 +58,8 @@ describe('BaseQueryNormalizationAdapter', () => {
         { enumType: 'ArticleStatus', name: 'status' },
       ),
     );
-    logger = { warn: vi.fn() };
-    adapter = new BaseQueryNormalizationAdapter(
-      'testModel',
-      logger as unknown as LoggerService,
-    );
+    logger = createMockLogger();
+    adapter = new BaseQueryNormalizationAdapter('testModel', logger);
   });
 
   it('builds nested Prisma includes from populate options', () => {

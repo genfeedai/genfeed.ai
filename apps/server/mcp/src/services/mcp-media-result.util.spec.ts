@@ -1,4 +1,4 @@
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { ClientService } from '@mcp/services/client.service';
 import { toNativeMcpMediaResult } from '@mcp/services/mcp-media-result.util';
 import { ToolRegistryService } from '@mcp/services/tool-registry.service';
@@ -113,10 +113,10 @@ describe('native MCP image delivery', () => {
       getJobStatus: vi.fn().mockResolvedValue(payload),
       evaluateMcpToolResult: vi.fn().mockResolvedValue({ outcome: 'allowed' }),
     };
-    const logger = { debug: vi.fn(), warn: vi.fn(), error: vi.fn() };
+    const logger = createMockLogger();
     const registry = new ToolRegistryService(
       client as unknown as ClientService,
-      logger as unknown as LoggerService,
+      logger,
     );
     const result = await registry.handleToolCall({
       name: 'check_job',

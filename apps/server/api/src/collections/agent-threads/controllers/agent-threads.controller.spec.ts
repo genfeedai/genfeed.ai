@@ -13,7 +13,7 @@ import { getRequestMediaScope } from '@api/services/media-urls/request-media-sco
 import { RATE_LIMIT_KEY } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { AgentThreadKind, AgentThreadStatus } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 vi.mock('@api/helpers/utils/error-response/error-response.util', () => ({
   ErrorResponse: {
@@ -120,12 +120,7 @@ describe('AgentThreadsController', () => {
         id: mockUser.userId,
       }),
     };
-    const loggerService = {
-      debug: vi.fn(),
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    };
+    const loggerService = createMockLogger();
 
     // Authorization has its own real-database spec; here the viewer owns the
     // thread, so the controller's own behavior is what is asserted.
@@ -154,7 +149,7 @@ describe('AgentThreadsController', () => {
           docs.map((doc) => ({ ...(doc as object), mentions: [] })),
       } as unknown as TeammateMentionsService,
       usersService as unknown as UsersService,
-      loggerService as unknown as LoggerService,
+      loggerService,
     );
   });
 

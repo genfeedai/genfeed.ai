@@ -2,7 +2,7 @@ import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
 import { connect, createServer } from 'node:net';
 import type { IBetterAuthResolvedIdentity } from '@api/auth/better-auth/better-auth.types';
 import { BetterAuthIdentityCacheService } from '@api/common/services/better-auth-identity-cache.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { RedisService } from '@libs/redis/redis.service';
 import Redis from 'ioredis';
 
@@ -65,7 +65,7 @@ describe.skipIf(!hasRedisServer)('identity cache on a real Redis', () => {
     redis = new Redis({ host: '127.0.0.1', port });
     cache = new BetterAuthIdentityCacheService(
       { getPublisher: () => redis } as unknown as RedisService,
-      { error: () => undefined } as unknown as LoggerService,
+      createMockLogger(),
     );
   });
 

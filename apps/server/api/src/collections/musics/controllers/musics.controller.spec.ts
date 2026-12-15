@@ -16,20 +16,11 @@ import {
 } from '@api/helpers/utils/response/response.util';
 import { MusicSerializer } from '@genfeedai/serializers';
 import { testId } from '@helpers/testing/test-id.helper';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 import type { Request } from 'express';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const defaultMockId = testId('default');
-
-function createMockLogger() {
-  return {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  };
-}
 
 function createMockMusicsService() {
   return {
@@ -54,7 +45,7 @@ function createMockUser(overrides: Record<string, unknown> = {}) {
 describe('MusicsController', () => {
   let controller: MusicsController;
   let musicsService: ReturnType<typeof createMockMusicsService>;
-  let logger: ReturnType<typeof createMockLogger>;
+  let logger: MockLogger;
   const request = {} as Request;
   const musicId = testId('music');
   const organizationId = testId('org');
@@ -74,7 +65,7 @@ describe('MusicsController', () => {
     musicsService = createMockMusicsService();
     logger = createMockLogger();
     controller = new MusicsController(
-      logger as unknown as LoggerService,
+      logger,
       musicsService as unknown as MusicsService,
     );
   });

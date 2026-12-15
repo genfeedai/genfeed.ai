@@ -20,6 +20,7 @@ import type { CacheService } from '@api/services/cache/cache.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { PersonaAvailabilityMode } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { LoggerService } from '@libs/logger/logger.service';
 import { ConflictException } from '@nestjs/common';
 
@@ -87,12 +88,7 @@ describe('BrandLifecycleService', () => {
     userAccessCacheService = {
       invalidateAll: vi.fn().mockResolvedValue(undefined),
     };
-    loggerService = {
-      debug: vi.fn(),
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    } as unknown as LoggerService;
+    loggerService = createMockLogger();
 
     // Both remove() and selectBrandForUser() run inside
     // `this.prisma.$transaction`; the fake client's tx callback gets the same

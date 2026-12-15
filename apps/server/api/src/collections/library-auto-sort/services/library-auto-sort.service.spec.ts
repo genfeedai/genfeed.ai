@@ -16,7 +16,7 @@ import {
 import { LLM_DEFAULTS } from '@genfeedai/contracts/constants';
 import { testId } from '@helpers/testing/test-id.helper';
 import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const ORG = testId('org');
@@ -319,7 +319,7 @@ describe('LibraryAutoSortService', () => {
         buildUrlFromAbsolute: (url: string) => `${url}?signed`,
       } as unknown as MediaUrlService,
       { cdnUrl: CDN } as unknown as ConfigService,
-      { warn: vi.fn() } as unknown as LoggerService,
+      createMockLogger(),
     );
   });
 

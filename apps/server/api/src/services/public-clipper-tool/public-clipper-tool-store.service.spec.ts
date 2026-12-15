@@ -1,6 +1,6 @@
 import { hashToken } from '@api/auth/shared/pkce.util';
 import { PublicClipperToolStoreService } from '@api/services/public-clipper-tool/public-clipper-tool-store.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { RedisService } from '@libs/redis/redis.service';
 import { GoneException } from '@nestjs/common';
 
@@ -47,7 +47,7 @@ function storedSession(
 describe('PublicClipperToolStoreService', () => {
   const redis = { eval: vi.fn(), get: vi.fn() };
   const redisService = { getPublisher: vi.fn(() => redis) };
-  const logger = { warn: vi.fn() };
+  const logger = createMockLogger();
   const previewToken = 'a'.repeat(43);
   let service: PublicClipperToolStoreService;
 
@@ -57,7 +57,7 @@ describe('PublicClipperToolStoreService', () => {
     redis.get.mockResolvedValue(null);
     service = new PublicClipperToolStoreService(
       redisService as unknown as RedisService,
-      logger as unknown as LoggerService,
+      logger,
     );
   });
 

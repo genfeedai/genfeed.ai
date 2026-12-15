@@ -5,7 +5,7 @@ import type { StripePaymentRevenueReferenceService } from '@api/services/integra
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { BillingRevenueSource } from '@genfeedai/contracts';
 import { PrismaClient } from '@genfeedai/prisma';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -28,12 +28,7 @@ describe.skipIf(!connectionString)(
       if (!prisma) throw new Error('A test database URL is required');
       return prisma;
     };
-    const logger = {
-      debug: vi.fn(),
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    } as unknown as LoggerService;
+    const logger = createMockLogger();
     const unused = Object.create(null);
     const paymentReferences = { resolveProcessingFee: vi.fn() };
     let organizationId: string;

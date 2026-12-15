@@ -8,7 +8,7 @@ import type { FilesClientService } from '@api/services/files-microservice/client
 import type { PublicClipperToolStoreService } from '@api/services/public-clipper-tool/public-clipper-tool-store.service';
 import type { WhisperService } from '@api/services/whisper/whisper.service';
 import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { HttpService } from '@nestjs/axios';
 import { of } from 'rxjs';
 import { ClipperAnalysisWorkflowService } from './clipper-analysis-workflow.service';
@@ -67,7 +67,7 @@ describe('ClipperAnalysisWorkflowService', () => {
     isDevelopment: true,
   };
   const service = new ClipperAnalysisWorkflowService(
-    { error: vi.fn(), warn: vi.fn() } as unknown as LoggerService,
+    createMockLogger(),
     clipperProjects as unknown as ClipperProjectsService,
     whisper as unknown as WhisperService,
     http as unknown as HttpService,

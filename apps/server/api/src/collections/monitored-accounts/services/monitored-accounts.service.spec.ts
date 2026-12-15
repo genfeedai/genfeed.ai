@@ -7,7 +7,7 @@ vi.mock('@genfeedai/prisma', async () => {
 
 import { MonitoredAccountsService } from '@api/collections/monitored-accounts/services/monitored-accounts.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import { assertTenantScopedQuery } from '@libs/prisma/tenant-guard';
 
@@ -89,12 +89,7 @@ describe('MonitoredAccountsService persistence', () => {
           },
         },
       } as unknown as PrismaService,
-      {
-        debug: () => {},
-        error: () => {},
-        log: () => {},
-        warn: () => {},
-      } as unknown as LoggerService,
+      createMockLogger(),
     );
   });
 

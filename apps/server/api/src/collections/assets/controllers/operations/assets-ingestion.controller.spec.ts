@@ -12,7 +12,7 @@ import type { CreateFromIngredientDto } from '@api/collections/assets/dto/create
 import type { AssetIngestionService } from '@api/collections/assets/services/asset-ingestion.service';
 import { AssetCategory, AssetParent } from '@genfeedai/contracts';
 import { AssetSerializer } from '@genfeedai/serializers';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { Request } from 'express';
 
 type Asset = Record<string, unknown> & { id: string };
@@ -54,12 +54,12 @@ function buildController() {
     logs.push({ context, message });
   const controller = new AssetsIngestionController(
     ingestion as unknown as AssetIngestionService,
-    {
+    createMockLogger({
       debug: record,
       error: record,
       log: record,
       warn: record,
-    } as unknown as LoggerService,
+    }),
   );
   return { assets, controller, logs };
 }

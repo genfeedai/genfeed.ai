@@ -14,7 +14,7 @@ import { KnowledgeContentRetrievalService } from '@api/collections/contexts/serv
 import type { OpenRouterService } from '@api/services/integrations/openrouter/services/openrouter.service';
 import type { RouterService } from '@api/services/router/router.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 interface MockSql {
   sql: string;
@@ -48,12 +48,7 @@ describe('ContextsService retrieval hot path', () => {
     const embeddings = vi
       .fn()
       .mockResolvedValue({ data: [{ embedding: embeddingVector, index: 0 }] });
-    const logger = {
-      debug: vi.fn(),
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    } as unknown as LoggerService;
+    const logger = createMockLogger();
 
     const prismaService = {
       $executeRaw: executeRaw,

@@ -16,7 +16,7 @@ import {
   PostVisibility,
 } from '@genfeedai/contracts';
 import type { ScheduleCanonicalPostInput } from '@genfeedai/contracts/interfaces';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 const SCHEDULED_AT = '2099-07-18T09:00:00.000Z';
@@ -97,7 +97,7 @@ describe('scheduleAgentPost post caps (#7458)', () => {
         }
       },
     } as unknown as AutonomousPublishPolicyService,
-    logger: { error: () => undefined } as unknown as LoggerService,
+    logger: createMockLogger(),
     owner: 'test',
     postsService: {
       findOne: async () => ({

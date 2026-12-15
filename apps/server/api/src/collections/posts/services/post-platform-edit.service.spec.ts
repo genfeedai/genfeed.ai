@@ -20,7 +20,7 @@ import type { YoutubeService } from '@api/services/integrations/youtube/services
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ActionOrigin } from '@genfeedai/contracts';
 import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { BadGatewayException, BadRequestException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -335,7 +335,7 @@ function build(
     wordpress as unknown as WordpressService,
     beehiiv as unknown as BeehiivService,
     chatMessageEdit,
-    { error: () => undefined } as unknown as LoggerService,
+    createMockLogger(),
   );
   return { asked, genfeed, network, service };
 }

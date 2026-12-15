@@ -15,7 +15,7 @@ import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ApiKeyScope, MemberRole } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
 import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import {
   type ExecutionContext,
   type INestApplication,
@@ -106,7 +106,7 @@ describe('Brand OS export real HTTP pipeline', () => {
         apiUrl: 'https://api.public.example.com',
         get: () => 'http://api.internal.example.com:3010',
       } as unknown as ConfigService,
-      { log: vi.fn() } as unknown as LoggerService,
+      createMockLogger(),
     );
     const moduleRef = await Test.createTestingModule({
       controllers: [BrandOsExportController, PublicBrandOsExportController],

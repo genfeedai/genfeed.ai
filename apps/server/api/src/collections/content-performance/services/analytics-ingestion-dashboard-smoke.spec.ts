@@ -39,7 +39,7 @@ import type { ServerPrisma } from '@api/server.dependencies';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { type PostAnalytics, PostCategory } from '@genfeedai/prisma';
 import { testId } from '@helpers/testing/test-id.helper';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 type AnalyticsRow = Pick<
   PostAnalytics,
@@ -381,11 +381,7 @@ describe('analytics ingestion to dashboard smoke path', () => {
     },
   };
 
-  const logger = {
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  };
+  const logger = createMockLogger();
 
   const postsService = {
     findOne: vi.fn().mockResolvedValue(post),
@@ -406,7 +402,7 @@ describe('analytics ingestion to dashboard smoke path', () => {
     const dependencies = await persistenceDependencies();
     const postAnalyticsService = new PostAnalyticsService(
       prisma as unknown as PrismaService,
-      logger as unknown as LoggerService,
+      logger,
       postsService as never,
       {
         authorize: vi.fn().mockResolvedValue({}),

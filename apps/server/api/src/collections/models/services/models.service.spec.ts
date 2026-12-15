@@ -21,7 +21,7 @@ import {
   ModelLifecycle,
   ModelProvider,
 } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 type MockModelDelegate = {
   count: ReturnType<typeof vi.fn>;
@@ -103,12 +103,7 @@ describe('ModelsService', () => {
           }),
         },
       } as unknown as PrismaService,
-      {
-        debug: vi.fn(),
-        error: vi.fn(),
-        log: vi.fn(),
-        warn: vi.fn(),
-      } as unknown as LoggerService,
+      createMockLogger(),
     );
   });
 

@@ -12,7 +12,6 @@ import {
   createMockHttpService,
   createMockInstagramService,
   createMockLinkedInService,
-  createMockLoggerService,
   createMockPinterestService,
   createMockPublisherFactoryService,
   createMockPublisherService,
@@ -220,26 +219,6 @@ describe('External Services Mocks', () => {
       const key = mock.generateKey('prefix', 'resource', 'id');
 
       expect(key).toBe('prefix:resource:id');
-    });
-  });
-
-  describe('Logger Service Mock', () => {
-    it('should create valid logger service mock', () => {
-      const mock = createMockLoggerService();
-
-      expect(mock).toHaveProperty('log');
-      expect(mock).toHaveProperty('error');
-      expect(mock).toHaveProperty('warn');
-      expect(mock).toHaveProperty('debug');
-      expect(mock).toHaveProperty('verbose');
-    });
-
-    it('should be callable without throwing', () => {
-      const mock = createMockLoggerService();
-
-      expect(() => mock.log('test')).not.toThrow();
-      expect(() => mock.error('test')).not.toThrow();
-      expect(() => mock.warn('test')).not.toThrow();
     });
   });
 

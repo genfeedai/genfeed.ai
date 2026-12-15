@@ -14,7 +14,7 @@ import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
 import { MemberRole } from '@genfeedai/contracts';
 import { TaskSerializer } from '@genfeedai/serializers';
 import { testId } from '@helpers/testing/test-id.helper';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import type { Request } from 'express';
 
@@ -50,12 +50,7 @@ describe('TasksController', () => {
     assert: ReturnType<typeof vi.fn>;
     resolve: ReturnType<typeof vi.fn>;
   };
-  let loggerService: {
-    debug: ReturnType<typeof vi.fn>;
-    error: ReturnType<typeof vi.fn>;
-    log: ReturnType<typeof vi.fn>;
-    warn: ReturnType<typeof vi.fn>;
-  };
+  let loggerService: MockLogger;
 
   const organizationId = testId('org');
   const userId = testId('user');
@@ -95,12 +90,7 @@ describe('TasksController', () => {
       findOne: vi.fn(),
       findOneSelect: delegateFindOneSelect(),
     };
-    loggerService = {
-      debug: vi.fn(),
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    };
+    loggerService = createMockLogger();
 
     brandAccess = {
       assert: vi.fn().mockResolvedValue(undefined),
@@ -109,7 +99,7 @@ describe('TasksController', () => {
     taskRow = { findFirst: vi.fn().mockResolvedValue({}) };
 
     controller = new TasksController(
-      loggerService as unknown as LoggerService,
+      loggerService,
       tasksService as unknown as TasksService,
       taskCountersService as unknown as TaskCountersService,
       organizationsService as unknown as OrganizationsService,

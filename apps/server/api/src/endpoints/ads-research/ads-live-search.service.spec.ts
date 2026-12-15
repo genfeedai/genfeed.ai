@@ -14,7 +14,7 @@ import type { ResearchAccessService } from '@api/services/research-access/resear
 import type { ResearchScanService } from '@api/services/research-access/research-scan.service';
 import { AdsPlatform } from '@genfeedai/contracts/interfaces';
 import type { NormalizedPaidCreativeRecord } from '@genfeedai/integrations/ads';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import {
   BadRequestException,
   HttpException,
@@ -91,12 +91,7 @@ function buildHarness(readiness: PaidCreativeReadiness = READY_META) {
     claimOnce: vi.fn().mockResolvedValue('claimed'),
     del: vi.fn().mockResolvedValue(true),
   };
-  const loggerService = {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  };
+  const loggerService = createMockLogger();
   const providerRegistry = {
     resolve: vi
       .fn()
@@ -114,7 +109,7 @@ function buildHarness(readiness: PaidCreativeReadiness = READY_META) {
   const service = new AdsLiveSearchService(
     adPerformanceService as unknown as AdPerformanceService,
     cacheService as unknown as CacheService,
-    loggerService as unknown as LoggerService,
+    loggerService,
     providerRegistry as unknown as PaidCreativeProviderRegistry,
     researchAccessService as unknown as ResearchAccessService,
     researchScanService as unknown as ResearchScanService,

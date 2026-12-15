@@ -5,6 +5,7 @@ import {
   OAuthRegistrationExceptionFilter,
 } from '@api/oauth/filters/oauth-exception.filter';
 import type { ConfigService } from '@libs/config/config.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { LoggerService } from '@libs/logger/logger.service';
 import {
   type ArgumentsHost,
@@ -61,14 +62,14 @@ describe('OAuthExceptionFilter', () => {
     sentry.reported = [];
     written = { headers: {} };
     logged = [];
-    logger = {
+    logger = createMockLogger({
       error: (message: string) => {
         logged.push({ level: 'error', message });
       },
       warn: (message: string) => {
         logged.push({ level: 'warn', message });
       },
-    } as unknown as LoggerService;
+    });
     // An Express response that records what the filter wrote.
     const response = {
       json: (body: unknown) => {

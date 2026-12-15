@@ -10,6 +10,7 @@ import {
 } from '@api/services/integrations/tiktok/services/tiktok.service';
 import { testId } from '@helpers/testing/test-id.helper';
 import { ConfigService } from '@libs/config/config.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
 import { HttpService } from '@nestjs/axios';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -75,11 +76,7 @@ describe('TiktokService', () => {
       (credentialsMock.findOne as Mock)(options),
   );
 
-  const loggerMock = {
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  } as unknown as LoggerService;
+  const loggerMock = createMockLogger();
 
   const httpServiceMock = {
     get: vi.fn(),

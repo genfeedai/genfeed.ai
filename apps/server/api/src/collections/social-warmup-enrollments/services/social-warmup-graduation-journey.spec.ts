@@ -25,7 +25,7 @@ import {
   listSocialWarmupJourneyChecks,
   SOCIAL_WARMUP_TELEMETRY_EVENT,
 } from '@genfeedai/contracts/api-types/contracts/social-warmup-journey.contract';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 
 const NOW = new Date('2026-08-14T12:00:00.000Z');
 const START = new Date('2026-08-08T10:00:00.000Z');
@@ -358,20 +358,20 @@ describe('social warm-up graduation journey (#2217)', () => {
   let store: ReturnType<typeof createMemoryPrisma>;
   let enrollments: SocialWarmupEnrollmentsService;
   let health: AccountHealthService;
-  let logger: { log: ReturnType<typeof vi.fn> };
+  let logger: MockLogger;
 
   beforeEach(() => {
     vi.useFakeTimers();
     vi.setSystemTime(START);
     store = createMemoryPrisma();
-    logger = { log: vi.fn() };
+    logger = createMockLogger();
     enrollments = new SocialWarmupEnrollmentsService(
       store.api as unknown as PrismaService,
-      logger as unknown as LoggerService,
+      logger,
     );
     health = new AccountHealthService(
       store.api as unknown as PrismaService,
-      logger as unknown as LoggerService,
+      logger,
     );
   });
 

@@ -1,5 +1,6 @@
 import { DevtoService } from '@api/services/integrations/devto/services/devto.service';
 import { ConfigService } from '@libs/config/config.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
 import { HttpService } from '@nestjs/axios';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -11,11 +12,7 @@ describe('DevtoService', () => {
   let httpPostMock: ReturnType<typeof vi.fn>;
   let httpPutMock: ReturnType<typeof vi.fn>;
 
-  const loggerMock = {
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  } as unknown as LoggerService;
+  const loggerMock = createMockLogger();
 
   const mockUser = {
     id: 12_345,

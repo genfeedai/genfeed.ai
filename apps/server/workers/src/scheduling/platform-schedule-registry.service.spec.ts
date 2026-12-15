@@ -2,7 +2,7 @@ import {
   PLATFORM_SCHEDULE_QUEUE,
   PUBLISH_SWEEP_QUEUE,
 } from '@genfeedai/contracts/queue';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { getQueueToken } from '@nestjs/bullmq';
 import { ConfigService } from '@workers/config/config.service';
 import { PlatformScheduleRegistryService } from '@workers/scheduling/platform-schedule-registry.service';
@@ -41,7 +41,7 @@ describe('PlatformScheduleRegistryService', () => {
     requestCancellation: vi.fn().mockResolvedValue(true),
   };
   const configService = { isDevSchedulersEnabled: true };
-  const logger = { debug: vi.fn(), error: vi.fn(), log: vi.fn() };
+  const logger = createMockLogger();
 
   let service: PlatformScheduleRegistryService;
 
@@ -67,7 +67,7 @@ describe('PlatformScheduleRegistryService', () => {
       workflowExecutions as never,
       cancellationIntent as never,
       configService as ConfigService,
-      logger as unknown as LoggerService,
+      logger,
     );
   });
 

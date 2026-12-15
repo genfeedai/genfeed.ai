@@ -1,6 +1,6 @@
 import type { StripeService } from '@api/services/integrations/stripe/services/stripe.service';
 import { StripePaymentRevenueReferenceService } from '@api/services/integrations/stripe/services/stripe-payment-revenue-reference.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 function build(overrides: {
@@ -19,7 +19,7 @@ function build(overrides: {
   };
   const service = new StripePaymentRevenueReferenceService(
     { stripe } as unknown as StripeService,
-    { error: vi.fn() } as unknown as LoggerService,
+    createMockLogger(),
   );
   return { service, stripe };
 }

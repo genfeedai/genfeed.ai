@@ -5,7 +5,7 @@ import { VideoGenerationCompletionService } from '@api/collections/videos/servic
 import type { VideosService } from '@api/collections/videos/services/videos.service';
 import type { CacheService } from '@api/services/cache/cache.service';
 import type { IngredientCompletionService } from '@api/shared/services/poll-until/ingredient-completion.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 // Background music used to be started from here via a
 // `VideoMusicOrchestrationService` dependency this service no longer takes.
@@ -82,11 +82,7 @@ describe('VideoGenerationCompletionService', () => {
     const ingredientCompletionService = {
       waitForMultipleIngredientsCompletion: async () => completedIngredients,
     };
-    const loggerService = {
-      error: () => undefined,
-      log: () => undefined,
-      warn: () => undefined,
-    };
+    const loggerService = createMockLogger();
 
     // Generation-only completion: only bookmarking, cache invalidation,
     // polling, and serialization dependencies remain. A reintroduced music
@@ -96,7 +92,7 @@ describe('VideoGenerationCompletionService', () => {
       bookmarksService as unknown as BookmarksService,
       cacheService as unknown as CacheService,
       ingredientCompletionService as unknown as IngredientCompletionService,
-      loggerService as unknown as LoggerService,
+      loggerService,
       {} as unknown as VideosService,
       cancellationService as unknown as IngredientGenerationCancellationService,
     );

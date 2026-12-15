@@ -4,7 +4,7 @@ import type { ClipperResultsService } from '@api/collections/clipper-results/cli
 import type { SystemWorkflowActionExecutor } from '@api/collections/workflows/system-workflow-runner.service';
 import type { AvatarVideoService } from '@api/services/avatar-video/avatar-video.service';
 import type { AvatarVideoProvider } from '@api/services/avatar-video/avatar-video-provider.interface';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { ModuleRef } from '@nestjs/core';
 import { describe, expect, it } from 'vitest';
 import {
@@ -103,7 +103,7 @@ function createHarness() {
     clipperResults as unknown as ClipperResultsService,
     { getProvider: () => provider } as unknown as AvatarVideoService,
     { dispatchClip: silent } as unknown as RawCutClipService,
-    { error: silent, log: silent } as unknown as LoggerService,
+    createMockLogger({ error: silent, log: silent }),
     {
       fund: async (funding: unknown) => {
         fundings.push(funding);

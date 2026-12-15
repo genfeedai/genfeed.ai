@@ -14,7 +14,7 @@ import type {
   BreakoutPublicationSourceV1,
 } from '@genfeedai/contracts/interfaces';
 import type { Prisma } from '@genfeedai/prisma';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 const analyticsCollectionAuthorizationFixture = {
   ...baseAuthorizationFixture,
@@ -104,7 +104,7 @@ function harness() {
       },
       agentStrategy: { findMany: findStrategies },
     } as unknown as PrismaService,
-    { log: vi.fn(), error: vi.fn(), warn: vi.fn() } as unknown as LoggerService,
+    createMockLogger(),
     {
       findOne: vi.fn(async () => ({
         id: source.postId,

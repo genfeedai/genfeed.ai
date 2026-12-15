@@ -3,9 +3,9 @@ import type { FFmpegService } from '@files/services/ffmpeg/services/ffmpeg.servi
 import type { FileRuntimeSettingsService } from '@files/services/runtime-settings/file-runtime-settings.service';
 import { UploadService } from '@files/services/upload/upload.service';
 import type { StorageProvider } from '@genfeedai/storage';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import sharp from 'sharp';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 
 const LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="50" viewBox="0 0 100 50"><circle cx="25" cy="25" r="20" fill="#ff0000"/></svg>`;
 
@@ -25,7 +25,7 @@ async function createPng(width: number, height: number): Promise<Buffer> {
 describe('UploadService image thumbnails (real Sharp)', () => {
   let uploads: Array<{ body: Buffer; contentType: string; key: string }>;
   let uploadFn: ReturnType<typeof vi.fn>;
-  let warnFn: ReturnType<typeof vi.fn>;
+  let warnFn: Mock;
   let service: UploadService;
 
   beforeEach(() => {
@@ -47,11 +47,7 @@ describe('UploadService image thumbnails (real Sharp)', () => {
       } as unknown as FileRuntimeSettingsService,
       { get: () => undefined } as unknown as ConfigService,
       {} as FFmpegService,
-      {
-        error: vi.fn(),
-        log: vi.fn(),
-        warn: warnFn,
-      } as unknown as LoggerService,
+      createMockLogger({ warn: warnFn }),
       storage,
     );
   });

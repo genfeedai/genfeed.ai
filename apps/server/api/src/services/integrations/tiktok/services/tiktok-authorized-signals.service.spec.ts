@@ -17,7 +17,7 @@ import {
   type TikTokAuthorizedSignalsSnapshot,
   tiktokAuthorizedSignalsSnapshotSchema,
 } from '@genfeedai/contracts/api-types/contracts/tiktok-authorized-signals.contract';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
 import { HttpService } from '@nestjs/axios';
 import { of, throwError } from 'rxjs';
@@ -275,7 +275,7 @@ describe('TiktokAuthorizedSignalsService', () => {
       cacheService as unknown as CacheService,
       credentialsService as unknown as CredentialsService,
       httpService as unknown as HttpService,
-      { log: vi.fn() } as unknown as LoggerService,
+      createMockLogger(),
       prisma as unknown as PrismaService,
       tiktokService as unknown as TiktokService,
       {

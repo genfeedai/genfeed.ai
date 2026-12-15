@@ -13,7 +13,7 @@ import {
   TargetExecutionState,
 } from '@genfeedai/contracts';
 import type { Prisma } from '@genfeedai/prisma';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import { BadRequestException } from '@nestjs/common';
 
@@ -46,12 +46,7 @@ describe('PostsService batchSchedule', () => {
     credentialId: 'credential-1',
     platform: CredentialPlatform.TWITTER,
   };
-  const logger = {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  };
+  const logger = createMockLogger();
 
   function makeService() {
     const campaign = {
@@ -171,7 +166,7 @@ describe('PostsService batchSchedule', () => {
           post,
           tag,
         } as unknown as PrismaService,
-        logger as unknown as LoggerService,
+        logger,
         { completeMissions: vi.fn().mockResolvedValue([]) } as never,
         cacheService as unknown as CacheService,
         undefined,

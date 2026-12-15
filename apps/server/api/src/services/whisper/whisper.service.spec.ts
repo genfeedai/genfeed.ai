@@ -5,6 +5,7 @@ import { MediaUrlService } from '@api/services/media-urls/media-url.service';
 import { WhisperService } from '@api/services/whisper/whisper.service';
 import { MAX_FILE_SIZE } from '@genfeedai/contracts/constants';
 import { ConfigService } from '@libs/config/config.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
 import { safeFetch } from '@libs/security/destination-guard';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -35,17 +36,6 @@ vi.mock('node:fs', () => ({
 
 type Download = { guard: unknown; hasDeadline: boolean; url: string };
 
-function createMockLogger(errors: unknown[][]) {
-  return {
-    debug: vi.fn(),
-    error: vi.fn((...args: unknown[]) => {
-      errors.push(args);
-    }),
-    log: vi.fn(),
-    warn: vi.fn(),
-  };
-}
-
 describe('WhisperService', () => {
   let service: WhisperService;
   let isIssuerEnabled = false;
@@ -54,7 +44,7 @@ describe('WhisperService', () => {
   const mediaIssuer = { issueServerPublish: vi.fn() };
   let replicateMock: Record<string, ReturnType<typeof vi.fn>>;
   let fileQueueMock: Record<string, ReturnType<typeof vi.fn>>;
-  let logger: ReturnType<typeof createMockLogger>;
+  let logger: LoggerService;
   let mediaUrlMock: { buildUrlFromAbsolute: ReturnType<typeof vi.fn> };
   let downloads: Download[];
   let transcriptions: Record<string, unknown>[];
@@ -97,7 +87,9 @@ describe('WhisperService', () => {
         url: 'https://cdn.example.com/audio.mp3',
       }),
     };
-    logger = createMockLogger(loggedErrors);
+    logger = createMockLogger({
+      error: (...args: unknown[]) => loggedErrors.push(args),
+    });
     mediaUrlMock = {
       buildUrlFromAbsolute: vi.fn((url: string) => url),
     };

@@ -6,7 +6,7 @@ import { ValidationException } from '@api/exceptions/validation.exception';
 import { ByokProviderFactoryService } from '@api/services/byok/byok-provider-factory.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { SkillSurface } from '@genfeedai/contracts';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // The catalog only trusts a built-in row whose id matches its entry.
@@ -61,7 +61,7 @@ describe('SkillsService', () => {
     ),
   };
   const byokProviderFactoryService = { hasProviderAccess: vi.fn() };
-  const loggerService = { debug: vi.fn(), error: vi.fn(), warn: vi.fn() };
+  const loggerService = createMockLogger();
 
   const skillPayload = {
     category: 'copywriting' as never,
@@ -96,7 +96,7 @@ describe('SkillsService', () => {
     service = new SkillsService(
       prisma as unknown as PrismaService,
       byokProviderFactoryService as unknown as ByokProviderFactoryService,
-      loggerService as unknown as LoggerService,
+      loggerService,
     );
   });
 

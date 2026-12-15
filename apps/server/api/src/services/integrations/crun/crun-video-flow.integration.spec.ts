@@ -49,7 +49,7 @@ import {
 } from '@genfeedai/contracts';
 import { quoteModelBillableCompletion } from '@genfeedai/pricing';
 import { Prisma, PrismaClient } from '@genfeedai/prisma';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import Redis from 'ioredis';
 import { Pool } from 'pg';
@@ -398,12 +398,7 @@ describe('Crun video quote through durable owned output and accounting', () => {
       const fixtureFingerprint = createHash('sha256').update(key).digest('hex');
       registerRedisKeys(`crun:requests:${fixtureFingerprint}`);
       transport.setOnCreate(undefined);
-      const logger = {
-        error: vi.fn(),
-        warn: vi.fn(),
-        debug: vi.fn(),
-        log: vi.fn(),
-      };
+      const logger = createMockLogger();
       const config = {
         ingredientsEndpoint: 'https://owned-fixture.invalid',
         get: (name: string) =>
@@ -494,15 +489,8 @@ describe('Crun video quote through durable owned output and accounting', () => {
           return cacheRedis.status === 'ready';
         },
       } as unknown as CacheClientService;
-      const tags = new CacheTagsService(
-        cacheClient,
-        logger as unknown as LoggerService,
-      );
-      const cache = new CacheService(
-        cacheClient,
-        tags,
-        logger as unknown as LoggerService,
-      );
+      const tags = new CacheTagsService(cacheClient, logger);
+      const cache = new CacheService(cacheClient, tags, logger);
       const originalSet = cache.set.bind(cache);
       vi.spyOn(cache, 'set').mockImplementation(async (key, value, options) => {
         registerRedisKeys(key);

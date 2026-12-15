@@ -24,7 +24,7 @@ import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { AgentFailureReason } from '@genfeedai/contracts';
 import { PrismaClient } from '@genfeedai/prisma';
 import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import {
   afterAll,
@@ -72,11 +72,7 @@ describe.skipIf(!connectionString)(
           STRIPE_SECRET_KEY: 'sk_test_events',
         })[key],
     } as unknown as ConfigService;
-    const logger = {
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    } as unknown as LoggerService;
+    const logger = createMockLogger();
 
     let sessionCounter = 0;
     const sessionsCreate = vi.fn(async (_params: unknown) => {

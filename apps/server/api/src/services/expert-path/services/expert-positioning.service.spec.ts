@@ -7,17 +7,9 @@ import { buildExpertHarnessDraft } from '@api/services/expert-path/utils/expert-
 import { scoreExpertPositioning } from '@api/services/expert-path/utils/expert-positioning-score.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { ExpertPositioningAnswers } from '@genfeedai/contracts/constants';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-
-function makeLogger(): LoggerService {
-  return {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  } as unknown as LoggerService;
-}
 
 function makeTypedEntry(overrides: {
   type: string;
@@ -58,7 +50,7 @@ describe('ExpertPositioningService', () => {
     harnessProfilesService = {
       upsertPositioningDraftForBrand: vi.fn(),
     };
-    logger = makeLogger();
+    logger = createMockLogger();
 
     service = new ExpertPositioningService(
       { brand: brandDelegate } as unknown as PrismaService,

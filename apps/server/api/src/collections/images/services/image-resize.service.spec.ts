@@ -13,7 +13,7 @@ import {
   TransformationCategory,
 } from '@genfeedai/contracts';
 import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { HttpStatus } from '@nestjs/common';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -138,11 +138,11 @@ describe('ImageResizeService', () => {
         );
       },
     } as unknown as AuthorizedMediaUrlService;
-    const logger = {
+    const logger = createMockLogger({
       error: (message: string) => {
         errors.push(message);
       },
-    } as unknown as LoggerService;
+    });
 
     service = new ImageResizeService(
       config,

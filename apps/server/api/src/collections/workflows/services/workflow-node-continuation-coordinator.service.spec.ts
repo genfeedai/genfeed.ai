@@ -4,7 +4,7 @@ import type { WorkflowNodeClaimService } from '@api/collections/workflows/servic
 import type { WorkflowNodeContinuationService } from '@api/collections/workflows/services/workflow-node-continuation.service';
 import { WorkflowNodeContinuationCoordinatorService } from '@api/collections/workflows/services/workflow-node-continuation-coordinator.service';
 import { WorkflowExecutionStatus } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 interface Continuation {
@@ -148,11 +148,11 @@ describe('WorkflowNodeContinuationCoordinatorService', () => {
           resumed.push(input);
         },
       } as unknown as WorkflowExecutorService,
-      {
+      createMockLogger({
         error: (message: string, _error: unknown, context: unknown) => {
           errors.push({ context, message });
         },
-      } as unknown as LoggerService,
+      }),
     );
   });
 

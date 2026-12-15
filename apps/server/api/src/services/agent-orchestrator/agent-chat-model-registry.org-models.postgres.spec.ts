@@ -13,7 +13,7 @@ import {
 } from '@genfeedai/contracts/constants';
 import { PrismaClient } from '@genfeedai/prisma';
 import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import {
   afterAll,
@@ -82,9 +82,7 @@ describe.skipIf(!connectionString)(
           data: { id, label: id, slug: id, userId },
         });
       }
-      registry = new AgentChatModelRegistryService(prisma, {
-        warn: vi.fn(),
-      } as unknown as LoggerService);
+      registry = new AgentChatModelRegistryService(prisma, createMockLogger());
     });
 
     afterEach(async () => {

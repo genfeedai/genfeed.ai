@@ -43,7 +43,7 @@ import {
 } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
 import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 const mockRequest = {
   originalUrl: '/api/videos',
@@ -147,13 +147,11 @@ function makeHarness(options: {
       return { modifiedCount };
     },
   };
-  const loggerService = {
+  const loggerService = createMockLogger({
     error: (message: string) => {
       harness.errors.push(message);
     },
-    log: () => {},
-    warn: () => {},
-  };
+  });
   const sharedService = {
     createMediaDocuments: async (
       _user: User,
@@ -199,7 +197,7 @@ function makeHarness(options: {
     fileQueueService as unknown as FileQueueService,
     filesClientService as unknown as FilesClientService,
     ingredientsService as unknown as IngredientsService,
-    loggerService as unknown as LoggerService,
+    loggerService,
     { patch: async () => undefined } as unknown as MetadataService,
     sharedService as unknown as SharedService,
     videosService as unknown as VideosService,

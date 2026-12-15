@@ -1,4 +1,4 @@
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { safeFetch } from '@libs/security/destination-guard';
 import type { HttpService } from '@nestjs/axios';
 import { of } from 'rxjs';
@@ -46,11 +46,7 @@ function createService(): {
     get,
     post: vi.fn().mockReturnValue(of({ data: { images: {} }, status: 200 })),
   } as unknown as HttpService;
-  const loggerService = {
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  } as unknown as LoggerService;
+  const loggerService = createMockLogger();
 
   return {
     get,

@@ -20,6 +20,7 @@ import {
   GenerationEntryChannel,
 } from '@genfeedai/contracts/interfaces/content/generation-entry.interface';
 import type { Prisma } from '@genfeedai/prisma';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
 import { ForbiddenException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
@@ -52,7 +53,7 @@ describe('AgentToolsController publishing scopes', () => {
   const controller = new AgentToolsController(
     executor as unknown as AgentToolExecutorService,
     {} as UsersService,
-    { error: vi.fn() } as unknown as LoggerService,
+    createMockLogger(),
     {
       evaluateToolResult: vi.fn(async ({ content }) => ({
         content,
@@ -731,7 +732,7 @@ describe('AgentToolsController reported publication contract', () => {
     const controller = new AgentToolsController(
       executor as unknown as AgentToolExecutorService,
       {} as UsersService,
-      { error: vi.fn() } as unknown as LoggerService,
+      createMockLogger(),
       {
         evaluateToolResult: vi.fn(async ({ content }) => ({
           content,

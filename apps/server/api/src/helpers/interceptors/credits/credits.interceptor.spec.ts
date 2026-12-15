@@ -11,7 +11,7 @@ import { CreditDeductionQueueService } from '@api/queues/credit-deduction/credit
 import { ActivitySource } from '@genfeedai/contracts';
 import type { QueuedCreditChargeData } from '@genfeedai/contracts/queue';
 import { quoteModelBillablePricing } from '@genfeedai/pricing';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { CallHandler, ExecutionContext } from '@nestjs/common';
 import type { Queue } from 'bullmq';
 import { lastValueFrom, of, throwError } from 'rxjs';
@@ -64,16 +64,14 @@ describe('CreditsInterceptor', () => {
     isQueueDown = false;
     isWalletDown = false;
 
-    const logger = {
-      debug: () => undefined,
+    const logger = createMockLogger({
       error: (message: string) => {
         errors.push(message);
       },
-      log: () => undefined,
       warn: (message: string) => {
         warnings.push(message);
       },
-    } as unknown as LoggerService;
+    });
     // BullMQ keeps one job per id.
     const queue = {
       add: async (

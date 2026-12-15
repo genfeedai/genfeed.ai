@@ -1,4 +1,4 @@
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { ConfigService } from '@mcp/config/config.service';
 import { PostHogAnalyticsService } from '@mcp/services/posthog-analytics.service';
 import type { Server } from '@modelcontextprotocol/server';
@@ -15,15 +15,6 @@ vi.mock('@posthog/mcp', () => ({
   instrument: mocks.instrument,
   PostHog: mocks.posthog,
 }));
-
-function makeLogger(): LoggerService {
-  return {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  } as unknown as LoggerService;
-}
 
 function makeConfig(
   token = 'phc_test_key',
@@ -44,7 +35,10 @@ describe('PostHogAnalyticsService', () => {
   });
 
   it('instruments MCP lifecycle events with canonical user and organization identity', () => {
-    const service = new PostHogAnalyticsService(makeConfig(), makeLogger());
+    const service = new PostHogAnalyticsService(
+      makeConfig(),
+      createMockLogger(),
+    );
     const server = {} as Server;
 
     service.instrumentServer(server, {
@@ -73,7 +67,10 @@ describe('PostHogAnalyticsService', () => {
   });
 
   it('removes parameters, responses, intent, and free-form errors', () => {
-    const service = new PostHogAnalyticsService(makeConfig(), makeLogger());
+    const service = new PostHogAnalyticsService(
+      makeConfig(),
+      createMockLogger(),
+    );
     service.instrumentServer({} as Server);
     const options = mocks.instrument.mock.calls[0][2];
     const event = {
@@ -98,7 +95,10 @@ describe('PostHogAnalyticsService', () => {
   });
 
   it('does nothing when the project token is absent', () => {
-    const service = new PostHogAnalyticsService(makeConfig(''), makeLogger());
+    const service = new PostHogAnalyticsService(
+      makeConfig(''),
+      createMockLogger(),
+    );
 
     service.instrumentServer({} as Server);
 
@@ -106,7 +106,10 @@ describe('PostHogAnalyticsService', () => {
   });
 
   it('uses the default PostHog host when configuration is empty', () => {
-    new PostHogAnalyticsService(makeConfig('phc_test_key', ''), makeLogger());
+    new PostHogAnalyticsService(
+      makeConfig('phc_test_key', ''),
+      createMockLogger(),
+    );
 
     expect(mocks.posthog).toHaveBeenCalledWith('phc_test_key', {
       host: 'https://eu.i.posthog.com',
@@ -114,7 +117,10 @@ describe('PostHogAnalyticsService', () => {
   });
 
   it('flushes queued analytics during shutdown', async () => {
-    const service = new PostHogAnalyticsService(makeConfig(), makeLogger());
+    const service = new PostHogAnalyticsService(
+      makeConfig(),
+      createMockLogger(),
+    );
 
     await service.onModuleDestroy();
 

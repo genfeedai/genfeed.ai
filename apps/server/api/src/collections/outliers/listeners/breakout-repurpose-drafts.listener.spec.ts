@@ -11,7 +11,7 @@ import {
 import type { CacheService } from '@api/services/cache/cache.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { Platform, PostRepurposeMode } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { BadRequestException } from '@nestjs/common';
 
 interface PostRow {
@@ -222,12 +222,11 @@ function harness(
     },
   } as unknown as PostRepurposeService;
 
-  const logger = {
-    log: () => undefined,
+  const logger = createMockLogger({
     warn: (message: string, context: Record<string, unknown>) => {
       warnings.push({ context, message });
     },
-  } as unknown as LoggerService;
+  });
 
   const values: string[] = [];
   const listener = new BreakoutRepurposeDraftsListener(

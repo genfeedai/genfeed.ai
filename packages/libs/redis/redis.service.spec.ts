@@ -1,4 +1,4 @@
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 import { RedisService } from '@libs/redis/redis.service';
 import Redis from 'ioredis';
 import {
@@ -38,14 +38,7 @@ describe('RedisService', () => {
     get: vi.fn<(key: string) => string | undefined>(),
   };
 
-  const mockLoggerService: Mocked<
-    Pick<LoggerService, 'debug' | 'error' | 'log' | 'warn'>
-  > = {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  };
+  const mockLoggerService: MockLogger = createMockLogger();
 
   const buildMockClient = (): MockRedisClient => {
     let messageHandler:
@@ -92,10 +85,7 @@ describe('RedisService', () => {
   };
 
   const createService = () => {
-    service = new RedisService(
-      mockConfigService,
-      mockLoggerService as unknown as LoggerService,
-    );
+    service = new RedisService(mockConfigService, mockLoggerService);
   };
 
   beforeEach(() => {

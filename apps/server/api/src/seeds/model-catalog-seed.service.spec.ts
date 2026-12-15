@@ -12,7 +12,7 @@ import {
   UNIFIED_MODEL_CATALOG,
 } from '@genfeedai/contracts/constants';
 import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 
 import { ModelCatalogSeedService } from './model-catalog-seed.service';
 
@@ -32,11 +32,7 @@ describe('ModelCatalogSeedService', () => {
       upsert: ReturnType<typeof vi.fn>;
     };
   };
-  let logger: {
-    error: ReturnType<typeof vi.fn>;
-    log: ReturnType<typeof vi.fn>;
-    warn: ReturnType<typeof vi.fn>;
-  };
+  let logger: MockLogger;
   let service: ModelCatalogSeedService;
 
   const upsertCalls = (): UpsertCall[] =>
@@ -60,15 +56,11 @@ describe('ModelCatalogSeedService', () => {
         upsert: vi.fn().mockResolvedValue({ id: 'model' }),
       },
     };
-    logger = {
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    };
+    logger = createMockLogger();
 
     service = new ModelCatalogSeedService(
       prisma as unknown as PrismaService,
-      logger as unknown as LoggerService,
+      logger,
       { get: () => 'test' } as unknown as ConfigService,
     );
   });

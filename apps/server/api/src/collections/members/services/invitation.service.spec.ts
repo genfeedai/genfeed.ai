@@ -6,7 +6,7 @@ import type { ActivityRecorderService } from '@api/services/activity-recording/a
 import type { ChannelDispatchInput } from '@api/services/activity-recording/activity-recording.types';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { ConflictException, GoneException } from '@nestjs/common';
 
 const now = new Date('2026-06-23T12:00:00.000Z');
@@ -230,12 +230,7 @@ function buildService(prisma = buildPrisma()) {
     invalidateForUser: vi.fn().mockResolvedValue(undefined),
   };
 
-  const logger = {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  } as unknown as LoggerService;
+  const logger = createMockLogger();
 
   return {
     accessBootstrapCacheService,

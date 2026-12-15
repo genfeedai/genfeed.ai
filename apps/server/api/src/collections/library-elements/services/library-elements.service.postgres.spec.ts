@@ -16,7 +16,7 @@ import {
   PersonaAvailabilityMode,
 } from '@genfeedai/contracts';
 import { PrismaClient } from '@genfeedai/prisma';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -106,12 +106,7 @@ describe.skipIf(!connectionString)(
         prismaService,
         new PersonasService(
           prismaService,
-          {
-            debug: vi.fn(),
-            error: vi.fn(),
-            log: vi.fn(),
-            warn: vi.fn(),
-          } as unknown as LoggerService,
+          createMockLogger(),
           new PersonaGrantReadService(prismaService),
         ),
       );

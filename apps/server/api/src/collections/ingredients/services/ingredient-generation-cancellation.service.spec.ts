@@ -6,7 +6,7 @@ import type { FalService } from '@api/services/integrations/fal/services/fal.ser
 import type { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import type { FailedGenerationService } from '@api/shared/services/failed-generation/failed-generation.service';
 import { IngredientCategory, IngredientStatus } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 interface Ingredient {
@@ -159,11 +159,11 @@ describe('IngredientGenerationCancellationService', () => {
         notifications.push(payload);
       },
     } as unknown as FailedGenerationService;
-    const logger = {
+    const logger = createMockLogger({
       warn: (message: string) => {
         warnings.push(message);
       },
-    } as unknown as LoggerService;
+    });
 
     service = new IngredientGenerationCancellationService(
       failedGeneration,

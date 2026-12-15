@@ -11,7 +11,7 @@ import { MarketplaceInstallService } from '@api/marketplace-integration/marketpl
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ListingType } from '@genfeedai/contracts';
 import { PrismaClient } from '@genfeedai/prisma';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -41,12 +41,7 @@ describe.skipIf(!connectionString)(
     const prisma = new PrismaClient({
       adapter: new PrismaPg({ connectionString: connectionString ?? '' }),
     });
-    const logger = {
-      debug: () => undefined,
-      error: () => undefined,
-      log: () => undefined,
-      warn: () => undefined,
-    } as unknown as LoggerService;
+    const logger = createMockLogger();
     const workflows = new WorkflowsService(
       prisma as unknown as PrismaService,
       logger,

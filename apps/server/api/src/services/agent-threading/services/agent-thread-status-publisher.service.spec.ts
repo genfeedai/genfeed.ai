@@ -27,7 +27,7 @@ import {
   AGENT_THREAD_STATUS_EVENT_TYPE,
 } from '@genfeedai/contracts/constants';
 import type { AgentThreadStatusEvent } from '@genfeedai/contracts/interfaces';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { RedisService } from '@libs/redis/redis.service';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -112,12 +112,7 @@ describe('AgentThreadStatusPublisherService', () => {
   let thread: Record<string, unknown> | null;
   let sequence: number;
 
-  const logger = {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  } as unknown as LoggerService;
+  const logger = createMockLogger();
 
   const publishedEvents = (): AgentThreadStatusEvent[] =>
     publish.mock.calls

@@ -1,4 +1,4 @@
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { UnauthorizedException } from '@nestjs/common';
 import type { Request } from 'express';
 import { appendWebhookToken, assertWebhookToken } from './webhook-token.util';
@@ -16,11 +16,7 @@ function makeRequest(shape: RequestShape = {}): Request {
 }
 
 describe('assertWebhookToken', () => {
-  const loggerService = {
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  } as unknown as LoggerService;
+  const loggerService = createMockLogger();
 
   const baseOptions = {
     loggerService,

@@ -20,7 +20,7 @@ import {
   type ActionContractJsonSchema,
   compileActionContract,
 } from '@genfeedai/workflows/engine';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 
@@ -41,12 +41,7 @@ describe.skipIf(!connectionString)(
         throw new Error('AGENT_MASTER_THREAD_TEST_DATABASE_URL is required');
       return prisma;
     }
-    const logger = {
-      log: vi.fn(),
-      warn: vi.fn(),
-      error: vi.fn(),
-      debug: vi.fn(),
-    } as unknown as LoggerService;
+    const logger = createMockLogger();
     afterAll(async () => {
       await prisma?.$disconnect();
     });

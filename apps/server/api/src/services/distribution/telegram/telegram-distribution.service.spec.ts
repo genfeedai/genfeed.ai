@@ -11,7 +11,7 @@ import { TelegramBotApiService } from '@api/services/integrations/telegram/servi
 import { createSystemWorkflowRunnerMock } from '@api/shared/testing/system-workflow-runner-mock';
 import { DistributionContentType } from '@genfeedai/contracts';
 import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { HttpService } from '@nestjs/axios';
 import { of } from 'rxjs';
 
@@ -87,7 +87,7 @@ function buildService(credentials: Credential[]) {
     {} as unknown as WorkflowExecutionQueueService,
     createSystemWorkflowRunnerMock() as unknown as SystemWorkflowRunnerService,
     new TelegramBotApiService(http as unknown as HttpService),
-    { error: silent, log: silent, warn: silent } as unknown as LoggerService,
+    createMockLogger({ error: silent, log: silent, warn: silent }),
   );
   return { distributions, service, telegramRequests };
 }

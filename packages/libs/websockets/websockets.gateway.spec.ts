@@ -1,4 +1,4 @@
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { RedisService } from '@libs/redis/redis.service';
 import { WebSocketGateway } from '@libs/websockets/websockets.gateway';
 import type { Server, Socket } from 'socket.io';
@@ -57,14 +57,7 @@ describe('WebSocketGateway', () => {
     unsubscribe: vi.fn(),
   };
 
-  const mockLoggerService: Mocked<
-    Pick<LoggerService, 'debug' | 'error' | 'log' | 'warn'>
-  > = {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  };
+  const mockLoggerService = createMockLogger();
 
   const mockConfigService = {
     get: vi.fn<(key: string) => string | undefined>(),
@@ -101,7 +94,7 @@ describe('WebSocketGateway', () => {
     gateway = new WebSocketGateway(
       mockConfigService,
       mockRedisService as unknown as RedisService,
-      mockLoggerService as unknown as LoggerService,
+      mockLoggerService,
     );
 
     gateway.server = mockServer as unknown as Server;
@@ -556,14 +549,7 @@ describe('WebSocketGateway redis message dispatch', () => {
     unsubscribe: vi.fn(),
   };
 
-  const mockLoggerService: Mocked<
-    Pick<LoggerService, 'debug' | 'error' | 'log' | 'warn'>
-  > = {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  };
+  const mockLoggerService = createMockLogger();
 
   const mockConfigService = {
     get: vi.fn<(key: string) => string | undefined>(),
@@ -619,7 +605,7 @@ describe('WebSocketGateway redis message dispatch', () => {
     gateway = new WebSocketGateway(
       mockConfigService,
       mockRedisService as unknown as RedisService,
-      mockLoggerService as unknown as LoggerService,
+      mockLoggerService,
     );
     gateway.afterInit(server);
     vi.advanceTimersByTime(100);
@@ -1128,14 +1114,7 @@ describe('WebSocketGateway with an unready server', () => {
     unsubscribe: vi.fn(),
   };
 
-  const mockLoggerService: Mocked<
-    Pick<LoggerService, 'debug' | 'error' | 'log' | 'warn'>
-  > = {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  };
+  const mockLoggerService = createMockLogger();
 
   const mockConfigService = {
     get: vi.fn<(key: string) => string | undefined>(),
@@ -1151,7 +1130,7 @@ describe('WebSocketGateway with an unready server', () => {
     gateway = new WebSocketGateway(
       mockConfigService,
       mockRedisService as unknown as RedisService,
-      mockLoggerService as unknown as LoggerService,
+      mockLoggerService,
     );
     // A server without a `to` method never becomes operational.
     gateway.afterInit({} as unknown as Server);

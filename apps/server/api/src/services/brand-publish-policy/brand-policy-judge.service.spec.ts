@@ -10,7 +10,7 @@ import {
 } from '@api/services/brand-publish-policy/brand-policy-judge-prompt.util';
 import type { LlmDispatcherService } from '@api/services/integrations/llm/llm-dispatcher.service';
 import { LLM_DEFAULTS } from '@genfeedai/contracts/constants';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const REQUEST: BrandPolicyJudgeRequest = {
@@ -25,7 +25,7 @@ const REQUEST: BrandPolicyJudgeRequest = {
 
 describe('BrandPolicyJudgeService', () => {
   let llm: { completeStructured: ReturnType<typeof vi.fn> };
-  let logger: { warn: ReturnType<typeof vi.fn> };
+  let logger: MockLogger;
   let service: BrandPolicyJudgeService;
 
   const answer = (findings: PolicyJudgment['findings']) =>
@@ -33,10 +33,10 @@ describe('BrandPolicyJudgeService', () => {
 
   beforeEach(() => {
     llm = { completeStructured: vi.fn() };
-    logger = { warn: vi.fn() };
+    logger = createMockLogger();
     service = new BrandPolicyJudgeService(
       llm as unknown as LlmDispatcherService,
-      logger as unknown as LoggerService,
+      logger,
     );
   });
 

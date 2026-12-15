@@ -19,17 +19,13 @@ import type { OrganizationsService } from '@api/collections/organizations/servic
 import type { OrganizationsOperationsService } from '@api/collections/organizations/services/organizations-operations.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { SKIP_ROLES_KEY } from '@api/helpers/decorators/roles/roles.decorator';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { LoggerService } from '@libs/logger/logger.service';
 import { HttpStatus } from '@nestjs/common';
 import type { Request } from 'express';
 
 describe('OrganizationsController', () => {
-  const loggerService = {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  };
+  const loggerService = createMockLogger();
   const organizationsService = {
     findAll: vi.fn(),
     findBySlug: vi.fn(),
@@ -54,7 +50,7 @@ describe('OrganizationsController', () => {
     resolveLogoUrls: vi.fn().mockResolvedValue(new Map()),
   };
   const controller = new OrganizationsController(
-    loggerService as unknown as LoggerService,
+    loggerService,
     organizationsService as unknown as OrganizationsService,
     operationsService as unknown as OrganizationsOperationsService,
     organizationLogoService as unknown as OrganizationLogoService,

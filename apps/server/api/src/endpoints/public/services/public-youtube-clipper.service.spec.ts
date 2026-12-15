@@ -10,7 +10,7 @@ import {
   isRetiredAgentChatModel,
   LLM_DEFAULTS,
 } from '@genfeedai/contracts/constants';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { BadRequestException, GoneException } from '@nestjs/common';
 
 const token = 'a'.repeat(43);
@@ -31,7 +31,7 @@ const storedSession: StoredPublicYoutubeClipperSession = {
 describe('PublicYoutubeClipperService', () => {
   const scheduledAnalysisJobs: unknown[] = [];
   const files = { getJobStatus: vi.fn(), processVideo: vi.fn() };
-  const logger = { error: vi.fn(), warn: vi.fn() };
+  const logger = createMockLogger();
   const store = {
     createSession: vi.fn(),
     deleteSession: vi.fn(),
@@ -132,7 +132,7 @@ describe('PublicYoutubeClipperService', () => {
     } as unknown as SystemWorkflowRunnerService;
     service = new PublicYoutubeClipperService(
       files as unknown as FileQueueService,
-      logger as unknown as LoggerService,
+      logger,
       runner,
       store as unknown as PublicClipperToolStoreService,
     );

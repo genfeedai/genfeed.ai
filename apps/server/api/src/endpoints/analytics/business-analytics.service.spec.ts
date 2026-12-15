@@ -5,7 +5,7 @@ import {
   CreditTransactionCategory,
 } from '@genfeedai/contracts';
 import { REFERRAL_REWARD_REVERSAL_REFERENCE_TYPE } from '@genfeedai/contracts/constants';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { BusinessAnalyticsService } from './business-analytics.service';
 
 type CreditRow = {
@@ -301,12 +301,7 @@ describe('BusinessAnalyticsService', () => {
     },
   };
 
-  const loggerService = {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  };
+  const loggerService = createMockLogger();
 
   // Self-hosted flavor: StripeService exists but its client is null, so the
   // service must fall back to the credit-transaction revenue proxy.
@@ -330,7 +325,7 @@ describe('BusinessAnalyticsService', () => {
   it('computes business analytics with database aggregations', async () => {
     const service = new BusinessAnalyticsService(
       prisma as unknown as PrismaService,
-      loggerService as unknown as LoggerService,
+      loggerService,
       stripeServiceWithoutClient as unknown as StripeService,
     );
 
@@ -430,7 +425,7 @@ describe('BusinessAnalyticsService', () => {
 
     const service = new BusinessAnalyticsService(
       prisma as unknown as PrismaService,
-      loggerService as unknown as LoggerService,
+      loggerService,
       stripeServiceWithClient as unknown as StripeService,
     );
 
@@ -463,7 +458,7 @@ describe('BusinessAnalyticsService', () => {
 
     const service = new BusinessAnalyticsService(
       prisma as unknown as PrismaService,
-      loggerService as unknown as LoggerService,
+      loggerService,
       stripeServiceWithClient as unknown as StripeService,
     );
 

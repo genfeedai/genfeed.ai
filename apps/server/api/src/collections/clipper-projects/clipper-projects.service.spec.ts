@@ -17,19 +17,9 @@ import type { ClipperResultsService } from '@api/collections/clipper-results/cli
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { ValidationException } from '@api/exceptions/validation.exception';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { ConflictException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-
-function createLogger(): LoggerService {
-  return {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    verbose: vi.fn(),
-    warn: vi.fn(),
-  } as unknown as LoggerService;
-}
 
 function createPrisma() {
   return {
@@ -86,7 +76,7 @@ describe('ClipperProjectsService', () => {
     };
     service = new ClipperProjectsService(
       prisma as unknown as PrismaService,
-      createLogger(),
+      createMockLogger(),
       clipperResultsService as unknown as ClipperResultsService,
       continuityWorkflow as unknown as ClipperContinuityWorkflowService,
     );

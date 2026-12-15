@@ -2,7 +2,7 @@ import type { MetadataService } from '@api/collections/metadata/services/metadat
 import { OpusProWebhookService } from '@api/endpoints/webhooks/opuspro/webhooks.opuspro.service';
 import type { MicroservicesService } from '@api/services/microservices/microservices.service';
 import type { OpusProWebhookPayload } from '@libs/interfaces/webhook-payload.interface';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { BadRequestException } from '@nestjs/common';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -40,15 +40,14 @@ describe('OpusProWebhookService', () => {
     isDatabaseDown = false;
 
     service = new OpusProWebhookService(
-      {
+      createMockLogger({
         error: (message: string) => {
           errors.push(message);
         },
-        log: () => undefined,
         warn: (message: string) => {
           warnings.push(message);
         },
-      } as unknown as LoggerService,
+      }),
       {
         findOneSelect: async ({ id }: { id: string }) => {
           if (isDatabaseDown) throw new Error('DB write failed');

@@ -1,4 +1,4 @@
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { HttpService } from '@nestjs/axios';
 import { of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
@@ -29,7 +29,7 @@ describe('InstagramAnalyticsService v26 contracts', () => {
       );
       const service = new InstagramAnalyticsService(
         { get } as unknown as HttpService,
-        { error: vi.fn() } as unknown as LoggerService,
+        createMockLogger(),
         'https://graph.facebook.com',
         'v26.0',
         async () => ({ id: 'credential', accessToken: 'token' }),

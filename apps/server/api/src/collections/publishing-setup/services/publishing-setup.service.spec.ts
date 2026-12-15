@@ -5,7 +5,7 @@ import type { MicroservicesService } from '@api/services/microservices/microserv
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { IPublishingSetupCheck } from '@genfeedai/contracts/interfaces';
 import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 
 const AUTH_SECRET_VALUE = 'better-auth-secret-value';
 const REDIS_URL_VALUE = 'redis://cache.example.com:6379';
@@ -48,10 +48,7 @@ describe('PublishingSetupService', () => {
   let env: Record<string, string>;
   let prisma: { $queryRaw: ReturnType<typeof vi.fn> };
   let microservices: { checkRedisHealth: ReturnType<typeof vi.fn> };
-  let logger: {
-    error: ReturnType<typeof vi.fn>;
-    warn: ReturnType<typeof vi.fn>;
-  };
+  let logger: MockLogger;
   let service: PublishingSetupService;
 
   function build(): PublishingSetupService {
@@ -63,7 +60,7 @@ describe('PublishingSetupService', () => {
     // test here, they just live in a separately injectable service now.
     return new PublishingSetupService(
       configService,
-      logger as unknown as LoggerService,
+      logger,
       microservices as unknown as MicroservicesService,
       prisma as unknown as PrismaService,
       new PublishingProviderSetupService(configService),
@@ -75,7 +72,7 @@ describe('PublishingSetupService', () => {
     env = buildConfiguredEnv();
     prisma = { $queryRaw: vi.fn().mockResolvedValue([{ ok: 1 }]) };
     microservices = { checkRedisHealth: vi.fn().mockResolvedValue(true) };
-    logger = { error: vi.fn(), warn: vi.fn() };
+    logger = createMockLogger();
     service = build();
   });
 

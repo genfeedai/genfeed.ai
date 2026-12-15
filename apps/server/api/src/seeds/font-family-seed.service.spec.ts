@@ -4,20 +4,20 @@ import {
 } from '@api/seeds/font-family-seed.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { FONT_FAMILY_METADATA } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 function fixture() {
   const create = vi.fn().mockResolvedValue({});
   const findFirst = vi.fn().mockResolvedValue(null);
-  const logger = { error: vi.fn(), log: vi.fn() };
+  const logger = createMockLogger();
   return {
     create,
     findFirst,
     logger,
     service: new FontFamilySeedService(
       { fontFamilyRecord: { create, findFirst } } as unknown as PrismaService,
-      logger as unknown as LoggerService,
+      logger,
     ),
   };
 }

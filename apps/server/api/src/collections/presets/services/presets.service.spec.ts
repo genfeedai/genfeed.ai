@@ -13,7 +13,7 @@ import { ModelCategory } from '@genfeedai/contracts';
 import { AD_PRESETS } from '@genfeedai/contracts/constants/ad-presets.constant';
 import { B2B_PLAYBOOKS } from '@genfeedai/contracts/constants/b2b-playbooks.constant';
 import { CINEMATIC_SHORTS } from '@genfeedai/contracts/constants/cinematic-shorts.constant';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -103,12 +103,7 @@ describe('PresetsService', () => {
 
     service = new PresetsService(
       { preset } as unknown as PrismaService,
-      {
-        debug: () => undefined,
-        error: () => undefined,
-        log: () => undefined,
-        warn: () => undefined,
-      } as unknown as LoggerService,
+      createMockLogger(),
     );
   });
 

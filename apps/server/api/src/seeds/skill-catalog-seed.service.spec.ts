@@ -5,7 +5,7 @@ import type { FirstPartySkillDefinition } from '@api/collections/skills/catalog/
 import * as firstPartySkillLoader from '@api/collections/skills/catalog/first-party-skill-loader';
 import { ORIGINAL_BUILT_IN_SKILL_CATALOG } from '@api/collections/skills/constants/skill-catalog-identity';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -53,11 +53,7 @@ describe('SkillCatalogSeedService', () => {
       update: ReturnType<typeof vi.fn>;
     };
   };
-  let logger: {
-    error: ReturnType<typeof vi.fn>;
-    log: ReturnType<typeof vi.fn>;
-    warn: ReturnType<typeof vi.fn>;
-  };
+  let logger: MockLogger;
   let service: SkillCatalogSeedService;
 
   beforeEach(() => {
@@ -73,14 +69,10 @@ describe('SkillCatalogSeedService', () => {
     prisma.$transaction.mockImplementation(
       (fn: (tx: typeof prisma) => unknown) => fn(prisma),
     );
-    logger = {
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    };
+    logger = createMockLogger();
     service = new SkillCatalogSeedService(
       prisma as unknown as PrismaService,
-      logger as unknown as LoggerService,
+      logger,
     );
   });
 

@@ -19,7 +19,7 @@ import {
   type Scenario,
   type Simulation,
 } from '@genfeedai/utils/model-checking/interleaving-explorer';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.unmock('@genfeedai/prisma');
@@ -197,11 +197,7 @@ const WRITERS: Record<
     run: async (prisma) => {
       const service = new AgentRuntimeSessionService(
         prisma as unknown as PrismaService,
-        {
-          debug: vi.fn(),
-          error: vi.fn(),
-          log: vi.fn(),
-        } as unknown as LoggerService,
+        createMockLogger(),
       );
       await service.upsertBinding({
         organizationId: ORG,

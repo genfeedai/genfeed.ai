@@ -2,16 +2,11 @@ import type { ArticleAnalyticsService } from '@api/collections/articles/services
 import { ArticleInsightsService } from '@api/collections/articles/services/article-insights.service';
 import type { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 describe('ArticleInsightsService', () => {
   it('normalizes and delegates performance metrics', async () => {
-    const logger = {
-      debug: vi.fn(),
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    } as unknown as LoggerService;
+    const logger = createMockLogger();
     const analytics = {
       updatePerformanceMetrics: vi.fn().mockResolvedValue(undefined),
     } as unknown as ArticleAnalyticsService;
@@ -59,12 +54,7 @@ describe('ArticleInsightsService', () => {
         generateTextCompletionSync: ReturnType<typeof vi.fn>;
       };
     } {
-      const logger = {
-        debug: vi.fn(),
-        error: vi.fn(),
-        log: vi.fn(),
-        warn: vi.fn(),
-      } as unknown as LoggerService;
+      const logger = createMockLogger();
       const replicateService = {
         generateTextCompletionSync: vi.fn().mockResolvedValue(validAiResponse),
       };

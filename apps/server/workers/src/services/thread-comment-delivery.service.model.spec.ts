@@ -5,12 +5,12 @@ import {
   type Scenario,
   type Simulation,
 } from '@genfeedai/utils/model-checking/interleaving-explorer';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { RedisService } from '@libs/redis/redis.service';
 import { ScheduledPostSweepLockService } from '@workers/services/scheduled-post-sweep-lock.service';
 import { ScheduledPostXBilling } from '@workers/services/scheduled-post-x-billing';
 import { ThreadCommentDeliveryService } from '@workers/services/thread-comment-delivery.service';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 /**
  * A delayed thread comment is published by a cron sweep, and during a rolling
@@ -269,8 +269,8 @@ function threadCommentScenario(
 
 function realService(sim: Simulation, world: World): Sweep {
   const redis = redisDouble(sim, world);
-  const quiet = { error: vi.fn(), log: vi.fn(), warn: vi.fn() };
-  const logger = quiet as unknown as LoggerService;
+  const quiet = createMockLogger();
+  const logger = quiet;
   const lock = new ScheduledPostSweepLockService(
     { getPublisher: () => redis } as unknown as RedisService,
     logger,

@@ -18,7 +18,7 @@ import type {
 } from '@genfeedai/contracts/interfaces';
 import { quoteModelBillablePricing } from '@genfeedai/pricing';
 import type { Prisma } from '@genfeedai/prisma';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { describe, expect, it } from 'vitest';
 
 type Row = Record<string, unknown>;
@@ -290,14 +290,14 @@ function world(
       },
     } as unknown as CreditsUtilsService,
     prisma as unknown as PrismaService,
-    {
+    createMockLogger({
       error: (message: string) => {
         errors.push(message);
       },
       warn: (message: string) => {
         warnings.push(message);
       },
-    } as unknown as LoggerService,
+    }),
     {
       grantBestEffort: async (grant: Row) => {
         creditBacks.push(grant);

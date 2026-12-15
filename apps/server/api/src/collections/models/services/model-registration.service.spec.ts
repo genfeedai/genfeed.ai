@@ -5,7 +5,7 @@ import type { OrganizationSettingsService } from '@api/collections/organization-
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ModelLifecycle } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { ForbiddenException } from '@nestjs/common';
 
 vi.mock('@api/collections/models/utils/model-pricing-attention.util', () => ({
@@ -39,12 +39,7 @@ function makeService() {
   const service = new ModelRegistrationService(
     {} as PrismaService,
     orgSettingsService as unknown as OrganizationSettingsService,
-    {
-      debug: vi.fn(),
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    } as unknown as LoggerService,
+    createMockLogger(),
     modelsService as unknown as ModelsService,
   );
 
@@ -205,12 +200,7 @@ describe('ModelRegistrationService.listCallableGenerationModels', () => {
     const service = new ModelRegistrationService(
       { model: { findMany } } as unknown as PrismaService,
       orgSettingsService as unknown as OrganizationSettingsService,
-      {
-        debug: vi.fn(),
-        error: vi.fn(),
-        log: vi.fn(),
-        warn: vi.fn(),
-      } as unknown as LoggerService,
+      createMockLogger(),
       { findOne: vi.fn() } as unknown as ModelsService,
     );
     return { findMany, orgSettingsService, service };

@@ -2,7 +2,7 @@ import type { MediaVisionEvaluationService } from '@api/services/media-assessmen
 import type { MediaTextDecisionService } from '@api/services/media-text-decisions/media-text-decision.service';
 import type { MediaModerationService } from '@api/services/moderation/media-moderation.service';
 import type { MediaModerationJobData } from '@genfeedai/contracts/queue';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { MediaModerationProcessor } from '@workers/processors/api/queues/media-moderation/media-moderation.processor';
 import type { Job } from 'bullmq';
 
@@ -38,11 +38,11 @@ function processorWith(down?: Gate) {
     {
       evaluate: gate('text', 'decided'),
     } as unknown as MediaTextDecisionService,
-    {
+    createMockLogger({
       log: (_message: string, summary: Record<string, unknown>) => {
         summaries.push(summary);
       },
-    } as unknown as LoggerService,
+    }),
   );
   return { checked, processor, summaries };
 }

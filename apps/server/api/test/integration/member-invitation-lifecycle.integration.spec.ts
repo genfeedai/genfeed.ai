@@ -17,7 +17,7 @@ import {
 } from '@api-test/e2e/e2e-test.utils';
 import { E2ETestModule, TestDatabaseHelper } from '@api-test/e2e-test.module';
 import { ConfigService } from '@libs/config/config.service';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { GoneException } from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
 
@@ -39,12 +39,7 @@ describeWithDatabase('Member invitation lifecycle integration', () => {
   let service: InvitationService;
 
   const sendEmail = vi.fn();
-  const logger = {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  };
+  const logger = createMockLogger();
 
   let inviterId: string;
   let memberRoleId: string;
@@ -87,7 +82,7 @@ describeWithDatabase('Member invitation lifecycle integration', () => {
           await sendEmail(payload.to, payload.subject, payload.html);
         },
       } as unknown as ActivityRecorderService,
-      logger as unknown as LoggerService,
+      logger,
       {
         invalidateForUser: vi.fn().mockResolvedValue(undefined),
       } as unknown as AccessBootstrapCacheService,

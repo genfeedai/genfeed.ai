@@ -3,6 +3,7 @@ import type { SystemWorkflowRunnerService } from '@api/collections/workflows/sys
 import { TelegramBotService } from '@api/services/telegram-bot/telegram-bot.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ConfigService } from '@libs/config/config.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -30,11 +31,7 @@ describe('TelegramBotService', () => {
       }),
     } as unknown as ConfigService;
 
-    logger = {
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    } as unknown as LoggerService;
+    logger = createMockLogger();
 
     systemWorkflowRunner = {
       registerWorkflow: vi.fn(),

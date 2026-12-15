@@ -8,7 +8,7 @@ import { ModelCategory, ModelProvider } from '@genfeedai/contracts';
 import { AGENT_CHAT_CAPABILITY } from '@genfeedai/contracts/constants';
 import { PrismaClient } from '@genfeedai/prisma';
 import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import { ServiceUnavailableException } from '@nestjs/common';
 import { PrismaPg } from '@prisma/adapter-pg';
@@ -82,12 +82,7 @@ describe.skipIf(!connectionString)(
 
     beforeAll(() => {
       prisma = new PrismaService(configService);
-      const logger = {
-        debug: vi.fn(),
-        error: vi.fn(),
-        log: vi.fn(),
-        warn: vi.fn(),
-      } as unknown as LoggerService;
+      const logger = createMockLogger();
       admin = new AdminCustomerInstancesService(prisma);
       route = new DedicatedTextRouteService(
         logger,

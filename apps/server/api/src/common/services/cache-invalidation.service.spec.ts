@@ -1,7 +1,7 @@
 import { CacheInvalidationService } from '@api/common/services/cache-invalidation.service';
 import type { CacheClientService } from '@api/services/cache/cache-client.service';
 import type { CacheTagsService } from '@api/services/cache/cache-tags.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 describe('CacheInvalidationService', () => {
   let keys: Set<string>;
@@ -66,13 +66,11 @@ describe('CacheInvalidationService', () => {
         },
       } as unknown as CacheClientService,
       cacheTags as unknown as CacheTagsService,
-      {
-        debug: () => undefined,
+      createMockLogger({
         error: (message: string) => {
           errors.push(message);
         },
-        warn: () => undefined,
-      } as unknown as LoggerService,
+      }),
     );
   });
 

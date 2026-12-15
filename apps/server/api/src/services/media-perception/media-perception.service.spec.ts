@@ -14,7 +14,7 @@ import {
 import { DEFAULT_PLATFORM_FEATURE_SETTINGS } from '@genfeedai/contracts/constants';
 import { MEDIA_PERCEPTION_MAX_ATTEMPTS } from '@genfeedai/contracts/queue';
 import { Prisma } from '@genfeedai/prisma';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { PrismaService } from '@libs/prisma/prisma.service';
 
 const HASH = 'a'.repeat(64);
@@ -125,7 +125,7 @@ function makeHarness(
       mediaPerceptionVisionModel: 'openrouter/vision-test',
     })),
   };
-  const logger = { error: vi.fn(), log: vi.fn(), warn: vi.fn() };
+  const logger = createMockLogger();
 
   const mediaIssuer = { isEnabled: false, issueServerPublish: vi.fn() };
   const service = new MediaPerceptionService(
@@ -150,7 +150,7 @@ function makeHarness(
     { record } as unknown as MediaVendorCostLedgerService,
     mediaUrlService as unknown as MediaUrlService,
     platformSettingsService as unknown as PlatformSettingsService,
-    logger as unknown as LoggerService,
+    logger,
     mediaIssuer as never,
   );
 

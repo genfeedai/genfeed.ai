@@ -3,9 +3,9 @@ import {
   type FakeJobState,
 } from '@api/queues/fake-bullmq-queue';
 import { HiggsFieldPollQueueService } from '@api/queues/higgsfield-poll/higgsfield-poll-queue.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
-const logger = { log: vi.fn(), warn: vi.fn() } as unknown as LoggerService;
+const logger = createMockLogger();
 
 function setup() {
   const queue = new FakeBullQueue();

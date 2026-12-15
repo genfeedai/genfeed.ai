@@ -7,7 +7,7 @@ import {
   ContentIntelligencePlatform,
   ContentPatternType,
 } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import {
   assertTenantScopedQuery,
@@ -161,12 +161,7 @@ describe('PatternStoreService', () => {
         return { count: matched.length };
       },
     };
-    const logger = {
-      debug: () => undefined,
-      error: () => undefined,
-      log: () => undefined,
-      warn: () => undefined,
-    } as unknown as LoggerService;
+    const logger = createMockLogger();
 
     service = new PatternStoreService(
       { contentPattern } as unknown as PrismaService,

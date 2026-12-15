@@ -5,7 +5,7 @@ import type { OpenRouterChatCompletionResponse } from '@api/services/integration
 import { OpenRouterService } from '@api/services/integrations/openrouter/services/openrouter.service';
 import { OpenRouterBoundedTextService } from '@api/services/integrations/openrouter/services/openrouter-bounded-text.service';
 import { ConfigService } from '@libs/config/config.service';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { HttpService } from '@nestjs/axios';
 import { of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
@@ -162,7 +162,7 @@ describe('bounded adapter with actual HTTP transport', () => {
         {
           get: vi.fn().mockReturnValue('synthetic-key'),
         } as unknown as ConfigService,
-        { error: vi.fn(), warn: vi.fn() } as unknown as LoggerService,
+        createMockLogger(),
         { post, get } as unknown as HttpService,
       ),
     );
@@ -283,7 +283,7 @@ describe('malformed HTTP completion body retention', () => {
           {
             get: vi.fn().mockReturnValue('synthetic-key'),
           } as unknown as ConfigService,
-          { error: vi.fn(), warn: vi.fn() } as unknown as LoggerService,
+          createMockLogger(),
           { post, get } as unknown as HttpService,
         ),
       );

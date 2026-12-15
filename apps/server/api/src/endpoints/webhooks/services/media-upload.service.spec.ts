@@ -1,7 +1,7 @@
 import type { MetadataService } from '@api/collections/metadata/services/metadata.service';
 import { MediaUploadService } from '@api/endpoints/webhooks/services/media-upload.service';
 import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { describe, expect, it } from 'vitest';
 
 type Probe = Record<string, unknown>;
@@ -29,12 +29,12 @@ function buildService(probe: Probe) {
   const service = new MediaUploadService(
     files as unknown as FilesClientService,
     metadataService as unknown as MetadataService,
-    {
+    createMockLogger({
       debug: silent,
       error: silent,
       log: silent,
       warn: (message: string) => warnings.push(message),
-    } as unknown as LoggerService,
+    }),
   );
   return { metadata, service, uploads, warnings };
 }

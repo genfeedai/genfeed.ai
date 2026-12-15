@@ -22,7 +22,7 @@ import type { AgentRuntimeSessionService } from '@api/services/agent-threading/s
 import { AgentThreadEngineService } from '@api/services/agent-threading/services/agent-thread-engine.service';
 import { AgentThreadProjectorService } from '@api/services/agent-threading/services/agent-thread-projector.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 const orgId = 'a'.repeat(24);
@@ -164,7 +164,7 @@ function createEngine(prisma: unknown) {
     {} as AgentMemoriesService,
     { upsertBinding: vi.fn() } as unknown as AgentRuntimeSessionService,
     new AgentThreadProjectorService(),
-    { error: vi.fn(), log: vi.fn(), warn: vi.fn() } as unknown as LoggerService,
+    createMockLogger(),
   );
 }
 

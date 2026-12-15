@@ -1,6 +1,7 @@
 import type { AgentStreamPublisherService } from '@api/services/agent-orchestrator/agent-stream-publisher.service';
 import type { TurboRunProcessOptions } from '@api/services/turbo-run/turbo-run.types';
 import { TurboRunStreamService } from '@api/services/turbo-run/turbo-run-stream.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { LoggerService } from '@libs/logger/logger.service';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -39,13 +40,11 @@ describe('TurboRunStreamService', () => {
     published = [];
     isPublisherDown = false;
     warnings = [];
-    logger = {
-      error: () => undefined,
-      log: () => undefined,
+    logger = createMockLogger({
       warn: (message: string, context: unknown) => {
         warnings.push({ context, message });
       },
-    } as unknown as LoggerService;
+    });
     service = new TurboRunStreamService(logger, {
       publishWorkEvent: async (event: Record<string, unknown>) => {
         if (isPublisherDown) {

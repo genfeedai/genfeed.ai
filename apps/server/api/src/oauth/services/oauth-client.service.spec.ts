@@ -1,5 +1,5 @@
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import {
   DestinationGuardError,
   safeFetch,
@@ -17,7 +17,7 @@ beforeEach(() => {
   vi.mocked(safeFetch).mockReset();
 });
 
-const logger = { warn: vi.fn() };
+const logger = createMockLogger();
 
 function buildService() {
   const clients = new Map<string, Record<string, unknown>>();
@@ -48,10 +48,7 @@ function buildService() {
       ),
     },
   } as unknown as PrismaService;
-  const service = new OAuthClientService(
-    logger as unknown as LoggerService,
-    prisma,
-  );
+  const service = new OAuthClientService(logger, prisma);
   return Object.assign(service, { clients, upsert: prisma.oAuthClient.upsert });
 }
 

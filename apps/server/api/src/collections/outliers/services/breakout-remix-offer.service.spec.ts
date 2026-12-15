@@ -2,7 +2,7 @@ import { BreakoutRemixOfferService } from '@api/collections/outliers/services/br
 import type { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ActivityKey, ActivitySource, Platform } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { EventEmitter2 } from '@nestjs/event-emitter';
 
 const actor = { organizationId: 'org-a', userId: 'user-a' };
@@ -90,11 +90,11 @@ function harness(
       return { id: activity.id };
     },
   } as unknown as ActivityRecorderService;
-  const logger = {
+  const logger = createMockLogger({
     warn: (message: string, context: Record<string, unknown>) => {
       warnings.push({ context, message });
     },
-  } as unknown as LoggerService;
+  });
   const emitted: { event: string; payload: unknown }[] = [];
   const events = {
     emit: (event: string, payload: unknown) => {

@@ -17,7 +17,7 @@ import {
   type TwitterAuthorizedSignalsSnapshot,
   twitterAuthorizedSignalsSnapshotSchema,
 } from '@genfeedai/contracts/api-types/contracts/twitter-authorized-signals.contract';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
 import { HttpService } from '@nestjs/axios';
 import { of, throwError } from 'rxjs';
@@ -293,7 +293,7 @@ describe('TwitterAuthorizedSignalsService', () => {
       cacheService as unknown as CacheService,
       credentialsService as unknown as CredentialsService,
       httpService as unknown as HttpService,
-      { log: vi.fn() } as unknown as LoggerService,
+      createMockLogger(),
       prisma as unknown as PrismaService,
       twitterService as unknown as TwitterService,
       enrollmentsService as unknown as SocialWarmupEnrollmentsService,
