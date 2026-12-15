@@ -42,9 +42,9 @@
 @source not "../../../**/dist/**";
 @source not "../../../**/coverage/**";
 
-/* The cue follows the same stagger as each draft. Keep the grid still. */
+/* The cue follows the same stagger as each draft's swap. Keep the grid still. */
 @media (prefers-reduced-motion: no-preference) {
-  [data-campaign][data-phase="make"] ul > li::after {
+  [data-brief-scene][data-phase="make"] ul > li::after {
     content: "";
     position: absolute;
     inset: 0;

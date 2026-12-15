@@ -251,6 +251,32 @@ export const HOME_COPY_FR: HomeCopy = {
       destination: 'Instagram, Pinterest, votre boutique',
       label: 'Images',
     },
+    opening: {
+      adHeadline: 'Protégée en un geste.',
+      alts: {
+        image: 'Un stick solaire posé sur du sable chaud',
+        presenter: 'Une présentatrice qui boit un café dans un lieu lumineux',
+        video:
+          'Une main qui tient un stick solaire en voiture au coucher du soleil',
+      },
+      articles: {
+        dek: 'On l’applique souvent une seule fois. C’est l’après-midi qu’on oublie.',
+        headline: 'Le geste solaire que tout le monde oublie',
+        readTime: '4 min de lecture',
+      },
+      newsletters: {
+        body: 'Bonjour Anna, le stick solaire Dune part lundi. Il tient dans la poche.',
+        cta: 'Voir le stick',
+        preview: 'Un geste, rien qui coule.',
+        subject: 'Le solaire qui tient en poche',
+      },
+      posts: {
+        professionalText:
+          'Le stick solaire Dune sort lundi. Une protection qui tient dans la poche.',
+        text: 'Un geste et on sort. Le stick solaire arrive lundi.',
+      },
+      request: 'Lance le stick solaire pour l’été.',
+    },
     newsletters: {
       body: 'Bonjour Anna, le sérum Dune Hydra part vendredi. Voici ce qu’il contient.',
       cta: 'Voir le sérum',

@@ -188,6 +188,20 @@ export interface HomeCopy {
     body: string;
     eyebrow: string;
     images: HomeBoardPieceCopy;
+    /** The campaign the board opens on, before the request below is sent. */
+    opening: {
+      adHeadline: string;
+      alts: { image: string; presenter: string; video: string };
+      articles: { dek: string; headline: string; readTime: string };
+      newsletters: {
+        body: string;
+        cta: string;
+        preview: string;
+        subject: string;
+      };
+      posts: { professionalText: string; text: string };
+      request: string;
+    };
     newsletters: HomeBoardPieceCopy & {
       body: string;
       cta: string;

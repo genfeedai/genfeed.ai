@@ -251,6 +251,31 @@ export const HOME_COPY_DE: HomeCopy = {
       destination: 'Instagram, Pinterest, Ihr Shop',
       label: 'Bilder',
     },
+    opening: {
+      adHeadline: 'Sonnenpflege. Ein Strich.',
+      alts: {
+        image: 'Ein Sonnenstick auf warmem Sand',
+        presenter: 'Eine Präsentatorin trinkt Kaffee in einem hellen Café',
+        video: 'Eine Hand hält einen Sonnenstick im Auto bei Sonnenuntergang',
+      },
+      articles: {
+        dek: 'Die meisten cremen nur einmal. Den Nachmittag vergessen sie.',
+        headline: 'Der Sonnenschutz-Schritt, den alle vergessen',
+        readTime: '4 Min. Lesezeit',
+      },
+      newsletters: {
+        body: 'Hallo Anna, der Dune Sonnenstick erscheint am Montag. Er passt in jede Tasche.',
+        cta: 'Stick ansehen',
+        preview: 'Ein Strich, kein Kleckern.',
+        subject: 'Sonnenpflege für die Tasche',
+      },
+      posts: {
+        professionalText:
+          'Der Dune Sonnenstick erscheint am Montag. Sonnenpflege, die in die Tasche passt.',
+        text: 'Ein Strich und raus. Der Sonnenstick kommt am Montag.',
+      },
+      request: 'Bring den Sonnenstick für den Sommer auf den Markt.',
+    },
     newsletters: {
       body: 'Hallo Anna, das Dune Hydra Serum erscheint am Freitag. Hier steht, was drin ist.',
       cta: 'Serum ansehen',

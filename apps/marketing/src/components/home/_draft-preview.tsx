@@ -5,17 +5,24 @@ import { cn } from '@genfeedai/helpers';
 import { Button } from '@ui/primitives/button';
 import { focusRingInsetClassName } from '@ui/primitives/focus-ring';
 import { useId, useState } from 'react';
+import { useIsNextCampaign } from './_brief-scene';
 
 /** Sample instructions only. Inspecting a draft never submits a generation. */
 export default function DraftPreview({
   label,
+  openingPrompt,
   prompt,
-  video,
+  video: clip,
 }: {
   label: string;
+  /** What the draft was asked with while the board shows its opening campaign. */
+  openingPrompt: string;
   prompt: string;
+  /** The finished campaign's clip; the opening one has stills only. */
   video?: string;
 }) {
+  const isNext = useIsNextCampaign();
+  const video = isNext ? clip : undefined;
   const id = useId();
   const [preview, setPreview] = useState<'closed' | 'still' | 'video'>(
     'closed',
@@ -63,7 +70,7 @@ export default function DraftPreview({
         if (event.key === 'Escape') hide();
       }}
     >
-      {preview === 'video' && (
+      {preview === 'video' && video && (
         <video
           muted
           autoPlay
@@ -83,7 +90,7 @@ export default function DraftPreview({
         <span className="text-xs font-medium text-muted-foreground">
           Example prompt
         </span>
-        {prompt}
+        {isNext ? prompt : openingPrompt}
       </span>
     </Button>
   );

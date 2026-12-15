@@ -250,6 +250,31 @@ export const HOME_COPY_ES: HomeCopy = {
       destination: 'Instagram, Pinterest, tu tienda',
       label: 'Imágenes',
     },
+    opening: {
+      adHeadline: 'Cuidado solar. Una pasada.',
+      alts: {
+        image: 'Una barra solar sobre arena cálida',
+        presenter: 'Una presentadora tomando café en una cafetería luminosa',
+        video: 'Una mano sostiene una barra solar en un coche al atardecer',
+      },
+      articles: {
+        dek: 'Casi todos se la ponen una vez. La tarde es lo que se olvida.',
+        headline: 'El paso solar que todo el mundo olvida',
+        readTime: '4 min de lectura',
+      },
+      newsletters: {
+        body: 'Hola Anna, la barra solar Dune sale el lunes. Cabe en el bolsillo.',
+        cta: 'Ver la barra',
+        preview: 'Una pasada, sin manchas.',
+        subject: 'Cuidado solar de bolsillo',
+      },
+      posts: {
+        professionalText:
+          'La barra solar Dune sale el lunes. Cuidado solar que cabe en el bolsillo.',
+        text: 'Una pasada y a la calle. La barra solar llega el lunes.',
+      },
+      request: 'Lanza la barra solar para el verano.',
+    },
     newsletters: {
       body: 'Hola Anna, el sérum Dune Hydra sale el viernes. Esto es lo que lleva.',
       cta: 'Ver el sérum',
