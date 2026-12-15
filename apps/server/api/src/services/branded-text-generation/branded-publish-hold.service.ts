@@ -1,13 +1,17 @@
 import type { IPublishApprovalHold } from '@api/publish-approvals/publish-approval-hold';
 import type {
   BrandPolicyDraftFacts,
+  BrandPolicyEvaluationOptions,
   BrandPublishPolicyService,
 } from '@api/services/brand-publish-policy/brand-publish-policy.service';
 import { hashBrandedGenerationTextV1 } from '@api/services/branded-generation-receipts/branded-generation-hash.util';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import { AgentAutonomyMode, AgentPublishDecision } from '@genfeedai/contracts';
 import { evaluateAgentPublishPolicy } from '@genfeedai/contracts/api-types/contracts/agent-publish-policy.contract';
-import { withoutConversationClearedViolations } from '@genfeedai/contracts/api-types/contracts/brand-publish-policy.contract';
+import {
+  MEMBER_APPROVAL_VIOLATION,
+  withoutConversationClearedViolations,
+} from '@genfeedai/contracts/api-types/contracts/brand-publish-policy.contract';
 import type { IBrandPolicyViolation } from '@genfeedai/contracts/interfaces';
 import {
   BrandOsRevisionStatus,
@@ -26,8 +30,15 @@ type HoldPrisma = Pick<
 
 type HoldPolicy = Pick<
   BrandPublishPolicyService,
-  'buildEvaluation' | 'describePost' | 'recordViolations' | 'withPostCapLock'
+  | 'buildEvaluation'
+  | 'describePost'
+  | 'findMemberApprovalBrandId'
+  | 'recordViolations'
+  | 'withPostCapLock'
 >;
+
+/** Who said yes to this publish; nobody, when empty. */
+type PolicyConfirmation = Omit<BrandPolicyEvaluationOptions, 'isJudgeEnabled'>;
 
 export type BrandedPublishHoldReason =
   | 'needs_review'
@@ -75,12 +86,22 @@ export class BrandedPublishHoldException extends ConflictException {
       hold.violations.every(
         (violation) => violation.rule === 'policy_judge_unavailable',
       );
+    // Only the person's own approval is missing: one on a card releases it.
+    const isMemberApprovalMissing =
+      isPolicy &&
+      hold.violations.some(({ rule }) => rule === 'member_approval_required') &&
+      withoutConversationClearedViolations(
+        blockingViolations(hold.violations),
+        true,
+      ).length === 0;
     super({
       ...(isPolicy
         ? {
             code: isCheckUnavailable
               ? 'brand_policy_check_unavailable'
-              : 'brand_policy_held',
+              : isMemberApprovalMissing
+                ? 'member_approval_required'
+                : 'brand_policy_held',
             violations: isCheckUnavailable
               ? [
                   {
@@ -96,11 +117,15 @@ export class BrandedPublishHoldException extends ConflictException {
           }),
       detail: isCheckUnavailable
         ? 'This post is held because the brand Policy check is unavailable. Resume the existing release to check again; do not create another release. A member can also review it in the app.'
-        : HOLD_MESSAGES[hold.reason],
+        : isMemberApprovalMissing
+          ? MEMBER_APPROVAL_VIOLATION.detail
+          : HOLD_MESSAGES[hold.reason],
       holdReason: hold.reason,
       title: isCheckUnavailable
         ? 'Policy check unavailable'
-        : 'Post held for review',
+        : isMemberApprovalMissing
+          ? 'A person must approve this post'
+          : 'Post held for review',
     });
     this.receiptId = isPolicy ? undefined : hold.receiptId;
     this.reason = hold.reason;
@@ -118,14 +143,11 @@ async function judgePolicy(
   policy: HoldPolicy,
   facts: BrandPolicyDraftFacts,
   transaction?: Prisma.TransactionClient,
-  isConversationConfirmed = false,
+  confirmation: PolicyConfirmation = {},
 ): Promise<IBrandPolicyViolation[] | null> {
   const brandPolicy = await policy.buildEvaluation(
     facts,
-    {
-      isJudgeEnabled: true,
-      ...(isConversationConfirmed ? { isConversationConfirmed: true } : {}),
-    },
+    { ...confirmation, isJudgeEnabled: true },
     transaction,
   );
   const result = evaluateAgentPublishPolicy({
@@ -156,13 +178,13 @@ async function evaluatePolicyHold(
   policy: HoldPolicy,
   facts: BrandPolicyDraftFacts,
   transaction?: Prisma.TransactionClient,
-  isConfirmedInConversation = false,
+  confirmation: PolicyConfirmation = {},
 ): Promise<PolicyEvaluation> {
   const violations = await judgePolicy(
     policy,
     facts,
     transaction,
-    isConfirmedInConversation,
+    confirmation,
   );
   if (!violations) return { hold: null, recorded: [] };
   // A tone guardrail ("do not sound like") is the judge's opinion of style, and
@@ -171,14 +193,17 @@ async function evaluatePolicyHold(
   const blocking = blockingViolations(violations);
   if (blocking.length === 0 && violations.length > 0)
     return { hold: null, recorded: violations };
-  // The person confirmed this publish in the conversation: that is the review
-  // the soft rules ask for. Any hard rule among the violations still holds it.
+  // The person confirmed this publish in the conversation, or approved it
+  // themselves: that is the review the soft rules ask for. Any hard rule among the violations still holds it.
   // The guardrail notes are the judge's opinion for the reviewer and outlive
   // the review hold, so they stay recorded on the post.
   if (
-    isConfirmedInConversation &&
+    (confirmation.isConversationConfirmed || confirmation.isMemberApproved) &&
     blocking.length > 0 &&
-    withoutConversationClearedViolations(blocking).length === 0
+    withoutConversationClearedViolations(
+      blocking,
+      confirmation.isMemberApproved,
+    ).length === 0
   )
     return {
       hold: null,
@@ -301,7 +326,7 @@ export class BrandedPublishHoldService implements IPublishApprovalHold {
     organizationId: string,
     postId: string,
     transaction?: Prisma.TransactionClient,
-    isConfirmedInConversation = false,
+    confirmation: PolicyConfirmation = {},
   ): Promise<BrandedPublishHold | null> {
     const facts = await this.policy.describePost(
       organizationId,
@@ -313,7 +338,7 @@ export class BrandedPublishHoldService implements IPublishApprovalHold {
       this.policy,
       facts,
       transaction,
-      isConfirmedInConversation,
+      confirmation,
     );
     // Outside a transaction the post is already scheduled, so the caps are
     // counted again behind any publish that is still writing its own post
@@ -324,12 +349,7 @@ export class BrandedPublishHoldService implements IPublishApprovalHold {
           { brandId: facts.brandId, organizationId },
           async (isLocked) =>
             isLocked
-              ? evaluatePolicyHold(
-                  this.policy,
-                  facts,
-                  undefined,
-                  isConfirmedInConversation,
-                )
+              ? evaluatePolicyHold(this.policy, facts, undefined, confirmation)
               : null,
         )) ?? evaluation;
     await this.policy.recordViolations(
@@ -415,6 +435,32 @@ export class BrandedPublishHoldService implements IPublishApprovalHold {
     ];
   }
 
+  /**
+   * The one rule that binds every publish, not only workflows and MCP: a brand
+   * that requires a person's approval also holds an API key, CLI or agent.
+   */
+  @Traced()
+  private async findMemberApprovalHold(
+    organizationId: string,
+    postId: string,
+    transaction?: Prisma.TransactionClient,
+  ): Promise<BrandedPublishHold | null> {
+    const brandId = await this.policy.findMemberApprovalBrandId(
+      organizationId,
+      postId,
+      transaction,
+    );
+    if (!brandId) return null;
+    const violations = [MEMBER_APPROVAL_VIOLATION];
+    await this.policy.recordViolations(
+      organizationId,
+      postId,
+      violations,
+      transaction,
+    );
+    return { brandId, reason: 'policy_violation', violations };
+  }
+
   @Traced()
   async assertPostPublishable(input: {
     organizationId: string;
@@ -422,6 +468,7 @@ export class BrandedPublishHoldService implements IPublishApprovalHold {
     isHumanApproval: boolean;
     isPolicyBound: boolean;
     isConfirmedInConversation?: boolean;
+    isMemberApproved?: boolean;
     transaction?: Prisma.TransactionClient;
   }): Promise<void> {
     if (input.isHumanApproval) return;
@@ -442,9 +489,18 @@ export class BrandedPublishHoldService implements IPublishApprovalHold {
           input.organizationId,
           input.postId,
           input.transaction,
-          input.isConfirmedInConversation === true,
+          {
+            isConversationConfirmed: input.isConfirmedInConversation === true,
+            isMemberApproved: input.isMemberApproved,
+          },
         )
-      : null;
+      : input.isMemberApproved
+        ? null
+        : await this.findMemberApprovalHold(
+            input.organizationId,
+            input.postId,
+            input.transaction,
+          );
     if (hold) throw new BrandedPublishHoldException(hold);
   }
 }

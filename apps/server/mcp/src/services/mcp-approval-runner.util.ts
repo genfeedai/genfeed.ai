@@ -33,7 +33,7 @@ import type {
 } from '@mcp/shared/interfaces/approval.interface';
 import type { McpAppResult } from '@mcp/shared/interfaces/mcp-app.interface';
 import {
-  isYoutubeApprovalRequired,
+  isMemberApprovalQueueable,
   mcpToolErrorResult,
   scheduleReviewPendingToolResult,
 } from '@mcp/tools/mcp-tool-error';
@@ -274,17 +274,20 @@ export class McpApprovalRunner {
   }
 
   /**
-   * The API refused because the call acts on YouTube and no member approved
-   * it: queue it for the member's Approve and show the card. Any other
-   * failure is rethrown.
+   * The API refused because no member approved the call, for YouTube or for a
+   * brand that requires it: queue it for the member's Approve and show the
+   * card. Any other failure is rethrown.
    */
-  async queueYoutubeRefusal(
+  async queueMemberApprovalRefusal(
     error: unknown,
     name: string,
     args: Record<string, unknown>,
     invalidReleases: IScheduledReleaseBatchItemError[],
   ) {
-    if (!isYoutubeApprovalRequired(error) || !isMcpApprovalRedeemable(name)) {
+    if (
+      !isMemberApprovalQueueable(error, name) ||
+      !isMcpApprovalRedeemable(name)
+    ) {
       throw error;
     }
     const approval = await this.deps.client.createApproval(name, args);

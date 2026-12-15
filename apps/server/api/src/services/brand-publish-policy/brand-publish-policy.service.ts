@@ -114,6 +114,8 @@ export interface BrandPolicyEvaluationOptions {
    * else already holds the draft", so the judge still checks the text.
    */
   isConversationConfirmed?: boolean;
+  /** The person approved it themselves, which also clears a required approval. */
+  isMemberApproved?: boolean;
 }
 
 interface EffectiveBrandPolicy {
@@ -219,8 +221,11 @@ export class BrandPublishPolicyService {
     if (
       !options.isJudgeEnabled ||
       (!needsBrandPolicyJudge(policy) && guardrails.length === 0) ||
-      (options.isConversationConfirmed
-        ? withoutConversationClearedViolations(ruleViolations)
+      (options.isConversationConfirmed || options.isMemberApproved
+        ? withoutConversationClearedViolations(
+            ruleViolations,
+            options.isMemberApproved,
+          )
         : ruleViolations
       ).length > 0
     )
@@ -250,6 +255,30 @@ export class BrandPublishPolicyService {
       },
     ];
     return input;
+  }
+
+  /**
+   * The post's brand when its approved Policy requires a person to approve
+   * every post, else null.
+   */
+  async findMemberApprovalBrandId(
+    organizationId: string,
+    postId: string,
+    db: PolicyDb = this.prisma,
+  ): Promise<string | null> {
+    const post = await db.post.findFirst({
+      select: { brandId: true },
+      where: scopedWhere(organizationId, { id: postId }),
+    });
+    if (!post) return null;
+    const content = await this.readApprovedContent(
+      db,
+      organizationId,
+      post.brandId,
+    );
+    return parseBrandPublishPolicy(content.policy)?.isMemberApprovalRequired
+      ? post.brandId
+      : null;
   }
 
   /**

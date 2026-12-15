@@ -60,7 +60,11 @@ import { firstPaymentRefusal } from '@mcp/services/mcp-first-payment-refusal.uti
 import type { McpLocalTurn } from '@mcp/services/mcp-local-turn.util';
 import { toNativeMcpMediaResult } from '@mcp/services/mcp-media-result.util';
 import { runInNamedOrganization } from '@mcp/services/mcp-organization-call.util';
-import { unconfirmedResult } from '@mcp/services/mcp-policy-preview.util';
+import {
+  previewPolicyHolds,
+  requiresMemberApproval,
+  unconfirmedResult,
+} from '@mcp/services/mcp-policy-preview.util';
 import { describeToolArguments } from '@mcp/services/mcp-request-event.util';
 import {
   agentGuideResource,
@@ -105,6 +109,7 @@ import {
 import { CONTENT_TOOL_NAMES, handleContentTool } from '@mcp/tools/content.tool';
 import { handleGoogleAdsTool } from '@mcp/tools/google-ads.tool';
 import {
+  confirmationRequiredToolResult,
   isMcpToolRefusal,
   McpUpstreamError,
   mcpToolErrorResult,
@@ -389,14 +394,30 @@ export class ToolRegistryService implements OnModuleInit {
         this.approvals.canAnswerInCard();
       // Publishing is confirmed with the person in the conversation, never queued on
       // the web: without `confirmed: true` nothing runs and the agent is told to ask.
+      // A brand that requires a person's own approval is the exception: there the
+      // flag does not count and the call waits for Approve, as YouTube calls do. It
+      // is checked before anything runs, since a refused create leaves a release.
+      let isMemberApprovalCall = isYoutubeCall;
       if (!isYoutubeCall && requiresMcpAgentConfirmation(name, args)) {
-        if (args?.confirmed !== true && !isCardReview) {
-          return unconfirmedResult(this.preview, name, args, prepared.invalid);
-        }
-        if (args?.confirmed === true) {
-          const { confirmed: _confirmed, ...confirmedArgs } = args;
+        const { confirmed, ...confirmedArgs } = args ?? {};
+        const isConfirmed = confirmed === true;
+        if (isConfirmed || !isCardReview) {
+          const policy = await previewPolicyHolds(
+            this.preview.client,
+            name,
+            confirmedArgs,
+            this.preview.logger,
+          );
+          isMemberApprovalCall = requiresMemberApproval(policy);
+          if (!isConfirmed && !isMemberApprovalCall) {
+            return confirmationRequiredToolResult(
+              name,
+              prepared.invalid,
+              policy,
+            );
+          }
           args = confirmedArgs;
-          isConversationConfirmed = true;
+          isConversationConfirmed = isConfirmed && !isMemberApprovalCall;
         }
       }
       if (isCardReview && isConversationConfirmed) {
@@ -405,14 +426,14 @@ export class ToolRegistryService implements OnModuleInit {
       }
 
       if (
-        isYoutubeCall ||
+        isMemberApprovalCall ||
         (isCardReview && !isConversationConfirmed) ||
         (await requiresMcpToolApproval(this.clientService, name, args))
       ) {
         const queued = await this.approvals.queue(
           name,
           args ?? {},
-          isCardReview,
+          isCardReview && !isMemberApprovalCall,
           prepared.invalid,
         );
         return (
@@ -432,7 +453,7 @@ export class ToolRegistryService implements OnModuleInit {
           : await this.executeTool(name, toolArgs);
         return withOmittedReleases(done, prepared.invalid);
       } catch (error: unknown) {
-        return await this.approvals.queueYoutubeRefusal(
+        return await this.approvals.queueMemberApprovalRefusal(
           error,
           name,
           toolArgs,

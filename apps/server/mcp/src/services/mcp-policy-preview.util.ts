@@ -88,3 +88,13 @@ export async function unconfirmedResult(
     await previewPolicyHolds(context.client, name, args, context.logger),
   );
 }
+
+/** Whether a previewed call waits for a person's own approval on its brand. */
+export function requiresMemberApproval(
+  preview: McpPolicyPreview | undefined,
+): boolean {
+  return (
+    preview?.kind === 'checked' &&
+    preview.holds.some(({ rule }) => rule === 'member_approval_required')
+  );
+}

@@ -122,6 +122,25 @@ describe('BrandPublishPolicyService', () => {
     db = makeDb(createDefaultBrandPublishPolicy());
   });
 
+  it('names the brand only when its approved Policy requires a person', async () => {
+    const required = makeDb({
+      ...createDefaultBrandPublishPolicy(),
+      isMemberApprovalRequired: true,
+    });
+    const find = (target: ReturnType<typeof makeDb>) => {
+      target.post.findFirst.mockResolvedValue({ brandId: 'brand-1' });
+      return makeService(target).findMemberApprovalBrandId('org-1', 'post-1');
+    };
+
+    await expect(find(required)).resolves.toBe('brand-1');
+    await expect(find(db)).resolves.toBeNull();
+    await expect(find(makeDb(null))).resolves.toBeNull();
+    expect(required.post.findFirst.mock.calls[0]?.[0].where).toMatchObject({
+      id: 'post-1',
+      organizationId: 'org-1',
+    });
+  });
+
   it('reads the approved revision of the brand within the tenant', async () => {
     await makeService(db).buildEvaluation(FACTS, { isJudgeEnabled: false });
 
