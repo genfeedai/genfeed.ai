@@ -58,13 +58,19 @@ function setup() {
 describe('AgentCadenceMediaGenerationService', () => {
   it('freezes the routed model into the approval pricing constraint', async () => {
     const s = setup();
-    const quote = await s.service.quote('image', 'Visual for launch', scope);
+    const quote = await s.service.quote(
+      'image',
+      'Visual for launch',
+      scope,
+      1000,
+    );
     expect(s.estimate.estimate).toHaveBeenCalledWith(
       expect.objectContaining({
         category: 'image',
         organizationId: 'organization',
         prompt: 'Visual for launch',
       }),
+      { maxCredits: undefined },
     );
     expect(s.approvals.prepare).toHaveBeenCalledWith(
       'generate',
@@ -83,13 +89,72 @@ describe('AgentCadenceMediaGenerationService', () => {
 
   it('routes video at the default duration it will execute with', async () => {
     const s = setup();
-    await s.service.quote('video', 'Teaser', scope);
+    await s.service.quote('video', 'Teaser', scope, 1000);
     expect(s.estimate.estimate).toHaveBeenCalledWith(
       expect.objectContaining({
         category: 'video',
         duration: DEFAULT_AGENT_VIDEO_DURATION_SECONDS,
       }),
+      { maxCredits: undefined },
     );
+  });
+
+  describe('when the first-choice model costs more than the budget', () => {
+    function setupPrices(prices: Record<string, number>, fallback: string) {
+      const s = setup();
+      s.estimate.estimate.mockImplementation(
+        async (_input: unknown, options?: { maxCredits?: number }) => {
+          const modelKey =
+            options?.maxCredits === undefined ? 'premium/video' : fallback;
+          return { credits: prices[modelKey], isAvailable: true, modelKey };
+        },
+      );
+      s.approvals.prepare.mockImplementation(
+        async (_tool: string, { model }: { model: string }) =>
+          prices[model] === 0
+            ? {
+                ...testMcpApprovalPricing(480),
+                billingMode: 'byok',
+                credits: 0,
+              }
+            : testMcpApprovalPricing(prices[model]),
+      );
+      return s;
+    }
+
+    it('quotes the next model that fits', async () => {
+      const s = setupPrices(
+        { 'cheap/video': 84, 'premium/video': 480 },
+        'cheap/video',
+      );
+      expect(await s.service.quote('video', 'Teaser', scope, 99)).toMatchObject(
+        { credits: 84, isAvailable: true, modelKey: 'cheap/video' },
+      );
+      expect(s.estimate.estimate).toHaveBeenLastCalledWith(
+        expect.objectContaining({ category: 'video' }),
+        { maxCredits: 99 },
+      );
+    });
+
+    it('returns the cheapest price found when none fits', async () => {
+      const s = setupPrices(
+        { 'cheap/video': 84, 'premium/video': 480 },
+        'cheap/video',
+      );
+      expect(await s.service.quote('video', 'Teaser', scope, 10)).toMatchObject(
+        { credits: 84, modelKey: 'cheap/video' },
+      );
+    });
+
+    it("keeps the first choice when the organization's own key makes it free", async () => {
+      const s = setupPrices(
+        { 'cheap/video': 84, 'premium/video': 0 },
+        'cheap/video',
+      );
+      expect(await s.service.quote('video', 'Teaser', scope, 10)).toMatchObject(
+        { credits: 0, modelKey: 'premium/video' },
+      );
+    });
   });
 
   it('reports an unquotable route without preparing consent', async () => {
@@ -101,7 +166,7 @@ describe('AgentCadenceMediaGenerationService', () => {
       unavailableReason:
         AgentGenerationQuoteUnavailableReason.MODEL_UNAVAILABLE,
     });
-    const quote = await s.service.quote('image', 'Visual', scope);
+    const quote = await s.service.quote('image', 'Visual', scope, 1000);
     expect(quote).toEqual({
       isAvailable: false,
       reason: expect.stringContaining('MODEL_UNAVAILABLE'),
@@ -112,13 +177,13 @@ describe('AgentCadenceMediaGenerationService', () => {
   it('reports a model without exact billable evidence as unavailable', async () => {
     const s = setup();
     s.approvals.prepare.mockRejectedValue(new Error('quote is unavailable'));
-    const quote = await s.service.quote('image', 'Visual', scope);
+    const quote = await s.service.quote('image', 'Visual', scope, 1000);
     expect(quote.isAvailable).toBe(false);
   });
 
   it('dispatches the pinned model under the approved quote and waits for the asset', async () => {
     const s = setup();
-    const quote = await s.service.quote('image', 'Visual', scope);
+    const quote = await s.service.quote('image', 'Visual', scope, 1000);
     if (!quote.isAvailable) throw new Error('expected a quote');
     const result = await s.service.generate(quote, 'Visual with copy', {
       organizationId: 'organization',
@@ -160,7 +225,7 @@ describe('AgentCadenceMediaGenerationService', () => {
   it('returns a reason instead of throwing when the provider fails', async () => {
     const s = setup();
     s.gateway.generateVideo.mockRejectedValue(new Error('Gateway timeout'));
-    const quote = await s.service.quote('video', 'Teaser', scope);
+    const quote = await s.service.quote('video', 'Teaser', scope, 1000);
     if (!quote.isAvailable) throw new Error('expected a quote');
     const result = await s.service.generate(quote, 'Teaser', {
       organizationId: 'organization',

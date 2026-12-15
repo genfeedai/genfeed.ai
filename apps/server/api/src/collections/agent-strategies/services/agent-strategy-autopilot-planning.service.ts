@@ -23,6 +23,11 @@ import { AgentStrategyOpportunitiesService } from '@api/collections/agent-strate
 import { TrendBrandNicheService } from '@api/collections/trends/services/modules/trend-brand-niche.service';
 import { TrendsService } from '@api/collections/trends/services/trends.service';
 import { trendMatchesNiche } from '@api/collections/trends/utils/brand-niche.util';
+import {
+  getDaysInUtcMonth,
+  resolveMonthlyCreditBudget,
+  resolveWeeklyCreditBudget,
+} from '@genfeedai/contracts/constants';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
@@ -52,13 +57,13 @@ export class AgentStrategyAutopilotPlanningService {
   ) {}
 
   computeBudgetPacingState(strategy: AgentStrategyDocument): BudgetPacingState {
-    const monthBudget = strategy.budgetPolicy?.monthlyCreditBudget ?? 500;
     const now = new Date();
-    const daysInMonth = new Date(
-      now.getUTCFullYear(),
-      now.getUTCMonth() + 1,
-      0,
-    ).getUTCDate();
+    const monthBudget = resolveMonthlyCreditBudget(
+      strategy.dailyCreditBudget,
+      strategy.budgetPolicy?.monthlyCreditBudget,
+      now,
+    );
+    const daysInMonth = getDaysInUtcMonth(now);
     const currentDay = now.getUTCDate();
     const expectedSpendToDate = Number(
       ((monthBudget / daysInMonth) * currentDay).toFixed(2),
@@ -78,8 +83,10 @@ export class AgentStrategyAutopilotPlanningService {
       ),
       remainingWeeklyBudget: Math.max(
         0,
-        (strategy.weeklyCreditBudget ?? 0) -
-          (strategy.creditsUsedThisWeek ?? 0),
+        resolveWeeklyCreditBudget(
+          strategy.dailyCreditBudget,
+          strategy.weeklyCreditBudget,
+        ) - (strategy.creditsUsedThisWeek ?? 0),
       ),
       reserveTrendBudgetRemaining:
         strategy.reserveTrendBudgetRemaining ??

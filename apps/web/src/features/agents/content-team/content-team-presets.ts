@@ -3,7 +3,10 @@ import {
   AgentRunFrequency,
   AgentType,
 } from '@genfeedai/contracts';
-import { AGENT_PROGRAM_TEMPLATES } from '@genfeedai/contracts/constants';
+import {
+  AGENT_PROGRAM_TEMPLATES,
+  resolveWeeklyCreditBudget,
+} from '@genfeedai/contracts/constants';
 import type { CreateAgentStrategyInput } from '@services/automation/agent-strategies.service';
 
 /**
@@ -206,6 +209,6 @@ export function buildRoleStrategyInput(
     teamGroup: options.teamGroup?.trim() || preset.teamGroup,
     topics: options.sharedTopic?.trim() ? [options.sharedTopic.trim()] : [],
     voice: buildVoiceContext(options.persona, options.sharedTopic),
-    weeklyCreditBudget: resolvedBudget * 5,
+    weeklyCreditBudget: resolveWeeklyCreditBudget(resolvedBudget),
   };
 }

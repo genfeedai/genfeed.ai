@@ -22,6 +22,11 @@ import {
   TargetExecutionState,
   toPrismaCredentialPlatform,
 } from '@genfeedai/contracts';
+import {
+  getDaysInUtcMonth,
+  resolveMonthlyCreditBudget,
+  resolveWeeklyCreditBudget,
+} from '@genfeedai/contracts/constants';
 import type {
   BreakoutLiveCapacityInput,
   BreakoutLiveCapacitySnapshot,
@@ -39,7 +44,7 @@ const policySchema = z.object({
   dailyCreditBudget: credits.default(0),
   dailyCreditsUsed: credits.default(0),
   creditsUsedToday: credits.default(0),
-  weeklyCreditBudget: credits.default(0),
+  weeklyCreditBudget: credits.optional(),
   creditsUsedThisWeek: credits.default(0),
   monthToDateCreditsUsed: credits.default(0),
   postsPerWeek: z.number().int().optional(),
@@ -48,7 +53,7 @@ const policySchema = z.object({
   timezone: z.string().default('UTC'),
 });
 const budgetSchema = z.object({
-  monthlyCreditBudget: credits.default(500),
+  monthlyCreditBudget: credits.optional(),
   perPlatformCaps: capList.default([]),
   perFormatCaps: capList.default([]),
 });
@@ -139,7 +144,13 @@ export async function readBreakoutLiveCapacity(
     storedMonthlyUsed: c.monthToDateCreditsUsed,
   });
   if (usage.status === 'held') return usage;
-  const monthly = Math.max(0, b.monthlyCreditBudget - usage.usedCredits);
+  const now = new Date(input.nowMs);
+  const monthlyCreditBudget = resolveMonthlyCreditBudget(
+    c.dailyCreditBudget,
+    b.monthlyCreditBudget,
+    now,
+  );
+  const monthly = Math.max(0, monthlyCreditBudget - usage.usedCredits);
   const scope = await resolveBillingAccountAccess(organizationId, tx);
   const wallet = await tx.creditBalance.findFirst({
     where: billingAccountScopedWhere(scope),
@@ -152,7 +163,6 @@ export async function readBreakoutLiveCapacity(
     !credits.safeParse(wallet.heldAmount).success
   )
     return { status: 'held', reason: 'wallet_unavailable' };
-  const now = new Date(input.nowMs);
   const dailyEnd = getNextDailyReset(now).getTime();
   const weeklyEnd = getNextWeeklyReset(now).getTime();
   const dailyUsage = await readBreakoutCreditUsage(tx, {
@@ -169,11 +179,10 @@ export async function readBreakoutLiveCapacity(
     storedUsed: c.creditsUsedThisWeek,
   });
   if (weeklyUsage.status === 'held') return weeklyUsage;
-  const days = new Date(
-    Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0),
-  ).getUTCDate();
   const expectedSpend = Number(
-    ((b.monthlyCreditBudget / days) * now.getUTCDate()).toFixed(2),
+    ((monthlyCreditBudget / getDaysInUtcMonth(now)) * now.getUTCDate()).toFixed(
+      2,
+    ),
   );
   const formatCaps: Partial<Record<LearningFormat, number | null>> = {};
   for (const format of formats) {
@@ -264,7 +273,8 @@ export async function readBreakoutLiveCapacity(
       ),
       remainingWeeklyCredits: Math.max(
         0,
-        c.weeklyCreditBudget - weeklyUsage.usedCredits,
+        resolveWeeklyCreditBudget(c.dailyCreditBudget, c.weeklyCreditBudget) -
+          weeklyUsage.usedCredits,
       ),
       remainingMonthlyCredits: monthly,
       availableOrganizationCredits: Math.max(

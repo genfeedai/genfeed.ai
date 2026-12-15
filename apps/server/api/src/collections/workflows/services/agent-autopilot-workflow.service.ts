@@ -36,6 +36,7 @@ import {
   AgentThreadStatus,
   normalizeAgentAutonomyMode,
 } from '@genfeedai/contracts';
+import { resolveWeeklyCreditBudget } from '@genfeedai/contracts/constants';
 import {
   type AgentThread,
   Prisma,
@@ -420,8 +421,10 @@ export class AgentAutopilotWorkflowService {
         ?.brandDailyCreditCap ?? null;
 
     const dailyCreditBudget = config.dailyCreditBudget ?? 0;
-    const weeklyCreditBudget =
-      config.weeklyCreditBudget ?? dailyCreditBudget * 5;
+    const weeklyCreditBudget = resolveWeeklyCreditBudget(
+      dailyCreditBudget,
+      config.weeklyCreditBudget,
+    );
     const effectiveDailyBudget =
       orgAgentDailyCap !== null
         ? Math.min(dailyCreditBudget, orgAgentDailyCap)

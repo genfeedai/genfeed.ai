@@ -1641,6 +1641,35 @@ describe('AgentStrategyAutopilotService', () => {
     }
   });
 
+  it('reports an exhausted budget only when a limit the owner set is spent', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-02T08:00:00.000Z'));
+    try {
+      const readReasons = async (monthlyCreditBudget?: number) => {
+        const deps = createService();
+        deps.postsService.findAll.mockResolvedValue({
+          docs: [],
+          hasNextPage: false,
+        });
+        const status = await deps.performanceService.getCadenceStatus({
+          ...baseStrategy,
+          budgetPolicy: { monthlyCreditBudget },
+          creditsUsedThisWeek: 500,
+          dailyCreditBudget: 500,
+          dailyCreditsUsed: 0,
+          monthToDateCreditsUsed: 500,
+          publishingCeilingPerWeek: 14,
+          weeklyCreditBudget: undefined,
+        } as unknown as AgentStrategyDocument);
+        return status?.reasons.join(' ');
+      };
+      expect(await readReasons()).not.toContain('credit budget is exhausted');
+      expect(await readReasons(500)).toContain('credit budget is exhausted');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('keeps reserve generation in review when automatic publication is permitted', async () => {
     const deps = createService();
     deps.agentStrategiesService.findOneById.mockResolvedValue({
@@ -2165,6 +2194,50 @@ describe('AgentStrategyAutopilotService', () => {
       }
     },
   );
+
+  describe('with only a daily budget', () => {
+    const dailyOnly = {
+      ...baseStrategy,
+      budgetPolicy: undefined,
+      dailyCreditBudget: 500,
+      weeklyCreditBudget: undefined,
+    };
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-12-02T08:00:00.000Z'));
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('still runs on day two after spending the first day in full', () => {
+      const pacing = createService().planningService.computeBudgetPacingState({
+        ...dailyOnly,
+        creditsUsedThisWeek: 500,
+        monthToDateCreditsUsed: 500,
+      } as never);
+      expect(pacing).toMatchObject({
+        expectedSpendToDate: 1000,
+        monthBudget: 15_500,
+        remainingDailyBudget: 500,
+        remainingMonthlyBudget: 15_000,
+        remainingWeeklyBudget: 3000,
+      });
+    });
+
+    it('keeps explicit limits, including zero', () => {
+      const pacing = createService().planningService.computeBudgetPacingState({
+        ...dailyOnly,
+        budgetPolicy: { monthlyCreditBudget: 0 },
+        weeklyCreditBudget: 0,
+      } as never);
+      expect(pacing).toMatchObject({
+        remainingMonthlyBudget: 0,
+        remainingWeeklyBudget: 0,
+      });
+    });
+  });
 
   it("does not select yesterday's budget-blocked daily opportunity", () => {
     const deps = createService();

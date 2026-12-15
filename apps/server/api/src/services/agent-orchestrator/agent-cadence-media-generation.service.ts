@@ -72,20 +72,50 @@ export class AgentCadenceMediaGenerationService {
     private readonly configService: ConfigService,
   ) {}
 
+  /**
+   * Quotes the router's first choice, or the next model that fits `maxCredits`
+   * when the first choice costs more. When none fits, the quote is the cheapest
+   * one found and still exceeds `maxCredits`: the caller holds the opportunity.
+   */
   async quote(
     kind: CadenceMediaKind,
     prompt: string,
     scope: Pick<CadenceMediaScope, 'brandId' | 'organizationId' | 'userId'>,
+    maxCredits: number,
   ): Promise<CadenceMediaQuote> {
-    const routed = await this.estimate.estimate({
-      organizationId: scope.organizationId,
-      category: kind,
-      ...(kind === 'video'
-        ? { duration: DEFAULT_AGENT_VIDEO_DURATION_SECONDS }
-        : {}),
-      prioritize: RouterPriority.QUALITY,
-      prompt: this.clampPrompt(prompt),
-    });
+    // The first choice is priced before any limit applies, because it costs no
+    // credits when the organization pays the provider with its own key.
+    const first = await this.quoteRoutedModel(kind, prompt, scope);
+    if (!first.isAvailable || first.credits <= maxCredits) return first;
+    const fitting = await this.quoteRoutedModel(
+      kind,
+      prompt,
+      scope,
+      maxCredits,
+    );
+    return fitting.isAvailable && fitting.credits < first.credits
+      ? fitting
+      : first;
+  }
+
+  private async quoteRoutedModel(
+    kind: CadenceMediaKind,
+    prompt: string,
+    scope: Pick<CadenceMediaScope, 'brandId' | 'organizationId' | 'userId'>,
+    maxCredits?: number,
+  ): Promise<CadenceMediaQuote> {
+    const routed = await this.estimate.estimate(
+      {
+        organizationId: scope.organizationId,
+        category: kind,
+        ...(kind === 'video'
+          ? { duration: DEFAULT_AGENT_VIDEO_DURATION_SECONDS }
+          : {}),
+        prioritize: RouterPriority.QUALITY,
+        prompt: this.clampPrompt(prompt),
+      },
+      { maxCredits },
+    );
     if (!routed.isAvailable || !routed.modelKey)
       return {
         isAvailable: false,

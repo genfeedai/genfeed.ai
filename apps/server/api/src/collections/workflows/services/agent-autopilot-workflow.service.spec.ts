@@ -708,8 +708,11 @@ describe('AgentAutopilotWorkflowService dispatch budgets', () => {
     expect(calls[0].metadata.dispatchId).toBe(calls[0].idempotencyKey);
   });
 
-  it('dispatches legacy missing weekly budget using daily times five', async () => {
-    const { service, runner, row } = setup({ dailyCreditBudget: 10 });
+  it('dispatches legacy missing weekly budget for all seven days of daily budget', async () => {
+    const { service, runner, row } = setup({
+      creditsUsedThisWeek: 60,
+      dailyCreditBudget: 10,
+    });
     expect(
       await service.dispatchProactiveStrategy({
         item: row,
@@ -730,7 +733,7 @@ describe('AgentAutopilotWorkflowService dispatch budgets', () => {
   it.each([
     { dailyCreditBudget: 10, weeklyCreditBudget: 0 },
     { dailyCreditBudget: 10, creditsUsedToday: 10 },
-    { dailyCreditBudget: 10, creditsUsedThisWeek: 50 },
+    { dailyCreditBudget: 10, creditsUsedThisWeek: 70 },
   ])('preserves zero and spent credit gates', async (config) => {
     const { service, runner, row } = setup(config);
     await service.dispatchProactiveStrategy({ item: row });

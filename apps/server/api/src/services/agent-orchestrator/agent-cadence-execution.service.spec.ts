@@ -292,6 +292,7 @@ describe('active cadence workflow execution', () => {
       'image',
       expect.stringContaining('Topic'),
       { brandId: 'brand', organizationId: 'organization', userId: 'user' },
+      s.input.creditBudget - GENERATE_CONTENT_TEXT_CREDITS,
     );
     expect(s.text.generateContent).toHaveBeenCalledWith(
       expect.any(Object),
@@ -361,8 +362,14 @@ describe('active cadence workflow execution', () => {
     expect(result).toMatchObject({ creditsUsed: 0, summary: 'Held' });
     expect(generated).toEqual({
       creditsUsed: 0,
-      heldReason: expect.stringContaining('video quote of 30 credits'),
+      heldReason: expect.stringContaining('cheapest video quote of 30 credits'),
     });
+    expect(s.media.quote).toHaveBeenCalledWith(
+      'video',
+      expect.any(String),
+      expect.any(Object),
+      s.input.creditBudget - GENERATE_CONTENT_TEXT_CREDITS,
+    );
     expect(s.text.generateContent).not.toHaveBeenCalled();
     expect(s.media.generate).not.toHaveBeenCalled();
   });
