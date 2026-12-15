@@ -8,6 +8,7 @@ import {
 } from '@genfeedai/contracts';
 import { MEDIA_GENERATION_GROUP_WORKLOAD_TYPE } from '@genfeedai/contracts/constants';
 import { quoteModelBillablePricing } from '@genfeedai/pricing';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 type Row = Record<string, unknown>;
@@ -137,7 +138,7 @@ describe('persistQuoteGroupDisposition', () => {
         },
       },
     };
-    prisma = {
+    prisma = asPrismaService({
       // A serializable transaction: a throw rolls back every write in it.
       $transaction: async (
         operation: (client: typeof tx) => unknown,
@@ -154,7 +155,7 @@ describe('persistQuoteGroupDisposition', () => {
           throw error;
         }
       },
-    } as unknown as PrismaService;
+    });
   });
 
   it('writes the durable artifact and sticky financial evidence in one serializable transaction', async () => {

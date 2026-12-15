@@ -4,7 +4,7 @@ import {
   hasStoredWorkflowGenerationBrandSource,
 } from '@api/collections/workflows/utils/workflow-generation-actor-admission.util';
 import type { WorkflowAdmissionAvailableSourceV1 } from '@api/collections/workflows/workflow-generation-admission.interface';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 function fixture() {
@@ -60,7 +60,7 @@ function fixture() {
       assertWorkflowGenerationActorAdmission(
         access as unknown as BrandAccessService,
         source,
-        prisma as unknown as PrismaService,
+        asPrismaService(prisma),
       ),
   };
 }

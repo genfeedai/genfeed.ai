@@ -1,10 +1,10 @@
 import { CampaignPaidActivationService } from '@api/collections/campaigns/services/campaign-paid-activation.service';
 import { UNIFIED_PAUSED_CAMPAIGN_STATUS } from '@api/services/ads-gateway/ads-campaign-status.util';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   ContentCampaignPaidActivationStatus,
   PersistedReviewDecision,
 } from '@genfeedai/contracts';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { BadRequestException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -21,7 +21,7 @@ function asMock(fn: unknown) {
 }
 
 describe('CampaignPaidActivationService', () => {
-  const prisma = {
+  const prisma = asPrismaService({
     campaign: { findFirst: vi.fn() },
     campaignPaidActivation: {
       create: vi.fn(),
@@ -30,7 +30,7 @@ describe('CampaignPaidActivationService', () => {
       updateMany: vi.fn(),
     },
     post: { findMany: vi.fn() },
-  } as unknown as PrismaService;
+  });
   const adapter = {
     createAd: vi.fn(),
     createAdSet: vi.fn(),

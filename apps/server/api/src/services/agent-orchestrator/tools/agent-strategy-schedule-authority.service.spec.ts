@@ -2,8 +2,8 @@ import { organizationIssuerLookup } from '@api/authorization/brand-access/actor-
 import type { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { AgentStrategyScheduleAuthorityService } from '@api/services/agent-orchestrator/tools/agent-strategy-schedule-authority.service';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { ForbiddenException } from '@nestjs/common';
 
 vi.mock('@genfeedai/config', async (original) => ({
@@ -62,7 +62,7 @@ describe('AgentStrategyScheduleAuthorityService (#6689)', () => {
     };
     logger = createMockLogger();
     service = new AgentStrategyScheduleAuthorityService(
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       brandAccess as unknown as BrandAccessService,
       logger,
     );

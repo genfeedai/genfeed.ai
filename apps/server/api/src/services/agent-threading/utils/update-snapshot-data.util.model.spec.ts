@@ -13,13 +13,13 @@ vi.mock(
 import { runSerializableWithRetry } from '@api/collections/workflows/utils/serializable-retry.util';
 import { AgentRuntimeSessionService } from '@api/services/agent-threading/services/agent-runtime-session.service';
 import { AgentThreadEngineService } from '@api/services/agent-threading/services/agent-thread-engine.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   explore,
   type Scenario,
   type Simulation,
 } from '@genfeedai/utils/model-checking/interleaving-explorer';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.unmock('@genfeedai/prisma');
@@ -196,7 +196,7 @@ const WRITERS: Record<
       'running',
     run: async (prisma) => {
       const service = new AgentRuntimeSessionService(
-        prisma as unknown as PrismaService,
+        asPrismaService(prisma),
         createMockLogger(),
       );
       await service.upsertBinding({

@@ -9,6 +9,7 @@ import {
   CreditReservationStatus,
   IngredientStatus,
 } from '@genfeedai/contracts';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 type Row = Record<string, unknown>;
@@ -144,7 +145,7 @@ describe('confirmed submitted-generation failure evidence', () => {
       crunGenerationTask: table(() => db.tasks),
       ingredient: table(() => db.ingredients),
     };
-    prisma = {
+    prisma = asPrismaService({
       // A serializable transaction: it aborts on a write conflict and rolls
       // back every write when the callback throws.
       $transaction: async (operation: (client: typeof tx) => unknown) => {
@@ -160,7 +161,7 @@ describe('confirmed submitted-generation failure evidence', () => {
           throw error;
         }
       },
-    } as unknown as PrismaService;
+    });
   });
 
   describe('with a credit hold for the submission', () => {

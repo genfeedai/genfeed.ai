@@ -5,6 +5,7 @@ import { IngredientCategory, Status } from '@genfeedai/contracts';
 import type { IEvaluation } from '@genfeedai/contracts/interfaces';
 import { type Prisma, PrismaClient } from '@genfeedai/prisma';
 import type { ConfigService } from '@libs/config/config.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import {
   afterAll,
@@ -74,9 +75,11 @@ const row: IEvaluation = {
 describe('ContentEvaluationProjectionService batching and copies', () => {
   it('uses one parameterized query for deduplicated authorized targets and preserves page metadata', async () => {
     const query = vi.fn().mockResolvedValue([row]);
-    const service = new ContentEvaluationProjectionService({
-      $queryRaw: query,
-    } as unknown as PrismaService);
+    const service = new ContentEvaluationProjectionService(
+      asPrismaService({
+        $queryRaw: query,
+      }),
+    );
     const page = {
       docs: [parent, { ...parent }],
       totalDocs: 2,
@@ -108,9 +111,11 @@ describe('ContentEvaluationProjectionService batching and copies', () => {
   });
   it('does not query unsupported, deleted, default or malformed targets', async () => {
     const query = vi.fn();
-    const service = new ContentEvaluationProjectionService({
-      $queryRaw: query,
-    } as unknown as PrismaService);
+    const service = new ContentEvaluationProjectionService(
+      asPrismaService({
+        $queryRaw: query,
+      }),
+    );
     const result = await service.attachToItems(
       [
         { ...parent, category: 'AUDIO' },
@@ -128,18 +133,22 @@ describe('ContentEvaluationProjectionService batching and copies', () => {
   });
   it('propagates query failures instead of presenting missing analysis', async () => {
     const error = new Error('database unavailable');
-    const service = new ContentEvaluationProjectionService({
-      $queryRaw: vi.fn().mockRejectedValue(error),
-    } as unknown as PrismaService);
+    const service = new ContentEvaluationProjectionService(
+      asPrismaService({
+        $queryRaw: vi.fn().mockRejectedValue(error),
+      }),
+    );
     await expect(
       service.attachToItem(parent, { brandId: 'brand' }),
     ).rejects.toBe(error);
   });
   it('does not rewrite failed attempt data with leftover persuasion', async () => {
     const failed = { ...row, data: { ...row.data, status: Status.FAILED } };
-    const service = new ContentEvaluationProjectionService({
-      $queryRaw: vi.fn().mockResolvedValue([failed]),
-    } as unknown as PrismaService);
+    const service = new ContentEvaluationProjectionService(
+      asPrismaService({
+        $queryRaw: vi.fn().mockResolvedValue([failed]),
+      }),
+    );
     expect(
       (await service.attachToItem(parent, { brandId: 'brand' })).evaluation
         ?.data,

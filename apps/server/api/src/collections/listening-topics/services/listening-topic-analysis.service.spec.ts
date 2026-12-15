@@ -6,7 +6,7 @@ vi.mock('@genfeedai/prisma', async () => {
 });
 
 import { ListeningTopicAnalysisService } from '@api/collections/listening-topics/services/listening-topic-analysis.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 const context = {
   brandId: 'brand-1',
@@ -105,9 +105,7 @@ describe('ListeningTopicAnalysisService', () => {
       ...create,
       id: `signal-${create.signalType}`,
     }));
-    service = new ListeningTopicAnalysisService(
-      prisma as unknown as PrismaService,
-    );
+    service = new ListeningTopicAnalysisService(asPrismaService(prisma));
   });
 
   it('clusters only fresh evidence in the requested tenant, brand, topic, and windows', async () => {

@@ -17,7 +17,6 @@ import type {
   BrandedTextGenerationRequestV1,
 } from '@api/services/branded-text-generation/branded-text-generation.types';
 import type { TextGenerationCreditsService } from '@api/services/byok/text-generation-credits.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   ByokProvider,
   CreditReservationStatus,
@@ -27,6 +26,7 @@ import {
 } from '@genfeedai/contracts';
 import { GENERATE_CONTENT_TEXT_CREDITS } from '@genfeedai/contracts/constants';
 import type { Prisma } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock(
@@ -150,7 +150,7 @@ function fixture(thread = false) {
     queue: vi.fn(async () => ({ turboRunId: 'review-run-a' })),
   };
   const service = new BreakoutTextOutputGenerationService(
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
     generation as unknown as BrandedTextGenerationService,
     textCredits as unknown as TextGenerationCreditsService,
     credits as unknown as CreditsUtilsService,

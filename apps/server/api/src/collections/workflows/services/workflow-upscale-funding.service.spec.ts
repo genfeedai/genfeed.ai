@@ -2,11 +2,11 @@ import type { GenerationBillingService } from '@api/collections/credits/services
 import type { ModelCreditQuoteService } from '@api/collections/models/services/model-credit-quote.service';
 import { WorkflowUpscaleFundingService } from '@api/collections/workflows/services/workflow-upscale-funding.service';
 import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ActivitySource, IngredientCategory } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import type { ConfigService } from '@libs/config/config.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { BadRequestException } from '@nestjs/common';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -128,7 +128,7 @@ describe('WorkflowUpscaleFundingService', () => {
           };
         },
       } as unknown as ModelCreditQuoteService,
-      {
+      asPrismaService({
         ingredient: {
           findFirst: async ({ where }: { where: Row }) =>
             sources.find(
@@ -138,7 +138,7 @@ describe('WorkflowUpscaleFundingService', () => {
                 row.isDeleted === where.isDeleted,
             ) ?? null,
         },
-      } as unknown as PrismaService,
+      }),
       createMockLogger({
         error: (message: string) => {
           errors.push(message);

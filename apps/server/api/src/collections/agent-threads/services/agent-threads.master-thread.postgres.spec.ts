@@ -6,7 +6,6 @@ import { AgentThreadAccessService } from '@api/collections/agent-threads/service
 import { AgentThreadsService } from '@api/collections/agent-threads/services/agent-threads.service';
 import { AgentTransferExecutionListener } from '@api/collections/agent-transfers/listeners/agent-transfer-execution.listener';
 import { AgentTransfersService } from '@api/collections/agent-transfers/services/agent-transfers.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   AgentMessageRole,
   AgentThreadKind,
@@ -15,6 +14,7 @@ import {
   AgentTransferStatus,
 } from '@genfeedai/contracts';
 import { PrismaClient } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -55,29 +55,29 @@ describe.skipIf(!connectionString)(
     };
     const makeThreadsService = () =>
       new AgentThreadsService(
-        database() as unknown as PrismaService,
+        asPrismaService(database()),
         logger as never,
         {} as AgentMessagesService,
       );
     const makeMasterService = () =>
       new AgentMasterThreadService(
-        database() as unknown as PrismaService,
+        asPrismaService(database()),
         makeThreadsService(),
       );
     const makeTransfersService = (turnAcceptance: unknown = {}) =>
       new AgentTransfersService(
-        database() as unknown as PrismaService,
+        asPrismaService(database()),
         {} as never,
         turnAcceptance as never,
         new AgentThreadAccessService(
-          database() as unknown as PrismaService,
-          new BrandAccessService(database() as unknown as PrismaService),
+          asPrismaService(database()),
+          new BrandAccessService(asPrismaService(database())),
         ),
         { notifyHandoffReceived: vi.fn() } as never,
       );
     const makeListener = () =>
       new AgentTransferExecutionListener(
-        database() as unknown as PrismaService,
+        asPrismaService(database()),
         logger as never,
       );
 

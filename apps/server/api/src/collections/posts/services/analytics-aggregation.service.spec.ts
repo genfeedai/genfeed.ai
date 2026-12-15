@@ -1,7 +1,7 @@
 import { AnalyticsAggregationService } from '@api/collections/posts/services/analytics-aggregation.service';
 import { PostsService } from '@api/collections/posts/services/posts.service';
-import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { AnalyticsMetric } from '@genfeedai/contracts';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 describe('AnalyticsAggregationService', () => {
   it('scopes PostAnalytics queries to active organization rows', async () => {
@@ -14,7 +14,7 @@ describe('AnalyticsAggregationService', () => {
     const postsCount = vi.fn().mockResolvedValue(0);
     const brandCount = vi.fn().mockResolvedValue(0);
     const service = new AnalyticsAggregationService(
-      {
+      asPrismaService({
         $queryRaw: vi.fn().mockResolvedValue([]),
         brand: {
           count: brandCount,
@@ -23,7 +23,7 @@ describe('AnalyticsAggregationService', () => {
           aggregate: postAnalyticsAggregate,
           groupBy: postAnalyticsGroupBy,
         },
-      } as unknown as PrismaService,
+      }),
       {
         count: postsCount,
       } as unknown as PostsService,
@@ -73,7 +73,7 @@ describe('AnalyticsAggregationService', () => {
     const postsCount = vi.fn().mockResolvedValue(0);
     const brandCount = vi.fn().mockResolvedValue(3);
     const service = new AnalyticsAggregationService(
-      {
+      asPrismaService({
         $queryRaw: vi.fn().mockResolvedValue([]),
         brand: {
           count: brandCount,
@@ -82,7 +82,7 @@ describe('AnalyticsAggregationService', () => {
           aggregate: postAnalyticsAggregate,
           groupBy: postAnalyticsGroupBy,
         },
-      } as unknown as PrismaService,
+      }),
       {
         count: postsCount,
       } as unknown as PostsService,
@@ -127,7 +127,7 @@ describe('AnalyticsAggregationService', () => {
         },
       ]);
     const service = new AnalyticsAggregationService(
-      {
+      asPrismaService({
         $queryRaw: queryRaw,
         brand: { count: vi.fn().mockResolvedValue(1) },
         postAnalytics: {
@@ -138,7 +138,7 @@ describe('AnalyticsAggregationService', () => {
               { platform: 'TIKTOK' },
             ]),
         },
-      } as unknown as PrismaService,
+      }),
       { count: vi.fn().mockResolvedValue(18) } as unknown as PostsService,
     );
 
@@ -174,7 +174,7 @@ describe('AnalyticsAggregationService', () => {
       },
     ]);
     const service = new AnalyticsAggregationService(
-      { postAnalytics: { groupBy } } as unknown as PrismaService,
+      asPrismaService({ postAnalytics: { groupBy } }),
       {} as unknown as PostsService,
     );
 
@@ -218,10 +218,10 @@ describe('AnalyticsAggregationService', () => {
       { description: '', id: 'post_likes', label: 'Liked a lot' },
     ]);
     const service = new AnalyticsAggregationService(
-      {
+      asPrismaService({
         $queryRaw: queryRaw,
         post: { findMany: postFindMany },
-      } as unknown as PrismaService,
+      }),
       {} as unknown as PostsService,
     );
 

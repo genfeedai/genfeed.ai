@@ -5184,7 +5184,7 @@ test('actual spawn guard is synchronous and immediately precedes spawn, while ex
 const FROZEN_CRUN = {
   image: {
     path: 'apps/server/api/src/services/integrations/crun/crun-image-flow.integration.spec.ts',
-    sha256: '477f150b983f97a09faef2893337dffb196d66b37dfcd0dfc1781f971b038b1c',
+    sha256: '8babc90a8bba88e96ada8af55a3898fa8b6a58e4e9fcd0ccd8c8b62f80a9851c',
     count: 17,
     passedTitles: [
       'Crun image quote through durable owned output and accounting model 0 outputs 1 funding hosted scenario success: frozen quote, restart, owned storage and exact accounting',
@@ -5208,7 +5208,7 @@ const FROZEN_CRUN = {
   },
   video: {
     path: 'apps/server/api/src/services/integrations/crun/crun-video-flow.integration.spec.ts',
-    sha256: 'a81cbd738ff3f023d5972b8616800eb4849bd92bf974ed745b2b9e8e18a57a79',
+    sha256: '141e0e213b61e40907086d552d49b759eb43dfc25f0eaf8189cd68ced507fff7',
     count: 22,
     passedTitles: [
       'Crun video quote through durable owned output and accounting model 0 outputs 1 funding hosted scenario success variant default: frozen quote, restart, owned storage and exact accounting',

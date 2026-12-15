@@ -9,10 +9,10 @@ import {
   workflowGenerationOperationId,
 } from '@api/helpers/utils/credits/workflow-generation-evidence.util';
 import { workflowFundingFixture } from '@api/helpers/utils/credits/workflow-generation-funding.fixture';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { WorkflowExecutionGenerationBilling } from '@genfeedai/contracts/interfaces/billing';
 import { type Prisma, PrismaClient } from '@genfeedai/prisma';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -171,7 +171,7 @@ describe.skipIf(!connectionString)(
 
     function billingService() {
       return new WorkflowGenerationBillingService(
-        prisma as unknown as PrismaService,
+        asPrismaService(prisma),
         {} as CreditsUtilsService,
         createMockLogger(),
       );
@@ -439,7 +439,7 @@ describe.skipIf(!connectionString)(
         },
       });
       const service = new WorkflowGenerationBillingService(
-        concurrentClient as unknown as PrismaService,
+        asPrismaService(concurrentClient),
         {} as CreditsUtilsService,
         createMockLogger(),
       );

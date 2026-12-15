@@ -1,13 +1,13 @@
 import { BrandAssetAutofillService } from '@api/collections/brands/services/brand-asset-autofill.service';
 import type { BrandKitAssetsService } from '@api/collections/brands/services/brand-kit-assets.service';
 import type { BrandsService } from '@api/collections/brands/services/brands.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type {
   IBrandKitAssetImportCandidate,
   IBrandKitResolvedAssets,
   IScrapedBrandData,
 } from '@genfeedai/contracts/interfaces';
 import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const SCOPE = { brandId: 'brand-1', organizationId: 'org-1', userId: 'user-1' };
@@ -42,9 +42,9 @@ describe('BrandAssetAutofillService', () => {
     loggerService = createMockLogger();
 
     service = new BrandAssetAutofillService(
-      {
+      asPrismaService({
         credential: { findMany: credentialFindMany },
-      } as unknown as PrismaService,
+      }),
       { importBrandKitAssets } as unknown as BrandsService,
       { resolveBrandKitAssets } as unknown as BrandKitAssetsService,
       loggerService,

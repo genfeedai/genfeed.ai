@@ -5,13 +5,13 @@ import type { FileQueueService } from '@api/services/files-microservice/queue/fi
 import type { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
 import { VideoStitchService } from '@api/services/video-stitch/video-stitch.service';
 import type { WhisperService } from '@api/services/whisper/whisper.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { InternalMediaDocumentsInput } from '@api/shared/services/shared/media-documents.types';
 import type { SharedService } from '@api/shared/services/shared/shared.service';
 import { IngredientStatus, JobState } from '@genfeedai/contracts';
 import type { IFileProcessingJob } from '@genfeedai/contracts/interfaces';
 import type { ConfigService } from '@libs/config/config.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 /**
  * In-memory collaborators for specs that drive the real VideoStitchService
@@ -152,7 +152,7 @@ export class VideoStitchFixture {
       this.captions() as unknown as CaptionsService,
       this.queue() as unknown as FileQueueService,
       createMockLogger(this.logger()),
-      this.prisma() as unknown as PrismaService,
+      asPrismaService(this.prisma()),
       this.shared() as unknown as SharedService,
       this.publisher() as unknown as NotificationsPublisherService,
       this.whisper() as unknown as WhisperService,

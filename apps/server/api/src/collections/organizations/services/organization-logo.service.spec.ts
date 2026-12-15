@@ -1,7 +1,7 @@
 import { OrganizationLogoService } from '@api/collections/organizations/services/organization-logo.service';
 import type { MediaUrlService } from '@api/services/media-urls/media-url.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 type LogoAsset = { cloudObjectKey: string; id: string; parentOrgId: string };
 
@@ -50,7 +50,7 @@ function createService(assets: LogoAsset[] = []) {
   });
   return {
     service: new OrganizationLogoService(
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       mediaUrlService as unknown as MediaUrlService,
       loggerService,
     ),

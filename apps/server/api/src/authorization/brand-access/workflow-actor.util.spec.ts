@@ -6,8 +6,8 @@ import {
   toWorkflowActor,
   workflowActorKey,
 } from '@api/authorization/brand-access/workflow-actor.util';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { MemberRole } from '@genfeedai/contracts';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { ForbiddenException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -31,10 +31,10 @@ function harness() {
   const findKey = vi
     .fn()
     .mockResolvedValue({ scopes: ['admin', 'content:read'] });
-  const prisma = {
+  const prisma = asPrismaService({
     member: { findFirst: findMember },
     organization: { findFirst: organizationIssuerLookup(findKey, 'org') },
-  } as unknown as PrismaService;
+  });
   return {
     findKey,
     findMember,

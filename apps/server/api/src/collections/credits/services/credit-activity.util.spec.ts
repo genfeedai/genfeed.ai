@@ -3,10 +3,10 @@ import type { CreditBalanceService } from '@api/collections/credits/services/cre
 import { CreditTransactionsService } from '@api/collections/credits/services/credit-transactions.service';
 import type { CacheInvalidationService } from '@api/common/services/cache-invalidation.service';
 import type { PrismaTransactionClient } from '@api/helpers/utils/transaction/transaction.util';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ActivityKey, CreditTransactionCategory } from '@genfeedai/contracts';
 import type { CreditTransaction } from '@genfeedai/prisma';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 function transaction(
@@ -137,7 +137,7 @@ describe('credit activity persistence', () => {
     };
     const prisma = { $transaction: vi.fn() };
     const service = new CreditTransactionsService(
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       createMockLogger(),
       {} as CreditBalanceService,
       { invalidate: vi.fn() } as unknown as CacheInvalidationService,
@@ -178,7 +178,7 @@ describe('credit activity persistence', () => {
       ),
     };
     const service = new CreditTransactionsService(
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       createMockLogger(),
       {} as CreditBalanceService,
       { invalidate: vi.fn() } as unknown as CacheInvalidationService,

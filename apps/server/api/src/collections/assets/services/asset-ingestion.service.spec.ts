@@ -11,7 +11,6 @@ import { ValidationException } from '@api/exceptions/validation.exception';
 import { CacheService } from '@api/services/cache/cache.service';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
 import {
   AssetCategory,
@@ -22,6 +21,7 @@ import {
 } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import {
   BadRequestException,
   ForbiddenException,
@@ -132,7 +132,7 @@ describe('AssetIngestionService', () => {
     loggerService,
     metadataService as unknown as MetadataService,
     websocketService as unknown as NotificationsPublisherService,
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
   );
 
   beforeEach(() => {

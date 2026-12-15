@@ -6,7 +6,6 @@ import { AgentThreadsService } from '@api/collections/agent-threads/services/age
 import { ReviewInboxService } from '@api/collections/review-inbox/services/review-inbox.service';
 import { AgentThreadEngineService } from '@api/services/agent-threading/services/agent-thread-engine.service';
 import { AgentThreadProjectorService } from '@api/services/agent-threading/services/agent-thread-projector.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   AgentThreadKind,
   AgentThreadShareLevel,
@@ -17,6 +16,7 @@ import {
 import type { IReviewInboxItem } from '@genfeedai/contracts/interfaces';
 import { PrismaClient } from '@genfeedai/prisma';
 import type { ConfigService } from '@libs/config/config.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -57,24 +57,21 @@ describe.skipIf(!connectionString)(
       warn: vi.fn(),
     };
     const brandAccess = () =>
-      new BrandAccessService(database() as unknown as PrismaService);
+      new BrandAccessService(asPrismaService(database()));
     const threadAccess = () =>
-      new AgentThreadAccessService(
-        database() as unknown as PrismaService,
-        brandAccess(),
-      );
+      new AgentThreadAccessService(asPrismaService(database()), brandAccess());
     const shares = () =>
       new AgentThreadSharesService(
-        database() as unknown as PrismaService,
+        asPrismaService(database()),
         threadAccess(),
         brandAccess(),
         { refresh: async () => null } as never,
       );
     const engine = () =>
       new AgentThreadEngineService(
-        database() as unknown as PrismaService,
+        asPrismaService(database()),
         new AgentThreadsService(
-          database() as unknown as PrismaService,
+          asPrismaService(database()),
           logger as never,
           {} as never,
         ),
@@ -92,7 +89,7 @@ describe.skipIf(!connectionString)(
       );
     const inbox = () =>
       new ReviewInboxService(
-        database() as unknown as PrismaService,
+        asPrismaService(database()),
         brandAccess(),
         {} as never,
         { cdnUrl: 'https://cdn.example.com/' } as unknown as ConfigService,

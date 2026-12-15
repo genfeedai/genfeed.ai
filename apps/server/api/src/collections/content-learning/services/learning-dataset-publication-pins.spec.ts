@@ -24,7 +24,6 @@ import type {
   LearningPublicationPinRow,
   LearningPublicationPostRow,
 } from '@api/collections/content-learning/services/learning-publication-source.types';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   Platform,
   PostCategory,
@@ -34,6 +33,7 @@ import {
   TargetExecutionState,
 } from '@genfeedai/contracts';
 import type { Prisma } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 const published = new Date('2026-10-01T00:00:00.000Z');
@@ -311,9 +311,7 @@ describe('batched current publication pins', () => {
         new Map(),
       );
       expect(raw.brand.findMany).not.toHaveBeenCalled();
-      const scalar = new LearningDependencyService(
-        tx as unknown as PrismaService,
-      );
+      const scalar = new LearningDependencyService(asPrismaService(tx));
       await expect(
         scalar.resolve('credential', 'credential', 'org', tx),
       ).rejects.toThrow('Pinned dependency identity unavailable');
@@ -410,9 +408,7 @@ describe('batched current publication pins', () => {
           row.post.id,
         );
         expect(source?.postSourceVersion).toBe(expected(row).post[1]);
-        const scalar = new LearningDependencyService(
-          tx as unknown as PrismaService,
-        );
+        const scalar = new LearningDependencyService(asPrismaService(tx));
         const bulk = new LearningDatasetPublicationPins(tx, 1000);
         for (const kind of [
           'post',

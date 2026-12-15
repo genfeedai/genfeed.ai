@@ -4,6 +4,7 @@ import { AssetGateService } from '@api/collections/organization-settings/service
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { IngredientOrigin, IngredientStatus } from '@genfeedai/contracts';
 import { LoggerService } from '@libs/logger/logger.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -102,7 +103,7 @@ describe('MusicsService', () => {
         MusicsService,
         {
           provide: PrismaService,
-          useValue: { ingredient: delegate } as unknown as PrismaService,
+          useValue: asPrismaService({ ingredient: delegate }),
         },
         {
           provide: LoggerService,

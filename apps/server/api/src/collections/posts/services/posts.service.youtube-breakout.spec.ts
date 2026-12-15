@@ -2,9 +2,9 @@ import type { PostDocument } from '@api/collections/posts/post.schema';
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import { BusinessLogicException } from '@api/exceptions/business-logic.exception';
 import type { FileQueueService } from '@api/services/files-microservice/queue/file-queue.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { CredentialPlatform, TargetExecutionState } from '@genfeedai/contracts';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 vi.mock('@genfeedai/prisma', async () => {
   const { canonicalPrismaMock } = await import(
@@ -59,11 +59,11 @@ function makeService(breakoutOutputId: string | null = null) {
       return { breakoutOutputId };
     },
   };
-  const prisma = {
+  const prisma = asPrismaService({
     $transaction: async (work: (tx: unknown) => Promise<unknown>) =>
       work({ post }),
     post,
-  } as unknown as PrismaService;
+  });
   const fileQueue = {
     uploadYoutube: async (job: { postId: string }) => {
       run.timeline.push(`upload:${job.postId}`);

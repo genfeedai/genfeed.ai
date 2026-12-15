@@ -11,7 +11,6 @@ import type {
 } from '@api/collections/outliers/services/breakout-visual-quality.service';
 import { BREAKOUT_VISUAL_QUALITY_KEY } from '@api/collections/outliers/services/breakout-visual-quality.util';
 import { describeBrandedPostMaterialLayout } from '@api/services/branded-generation-receipts/branded-generation-post-material.util';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   IngredientCategory,
   Platform,
@@ -19,6 +18,7 @@ import {
   PostFormat,
 } from '@genfeedai/contracts';
 import type { Prisma } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { ConflictException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -227,7 +227,7 @@ function fixture(
     }),
   };
   const service = new BreakoutOutputQualityService(
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
     strategies as unknown as AgentStrategiesService,
     optimizers as unknown as OptimizersService,
     credits as unknown as CreditsUtilsService,

@@ -1,5 +1,5 @@
 import { McpApprovalPolicyService } from '@api/collections/mcp-approvals/services/mcp-approval-policy.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 function createService(
@@ -12,7 +12,7 @@ function createService(
   };
   return {
     prisma,
-    service: new McpApprovalPolicyService(prisma as unknown as PrismaService),
+    service: new McpApprovalPolicyService(asPrismaService(prisma)),
   };
 }
 

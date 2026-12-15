@@ -1,9 +1,9 @@
 import 'reflect-metadata';
 
 import type { ApiKeysService } from '@api/collections/api-keys/services/api-keys.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { ConfigService } from '@libs/config/config.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { OAuthJwtBearerGrant } from '../dto/token-exchange.dto';
 import {
@@ -55,7 +55,7 @@ async function buildHarness({
   const claimed = new Set<string>();
   const createdKeys: Array<Record<string, unknown>> = [];
 
-  const prisma = {
+  const prisma = asPrismaService({
     brand: {
       findFirst: async ({
         where,
@@ -143,7 +143,7 @@ async function buildHarness({
       findFirst: async ({ where }: { where: { id: string } }) =>
         organizations.includes(where.id) ? { id: where.id } : null,
     },
-  } as unknown as PrismaService;
+  });
 
   const apiKeysService = {
     createWithKey: async (input: Record<string, unknown>) => {

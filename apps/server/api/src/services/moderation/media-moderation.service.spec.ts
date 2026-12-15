@@ -17,7 +17,7 @@ import type {
   IPlatformFeatureSettings,
 } from '@genfeedai/contracts/interfaces';
 import { createMockLogger } from '@libs/logger/logger.mock';
-import type { PrismaService } from '@libs/prisma/prisma.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 const HASH = 'f'.repeat(64);
 const JOB = { ingredientId: 'asset-1', organizationId: 'org-1' };
@@ -129,14 +129,14 @@ function makeHarness(
   const logger = createMockLogger();
 
   const service = new MediaModerationService(
-    {
+    asPrismaService({
       ingredient: {
         findFirst: ingredientFindFirst,
         findMany: ingredientFindMany,
       },
       mediaModeration: { findFirst, findMany: vi.fn(), upsert },
       mediaPerception: { findMany: vi.fn().mockResolvedValue([]) },
-    } as unknown as PrismaService,
+    }),
     { getForAsset } as unknown as MediaPerceptionService,
     providers,
     activities as unknown as ActivityRecorderService,

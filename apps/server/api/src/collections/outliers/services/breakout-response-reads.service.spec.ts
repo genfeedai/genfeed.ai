@@ -3,10 +3,10 @@ import { readBreakoutOutputRecovery } from '@api/collections/outliers/services/b
 import { loadBreakoutPublication } from '@api/collections/outliers/services/breakout-publication-source.util';
 import { BreakoutResponseReadsService } from '@api/collections/outliers/services/breakout-response-reads.service';
 import { BrandedGenerationReceiptAccessService } from '@api/services/branded-generation-receipts/branded-generation-receipt-access.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { brandAccessFixture } from '@api/shared/testing/brand-access.fixture';
 import { MemberRole, Platform } from '@genfeedai/contracts';
 import type { BreakoutResponse, Prisma } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock(
@@ -108,7 +108,7 @@ function fixture() {
       work(tx),
   );
   const service = new BreakoutResponseReadsService(
-    { $transaction: transaction } as unknown as PrismaService,
+    asPrismaService({ $transaction: transaction }),
     new BrandedGenerationReceiptAccessService(brandAccessFixture()),
   );
   vi.mocked(loadBreakoutPublication).mockResolvedValue({

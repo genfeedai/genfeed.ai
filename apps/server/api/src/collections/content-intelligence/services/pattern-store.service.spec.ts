@@ -2,12 +2,12 @@ import {
   type CreatePatternDto,
   PatternStoreService,
 } from '@api/collections/content-intelligence/services/pattern-store.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   ContentIntelligencePlatform,
   ContentPatternType,
 } from '@genfeedai/contracts';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import {
   assertTenantScopedQuery,
@@ -164,7 +164,7 @@ describe('PatternStoreService', () => {
     const logger = createMockLogger();
 
     service = new PatternStoreService(
-      { contentPattern } as unknown as PrismaService,
+      asPrismaService({ contentPattern }),
       logger,
     );
   });

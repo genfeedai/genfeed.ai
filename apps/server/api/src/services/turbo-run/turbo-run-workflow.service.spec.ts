@@ -12,9 +12,9 @@ import {
   TURBO_RUN_ACTION_IDS,
   TURBO_RUN_WORKFLOW_ID,
 } from '@api/services/turbo-run/turbo-run-workflow-definition';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 /** The identity a queued run carries from the agent thread into the worker. */
@@ -120,7 +120,7 @@ describe('TurboRunWorkflowService', () => {
           errors.push(message);
         },
       }),
-      {
+      asPrismaService({
         turboRun: {
           findFirst: async ({ where }: { where: Record<string, unknown> }) =>
             runs.find((run) => matches(run, where)) ?? null,
@@ -138,7 +138,7 @@ describe('TurboRunWorkflowService', () => {
             return { count: matching.length };
           },
         },
-      } as unknown as PrismaService,
+      }),
       {
         queueSystemWorkflow: async (
           workflow: Record<string, unknown>,

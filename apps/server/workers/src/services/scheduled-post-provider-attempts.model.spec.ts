@@ -14,7 +14,7 @@ import {
   type Simulation,
 } from '@genfeedai/utils/model-checking/interleaving-explorer';
 import { createMockLogger } from '@libs/logger/logger.mock';
-import type { PrismaService } from '@libs/prisma/prisma.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import type { PreparedPostDelivery } from '@workers/services/scheduled-post-delivery.types';
 import { ScheduledPostProviderAttempts } from '@workers/services/scheduled-post-provider-attempts';
 import {
@@ -151,7 +151,7 @@ function noteToken(world: World, token: unknown): void {
 }
 
 function receiptTable(sim: Simulation, world: World) {
-  return {
+  return asPrismaService({
     postProviderPublishReceipt: {
       create: async ({ data }: { data: Record<string, unknown> }) => {
         world.statementsInFlight += 1;
@@ -209,7 +209,7 @@ function receiptTable(sim: Simulation, world: World) {
         return { count: hit ? 1 : 0 };
       },
     },
-  } as unknown as PrismaService;
+  });
 }
 
 type Delivery = (actor: string) => Promise<void>;

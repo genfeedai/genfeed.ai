@@ -9,7 +9,6 @@ import {
 } from '@api/collections/credits/services/generation-failure-cap.util';
 import type { CacheInvalidationService } from '@api/common/services/cache-invalidation.service';
 import { TransactionUtil } from '@api/helpers/utils/transaction/transaction.util';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { CreditReservationStatus } from '@genfeedai/contracts';
 import {
   GENERATION_POOL_WORKLOAD_TYPE,
@@ -17,6 +16,7 @@ import {
 } from '@genfeedai/contracts/constants';
 import { PrismaClient } from '@genfeedai/prisma';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import {
   afterAll,
@@ -131,7 +131,7 @@ describe.skipIf(!connectionString)(
       otherOrganizationId = `gfc-other-${suffix}`;
       billingAccountId = `gfc-billing-${suffix}`;
       otherBillingAccountId = `gfc-other-billing-${suffix}`;
-      const prismaService = database() as unknown as PrismaService;
+      const prismaService = asPrismaService(database());
       const balance = new CreditBalanceService(prismaService, logger);
       const ledger = new CreditTransactionsService(
         prismaService,

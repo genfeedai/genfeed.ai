@@ -4,13 +4,13 @@ import type { MediaUrlService } from '@api/services/media-urls/media-url.service
 import { VideoStitchFixture } from '@api/services/video-stitch/video-stitch.fixture';
 import type { VideoStitchService } from '@api/services/video-stitch/video-stitch.service';
 import type { WhisperService } from '@api/services/whisper/whisper.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { SharedService } from '@api/shared/services/shared/shared.service';
 import { IngredientStatus, JobState } from '@genfeedai/contracts';
 import {
   BRAND_REMIX_RUN_CONTRACT,
   brandRemixRunConfigSchema,
 } from '@genfeedai/contracts/api-types/contracts/brand-remix-run.contract';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BrandRemixRunPlanningService } from './brand-remix-run-planning.service';
 import { BrandRemixSceneAssemblyService } from './brand-remix-scene-assembly.service';
@@ -226,7 +226,7 @@ describe('caption failure settlement recovery', () => {
         buildUrl: () => 'https://cdn.test/merged.mp4',
       } as unknown as MediaUrlService,
       {} as SharedService,
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       {} as VideoStitchService,
     );
   });
@@ -467,7 +467,7 @@ describe('scene merge delegation to the stitch service', () => {
         buildUrl: (key: string) => `https://cdn.test/${key}`,
       } as unknown as MediaUrlService,
       shared as unknown as SharedService,
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       stitch.service,
     );
   });

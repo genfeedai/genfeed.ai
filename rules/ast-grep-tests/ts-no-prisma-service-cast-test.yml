@@ -1,0 +1,9 @@
+id: ts-no-prisma-service-cast
+valid:
+  - "const prisma = asPrismaService({ post: { findFirst } });"
+  - const service = new Service(asPrismaService(prisma), logger);
+  - const prisma = moduleRef.get(PrismaService) as PrismaService;
+invalid:
+  - "const prisma = { post: { findFirst } } as unknown as PrismaService;"
+  - const service = new Service(prisma as unknown as PrismaService);
+  - const service = new Service(prisma as never as PrismaService);

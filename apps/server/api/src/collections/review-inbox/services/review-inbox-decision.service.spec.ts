@@ -6,7 +6,7 @@ import type { ScheduledReleaseBatchApprovalService } from '@api/collections/revi
 import type { WorkflowExecutorService } from '@api/collections/workflows/services/workflow-executor.service';
 import type { OrganizationModuleAccessService } from '@api/common/organization-modules/organization-module-access.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -56,7 +56,7 @@ describe('ReviewInboxDecisionService', () => {
       resolvedAt: new Date('2026-10-03T00:00:00.000Z'),
     });
     service = new ReviewInboxDecisionService(
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       brandAccess as unknown as BrandAccessService,
       workflowExecutor as unknown as WorkflowExecutorService,
       mcpApprovals as unknown as McpApprovalsService,

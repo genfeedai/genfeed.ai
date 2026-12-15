@@ -4,7 +4,6 @@ import {
   BrandPublishPolicyService,
   resolveBrandPolicyDraftFormat,
 } from '@api/services/brand-publish-policy/brand-publish-policy.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { PostCategory, TargetExecutionState } from '@genfeedai/contracts';
 import {
   createDefaultBrandPublishPolicy,
@@ -15,6 +14,7 @@ import type {
   IBrandPublishPolicy,
 } from '@genfeedai/contracts/interfaces';
 import type { Prisma } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const FACTS: BrandPolicyDraftFacts = {
@@ -91,7 +91,7 @@ function makeService(
   judge?: ReturnType<typeof makeJudge>,
 ) {
   return new BrandPublishPolicyService(
-    db as unknown as PrismaService,
+    asPrismaService(db),
     judge as unknown as BrandPolicyJudgeService | undefined,
   );
 }

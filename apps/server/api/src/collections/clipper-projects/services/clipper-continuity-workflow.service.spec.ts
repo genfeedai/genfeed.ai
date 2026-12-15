@@ -6,9 +6,9 @@ import type {
   SystemWorkflowRunnerService,
   SystemWorkflowTerminalFailureHandler,
 } from '@api/collections/workflows/system-workflow-runner.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
 import { ClipperContinuityWorkflowService } from './clipper-continuity-workflow.service';
 
@@ -74,7 +74,7 @@ function createHarness() {
   };
   const service = new ClipperContinuityWorkflowService(
     createMockLogger(),
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
     clipperResults as unknown as ClipperResultsService,
     queue as unknown as WorkflowExecutionQueueService,
     runner as unknown as SystemWorkflowRunnerService,

@@ -3,7 +3,7 @@ import { MediaReadinessService } from '@api/services/media-readiness/media-readi
 import { CredentialPlatform, IngredientCategory } from '@genfeedai/contracts';
 import type { MediaProbe } from '@genfeedai/contracts/api-types/contracts';
 import { createMockLogger } from '@libs/logger/logger.mock';
-import type { PrismaService } from '@libs/prisma/prisma.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 const PROBED_AT = '2026-09-19T10:00:00.000Z';
 
@@ -32,7 +32,7 @@ function makeHarness(
   const probeMediaFromUrl = vi.fn().mockResolvedValue(probeResult);
   const logger = createMockLogger();
   const service = new MediaReadinessService(
-    { ingredient: { findMany, updateMany } } as unknown as PrismaService,
+    asPrismaService({ ingredient: { findMany, updateMany } }),
     { probeMediaFromUrl } as unknown as FilesClientService,
     logger,
   );
@@ -176,7 +176,7 @@ describe('MediaReadinessService', () => {
   it('degrades to a spec-severity probe diagnostic when probing fails', async () => {
     const logger = createMockLogger();
     const service = new MediaReadinessService(
-      {
+      asPrismaService({
         ingredient: {
           findMany: vi.fn().mockResolvedValue([
             {
@@ -189,7 +189,7 @@ describe('MediaReadinessService', () => {
           ]),
           updateMany: vi.fn(),
         },
-      } as unknown as PrismaService,
+      }),
       {
         probeMediaFromUrl: vi.fn().mockRejectedValue(new Error('files down')),
       } as unknown as FilesClientService,
@@ -274,7 +274,7 @@ describe('MediaReadinessService', () => {
   it('keeps a successful probe when the cache write fails', async () => {
     const logger = createMockLogger();
     const service = new MediaReadinessService(
-      {
+      asPrismaService({
         ingredient: {
           findMany: vi.fn().mockResolvedValue([
             {
@@ -287,7 +287,7 @@ describe('MediaReadinessService', () => {
           ]),
           updateMany: vi.fn().mockRejectedValue(new Error('write conflict')),
         },
-      } as unknown as PrismaService,
+      }),
       {
         probeMediaFromUrl: vi
           .fn()

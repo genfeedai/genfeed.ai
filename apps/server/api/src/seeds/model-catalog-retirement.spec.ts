@@ -1,4 +1,3 @@
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   ModelCategory,
   ModelLifecycle,
@@ -7,6 +6,7 @@ import {
 import type { ModelCatalogSeedEntry } from '@genfeedai/contracts/constants';
 import type { ConfigService } from '@libs/config/config.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 import { ModelCatalogSeedService } from './model-catalog-seed.service';
 
@@ -96,7 +96,7 @@ describe('ModelCatalogSeedService.retireInactiveCatalogRows', () => {
       },
     };
     service = new ModelCatalogSeedService(
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       createMockLogger(),
       { get: () => 'test' } as unknown as ConfigService,
     );

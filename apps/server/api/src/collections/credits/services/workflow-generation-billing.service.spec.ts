@@ -2,7 +2,6 @@ import type { CreditsUtilsService } from '@api/collections/credits/services/cred
 import { WorkflowGenerationBillingService } from '@api/collections/credits/services/workflow-generation-billing.service';
 import { applyWorkflowOperationEvidence } from '@api/helpers/utils/credits/workflow-generation-evidence.util';
 import { workflowFundingFixture } from '@api/helpers/utils/credits/workflow-generation-funding.fixture';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   CreditReservationStatus,
   WorkflowExecutionStatus,
@@ -13,6 +12,7 @@ import type {
 } from '@genfeedai/contracts/interfaces/billing';
 import type { Prisma } from '@genfeedai/prisma';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.unmock('@genfeedai/prisma');
@@ -83,7 +83,7 @@ function fixture(funding = workflowFundingFixture()) {
     }),
   };
   const service = new WorkflowGenerationBillingService(
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
     credits as unknown as CreditsUtilsService,
     createMockLogger(),
   );

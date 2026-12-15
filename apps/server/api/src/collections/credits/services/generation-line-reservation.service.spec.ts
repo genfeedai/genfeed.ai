@@ -11,7 +11,6 @@ import {
 } from '@api/helpers/utils/credits/generation-line-reservation.util';
 import { billableProfile } from '@api/helpers/utils/credits/model-billable-quote.fixture';
 import { quoteSnapshotHash } from '@api/helpers/utils/credits/quote-snapshot.util';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { usesMeteredCredits } from '@genfeedai/config';
 import { ActivitySource, CreditReservationStatus } from '@genfeedai/contracts';
 import { MEDIA_GENERATION_GROUP_WORKLOAD_TYPE } from '@genfeedai/contracts/constants';
@@ -19,6 +18,7 @@ import { quoteModelBillablePricing } from '@genfeedai/pricing';
 import type { Prisma } from '@genfeedai/prisma';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import type { LoggerService } from '@libs/logger/logger.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@genfeedai/config', async (importOriginal) => ({
@@ -108,7 +108,7 @@ function fixture() {
   };
   const service = new GenerationLineReservationService(
     { reserveCredits } as unknown as CreditsUtilsService,
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
   );
   return {
     prepared,
@@ -424,7 +424,7 @@ describe('opt-in group funding cannot bypass the unavailable owner fence', () =>
       row.metadata.boundOutputIds = ['output-a'];
       const group = new GenerationQuoteGroupService(
         {} as CreditsUtilsService,
-        f.prisma as unknown as PrismaService,
+        asPrismaService(f.prisma),
         {} as LoggerService,
       );
       const request = {
@@ -450,7 +450,7 @@ describe('opt-in group funding cannot bypass the unavailable owner fence', () =>
     const credits = { releaseReservation: vi.fn(), settleReservation: vi.fn() };
     const group = new GenerationQuoteGroupService(
       credits as unknown as CreditsUtilsService,
-      f.prisma as unknown as PrismaService,
+      asPrismaService(f.prisma),
       createMockLogger(),
     );
     await group.settleGroup('hold-a', 'org-a');

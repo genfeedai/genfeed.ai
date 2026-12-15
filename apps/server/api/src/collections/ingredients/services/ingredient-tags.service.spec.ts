@@ -1,10 +1,10 @@
 import { IngredientTagsService } from '@api/collections/ingredients/services/ingredient-tags.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { AssetScope, TagBulkAction } from '@genfeedai/contracts';
 import { LIBRARY_BULK_TAG_LIMIT } from '@genfeedai/contracts/constants';
 import { testId, testIds } from '@helpers/testing/test-id.helper';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 interface FakeAsset {
   brandId: string | null;
@@ -117,10 +117,7 @@ describe('IngredientTagsService.bulkSetTag', () => {
 
   function build(assets: FakeAsset[]) {
     const prisma = createFakePrisma(tags, assets, organizationId);
-    const service = new IngredientTagsService(
-      prisma as unknown as PrismaService,
-      logger,
-    );
+    const service = new IngredientTagsService(asPrismaService(prisma), logger);
     return { prisma, service };
   }
 

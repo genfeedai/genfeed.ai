@@ -3,9 +3,9 @@ import type { UnitEconomicsService } from '@api/endpoints/admin/unit-economics/u
 import { AdminRecapService } from '@api/services/admin-recap/admin-recap.service';
 import { completedUtcWeek } from '@api/services/admin-recap/admin-recap-week.util';
 import type { NotificationsService } from '@api/services/notifications/notifications.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { ConfigService } from '@libs/config/config.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 const mockSelfHosted = vi.hoisted(() => vi.fn(() => false));
 vi.mock('@genfeedai/config', async (importOriginal) => ({
@@ -43,7 +43,7 @@ function buildService() {
       .mockResolvedValue({ adminRecapRecipientEmail: 'ops@example.test' }),
   };
   const service = new AdminRecapService(
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
     unitEconomics as unknown as UnitEconomicsService,
     notifications as unknown as NotificationsService,
     config as unknown as ConfigService,

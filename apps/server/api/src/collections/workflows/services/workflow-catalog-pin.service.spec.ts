@@ -1,10 +1,10 @@
 import { WORKFLOW_TEMPLATES } from '@api/collections/workflows/templates/workflow-templates';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   WORKFLOW_CATALOG_DATA,
   WORKFLOW_CATALOG_SOURCE,
 } from '@genfeedai/contracts/constants/workflow-catalog.generated';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { WorkflowCatalogPinService } from './workflow-catalog-pin.service';
 
@@ -35,10 +35,7 @@ function makeService(row: unknown) {
   return {
     logger,
     prisma,
-    service: new WorkflowCatalogPinService(
-      prisma as unknown as PrismaService,
-      logger,
-    ),
+    service: new WorkflowCatalogPinService(asPrismaService(prisma), logger),
     store,
   };
 }

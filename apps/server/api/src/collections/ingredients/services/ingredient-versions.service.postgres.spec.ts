@@ -2,9 +2,9 @@ import { randomUUID } from 'node:crypto';
 import { IngredientVersionsService } from '@api/collections/ingredients/services/ingredient-versions.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { ValidationException } from '@api/exceptions/validation.exception';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { IngredientCategory, IngredientStatus } from '@genfeedai/contracts';
 import { PrismaClient } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -117,7 +117,7 @@ describe.skipIf(!connectionString)(
           { ...base, createdAt: day(5), id: loneAsset },
         ],
       });
-      service = new IngredientVersionsService(db as unknown as PrismaService);
+      service = new IngredientVersionsService(asPrismaService(db));
     });
 
     afterAll(async () => {

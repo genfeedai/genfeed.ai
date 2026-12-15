@@ -1,13 +1,13 @@
 import type { AdsResearchService } from '@api/endpoints/ads-research/ads-research.service';
 import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { AdsChannel, AdsPlatform } from '@genfeedai/contracts/interfaces';
 import type { Prisma } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SavedAdsService } from './saved-ads.service';
 
 describe('SavedAdsService', () => {
-  const prisma = {
+  const prisma = asPrismaService({
     $transaction: vi.fn((operations: Promise<unknown>[]) =>
       Promise.all(operations),
     ),
@@ -21,7 +21,7 @@ describe('SavedAdsService', () => {
       update: vi.fn(),
       updateMany: vi.fn(),
     },
-  } as unknown as PrismaService;
+  });
   const adsResearch = { getAdDetail: vi.fn() };
   const files = { uploadToS3: vi.fn() };
   let service: SavedAdsService;

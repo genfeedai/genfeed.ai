@@ -6,7 +6,6 @@ import {
 } from '@api/collections/contexts/services/context-embedding-provider.service';
 import type { ContextEmbeddingWriteService } from '@api/collections/contexts/services/context-embedding-write.service';
 import type { KnowledgeEmbeddingCompletionService } from '@api/collections/contexts/services/knowledge-embedding-completion.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   type ContextEmbeddingJob,
   ContextEmbeddingJobStatus,
@@ -14,6 +13,7 @@ import {
   Prisma,
 } from '@genfeedai/prisma';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 function fixture() {
@@ -123,7 +123,7 @@ function fixture() {
   };
   const logger = createMockLogger();
   const service = new ContextEmbeddingService(
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
     writer as unknown as ContextEmbeddingWriteService,
     provider as unknown as ContextEmbeddingProviderService,
     completion as unknown as KnowledgeEmbeddingCompletionService,

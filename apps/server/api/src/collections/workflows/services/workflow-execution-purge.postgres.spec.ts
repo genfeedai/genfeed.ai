@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { WorkflowExecutionPurgeService } from '@api/collections/workflows/services/workflow-execution-purge.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { PrismaClient } from '@genfeedai/prisma';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -39,10 +39,7 @@ describe.skipIf(!connectionString)(
     const future = new Date('2026-12-01T00:00:00.000Z');
     const logger = createMockLogger();
     const service = () =>
-      new WorkflowExecutionPurgeService(
-        db() as unknown as PrismaService,
-        logger,
-      );
+      new WorkflowExecutionPurgeService(asPrismaService(db()), logger);
 
     async function insertRun(
       name: string,

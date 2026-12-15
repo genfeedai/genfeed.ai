@@ -6,8 +6,8 @@ import {
   learningCanonicalHash,
   learningScopeKey,
 } from '@api/collections/content-learning/services/learning-operation.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { Prisma } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { sha256Hex, stableStringify } from '@libs/utils/canonical-hash.util';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
@@ -47,7 +47,7 @@ function fixture(role = 'owner') {
     $transaction: vi.fn().mockImplementation((fn) => fn(transaction)),
   };
   return {
-    service: new LearningOperationService(prisma as unknown as PrismaService),
+    service: new LearningOperationService(asPrismaService(prisma)),
     transaction,
     prisma,
     rootMember,

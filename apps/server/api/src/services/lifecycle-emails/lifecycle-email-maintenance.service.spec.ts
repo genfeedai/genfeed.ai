@@ -5,8 +5,8 @@ import type { EmailMediaUrlService } from '@api/services/email-media/email-media
 import type { EmailPerformanceService } from '@api/services/email-performance/email-performance.service';
 import type { LowCreditThresholdService } from '@api/services/low-credit-threshold/low-credit-threshold.service';
 import type { NotificationPreferenceService } from '@api/services/notifications/workflow-notifications/notification-preference.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { ConfigService } from '@libs/config/config.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
 import { LifecycleEmailMaintenanceService } from './lifecycle-email-maintenance.service';
 import type { LifecycleEmailWorkService } from './lifecycle-email-work.service';
@@ -64,7 +64,7 @@ function fixture(
     },
   };
   const service = new LifecycleEmailMaintenanceService(
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
     {
       get: vi.fn().mockReturnValue('https://app.genfeed.ai'),
       ingredientsEndpoint: 'https://cdn.genfeed.ai/ingredients',
@@ -400,7 +400,7 @@ function creditsFixture(overrides: {
     },
   };
   const service = new LifecycleEmailMaintenanceService(
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
     {
       get: vi.fn().mockReturnValue('https://app.genfeed.ai'),
     } as unknown as ConfigService,
@@ -535,7 +535,7 @@ describe('hourly system email sweep', () => {
       ),
     );
     const service = new LifecycleEmailMaintenanceService(
-      { organization: { findMany } } as unknown as PrismaService,
+      asPrismaService({ organization: { findMany } }),
       {} as ConfigService,
       {
         registerAction: (

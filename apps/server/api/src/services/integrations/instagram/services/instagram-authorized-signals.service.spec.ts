@@ -10,7 +10,6 @@ import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { CacheService } from '@api/services/cache/cache.service';
 import { InstagramService } from '@api/services/integrations/instagram/services/instagram.service';
 import { InstagramAuthorizedSignalsService } from '@api/services/integrations/instagram/services/instagram-authorized-signals.service';
-import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { CredentialPlatform, TargetExecutionState } from '@genfeedai/contracts';
 import {
   type InstagramAuthorizedSignalEvidence,
@@ -19,6 +18,7 @@ import {
 } from '@genfeedai/contracts/api-types/contracts/instagram-authorized-signals.contract';
 import { ConfigService } from '@libs/config/config.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
 import { HttpService } from '@nestjs/axios';
 import { of, throwError } from 'rxjs';
@@ -270,7 +270,7 @@ describe('InstagramAuthorizedSignalsService', () => {
       httpService as unknown as HttpService,
       instagramService as unknown as InstagramService,
       createMockLogger(),
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       enrollmentsService as unknown as SocialWarmupEnrollmentsService,
     );
   });

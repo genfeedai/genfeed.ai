@@ -1,5 +1,5 @@
 import type { LowCreditThresholdService } from '@api/services/low-credit-threshold/low-credit-threshold.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
 import { LifecycleEmailWorkService } from './lifecycle-email-work.service';
 
@@ -88,10 +88,9 @@ function fixture(overrides: Overrides = {}) {
     isNeverPaid: false,
     threshold: overrides.threshold === undefined ? 500 : overrides.threshold,
   });
-  const service = new LifecycleEmailWorkService(
-    prisma as unknown as PrismaService,
-    { resolve } as unknown as LowCreditThresholdService,
-  );
+  const service = new LifecycleEmailWorkService(asPrismaService(prisma), {
+    resolve,
+  } as unknown as LowCreditThresholdService);
   return { prisma, resolve, service };
 }
 

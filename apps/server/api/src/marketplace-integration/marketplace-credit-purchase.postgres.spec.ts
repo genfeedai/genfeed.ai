@@ -20,7 +20,6 @@ import type {
 } from '@api/marketplace-integration/marketplace-api-client';
 import { MarketplaceCreditPurchaseService } from '@api/marketplace-integration/marketplace-credit-purchase.service';
 import type { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   ActivitySource,
   CreditTransactionCategory,
@@ -31,6 +30,7 @@ import {
   discoverBillingAccountModelNames,
   discoverTenantModels,
 } from '@libs/prisma/discover-tenant-models';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import { createTenantGuardExtension } from '@libs/prisma/tenant-guard.extension';
 import { PrismaPg } from '@prisma/adapter-pg';
@@ -245,15 +245,17 @@ describe.skipIf(!connectionString)(
       userId = `mkt-user-${suffix}`;
       marketplace = new FakeMarketplace();
       signServiceToken = vi.fn().mockResolvedValue('signed-service-token');
-      const prisma = database().$extends(
-        createTenantGuardExtension({
-          billingAccountModelNames: discoverBillingAccountModelNames(schema),
-          isCloud: true,
-          tenantModelNames: new Set(
-            discoverTenantModels(schema).map(({ model }) => model),
-          ),
-        }),
-      ) as unknown as PrismaService;
+      const prisma = asPrismaService(
+        database().$extends(
+          createTenantGuardExtension({
+            billingAccountModelNames: discoverBillingAccountModelNames(schema),
+            isCloud: true,
+            tenantModelNames: new Set(
+              discoverTenantModels(schema).map(({ model }) => model),
+            ),
+          }),
+        ),
+      );
       const balances = new CreditBalanceService(prisma, logger);
       const transactions = new CreditTransactionsService(
         prisma,

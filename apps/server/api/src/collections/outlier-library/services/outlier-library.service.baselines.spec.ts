@@ -1,13 +1,13 @@
 import { OutlierLibraryService } from '@api/collections/outlier-library/services/outlier-library.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { Platform } from '@genfeedai/contracts';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 const READ_AT = new Date('2026-11-28T00:00:00.000Z');
 
 function serviceWith(rows: unknown[]) {
   const findMany = vi.fn().mockResolvedValue(rows);
-  const prisma = { outlierCreator: { findMany } } as unknown as PrismaService;
+  const prisma = asPrismaService({ outlierCreator: { findMany } });
   return { findMany, service: new OutlierLibraryService(prisma) };
 }
 

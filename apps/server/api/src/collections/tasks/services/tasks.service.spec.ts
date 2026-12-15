@@ -6,9 +6,9 @@ vi.mock('@genfeedai/prisma', async () => {
 });
 
 import { TasksService } from '@api/collections/tasks/services/tasks.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { expectCloudGuardPasses } from '@api/shared/testing/cloud-guard-assertions';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 
 describe('TasksService tenant scoping', () => {
@@ -33,7 +33,7 @@ describe('TasksService tenant scoping', () => {
     task.findFirst.mockResolvedValue(taskRow);
     task.update.mockResolvedValue(taskRow);
     service = new TasksService(
-      { task } as unknown as PrismaService,
+      asPrismaService({ task }),
       createMockLogger(),
       {} as never,
       {} as never,
@@ -66,12 +66,12 @@ describe('TasksService tenant scoping', () => {
       },
     };
     const leasing = new TasksService(
-      {
+      asPrismaService({
         $transaction: vi.fn(async (run: (client: unknown) => unknown) =>
           run(transaction),
         ),
         task,
-      } as unknown as PrismaService,
+      }),
       createMockLogger(),
       {} as never,
       {} as never,
@@ -131,7 +131,7 @@ describe('TasksService tenant scoping', () => {
       task,
     };
     const conditional = new TasksService(
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       createMockLogger(),
       {} as never,
       {} as never,

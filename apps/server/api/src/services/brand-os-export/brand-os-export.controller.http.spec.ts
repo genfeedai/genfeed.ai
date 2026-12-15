@@ -11,11 +11,11 @@ import {
 import { BrandOsExportService } from '@api/services/brand-os-export/brand-os-export.service';
 import type { CacheService } from '@api/services/cache/cache.service';
 import { RateLimitGuard } from '@api/shared/guards/rate-limit/rate-limit.guard';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ApiKeyScope, MemberRole } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
 import type { ConfigService } from '@libs/config/config.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import {
   type ExecutionContext,
   type INestApplication,
@@ -101,7 +101,7 @@ describe('Brand OS export real HTTP pipeline', () => {
       (work: (tx: typeof db) => Promise<void>) => work(db),
     );
     const service = new BrandOsExportService(
-      db as unknown as PrismaService,
+      asPrismaService(db),
       {
         apiUrl: 'https://api.public.example.com',
         get: () => 'http://api.internal.example.com:3010',

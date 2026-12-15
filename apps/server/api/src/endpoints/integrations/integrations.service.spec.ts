@@ -1,8 +1,8 @@
 import type { CredentialCryptoService } from '@api/collections/credentials/services/credential-crypto.service';
 import type { CreateIntegrationDto } from '@api/endpoints/integrations/dto/create-integration.dto';
 import { IntegrationsService } from '@api/endpoints/integrations/integrations.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { IntegrationPlatform, MemberRole } from '@genfeedai/contracts';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { ForbiddenException } from '@nestjs/common';
 import type { EventEmitter2 } from '@nestjs/event-emitter';
 import { describe, expect, it } from 'vitest';
@@ -71,7 +71,7 @@ function createFixture(
   };
 
   const service = new IntegrationsService(
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
     eventEmitter as unknown as EventEmitter2,
     cryptoService as unknown as CredentialCryptoService,
   );

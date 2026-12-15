@@ -13,7 +13,7 @@ import type {
   TypedDecisionMode,
 } from '@genfeedai/contracts/interfaces';
 import { createMockLogger } from '@libs/logger/logger.mock';
-import type { PrismaService } from '@libs/prisma/prisma.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 const JOB = { ingredientId: 'asset-1', organizationId: 'org-1' };
 const ASSET_HASH = 'd'.repeat(64);
@@ -155,7 +155,7 @@ function makeHarness(
   };
   const silent = () => undefined;
   const service = new MediaVisionEvaluationService(
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
     {
       getForAsset: async () => perception,
     } as unknown as MediaPerceptionService,

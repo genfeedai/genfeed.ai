@@ -12,8 +12,8 @@ import {
 import { SOCIAL_SOURCE_OWN_ACCOUNT_RESYNC_ACTION_IDS } from '@api/collections/social-sources/services/social-source-own-account-resync-workflow-definition';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { SourceCollectionFailedException } from '@api/services/source-collector/source-collection-failed.exception';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 describe('SocialSourceOwnAccountResyncWorkflowService', () => {
   const logger = createMockLogger();
@@ -26,7 +26,7 @@ describe('SocialSourceOwnAccountResyncWorkflowService', () => {
     findFirst: vi.fn(),
     findMany: vi.fn(),
   };
-  const prisma = { socialSource } as unknown as PrismaService;
+  const prisma = asPrismaService({ socialSource });
   const socialSourcesService = { resyncOwnAccount: vi.fn() };
 
   let service: SocialSourceOwnAccountResyncWorkflowService;

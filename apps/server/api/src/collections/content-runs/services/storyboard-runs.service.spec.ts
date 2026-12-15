@@ -3,8 +3,8 @@ import type { StoryboardRunCapabilitiesService } from '@api/collections/content-
 import { StoryboardRunStoreService } from '@api/collections/content-runs/services/storyboard-run-store.service';
 import { StoryboardRunsService } from '@api/collections/content-runs/services/storyboard-runs.service';
 import { StoryboardSourceService } from '@api/collections/content-runs/services/storyboard-source.service';
-import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { StoryboardRunConfig } from '@genfeedai/contracts/api-types/contracts/storyboard-run.contract';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 const input = {
@@ -54,7 +54,7 @@ function setup() {
     validatePlanAssets: vi.fn(async () => undefined),
   };
   const service = new StoryboardRunsService(
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
     planning as unknown as BrandRemixRunPlanningService,
     source as unknown as StoryboardSourceService,
     {} as StoryboardRunStoreService,

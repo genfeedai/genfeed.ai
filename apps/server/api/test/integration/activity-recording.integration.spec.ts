@@ -4,9 +4,9 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ActivityKey, ActivitySource } from '@genfeedai/contracts';
 import { PrismaClient } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Client } from 'pg';
 import { assertIsolatedDatabaseUrl } from '../../scripts/assert-isolated-db-url';
@@ -74,7 +74,7 @@ describe('Activity recording atomicity (real Postgres)', () => {
       adapter: new PrismaPg({ connectionString }, { schema }),
     });
     recorder = new ActivityRecorderService(
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       queue as never,
       publisher as never,
       { error: vi.fn(), warn: vi.fn() } as never,

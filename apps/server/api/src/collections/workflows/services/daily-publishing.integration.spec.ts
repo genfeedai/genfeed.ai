@@ -19,11 +19,11 @@ import {
   dailyPublishingAccountDefinition,
 } from '@api/collections/workflows/templates/daily-publishing-workflow.template';
 import { ContentQualityScorerService } from '@api/services/content-quality/content-quality-scorer.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   buildActionExecutionInput,
   WorkflowEngine,
 } from '@genfeedai/workflows/engine';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import type { ModuleRef } from '@nestjs/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -225,10 +225,9 @@ function harness() {
     [AnalyticsTwitterCollectionService, twitterAnalytics],
     [AnalyticsSocialCollectionService, socialAnalytics],
   ]);
-  new DailyPublishingService(
-    prisma as unknown as PrismaService,
-    { get: (token: unknown) => providers.get(token) } as ModuleRef,
-  ).onModuleInit();
+  new DailyPublishingService(asPrismaService(prisma), {
+    get: (token: unknown) => providers.get(token),
+  } as ModuleRef).onModuleInit();
   const converter = new WorkflowEngineConverterService();
   const accountDefinition = dailyPublishingAccountDefinition();
 

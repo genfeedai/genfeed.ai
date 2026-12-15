@@ -189,9 +189,6 @@ function createHarness() {
     })),
   };
   const prisma = {
-    _runtimeDataModel: {
-      models: { Article: { fields: [{ name: 'id' }, { name: 'isDeleted' }] } },
-    },
     article: {},
   };
   const service = new ArticlesService(

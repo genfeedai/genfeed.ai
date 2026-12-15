@@ -8,7 +8,6 @@ import type {
   RemixSourceMediaIngestResult,
 } from '@api/collections/content-runs/services/brand-remix-source-media.service';
 import type { RequestWithContext as Request } from '@api/common/middleware/request-context.middleware';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { personasServiceStub } from '@api/shared/testing/personas-service.stub';
 import {
   ActivitySource,
@@ -19,6 +18,7 @@ import {
   ReferenceImageCategory,
 } from '@genfeedai/contracts';
 import { brandRemixRunConfigSchema } from '@genfeedai/contracts/api-types/contracts/brand-remix-run.contract';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -91,7 +91,7 @@ describe('BrandRemixRunsService', () => {
     findMany: vi.fn(),
     updateMany: vi.fn(),
   };
-  const prisma = {
+  const prisma = asPrismaService({
     $transaction: vi.fn(),
     asset: { findMany: vi.fn() },
     contentRun,
@@ -100,7 +100,7 @@ describe('BrandRemixRunsService', () => {
     post: { findFirst: vi.fn(), findMany: vi.fn() },
     sourcePost: { findFirst: vi.fn() },
     trendSourceReference: { findFirst: vi.fn() },
-  } as unknown as PrismaService;
+  });
   const brandsService = {
     findOne: vi.fn(),
     resolveBrandKitAssets: vi.fn(),

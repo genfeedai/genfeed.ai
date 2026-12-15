@@ -3,12 +3,12 @@ import type { AvatarVideoGenerationService } from '@api/collections/videos/servi
 import { photoAnimationSnapshot } from '@api/helpers/utils/credits/avatar-duration-quote.fixture';
 import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import type { MediaUrlService } from '@api/services/media-urls/media-url.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   BRAND_REMIX_RUN_CONTRACT,
   brandRemixRunConfigSchema,
 } from '@genfeedai/contracts/api-types/contracts/brand-remix-run.contract';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BrandRemixRunPlanningService } from './brand-remix-run-planning.service';
 import type { BrandRemixSceneBillingService } from './brand-remix-scene-billing.service';
@@ -190,7 +190,7 @@ describe('canonical generated still to avatar boundary', () => {
       store as unknown as BrandRemixSceneStoreService,
       billing as unknown as BrandRemixSceneBillingService,
       planning as unknown as BrandRemixRunPlanningService,
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       files as unknown as FilesClientService,
       {
         buildUrl: () => 'https://cdn.test/authorized-still',

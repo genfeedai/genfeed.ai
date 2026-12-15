@@ -1,7 +1,7 @@
 import { TrendPreferencesService } from '@api/collections/trends/services/trend-preferences.service';
-import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { testId } from '@helpers/testing/test-id.helper';
 import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 describe('TrendPreferencesService', () => {
   let service: TrendPreferencesService;
@@ -26,7 +26,7 @@ describe('TrendPreferencesService', () => {
     };
     loggerService = createMockLogger();
     service = new TrendPreferencesService(
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       loggerService,
     );
     vi.clearAllMocks();

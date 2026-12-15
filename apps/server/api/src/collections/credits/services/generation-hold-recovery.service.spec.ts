@@ -7,7 +7,6 @@ import type { CreditDeductionQueueService } from '@api/queues/credit-deduction/c
 import type { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import type { ApiKeyHelperService } from '@api/services/api-key/api-key-helper.service';
 import type { ByokService } from '@api/services/byok/byok.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   ActivitySource,
   CreditHoldRecoveryAction,
@@ -17,6 +16,7 @@ import {
 import { MEDIA_GENERATION_GROUP_WORKLOAD_TYPE } from '@genfeedai/contracts/constants';
 import type { CreditHoldRecoveryInput } from '@genfeedai/contracts/interfaces';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import type { HttpService } from '@nestjs/axios';
 import { type Observable, of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -259,7 +259,7 @@ describe('media hold provider and operator recovery', () => {
     };
 
     service = new GenerationHoldRecoveryService(
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       reservations as unknown as CreditReservationService,
       {
         afterCommit: async (commit: string) => {

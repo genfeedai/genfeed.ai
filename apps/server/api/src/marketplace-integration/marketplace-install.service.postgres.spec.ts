@@ -8,10 +8,10 @@ import type {
   MarketplaceInstallPayloadResult,
 } from '@api/marketplace-integration/marketplace-api-client';
 import { MarketplaceInstallService } from '@api/marketplace-integration/marketplace-install.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ListingType } from '@genfeedai/contracts';
 import { PrismaClient } from '@genfeedai/prisma';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -42,11 +42,9 @@ describe.skipIf(!connectionString)(
       adapter: new PrismaPg({ connectionString: connectionString ?? '' }),
     });
     const logger = createMockLogger();
-    const workflows = new WorkflowsService(
-      prisma as unknown as PrismaService,
-      logger,
-      { get: () => undefined } as never,
-    );
+    const workflows = new WorkflowsService(asPrismaService(prisma), logger, {
+      get: () => undefined,
+    } as never);
     const listings = new Map<
       string,
       { downloadData: Record<string, unknown>; title: string }

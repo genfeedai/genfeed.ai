@@ -1,6 +1,6 @@
 import { LocalIdentityInterceptor } from '@api/common/interceptors/local-identity.interceptor';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import type { CallHandler, ExecutionContext } from '@nestjs/common';
 import { of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -54,7 +54,7 @@ describe('LocalIdentityInterceptor', () => {
     };
     interceptor = new LocalIdentityInterceptor(
       createMockLogger(),
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
     );
   });
 

@@ -19,8 +19,8 @@ import { FoldersService } from '@api/collections/folders/services/folders.servic
 import { IngredientsController } from '@api/collections/ingredients/controllers/ingredients.controller';
 import type { IngredientDocument } from '@api/collections/ingredients/schemas/ingredient.schema';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import type { ModuleRef } from '@nestjs/core';
 import type { Request } from 'express';
 
@@ -162,10 +162,10 @@ describe('Library folder lifecycle persistence', () => {
       ),
     };
 
-    const prisma = {
+    const prisma = asPrismaService({
       folder: folderDelegate,
       ingredient: ingredientDelegate,
-    } as unknown as PrismaService;
+    });
     const logger = createMockLogger();
 
     foldersService = new FoldersService(prisma, logger);

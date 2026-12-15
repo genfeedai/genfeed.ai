@@ -13,12 +13,12 @@ import {
 } from '@api/helpers/utils/credits/generation-line-reservation.util';
 import { billableProfile } from '@api/helpers/utils/credits/model-billable-quote.fixture';
 import { TransactionUtil } from '@api/helpers/utils/transaction/transaction.util';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ActivitySource } from '@genfeedai/contracts';
 import type { IReserveCreditsInput } from '@genfeedai/contracts/interfaces/billing';
 import { quoteModelBillablePricing } from '@genfeedai/pricing';
 import { Prisma, PrismaClient } from '@genfeedai/prisma';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -81,7 +81,7 @@ describe.skipIf(!connectionString)(
       prisma = new PrismaClient({
         adapter: new PrismaPg({ connectionString: url.toString() }, { schema }),
       });
-      const client = prisma as unknown as PrismaService;
+      const client = asPrismaService(prisma);
       const logger = createMockLogger();
       // Real production reserve and wallet mutation, not a simulated debit.
       const reservation = new CreditReservationService(

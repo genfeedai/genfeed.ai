@@ -2,10 +2,10 @@ import { randomUUID } from 'node:crypto';
 import { EconomicsService } from '@api/endpoints/admin/economics/economics.service';
 import { StripeWebhookSupportService } from '@api/endpoints/webhooks/stripe/handlers/stripe-webhook-support.service';
 import type { StripePaymentRevenueReferenceService } from '@api/services/integrations/stripe/services/stripe-payment-revenue-reference.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { BillingRevenueSource } from '@genfeedai/contracts';
 import { PrismaClient } from '@genfeedai/prisma';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -95,7 +95,7 @@ describe.skipIf(!connectionString)(
         unused,
         unused,
         logger,
-        database() as unknown as PrismaService,
+        asPrismaService(database()),
         unused,
         unused,
         unused,
@@ -238,9 +238,7 @@ describe.skipIf(!connectionString)(
     });
 
     it('nets fees out of the Economics revenue report without counting them as payments', async () => {
-      const economics = new EconomicsService(
-        database() as unknown as PrismaService,
-      );
+      const economics = new EconomicsService(asPrismaService(database()));
       const today = new Date().toISOString().slice(0, 10);
       const before = await economics.getRevenue({ from: today, to: today });
 
@@ -260,9 +258,7 @@ describe.skipIf(!connectionString)(
     });
 
     it('nets refunds out of the Economics revenue report without counting them as payments', async () => {
-      const economics = new EconomicsService(
-        database() as unknown as PrismaService,
-      );
+      const economics = new EconomicsService(asPrismaService(database()));
       const today = new Date().toISOString().slice(0, 10);
       const before = await economics.getRevenue({ from: today, to: today });
 

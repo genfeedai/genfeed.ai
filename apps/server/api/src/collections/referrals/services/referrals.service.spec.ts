@@ -3,7 +3,6 @@ import { CreditsUtilsService } from '@api/collections/credits/services/credits.u
 import { ReferralsService } from '@api/collections/referrals/services/referrals.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
-import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   ActivitySource,
   ReferralClaimStatus,
@@ -12,6 +11,7 @@ import {
 } from '@genfeedai/contracts';
 import { ConfigService } from '@libs/config/config.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import {
   assertTenantScopedQuery,
@@ -190,7 +190,7 @@ describe('ReferralsService', () => {
     const logger = createMockLogger();
     activities = { record: vi.fn() };
     service = new ReferralsService(
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       billing as unknown as BillingAccountsService,
       credits as unknown as CreditsUtilsService,
       config as unknown as ConfigService,

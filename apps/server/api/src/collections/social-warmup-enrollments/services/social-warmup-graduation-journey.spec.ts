@@ -7,7 +7,6 @@ vi.mock('@genfeedai/prisma', async () => {
 
 import { AccountHealthService } from '@api/collections/credentials/services/account-health.service';
 import { SocialWarmupEnrollmentsService } from '@api/collections/social-warmup-enrollments/services/social-warmup-enrollments.service';
-import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   CredentialPlatform,
   SocialWarmupEnrollmentState,
@@ -26,6 +25,7 @@ import {
   SOCIAL_WARMUP_TELEMETRY_EVENT,
 } from '@genfeedai/contracts/api-types/contracts/social-warmup-journey.contract';
 import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 const NOW = new Date('2026-08-14T12:00:00.000Z');
 const START = new Date('2026-08-08T10:00:00.000Z');
@@ -366,13 +366,10 @@ describe('social warm-up graduation journey (#2217)', () => {
     store = createMemoryPrisma();
     logger = createMockLogger();
     enrollments = new SocialWarmupEnrollmentsService(
-      store.api as unknown as PrismaService,
+      asPrismaService(store.api),
       logger,
     );
-    health = new AccountHealthService(
-      store.api as unknown as PrismaService,
-      logger,
-    );
+    health = new AccountHealthService(asPrismaService(store.api), logger);
   });
 
   afterEach(() => {

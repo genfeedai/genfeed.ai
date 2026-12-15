@@ -40,6 +40,7 @@ vi.mock('@genfeedai/prisma', async () => {
 
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { BaseService } from '@api/shared/services/base/base.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 type FieldSpec =
   | string
@@ -118,9 +119,9 @@ describe('BaseService', () => {
       count: vi.fn(),
     };
 
-    prisma = {
+    prisma = asPrismaService<Record<string, typeof delegate>>({
       testModel: delegate,
-    } as unknown as PrismaService;
+    });
 
     service = new TestService(
       prisma,
@@ -1388,9 +1389,11 @@ describe('BaseService', () => {
       const otherDelegate = {
         create: vi.fn().mockResolvedValue({ id: 'id_2' }),
       };
-      const otherPrisma = {
-        otherModel: otherDelegate,
-      } as unknown as PrismaService;
+      const otherPrisma = asPrismaService<Record<string, typeof otherDelegate>>(
+        {
+          otherModel: otherDelegate,
+        },
+      );
       const otherService = new OtherTestService(
         otherPrisma,
         'otherModel',

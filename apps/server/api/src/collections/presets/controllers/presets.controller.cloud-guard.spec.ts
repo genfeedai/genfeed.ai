@@ -2,8 +2,8 @@ import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.
 import { PresetsController } from '@api/collections/presets/controllers/presets.controller';
 import { PresetsQueryDto } from '@api/collections/presets/dto/presets-query.dto';
 import { PresetsService } from '@api/collections/presets/services/presets.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import { assertTenantScopedQuery } from '@libs/prisma/tenant-guard';
 import { ConflictException } from '@nestjs/common';
@@ -111,10 +111,10 @@ function buildPrisma(rows: Row[]) {
   };
 
   // The real client reports the same CLOUD gate its guard extension uses.
-  return {
+  return asPrismaService({
     isCloudTenantGuard: true,
     preset: delegate,
-  } as unknown as PrismaService;
+  });
 }
 
 function buildRows(): Row[] {

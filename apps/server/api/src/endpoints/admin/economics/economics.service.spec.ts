@@ -1,7 +1,7 @@
 import { EconomicsService } from '@api/endpoints/admin/economics/economics.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ActivitySource } from '@genfeedai/contracts';
 import type { Prisma } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 describe('EconomicsService', () => {
   const FROM = '2026-09-02';
@@ -81,7 +81,7 @@ describe('EconomicsService', () => {
         ]),
       },
     };
-    const service = new EconomicsService(prisma as unknown as PrismaService);
+    const service = new EconomicsService(asPrismaService(prisma));
     return { prisma, queries, service };
   }
 

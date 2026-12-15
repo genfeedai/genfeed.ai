@@ -7,7 +7,7 @@ vi.mock('@genfeedai/prisma', async () => {
 
 import { PostVariationSourceGuard } from '@api/collections/posts/guards/post-variation-source.guard';
 import type { SourcePostVariationRequest } from '@api/collections/posts/services/source-post-variation.types';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { BadRequestException, type ExecutionContext } from '@nestjs/common';
 
 describe('PostVariationSourceGuard', () => {
@@ -36,7 +36,7 @@ describe('PostVariationSourceGuard', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    guard = new PostVariationSourceGuard(prisma as unknown as PrismaService);
+    guard = new PostVariationSourceGuard(asPrismaService(prisma));
   });
 
   it('resolves an owned post under organization and brand scope before credit preflight', async () => {

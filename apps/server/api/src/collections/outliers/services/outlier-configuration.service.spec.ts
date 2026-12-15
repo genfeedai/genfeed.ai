@@ -1,5 +1,5 @@
 import { OutlierConfigurationService } from '@api/collections/outliers/services/outlier-configuration.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 describe('OutlierConfigurationService', () => {
   it('recovers from a concurrent first create', async () => {
@@ -17,9 +17,11 @@ describe('OutlierConfigurationService', () => {
         breakoutThreshold: 10,
         maturityHoursByPlatform: {},
       });
-    const service = new OutlierConfigurationService({
-      outlierConfiguration: { create, findFirst, updateMany },
-    } as unknown as PrismaService);
+    const service = new OutlierConfigurationService(
+      asPrismaService({
+        outlierConfiguration: { create, findFirst, updateMany },
+      }),
+    );
 
     const result = await service.update('org', { windowSize: 10 });
     expect(create).toHaveBeenCalled();

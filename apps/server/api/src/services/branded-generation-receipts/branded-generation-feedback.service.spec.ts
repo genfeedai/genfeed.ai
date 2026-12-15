@@ -1,7 +1,7 @@
 import { BrandedGenerationFeedbackService } from '@api/services/branded-generation-receipts/branded-generation-feedback.service';
 import { hashBrandedGenerationTextV1 } from '@api/services/branded-generation-receipts/branded-generation-hash.util';
 import type { BrandedGenerationReceiptAccessService } from '@api/services/branded-generation-receipts/branded-generation-receipt-access.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 const actor = { actorId: 'user', brandId: 'brand', organizationId: 'org' };
@@ -62,7 +62,7 @@ function setup(
     $transaction: vi.fn((run: (client: typeof tx) => unknown) => run(tx)),
   };
   const service = new BrandedGenerationFeedbackService(
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
     access as unknown as BrandedGenerationReceiptAccessService,
     capture ? ({ capture } as never) : undefined,
   );

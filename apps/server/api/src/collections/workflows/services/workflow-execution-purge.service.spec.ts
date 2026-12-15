@@ -1,6 +1,6 @@
 import { WorkflowExecutionPurgeService } from '@api/collections/workflows/services/workflow-execution-purge.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const NOW = new Date('2026-11-16T12:00:00.000Z');
@@ -25,7 +25,7 @@ function build(
 ) {
   const $transaction = vi.fn(run);
   const service = new WorkflowExecutionPurgeService(
-    { $transaction } as unknown as PrismaService,
+    asPrismaService({ $transaction }),
     createMockLogger(),
   );
   return { $transaction, service };

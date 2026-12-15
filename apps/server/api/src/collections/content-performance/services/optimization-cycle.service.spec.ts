@@ -6,7 +6,7 @@ vi.mock('@genfeedai/prisma', async () => {
 });
 
 import { OptimizationCycleService } from '@api/collections/content-performance/services/optimization-cycle.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 describe('OptimizationCycleService', () => {
   const aggregate = vi.fn();
@@ -24,9 +24,11 @@ describe('OptimizationCycleService', () => {
     });
     findMany.mockResolvedValue([]);
     groupBy.mockResolvedValue([]);
-    service = new OptimizationCycleService({
-      contentPerformance: { aggregate, findMany, groupBy },
-    } as unknown as PrismaService);
+    service = new OptimizationCycleService(
+      asPrismaService({
+        contentPerformance: { aggregate, findMany, groupBy },
+      }),
+    );
   });
 
   it('does not expose generateNextBatchPrompts on the public surface', () => {

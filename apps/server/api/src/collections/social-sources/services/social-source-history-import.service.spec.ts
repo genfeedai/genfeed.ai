@@ -10,13 +10,13 @@ import {
   SOCIAL_HISTORY_IMPORT_WINDOW_DAYS,
   SocialSourceHistoryImportService,
 } from '@api/collections/social-sources/services/social-source-history-import.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   ActivityKey,
   SocialSourceHistoryImportStatus,
   SocialSourceType,
 } from '@genfeedai/contracts';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 describe('SocialSourceHistoryImportService', () => {
   const logger = createMockLogger();
@@ -29,11 +29,11 @@ describe('SocialSourceHistoryImportService', () => {
     findFirst: vi.fn(),
     updateMany: vi.fn(),
   };
-  const prisma = {
+  const prisma = asPrismaService({
     brand,
     credential,
     socialSource,
-  } as unknown as PrismaService;
+  });
 
   const connectedCredential = {
     brandId: 'brand-1',

@@ -36,10 +36,10 @@ import type { OutliersService } from '@api/collections/outliers/services/outlier
 import type { PostDocument } from '@api/collections/posts/post.schema';
 import { PostAnalyticsService } from '@api/collections/posts/services/post-analytics.service';
 import type { ServerPrisma } from '@api/server.dependencies';
-import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { type PostAnalytics, PostCategory } from '@genfeedai/prisma';
 import { testId } from '@helpers/testing/test-id.helper';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 type AnalyticsRow = Pick<
   PostAnalytics,
@@ -401,7 +401,7 @@ describe('analytics ingestion to dashboard smoke path', () => {
   it('stores provider analytics and exposes the same post in dashboard summaries', async () => {
     const dependencies = await persistenceDependencies();
     const postAnalyticsService = new PostAnalyticsService(
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       logger,
       postsService as never,
       {

@@ -19,8 +19,8 @@ import {
   hiddenExecutionRow,
   tenantExecutionRow,
 } from '@api/authorization/brand-access/hidden-execution-chain.fixture';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { MemberRole } from '@genfeedai/contracts';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const runtime = vi.hoisted(() => ({ cloud: true }));
@@ -78,13 +78,13 @@ function harness(rows: ExecutionFixture[]) {
     .mockResolvedValue({ role: { key: MemberRole.ADMIN }, brands: [] });
   const findKey = vi.fn().mockResolvedValue({ scopes: ['admin'] });
   const findBrand = vi.fn().mockResolvedValue({ id: 'brand-1' });
-  const prisma = {
+  const prisma = asPrismaService({
     organization: { findFirst: organizationIssuerLookup(findKey, 'org') },
     brand: { findFirst: findBrand },
     member: { findFirst: findMember },
     workflowExecution: { findFirst: findExecution },
     workflowExecutionNodeResult: { findFirst: vi.fn() },
-  } as unknown as PrismaService;
+  });
   return {
     deps: { policy: new BrandAccessService(prisma), prisma },
     findBrand,

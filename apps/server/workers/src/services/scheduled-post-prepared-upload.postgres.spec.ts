@@ -4,7 +4,7 @@ import type { PreparedProviderUpload, PublishResult } from '@api/index';
 import { TargetExecutionState } from '@genfeedai/contracts';
 import { PrismaClient } from '@genfeedai/prisma';
 import { createMockLogger } from '@libs/logger/logger.mock';
-import type { PrismaService } from '@libs/prisma/prisma.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import type { PreparedPostDelivery } from '@workers/services/scheduled-post-delivery.types';
 import {
@@ -86,7 +86,7 @@ describe.skipIf(!connection)('Prepared uploads (PostgreSQL)', () => {
     providerUploadId: 'container-1',
   };
 
-  const db = () => prisma as unknown as PrismaService;
+  const db = () => asPrismaService(prisma);
 
   async function prepareReady(
     target: PostEntity = post(),

@@ -6,9 +6,9 @@ import {
 import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { fakeProcessImage } from '@api/services/files-microservice/client/image-process.fixture';
 import type { MediaUrlService } from '@api/services/media-urls/media-url.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { ConfigService } from '@libs/config/config.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import axios from 'axios';
 import sharp from 'sharp';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -37,7 +37,7 @@ function fixture(
     ingredientsEndpoint: 'https://cdn.genfeed.ai/ingredients',
     isAuthorizedMediaDeliveryEnabled: options.isSigned ?? true,
   } as unknown as ConfigService;
-  const prisma = {
+  const prisma = asPrismaService({
     ingredient: {
       findFirst: ({
         where,
@@ -59,7 +59,7 @@ function fixture(
           ) ?? null,
         ),
     },
-  } as unknown as PrismaService;
+  });
   const urls = {
     buildUrl: (key: string) => `https://cdn.genfeed.ai/${key}?Signature=fresh`,
   } as unknown as MediaUrlService;

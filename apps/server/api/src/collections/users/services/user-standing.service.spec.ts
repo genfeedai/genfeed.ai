@@ -2,8 +2,8 @@ import { UserStandingService } from '@api/collections/users/services/user-standi
 import type { UserAccessCacheService } from '@api/common/services/user-access-cache.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { StripeService } from '@api/services/integrations/stripe/services/stripe.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import {
   BadRequestException,
   ServiceUnavailableException,
@@ -183,7 +183,7 @@ describe('UserStandingService', () => {
       { id: 'k2', isRevoked: false, revokedAt: null, userId: 'other' },
     ];
     service = new UserStandingService(
-      db.prisma as unknown as PrismaService,
+      asPrismaService(db.prisma),
       {
         invalidateAll: async (userId: string) => {
           invalidated.push(userId);
@@ -367,7 +367,7 @@ describe('UserStandingService', () => {
         },
       ];
       const withoutStripe = new UserStandingService(
-        db.prisma as unknown as PrismaService,
+        asPrismaService(db.prisma),
         {
           invalidateAll: async (userId: string) => {
             invalidated.push(userId);
@@ -386,7 +386,7 @@ describe('UserStandingService', () => {
 
     it('marks a user without paid subscriptions churned even when Stripe is not available', async () => {
       const withoutStripe = new UserStandingService(
-        db.prisma as unknown as PrismaService,
+        asPrismaService(db.prisma),
         {
           invalidateAll: async () => undefined,
         } as unknown as UserAccessCacheService,

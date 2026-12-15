@@ -1,5 +1,5 @@
 import { OrganizationsReportService } from '@api/endpoints/admin/organizations-report/organizations-report.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 type OrganizationRow = {
   _count: { members: number };
@@ -71,7 +71,7 @@ function buildService(rows: OrganizationRow[]) {
           .slice(args.skip, args.skip + args.take),
     },
   };
-  return new OrganizationsReportService(prisma as unknown as PrismaService);
+  return new OrganizationsReportService(asPrismaService(prisma));
 }
 
 describe('OrganizationsReportService', () => {

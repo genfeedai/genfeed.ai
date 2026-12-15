@@ -8,6 +8,7 @@ import { LearningReadService } from '@api/collections/content-learning/services/
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { Prisma } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import {
   isCrossOrgUnsafe,
   runWithTenantContext,
@@ -108,7 +109,7 @@ describe('content-learning cross-organization paths (CLOUD tenant guard)', () =>
     });
     const mutate = vi.fn().mockResolvedValue({ mode: 'paused' });
     const service = new LearningAccountService(
-      { contentLearningAccount: { findFirst } } as unknown as PrismaService,
+      asPrismaService({ contentLearningAccount: { findFirst } }),
       { mutate } as never,
       {} as never,
       {} as never,
@@ -154,9 +155,9 @@ describe('content-learning cross-organization paths (CLOUD tenant guard)', () =>
       {} as never,
       {} as never,
       new LearningReadService(
-        {
+        asPrismaService({
           contentLearningAccount: { count, findMany },
-        } as unknown as PrismaService,
+        }),
         {} as never,
       ),
       {} as never,

@@ -12,7 +12,6 @@ import {
 } from '@api/collections/contexts/services/knowledge-capture.service';
 import { KnowledgeEmbeddingCompletionService } from '@api/collections/contexts/services/knowledge-embedding-completion.service';
 import { KnowledgeRecordsService } from '@api/collections/contexts/services/knowledge-records.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { brandAccessFixture } from '@api/shared/testing/brand-access.fixture';
 import { isCloudDeployment } from '@genfeedai/config';
 import {
@@ -26,6 +25,7 @@ import {
   MemberRole,
 } from '@genfeedai/contracts';
 import { Prisma, PrismaClient } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { ForbiddenException } from '@nestjs/common';
 import { PrismaPg } from '@prisma/adapter-pg';
 import type { Request } from 'express';
@@ -202,7 +202,7 @@ describePostgres('Knowledge collection with PostgreSQL', () => {
         { schema },
       ),
     });
-    const db = prisma as unknown as PrismaService;
+    const db = asPrismaService(prisma);
     const policy = brandAccessFixture(db);
     const provider = new ContextEmbeddingProviderService(
       {
@@ -234,8 +234,8 @@ describePostgres('Knowledge collection with PostgreSQL', () => {
       queue as never,
     );
     records = new KnowledgeRecordsService(
-      prisma as unknown as PrismaService,
-      brandAccessFixture(prisma as unknown as PrismaService as never),
+      asPrismaService(prisma),
+      brandAccessFixture(asPrismaService(prisma) as never),
       completion,
     );
   });

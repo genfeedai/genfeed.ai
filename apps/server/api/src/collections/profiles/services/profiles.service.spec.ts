@@ -6,9 +6,9 @@ import { ProfilesService } from '@api/collections/profiles/services/profiles.ser
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { ReportedTextUsage } from '@api/helpers/utils/text-pricing/text-pricing.util';
 import type { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { Prisma, Profile } from '@genfeedai/prisma';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import { assertTenantScopedQuery } from '@libs/prisma/tenant-guard';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -165,7 +165,7 @@ describe('ProfilesService', () => {
     };
 
     service = new ProfilesService(
-      { profile } as unknown as PrismaService,
+      asPrismaService({ profile }),
       createMockLogger(),
       {
         findOne: async () => pricedModel,

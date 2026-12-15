@@ -29,7 +29,6 @@ import type {
   LearningPublicationPostRow,
   LearningPublicationSourceV1,
 } from '@api/collections/content-learning/services/learning-publication-source.types';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   Platform,
   PostCategory,
@@ -54,6 +53,7 @@ import type {
   Post,
   Prisma,
 } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@api/shared/modules/prisma/prisma.service', () => ({
@@ -502,7 +502,7 @@ function fixture(
     accounts,
     dependencies,
     service: new LearningCheckpointService(
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       accounts as unknown as LearningAccountService,
       providedDependencies
         ? providedDependencies(tx as unknown as Prisma.TransactionClient)
@@ -799,7 +799,7 @@ describe('exact descriptor frozen baseline', () => {
       link: vi.fn(),
     };
     const service = new LearningCheckpointService(
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       {} as LearningAccountService,
       dependencies as unknown as LearningDependencyService,
     );
@@ -1571,7 +1571,7 @@ describe('correction composes tenant-scoped dependency invalidation', () => {
           },
           contentLearningBaseline: { updateMany: updateBaseline },
         });
-        return new LearningDependencyService(tx as unknown as PrismaService);
+        return new LearningDependencyService(asPrismaService(tx));
       });
       f.prisma.contentLearningCheckpoint.findFirst
         .mockResolvedValueOnce(null)
