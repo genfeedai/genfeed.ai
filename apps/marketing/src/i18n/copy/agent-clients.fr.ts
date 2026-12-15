@@ -199,7 +199,7 @@ export const AGENT_CLIENTS_COPY_FR: AgentClientsCopy = {
       'Connectez votre agent à votre espace de travail Genfeed.',
     othersTitle: 'Utilisez Genfeed avec d’autres agents IA',
     platformsDescription: (name) =>
-      `${name} rédige et programme pour chaque canal que vous connectez dans Genfeed, et publie après votre relecture.`,
+      `${name} rédige et programme pour chaque canal que vous connectez dans Genfeed, et publie avec votre accord.`,
     platformsTitle: (name) =>
       `Sur quelles plateformes ${name} peut-il publier ?`,
     signUp: 'Commencer à créer',

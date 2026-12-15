@@ -57,7 +57,7 @@ export const MCP_SCHEDULE_PROMPTS: readonly string[] = [
 ];
 
 export const MCP_SCHEDULE_LIMITS: readonly string[] = [
-  'Agents confirm with you in chat before they schedule or publish. Genfeed cannot check that they asked, so turn on “A person must approve every post” for the brand when you want approval in Genfeed.',
+  'Agents are told to confirm with you in chat before they schedule or publish. Genfeed cannot check that they asked, so turn on “A person must approve every post” for the brand when you want approval in Genfeed.',
   'Each channel keeps its own rules: caption length, media count and format. The agent is told when a draft breaks one, per channel page.',
   'Instagram publishing needs a professional account. LinkedIn posts go out as the person who connected the account.',
   'Every client on the standard MCP endpoint can draft, generate media, schedule and read analytics, Claude included.',

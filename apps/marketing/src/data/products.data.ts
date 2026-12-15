@@ -478,7 +478,7 @@ export const products: Product[] = [
       {
         problem: 'Limited mobile access to Genfeed features',
         solution:
-          'Full mobile app with approvals, notifications, and content preview',
+          'Experimental mobile app with approvals, notifications, and content preview',
       },
     ],
     category: 'Mobile',

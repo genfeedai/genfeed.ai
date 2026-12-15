@@ -197,7 +197,7 @@ export const AGENT_CLIENTS_COPY_DE: AgentClientsCopy = {
       'Verbinden Sie Ihren Agenten mit Ihrem Genfeed-Workspace.',
     othersTitle: 'Genfeed mit anderen KI-Agenten nutzen',
     platformsDescription: (name) =>
-      `${name} entwirft und plant für jeden Kanal, den Sie in Genfeed verbinden, und veröffentlicht nach Ihrer Prüfung.`,
+      `${name} entwirft und plant für jeden Kanal, den Sie in Genfeed verbinden, und veröffentlicht mit Ihrem Einverständnis.`,
     platformsTitle: (name) => `Auf welchen Plattformen kann ${name} posten?`,
     signUp: 'Jetzt loslegen',
     title: (name) => `Genfeed für ${name}`,

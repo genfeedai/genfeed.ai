@@ -144,6 +144,16 @@ describe('website next.config', () => {
     });
   });
 
+  it('sends agent pages for channels Genfeed cannot schedule to back to the agent', async () => {
+    const redirects = await config.redirects?.();
+    const retired = redirects?.find((rule) =>
+      rule.source.endsWith(':channel(mastodon|pinterest|reddit|snapchat)'),
+    );
+
+    expect(retired).toMatchObject({ destination: '/:client', permanent: true });
+    expect(retired?.source).toMatch(/^\/:client\(.*claude-code.*\)\//);
+  });
+
   it('retires the pre-handle article addresses without a redirect', async () => {
     const redirects = await config.redirects?.();
 

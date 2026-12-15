@@ -160,7 +160,7 @@ export function getAgentApprovalLimit(
 ): string {
   return ALWAYS_REVIEWED_CHANNELS.has(slug)
     ? `${name} posts always need your approval in Genfeed.`
-    : `The agent confirms with you in chat before it posts to ${name}. A brand can require approval in Genfeed instead.`;
+    : `The agent is told to confirm with you in chat before it posts to ${name}. Genfeed cannot check that it asked, so a brand can require approval in Genfeed.`;
 }
 
 export interface AgentClientChannelPage {

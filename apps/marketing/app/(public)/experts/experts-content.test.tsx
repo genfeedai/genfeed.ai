@@ -105,7 +105,7 @@ describe('ExpertsContent', () => {
 
     expect(
       screen.getByRole('heading', {
-        name: /nothing publishes without your approval/i,
+        name: /approval is on from the start/i,
       }),
     ).toBeInTheDocument();
     expect(
@@ -114,7 +114,7 @@ describe('ExpertsContent', () => {
       ),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/there is no autonomous-publishing mode/i),
+      screen.getByText(/auto-publish stays off until you turn it on/i),
     ).toBeInTheDocument();
   });
 

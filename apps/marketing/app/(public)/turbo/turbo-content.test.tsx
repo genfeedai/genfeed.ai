@@ -13,16 +13,16 @@ const COPY = [
   'Turbo drafts on-brand images, video and captions, ready to review.',
   'Swipe to approve',
   "Keep what fits, skip what doesn't, schedule the rest.",
-  'Every draft waits for your approval. Reject one and tell us why; we keep your reason with it.',
-  'Drafts you approve become examples for your next batches, and once you have published posts, the ones that perform guide them too.',
+  'By default, drafts wait for your approval. Reject one and tell us why; the reason stays on that draft.',
+  'Up to five recent drafts you approve without edits become examples for your next batches. On channels with analytics, you can also promote top published posts into brand memory.',
   'Do I need a credit card?',
-  'No. Create your account and your first posts come with it.',
+  'Not to create your account and set up your brand. Your first posts start with a $5 payment.',
   'What if my website says little about my business?',
   "Turbo asks a few quick questions before generating, so drafts aren't generic.",
   'Which platforms?',
   'Drafts follow the platforms in your brand strategy; you choose where to schedule.',
   'Does anything post automatically?',
-  'No. You approve every post.',
+  'Not by default. Drafts wait for your approval unless you turn on auto-publish for a channel.',
 ];
 
 describe('TurboContent', () => {
@@ -36,8 +36,8 @@ describe('TurboContent', () => {
     ).toBeInTheDocument();
     for (const title of [
       'How it works',
-      'Nothing posts without you',
-      'Learns from what you approve',
+      'Drafts wait for you',
+      'Reuses your approved examples',
       'Frequently asked questions',
       'Ready when you are',
     ]) {

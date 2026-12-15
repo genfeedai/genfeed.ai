@@ -22,7 +22,7 @@ export const AGENT_CLIENTS_COPY_EN: AgentClientsCopy = {
       about:
         'Claude is Anthropic’s AI assistant on the web, desktop, and mobile. It can add a remote MCP server as a custom connector, so Genfeed tools work inside a normal Claude chat.',
       description:
-        'Draft, generate, schedule and measure content in Claude with your Genfeed brands. Connect through a remote MCP connector, and review drafts before they go out.',
+        'Draft, generate, schedule and measure content in Claude with your Genfeed brands. Connect through a remote MCP connector, and review drafts first.',
       extraFaq: [
         {
           answer:
@@ -196,7 +196,7 @@ export const AGENT_CLIENTS_COPY_EN: AgentClientsCopy = {
     othersDescription: 'Connect your agent to your Genfeed workspace.',
     othersTitle: 'Use Genfeed with other AI agents',
     platformsDescription: (name) =>
-      `${name} drafts and schedules for every channel you connect in Genfeed, and publishes after your review.`,
+      `${name} drafts and schedules for every channel you connect in Genfeed, and publishes with your go-ahead.`,
     platformsTitle: (name) => `Which platforms can ${name} post to?`,
     signUp: 'Start creating',
     title: (name) => `Genfeed for ${name}`,

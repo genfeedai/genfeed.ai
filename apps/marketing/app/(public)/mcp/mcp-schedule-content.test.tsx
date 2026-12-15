@@ -56,11 +56,13 @@ describe('McpScheduleContent', () => {
     ).toHaveAttribute('href', '/vs/postiz-alternative');
   });
 
-  it('says nothing publishes without approval', () => {
+  it('says who confirms a post and how to require approval in Genfeed', () => {
     render(<McpScheduleContent />);
 
     expect(
-      screen.getByText(/Nothing is published without your approval/),
+      screen.getByText(
+        /turn on “A person must approve every post” for the brand when/,
+      ),
     ).toBeInTheDocument();
   });
 });
