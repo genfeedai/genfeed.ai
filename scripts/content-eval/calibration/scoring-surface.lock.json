@@ -76,7 +76,7 @@
   },
   "version": "scoring-surface-v1",
   "vision": {
-    "digest": "sha256:c8b21a809b2db36ffddbbdfaa130fb2ec750ad679874e89493d5abcd393a4b92",
+    "digest": "sha256:a64e54c191430460add6effa694e70661b17665aa7ac40192f386ab9728331b0",
     "files": [
       {
         "digest": "sha256:5acaeed7f1d5a4a9a27671bca9735217838d1a35ea5ac08aa182c826a9395b54",
@@ -87,7 +87,7 @@
         "path": "apps/server/api/src/services/content-quality/content-quality-scorer.service.ts"
       },
       {
-        "digest": "sha256:6b68ec23f1774224670b9475f7daf49a2b1862650e7fc1b7b0f6b9c75118410b",
+        "digest": "sha256:49f5da7211e5ab75e25bb5ec9a04f21b277f9632d280208e9e0dc93cbdb3efd1",
         "path": "apps/server/api/src/services/content-quality/media-content-assessment.service.ts"
       },
       {
