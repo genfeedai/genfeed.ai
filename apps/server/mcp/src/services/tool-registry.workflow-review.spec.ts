@@ -1,5 +1,5 @@
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
-import type { ConfigService } from '@mcp/config/config.service';
 import { ClientService } from '@mcp/services/client.service';
 import {
   createApprovalPromptCodec,
@@ -77,7 +77,7 @@ function setup() {
   const client = new ClientService(
     logger,
     { axiosRef: { create: () => http } } as unknown as HttpService,
-    { get: () => undefined } as unknown as ConfigService,
+    asConfigService({ get: () => undefined }),
   );
   vi.spyOn(client, 'evaluateMcpToolResult').mockResolvedValue({
     outcome: 'allowed',
