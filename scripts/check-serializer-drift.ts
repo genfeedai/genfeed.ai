@@ -148,7 +148,6 @@ export const SERIALIZER_PROJECTIONS: Record<string, readonly string[]> = {
     'sourceThreadTitle',
   ],
   'agent-strategy:AgentStrategy': [
-    'autoPublishConfidenceThreshold',
     'creditsUsedToday',
     'engagementKeywords',
     'engagementTone',

@@ -214,7 +214,9 @@
       "brand_validation": "Validation de la marque réussie",
       "fact_check": "Vérification des faits réussie"
     },
-    "invalid": "Cette politique ne peut pas encore être enregistrée : {error}"
+    "invalid": "Cette politique ne peut pas encore être enregistrée : {error}",
+    "memberApproval": "Une personne doit approuver chaque publication",
+    "memberApprovalDescription": "Rien n’est publié tant qu’un membre de votre équipe ne l’a pas approuvé dans Genfeed ou sur une carte d’approbation. Un oui rapporté par votre agent dans le chat ne compte pas, et les workflows et clés API attendent aussi."
   },
   "palette": {
     "addCandidate": "Ajouter {hex} à la palette",

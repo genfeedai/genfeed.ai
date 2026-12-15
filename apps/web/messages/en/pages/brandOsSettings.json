@@ -214,7 +214,9 @@
       "brand_validation": "Brand validation passed",
       "fact_check": "Fact check passed"
     },
-    "invalid": "This Policy cannot be saved yet: {error}"
+    "invalid": "This Policy cannot be saved yet: {error}",
+    "memberApproval": "A person must approve every post",
+    "memberApprovalDescription": "Nothing publishes until someone in your team approves it in Genfeed or on an approval card. A yes your agent reports in chat doesn't count, and workflows and API keys wait too."
   },
   "palette": {
     "addCandidate": "Add {hex} to the palette",

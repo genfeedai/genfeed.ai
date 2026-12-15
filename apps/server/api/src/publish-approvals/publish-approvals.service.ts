@@ -3,8 +3,10 @@ import { AgentArtifactReferenceService } from '@api/agent-artifacts/agent-artifa
 import {
   buildApprovalProvenance,
   isConfirmedInConversation,
+  isCurrentMemberApproval,
   isInteractiveApprovalOrigin,
   isPolicyBoundApprovalOrigin,
+  isProvenanceMemberApproval,
   readApprovalOrigin,
   readProvenanceConfirmed,
   readProvenanceOrigin,
@@ -394,6 +396,7 @@ export class PublishApprovalsService {
     await this.publishHold?.assertPostPublishable({
       isConfirmedInConversation: isConfirmedInConversation(),
       isHumanApproval: isInteractiveApprovalOrigin(origin),
+      isMemberApproved: isCurrentMemberApproval(),
       isPolicyBound: isPolicyBoundApprovalOrigin(origin),
       organizationId: post.organizationId,
       postId: post.id,
@@ -410,6 +413,7 @@ export class PublishApprovalsService {
     await this.publishHold?.assertPostPublishable({
       isConfirmedInConversation: readProvenanceConfirmed(approval.provenance),
       isHumanApproval: isInteractiveApprovalOrigin(origin),
+      isMemberApproved: isProvenanceMemberApproval(approval.provenance),
       isPolicyBound: isPolicyBoundApprovalOrigin(origin),
       organizationId: approval.organizationId,
       postId: approval.postId,

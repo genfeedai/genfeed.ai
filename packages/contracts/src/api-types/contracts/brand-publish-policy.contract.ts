@@ -36,6 +36,7 @@ export const brandPublishDraftFormatValues = [
   'video',
 ] as const;
 export const brandPolicyRuleValues = [
+  'member_approval_required',
   'platform_requires_review',
   'format_requires_review',
   'video_always_reviewed',
@@ -65,14 +66,27 @@ export const conversationClearablePolicyRules: readonly IBrandPolicyViolation['r
     'video_always_reviewed',
   ];
 
-/** Violations a conversation confirmation does not clear. */
+/**
+ * Violations a conversation confirmation does not clear. A yes the agent only
+ * reports leaves `member_approval_required` standing; `isMemberApproved` says
+ * the person approved it themselves, in the app or on a card, which clears it.
+ */
 export function withoutConversationClearedViolations(
   violations: readonly IBrandPolicyViolation[],
+  isMemberApproved = false,
 ): IBrandPolicyViolation[] {
   return violations.filter(
-    (violation) => !conversationClearablePolicyRules.includes(violation.rule),
+    ({ rule }) =>
+      !conversationClearablePolicyRules.includes(rule) &&
+      !(isMemberApproved && rule === 'member_approval_required'),
   );
 }
+
+export const MEMBER_APPROVAL_VIOLATION: IBrandPolicyViolation = {
+  detail:
+    'The Policy requires a person to approve every post, in the app or on an approval card.',
+  rule: 'member_approval_required',
+};
 
 /** Checks the brand-validation receipt settles; the judge owns `moderation`. */
 const RECEIPT_CHECKS: readonly BrandPublishRequiredCheck[] = [
@@ -141,6 +155,7 @@ export const brandPublishPolicySchema: z.ZodType<IBrandPublishPolicy> = z
     bannedPhrases: entries(BRAND_PUBLISH_POLICY_LIMITS.bannedPhrases),
     bannedClaims: entries(BRAND_PUBLISH_POLICY_LIMITS.bannedClaims),
     minQualityScore: z.number().min(0).max(100).nullable(),
+    isMemberApprovalRequired: z.boolean().optional(),
     requiredChecks: z
       .array(z.enum(brandPublishRequiredCheckValues))
       .max(brandPublishRequiredCheckValues.length)
@@ -368,6 +383,9 @@ export function evaluateBrandPublishPolicyRules(
 ): IBrandPolicyViolation[] {
   const { draft, policy } = input;
   const violations: IBrandPolicyViolation[] = [];
+  if (policy.isMemberApprovalRequired) {
+    violations.push(MEMBER_APPROVAL_VIOLATION);
+  }
   if (draft.format === 'video') {
     violations.push({
       detail: 'Video is always reviewed by a member before it publishes.',

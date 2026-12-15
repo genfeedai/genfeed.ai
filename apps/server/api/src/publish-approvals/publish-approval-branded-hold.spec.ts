@@ -70,6 +70,7 @@ function makeApproval(origin: string) {
 interface HoldInput {
   isConfirmedInConversation?: boolean;
   isHumanApproval?: boolean;
+  isMemberApproved?: boolean;
 }
 
 function makeHold(veto?: BrandedPublishHoldException) {
@@ -163,11 +164,46 @@ describe('PublishApprovalsService branded publish hold', () => {
       expect(hold.assertPostPublishable).toHaveBeenCalledWith(
         expect.objectContaining({
           isHumanApproval: isHuman,
+          isMemberApproved: isHuman,
           isPolicyBound,
           organizationId: 'org-1',
           postId: 'post-1',
         }),
       );
+    },
+  );
+
+  it.each([
+    ['the app', { origin: ActionOrigin.UI }, true],
+    [
+      'a card',
+      { origin: ActionOrigin.MCP, youtubeApprovalId: 'approval-9' },
+      true,
+    ],
+    [
+      'the Genfeed agent thread',
+      { isMemberConfirmedInThread: true, origin: ActionOrigin.AGENT },
+      true,
+    ],
+    [
+      'a yes the agent reported',
+      { isConfirmedInConversation: true, origin: ActionOrigin.MCP },
+      false,
+    ],
+    ['an agent', { origin: ActionOrigin.AGENT }, false],
+    ['a workflow', { origin: ActionOrigin.WORKFLOW }, false],
+    ['an API key', { origin: ActionOrigin.API }, false],
+  ])(
+    'tells the hold whether a person approved it themselves: %s',
+    async (_name, origin, isMemberApproved) => {
+      const hold = makeHold();
+      const { service } = createService(hold);
+
+      await runWithActionOrigin(origin, () => approve(service));
+
+      expect(hold.assertPostPublishable.mock.calls[0]?.[0]).toMatchObject({
+        isMemberApproved,
+      });
     },
   );
 
@@ -435,6 +471,7 @@ describe('PublishApprovalsService branded publish hold', () => {
         expect(hold.assertPostPublishable).toHaveBeenCalledWith({
           isConfirmedInConversation: false,
           isHumanApproval: isHuman,
+          isMemberApproved: isHuman,
           isPolicyBound,
           organizationId: 'org-1',
           postId: 'post-1',

@@ -598,16 +598,6 @@ export class CreateAgentStrategyDto {
   })
   budgetPolicy?: BudgetPolicyDto;
 
-  @IsNumber()
-  @IsOptional()
-  @Min(0)
-  @Max(1)
-  @ApiProperty({
-    description: 'Auto-publish confidence threshold',
-    required: false,
-  })
-  autoPublishConfidenceThreshold?: number;
-
   @ValidateNested()
   @Type(() => PublishPolicyDto)
   @IsOptional()

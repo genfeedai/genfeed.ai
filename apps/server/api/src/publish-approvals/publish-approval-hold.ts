@@ -17,6 +17,11 @@ export interface IPublishApprovalHold {
      * clears the Policy holds that only ask for a review, not the hard rules.
      */
     isConfirmedInConversation?: boolean;
+    /**
+     * True when the person approved it themselves, in the app or on an approval
+     * card. A brand can require this for every post, whatever asked to publish.
+     */
+    isMemberApproved?: boolean;
     /** The transaction the approval is written in, when there is one. */
     transaction?: Prisma.TransactionClient;
   }): Promise<void>;
