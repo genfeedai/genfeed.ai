@@ -742,6 +742,10 @@
     "generateOne": "Generate one",
     "editBrief": "Edit brief",
     "sentGenerate": "Generating",
+    "style": "Style",
+    "styleOptions": "Which look do you want?",
+    "styleOptionsHint": "From your own posts. Choosing one is optional.",
+    "styleOptionImage": "Use this image’s look",
     "sentEdit": "Waiting for your changes"
   },
   "versionsCard": {

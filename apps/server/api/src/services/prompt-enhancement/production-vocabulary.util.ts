@@ -120,6 +120,37 @@ function findMentionedTermIds(text: string): Set<string> {
   return ids;
 }
 
+const LOOK_CATEGORIES: ReadonlySet<ProductionVocabularyTerm['category']> =
+  new Set([
+    'art-style',
+    'color-grade',
+    'film-genre',
+    'lens-optics',
+    'lighting',
+  ]);
+
+/** A term that says how the picture looks, not how it is shot or cut. */
+export function isLookTerm({ category }: ProductionVocabularyTerm): boolean {
+  return LOOK_CATEGORIES.has(category);
+}
+
+/** Look terms a text names, without the words that also have a plain meaning. */
+export function findLookVocabulary(text: string): ProductionVocabularyTerm[] {
+  return [...findMentionedTermIds(text)].flatMap((termId) => {
+    const term = findProductionVocabularyTerm(termId);
+    return term && isLookTerm(term) && !isAmbiguousProductionTerm(term)
+      ? [term]
+      : [];
+  });
+}
+
+/** Whether a text already names a genre or an art style. */
+export function hasNamedStyle(text: string): boolean {
+  return findLookVocabulary(text).some(
+    ({ category }) => category === 'art-style' || category === 'film-genre',
+  );
+}
+
 function slotText(
   prompt: CanonicalStructuredPrompt | undefined,
   slot: (typeof VISUAL_SLOTS)[number],
