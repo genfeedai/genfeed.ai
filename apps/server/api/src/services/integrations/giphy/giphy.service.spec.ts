@@ -1,6 +1,6 @@
 import { UPLOAD_HTTP_TIMEOUT_MS } from '@api/constants/http-timeout.constant';
 import { GiphyService } from '@api/services/integrations/giphy/giphy.service';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 import type { HttpService } from '@nestjs/axios';
 import { of, throwError } from 'rxjs';
@@ -31,7 +31,7 @@ describe('GiphyService', () => {
     };
 
     service = new GiphyService(
-      configService as unknown as ConfigService,
+      asConfigService(configService),
       loggerService,
       httpService as unknown as HttpService,
     );
@@ -107,7 +107,7 @@ describe('GiphyService', () => {
   it('uses default api key when config returns falsy', () => {
     configService.get.mockReturnValue('');
     const svc = new GiphyService(
-      configService as unknown as ConfigService,
+      asConfigService(configService),
       loggerService,
       httpService as unknown as HttpService,
     );

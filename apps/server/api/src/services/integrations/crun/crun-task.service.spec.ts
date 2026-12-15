@@ -13,7 +13,7 @@ import { IngredientCategory, ModelCategory } from '@genfeedai/contracts';
 import { computeTotalPollWindowMs } from '@genfeedai/contracts/queue';
 import { quoteModelBillablePricing } from '@genfeedai/pricing';
 import type { CrunGenerationTask } from '@genfeedai/prisma';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 function task(overrides: Partial<CrunGenerationTask> = {}): CrunGenerationTask {
@@ -121,7 +121,7 @@ describe('Crun durable credential and lease boundaries', () => {
         lookupApiKey: lookup,
         lookupRetainedCrunApiKey: retained,
       } as unknown as ByokService,
-      { get } as unknown as ConfigService,
+      asConfigService({ get }),
       { createTask, taskInfo } as unknown as CrunClient,
     );
   });
@@ -518,7 +518,7 @@ describe('Crun abandoned prepared tasks', () => {
       crunGenerationTask: { updateMany, findMany },
     }),
     {} as unknown as ByokService,
-    { get: vi.fn() } as unknown as ConfigService,
+    asConfigService({ get: vi.fn() }),
     {} as unknown as CrunClient,
   );
   const now = new Date('2026-10-04T12:00:00Z');

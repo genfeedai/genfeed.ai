@@ -1,3 +1,4 @@
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { ConfigService } from '@mcp/config/config.service';
 import { PostHogAnalyticsService } from '@mcp/services/posthog-analytics.service';
@@ -20,13 +21,13 @@ function makeConfig(
   token = 'phc_test_key',
   host = 'https://eu.i.posthog.com',
 ): ConfigService {
-  return {
+  return asConfigService({
     get: vi.fn((key: string) => {
       if (key === 'POSTHOG_PROJECT_API_KEY') return token;
       if (key === 'POSTHOG_HOST') return host;
       return undefined;
     }),
-  } as unknown as ConfigService;
+  });
 }
 
 describe('PostHogAnalyticsService', () => {

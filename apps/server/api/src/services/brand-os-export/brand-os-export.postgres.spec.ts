@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import { BrandOsExportService } from '@api/services/brand-os-export/brand-os-export.service';
 import { PrismaClient } from '@genfeedai/prisma';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
@@ -77,10 +77,10 @@ describe.skipIf(!databaseUrl)('Brand OS export with real PostgreSQL', () => {
     prisma = new PrismaClient({ adapter: new PrismaPg(scoped, { schema }) });
     service = new BrandOsExportService(
       asPrismaService(prisma),
-      {
+      asConfigService({
         apiUrl: 'https://api.public.example.com',
         get: () => 'http://api.internal.example.com:3010',
-      } as unknown as ConfigService,
+      }),
       createMockLogger(),
     );
   }, 30_000);

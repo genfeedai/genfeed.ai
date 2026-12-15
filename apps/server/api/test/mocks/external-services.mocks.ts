@@ -5,6 +5,7 @@
  */
 
 import { fakeProcessImage } from '@api/services/files-microservice/client/image-process.fixture';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { vi } from 'vitest';
 
@@ -697,7 +698,7 @@ export const createMockConfigService = (
   const publicApiUrl = config.GENFEEDAI_API_PUBLIC_URL;
   const internalApiUrl = config.GENFEEDAI_API_URL;
 
-  return {
+  return asConfigService({
     apiUrl:
       (typeof publicApiUrl === 'string' && publicApiUrl.trim()) ||
       (typeof internalApiUrl === 'string' && internalApiUrl.trim()) ||
@@ -724,18 +725,10 @@ export const createMockConfigService = (
       };
       return defaults[key];
     }),
-    getNumber: vi.fn((key: string) => {
-      const defaults: Record<string, number> = {
-        PORT: 3001,
-        REDIS_PORT: 6379,
-        ...config,
-      } as Record<string, number>;
-      return defaults[key];
-    }),
     // PrismaService validates this at construction; tests run unsigned.
     ingredientsEndpoint: 'https://cdn.test/ingredients',
     mediaUrlConfig: { cdnUrl: 'https://cdn.test' },
-  };
+  });
 };
 
 export const createMockHttpService = () => {

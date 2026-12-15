@@ -4,7 +4,7 @@ import { PublishingProviderSetupService } from '@api/collections/publishing-setu
 import type { QuotaCheckResult } from '@api/services/quota/quota.service';
 import { CredentialPlatform } from '@genfeedai/contracts';
 import { publishingProviderReadinessSchema } from '@genfeedai/contracts/api-types/contracts/publishing-readiness.contract';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 
 const ORGANIZATION_ID = 'org-1';
 
@@ -56,9 +56,11 @@ describe('CredentialPublishingReadinessService', () => {
 
   function build(): CredentialPublishingReadinessService {
     return new CredentialPublishingReadinessService(
-      new PublishingProviderSetupService({
-        get: (key: string) => HEALTHY_ENV[key],
-      } as unknown as ConfigService),
+      new PublishingProviderSetupService(
+        asConfigService({
+          get: (key: string) => HEALTHY_ENV[key],
+        }),
+      ),
       { get: () => ({ getQuotaStatus }) } as never,
       { credential: { findMany } } as never,
     );
@@ -259,9 +261,11 @@ describe('CredentialPublishingReadinessService', () => {
     });
 
     it('resolves provider setup signals once per platform, not once per credential', async () => {
-      const setupService = new PublishingProviderSetupService({
-        get: (key: string) => HEALTHY_ENV[key],
-      } as unknown as ConfigService);
+      const setupService = new PublishingProviderSetupService(
+        asConfigService({
+          get: (key: string) => HEALTHY_ENV[key],
+        }),
+      );
       const resolveProviderSignals = vi.spyOn(
         setupService,
         'resolveProviderSignals',

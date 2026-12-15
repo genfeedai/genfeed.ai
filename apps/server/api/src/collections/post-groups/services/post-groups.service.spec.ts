@@ -26,6 +26,7 @@ import {
   TargetExecutionState,
   TargetValidationState,
 } from '@genfeedai/contracts';
+import { asConfigService } from '@libs/config/config.mock';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { BadRequestException, ConflictException } from '@nestjs/common';
@@ -37,12 +38,14 @@ import { Test, TestingModule } from '@nestjs/testing';
  * token state alone.
  */
 function buildFullyConfiguredSetupService(): PublishingProviderSetupService {
-  return new PublishingProviderSetupService({
-    get: (key: string) =>
-      key.endsWith('_URI') || key.endsWith('_URL')
-        ? 'https://app.example.com/oauth/callback'
-        : `${key}-value`,
-  } as unknown as ConfigService);
+  return new PublishingProviderSetupService(
+    asConfigService({
+      get: (key: string) =>
+        key.endsWith('_URI') || key.endsWith('_URL')
+          ? 'https://app.example.com/oauth/callback'
+          : `${key}-value`,
+    }),
+  );
 }
 
 type MockPostGroup = {

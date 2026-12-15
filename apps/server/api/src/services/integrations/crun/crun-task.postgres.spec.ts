@@ -14,7 +14,7 @@ import {
 } from '@genfeedai/contracts';
 import { quoteModelBillablePricing } from '@genfeedai/pricing';
 import { PrismaClient, toPrismaJson } from '@genfeedai/prisma';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
@@ -97,9 +97,9 @@ describe('Crun durable PostgreSQL submission and leases', () => {
       {
         lookupApiKey: vi.fn().mockResolvedValue(undefined),
       } as unknown as ByokService,
-      {
+      asConfigService({
         get: () => key,
-      } as unknown as ConfigService,
+      }),
       { createTask, taskInfo } as unknown as CrunClient,
     );
   });

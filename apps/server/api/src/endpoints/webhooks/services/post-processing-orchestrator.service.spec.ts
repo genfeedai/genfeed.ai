@@ -6,7 +6,7 @@ import type { StoryboardNotificationContextService } from '@api/endpoints/webhoo
 import type { BotCallbackResponderService } from '@api/services/bot-gateway/services/bot-callback-responder.service';
 import type { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
 import { EvaluationType, IngredientCategory } from '@genfeedai/contracts';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -59,10 +59,10 @@ describe('PostProcessingOrchestratorService', () => {
           botMessages.push(['failed', ...message]);
         },
       } as unknown as BotCallbackResponderService,
-      {
+      asConfigService({
         ingredientsEndpoint: 'https://cdn.example.com',
         isAuthorizedMediaDeliveryEnabled: isAuthorizedDelivery,
-      } as unknown as ConfigService,
+      }),
       {
         findOneSelect: async (where: { organizationId?: string }) => {
           settingsReads.push(where);

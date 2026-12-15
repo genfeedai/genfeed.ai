@@ -227,7 +227,6 @@ describe('External Services Mocks', () => {
       const mock = createMockConfigService();
 
       expect(mock).toHaveProperty('get');
-      expect(mock).toHaveProperty('getNumber');
     });
 
     it('should return default values', () => {
@@ -239,9 +238,9 @@ describe('External Services Mocks', () => {
     });
 
     it('should allow custom config overrides', () => {
-      const mock = createMockConfigService({ CUSTOM_KEY: 'custom_value' });
+      const mock = createMockConfigService({ FAL_API_KEY: 'custom_value' });
 
-      expect(mock.get('CUSTOM_KEY')).toBe('custom_value');
+      expect(mock.get('FAL_API_KEY')).toBe('custom_value');
     });
   });
 

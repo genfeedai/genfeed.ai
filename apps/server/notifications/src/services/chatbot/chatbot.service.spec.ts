@@ -1,5 +1,5 @@
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
-import type { ConfigService } from '@notifications/config/config.service';
 import { ChatBotService } from '@notifications/services/chatbot/chatbot.service';
 import type { GenFeedService } from '@notifications/services/genfeed/genfeed.service';
 
@@ -39,10 +39,10 @@ describe('ChatBotService', () => {
     isGenerationDown = false;
 
     service = new ChatBotService(
-      {
+      asConfigService({
         get: (key: string) =>
           key === 'TWITCH_CLIENT_ID' ? 'client' : undefined,
-      } as unknown as ConfigService,
+      }),
       createMockLogger(),
       {
         generateResponse: async (request: { prompt: string }) => {

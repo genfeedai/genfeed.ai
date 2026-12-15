@@ -1,4 +1,4 @@
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { BaseApiClient } from '@mcp/services/client/base-api-client';
 import { Models3dClient } from '@mcp/services/client/models3d.client';
@@ -18,7 +18,7 @@ describe('Models3dClient', () => {
     const base = new BaseApiClient(
       createMockLogger(),
       { axiosRef: { create: () => http } } as unknown as HttpService,
-      { get: () => undefined } as unknown as ConfigService,
+      asConfigService({ get: () => undefined }),
     );
     client = new Models3dClient(base);
   });

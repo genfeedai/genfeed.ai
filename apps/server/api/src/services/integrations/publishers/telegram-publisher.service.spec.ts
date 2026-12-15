@@ -11,7 +11,7 @@ import {
   PostCategory,
   PublishErrorKind,
 } from '@genfeedai/contracts';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { describe, expect, it } from 'vitest';
 
@@ -37,11 +37,11 @@ function buildPublisher(
   };
   const silent = () => undefined;
   const publisher = new TelegramPublisherService(
-    {
+    asConfigService({
       get: (key: keyof typeof config) => config[key],
       ingredientsEndpoint: 'https://cdn.example.test',
       isAuthorizedMediaDeliveryEnabled: false,
-    } as unknown as ConfigService,
+    }),
     createMockLogger({ error: silent, log: silent, warn: silent }),
     telegramBotApi as unknown as TelegramBotApiService,
     credentialsService as unknown as CredentialsService,

@@ -13,6 +13,7 @@ import {
   StripeUpcomingInvoiceError,
   StripeUpcomingInvoiceErrorCode,
 } from '@api/services/integrations/stripe/services/stripe-upcoming-invoice.error';
+import { asConfigService } from '@libs/config/config.mock';
 import { ConfigService } from '@libs/config/config.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -89,10 +90,10 @@ describe('StripeService', () => {
   });
 
   describe('proxy environment', () => {
-    const configService = {
+    const configService = asConfigService({
       get: (key: string) =>
         key === 'STRIPE_SECRET_KEY' ? 'sk_test' : undefined,
-    } as unknown as ConfigService;
+    });
     const logger = createMockLogger();
 
     afterEach(() => {

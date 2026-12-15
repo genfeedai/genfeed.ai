@@ -4,7 +4,7 @@ import { McpConnectionVerificationService } from '@api/collections/api-keys/serv
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
 import { API_KEY_SCOPE_PRESETS } from '@genfeedai/contracts/constants';
-import { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import axios from 'axios';
 
@@ -60,7 +60,7 @@ describe('McpConnectionVerificationService', () => {
 
     service = new McpConnectionVerificationService(
       apiKeysService as unknown as ApiKeysService,
-      configService as unknown as ConfigService,
+      asConfigService(configService),
       credentialsService as unknown as CredentialsService,
       logger,
     );

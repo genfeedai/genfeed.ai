@@ -2,7 +2,7 @@ import { ASSET_ORIGIN_GENERATION_PENDING } from '@api/collections/assets/constan
 import { NewsletterEmailService } from '@api/collections/newsletter-sends/services/newsletter-email.service';
 import type { NewsletterSettingsService } from '@api/collections/newsletter-sends/services/newsletter-settings.service';
 import type { NotificationsService } from '@api/services/notifications/notifications.service';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -18,7 +18,7 @@ function createHarness() {
     get: settingsGet,
   } as unknown as NewsletterSettingsService;
   const notifications = {} as NotificationsService;
-  const config = {
+  const config = asConfigService({
     apiUrl: 'https://api.genfeed.test',
     get: (key: string) =>
       key === 'GENFEEDAI_PUBLIC_URL'
@@ -26,7 +26,7 @@ function createHarness() {
         : key === 'TOKEN_ENCRYPTION_KEY'
           ? 'k'.repeat(32)
           : undefined,
-  } as unknown as ConfigService;
+  });
   const service = new NewsletterEmailService(
     prisma,
     settings,

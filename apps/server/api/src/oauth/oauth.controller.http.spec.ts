@@ -13,6 +13,7 @@ import { OAuthEnterpriseAuthService } from '@api/oauth/services/oauth-enterprise
 import { OAuthRefreshTokenService } from '@api/oauth/services/oauth-refresh-token.service';
 import type { CacheService } from '@api/services/cache/cache.service';
 import { RateLimitGuard } from '@api/shared/guards/rate-limit/rate-limit.guard';
+import { asConfigService } from '@libs/config/config.mock';
 import { ConfigService } from '@libs/config/config.service';
 import { getGenfeedCorsOptions } from '@libs/config/cors.config';
 import { createMockLogger } from '@libs/logger/logger.mock';
@@ -120,7 +121,7 @@ describe('OAuth endpoints real HTTP pipeline', () => {
     );
     app.useGlobalPipes(new ValidationPipe());
     const globalLogger = logger;
-    const globalConfig = configService as unknown as ConfigService;
+    const globalConfig = asConfigService(configService);
     app.useGlobalFilters(new AllExceptionFilter(globalLogger, globalConfig));
     app.useGlobalFilters(new HttpExceptionFilter(globalLogger, globalConfig));
     await app.init();

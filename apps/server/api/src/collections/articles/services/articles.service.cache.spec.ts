@@ -22,7 +22,7 @@ import { ArticlesService } from '@api/collections/articles/services/articles.ser
 import type { OrganizationsService } from '@api/collections/organizations/services/organizations.service';
 import { CacheInvalidationService } from '@api/common/services/cache-invalidation.service';
 import { CacheService } from '@api/services/cache/cache.service';
-import { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 
@@ -96,12 +96,12 @@ describe('ArticlesService cache invalidation', () => {
       },
     } as unknown as CacheInvalidationService;
 
-    const configService = {
+    const configService = asConfigService({
       get: (key: string) =>
         key === 'PUBLIC_ARTICLES_ORGANIZATION_ID'
           ? options.publicArticlesOrganizationId
           : options.config?.[key],
-    } as unknown as ConfigService;
+    });
 
     const organizationsService =
       options.genfeedOrganization === undefined

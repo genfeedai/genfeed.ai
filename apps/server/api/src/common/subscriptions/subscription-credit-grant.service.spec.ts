@@ -2,7 +2,7 @@ import { SubscriptionCreditGrantService } from '@api/common/subscriptions/subscr
 import { StripeService } from '@api/services/integrations/stripe/services/stripe.service';
 import { SubscriptionPlan, SubscriptionTier } from '@genfeedai/contracts';
 import { TIER_INCLUDED_MONTHLY_CREDITS } from '@genfeedai/pricing';
-import { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -30,7 +30,7 @@ describe('SubscriptionCreditGrantService', () => {
     stripeService.getPrice.mockResolvedValue({ metadata: {} });
 
     service = new SubscriptionCreditGrantService(
-      configService as unknown as ConfigService,
+      asConfigService(configService),
       loggerService,
       stripeService as unknown as StripeService,
     );

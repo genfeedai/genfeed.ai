@@ -4,7 +4,7 @@ import { WorkflowUpscaleFundingService } from '@api/collections/workflows/servic
 import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { ActivitySource, IngredientCategory } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { BadRequestException } from '@nestjs/common';
@@ -158,7 +158,7 @@ describe('WorkflowUpscaleFundingService', () => {
           return `https://storage.test/${key}`;
         },
       } as unknown as FilesClientService,
-      { isAuthorizedMediaDeliveryEnabled: false } as unknown as ConfigService,
+      asConfigService({ isAuthorizedMediaDeliveryEnabled: false }),
     );
   });
 

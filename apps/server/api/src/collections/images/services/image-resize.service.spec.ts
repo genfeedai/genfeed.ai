@@ -12,7 +12,7 @@ import {
   MetadataExtension,
   TransformationCategory,
 } from '@genfeedai/contracts';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { HttpStatus } from '@nestjs/common';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -72,14 +72,14 @@ describe('ImageResizeService', () => {
     };
     uploads = new Map();
 
-    const config = {
+    const config = asConfigService({
       get ingredientsEndpoint() {
         return 'https://api.example.com/ingredients';
       },
       get isAuthorizedMediaDeliveryEnabled() {
         return isAuthorizedDelivery;
       },
-    } as unknown as ConfigService;
+    });
     // The files service resizes what it can fetch and stores the result.
     const files = {
       resizeImageFromUrl: async (

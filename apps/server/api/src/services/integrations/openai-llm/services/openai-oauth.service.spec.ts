@@ -7,7 +7,7 @@ vi.mock('@libs/utils/encryption/encryption.util', () => ({
 
 import { OpenAiOAuthService } from '@api/services/integrations/openai-llm/services/openai-oauth.service';
 import { ByokProvider } from '@genfeedai/contracts';
-import { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 import { HttpService } from '@nestjs/axios';
 import { of, throwError } from 'rxjs';
@@ -36,7 +36,7 @@ describe('OpenAiOAuthService', () => {
     loggerMock = createMockLogger();
 
     service = new OpenAiOAuthService(
-      { get: configGetMock } as unknown as ConfigService,
+      asConfigService({ get: configGetMock }),
       loggerMock,
       { post: httpPostMock } as unknown as HttpService,
     );
@@ -77,7 +77,7 @@ describe('OpenAiOAuthService', () => {
         return undefined;
       });
       const svc = new OpenAiOAuthService(
-        { get: configGetMock } as unknown as ConfigService,
+        asConfigService({ get: configGetMock }),
         loggerMock,
         { post: httpPostMock } as unknown as HttpService,
       );

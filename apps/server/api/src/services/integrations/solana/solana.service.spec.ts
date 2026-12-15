@@ -1,4 +1,5 @@
 import { SolanaService } from '@api/services/integrations/solana/solana.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { ConfigService } from '@libs/config/config.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -10,9 +11,9 @@ describe('SolanaService', () => {
   let service: SolanaService;
   let mockHttpService: { get: ReturnType<typeof vi.fn> };
 
-  const configMock = {
+  const configMock = asConfigService({
     get: vi.fn(() => 'test'),
-  } as unknown as ConfigService;
+  });
 
   const loggerMock = createMockLogger();
 

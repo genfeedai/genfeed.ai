@@ -6,7 +6,7 @@ import type { ReplicateService } from '@api/services/integrations/replicate/serv
 import type { PromptBuilderService } from '@api/services/prompt-builder/prompt-builder.service';
 import { runtimeSettingsMock } from '@api-test/helpers/runtime-settings.mock';
 import { ModelCategory } from '@genfeedai/contracts';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { describe, expect, it } from 'vitest';
 
 /**
@@ -62,7 +62,7 @@ function makeService(
   };
 
   const service = new ArticleTextGenerationService(
-    runtimeSettingsMock({ get: () => undefined } as unknown as ConfigService),
+    runtimeSettingsMock(asConfigService({ get: () => undefined })),
     models as unknown as ModelsService,
     replicate as unknown as ReplicateService,
     promptBuilder as unknown as PromptBuilderService,

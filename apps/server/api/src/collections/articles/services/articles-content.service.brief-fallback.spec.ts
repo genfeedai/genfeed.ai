@@ -1,7 +1,7 @@
 import type { GenerateArticlesDto } from '@api/collections/articles/dto/generate-articles.dto';
 import { ArticlesContentService } from '@api/collections/articles/services/articles-content.service';
 import { runtimeSettingsMock } from '@api-test/helpers/runtime-settings.mock';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -16,9 +16,9 @@ describe('ArticlesContentService brand brief fallback', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    const configService = {
+    const configService = asConfigService({
       get: vi.fn().mockReturnValue(4096),
-    } as unknown as ConfigService;
+    });
     service = new ArticlesContentService(
       runtimeSettingsMock(configService),
       createMockLogger(),
@@ -93,9 +93,9 @@ describe('ArticlesContentService brand brief fallback', () => {
       }
     };
 
-    const configService = {
+    const configService = asConfigService({
       get: vi.fn().mockReturnValue(4096),
-    } as unknown as ConfigService;
+    });
     const concurrentService = new ArticlesContentService(
       runtimeSettingsMock(configService),
       createMockLogger(),

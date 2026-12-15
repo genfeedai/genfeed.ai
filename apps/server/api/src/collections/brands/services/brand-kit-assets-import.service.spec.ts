@@ -2,7 +2,7 @@ import { generateKeyPairSync } from 'node:crypto';
 import { BrandKitAssetsService } from '@api/collections/brands/services/brand-kit-assets.service';
 import type { CacheInvalidationService } from '@api/common/services/cache-invalidation.service';
 import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -51,13 +51,13 @@ describe('BrandKitAssetsService.importBrandKitAssets CDN fetch', () => {
         invalidateByTags: vi.fn(),
       } as unknown as CacheInvalidationService,
       { uploadToS3 } as unknown as FilesClientService,
-      {
+      asConfigService({
         isAuthorizedMediaDeliveryEnabled: isDeliveryEnabled,
         mediaUrlConfig: {
           cdnUrl: 'https://cdn.genfeed.ai',
           signing: { keyPairId: 'KEYPAIR', privateKey, ttlSeconds: 900 },
         },
-      } as unknown as ConfigService,
+      }),
     );
   }
 

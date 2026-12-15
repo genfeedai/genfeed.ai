@@ -24,7 +24,7 @@ import type {
   ModelBillablePricingProfile,
 } from '@genfeedai/contracts/interfaces';
 import { testId } from '@helpers/testing/test-id.helper';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { ServiceUnavailableException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
@@ -129,7 +129,7 @@ function buildGuard(row: ModelDocument | null): {
   return {
     byokService,
     guard: new CreditsGuard(
-      runtimeSettingsMock({ get: vi.fn() } as unknown as ConfigService),
+      runtimeSettingsMock(asConfigService({ get: vi.fn() })),
       new Reflector(),
       creditsUtilsService as unknown as CreditsUtilsService,
       modelsService as unknown as ModelsService,

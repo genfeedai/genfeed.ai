@@ -33,6 +33,7 @@ import {
 import type { IEvaluationScores } from '@genfeedai/contracts/interfaces';
 import { getDeserializer } from '@genfeedai/helpers';
 import type { Prisma } from '@genfeedai/prisma';
+import { asConfigService } from '@libs/config/config.mock';
 import { ConfigService } from '@libs/config/config.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -153,13 +154,13 @@ describe.skipIf(!databaseUrl || !redisUrl)(
         redis.once('ready', resolve);
         redis.once('error', reject);
       });
-      const config = {
+      const config = asConfigService({
         get: (key: string) =>
           key === 'DATABASE_URL' ? databaseUrl : undefined,
         mediaUrlConfig: { cdnUrl: 'https://fixture.test' },
         cdnUrl: 'https://fixture.test',
         ingredientsEndpoint: 'https://fixture.test',
-      } as unknown as ConfigService;
+      });
       prisma = new PrismaService(config);
       const cacheClient = {
         instance: redis,

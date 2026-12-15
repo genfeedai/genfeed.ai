@@ -19,6 +19,7 @@ import {
   TargetExecutionState,
   TargetValidationState,
 } from '@genfeedai/contracts';
+import { asConfigService } from '@libs/config/config.mock';
 import type { ConfigService } from '@libs/config/config.service';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { BadRequestException } from '@nestjs/common';
@@ -29,12 +30,12 @@ import { BadRequestException } from '@nestjs/common';
  * token state alone.
  */
 function buildFullyConfiguredConfigService(): ConfigService {
-  return {
+  return asConfigService({
     get: (key: string) =>
       key.endsWith('_URI') || key.endsWith('_URL')
         ? 'https://app.example.com/oauth/callback'
         : `${key}-value`,
-  } as unknown as ConfigService;
+  });
 }
 
 describe('PostGroupPersistenceService', () => {

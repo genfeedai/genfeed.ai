@@ -7,7 +7,7 @@ import type {
 import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import type { PublicClipperToolStoreService } from '@api/services/public-clipper-tool/public-clipper-tool-store.service';
 import type { WhisperService } from '@api/services/whisper/whisper.service';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import type { HttpService } from '@nestjs/axios';
 import { of } from 'rxjs';
@@ -71,7 +71,7 @@ describe('ClipperAnalysisWorkflowService', () => {
     clipperProjects as unknown as ClipperProjectsService,
     whisper as unknown as WhisperService,
     http as unknown as HttpService,
-    config as unknown as ConfigService,
+    asConfigService(config),
     highlightDetector as unknown as ClipperHighlightDetector,
     {
       patchByWorkerProjectId: vi.fn(),

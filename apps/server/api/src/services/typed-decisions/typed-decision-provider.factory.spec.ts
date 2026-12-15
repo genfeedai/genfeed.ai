@@ -6,14 +6,15 @@ import {
 } from '@api/services/typed-decisions/typed-decision-provider.factory';
 import { UNCONFIGURED_SECRET_SENTINEL } from '@genfeedai/config';
 import type { TypedDecisionProviderName } from '@genfeedai/contracts/interfaces';
+import { asConfigService } from '@libs/config/config.mock';
 import type { ConfigService } from '@libs/config/config.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 function configFor(env: Record<string, string>): ConfigService {
-  return {
+  return asConfigService({
     get: vi.fn((key: string) => env[key] ?? ''),
-  } as unknown as ConfigService;
+  });
 }
 
 function bind(

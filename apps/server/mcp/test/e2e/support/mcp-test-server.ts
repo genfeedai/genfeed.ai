@@ -1,5 +1,6 @@
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import type { ConfigService } from '@mcp/config/config.service';
 import { AuthService } from '@mcp/services/auth.service';
@@ -77,10 +78,10 @@ function parseRpcBody(wire: string, contentType: string | null) {
 export async function startMcpTestServer(
   apiBaseUrl: string,
 ): Promise<McpTestServer> {
-  const configService = {
+  const configService: ConfigService = asConfigService({
     get: (key: string) =>
       key === 'GENFEEDAI_API_URL' ? apiBaseUrl : undefined,
-  } as unknown as ConfigService;
+  });
   const httpService = new HttpService();
   const authService = new AuthService(httpService, configService, silentLogger);
   const streamableHttpService = new StreamableHttpService(

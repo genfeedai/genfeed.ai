@@ -9,7 +9,7 @@ import {
   ReferralRewardStatus,
   ReferralStatus,
 } from '@genfeedai/contracts';
-import { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
@@ -193,7 +193,7 @@ describe('ReferralsService', () => {
       asPrismaService(prisma),
       billing as unknown as BillingAccountsService,
       credits as unknown as CreditsUtilsService,
-      config as unknown as ConfigService,
+      asConfigService(config),
       logger,
       activities as unknown as ActivityRecorderService,
     );

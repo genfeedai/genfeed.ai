@@ -4,7 +4,7 @@ import {
 } from '@api/collections/contexts/utils/knowledge-refresh-source-error.util';
 import { HttpExceptionFilter } from '@api/helpers/filters/http-exception/http-exception.filter';
 import { KnowledgeBaseCategory } from '@genfeedai/contracts';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import type { ArgumentsHost } from '@nestjs/common';
 import * as Sentry from '@sentry/nestjs';
@@ -55,12 +55,15 @@ describe('knowledge refresh source HTTP contract', () => {
         getResponse: () => response,
       }),
     };
-    const filter = new HttpExceptionFilter(logger, {
-      get: (key: string) =>
-        key === 'NODE_ENV' || key === 'SENTRY_ENVIRONMENT'
-          ? 'production'
-          : undefined,
-    } as unknown as ConfigService);
+    const filter = new HttpExceptionFilter(
+      logger,
+      asConfigService({
+        get: (key: string) =>
+          key === 'NODE_ENV' || key === 'SENTRY_ENVIRONMENT'
+            ? 'production'
+            : undefined,
+      }),
+    );
 
     filter.catch(failure, host as ArgumentsHost);
 

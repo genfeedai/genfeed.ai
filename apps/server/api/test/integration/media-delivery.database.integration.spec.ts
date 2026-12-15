@@ -4,7 +4,7 @@ import { mediaSourceIdentity } from '@api/services/media-urls/media-delivery-pol
 import { MediaUrlService } from '@api/services/media-urls/media-url.service';
 import { PRISMA_MODEL_METADATA, PrismaClient } from '@genfeedai/prisma';
 import { testId } from '@helpers/testing/test-id.helper';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { tenantModelsFromMetadata } from '@libs/prisma/discover-tenant-models';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
@@ -128,7 +128,7 @@ describe.skipIf(!databaseUrl)(
       const { privateKey } = generateKeyPairSync('rsa', {
         modulusLength: 2048,
       });
-      const config = {
+      const config = asConfigService({
         isAuthorizedMediaDeliveryEnabled: true,
         isCdnSigningEnabled: true,
         mediaUrlConfig: {
@@ -142,7 +142,7 @@ describe.skipIf(!databaseUrl)(
             ttlSeconds: 30,
           },
         },
-      } as unknown as ConfigService;
+      });
       urls = new MediaUrlService(config);
       vi.spyOn(urls, 'buildUrl');
       issuer = new AuthorizedMediaUrlService(

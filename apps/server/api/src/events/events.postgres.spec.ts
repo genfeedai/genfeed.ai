@@ -22,7 +22,7 @@ import type {
 import type { NotificationsService } from '@api/services/notifications/notifications.service';
 import { AgentFailureReason } from '@genfeedai/contracts';
 import { PrismaClient } from '@genfeedai/prisma';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
@@ -64,14 +64,14 @@ describe.skipIf(!connectionString)(
     });
     const email = `buyer-${randomUUID()}@example.com`;
 
-    const config = {
+    const config = asConfigService({
       get: (key: string) =>
         ({
           BETTER_AUTH_SECRET: 'event-orders-test-secret',
           GENFEEDAI_PUBLIC_URL: 'https://genfeed.test',
           STRIPE_SECRET_KEY: 'sk_test_events',
         })[key],
-    } as unknown as ConfigService;
+    });
     const logger = createMockLogger();
 
     let sessionCounter = 0;

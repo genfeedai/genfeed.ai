@@ -3,7 +3,7 @@ import { PublishingProviderSetupService } from '@api/collections/publishing-setu
 import { PublishingSetupService } from '@api/collections/publishing-setup/services/publishing-setup.service';
 import type { MicroservicesService } from '@api/services/microservices/microservices.service';
 import type { IPublishingSetupCheck } from '@genfeedai/contracts/interfaces';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 
@@ -52,9 +52,9 @@ describe('PublishingSetupService', () => {
   let service: PublishingSetupService;
 
   function build(): PublishingSetupService {
-    const configService = {
+    const configService = asConfigService({
       get: (key: string) => env[key],
-    } as unknown as ConfigService;
+    });
 
     // Real collaborator: the provider/callback checks are the behaviour under
     // test here, they just live in a separately injectable service now.

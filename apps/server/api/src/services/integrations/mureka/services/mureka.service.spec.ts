@@ -2,7 +2,7 @@ import { MurekaService } from '@api/services/integrations/mureka/services/mureka
 import { PollTimeoutException } from '@api/shared/services/poll-until/poll-until.exception';
 import type { PollUntilService } from '@api/shared/services/poll-until/poll-until.service';
 import { runtimeSettingsMock } from '@api-test/helpers/runtime-settings.mock';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import type { HttpService } from '@nestjs/axios';
 import { of, throwError } from 'rxjs';
@@ -16,9 +16,9 @@ function createHarness(
     MUREKA_API_KEY: apiKey ?? undefined,
     MUREKA_MODEL: 'mureka-9',
   };
-  const configService = {
+  const configService = asConfigService({
     get: vi.fn((key: string) => configValues[key]),
-  } as unknown as ConfigService;
+  });
   const loggerService = createMockLogger();
   const get = vi.fn();
   const post = vi.fn();

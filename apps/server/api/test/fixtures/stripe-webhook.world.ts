@@ -12,7 +12,7 @@ import type { StripePaymentRevenueReferenceService } from '@api/services/integra
 import { CreditTransactionCategory } from '@genfeedai/contracts';
 import type { ISubscriptionsService } from '@genfeedai/contracts/interfaces/billing';
 import { isRecord } from '@genfeedai/utils/data/extract.util';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 
@@ -120,9 +120,9 @@ export function stripeWebhookWorld() {
     race?.();
   };
 
-  const configService = {
+  const configService = asConfigService({
     get: (key: string) => state.config[key],
-  } as unknown as ConfigService;
+  });
 
   const transactionClient = {
     $executeRaw: async () => 0,

@@ -11,6 +11,7 @@ import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { isSelfHostedDeployment } from '@genfeedai/config';
 import { API_KEY_SCOPE_PRESETS } from '@genfeedai/contracts/constants';
 import { PRISMA_MODEL_METADATA } from '@genfeedai/prisma';
+import { asConfigService } from '@libs/config/config.mock';
 import { ConfigService } from '@libs/config/config.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -108,14 +109,14 @@ function buildHarness() {
   const clientService = {
     requireClient: vi.fn().mockResolvedValue(client),
   } as unknown as OAuthClientService;
-  const configService = {
+  const configService = asConfigService({
     get: vi.fn((key: string) => {
       if (key === 'GENFEEDAI_API_PUBLIC_URL') return 'https://api.genfeed.ai';
       if (key === 'GENFEEDAI_APP_URL') return 'https://app.genfeed.ai';
       if (key === 'GENFEEDAI_MCP_PUBLIC_URL') return resource;
       return undefined;
     }),
-  } as unknown as ConfigService;
+  });
   const organizations = [makeOrganization('org-1')];
   const users = [
     {

@@ -15,7 +15,7 @@ import { runtimeSettingsMock } from '@api-test/helpers/runtime-settings.mock';
 import { getActionDefinition } from '@genfeedai/actions';
 import { isRecord } from '@genfeedai/contracts/constants/type-guards.constant';
 import { compileActionContract } from '@genfeedai/workflows/engine';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -57,9 +57,9 @@ describe('ArticlesContentService load-context action output', () => {
 
   function makeService(): ArticlesContentService {
     const logger = createMockLogger();
-    const configService = {
+    const configService = asConfigService({
       get: vi.fn().mockReturnValue(undefined),
-    } as unknown as ConfigService;
+    });
 
     return new ArticlesContentService(
       runtimeSettingsMock(configService),

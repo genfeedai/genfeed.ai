@@ -3,7 +3,7 @@ import type { SchedulerTx } from '@api/collections/post-groups/services/post-gro
 import { PostGroupReadinessService } from '@api/collections/post-groups/services/post-group-readiness.service';
 import { PublishingProviderSetupService } from '@api/collections/publishing-setup/services/publishing-provider-setup.service';
 import { CredentialPlatform } from '@genfeedai/contracts';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { BadRequestException } from '@nestjs/common';
 
 /** Fully configured self-hosted deployment: setup contributes no problems. */
@@ -62,9 +62,11 @@ describe('PostGroupReadinessService', () => {
   function build(): PostGroupReadinessService {
     return new PostGroupReadinessService(
       new CredentialPublishingReadinessService(
-        new PublishingProviderSetupService({
-          get: (key: string) => env[key],
-        } as unknown as ConfigService),
+        new PublishingProviderSetupService(
+          asConfigService({
+            get: (key: string) => env[key],
+          }),
+        ),
         { get: () => ({ getQuotaStatus: vi.fn() }) } as never,
         { credential: { findMany: vi.fn() } } as never,
       ),

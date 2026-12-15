@@ -15,7 +15,7 @@ import {
 } from '@genfeedai/contracts';
 import type { IReviewInboxItem } from '@genfeedai/contracts/interfaces';
 import { PrismaClient } from '@genfeedai/prisma';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -92,7 +92,7 @@ describe.skipIf(!connectionString)(
         asPrismaService(database()),
         brandAccess(),
         {} as never,
-        { cdnUrl: 'https://cdn.example.com/' } as unknown as ConfigService,
+        asConfigService({ cdnUrl: 'https://cdn.example.com/' }),
         threadAccess(),
       );
 

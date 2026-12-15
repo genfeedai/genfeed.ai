@@ -5,7 +5,7 @@ import {
   type ContentHarnessPack,
   ContentHarnessRegistry,
 } from '@genfeedai/harness';
-import { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 
 const EXTERNAL_PACK_SPECIFIER = '@acme/harness-pack';
@@ -28,10 +28,7 @@ function createService(contentHarnessPackages?: string) {
 
   return {
     logger,
-    service: new ContentHarnessService(
-      configService as unknown as ConfigService,
-      logger,
-    ),
+    service: new ContentHarnessService(asConfigService(configService), logger),
   };
 }
 

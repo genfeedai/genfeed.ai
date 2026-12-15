@@ -5,7 +5,7 @@ import { runtimeSettingsMock } from '@api-test/helpers/runtime-settings.mock';
 import { isCloudDeployment } from '@genfeedai/config';
 import { AgentFailureReason } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import Replicate from 'replicate';
 import { ReplicateService } from './replicate.service';
@@ -58,9 +58,9 @@ function createHarness(
   openRouterService?: Pick<OpenRouterService, 'chatCompletion'>,
 ) {
   const values = { ...CONFIG, ...overrides };
-  const configService = {
+  const configService = asConfigService({
     get: vi.fn((key: string) => values[key]),
-  } as unknown as ConfigService;
+  });
   const loggerService = createMockLogger();
 
   return {

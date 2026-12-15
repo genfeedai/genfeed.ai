@@ -19,7 +19,7 @@ import {
   type Scenario,
   type Simulation,
 } from '@genfeedai/utils/model-checking/interleaving-explorer';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import type { EventEmitter2 } from '@nestjs/event-emitter';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -144,9 +144,11 @@ function serviceFor(
   return new CredentialsService(
     prisma as never,
     { debug: vi.fn(), error: vi.fn(), log: vi.fn(), warn: vi.fn() } as never,
-    new CredentialCryptoService({
-      tokenEncryptionKey: 'test-encryption-key-for-testing-only',
-    } as unknown as ConfigService),
+    new CredentialCryptoService(
+      asConfigService({
+        tokenEncryptionKey: 'test-encryption-key-for-testing-only',
+      }),
+    ),
     { uploadToS3: vi.fn() } as never,
     new ProviderAccountPurgeService(
       prisma as never,

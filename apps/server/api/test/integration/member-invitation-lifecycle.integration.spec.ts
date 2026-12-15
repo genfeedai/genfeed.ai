@@ -16,7 +16,7 @@ import {
   generateIdString,
 } from '@api-test/e2e/e2e-test.utils';
 import { E2ETestModule, TestDatabaseHelper } from '@api-test/e2e-test.module';
-import { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { GoneException } from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
@@ -69,7 +69,7 @@ describeWithDatabase('Member invitation lifecycle integration', () => {
 
     service = new InvitationService(
       prisma,
-      config as unknown as ConfigService,
+      asConfigService(config),
       {
         // The service dispatches the invitation through the outbox; this
         // adapter exposes the rendered email the way the assertions read it.

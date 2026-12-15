@@ -42,7 +42,7 @@ import { AssetScope, ReferenceImageCategory } from '@genfeedai/contracts';
 import type { TurboIdeaFormat } from '@genfeedai/contracts/interfaces';
 import { Prisma } from '@genfeedai/prisma';
 import { testId } from '@helpers/testing/test-id.helper';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import type { LoggerService } from '@libs/logger/logger.service';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
@@ -225,7 +225,7 @@ describe('BrandsService', () => {
         prisma,
         cacheInvalidationService as unknown as CacheInvalidationService,
         filesClientService as unknown as FilesClientService,
-        { cdnUrl: 'https://cdn.example.com' } as unknown as ConfigService,
+        asConfigService({ cdnUrl: 'https://cdn.example.com' }),
       ),
       new BrandKitDraftService(
         brandScraperService as unknown as BrandScraperService,

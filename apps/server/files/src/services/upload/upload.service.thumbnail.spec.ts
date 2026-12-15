@@ -1,8 +1,8 @@
-import { ConfigService } from '@files/config/config.service';
 import type { FFmpegService } from '@files/services/ffmpeg/services/ffmpeg.service';
 import type { FileRuntimeSettingsService } from '@files/services/runtime-settings/file-runtime-settings.service';
 import { UploadService } from '@files/services/upload/upload.service';
 import type { StorageProvider } from '@genfeedai/storage';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import sharp from 'sharp';
 import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
@@ -45,7 +45,7 @@ describe('UploadService image thumbnails (real Sharp)', () => {
       {
         get: async () => ({ imageCompressionQuality: 85 }),
       } as unknown as FileRuntimeSettingsService,
-      { get: () => undefined } as unknown as ConfigService,
+      asConfigService({ get: () => undefined }),
       {} as FFmpegService,
       createMockLogger({ warn: warnFn }),
       storage,

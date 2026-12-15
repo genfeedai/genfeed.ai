@@ -36,7 +36,7 @@ import {
   explore,
   type Scenario,
 } from '@genfeedai/utils/model-checking/interleaving-explorer';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -167,9 +167,9 @@ const recorder = (world: World) =>
 
 const quietLogger = createMockLogger();
 
-const config = {
+const config = asConfigService({
   get: () => 'client-credential',
-} as unknown as ConfigService;
+});
 
 type Refresh = (actor: string) => Promise<unknown>;
 

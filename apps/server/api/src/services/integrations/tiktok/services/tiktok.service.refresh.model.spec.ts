@@ -14,7 +14,7 @@ import {
   explore,
   type Scenario,
 } from '@genfeedai/utils/model-checking/interleaving-explorer';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import type { HttpService } from '@nestjs/axios';
 import { defer } from 'rxjs';
@@ -153,9 +153,9 @@ function credentialStore(
 
 const quietLogger = createMockLogger();
 
-const config = {
+const config = asConfigService({
   get: () => 'client-credential',
-} as unknown as ConfigService;
+});
 
 type Refresh = (actor: string) => Promise<unknown>;
 

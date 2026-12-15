@@ -3,7 +3,7 @@ import { HeygenWebhookController } from '@api/endpoints/webhooks/heygen/webhooks
 import type { HeygenWebhookService } from '@api/endpoints/webhooks/heygen/webhooks.heygen.service';
 import { HeygenWebhookVerificationService } from '@api/endpoints/webhooks/heygen/webhooks.heygen.verification.service';
 import type { CacheService } from '@api/services/cache/cache.service';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import type { HeygenWebhookPayload } from '@libs/interfaces/webhook-payload.interface';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { BadRequestException, UnauthorizedException } from '@nestjs/common';
@@ -60,10 +60,10 @@ describe('HeygenWebhookController', () => {
     const logger = createMockLogger();
     const verification = new HeygenWebhookVerificationService(
       cache,
-      {
+      asConfigService({
         get: (key: string) =>
           key === 'HEYGEN_WEBHOOK_SECRET' ? SECRET : undefined,
-      } as unknown as ConfigService,
+      }),
       logger,
     );
     const webhooks = {

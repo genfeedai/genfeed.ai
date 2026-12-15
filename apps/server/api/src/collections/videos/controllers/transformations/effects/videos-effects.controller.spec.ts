@@ -42,7 +42,7 @@ import {
   WebSocketEventType,
 } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 
 const mockRequest = {
@@ -193,7 +193,7 @@ function makeHarness(options: {
   };
 
   const controller = new VideosEffectsController(
-    configService as unknown as ConfigService,
+    asConfigService(configService),
     fileQueueService as unknown as FileQueueService,
     filesClientService as unknown as FilesClientService,
     ingredientsService as unknown as IngredientsService,

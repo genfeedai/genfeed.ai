@@ -10,7 +10,7 @@ import {
   MODEL_KEYS,
   UNIFIED_MODEL_CATALOG,
 } from '@genfeedai/contracts/constants';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 
@@ -58,9 +58,13 @@ describe('ModelCatalogSeedService', () => {
     };
     logger = createMockLogger();
 
-    service = new ModelCatalogSeedService(asPrismaService(prisma), logger, {
-      get: () => 'test',
-    } as unknown as ConfigService);
+    service = new ModelCatalogSeedService(
+      asPrismaService(prisma),
+      logger,
+      asConfigService({
+        get: () => 'test',
+      }),
+    );
   });
 
   it('keeps reconciling after one entry fails, names the failing key, and fails closed', async () => {

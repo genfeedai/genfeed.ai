@@ -10,7 +10,7 @@ import type { IAgentGenerationGateway } from '@api/services/agent-orchestrator/g
 import type { CacheService } from '@api/services/cache/cache.service';
 import type { TurboRunService } from '@api/services/turbo-run/turbo-run.service';
 import { Platform } from '@genfeedai/contracts';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -83,9 +83,9 @@ describe('NewsDraftService', () => {
       {} as ApiKeysService,
       brands as unknown as BrandsService,
       memoryCache() as unknown as CacheService,
-      {
+      asConfigService({
         ingredientsEndpoint: 'https://cdn.example/ingredients',
-      } as unknown as ConfigService,
+      }),
       gateway as unknown as IAgentGenerationGateway,
       {} as MembersService,
       posts as unknown as PostsService,

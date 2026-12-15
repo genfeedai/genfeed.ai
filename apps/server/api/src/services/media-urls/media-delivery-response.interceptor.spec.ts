@@ -3,7 +3,7 @@ import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.
 import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
 import { MediaDeliveryResponseInterceptor } from '@api/services/media-urls/media-delivery-response.interceptor';
 import { setRequestMediaScope } from '@api/services/media-urls/request-media-scope';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import type { CallHandler, ExecutionContext } from '@nestjs/common';
 import { lastValueFrom, of } from 'rxjs';
 
@@ -29,13 +29,13 @@ function createInterceptor(
     projectPublicBrandAssets: async () => publicBrandAssets,
     projectPublicIngredients: async () => [],
   } as unknown as AuthorizedMediaUrlService;
-  const config = {
+  const config = asConfigService({
     isAuthorizedMediaDeliveryEnabled: true,
     mediaUrlConfig: {
       cdnUrl: 'https://cdn.genfeed.ai',
       signing: { keyPairId: 'KEYPAIR', privateKey, ttlSeconds: 900 },
     },
-  } as unknown as ConfigService;
+  });
   return new MediaDeliveryResponseInterceptor(issuer, config);
 }
 
@@ -144,13 +144,13 @@ describe('MediaDeliveryResponseInterceptor cross-organization previews', () => {
     projectPublicBrandAssets: async () => [],
     projectPublicIngredients: async () => [],
   } as unknown as AuthorizedMediaUrlService;
-  const config = {
+  const config = asConfigService({
     isAuthorizedMediaDeliveryEnabled: true,
     mediaUrlConfig: {
       cdnUrl: 'https://cdn.genfeed.ai',
       signing: { keyPairId: 'KEYPAIR', privateKey, ttlSeconds: 900 },
     },
-  } as unknown as ConfigService;
+  });
   const listing = [
     { category: 'IMAGE', cdnUrl: null, id: 'asset-other-org', s3Key: null },
   ];
@@ -207,10 +207,10 @@ describe('MediaDeliveryResponseInterceptor thread media scope (#9962)', () => {
       projectAssets: async () => [],
       projectIngredients,
     } as unknown as AuthorizedMediaUrlService;
-    const config = {
+    const config = asConfigService({
       isAuthorizedMediaDeliveryEnabled: true,
-      mediaUrlConfig: { signing: {} },
-    } as unknown as ConfigService;
+      mediaUrlConfig: { cdnUrl: 'https://cdn.genfeed.ai' },
+    });
     const request = { user };
     if (registered) setRequestMediaScope(request, registered);
     const context = {
@@ -294,10 +294,10 @@ describe('MediaDeliveryResponseInterceptor on an unauthenticated response with n
       urls as never,
       { error: () => undefined, warn: () => undefined } as never,
     );
-    const config = {
+    const config = asConfigService({
       isAuthorizedMediaDeliveryEnabled: true,
       mediaUrlConfig: { cdnUrl: 'https://cdn.genfeed.ai' },
-    } as unknown as ConfigService;
+    });
     const interceptor = new MediaDeliveryResponseInterceptor(issuer, config);
     const context = {
       switchToHttp: () => ({ getRequest: () => ({}) }),
@@ -336,10 +336,10 @@ describe('MediaDeliveryResponseInterceptor on an unauthenticated response with n
         },
       ]),
     } as unknown as AuthorizedMediaUrlService;
-    const config = {
+    const config = asConfigService({
       isAuthorizedMediaDeliveryEnabled: true,
       mediaUrlConfig: { cdnUrl: 'https://cdn.genfeed.ai' },
-    } as unknown as ConfigService;
+    });
     const interceptor = new MediaDeliveryResponseInterceptor(issuer, config);
     const context = {
       switchToHttp: () => ({

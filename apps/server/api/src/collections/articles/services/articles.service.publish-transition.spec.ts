@@ -21,7 +21,7 @@ import { CacheInvalidationService } from '@api/common/services/cache-invalidatio
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { CacheService } from '@api/services/cache/cache.service';
 import { ArticleScope, ArticleStatus } from '@genfeedai/contracts';
-import { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 
@@ -77,9 +77,9 @@ describe('ArticlesService publish-state transition', () => {
 
     const logger = createMockLogger();
 
-    const configService = {
+    const configService = asConfigService({
       get: vi.fn().mockReturnValue('https://genfeed.ai'),
-    } as unknown as ConfigService;
+    });
 
     const notificationsService = {
       dispatch: vi.fn().mockResolvedValue(undefined),

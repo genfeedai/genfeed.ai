@@ -17,7 +17,7 @@ import {
   VideoTaskModel,
 } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 import { BadRequestException } from '@nestjs/common';
 
@@ -31,7 +31,12 @@ describe('StepExecutorService', () => {
     string,
     ReturnType<typeof vi.fn>
   >;
-  let mockConfigService: Record<string, unknown>;
+  let mockConfigService: {
+    apiUrl: string;
+    cdnUrl: string;
+    ingredientsEndpoint: string;
+    isAuthorizedMediaDeliveryEnabled: boolean;
+  };
   let mockIssueExecutionUrls: ReturnType<typeof vi.fn>;
   let mockLoggerService: MockLogger;
   let mockReplicateService: Record<string, ReturnType<typeof vi.fn>>;
@@ -92,7 +97,7 @@ describe('StepExecutorService', () => {
       mockMusicGenerationService as unknown as MusicGenerationService,
       mockMusicProviderRegistry as unknown as MusicGenerationProviderRegistryService,
       mockReplicateService as unknown as ReplicateService,
-      mockConfigService as unknown as ConfigService,
+      asConfigService(mockConfigService),
       {
         issueExecutionUrls: mockIssueExecutionUrls,
       } as unknown as AuthorizedMediaUrlService,

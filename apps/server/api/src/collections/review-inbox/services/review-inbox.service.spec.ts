@@ -8,7 +8,7 @@ import type {
 } from '@api/helpers/guards/roles/roles.guard';
 import { MemberRole } from '@genfeedai/contracts';
 import { Prisma } from '@genfeedai/prisma';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { ForbiddenException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -78,7 +78,7 @@ describe('ReviewInboxService', () => {
       asPrismaService(prisma),
       brandAccess as unknown as BrandAccessService,
       rolesGuard as unknown as RolesGuard,
-      { cdnUrl: 'https://cdn.example.com/' } as unknown as ConfigService,
+      asConfigService({ cdnUrl: 'https://cdn.example.com/' }),
       {} as unknown as AgentThreadAccessService,
     );
   });

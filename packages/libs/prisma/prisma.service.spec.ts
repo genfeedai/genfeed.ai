@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Prisma, PrismaClient } from '@genfeedai/prisma';
+import { asConfigService } from '@libs/config/config.mock';
 import type { ConfigService } from '@libs/config/config.service';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { describe, expect, it, vi } from 'vitest';
@@ -13,10 +14,10 @@ import { TenantIsolationError } from './tenant-guard';
 function testConfigService(
   env: Record<string, string | undefined>,
 ): ConfigService {
-  return {
+  return asConfigService({
     get: (key: string) => env[key],
     mediaUrlConfig: { cdnUrl: 'https://cdn.test' },
-  } as unknown as ConfigService;
+  });
 }
 
 describe('isCloudTenantGuardEnabled', () => {
@@ -217,7 +218,7 @@ describe('PrismaService tenant guard wiring', () => {
 
 describe('PrismaService media URL wiring', () => {
   it('refuses to start when a signing key pair is configured but cannot sign', () => {
-    const config = {
+    const config = asConfigService({
       get: (key: string) =>
         key === 'DATABASE_URL'
           ? 'postgresql://user:pass@localhost:5432/genfeed'
@@ -230,7 +231,7 @@ describe('PrismaService media URL wiring', () => {
           ttlSeconds: 300,
         },
       },
-    } as unknown as ConfigService;
+    });
 
     expect(() => new PrismaService(config)).toThrow(
       /key pair cannot sign URLs/,

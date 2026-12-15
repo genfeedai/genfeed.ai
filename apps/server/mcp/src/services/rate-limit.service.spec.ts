@@ -1,6 +1,6 @@
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { RedisService } from '@libs/redis/redis.service';
-import { ConfigService } from '@mcp/config/config.service';
 import {
   applyRateLimitHeaders,
   RateLimitService,
@@ -28,7 +28,7 @@ function build(client: ReturnType<typeof makeClient> | null) {
   const logger = createMockLogger();
   const service = new RateLimitService(
     redis as unknown as RedisService,
-    config as unknown as ConfigService,
+    asConfigService(config),
     logger,
   );
   return { client, logger, service };

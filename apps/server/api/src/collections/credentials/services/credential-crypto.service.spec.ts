@@ -3,7 +3,7 @@ import {
   CREDENTIAL_SECRET_FIELDS,
   CredentialCryptoService,
 } from '@api/collections/credentials/services/credential-crypto.service';
-import { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
 
 // Use the same key the global test setup gives EncryptionUtil so the
@@ -17,7 +17,7 @@ describe('CredentialCryptoService', () => {
   let service: CredentialCryptoService;
 
   beforeEach(() => {
-    const config = { tokenEncryptionKey: KEY } as unknown as ConfigService;
+    const config = asConfigService({ tokenEncryptionKey: KEY });
     service = new CredentialCryptoService(config);
   });
 
@@ -116,9 +116,11 @@ describe('CredentialCryptoService', () => {
       const encrypted = service.encrypt('real-secret');
 
       // A service with a different key cannot authenticate the ciphertext.
-      const wrongKeyService = new CredentialCryptoService({
-        tokenEncryptionKey: 'a-totally-different-key-0123456789',
-      } as unknown as ConfigService);
+      const wrongKeyService = new CredentialCryptoService(
+        asConfigService({
+          tokenEncryptionKey: 'a-totally-different-key-0123456789',
+        }),
+      );
 
       // Must throw — never silently return ciphertext (wrong key / tampering).
       expect(() => wrongKeyService.decrypt(encrypted)).toThrow();

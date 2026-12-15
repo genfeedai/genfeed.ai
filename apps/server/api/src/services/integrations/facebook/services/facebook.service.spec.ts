@@ -5,6 +5,7 @@ import {
   type ServerCredentialStore,
 } from '@api/server.dependencies';
 import { FacebookService } from '@api/services/integrations/facebook/services/facebook.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { ConfigService } from '@libs/config/config.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -306,7 +307,7 @@ describe('FacebookService', () => {
     it('uses v26.0 when no API version is configured', () => {
       mockConfigService.get.mockImplementationOnce(() => '');
       const defaultService = new FacebookService(
-        mockConfigService as unknown as ConfigService,
+        asConfigService(mockConfigService),
         mockCredentialsService,
         mockLoggerService,
         mockHttpService as unknown as HttpService,

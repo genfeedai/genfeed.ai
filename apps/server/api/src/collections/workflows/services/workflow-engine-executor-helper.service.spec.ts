@@ -9,6 +9,7 @@ import {
   MetadataExtension,
 } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
+import { asConfigService } from '@libs/config/config.mock';
 import type { ConfigService } from '@libs/config/config.service';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -21,7 +22,7 @@ describe('WorkflowEngineExecutorHelperService.resolveBrandIdFromInputOrFail', ()
     findOne,
     findOneSelect: delegateFindOneSelect(),
   } as unknown as IngredientsService;
-  const configService = {} as unknown as ConfigService;
+  const configService = asConfigService({});
 
   let service: WorkflowEngineExecutorHelperService;
 

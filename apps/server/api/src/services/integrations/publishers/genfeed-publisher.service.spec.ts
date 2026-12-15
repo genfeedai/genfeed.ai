@@ -2,7 +2,7 @@ import type { CredentialDocument } from '@api/collections/credentials/schemas/cr
 import { GenfeedPublisherService } from '@api/services/integrations/publishers/genfeed-publisher.service';
 import type { PublishContext } from '@api/services/integrations/publishers/interfaces/publisher.interface';
 import { PublishErrorKind, TargetExecutionState } from '@genfeedai/contracts';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
@@ -28,10 +28,10 @@ function createPublisher(
       },
     },
   });
-  const config = {
+  const config = asConfigService({
     get: (key: string) =>
       key === 'GENFEEDAI_PUBLIC_URL' ? 'https://genfeed.ai/' : undefined,
-  } as unknown as ConfigService;
+  });
   const logger = createMockLogger();
   return new GenfeedPublisherService(config, logger, prisma);
 }

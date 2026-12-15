@@ -27,10 +27,8 @@ import { TiktokService } from '@api/services/integrations/tiktok/services/tiktok
 import { TwitterService } from '@api/services/integrations/twitter/services/twitter.service';
 import { PrismaModule } from '@api/shared/modules/prisma/prisma.module';
 import { TestIdFactory } from '@api-test/factories/base.factory';
-import {
-  mockCacheService,
-  mockConfigService,
-} from '@api-test/mocks/service.mocks';
+import { createMockConfigService } from '@api-test/mocks/external-services.mocks';
+import { mockCacheService } from '@api-test/mocks/service.mocks';
 import { IngredientStatus } from '@genfeedai/contracts';
 import { ConfigModule } from '@libs/config/config.module';
 import { ConfigService } from '@libs/config/config.service';
@@ -218,7 +216,7 @@ integrationDescribe('Social Media Publishing Integration Tests', () => {
         },
         {
           provide: ConfigService,
-          useValue: mockConfigService({
+          useValue: createMockConfigService({
             FACEBOOK_APP_ID: 'test-id',
             INSTAGRAM_CLIENT_ID: 'test-id',
             TIKTOK_CLIENT_KEY: 'test-key',

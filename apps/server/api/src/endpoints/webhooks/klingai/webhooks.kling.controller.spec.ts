@@ -3,7 +3,7 @@ import { KlingWebhookController } from '@api/endpoints/webhooks/klingai/webhooks
 import type { KlingWebhookService } from '@api/endpoints/webhooks/klingai/webhooks.kling.service';
 import type { WebhooksService } from '@api/endpoints/webhooks/webhooks.service';
 import { IngredientCategory } from '@genfeedai/contracts';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { BadRequestException, UnauthorizedException } from '@nestjs/common';
 import type { Request } from 'express';
@@ -60,10 +60,10 @@ describe('KlingWebhookController', () => {
       };
 
     controller = new KlingWebhookController(
-      {
+      asConfigService({
         get: (key: string) =>
           key === 'KLINGAI_WEBHOOK_SECRET' ? configuredSecret : undefined,
-      } as unknown as ConfigService,
+      }),
       createMockLogger({
         error: record('error'),
         log: record('log'),

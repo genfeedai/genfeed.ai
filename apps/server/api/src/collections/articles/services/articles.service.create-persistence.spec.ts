@@ -21,7 +21,7 @@ import { ArticlesService } from '@api/collections/articles/services/articles.ser
 import { ARTICLE_CREATE_UNKNOWN_PRISMA_FIELDS } from '@api/helpers/utils/article-filter/article-filter.util';
 import { ArticleCategory, ArticleStatus } from '@genfeedai/contracts';
 import { getModelMeta } from '@genfeedai/prisma';
-import { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 
@@ -72,9 +72,9 @@ describe('ArticlesService create persistence', () => {
 
     const logger = createMockLogger();
 
-    const configService = {
+    const configService = asConfigService({
       get: vi.fn().mockReturnValue('https://genfeed.ai'),
-    } as unknown as ConfigService;
+    });
 
     const service = new ArticlesService(
       prisma,

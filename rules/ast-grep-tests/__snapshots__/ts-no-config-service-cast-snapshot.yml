@@ -1,0 +1,20 @@
+id: ts-no-config-service-cast
+snapshots:
+  "const config = { get } as unknown as ConfigService;":
+    labels:
+    - source: "{ get } as unknown as ConfigService"
+      style: primary
+      start: 15
+      end: 50
+  const service = new Service(config as never as ConfigService);:
+    labels:
+    - source: config as never as ConfigService
+      style: primary
+      start: 28
+      end: 60
+  const service = new Service(config as unknown as ConfigService);:
+    labels:
+    - source: config as unknown as ConfigService
+      style: primary
+      start: 28
+      end: 62

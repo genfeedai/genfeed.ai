@@ -4,7 +4,7 @@ import { CredentialPublishingReadinessService } from '@api/collections/credentia
 import { PublishingProviderSetupService } from '@api/collections/publishing-setup/services/publishing-provider-setup.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { CredentialPlatform } from '@genfeedai/contracts';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 
 /** Fully configured self-hosted deployment: setup contributes no problems. */
 const HEALTHY_ENV: Record<string, string> = {
@@ -76,9 +76,11 @@ describe('AccountPublishingContextService', () => {
   const service = new AccountPublishingContextService(
     accountHealthService as unknown as AccountHealthService,
     new CredentialPublishingReadinessService(
-      new PublishingProviderSetupService({
-        get: (key: string) => HEALTHY_ENV[key],
-      } as unknown as ConfigService),
+      new PublishingProviderSetupService(
+        asConfigService({
+          get: (key: string) => HEALTHY_ENV[key],
+        }),
+      ),
       { get: () => quotaService } as never,
       prisma as never,
     ),

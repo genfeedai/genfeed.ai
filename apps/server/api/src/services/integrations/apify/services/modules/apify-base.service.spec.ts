@@ -6,7 +6,7 @@ import {
   ApifyActorUnavailableException,
 } from '@api/services/integrations/apify/utils/apify-actor-availability.util';
 import { runWithApifyCaller } from '@api/services/integrations/apify/utils/apify-caller.context';
-import { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 import { HttpService } from '@nestjs/axios';
 import { ServiceUnavailableException } from '@nestjs/common';
@@ -30,7 +30,7 @@ const ACCOUNT_LIMIT_ERROR = {
 describe('ApifyBaseService', () => {
   let service: ApifyBaseService;
   let httpService: Record<string, ReturnType<typeof vi.fn>>;
-  let configService: Record<string, ReturnType<typeof vi.fn>>;
+  let configService: { get: ReturnType<typeof vi.fn> };
   let byokFactory: Record<string, ReturnType<typeof vi.fn>>;
   let loggerService: MockLogger;
 
@@ -56,7 +56,7 @@ describe('ApifyBaseService', () => {
     loggerService = createMockLogger();
 
     service = new ApifyBaseService(
-      configService as unknown as ConfigService,
+      asConfigService(configService),
       loggerService,
       httpService as unknown as HttpService,
       byokFactory as unknown as ByokProviderFactoryService,
@@ -696,7 +696,7 @@ describe('ApifyBaseService', () => {
       recorder?: { dispatch: ReturnType<typeof vi.fn> },
     ) {
       return new ApifyBaseService(
-        configService as unknown as ConfigService,
+        asConfigService(configService),
         loggerService,
         httpService as unknown as HttpService,
         byokFactory as unknown as ByokProviderFactoryService,
