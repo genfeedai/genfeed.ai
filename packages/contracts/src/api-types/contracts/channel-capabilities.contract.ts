@@ -21,7 +21,6 @@ import {
   channelDocumentCapabilitySchema,
   LINKEDIN_DOCUMENT_CAPABILITY,
 } from './channel-document-capability.contract';
-import { resolveChannelMediaLimits } from './channel-media-limits.contract';
 import { validateProviderConstraints } from './channel-provider-constraints.contract';
 import {
   type ChannelSettingDefinition,
@@ -1311,7 +1310,13 @@ function validateMedia(
 ): ChannelValidationIssue[] {
   const media = input.media ?? [];
   const errors: ChannelValidationIssue[] = [];
-  const limits = resolveChannelMediaLimits(capability, media);
+  // A post of only images follows the channel's photo limits when it has any.
+  const limits =
+    capability.media.images &&
+    media.length > 0 &&
+    media.every((item) => item.kind === 'image' || item.kind === 'carousel')
+      ? capability.media.images
+      : capability.media;
 
   if (typeof limits.minItems === 'number' && media.length < limits.minItems) {
     errors.push({
