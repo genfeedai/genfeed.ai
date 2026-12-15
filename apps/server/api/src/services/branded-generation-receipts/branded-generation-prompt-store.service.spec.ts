@@ -542,8 +542,18 @@ describe('bounded compiled recipe retention and compatibility', () => {
       {},
     ];
     const text = '\0'.repeat(65536);
+    const encrypt = vi.spyOn(EncryptionUtil, 'encrypt');
+    const decrypt = vi.spyOn(EncryptionUtil, 'decrypt');
     const prepared = f.store.prepareCompiled(text, input, recipe);
-    if (!prepared.record) throw new Error('Missing maximum fixture');
+    if (!prepared.record) {
+      // The store reports only "unavailable", so name the cipher step that failed.
+      const steps = [encrypt, decrypt].map((spy) =>
+        spy.mock.results.map(({ type, value }) =>
+          type === 'throw' ? String(value) : `${type} ${String(value).length}`,
+        ),
+      );
+      throw new Error(`Missing maximum fixture: ${JSON.stringify(steps)}`);
+    }
     f.saved.requestHash = hashBrandedGenerationRequestV1(input);
     f.saved.prompts.original.contentHash = hashBrandedGenerationTextV1(
       input.originalPrompt,
