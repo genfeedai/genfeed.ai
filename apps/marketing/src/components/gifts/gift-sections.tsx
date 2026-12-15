@@ -3,6 +3,7 @@ import type { GiftLink } from '@data/gift-pages';
 import { CardPadding, CardVariant } from '@genfeedai/contracts';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import Card from '@ui/card/Card';
+import { focusRingClassName } from '@ui/primitives/focus-ring';
 import { Heading } from '@ui/typography/heading';
 import { Text } from '@ui/typography/text';
 import { FilmCastCompare } from '@web-components/christmas/film-cast-compare';
@@ -249,7 +250,7 @@ export function GiftRecipients({
         {links.map((link) => (
           <li key={link.path}>
             <a
-              className="block h-full rounded-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className={cn('block h-full rounded-card', focusRingClassName)}
               href={link.path}
             >
               <Card

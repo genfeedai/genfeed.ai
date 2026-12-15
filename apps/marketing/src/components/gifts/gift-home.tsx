@@ -4,6 +4,7 @@ import { giftTheme } from '@data/gift-palette';
 import { CardPadding, CardVariant } from '@genfeedai/contracts';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import Card from '@ui/card/Card';
+import { focusRingClassName } from '@ui/primitives/focus-ring';
 import { Heading } from '@ui/typography/heading';
 import { Text } from '@ui/typography/text';
 import { ArrowRight } from 'lucide-react';
@@ -45,7 +46,10 @@ function EventGrid({
         return (
           <li className={cardSpan(index, events.length)} key={event.path}>
             <a
-              className="block h-full rounded-card text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              className={cn(
+                'block h-full rounded-card text-foreground',
+                focusRingClassName,
+              )}
               href={event.path}
               style={giftTheme(event.slug)}
             >
