@@ -112,9 +112,8 @@ const DIFFERENTIATORS = [
       <>
         <InternalLink href="/vs/buffer">Buffer</InternalLink> schedules posts
         but does not generate video, images, or voice.{' '}
-        <InternalLink href="/vs/runway">Runway</InternalLink> generates video
-        but does not publish it to your channels. Genfeed does both in one
-        workspace.
+        <InternalLink href="/vs/runway">Runway</InternalLink> is built around
+        generating video. Genfeed creates and publishes in one workspace.
       </>
     ),
     title: 'Creation and publishing in one tool',
@@ -125,8 +124,7 @@ const DIFFERENTIATORS = [
         Every plan includes unlimited brands and connected channels.{' '}
         {PLAN_COPY.team.name} includes {TEAM_SEAT_LIMIT} seats and{' '}
         {PLAN_COPY.scale.name} has no seat limit. Buffer charges per connected
-        channel and <InternalLink href="/vs/jasper">Jasper</InternalLink>{' '}
-        charges per seat, so their cost grows with your team.
+        channel, so its cost grows with every account you add.
       </>
     ),
     title: 'No per-channel or per-seat fees',

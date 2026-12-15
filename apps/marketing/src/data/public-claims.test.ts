@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { competitors } from './competitors.data';
 
 const WEBSITE_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const COPY_DIRS = ['app', 'src/components', 'src/data', 'src/i18n'];
@@ -26,6 +27,10 @@ const UNSUPPORTED_CLAIMS: ReadonlyArray<{ claim: RegExp; reason: string }> = [
   },
   {
     claim: /\bROI tracking\b/i,
+    reason: 'Genfeed links results to posts and does not track revenue',
+  },
+  {
+    claim: /tracks revenue/i,
     reason: 'Genfeed links results to posts and does not track revenue',
   },
   {
@@ -69,4 +74,39 @@ describe('public claims', () => {
       files.filter(({ copy }) => claim.test(copy)).map(({ path }) => path),
     ).toEqual([]);
   });
+});
+
+/** Tools whose limits and prices we have not confirmed on their own site. */
+const UNCHECKED_TOOLS = [
+  'runway',
+  'jasper',
+  'descript',
+  'synthesia',
+  'heygen',
+  'pictory',
+  'invideo',
+  'lumen5',
+  'higgsfield',
+  'argil',
+  'arcads',
+];
+
+describe('comparisons with tools we have not checked', () => {
+  it.each(UNCHECKED_TOOLS)(
+    'states no missing feature or price for %s',
+    (slug) => {
+      const tool = competitors.find((competitor) => competitor.slug === slug);
+
+      expect(tool).toBeDefined();
+      expect(
+        tool?.comparisonTable
+          .filter(
+            ({ competitor }) =>
+              competitor === false || /\$\d/.test(String(competitor)),
+          )
+          .map(({ feature }) => feature),
+      ).toEqual([]);
+      expect(tool?.pricing).not.toMatch(/\$\d/);
+    },
+  );
 });

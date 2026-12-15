@@ -47,7 +47,7 @@ export default function ComparisonPage({
   return (
     <PageLayout
       title={`Genfeed vs ${competitor.name}`}
-      description={`Why Genfeed tracks revenue and ${competitor.name} doesn't. Compare features and pricing.`}
+      description={`Compare Genfeed and ${competitor.name}: what each is built for, features and pricing.`}
     >
       <section className="max-w-4xl mx-auto py-20 text-center">
         <Heading as="h2" className="mb-4" size="section">
