@@ -1391,7 +1391,7 @@ function Preview({ result, notice, bridge }: PreviewProps) {
           className={
             view?.layout === 'calendar'
               ? 'calendar grid grid-cols-[repeat(auto-fill,minmax(min(100%,320px),1fr))] gap-2'
-              : `${view?.layout === 'posts' ? 'posts' : ''} grid grid-cols-[repeat(auto-fit,minmax(min(100%,320px),1fr))] gap-3`
+              : `${view?.layout === 'posts' ? 'posts' : ''} grid ${view?.isApproval ? 'grid-cols-1' : 'grid-cols-[repeat(auto-fit,minmax(min(100%,320px),1fr))]'} gap-3`
           }
         >
           {view?.layout === 'versions' ? (

@@ -66,6 +66,7 @@ describe('ReviewInboxController', () => {
     resolveViewerAccess: vi.fn(),
   };
   const decisions = { decide: vi.fn(), decideMany: vi.fn() };
+  const scheduledBatches = { getReview: vi.fn(), resumeStalled: vi.fn() };
   let controller: ReviewInboxController;
 
   beforeEach(() => {
@@ -75,7 +76,7 @@ describe('ReviewInboxController', () => {
     controller = new ReviewInboxController(
       reviewInbox as unknown as ReviewInboxService,
       decisions as unknown as ReviewInboxDecisionService,
-      {} as unknown as ScheduledReleaseBatchApprovalService,
+      scheduledBatches as unknown as ScheduledReleaseBatchApprovalService,
     );
   });
 
@@ -140,4 +141,34 @@ describe('ReviewInboxController', () => {
     });
     expect(response).toBe(result);
   });
+
+  it.each([
+    ['as it stands', 'pending', false],
+    ['again once a stalled run resumes', 'scheduling', true],
+  ])(
+    'reads a batch %s with media signed for the viewer',
+    async (_label, status, resumed) => {
+      reviewInbox.resolveViewerAccess.mockResolvedValue({
+        ...access,
+        canResolveMcpApprovals: true,
+      });
+      scheduledBatches.resumeStalled.mockResolvedValue(resumed);
+      scheduledBatches.getReview
+        .mockImplementationOnce(async (org: string, viewer: string) => ({
+          media: `signed:${org}:${viewer}`,
+          status,
+        }))
+        .mockImplementationOnce(async (org: string, viewer: string) => ({
+          media: `signed:${org}:${viewer}`,
+          status: 'scheduled',
+        }));
+
+      await expect(
+        controller.getBatch(buildRequest(), user, 'approval-1'),
+      ).resolves.toEqual({
+        media: 'signed:org-1:user-1',
+        status: resumed ? 'scheduled' : status,
+      });
+    },
+  );
 });

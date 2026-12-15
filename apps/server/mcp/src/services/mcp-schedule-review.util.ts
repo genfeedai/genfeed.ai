@@ -84,7 +84,7 @@ export function reviewDigest(
     post.text,
     post.scheduledAt,
     post.timezone,
-    post.media.map((item) => [item.order, item.kind, item.url]),
+    post.media.map((item) => [item.order, item.kind, item.assetId]),
     (post.channels ?? []).map((channel) => [
       channel.platform,
       channel.accountHandle,
