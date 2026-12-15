@@ -8,6 +8,7 @@ import {
   CadenceGenerationUnavailableError,
   resolveCadencePolicy,
 } from '@api/collections/agent-strategies/services/agent-strategy-cadence.util';
+import { buildOpportunityBriefContext } from '@api/collections/agent-strategies/services/agent-strategy-opportunity-brief.util';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import { OptimizersService } from '@api/collections/optimizers/services/optimizers.service';
 import type { PostDocument } from '@api/collections/posts/post.schema';
@@ -114,12 +115,16 @@ export class AgentCadenceExecutionService {
                     }
                   : {}),
               };
+            const additionalContext = buildOpportunityBriefContext(
+              input.opportunity,
+            );
             const result = await this.textGeneration.generateContent(
               {
                 brandId: strategy.brandId,
                 topic: input.opportunity.topic,
                 platform: input.platform,
                 variationsCount: 1,
+                ...(additionalContext.length > 0 ? { additionalContext } : {}),
                 ...(input.format === 'thread' ? { type: 'thread' } : {}),
               },
               {
