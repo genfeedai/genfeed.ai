@@ -5,6 +5,16 @@ import type {
   StructuredPromptSlotSource,
 } from '@genfeedai/contracts/api-types/contracts/structured-asset-prompt.contract';
 
+/** How each author of a prompt part or term is badged. */
+export const SLOT_SOURCE_BADGE_VARIANT: Record<
+  StructuredPromptSlotSource,
+  'default' | 'secondary' | 'outline'
+> = {
+  brand: 'secondary',
+  enhanced: 'outline',
+  user: 'default',
+};
+
 export interface HumanStructuredPromptSection {
   key: string;
   heading: string;

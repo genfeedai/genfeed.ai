@@ -47,6 +47,7 @@ import {
   safeCardUrl,
   summaryCard,
   text,
+  vocabularyFacts,
   withoutBrandLogos,
   words,
 } from '@mcp/ui/card-fields';
@@ -278,6 +279,9 @@ function card(row: Record<string, unknown>, kind: McpCardKind): McpCard {
     isMedia && !url && PENDING_STATUSES.has(status.toLowerCase());
   const stage = text(row, 'stage', 'generationStage');
   const promptFacts = isMedia ? structuredPromptFacts(row) : [];
+  const facts = isMedia
+    ? [...promptFacts, ...vocabularyFacts(row.generationHarness)]
+    : [];
   // The readable sections replace the prompt prose they were made from.
   const description = text(
     row,
@@ -299,7 +303,7 @@ function card(row: Record<string, unknown>, kind: McpCardKind): McpCard {
       : {}),
     ...(isPending ? { isPending, progress: progress(row) } : {}),
     ...(isPending && stage ? { stage } : {}),
-    ...(promptFacts.length ? { facts: promptFacts } : {}),
+    ...(facts.length ? { facts } : {}),
     ...(failureReason ? { failureReason: failureReason.slice(0, 600) } : {}),
     ...(resolvedKind === 'article' && text(row, 'content')
       ? { body: stripHtmlToPlainText(text(row, 'content')).slice(0, 60000) }

@@ -14,6 +14,10 @@ import {
   type MediaGenerationContext,
 } from '@api/services/prompt-enhancement/media-prompt-output.util';
 import {
+  type ResolveProductionVocabularyInput,
+  resolveProductionVocabulary,
+} from '@api/services/prompt-enhancement/production-vocabulary.util';
+import {
   PromptEnhancementResponseError,
   type PromptEnhancementResult,
   PromptEnhancementService,
@@ -184,6 +188,20 @@ function buildLockedUserReceiptFields(
   return { slotProvenance, structuredPrompt: normalized };
 }
 
+/** Receipt terms for an image or video prompt; the caller's text by default. */
+function visualVocabulary(
+  input: MediaPromptEnhancementInput,
+  enhanced?: Omit<ResolveProductionVocabularyInput, 'originalPrompt'>,
+): Pick<GenerationHarnessReceipt, 'vocabulary'> {
+  if (input.contentType !== 'image' && input.contentType !== 'video') return {};
+  const vocabulary = resolveProductionVocabulary({
+    finalPrompt: input.prompt,
+    ...enhanced,
+    originalPrompt: input.prompt,
+  });
+  return vocabulary.length > 0 ? { vocabulary } : {};
+}
+
 @Traced()
 @Injectable()
 export class MediaPromptEnhancementService {
@@ -248,7 +266,7 @@ export class MediaPromptEnhancementService {
             ? 'Remove selected skills and Knowledge to generate without brand.'
             : 'Enable enhancement or remove selected skills and Knowledge before generating.',
         );
-      return receipt;
+      return { ...receipt, ...visualVocabulary(input) };
     }
     let stage: MediaPromptEnhancementStage = 'brand_identity';
     try {
@@ -289,8 +307,13 @@ export class MediaPromptEnhancementService {
         requestedSkillSlugs,
         subjectLock,
       });
-      const { result, negativePrompt, structuredPrompt, slotProvenance } =
-        enhancement;
+      const {
+        result,
+        negativePrompt,
+        structuredPrompt,
+        slotProvenance,
+        vocabulary,
+      } = enhancement;
       stage = 'response';
       // Spoken TTS scripts must never have brand guidance suffixes appended.
       const enhancedPrompt =
@@ -309,6 +332,12 @@ export class MediaPromptEnhancementService {
         enhancedPrompt,
         ...(structuredPrompt ? { structuredPrompt } : {}),
         ...(slotProvenance ? { slotProvenance } : {}),
+        ...visualVocabulary(input, {
+          finalPrompt: enhancedPrompt,
+          reported: vocabulary,
+          slotProvenance,
+          structuredPrompt,
+        }),
         ...(negativePrompt ? { negativePrompt } : {}),
         ...(enhancerBrief ? { enhancerBrief } : {}),
         wordingMode: input.keepWording ? 'kept' : 'rewritten',
@@ -331,7 +360,11 @@ export class MediaPromptEnhancementService {
         throw error;
       if (error instanceof PromptEnhancementResponseError) stage = 'response';
       await this.logEnhancementFailure(input, stage, error);
-      return { ...receipt, isEnhancementFailed: true };
+      return {
+        ...receipt,
+        ...visualVocabulary(input),
+        isEnhancementFailed: true,
+      };
     }
   }
 
@@ -349,7 +382,11 @@ export class MediaPromptEnhancementService {
   ): Promise<
     Pick<
       PromptEnhancementResult,
-      'negativePrompt' | 'result' | 'slotProvenance' | 'structuredPrompt'
+      | 'negativePrompt'
+      | 'result'
+      | 'slotProvenance'
+      | 'structuredPrompt'
+      | 'vocabulary'
     >
   > {
     const { enhancerBrief, requestedSkillSlugs, subjectLock } = guidance;

@@ -1,12 +1,9 @@
-import {
-  CINEMATIC_LEXICON,
-  type CinematicLexiconCategory,
-  type CinematicTechnique,
-} from '@api/endpoints/ai-actions/prompts/cinematic-lexicon';
 import { PromptCategory } from '@genfeedai/contracts';
-
-const REGEX_SPECIAL_CHARS_PATTERN = /[.*+?^${}()|[\]\\]/g;
-const WHITESPACE_RUNS_PATTERN = /\s+/g;
+import { PRODUCTION_VOCABULARY } from '@genfeedai/contracts/constants/production-vocabulary.constant';
+import type {
+  ProductionVocabularyCategory,
+  ProductionVocabularyTerm,
+} from '@genfeedai/contracts/interfaces';
 
 export const ENHANCE_PROMPT_BASE = `You are an expert at writing prompts for AI image and video generation models. Enhance the user's prompt to be more detailed, descriptive, and effective for AI generation. Add specific details about lighting, composition, style, mood, and technical aspects. Return ONLY the enhanced prompt text, nothing else.`;
 
@@ -17,10 +14,12 @@ const CINEMATIC_PROMPT_CATEGORIES: ReadonlySet<string> = new Set([
   PromptCategory.PRESET_DESCRIPTION_VIDEO,
 ]);
 
-const CATEGORY_HEADINGS: Record<CinematicLexiconCategory, string> = {
+const CATEGORY_HEADINGS: Record<ProductionVocabularyCategory, string> = {
   'camera-movement': 'Camera movement',
+  'art-style': 'Art style',
   'color-grade': 'Color and grade',
   'editing-transitions': 'Editing and transitions',
+  'film-genre': 'Film genre',
   'framing-composition': 'Framing and composition',
   'lens-optics': 'Lens and optics',
   lighting: 'Lighting',
@@ -42,9 +41,12 @@ export function isCinematicPromptCategory(
 }
 
 function formatCinematicLexiconGuidance(
-  lexicon: readonly CinematicTechnique[] = CINEMATIC_LEXICON,
+  lexicon: readonly ProductionVocabularyTerm[] = PRODUCTION_VOCABULARY,
 ): string {
-  const grouped = new Map<CinematicLexiconCategory, CinematicTechnique[]>();
+  const grouped = new Map<
+    ProductionVocabularyCategory,
+    ProductionVocabularyTerm[]
+  >();
   for (const entry of lexicon) {
     const bucket = grouped.get(entry.category) ?? [];
     bucket.push(entry);
@@ -53,7 +55,7 @@ function formatCinematicLexiconGuidance(
 
   const sections: string[] = [];
   for (const [category, heading] of Object.entries(CATEGORY_HEADINGS) as Array<
-    [CinematicLexiconCategory, string]
+    [ProductionVocabularyCategory, string]
   >) {
     const entries = grouped.get(category) ?? [];
     if (entries.length === 0) {
@@ -61,7 +63,11 @@ function formatCinematicLexiconGuidance(
     }
     const lines = entries.map(
       (entry) =>
-        `- ${entry.name}: ${entry.definition} When to use: ${entry.whenToUse}`,
+        `- ${entry.name}: ${entry.definition} When to use: ${entry.whenToUse}${
+          entry.aliases.length > 0
+            ? ` Plain words: ${entry.aliases.join(', ')}.`
+            : ''
+        }`,
     );
     sections.push(`${heading}:\n${lines.join('\n')}`);
   }
@@ -71,17 +77,18 @@ function formatCinematicLexiconGuidance(
     sections.join('\n\n'),
     'Rewriting rules:',
     '- Translate naive spatial or mood words into the closest lexicon term.',
+    '- Name a film genre or art style only when the request points to one.',
     '- Preserve the user subject, characters, and named references verbatim.',
     '- Do not bury the original intent under extra plot or new objects.',
   ].join('\n\n');
 }
 
-function loadCinematicLexiconModule(): readonly CinematicTechnique[] {
-  return CINEMATIC_LEXICON;
+function loadCinematicLexiconModule(): readonly ProductionVocabularyTerm[] {
+  return PRODUCTION_VOCABULARY;
 }
 
 export function loadCinematicLexiconGuidance(
-  loader: () => readonly CinematicTechnique[] = loadCinematicLexiconModule,
+  loader: () => readonly ProductionVocabularyTerm[] = loadCinematicLexiconModule,
 ): string {
   try {
     const lexicon = loader();
@@ -117,49 +124,4 @@ export function resolveEnhancePromptSystemPrompt(
   }
 
   return `${ENHANCE_PROMPT_BASE}\n\n${guidance}`;
-}
-
-function escapeRegExp(value: string): string {
-  return value.replace(REGEX_SPECIAL_CHARS_PATTERN, '\\$&');
-}
-
-function sortAliasesLongestFirst(
-  aliases: readonly string[],
-): readonly string[] {
-  return [...aliases].sort((left, right) => right.length - left.length);
-}
-
-/**
- * Deterministic vocabulary rewrite used by enhancement tests and as the
- * mapping the system prompt describes. Replaces naive spatial/mood phrases
- * with the closest lexicon term and leaves named subjects untouched.
- */
-export function translateNaiveCinematicLanguage(prompt: string): string {
-  let rewritten = prompt;
-  const applied = new Set<string>();
-
-  const techniques = [...CINEMATIC_LEXICON].sort((left, right) => {
-    const leftMax = Math.max(0, ...left.aliases.map((alias) => alias.length));
-    const rightMax = Math.max(0, ...right.aliases.map((alias) => alias.length));
-    return rightMax - leftMax;
-  });
-
-  for (const technique of techniques) {
-    for (const alias of sortAliasesLongestFirst(technique.aliases)) {
-      const pattern = new RegExp(`\\b${escapeRegExp(alias)}\\b`, 'gi');
-      if (!pattern.test(rewritten)) {
-        continue;
-      }
-      pattern.lastIndex = 0;
-      rewritten = rewritten.replace(pattern, () => {
-        if (applied.has(technique.name)) {
-          return technique.name;
-        }
-        applied.add(technique.name);
-        return technique.name;
-      });
-    }
-  }
-
-  return rewritten.replace(WHITESPACE_RUNS_PATTERN, ' ').trim();
 }

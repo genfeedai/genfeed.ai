@@ -1,5 +1,5 @@
 import type { GenerationBrandReferencesReceipt } from '@genfeedai/contracts/interfaces/content/generation-harness.interface';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import GenerationHarnessReceipt from '@ui/ingredients/tabs/prompts/GenerationHarnessReceipt';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
@@ -34,6 +34,49 @@ describe('GenerationHarnessReceipt', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('Prompt enhanced')).toBeInTheDocument();
     expect(screen.getByText('brand-fidelity · 1.0')).toBeInTheDocument();
+  });
+
+  it('explains the production terms behind the user words', () => {
+    const entry = (termId: string, term: string) =>
+      ({
+        category: 'camera-movement',
+        source: 'enhanced',
+        term,
+        termId,
+      }) as const;
+    render(
+      <GenerationHarnessReceipt
+        receipt={{
+          appliedPacks: [],
+          brandId: 'brand-1',
+          enhancedPrompt: 'A slow push-in on a cat.',
+          originalPrompt: 'zoom slowly on a cat',
+          source: 'brand',
+          status: 'applied',
+          vocabulary: [
+            { ...entry('push-in', 'push-in'), heard: 'zoom slowly' },
+            entry('orbit', 'orbit'),
+            entry('roll', 'roll'),
+            entry('pan', 'pan'),
+            entry('tilt', 'tilt'),
+            entry('retired-term', 'retired term'),
+          ],
+        }}
+      />,
+      { wrapper: EnglishMessages },
+    );
+
+    expect(screen.getByText('push-in')).toBeInTheDocument();
+    expect(screen.getByText('You wrote “zoom slowly”')).toBeInTheDocument();
+    expect(
+      screen.getByText(messages.generationHarness.vocabulary.terms['push-in']),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('tilt')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show 1 more term' }));
+
+    expect(screen.getByText('tilt')).toBeInTheDocument();
+    expect(screen.queryByText('retired term')).not.toBeInTheDocument();
   });
   it('lists the exact Knowledge versions folded into the prompt', () => {
     render(

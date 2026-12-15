@@ -1,25 +1,18 @@
 'use client';
 
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
-import type { StructuredPromptSlotSource } from '@genfeedai/contracts/api-types/contracts/structured-asset-prompt.contract';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import type { StructuredPromptBlocksProps } from '@genfeedai/props/ui/generation-setup/generation-harness.props';
 import { CopyButton } from '@ui/buttons/CopyButton';
-import { formatHumanStructuredPrompt } from '@ui/ingredients/tabs/prompts/structured-prompt-blocks.util';
+import {
+  formatHumanStructuredPrompt,
+  SLOT_SOURCE_BADGE_VARIANT,
+} from '@ui/ingredients/tabs/prompts/structured-prompt-blocks.util';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { ChevronDown, ChevronRight, Pencil } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
-
-const SOURCE_BADGE_VARIANT: Record<
-  StructuredPromptSlotSource,
-  'default' | 'secondary' | 'outline'
-> = {
-  brand: 'secondary',
-  enhanced: 'outline',
-  user: 'default',
-};
 
 export default function StructuredPromptBlocks({
   className,
@@ -83,7 +76,7 @@ export default function StructuredPromptBlocks({
                 {section.source ? (
                   <Badge
                     className="h-4 px-1.5 text-2xs font-medium"
-                    variant={SOURCE_BADGE_VARIANT[section.source]}
+                    variant={SLOT_SOURCE_BADGE_VARIANT[section.source]}
                   >
                     {translate(`source.${section.source}`)}
                   </Badge>

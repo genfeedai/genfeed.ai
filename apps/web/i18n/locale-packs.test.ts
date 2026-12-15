@@ -1,3 +1,4 @@
+import { PRODUCTION_VOCABULARY } from '@genfeedai/contracts/constants/production-vocabulary.constant';
 import { describe, expect, it } from 'vitest';
 import dePageLoaders from '../messages/de/pages';
 import agent from '../messages/en/agent.json';
@@ -250,5 +251,15 @@ describe('loadLocalePack & loadLocalePage', () => {
     const contentQuota = catalog?.contentQuota as Record<string, string>;
 
     expect(contentQuota.contentQuota).toBe('Quota de contenu');
+  });
+});
+
+describe('production vocabulary definitions', () => {
+  it('matches the shared catalog, so Studio and MCP explain terms alike', () => {
+    expect(ui.generationHarness.vocabulary.terms).toEqual(
+      Object.fromEntries(
+        PRODUCTION_VOCABULARY.map(({ definition, id }) => [id, definition]),
+      ),
+    );
   });
 });

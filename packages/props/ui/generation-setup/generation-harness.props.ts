@@ -10,6 +10,7 @@ import type {
   GenerationHarnessSettings,
   UpdateGenerationHarnessSettings,
 } from '@genfeedai/contracts/interfaces/content/generation-harness.interface';
+import type { ProductionVocabularyReceiptEntry } from '@genfeedai/contracts/interfaces/content/production-vocabulary.interface';
 import type { ReactNode } from 'react';
 
 export interface GenerationHarnessSettingsCardProps {
@@ -40,6 +41,11 @@ export interface StructuredPromptBlocksProps {
   wirePrompt?: string;
   /** Optional action to edit slots and regenerate. */
   onEditSlots?: () => void;
+  className?: string;
+}
+
+export interface ProductionVocabularyListProps {
+  vocabulary: readonly ProductionVocabularyReceiptEntry[];
   className?: string;
 }
 

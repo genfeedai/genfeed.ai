@@ -346,7 +346,7 @@ export function FactValue({ fact }: FactValueProps) {
       </div>
     );
   }
-  return <span className="break-words">{fact.value}</span>;
+  return <span className="whitespace-pre-line break-words">{fact.value}</span>;
 }
 
 const TREND_ICONS = { down: TrendingDown, flat: Minus, up: TrendingUp };

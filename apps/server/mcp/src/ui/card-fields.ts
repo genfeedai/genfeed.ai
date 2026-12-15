@@ -6,6 +6,7 @@ import type {
   McpCardMetric,
   McpCardView,
 } from '@mcp/shared/interfaces/mcp-app.interface';
+import { productionVocabularyLines } from '@mcp/shared/utils/tool-result-text.util';
 
 const SEPARATORS_PATTERN = /[_-]/g;
 
@@ -53,6 +54,19 @@ export function fact(label: string, value: unknown): McpCardFact[] {
         ? value.trim()
         : '';
   return shown ? [{ label, value: shown }] : [];
+}
+
+const CARD_VOCABULARY_TERMS = 4;
+
+/** What the prompt's production terms mean, so a card teaches them too. */
+export function vocabularyFacts(receipt: unknown): McpCardFact[] {
+  const lines = productionVocabularyLines(receipt).slice(
+    0,
+    CARD_VOCABULARY_TERMS,
+  );
+  return lines.length > 0
+    ? [{ label: 'Production terms', value: lines.join('\n') }]
+    : [];
 }
 
 export function words(value: string): string {

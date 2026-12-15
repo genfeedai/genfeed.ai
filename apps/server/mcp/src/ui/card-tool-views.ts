@@ -23,6 +23,7 @@ import {
   size,
   summaryCard,
   text,
+  vocabularyFacts,
   words,
 } from '@mcp/ui/card-fields';
 import {
@@ -191,6 +192,7 @@ function buildEnhancePromptView(data: Record<string, unknown>): McpCardView {
         ...(original && original !== enhanced
           ? fact('Original', original.slice(0, 600))
           : []),
+        ...vocabularyFacts(receipt),
         ...fact('Brand', BRAND_MODES[text(receipt, 'brandMode')] ?? ''),
         ...(packs ? fact('Skill packs', `${packs} applied`) : []),
         ...fact('Avoid', text(receipt, 'negativePrompt').slice(0, 300)),

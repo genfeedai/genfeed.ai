@@ -1659,6 +1659,28 @@ describe('generated media cards', () => {
     expect(item.description).toBe('');
   });
 
+  it('explains production terms and still shows the prompt without sections', () => {
+    const [item] =
+      buildCardView('get_assets', {
+        assets: [
+          {
+            ...failedVideo,
+            generationHarness: {
+              vocabulary: [{ heard: 'from above', termId: 'high-angle-shot' }],
+            },
+          },
+        ],
+      })?.cards ?? [];
+
+    expect(item.facts).toEqual([
+      {
+        label: 'Production terms',
+        value: expect.stringMatching(/^"from above" → high-angle shot: ./),
+      },
+    ]);
+    expect(item.description).toContain('A lively authentic creator selfie');
+  });
+
   it('titles a card by its kind when the label only repeats the prompt', () => {
     const [item] =
       buildCardView('get_assets', { assets: [failedVideo] })?.cards ?? [];

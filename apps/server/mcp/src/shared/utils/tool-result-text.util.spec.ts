@@ -348,6 +348,25 @@ describe('MCP readable tool results', () => {
       );
     });
 
+    it('explains the production terms next to the words the user wrote', () => {
+      const text = harnessReceiptText({
+        generationHarness: {
+          ...applied,
+          vocabulary: [
+            { heard: 'from above', termId: 'high-angle-shot' },
+            { termId: 'film-noir' },
+            { termId: 'retired-term' },
+            null,
+          ],
+        },
+      });
+
+      expect(text).toMatch(
+        /Production terms in the prompt:\n"from above" → high-angle shot: .+\nfilm noir: .+\nApplied packs/,
+      );
+      expect(text).not.toContain('retired-term');
+    });
+
     it('stays silent when there is no usable receipt', () => {
       expect(harnessReceiptText({ id: 'x' })).toBeUndefined();
       expect(harnessReceiptText({ generationHarness: null })).toBeUndefined();
