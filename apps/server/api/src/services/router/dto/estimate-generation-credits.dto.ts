@@ -1,3 +1,4 @@
+import { IsEntityId } from '@api/helpers/validation/entity-id.validator';
 import { ModelCategory, RouterPriority } from '@genfeedai/contracts';
 import {
   IMAGE_EDIT_SIZES,
@@ -69,8 +70,7 @@ export class EstimateGenerationCreditsDto {
   })
   readonly autoSelectModel?: boolean;
 
-  @IsString()
-  @IsNotEmpty()
+  @IsEntityId()
   @IsOptional()
   @ApiProperty({
     description:

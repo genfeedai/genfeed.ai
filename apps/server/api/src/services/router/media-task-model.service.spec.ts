@@ -138,6 +138,20 @@ describe('MediaTaskModelService', () => {
     );
   });
 
+  it('never uses the saved default of a brand of another organization', async () => {
+    const { prisma, service } = setup({ organization: rows('org') });
+    prisma.brand.findFirst.mockImplementation(
+      async ({ where }: { where: { id?: string; organizationId?: string } }) =>
+        where.id === 'foreign-brand' &&
+        (where.organizationId ?? 'org-2') === 'org-2'
+          ? rows('foreign')
+          : null,
+    );
+    await expect(
+      service.savedDefault('image', { ...scope, brandId: 'foreign-brand' }),
+    ).resolves.toBe('org/image');
+  });
+
   it('reads the brand inside the organization only', async () => {
     const { prisma, service } = setup();
     await service.savedDefault('image', scope);
