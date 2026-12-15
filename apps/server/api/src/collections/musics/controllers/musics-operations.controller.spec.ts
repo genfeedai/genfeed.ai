@@ -4,7 +4,10 @@ import { MusicsOperationsController } from '@api/collections/musics/controllers/
 import { CreateMusicDto } from '@api/collections/musics/dto/create-music.dto';
 import { MusicGenerationService } from '@api/collections/musics/services/music-generation.service';
 import { ORGANIZATION_MODULE_KEY } from '@api/common/organization-modules/organization-module.decorator';
-import { CREDITS_KEY } from '@api/helpers/decorators/credits/credits.decorator';
+import {
+  CREDITS_DEFER_MODEL_RESOLUTION_KEY,
+  CREDITS_KEY,
+} from '@api/helpers/decorators/credits/credits.decorator';
 import { CreditsGuard } from '@api/helpers/guards/credits/credits.guard';
 import {
   ModelsGuard,
@@ -152,6 +155,9 @@ describe('MusicsOperationsController', () => {
       settlement: 'completion',
       source: ActivitySource.MUSIC_GENERATION,
     });
+    expect(
+      Reflect.getMetadata(CREDITS_DEFER_MODEL_RESOLUTION_KEY, handler),
+    ).toBe(true);
     expect(reflector.get(ValidateModel, handler)).toEqual({
       category: ModelCategory.MUSIC,
     });
