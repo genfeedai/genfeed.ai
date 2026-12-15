@@ -11,9 +11,9 @@ vi.mock('@genfeedai/prisma', async () => {
 import { ContextsService } from '@api/collections/contexts/services/contexts.service';
 import type { OpenRouterService } from '@api/services/integrations/openrouter/services/openrouter.service';
 import type { RouterService } from '@api/services/router/router.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { MockSql } from '@api/shared/testing/prisma-mock';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 const BRAND_A = 'brand-a';
 const BRAND_B = 'brand-b';
@@ -45,20 +45,15 @@ describe('ContextsService brand-scoped retrieval', () => {
     const embeddings = vi.fn().mockResolvedValue({
       data: [{ embedding: new Array(1024).fill(0.1), index: 0 }],
     });
-    const logger = {
-      debug: vi.fn(),
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    } as unknown as LoggerService;
+    const logger = createMockLogger();
 
     const service = new ContextsService(
-      {
+      asPrismaService({
         $executeRaw: executeRaw,
         $queryRaw: queryRaw,
         $transaction: transaction,
         contextBase,
-      } as unknown as PrismaService,
+      }),
       logger,
       new ContextEmbeddingProviderService(
         {

@@ -4,8 +4,8 @@ import { OrganizationLogoGenerationService } from '@api/collections/organization
 import type { OrganizationsService } from '@api/collections/organizations/services/organizations.service';
 import type { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import type { PromptBuilderService } from '@api/services/prompt-builder/prompt-builder.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 /** Records which model each provider call names; nothing else is checked. */
 function createService() {
@@ -34,13 +34,13 @@ function createService() {
       return 'prediction-1';
     },
   };
-  const loggerService = { log: () => undefined };
+  const loggerService = createMockLogger();
 
   const service = new OrganizationLogoGenerationService(
     assetsService as unknown as AssetsService,
-    loggerService as unknown as LoggerService,
+    loggerService,
     organizationsService as unknown as OrganizationsService,
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
     promptBuilderService as unknown as PromptBuilderService,
     replicateService as unknown as ReplicateService,
   );

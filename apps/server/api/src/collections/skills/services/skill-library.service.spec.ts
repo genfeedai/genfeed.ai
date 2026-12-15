@@ -4,9 +4,9 @@ import { SkillLibraryService } from '@api/collections/skills/services/skill-libr
 import { parseSkillPackageManifest } from '@api/collections/skills/utils/skill-package-manifest.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { ValidationException } from '@api/exceptions/validation.exception';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { SkillVersionSourceEvidenceV1 } from '@genfeedai/contracts/interfaces/ai/skill-version-read.interface';
 import type { Prisma } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { ForbiddenException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -148,7 +148,7 @@ function skillDocument(overrides: Record<string, unknown> = {}): SkillDocument {
 }
 
 describe('SkillLibraryService authorized versions', () => {
-  const service = new SkillLibraryService(prisma as unknown as PrismaService);
+  const service = new SkillLibraryService(asPrismaService(prisma));
 
   beforeEach(() => {
     state.assignments = [];
@@ -911,7 +911,7 @@ describe('SkillLibraryService authorized versions', () => {
 });
 
 describe('SkillLibraryService legacy write gates', () => {
-  const service = new SkillLibraryService(prisma as unknown as PrismaService);
+  const service = new SkillLibraryService(asPrismaService(prisma));
   const row = (overrides: Record<string, unknown> = {}) => ({
     audience: 'organization',
     brandId: null,
@@ -1083,7 +1083,7 @@ describe('SkillLibraryService ordinary validated package import', () => {
       tx,
       client,
       lock,
-      service: new SkillLibraryService(client as unknown as PrismaService),
+      service: new SkillLibraryService(asPrismaService(client)),
     };
   }
   it('parses before opening capture transaction and rejects legacy/untrusted packages', async () => {
@@ -1489,12 +1489,11 @@ describe('SkillLibraryService immutable versions read V1', () => {
             },
           ),
       },
-      skillResolutionReceipt: { ...write },
       $transaction: vi.fn(),
       $executeRaw: vi.fn(),
       $queryRaw: vi.fn(),
     };
-    const service = new SkillLibraryService(prisma as unknown as PrismaService);
+    const service = new SkillLibraryService(asPrismaService(prisma));
     const grant = (
       versionNumber: number,
       recipientKind = 'user',
@@ -2113,9 +2112,7 @@ describe('SkillLibraryService batched default skill provisioning', () => {
             .map((row) => ({ skillId: row.skillId })),
       },
     };
-    const svc = new SkillLibraryService(
-      batchedPrisma as unknown as PrismaService,
-    );
+    const svc = new SkillLibraryService(asPrismaService(batchedPrisma));
 
     await expect(svc.attachSharedDefaults('org-1', 'user-1')).resolves.toBe(1);
     expect(

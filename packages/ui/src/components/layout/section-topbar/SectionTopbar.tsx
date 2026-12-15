@@ -26,8 +26,8 @@ import { createPortal } from 'react-dom';
  * title on the left with all of the page's buttons to its right (the "..." menu
  * and Refresh, then `SubbarControls` `secondaryActions` and `primaryAction`),
  * and one full-width row under it for the search with its Filters, the views
- * and the date range. A page without a search (no `leading`, no `tabs`) has no
- * second row: its Filters, views and date range sit right of the title too.
+ * and the date range. A page without a search (no `leading`) has no second
+ * row: its tabs, Filters, views and date range sit right of the title too.
  * The bar's controls render there, so the page has no bar of its own and the
  * top bar keeps only the switchers and the account icons. Inside an agent
  * output pane there is no page header title (the top bar breadcrumb names the
@@ -149,17 +149,29 @@ export default function SectionTopbar({
   // search with its Filters fills the full-width row under it. Until the header
   // mounts there is nothing to paint.
   if (pageHeader) {
-    const hasLeft = hasLeading || hasTabs;
+    // Only a search earns the row under the title. Without one, the tabs sit
+    // on the title row right after the "..." menu and Refresh, before the
+    // page's buttons: the same order as the bar's own right cluster.
+    const hasLeft = hasLeading;
+    const hasTitleRowTabs = hasTabs && !hasLeft;
     const hasIconActions = Boolean(overflow) || Boolean(refresh);
     const hasActionControls = Boolean(actions);
     return (
       <>
         {pageTitleNode}
-        {pageHeader.iconActionsElement && hasIconActions
+        {pageHeader.iconActionsElement && (hasIconActions || hasTitleRowTabs)
           ? createPortal(
               <>
                 {overflow}
                 {refresh}
+                {hasTitleRowTabs ? (
+                  <div
+                    className="order-last ml-1 min-w-0"
+                    data-testid="section-topbar-tabs"
+                  >
+                    {tabs}
+                  </div>
+                ) : null}
               </>,
               pageHeader.iconActionsElement,
             )

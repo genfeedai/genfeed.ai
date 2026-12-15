@@ -2,9 +2,9 @@ import { readFileSync } from 'node:fs';
 import type { Server } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { parseAuthorizationHeader } from '@libs/auth/authorization-header';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { asConfigService } from '@libs/config/config.mock';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { RedisService } from '@libs/redis/redis.service';
-import type { ConfigService } from '@mcp/config/config.service';
 import { getMcpWwwAuthenticateHeader } from '@mcp/mcp/setup-page';
 import {
   AUTH_UNAVAILABLE_RETRY_AFTER_SECONDS,
@@ -124,8 +124,8 @@ describe('createMcpAuthMiddleware mounted HTTP boundary', () => {
   it('isolates concurrent startup, anonymous challenges and tool traffic', async () => {
     const limiter = new RateLimitService(
       { getPublisher: () => null } as unknown as RedisService,
-      { get: () => undefined } as unknown as ConfigService,
-      { warn: () => {} } as unknown as LoggerService,
+      asConfigService({ get: () => undefined }),
+      createMockLogger(),
     );
     consume.mockImplementation(limiter.consume.bind(limiter));
     const burst = (n: number, send: () => Promise<Response>) =>

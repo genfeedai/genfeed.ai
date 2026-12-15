@@ -6,11 +6,12 @@ import { ReplicatePollQueueService } from '@api/queues/replicate-poll/replicate-
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { IngredientCategory } from '@genfeedai/contracts';
 import { REPLICATE_POLL_QUEUE } from '@genfeedai/contracts/queue';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
 import { getQueueToken } from '@nestjs/bullmq';
 import { Test } from '@nestjs/testing';
 
-const logger = { log: vi.fn(), warn: vi.fn() } as unknown as LoggerService;
+const logger = createMockLogger();
 
 async function setup() {
   const queue = new FakeBullQueue();

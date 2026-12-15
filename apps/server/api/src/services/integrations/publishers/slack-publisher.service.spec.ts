@@ -10,8 +10,8 @@ import {
   type SlackService,
 } from '@api/services/integrations/slack/services/slack.service';
 import { PostCategory, PublishErrorKind } from '@genfeedai/contracts';
-import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { asConfigService } from '@libs/config/config.mock';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 type PostedMessage = { channelId: string; imageUrls: string[]; text: string };
@@ -35,11 +35,11 @@ function buildPublisher(failure?: SlackApiError) {
   };
   const silent = () => undefined;
   const publisher = new SlackPublisherService(
-    {
+    asConfigService({
       ingredientsEndpoint: 'https://cdn.example.test',
       isAuthorizedMediaDeliveryEnabled: false,
-    } as unknown as ConfigService,
-    { error: silent, log: silent, warn: silent } as unknown as LoggerService,
+    }),
+    createMockLogger({ error: silent, log: silent, warn: silent }),
     slackService as unknown as SlackService,
     credentialsService as unknown as CredentialsService,
   );

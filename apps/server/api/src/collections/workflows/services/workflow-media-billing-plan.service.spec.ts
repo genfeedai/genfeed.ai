@@ -13,12 +13,12 @@ import { quoteSnapshotHash } from '@api/helpers/utils/credits/quote-snapshot.uti
 import { workflowFundingFixture } from '@api/helpers/utils/credits/workflow-generation-funding.fixture';
 import type { ByokService } from '@api/services/byok/byok.service';
 import type { PromptBuilderService } from '@api/services/prompt-builder/prompt-builder.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { personasServiceStub } from '@api/shared/testing/personas-service.stub';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import type { WorkflowGenerationNodeAllocation } from '@genfeedai/contracts/interfaces/billing';
 import { createExecutableActionNode } from '@genfeedai/workflows/engine';
 import type { LoggerService } from '@libs/logger/logger.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@api/collections/models/services/models.service', () => ({
@@ -140,7 +140,7 @@ function fixture(byok = false) {
   const service = new WorkflowMediaBillingPlanService(
     preparation,
     route,
-    { model: { findFirst } } as unknown as PrismaService,
+    asPrismaService({ model: { findFirst } }),
     quoteService,
   );
   return {

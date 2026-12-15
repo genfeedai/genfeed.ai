@@ -1,5 +1,5 @@
 import { McpApprovalStatus } from '@genfeedai/contracts';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { ClientService } from '@mcp/services/client.service';
 import {
   type CardApprovalProofs,
@@ -196,15 +196,10 @@ function build(
       .mockResolvedValue({ progress: 100, status: 'completed' }),
     confirmApproval: vi.fn<() => Promise<McpApprovalResource>>(),
   };
-  const logger = {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  };
+  const logger = createMockLogger();
   const registry = createEndpointRegistries(
     client as unknown as ClientService,
-    logger as unknown as LoggerService,
+    logger,
     'admin',
     cardApprovalProofs,
     cardDirectAnswers,
@@ -1672,16 +1667,11 @@ describe('ToolRegistryService — approval on a connection covering several orga
         },
       ),
     });
-    const logger = {
-      debug: vi.fn(),
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    };
+    const logger = createMockLogger();
     const registryFor = (accessMode: 'admin' | 'standard') =>
       new ToolRegistryService(
         switchable as unknown as ClientService,
-        logger as unknown as LoggerService,
+        logger,
         'admin',
         undefined,
         accessMode,

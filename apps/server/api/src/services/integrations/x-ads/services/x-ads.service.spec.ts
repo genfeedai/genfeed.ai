@@ -1,4 +1,4 @@
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 import { BadGatewayException, BadRequestException } from '@nestjs/common';
 import { XAdsService } from './x-ads.service';
 import { XAdsOAuthService } from './x-ads-oauth.service';
@@ -65,9 +65,7 @@ describe('XAdsService', () => {
     post: ReturnType<typeof vi.fn>;
     put: ReturnType<typeof vi.fn>;
   };
-  let loggerService: {
-    error: ReturnType<typeof vi.fn>;
-  };
+  let loggerService: MockLogger;
   let oauthService: {
     createAdsClient: ReturnType<typeof vi.fn>;
   };
@@ -76,11 +74,11 @@ describe('XAdsService', () => {
 
   beforeEach(() => {
     adsClient = { get: vi.fn(), post: vi.fn(), put: vi.fn() };
-    loggerService = { error: vi.fn() };
+    loggerService = createMockLogger();
     oauthService = { createAdsClient: vi.fn(() => adsClient) };
 
     service = new XAdsService(
-      loggerService as unknown as LoggerService,
+      loggerService,
       oauthService as unknown as XAdsOAuthService,
     );
 

@@ -140,7 +140,7 @@ export function handleAccountManagementTool(
     get_job_status: async (a) => {
       const jobId = String(a.jobId);
       let status: Record<string, unknown>;
-      if (jobId.startsWith('fal1.')) {
+      if (jobId.startsWith('fal1.') || jobId.startsWith('fal1c.')) {
         const brandId = jobId.split('.')[1];
         const result = await client.executeAgentTool(
           'transform_media',

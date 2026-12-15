@@ -1,5 +1,5 @@
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { Prisma } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { WorkspaceInboxReadService } from './workspace-inbox-read.service';
 
 const updatedAt = new Date('2026-10-05T10:00:00.000Z');
@@ -95,7 +95,7 @@ function createDatabase() {
   };
   return {
     db,
-    service: new WorkspaceInboxReadService(prisma as unknown as PrismaService),
+    service: new WorkspaceInboxReadService(asPrismaService(prisma)),
   };
 }
 

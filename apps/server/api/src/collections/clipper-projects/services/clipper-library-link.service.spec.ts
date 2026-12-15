@@ -14,7 +14,7 @@ import {
   MetadataExtension,
 } from '@genfeedai/contracts';
 import { clipperResultGenerationSource } from '@genfeedai/contracts/interfaces';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 function makeClip(
   overrides: Partial<ClipperResultDocument> = {},
@@ -110,11 +110,7 @@ describe('ClipperLibraryLinkService', () => {
       clipperProjectsService as unknown as ClipperProjectsService,
       clipperResultsService as unknown as ClipperResultsService,
       ingredientsService as unknown as IngredientsService,
-      {
-        error: vi.fn(),
-        log: vi.fn(),
-        warn: vi.fn(),
-      } as unknown as LoggerService,
+      createMockLogger(),
       metadataService as unknown as MetadataService,
     );
   });

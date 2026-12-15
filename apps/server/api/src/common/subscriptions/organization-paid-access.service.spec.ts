@@ -1,14 +1,14 @@
 import { WorkflowMediaCredentialRouteService } from '@api/collections/workflows/services/workflow-media-credential-route.service';
 import { OrganizationPaidAccessService } from '@api/common/subscriptions/organization-paid-access.service';
 import { ByokService } from '@api/services/byok/byok.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   ByokProvider,
   SubscriptionPlan,
   SubscriptionStatus,
   SubscriptionTier,
 } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { ConflictException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -100,10 +100,10 @@ function createFakePrisma(overrides: {
 }
 
 function createService(prisma: ReturnType<typeof createFakePrisma>) {
-  const logger = { warn: vi.fn() };
+  const logger = createMockLogger();
   const service = new OrganizationPaidAccessService(
-    prisma as unknown as PrismaService,
-    logger as unknown as LoggerService,
+    asPrismaService(prisma),
+    logger,
   );
   return { logger, service };
 }
@@ -132,7 +132,7 @@ describe('OrganizationPaidAccessService', () => {
       paidAccess,
       {} as never,
       {} as never,
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       { claimCrunRequestSlot: vi.fn() } as never,
     );
     const routes = new WorkflowMediaCredentialRouteService(byok);

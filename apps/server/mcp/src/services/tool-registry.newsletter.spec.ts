@@ -1,4 +1,4 @@
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { ClientService } from '@mcp/services/client.service';
 import { withMergedToolCalls } from '@mcp/services/tool-registry.endpoints.testing';
 import { ToolRegistryService } from '@mcp/services/tool-registry.service';
@@ -29,13 +29,9 @@ function build(brands: { id: string; label: string }[] = TWO_BRANDS) {
     // Both "Require approval for MCP requests" switches are off.
     isApprovalRequired: vi.fn().mockResolvedValue(false),
   };
-  const logger = { debug: vi.fn(), error: vi.fn(), warn: vi.fn() };
+  const logger = createMockLogger();
   const registry = withMergedToolCalls(
-    new ToolRegistryService(
-      client as unknown as ClientService,
-      logger as unknown as LoggerService,
-      'user',
-    ),
+    new ToolRegistryService(client as unknown as ClientService, logger, 'user'),
   );
   return { client, registry };
 }

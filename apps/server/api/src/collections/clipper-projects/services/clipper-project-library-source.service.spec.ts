@@ -6,7 +6,7 @@ import type { ClipperIdentityResolutionService } from '@api/collections/clipper-
 import { ClipperProjectLibrarySourceService } from '@api/collections/clipper-projects/services/clipper-project-library-source.service';
 import type { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 
 interface ProjectRow {
   dispatchFailedSource?: Record<string, unknown>;
@@ -91,7 +91,7 @@ describe('ClipperProjectLibrarySourceService', () => {
         resolve: async () => ({ source: 'missing' }),
       } as unknown as ClipperIdentityResolutionService,
       ingredientsService as unknown as IngredientsService,
-      { cdnUrl: 'https://cdn.test' } as unknown as ConfigService,
+      asConfigService({ cdnUrl: 'https://cdn.test' }),
     );
   });
 

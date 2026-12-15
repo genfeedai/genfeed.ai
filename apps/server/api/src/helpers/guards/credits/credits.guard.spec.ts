@@ -21,8 +21,8 @@ import {
 } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { testId } from '@helpers/testing/test-id.helper';
-import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { asConfigService } from '@libs/config/config.mock';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import {
   BadRequestException,
   ConflictException,
@@ -48,12 +48,7 @@ const createContext = (
   } as unknown as ExecutionContext;
 };
 
-const loggerService = {
-  debug: vi.fn(),
-  error: vi.fn(),
-  log: vi.fn(),
-  warn: vi.fn(),
-} as unknown as LoggerService;
+const loggerService = createMockLogger();
 
 describe('CreditsGuard', () => {
   let guard: CreditsGuard;
@@ -90,7 +85,7 @@ describe('CreditsGuard', () => {
     };
 
     guard = new CreditsGuard(
-      runtimeSettingsMock({ get: vi.fn() } as unknown as ConfigService),
+      runtimeSettingsMock(asConfigService({ get: vi.fn() })),
       reflector,
       creditsUtilsService as unknown as CreditsUtilsService,
       modelsService as unknown as ModelsService,
@@ -893,7 +888,7 @@ describe('CreditsGuard', () => {
         },
       };
       const topaz = new CreditsGuard(
-        runtimeSettingsMock({ get: vi.fn() } as unknown as ConfigService),
+        runtimeSettingsMock(asConfigService({ get: vi.fn() })),
         reflector,
         creditsUtilsService as unknown as CreditsUtilsService,
         modelsService as unknown as ModelsService,

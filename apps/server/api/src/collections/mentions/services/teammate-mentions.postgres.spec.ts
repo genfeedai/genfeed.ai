@@ -15,7 +15,6 @@ import {
   TeammateMentionsService,
 } from '@api/collections/mentions/services/teammate-mentions.service';
 import { TaskCommentsService } from '@api/collections/task-comments/services/task-comments.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   AgentThreadKind,
   AgentThreadShareLevel,
@@ -23,6 +22,7 @@ import {
   MemberRole,
 } from '@genfeedai/contracts';
 import { PrismaClient } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { HttpException } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { PrismaPg } from '@prisma/adapter-pg';
@@ -60,7 +60,7 @@ describe.skipIf(!connectionString)(
       }
       return prisma;
     };
-    const asPrisma = () => database() as unknown as PrismaService;
+    const asPrisma = () => asPrismaService(database());
     const logger = {
       debug: vi.fn(),
       error: vi.fn(),

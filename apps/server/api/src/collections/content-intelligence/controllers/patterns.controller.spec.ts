@@ -20,7 +20,7 @@ import type { PatternsQueryDto } from '@api/collections/content-intelligence/dto
 import type { PatternStoreService } from '@api/collections/content-intelligence/services/pattern-store.service';
 import { ContentPatternType } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { HttpException } from '@nestjs/common';
 import type { Request } from 'express';
 
@@ -111,17 +111,9 @@ function setup() {
       return row ?? null;
     },
   } as unknown as PatternStoreService;
-  const logger = {
-    debug: () => undefined,
-    error: () => undefined,
-    log: () => undefined,
-    warn: () => undefined,
-  };
+  const logger = createMockLogger();
   return {
-    controller: new PatternsController(
-      store,
-      logger as unknown as LoggerService,
-    ),
+    controller: new PatternsController(store, logger),
     rows,
   };
 }

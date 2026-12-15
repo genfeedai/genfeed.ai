@@ -1,13 +1,13 @@
 import { OutreachCampaignsService } from '@api/collections/outreach-campaigns/services/outreach-campaigns.service';
 import { REPLY_SLOT_HOUR_MS } from '@api/collections/outreach-campaigns/services/outreach-reply-slot.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
-import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   CampaignPlatform,
   CampaignStatus,
   CampaignType,
 } from '@genfeedai/contracts';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { BadRequestException } from '@nestjs/common';
 
 type OutreachCampaignRow = {
@@ -57,20 +57,12 @@ describe('OutreachCampaignsService', () => {
   const makeService = () => {
     const { prisma } = createPrismaStub();
 
-    const logger = {
-      debug: vi.fn(),
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    };
+    const logger = createMockLogger();
 
     return {
       logger,
       prisma,
-      service: new OutreachCampaignsService(
-        prisma as unknown as PrismaService,
-        logger as unknown as LoggerService,
-      ),
+      service: new OutreachCampaignsService(asPrismaService(prisma), logger),
     };
   };
 
@@ -824,13 +816,8 @@ describe('OutreachCampaignsService', () => {
         },
       );
       const service = new OutreachCampaignsService(
-        prisma as unknown as PrismaService,
-        {
-          debug: vi.fn(),
-          error: vi.fn(),
-          log: vi.fn(),
-          warn: vi.fn(),
-        } as unknown as LoggerService,
+        asPrismaService(prisma),
+        createMockLogger(),
       );
 
       const results = await Promise.all(

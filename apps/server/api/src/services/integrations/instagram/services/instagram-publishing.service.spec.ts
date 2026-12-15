@@ -1,7 +1,7 @@
 import { InstagramPublishingService } from '@api/services/integrations/instagram/services/instagram-publishing.service';
 import { PublishErrorKind } from '@genfeedai/contracts';
 import type { InstagramCredentialResponse } from '@genfeedai/contracts/interfaces/integrations/instagram.interface';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { HttpService } from '@nestjs/axios';
 import { of, throwError } from 'rxjs';
 
@@ -76,7 +76,7 @@ function createGraphDouble(
   };
   const service = new InstagramPublishingService(
     http as unknown as HttpService,
-    { error: vi.fn(), log: vi.fn(), warn: vi.fn() } as unknown as LoggerService,
+    createMockLogger(),
     'https://graph.test',
     'v1',
     async () =>

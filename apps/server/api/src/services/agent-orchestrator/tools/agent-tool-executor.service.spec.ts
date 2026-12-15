@@ -86,7 +86,7 @@ import type { CreateReleaseGroupInput } from '@genfeedai/contracts/api-types/con
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
 
 import { testId } from '@helpers/testing/test-id.helper';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import {
   BadRequestException,
   InternalServerErrorException,
@@ -179,11 +179,7 @@ describe('AgentToolExecutorService', () => {
 
   const createService = (threadMode: 'manual' | 'auto' = 'manual') => {
     const recurringWorkflowId = 'test-object-id';
-    const loggerService = {
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    } as unknown as LoggerService;
+    const loggerService = createMockLogger();
 
     const configService = {
       ingredientsEndpoint: 'https://cdn.example.test/ingredients',

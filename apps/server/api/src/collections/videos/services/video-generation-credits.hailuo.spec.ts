@@ -13,7 +13,7 @@ import {
   REVIEWED_RATE_SHEET_ENTRIES,
   setRuntimeMarginMultiplier,
 } from '@genfeedai/pricing';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const KEY = MODEL_KEYS.REPLICATE_MINIMAX_HAILUO_2_3_FAST;
@@ -32,10 +32,12 @@ describe('VideoGenerationCreditsService admission for minimax/hailuo-2.3-fast', 
     reserveCredits: vi.fn(),
   };
   const byokService = { resolveApiKey: vi.fn().mockResolvedValue(undefined) };
-  const builder = new ReplicateVideoBuilder({
-    get: vi.fn(),
-    isDevelopment: false,
-  } as unknown as ConfigService);
+  const builder = new ReplicateVideoBuilder(
+    asConfigService({
+      get: vi.fn(),
+      isDevelopment: false,
+    }),
+  );
 
   async function service() {
     const entry = REVIEWED_RATE_SHEET_ENTRIES.find(

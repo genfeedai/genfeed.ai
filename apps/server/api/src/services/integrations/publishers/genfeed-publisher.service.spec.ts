@@ -1,10 +1,10 @@
 import type { CredentialDocument } from '@api/collections/credentials/schemas/credential.schema';
 import { GenfeedPublisherService } from '@api/services/integrations/publishers/genfeed-publisher.service';
 import type { PublishContext } from '@api/services/integrations/publishers/interfaces/publisher.interface';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { PublishErrorKind, TargetExecutionState } from '@genfeedai/contracts';
-import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { asConfigService } from '@libs/config/config.mock';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 interface BrandRow {
@@ -19,7 +19,7 @@ function createPublisher(
   brand: BrandRow | null,
   findBrand: () => Promise<BrandRow | null> = async () => brand,
 ): GenfeedPublisherService {
-  const prisma = {
+  const prisma = asPrismaService({
     brand: { findFirst: vi.fn(findBrand) },
     credential: {
       updateMany: async ({ data }: { data: { externalHandle: string } }) => {
@@ -27,16 +27,12 @@ function createPublisher(
         return { count: 1 };
       },
     },
-  } as unknown as PrismaService;
-  const config = {
+  });
+  const config = asConfigService({
     get: (key: string) =>
       key === 'GENFEEDAI_PUBLIC_URL' ? 'https://genfeed.ai/' : undefined,
-  } as unknown as ConfigService;
-  const logger = {
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  } as unknown as LoggerService;
+  });
+  const logger = createMockLogger();
   return new GenfeedPublisherService(config, logger, prisma);
 }
 

@@ -9,7 +9,7 @@ import type { WebhooksService } from '@api/endpoints/webhooks/webhooks.service';
 import type { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
 import { IngredientCategory, ModelCategory } from '@genfeedai/contracts';
 import type { ReplicateWebhookPayload } from '@libs/interfaces/webhook-payload.interface';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 type Row = Record<string, unknown>;
@@ -120,15 +120,14 @@ describe('ReplicateGenerationWebhookHandler', () => {
     };
 
     handler = new ReplicateGenerationWebhookHandler(
-      {
+      createMockLogger({
         error: (message: string) => {
           errors.push(message);
         },
-        log: () => undefined,
         warn: (message: string) => {
           warnings.push(message);
         },
-      } as unknown as LoggerService,
+      }),
       table(() => ingredients) as unknown as IngredientsService,
       metadataTable as unknown as MetadataService,
       table(() => models) as unknown as ModelsService,

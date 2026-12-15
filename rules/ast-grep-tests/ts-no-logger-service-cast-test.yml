@@ -1,0 +1,10 @@
+id: ts-no-logger-service-cast
+valid:
+  - const logger = createMockLogger();
+  - const logger = createMockLogger({ warn });
+  - const service = new Service(logger, prisma as unknown as PrismaService);
+  - const logger = moduleRef.get(LoggerService) as LoggerService;
+invalid:
+  - "const logger = { warn: vi.fn() } as unknown as LoggerService;"
+  - const service = new Service(logger as unknown as LoggerService);
+  - "const options = { logger: {} as unknown as LoggerService };"

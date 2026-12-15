@@ -297,7 +297,7 @@ nothing falls back to a platform account.
 
 ## Segment media and generate synchronized effects
 
-Use `find_tools(name=generate_media)` and choose `action=transform`. These operations send an owned Library asset to fal and bill the organization's connected fal key directly. Obtain approval for the external charge before starting. There is no Genfeed credit charge or platform key fallback.
+Use `find_tools(name=generate_media)` and choose `action=transform`. These operations send an owned Library asset to fal for processing. Set `maximumCredits: 0` for a free estimate, then pass the approved credit ceiling to submit with Genfeed billing. The charge applies when fal accepts the job. Tracking estimates use the measured duration and frame rate of the stored video. Omit the ceiling only to bill the organization’s connected fal key directly with approval. Polling is free and keeps the original billing route.
 
 - `segment_image` takes `imageId`. SAM 3 returns a PNG cutout by default. Use `applyMask: false` for a mask.
 - `segment_video` takes `videoId` and tracks the selection through the video. Request a WebM cutout with `applyMask: true` or an MP4 mask with `false`.

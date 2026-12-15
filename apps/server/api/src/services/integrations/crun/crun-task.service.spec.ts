@@ -9,12 +9,12 @@ import {
   CrunTaskService,
   getCrunNextPollDelayMs,
 } from '@api/services/integrations/crun/crun-task.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { IngredientCategory, ModelCategory } from '@genfeedai/contracts';
 import { computeTotalPollWindowMs } from '@genfeedai/contracts/queue';
 import { quoteModelBillablePricing } from '@genfeedai/pricing';
 import type { CrunGenerationTask } from '@genfeedai/prisma';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 function task(overrides: Partial<CrunGenerationTask> = {}): CrunGenerationTask {
   const result = quoteModelBillablePricing(
@@ -111,17 +111,17 @@ describe('Crun durable credential and lease boundaries', () => {
       key === 'CRUN_API_KEY' ? 'fixture-hosted-key' : 'false',
     );
     service = new CrunTaskService(
-      {
+      asPrismaService({
         ...transaction,
         model: { findFirst: modelFind },
         $transaction: async (callback: (tx: typeof transaction) => unknown) =>
           callback(transaction),
-      } as unknown as PrismaService,
+      }),
       {
         lookupApiKey: lookup,
         lookupRetainedCrunApiKey: retained,
       } as unknown as ByokService,
-      { get } as unknown as ConfigService,
+      asConfigService({ get }),
       { createTask, taskInfo } as unknown as CrunClient,
     );
   });
@@ -514,11 +514,11 @@ describe('Crun abandoned prepared tasks', () => {
   const updateMany = vi.fn().mockResolvedValue({ count: 1 });
   const findMany = vi.fn();
   const service = new CrunTaskService(
-    {
+    asPrismaService({
       crunGenerationTask: { updateMany, findMany },
-    } as unknown as PrismaService,
+    }),
     {} as unknown as ByokService,
-    { get: vi.fn() } as unknown as ConfigService,
+    asConfigService({ get: vi.fn() }),
     {} as unknown as CrunClient,
   );
   const now = new Date('2026-10-04T12:00:00Z');

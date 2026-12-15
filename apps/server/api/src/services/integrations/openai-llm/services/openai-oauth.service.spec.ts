@@ -7,8 +7,8 @@ vi.mock('@libs/utils/encryption/encryption.util', () => ({
 
 import { OpenAiOAuthService } from '@api/services/integrations/openai-llm/services/openai-oauth.service';
 import { ByokProvider } from '@genfeedai/contracts';
-import { ConfigService } from '@libs/config/config.service';
-import { LoggerService } from '@libs/logger/logger.service';
+import { asConfigService } from '@libs/config/config.mock';
+import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 import { HttpService } from '@nestjs/axios';
 import { of, throwError } from 'rxjs';
 
@@ -16,10 +16,7 @@ describe('OpenAiOAuthService', () => {
   let service: OpenAiOAuthService;
   let configGetMock: ReturnType<typeof vi.fn>;
   let httpPostMock: ReturnType<typeof vi.fn>;
-  let loggerMock: {
-    log: ReturnType<typeof vi.fn>;
-    error: ReturnType<typeof vi.fn>;
-  };
+  let loggerMock: MockLogger;
 
   const ORG_ID = 'org_abc123';
   const USER_ID = 'user_xyz456';
@@ -36,11 +33,11 @@ describe('OpenAiOAuthService', () => {
     });
 
     httpPostMock = vi.fn();
-    loggerMock = { error: vi.fn(), log: vi.fn() };
+    loggerMock = createMockLogger();
 
     service = new OpenAiOAuthService(
-      { get: configGetMock } as unknown as ConfigService,
-      loggerMock as unknown as LoggerService,
+      asConfigService({ get: configGetMock }),
+      loggerMock,
       { post: httpPostMock } as unknown as HttpService,
     );
   });
@@ -80,8 +77,8 @@ describe('OpenAiOAuthService', () => {
         return undefined;
       });
       const svc = new OpenAiOAuthService(
-        { get: configGetMock } as unknown as ConfigService,
-        loggerMock as unknown as LoggerService,
+        asConfigService({ get: configGetMock }),
+        loggerMock,
         { post: httpPostMock } as unknown as HttpService,
       );
       const url = svc.generateAuthUrl(ORG_ID, USER_ID);

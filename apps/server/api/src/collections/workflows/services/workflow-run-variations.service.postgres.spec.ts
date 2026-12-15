@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { WorkflowRunVariationsService } from '@api/collections/workflows/services/workflow-run-variations.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { PrismaClient } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -36,9 +36,7 @@ describe.skipIf(!connectionString)(
     const prisma = new PrismaClient({
       adapter: new PrismaPg({ connectionString: connectionString ?? '' }),
     });
-    const service = new WorkflowRunVariationsService(
-      prisma as unknown as PrismaService,
-    );
+    const service = new WorkflowRunVariationsService(asPrismaService(prisma));
     const node = (id: string, variationIndex?: number) => ({
       data: {
         config: {

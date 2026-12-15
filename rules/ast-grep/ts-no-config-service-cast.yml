@@ -1,0 +1,24 @@
+id: ts-no-config-service-cast
+language: Tsx
+severity: error
+message: A test stub is cast to ConfigService. Use asConfigService from @libs/config/config.mock instead.
+note: |-
+  The double cast turns the type check off, so a stub of a member that
+  ConfigService does not have keeps compiling. asConfigService(stub) returns
+  the same object as a ConfigService, so spies stay live, and rejects unknown
+  members. It also serves the ConfigService of the other server apps.
+rule:
+  any:
+    - pattern: $STUB as unknown as ConfigService
+    - pattern: $STUB as never as ConfigService
+files:
+  - "**/*.spec.ts"
+  - "**/*.spec.tsx"
+  - "**/*.fixture.ts"
+  - "**/testing/**/*.ts"
+  - apps/**/test/**/*.ts
+ignores:
+  - "**/node_modules/**"
+  - "**/dist/**"
+  - "**/.next/**"
+  - "**/*.d.ts"

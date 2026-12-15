@@ -1,4 +1,4 @@
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ModelProviderOffersService } from './model-provider-offers.service';
 
@@ -64,7 +64,7 @@ function fixture() {
   prisma.$transaction.mockImplementation(async (callback) => callback(prisma));
   return {
     prisma,
-    service: new ModelProviderOffersService(prisma as unknown as PrismaService),
+    service: new ModelProviderOffersService(asPrismaService(prisma)),
   };
 }
 beforeEach(() => {

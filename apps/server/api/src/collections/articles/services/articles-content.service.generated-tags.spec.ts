@@ -13,8 +13,8 @@ import type { ReplicateService } from '@api/services/integrations/replicate/serv
 import { runtimeSettingsMock } from '@api-test/helpers/runtime-settings.mock';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
 import { ArticleCategory, TagCategory } from '@genfeedai/contracts';
-import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { asConfigService } from '@libs/config/config.mock';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
@@ -38,16 +38,11 @@ describe('ArticlesContentService generated tags', () => {
     generationResponse: unknown;
     existingTagsByLabel?: Record<string, { id: string }>;
   }) {
-    const logger = {
-      debug: vi.fn(),
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    } as unknown as LoggerService;
+    const logger = createMockLogger();
 
-    const configService = {
+    const configService = asConfigService({
       get: vi.fn().mockReturnValue(4096),
-    } as unknown as ConfigService;
+    });
 
     const articleTextGenerationService = {
       runTextGenerationStep: vi

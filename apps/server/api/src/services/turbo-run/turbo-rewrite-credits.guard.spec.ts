@@ -11,8 +11,8 @@ import type { ByokService } from '@api/services/byok/byok.service';
 import { TurboRewriteCreditsGuard } from '@api/services/turbo-run/turbo-rewrite-credits.guard';
 import { runtimeSettingsMock } from '@api-test/helpers/runtime-settings.mock';
 import { ActivitySource, CreditReservationStatus } from '@genfeedai/contracts';
-import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { asConfigService } from '@libs/config/config.mock';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { describe, expect, it, vi } from 'vitest';
@@ -39,19 +39,14 @@ describe('TurboRewriteCreditsGuard admission', () => {
         }),
       };
       const creditsGuard = new CreditsGuard(
-        runtimeSettingsMock({ get: vi.fn() } as unknown as ConfigService),
+        runtimeSettingsMock(asConfigService({ get: vi.fn() })),
         new Reflector(),
         credits as unknown as CreditsUtilsService,
         models as unknown as ModelsService,
         {
           isByokActiveForProvider: vi.fn().mockResolvedValue(false),
         } as unknown as ByokService,
-        {
-          debug: vi.fn(),
-          log: vi.fn(),
-          warn: vi.fn(),
-          error: vi.fn(),
-        } as unknown as LoggerService,
+        createMockLogger(),
         testModelCreditQuote(models as never),
       );
       const attributes = {

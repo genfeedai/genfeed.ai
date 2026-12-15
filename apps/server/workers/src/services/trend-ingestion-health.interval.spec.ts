@@ -39,6 +39,7 @@ function setup() {
       prisma as never,
       health as never,
       recorder as never,
+      { assertAccess: vi.fn().mockResolvedValue(undefined) } as never,
     ),
   };
 }

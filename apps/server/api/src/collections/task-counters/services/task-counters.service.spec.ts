@@ -1,6 +1,6 @@
 import { TaskCountersService } from '@api/collections/task-counters/services/task-counters.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it } from 'vitest';
 
 type CounterRow = { counter: number; organizationId: string };
@@ -37,11 +37,11 @@ function buildService(options: { isUpsertEmpty?: boolean } = {}) {
     },
   };
   const service = new TaskCountersService(
-    { taskCounter } as unknown as PrismaService,
-    {
+    asPrismaService({ taskCounter }),
+    createMockLogger({
       error: (message: string, context: unknown) =>
         errors.push({ context, message }),
-    } as unknown as LoggerService,
+    }),
   );
   return { counters, errors, service };
 }

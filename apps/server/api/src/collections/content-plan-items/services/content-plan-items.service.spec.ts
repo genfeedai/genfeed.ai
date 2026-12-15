@@ -1,7 +1,7 @@
 import { ContentPlanItemsService } from '@api/collections/content-plan-items/services/content-plan-items.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ContentPlanItemStatus } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it } from 'vitest';
 
 type Row = Record<string, unknown>;
@@ -31,13 +31,13 @@ function buildService(rows: Row[]) {
   };
   const silent = () => undefined;
   return new ContentPlanItemsService(
-    { contentPlanItem } as unknown as PrismaService,
-    {
+    asPrismaService({ contentPlanItem }),
+    createMockLogger({
       debug: silent,
       error: silent,
       log: silent,
       warn: silent,
-    } as unknown as LoggerService,
+    }),
   );
 }
 

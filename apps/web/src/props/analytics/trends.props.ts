@@ -1,4 +1,3 @@
-import type { Timeframe } from '@genfeedai/contracts';
 import type {
   ITrendHashtag,
   ITrendSound,
@@ -8,10 +7,6 @@ import type {
 interface ViralVideoLeaderboardProps {
   videos: ITrendVideo[];
   isLoading?: boolean;
-  timeframe?: Timeframe.H24 | Timeframe.H72 | Timeframe.D7;
-  onTimeframeChange?: (
-    timeframe: Timeframe.H24 | Timeframe.H72 | Timeframe.D7,
-  ) => void;
   onVideoClick?: (video: ITrendVideo) => void;
   className?: string;
 }

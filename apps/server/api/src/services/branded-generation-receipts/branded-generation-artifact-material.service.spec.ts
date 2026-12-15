@@ -8,7 +8,6 @@ import {
 import type { BrandedPostMaterialRecord } from '@api/services/branded-generation-receipts/branded-generation-post-material.util';
 import { BrandedGenerationReceiptAccessService } from '@api/services/branded-generation-receipts/branded-generation-receipt-access.service';
 import { BrandedGenerationReceiptsService } from '@api/services/branded-generation-receipts/branded-generation-receipts.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { brandAccessFixture } from '@api/shared/testing/brand-access.fixture';
 import {
   AssetParent,
@@ -24,6 +23,7 @@ import {
   StorageReadError,
   type VersionedStorageProvider,
 } from '@genfeedai/storage';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const storage = vi.hoisted(() => ({
@@ -266,7 +266,7 @@ function fixture() {
   storage.readVersionedBytes.mockResolvedValue({ bytes, version });
   return {
     service: new BrandedGenerationArtifactMaterialService(
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       access,
       receipts,
     ),

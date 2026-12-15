@@ -1,5 +1,5 @@
 import { WorkflowExecutionStatus } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { describe, expect, it } from 'vitest';
 import type { WebhookDispatchService } from './webhook-dispatch.service';
 import { WorkflowEventWebhookService } from './workflow-event-webhook.service';
@@ -25,11 +25,7 @@ function makeService(dispatchFailure?: Error) {
       logs.push({ context, level, message });
     };
   const service = new WorkflowEventWebhookService(
-    {
-      error: record('error'),
-      log: () => undefined,
-      warn: record('warn'),
-    } as unknown as LoggerService,
+    createMockLogger({ error: record('error'), warn: record('warn') }),
     {
       dispatch: async (
         organizationId: string,

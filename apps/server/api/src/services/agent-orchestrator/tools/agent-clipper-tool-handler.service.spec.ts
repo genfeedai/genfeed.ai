@@ -13,7 +13,7 @@ import type { AgentEndpointInvoker } from '@api/services/agent-generation-gatewa
 import { AgentClipperToolHandler } from '@api/services/agent-orchestrator/tools/agent-clipper-tool-handler.service';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { ForbiddenException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -218,7 +218,7 @@ function buildHarness(): Harness {
     projectsService,
     resultsService,
     generationService,
-    { log: vi.fn() } as unknown as LoggerService,
+    createMockLogger(),
   );
   const analyzeYoutube = vi.fn(async () => ({
     identity: {},

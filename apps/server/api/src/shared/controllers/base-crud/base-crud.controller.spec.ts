@@ -10,6 +10,7 @@ import {
 import { PopulatePatterns } from '@api/shared/utils/populate/populate.util';
 import type { PopulateOption } from '@genfeedai/contracts/interfaces';
 import { testId } from '@helpers/testing/test-id.helper';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
 import {
   getTenantContext,
@@ -125,12 +126,7 @@ describe('BaseCRUDController', () => {
       supportsField: vi.fn(() => true),
     };
 
-    logger = {
-      debug: vi.fn(),
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    } as unknown as LoggerService;
+    logger = createMockLogger();
 
     serializer = new MockSerializer();
 

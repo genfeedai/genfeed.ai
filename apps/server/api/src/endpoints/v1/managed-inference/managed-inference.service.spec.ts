@@ -40,7 +40,7 @@ import type { ManagedInferenceRuntimeService } from '@api/services/integrations/
 import type { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import { PollUntilService } from '@api/shared/services/poll-until/poll-until.service';
 import { ActivitySource } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 const request = {
   user: {
@@ -131,11 +131,7 @@ function setup({
       runtimeJobs.get(jobId) ?? null,
   };
   const silent = () => undefined;
-  const logger = {
-    error: silent,
-    log: silent,
-    warn: silent,
-  } as unknown as LoggerService;
+  const logger = createMockLogger({ error: silent, log: silent, warn: silent });
   const service = new ManagedInferenceService(
     credits as unknown as CreditsUtilsService,
     fal as unknown as FalService,

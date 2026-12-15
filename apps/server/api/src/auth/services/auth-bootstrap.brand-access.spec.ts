@@ -5,8 +5,8 @@ import {
 import { organizationIssuerLookup } from '@api/authorization/brand-access/actor-api-key.fixture';
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import type { AccessBootstrapCachePayload } from '@api/common/services/access-bootstrap-cache.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { MemberRole } from '@genfeedai/contracts';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const runtime = vi.hoisted(() => ({ cloud: true }));
@@ -43,10 +43,12 @@ function fixture() {
   const findKey = vi
     .fn()
     .mockResolvedValue({ scopes: ['read', 'write', 'admin'] });
-  const policy = new BrandAccessService({
-    organization: { findFirst: organizationIssuerLookup(findKey, 'org-a') },
-    member: { findFirst: findMember },
-  } as unknown as PrismaService);
+  const policy = new BrandAccessService(
+    asPrismaService({
+      organization: { findFirst: organizationIssuerLookup(findKey, 'org-a') },
+      member: { findFirst: findMember },
+    }),
+  );
   const stamp = '2026-01-01T00:00:00.000Z';
   const rows = [
     { id: 'brand-a', label: 'Visible', slug: 'visible', updatedAt: stamp },

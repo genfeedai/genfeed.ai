@@ -2,7 +2,7 @@ import {
   SlackApiError,
   SlackService,
 } from '@api/services/integrations/slack/services/slack.service';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import type { HttpService } from '@nestjs/axios';
 import { of } from 'rxjs';
 import { describe, expect, it } from 'vitest';
@@ -40,7 +40,7 @@ function buildService(reply: Reply) {
   return {
     requests,
     service: new SlackService(
-      config as unknown as ConfigService,
+      asConfigService(config),
       http as unknown as HttpService,
     ),
   };

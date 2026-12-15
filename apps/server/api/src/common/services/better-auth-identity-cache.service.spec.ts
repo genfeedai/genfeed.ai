@@ -1,6 +1,6 @@
 import type { IBetterAuthResolvedIdentity } from '@api/auth/better-auth/better-auth.types';
 import { BetterAuthIdentityCacheService } from '@api/common/services/better-auth-identity-cache.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { RedisService } from '@libs/redis/redis.service';
 
 /**
@@ -82,9 +82,7 @@ describe('BetterAuthIdentityCacheService', () => {
     publisher = new FakePublisher();
     service = new BetterAuthIdentityCacheService(
       { getPublisher: () => publisher } as unknown as RedisService,
-      {
-        error: (message: string) => errors.push(message),
-      } as unknown as LoggerService,
+      createMockLogger({ error: (message: string) => errors.push(message) }),
     );
   });
 

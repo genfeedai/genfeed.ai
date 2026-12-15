@@ -5,7 +5,6 @@ import {
   UPLOADED_STORAGE_QUOTA_BYTES,
   UploadedStorageQuotaExceededException,
 } from '@api/collections/ingredients/utils/uploaded-storage-quota.util';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   IngredientCategory,
   IngredientOrigin,
@@ -13,6 +12,7 @@ import {
   MetadataExtension,
 } from '@genfeedai/contracts';
 import { PrismaClient } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import {
   afterAll,
@@ -41,7 +41,7 @@ describe.skipIf(!connectionString)(
       if (!prisma) throw new Error('A test database URL is required');
       return prisma;
     };
-    const asService = () => database() as unknown as PrismaService;
+    const asService = () => asPrismaService(database());
     let suffix: string;
     let userId: string;
     let organizationId: string;

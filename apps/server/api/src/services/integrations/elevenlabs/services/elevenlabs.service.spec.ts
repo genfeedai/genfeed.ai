@@ -2,8 +2,8 @@ import type { ApiKeyHelperService } from '@api/services/api-key/api-key-helper.s
 import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { runtimeSettingsMock } from '@api-test/helpers/runtime-settings.mock';
 import { ApiKeyCategory, FileInputType } from '@genfeedai/contracts';
-import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { asConfigService } from '@libs/config/config.mock';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 const clientConstructor = vi.fn();
 const forcedAlignmentCreate = vi.fn();
@@ -38,16 +38,12 @@ vi.mock('node:fs', () => ({
 const { ElevenLabsService } = await import('./elevenlabs.service');
 
 function createHarness() {
-  const configService = {
+  const configService = asConfigService({
     get: vi.fn((key: string) =>
       key === 'ELEVENLABS_MODEL' ? 'eleven_multilingual_v2' : undefined,
     ),
-  } as unknown as ConfigService;
-  const loggerService = {
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  } as unknown as LoggerService;
+  });
+  const loggerService = createMockLogger();
   const getApiKey = vi.fn().mockReturnValue('env-key');
   const apiKeyHelperService = { getApiKey } as unknown as ApiKeyHelperService;
   const uploadToS3 = vi.fn();

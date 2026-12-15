@@ -11,7 +11,9 @@ import {
   SubscriptionPlanChangeCreditsOutcome,
   SubscriptionPreviewFailureCode,
 } from '@genfeedai/contracts/interfaces/billing';
+import { asConfigService } from '@libs/config/config.mock';
 import { ConfigService } from '@libs/config/config.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
@@ -31,12 +33,7 @@ const ORGANIZATION_ID = 'org_1';
 
 describe('Subscription billing HTTP composition', () => {
   let app: INestApplication;
-  const logger = {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  };
+  const logger = createMockLogger();
   const configService = { get: () => 'production' };
   let changeSubscriptionPlan: MockFn;
   let previewSubscriptionChange: MockFn;
@@ -76,10 +73,7 @@ describe('Subscription billing HTTP composition', () => {
     });
     // Same global filter as main.ts: the method-level preview filter must win.
     app.useGlobalFilters(
-      new HttpExceptionFilter(
-        logger as unknown as LoggerService,
-        configService as unknown as ConfigService,
-      ),
+      new HttpExceptionFilter(logger, asConfigService(configService)),
     );
     await app.init();
   });

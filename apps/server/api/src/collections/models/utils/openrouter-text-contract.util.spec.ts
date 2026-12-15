@@ -1,6 +1,6 @@
 import { openrouterTextContractFixture } from '@api/collections/models/utils/openrouter-text-contract.fixture';
 import { findReviewedOpenRouterTextContract as read } from '@api/collections/models/utils/openrouter-text-contract.util';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 function fixture() {
@@ -30,7 +30,7 @@ function fixture() {
     row,
     model,
     findFirst,
-    prisma: { model: { findFirst } } as unknown as PrismaService,
+    prisma: asPrismaService({ model: { findFirst } }),
   };
 }
 describe('private reviewed OpenRouter text contract reader', () => {

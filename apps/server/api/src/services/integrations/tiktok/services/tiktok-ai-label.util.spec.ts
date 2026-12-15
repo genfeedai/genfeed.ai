@@ -2,7 +2,7 @@ import {
   postTikTokInit,
   wantsTikTokAiLabel,
 } from '@api/services/integrations/tiktok/services/tiktok-ai-label.util';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { HttpService } from '@nestjs/axios';
 import { of, throwError } from 'rxjs';
 
@@ -28,7 +28,7 @@ function createHttp(refuseLabelWith?: number) {
   return { bodies, http: http as unknown as HttpService };
 }
 
-const logger = { warn: vi.fn() } as unknown as LoggerService;
+const logger = createMockLogger();
 
 describe('postTikTokInit', () => {
   it('puts the label in post_info for a video', async () => {

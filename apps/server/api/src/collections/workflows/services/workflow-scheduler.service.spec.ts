@@ -12,6 +12,7 @@ import {
   WorkflowStatus,
 } from '@genfeedai/contracts';
 import { Prisma } from '@genfeedai/prisma';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { ForbiddenException, HttpException } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -20,15 +21,6 @@ vi.mock('@genfeedai/config', async (original) => ({
   ...(await original<typeof import('@genfeedai/config')>()),
   isCloudDeployment: () => runtime.cloud,
 }));
-
-function createMockLogger() {
-  return {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  };
-}
 
 function createMockPrisma() {
   const findKey = vi.fn().mockResolvedValue(null);

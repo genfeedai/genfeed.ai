@@ -11,6 +11,7 @@ import {
   type Scenario,
   type Simulation,
 } from '@genfeedai/utils/model-checking/interleaving-explorer';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.unmock('@genfeedai/prisma');
@@ -259,7 +260,7 @@ function scenarioWith(options: Options): () => Scenario {
           world.clockAdvanced,
         ]),
       start: (sim) => {
-        const prisma = table(sim, world) as unknown as PrismaService;
+        const prisma = asPrismaService(table(sim, world));
         const service = options.makeService(
           prisma,
           runtime(

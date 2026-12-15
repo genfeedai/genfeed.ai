@@ -20,10 +20,10 @@ import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { AgentSourceImportPendingError } from '@api/services/agent-source-ingest/agent-source-download.service';
 import type { AgentSourceIngestService } from '@api/services/agent-source-ingest/agent-source-ingest.service';
 import type { CacheService } from '@api/services/cache/cache.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { buildReadCacheTags } from '@api/shared/services/base/base-cache-tags.util';
 import { SocialSourceType } from '@genfeedai/contracts';
 import { IngredientCategory, PostCategory } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import {
   BadRequestException,
   ServiceUnavailableException,
@@ -182,7 +182,7 @@ describe('SourcePostLibraryService', () => {
   };
   let cache: FakeCache;
   const service = new SourcePostLibraryService(
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
     sourceIngest as unknown as AgentSourceIngestService,
     {
       invalidateByTags: (tags: string[]) => cache.invalidateByTags(tags),

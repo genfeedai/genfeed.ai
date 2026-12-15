@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { REVIEWED_RATE_SHEET_ENTRIES } from '@genfeedai/pricing';
 import { type Prisma, PrismaClient } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import {
@@ -47,13 +48,15 @@ describe.skipIf(!connectionString)(
       }
       try {
         await prisma.$transaction(async (tx) => {
-          const seed = new Proxy(tx, {
-            get: (target, property, receiver) =>
-              property === '$transaction'
-                ? (callback: (client: Prisma.TransactionClient) => unknown) =>
-                    callback(target)
-                : Reflect.get(target, property, receiver),
-          }) as unknown as PrismaService;
+          const seed = asPrismaService(
+            new Proxy(tx, {
+              get: (target, property, receiver) =>
+                property === '$transaction'
+                  ? (callback: (client: Prisma.TransactionClient) => unknown) =>
+                      callback(target)
+                  : Reflect.get(target, property, receiver),
+            }),
+          );
           throw new RolledBack(await body(tx, seed));
         });
       } catch (error) {

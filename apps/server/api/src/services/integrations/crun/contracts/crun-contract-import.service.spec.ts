@@ -12,10 +12,10 @@ import {
   CRUN_VIDEO_PRICING_SNAPSHOT,
   getCrunPricingSnapshot,
 } from '@api/services/integrations/crun/contracts/crun-manifest';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ModelCategory } from '@genfeedai/contracts';
 import { normalizeCrunInput } from '@genfeedai/helpers';
 import type { Prisma } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 function inputSchema(raw: unknown): Record<string, unknown> {
   const schema = raw as {
@@ -136,9 +136,11 @@ describe('bounded Crun image contract import', () => {
 
   it('records metadata fetch failure while preserving reviewed execution fields', async () => {
     const updateMany = vi.fn();
-    const service = new CrunContractImportService({
-      model: { updateMany },
-    } as unknown as PrismaService);
+    const service = new CrunContractImportService(
+      asPrismaService({
+        model: { updateMany },
+      }),
+    );
     vi.stubGlobal(
       'fetch',
       vi.fn().mockRejectedValue(new Error('fixture failure')),
@@ -166,9 +168,11 @@ describe('bounded Crun image contract import', () => {
 
   it('dry-run never creates or approves a catalog row', async () => {
     const transaction = vi.fn();
-    const service = new CrunContractImportService({
-      $transaction: transaction,
-    } as unknown as PrismaService);
+    const service = new CrunContractImportService(
+      asPrismaService({
+        $transaction: transaction,
+      }),
+    );
     const result = await service.importModel(CRUN_IMAGE_MANIFEST[0]);
     expect(result.mappingStatus).toBe('supported');
     expect(transaction).not.toHaveBeenCalled();
@@ -213,9 +217,11 @@ describe('bounded Crun image contract import', () => {
       const transaction = vi.fn(
         async (callback: (client: typeof tx) => Promise<void>) => callback(tx),
       );
-      const service = new CrunContractImportService({
-        $transaction: transaction,
-      } as unknown as PrismaService);
+      const service = new CrunContractImportService(
+        asPrismaService({
+          $transaction: transaction,
+        }),
+      );
       await expect(
         service.importModel(CRUN_IMAGE_MANIFEST[0], undefined, true),
       ).rejects.toBe(conflict);
@@ -245,10 +251,12 @@ describe('bounded Crun image contract import', () => {
       model: { upsert: vi.fn().mockResolvedValue(model), update: vi.fn() },
       modelProviderContract: { upsert: vi.fn() },
     };
-    const service = new CrunContractImportService({
-      $transaction: async (callback: (value: typeof tx) => Promise<void>) =>
-        callback(tx),
-    } as unknown as PrismaService);
+    const service = new CrunContractImportService(
+      asPrismaService({
+        $transaction: async (callback: (value: typeof tx) => Promise<void>) =>
+          callback(tx),
+      }),
+    );
     await service.importModel(CRUN_IMAGE_MANIFEST[0], undefined, true);
     expect(tx.model.upsert.mock.calls[0][0].create).toMatchObject({
       isActive: false,
@@ -329,10 +337,13 @@ describe('Crun exact video candidates and preserved image versions', () => {
         },
         modelProviderContract: { upsert: vi.fn() },
       };
-      const service = new CrunContractImportService({
-        $transaction: async (callback: (client: typeof tx) => Promise<void>) =>
-          callback(tx),
-      } as unknown as PrismaService);
+      const service = new CrunContractImportService(
+        asPrismaService({
+          $transaction: async (
+            callback: (client: typeof tx) => Promise<void>,
+          ) => callback(tx),
+        }),
+      );
       await service.importModel(entry, undefined, true);
       expect(tx.model.upsert.mock.calls[0]?.[0].create).toMatchObject({
         category: ModelCategory.VIDEO,

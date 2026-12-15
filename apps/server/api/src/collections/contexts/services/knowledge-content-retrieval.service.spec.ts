@@ -13,9 +13,9 @@ import { ContextsService } from '@api/collections/contexts/services/contexts.ser
 import { KnowledgeContentRetrievalService } from '@api/collections/contexts/services/knowledge-content-retrieval.service';
 import type { OpenRouterService } from '@api/services/integrations/openrouter/services/openrouter.service';
 import type { RouterService } from '@api/services/router/router.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { MockSql } from '@api/shared/testing/prisma-mock';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 const BRAND_A = 'brand-a';
 const BRAND_B = 'brand-b';
@@ -74,19 +74,14 @@ describe('KnowledgeContentRetrievalService', () => {
     const embeddings = vi
       .fn()
       .mockResolvedValue({ data: [{ embedding: embeddingVector, index: 0 }] });
-    const logger = {
-      debug: vi.fn(),
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    } as unknown as LoggerService;
+    const logger = createMockLogger();
 
-    const prismaService = {
+    const prismaService = asPrismaService({
       $executeRaw: executeRaw,
       $queryRaw: queryRaw,
       $transaction: transaction,
       contextBase,
-    } as unknown as PrismaService;
+    });
 
     const contextsService = new ContextsService(
       prismaService,

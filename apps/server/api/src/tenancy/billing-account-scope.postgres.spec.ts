@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { PrismaClient } from '@genfeedai/prisma';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import { TenantIsolationError } from '@libs/prisma/tenant-guard';
 import { PrismaPg } from '@prisma/adapter-pg';
@@ -153,13 +153,13 @@ describe.skipIf(!connectionString)(
     });
 
     it('denies, at the real runtime tenant guard, a query for another billing account (not just via the helper)', async () => {
-      const configService = {
+      const configService = asConfigService({
         get: (key: string) =>
           ({ DATABASE_URL: connectionString, GENFEED_CLOUD: '1' })[
             key as 'DATABASE_URL' | 'GENFEED_CLOUD'
           ],
         mediaUrlConfig: { cdnUrl: 'https://cdn.test' },
-      } as unknown as ConfigService;
+      });
       const guardedPrisma = new PrismaService(configService);
 
       try {

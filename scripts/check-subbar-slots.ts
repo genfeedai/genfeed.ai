@@ -15,7 +15,8 @@ import {
  * `overflow`, the first control of the bar's right cluster. So a page that
  * hands one of them a refresh button, a Filters menu or a date range picker in
  * a free-form controls prop (`right`, `actions`, ...) has drifted from the
- * shared design.
+ * shared design. A `Container` with `headerTabs` also needs its `label`: the
+ * tabs sit on the title row, which otherwise reads "Page".
  */
 
 const INCLUDE_GLOBS = [
@@ -97,7 +98,30 @@ export function findSubbarSlotViolations(
       BAR_COMPONENTS.has(barName) &&
       (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node))
     ) {
-      for (const attribute of node.attributes.properties) {
+      const attributes = node.attributes.properties;
+      const hasSpread = attributes.some(ts.isJsxSpreadAttribute);
+      const propNames = new Set(
+        attributes.flatMap((attribute) =>
+          ts.isJsxAttribute(attribute) ? [attribute.name.getText()] : [],
+        ),
+      );
+      // Header tabs share the title row; without a label that title reads
+      // "Page".
+      if (
+        barName === 'Container' &&
+        !hasSpread &&
+        propNames.has('headerTabs') &&
+        !propNames.has('label')
+      ) {
+        violations.push({
+          file,
+          line:
+            sourceFile.getLineAndCharacterOfPosition(node.getStart()).line + 1,
+          message:
+            '<Container headerTabs> has no `label`. Pass the page title so the header does not read "Page".',
+        });
+      }
+      for (const attribute of attributes) {
         const propName = ts.isJsxAttribute(attribute)
           ? attribute.name.getText()
           : '';

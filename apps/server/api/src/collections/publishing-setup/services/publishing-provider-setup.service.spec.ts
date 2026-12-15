@@ -3,7 +3,7 @@ import {
   canScheduleWithPublishingReadiness,
   classifyPublishingReadiness,
 } from '@genfeedai/helpers';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 
 const CHECKED_AT = '2026-06-02T00:00:00.000Z';
 
@@ -11,9 +11,11 @@ describe('PublishingProviderSetupService', () => {
   let env: Record<string, string>;
 
   function build(): PublishingProviderSetupService {
-    return new PublishingProviderSetupService({
-      get: (key: string) => env[key],
-    } as unknown as ConfigService);
+    return new PublishingProviderSetupService(
+      asConfigService({
+        get: (key: string) => env[key],
+      }),
+    );
   }
 
   beforeEach(() => {

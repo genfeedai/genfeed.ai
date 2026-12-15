@@ -341,3 +341,16 @@ describe('tool credit pricing', () => {
     }
   });
 });
+
+it('reserves the approved transform ceiling in estimates and never prices polling', () => {
+  const estimate = (args: Record<string, unknown>) =>
+    estimateToolCreditCost(
+      'transform_media',
+      args,
+      pricingOf('transform_media'),
+    );
+  expect(estimate({ operation: 'segment_video', maximumCredits: 42 })).toBe(42);
+  expect(estimate({ operation: 'segment_image', maximumCredits: 0 })).toBe(0);
+  expect(estimate({ operation: 'video_sfx' })).toBe(0);
+  expect(estimate({ operation: 'transform_status' })).toBe(0);
+});

@@ -1,4 +1,4 @@
-import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { BadRequestException } from '@nestjs/common';
 import { CostReportingService } from './cost-reporting.service';
 
@@ -9,7 +9,7 @@ describe('CostReportingService', () => {
       findFirst: vi.fn(),
     },
   };
-  const service = new CostReportingService(prisma as unknown as PrismaService);
+  const service = new CostReportingService(asPrismaService(prisma));
 
   beforeEach(() => {
     vi.clearAllMocks();

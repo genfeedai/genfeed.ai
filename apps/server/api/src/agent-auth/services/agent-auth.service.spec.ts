@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto';
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import type { ApiKeysService } from '@api/collections/api-keys/services/api-keys.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { PlatformRole, SubscriptionTier } from '@genfeedai/contracts';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 vi.mock('@genfeedai/config', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@genfeedai/config')>();
@@ -91,7 +91,7 @@ function buildService() {
     }),
     revoke: vi.fn().mockResolvedValue({ id: 'api_key_1', isRevoked: true }),
   } as unknown as ApiKeysService;
-  const prisma = {
+  const prisma = asPrismaService({
     agentAuthRegistration: {
       create: vi.fn(({ data }: { data: RegistrationCreateData }) => {
         const record: RegistrationRecord = {
@@ -174,14 +174,14 @@ function buildService() {
         platformRole: PlatformRole.USER,
       }),
     },
-  } as unknown as PrismaService;
-  const configService = {
+  });
+  const configService = asConfigService({
     get: vi.fn((key: string) => {
       if (key === 'GENFEEDAI_APP_URL') return 'https://app.genfeed.ai';
       if (key === 'GENFEEDAI_API_PUBLIC_URL') return 'https://api.genfeed.ai';
       return undefined;
     }),
-  } as unknown as ConfigService;
+  });
 
   return {
     apiKeysService,

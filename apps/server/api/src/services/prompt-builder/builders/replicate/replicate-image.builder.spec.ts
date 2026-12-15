@@ -34,7 +34,7 @@ import { ModelCategory } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { getDefaultAspectRatio } from '@genfeedai/helpers';
 import { REVIEWED_RATE_SHEET_ENTRIES } from '@genfeedai/pricing';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 
 const RESOLUTION_PRICED_NANO_BANANA_RATES: Array<[string, unknown[]]> =
   REVIEWED_RATE_SHEET_ENTRIES.filter(
@@ -89,9 +89,7 @@ describe('ReplicateImageBuilder', () => {
     (isArrayImageField as ReturnType<typeof vi.fn>).mockReturnValue(false);
     (getArrayImageLimit as ReturnType<typeof vi.fn>).mockReturnValue(undefined);
 
-    builder = new ReplicateImageBuilder(
-      mockConfigService as unknown as ConfigService,
-    );
+    builder = new ReplicateImageBuilder(asConfigService(mockConfigService));
   });
 
   const buildImagePrompt = (

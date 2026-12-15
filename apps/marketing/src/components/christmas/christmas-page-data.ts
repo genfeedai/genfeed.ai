@@ -11,6 +11,12 @@ import {
 import type { Metadata, ResolvingMetadata } from 'next';
 import { filmCopy } from './film-copy';
 
+declare const __CHRISTMAS_OG_LOCALES__: string;
+const ogLocales: typeof MARKETING_OG_LOCALES =
+  typeof __CHRISTMAS_OG_LOCALES__ === 'string'
+    ? JSON.parse(__CHRISTMAS_OG_LOCALES__)
+    : MARKETING_OG_LOCALES;
+
 export const CHRISTMAS_PATH = '/christmas';
 
 /** The photo packs, apart from the film that /christmas sells. */
@@ -68,12 +74,12 @@ function buildLocalizedMetadata(
       },
       openGraph: {
         ...base.openGraph,
-        locale: MARKETING_OG_LOCALES[locale],
+        locale: ogLocales[locale],
         ...(languages
           ? {
               alternateLocale: ['en', ...LOCALIZED_MARKETING_LOCALES]
                 .filter((other) => other !== locale)
-                .map((other) => MARKETING_OG_LOCALES[other as MarketingLocale]),
+                .map((other) => ogLocales[other as MarketingLocale]),
             }
           : {}),
       },

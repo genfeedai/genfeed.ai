@@ -1,6 +1,6 @@
 import { VercelWebhookController } from '@api/endpoints/webhooks/vercel/webhooks.vercel.controller';
 import type { VercelWebhookService } from '@api/endpoints/webhooks/vercel/webhooks.vercel.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { BadRequestException, UnauthorizedException } from '@nestjs/common';
 import type { Request } from 'express';
 
@@ -31,14 +31,14 @@ describe('VercelWebhookController', () => {
     handlerFailure = undefined;
     logs = [];
     controller = new VercelWebhookController(
-      {
+      createMockLogger({
         error: (message: string, detail: unknown) =>
           logs.push([`error: ${message}`, detail]),
         log: (message: string, detail: unknown) =>
           logs.push([`log: ${message}`, detail]),
         warn: (message: string, detail?: unknown) =>
           logs.push([`warn: ${message}`, detail]),
-      } as unknown as LoggerService,
+      }),
       {
         handleWebhook: async (payload: unknown) => {
           if (handlerFailure) {

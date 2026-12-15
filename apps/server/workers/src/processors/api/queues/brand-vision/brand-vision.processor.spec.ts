@@ -1,6 +1,6 @@
 import type { BrandValidationReceiptService } from '@api/services/brand-validation/brand-validation-receipt.service';
 import type { BrandVisionJobData } from '@genfeedai/contracts/queue';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { Job } from 'bullmq';
 import { describe, expect, it } from 'vitest';
 import { BrandVisionProcessor } from './brand-vision.processor';
@@ -29,14 +29,14 @@ function processorReturning(result: unknown, failure?: Error) {
       return result;
     },
   };
-  const logger = {
+  const logger = createMockLogger({
     log: (_message: string, summary: unknown) => {
       summaries.push(summary);
     },
-  };
+  });
   const processor = new BrandVisionProcessor(
     validation as unknown as BrandValidationReceiptService,
-    logger as unknown as LoggerService,
+    logger,
   );
   return { checked, processor, summaries };
 }

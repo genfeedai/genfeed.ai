@@ -1,6 +1,6 @@
 import { POSTHOG_CAPTURE_TIMEOUT_MS as CAPTURE_TIMEOUT_MS } from '@api/services/analytics/posthog-capture.util';
 import { ServerFunnelCaptureService } from '@api/services/analytics/server-funnel-capture.service';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { safeFetch } from '@libs/security/destination-guard';
 import * as Sentry from '@sentry/nestjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -37,7 +37,7 @@ describe('ServerFunnelCaptureService (genfeedai/genfeed.ai#4969)', () => {
     vi.mocked(safeFetch).mockResolvedValue({ ok: true, status: 200 } as never);
 
     service = new ServerFunnelCaptureService(
-      configService as unknown as ConfigService,
+      asConfigService(configService),
       logger as never,
     );
   });

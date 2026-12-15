@@ -6,12 +6,12 @@ import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { YoutubePublicProvider } from '@api/services/source-collector/providers/youtube-public.provider';
 import type { CollectedSourcePost } from '@api/services/source-collector/source-collector.types';
 import { SocialSourcePlatform } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import {
   BadRequestException,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 const DAY = 24 * 60 * 60 * 1000;
 const NOW = Date.UTC(2026, 10, 24);
@@ -91,10 +91,10 @@ describe('buildYoutubeOutliers', () => {
 });
 
 function serviceWith(provider: Partial<YoutubePublicProvider>) {
-  const logger = { error: vi.fn(), warn: vi.fn() };
+  const logger = createMockLogger();
   const service = new PublicYoutubeOutliersService(
     provider as YoutubePublicProvider,
-    logger as unknown as LoggerService,
+    logger,
   );
   return Object.assign(service, { logs: logger });
 }

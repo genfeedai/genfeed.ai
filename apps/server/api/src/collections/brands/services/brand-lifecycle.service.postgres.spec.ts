@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { BrandLifecycleService } from '@api/collections/brands/services/brand-lifecycle.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { brandAccessFixture } from '@api/shared/testing/brand-access.fixture';
 import { MemberRole } from '@genfeedai/contracts';
 import { PrismaClient } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { ConflictException } from '@nestjs/common';
 import { PrismaPg } from '@prisma/adapter-pg';
 import {
@@ -68,7 +68,7 @@ describe.skipIf(!connectionString)(
 
     const makeService = () =>
       new BrandLifecycleService(
-        prisma as unknown as PrismaService,
+        asPrismaService(database()),
         logger as never,
         {
           invalidateByTags: vi.fn().mockResolvedValue(0),
@@ -76,7 +76,7 @@ describe.skipIf(!connectionString)(
         cacheInvalidationService as never,
         accessBootstrapCacheService as never,
         userAccessCacheService as never,
-        brandAccessFixture(prisma as unknown as PrismaService as never),
+        brandAccessFixture(asPrismaService(database())),
       );
 
     let userId: string;

@@ -44,18 +44,14 @@ import type { TypedDecisionService } from '@api/services/typed-decisions/typed-d
 import { ModelCategory, ModelProvider } from '@genfeedai/contracts';
 import { DEFAULT_PLATFORM_FEATURE_SETTINGS } from '@genfeedai/contracts/constants';
 import type { IPlatformFeatureSettings } from '@genfeedai/contracts/interfaces';
-import type { LoggerService } from '@libs/logger/logger.service';
-import type { ConfigService } from '@workers/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
+import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 import type { IModelDiscoveryInput } from '@workers/interfaces/model-discovery.interface';
 import { ModelDiscoveryService } from '@workers/services/model-discovery.service';
 
 describe('ModelDiscoveryService', () => {
   let service: ModelDiscoveryService;
-  let mockLoggerService: {
-    log: ReturnType<typeof vi.fn>;
-    warn: ReturnType<typeof vi.fn>;
-    error: ReturnType<typeof vi.fn>;
-  };
+  let mockLoggerService: MockLogger;
   let mockModelsService: {
     findOne: ReturnType<typeof vi.fn>;
     findAllActive: ReturnType<typeof vi.fn>;
@@ -75,11 +71,7 @@ describe('ModelDiscoveryService', () => {
   let decisionConfig: Partial<IPlatformFeatureSettings>;
 
   beforeEach(() => {
-    mockLoggerService = {
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    };
+    mockLoggerService = createMockLogger();
 
     mockModelsService = {
       create: vi.fn(),
@@ -108,9 +100,9 @@ describe('ModelDiscoveryService', () => {
     };
 
     service = new ModelDiscoveryService(
-      mockLoggerService as unknown as LoggerService,
+      mockLoggerService,
       mockModelsService as unknown as ModelsService,
-      mockConfigService as unknown as ConfigService,
+      asConfigService(mockConfigService),
       mockTypedDecisionService as unknown as TypedDecisionService,
       mockPlatformSettingsService as unknown as PlatformSettingsService,
     );

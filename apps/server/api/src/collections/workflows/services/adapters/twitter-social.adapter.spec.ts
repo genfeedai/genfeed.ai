@@ -2,7 +2,7 @@ import type { CredentialsService } from '@api/collections/credentials/services/c
 import { TwitterSocialAdapter } from '@api/collections/workflows/services/adapters/twitter-social.adapter';
 import type { TwitterService } from '@api/services/integrations/twitter/services/twitter.service';
 import { testId } from '@helpers/testing/test-id.helper';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { isSelfHostedDeployment } = vi.hoisted(() => ({
@@ -33,12 +33,7 @@ describe('TwitterSocialAdapter', () => {
     findOne: ReturnType<typeof vi.fn>;
     resolveBrandAccount: ReturnType<typeof vi.fn>;
   };
-  let mockLogger: {
-    debug: ReturnType<typeof vi.fn>;
-    error: ReturnType<typeof vi.fn>;
-    log: ReturnType<typeof vi.fn>;
-    warn: ReturnType<typeof vi.fn>;
-  };
+  let mockLogger: MockLogger;
 
   beforeEach(() => {
     isSelfHostedDeployment.mockReturnValue(false);
@@ -57,16 +52,11 @@ describe('TwitterSocialAdapter', () => {
       findOne: vi.fn().mockResolvedValue(null),
       resolveBrandAccount: vi.fn().mockResolvedValue(null),
     };
-    mockLogger = {
-      debug: vi.fn(),
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    };
+    mockLogger = createMockLogger();
     adapter = new TwitterSocialAdapter(
       mockTwitterService as unknown as TwitterService,
       mockCredentialsService as unknown as CredentialsService,
-      mockLogger as unknown as LoggerService,
+      mockLogger,
     );
   });
 

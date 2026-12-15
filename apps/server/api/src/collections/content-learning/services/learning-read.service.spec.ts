@@ -1,6 +1,6 @@
 import type { LearningAccountService } from '@api/collections/content-learning/services/learning-account.service';
 import { LearningReadService } from '@api/collections/content-learning/services/learning-read.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@api/shared/modules/prisma/prisma.service', () => ({
@@ -75,7 +75,7 @@ function buildService(data: Tables) {
     },
   };
   return new LearningReadService(
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
     accounts as unknown as LearningAccountService,
   );
 }

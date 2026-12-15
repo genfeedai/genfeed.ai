@@ -6,7 +6,7 @@ import {
 import { AgentReportReviewService } from '@api/services/agent-reports/agent-report-review.service';
 import type { CacheService } from '@api/services/cache/cache.service';
 import type { TurboRunReviewService } from '@api/services/turbo-run/turbo-run-review.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it } from 'vitest';
 
 type ReviewDecision = {
@@ -105,7 +105,7 @@ function fixture() {
     },
   };
   const service = new AgentReportReviewService(
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
     cache as unknown as CacheService,
     access as unknown as AgentReportAccessService,
     review as unknown as TurboRunReviewService,

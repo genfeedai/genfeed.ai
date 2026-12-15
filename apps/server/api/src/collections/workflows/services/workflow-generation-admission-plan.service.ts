@@ -42,12 +42,11 @@ function mediaActionId(
 }
 
 /**
- * A video node's prompt can come from an upstream node (a prompt constructor)
- * that has not run when the run is admitted, so its input is still empty and
- * the video brief would be refused for a missing objective. Admission only
- * prices and checks the contract, which does not depend on the prompt text;
- * the dispatch validates again with the real prompt. Image nodes accept an
- * empty prompt and are left alone.
+ * An image or video node's prompt can come from an upstream node (a prompt
+ * constructor) that has not run when the run is admitted, so its input is
+ * still empty and the generation brief would be refused for a missing
+ * objective. Admission only prices and checks the contract, which does not
+ * depend on the prompt text; the dispatch validates again with the real prompt.
  */
 const ADMISSION_PLACEHOLDER_PROMPT = 'Workflow generation';
 
@@ -56,7 +55,8 @@ function withAdmissionPrompt(
   edges: ReadonlyArray<{ target: string; targetHandle?: string }>,
   inputs: ReadonlyMap<string, unknown>,
 ): ReadonlyMap<string, unknown> {
-  if (mediaActionId(node) !== 'videoGen') return inputs;
+  const actionId = mediaActionId(node);
+  if (actionId !== 'imageGen' && actionId !== 'videoGen') return inputs;
   const hasText = (value: unknown): boolean =>
     typeof value === 'string' && value.trim().length > 0;
   if (

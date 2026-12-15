@@ -1,7 +1,7 @@
 import { StreaksService } from '@api/collections/streaks/services/streaks.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { expectCloudGuardPasses } from '@api/shared/testing/cloud-guard-assertions';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 
 describe('StreaksService tenant-scoped maintenance', () => {
@@ -36,13 +36,8 @@ describe('StreaksService tenant-scoped maintenance', () => {
       return { ...streakRow, data: saved };
     });
     service = new StreaksService(
-      { streak } as unknown as PrismaService,
-      {
-        debug: vi.fn(),
-        error: vi.fn(),
-        log: vi.fn(),
-        warn: vi.fn(),
-      } as unknown as LoggerService,
+      asPrismaService({ streak }),
+      createMockLogger(),
       credits,
     );
   });

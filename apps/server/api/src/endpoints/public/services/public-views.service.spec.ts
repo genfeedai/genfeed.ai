@@ -4,7 +4,7 @@ import {
   publicVisitorKey,
 } from '@api/endpoints/public/services/public-views.service';
 import type { CacheService } from '@api/services/cache/cache.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it } from 'vitest';
 
 const BROWSER =
@@ -29,7 +29,7 @@ function createWorld(
     counts.article === null
       ? null
       : { organizationId: 'org-1', viewCount: counts.article };
-  const prisma = {
+  const prisma = asPrismaService({
     article: {
       findFirst: async () => (article ? { ...article } : null),
       updateMany: async () => {
@@ -48,7 +48,7 @@ function createWorld(
         return { count: brand ? 1 : 0 };
       },
     },
-  } as unknown as PrismaService;
+  });
   const cache = {
     claimOnce: async (key: string) => {
       if (claims.has(key)) {
@@ -200,7 +200,7 @@ function matches(item: StoredMedia, where: MediaWhere): boolean {
 /** Images and videos, a claim store and the service, all in memory. */
 function createMediaWorld(media: StoredMedia[]) {
   const claims = new Set<string>();
-  const prisma = {
+  const prisma = asPrismaService({
     ingredient: {
       findFirst: async ({ where }: { where: MediaWhere }) => {
         const item = media.find((candidate) => matches(candidate, where));
@@ -228,7 +228,7 @@ function createMediaWorld(media: StoredMedia[]) {
         return { count: hits.length };
       },
     },
-  } as unknown as PrismaService;
+  });
   const cache = {
     claimOnce: async (key: string) => {
       if (claims.has(key)) {

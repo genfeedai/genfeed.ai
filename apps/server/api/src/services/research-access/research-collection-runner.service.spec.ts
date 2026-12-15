@@ -1,5 +1,5 @@
 import type { ApifyBaseService } from '@api/services/integrations/apify/services/modules/apify-base.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { HttpService } from '@nestjs/axios';
 import { ServiceUnavailableException } from '@nestjs/common';
 import { from, of, throwError } from 'rxjs';
@@ -66,13 +66,13 @@ describe('ResearchCollectionRunner', () => {
     runActor: vi.fn(),
   };
   const http = { get: vi.fn(), post: vi.fn() };
-  const logger = { warn: vi.fn() };
+  const logger = createMockLogger();
   const runner = new ResearchCollectionRunner(
     access as unknown as ResearchAccessService,
     jobs as unknown as ResearchCollectionJobService,
     baseService as unknown as ApifyBaseService,
     http as unknown as HttpService,
-    logger as unknown as LoggerService,
+    logger,
   );
 
   beforeEach(() => {
@@ -1095,7 +1095,7 @@ describe('deferred collection start', () => {
           .mockResolvedValue({ source: 'hosted', token: 'token' }),
       } as unknown as ApifyBaseService,
       http as unknown as HttpService,
-      { warn: vi.fn() } as unknown as LoggerService,
+      createMockLogger(),
     );
 
     const first = runner.run('org-1', 'apify/facebook-ads-scraper', {
@@ -1233,7 +1233,7 @@ describe('pre-migration collection rows', () => {
           .mockResolvedValue({ source: 'hosted', token: 'token' }),
       } as unknown as ApifyBaseService,
       http as unknown as HttpService,
-      { warn: vi.fn() } as unknown as LoggerService,
+      createMockLogger(),
     );
     return {
       http,

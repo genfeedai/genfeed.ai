@@ -17,10 +17,10 @@ import type { SlackService } from '@api/services/integrations/slack/services/sla
 import type { TelegramBotApiService } from '@api/services/integrations/telegram/services/telegram-bot-api.service';
 import type { WordpressService } from '@api/services/integrations/wordpress/services/wordpress.service';
 import type { YoutubeService } from '@api/services/integrations/youtube/services/youtube.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ActionOrigin } from '@genfeedai/contracts';
-import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { asConfigService } from '@libs/config/config.mock';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { BadGatewayException, BadRequestException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -315,14 +315,14 @@ function build(
     },
   };
   const chatMessageEdit = new ChatMessageEditService(
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
     slack as unknown as SlackService,
     telegram as unknown as TelegramBotApiService,
     discord as unknown as DiscordWebhookService,
-    { get: () => 'bot-token' } as unknown as ConfigService,
+    asConfigService({ get: () => 'bot-token' }),
   );
   const service = new PostPlatformEditService(
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
     posts as unknown as PostsService,
     mastodon as unknown as MastodonService,
     devto as unknown as DevtoService,
@@ -335,7 +335,7 @@ function build(
     wordpress as unknown as WordpressService,
     beehiiv as unknown as BeehiivService,
     chatMessageEdit,
-    { error: () => undefined } as unknown as LoggerService,
+    createMockLogger(),
   );
   return { asked, genfeed, network, service };
 }

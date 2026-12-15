@@ -1,12 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   LOWEST_COST_AGENT_CHAT_MODEL_KEY,
   LOWEST_COST_IMAGE_MODEL_KEY,
   LOWEST_COST_VIDEO_MODEL_KEY,
 } from '@genfeedai/contracts/constants';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 import { SelfHostedSeedService } from './self-hosted-seed.service';
 
@@ -82,16 +82,9 @@ describe('SelfHostedSeedService', () => {
         }),
       },
     };
-    const logger = {
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    };
+    const logger = createMockLogger();
 
-    service = new SelfHostedSeedService(
-      prisma as unknown as PrismaService,
-      logger as unknown as LoggerService,
-    );
+    service = new SelfHostedSeedService(asPrismaService(prisma), logger);
   });
 
   it('does not clone system workflows on self-host bootstrap', () => {

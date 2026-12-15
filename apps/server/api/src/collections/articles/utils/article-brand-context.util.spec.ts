@@ -1,6 +1,6 @@
 import { resolveArticleBrandContext } from '@api/collections/articles/utils/article-brand-context.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 describe('resolveArticleBrandContext', () => {
@@ -15,7 +15,7 @@ describe('resolveArticleBrandContext', () => {
           ? { id: args.where.id }
           : null,
     );
-    return { brand: { findFirst } } as unknown as PrismaService;
+    return asPrismaService({ brand: { findFirst } });
   }
 
   it('keeps the active brand when the call names none or the same one', async () => {

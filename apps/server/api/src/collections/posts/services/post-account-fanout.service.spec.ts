@@ -1,7 +1,7 @@
 import type { ContentGeneratorService } from '@api/collections/content-intelligence/services/content-generator.service';
 import type { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { PostAccountFanoutService } from '@api/collections/posts/services/post-account-fanout.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 vi.mock(
   '@api/collections/content-intelligence/services/content-generator.service',
@@ -14,7 +14,7 @@ vi.mock('@api/collections/credentials/services/credentials.service', () => ({
 describe('PostAccountFanoutService', () => {
   const credentials = { findConnectedAccounts: vi.fn() };
   const generator = { generateContent: vi.fn() };
-  const logger = { error: vi.fn(), warn: vi.fn() };
+  const logger = createMockLogger();
   const input = {
     brandId: 'brand-1',
     organizationId: 'org-1',
@@ -28,7 +28,7 @@ describe('PostAccountFanoutService', () => {
     service = new PostAccountFanoutService(
       credentials as unknown as CredentialsService,
       generator as unknown as ContentGeneratorService,
-      logger as unknown as LoggerService,
+      logger,
     );
     credentials.findConnectedAccounts.mockResolvedValue([
       { id: 'account-1' },

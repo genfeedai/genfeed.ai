@@ -1,8 +1,8 @@
 import { BreakoutRemixOfferService } from '@api/collections/outliers/services/breakout-remix-offer.service';
 import type { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ActivityKey, ActivitySource, Platform } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import type { EventEmitter2 } from '@nestjs/event-emitter';
 
 const actor = { organizationId: 'org-a', userId: 'user-a' };
@@ -70,12 +70,12 @@ function harness(
 ) {
   const activities: RecordedActivity[] = [];
   const warnings: { context: Record<string, unknown>; message: string }[] = [];
-  const prisma = {
+  const prisma = asPrismaService({
     breakoutResponse: {
       findFirst: async ({ where }: { where: Record<string, unknown> }) =>
         rows.find((row) => matches(row, where)) ?? null,
     },
-  } as unknown as PrismaService;
+  });
   // The recorder deduplicates on the alert key: a repeat returns the first row.
   const recorder = {
     record: async (input: Omit<RecordedActivity, 'id'>) => {
@@ -90,11 +90,11 @@ function harness(
       return { id: activity.id };
     },
   } as unknown as ActivityRecorderService;
-  const logger = {
+  const logger = createMockLogger({
     warn: (message: string, context: Record<string, unknown>) => {
       warnings.push({ context, message });
     },
-  } as unknown as LoggerService;
+  });
   const emitted: { event: string; payload: unknown }[] = [];
   const events = {
     emit: (event: string, payload: unknown) => {

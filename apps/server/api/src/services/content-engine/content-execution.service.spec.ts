@@ -7,7 +7,7 @@ import {
   VideoTaskModel,
 } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 
 function makeItem(overrides: Record<string, unknown> = {}) {
   return {
@@ -31,7 +31,7 @@ describe('ContentExecutionService', () => {
   let mockSkillExecutorService: Record<string, ReturnType<typeof vi.fn>>;
   let mockContentOrchestrationService: Record<string, ReturnType<typeof vi.fn>>;
   let mockContextAssemblyService: Record<string, ReturnType<typeof vi.fn>>;
-  let mockLogger: Record<string, ReturnType<typeof vi.fn>>;
+  let mockLogger: MockLogger;
 
   const orgId = 'test-object-id';
   const brandId = 'test-object-id';
@@ -75,11 +75,7 @@ describe('ContentExecutionService', () => {
       }),
     };
 
-    mockLogger = {
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    };
+    mockLogger = createMockLogger();
 
     service = new ContentExecutionService(
       mockContentPlansService as never,
@@ -88,7 +84,7 @@ describe('ContentExecutionService', () => {
       mockSkillExecutorService as never,
       mockContentOrchestrationService as never,
       mockContextAssemblyService as never,
-      mockLogger as unknown as LoggerService,
+      mockLogger,
     );
   });
 

@@ -1,6 +1,5 @@
 import { AccountHealthService } from '@api/collections/credentials/services/account-health.service';
 import { PUBLISHED_AND_LIVE_WHERE } from '@api/collections/posts/services/post-inbox-delivery.filter';
-import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   CredentialPlatform,
   SocialWarmupEventAction,
@@ -11,6 +10,7 @@ import {
   TIKTOK_SOCIAL_WARMUP_BLUEPRINT_ID,
   TIKTOK_SOCIAL_WARMUP_BLUEPRINT_VERSION,
 } from '@genfeedai/contracts/api-types/contracts/social-warmup-blueprint.contract';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const now = new Date('2026-06-30T10:00:00.000Z');
@@ -79,7 +79,7 @@ describe('AccountHealthService', () => {
       },
     };
 
-    service = new AccountHealthService(prisma as unknown as PrismaService);
+    service = new AccountHealthService(asPrismaService(prisma));
   });
 
   afterEach(() => {

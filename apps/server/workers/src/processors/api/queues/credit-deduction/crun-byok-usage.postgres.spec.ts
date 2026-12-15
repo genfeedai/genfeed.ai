@@ -3,7 +3,6 @@ import { readFileSync } from 'node:fs';
 import { CreditBalanceService } from '@api/collections/credits/services/credit-balance.service';
 import { CreditTransactionsService } from '@api/collections/credits/services/credit-transactions.service';
 import { billableProfile } from '@api/helpers/utils/credits/model-billable-quote.fixture';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   ActivitySource,
   CreditTransactionCategory,
@@ -14,6 +13,7 @@ import type { CreditDeductionJobData } from '@genfeedai/contracts/queue';
 import { quoteModelBillablePricing } from '@genfeedai/pricing';
 import type { Prisma } from '@genfeedai/prisma';
 import { PrismaClient, toPrismaJson } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { CreditDeductionProcessor } from '@workers/processors/api/queues/credit-deduction/credit-deduction.processor';
 import { createFixtureTables } from '@workers/testing/schema-fixture-tables';
@@ -86,7 +86,7 @@ describe('Crun BYOK usage real Serializable ledger boundaries', () => {
         { schema },
       ),
     });
-    const client = prisma as unknown as PrismaService;
+    const client = asPrismaService(prisma);
     balance = new CreditBalanceService(client, logger as never);
     transactions = new CreditTransactionsService(
       client,

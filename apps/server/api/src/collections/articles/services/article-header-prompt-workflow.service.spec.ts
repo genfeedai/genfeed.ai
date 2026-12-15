@@ -33,11 +33,6 @@ describe('article header prompt workflow registration', () => {
       warn: vi.fn(),
     };
     const prisma = {
-      _runtimeDataModel: {
-        models: {
-          Article: { fields: [{ name: 'id' }, { name: 'isDeleted' }] },
-        },
-      },
       article: {},
     };
     const service = new ArticlesService(

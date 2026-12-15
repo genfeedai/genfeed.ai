@@ -7,10 +7,10 @@ import { OutlierCreatorNicheService } from '@api/collections/outlier-library/ser
 import { OutlierLibraryService } from '@api/collections/outlier-library/services/outlier-library.service';
 import { OutlierReadClaimService } from '@api/collections/outlier-library/services/outlier-read-claim.service';
 import { OutlierWeeklyReadService } from '@api/collections/outlier-library/services/outlier-weekly-read.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { Platform } from '@genfeedai/contracts';
 import type { OutlierLibraryPostInput } from '@genfeedai/contracts/interfaces';
 import { PrismaClient } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
 import {
@@ -119,7 +119,7 @@ describe.skipIf(!connectionString)(
       prisma = new PrismaClient({
         adapter: new PrismaPg({ connectionString: url.toString() }, { schema }),
       });
-      const db = prisma as unknown as PrismaService;
+      const db = asPrismaService(prisma);
       library = new OutlierLibraryService(db);
       claims = new OutlierReadClaimService(db);
       weeklyRead = new OutlierWeeklyReadService(

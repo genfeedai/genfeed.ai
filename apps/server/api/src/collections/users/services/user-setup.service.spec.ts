@@ -10,7 +10,7 @@ import { UserSetupService } from '@api/collections/users/services/user-setup.ser
 import { CacheService } from '@api/services/cache/cache.service';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
 import { OrganizationCategory } from '@genfeedai/contracts';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 describe('UserSetupService', () => {
   let service: UserSetupService;
@@ -81,12 +81,7 @@ describe('UserSetupService', () => {
     releaseOwnedClaim: vi.fn().mockResolvedValue(true),
   };
 
-  const mockLogger = {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  };
+  const mockLogger = createMockLogger();
 
   beforeEach(() => {
     service = new UserSetupService(
@@ -99,7 +94,7 @@ describe('UserSetupService', () => {
       mockBillingAccountsService as unknown as BillingAccountsService,
       mockCreditBalanceService as unknown as CreditBalanceService,
       mockCacheService as unknown as CacheService,
-      mockLogger as unknown as LoggerService,
+      mockLogger,
     );
   });
 

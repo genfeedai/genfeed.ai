@@ -6,6 +6,7 @@ import {
   TREND_SCRAPE_ACTORS,
   TrendRefreshHealthService,
 } from '@api/collections/trends/services/modules/trend-refresh-health.service';
+import { OrganizationModuleAccessService } from '@api/common/organization-modules/organization-module-access.service';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { writeNotificationOutbox } from '@api/services/activity-recording/notification-outbox.writer';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -13,6 +14,7 @@ import { createConcurrencyLimit } from '@api/shared/utils/create-concurrency-lim
 import { fromPrismaCredentialPlatform } from '@genfeedai/contracts';
 import type { TrendRefreshHealth } from '@genfeedai/contracts/interfaces';
 import { Injectable } from '@nestjs/common';
+import { findOrganizationsRefusedTrendRefresh } from '@workers/services/trend-refresh-admission.util';
 
 // The refresh runs at 00:15 UTC on the first day of each 3-day window. Only closed windows count.
 const SCHEDULE_OFFSET_MS = 15 * 60 * 1000;
@@ -61,6 +63,7 @@ export class TrendIngestionHealthService {
     private readonly prisma: PrismaService,
     private readonly refreshHealth: TrendRefreshHealthService,
     private readonly activityRecorder: ActivityRecorderService,
+    private readonly moduleAccess: OrganizationModuleAccessService,
   ) {}
 
   async checkMissedWindows(now: Date): Promise<void> {
@@ -97,6 +100,12 @@ export class TrendIngestionHealthService {
         organizationId: { not: null },
       },
     });
+    // A refused organization never refreshes and so never has a receipt. Counting
+    // it would report a missed window that no operator can fix.
+    const refusedOrganizationIds = await findOrganizationsRefusedTrendRefresh(
+      this.moduleAccess,
+      scopes.flatMap(({ organizationId }) => organizationId ?? []),
+    );
     const limit = createConcurrencyLimit(HEALTH_LOOKUP_CONCURRENCY);
     const globalTargets = TREND_REFRESH_DATASETS.map((dataset) => ({
       ...dataset,
@@ -109,6 +118,7 @@ export class TrendIngestionHealthService {
         if (
           !platform ||
           !scope.organizationId ||
+          refusedOrganizationIds.has(scope.organizationId) ||
           TREND_PLATFORMS_WITHOUT_NATIVE_FEED.includes(platform) ||
           !TREND_REFRESH_DATASETS.some(
             (dataset) => dataset.platform === platform,
@@ -359,7 +369,7 @@ export class TrendIngestionHealthService {
           recoveredDescription: (latestSuccess) =>
             latestSuccess
               ? `${platform} trends completed a refresh for a previously failing tenant scope at ${latestSuccess.toISOString()}.`
-              : `The ${platform} trends incident for this tenant scope closed without a successful refresh. The scope is no longer evaluated on its own: its account was disconnected or replaced, its baseline restarted, or a platform-wide outage now reports it. No refresh is recorded as succeeding for it.`,
+              : `The ${platform} trends incident for this tenant scope closed without a successful refresh. The scope is no longer evaluated on its own: its account was disconnected or replaced, its workspace does not include Discovery, its baseline restarted, or a platform-wide outage now reports it. No refresh is recorded as succeeding for it.`,
           sourceId,
         });
       }

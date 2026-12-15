@@ -2,13 +2,13 @@ import { UserStandingService } from '@api/collections/users/services/user-standi
 import type { UserAccessCacheService } from '@api/common/services/user-access-cache.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { StripeService } from '@api/services/integrations/stripe/services/stripe.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import {
   BadRequestException,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
 interface UserRow {
   banExpires: Date | null;
@@ -183,13 +183,13 @@ describe('UserStandingService', () => {
       { id: 'k2', isRevoked: false, revokedAt: null, userId: 'other' },
     ];
     service = new UserStandingService(
-      db.prisma as unknown as PrismaService,
+      asPrismaService(db.prisma),
       {
         invalidateAll: async (userId: string) => {
           invalidated.push(userId);
         },
       } as unknown as UserAccessCacheService,
-      { error: vi.fn() } as unknown as LoggerService,
+      createMockLogger(),
       {
         cancelSubscription: async (id: string) => {
           if (stripeRefuses.has(id)) throw new Error('stripe down');
@@ -367,13 +367,13 @@ describe('UserStandingService', () => {
         },
       ];
       const withoutStripe = new UserStandingService(
-        db.prisma as unknown as PrismaService,
+        asPrismaService(db.prisma),
         {
           invalidateAll: async (userId: string) => {
             invalidated.push(userId);
           },
         } as unknown as UserAccessCacheService,
-        { error: vi.fn() } as unknown as LoggerService,
+        createMockLogger(),
       );
 
       await expect(withoutStripe.markChurned('user_1')).rejects.toBeInstanceOf(
@@ -386,11 +386,11 @@ describe('UserStandingService', () => {
 
     it('marks a user without paid subscriptions churned even when Stripe is not available', async () => {
       const withoutStripe = new UserStandingService(
-        db.prisma as unknown as PrismaService,
+        asPrismaService(db.prisma),
         {
           invalidateAll: async () => undefined,
         } as unknown as UserAccessCacheService,
-        { error: vi.fn() } as unknown as LoggerService,
+        createMockLogger(),
       );
 
       const result = await withoutStripe.markChurned('user_1');

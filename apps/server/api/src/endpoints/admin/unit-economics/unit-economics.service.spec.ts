@@ -4,13 +4,13 @@ import {
   EMPTY_UNIT_ECONOMICS_AGGREGATE,
   toUnitEconomicsMetrics,
 } from '@api/endpoints/admin/unit-economics/unit-economics-report.util';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   ActivitySource,
   CreditTransactionCategory,
 } from '@genfeedai/contracts';
 import { REFERRAL_REWARD_REVERSAL_REFERENCE_TYPE } from '@genfeedai/contracts/constants';
 import type { Prisma } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 describe('unit economics margin math', () => {
   it('derives provider cost, gross margin $ and % from raw ledger units', () => {
@@ -115,9 +115,7 @@ describe('UnitEconomicsService', () => {
         findFirst: vi.fn().mockResolvedValue({ label: 'Acme' }),
       },
     };
-    const service = new UnitEconomicsService(
-      prisma as unknown as PrismaService,
-    );
+    const service = new UnitEconomicsService(asPrismaService(prisma));
     return { prisma, queries, service };
   }
 

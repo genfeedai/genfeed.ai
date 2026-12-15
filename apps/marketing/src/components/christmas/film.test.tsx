@@ -7,6 +7,7 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { EventApiError } from './christmas-api';
 import { filmCopy } from './film-copy';
 import { filmDraftKey } from './film-draft';
 import { FilmHero } from './film-landing';
@@ -14,6 +15,16 @@ import { FilmOrderPage } from './film-order';
 import FilmQuestionnaire from './film-questionnaire';
 import { questions, sample } from './film-questions';
 
+const capture = vi.fn();
+vi.mock('@website-src/analytics/posthog-client', () => ({
+  captureWebsiteAnalyticsEvent: (...args: unknown[]) => capture(...args),
+  isWebsiteAnalyticsEnabled: () => true,
+}));
+function funnel() {
+  return capture.mock.calls
+    .filter(([name]) => name === 'film_questionnaire')
+    .map(([, properties]) => properties);
+}
 const preview = vi.fn();
 const upload = vi.fn(async () => ({ uploadId: 'file' }));
 const get = vi.fn();
@@ -54,11 +65,16 @@ const page = <FilmQuestionnaire isStandalone locale="en" />;
 
 describe('Christmas film', () => {
   beforeEach(() => {
+    capture.mockClear();
+    // biome-ignore lint/suspicious/noDocumentCookie: synthetic consent
+    document.cookie = 'genfeed_consent=granted; Path=/';
     vi.spyOn(window, 'scrollTo').mockImplementation(() => undefined);
     window.localStorage.clear();
     window.history.replaceState(null, '', '/christmas/start?recipient=partner');
   });
   afterEach(() => {
+    // biome-ignore lint/suspicious/noDocumentCookie: reset synthetic consent
+    document.cookie = 'genfeed_consent=; Max-Age=0; Path=/';
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
     window.history.replaceState(null, '', '/');
@@ -77,6 +93,25 @@ describe('Christmas film', () => {
       }
     },
   );
+  it('does not track denied consent, private orders or signed previews', () => {
+    // biome-ignore lint/suspicious/noDocumentCookie: synthetic denial
+    document.cookie = 'genfeed_consent=denied; Path=/';
+    const first = render(page);
+    fireEvent.click(screen.getByText(filmCopy('en').t('next')));
+    first.unmount();
+    // biome-ignore lint/suspicious/noDocumentCookie: synthetic consent
+    document.cookie = 'genfeed_consent=granted; Path=/';
+    render(
+      <FilmQuestionnaire isStandalone locale="en" photoOrderToken="secret" />,
+    ).unmount();
+    window.history.replaceState(
+      null,
+      '',
+      '/christmas/start?previewToken=secret',
+    );
+    render(page);
+    expect(funnel()).toEqual([]);
+  });
   it.each(['describe', 'together'])(
     'walks the questionnaire and requests a private poster with %s',
     async (mode) => {
@@ -104,6 +139,17 @@ describe('Christmas film', () => {
           );
           fireEvent.click(scope.getByText(option?.label.en ?? ''));
         } else if (q.type === 'photos') {
+          fireEvent.change(scope.getByLabelText(/JPG/), {
+            target: {
+              files: [
+                new File(['test'], 'private.txt', { type: 'text/plain' }),
+              ],
+            },
+          });
+          expect(funnel().at(-1)).toMatchObject({
+            action: 'validation_blocked',
+            reason: 'file_type',
+          });
           fireEvent.change(scope.getByLabelText(/JPG/), {
             target: {
               files: [new File(['test'], 'test.jpg', { type: 'image/jpeg' })],
@@ -141,6 +187,27 @@ describe('Christmas film', () => {
       const saved = window.localStorage.getItem(draftKey) ?? '';
       expect(saved).toContain('mia@example.com');
       expect(saved).not.toContain('test.jpg');
+      expect(
+        funnel().filter((x) => x.action === 'step_completed'),
+      ).toHaveLength(
+        questions('couple').filter((q) => !q.when || q.when.equals === mode)
+          .length,
+      );
+      expect(funnel().filter((x) => x.reason === 'email')).toHaveLength(1);
+      if (mode === 'describe')
+        preview.mockRejectedValueOnce(new EventApiError(429, 'secret'));
+      else upload.mockRejectedValueOnce(new TypeError('secret'));
+      fireEvent.click(scope.getByText(t('start')));
+      await waitFor(() =>
+        expect(funnel().at(-1)).toMatchObject({
+          action: 'submit_failed',
+          stage: mode === 'describe' ? 'preview' : 'upload',
+          reason: mode === 'describe' ? 'rate_limit' : 'network',
+        }),
+      );
+      expect(preview).toHaveBeenCalledTimes(mode === 'describe' ? 1 : 0);
+      preview.mockClear();
+      upload.mockClear();
       const assign = vi.fn();
       vi.stubGlobal('location', { ...window.location, assign });
       let finish = (_: { token: string }) => {};
@@ -199,6 +266,23 @@ describe('Christmas film', () => {
       await waitFor(() =>
         expect(assign).toHaveBeenCalledWith('/christmas/film/poster'),
       );
+      expect(
+        funnel()
+          .slice(mode === 'describe' ? -3 : -4)
+          .map((x) => x.action),
+      ).toEqual([
+        'submit_started',
+        ...(mode === 'describe' ? [] : ['upload_requested']),
+        'preview_requested',
+        'submit_succeeded',
+      ]);
+      if (mode === 'describe')
+        expect(funnel().some((x) => x.action === 'upload_requested')).toBe(
+          false,
+        );
+      expect(JSON.stringify(funnel())).not.toMatch(
+        /Mia|mia@|secret|private|poster|Glasses|test.jpg|partner|https:|Bruno/,
+      );
       expect(window.localStorage.getItem(draftKey)).toBeNull();
     },
   );
@@ -220,6 +304,15 @@ describe('Christmas film', () => {
     // The page's own Back button goes through the same history.
     fireEvent.click(screen.getByText(t('back')));
     await screen.findByText(first.label.en);
+    expect(funnel().map((x) => [x.action, x.step])).toEqual([
+      ['started', 1],
+      ['step_viewed', 1],
+      ['step_completed', 1],
+      ['step_viewed', 2],
+      ['step_viewed', 1],
+      ['step_viewed', 2],
+      ['step_viewed', 1],
+    ]);
     // A step past the first unanswered question is not reachable, and Back
     // from there goes to the question before the one shown.
     window.history.replaceState(null, '', '/christmas/start?step=9');
@@ -227,6 +320,13 @@ describe('Christmas film', () => {
     const all = questions('couple');
     const people = all.findIndex((q) => q.key === 'people');
     await screen.findByText(all[people].label.en);
+    expect(funnel().at(-1)).toEqual({
+      action: 'validation_blocked',
+      reason: 'people',
+      locale: 'en',
+      step: people + 1,
+    });
+    expect(screen.getByText(t('next')).closest('button')).toBeDisabled();
     fireEvent.click(screen.getByText(t('back')));
     await screen.findByText(all[people - 1].label.en);
     expect(window.location.search).toBe(`?step=${people}`);

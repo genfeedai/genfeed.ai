@@ -7,7 +7,7 @@ import {
 } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { AgentToolMutationAuthorizationService } from '@api/services/agent-orchestrator/tools/agent-tool-mutation-authorization.service';
 import { testId } from '@helpers/testing/test-id.helper';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
@@ -75,7 +75,7 @@ function createWorkflowRunner() {
 }
 
 describe('AgentToolExecutorService — #4672 agent-mode confirmation matrix', () => {
-  const logger = { error: vi.fn(), log: vi.fn(), warn: vi.fn() };
+  const logger = createMockLogger();
   const publishHandler = {
     createPost: vi.fn(),
     schedulePost: vi.fn(),
@@ -118,12 +118,12 @@ describe('AgentToolExecutorService — #4672 agent-mode confirmation matrix', ()
     const unused = {} as never;
     const mutationAuthorizationService =
       new AgentToolMutationAuthorizationService(
-        logger as unknown as LoggerService,
+        logger,
         mcpApprovals as never,
         agentThreadsService as never,
       );
     service = new AgentToolExecutorService(
-      logger as unknown as LoggerService,
+      logger,
       { scopeToolResultHrefs: vi.fn(async (result) => result) } as never,
       unused,
       unused,

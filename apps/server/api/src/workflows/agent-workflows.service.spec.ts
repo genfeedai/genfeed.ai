@@ -1,4 +1,3 @@
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { AgentWorkflowsService } from '@api/workflows/agent-workflows.service';
 import type {
   AgentWorkflowApproach,
@@ -7,7 +6,8 @@ import type {
 } from '@api/workflows/agent-workflows.types';
 import type { PatchAgentWorkflowDto } from '@api/workflows/dto/patch-agent-workflow.dto';
 import { testId } from '@helpers/testing/test-id.helper';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { BadRequestException } from '@nestjs/common';
 
 interface WorkflowRow {
@@ -92,8 +92,8 @@ describe('AgentWorkflowsService.applyEvent', () => {
     };
 
     service = new AgentWorkflowsService(
-      { agentWorkflow } as unknown as PrismaService,
-      { debug: () => {} } as unknown as LoggerService,
+      asPrismaService({ agentWorkflow }),
+      createMockLogger(),
     );
   });
 

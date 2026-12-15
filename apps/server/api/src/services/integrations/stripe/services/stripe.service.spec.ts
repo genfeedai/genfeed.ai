@@ -13,7 +13,9 @@ import {
   StripeUpcomingInvoiceError,
   StripeUpcomingInvoiceErrorCode,
 } from '@api/services/integrations/stripe/services/stripe-upcoming-invoice.error';
+import { asConfigService } from '@libs/config/config.mock';
 import { ConfigService } from '@libs/config/config.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
 import { BadRequestException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -88,11 +90,11 @@ describe('StripeService', () => {
   });
 
   describe('proxy environment', () => {
-    const configService = {
+    const configService = asConfigService({
       get: (key: string) =>
         key === 'STRIPE_SECRET_KEY' ? 'sk_test' : undefined,
-    } as unknown as ConfigService;
-    const logger = { error: vi.fn(), log: vi.fn(), warn: vi.fn() };
+    });
+    const logger = createMockLogger();
 
     afterEach(() => {
       vi.unstubAllEnvs();
@@ -102,10 +104,7 @@ describe('StripeService', () => {
       vi.stubEnv('NODE_USE_ENV_PROXY', '');
       vi.stubEnv('HTTPS_PROXY', '');
 
-      const client = new StripeService(
-        configService,
-        logger as unknown as LoggerService,
-      ).stripe;
+      const client = new StripeService(configService, logger).stripe;
 
       expect(client.getApiField('agent')).toBeNull();
     });
@@ -115,10 +114,7 @@ describe('StripeService', () => {
       vi.stubEnv('HTTPS_PROXY', 'http://127.0.0.1:8899');
       vi.stubEnv('NO_PROXY', 'localhost');
 
-      const client = new StripeService(
-        configService,
-        logger as unknown as LoggerService,
-      ).stripe;
+      const client = new StripeService(configService, logger).stripe;
 
       expect(client.getApiField('agent')).toMatchObject({
         proxy: { href: 'http://127.0.0.1:8899/' },

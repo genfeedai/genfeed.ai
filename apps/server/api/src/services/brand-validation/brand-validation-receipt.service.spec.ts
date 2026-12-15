@@ -23,7 +23,6 @@ import { BrandedGenerationPromptStoreService } from '@api/services/branded-gener
 import { BrandedGenerationReceiptAccessService } from '@api/services/branded-generation-receipts/branded-generation-receipt-access.service';
 import { BrandedGenerationReceiptsModule } from '@api/services/branded-generation-receipts/branded-generation-receipts.module';
 import { BrandedGenerationReceiptsService } from '@api/services/branded-generation-receipts/branded-generation-receipts.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   IngredientCategory,
   Platform,
@@ -40,8 +39,9 @@ import {
   StorageReadError,
   type VersionedStorageProvider,
 } from '@genfeedai/storage';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { LoggerModule } from '@libs/logger/logger.module';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { BullModule } from '@nestjs/bullmq';
 import { MODULE_METADATA } from '@nestjs/common/constants';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -322,12 +322,12 @@ function fixture(description = 'Example Co offers a plan.') {
       ),
   };
   const receipts = new BrandedGenerationReceiptsService(
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
     access,
     prompts,
   );
   const material = new BrandedGenerationArtifactMaterialService(
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
     access,
     receipts,
   );
@@ -501,7 +501,7 @@ describe('brand validation receipt completion adapter', () => {
       f: ReturnType<typeof fixture>,
     ) {
       const queue = { enqueue: vi.fn(async () => undefined) };
-      const logger = { warn: vi.fn() };
+      const logger = createMockLogger();
       const adapter = new BrandValidationReceiptService(
         f.material,
         f.receipts,
@@ -509,7 +509,7 @@ describe('brand validation receipt completion adapter', () => {
         analysis as unknown as BrandVisualAnalysisService,
         undefined,
         queue as unknown as BrandVisionQueueService,
-        logger as unknown as LoggerService,
+        logger,
       );
       return { adapter, logger, queue };
     }

@@ -1,5 +1,5 @@
-import type { LoggerService } from '@libs/logger/logger.service';
-import type { ConfigService } from '@notifications/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { SlackService } from '@notifications/services/slack/slack.service';
 
 // The Slack workspace as the bot sees it: the token each client was built
@@ -33,15 +33,15 @@ describe('SlackService', () => {
 
   const create = (token: string | undefined) =>
     new SlackService(
-      {
+      asConfigService({
         get: (key: string) =>
           key === 'SLACK_NOTIFICATION_BOT_TOKEN' ? token : undefined,
-      } as unknown as ConfigService,
-      {
+      }),
+      createMockLogger({
         error: (message: string) => logs.push(`error: ${message}`),
         log: (message: string) => logs.push(`log: ${message}`),
         warn: (message: string) => logs.push(`warn: ${message}`),
-      } as unknown as LoggerService,
+      }),
     );
 
   beforeEach(() => {

@@ -1,8 +1,8 @@
 import { UserSubscriptionsService } from '@api/collections/user-subscriptions/services/user-subscriptions.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { UserSubscription } from '@genfeedai/prisma';
 import { SubscriptionStatus } from '@genfeedai/prisma';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import type StripeConstructor from 'stripe';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -79,17 +79,15 @@ describe('UserSubscriptionsService', () => {
     };
 
     service = new UserSubscriptionsService(
-      { userSubscription } as unknown as PrismaService,
-      {
-        debug: () => undefined,
+      asPrismaService({ userSubscription }),
+      createMockLogger({
         error: (message: string) => {
           errors.push(message);
         },
-        log: () => undefined,
         warn: (message: string) => {
           warnings.push(message);
         },
-      } as unknown as LoggerService,
+      }),
     );
   });
 

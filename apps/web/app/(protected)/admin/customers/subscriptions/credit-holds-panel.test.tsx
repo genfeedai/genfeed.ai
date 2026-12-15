@@ -84,6 +84,14 @@ describe('operator media hold panel', () => {
     }
   });
 
+  it('leaves refresh to the page header instead of a button of its own', async () => {
+    show();
+    await screen.findByRole('button', { name: 'Release hold' });
+    expect(
+      screen.queryByRole('button', { name: /refresh/i }),
+    ).not.toBeInTheDocument();
+  });
+
   it('refreshes the subscriptions list after a recovery action', async () => {
     const client = new QueryClient({
       defaultOptions: {

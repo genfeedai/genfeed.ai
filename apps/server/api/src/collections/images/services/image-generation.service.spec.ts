@@ -31,7 +31,7 @@ import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { mapReplicateBillingTiers } from '@genfeedai/pricing';
 import { REPLICATE_VARIANT_FIXTURES } from '@genfeedai/pricing/reviewed-rates/replicate-variants.fixture';
 import { testId } from '@helpers/testing/test-id.helper';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
@@ -295,12 +295,7 @@ const createService = () => {
     cdnUrl: REFERENCE_CDN,
     ingredientsEndpoint: REFERENCE_INGREDIENTS_ENDPOINT,
   };
-  const loggerService = {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  } as unknown as LoggerService;
+  const loggerService = createMockLogger();
   const providerRegistry = new ImageGenerationProviderRegistryService(
     new KlingAiImageGenerationProviderAdapter(klingAIService as never),
     new FalImageGenerationProviderAdapter(falService as never),

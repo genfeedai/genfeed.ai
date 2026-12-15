@@ -4,7 +4,6 @@ import { AgentThreadAccessService } from '@api/collections/agent-threads/service
 import { AgentTransfersService } from '@api/collections/agent-transfers/services/agent-transfers.service';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { CollaborationAlertsService } from '@api/services/collaboration-alerts/collaboration-alerts.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   AgentMessageRole,
   AgentThreadKind,
@@ -14,6 +13,7 @@ import {
   MemberRole,
 } from '@genfeedai/contracts';
 import { PrismaClient } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { ConflictException, ForbiddenException } from '@nestjs/common';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -60,7 +60,7 @@ describe.skipIf(!connectionString)(
     const id = (label: string) => `${label}-${suffix}`;
 
     function makeService(accept: ReturnType<typeof vi.fn>) {
-      const db = database() as unknown as PrismaService;
+      const db = asPrismaService(database());
       const logger = { error: vi.fn(), warn: vi.fn() };
       return new AgentTransfersService(
         db,

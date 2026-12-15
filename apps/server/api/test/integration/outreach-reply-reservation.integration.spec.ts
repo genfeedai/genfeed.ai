@@ -44,7 +44,7 @@ import {
   CampaignStatus,
   CampaignType,
 } from '@genfeedai/contracts';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { Test, type TestingModule } from '@nestjs/testing';
 
 type StoredRateLimits = {
@@ -72,12 +72,7 @@ describe('Outreach reply-slot reservation (real Postgres, #3409)', () => {
 
     dbHelper = createTestDatabaseHelper(moduleRef);
     prisma = moduleRef.get(PrismaService);
-    service = new OutreachCampaignsService(prisma, {
-      debug: vi.fn(),
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    } as unknown as LoggerService);
+    service = new OutreachCampaignsService(prisma, createMockLogger());
   });
 
   afterAll(async () => {

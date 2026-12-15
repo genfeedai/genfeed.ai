@@ -9,7 +9,7 @@ import {
 } from '@genfeedai/contracts/constants';
 import type { IPlatformFeatureSettings } from '@genfeedai/contracts/interfaces';
 import { testId } from '@helpers/testing/test-id.helper';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
@@ -49,7 +49,7 @@ function createHarness(
       ...overrides,
     })),
   };
-  const logger = { log: vi.fn(), warn: vi.fn() };
+  const logger = createMockLogger();
 
   return {
     logger,
@@ -57,7 +57,7 @@ function createHarness(
     service: new AgentAutoModelResolverService(
       registry as unknown as AgentChatModelRegistryService,
       platformSettingsService as unknown as PlatformSettingsService,
-      logger as unknown as LoggerService,
+      logger,
     ),
   };
 }

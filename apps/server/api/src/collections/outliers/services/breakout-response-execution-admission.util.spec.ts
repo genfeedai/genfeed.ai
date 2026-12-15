@@ -18,6 +18,7 @@ import {
 import type { SystemWorkflowActionRequest } from '@api/collections/workflows/system-workflow-runner.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { MemberRole, Platform } from '@genfeedai/contracts';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const runtime = vi.hoisted(() => ({ cloud: true }));
@@ -96,13 +97,13 @@ function fixture(overrides: { memberBrands?: Array<{ id: string }> } = {}) {
   });
   const findBrand = vi.fn().mockResolvedValue({ id: 'brand' });
   const findKey = vi.fn().mockResolvedValue({ scopes: ['analytics:read'] });
-  const prisma = {
+  const prisma = asPrismaService({
     member: { findFirst: findMember },
     brand: { findFirst: findBrand },
     apiKey: { findFirst: findKey },
     organization: { findFirst: organizationIssuerLookup(findKey, 'org') },
     workflowExecution: { findFirst: findExecution },
-  } as unknown as PrismaService;
+  });
   const action = {
     context: {
       organizationId: 'org',

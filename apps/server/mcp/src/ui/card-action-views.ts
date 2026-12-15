@@ -41,6 +41,7 @@ import {
   formatAmount,
   record,
   safeCardUrl,
+  single,
   summaryCard,
   text,
   words,
@@ -50,23 +51,29 @@ import {
  * The in-app agent answers with `AgentUiAction` cards; MCP answers with
  * `McpCardView`. These builders read the card the API already built for the
  * app and show it as the MCP card, so a tool shows the same content in both
- * places. A tool the API gave no card for shows no card.
+ * places. A result the API gave no card for shows the plain view of its data.
  */
 
 /** Tools whose MCP card is the in-app card of the same call. */
 const ACTION_CARD_TOOLS: ReadonlySet<string> = new Set([
   'analyze_performance',
+  'cancel_visual_code_project',
   'connect_social_account',
+  'export_visual_code_project',
+  'generate_visual_code',
   'get_analytics',
   'get_clip_context',
   'get_editor_project',
   'get_news',
   'get_review_queue',
   'get_trends',
+  'get_visual_code_project',
   'get_what_worked',
   'initiate_oauth_connect',
   'open_in_editor',
   'propose_brief',
+  'retry_visual_code_project',
+  'revise_visual_code_project',
   'run_clipper',
   'show_versions',
   'start_editor_render',
@@ -134,16 +141,6 @@ function appLink(href: string | undefined): string | undefined {
 function linkOf(cta: AgentUiActionCta | undefined): Partial<McpCard> {
   const url = appLink(cta?.href);
   return url ? { linkLabel: cta?.label, url } : {};
-}
-
-function single(title: string, card: McpCard): McpCardView {
-  return {
-    cards: [card],
-    isCountHidden: true,
-    layout: 'cards',
-    title,
-    total: 1,
-  };
 }
 
 const PROJECT_APP_LABELS = {

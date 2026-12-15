@@ -17,7 +17,6 @@ import { CreditTransactionsService } from '@api/collections/credits/services/cre
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import { INGREDIENT_PROCESSING_TIMEOUT_ERROR } from '@api/collections/ingredients/constants/processing-timeout.constants';
 import { TransactionUtil } from '@api/helpers/utils/transaction/transaction.util';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   ActivitySource,
   CreditReservationStatus,
@@ -31,6 +30,7 @@ import {
   GENERATION_POOL_WORKLOAD_TYPE,
 } from '@genfeedai/contracts/constants';
 import { PrismaClient } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { createTenantGuardExtension } from '@libs/prisma/tenant-guard.extension';
 import { PrismaPg } from '@prisma/adapter-pg';
 import {
@@ -130,17 +130,19 @@ describe.skipIf(!connectionString)(
           heldAmount: 0,
         },
       });
-      const prisma = client.$extends(
-        createTenantGuardExtension({
-          isCloud: true,
-          tenantModelNames: new Set([
-            'CreditReservation',
-            'CreditBalance',
-            'CreditTransaction',
-            'Ingredient',
-          ]),
-        }),
-      ) as unknown as PrismaService;
+      const prisma = asPrismaService(
+        client.$extends(
+          createTenantGuardExtension({
+            isCloud: true,
+            tenantModelNames: new Set([
+              'CreditReservation',
+              'CreditBalance',
+              'CreditTransaction',
+              'Ingredient',
+            ]),
+          }),
+        ),
+      );
       const balance = new CreditBalanceService(prisma, logger as never);
       const ledger = new CreditTransactionsService(
         prisma,

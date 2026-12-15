@@ -59,10 +59,11 @@ export default function ChristmasLanding({
   return (
     <ChristmasFlowProvider config={config} copy={copy} locale={locale}>
       <ChristmasPageShell
+        filmEntry
         isStandalone={isStandalone}
         primaryAction={
           <FilmStart
-            className="h-11 px-5 text-sm"
+            className="h-11 px-5 text-sm max-md:h-auto max-md:px-3 max-md:text-xs max-md:tracking-label"
             locale={locale}
             recipient={recipient}
             size={ButtonSize.PUBLIC}

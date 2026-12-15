@@ -1,10 +1,10 @@
 import { ApiKeyCategory } from '@genfeedai/contracts';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { ApiKeyHelperService } from './api-key-helper.service';
 
 describe('ApiKeyHelperService', () => {
   const get = vi.fn();
-  const configService = { get } as unknown as ConfigService;
+  const configService = asConfigService({ get });
   const service = new ApiKeyHelperService(configService);
 
   beforeEach(() => {

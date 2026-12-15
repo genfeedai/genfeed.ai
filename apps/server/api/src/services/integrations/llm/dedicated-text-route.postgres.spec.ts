@@ -7,8 +7,8 @@ import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ModelCategory, ModelProvider } from '@genfeedai/contracts';
 import { AGENT_CHAT_CAPABILITY } from '@genfeedai/contracts/constants';
 import { PrismaClient } from '@genfeedai/prisma';
-import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { asConfigService } from '@libs/config/config.mock';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import { ServiceUnavailableException } from '@nestjs/common';
 import { PrismaPg } from '@prisma/adapter-pg';
@@ -38,13 +38,13 @@ const connectionString = process.env.DEDICATED_TEXT_ROUTE_TEST_DATABASE_URL;
 describe.skipIf(!connectionString)(
   'DedicatedTextRouteService (PostgreSQL)',
   () => {
-    const configService = {
+    const configService = asConfigService({
       get: (key: string) =>
         ({ DATABASE_URL: connectionString, GENFEED_CLOUD: '1' })[
           key as 'DATABASE_URL' | 'GENFEED_CLOUD'
         ],
       mediaUrlConfig: { cdnUrl: 'https://cdn.test' },
-    } as unknown as ConfigService;
+    });
     const setup = connectionString
       ? new PrismaClient({ adapter: new PrismaPg({ connectionString }) })
       : null;
@@ -82,12 +82,7 @@ describe.skipIf(!connectionString)(
 
     beforeAll(() => {
       prisma = new PrismaService(configService);
-      const logger = {
-        debug: vi.fn(),
-        error: vi.fn(),
-        log: vi.fn(),
-        warn: vi.fn(),
-      } as unknown as LoggerService;
+      const logger = createMockLogger();
       admin = new AdminCustomerInstancesService(prisma);
       route = new DedicatedTextRouteService(
         logger,

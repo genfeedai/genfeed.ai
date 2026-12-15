@@ -4,8 +4,8 @@ import { quoteSnapshotHash } from '@api/helpers/utils/credits/quote-snapshot.uti
 import type { OpenRouterChatCompletionResponse } from '@api/services/integrations/openrouter/dto/openrouter.dto';
 import { OpenRouterService } from '@api/services/integrations/openrouter/services/openrouter.service';
 import { OpenRouterBoundedTextService } from '@api/services/integrations/openrouter/services/openrouter-bounded-text.service';
-import { ConfigService } from '@libs/config/config.service';
-import { LoggerService } from '@libs/logger/logger.service';
+import { asConfigService } from '@libs/config/config.mock';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { HttpService } from '@nestjs/axios';
 import { of, throwError } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
@@ -159,10 +159,10 @@ describe('bounded adapter with actual HTTP transport', () => {
       .mockReturnValue(of({ data: { data: generationMetadata } }));
     const service = new OpenRouterBoundedTextService(
       new OpenRouterService(
-        {
+        asConfigService({
           get: vi.fn().mockReturnValue('synthetic-key'),
-        } as unknown as ConfigService,
-        { error: vi.fn(), warn: vi.fn() } as unknown as LoggerService,
+        }),
+        createMockLogger(),
         { post, get } as unknown as HttpService,
       ),
     );
@@ -280,10 +280,10 @@ describe('malformed HTTP completion body retention', () => {
       const get = vi.fn().mockReturnValue(of({ data: { data: null } }));
       const service = new OpenRouterBoundedTextService(
         new OpenRouterService(
-          {
+          asConfigService({
             get: vi.fn().mockReturnValue('synthetic-key'),
-          } as unknown as ConfigService,
-          { error: vi.fn(), warn: vi.fn() } as unknown as LoggerService,
+          }),
+          createMockLogger(),
           { post, get } as unknown as HttpService,
         ),
       );

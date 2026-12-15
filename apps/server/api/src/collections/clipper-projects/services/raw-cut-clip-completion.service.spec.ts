@@ -7,7 +7,7 @@ import type { ClipperResultDocument } from '@api/collections/clipper-results/sch
 import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import type { FileQueueService } from '@api/services/files-microservice/queue/file-queue.service';
 import { JobState, Status } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 function makeClip(
   overrides: Partial<ClipperResultDocument> = {},
@@ -128,13 +128,7 @@ describe('RawCutClipCompletionService', () => {
       fileQueueService as unknown as FileQueueService,
       filesClientService as unknown as FilesClientService,
       rawCutClipService as unknown as RawCutClipService,
-      {
-        debug: vi.fn(),
-        error: vi.fn(),
-        log: vi.fn(),
-        verbose: vi.fn(),
-        warn: vi.fn(),
-      } as unknown as LoggerService,
+      createMockLogger(),
     );
   });
 

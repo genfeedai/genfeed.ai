@@ -1,4 +1,4 @@
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import {
   PollAbortException,
   PollTimeoutException,
@@ -6,11 +6,7 @@ import {
 import { PollUntilService } from './poll-until.service';
 
 describe('PollUntilService', () => {
-  const logger = {
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  } as unknown as LoggerService;
+  const logger = createMockLogger();
   const service = new PollUntilService(logger);
 
   beforeEach(() => {

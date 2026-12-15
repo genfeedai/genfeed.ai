@@ -26,13 +26,13 @@ import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { TenantContextInterceptor } from '@api/helpers/interceptors/tenant-context/tenant-context.interceptor';
 import { buildPaginatedResult } from '@api/helpers/utils/paginated-result/paginated-result.util';
 import { BrandedGenerationReceiptAccessService } from '@api/services/branded-generation-receipts/branded-generation-receipt-access.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { brandAccessFixture } from '@api/shared/testing/brand-access.fixture';
 import { CredentialPlatform, MemberRole } from '@genfeedai/contracts';
 import type { ImportedSourceSnapshotInput } from '@genfeedai/contracts/api-types/contracts/imported-source.contract';
 import type { JsonApiCollectionResponse } from '@genfeedai/contracts/interfaces';
 import type { Prisma } from '@genfeedai/prisma';
 import { testId } from '@helpers/testing/test-id.helper';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import type { ExecutionContext } from '@nestjs/common';
 import { ForbiddenException } from '@nestjs/common';
 import { PATH_METADATA } from '@nestjs/common/constants';
@@ -490,7 +490,7 @@ function importedDatabase() {
   return {
     rows,
     db,
-    service: new ImportedSourcesService(db as unknown as PrismaService),
+    service: new ImportedSourcesService(asPrismaService(db)),
   };
 }
 describe('imported source explicit read scope', () => {
@@ -641,12 +641,14 @@ describe('ordinary account owner and mutation behavior', () => {
     const groupBy = vi.fn(async (_query: Prisma.PostGroupByArgs) => []);
     const findEnrollments = vi.fn(async () => []);
     const executeRaw = vi.fn().mockResolvedValue(1);
-    const health = new AccountHealthService({
-      $executeRaw: executeRaw,
-      credential: { findMany },
-      post: { groupBy },
-      socialWarmupEnrollment: { findMany: findEnrollments },
-    } as unknown as PrismaService);
+    const health = new AccountHealthService(
+      asPrismaService({
+        $executeRaw: executeRaw,
+        credential: { findMany },
+        post: { groupBy },
+        socialWarmupEnrollment: { findMany: findEnrollments },
+      }),
+    );
     const controller = instance(CredentialsPublishingController.prototype, {
       accountHealthService: health,
     });

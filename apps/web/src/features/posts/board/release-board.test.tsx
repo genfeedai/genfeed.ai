@@ -195,6 +195,13 @@ describe('ReleaseBoard', () => {
     },
   );
 
+  it('leaves refresh to the page header instead of a row of its own', () => {
+    renderBoard([buildRelease()]);
+    expect(
+      screen.queryByRole('button', { name: /refresh/i }),
+    ).not.toBeInTheDocument();
+  });
+
   it('schedules a draggable release when dropped on the Scheduled column', async () => {
     updateReleaseMock.mockResolvedValue(
       buildRelease({ scheduledAt: '2026-12-13T10:00:00.000Z' }),

@@ -15,10 +15,10 @@ import { EventFilmsService } from '@api/events/event-films.service';
 import { EventFulfilmentService } from '@api/events/event-fulfilment.service';
 import { EventOrderLinkService } from '@api/events/event-order-link.service';
 import { fakeFilesClient } from '@api/services/files-microservice/client/image-process.fixture';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { CHRISTMAS_FILM, FILM_TIERS } from '@genfeedai/contracts/constants';
 import { EDITOR_RENDERER_VERSION } from '@genfeedai/contracts/interfaces';
 import { PrismaClient } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import sharp from 'sharp';
 import { afterAll, describe, expect, it, vi } from 'vitest';
@@ -62,7 +62,7 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
   const prisma = new PrismaClient({
     adapter: new PrismaPg({ connectionString: connectionString ?? '' }),
   });
-  const db = prisma as unknown as PrismaService;
+  const db = asPrismaService(prisma);
   const email = `film-${randomUUID()}@example.com`;
   const links = new EventOrderLinkService({
     get: () => 'event-test-secret',

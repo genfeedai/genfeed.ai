@@ -8,7 +8,7 @@ import type {
   ISubscriptionAttributionsService,
   ISubscriptionOssReadModel,
 } from '@genfeedai/contracts/interfaces/billing';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 describe('StripeAttributionTrackerService', () => {
@@ -50,13 +50,11 @@ describe('StripeAttributionTrackerService', () => {
     errors = [];
 
     tracker = new StripeAttributionTrackerService(
-      {
+      createMockLogger({
         error: (message: string) => {
           errors.push(message);
         },
-        log: () => {},
-        warn: () => {},
-      } as unknown as LoggerService,
+      }),
       {
         getSubscription: async (id: string) => {
           const found = stripeSubscriptions.get(id);

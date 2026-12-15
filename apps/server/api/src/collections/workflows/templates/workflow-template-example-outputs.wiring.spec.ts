@@ -2,7 +2,7 @@ import { SystemWorkflowCatalogService } from '@api/collections/workflows/service
 import { getSystemWorkflowCatalogEntry } from '@api/collections/workflows/system-workflow-catalog';
 import { WORKFLOW_TEMPLATES } from '@api/collections/workflows/templates/workflow-templates';
 import { MediaType } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock(
@@ -68,7 +68,7 @@ describe('workflow template example output wiring', () => {
     };
     const service = new SystemWorkflowCatalogService(
       prisma as never,
-      { debug: vi.fn(), error: vi.fn() } as unknown as LoggerService,
+      createMockLogger(),
       {} as never,
     );
 

@@ -8,13 +8,13 @@ import { KnowledgeEmbeddingCompletionService } from '@api/collections/contexts/s
 import { KnowledgeRecordsService } from '@api/collections/contexts/services/knowledge-records.service';
 import { KnowledgeSourceIngestService } from '@api/collections/contexts/services/knowledge-source-ingest.service';
 import { toKnowledgeWorkflowActor } from '@api/collections/contexts/utils/knowledge-workflow-actor.util';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   KnowledgeMemoryScope,
   KnowledgeSourceKind,
   KnowledgeSourcePurpose,
 } from '@genfeedai/contracts';
 import { PrismaClient } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
 import {
@@ -116,7 +116,7 @@ describe('mandatory Cloud brand authorization with real PostgreSQL and Prisma', 
         { schema },
       ),
     });
-    const db = prisma as unknown as PrismaService;
+    const db = asPrismaService(prisma);
     policy = new BrandAccessService(db);
     const provider = new ContextEmbeddingProviderService(
       { getDefaultModel: vi.fn().mockResolvedValue('fixture-model') } as never,

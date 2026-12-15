@@ -14,8 +14,10 @@ import { ContentLearningService } from '@genfeedai/services/analytics/content-le
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useCollectionScope } from '@hooks/navigation/use-collection-scope/use-collection-scope';
 import { getJsonApiErrorMember } from '@services/core/json-api-error-message';
+import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
 import Card from '@ui/card/Card';
 import PlatformBadge from '@ui/display/platform-badge/PlatformBadge';
+import Container from '@ui/layout/container/Container';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { useTranslations } from 'next-intl';
@@ -280,181 +282,194 @@ function LearningStatus({
 
   const unavailable = translate('unavailable');
   return (
-    <section aria-label={translate('title')} className="grid gap-4">
-      <p>{translate('description')}</p>
-      <p className="text-sm text-muted-foreground">{translate('threshold')}</p>
-      <p className="text-sm text-muted-foreground">
-        {translate('receivingExplanation')}
-      </p>
-      <p className="text-sm text-muted-foreground">
-        {translate('safetyExplanation')}
-      </p>
-      {!canManage ? <p>{translate('readOnly')}</p> : null}
-      <Button
-        variant={ButtonVariant.SECONDARY}
-        disabled={!isReady || isLoading || isPending || hasRetry}
-        onClick={() => setRefresh((value) => value + 1)}
-      >
-        {translate('refresh')}
-      </Button>
-      {notice ? (
-        <InlineMessage tone="muted">{translate(notice)}</InlineMessage>
-      ) : null}
-      {hasRetry && intent && intentCredential && canManage ? (
-        <Button
-          disabled={isPending}
-          onClick={() => void execute(intentCredential, intent)}
-        >
-          {translate('retryAction')}
-        </Button>
-      ) : null}
-      {!isReady ? (
-        <p>{translate('scopeUnavailable')}</p>
-      ) : isLoading && accounts === null ? (
-        <InlineMessage tone="muted">{translate('loading')}</InlineMessage>
-      ) : hasReadError ? (
-        <div>
-          <InlineMessage tone="error">{translate('loadError')}</InlineMessage>
+    <Container
+      fullWidth
+      refresh={
+        <ButtonRefresh
+          onClick={() => setRefresh((value) => value + 1)}
+          isRefreshing={isLoading}
+          isDisabled={!isReady || isLoading || isPending || hasRetry}
+          label={translate('refresh')}
+        />
+      }
+    >
+      <section aria-label={translate('title')} className="grid gap-4">
+        <p>{translate('description')}</p>
+        <p className="text-sm text-muted-foreground">
+          {translate('threshold')}
+        </p>
+        <p className="text-sm text-muted-foreground">
+          {translate('receivingExplanation')}
+        </p>
+        <p className="text-sm text-muted-foreground">
+          {translate('safetyExplanation')}
+        </p>
+        {!canManage ? <p>{translate('readOnly')}</p> : null}
+        {notice ? (
+          <InlineMessage tone="muted">{translate(notice)}</InlineMessage>
+        ) : null}
+        {hasRetry && intent && intentCredential && canManage ? (
           <Button
-            disabled={isPending || hasRetry}
-            onClick={() => setRefresh((value) => value + 1)}
+            disabled={isPending}
+            onClick={() => void execute(intentCredential, intent)}
           >
-            {translate('retryLoad')}
+            {translate('retryAction')}
           </Button>
-        </div>
-      ) : accounts?.length === 0 ? (
-        <p>{translate('empty')}</p>
-      ) : (
-        accounts?.map((account) => (
-          <Card key={account.credentialId} bodyClassName="grid">
-            <h3>
-              {translate('accountId')}: <span>{account.credentialId}</span>
-            </h3>
-            <dl className="grid gap-2">
-              <dt>{translate('mode')}</dt>
-              <dd>{account.mode}</dd>
-              <dt>{translate('revision')}</dt>
-              <dd>{account.revision}</dd>
-              <dt>{translate('epoch')}</dt>
-              <dd>{account.epoch}</dd>
-              <dt>{translate('failure')}</dt>
-              <dd>{account.failureReason ?? unavailable}</dd>
-              <dt>{translate('drift')}</dt>
-              <dd>{account.driftState ?? unavailable}</dd>
-              <dt>{translate('receiving')}</dt>
-              <dd>{account.sharedReleasePreference}</dd>
-              <dt>{translate('pinnedRelease')}</dt>
-              <dd>{account.pinnedReleaseId ?? unavailable}</dd>
-              <dt>{translate('consentVersion')}</dt>
-              <dd>{account.sharingConsentVersion ?? translate('noConsent')}</dd>
-            </dl>
-            {account.scopes?.length ? (
-              account.scopes.map((cell) => (
-                <section
-                  key={cell.scopeKey}
-                  className="grid gap-2 border-t border-border pt-3"
-                >
-                  <h4>{translate('scopedEvidence')}</h4>
-                  <dl className="grid gap-2">
-                    <dt>{translate('platform')}</dt>
-                    <dd>
-                      <PlatformBadge
-                        platform={cell.descriptor.platform}
-                        size={ComponentSize.SM}
-                      />
-                    </dd>
-                    <dt>{translate('format')}</dt>
-                    <dd>{cell.descriptor.format}</dd>
-                    <dt>{translate('objective')}</dt>
-                    <dd>{cell.descriptor.objective}</dd>
-                    <dt>{translate('metricMask')}</dt>
-                    <dd>
-                      {cell.descriptor.metricWeights
-                        .map(([metric, weight]) => `${metric}: ${weight}`)
-                        .join(', ') || unavailable}
-                    </dd>
-                    <dt>{translate('exposureSource')}</dt>
-                    <dd>{cell.descriptor.exposureSource}</dd>
-                    <dt>{translate('descriptorHash')}</dt>
-                    <dd>{cell.descriptorHash}</dd>
-                    <dt>{translate('configVersion')}</dt>
-                    <dd>{cell.descriptor.configVersion}</dd>
-                    <dt>{translate('featureVersion')}</dt>
-                    <dd>{cell.descriptor.featureSchema}</dd>
-                    <dt>{translate('armVersion')}</dt>
-                    <dd>{cell.descriptor.armCatalogVersion}</dd>
-                    <dt>{translate('window')}</dt>
-                    <dd>{cell.descriptor.windowId}</dd>
-                    <dt>{translate('revision')}</dt>
-                    <dd>{cell.revision}</dd>
-                    <dt>{translate('epoch')}</dt>
-                    <dd>{cell.epoch}</dd>
-                    <dt>{translate('baselineCount')}</dt>
-                    <dd>{cell.baselineCount}</dd>
-                    <dt>{translate('activePolicy')}</dt>
-                    <dd>{cell.activePolicyId ?? unavailable}</dd>
-                    <dt>{translate('pinnedPolicy')}</dt>
-                    <dd>{cell.pinnedPolicyId ?? unavailable}</dd>
-                    <dt>{translate('lastReward')}</dt>
-                    <dd>{cell.lastValidRewardAt ?? unavailable}</dd>
-                    <dt>{translate('exclusions')}</dt>
-                    <dd>
-                      {cell.unavailableReasons.length
-                        ? cell.unavailableReasons.join(', ')
-                        : translate('noneReported')}
-                    </dd>
-                  </dl>
-                </section>
-              ))
-            ) : (
-              <p>{translate('noEvidence')}</p>
-            )}
-            <h4>{translate('selectedStrategy')}</h4>
-            <p>{translate('selectionExplanation')}</p>
-            {account.latestDecision ? (
+        ) : null}
+        {!isReady ? (
+          <p>{translate('scopeUnavailable')}</p>
+        ) : isLoading && accounts === null ? (
+          <InlineMessage tone="muted">{translate('loading')}</InlineMessage>
+        ) : hasReadError ? (
+          <div>
+            <InlineMessage tone="error">{translate('loadError')}</InlineMessage>
+            <Button
+              disabled={isPending || hasRetry}
+              onClick={() => setRefresh((value) => value + 1)}
+            >
+              {translate('retryLoad')}
+            </Button>
+          </div>
+        ) : accounts?.length === 0 ? (
+          <p>{translate('empty')}</p>
+        ) : (
+          accounts?.map((account) => (
+            <Card key={account.credentialId} bodyClassName="grid">
+              <h3>
+                {translate('accountId')}: <span>{account.credentialId}</span>
+              </h3>
               <dl className="grid gap-2">
-                <dt>{translate('decisionId')}</dt>
-                <dd>{account.latestDecision.decisionId ?? unavailable}</dd>
-                <dt>{translate('selectedArm')}</dt>
-                <dd>{account.latestDecision.armId ?? unavailable}</dd>
-                <dt>{translate('selectedPolicy')}</dt>
-                <dd>{account.latestDecision.policyVersionId ?? unavailable}</dd>
-                <dt>{translate('configVersion')}</dt>
-                <dd>{account.latestDecision.configVersion}</dd>
-                <dt>{translate('descriptorHash')}</dt>
-                <dd>{account.latestDecision.descriptorHash ?? unavailable}</dd>
+                <dt>{translate('mode')}</dt>
+                <dd>{account.mode}</dd>
+                <dt>{translate('revision')}</dt>
+                <dd>{account.revision}</dd>
+                <dt>{translate('epoch')}</dt>
+                <dd>{account.epoch}</dd>
+                <dt>{translate('failure')}</dt>
+                <dd>{account.failureReason ?? unavailable}</dd>
+                <dt>{translate('drift')}</dt>
+                <dd>{account.driftState ?? unavailable}</dd>
+                <dt>{translate('receiving')}</dt>
+                <dd>{account.sharedReleasePreference}</dd>
+                <dt>{translate('pinnedRelease')}</dt>
+                <dd>{account.pinnedReleaseId ?? unavailable}</dd>
+                <dt>{translate('consentVersion')}</dt>
+                <dd>
+                  {account.sharingConsentVersion ?? translate('noConsent')}
+                </dd>
               </dl>
-            ) : (
-              <p>{translate('selectionUnavailable')}</p>
-            )}
-            {canManage ? (
-              <div className="flex flex-wrap gap-2">
-                {ACTIONS.map((action) => (
-                  <Button
-                    key={action}
-                    variant={ButtonVariant.SECONDARY}
-                    disabled={
-                      isPending ||
-                      isLoading ||
-                      hasRetry ||
-                      hasCompleted ||
-                      (action === 'pause' &&
-                        account.mode === ContentLearningMode.PAUSED) ||
-                      (action === 'shadow' &&
-                        account.mode === ContentLearningMode.SHADOW) ||
-                      (action === 'disable' &&
-                        account.mode === ContentLearningMode.DISABLED)
-                    }
-                    onClick={() => choose(account, action)}
+              {account.scopes?.length ? (
+                account.scopes.map((cell) => (
+                  <section
+                    key={cell.scopeKey}
+                    className="grid gap-2 border-t border-border pt-3"
                   >
-                    {translate(`actions.${action}`)}
-                  </Button>
-                ))}
-              </div>
-            ) : null}
-          </Card>
-        ))
-      )}
-    </section>
+                    <h4>{translate('scopedEvidence')}</h4>
+                    <dl className="grid gap-2">
+                      <dt>{translate('platform')}</dt>
+                      <dd>
+                        <PlatformBadge
+                          platform={cell.descriptor.platform}
+                          size={ComponentSize.SM}
+                        />
+                      </dd>
+                      <dt>{translate('format')}</dt>
+                      <dd>{cell.descriptor.format}</dd>
+                      <dt>{translate('objective')}</dt>
+                      <dd>{cell.descriptor.objective}</dd>
+                      <dt>{translate('metricMask')}</dt>
+                      <dd>
+                        {cell.descriptor.metricWeights
+                          .map(([metric, weight]) => `${metric}: ${weight}`)
+                          .join(', ') || unavailable}
+                      </dd>
+                      <dt>{translate('exposureSource')}</dt>
+                      <dd>{cell.descriptor.exposureSource}</dd>
+                      <dt>{translate('descriptorHash')}</dt>
+                      <dd>{cell.descriptorHash}</dd>
+                      <dt>{translate('configVersion')}</dt>
+                      <dd>{cell.descriptor.configVersion}</dd>
+                      <dt>{translate('featureVersion')}</dt>
+                      <dd>{cell.descriptor.featureSchema}</dd>
+                      <dt>{translate('armVersion')}</dt>
+                      <dd>{cell.descriptor.armCatalogVersion}</dd>
+                      <dt>{translate('window')}</dt>
+                      <dd>{cell.descriptor.windowId}</dd>
+                      <dt>{translate('revision')}</dt>
+                      <dd>{cell.revision}</dd>
+                      <dt>{translate('epoch')}</dt>
+                      <dd>{cell.epoch}</dd>
+                      <dt>{translate('baselineCount')}</dt>
+                      <dd>{cell.baselineCount}</dd>
+                      <dt>{translate('activePolicy')}</dt>
+                      <dd>{cell.activePolicyId ?? unavailable}</dd>
+                      <dt>{translate('pinnedPolicy')}</dt>
+                      <dd>{cell.pinnedPolicyId ?? unavailable}</dd>
+                      <dt>{translate('lastReward')}</dt>
+                      <dd>{cell.lastValidRewardAt ?? unavailable}</dd>
+                      <dt>{translate('exclusions')}</dt>
+                      <dd>
+                        {cell.unavailableReasons.length
+                          ? cell.unavailableReasons.join(', ')
+                          : translate('noneReported')}
+                      </dd>
+                    </dl>
+                  </section>
+                ))
+              ) : (
+                <p>{translate('noEvidence')}</p>
+              )}
+              <h4>{translate('selectedStrategy')}</h4>
+              <p>{translate('selectionExplanation')}</p>
+              {account.latestDecision ? (
+                <dl className="grid gap-2">
+                  <dt>{translate('decisionId')}</dt>
+                  <dd>{account.latestDecision.decisionId ?? unavailable}</dd>
+                  <dt>{translate('selectedArm')}</dt>
+                  <dd>{account.latestDecision.armId ?? unavailable}</dd>
+                  <dt>{translate('selectedPolicy')}</dt>
+                  <dd>
+                    {account.latestDecision.policyVersionId ?? unavailable}
+                  </dd>
+                  <dt>{translate('configVersion')}</dt>
+                  <dd>{account.latestDecision.configVersion}</dd>
+                  <dt>{translate('descriptorHash')}</dt>
+                  <dd>
+                    {account.latestDecision.descriptorHash ?? unavailable}
+                  </dd>
+                </dl>
+              ) : (
+                <p>{translate('selectionUnavailable')}</p>
+              )}
+              {canManage ? (
+                <div className="flex flex-wrap gap-2">
+                  {ACTIONS.map((action) => (
+                    <Button
+                      key={action}
+                      variant={ButtonVariant.SECONDARY}
+                      disabled={
+                        isPending ||
+                        isLoading ||
+                        hasRetry ||
+                        hasCompleted ||
+                        (action === 'pause' &&
+                          account.mode === ContentLearningMode.PAUSED) ||
+                        (action === 'shadow' &&
+                          account.mode === ContentLearningMode.SHADOW) ||
+                        (action === 'disable' &&
+                          account.mode === ContentLearningMode.DISABLED)
+                      }
+                      onClick={() => choose(account, action)}
+                    >
+                      {translate(`actions.${action}`)}
+                    </Button>
+                  ))}
+                </div>
+              ) : null}
+            </Card>
+          ))
+        )}
+      </section>
+    </Container>
   );
 }

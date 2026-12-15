@@ -2,6 +2,7 @@ import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { PerformanceInterceptor } from '@api/helpers/interceptors/performance/performance.interceptor';
 import { recordPrismaQuery } from '@api/helpers/performance/request-performance.context';
 import { normalizeApiRoute } from '@api/helpers/performance/sentry-performance-monitor';
+import { asConfigService } from '@libs/config/config.mock';
 import { ConfigService } from '@libs/config/config.service';
 import { runWithWideEvent } from '@libs/logger/wide-event/wide-event.context';
 import type { WideEventRecord } from '@libs/logger/wide-event/wide-event.interface';
@@ -439,9 +440,9 @@ describe('PerformanceInterceptor dormant diagnostic callbacks', () => {
       unavailable: vi.fn(),
     };
     Reflect.set(globalThis, key, observer);
-    const config = {
+    const config = asConfigService({
       get: (name: string) => (name === 'NODE_ENV' ? 'test' : undefined),
-    } as unknown as ConfigService;
+    });
     const instance = new PerformanceInterceptor(config);
     const context = {
       switchToHttp: () => ({

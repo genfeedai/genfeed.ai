@@ -18,7 +18,6 @@ import { LearningRewardService } from '@api/collections/content-learning/service
 import { LearningScopeStateService } from '@api/collections/content-learning/services/learning-scope-state.service';
 import { PostLifecycleService } from '@api/post-lifecycle/post-lifecycle.service';
 import { PublishApprovalsService } from '@api/publish-approvals/publish-approvals.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   Platform,
   PostCategory,
@@ -36,6 +35,7 @@ import {
 } from '@genfeedai/harness';
 import { CredentialPlatform, PrismaClient } from '@genfeedai/prisma';
 import { createMediaUrlExtension } from '@libs/prisma/media-url.extension';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { SchedulerPublishStateService } from '@workers/services/scheduler-publish-state.service';
 import { Client } from 'pg';
@@ -118,7 +118,7 @@ export async function openLearningLoopDatabase() {
   }).$extends(
     createMediaUrlExtension({ cdnUrl: 'https://cdn.learning-loop.test' }),
   ) as unknown as PrismaClient;
-  const db = prisma as unknown as PrismaService;
+  const db = asPrismaService(prisma);
   const logger = {
     debug: () => undefined,
     error: () => undefined,
@@ -279,7 +279,7 @@ export async function ensureLearningLoopScope(
     target.credentialId,
   );
   const state = await database.services.scopes.ensure(
-    database.prisma as unknown as PrismaService,
+    asPrismaService(database.prisma),
     scope,
     descriptor,
     account.epoch,

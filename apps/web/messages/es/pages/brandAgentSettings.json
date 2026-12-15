@@ -1,5 +1,6 @@
 {
   "brandMissing": "Marca no encontrada.",
+  "title": "Ajustes del agente",
   "sectionsLabel": "Secciones de los ajustes del agente",
   "defaults": "Valores predeterminados",
   "defaultsTitle": "Valores predeterminados del agente",

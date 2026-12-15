@@ -2,7 +2,7 @@ import { CreditsUtilsService } from '@api/collections/credits/services/credits.u
 import { TopbarBalancesService } from '@api/collections/credits/services/topbar-balances.service';
 import { ByokService } from '@api/services/byok/byok.service';
 import { ByokProvider } from '@genfeedai/contracts';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { HttpService } from '@nestjs/axios';
 import { of, throwError } from 'rxjs';
 
@@ -16,9 +16,7 @@ describe('TopbarBalancesService', () => {
   const httpService = {
     get: vi.fn(),
   };
-  const loggerService = {
-    warn: vi.fn(),
-  };
+  const loggerService = createMockLogger();
 
   let service: TopbarBalancesService;
 
@@ -28,7 +26,7 @@ describe('TopbarBalancesService', () => {
       creditsUtilsService as unknown as CreditsUtilsService,
       byokService as unknown as ByokService,
       httpService as unknown as HttpService,
-      loggerService as unknown as LoggerService,
+      loggerService,
     );
     creditsUtilsService.getOrganizationCreditsBalance.mockResolvedValue(840);
     byokService.resolveApiKey.mockResolvedValue(undefined);

@@ -18,19 +18,18 @@ import {
 } from '@ui/primitives/definition-list';
 import { EmptyState } from '@ui/primitives/empty-state';
 import { Progress } from '@ui/primitives/progress';
-import { SegmentedControl } from '@ui/primitives/segmented-control';
 import DateText from '@ui/time/DateText';
 import { MetaLine } from '@ui/typography/meta-line';
 import { Check, TriangleAlert } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
+import { useBatchDayLabel } from '../hooks/use-batch-day-label';
 import type { ScheduledReleaseBatchReviewState } from '../hooks/use-scheduled-release-batch-review';
 import {
   formatBatchPostTime,
   getBatchPostsByTime,
   getKeptBatchPosts,
   groupBatchPostsByDay,
-  UNSCHEDULED_DAY_KEY,
 } from '../scheduled-release-batch.helpers';
 import ScheduledReleaseBatchPostRow from './ScheduledReleaseBatchPostRow';
 
@@ -48,6 +47,8 @@ const STATUS_BADGES = {
 
 interface ScheduledReleaseBatchReviewProps {
   batch: ScheduledReleaseBatchReviewState;
+  /** The day the page header's Filters menu narrowed to; 'all' shows every day. */
+  dayKey?: string;
   review: IScheduledReleaseBatchReview;
 }
 
@@ -62,6 +63,7 @@ function countFailed(posts: readonly IScheduledReleaseBatchPost[]): number {
  */
 export default function ScheduledReleaseBatchReview({
   batch,
+  dayKey = 'all',
   review,
 }: ScheduledReleaseBatchReviewProps) {
   const translate = useTranslations('pages.publishing.batch');
@@ -69,7 +71,6 @@ export default function ScheduledReleaseBatchReview({
   const { openConfirm } = useConfirmModal();
   const { posts, status } = review;
   const [removed, setRemoved] = useState<ReadonlySet<number>>(new Set());
-  const [dayKey, setDayKey] = useState('all');
 
   const isPending = status === 'pending';
   const isLocked = !isPending || batch.isDeciding;
@@ -101,17 +102,7 @@ export default function ScheduledReleaseBatchReview({
     });
   }, []);
 
-  const dayLabel = useCallback(
-    (key: string, dayPosts: readonly IScheduledReleaseBatchPost[]) =>
-      key === UNSCHEDULED_DAY_KEY
-        ? translate('unscheduled')
-        : formatBatchPostTime(dayPosts[0], locale, {
-            day: 'numeric',
-            month: 'long',
-            weekday: 'long',
-          }),
-    [locale, translate],
-  );
+  const dayLabel = useBatchDayLabel();
 
   const handleApprove = useCallback(() => {
     openConfirm({
@@ -316,25 +307,6 @@ export default function ScheduledReleaseBatchReview({
             </Button>
           </div>
         </div>
-      ) : null}
-
-      {days.length > 1 ? (
-        <SegmentedControl
-          ariaLabel={translate('dayFilter')}
-          onValueChange={setDayKey}
-          options={[
-            {
-              label: translate('dayAll', { count: posts.length }),
-              value: 'all',
-            },
-            ...days.map((day) => ({
-              label: dayLabel(day.key, day.posts).slice(0, 3),
-              tooltip: `${dayLabel(day.key, day.posts)}, ${translate('dayCount', { count: day.posts.length })}`,
-              value: day.key,
-            })),
-          ]}
-          value={dayKey}
-        />
       ) : null}
 
       {visibleDays.map((day) => (

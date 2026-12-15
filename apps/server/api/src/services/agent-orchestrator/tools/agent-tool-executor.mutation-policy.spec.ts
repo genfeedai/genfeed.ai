@@ -17,7 +17,7 @@ import { resolveToolSchedulePrincipal } from '@api/services/agent-orchestrator/u
 import { buildLogicalWriteKey } from '@genfeedai/actions/server';
 import { ActionOrigin, ApiKeyScope } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const deployment = vi.hoisted(() => ({ cloud: false }));
@@ -82,7 +82,7 @@ function createWorkflowRunner() {
 }
 
 describe('AgentToolExecutorService mutation policy', () => {
-  const logger = { error: vi.fn(), log: vi.fn(), warn: vi.fn() };
+  const logger = createMockLogger();
   const publishHandler = {
     createPost: vi.fn(),
     schedulePost: vi.fn(),
@@ -150,14 +150,14 @@ describe('AgentToolExecutorService mutation policy', () => {
       ),
     };
     mutationAuthorizationService = new AgentToolMutationAuthorizationService(
-      logger as unknown as LoggerService,
+      logger,
       mcpApprovals as never,
       undefined,
       undefined,
       membersService as never,
     );
     service = new AgentToolExecutorService(
-      logger as unknown as LoggerService,
+      logger,
       { scopeToolResultHrefs: vi.fn(async (result) => result) } as never,
       unused,
       unused,

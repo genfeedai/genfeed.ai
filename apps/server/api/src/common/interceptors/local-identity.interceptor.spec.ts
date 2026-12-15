@@ -1,6 +1,6 @@
 import { LocalIdentityInterceptor } from '@api/common/interceptors/local-identity.interceptor';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import type { CallHandler, ExecutionContext } from '@nestjs/common';
 import { of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -53,8 +53,8 @@ describe('LocalIdentityInterceptor', () => {
       user: { findFirst: vi.fn().mockResolvedValue({ id: 'user_1' }) },
     };
     interceptor = new LocalIdentityInterceptor(
-      { error: vi.fn(), warn: vi.fn() } as unknown as LoggerService,
-      prisma as unknown as PrismaService,
+      createMockLogger(),
+      asPrismaService(prisma),
     );
   });
 

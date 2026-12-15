@@ -6,6 +6,7 @@ import {
   type CuratedActionCatalogEntry,
   getMcpCardKind,
   isActionOnSurface,
+  isMcpCardedOperation,
   isPublishingApprovalRequired,
 } from './curated-action-catalog';
 import { MCP_CATALOG_TOOLS } from './mcp-catalog/catalog';
@@ -632,5 +633,13 @@ describe('curated action catalog policy fields', () => {
     expect(WHAT_WORKED_AGENT_INSTRUCTION).toContain(
       'get_insights(action=worked)',
     );
+  });
+});
+
+describe('isMcpCardedOperation', () => {
+  it('covers operations behind a tool that opens a card, and no others', () => {
+    expect(getMcpCardKind('get_visual_code_catalog')).toBeUndefined();
+    expect(isMcpCardedOperation('get_visual_code_catalog')).toBe(true);
+    expect(isMcpCardedOperation('generate_image')).toBe(false);
   });
 });

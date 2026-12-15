@@ -25,9 +25,9 @@ vi.mock('@genfeedai/prisma', async () => {
 });
 
 import { OrganizationsService } from '@api/collections/organizations/services/organizations.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { OrganizationCategory } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { BadRequestException } from '@nestjs/common';
 
 type CreateInput = Parameters<OrganizationsService['create']>[0];
@@ -48,7 +48,7 @@ describe('Onboarding path — regression #564: OrganizationCategory enum mapping
     let nextId = 1;
 
     organizationsService = new OrganizationsService(
-      {
+      asPrismaService({
         organization: {
           create: async ({ data }: { data: Record<string, unknown> }) => {
             const row = { ...data, id: `org_reg564_${nextId++}` };
@@ -70,13 +70,8 @@ describe('Onboarding path — regression #564: OrganizationCategory enum mapping
             return row;
           },
         },
-      } as unknown as PrismaService,
-      {
-        debug: () => {},
-        error: () => {},
-        log: () => {},
-        warn: () => {},
-      } as unknown as LoggerService,
+      }),
+      createMockLogger(),
     );
   });
 

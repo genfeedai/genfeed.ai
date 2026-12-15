@@ -2,6 +2,7 @@ import happyWanOpenapi from '@api/services/prompt-builder/builders/replicate/fix
 import type { PromptBuilderParams } from '@api/services/prompt-builder/interfaces/prompt-builder-params.interface';
 import { ErrorCode, ModelCategory, ModelProvider } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
+import { asConfigService } from '@libs/config/config.mock';
 import type { ConfigService } from '@libs/config/config.service';
 import { HttpException, HttpStatus } from '@nestjs/common';
 import { ReplicateVideoBuilder } from './replicate-video.builder';
@@ -38,10 +39,10 @@ function expectRequiredFieldValidation(
 }
 
 function createConfigService(isDev = false): ConfigService {
-  return {
+  return asConfigService({
     get: vi.fn(),
     isDevelopment: isDev,
-  } as unknown as ConfigService;
+  });
 }
 
 const happyWanInputSchema = happyWanOpenapi.components.schemas.Input as Record<

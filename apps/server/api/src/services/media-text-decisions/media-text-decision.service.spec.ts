@@ -11,8 +11,8 @@ import type {
   IMediaPerception,
   TypedDecisionMode,
 } from '@genfeedai/contracts/interfaces';
-import type { LoggerService } from '@libs/logger/logger.service';
-import type { PrismaService } from '@libs/prisma/prisma.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 const HASH = 'e'.repeat(64);
 const JOB = { ingredientId: 'asset-1', organizationId: 'org-1' };
@@ -68,7 +68,7 @@ function makeHarness(
     })),
   };
   const service = new MediaTextDecisionService(
-    {
+    asPrismaService({
       ingredient: {
         findMany: ingredientFindMany,
         findFirst: vi.fn().mockResolvedValue({
@@ -87,7 +87,7 @@ function makeHarness(
             options.posts ?? [{ description: 'Sunset yoga on the beach' }],
           ),
       },
-    } as unknown as PrismaService,
+    }),
     {
       getForAsset: vi
         .fn()
@@ -100,7 +100,7 @@ function makeHarness(
       isProviderBound: vi.fn().mockResolvedValue(options.isBound ?? true),
     } as unknown as TypedDecisionService,
     platformSettingsService as unknown as PlatformSettingsService,
-    { warn: vi.fn() } as unknown as LoggerService,
+    createMockLogger(),
   );
   return { decide, ingredientFindMany, service, upsert };
 }

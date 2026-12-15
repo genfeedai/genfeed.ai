@@ -1,5 +1,5 @@
 import { SystemController } from '@api/endpoints/system/system.controller';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import type { ReleasesService } from './releases.service';
 
 describe('SystemController', () => {
@@ -11,10 +11,9 @@ describe('SystemController', () => {
       get: vi.fn().mockReturnValue('development'),
     };
 
-    controller = new SystemController(
-      configService as never as ConfigService,
-      { latest: vi.fn() } as unknown as ReleasesService,
-    );
+    controller = new SystemController(asConfigService(configService), {
+      latest: vi.fn(),
+    } as unknown as ReleasesService);
   });
 
   it('returns the current db mode', () => {

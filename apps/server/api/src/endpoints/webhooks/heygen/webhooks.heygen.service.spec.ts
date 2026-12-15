@@ -10,7 +10,7 @@ import { HeygenWebhookService } from '@api/endpoints/webhooks/heygen/webhooks.he
 import type { WebhooksService } from '@api/endpoints/webhooks/webhooks.service';
 import type { MicroservicesService } from '@api/services/microservices/microservices.service';
 import type { HeygenWebhookPayload } from '@libs/interfaces/webhook-payload.interface';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { BadRequestException } from '@nestjs/common';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -125,15 +125,14 @@ describe('HeygenWebhookService', () => {
       } as unknown as ClipperProjectsService,
       table(() => clipResults) as unknown as ClipperResultsService,
       table(() => ingredients) as unknown as IngredientsService,
-      {
+      createMockLogger({
         error: (message: string) => {
           errors.push(message);
         },
-        log: () => undefined,
         warn: (message: string) => {
           warnings.push(message);
         },
-      } as unknown as LoggerService,
+      }),
       table(() => metadata) as unknown as MetadataService,
       {
         notifyWebhook: async (

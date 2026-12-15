@@ -8,7 +8,7 @@ import type {
 } from '@api/marketplace-integration/marketplace-api-client';
 import { MarketplaceInstallService } from '@api/marketplace-integration/marketplace-install.service';
 import { ListingType, PromptCategory } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import {
   BadRequestException,
   ForbiddenException,
@@ -56,12 +56,11 @@ describe('MarketplaceInstallService', () => {
     errors = [];
 
     service = new MarketplaceInstallService(
-      {
+      createMockLogger({
         error: (message: string) => {
           errors.push(message);
         },
-        log: () => undefined,
-      } as unknown as LoggerService,
+      }),
       {
         // Only the buyer token has a completed purchase of the listing.
         getInstallPayload: async (

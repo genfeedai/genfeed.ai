@@ -1,6 +1,8 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { CHRISTMAS_FILM } from '@genfeedai/contracts/constants/event-pages.constant';
 import { createAppNextConfig } from '@genfeedai/next-config';
+import { christmasDefines } from './src/data/christmas-content';
 import {
   CREATOR_ARTICLE_MARKDOWN_REWRITES,
   CREATOR_PROFILE_REWRITES,
@@ -149,6 +151,14 @@ const config = createAppNextConfig({
   ],
   sentryProject: 'genfeed-ai',
 });
+const christmas = christmasDefines(websiteDir, CHRISTMAS_FILM.sampleUrl);
+if (christmas) {
+  config.compiler = {
+    ...config.compiler,
+    define: { ...config.compiler?.define, ...christmas },
+  };
+}
+
 if (gifts.rewrites.length)
   config.outputFileTracingIncludes = {
     ...config.outputFileTracingIncludes,

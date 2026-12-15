@@ -1,5 +1,5 @@
 import type { BrandedGenerationReceiptsService } from '@api/services/branded-generation-receipts/branded-generation-receipts.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { describe, expect, it } from 'vitest';
 import { CronBrandedDispatchRecoveryService } from './cron.branded-dispatch-recovery.service';
 
@@ -37,11 +37,11 @@ function sweepOver(count: number, poison: string[] = []) {
     return { blocked, skipped } as Awaited<ReturnType<Receipts>>;
   };
   const service = new CronBrandedDispatchRecoveryService(
-    {
+    createMockLogger({
       log: (_message: string, totals: unknown) => {
         logged.push(totals);
       },
-    } as unknown as LoggerService,
+    }),
     {
       recoverExpiredDispatchesSystem: recover,
     } as unknown as BrandedGenerationReceiptsService,

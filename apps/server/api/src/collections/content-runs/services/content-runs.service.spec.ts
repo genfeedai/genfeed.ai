@@ -1,11 +1,11 @@
 import { ContentRunsService } from '@api/collections/content-runs/services/content-runs.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ContentRunSource, ContentRunStatus } from '@genfeedai/contracts';
 import type {
   CreateContentRunInput,
   UpdateContentRunInput,
 } from '@genfeedai/contracts/interfaces';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { ConflictException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -102,9 +102,11 @@ describe('ContentRunsService', () => {
       update: vi.fn(),
     };
 
-    service = new ContentRunsService({
-      contentRun,
-    } as unknown as PrismaService);
+    service = new ContentRunsService(
+      asPrismaService({
+        contentRun,
+      }),
+    );
   });
 
   it('creates a run with lifecycle fields in config and returns the serializer contract', async () => {

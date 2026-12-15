@@ -4,18 +4,13 @@ import { PatternStoreService } from '@api/collections/content-intelligence/servi
 import { PlaybookBuilderService } from '@api/collections/content-intelligence/services/playbook-builder.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ContentIntelligencePlatform } from '@genfeedai/contracts';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 describe('PlaybookBuilderService', () => {
   const patternStoreService = {
     findByOrganization: vi.fn(),
   };
-  const logger = {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  };
+  const logger = createMockLogger();
   const playbook = {
     createdAt: new Date('2026-08-05T00:00:00.000Z'),
     createdById: 'user-1',
@@ -38,7 +33,7 @@ describe('PlaybookBuilderService', () => {
     service = new PlaybookBuilderService(
       {} as PrismaService,
       patternStoreService as unknown as PatternStoreService,
-      logger as unknown as LoggerService,
+      logger,
     );
   });
 

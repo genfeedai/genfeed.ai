@@ -8,8 +8,8 @@ vi.mock('@genfeedai/prisma', async () => {
 import { AgentCampaignsService } from '@api/collections/agent-campaigns/services/agent-campaigns.service';
 import type { AgentStrategiesService } from '@api/collections/agent-strategies/services/agent-strategies.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { BadRequestException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -197,13 +197,8 @@ describe('AgentCampaignsService tenant boundaries', () => {
     };
 
     service = new AgentCampaignsService(
-      prisma as unknown as PrismaService,
-      {
-        debug: () => undefined,
-        error: () => undefined,
-        log: () => undefined,
-        warn: () => undefined,
-      } as unknown as LoggerService,
+      asPrismaService(prisma),
+      createMockLogger(),
       strategies as unknown as AgentStrategiesService,
     );
   });

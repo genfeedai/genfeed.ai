@@ -41,7 +41,7 @@ import {
 } from '@genfeedai/contracts/constants/ad-presets.constant';
 import type { IIngredient } from '@genfeedai/contracts/interfaces';
 import { testId } from '@helpers/testing/test-id.helper';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { HttpException, HttpStatus } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -267,12 +267,7 @@ describe('VideoGenerationService', () => {
           Promise.resolve(`https://s3.example.com/videos/${id}?signed=true`),
         ),
     };
-    const loggerService = {
-      debug: vi.fn(),
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    } as unknown as LoggerService;
+    const loggerService = createMockLogger();
     const personas = personasServiceStub();
     const preparationService = new VideoGenerationPreparationService(
       new VideoReferenceUrlService(

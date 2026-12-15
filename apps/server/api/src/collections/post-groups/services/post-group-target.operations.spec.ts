@@ -33,6 +33,7 @@ import {
 } from '@genfeedai/contracts';
 import type { IReleaseGroup } from '@genfeedai/contracts/interfaces';
 import { Prisma } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { ConflictException } from '@nestjs/common';
 import { type Mock, vi } from 'vitest';
 
@@ -66,7 +67,7 @@ describe('applyReleaseTargetUpdates', () => {
         {} as PostGroupReadinessService,
       ),
       postLifecycleService: { transition } as unknown as PostLifecycleService,
-      prisma: { $transaction: transaction } as unknown as PrismaService,
+      prisma: asPrismaService({ $transaction: transaction }),
       publishApprovalsService: {} as PublishApprovalsService,
       readinessService: {} as PostGroupReadinessService,
       scheduledPostWorkflowQueue: {} as ScheduledPostWorkflowQueueService,
@@ -441,10 +442,10 @@ describe('schedulePostGroupTarget legacy group ids', () => {
       postLifecycleService: {
         transition: vi.fn().mockResolvedValue({ kind: 'ok' }),
       } as unknown as PostLifecycleService,
-      prisma: {
+      prisma: asPrismaService({
         $transaction: transaction,
         postGroup: { findFirst: findGroup },
-      } as unknown as PrismaService,
+      }),
       publishApprovalsService: {
         createForCurrentPost: vi.fn().mockResolvedValue({ id: 'approval-1' }),
       } as unknown as PublishApprovalsService,
@@ -750,12 +751,12 @@ describe('updatePostGroupTarget approval invalidation', () => {
         hydrateWithDerivedStatus,
       } as unknown as PostGroupPersistenceService,
       postLifecycleService: {} as PostLifecycleService,
-      prisma: {
+      prisma: asPrismaService({
         $transaction: vi.fn(async (fn: (client: SchedulerTx) => unknown) =>
           fn(tx),
         ),
         postGroup: { findFirst: vi.fn().mockResolvedValue({ id: releaseId }) },
-      } as unknown as PrismaService,
+      }),
       publishApprovalsService: {
         createForCurrentPost,
         invalidatePost,

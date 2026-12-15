@@ -246,7 +246,6 @@ export default function DiscoveryTrends() {
             onClearHashtag={() => setSelectedHashtag('')}
             videos={viralVideos}
             isLoading={isLoadingVideos}
-            timeframe={videoTimeframe}
             onVideoClick={handleVideoClick}
           />
         </section>

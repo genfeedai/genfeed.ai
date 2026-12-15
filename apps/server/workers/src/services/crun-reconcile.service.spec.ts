@@ -1,7 +1,7 @@
 import type { CrunContractImportService } from '@api/services/integrations/crun/contracts/crun-contract-import.service';
 import type { CrunTaskService } from '@api/services/integrations/crun/crun-task.service';
 import type { CrunTaskFinalizationService } from '@api/services/integrations/crun/crun-task-finalization.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import {
   PLATFORM_SCHEDULE_CATALOG,
   PLATFORM_SCHEDULED_TASKS,
@@ -76,18 +76,18 @@ function fixture() {
       await state.finalizeGate;
     },
   };
-  const logger = {
+  const logger = createMockLogger({
     warn: (message: string) => {
       state.warnings.push(message);
     },
-  };
+  });
   const service = new CrunReconcileService(
     tasks as unknown as CrunTaskService,
     finalizer as unknown as CrunTaskFinalizationService,
     {
       synchronize: async () => undefined,
     } as unknown as CrunContractImportService,
-    logger as unknown as LoggerService,
+    logger,
   );
   return { service, state };
 }

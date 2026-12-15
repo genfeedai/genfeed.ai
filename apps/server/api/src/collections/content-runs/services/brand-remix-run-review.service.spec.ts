@@ -1,10 +1,10 @@
 import { BRAND_REMIX_DOWNSTREAM_ACTION_IDS } from '@api/collections/content-runs/services/brand-remix-downstream-workflow-definition';
 import { BrandRemixRunReviewService } from '@api/collections/content-runs/services/brand-remix-run-review.service';
 import { assembleBrandRemixRunsGraph } from '@api/collections/content-runs/services/brand-remix-runs.factory';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { personasServiceStub } from '@api/shared/testing/personas-service.stub';
 import { ContentRunStatus, IngredientStatus } from '@genfeedai/contracts';
 import { brandRemixRunConfigSchema } from '@genfeedai/contracts/api-types/contracts/brand-remix-run.contract';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { ConflictException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -24,11 +24,11 @@ describe('BrandRemixRunReviewService', () => {
     findFirst: vi.fn(),
     updateMany: vi.fn(),
   };
-  const prisma = {
+  const prisma = asPrismaService({
     contentRun,
     ingredient: { findMany: vi.fn() },
     post: { findMany: vi.fn() },
-  } as unknown as PrismaService;
+  });
   const turboRunService = { createManualReviewTurboRun: vi.fn() };
   const actions = new Map<string, CapturedWorkflowAction>();
   const systemWorkflowRunner = {

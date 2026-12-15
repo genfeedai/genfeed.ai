@@ -28,11 +28,12 @@ import {
   CreatorSubscriptionStatus,
   PrismaClient,
 } from '@genfeedai/prisma';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import {
   discoverBillingAccountModelNames,
   discoverTenantModels,
 } from '@libs/prisma/discover-tenant-models';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import { createTenantGuardExtension } from '@libs/prisma/tenant-guard.extension';
 import { PrismaPg } from '@prisma/adapter-pg';
@@ -76,12 +77,7 @@ describe.skipIf(!connectionString)(
       if (!client) throw new Error('A test database URL is required');
       return client;
     };
-    const logger = {
-      debug: vi.fn(),
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    } as unknown as LoggerService;
+    const logger = createMockLogger();
     let suffix: string;
     let reader: Workspace;
     let creator: Workspace;
@@ -188,15 +184,17 @@ describe.skipIf(!connectionString)(
         })
       ).id;
       handle = `sub-creator-${suffix}`;
-      const prisma = database().$extends(
-        createTenantGuardExtension({
-          billingAccountModelNames: discoverBillingAccountModelNames(schema),
-          isCloud: true,
-          tenantModelNames: new Set(
-            discoverTenantModels(schema).map(({ model }) => model),
-          ),
-        }),
-      ) as unknown as PrismaService;
+      const prisma = asPrismaService(
+        database().$extends(
+          createTenantGuardExtension({
+            billingAccountModelNames: discoverBillingAccountModelNames(schema),
+            isCloud: true,
+            tenantModelNames: new Set(
+              discoverTenantModels(schema).map(({ model }) => model),
+            ),
+          }),
+        ),
+      );
       guardedPrisma = prisma;
       const balance = new CreditBalanceService(prisma, logger);
       const ledger = new CreditTransactionsService(prisma, logger, balance, {

@@ -2,17 +2,17 @@ import {
   OcrEngineUnavailableError,
   TesseractOcrService,
 } from '@files/services/perception/tesseract-ocr.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 const execFileMock = vi.hoisted(() => vi.fn());
 
 vi.mock('node:child_process', () => ({ execFile: execFileMock }));
 
 function makeService() {
-  const logger = { warn: vi.fn() };
+  const logger = createMockLogger();
   return {
     logger,
-    service: new TesseractOcrService(logger as unknown as LoggerService),
+    service: new TesseractOcrService(logger),
   };
 }
 

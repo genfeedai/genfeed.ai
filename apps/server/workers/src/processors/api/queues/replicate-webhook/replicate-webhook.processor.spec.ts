@@ -6,7 +6,7 @@ import type { ReplicateWebhookVerificationService } from '@api/endpoints/webhook
 import type { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
 import { IngredientStatus, TrainingStatus } from '@genfeedai/contracts';
 import type { ReplicateWebhookJobData } from '@genfeedai/contracts/queue';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { ReplicateWebhookProcessor } from '@workers/processors/api/queues/replicate-webhook/replicate-webhook.processor';
 import type { Job } from 'bullmq';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -34,13 +34,11 @@ describe('ReplicateWebhookProcessor', () => {
     nextCompletionError = null;
     authoritativeRecords = new Map();
 
-    const logger = {
-      error: () => undefined,
-      log: () => undefined,
+    const logger = createMockLogger({
       warn: (...entry: unknown[]) => {
         warnings.push(entry);
       },
-    } as unknown as LoggerService;
+    });
 
     const processorService = new ReplicateWebhookProcessorService(
       logger,

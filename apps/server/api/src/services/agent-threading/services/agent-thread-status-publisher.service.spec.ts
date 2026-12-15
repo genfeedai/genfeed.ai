@@ -20,14 +20,14 @@ import { AgentThreadEngineService } from '@api/services/agent-threading/services
 import { AgentThreadProjectorService } from '@api/services/agent-threading/services/agent-thread-projector.service';
 import { AgentThreadStatusPublisherService } from '@api/services/agent-threading/services/agent-thread-status-publisher.service';
 import type { AgentThreadEventType } from '@api/services/agent-threading/types/agent-thread.types';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { AgentThreadStatus } from '@genfeedai/contracts';
 import {
   AGENT_CHAT_CHANNEL,
   AGENT_THREAD_STATUS_EVENT_TYPE,
 } from '@genfeedai/contracts/constants';
 import type { AgentThreadStatusEvent } from '@genfeedai/contracts/interfaces';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import type { RedisService } from '@libs/redis/redis.service';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -99,7 +99,6 @@ function createDatabase() {
     agentThread: { count: vi.fn().mockResolvedValue(1), findMany: vi.fn() },
     brand: { findMany: vi.fn().mockResolvedValue([]) },
     ingredient: { findMany: vi.fn().mockResolvedValue([]) },
-    snapshots,
   };
 }
 
@@ -112,12 +111,7 @@ describe('AgentThreadStatusPublisherService', () => {
   let thread: Record<string, unknown> | null;
   let sequence: number;
 
-  const logger = {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  } as unknown as LoggerService;
+  const logger = createMockLogger();
 
   const publishedEvents = (): AgentThreadStatusEvent[] =>
     publish.mock.calls
@@ -160,7 +154,7 @@ describe('AgentThreadStatusPublisherService', () => {
     };
 
     threadsService = new AgentThreadsService(
-      database as unknown as PrismaService,
+      asPrismaService(database),
       logger,
       {} as AgentMessagesService,
     );
@@ -177,7 +171,7 @@ describe('AgentThreadStatusPublisherService', () => {
       logger,
     );
     engine = new AgentThreadEngineService(
-      database as unknown as PrismaService,
+      asPrismaService(database),
       threadsService,
       {} as AgentMemoriesService,
       {
@@ -448,7 +442,7 @@ describe('AgentThreadStatusPublisherService', () => {
       { resolve } as never,
     );
     engine = new AgentThreadEngineService(
-      database as unknown as PrismaService,
+      asPrismaService(database),
       threadsService,
       {} as AgentMemoriesService,
       {
