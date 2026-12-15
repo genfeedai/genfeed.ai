@@ -1,6 +1,7 @@
 'use client';
 
 import { getActivityMessageDescriptor } from '@genfeedai/contracts';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type {
   DesktopTraySyncStatus,
   IGenfeedDesktopBridge,
@@ -65,7 +66,7 @@ function DesktopNotificationsBridgeActive({
 
   const approvalsHref = orgSlug
     ? `/${orgSlug}/~/publishing/approvals`
-    : '/publishing/approvals';
+    : APP_ROUTES.PUBLISHING.APPROVALS;
   const syncStatus = toTraySyncStatus(connectionState);
   const pendingApprovalsCount = overview.reviewInbox.pendingCount;
 

@@ -112,7 +112,7 @@ export function getRailAppRoute(
 }
 
 export const ADMIN_RAIL_APP: AppRailItemConfig = {
-  activePathRoots: ['/admin'],
+  activePathRoots: [APP_ROUTES.ADMIN.ROOT],
   description: 'admin.description',
   icon: ShieldCheck,
   group: 'admin',
@@ -134,7 +134,7 @@ export const ADMIN_RAIL_BACK_APP: AppRailItemConfig = {
   icon: ArrowLeft,
   id: 'admin-back',
   label: 'adminBack.label',
-  route: createScopedAppRoute({ brandPath: '/workspace/overview' }),
+  route: createScopedAppRoute({ brandPath: APP_ROUTES.WORKSPACE.OVERVIEW }),
 };
 
 /**

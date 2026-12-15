@@ -205,11 +205,11 @@ export function normalizeProtectedPathname(
  * gated.
  */
 const ASSET_GATE_SECTION_PREFIXES = [
-  '/workspace',
-  '/overview',
-  '/library',
-  '/analytics',
-  '/automation',
+  APP_ROUTES.WORKSPACE.ROOT,
+  APP_ROUTE_PREFIXES.OVERVIEW,
+  APP_ROUTES.LIBRARY.ROOT,
+  APP_ROUTES.ANALYTICS.ROOT,
+  APP_ROUTES.AUTOMATION.ROOT,
 ] as const;
 
 export function isAssetGateSectionPath(normalizedPathname: string): boolean {

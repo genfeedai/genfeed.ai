@@ -23,6 +23,7 @@ import {
   trimCharacter,
 } from '@api/shared/utils/string/linear-string.util';
 import type { AggregatePaginateResult } from '@api/types/aggregate-paginate-result';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type {
   IWarmupAccount,
   IWarmupAccountAuditEvent,
@@ -629,7 +630,7 @@ export class AdminWarmupAccountsService {
       invitedByUserId: actorUserId,
       lastName: account.leadLastName ?? undefined,
       organizationId,
-      redirectUrl: `/login?warmupAccountId=${account.id}`,
+      redirectUrl: `${APP_ROUTES.LOGIN}?warmupAccountId=${account.id}`,
       sendEmail: false,
     });
     await this.persistInvitationTransition(account, {

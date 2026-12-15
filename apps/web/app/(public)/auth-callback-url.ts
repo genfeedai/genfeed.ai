@@ -3,6 +3,7 @@ import {
   resolveAuthContinuation,
 } from '@genfeedai/auth-client/callback';
 import {
+  APP_ROUTES,
   parseClaimHandle,
   parseReferralCode,
 } from '@genfeedai/contracts/constants';
@@ -23,8 +24,8 @@ import type { AuthCallbackURLOptions } from '@/props/auth/auth-callback-url.prop
 const OAUTH_ERROR_CODE_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 
 const ROOT_CALLBACK_URL = '/';
-const LOGIN_PATH = '/login';
-const POST_SIGNUP_CALLBACK_URL = '/onboarding/post-signup';
+const LOGIN_PATH = APP_ROUTES.LOGIN;
+const POST_SIGNUP_CALLBACK_URL = APP_ROUTES.ONBOARDING.POST_SIGNUP;
 
 const OAUTH_INTERRUPTED_MESSAGE =
   'Google sign-in was interrupted. Please try again.';
@@ -221,7 +222,8 @@ export function toAbsolutePasswordResetURL(resetPath: string): string {
 
   try {
     const resolved = new URL(resetPath, origin);
-    return resolved.origin === origin && resolved.pathname === '/reset-password'
+    return resolved.origin === origin &&
+      resolved.pathname === APP_ROUTES.RESET_PASSWORD
       ? resolved.toString()
       : fallback;
   } catch {

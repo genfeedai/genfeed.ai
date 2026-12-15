@@ -70,7 +70,7 @@ describe('AgentSidebarContent', () => {
 
     expect(
       screen.getByRole('link', { name: 'Back to overview' }),
-    ).toHaveAttribute('href', '/test-org/test-brand/overview');
+    ).toHaveAttribute('href', '/test-org/test-brand/workspace/overview');
   });
 
   // Starting a conversation is a sidebar row ("New Conversation") beside

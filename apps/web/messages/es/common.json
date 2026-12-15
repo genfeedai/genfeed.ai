@@ -2921,6 +2921,9 @@
       "title": "Ejecutar flujo de trabajo"
     },
     "workflows": {
+      "bot": {
+        "backToAutomation": "Volver a Automatización"
+      },
       "actions": {
         "archive": "Archivar",
         "delete": "Eliminar",

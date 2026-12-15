@@ -12,6 +12,7 @@ import {
   AgentRuntimeState,
   resolveAgentRuntimeState,
 } from '@genfeedai/contracts';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 
 export type MappedSnapshotRunStatus =
   | 'idle'
@@ -485,8 +486,8 @@ export function buildThreadSummaryFromSnapshot(
             ? 'updated'
             : null,
     decisionHref: query
-      ? `/agent/${snapshot.threadId}?${query}`
-      : `/agent/${snapshot.threadId}`,
+      ? `${APP_ROUTES.AGENT.ROOT}/${snapshot.threadId}?${query}`
+      : `${APP_ROUTES.AGENT.ROOT}/${snapshot.threadId}`,
     lastActivityAt:
       snapshot.lastAssistantMessage?.createdAt ??
       snapshot.activeRun?.completedAt ??

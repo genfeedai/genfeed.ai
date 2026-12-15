@@ -37,7 +37,12 @@ vi.mock(
 );
 
 vi.mock('@hooks/navigation/use-org-url', () => ({
-  useOrgUrl: () => ({ href: (path: string) => `/acme/main${path}` }),
+  useOrgUrl: () => ({
+    brandSlug: 'main',
+    href: (path: string) => `/acme/main${path}`,
+    orgHref: (path: string) => `/acme/~${path}`,
+    orgSlug: 'acme',
+  }),
 }));
 
 vi.mock(
@@ -55,6 +60,7 @@ vi.mock(
 vi.mock('next/navigation', () => ({
   usePathname: () => '/',
   useRouter: () => ({ push: mocks.push }),
+  useSearchParams: () => new URLSearchParams(),
 }));
 
 vi.mock('@/features/posts/detail/components/PostDetailContent', () => ({

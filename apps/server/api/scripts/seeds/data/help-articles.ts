@@ -613,8 +613,7 @@ batch</strong>.</p>
 (<code>/{orgSlug}/{brandSlug}/settings/publishing</code>). While
 <strong>Auto-publish</strong> is off, the page shows <strong>You have the final
 say</strong>: nothing publishes without your approval. Turning on Auto-publish
-removes that gate, and approved output publishes automatically once its
-confidence clears the <strong>Confidence threshold</strong> you set.</p>
+removes that gate, and approved output publishes automatically.</p>
 <p>Agents you automate have their own publishing controls, including an option
 to allow automatic publishing when policy checks pass.</p>
 <!-- TODO(help): confirm which organization roles can approve items. No role guard was found in the review UI, and the API relies on organization and brand access only. -->

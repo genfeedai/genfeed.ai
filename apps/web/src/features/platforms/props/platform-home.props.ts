@@ -25,7 +25,6 @@ export interface PlatformHomeDestinations {
   posts: string;
   queue: string;
   replies?: string;
-  settingsSocial: string;
 }
 
 export type PlatformHomeConnection = BrandDetailSocialConnection;

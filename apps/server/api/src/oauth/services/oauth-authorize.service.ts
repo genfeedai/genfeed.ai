@@ -22,6 +22,7 @@ import {
   ApiKeyScope,
   MemberRole,
 } from '@genfeedai/contracts';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { resolveMcpAccessModeForResource } from '@genfeedai/helpers/integrations/mcp-resource.helper';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -141,7 +142,7 @@ export class OAuthAuthorizeService {
     const resource = this.assertResource(dto.resource);
 
     const consentUrl = new URL(
-      '/oauth/consent',
+      APP_ROUTES.OAUTH_CONSENT,
       `${resolveOAuthAppUrl(this.configService)}/`,
     );
     for (const [key, value] of Object.entries(dto)) {

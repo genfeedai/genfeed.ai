@@ -74,7 +74,6 @@ const CLEARED_PAUSE = { pauseReason: null, pausedAt: null } as const;
  * `policies`. This service owns both decoding and encoding those JSON columns.
  */
 const CONFIG_BACKED_KEYS = [
-  'autoPublishConfidenceThreshold',
   'autonomyMode',
   'consecutiveFailures',
   'contentMix',

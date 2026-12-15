@@ -12,6 +12,7 @@ import type {
 } from '@genfeedai/agent/models/agent-chat.model';
 import type { AgentApiService } from '@genfeedai/agent/services/agent-api.service';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { AgentTransferPresentation } from '@genfeedai/contracts/interfaces';
 import { formatShortDate } from '@genfeedai/helpers/formatting/date/short-date.helper';
 import { ClipboardService } from '@genfeedai/services/core/clipboard.service';
@@ -328,7 +329,9 @@ export function AgentTransferProvenanceCard({
             variant={ButtonVariant.GHOST}
             withWrapper={false}
           >
-            <a href={`/agent/${encodeURIComponent(counterpartId)}`}>
+            <a
+              href={`${APP_ROUTES.AGENT.ROOT}/${encodeURIComponent(counterpartId)}`}
+            >
               <ExternalLink className="size-3.5" />
               {translate('openConversation')}
             </a>

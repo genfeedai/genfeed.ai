@@ -240,7 +240,7 @@ export class AgentAnalyticsToolHandler {
     return {
       ctas: [
         {
-          href: `/analytics/posts?postId=${params.postId}`,
+          href: `${APP_ROUTES.ANALYTICS.POSTS}?postId=${params.postId}`,
           label: 'Open analytics',
         },
         { href: APP_ROUTES.PUBLISHING.POSTS, label: 'Open posts' },

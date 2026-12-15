@@ -1,7 +1,10 @@
 import { useBrand } from '@genfeedai/contexts/user/brand-context/brand-context';
 import { getBrandEntityId } from '@genfeedai/contexts/user/brand-context/brand-context.helpers';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
-import { createBrandAppRoute } from '@genfeedai/contracts/constants';
+import {
+  APP_ROUTES,
+  createBrandAppRoute,
+} from '@genfeedai/contracts/constants';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
@@ -16,11 +19,13 @@ function getDiscoveryScopedPath(pathname: string, orgSlug: string): string {
   const index = pathname.indexOf(marker);
 
   if (index === -1) {
-    return '/discovery/feed';
+    return APP_ROUTES.DISCOVERY.FEED;
   }
 
   const rest = pathname.slice(index + marker.length);
-  return rest ? `/discovery${rest}` : '/discovery/feed';
+  return rest
+    ? `${APP_ROUTES.DISCOVERY.ROOT}${rest}`
+    : APP_ROUTES.DISCOVERY.FEED;
 }
 
 /**

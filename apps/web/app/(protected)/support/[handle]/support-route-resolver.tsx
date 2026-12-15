@@ -48,7 +48,7 @@ export default function SupportRouteResolver() {
             orgSlug,
             `${APP_ROUTES.SUPPORT}/${encodeURIComponent(handle ?? '')}`,
           )}${query ? `?${query}` : ''}`
-        : '/onboarding',
+        : APP_ROUTES.ONBOARDING.ROOT,
     );
   }, [brands, handle, isReady, replace, searchParams, selectedBrand]);
 

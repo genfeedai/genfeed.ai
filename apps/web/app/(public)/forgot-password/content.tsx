@@ -2,6 +2,7 @@
 
 import { requestPasswordReset } from '@genfeedai/auth-client';
 import { ButtonVariant } from '@genfeedai/contracts';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { Button } from '@ui/primitives/button';
 import Field from '@ui/primitives/field';
 import { Form } from '@ui/primitives/form';
@@ -35,8 +36,8 @@ export default function ForgotPasswordContent() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const callbackURL = getAuthCallbackURL(searchParams);
-  const loginHref = getAuthFlowHref('/login/password', callbackURL);
-  const resetPath = getAuthFlowHref('/reset-password', callbackURL);
+  const loginHref = getAuthFlowHref(APP_ROUTES.LOGIN_PASSWORD, callbackURL);
+  const resetPath = getAuthFlowHref(APP_ROUTES.RESET_PASSWORD, callbackURL);
   const resetRedirectTo = toAbsolutePasswordResetURL(resetPath);
 
   async function handlePasswordResetRequest(event: FormEvent<HTMLFormElement>) {

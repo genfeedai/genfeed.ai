@@ -57,7 +57,7 @@ const AnalyticsAgentDashboard = dynamic(
 
 export default function AnalyticsOverview({
   scope = PageScope.ORGANIZATION,
-  basePath = '/analytics',
+  basePath = APP_ROUTES.ANALYTICS.ROOT,
 }: AnalyticsOverviewProps) {
   const locale = useLocale();
   const translate = useTranslations('pages.analytics.overview');

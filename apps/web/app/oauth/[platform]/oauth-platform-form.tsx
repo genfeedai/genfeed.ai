@@ -2,7 +2,10 @@
 
 import { clearClientProtectedBootstrapCache } from '@contexts/providers/protected-bootstrap/client-protected-bootstrap';
 import { ButtonVariant } from '@genfeedai/contracts';
-import { getConnectorsLandingPath } from '@genfeedai/contracts/constants';
+import {
+  APP_ROUTES,
+  getConnectorsLandingPath,
+} from '@genfeedai/contracts/constants';
 import type { ICredential } from '@genfeedai/contracts/interfaces';
 import type { ConnectionAccount } from '@genfeedai/props/ui/feedback/connection-success.props';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
@@ -88,10 +91,10 @@ function OAuthPlatformFormContent({
   const [result, setResult] = useState<VerifyResult>(INITIAL_STATE);
   const hasVerified = useRef(false);
   const callbackQuery = searchParams.toString();
-  const callbackPath = `/oauth/${encodeURIComponent(platform)}${
+  const callbackPath = `${APP_ROUTES.OAUTH}/${encodeURIComponent(platform)}${
     callbackQuery ? `?${callbackQuery}` : ''
   }`;
-  const loginHref = `/login?callbackUrl=${encodeURIComponent(callbackPath)}`;
+  const loginHref = `${APP_ROUTES.LOGIN}?callbackUrl=${encodeURIComponent(callbackPath)}`;
 
   const getServicesService = useAuthedService(
     (token: string) => new ServicesService(platform, token),

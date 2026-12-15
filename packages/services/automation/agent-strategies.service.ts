@@ -107,7 +107,6 @@ export interface AgentStrategyWorkflowRunResult {
 export interface CreateAgentStrategyInput {
   agentType?: string;
   autonomyMode?: string;
-  autoPublishConfidenceThreshold?: number;
   brandId?: string;
   budgetPolicy?: Partial<AgentStrategyBudgetPolicy>;
   dailyCreditBudget?: number;
@@ -243,7 +242,6 @@ export class AgentStrategy {
   monthToDateCreditsUsed!: number;
   expectedSpendToDate!: number;
   reserveTrendBudgetRemaining!: number;
-  autoPublishConfidenceThreshold!: number;
   requiresManualReactivation!: boolean;
   pauseReason?: AgentStrategyPauseReason | null;
   pausedAt?: string | null;
