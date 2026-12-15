@@ -24,6 +24,12 @@ const MOVE_CONFIRMED_PROPERTY = {
   type: 'boolean',
 } as const;
 
+const EDIT_CONFIRMED_PROPERTY = {
+  description:
+    'Set true only after the person has explicitly agreed, in this conversation, to this exact edit (and whether it edits on the social network or only updates Genfeed). Without it nothing changes and the call returns what to confirm.',
+  type: 'boolean',
+} as const;
+
 const ARTICLE_IMAGE_URL_NOTE =
   'Use the hosted https url of a Library asset or of a finished media upload.';
 
@@ -231,6 +237,47 @@ export const MCP_CONTENT_TOOLS: SourceTool[] = [
           type: 'boolean',
         },
         confirmed: REMOVAL_CONFIRMED_PROPERTY,
+      },
+    },
+  },
+  {
+    creditCost: 0,
+    description:
+      'Edit a published post on its social network and update Genfeed to match, or pass localOnly true to update only Genfeed’s stored copy after a manual edit on a network that offers no edit call (such as X, Instagram, Threads or TikTok). By default (localOnly false), the network copy changes first (LinkedIn, Mastodon, YouTube, Dev.to, Reddit, WordPress, Ghost, Beehiiv, Shopify, Discord, Slack, Telegram, Google Business); any other network is refused and nothing changes, and if the network refuses nothing changes in Genfeed either. Pass at least one of description or label. Confirm with the person first: the first call changes nothing, and after they agree in this conversation, with the post and exact new text shown, repeat it with confirmed true.',
+    mcpDescription:
+      'Edit a published post on its social network (LinkedIn, Mastodon, YouTube, Dev.to, Reddit, WordPress, Ghost, Beehiiv, Shopify, Discord, Slack, Telegram, Google Business) and in Genfeed, or pass localOnly true to update only Genfeed’s stored copy after a manual edit on the network (e.g. X or Instagram). First call changes nothing; repeat with confirmed true after the person agrees.',
+    name: 'edit_published_post',
+    requiredRole: 'user',
+    parameters: {
+      type: 'object',
+      required: ['postId'],
+      properties: {
+        postId: {
+          type: 'string',
+          minLength: 1,
+          description: 'Published post ID to edit',
+        },
+        brandId: {
+          description:
+            'Brand the post belongs to. Optional; a post of another brand is then not found.',
+          type: 'string',
+        },
+        description: {
+          description:
+            'New body or caption of the post (plain text or HTML). Omit to keep the stored text.',
+          type: 'string',
+        },
+        label: {
+          description:
+            'New title, on networks that keep a title next to the body or when localOnly is true. Omit to keep the stored title.',
+          type: 'string',
+        },
+        localOnly: {
+          description:
+            'When true, update only Genfeed’s stored copy without calling the social network (use when the post was already edited manually on X, Instagram or another network). Default false.',
+          type: 'boolean',
+        },
+        confirmed: EDIT_CONFIRMED_PROPERTY,
       },
     },
   },

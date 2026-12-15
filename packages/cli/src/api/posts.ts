@@ -55,3 +55,34 @@ export async function deletePost(
     includeMedia: options.includeMedia === true,
   });
 }
+
+export interface PostPlatformEdit {
+  description: string;
+  /** True only when the social network confirmed the live edit. */
+  editedOnPlatform: boolean;
+  label: string | null;
+  platform: string;
+  postId: string;
+  publishedUrl: string | null;
+}
+
+/**
+ * Edits a published post on its social network and in Genfeed, or updates only
+ * Genfeed's stored copy when `localOnly` is true.
+ */
+export async function editPost(
+  id: string,
+  options: {
+    brandId?: string;
+    description?: string;
+    label?: string;
+    localOnly?: boolean;
+  }
+): Promise<PostPlatformEdit> {
+  return await post<PostPlatformEdit>(`/posts/${encodeURIComponent(id)}/platform-edits`, {
+    ...(options.brandId ? { brandId: options.brandId } : {}),
+    ...(options.description !== undefined ? { description: options.description } : {}),
+    ...(options.label !== undefined ? { label: options.label } : {}),
+    ...(options.localOnly === true ? { localOnly: true } : {}),
+  });
+}

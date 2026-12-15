@@ -8,6 +8,7 @@ import type {
   IArticleDeliveryRequest,
   ILibraryAssetMoveResult,
   IReleaseGroup,
+  PostPlatformEditResult,
 } from '@genfeedai/contracts/interfaces';
 import type {
   ArticleDraftInput,
@@ -202,6 +203,37 @@ export class ContentClient {
         status === 404
           ? 'Article not found. Check the articleId and brandId.'
           : 'Failed to get article preview',
+    );
+  }
+
+  /**
+   * Edits a published post on its social network and in Genfeed, or updates
+   * only Genfeed's stored copy when `localOnly` is true.
+   */
+  editPost(params: {
+    brandId?: string;
+    description?: string;
+    label?: string;
+    localOnly?: boolean;
+    postId: string;
+  }): Promise<PostPlatformEditResult> {
+    return this.base.request(
+      'editing published post',
+      async (http) => {
+        const response = await http.post<PostPlatformEditResult>(
+          `/posts/${encodeURIComponent(params.postId)}/platform-edits`,
+          {
+            ...(params.brandId ? { brandId: params.brandId } : {}),
+            ...(params.description !== undefined
+              ? { description: params.description }
+              : {}),
+            ...(params.label !== undefined ? { label: params.label } : {}),
+            ...(params.localOnly === true ? { localOnly: true } : {}),
+          },
+        );
+        return response.data;
+      },
+      this.base.failWithDetail('Failed to edit post'),
     );
   }
 

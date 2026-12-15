@@ -632,6 +632,18 @@ reads the post and media back, and the agent confirms with `get_content` and
 has `genfeed posts delete <id> [--with-media] [--on-platform]` and `genfeed asset delete <id>`,
 each asking for confirmation unless `--force` is given.
 
+Editing a published post is confirmed the same way. `control_release(action=edit_post)`
+takes `postId`, at least one of `description` or `label`, optional `brandId`,
+and optional `localOnly`. By default (`localOnly: false`), it edits the live
+post on its social network first (LinkedIn, Mastodon, YouTube, Dev.to, Reddit,
+WordPress, Ghost, Beehiiv, Shopify, Discord, Slack, Telegram, Google Business)
+and stores the same text in Genfeed only once confirmed; any other network is
+refused so nothing changes. With `localOnly: true`, it updates only Genfeed's
+stored copy (for posts already edited manually on a network with no edit API,
+such as X or Instagram) and reports `editedOnPlatform: false`. The CLI has
+`genfeed posts edit <id> --text "..." [--title "..."] [--local-only]` (or
+`--text-file <path>`), asking for confirmation unless `--force` is given.
+
 Moving is confirmed the same way. `control_release(action=move_assets)` takes
 `assetIds` (up to 100 Library assets) and `targetBrandId`, a brand of the
 call's organization or of another organization the person belongs to. The call
@@ -677,7 +689,7 @@ listed.
 | `get_generation_catalog` | `options`, `presets`, `preset`, `storyboard_capabilities`, `visual_code_catalog`, `visual_code_quote` |
 | `get_content` | `posts`, `release`, `articles`, `article_preview`, `newsletters` |
 | `save_post` | `post`, `article`, `article_update`, `campaign`, `track_link`, `newsletter`, `newsletter_update` |
-| `schedule_release`, `control_release` | `create`, `update`, `follow_up`; `control`, `publish`, `remove_post`, `remove_asset`, `move_assets`, `newsletter_send` |
+| `schedule_release`, `control_release` | `create`, `update`, `follow_up`; `control`, `publish`, `edit_post`, `remove_post`, `remove_asset`, `move_assets`, `newsletter_send` |
 | `check_channel` | `capabilities`, `validate`, `readiness`, `music`, `connection_status`, `linkedin_connection` |
 | `upload_media` | `request`, `complete`, `make_character`; organize the Library: `rename`, `move`, `tag`, `trash`, `restore`, `folders`, `new_folder`, `rename_folder`, `delete_folder` |
 | `get_insights` | `overview`, `content`, `video`, `linkedin`, `performance`, `trends` (also the outlier library: TikTok, Instagram and X posts that beat their creator's typical post), `news` (recent stories from the brand's RSS feeds and a news search on its niche, ranked), `worked`, `newsletter_subscribers`, `newsletter_results` |

@@ -144,6 +144,10 @@ const API_CONTROLLERS: Record<string, { file: string; prefix: string }> = {
     file: 'collections/posts/controllers/operations/posts-removal.controller.ts',
     prefix: 'posts',
   },
+  postsPlatformEdit: {
+    file: 'collections/posts/controllers/operations/posts-platform-edit.controller.ts',
+    prefix: 'posts',
+  },
   workflowCrud: {
     file: 'collections/workflows/controllers/workflow-crud.controller.ts',
     prefix: 'workflows',
@@ -639,7 +643,13 @@ const ROUTE_CONTRACT: ContractRoute[] = [
     tools: ['get_job_status'],
   },
 
-  // ── Deleting a post (with its media) and a Library asset ──
+  // ── Editing and deleting a post (with its media) and a Library asset ──
+  {
+    method: 'Post',
+    sub: ':postId/platform-edits',
+    controller: 'postsPlatformEdit',
+    tools: ['edit_published_post'],
+  },
   {
     method: 'Post',
     sub: ':postId/deletions',

@@ -125,7 +125,18 @@ function build(
         externalId: '-100123',
       }),
     },
-    post: { findFirst: async () => stored },
+    post: {
+      findFirst: async (args?: { where?: { brandId?: string } }) => {
+        if (
+          stored &&
+          args?.where?.brandId &&
+          args.where.brandId !== stored.brandId
+        ) {
+          return null;
+        }
+        return stored;
+      },
+    },
   };
   const mastodon = {
     editStatus: async (
@@ -359,6 +370,7 @@ describe('PostPlatformEditService', () => {
     expect(genfeed.description).toBe('<p>New text</p>');
     expect(result).toMatchObject({
       description: '<p>New text</p>',
+      editedOnPlatform: true,
       platform: 'mastodon',
       postId: 'post-1',
       publishedUrl: 'https://mastodon.example/@a/1',
@@ -966,6 +978,94 @@ describe('PostPlatformEditService', () => {
       ).rejects.toBeInstanceOf(BadGatewayException);
 
       expect(genfeed.label).toBe('Old title');
+    });
+  });
+
+  describe('localOnly sync (Genfeed copy only)', () => {
+    it('updates Genfeed’s stored copy of an X post without calling any network API', async () => {
+      const { asked, genfeed, service } = build({
+        post: {
+          description: 'Old tweet text',
+          externalId: '123456789',
+          platform: 'twitter',
+          url: 'https://x.com/a/status/123456789',
+        },
+      });
+
+      const result = await service.editPost({
+        ...params,
+        description: 'Updated tweet text',
+        localOnly: true,
+      });
+
+      expect(asked).toEqual([]);
+      expect(genfeed.description).toBe('Updated tweet text');
+      expect(result).toEqual({
+        description: 'Updated tweet text',
+        editedOnPlatform: false,
+        label: null,
+        platform: 'twitter',
+        postId: 'post-1',
+        publishedUrl: 'https://x.com/a/status/123456789',
+      });
+    });
+
+    it('updates Genfeed’s stored copy of a LinkedIn post without re-editing on LinkedIn', async () => {
+      const { asked, genfeed, network, service } = build({
+        post: {
+          description: '<p>Old LinkedIn text</p>',
+          externalId: 'urn:li:ugcPost:12345',
+          platform: 'linkedin',
+          url: 'https://www.linkedin.com/feed/update/urn:li:ugcPost:12345',
+        },
+      });
+
+      const result = await service.editPost({
+        ...params,
+        description: 'Updated LinkedIn text',
+        label: 'Updated title',
+        localOnly: true,
+      });
+
+      expect(asked).toEqual([]);
+      expect(network.linkedin).toBe('Old text');
+      expect(genfeed.description).toBe('Updated LinkedIn text');
+      expect(genfeed.label).toBe('Updated title');
+      expect(result.editedOnPlatform).toBe(false);
+    });
+
+    it('still refuses an unpublished post, empty text, or another brand when localOnly is true', async () => {
+      const unpublished = build({
+        post: { externalId: null, platform: 'twitter' },
+      });
+      await expect(
+        unpublished.service.editPost({
+          ...params,
+          description: 'Updated',
+          localOnly: true,
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+
+      const empty = build({ post: { platform: 'twitter' } });
+      await expect(
+        empty.service.editPost({
+          ...params,
+          description: '<p>  </p>',
+          localOnly: true,
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+
+      const wrongBrand = build({
+        post: { brandId: 'brand-1', platform: 'twitter' },
+      });
+      await expect(
+        wrongBrand.service.editPost({
+          ...params,
+          brandId: 'brand-other',
+          description: 'Updated',
+          localOnly: true,
+        }),
+      ).rejects.toBeInstanceOf(NotFoundException);
     });
   });
 });
