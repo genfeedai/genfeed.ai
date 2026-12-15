@@ -52,7 +52,12 @@ export class PostFollowUpsController {
     @CurrentUser() user: User,
     @Body() dto: CreatePostFollowUpDto,
   ) {
-    const data = await this.service.create(user.organizationId, user.id, dto);
+    const data = await this.service.create(
+      user.organizationId,
+      user.id,
+      dto,
+      user.allowedBrandIds,
+    );
     return serializeSingle(request, PostFollowUpSerializer, data);
   }
 
@@ -65,7 +70,11 @@ export class PostFollowUpsController {
     @Query() query: ListPostFollowUpsQueryDto,
   ) {
     const readScope = resolveTenantReadScope(user);
-    const data = await this.service.list(readScope.organizationId, query);
+    const data = await this.service.list(
+      readScope.organizationId,
+      query,
+      user.allowedBrandIds,
+    );
     return serializeCollection(request, PostFollowUpSerializer, {
       docs: data,
     });
@@ -80,7 +89,11 @@ export class PostFollowUpsController {
     @Param('id') id: string,
   ) {
     const readScope = resolveTenantReadScope(user);
-    const data = await this.service.get(readScope.organizationId, id);
+    const data = await this.service.get(
+      readScope.organizationId,
+      id,
+      user.allowedBrandIds,
+    );
     return serializeSingle(request, PostFollowUpSerializer, data);
   }
 
@@ -93,7 +106,12 @@ export class PostFollowUpsController {
     @Param('id') id: string,
     @Body() dto: UpdatePostFollowUpDto,
   ) {
-    const data = await this.service.update(user.organizationId, id, dto);
+    const data = await this.service.update(
+      user.organizationId,
+      id,
+      dto,
+      user.allowedBrandIds,
+    );
     return serializeSingle(request, PostFollowUpSerializer, data);
   }
 
@@ -116,6 +134,7 @@ export class PostFollowUpsController {
       user.id,
       id,
       dto.reviewFingerprint,
+      user.allowedBrandIds,
     );
     return serializeSingle(request, PostFollowUpSerializer, data);
   }
@@ -133,6 +152,7 @@ export class PostFollowUpsController {
       user.organizationId,
       id,
       dto.outcome,
+      user.allowedBrandIds,
     );
     return serializeSingle(request, PostFollowUpSerializer, data);
   }
@@ -145,7 +165,11 @@ export class PostFollowUpsController {
     @CurrentUser() user: User,
     @Param('id') id: string,
   ) {
-    const data = await this.service.cancel(user.organizationId, id);
+    const data = await this.service.cancel(
+      user.organizationId,
+      id,
+      user.allowedBrandIds,
+    );
     return serializeSingle(request, PostFollowUpSerializer, data);
   }
 }

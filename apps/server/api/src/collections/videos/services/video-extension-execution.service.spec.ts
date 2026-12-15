@@ -6,10 +6,10 @@ import { PLAYGROUND_FABRICATED_EXTEND_WORKFLOW_ID } from '@api/collections/workf
 import type { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
 import type { WebhooksService } from '@api/endpoints/webhooks/webhooks.service';
 import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { SharedService } from '@api/shared/services/shared/shared.service';
 import { IngredientCategory, IngredientStatus } from '@genfeedai/contracts';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 const sourceHash = 'a'.repeat(64);
@@ -117,7 +117,7 @@ describe('video continuation execution preparation', () => {
     thumbnails = [];
 
     service = new VideoExtensionExecutionService(
-      {
+      asPrismaService({
         ingredient: {
           findFirst: async ({ where }: { where: Where }) =>
             [...ingredients.values()].find((row) => matches(row, where)) ??
@@ -149,7 +149,7 @@ describe('video continuation execution preparation', () => {
             provider: 'replicate',
           }),
         },
-      } as unknown as PrismaService,
+      }),
       {
         assert: async () => {
           if (revoked.has('brand')) {
@@ -205,7 +205,7 @@ describe('video continuation execution preparation', () => {
           }
         },
       } as unknown as WebhooksService,
-      { ingredientsEndpoint: 'https://assets' } as unknown as ConfigService,
+      asConfigService({ ingredientsEndpoint: 'https://assets' }),
       {
         enqueueWorkflow: async (
           input: Record<string, unknown>,

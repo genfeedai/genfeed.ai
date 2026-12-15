@@ -26,6 +26,7 @@ interface FooterLink {
   href: string;
   label: string;
   external?: boolean;
+  reloadDocument?: boolean;
 }
 
 interface FooterSection {
@@ -154,20 +155,23 @@ export default function SiteFooter({
                   {section.title}
                 </Heading>
                 <ul className="text-sm text-muted-foreground sm:space-y-3">
-                  {section.links.map((link) => (
-                    <li key={link.href}>
-                      <Link
-                        href={localizeHref(link.href, locale)}
-                        {...(link.external && {
-                          rel: 'noopener noreferrer',
-                          target: '_blank',
-                        })}
-                        className="flex min-h-10 items-center transition-colors hover:text-foreground sm:inline sm:min-h-0"
-                      >
-                        {link.label}
-                      </Link>
-                    </li>
-                  ))}
+                  {section.links.map((link) => {
+                    const Destination = link.reloadDocument ? 'a' : Link;
+                    return (
+                      <li key={link.href}>
+                        <Destination
+                          href={localizeHref(link.href, locale)}
+                          {...(link.external && {
+                            rel: 'noopener noreferrer',
+                            target: '_blank',
+                          })}
+                          className="flex min-h-10 items-center transition-colors hover:text-foreground sm:inline sm:min-h-0"
+                        >
+                          {link.label}
+                        </Destination>
+                      </li>
+                    );
+                  })}
                 </ul>
               </div>
             ))}

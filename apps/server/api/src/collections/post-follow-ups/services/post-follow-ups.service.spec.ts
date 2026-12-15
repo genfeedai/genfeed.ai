@@ -1,3 +1,4 @@
+import { PostFollowUpsController } from '@api/collections/post-follow-ups/controllers/post-follow-ups.controller';
 import { computePostFollowUpFingerprint } from '@api/collections/post-follow-ups/services/post-follow-up.util';
 import { PostFollowUpsService } from '@api/collections/post-follow-ups/services/post-follow-ups.service';
 import { CredentialPlatform, TargetExecutionState } from '@genfeedai/contracts';
@@ -7,6 +8,7 @@ import {
   PostFollowUpStatus,
   PostFollowUpSupport,
 } from '@genfeedai/contracts/api-types/contracts/post-follow-up.contract';
+import type { Request } from 'express';
 
 const PUBLISHED_AT = new Date('2026-12-12T10:00:00.000Z');
 
@@ -22,6 +24,7 @@ function row(overrides: Record<string, unknown> = {}) {
     createdAt: new Date('2026-12-12T08:00:00.000Z'),
     createdByUserId: 'user-1',
     delayMinutes: 60 as number | null,
+    destinationBrandId: 'brand-1',
     destinationCredentialId: 'cred-1',
     dueAt: null,
     externalId: null,
@@ -70,12 +73,16 @@ function setup(
   const stored = options.row === undefined ? row() : options.row;
   const prisma = {
     credential: {
-      findFirst: vi
-        .fn()
-        .mockResolvedValue({ id: 'cred-1', platform: 'TWITTER' }),
+      findFirst: vi.fn().mockResolvedValue({
+        brandId: 'brand-1',
+        id: 'cred-1',
+        platform: 'TWITTER',
+      }),
       findMany: vi
         .fn()
-        .mockResolvedValue([{ id: 'cred-1', platform: 'TWITTER' }]),
+        .mockResolvedValue([
+          { brandId: 'brand-1', id: 'cred-1', platform: 'TWITTER' },
+        ]),
     },
     post: {
       findFirst: vi
@@ -105,6 +112,68 @@ function setup(
 
 describe('PostFollowUpsService', () => {
   describe('create', () => {
+    const quote = {
+      action: PostFollowUpAction.QUOTE,
+      commentary: 'A second perspective',
+      delayMinutes: 5,
+      destinationCredentialId: 'cred-2',
+      sourcePostId: 'post-1',
+    };
+    const destination = {
+      isConnected: true,
+      brandId: 'brand-2',
+      id: 'cred-2',
+      platform: 'TWITTER',
+    };
+
+    it('pins both brands before the scheduled X source has a provider id', async () => {
+      const { prisma, service } = setup({
+        row: null,
+        source: source({
+          externalId: null,
+          publishedAt: null,
+          targetExecutionState: TargetExecutionState.SCHEDULED,
+        }),
+      });
+      prisma.credential.findFirst.mockResolvedValue(destination);
+      const view = await service.create('org-1', 'user-1', quote);
+      expect(prisma.postFollowUp.create.mock.calls[0][0].data).toMatchObject({
+        brandId: 'brand-1',
+        destinationBrandId: 'brand-2',
+        dueAt: null,
+        status: PostFollowUpStatus.AWAITING_APPROVAL,
+      });
+      expect(view.destinationBrandId).toBe('brand-2');
+    });
+
+    it('rejects a key limited to either side of the quote', async () => {
+      const { prisma, service } = setup({ row: null });
+      prisma.credential.findFirst.mockResolvedValue(destination);
+      for (const allowed of [['brand-1'], ['brand-2']]) {
+        await expect(
+          service.create('org-1', 'user-1', quote, allowed),
+        ).rejects.toThrow();
+      }
+      expect(prisma.postFollowUp.create).not.toHaveBeenCalled();
+    });
+
+    it('keeps reposts and non-X accounts on the source brand', async () => {
+      const { prisma, service } = setup({ row: null });
+      prisma.credential.findFirst.mockResolvedValue(destination);
+      await expect(
+        service.create('org-1', 'user-1', {
+          ...quote,
+          action: PostFollowUpAction.REPOST,
+          commentary: '',
+        }),
+      ).rejects.toThrow();
+      prisma.credential.findFirst.mockResolvedValue({
+        ...destination,
+        platform: 'LINKEDIN',
+      });
+      await expect(service.create('org-1', 'user-1', quote)).rejects.toThrow();
+    });
+
     it('plans a follow-up that waits for review and sends nothing', async () => {
       const { prisma, service } = setup({ row: null });
 
@@ -223,6 +292,34 @@ describe('PostFollowUpsService', () => {
   });
 
   describe('approve', () => {
+    it('requires access to both brands and leaves an approved delay pending publication', async () => {
+      const stored = row({ destinationBrandId: 'brand-2', delayMinutes: 5 });
+      const { prisma, service } = setup({
+        row: stored,
+        source: source({
+          externalId: null,
+          publishedAt: null,
+          targetExecutionState: TargetExecutionState.SCHEDULED,
+        }),
+      });
+      const reviewed = computePostFollowUpFingerprint(stored);
+      await expect(
+        service.approve('org-1', 'user-2', stored.id, reviewed, ['brand-1']),
+      ).rejects.toThrow(/both follow-up brands/);
+      expect(prisma.postFollowUp.updateMany).not.toHaveBeenCalled();
+      await service.approve('org-1', 'user-2', stored.id, reviewed, [
+        'brand-1',
+        'brand-2',
+      ]);
+      expect(
+        prisma.postFollowUp.updateMany.mock.calls[0][0].data,
+      ).toMatchObject({
+        approvalFingerprint: reviewed,
+        dueAt: null,
+        status: PostFollowUpStatus.SCHEDULED,
+      });
+    });
+
     it('approves exactly what was reviewed and counts the delay from the source going live', async () => {
       const stored = row();
       const { prisma, service } = setup({ row: stored });
@@ -431,5 +528,39 @@ describe('PostFollowUpsService', () => {
     const { service } = setup({ row: null });
 
     await expect(service.get('org-1', 'missing')).rejects.toThrow(/not found/);
+  });
+});
+
+describe('PostFollowUpsController', () => {
+  const request = { originalUrl: '/post-follow-ups/follow-up-1' } as Request;
+  const caller = {
+    id: 'user-1',
+    userId: 'user-1',
+    organizationId: 'org-1',
+    brandId: 'brand-1',
+    isApiKey: true,
+  };
+
+  it('protects the destination on direct reads and exposes both brands to authorized reviewers', async () => {
+    const { service } = setup({ row: row({ destinationBrandId: 'brand-2' }) });
+    const controller = new PostFollowUpsController(service);
+    await expect(
+      controller.get(
+        request,
+        { ...caller, allowedBrandIds: ['brand-1'] },
+        'follow-up-1',
+      ),
+    ).rejects.toThrow(/both follow-up brands/);
+    const response = await controller.get(
+      request,
+      { ...caller, allowedBrandIds: ['brand-1', 'brand-2'] },
+      'follow-up-1',
+    );
+    expect(response.data).toMatchObject({
+      attributes: {
+        destinationBrandId: 'brand-2',
+        destinationCredentialId: 'cred-1',
+      },
+    });
   });
 });

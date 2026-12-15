@@ -2,8 +2,8 @@ import type { BrandFontActor } from '@api/collections/brands/services/brand-font
 import type { BrandKitAssetsService } from '@api/collections/brands/services/brand-kit-assets.service';
 import { BrandLogoDownloadService } from '@api/collections/brands/services/brand-logo-download.service';
 import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { BrandKitSlot } from '@genfeedai/contracts';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { HttpException } from '@nestjs/common';
 import sharp from 'sharp';
 
@@ -99,7 +99,7 @@ describe('BrandLogoDownloadService', () => {
     },
   };
   const service = new BrandLogoDownloadService(
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
     brandKitAssets as unknown as BrandKitAssetsService,
     files as unknown as FilesClientService,
   );

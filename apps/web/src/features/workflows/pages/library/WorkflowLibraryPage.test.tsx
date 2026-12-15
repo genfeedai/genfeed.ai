@@ -169,6 +169,37 @@ vi.mock('@ui/layout/section-topbar/SectionTopbar', () => ({
   ),
 }));
 
+// The real Filters menu is a nested dropdown; this one lays its options out so
+// a test can pick a section the way the menu would.
+vi.mock('@ui/navigation/filter-menu/FilterMenu', () => ({
+  default: ({
+    facets,
+  }: {
+    facets: Array<{
+      key: string;
+      onChange: (value: string) => void;
+      options: Array<{ label: string; value: string }>;
+      value: string;
+    }>;
+  }) => (
+    <div data-testid="filter-menu">
+      {facets.map((facet) =>
+        facet.options.map((option) => (
+          <button
+            key={`${facet.key}-${option.value}`}
+            aria-checked={facet.value === option.value}
+            onClick={() => facet.onChange(option.value)}
+            role="menuitemradio"
+            type="button"
+          >
+            {option.label}
+          </button>
+        )),
+      )}
+    </div>
+  ),
+}));
+
 vi.mock('@ui/primitives/searchbar', () => ({
   default: ({ placeholder }: { placeholder?: string }) => (
     <input placeholder={placeholder} />
@@ -468,14 +499,19 @@ describe('WorkflowLibraryPage card semantics', () => {
     mocks.mostUsed = [{ ...mocks.workflows[0], executionCount: 23 }];
     render(<WorkflowLibraryPage />);
     expect(screen.getAllByRole('article')).toHaveLength(7);
-    fireEvent.click(screen.getByRole('radio', { name: 'Recent' }));
+    // Sections are a facet of the header's Filters menu, not a body switch.
+    expect(screen.queryByRole('radiogroup')).toBeNull();
+    expect(
+      within(screen.getByTestId('section-topbar')).getByTestId('filter-menu'),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Recent' }));
     expect(
       within(screen.getByTestId('workflow-section-recent')).queryByText(
         'Workflow 7',
       ),
     ).toBeNull();
     fireEvent.click(
-      screen.getByRole('radio', { name: 'Most used by your team' }),
+      screen.getByRole('menuitemradio', { name: 'Most used by your team' }),
     );
     expect(
       within(screen.getByTestId('workflow-section-most-used')).getByText(
@@ -487,7 +523,7 @@ describe('WorkflowLibraryPage card semantics', () => {
         'switch',
       ),
     ).toBeNull();
-    fireEvent.click(screen.getByRole('radio', { name: 'Favorites' }));
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Favorites' }));
     expect(
       within(screen.getByTestId('workflow-section-favorites')).getByRole(
         'button',
@@ -500,7 +536,7 @@ describe('WorkflowLibraryPage card semantics', () => {
     mocks.mostUsed = [{ ...mocks.workflows[0], executionCount: 23 }];
     const { rerender } = render(<WorkflowLibraryPage />);
     fireEvent.click(
-      screen.getByRole('radio', { name: 'Most used by your team' }),
+      screen.getByRole('menuitemradio', { name: 'Most used by your team' }),
     );
     const team = within(screen.getByTestId('workflow-section-most-used'));
     expect(team.queryByRole('button', { name: 'Add to favorites' })).toBeNull();
@@ -518,13 +554,15 @@ describe('WorkflowLibraryPage card semantics', () => {
   it('keeps the library usable when Favorites fails', () => {
     mocks.favoriteError = true;
     render(<WorkflowLibraryPage />);
-    fireEvent.click(screen.getByRole('radio', { name: 'Favorites' }));
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Favorites' }));
     expect(
       within(screen.getByTestId('workflow-section-favorites')).getByRole(
         'alert',
       ),
     ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('radio', { name: 'All workflows' }));
+    fireEvent.click(
+      screen.getByRole('menuitemradio', { name: 'All workflows' }),
+    );
     expect(
       within(screen.getByTestId('workflow-section-all')).getByRole('link', {
         name: 'Open Scheduled workflow',

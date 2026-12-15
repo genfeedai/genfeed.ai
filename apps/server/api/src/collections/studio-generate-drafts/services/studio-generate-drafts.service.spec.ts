@@ -8,9 +8,9 @@ vi.mock('@genfeedai/prisma', async () => {
 import type { UpsertStudioGenerateDraftDto } from '@api/collections/studio-generate-drafts/dto/upsert-studio-generate-draft.dto';
 import { StudioGenerateDraftsService } from '@api/collections/studio-generate-drafts/services/studio-generate-drafts.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { MemberRole } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -66,7 +66,7 @@ describe('StudioGenerateDraftsService', () => {
     findFirst: vi.fn(),
     updateMany: vi.fn(),
   };
-  const logger = { warn: vi.fn() };
+  const logger = createMockLogger();
   let service: StudioGenerateDraftsService;
 
   beforeEach(() => {
@@ -78,13 +78,13 @@ describe('StudioGenerateDraftsService', () => {
     });
     studioGenerateDraft.updateMany.mockResolvedValue({ count: 1 });
     service = new StudioGenerateDraftsService(
-      {
+      asPrismaService({
         brand,
         ingredient,
         member,
         studioGenerateDraft,
-      } as unknown as PrismaService,
-      logger as unknown as LoggerService,
+      }),
+      logger,
     );
   });
 

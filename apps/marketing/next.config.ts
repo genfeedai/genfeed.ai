@@ -1,10 +1,14 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { CHRISTMAS_FILM } from '@genfeedai/contracts/constants/event-pages.constant';
 import { createAppNextConfig } from '@genfeedai/next-config';
+import { christmasDefines } from './src/data/christmas-content';
 import {
   CREATOR_ARTICLE_MARKDOWN_REWRITES,
   CREATOR_PROFILE_REWRITES,
 } from './src/data/creator-routes';
+import { readGiftContent } from './src/data/gift-content';
+import { giftRoutes } from './src/data/gift-routes';
 import {
   X_PLAYER_CARD_PATH,
   X_PLAYER_FRAME_ANCESTORS,
@@ -14,6 +18,7 @@ import { LOCALE_REDIRECTS, LOCALE_REWRITES } from './src/i18n/locale-routes';
 
 const websiteDir = path.dirname(fileURLToPath(import.meta.url));
 
+const gifts = giftRoutes(readGiftContent(websiteDir));
 const config = createAppNextConfig({
   // Marketing pages are mostly static copy. Inlined CSS is written into each
   // response three times (about 745 KB per page, 83% of /about) and cannot be
@@ -44,6 +49,7 @@ const config = createAppNextConfig({
       ],
       source: '/(.*)',
     },
+    ...gifts.headers,
     {
       // A buyer's private Christmas link: the page itself also says noindex,
       // but the catch-all above says `index`, so say it here too, and never
@@ -118,11 +124,13 @@ const config = createAppNextConfig({
       },
       ...CREATOR_ARTICLE_MARKDOWN_REWRITES,
       ...CREATOR_PROFILE_REWRITES,
+      ...gifts.rewrites,
       ...LOCALE_REWRITES,
     ],
     fallback: [],
   }),
   redirects: async () => [
+    ...gifts.redirects,
     ...LOCALE_REDIRECTS,
     {
       destination: 'https://api.genfeed.ai/v1/openapi.json',
@@ -143,6 +151,26 @@ const config = createAppNextConfig({
   ],
   sentryProject: 'genfeed-ai',
 });
+const christmas = christmasDefines(websiteDir, CHRISTMAS_FILM.sampleUrl);
+if (christmas) {
+  config.compiler = {
+    ...config.compiler,
+    define: { ...config.compiler?.define, ...christmas },
+  };
+}
+
+if (gifts.rewrites.length)
+  config.outputFileTracingIncludes = {
+    ...config.outputFileTracingIncludes,
+    '/gift-pages/**': ['./content/gifts.json'],
+    '/og/gifts/**': [
+      './content/gifts.json',
+      './src/components/og/fonts/*.ttf',
+      '../../packages/fonts/files/Zodiak-Regular.otf',
+      '../../packages/fonts/files/Satoshi-Bold.otf',
+    ],
+    '/sitemap.xml': ['./content/gifts.json'],
+  };
 config.logging = {
   fetches: {
     fullUrl: false,

@@ -8,7 +8,7 @@ import {
   findReviewedRateSheetEntry,
   hashReviewedProviderRates,
 } from '@genfeedai/pricing';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { ServiceUnavailableException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -26,7 +26,7 @@ describe('DefaultGenerationAffordabilityService', () => {
   const service = new DefaultGenerationAffordabilityService(
     { resolveModelKey } as unknown as RouterService,
     { quoteByKey } as unknown as ModelCreditQuoteService,
-    { warn } as unknown as LoggerService,
+    createMockLogger({ warn }),
   );
 
   beforeEach(() => {
@@ -96,7 +96,7 @@ describe('DefaultGenerationAffordabilityService', () => {
       new ModelCreditQuoteService({
         findBillablePricingProfile: async () => profile,
       } as unknown as ModelsService),
-      { warn } as unknown as LoggerService,
+      createMockLogger({ warn }),
     );
 
     await expect(priced.getDefaultImageCredits('org-1')).resolves.toBe(6);

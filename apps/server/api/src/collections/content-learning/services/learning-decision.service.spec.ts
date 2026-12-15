@@ -5,8 +5,8 @@ import { LearningDecisionService } from '@api/collections/content-learning/servi
 import type { LearningDependencyService } from '@api/collections/content-learning/services/learning-dependency.service';
 import type { LearningPolicyService } from '@api/collections/content-learning/services/learning-policy.service';
 import type { LearningScopeStateService } from '@api/collections/content-learning/services/learning-scope-state.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { ContentLearningDecision, Prisma } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@api/shared/modules/prisma/prisma.service', () => ({
@@ -25,13 +25,13 @@ describe('honest read-only preview', () => {
       read: vi.fn().mockResolvedValue({ mode: 'live', revision: 0, epoch: 0 }),
     };
     const service = new LearningDecisionService(
-      {
+      asPrismaService({
         contentLearningAccount: {
           findFirst: vi
             .fn()
             .mockResolvedValue({ mode: 'live', revision: 0, epoch: 0 }),
         },
-      } as unknown as PrismaService,
+      }),
       accounts as unknown as LearningAccountService,
       {} as LearningCheckpointService,
       {} as LearningPolicyService,
@@ -82,7 +82,7 @@ describe('lightweight scoped preview isolation', () => {
         policies = { current: vi.fn() },
         scopes = { read: vi.fn(), ensure: vi.fn() };
       const service = new LearningDecisionService(
-        prisma as unknown as PrismaService,
+        asPrismaService(prisma),
         accounts as unknown as LearningAccountService,
         checkpoints as unknown as LearningCheckpointService,
         policies as unknown as LearningPolicyService,
@@ -152,7 +152,7 @@ describe('lightweight scoped preview isolation', () => {
           },
         };
       const service = new LearningDecisionService(
-        prisma as unknown as PrismaService,
+        asPrismaService(prisma),
         accounts as unknown as LearningAccountService,
         {} as LearningCheckpointService,
         {} as LearningPolicyService,
@@ -181,7 +181,7 @@ describe('lightweight scoped preview isolation', () => {
     const accounts = { credential: vi.fn() },
       prisma = { contentLearningAccount: { findFirst: vi.fn() } };
     const service = new LearningDecisionService(
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       accounts as unknown as LearningAccountService,
       {} as LearningCheckpointService,
       {} as LearningPolicyService,
@@ -401,7 +401,7 @@ function decisionFixture(count = 20) {
         })),
   );
   const service = new LearningDecisionService(
-    tx as unknown as PrismaService,
+    asPrismaService(tx),
     accounts as unknown as LearningAccountService,
     checkpoints as unknown as LearningCheckpointService,
     policies as unknown as LearningPolicyService,
@@ -1110,7 +1110,7 @@ function bindingFixture() {
       ),
   };
   const service = new LearningDecisionService(
-    root as unknown as PrismaService,
+    asPrismaService(root),
     {} as LearningAccountService,
     {} as LearningCheckpointService,
     {} as LearningPolicyService,

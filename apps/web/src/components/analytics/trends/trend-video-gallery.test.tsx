@@ -1,4 +1,3 @@
-import { Timeframe } from '@genfeedai/contracts';
 import type { ITrendVideo } from '@genfeedai/contracts/interfaces';
 import '@testing-library/jest-dom/vitest';
 import { render, screen } from '@testing-library/react';
@@ -37,13 +36,31 @@ describe('TrendVideoGallery', () => {
         onClearHashtag={vi.fn()}
         onVideoClick={vi.fn()}
         selectedHashtag=""
-        timeframe={Timeframe.H72}
         videos={[video('a', 'https://cdn.example.com/a.jpg'), video('b')]}
       />,
     );
 
     expect(screen.getAllByTestId('player')).toHaveLength(1);
     expect(screen.getByTestId('player')).toHaveTextContent('Video a');
+  });
+
+  it('has no timeframe switch of its own; the page header owns the range', () => {
+    const legacyTimeframeProps = {
+      onTimeframeChange: vi.fn(),
+      timeframe: '72h',
+    } as object;
+    render(
+      <TrendVideoGallery
+        {...legacyTimeframeProps}
+        isLoading={false}
+        onClearHashtag={vi.fn()}
+        onVideoClick={vi.fn()}
+        selectedHashtag=""
+        videos={[video('a', 'https://cdn.example.com/a.jpg')]}
+      />,
+    );
+
+    expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument();
   });
 
   it('tells each player its platform so an expired cover can fall back to the platform mark', () => {
@@ -53,7 +70,6 @@ describe('TrendVideoGallery', () => {
         onClearHashtag={vi.fn()}
         onVideoClick={vi.fn()}
         selectedHashtag=""
-        timeframe={Timeframe.H72}
         videos={[video('a', 'https://cdn.example.com/a.jpg')]}
       />,
     );
@@ -71,7 +87,6 @@ describe('TrendVideoGallery', () => {
         onClearHashtag={vi.fn()}
         onVideoClick={vi.fn()}
         selectedHashtag=""
-        timeframe={Timeframe.H72}
         videos={[video('b')]}
       />,
     );

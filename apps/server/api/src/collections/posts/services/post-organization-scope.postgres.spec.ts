@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { PostsService } from '@api/collections/posts/services/posts.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { PostCategory } from '@genfeedai/contracts';
 import { PrismaClient } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -35,7 +35,7 @@ describe.skipIf(!connectionString)(
       warn: vi.fn(),
     };
     const service = new PostsService(
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       logger as never,
       { completeMissions: vi.fn().mockResolvedValue([]) } as never,
     );

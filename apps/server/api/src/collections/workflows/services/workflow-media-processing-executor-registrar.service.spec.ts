@@ -8,6 +8,7 @@ import {
   type NodeExecutor,
   WorkflowEngine,
 } from '@genfeedai/workflows/engine';
+import { asConfigService } from '@libs/config/config.mock';
 import { ConfigService } from '@libs/config/config.service';
 import { Test } from '@nestjs/testing';
 import { describe, expect, it, onTestFinished, vi } from 'vitest';
@@ -429,7 +430,7 @@ describe('WorkflowMediaProcessingExecutorRegistrarService', () => {
         const engine = new WorkflowEngine();
         new WorkflowMediaProcessingExecutorRegistrarService(
           helper as unknown as WorkflowEngineExecutorHelperService,
-          { get: vi.fn() } as unknown as ConfigService,
+          asConfigService({ get: vi.fn() }),
           avatar as unknown as AvatarVideoGenerationService,
         ).register(engine);
         await expect(

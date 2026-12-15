@@ -3,7 +3,6 @@ import { projectProvisionalBrandIdentitySnapshot } from '@api/services/branded-g
 import { hashBrandIdentitySnapshotV1 } from '@api/services/branded-generation-receipts/branded-generation-hash.util';
 import { BrandedGenerationReceiptAccessService } from '@api/services/branded-generation-receipts/branded-generation-receipt-access.service';
 import type { BrandedGenerationReceiptsService } from '@api/services/branded-generation-receipts/branded-generation-receipts.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { brandAccessFixture } from '@api/shared/testing/brand-access.fixture';
 import {
   brandGenerationRulesV1Schema,
@@ -18,6 +17,7 @@ import {
   BrandOsRevisionStatus,
   toPrismaJson,
 } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
@@ -197,7 +197,7 @@ function setup(rows: BrandOsRevision[]) {
   };
   const receipts = { get: vi.fn() };
   const service = new BrandIdentitySnapshotService(
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
     new BrandedGenerationReceiptAccessService(brandAccessFixture()),
     receipts as unknown as BrandedGenerationReceiptsService,
   );

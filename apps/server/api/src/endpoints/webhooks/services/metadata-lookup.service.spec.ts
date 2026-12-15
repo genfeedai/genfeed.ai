@@ -4,7 +4,7 @@ import { MetadataLookupService } from '@api/endpoints/webhooks/services/metadata
 import type { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
 import { IngredientStatus } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 describe('MetadataLookupService', () => {
@@ -20,12 +20,7 @@ describe('MetadataLookupService', () => {
     patch: ReturnType<typeof vi.fn>;
   };
   let websocketService: { publishMediaFailed: ReturnType<typeof vi.fn> };
-  let loggerService: {
-    debug: ReturnType<typeof vi.fn>;
-    error: ReturnType<typeof vi.fn>;
-    log: ReturnType<typeof vi.fn>;
-    warn: ReturnType<typeof vi.fn>;
-  };
+  let loggerService: MockLogger;
 
   beforeEach(() => {
     metadataService = {
@@ -41,12 +36,7 @@ describe('MetadataLookupService', () => {
     websocketService = {
       publishMediaFailed: vi.fn(),
     };
-    loggerService = {
-      debug: vi.fn(),
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    };
+    loggerService = createMockLogger();
 
     // Cast at the constructor boundary: the spec stubs only the methods the
     // lookup calls.
@@ -54,7 +44,7 @@ describe('MetadataLookupService', () => {
       metadataService as unknown as MetadataService,
       ingredientsService as unknown as IngredientsService,
       websocketService as unknown as NotificationsPublisherService,
-      loggerService as unknown as LoggerService,
+      loggerService,
     );
   });
 

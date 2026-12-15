@@ -9,7 +9,6 @@ import { UserAccessCacheService } from '@api/common/services/user-access-cache.s
 import { BaseQueryDto } from '@api/helpers/dto/base-query.dto';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { NotificationPreferenceService } from '@api/services/notifications/workflow-notifications/notification-preference.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   adminUser,
   emptyPage,
@@ -23,6 +22,7 @@ import {
 } from '@api-test/helpers/tenant-read.fixture';
 import { MemberRole } from '@genfeedai/contracts';
 import { LoggerService } from '@libs/logger/logger.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { ForbiddenException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 
@@ -37,9 +37,11 @@ describe('UsersRelationshipsController tenant reads (#6176)', () => {
     const findMembership = vi
       .fn()
       .mockResolvedValue({ role: { key: MemberRole.ADMIN }, brands: [] });
-    const brandAccessService = new BrandAccessService({
-      member: { findFirst: findMembership },
-    } as unknown as PrismaService);
+    const brandAccessService = new BrandAccessService(
+      asPrismaService({
+        member: { findFirst: findMembership },
+      }),
+    );
     const module = await Test.createTestingModule({
       controllers: [UsersRelationshipsController],
       providers: [

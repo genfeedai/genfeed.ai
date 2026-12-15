@@ -208,7 +208,7 @@ export const MCP_CATALOG_TOOLS = [
   {
     name: 'get_ads',
     description:
-      'Read ad accounts, campaigns, ad groups, creatives, insights and top performers for Meta, Google and TikTok, and public ad research. Read-only.',
+      'Read ad accounts, campaigns, ad groups, creatives, insights and top performers for Meta, Google and TikTok, plus saved public ad discovery and live Meta/TikTok Ad Library keyword search. Read-only.',
     operations: [
       { action: 'ads_ad_insights', executes: 'get_ads_ad_insights' },
       { action: 'ads_adset_insights', executes: 'get_ads_adset_insights' },
@@ -255,6 +255,8 @@ export const MCP_CATALOG_TOOLS = [
       },
       { action: 'research', executes: 'get_ads_research' },
       { action: 'research_detail', executes: 'get_ad_research_detail' },
+      { action: 'discover', executes: 'get_ads_discover' },
+      { action: 'search', executes: 'get_ads_search' },
     ],
   },
   {
@@ -341,7 +343,7 @@ export const MCP_CATALOG_TOOLS = [
   {
     name: 'schedule_release',
     description:
-      'Create or update a multi-channel release from prepared text and media. Run check_channel(action=validate) for each channel first. create takes input={release:{...}} for one release or input={releases:[...]} for a batch, never the release fields at the top of input, and saves a draft by default; a scheduled status or date requests future or recurring publishing. When the release is made from a draft you saved earlier with save_post, pass the id of that draft as release.draftPostId: the draft is retired and replaced by the release, so no second copy is left in the library. Without it the draft stays. update changes content, media, recurrence, timing or one target. Scheduling or changing a release never waits in the web approvals queue: the first call changes nothing and returns what to confirm; after the person agrees in this conversation, repeat it with confirmed true in the input. Drafts need no confirmation. follow_up manages delayed quotes, reposts, reshares and Story promotions. List and review the plan before approving with its reviewFingerprint and confirmed true.',
+      'Create or update a multi-channel release from prepared text and media. Run check_channel(action=validate) for each channel first. create takes input={release:{...}} for one release or input={releases:[...]} for a batch, never the release fields at the top of input, and saves a draft by default; a scheduled status or date requests future or recurring publishing. When the release is made from a draft you saved earlier with save_post, pass the id of that draft as release.draftPostId: the draft is retired and replaced by the release, so no second copy is left in the library. Without it the draft stays. update changes content, media, recurrence, timing or one target. Scheduling or changing a release never waits in the web approvals queue: the first call changes nothing and returns what to confirm; after the person agrees in this conversation, repeat it with confirmed true in the input. Drafts need no confirmation. follow_up manages delayed quotes, reposts, reshares and Story promotions. Plan X quotes before publication with the source target post ID and a connected X credential from any authorized brand in the same organization. delayMinutes counts from actual publication. List and review the plan before approving with its reviewFingerprint and confirmed true.',
     claudeActions: ['create', 'update'],
     operations: [
       { action: 'create', executes: 'create_scheduled_release' },
@@ -418,7 +420,7 @@ export const MCP_CATALOG_TOOLS = [
   {
     name: 'generate_media',
     description:
-      'Generate and transform media; renders spend credits or bill a connected provider, so check get_generation_catalog first and poll check_job until the job ends. brief shows the brief for a video or image before anything renders and renders nothing; media makes an image, voice or music, or one video clip (a video of more than one clip is a plan: use plan_video, because a further clip of a piece with no approved plan is refused); sourceVideoId with Kling 4.0/Flash edits that owned Library video and preserves its length and aspect ratio, while videoReferences borrow motion; versions shows the versions made from a brief as one card; transform edits media, including SAM 3 image segmentation, video object tracking, masks and cutouts (segment_image, segment_video) and Mirelo frame-synchronized sound effects (video_sfx), billed to your fal key; model_3d makes a 3D model; visual_code, visual_code_revise, visual_code_retry, visual_code_export and visual_code_cancel run custom motion graphics and Three.js 3D scenes through Remotion; plan_video (also for one continuous take, as a plan with one shot), plan_slideshow and plan_long_form plan a piece and start_video, start_slideshow and start_long_form run the approved plan.',
+      'Generate and transform media; renders spend credits or bill a connected provider, so check get_generation_catalog first and poll check_job until the job ends. brief shows the brief for a video or image before anything renders and renders nothing; media makes an image, voice or music, or one video clip (a video of more than one clip is a plan: use plan_video, because a further clip of a piece with no approved plan is refused); sourceVideoId with Kling 4.0/Flash edits that owned Library video and preserves its length and aspect ratio, while videoReferences borrow motion; versions shows the versions made from a brief as one card; transform edits media, including SAM 3 image segmentation, video object tracking, masks and cutouts (segment_image, segment_video) and Mirelo frame-synchronized sound effects (video_sfx), use maximumCredits 0 to quote, then the approved cap for Genfeed credits, or omit for your fal key; model_3d makes a 3D model; visual_code, visual_code_revise, visual_code_retry, visual_code_export and visual_code_cancel run custom motion graphics and Three.js 3D scenes through Remotion; plan_video (also for one continuous take, as a plan with one shot), plan_slideshow and plan_long_form plan a piece and start_video, start_slideshow and start_long_form run the approved plan.',
     operations: [
       { action: 'brief', executes: 'propose_brief' },
       { action: 'media', executes: 'generate' },

@@ -34,6 +34,7 @@ import { ArrowRight, Check, Play, ShieldCheck } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { filmDuration, formatPrice } from './christmas-format';
+import { christmasMedia, type Scene } from './christmas-media';
 import { FilmCastCompare } from './film-cast-compare';
 import { filmCopy } from './film-copy';
 import { FilmStart } from './film-start';
@@ -69,32 +70,15 @@ const EVERGREEN_STAMP =
 const film = (path: string) =>
   cdnAsset(`/assets/events/christmas/film/${path}`);
 
-type Scene =
-  | 'couple-market'
-  | 'couple-window'
-  | 'family-morning'
-  | 'grand-kitchen'
-  | 'grand-ornament'
-  | 'hero-tv'
-  | 'kid-forest'
-  | 'kid-moon';
-
 const scene = (key: Scene) => film(`scenes/${key}.webp`);
 
-/** The gallery leads with one large frame, then four smaller ones. */
-const GALLERY: Scene[] = [
-  'grand-ornament',
-  'couple-market',
-  'kid-moon',
-  'family-morning',
-  'grand-kitchen',
-];
-
-/** Short animated moments; each poster is the clip's first frame. */
-const CLIPS = ['couple-window', 'kid-forest'] as const;
-
-/** An example photo beside the character drawn from it. */
-const CAST = ['couple', 'grandparents', 'family'] as const;
+const {
+  gallery: GALLERY,
+  clips: CLIPS,
+  cast: CAST,
+  recipientScenes: RECIPIENT_SCENES,
+} = christmasMedia;
+const sampleUrl = christmasMedia.sampleUrl ?? CHRISTMAS_FILM.sampleUrl;
 
 const STEPS: { body: FilmPhrase; image: string; title: FilmPhrase }[] = [
   { body: 'step1Body', image: film('photos/family.webp'), title: 'step1Title' },
@@ -106,15 +90,6 @@ const STEPS: { body: FilmPhrase; image: string; title: FilmPhrase }[] = [
   { body: 'step3Body', image: scene('grand-kitchen'), title: 'step3Title' },
   { body: 'step4Body', image: scene('family-morning'), title: 'step4Title' },
 ];
-
-const RECIPIENT_SCENES: Record<FilmRecipient, Scene> = {
-  everything: 'couple-window',
-  grandparents: 'grand-ornament',
-  kids: 'kid-moon',
-  mum: 'grand-kitchen',
-  parents: 'family-morning',
-  partner: 'couple-market',
-};
 
 /** A longer film has more scenes, so its strip shows more frames. */
 const TIER_FRAMES: Record<FilmTier, Scene[]> = {
@@ -186,9 +161,9 @@ function FilmCard({
     <div className="relative mx-auto w-full max-w-xl px-2 pt-4 sm:px-4 lg:max-w-none">
       <figure className="relative rotate-1 rounded-3xl border border-border bg-card p-3 shadow-lg md:p-4">
         <div className="relative aspect-[16/10] overflow-hidden rounded-2xl bg-muted">
-          {CHRISTMAS_FILM.sampleUrl ? (
+          {sampleUrl ? (
             <VideoPlayer
-              src={CHRISTMAS_FILM.sampleUrl}
+              src={sampleUrl}
               mediaProps={{ poster: scene('hero-tv'), preload: 'metadata' }}
               mediaClassName="object-cover"
             />

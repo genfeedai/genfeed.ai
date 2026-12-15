@@ -1,7 +1,7 @@
 import { TrendReferenceSyncService } from '@api/collections/trends/services/modules/trend-reference-sync.service';
 import type { SyncTrendReferenceInput } from '@api/collections/trends/services/trend-reference-corpus.types';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 interface Row {
   [key: string]: unknown;
@@ -43,10 +43,12 @@ function createFakePrisma() {
   const referenceState = { failCreate: null as Error | null };
   const otherState = { failCreate: null as Error | null };
   return {
+    client: {
+      trendSourceReference: createTable('reference', referenceState),
+      trendSourceReferenceLink: createTable('link', otherState),
+      trendSourceReferenceSnapshot: createTable('snapshot', otherState),
+    },
     referenceState,
-    trendSourceReference: createTable('reference', referenceState),
-    trendSourceReferenceLink: createTable('link', otherState),
-    trendSourceReferenceSnapshot: createTable('snapshot', otherState),
   };
 }
 
@@ -71,14 +73,15 @@ function trend(sourceUrl: string): SyncTrendReferenceInput {
 }
 
 describe('TrendReferenceSyncService', () => {
-  let prisma: ReturnType<typeof createFakePrisma>;
+  let prisma: ReturnType<typeof createFakePrisma>['client'];
+  let referenceState: ReturnType<typeof createFakePrisma>['referenceState'];
   let service: TrendReferenceSyncService;
 
   beforeEach(() => {
-    prisma = createFakePrisma();
+    ({ client: prisma, referenceState } = createFakePrisma());
     service = new TrendReferenceSyncService(
-      prisma as unknown as PrismaService,
-      { warn: () => undefined } as unknown as LoggerService,
+      asPrismaService(prisma),
+      createMockLogger(),
     );
   });
 
@@ -122,7 +125,7 @@ describe('TrendReferenceSyncService', () => {
   });
 
   it('propagates persistence failures instead of reporting partial success', async () => {
-    prisma.referenceState.failCreate = new Error('database unavailable');
+    referenceState.failCreate = new Error('database unavailable');
 
     await expect(
       service.syncTrendReferences([trend('https://example.com/reference')]),

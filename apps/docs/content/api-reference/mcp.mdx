@@ -297,7 +297,7 @@ nothing falls back to a platform account.
 
 ## Segment media and generate synchronized effects
 
-Use `find_tools(name=generate_media)` and choose `action=transform`. These operations send an owned Library asset to fal and bill the organization's connected fal key directly. Obtain approval for the external charge before starting. There is no Genfeed credit charge or platform key fallback.
+Use `find_tools(name=generate_media)` and choose `action=transform`. These operations send an owned Library asset to fal for processing. Set `maximumCredits: 0` for a free estimate, then pass the approved credit ceiling to submit with Genfeed billing. The charge applies when fal accepts the job. Tracking estimates use the measured duration and frame rate of the stored video. Omit the ceiling only to bill the organization’s connected fal key directly with approval. Polling is free and keeps the original billing route.
 
 - `segment_image` takes `imageId`. SAM 3 returns a PNG cutout by default. Use `applyMask: false` for a mask.
 - `segment_video` takes `videoId` and tracks the selection through the video. Request a WebM cutout with `applyMask: true` or an MP4 mask with `false`.
@@ -594,6 +594,13 @@ Use `plan` with a `followUp` containing the source post ID (`sourcePostId`),
 `story_promotion`) and either `delayMinutes` or `scheduledAt`. Quotes and
 reshares need `commentary`. A plan alone cannot publish.
 
+You can plan and approve an X quote while the original is still scheduled.
+Use the original X target’s Genfeed post ID as `sourcePostId`. Choose a connected
+X account from either the source brand or another brand you can access in the
+same organization. The caller needs access to both brands. Set `delayMinutes`
+to 5 to quote five minutes after actual publication. Genfeed waits for the
+original’s X ID and holds the quote if the original fails or is cancelled.
+
 Review the source, account, action, text, timing and missed-time policy with the
 person. Use `approve` with the `followUpId` and the exact `reviewFingerprint`
 returned for that plan. Use `update` with `followUpId` and `changes` to edit,
@@ -674,7 +681,7 @@ listed.
 | `check_channel` | `capabilities`, `validate`, `readiness`, `music`, `connection_status`, `linkedin_connection` |
 | `upload_media` | `request`, `complete`, `make_character`; organize the Library: `rename`, `move`, `tag`, `trash`, `restore`, `folders`, `new_folder`, `rename_folder`, `delete_folder` |
 | `get_insights` | `overview`, `content`, `video`, `linkedin`, `performance`, `trends` (also the outlier library: TikTok, Instagram and X posts that beat their creator's typical post), `news` (recent stories from the brand's RSS feeds and a news search on its niche, ranked), `worked`, `newsletter_subscribers`, `newsletter_results` |
-| `get_ads` | Meta, Google and TikTok accounts, campaigns, insights, top performers, research |
+| `get_ads` | Meta, Google and TikTok accounts, campaigns, insights, top performers, `research`, `research_detail`, `discover` (saved public discovery corpus, free), and `search` (live Meta/TikTok Ad Library keyword search returning stable public ad IDs) |
 | `get_knowledge`, `manage_knowledge` | read and search; capture, assign purpose, archive, retry |
 | `get_workspace`, `manage_workspace` | tasks, activity, inbox, review queue, conversations; new task, task update, chat |
 | `manage_social` | `draft_reply`, `approve_draft`, `reject_draft`, `reply`, `dm`, `assign`, `tag`, `resolve` |

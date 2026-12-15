@@ -11,9 +11,9 @@ import {
   type BreakoutQualityBinding,
 } from '@api/collections/outliers/services/breakout-visual-quality.util';
 import type { PlatformSettingsService } from '@api/collections/platform-settings/services/platform-settings.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { CreditReservationStatus, Platform } from '@genfeedai/contracts';
 import type { Prisma } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock(
@@ -114,7 +114,7 @@ function fixture(model = { pricingType: 'flat', cost: 3 }) {
     ),
   };
   const service = new BreakoutVisualQualityService(
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
     evaluations as unknown as EvaluationsOperationsService,
     models as unknown as ModelsService,
     platformSettings as unknown as PlatformSettingsService,

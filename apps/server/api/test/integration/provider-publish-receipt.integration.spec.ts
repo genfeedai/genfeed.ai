@@ -17,6 +17,7 @@ import {
   TargetExecutionState,
 } from '@genfeedai/contracts';
 import { PrismaClient } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import {
   claimProviderPublishAttempt,
@@ -95,7 +96,7 @@ describe('Provider publish receipts (real Postgres)', () => {
     prisma = new PrismaClient({
       adapter: new PrismaPg({ connectionString }, { schema }),
     });
-    receipts = prisma as unknown as PrismaService;
+    receipts = asPrismaService(prisma);
     await prisma.user.create({
       data: { id: userId, handle: `receipt-${userId}` },
     });

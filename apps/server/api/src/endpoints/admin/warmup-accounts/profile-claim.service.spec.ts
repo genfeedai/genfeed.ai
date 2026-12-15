@@ -5,7 +5,7 @@ import {
 } from '@api/endpoints/admin/warmup-accounts/profile-claim.service';
 import type { AdminWarmupAccountsService } from '@api/endpoints/admin/warmup-accounts/warmup-accounts.service';
 import { warmupReadiness } from '@api/endpoints/admin/warmup-accounts/warmup-workspace';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock(
@@ -78,7 +78,7 @@ function createWorld() {
     getInvitation: async () => state.invitation,
   };
   const service = new ProfileClaimService(
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
     warmupAccounts as unknown as AdminWarmupAccountsService,
     invitations as unknown as InvitationService,
   );

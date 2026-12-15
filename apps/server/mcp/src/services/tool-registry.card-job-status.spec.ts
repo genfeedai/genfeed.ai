@@ -1,4 +1,4 @@
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { ClientService } from '@mcp/services/client.service';
 import { ToolRegistryService } from '@mcp/services/tool-registry.service';
 import { jobStatusCall } from '@mcp/ui/use-card-media';
@@ -19,15 +19,10 @@ function build() {
     }),
     isApprovalRequired: vi.fn().mockResolvedValue(false),
   };
-  const logger = {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  };
+  const logger = createMockLogger();
   const registry = new ToolRegistryService(
     client as unknown as ClientService,
-    logger as unknown as LoggerService,
+    logger,
     'user',
     undefined,
     'standard',

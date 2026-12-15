@@ -6,12 +6,12 @@ vi.mock('@genfeedai/prisma', async () => {
 });
 
 import { ListeningTopicCollectorService } from '@api/collections/listening-topics/services/listening-topic-collector.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   ListeningEvidenceType,
   ListeningSourcePlatform,
   SocialSourceType,
 } from '@genfeedai/contracts';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 const context = {
   brandId: 'brand-1',
@@ -84,7 +84,7 @@ function createHarness(
   };
   const sourcePostsService = { upsertCollectedPosts: vi.fn() };
   const service = new ListeningTopicCollectorService(
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
     sourceCollector as never,
     sourcePostsService as never,
   );

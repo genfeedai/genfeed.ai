@@ -1,5 +1,6 @@
 import type { FileQueueService } from '@api/services/files-microservice/queue/file-queue.service';
 import { testId } from '@helpers/testing/test-id.helper';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { LoggerService } from '@libs/logger/logger.service';
 import { BadRequestException } from '@nestjs/common';
 import type { Mocked } from 'vitest';
@@ -10,16 +11,6 @@ import {
 
 const organizationId = testId('org');
 const userId = testId('user');
-
-function createMockLogger(): LoggerService {
-  return {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    verbose: vi.fn(),
-    warn: vi.fn(),
-  } as unknown as LoggerService;
-}
 
 function createMockFileQueueService(): Mocked<
   Pick<FileQueueService, 'processVideo'>

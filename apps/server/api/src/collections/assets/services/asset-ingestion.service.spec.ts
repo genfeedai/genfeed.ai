@@ -11,7 +11,6 @@ import { ValidationException } from '@api/exceptions/validation.exception';
 import { CacheService } from '@api/services/cache/cache.service';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
 import {
   AssetCategory,
@@ -21,7 +20,8 @@ import {
   IngredientCategory,
 } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import {
   BadRequestException,
   ForbiddenException,
@@ -111,11 +111,7 @@ describe('AssetIngestionService', () => {
     findOne: vi.fn(),
     findOneSelect: delegateFindOneSelect(),
   };
-  const loggerService = {
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  };
+  const loggerService = createMockLogger();
   const metadataService = {
     findOne: vi.fn(),
     findOneSelect: delegateFindOneSelect(),
@@ -133,10 +129,10 @@ describe('AssetIngestionService', () => {
     cacheService as unknown as CacheService,
     filesClientService as unknown as FilesClientService,
     ingredientsService as unknown as IngredientsService,
-    loggerService as unknown as LoggerService,
+    loggerService,
     metadataService as unknown as MetadataService,
     websocketService as unknown as NotificationsPublisherService,
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
   );
 
   beforeEach(() => {

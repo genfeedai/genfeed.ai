@@ -1,0 +1,23 @@
+id: ts-no-logger-service-cast
+language: Tsx
+severity: error
+message: A stub is cast to LoggerService. Use createMockLogger from @libs/logger/logger.mock instead.
+note: |-
+  The double cast turns the type check off, so the stub keeps compiling when
+  LoggerService changes. createMockLogger() returns a LoggerService whose methods
+  are all vi.fn(), so pass it and assert on it without a cast. To record calls or
+  share a spy, override that method: createMockLogger({ warn }).
+rule:
+  pattern: $STUB as unknown as LoggerService
+files:
+  - apps/**/*.ts
+  - apps/**/*.tsx
+  - packages/**/*.ts
+  - packages/**/*.tsx
+ignores:
+  - "**/node_modules/**"
+  - "**/dist/**"
+  - "**/.next/**"
+  - "**/*.d.ts"
+  # Command-line scripts log to the console and cannot load vitest.
+  - apps/server/api/scripts/**

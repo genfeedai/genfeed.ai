@@ -13,7 +13,7 @@ import {
   VoiceProvider,
 } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { BadRequestException } from '@nestjs/common';
 
 describe('ElevenLabsAccountVoicesService', () => {
@@ -105,7 +105,7 @@ describe('ElevenLabsAccountVoicesService', () => {
       connections as unknown as ElevenLabsConnectionService,
       elevenLabs as unknown as ElevenLabsService,
       catalog as unknown as ExternalVoiceCatalogService,
-      { error: vi.fn() } as unknown as LoggerService,
+      createMockLogger(),
       shared as unknown as SharedService,
       voices as unknown as VoicesService,
     );

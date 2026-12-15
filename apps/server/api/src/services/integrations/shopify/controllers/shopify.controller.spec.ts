@@ -8,7 +8,7 @@ import type { BrandsService } from '@api/collections/brands/services/brands.serv
 import type { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { carriedOAuthState } from '@api/collections/credentials/utils/oauth-verify-claim.util';
 import type { ShopifyService } from '@api/services/integrations/shopify/services/shopify.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { Request } from 'express';
 import { describe, expect, it, vi } from 'vitest';
 import { ShopifyController } from './shopify.controller';
@@ -163,11 +163,7 @@ function setup() {
       `https://${shop}/admin/oauth/authorize?state=${state}`,
   } as unknown as ShopifyService;
 
-  const logger = {
-    error: () => undefined,
-    log: () => undefined,
-    warn: () => undefined,
-  } as unknown as LoggerService;
+  const logger = createMockLogger();
 
   const controller = new ShopifyController(
     shopifyService,

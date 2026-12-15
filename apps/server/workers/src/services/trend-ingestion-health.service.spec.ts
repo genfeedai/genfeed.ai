@@ -1,4 +1,5 @@
 import type { TrendRefreshHealth } from '@genfeedai/contracts/interfaces';
+import { HttpException, NotFoundException } from '@nestjs/common';
 import {
   HEALTH_LOOKUP_CONCURRENCY,
   type PendingIngestionAlert,
@@ -131,6 +132,7 @@ function setup() {
       .fn()
       .mockResolvedValue({ pendingDeliveryIds: [] }),
   };
+  const moduleAccess = { assertAccess: vi.fn().mockResolvedValue(undefined) };
   const digests = (): Digest[] =>
     recorder.dispatchInTransaction.mock.calls.map(
       (args: unknown[]) => args[1] as Digest,
@@ -139,12 +141,14 @@ function setup() {
     digests,
     events,
     health,
+    moduleAccess,
     prisma,
     recorder,
     service: new TrendIngestionHealthService(
       prisma as never,
       health as never,
       recorder as never,
+      moduleAccess as never,
     ),
   };
 }
@@ -409,6 +413,56 @@ describe('TrendIngestionHealthService', () => {
     expect(
       JSON.stringify(recorder.dispatchInTransaction.mock.calls),
     ).not.toContain('private-org');
+  });
+  const subscriptionRequired = new HttpException(
+    {
+      code: 'ORGANIZATION_MODULE_SUBSCRIPTION_REQUIRED',
+      moduleId: 'discovery',
+    },
+    403,
+  );
+  it.each([
+    ['has no paid Discovery', subscriptionRequired, 0],
+    ['has Discovery switched off', new NotFoundException(), 0],
+    [
+      'could not have its access verified',
+      new HttpException(
+        { code: 'ORGANIZATION_MODULE_UNAVAILABLE', moduleId: 'discovery' },
+        503,
+      ),
+      1,
+    ],
+  ])('handles a connected scope that %s', async (_label, error, incidents) => {
+    const { service, prisma, events, moduleAccess } = setup();
+    prisma.credential.findMany.mockResolvedValue([
+      { createdAt: enrollment, organizationId: 'org-a', platform: 'PINTEREST' },
+      { createdAt: enrollment, organizationId: 'org-a', platform: 'LINKEDIN' },
+    ]);
+    moduleAccess.assertAccess.mockRejectedValue(error);
+    await service.checkMissedWindows(new Date('2026-09-30T00:15:00.000Z'));
+    // Both platforms are also missed globally, so scopes aggregate per platform.
+    expect(
+      [...events.keys()].filter((key) =>
+        key.startsWith('trend-ingestion-health/linkedin/trends/scoped/missed/'),
+      ),
+    ).toHaveLength(incidents);
+    expect(moduleAccess.assertAccess).toHaveBeenCalledOnce();
+  });
+  it('closes an open scope incident once the organization is refused Discovery', async () => {
+    const { service, prisma, events, moduleAccess } = setup();
+    prisma.credential.findMany.mockResolvedValue([
+      { createdAt: enrollment, organizationId: 'org-a', platform: 'LINKEDIN' },
+    ]);
+    await service.checkMissedWindows(new Date('2026-09-30T00:15:00.000Z'));
+    moduleAccess.assertAccess.mockRejectedValue(subscriptionRequired);
+    await service.checkMissedWindows(new Date('2026-10-01T00:15:00.000Z'));
+    expect(
+      [...events.keys()].filter(
+        (key) =>
+          key.startsWith('trend-ingestion-health/linkedin/trends/scoped/') &&
+          key.endsWith('/recovered'),
+      ),
+    ).toHaveLength(1);
   });
   it('counts a successful response exactly at a window boundary as evidence for that window', async () => {
     const { service, health, events } = setup();

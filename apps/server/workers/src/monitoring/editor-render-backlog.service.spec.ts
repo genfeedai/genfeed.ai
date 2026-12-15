@@ -1,5 +1,5 @@
 import type { PutMetricDataCommandInput } from '@aws-sdk/client-cloudwatch';
-import type { ConfigService } from '@workers/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { EditorRenderBacklogService } from '@workers/monitoring/editor-render-backlog.service';
 
 const world = vi.hoisted(() => ({
@@ -53,10 +53,12 @@ const serviceIn = (
   environment: { isProduction: boolean },
   settings: Record<string, string> = {},
 ) =>
-  new EditorRenderBacklogService({
-    get: (key: string) => settings[key],
-    isProduction: environment.isProduction,
-  } as unknown as ConfigService);
+  new EditorRenderBacklogService(
+    asConfigService({
+      get: (key: string) => settings[key],
+      isProduction: environment.isProduction,
+    }),
+  );
 
 describe('EditorRenderBacklogService', () => {
   beforeEach(() => {

@@ -2,12 +2,12 @@ import { randomUUID } from 'node:crypto';
 import type { NotificationsService } from '@api/services/notifications/notifications.service';
 import { SystemEventDeliveryService } from '@api/services/system-events/system-event-delivery.service';
 import type { SystemNotificationDestinationsService } from '@api/services/system-events/system-notification-destinations.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   PrismaClient,
   type SystemNotificationDestination,
 } from '@genfeedai/prisma';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 
@@ -65,7 +65,7 @@ integration('system notification PostgreSQL fanout', () => {
       if (target.provider === 'email') throw new Error('retryable');
     });
     const service = new SystemEventDeliveryService(
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       {
         target: (destination: SystemNotificationDestination) => ({
           provider: destination.provider,
@@ -73,7 +73,7 @@ integration('system notification PostgreSQL fanout', () => {
         }),
       } as unknown as SystemNotificationDestinationsService,
       { deliverSystemNotification: send } as unknown as NotificationsService,
-      { warn: vi.fn() } as unknown as LoggerService,
+      createMockLogger(),
     );
     expect(await service.deliver(event, 'parent-lease')).toBeInstanceOf(Date);
     const resolved = await prisma.systemEventWebhook.findUniqueOrThrow({

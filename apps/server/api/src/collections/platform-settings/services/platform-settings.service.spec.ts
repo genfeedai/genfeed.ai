@@ -19,7 +19,7 @@ import {
   setRuntimeMarginMultiplier,
 } from '@genfeedai/pricing';
 import { Prisma } from '@genfeedai/prisma';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import type { LoggerService } from '@libs/logger/logger.service';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -44,9 +44,9 @@ describe('PlatformSettingsService', () => {
     return new PlatformSettingsService(
       prisma as never,
       logger as LoggerService,
-      {
+      asConfigService({
         get: vi.fn((key: string) => env[key] ?? ''),
-      } as unknown as ConfigService,
+      }),
       brandVisionModels as never,
       redisService as never,
     );

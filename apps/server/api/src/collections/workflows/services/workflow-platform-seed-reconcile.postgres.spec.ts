@@ -5,9 +5,9 @@ import {
 } from '@api/collections/workflows/services/workflow-platform-seed-reconcile.util';
 import { ANALYTICS_SYNC_WORKFLOW_TEMPLATES } from '@api/collections/workflows/templates/analytics-sync-workflows.template';
 import { getPlatformSeedContentHash } from '@api/collections/workflows/utils/workflow-platform-seed.util';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { MemberRole } from '@genfeedai/contracts';
 import { Prisma, PrismaClient } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import {
   afterAll,
@@ -54,7 +54,7 @@ describe.skipIf(!connectionString)(
     };
     const deps = {
       logger: logger as never,
-      prisma: prisma as unknown as PrismaService,
+      prisma: asPrismaService(prisma),
     };
     let ownerRoleId: string;
 

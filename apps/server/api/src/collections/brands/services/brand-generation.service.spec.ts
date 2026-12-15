@@ -16,7 +16,7 @@ import {
   BrandVoiceFailureCode,
   type IBrandVoiceCorpusCandidate,
 } from '@genfeedai/contracts/interfaces';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 import { HttpStatus } from '@nestjs/common';
 import type { Mock } from 'vitest';
 
@@ -31,10 +31,7 @@ describe('BrandGenerationService', () => {
   let brandVoiceCorpusService: { buildCorpus: ReturnType<typeof vi.fn> };
   let findBrand: Mock<BrandFinder>;
   let llmDispatcherService: { chatCompletion: ReturnType<typeof vi.fn> };
-  let logger: {
-    debug: ReturnType<typeof vi.fn>;
-    warn: ReturnType<typeof vi.fn>;
-  };
+  let logger: MockLogger;
   let service: BrandGenerationService;
 
   const storedBrand = {
@@ -70,11 +67,11 @@ describe('BrandGenerationService', () => {
     };
     findBrand = vi.fn<BrandFinder>();
     llmDispatcherService = { chatCompletion: vi.fn() };
-    logger = { debug: vi.fn(), warn: vi.fn() };
+    logger = createMockLogger();
     service = new BrandGenerationService(
       brandScraperService as unknown as BrandScraperService,
       llmDispatcherService as unknown as LlmDispatcherService,
-      logger as unknown as LoggerService,
+      logger,
       brandVoiceCorpusService as unknown as BrandVoiceCorpusService,
     );
   });

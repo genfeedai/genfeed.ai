@@ -7,14 +7,14 @@ import { PostAnalyticsService } from '@api/collections/posts/services/post-analy
 import type { PostsService } from '@api/collections/posts/services/posts.service';
 import type { WorkflowExecutionQueueService } from '@api/collections/workflows/services/workflow-execution-queue.service';
 import { TwitterResponseMapper } from '@api/services/integrations/twitter/services/twitter-response.mapper';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { Platform } from '@genfeedai/contracts';
 import type {
   AnalyticsPersistenceContext,
   BreakoutPublicationSourceV1,
 } from '@genfeedai/contracts/interfaces';
 import type { Prisma } from '@genfeedai/prisma';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 const analyticsCollectionAuthorizationFixture = {
   ...baseAuthorizationFixture,
@@ -94,7 +94,7 @@ function harness() {
   const findStrategies = vi.fn(async () => [{ id: 'strategy-a' }]);
   const queueSystemWorkflow = vi.fn(async (..._args: unknown[]) => 'job-a');
   const service = new PostAnalyticsService(
-    {
+    asPrismaService({
       $transaction: transaction,
       postAnalytics: { findFirst: vi.fn(async () => null), upsert },
       credential: { findFirst: vi.fn(async () => ({ platform: 'TWITTER' })) },
@@ -103,8 +103,8 @@ function harness() {
         findFirst: vi.fn(async () => ({ isBreakoutResponsesEnabled: true })),
       },
       agentStrategy: { findMany: findStrategies },
-    } as unknown as PrismaService,
-    { log: vi.fn(), error: vi.fn(), warn: vi.fn() } as unknown as LoggerService,
+    }),
+    createMockLogger(),
     {
       findOne: vi.fn(async () => ({
         id: source.postId,

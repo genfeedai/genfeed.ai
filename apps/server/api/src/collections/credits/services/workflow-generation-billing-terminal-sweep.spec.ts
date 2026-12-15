@@ -1,8 +1,8 @@
 import type { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import { WorkflowGenerationBillingService } from '@api/collections/credits/services/workflow-generation-billing.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { CreditReservationStatus } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 const now = new Date('2026-10-26T10:00:00.000Z');
@@ -66,7 +66,7 @@ describe('WorkflowGenerationBillingService.reconcileTerminalExecutions', () => {
     errors = [];
 
     service = new WorkflowGenerationBillingService(
-      {
+      asPrismaService({
         creditReservation: {
           findMany: async ({
             cursor,
@@ -119,13 +119,13 @@ describe('WorkflowGenerationBillingService.reconcileTerminalExecutions', () => {
                 where.status.in.includes(row.status),
             ) ?? null,
         },
-      } as unknown as PrismaService,
+      }),
       {} as CreditsUtilsService,
-      {
+      createMockLogger({
         error: (message: string, _error: unknown, context: unknown) => {
           errors.push({ context, message });
         },
-      } as unknown as LoggerService,
+      }),
     );
 
     // The close itself is covered by the billing service specs; here it

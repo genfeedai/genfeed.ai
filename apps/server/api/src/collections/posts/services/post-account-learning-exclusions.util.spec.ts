@@ -1,5 +1,5 @@
 import { readLearningArmExclusionsV1 } from '@api/collections/posts/services/post-account-learning-exclusions.util';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -23,7 +23,7 @@ const unavailable = [
 
 describe('readLearningArmExclusionsV1', () => {
   const brandOsRevision = { findMany: vi.fn() };
-  const prisma = { brandOsRevision } as unknown as PrismaService;
+  const prisma = asPrismaService({ brandOsRevision });
   beforeEach(() => {
     vi.clearAllMocks();
     brandOsRevision.findMany.mockResolvedValue([{ id: 'revision' }]);

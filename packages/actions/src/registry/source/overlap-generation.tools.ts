@@ -116,12 +116,18 @@ export const OVERLAP_GENERATION_TOOLS: SourceTool[] = [
           type: 'string',
           enum: [...MEDIA_TRANSFORM_OPERATIONS],
           description:
-            'SAM 3 segment_image (imageId) or segment_video (videoId) tracks a prompt, pointPrompts or boxPrompts. Mirelo video_sfx generates frame-synchronized sound effects from videoId. These send Library media to fal and bill the organization’s fal key directly. Poll check_job action job with jobId. transform_status only reads a job.',
+            'SAM 3 segment_image (imageId) or segment_video (videoId) tracks a prompt, pointPrompts or boxPrompts. Mirelo video_sfx generates frame-synchronized sound effects from videoId. These send Library media to fal. Use maximumCredits: 0 to quote Genfeed billing, then pass the approved ceiling. Omit only for connected fal billing. Poll check_job action job with jobId. transform_status only reads a job.',
         },
         brandId: {
           type: 'string',
           description:
             'All operations. Brand scope; must match the thread brand.',
+        },
+        maximumCredits: {
+          type: 'integer',
+          minimum: 0,
+          description:
+            'segment_image, segment_video, video_sfx. Zero quotes without submitting. A positive ceiling approves Genfeed credits on queue acceptance. Omit to use the connected fal key.',
         },
         pointPrompts: {
           type: 'array',

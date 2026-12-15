@@ -2,7 +2,7 @@ import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.
 import type { ClipperProjectsService } from '@api/collections/clipper-projects/clipper-projects.service';
 import { PublicYoutubeClipperClaimService } from '@api/collections/clipper-projects/services/public-youtube-clipper-claim.service';
 import type { PublicClipperToolStoreService } from '@api/services/public-clipper-tool/public-clipper-tool-store.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 type Row = Record<string, unknown> & { id: string };
 type Session = Record<string, unknown>;
@@ -121,7 +121,7 @@ describe('PublicYoutubeClipperClaimService', () => {
 
     service = new PublicYoutubeClipperClaimService(
       clipperProjects as unknown as ClipperProjectsService,
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       store as unknown as PublicClipperToolStoreService,
     );
   });

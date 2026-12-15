@@ -1,12 +1,12 @@
 import { AgentLocalTurnCardsService } from '@api/collections/agent-threads/services/agent-local-turn-cards.service';
 import type { AgentUiAction } from '@genfeedai/contracts/interfaces';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { RedisService } from '@libs/redis/redis.service';
 
 const card = (id: string) =>
   ({ id, title: id, type: 'ingredient_card' }) as unknown as AgentUiAction;
 
-const logger = { error: vi.fn() } as unknown as LoggerService;
+const logger = createMockLogger();
 
 describe('AgentLocalTurnCardsService without a Redis connection', () => {
   const service = new AgentLocalTurnCardsService(
@@ -116,7 +116,7 @@ describe('AgentLocalTurnCardsService with Redis', () => {
     const error = vi.fn();
     const service = new AgentLocalTurnCardsService(
       { getPublisher: () => client } as unknown as RedisService,
-      { error } as unknown as LoggerService,
+      createMockLogger({ error }),
     );
 
     await expect(
@@ -132,7 +132,7 @@ describe('AgentLocalTurnCardsService with Redis', () => {
     const error = vi.fn();
     const service = new AgentLocalTurnCardsService(
       { getPublisher: () => client } as unknown as RedisService,
-      { error } as unknown as LoggerService,
+      createMockLogger({ error }),
     );
 
     await service.append('thread-1', 'turn-1', [card('a')]);

@@ -610,6 +610,7 @@ export class AdPerformanceService {
               'advertiserHandle',
               'bodyText',
               'creativeContent',
+              'discoveryQuery',
             ].map(jsonContains),
           ],
         };

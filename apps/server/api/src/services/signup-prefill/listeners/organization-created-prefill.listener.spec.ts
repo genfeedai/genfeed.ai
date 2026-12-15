@@ -1,15 +1,15 @@
 import type { SignupPrefillWorkflowService } from '@api/services/signup-prefill/signup-prefill-workflow.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { OrganizationCreatedPrefillListener } from './organization-created-prefill.listener';
 
 describe('OrganizationCreatedPrefillListener', () => {
   const workflowService = { enqueuePrefill: vi.fn() };
-  const logger = { warn: vi.fn() };
+  const logger = createMockLogger();
   const listener = new OrganizationCreatedPrefillListener(
     workflowService as unknown as SignupPrefillWorkflowService,
-    logger as unknown as LoggerService,
+    logger,
   );
 
   beforeEach(() => {

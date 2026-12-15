@@ -2,7 +2,7 @@ import type { BrandsService } from '@api/collections/brands/services/brands.serv
 import type { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import type { CacheService } from '@api/services/cache/cache.service';
 import { TelegramGroupLinkService } from '@api/services/integrations/telegram/services/telegram-group-link.service';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { describe, expect, it } from 'vitest';
 
 const scope = { brandId: 'brand-1', organizationId: 'org-1', userId: 'user-1' };
@@ -57,7 +57,7 @@ function build(config: Record<string, string> = {}) {
     cacheService as unknown as CacheService,
     brandsService as unknown as BrandsService,
     credentialsService as unknown as CredentialsService,
-    configService as unknown as ConfigService,
+    asConfigService(configService),
   );
   return { profiles, service, ttls };
 }

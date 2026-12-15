@@ -9,8 +9,9 @@ vi.mock('@api/shared/modules/prisma/prisma.service', () => ({
 import type { CacheService } from '@api/services/cache/cache.service';
 import type { LlmDispatcherService } from '@api/services/integrations/llm/llm-dispatcher.service';
 import { LlmStructuredOutputError } from '@api/services/integrations/llm/llm-structured-output.error';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { LoggerService } from '@libs/logger/logger.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 import { SeoScorerService } from './seo-scorer.service';
 import type { SeoScorableContent } from './seo-scorer.types';
@@ -293,12 +294,7 @@ describe('SeoScorerService', () => {
   };
 
   beforeEach(() => {
-    logger = {
-      debug: vi.fn(),
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    } as unknown as LoggerService;
+    logger = createMockLogger();
     cacheService = { invalidateByTags: vi.fn().mockResolvedValue(0) };
     llmDispatcher = { completeStructured: vi.fn() };
     prisma = {
@@ -307,7 +303,7 @@ describe('SeoScorerService', () => {
     };
     service = new SeoScorerService(
       logger,
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       cacheService as unknown as CacheService,
       llmDispatcher as unknown as LlmDispatcherService,
     );

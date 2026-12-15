@@ -1,6 +1,6 @@
 import { MediaVendorCostLedgerService } from '@api/services/media-vendor-cost/media-vendor-cost-ledger.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 type Row = Record<string, unknown>;
 
@@ -115,8 +115,8 @@ function createDatabase() {
   return {
     db,
     service: new MediaVendorCostLedgerService(
-      prisma as unknown as PrismaService,
-      { debug: () => undefined } as unknown as LoggerService,
+      asPrismaService(prisma),
+      createMockLogger(),
     ),
   };
 }

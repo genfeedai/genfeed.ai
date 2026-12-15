@@ -1,4 +1,4 @@
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { TwitterApi } from 'twitter-api-v2';
 import { TwitterReadService } from './twitter-read.service';
 import { TwitterResponseMapper } from './twitter-response.mapper';
@@ -9,7 +9,7 @@ interface EchoedRequest {
   query?: string;
 }
 
-const logger = { error: () => undefined, log: () => undefined };
+const logger = createMockLogger();
 
 /**
  * A fake X client that answers every request with the request itself, and a
@@ -34,7 +34,7 @@ function createEchoService(): TwitterReadService {
   };
 
   return new TwitterReadService(
-    logger as unknown as LoggerService,
+    logger,
     mapper as unknown as TwitterResponseMapper,
     () => client as unknown as TwitterApi,
   );
@@ -96,7 +96,7 @@ describe('TwitterReadService', () => {
     function createListService(response: unknown) {
       const get = vi.fn().mockResolvedValue(response);
       const service = new TwitterReadService(
-        logger as unknown as LoggerService,
+        logger,
         new TwitterResponseMapper(),
         () => ({ v2: { get } }) as unknown as TwitterApi,
       );

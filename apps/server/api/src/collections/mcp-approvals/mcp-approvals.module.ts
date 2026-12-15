@@ -6,8 +6,11 @@
  */
 
 import { BrandAccessModule } from '@api/authorization/brand-access/brand-access.module';
+import { ApiKeysModule } from '@api/collections/api-keys/api-keys.module';
 import { IngredientsModule } from '@api/collections/ingredients/ingredients.module';
+import { InternalMcpApprovalCardSessionsController } from '@api/collections/mcp-approvals/controllers/internal-mcp-approval-card-sessions.controller';
 import { McpApprovalsController } from '@api/collections/mcp-approvals/controllers/mcp-approvals.controller';
+import { McpApprovalCardSessionsService } from '@api/collections/mcp-approvals/services/mcp-approval-card-sessions.service';
 import { McpApprovalPolicyService } from '@api/collections/mcp-approvals/services/mcp-approval-policy.service';
 import { McpApprovalPricingService } from '@api/collections/mcp-approvals/services/mcp-approval-pricing.service';
 import { McpApprovalsService } from '@api/collections/mcp-approvals/services/mcp-approvals.service';
@@ -18,13 +21,17 @@ import { RouterModule } from '@api/services/router/router.module';
 import { Module } from '@nestjs/common';
 
 @Module({
-  controllers: [McpApprovalsController],
+  controllers: [
+    McpApprovalsController,
+    InternalMcpApprovalCardSessionsController,
+  ],
   exports: [
     McpApprovalsService,
     McpApprovalPricingService,
     McpApprovalPolicyService,
   ],
   imports: [
+    ApiKeysModule,
     IngredientsModule,
     ActivityRecordingModule,
     BrandAccessModule,
@@ -32,6 +39,7 @@ import { Module } from '@nestjs/common';
     ByokModule,
   ],
   providers: [
+    McpApprovalCardSessionsService,
     McpApprovalsService,
     McpApprovalPricingService,
     McpApprovalPolicyService,

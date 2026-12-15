@@ -15,10 +15,10 @@ import { ArticleInsightsService } from '@api/collections/articles/services/artic
 import { ArticleRemixService } from '@api/collections/articles/services/article-remix.service';
 import { ArticleVersionService } from '@api/collections/articles/services/article-version.service';
 import { ArticlesService } from '@api/collections/articles/services/articles.service';
-import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ArticleStatus } from '@genfeedai/contracts';
-import { ConfigService } from '@libs/config/config.service';
-import { LoggerService } from '@libs/logger/logger.service';
+import { asConfigService } from '@libs/config/config.mock';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { ConflictException } from '@nestjs/common';
 
 type Row = Record<string, unknown>;
@@ -103,18 +103,18 @@ describe('ArticlesService public slug uniqueness', () => {
     };
 
     const noop = () => undefined;
-    const logger = {
+    const logger = createMockLogger({
       debug: noop,
       error: noop,
       log: noop,
       warn: noop,
-    } as unknown as LoggerService;
-    const configService = {
+    });
+    const configService = asConfigService({
       get: () => 'https://genfeed.ai',
-    } as unknown as ConfigService;
+    });
 
     const service = new ArticlesService(
-      { article: delegate } as unknown as PrismaService,
+      asPrismaService({ article: delegate }),
       logger,
       configService,
       new ArticleVersionService(logger),

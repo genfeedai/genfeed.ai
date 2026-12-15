@@ -11,6 +11,7 @@ import { HookRemixService } from '@api/endpoints/v1/hook-remix/hook-remix.servic
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { testId } from '@helpers/testing/test-id.helper';
 import { ConfigService } from '@libs/config/config.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
 import { HttpService } from '@nestjs/axios';
 import { BadGatewayException, BadRequestException } from '@nestjs/common';
@@ -23,10 +24,7 @@ describe('HookRemixService', () => {
   let httpPostMock: ReturnType<typeof vi.fn>;
   let httpGetMock: ReturnType<typeof vi.fn>;
 
-  const loggerMock = {
-    error: vi.fn(),
-    log: vi.fn(),
-  } as unknown as LoggerService;
+  const loggerMock = createMockLogger();
 
   const configMock = {
     get: vi.fn((key: string) => {

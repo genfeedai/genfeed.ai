@@ -10,25 +10,17 @@ vi.mock('@genfeedai/prisma', async () => {
 import { HarnessProfilesService } from '@api/collections/harness-profiles/services/harness-profiles.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { createHarnessProfileStore } from '@api/shared/testing/harness-profile-store';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 describe('HarnessProfilesService brand rules', () => {
-  const logger = {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  };
+  const logger = createMockLogger();
   let store: ReturnType<typeof createHarnessProfileStore>;
   let service: HarnessProfilesService;
 
   beforeEach(() => {
     vi.clearAllMocks();
     store = createHarnessProfileStore({ 'brand-1': 'org-1' });
-    service = new HarnessProfilesService(
-      store.prisma,
-      logger as unknown as LoggerService,
-    );
+    service = new HarnessProfilesService(store.prisma, logger);
   });
 
   it('creates the brand harness and shows accepted rules in what generation reads', async () => {

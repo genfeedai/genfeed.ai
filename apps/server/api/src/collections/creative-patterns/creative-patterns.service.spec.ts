@@ -1,7 +1,7 @@
 import { CreativePatternsService } from '@api/collections/creative-patterns/creative-patterns.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { PatternType } from '@genfeedai/contracts/interfaces';
 import { Prisma } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 interface PatternRow {
@@ -121,9 +121,11 @@ describe('CreativePatternsService', () => {
       },
     };
 
-    service = new CreativePatternsService({
-      creativePattern,
-    } as unknown as PrismaService);
+    service = new CreativePatternsService(
+      asPrismaService({
+        creativePattern,
+      }),
+    );
   });
 
   afterEach(() => {

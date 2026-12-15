@@ -64,6 +64,17 @@ describe('AgentSettingsShell', () => {
     expect(screen.getByText('Section body')).toBeInTheDocument();
   });
 
+  it('titles the header with the page name instead of the "Page" fallback', () => {
+    render(
+      <AgentSettingsShell>
+        <p>Section body</p>
+      </AgentSettingsShell>,
+    );
+
+    expect(screen.getByText('Agent settings')).toBeInTheDocument();
+    expect(screen.queryByText('Page')).not.toBeInTheDocument();
+  });
+
   it('lights only the section the path is on', () => {
     mocks.pathname = '/acme/acme/settings/agent/learning';
     render(

@@ -11,8 +11,8 @@ import {
 import { DiscordPublisherService } from '@api/services/integrations/publishers/discord-publisher.service';
 import type { PublishContext } from '@api/services/integrations/publishers/interfaces/publisher.interface';
 import { PostCategory, PublishErrorKind } from '@genfeedai/contracts';
-import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { asConfigService } from '@libs/config/config.mock';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { HttpService } from '@nestjs/axios';
 import { of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
@@ -42,11 +42,11 @@ function buildPublisher(failure?: DiscordApiError) {
   };
   const silent = () => undefined;
   const publisher = new DiscordPublisherService(
-    {
+    asConfigService({
       ingredientsEndpoint: 'https://cdn.example.test',
       isAuthorizedMediaDeliveryEnabled: false,
-    } as unknown as ConfigService,
-    { error: silent, log: silent, warn: silent } as unknown as LoggerService,
+    }),
+    createMockLogger({ error: silent, log: silent, warn: silent }),
     discordWebhook as unknown as DiscordWebhookService,
     credentialsService as unknown as CredentialsService,
     http as unknown as HttpService,

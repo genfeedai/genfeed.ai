@@ -3,7 +3,7 @@ import { PublishingQuotaTierService } from '@api/collections/organization-settin
 import { OrganizationPaidAccessService } from '@api/common/subscriptions/organization-paid-access.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { hasOrganizationBilling } from '@genfeedai/config';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { ModuleRef } from '@nestjs/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -18,7 +18,7 @@ vi.mock('@genfeedai/config', async (importOriginal) => ({
 
 describe('PublishingQuotaTierService', () => {
   const isGated = { value: false, fails: false };
-  const logger = { warn: vi.fn() } as unknown as LoggerService;
+  const logger = createMockLogger();
   const moduleRef = {
     get: (token: unknown) => {
       if (token === PrismaService) return {};

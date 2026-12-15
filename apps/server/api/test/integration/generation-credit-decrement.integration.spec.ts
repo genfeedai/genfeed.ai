@@ -101,7 +101,7 @@ import {
   IngredientStatus,
 } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Test, type TestingModule } from '@nestjs/testing';
 
@@ -254,12 +254,7 @@ const createImageGenerationService = () => {
   const assetsService = {};
   const ingredientsService = {};
   const configService = {};
-  const loggerService = {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  } as unknown as LoggerService;
+  const loggerService = createMockLogger();
 
   const providerRegistry = new ImageGenerationProviderRegistryService(
     new KlingAiImageGenerationProviderAdapter(klingAIService as never),

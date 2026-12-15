@@ -11,7 +11,6 @@ import { createAgentTextDraft } from '@api/services/agent-orchestrator/tools/age
 import { AgentRouteRewriteService } from '@api/services/agent-orchestrator/tools/agent-route-rewrite.service';
 import { buildMutationApprovalCard } from '@api/services/agent-orchestrator/tools/mutation-approval-card';
 import { buildApprovedMutationOutcome } from '@api/services/agent-orchestrator/tools/mutation-approval-outcome';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { getActionDefinition } from '@genfeedai/actions';
 import { PostVisibility } from '@genfeedai/contracts';
 import type { ValidatedAgentScope } from '@genfeedai/contracts/interfaces';
@@ -20,7 +19,8 @@ import {
   type ActionContractJsonSchema,
   compileActionContract,
 } from '@genfeedai/workflows/engine';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 
@@ -41,12 +41,7 @@ describe.skipIf(!connectionString)(
         throw new Error('AGENT_MASTER_THREAD_TEST_DATABASE_URL is required');
       return prisma;
     }
-    const logger = {
-      log: vi.fn(),
-      warn: vi.fn(),
-      error: vi.fn(),
-      debug: vi.fn(),
-    } as unknown as LoggerService;
+    const logger = createMockLogger();
     afterAll(async () => {
       await prisma?.$disconnect();
     });
@@ -77,7 +72,7 @@ describe.skipIf(!connectionString)(
         userId: user.id,
       };
       const posts = new PostsService(
-        db as unknown as PrismaService,
+        asPrismaService(db),
         logger,
         {} as OnboardingCreditGrantsService,
       );
@@ -216,7 +211,7 @@ describe.skipIf(!connectionString)(
         userId: user.id,
       };
       const posts = new PostsService(
-        db as unknown as PrismaService,
+        asPrismaService(db),
         logger,
         {} as OnboardingCreditGrantsService,
       );
@@ -348,7 +343,7 @@ describe.skipIf(!connectionString)(
         });
 
         const posts = new PostsService(
-          db as unknown as PrismaService,
+          asPrismaService(db),
           logger,
           {} as OnboardingCreditGrantsService,
         );
@@ -412,7 +407,7 @@ describe.skipIf(!connectionString)(
         );
         if (!outcome) throw new Error('No saved draft receipt');
         const messages = new AgentMessagesService(
-          db as unknown as PrismaService,
+          asPrismaService(db),
           logger,
           new AgentArtifactReferenceService(db),
         );

@@ -6,7 +6,6 @@ import { BrandWatermarkLogoService } from '@api/collections/brands/services/bran
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { BrandScraperService } from '@api/services/brand-scraper/brand-scraper.service';
 import type { WebsiteBrandScrapeEvidence } from '@api/services/brand-scraper/interfaces/brand-scraper.interfaces';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { buildBrandVideoFinishing } from '@genfeedai/contracts/api-types/contracts/brand-video-finishing.contract';
 import type { IBrandKitDraft } from '@genfeedai/contracts/interfaces';
 import {
@@ -22,7 +21,8 @@ import {
   type Prisma,
   toPrismaJson,
 } from '@genfeedai/prisma';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 
 const ORG = 'scan-org';
@@ -269,16 +269,16 @@ function harness(initial: BrandOsRevision[] = []) {
     scrapeSetupSourceWithEvidence: vi.fn().mockResolvedValue(envelope()),
   };
   const revisions = new BrandOsRevisionsService(
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
     {} as BrandKitAssetsService,
-    new BrandWatermarkLogoService(prisma as unknown as PrismaService),
+    new BrandWatermarkLogoService(asPrismaService(prisma)),
   );
-  const logger = { warn: vi.fn() };
+  const logger = createMockLogger();
   const service = new BrandOsScanService(
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
     scraper as unknown as BrandScraperService,
     revisions,
-    logger as unknown as LoggerService,
+    logger,
   );
   const input = {
     organizationId: ORG,

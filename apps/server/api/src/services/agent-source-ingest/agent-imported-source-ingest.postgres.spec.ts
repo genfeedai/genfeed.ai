@@ -12,9 +12,9 @@ import type {
   AgentImportedSourceIngestScope,
   AgentSourceArtifact,
 } from '@api/services/agent-source-ingest/agent-source-ingest.interface';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { Prisma } from '@genfeedai/prisma';
 import { PrismaClient, toPrismaJson } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { BadRequestException } from '@nestjs/common';
 import { PrismaPg } from '@prisma/adapter-pg';
 import {
@@ -145,22 +145,24 @@ describe.skipIf(!connectionString)(
           slug: `source-media-${user.brandId}`,
         },
       });
-      const source = await new ImportedSourcesService(
-        db as unknown as PrismaService,
-      ).save(user, scope.brandId, {
-        snapshot: {
-          kind: 'page',
-          canonicalUrl: 'https://example.com/source',
-          title: 'Original source',
-          capturedText: 'Original text',
-          contentBasis: 'visible_page',
-          selectedMedia: {
-            kind: 'video',
-            url: 'https://media.example/original.mp4',
-            availability: 'accessible',
+      const source = await new ImportedSourcesService(asPrismaService(db)).save(
+        user,
+        scope.brandId,
+        {
+          snapshot: {
+            kind: 'page',
+            canonicalUrl: 'https://example.com/source',
+            title: 'Original source',
+            capturedText: 'Original text',
+            contentBasis: 'visible_page',
+            selectedMedia: {
+              kind: 'video',
+              url: 'https://media.example/original.mp4',
+              availability: 'accessible',
+            },
           },
         },
-      });
+      );
       input = {
         sourceId: source.id,
         sourceIdentityDigest: source.identityDigest,
@@ -170,7 +172,7 @@ describe.skipIf(!connectionString)(
         requestId: randomUUID(),
       };
       service = new AgentImportedSourceIngestService(
-        db as unknown as PrismaService,
+        asPrismaService(db),
         downloader as unknown as AgentSourceDownloadService,
       );
     });
@@ -412,7 +414,7 @@ describe.skipIf(!connectionString)(
     it('real finalization row lock blocks generic deletion until ready commit', async () => {
       const locked = completionBarrier(true);
       service = new AgentImportedSourceIngestService(
-        locked.client as unknown as PrismaService,
+        asPrismaService(locked.client),
         downloader as unknown as AgentSourceDownloadService,
       );
       const work = service.start(input, scope);
@@ -466,7 +468,7 @@ describe.skipIf(!connectionString)(
       const locked = completionBarrier(false);
       const releaseDelete = signalBarrier();
       service = new AgentImportedSourceIngestService(
-        locked.client as unknown as PrismaService,
+        asPrismaService(locked.client),
         downloader as unknown as AgentSourceDownloadService,
       );
       downloader.download.mockImplementationOnce(async () => paused.promise);

@@ -1,17 +1,11 @@
 'use client';
 
-import {
-  ButtonSize,
-  ButtonVariant,
-  ComponentSize,
-  Timeframe,
-} from '@genfeedai/contracts';
+import { ButtonSize, ButtonVariant, ComponentSize } from '@genfeedai/contracts';
 import { formatCompactNumber } from '@genfeedai/helpers/formatting/format/format.helper';
 import Card from '@ui/card/Card';
 import CollectionGrid from '@ui/collection/CollectionGrid';
 import PlatformBadge from '@ui/display/platform-badge/PlatformBadge';
 import { Button } from '@ui/primitives/button';
-import { SegmentedControl } from '@ui/primitives/segmented-control';
 import { MetaLine } from '@ui/typography/meta-line';
 import { useTranslations } from 'next-intl';
 import SocialMediaPlayer from '@/components/analytics/trends/social-media-player';
@@ -20,8 +14,6 @@ import type { TrendVideoGalleryProps } from '@/props/analytics/trends.props';
 export default function TrendVideoGallery({
   videos,
   isLoading,
-  timeframe,
-  onTimeframeChange,
   onVideoClick,
   selectedHashtag,
   onClearHashtag,
@@ -46,19 +38,6 @@ export default function TrendVideoGallery({
             {translate('contentDescription')}
           </p>
         </div>
-        {onTimeframeChange ? (
-          <SegmentedControl
-            ariaLabel={translate('content')}
-            onValueChange={onTimeframeChange}
-            options={[
-              { label: translate('hours24'), value: Timeframe.H24 },
-              { label: translate('hours72'), value: Timeframe.H72 },
-              { label: translate('days7'), value: Timeframe.D7 },
-            ]}
-            size="sm"
-            value={timeframe}
-          />
-        ) : null}
       </div>
       {selectedHashtag ? (
         <Button

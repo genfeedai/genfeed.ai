@@ -2,10 +2,10 @@ vi.unmock('@genfeedai/prisma');
 
 import type { AgentStrategyDocument } from '@api/collections/agent-strategies/schemas/agent-strategy.schema';
 import { AgentStrategiesService } from '@api/collections/agent-strategies/services/agent-strategies.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { expectCloudGuardPasses } from '@api/shared/testing/cloud-guard-assertions';
 import { AgentType } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 
 describe('AgentStrategiesService', () => {
@@ -23,13 +23,8 @@ describe('AgentStrategiesService', () => {
 
   beforeEach(() => {
     service = new AgentStrategiesService(
-      {} as unknown as PrismaService,
-      {
-        debug: vi.fn(),
-        error: vi.fn(),
-        log: vi.fn(),
-        warn: vi.fn(),
-      } as unknown as LoggerService,
+      asPrismaService({}),
+      createMockLogger(),
     );
 
     patchSpy = vi

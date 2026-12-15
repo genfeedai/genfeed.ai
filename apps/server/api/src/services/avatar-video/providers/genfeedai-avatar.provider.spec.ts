@@ -1,8 +1,8 @@
 import { ManagedInferenceProvider } from '@api/endpoints/v1/managed-inference/dto/managed-inference-request.dto';
 import type { ManagedInferenceClientService } from '@api/endpoints/v1/managed-inference/managed-inference-client.service';
 import { GenfeedaiAvatarProvider } from '@api/services/avatar-video/providers/genfeedai-avatar.provider';
-import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { asConfigService } from '@libs/config/config.mock';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 const MANAGED_CONFIG: Record<string, string> = {
   GENFEED_API_KEY: 'gf_live_managed',
@@ -29,11 +29,11 @@ describe('GenfeedaiAvatarProvider', () => {
       },
     };
     const configService = { get: (key: string) => config[key] };
-    const logger = { error: () => undefined };
+    const logger = createMockLogger();
     provider = new GenfeedaiAvatarProvider(
       managedInferenceClient as unknown as ManagedInferenceClientService,
-      configService as unknown as ConfigService,
-      logger as unknown as LoggerService,
+      asConfigService(configService),
+      logger,
     );
   });
 

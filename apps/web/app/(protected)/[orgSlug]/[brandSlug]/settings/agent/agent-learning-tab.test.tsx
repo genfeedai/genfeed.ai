@@ -96,6 +96,16 @@ describe('Harness Learning status and safety controls', () => {
     mocks.accounts.mockResolvedValue([account()]);
     mocks.control.mockResolvedValue({ status: 'completed' });
   });
+  it('refreshes from the page header, not from a button in the section body', async () => {
+    render(<AgentLearningTab brandId="brand-1" />);
+    await loaded();
+    const section = screen.getByRole('region', { name: 'Learning' });
+    expect(
+      within(section).queryByRole('button', { name: 'Refresh status' }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh status' }));
+    await waitFor(() => expect(mocks.accounts).toHaveBeenCalledTimes(2));
+  });
   it('keeps other accounts mounted while reconciling Pause', async () => {
     const read = deferred<LearningAccountView[]>();
     const accounts = [

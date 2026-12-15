@@ -7,7 +7,7 @@ import type {
 } from '@api/services/integrations/stripe/services/stripe.service';
 import type { StripePaymentRevenueReferenceService } from '@api/services/integrations/stripe/services/stripe-payment-revenue-reference.service';
 import { BillingRevenueSource } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 describe('StripePaymentWebhookHandler', () => {
@@ -37,11 +37,11 @@ describe('StripePaymentWebhookHandler', () => {
           reversals.push(input);
         },
       } as unknown as ReferralsService,
-      {
+      createMockLogger({
         warn: (message: string) => {
           warnings.push(message);
         },
-      } as unknown as LoggerService,
+      }),
       {
         resolve: async (paymentIntentId: string) => {
           if (isStripeDown) {

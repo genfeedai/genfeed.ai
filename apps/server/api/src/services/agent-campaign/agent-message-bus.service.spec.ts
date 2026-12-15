@@ -1,5 +1,5 @@
 import type { IAgentCampaignMessage } from '@genfeedai/contracts/interfaces';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { RedisService } from '@libs/redis/redis.service';
 import { AgentMessageBusService } from './agent-message-bus.service';
 
@@ -88,11 +88,11 @@ describe('AgentMessageBusService', () => {
     logs = [];
     redis = new FakeRedis();
     service = new AgentMessageBusService(
-      {
+      createMockLogger({
         error: (text: string) => logs.push(`error: ${text}`),
         log: (text: string) => logs.push(`log: ${text}`),
         warn: (text: string) => logs.push(`warn: ${text}`),
-      } as unknown as LoggerService,
+      }),
       redis.service as unknown as RedisService,
     );
   });

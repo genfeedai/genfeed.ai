@@ -1,0 +1,20 @@
+id: ts-no-logger-service-cast
+snapshots:
+  "const logger = { warn: vi.fn() } as unknown as LoggerService;":
+    labels:
+    - source: "{ warn: vi.fn() } as unknown as LoggerService"
+      style: primary
+      start: 15
+      end: 60
+  "const options = { logger: {} as unknown as LoggerService };":
+    labels:
+    - source: "{} as unknown as LoggerService"
+      style: primary
+      start: 26
+      end: 56
+  const service = new Service(logger as unknown as LoggerService);:
+    labels:
+    - source: logger as unknown as LoggerService
+      style: primary
+      start: 28
+      end: 62

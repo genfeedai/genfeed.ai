@@ -1,7 +1,7 @@
 import type { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { GoogleSearchConsoleService } from '@api/services/integrations/google-search-console/services/google-search-console.service';
 import type { GoogleSearchConsoleOAuthService } from '@api/services/integrations/google-search-console/services/google-search-console-oauth.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { HttpService } from '@nestjs/axios';
 import { of, throwError } from 'rxjs';
 
@@ -161,9 +161,7 @@ describe('GoogleSearchConsoleService', () => {
       credentialsService as unknown as CredentialsService,
       oauth as unknown as GoogleSearchConsoleOAuthService,
       http as unknown as HttpService,
-      {
-        error: (message: string) => errors.push(message),
-      } as unknown as LoggerService,
+      createMockLogger({ error: (message: string) => errors.push(message) }),
     );
   });
 

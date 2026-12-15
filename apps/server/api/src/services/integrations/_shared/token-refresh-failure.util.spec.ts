@@ -1,14 +1,14 @@
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { logTokenRefreshFailure } from './token-refresh-failure.util';
 
 type LogEntry = { level: 'error' | 'warn'; message: string };
 
 describe('logTokenRefreshFailure', () => {
   const entries: LogEntry[] = [];
-  const logger = {
+  const logger = createMockLogger({
     error: (message: string) => entries.push({ level: 'error', message }),
     warn: (message: string) => entries.push({ level: 'warn', message }),
-  } as unknown as LoggerService;
+  });
 
   beforeEach(() => {
     entries.length = 0;

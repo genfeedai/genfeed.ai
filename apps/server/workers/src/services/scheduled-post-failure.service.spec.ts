@@ -2,7 +2,7 @@ import type { PostEntity } from '@api/collections/posts/entities/post.entity';
 import type { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import type { RecordActivityInput } from '@api/services/activity-recording/activity-recording.types';
 import { TargetExecutionState } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import * as Sentry from '@sentry/nestjs';
 import { ScheduledPostFailureService } from '@workers/services/scheduled-post-failure.service';
 import type { SchedulerPublishStateService } from '@workers/services/scheduler-publish-state.service';
@@ -26,13 +26,11 @@ function createHarness() {
     unreachableChildren: new Set<string>(),
   };
   const service = new ScheduledPostFailureService(
-    {
+    createMockLogger({
       error: (message: string, context: Record<string, unknown>) => {
         state.errors.push({ context, message });
       },
-      log: () => {},
-      warn: () => {},
-    } as unknown as LoggerService,
+    }),
     {
       record: async (activity: RecordActivityInput) => {
         if (state.isActivityStoreDown) {

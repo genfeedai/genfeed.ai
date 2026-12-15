@@ -22,8 +22,8 @@ import {
   MODEL_KEYS,
 } from '@genfeedai/contracts/constants';
 import { Prisma } from '@genfeedai/prisma';
-import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { asConfigService } from '@libs/config/config.mock';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import { assertTenantScopedQuery } from '@libs/prisma/tenant-guard';
 import type { ModuleRef } from '@nestjs/core';
@@ -83,14 +83,9 @@ function makeService(
   };
   const service = new OrganizationSettingsService(
     prisma as never,
-    {
-      debug: () => undefined,
-      error: () => undefined,
-      log: () => undefined,
-      warn: () => undefined,
-    } as unknown as LoggerService,
+    createMockLogger(),
     { get: () => undefined } as unknown as ModuleRef,
-    { get: resolvedConfigGet } as unknown as ConfigService,
+    asConfigService({ get: resolvedConfigGet }),
   );
   return Object.assign(service, { testPrisma: prisma });
 }
@@ -636,9 +631,9 @@ describe('OrganizationSettingsService.findOne paid-access hint', () => {
     };
     const service = new OrganizationSettingsService(
       { model: { findMany: vi.fn().mockResolvedValue([]) } } as never,
-      { warn: () => undefined } as unknown as LoggerService,
+      createMockLogger(),
       { get: () => paidAccess } as unknown as ModuleRef,
-      { get: vi.fn() } as unknown as ConfigService,
+      asConfigService({ get: vi.fn() }),
     );
     vi.spyOn(BaseService.prototype, 'findOne').mockResolvedValue({
       hasOrganizationBilling: true,

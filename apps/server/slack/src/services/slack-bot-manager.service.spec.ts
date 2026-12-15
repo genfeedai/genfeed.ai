@@ -86,7 +86,7 @@ vi.mock('rxjs', () => ({
 }));
 
 import type { OrgIntegration } from '@genfeedai/integrations';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 import { SlackBotManager } from '@slack/services/slack-bot-manager.service';
 import { firstValueFrom } from 'rxjs';
 
@@ -103,12 +103,7 @@ describe('SlackBotManager', () => {
     subscribe: ReturnType<typeof vi.fn>;
     unsubscribe: ReturnType<typeof vi.fn>;
   };
-  let mockLoggerService: {
-    debug: ReturnType<typeof vi.fn>;
-    error: ReturnType<typeof vi.fn>;
-    log: ReturnType<typeof vi.fn>;
-    warn: ReturnType<typeof vi.fn>;
-  };
+  let mockLoggerService: MockLogger;
 
   const makeIntegration = (
     overrides: Partial<OrgIntegration> = {},
@@ -139,12 +134,7 @@ describe('SlackBotManager', () => {
       subscribe: vi.fn().mockResolvedValue(undefined),
       unsubscribe: vi.fn().mockResolvedValue(undefined),
     };
-    mockLoggerService = {
-      debug: vi.fn(),
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    };
+    mockLoggerService = createMockLogger();
 
     service = new SlackBotManager(
       mockConfigService as unknown as ConstructorParameters<
@@ -156,7 +146,7 @@ describe('SlackBotManager', () => {
       mockRedisService as unknown as ConstructorParameters<
         typeof SlackBotManager
       >[2],
-      mockLoggerService as unknown as LoggerService,
+      mockLoggerService,
     );
   });
 

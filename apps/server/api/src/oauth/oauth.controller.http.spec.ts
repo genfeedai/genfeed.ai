@@ -13,10 +13,12 @@ import { OAuthEnterpriseAuthService } from '@api/oauth/services/oauth-enterprise
 import { OAuthRefreshTokenService } from '@api/oauth/services/oauth-refresh-token.service';
 import type { CacheService } from '@api/services/cache/cache.service';
 import { RateLimitGuard } from '@api/shared/guards/rate-limit/rate-limit.guard';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { ConfigService } from '@libs/config/config.service';
 import { getGenfeedCorsOptions } from '@libs/config/cors.config';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { BadRequestException, type INestApplication } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
@@ -74,7 +76,7 @@ describe('OAuth endpoints real HTTP pipeline', () => {
     refresh: vi.fn(),
     revoke: vi.fn().mockResolvedValue(undefined),
   };
-  const logger = { error: vi.fn(), log: vi.fn(), warn: vi.fn() };
+  const logger = createMockLogger();
   const configService = { get: () => undefined };
 
   beforeAll(async () => {
@@ -88,10 +90,7 @@ describe('OAuth endpoints real HTTP pipeline', () => {
       providers: [
         {
           provide: OAuthClientService,
-          useValue: new OAuthClientService(
-            logger as unknown as LoggerService,
-            prisma as unknown as PrismaService,
-          ),
+          useValue: new OAuthClientService(logger, asPrismaService(prisma)),
         },
         { provide: OAuthAuthorizeService, useValue: authorizeService },
         {
@@ -121,8 +120,8 @@ describe('OAuth endpoints real HTTP pipeline', () => {
       ),
     );
     app.useGlobalPipes(new ValidationPipe());
-    const globalLogger = logger as unknown as LoggerService;
-    const globalConfig = configService as unknown as ConfigService;
+    const globalLogger = logger;
+    const globalConfig = asConfigService(configService);
     app.useGlobalFilters(new AllExceptionFilter(globalLogger, globalConfig));
     app.useGlobalFilters(new HttpExceptionFilter(globalLogger, globalConfig));
     await app.init();

@@ -7,7 +7,7 @@ import type {
   IWhatsappSendMessageParams,
   IWhatsappSendTemplateParams,
 } from '@genfeedai/contracts/interfaces';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { HttpStatus } from '@nestjs/common';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -62,7 +62,7 @@ describe('WhatsappController', () => {
       sendTextMessage: (params: IWhatsappSendMessageParams) =>
         send('text', params),
     } as unknown as WhatsappService;
-    const logger = { log: () => undefined } as unknown as LoggerService;
+    const logger = createMockLogger();
 
     controller = new WhatsappController(whatsappService, brandsService, logger);
   });

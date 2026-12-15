@@ -1,7 +1,7 @@
 import { createServer, type Server as HttpServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { AgentThreadStatusEvent } from '@genfeedai/contracts/interfaces';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { RedisService } from '@libs/redis/redis.service';
 import { WebSocketGateway } from '@libs/websockets/websockets.gateway';
 import { Server } from 'socket.io';
@@ -61,12 +61,7 @@ describe('WebSocketGateway agent thread status (#5636)', () => {
   let clients: ClientSocket[];
   let received: Map<string, AgentThreadStatusEvent[]>;
 
-  const logger = {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  } as unknown as LoggerService;
+  const logger = createMockLogger();
 
   async function connectAs(token: string): Promise<void> {
     const client = connect(

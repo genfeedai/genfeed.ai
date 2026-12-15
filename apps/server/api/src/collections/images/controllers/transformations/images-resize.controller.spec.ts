@@ -9,7 +9,7 @@ import { serializeSingle } from '@api/helpers/utils/response/response.util';
 import type { IResizeBodyParams } from '@genfeedai/contracts/interfaces';
 import { IngredientSerializer } from '@genfeedai/serializers';
 import { testId } from '@helpers/testing/test-id.helper';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { Request } from 'express';
 
 describe('ImagesResizeController', () => {
@@ -26,15 +26,12 @@ describe('ImagesResizeController', () => {
     userId: testId('user'),
   } as unknown as User;
   const body: IResizeBodyParams = { height: 720, width: 1280 };
-  const loggerService = {
-    error: vi.fn(),
-    log: vi.fn(),
-  };
+  const loggerService = createMockLogger();
   const imageResizeService = {
     resizeImage: vi.fn(),
   };
   const controller = new ImagesResizeController(
-    loggerService as unknown as LoggerService,
+    loggerService,
     imageResizeService as unknown as ImageResizeService,
   );
 

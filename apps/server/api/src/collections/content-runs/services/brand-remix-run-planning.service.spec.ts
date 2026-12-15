@@ -5,12 +5,12 @@ import { BrandRemixSourceResolverService } from '@api/collections/content-runs/s
 import type { PersonasService } from '@api/collections/personas/services/personas.service';
 import { noCharacterAdmission } from '@api/collections/personas/utils/character-admission.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { IngredientCategory, IngredientStatus } from '@genfeedai/contracts';
 import {
   type BrandRemixDraft,
   BrandRemixOrganicPlatform,
 } from '@genfeedai/contracts/api-types/contracts/brand-remix-run.contract';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { BadRequestException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -28,10 +28,10 @@ const brandContext = {
 } as unknown as ResolvedBrandContext;
 
 describe('BrandRemixRunPlanningService', () => {
-  const prisma = {
+  const prisma = asPrismaService({
     asset: { findMany: vi.fn() },
     ingredient: { findMany: vi.fn() },
-  } as unknown as PrismaService;
+  });
   const brandsService = {
     findOne: vi.fn(),
     resolveBrandKitAssets: vi.fn(),

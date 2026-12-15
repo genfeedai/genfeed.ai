@@ -7,6 +7,7 @@ import {
   type McpAccessMode,
   mostRestrictiveMcpAccessMode,
 } from '@genfeedai/mcp-kit';
+import { resolveInternalCallerKey } from '@libs/auth/internal-caller-keys';
 import { LoggerService } from '@libs/logger/logger.service';
 import { enrichWideEvent } from '@libs/logger/wide-event/wide-event.context';
 import { ConfigService } from '@mcp/config/config.service';
@@ -26,6 +27,12 @@ import {
 } from '@mcp/services/mcp-approval-prompt.util';
 import { createCardApprovalProofs } from '@mcp/services/mcp-card-approval-proof.util';
 import {
+  createCardDirectAnswers,
+  isCardDirectAnswerEnabled,
+  readCardDirectAnswerRequest,
+  verifyCardDirectAnswer,
+} from '@mcp/services/mcp-card-direct-answer.util';
+import {
   type McpLocalTurn,
   readMcpLocalTurn,
 } from '@mcp/services/mcp-local-turn.util';
@@ -37,11 +44,18 @@ import { withMcpStructuredContent } from '@mcp/services/mcp-structured-result.ut
 import { PostHogAnalyticsService } from '@mcp/services/posthog-analytics.service';
 import { ToolRegistryService } from '@mcp/services/tool-registry.service';
 import type {
+  CardDirectAnswerGrant,
+  CardDirectAnswerReply,
+  CardDirectAnswerSessionKey,
+} from '@mcp/shared/interfaces/mcp-card-direct-answer.interface';
+import type {
   McpAuthContext,
   McpRequest,
 } from '@mcp/shared/interfaces/mcp-request.interface';
+import { resolveApiBaseUrl } from '@mcp/shared/utils/api-url.util';
 import { McpSharedLookups } from '@mcp/shared/utils/mcp-shared-lookups';
 import { filterBrandKitTools } from '@mcp/tools/brand-kit.tool';
+import { CARD_APPROVAL_PROOF_ARGUMENT } from '@mcp/ui/card-approval-proof';
 import {
   CallToolResultSchema,
   ListToolsResultSchema,
@@ -51,6 +65,7 @@ import { createMcpHandler, Server } from '@modelcontextprotocol/server';
 import { HttpService } from '@nestjs/axios';
 import { Injectable } from '@nestjs/common';
 import type { Request, Response } from 'express';
+import { firstValueFrom } from 'rxjs';
 
 /**
  * The `/mcp` POST route uses a route-scoped JSON parser (see `main.ts`), so
@@ -62,6 +77,9 @@ interface StatelessMcpRequest extends McpRequest {
 }
 
 /** Serves modern MCP requests and legacy stateless clients from one scoped factory. */
+/** Where the approval card POSTs its answer (#13248); `main.ts` mounts it. */
+export const CARD_DIRECT_ANSWER_PATH = '/card/approval';
+
 /** Prefix of the SDK's report for a request it rejected with a 400. */
 const REJECTED_INBOUND_REQUEST_PREFIX = 'Rejected inbound request (';
 
@@ -281,6 +299,14 @@ export class StreamableHttpService {
     routeAccessMode: McpAccessMode = 'standard',
     localTurn?: McpLocalTurn,
   ): ToolRegistryService {
+    const serviceKey = this.configService.get('GENFEEDAI_API_KEY');
+    const cardDirectAnswers = isCardDirectAnswerEnabled(this.configService)
+      ? createCardDirectAnswers(
+          serviceKey,
+          new URL(CARD_DIRECT_ANSWER_PATH, getPublicMcpUrl()).href,
+          { ...authContext, routeAccessMode },
+        )
+      : null;
     return new ToolRegistryService(
       this.createClientService(authContext?.token),
       this.logger,
@@ -288,12 +314,131 @@ export class StreamableHttpService {
       this.configService,
       mostRestrictiveMcpAccessMode(routeAccessMode, authContext?.accessMode),
       authContext?.canSwitchOrganizations === true,
-      createCardApprovalProofs(this.configService.get('GENFEEDAI_API_KEY'), {
+      createCardApprovalProofs(serviceKey, {
         token: authContext?.token,
         userId: authContext?.userId,
       }) ?? undefined,
       localTurn,
+      cardDirectAnswers ?? undefined,
     );
+  }
+
+  /**
+   * The approval card's answer, POSTed to `/card/approval` instead of a host
+   * tool call (#13248). The capability names the approval and the member; the
+   * API lends a key scoped to that approval for this one answer, revoked after.
+   * Every refusal is a 401 so the card falls back to the tool call.
+   */
+  async handleCardAnswer(body: unknown): Promise<CardDirectAnswerReply> {
+    const refused = { body: { error: 'card_answer_refused' }, status: 401 };
+    if (!isCardDirectAnswerEnabled(this.configService)) {
+      return { body: { error: 'not_found' }, status: 404 };
+    }
+    const serviceKey = this.configService.get('GENFEEDAI_API_KEY');
+    const request = readCardDirectAnswerRequest(body);
+    const grant = request
+      ? verifyCardDirectAnswer(serviceKey, request.capability)
+      : null;
+    if (!request || !grant) return refused;
+    const session = await this.mintCardSession(grant);
+    if (!session) return refused;
+    try {
+      const registry = this.createToolRegistry(
+        {
+          accessMode: grant.accessMode,
+          canSwitchOrganizations: grant.canSwitchOrganizations,
+          hasBrandKitEditAccess: grant.hasBrandKitEditAccess,
+          organizationId: grant.organizationId,
+          role: grant.role,
+          token: session.key,
+          userId: grant.userId,
+        },
+        grant.routeAccessMode,
+      );
+      const cardProof = createCardApprovalProofs(serviceKey, {
+        userId: grant.userId,
+      })?.mint(grant.approvalId, grant.reviewDigest);
+      const result = await registry.handleToolCall({
+        arguments: {
+          approvalId: grant.approvalId,
+          [CARD_APPROVAL_PROOF_ARGUMENT]: cardProof,
+          decision: request.decision,
+          ...(request.excludedIndexes
+            ? { excludedIndexes: request.excludedIndexes }
+            : {}),
+          ...(request.organization
+            ? { organization: request.organization }
+            : {}),
+        },
+        name: 'answer_approval',
+      });
+      return {
+        body: withMcpStructuredContent(
+          CallToolResultSchema.parse(result),
+          getToolByName('answer_approval'),
+        ),
+        status: 200,
+      };
+    } finally {
+      await this.revokeCardSession(session.keyId);
+    }
+  }
+
+  private internalApiRequest(path: string) {
+    const base = resolveApiBaseUrl(
+      this.configService.get('GENFEEDAI_API_URL') as string | undefined,
+    );
+    const key = resolveInternalCallerKey((name) => {
+      const value = this.configService.get(name);
+      return typeof value === 'string' ? value : undefined;
+    }, 'mcp');
+    if (!base || !key) return null;
+    return {
+      config: { headers: { Authorization: `Bearer ${key}` }, timeout: 5000 },
+      url: `${base}${path}`,
+    };
+  }
+
+  private async mintCardSession(
+    grant: CardDirectAnswerGrant,
+  ): Promise<CardDirectAnswerSessionKey | null> {
+    const request = this.internalApiRequest(
+      `/internal/mcp-approvals/${encodeURIComponent(grant.approvalId)}/card-sessions`,
+    );
+    if (!request) return null;
+    try {
+      const response = await firstValueFrom(
+        this.httpService.post(
+          request.url,
+          { apiKeyId: grant.apiKeyId },
+          request.config,
+        ),
+      );
+      const data: unknown = response.data;
+      if (typeof data !== 'object' || data === null) return null;
+      const { key, keyId } = data as Record<string, unknown>;
+      return typeof key === 'string' && typeof keyId === 'string'
+        ? { key, keyId }
+        : null;
+    } catch (error: unknown) {
+      this.logger.warn('Approval card session refused', error);
+      return null;
+    }
+  }
+
+  private async revokeCardSession(keyId: string): Promise<void> {
+    const request = this.internalApiRequest(
+      `/internal/mcp-approvals/card-sessions/${encodeURIComponent(keyId)}`,
+    );
+    if (!request) return;
+    try {
+      await firstValueFrom(
+        this.httpService.delete(request.url, request.config),
+      );
+    } catch (error: unknown) {
+      // The key expires on its own within minutes.
+      this.logger.warn('Approval card session was not revoked', error);
+    }
   }
 
   private createClientService(bearerToken?: string): ClientService {

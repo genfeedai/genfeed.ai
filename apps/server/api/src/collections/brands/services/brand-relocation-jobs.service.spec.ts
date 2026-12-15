@@ -1,3 +1,4 @@
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import {
   getTenantContext,
   runWithTenantContext,
@@ -18,9 +19,8 @@ import {
 import { BrandRelocationJobsService } from '@api/collections/brands/services/brand-relocation-jobs.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { BrandRelocationStatus } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { ForbiddenException } from '@nestjs/common';
 import type { Queue } from 'bullmq';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -188,14 +188,11 @@ describe('durable brand relocation jobs', () => {
     };
 
     service = new BrandRelocationJobsService(
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       queue as unknown as Queue,
       relocation as unknown as BrandRelocationService,
       recorder as unknown as ActivityRecorderService,
-      {
-        error: () => undefined,
-        warn: () => undefined,
-      } as unknown as LoggerService,
+      createMockLogger(),
     );
   });
 

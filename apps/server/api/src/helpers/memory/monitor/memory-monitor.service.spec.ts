@@ -1,4 +1,5 @@
 import { MemoryMonitorService } from '@api/helpers/memory/monitor/memory-monitor.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -30,13 +31,13 @@ describe('MemoryMonitorService', () => {
     warn: vi.fn(),
   };
 
-  const mockConfigService = {
+  const mockConfigService = asConfigService({
     get: vi.fn(),
     ingredientsEndpoint: 'http://localhost:3002/ingredients',
     isDevelopment: false,
     isProduction: false,
     isStaging: false,
-  } as unknown as ConfigService;
+  });
 
   beforeEach(async () => {
     vi.resetModules();

@@ -17,13 +17,13 @@ vi.mock('@genfeedai/prisma', async () => {
 import type { PostGroupsService } from '@api/collections/post-groups/services/post-groups.service';
 import { RssSourcesService } from '@api/collections/rss-sources/services/rss-sources.service';
 import { scopedWhere } from '@api/index';
-import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   ReleaseStatus,
   RssApprovalMode,
   RssFeedItemStatus,
   RssImportPolicy,
 } from '@genfeedai/contracts';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const context = {
@@ -158,7 +158,7 @@ describe('RssSourcesService', () => {
     postGroupsService.publishNow.mockResolvedValue({ id: 'release-1' });
     safeFetchMock.mockImplementation(async () => new Response(feedXml));
     service = new RssSourcesService(
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       postGroupsService as unknown as PostGroupsService,
     );
   });

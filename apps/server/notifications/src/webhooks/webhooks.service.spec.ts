@@ -1,5 +1,5 @@
 import type { EventsService } from '@libs/events/events.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { WebhookNotification } from '@notifications/shared/interfaces/webhooks.interface';
 import { WebhooksService } from '@notifications/webhooks/webhooks.service';
 
@@ -16,12 +16,11 @@ describe('WebhooksService (Notifications)', () => {
     errors = [];
 
     service = new WebhooksService(
-      {
+      createMockLogger({
         error: (message: string) => {
           errors.push(message);
         },
-        log: () => {},
-      } as unknown as LoggerService,
+      }),
       {
         emit: async (event: string, data: Record<string, unknown>) => {
           if (isBusDown) {

@@ -34,7 +34,7 @@ vi.mock(
 );
 
 import { RequestContextMiddleware } from '@api/common/middleware/request-context.middleware';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { RedisService } from '@libs/redis/redis.service';
 import type { NextFunction, Response } from 'express';
 
@@ -74,15 +74,6 @@ function buildPublisher(
     sadd: overrides.sadd ?? vi.fn().mockResolvedValue(1),
     setex: overrides.setex ?? vi.fn().mockResolvedValue('OK'),
   };
-}
-
-function buildLogger() {
-  return {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  } as unknown as LoggerService;
 }
 
 function buildOrgSettingsService(subscriptionTier: string | null = 'scale') {
@@ -125,7 +116,7 @@ describe('RequestContextMiddleware', () => {
     redisService = { getPublisher: vi.fn() };
     middleware = new RequestContextMiddleware(
       redisService as unknown as RedisService,
-      buildLogger(),
+      createMockLogger(),
       buildOrgSettingsService() as never,
       buildSubscriptionsService() as never,
       {} as never,
@@ -170,7 +161,7 @@ describe('RequestContextMiddleware', () => {
 
     middleware = new RequestContextMiddleware(
       redisService as unknown as RedisService,
-      buildLogger(),
+      createMockLogger(),
       buildOrgSettingsService('scale') as never,
       buildSubscriptionsService('active') as never,
       {} as never,
@@ -196,7 +187,7 @@ describe('RequestContextMiddleware', () => {
 
     middleware = new RequestContextMiddleware(
       redisService as unknown as RedisService,
-      buildLogger(),
+      createMockLogger(),
       buildOrgSettingsService('scale') as never,
       buildSubscriptionsService('active') as never,
       {} as never,
@@ -239,7 +230,7 @@ describe('RequestContextMiddleware', () => {
 
     middleware = new RequestContextMiddleware(
       redisService as unknown as RedisService,
-      buildLogger(),
+      createMockLogger(),
       buildOrgSettingsService('scale') as never,
       buildSubscriptionsService('active') as never,
       {} as never,
@@ -265,7 +256,7 @@ describe('RequestContextMiddleware', () => {
 
     middleware = new RequestContextMiddleware(
       redisService as unknown as RedisService,
-      buildLogger(),
+      createMockLogger(),
       buildOrgSettingsService('scale') as never,
       buildSubscriptionsService('active') as never,
       {} as never,
@@ -288,7 +279,7 @@ describe('RequestContextMiddleware', () => {
 
     middleware = new RequestContextMiddleware(
       redisService as unknown as RedisService,
-      buildLogger(),
+      createMockLogger(),
       buildOrgSettingsService(null) as never,
       buildSubscriptionsService(null) as never,
       {} as never,
@@ -366,7 +357,7 @@ describe('RequestContextMiddleware', () => {
       const prisma = buildPrismaService();
       middleware = new RequestContextMiddleware(
         redisService as unknown as RedisService,
-        buildLogger(),
+        createMockLogger(),
         buildOrgSettingsService() as never,
         buildSubscriptionsService() as never,
         prisma as never,
@@ -388,7 +379,7 @@ describe('RequestContextMiddleware', () => {
     const prisma = buildPrismaService();
     middleware = new RequestContextMiddleware(
       redisService as unknown as RedisService,
-      buildLogger(),
+      createMockLogger(),
       buildOrgSettingsService() as never,
       buildSubscriptionsService() as never,
       prisma as never,
@@ -434,7 +425,7 @@ describe('RequestContextMiddleware', () => {
 
       middleware = new RequestContextMiddleware(
         redisService as unknown as RedisService,
-        buildLogger(),
+        createMockLogger(),
         buildOrgSettingsService('free') as never,
         buildSubscriptionsService('active') as never,
         prisma as never,
@@ -497,7 +488,7 @@ describe('RequestContextMiddleware', () => {
 
       middleware = new RequestContextMiddleware(
         redisService as unknown as RedisService,
-        buildLogger(),
+        createMockLogger(),
         buildOrgSettingsService('free') as never,
         buildSubscriptionsService('active') as never,
         prisma as never,
@@ -674,7 +665,7 @@ describe('RequestContextMiddleware', () => {
       redisService.getPublisher.mockReturnValue(publisher);
       middleware = new RequestContextMiddleware(
         redisService as unknown as RedisService,
-        buildLogger(),
+        createMockLogger(),
         buildOrgSettingsService('free') as never,
         buildSubscriptionsService('active') as never,
         buildPrismaService() as never,

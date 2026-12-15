@@ -18,7 +18,7 @@ import type { GifsQueryDto } from '@api/collections/gifs/dto/gifs-query.dto';
 import type { GifsService } from '@api/collections/gifs/services/gifs.service';
 import type { VotesService } from '@api/collections/votes/services/votes.service';
 import { AssetScope } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { HttpException } from '@nestjs/common';
 import type { Request } from 'express';
 
@@ -108,12 +108,12 @@ function setup(rows: Row[], votes: Row[] = []) {
   const silent = () => undefined;
   const controller = new GifsController(
     gifs as unknown as GifsService,
-    {
+    createMockLogger({
       debug: silent,
       error: silent,
       log: silent,
       warn: silent,
-    } as unknown as LoggerService,
+    }),
     votesService as unknown as VotesService,
   );
   return { controller, pages, rows };

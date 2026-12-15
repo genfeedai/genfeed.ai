@@ -11,7 +11,7 @@ import { SharedService } from '@api/shared/services/shared/shared.service';
 import { ElevenLabsError } from '@elevenlabs/elevenlabs-js';
 import { VoiceCloneStatus, VoiceProvider } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 import { BadRequestException, HttpStatus } from '@nestjs/common';
 import type { Request } from 'express';
 
@@ -98,10 +98,7 @@ describe('VoiceCloneService', () => {
     cloneVoice: ReturnType<typeof vi.fn>;
     deleteVoice: ReturnType<typeof vi.fn>;
   };
-  let logger: {
-    error: ReturnType<typeof vi.fn>;
-    log: ReturnType<typeof vi.fn>;
-  };
+  let logger: MockLogger;
   let notifications: { publishAssetStatus: ReturnType<typeof vi.fn> };
   let shared: { createMediaDocuments: ReturnType<typeof vi.fn> };
   let credits: VoiceCreditsService;
@@ -128,7 +125,7 @@ describe('VoiceCloneService', () => {
       cloneVoice: vi.fn().mockResolvedValue({ voiceId: 'external-voice-1' }),
       deleteVoice: vi.fn(),
     };
-    logger = { error: vi.fn(), log: vi.fn() };
+    logger = createMockLogger();
     notifications = { publishAssetStatus: vi.fn() };
     shared = {
       createMediaDocuments: vi.fn().mockResolvedValue({
@@ -144,7 +141,7 @@ describe('VoiceCloneService', () => {
       connections as unknown as ElevenLabsConnectionService,
       elevenLabs as unknown as ElevenLabsService,
       heyGen as unknown as HeyGenTwinService,
-      logger as unknown as LoggerService,
+      logger,
       notifications as unknown as NotificationsPublisherService,
       shared as unknown as SharedService,
       credits,

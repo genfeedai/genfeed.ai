@@ -12,6 +12,14 @@ export interface CoveredForeignIdFieldGroup {
 export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGroup[] =
   [
     {
+      // The session key must be an MCP session of the named member, and the
+      // approval is looked up for that member and checked against the
+      // organizations the session may act in: another member's key or an
+      // approval of another organization is refused and no key is minted.
+      fields: ['CreateMcpApprovalCardSessionDto.apiKeyId'],
+      spec: 'collections/mcp-approvals/services/mcp-approval-card-sessions.service.spec.ts',
+    },
+    {
       // The source post and the account that posts the follow-up are looked up
       // inside the caller's organization and brand: one from another
       // organization is refused and no follow-up is stored.
@@ -125,13 +133,14 @@ export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGrou
       spec: 'collections/agent-memories/services/agent-memories.service.spec.ts',
     },
     {
-      // A brand of another organization in an ad pack, remix, import or
-      // launch-prep body is refused before anything is generated, stored or
+      // A brand of another organization in an ad pack, remix, import, search
+      // or launch-prep body is refused before anything is generated, stored or
       // prepared.
       fields: [
         'AdsResearchActionDto.brandId',
         'AdsResearchImportDto.brandId',
         'AdsResearchLaunchPrepDto.brandId',
+        'AdsResearchSearchDto.brandId',
       ],
       spec: 'endpoints/ads-research/ads-research.controller.spec.ts',
     },

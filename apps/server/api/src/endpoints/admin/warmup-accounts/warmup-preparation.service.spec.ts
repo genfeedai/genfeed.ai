@@ -8,11 +8,11 @@ import { WarmupPreparationService } from '@api/endpoints/admin/warmup-accounts/w
 import { lockWarmup } from '@api/endpoints/admin/warmup-accounts/warmup-workspace';
 import type { BrandScraperService } from '@api/services/brand-scraper/brand-scraper.service';
 import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
-import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { IWarmupPreparation } from '@genfeedai/contracts/interfaces';
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
 import type { Prisma, WarmupAccount } from '@genfeedai/prisma';
 import type { ConfigService } from '@libs/config/config.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import type { ModuleRef } from '@nestjs/core';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -74,7 +74,7 @@ function fixture(preparation: IWarmupPreparation = {}) {
     findOne: vi.fn().mockResolvedValue({ id: 'brand-1' }),
   };
   const assets = new BrandKitAssetsService(
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
     {} as CacheInvalidationService,
     {
       uploadToS3: vi
@@ -88,7 +88,7 @@ function fixture(preparation: IWarmupPreparation = {}) {
   };
   const resume = vi.fn();
   const service = new WarmupPreparationService(
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
     {
       get: vi.fn().mockResolvedValue(account),
     } as unknown as AdminWarmupAccountsService,

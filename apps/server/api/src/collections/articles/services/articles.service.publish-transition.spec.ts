@@ -20,10 +20,10 @@ import { OrganizationSettingsService } from '@api/collections/organization-setti
 import { CacheInvalidationService } from '@api/common/services/cache-invalidation.service';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { CacheService } from '@api/services/cache/cache.service';
-import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ArticleScope, ArticleStatus } from '@genfeedai/contracts';
-import { ConfigService } from '@libs/config/config.service';
-import { LoggerService } from '@libs/logger/logger.service';
+import { asConfigService } from '@libs/config/config.mock';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 /**
  * Regression coverage for the #2485 review finding: `ArticleFilterUtil`
@@ -71,40 +71,15 @@ describe('ArticlesService publish-state transition', () => {
       }),
     };
 
-    const prisma = {
-      _runtimeDataModel: {
-        models: {
-          Article: {
-            fields: [
-              { name: 'id' },
-              { name: 'userId' },
-              { name: 'organizationId' },
-              { name: 'brandId' },
-              { name: 'isDeleted' },
-              { name: 'category' },
-              { name: 'label' },
-              { name: 'publishedAt' },
-              { name: 'scope' },
-              { name: 'slug' },
-              { name: 'status' },
-              { name: 'summary' },
-            ],
-          },
-        },
-      },
+    const prisma = asPrismaService({
       article: delegate,
-    } as unknown as PrismaService;
+    });
 
-    const logger = {
-      debug: vi.fn(),
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    } as unknown as LoggerService;
+    const logger = createMockLogger();
 
-    const configService = {
+    const configService = asConfigService({
       get: vi.fn().mockReturnValue('https://genfeed.ai'),
-    } as unknown as ConfigService;
+    });
 
     const notificationsService = {
       dispatch: vi.fn().mockResolvedValue(undefined),

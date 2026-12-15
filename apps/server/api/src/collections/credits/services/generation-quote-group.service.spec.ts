@@ -6,7 +6,6 @@ import type { GenerationCreditReservationRequest } from '@api/helpers/utils/cred
 import type { GenerationNativeCompletionEvidence } from '@api/helpers/utils/credits/generation-quote-group.schema';
 import { billableProfile } from '@api/helpers/utils/credits/model-billable-quote.fixture';
 import { quoteSnapshotHash } from '@api/helpers/utils/credits/quote-snapshot.util';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   ActivitySource,
   CreditReservationStatus,
@@ -18,7 +17,8 @@ import type {
 } from '@genfeedai/contracts/interfaces';
 import { quoteModelBillablePricing } from '@genfeedai/pricing';
 import type { Prisma } from '@genfeedai/prisma';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it } from 'vitest';
 
 type Row = Record<string, unknown>;
@@ -289,15 +289,15 @@ function world(
         ledger.push({ amount: actualAmount, kind: 'settle', metadata });
       },
     } as unknown as CreditsUtilsService,
-    prisma as unknown as PrismaService,
-    {
+    asPrismaService(prisma),
+    createMockLogger({
       error: (message: string) => {
         errors.push(message);
       },
       warn: (message: string) => {
         warnings.push(message);
       },
-    } as unknown as LoggerService,
+    }),
     {
       grantBestEffort: async (grant: Row) => {
         creditBacks.push(grant);

@@ -7,7 +7,7 @@ import {
   SubscriptionTier,
 } from '@genfeedai/contracts';
 import { PrismaClient } from '@genfeedai/prisma';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import { PrismaPg } from '@prisma/adapter-pg';
 import {
@@ -59,13 +59,13 @@ describe.skipIf(!connectionString)(
       return prisma;
     };
 
-    const configService = {
+    const configService = asConfigService({
       get: (key: string) =>
         ({ DATABASE_URL: connectionString, GENFEED_CLOUD: '1' })[
           key as 'DATABASE_URL' | 'GENFEED_CLOUD'
         ],
       mediaUrlConfig: { cdnUrl: 'https://cdn.test' },
-    } as unknown as ConfigService;
+    });
     let guardedPrisma: PrismaService;
 
     const logger = {

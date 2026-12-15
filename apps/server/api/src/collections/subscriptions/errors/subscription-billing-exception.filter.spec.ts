@@ -2,8 +2,8 @@ import { SubscriptionBillingExceptionFilter } from '@api/collections/subscriptio
 import { SubscriptionPreviewException } from '@api/collections/subscriptions/errors/subscription-preview.exception';
 import { toSubscriptionPreviewException } from '@api/collections/subscriptions/errors/subscription-preview-failure.util';
 import { SubscriptionPreviewFailureCode } from '@genfeedai/contracts/interfaces/billing';
-import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { asConfigService } from '@libs/config/config.mock';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { ArgumentsHost } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -32,18 +32,18 @@ describe('SubscriptionBillingExceptionFilter', () => {
 
   function buildFilter(): SubscriptionBillingExceptionFilter {
     return new SubscriptionBillingExceptionFilter(
-      {
+      createMockLogger({
         error: (message: string, _error: unknown, context: unknown) => {
           logs.push({ context, level: 'error', message });
         },
         warn: (message: string, context: unknown) => {
           logs.push({ context, level: 'warn', message });
         },
-      } as unknown as LoggerService,
-      {
+      }),
+      asConfigService({
         get: (key: string) =>
           key === 'SENTRY_ENVIRONMENT' ? sentryEnvironment : undefined,
-      } as unknown as ConfigService,
+      }),
     );
   }
 

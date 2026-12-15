@@ -1,5 +1,5 @@
-import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { asConfigService } from '@libs/config/config.mock';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 function createSdk() {
   let apiKey: unknown;
@@ -59,12 +59,8 @@ function createHarness(
   configuredKeys = new Map([['LEONARDO_KEY', 'env-key']]),
 ) {
   const get = vi.fn((key: string) => configuredKeys.get(key));
-  const configService = { get } as unknown as ConfigService;
-  const loggerService = {
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  } as unknown as LoggerService;
+  const configService = asConfigService({ get });
+  const loggerService = createMockLogger();
 
   return {
     configService,

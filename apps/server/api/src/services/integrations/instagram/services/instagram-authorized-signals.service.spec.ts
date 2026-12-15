@@ -10,15 +10,15 @@ import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { CacheService } from '@api/services/cache/cache.service';
 import { InstagramService } from '@api/services/integrations/instagram/services/instagram.service';
 import { InstagramAuthorizedSignalsService } from '@api/services/integrations/instagram/services/instagram-authorized-signals.service';
-import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { CredentialPlatform, TargetExecutionState } from '@genfeedai/contracts';
 import {
   type InstagramAuthorizedSignalEvidence,
   type InstagramAuthorizedSignalsSnapshot,
   instagramAuthorizedSignalsSnapshotSchema,
 } from '@genfeedai/contracts/api-types/contracts/instagram-authorized-signals.contract';
-import { ConfigService } from '@libs/config/config.service';
-import { LoggerService } from '@libs/logger/logger.service';
+import { asConfigService } from '@libs/config/config.mock';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
 import { HttpService } from '@nestjs/axios';
 import { of, throwError } from 'rxjs';
@@ -265,12 +265,12 @@ describe('InstagramAuthorizedSignalsService', () => {
 
     service = new InstagramAuthorizedSignalsService(
       cacheService as unknown as CacheService,
-      { get: vi.fn().mockReturnValue('v26.0') } as unknown as ConfigService,
+      asConfigService({ get: vi.fn().mockReturnValue('v26.0') }),
       credentialsService as unknown as CredentialsService,
       httpService as unknown as HttpService,
       instagramService as unknown as InstagramService,
-      { log: vi.fn(), warn: vi.fn() } as unknown as LoggerService,
-      prisma as unknown as PrismaService,
+      createMockLogger(),
+      asPrismaService(prisma),
       enrollmentsService as unknown as SocialWarmupEnrollmentsService,
     );
   });

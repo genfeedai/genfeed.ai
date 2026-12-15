@@ -1,6 +1,6 @@
 import { HeyGenService } from '@api/services/integrations/heygen/services/heygen.service';
 import { HeyGenVoiceCatalogService } from '@api/services/integrations/heygen/services/heygen-voice-catalog.service';
-import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 describe('HeyGenVoiceCatalogService', () => {
   const findMany = vi.fn();
@@ -33,7 +33,7 @@ describe('HeyGenVoiceCatalogService', () => {
     vi.clearAllMocks();
     heygen.getPersonalVoices.mockResolvedValue([]);
     service = new HeyGenVoiceCatalogService(
-      { externalVoice: { findMany } } as unknown as PrismaService,
+      asPrismaService({ externalVoice: { findMany } }),
       heygen as unknown as HeyGenService,
     );
   });

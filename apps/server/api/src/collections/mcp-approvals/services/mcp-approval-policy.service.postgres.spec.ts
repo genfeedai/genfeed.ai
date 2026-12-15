@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { McpApprovalPolicyService } from '@api/collections/mcp-approvals/services/mcp-approval-policy.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { PrismaClient } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import {
   afterAll,
@@ -54,7 +54,7 @@ describe.skipIf(!connectionString)(
           userId,
         },
       });
-      service = new McpApprovalPolicyService(db as unknown as PrismaService);
+      service = new McpApprovalPolicyService(asPrismaService(db));
     });
 
     afterEach(async () => {
@@ -114,12 +114,14 @@ describe.skipIf(!connectionString)(
     });
 
     it('requires approval when the read fails', async () => {
-      const failing = new McpApprovalPolicyService({
-        organizationSetting: {
-          findFirst: () => Promise.reject(new Error('database unavailable')),
-        },
-        setting: { findFirst: () => Promise.resolve(null) },
-      } as unknown as PrismaService);
+      const failing = new McpApprovalPolicyService(
+        asPrismaService({
+          organizationSetting: {
+            findFirst: () => Promise.reject(new Error('database unavailable')),
+          },
+          setting: { findFirst: () => Promise.resolve(null) },
+        }),
+      );
 
       await expect(
         failing.isApprovalRequired(organizationId, userId),

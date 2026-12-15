@@ -11,7 +11,7 @@ import {
   SubscriptionStatus,
 } from '@genfeedai/contracts';
 import type { ISubscriptionOssReadModel } from '@genfeedai/contracts/interfaces/billing';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 type Row = Record<string, unknown>;
@@ -128,14 +128,14 @@ describe('StripeSubscriptionCreditReconcilerService', () => {
     };
 
     service = new StripeSubscriptionCreditReconcilerService(
-      {
+      createMockLogger({
         log: (message: string, context: Row) => {
           logs.push([message, context]);
         },
         warn: (message: string, context: Row) => {
           warnings.push([message, context]);
         },
-      } as unknown as LoggerService,
+      }),
       {
         addOrganizationCreditsWithExpiration: async (
           organizationId: string,

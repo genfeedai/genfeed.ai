@@ -16,6 +16,7 @@ import { OptionTile, OptionTileGroup } from '@ui/primitives/option-tile';
 import { Progress } from '@ui/primitives/progress';
 import { Textarea } from '@ui/primitives/textarea';
 import { MetaLine } from '@ui/typography/meta-line';
+import type { FilmFunnelProperties } from '@website-src/analytics/film-funnel';
 import type { MarketingLocale } from '@website-src/i18n/locale-codes';
 import { localizedPath } from '@website-src/i18n/locale-pages';
 import dynamic from 'next/dynamic';
@@ -29,6 +30,7 @@ import {
   PHOTO_TYPES,
 } from './christmas-format';
 import { trackChristmas, WEBSITE_ANALYTICS_EVENTS } from './christmas-track';
+import { filmFailure, useFilmAnalytics } from './film-analytics';
 import { filmCopy } from './film-copy';
 import {
   clearFilmDraft,
@@ -194,6 +196,11 @@ export default function FilmQuestionnaire({
   const isValid = current
     ? isComplete(current)
     : Boolean(photoOrderToken) || EMAIL_PATTERN.test(email.trim());
+  const { track, observe } = useFilmAnalytics(
+    locale,
+    step + 1,
+    photoOrderToken !== undefined,
+  );
   function edit(i: number, field: keyof FilmPerson, next: string) {
     const set = (p: FilmPerson) => ({ ...p, [field]: next });
     if (i < cast.length)
@@ -229,6 +236,7 @@ export default function FilmQuestionnaire({
     if (!isValid || busy) return;
     setError('');
     if (current) {
+      track('step_completed');
       change({ step: step + 1 });
       pushFilmStep(step + 1);
       window.scrollTo({ top: 0 });
@@ -237,15 +245,21 @@ export default function FilmQuestionnaire({
     // These exact answers are cleared once the preview exists.
     const submitted = { ...draft, step };
     saveFilmDraft(draftKey, submitted);
+    track('submit_started');
+    let stage: NonNullable<FilmFunnelProperties['stage']> = 'turnstile';
     setBusy(true);
+    let token: string;
     try {
       const uploadIds: string[] = [];
       if (!photoOrderToken && answers.photoMode !== 'describe') {
         const count = answers.photoMode === 'together' ? 1 : people.length;
-        for (let i = 0; i < count; i++)
-          uploadIds.push(
-            (await uploadEventPhoto(photos[i], await turnstile())).uploadId,
-          );
+        for (let i = 0; i < count; i++) {
+          stage = 'turnstile';
+          const proof = await turnstile();
+          stage = 'upload';
+          track('upload_requested');
+          uploadIds.push((await uploadEventPhoto(photos[i], proof)).uploadId);
+        }
         trackChristmas(WEBSITE_ANALYTICS_EVENTS.EVENT_PHOTO_UPLOADED, {
           locale,
           product: 'film',
@@ -261,7 +275,11 @@ export default function FilmQuestionnaire({
         extraPeople: details(extras),
         letter: '',
       } as Record<string, string>;
-      const { token } = await previewFilm({
+      stage = 'turnstile';
+      const turnstileToken = await turnstile();
+      stage = 'preview';
+      track('preview_requested');
+      ({ token } = await previewFilm({
         locale,
         recipient: who,
         filmType: type,
@@ -282,20 +300,27 @@ export default function FilmQuestionnaire({
         attribution: photoOrderToken
           ? undefined
           : readEventAttribution(withoutFilmStep(window.location)),
-        turnstileToken: await turnstile(),
-      });
-      clearFilmDraft(draftKey, submitted);
-      window.location.assign(localizedPath(`/christmas/film/${token}`, locale));
+        turnstileToken,
+      }));
     } catch (e) {
+      track('submit_failed', filmFailure(e), stage);
       setError(
         t(e instanceof EventApiError && e.status === 429 ? 'limit' : 'error'),
       );
       setBusy(false);
+      return;
     }
+    track('submit_succeeded');
+    clearFilmDraft(draftKey, submitted);
+    window.location.assign(localizedPath(`/christmas/film/${token}`, locale));
   }
   const total = visible.length + 1;
   return (
     <div
+      ref={(node) => {
+        if (node && !busy)
+          observe(isValid ? undefined : (current?.type ?? 'email'));
+      }}
       className={cn(
         'mx-auto w-full max-w-lg space-y-5 px-6 pb-36',
         isStandalone ? 'pt-24 md:pt-32' : 'pt-10 md:pt-16',
@@ -434,7 +459,16 @@ export default function FilmQuestionnaire({
                       ) {
                         next[i] = file;
                         setError('');
-                      } else setError(t('error'));
+                      } else {
+                        if (file)
+                          track(
+                            'validation_blocked',
+                            file.size > PHOTO_MAX_BYTES
+                              ? 'file_size'
+                              : 'file_type',
+                          );
+                        setError(t('error'));
+                      }
                       setPhotos(next);
                     }}
                   />
@@ -502,7 +536,10 @@ export default function FilmQuestionnaire({
         />
       )}
       {error && <InlineMessage tone="error">{error}</InlineMessage>}
-      <div className="fixed inset-x-0 bottom-0 z-10 border-t border-border bg-background">
+      <div
+        data-film-navigation={photoOrderToken ? undefined : true}
+        className="fixed inset-x-0 bottom-0 z-10 border-t border-border bg-background"
+      >
         <div className="mx-auto flex max-w-lg justify-between gap-2.5 px-6 pb-4 pt-3">
           <Button
             type="button"

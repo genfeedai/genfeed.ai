@@ -3,10 +3,10 @@ import type { BrandAccessService } from '@api/authorization/brand-access/brand-a
 import type { ContextEmbeddingProviderService } from '@api/collections/contexts/services/context-embedding-provider.service';
 import type { ContextEmbeddingQueueService } from '@api/collections/contexts/services/context-embedding-queue.service';
 import { ContextEmbeddingWriteService } from '@api/collections/contexts/services/context-embedding-write.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { MemberRole } from '@genfeedai/contracts';
 import { Prisma } from '@genfeedai/prisma';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 function fixture() {
@@ -102,13 +102,13 @@ function fixture() {
       expect(hasCommitted).toBe(true);
     }),
   };
-  const logger = { warn: vi.fn() };
+  const logger = createMockLogger();
   const service = new ContextEmbeddingWriteService(
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
     policy as unknown as BrandAccessService,
     provider as unknown as ContextEmbeddingProviderService,
     queue as unknown as ContextEmbeddingQueueService,
-    logger as unknown as LoggerService,
+    logger,
   );
   return { service, tx, prisma, policy, provider, queue, logger, actor };
 }

@@ -1,6 +1,6 @@
 import { WorkflowExecutionAuthorizationService } from '@api/collections/workflows/services/workflow-execution-authorization.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import {
   BadRequestException,
   ConflictException,
@@ -92,7 +92,7 @@ function buildService(options: { isLegacyScope?: boolean } = {}) {
     },
   };
   const service = new WorkflowExecutionAuthorizationService(
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
     agentScope as unknown as ConstructorParameters<
       typeof WorkflowExecutionAuthorizationService
     >[1],

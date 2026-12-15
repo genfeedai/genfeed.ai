@@ -29,7 +29,7 @@ import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
 import { compileActionContract } from '@genfeedai/workflows/engine';
 import { testId } from '@helpers/testing/test-id.helper';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 import {
   BadRequestException,
   HttpException,
@@ -88,10 +88,7 @@ describe('VoiceGenerationService', () => {
   };
   let files: { uploadToS3: ReturnType<typeof vi.fn> };
   let router: { selectModel: ReturnType<typeof vi.fn> };
-  let logger: {
-    error: ReturnType<typeof vi.fn>;
-    warn: ReturnType<typeof vi.fn>;
-  };
+  let logger: MockLogger;
   let shared: { createMediaDocuments: ReturnType<typeof vi.fn> };
   let credits: {
     assertOrganizationCanAfford: ReturnType<typeof vi.fn>;
@@ -134,7 +131,7 @@ describe('VoiceGenerationService', () => {
       heygen as unknown as HeyGenSpeechVoicesService,
       files as unknown as FilesClientService,
       router as unknown as RouterService,
-      logger as unknown as LoggerService,
+      logger,
       shared as unknown as SharedService,
       credits as unknown as VoiceCreditsService,
       voices as unknown as VoicesService,
@@ -216,7 +213,7 @@ describe('VoiceGenerationService', () => {
         .fn()
         .mockResolvedValue({ selectedModel: elevenLabsModel }),
     };
-    logger = { error: vi.fn(), warn: vi.fn() };
+    logger = createMockLogger();
     shared = {
       createMediaDocuments: vi.fn().mockResolvedValue({
         ingredientData: { id: ingredientId },

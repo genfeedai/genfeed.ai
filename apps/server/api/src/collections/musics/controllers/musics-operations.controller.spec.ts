@@ -16,7 +16,7 @@ import type {
   CreditsConfig,
   JsonApiSingleResponse,
 } from '@genfeedai/contracts/interfaces';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { HttpException, HttpStatus, RequestMethod } from '@nestjs/common';
 import {
   GUARDS_METADATA,
@@ -31,11 +31,7 @@ describe('MusicsOperationsController', () => {
   const musicGenerationService = {
     generateMusic: vi.fn(),
   };
-  const loggerService = {
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  };
+  const loggerService = createMockLogger();
 
   const user = {
     brandId: 'brand-1',
@@ -53,7 +49,7 @@ describe('MusicsOperationsController', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     controller = new MusicsOperationsController(
-      loggerService as unknown as LoggerService,
+      loggerService,
       musicGenerationService as unknown as MusicGenerationService,
     );
   });

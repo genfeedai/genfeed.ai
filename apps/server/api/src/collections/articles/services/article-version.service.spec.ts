@@ -1,13 +1,10 @@
 import { ArticleVersionService } from '@api/collections/articles/services/article-version.service';
 import type { PromptsService } from '@api/collections/prompts/services/prompts.service';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 describe('ArticleVersionService', () => {
-  const logger = {
-    error: vi.fn(),
-    log: vi.fn(),
-  } as unknown as LoggerService;
+  const logger = createMockLogger();
 
   afterEach(() => {
     vi.clearAllMocks();

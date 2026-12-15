@@ -116,6 +116,8 @@ describe('ToolRegistryService.classify', () => {
     // per-platform prefixes are checked first so they cannot be captured here.
     ['get_ads_adset_insights', 'ads-gateway'],
     ['get_ads_ad_insights', 'ads-gateway'],
+    ['get_ads_discover', 'ads-gateway'],
+    ['get_ads_search', 'ads-gateway'],
     ['get_account_info', 'unknown'],
     // Hard rename: the retired list_ names have no alias.
     ['list_brands', 'unknown'],

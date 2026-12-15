@@ -2,13 +2,13 @@ import type { OutlierConfigurationService } from '@api/collections/outliers/serv
 import type { OutlierInputsService } from '@api/collections/outliers/services/outlier-inputs.service';
 import { OutliersService } from '@api/collections/outliers/services/outliers.service';
 import { setTopLinks } from '@api/helpers/utils/response/response.util';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { OutlierObservation } from '@genfeedai/contracts/interfaces';
 import type {
   OutlierBaselineSnapshot,
   OutlierPostPerformance,
   Prisma,
 } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 const scope = {
   organizationId: 'org',
@@ -99,7 +99,7 @@ function harness(initial: OutlierObservation[]) {
     ),
   };
   const service = new OutliersService(
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
     {
       authorize: vi.fn(async () => scope),
       read: vi.fn(async () => observations),
@@ -330,7 +330,7 @@ describe('outlier history read authorization', () => {
       },
     };
     const service = new OutliersService(
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       { authorize } as unknown as OutlierInputsService,
       {} as OutlierConfigurationService,
     );
@@ -442,7 +442,7 @@ describe('outlier history read authorization', () => {
       },
     };
     const service = new OutliersService(
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       { authorize } as unknown as OutlierInputsService,
       {} as OutlierConfigurationService,
     );
@@ -479,7 +479,7 @@ describe('outlier history read authorization', () => {
       outlierPostPerformance: { findMany: vi.fn(), count: vi.fn() },
     };
     const service = new OutliersService(
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       { authorize } as unknown as OutlierInputsService,
       {} as OutlierConfigurationService,
     );

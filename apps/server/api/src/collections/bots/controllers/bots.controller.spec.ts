@@ -4,7 +4,7 @@ import type { BotDocument } from '@api/collections/bots/schemas/bot.schema';
 import { BotsService } from '@api/collections/bots/services/bots.service';
 import { BotsLivestreamService } from '@api/collections/bots/services/bots-livestream.service';
 import { BotsRestreamChatService } from '@api/collections/bots/services/bots-restream-chat.service';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { ForbiddenException } from '@nestjs/common';
 
 describe('BotsController identity gates', () => {
@@ -14,12 +14,7 @@ describe('BotsController identity gates', () => {
     {} as BotsService,
     {} as BotsLivestreamService,
     {} as BotsRestreamChatService,
-    {
-      debug: vi.fn(),
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    } as unknown as LoggerService,
+    createMockLogger(),
   );
 
   const mockUser = {

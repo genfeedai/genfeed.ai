@@ -1,5 +1,5 @@
 import { AgentUntrustedContentAuditsService } from '@api/collections/agent-untrusted-content-audits/services/agent-untrusted-content-audits.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 describe('AgentUntrustedContentAuditsService origin mapping', () => {
@@ -13,9 +13,11 @@ describe('AgentUntrustedContentAuditsService origin mapping', () => {
         updatedAt: new Date(),
         isDeleted: false,
       }));
-      const service = new AgentUntrustedContentAuditsService({
-        agentUntrustedContentAudit: { create },
-      } as unknown as PrismaService);
+      const service = new AgentUntrustedContentAuditsService(
+        asPrismaService({
+          agentUntrustedContentAudit: { create },
+        }),
+      );
       const document = await service.createAudit({
         origin,
         organizationId: 'org',

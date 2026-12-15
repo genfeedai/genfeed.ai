@@ -6,8 +6,8 @@ vi.mock('@genfeedai/prisma', async () => {
 });
 
 import { UsersService } from '@api/collections/users/services/users.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 interface Row {
   createdAt: Date;
@@ -58,15 +58,11 @@ function build(rows: Row[]) {
       },
     },
   };
-  const prisma = {
+  const prisma = asPrismaService({
     $transaction: async <T>(run: (client: typeof tx) => Promise<T>) => run(tx),
-  } as unknown as PrismaService;
+  });
   return {
-    service: new UsersService(prisma, {
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    } as unknown as LoggerService),
+    service: new UsersService(prisma, createMockLogger()),
     tx,
   };
 }

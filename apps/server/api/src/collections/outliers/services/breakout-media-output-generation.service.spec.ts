@@ -10,9 +10,9 @@ import type {
 } from '@api/services/agent-orchestrator/gateway/agent-generation-gateway.interface';
 import type { BrandValidationService } from '@api/services/brand-validation/brand-validation.service';
 import type { BrandIdentitySnapshotService } from '@api/services/branded-generation-receipts/brand-identity-snapshot.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { Platform } from '@genfeedai/contracts';
 import { IngredientStatus, type Prisma } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { HttpException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -127,7 +127,7 @@ function fixture(format: 'image' | 'carousel' | 'video' | 'short' = 'image') {
     >(() => ({ status: 'supported', diagnostics: [] })),
   };
   const service = new BreakoutMediaOutputGenerationService(
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
     gateway as unknown as IAgentGenerationGateway,
     snapshots as unknown as BrandIdentitySnapshotService,
     brandValidation as unknown as BrandValidationService,

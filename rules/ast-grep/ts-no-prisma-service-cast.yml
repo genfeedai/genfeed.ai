@@ -1,0 +1,24 @@
+id: ts-no-prisma-service-cast
+language: Tsx
+severity: error
+message: A test stub is cast to PrismaService. Use asPrismaService from @libs/prisma/prisma.mock instead.
+note: |-
+  The double cast turns the type check off, so a stub of a model or method that
+  Prisma does not have keeps compiling. asPrismaService(stub) returns the same
+  object as a PrismaService, so spies stay live, and rejects unknown names. It
+  also takes the real client that a database spec connected.
+rule:
+  any:
+    - pattern: $STUB as unknown as PrismaService
+    - pattern: $STUB as never as PrismaService
+files:
+  - "**/*.spec.ts"
+  - "**/*.spec.tsx"
+  - "**/*.fixture.ts"
+  - "**/testing/**/*.ts"
+  - apps/**/test/**/*.ts
+ignores:
+  - "**/node_modules/**"
+  - "**/dist/**"
+  - "**/.next/**"
+  - "**/*.d.ts"

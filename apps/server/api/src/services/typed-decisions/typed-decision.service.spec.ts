@@ -10,7 +10,8 @@ import type {
   TypedDecisionCallContext,
   TypedDecisionProvider,
 } from '@genfeedai/contracts/interfaces';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { LoggerService } from '@libs/logger/logger.service';
 import { BadRequestException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -36,19 +37,15 @@ function createProvider(): TypedDecisionProvider {
 }
 
 function createHarness(provider: TypedDecisionProvider, timeoutMs = 50) {
-  const logger = {
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  } as unknown as LoggerService;
+  const logger = createMockLogger();
   const telemetry = {
     record: vi.fn(),
   } as unknown as TypedDecisionTelemetryService;
-  const configService = {
+  const configService = asConfigService({
     get: vi.fn((key: string) =>
       key === 'TYPED_DECISION_TIMEOUT_MS' ? timeoutMs : '',
     ),
-  } as unknown as ConfigService;
+  });
 
   const providerResolver = {
     resolve: vi.fn(async () => provider),
@@ -367,10 +364,10 @@ describe('TypedDecisionService', () => {
       confidence: 0.6,
       value: false,
     });
-    const configService = {
+    const configService = asConfigService({
       get: vi.fn(() => 50),
-    } as unknown as ConfigService;
-    const logger = { warn: vi.fn() } as unknown as LoggerService;
+    });
+    const logger = createMockLogger();
     const providerResolver = {
       resolve: vi.fn(async () => provider),
     } as unknown as TypedDecisionProviderResolver;

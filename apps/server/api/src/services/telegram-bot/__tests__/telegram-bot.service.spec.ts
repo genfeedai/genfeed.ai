@@ -1,9 +1,9 @@
 import type { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
 import type { TelegramGroupLinkService } from '@api/services/integrations/telegram/services/telegram-group-link.service';
 import { TelegramBotService } from '@api/services/telegram-bot/telegram-bot.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { asConfigService } from '@libs/config/config.mock';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 type Handler = (ctx: unknown, next?: () => Promise<void>) => unknown;
 
@@ -104,20 +104,20 @@ describe('TelegramBotService', () => {
       logs.push(message);
     };
     service = new TelegramBotService(
-      {
+      asConfigService({
         get: (key: string) => config[key],
         get isDevTelegramPollingEnabled() {
           return isDevPollingEnabled;
         },
-      } as unknown as ConfigService,
-      { error: record, log: record, warn: record } as unknown as LoggerService,
+      }),
+      createMockLogger({ error: record, log: record, warn: record }),
       {
         registerWorkflow: (definition: unknown) => {
           registeredWorkflows.push(definition);
         },
         runWorkflow: async () => undefined,
       } as unknown as SystemWorkflowRunnerService,
-      { brand: { findFirst: async () => null } } as unknown as PrismaService,
+      asPrismaService({ brand: { findFirst: async () => null } }),
       undefined,
       undefined,
       {

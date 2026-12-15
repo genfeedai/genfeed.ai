@@ -38,13 +38,14 @@ import type { BrandScraperService } from '@api/services/brand-scraper/brand-scra
 import type { CacheService } from '@api/services/cache/cache.service';
 import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import type { LlmDispatcherService } from '@api/services/integrations/llm/llm-dispatcher.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { AssetScope, ReferenceImageCategory } from '@genfeedai/contracts';
 import type { TurboIdeaFormat } from '@genfeedai/contracts/interfaces';
 import { Prisma } from '@genfeedai/prisma';
 import { testId } from '@helpers/testing/test-id.helper';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { LoggerService } from '@libs/logger/logger.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import {
   isCrossOrgUnsafe,
   runWithTenantContext,
@@ -155,12 +156,7 @@ describe('BrandsService', () => {
     filesClientService = {
       uploadToS3: vi.fn(),
     };
-    loggerService = {
-      debug: vi.fn(),
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    } as unknown as LoggerService;
+    loggerService = createMockLogger();
     defaultRecurringContentService = {
       installContentEngineOnOptIn: vi.fn().mockResolvedValue(undefined),
       updateScheduleFromAgentConfig: vi.fn().mockResolvedValue(undefined),
@@ -190,7 +186,7 @@ describe('BrandsService', () => {
       remove: vi.fn(),
       selectBrandForUser: vi.fn(),
     };
-    const prisma = {
+    const prisma = asPrismaService({
       // Brand kit asset relations resolve through a single ranked raw query.
       $queryRaw: queryRaw,
       $transaction: transactionMock,
@@ -199,7 +195,7 @@ describe('BrandsService', () => {
       link: linkDelegate,
       credential: credentialDelegate,
       organization: organizationDelegate,
-    } as unknown as PrismaService;
+    });
 
     service = new BrandsService(
       prisma,
@@ -229,7 +225,7 @@ describe('BrandsService', () => {
         prisma,
         cacheInvalidationService as unknown as CacheInvalidationService,
         filesClientService as unknown as FilesClientService,
-        { cdnUrl: 'https://cdn.example.com' } as unknown as ConfigService,
+        asConfigService({ cdnUrl: 'https://cdn.example.com' }),
       ),
       new BrandKitDraftService(
         brandScraperService as unknown as BrandScraperService,

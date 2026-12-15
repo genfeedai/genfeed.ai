@@ -9,12 +9,12 @@ import type { ActivityRecorderService } from '@api/services/activity-recording/a
 import type { CacheService } from '@api/services/cache/cache.service';
 import type { StripeService } from '@api/services/integrations/stripe/services/stripe.service';
 import type { StripePaymentRevenueReferenceService } from '@api/services/integrations/stripe/services/stripe-payment-revenue-reference.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { CreditTransactionCategory } from '@genfeedai/contracts';
 import type { ISubscriptionsService } from '@genfeedai/contracts/interfaces/billing';
 import { isRecord } from '@genfeedai/utils/data/extract.util';
-import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { asConfigService } from '@libs/config/config.mock';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 export type WorldRow = Record<string, unknown>;
 
@@ -120,9 +120,9 @@ export function stripeWebhookWorld() {
     race?.();
   };
 
-  const configService = {
+  const configService = asConfigService({
     get: (key: string) => state.config[key],
-  } as unknown as ConfigService;
+  });
 
   const transactionClient = {
     $executeRaw: async () => 0,
@@ -347,11 +347,11 @@ export function stripeWebhookWorld() {
   const log = (level: string) => (message: unknown, meta?: unknown) => {
     state.logs.push({ level, message: String(message), meta });
   };
-  const logger = {
+  const logger = createMockLogger({
     error: log('error'),
     log: log('log'),
     warn: log('warn'),
-  } as unknown as LoggerService;
+  });
   const subscriptions = {
     findByStripeCustomerId: async (stripeCustomerId: string) =>
       state.subscriptions.find(
@@ -367,7 +367,7 @@ export function stripeWebhookWorld() {
     configService,
     cacheService as unknown as CacheService,
     logger,
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
     activityRecorder as unknown as ActivityRecorderService,
     new SubscriptionCreditGrantService(
       configService,
@@ -401,7 +401,7 @@ export function stripeWebhookWorld() {
       logger,
       organizationSettings:
         organizationSettings as unknown as OrganizationSettingsService,
-      prisma: prisma as unknown as PrismaService,
+      prisma: asPrismaService(prisma),
       subscriptions,
       users: users as unknown as UsersService,
     },

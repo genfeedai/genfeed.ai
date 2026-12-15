@@ -2,10 +2,10 @@ import { randomUUID } from 'node:crypto';
 import { AdDialogueVerificationService } from '@api/services/ad-dialogue-verification/ad-dialogue-verification.service';
 import type { MediaVendorCostLedgerService } from '@api/services/media-vendor-cost/media-vendor-cost-ledger.service';
 import type { WhisperService } from '@api/services/whisper/whisper.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { IngredientCategory, IngredientStatus } from '@genfeedai/contracts';
 import { PrismaClient, toPrismaJson } from '@genfeedai/prisma';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -143,12 +143,9 @@ describe.skipIf(!connectionString)(
       const ledger = {
         record: async () => undefined,
       } as unknown as MediaVendorCostLedgerService;
-      const logger = {
-        error: () => undefined,
-        warn: () => undefined,
-      } as unknown as LoggerService;
+      const logger = createMockLogger();
       service = new AdDialogueVerificationService(
-        db as unknown as PrismaService,
+        asPrismaService(db),
         whisper,
         ledger,
         logger,

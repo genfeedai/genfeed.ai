@@ -4,7 +4,7 @@ import {
   type AdsAdapterContext,
   AdsPlatform,
 } from '@genfeedai/contracts/interfaces';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 import { BadRequestException } from '@nestjs/common';
 
 describe('GoogleAdsAdapter', () => {
@@ -22,9 +22,7 @@ describe('GoogleAdsAdapter', () => {
     pauseCampaign: ReturnType<typeof vi.fn>;
     updateCampaign: ReturnType<typeof vi.fn>;
   };
-  let logger: {
-    warn: ReturnType<typeof vi.fn>;
-  };
+  let logger: MockLogger;
 
   const ctx: AdsAdapterContext = {
     accessToken: 'token',
@@ -49,13 +47,11 @@ describe('GoogleAdsAdapter', () => {
       updateCampaign: vi.fn(),
     };
 
-    logger = {
-      warn: vi.fn(),
-    };
+    logger = createMockLogger();
 
     adapter = new GoogleAdsAdapter(
       googleAdsService as unknown as GoogleAdsService,
-      logger as unknown as LoggerService,
+      logger,
     );
   });
 

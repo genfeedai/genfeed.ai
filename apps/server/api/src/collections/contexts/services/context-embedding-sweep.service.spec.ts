@@ -1,7 +1,7 @@
 import type { ContextEmbeddingQueueService } from '@api/collections/contexts/services/context-embedding-queue.service';
 import { ContextEmbeddingSweepService } from '@api/collections/contexts/services/context-embedding-sweep.service';
 import type { KnowledgeEmbeddingCompletionService } from '@api/collections/contexts/services/knowledge-embedding-completion.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 describe('admitted context embedding recovery', () => {
@@ -26,7 +26,7 @@ describe('admitted context embedding recovery', () => {
     };
     const queue = { enqueue: vi.fn().mockResolvedValue(undefined) };
     const service = new ContextEmbeddingSweepService(
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       queue as unknown as ContextEmbeddingQueueService,
       { complete: vi.fn() } as unknown as KnowledgeEmbeddingCompletionService,
     );
@@ -71,7 +71,7 @@ describe('admitted context embedding recovery', () => {
         .mockResolvedValueOnce(undefined),
     };
     const service = new ContextEmbeddingSweepService(
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       queue as unknown as ContextEmbeddingQueueService,
       { complete: vi.fn() } as unknown as KnowledgeEmbeddingCompletionService,
     );

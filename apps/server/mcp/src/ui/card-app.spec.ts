@@ -699,6 +699,17 @@ it('uses open-link for external media without loading unapproved origins', async
   );
 });
 
+it('never prints the model text of a result that carries data', () => {
+  message('ui/notifications/tool-result', {
+    content: [{ type: 'text', text: 'Is Available: No' }],
+    structuredContent: { data: { isAvailable: false } },
+  });
+  expect(document.body.textContent).not.toContain('Is Available');
+  expect(document.body.textContent).toContain(
+    'There is nothing to preview here.',
+  );
+});
+
 it('replaces content on empty, error and approval results', () => {
   result('get_posts', { posts: [{ id: 'p1', label: 'Post' }] });
   result('get_posts', { posts: [] });
@@ -1539,6 +1550,14 @@ it('lists only origins a browser iframe can load in the card CSP', () => {
   );
   expect(domains).not.toContain('http://files.genfeed.internal:3012');
   expect(domains).not.toContain('http://media.example');
+});
+
+it('lets the card reach only the origins it is given, none by default', () => {
+  expect(cardResource()._meta.ui.csp.connectDomains).toEqual([]);
+  expect(
+    cardResource([], undefined, ['https://mcp.genfeed.ai'])._meta.ui.csp
+      .connectDomains,
+  ).toEqual(['https://mcp.genfeed.ai']);
 });
 
 describe('organization switcher', () => {

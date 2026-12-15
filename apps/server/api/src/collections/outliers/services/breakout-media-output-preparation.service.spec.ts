@@ -15,10 +15,10 @@ import type {
   BreakoutVisualBrandOutcome,
   BreakoutVisualBrandReceiptService,
 } from '@api/collections/outliers/services/breakout-visual-brand-receipt.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ModelCategory, Platform } from '@genfeedai/contracts';
 import type { LearningFormat } from '@genfeedai/contracts/interfaces/analytics/content-learning.interface';
 import type { Prisma } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { ConflictException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -166,7 +166,7 @@ function fixture(
     return { status: 'bound', outputId: 'output-a', postId: 'caption-post' };
   });
   const service = new BreakoutMediaOutputPreparationService(
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
     registry as unknown as ModelRegistrationService,
     text as unknown as BreakoutTextOutputPreparationService,
     media as unknown as BreakoutMediaOutputGenerationService,

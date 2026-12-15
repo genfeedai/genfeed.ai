@@ -22,7 +22,8 @@ import { SystemEventsService } from '@api/services/system-events/system-events.s
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { SubscriptionTier } from '@genfeedai/contracts';
 import { SUBSCRIPTIONS_SERVICE } from '@genfeedai/contracts/interfaces/billing';
-import { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
 import { RedisService } from '@libs/redis/redis.service';
 import type { INestApplication } from '@nestjs/common';
@@ -128,15 +129,14 @@ describe('Stripe billing HTTP composition', () => {
     claimedKeys = new Map();
     releasedKeys = [];
 
-    const logger = {
+    const logger = createMockLogger({
       error: (message: string, context?: Row) => {
         errors.push([message, context]);
       },
-      log: () => undefined,
       warn: (message: string, context?: Row) => {
         warnings.push([message, context]);
       },
-    };
+    });
     const prisma = {
       customer: {
         findFirst: async ({ where }: { where: Row }) =>
@@ -267,8 +267,10 @@ describe('Stripe billing HTTP composition', () => {
     app = module.createNestApplication();
     app.useGlobalFilters(
       new HttpExceptionFilter(
-        logger as unknown as LoggerService,
-        { get: () => 'development' } as unknown as ConfigService,
+        logger,
+        asConfigService({
+          get: () => 'development',
+        }),
       ),
     );
     await app.init();

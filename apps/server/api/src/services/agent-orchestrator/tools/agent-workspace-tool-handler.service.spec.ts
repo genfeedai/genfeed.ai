@@ -3,7 +3,6 @@ import { IngredientCharacterFilterService } from '@api/collections/ingredients/s
 import { BRAND_ACCESS_MISSING_MESSAGE } from '@api/services/agent-orchestrator/tools/agent-brand-access.util';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { AgentWorkspaceToolHandler } from '@api/services/agent-orchestrator/tools/agent-workspace-tool-handler.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { brandAccessFixture } from '@api/shared/testing/brand-access.fixture';
 import { requireUiAction } from '@api-test/helpers/agent-ui-action';
 import {
@@ -14,6 +13,7 @@ import {
 import { createLibraryAssetRoute } from '@genfeedai/contracts/constants';
 import { ingredientResponseIds } from '@genfeedai/serializers';
 import { testId } from '@helpers/testing/test-id.helper';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const brandRuntime = vi.hoisted(() => ({ cloud: false }));
@@ -1260,15 +1260,17 @@ describe('AgentWorkspaceToolHandler live Cloud brand discovery', () => {
       {} as ConstructorParameters<typeof AgentWorkspaceToolHandler>[7],
     );
     Object.assign(handler, {
-      brandAccessService: brandAccessFixture({
-        organization: {
-          findFirst: organizationIssuerLookup(
-            vi.fn().mockResolvedValue({ scopes: [] }),
-            'org-a',
-          ),
-        },
-        member: { findFirst: findMember },
-      } as unknown as PrismaService),
+      brandAccessService: brandAccessFixture(
+        asPrismaService({
+          organization: {
+            findFirst: organizationIssuerLookup(
+              vi.fn().mockResolvedValue({ scopes: [] }),
+              'org-a',
+            ),
+          },
+          member: { findFirst: findMember },
+        }),
+      ),
     });
     return { count, handler, membership, findMember, findAll };
   }

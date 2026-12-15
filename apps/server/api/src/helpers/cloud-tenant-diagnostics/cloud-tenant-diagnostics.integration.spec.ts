@@ -14,7 +14,7 @@ import {
 import { RequestTimeout } from '@api/helpers/decorators/request-timeout/request-timeout.decorator';
 import { PerformanceInterceptor } from '@api/helpers/interceptors/performance/performance.interceptor';
 import { TimeoutInterceptor } from '@api/interceptors/timeout.interceptor';
-import { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import { TenantIsolationError } from '@libs/prisma/tenant-guard';
 import { createTenantGuardExtension } from '@libs/prisma/tenant-guard.extension';
@@ -203,9 +203,9 @@ describe('real miniature Nest request lifecycle', () => {
         },
       );
       app.useGlobalGuards(new DeferredGuard());
-      const config = {
+      const config = asConfigService({
         get: (key: string) => (key === 'NODE_ENV' ? 'test' : undefined),
-      } as unknown as ConfigService;
+      });
       app.useGlobalInterceptors(
         new TimeoutInterceptor(new Reflector()),
         new RepeatBoundary(),
@@ -406,9 +406,9 @@ describe('real miniature Nest request lifecycle', () => {
           (typeof bound === 'function' ? bound : next)();
         },
       );
-      const config = {
+      const config = asConfigService({
         get: (key: string) => (key === 'NODE_ENV' ? 'test' : undefined),
-      } as unknown as ConfigService;
+      });
       app.useGlobalInterceptors(new PerformanceInterceptor(config));
       await app.listen(0, '127.0.0.1');
       const server = app.getHttpServer();

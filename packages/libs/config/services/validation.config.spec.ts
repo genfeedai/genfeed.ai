@@ -1,4 +1,4 @@
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { ValidationConfigService } from '@libs/config/services/validation.config';
 
 type ValidationConfigKeys =
@@ -14,7 +14,7 @@ describe('ValidationConfigService', () => {
     const getMock = vi.fn(
       (key: keyof any) => values[key as ValidationConfigKeys],
     );
-    const configService = { get: getMock } as unknown as ConfigService;
+    const configService = asConfigService({ get: getMock });
 
     return { getMock, service: new ValidationConfigService(configService) };
   };

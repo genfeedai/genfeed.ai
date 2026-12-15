@@ -6,8 +6,8 @@ import {
   YoutubeOAuth2Util,
   type YoutubeOAuthClient,
 } from '@api/shared/utils/youtube-oauth/youtube-oauth.util';
-import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { asConfigService } from '@libs/config/config.mock';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
 import { HttpException, HttpStatus } from '@nestjs/common';
 
@@ -133,14 +133,14 @@ function setup({
   const silent = () => undefined;
   const service = new YoutubeAuthService(
     store as unknown as ServerCredentialStore & ConditionalCredentialWriter,
-    {
+    createMockLogger({
       error: silent,
       log: silent,
       warn: (message: string, context: unknown) => {
         warnings.push({ context, message });
       },
-    } as unknown as LoggerService,
-    { get: () => 'configured' } as unknown as ConfigService,
+    }),
+    asConfigService({ get: () => 'configured' }),
   );
   return { credentials, service, warnings };
 }

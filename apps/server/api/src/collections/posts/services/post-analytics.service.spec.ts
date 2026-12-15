@@ -12,12 +12,13 @@ import { PostsService } from '@api/collections/posts/services/posts.service';
 import { WorkflowExecutionQueueService } from '@api/collections/workflows/services/workflow-execution-queue.service';
 import { CONTENT_LEARNING_ACTION_IDS } from '@api/collections/workflows/templates/content-learning-workflows.template';
 import { TwitterResponseMapper } from '@api/services/integrations/twitter/services/twitter-response.mapper';
-import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { Platform } from '@genfeedai/contracts';
 import { captureLearningMetrics } from '@genfeedai/contracts/interfaces/analytics/content-learning.interface';
 import type { LearningPublicationSourceV1 } from '@genfeedai/contracts/interfaces/analytics/outlier-persistence.interface';
 import type { ContentLearningCheckpoint } from '@genfeedai/prisma';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { LoggerService } from '@libs/logger/logger.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { Test } from '@nestjs/testing';
 
 const analyticsCollectionAuthorizationFixture = {
@@ -68,20 +69,16 @@ async function createHarness(post: unknown, platform = 'TWITTER') {
   const refresh = vi.fn().mockResolvedValue([]);
   const upsert = vi.fn().mockResolvedValue({ id: 'analytics_1' });
   const findFirst = vi.fn().mockResolvedValue(null);
-  const logger = {
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  } as unknown as LoggerService;
+  const logger = createMockLogger();
 
   const service = new PostAnalyticsService(
-    {
+    asPrismaService({
       postAnalytics: { findFirst, upsert },
       contentLearningAccount: { findFirst: accountRead },
       credential: {
         findFirst: vi.fn().mockResolvedValue({ platform }),
       },
-    } as unknown as PrismaService,
+    }),
     logger,
     {
       findOne: vi
@@ -662,7 +659,7 @@ describe('active scoped daily analytics reads', () => {
     const findMany = vi.fn().mockResolvedValue([]);
     const dependencies = await persistenceDependencies();
     const service = new PostAnalyticsService(
-      { postAnalytics: { findMany } } as unknown as PrismaService,
+      asPrismaService({ postAnalytics: { findMany } }),
       {} as LoggerService,
       {} as PostsService,
       {} as OutliersService,

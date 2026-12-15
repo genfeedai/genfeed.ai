@@ -11,7 +11,7 @@ vi.mock('@genfeedai/prisma', async () => {
 });
 
 import { BrandWatermarkLogoService } from '@api/collections/brands/services/brand-watermark-logo.service';
-import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { BadRequestException } from '@nestjs/common';
 
 describe('BrandWatermarkLogoService', () => {
@@ -27,10 +27,10 @@ describe('BrandWatermarkLogoService', () => {
       findFirst: vi.fn(),
     };
 
-    const prisma = {
+    const prisma = asPrismaService({
       asset: assetDelegate,
       brand: delegate,
-    } as unknown as PrismaService;
+    });
 
     service = new BrandWatermarkLogoService(prisma);
   });

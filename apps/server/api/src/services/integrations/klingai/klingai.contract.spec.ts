@@ -6,6 +6,7 @@ vi.mock('@api/helpers/utils/jwt/jwt.util', () => ({
 }));
 
 import { KlingAIService } from '@api/services/integrations/klingai/services/klingai.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { HttpService } from '@nestjs/axios';
@@ -34,7 +35,7 @@ describe('KlingAIService (contract)', () => {
   const CALLBACK_URL = 'https://webhook.test/v1/webhooks/klingai/callback';
   const INGREDIENTS = 'https://ingredients.test';
 
-  const configMock = {
+  const configMock = asConfigService({
     get: vi.fn((key?: string) => {
       switch (key) {
         case 'GENFEEDAI_WEBHOOKS_URL':
@@ -51,7 +52,7 @@ describe('KlingAIService (contract)', () => {
       }
     }),
     ingredientsEndpoint: INGREDIENTS,
-  } as unknown as ConfigService;
+  });
 
   beforeEach(async () => {
     httpService = {

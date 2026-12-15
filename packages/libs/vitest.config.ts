@@ -78,7 +78,12 @@ export default defineConfig({
   },
   test: {
     coverage: {
-      exclude: ['**/*.spec.ts', '**/*.test.ts', '**/__tests__/**'],
+      exclude: [
+        '**/*.mock.ts',
+        '**/*.spec.ts',
+        '**/*.test.ts',
+        '**/__tests__/**',
+      ],
       include: ['**/*.ts'],
       provider: 'v8',
       reporter: ['text', 'json', 'html'],

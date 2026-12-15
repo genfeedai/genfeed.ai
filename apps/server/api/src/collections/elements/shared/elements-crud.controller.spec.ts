@@ -3,7 +3,7 @@ import { ElementsStylesController } from '@api/collections/elements/styles/contr
 import type { UpdateElementStyleDto } from '@api/collections/elements/styles/dto/update-style.dto';
 import type { ElementsStylesService } from '@api/collections/elements/styles/services/styles.service';
 import type { BaseQueryDto } from '@api/helpers/dto/base-query.dto';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { ForbiddenException } from '@nestjs/common';
 
 function buildUser(organizationId: string, isSuperAdmin = false) {
@@ -22,7 +22,7 @@ function buildController() {
 
   return new ElementsStylesController(
     service as unknown as ElementsStylesService,
-    { log: vi.fn() } as unknown as LoggerService,
+    createMockLogger(),
   );
 }
 

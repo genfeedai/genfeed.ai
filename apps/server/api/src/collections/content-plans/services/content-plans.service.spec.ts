@@ -1,7 +1,7 @@
 import { ContentPlansService } from '@api/collections/content-plans/services/content-plans.service';
-import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ContentPlanStatus } from '@genfeedai/contracts';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import {
   assertTenantScopedQuery,
@@ -16,8 +16,8 @@ describe('ContentPlansService.patch', () => {
   const findFirst = vi.fn();
   const update = vi.fn();
   const service = new ContentPlansService(
-    { contentPlan: { findFirst, update } } as unknown as PrismaService,
-    { error: vi.fn(), log: vi.fn(), warn: vi.fn() } as unknown as LoggerService,
+    asPrismaService({ contentPlan: { findFirst, update } }),
+    createMockLogger(),
   );
 
   beforeEach(() => {
@@ -99,8 +99,8 @@ describe('ContentPlansService.recordProvenance', () => {
   const findFirst = vi.fn();
   const update = vi.fn();
   const service = new ContentPlansService(
-    { contentPlan: { findFirst, update } } as unknown as PrismaService,
-    { error: vi.fn(), log: vi.fn(), warn: vi.fn() } as unknown as LoggerService,
+    asPrismaService({ contentPlan: { findFirst, update } }),
+    createMockLogger(),
   );
 
   const provenance = {
@@ -168,8 +168,8 @@ describe('ContentPlansService CLOUD tenant guard', () => {
   const findFirst = vi.fn();
   const update = vi.fn();
   const service = new ContentPlansService(
-    { contentPlan: { findFirst, update } } as unknown as PrismaService,
-    { error: vi.fn(), log: vi.fn(), warn: vi.fn() } as unknown as LoggerService,
+    asPrismaService({ contentPlan: { findFirst, update } }),
+    createMockLogger(),
   );
 
   function guard(operation: string, args: unknown): void {
@@ -258,12 +258,8 @@ describe('ContentPlansService.listByBrand', () => {
     ]);
     const count = vi.fn().mockResolvedValue(31);
     const service = new ContentPlansService(
-      { contentPlan: { count, findMany } } as unknown as PrismaService,
-      {
-        error: vi.fn(),
-        log: vi.fn(),
-        warn: vi.fn(),
-      } as unknown as LoggerService,
+      asPrismaService({ contentPlan: { count, findMany } }),
+      createMockLogger(),
     );
 
     const result = await service.listByBrand('org-1', 'brand-1', {

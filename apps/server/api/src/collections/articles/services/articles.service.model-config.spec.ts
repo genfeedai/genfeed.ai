@@ -20,13 +20,13 @@ import { ArticlesService } from '@api/collections/articles/services/articles.ser
 import type { ArticlesContentService } from '@api/collections/articles/services/articles-content.service';
 import type { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
 import { DEFAULT_MINI_TEXT_MODEL } from '@api/constants/default-mini-text-model.constant';
-import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { getActionDefinition } from '@genfeedai/actions';
 import { LLM_DEFAULTS, MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { isRecord } from '@genfeedai/contracts/constants/type-guards.constant';
 import { compileActionContract } from '@genfeedai/workflows/engine';
-import { ConfigService } from '@libs/config/config.service';
-import { LoggerService } from '@libs/logger/logger.service';
+import { asConfigService } from '@libs/config/config.mock';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import type { ModuleRef } from '@nestjs/core';
 
 const ARTICLE_LOAD_GENERATION_ACTION_ID = 'article.generation.load-context';
@@ -61,27 +61,15 @@ describe('ArticlesService article cycle model config', () => {
       };
     } = {},
   ) {
-    const prisma = {
-      _runtimeDataModel: {
-        models: {
-          Article: {
-            fields: [{ name: 'id' }, { name: 'isDeleted' }],
-          },
-        },
-      },
+    const prisma = asPrismaService({
       article: {},
-    } as unknown as PrismaService;
+    });
 
-    const logger = {
-      debug: vi.fn(),
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    } as unknown as LoggerService;
+    const logger = createMockLogger();
 
-    const configService = {
+    const configService = asConfigService({
       get: vi.fn(),
-    } as unknown as ConfigService;
+    });
 
     const organizationSettingsService = {
       findOne: vi.fn().mockResolvedValue(settings),

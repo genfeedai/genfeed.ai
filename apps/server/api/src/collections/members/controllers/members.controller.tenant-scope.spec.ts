@@ -2,7 +2,6 @@ import { organizationIssuerLookup } from '@api/authorization/brand-access/actor-
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { MembersController } from '@api/collections/members/controllers/members.controller';
 import { BaseQueryDto } from '@api/helpers/dto/base-query.dto';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { brandAccessFixture } from '@api/shared/testing/brand-access.fixture';
 import {
   adminUser,
@@ -16,6 +15,7 @@ import {
   tenantReadRequest,
 } from '@api-test/helpers/tenant-read.fixture';
 import { MemberRole } from '@genfeedai/contracts';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { ForbiddenException } from '@nestjs/common';
 
 const rosterRuntime = vi.hoisted(() => ({ cloud: false }));
@@ -123,15 +123,17 @@ describe('roster live brand relation authorization', () => {
       expect(findMember).toHaveBeenCalled();
       return emptyPage();
     });
-    const policy = new BrandAccessService({
-      organization: {
-        findFirst: organizationIssuerLookup(
-          vi.fn().mockResolvedValue({ scopes: [] }),
-          sessionOrganizationId,
-        ),
-      },
-      member: { findFirst: findMember },
-    } as unknown as PrismaService);
+    const policy = new BrandAccessService(
+      asPrismaService({
+        organization: {
+          findFirst: organizationIssuerLookup(
+            vi.fn().mockResolvedValue({ scopes: [] }),
+            sessionOrganizationId,
+          ),
+        },
+        member: { findFirst: findMember },
+      }),
+    );
     const controller = Object.create(
       MembersController.prototype,
     ) as MembersController;

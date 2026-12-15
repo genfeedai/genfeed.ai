@@ -3,9 +3,9 @@ import type { TrendBrandNicheService } from '@api/collections/trends/services/mo
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { CacheService } from '@api/services/cache/cache.service';
 import type { NewsService } from '@api/services/integrations/news/news.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { Timeframe } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const INPUT = { brandId: 'brand-1', organizationId: 'org-1' };
@@ -13,7 +13,7 @@ const INPUT = { brandId: 'brand-1', organizationId: 'org-1' };
 describe('NewsRadarService', () => {
   const brandNiche = { read: vi.fn() };
   const cache = { get: vi.fn(), set: vi.fn() };
-  const logger = { warn: vi.fn() };
+  const logger = createMockLogger();
   const news = { isConfigured: true, searchNews: vi.fn() };
   const prisma = {
     rssFeedItem: { findMany: vi.fn() },
@@ -32,9 +32,9 @@ describe('NewsRadarService', () => {
     service = new NewsRadarService(
       brandNiche as unknown as TrendBrandNicheService,
       cache as unknown as CacheService,
-      logger as unknown as LoggerService,
+      logger,
       news as unknown as NewsService,
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
     );
   });
 

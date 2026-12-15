@@ -1137,6 +1137,20 @@ const ROUTE_CONTRACT: ContractRoute[] = [
     controller: 'adsGateway',
     tools: ['get_ads_ad_insights'],
   },
+
+  // ── Public ads research (saved discovery + live archive keyword search) ──
+  {
+    method: 'Get',
+    sub: 'discover',
+    controller: 'adsResearch',
+    tools: ['get_ads_discover'],
+  },
+  {
+    method: 'Post',
+    sub: 'search',
+    controller: 'adsResearch',
+    tools: ['get_ads_search'],
+  },
 ];
 
 const readController = (() => {

@@ -4,10 +4,10 @@ import type { EditorRenderService } from '@api/collections/editor-projects/servi
 import { RemotionCompositionsService } from '@api/collections/editor-projects/services/remotion-compositions.service';
 import type { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
 import type { FileQueueService } from '@api/services/files-microservice/queue/file-queue.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { MemberRole } from '@genfeedai/contracts';
 import { EDITOR_RENDERER_VERSION } from '@genfeedai/contracts/interfaces';
 import { EditorProjectSerializer } from '@genfeedai/serializers';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import {
   ConflictException,
   ForbiddenException,
@@ -90,7 +90,7 @@ function setup() {
     getJobStatus: vi.fn().mockResolvedValue({ state: 'waiting', progress: 0 }),
   };
   const service = new RemotionCompositionsService(
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
     projects as unknown as EditorProjectsService,
     renderer as unknown as EditorRenderService,
     workflows as unknown as SystemWorkflowRunnerService,

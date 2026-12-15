@@ -2,7 +2,7 @@ import type { CredentialsService } from '@api/collections/credentials/services/c
 import type { GoogleAdsService } from '@api/services/integrations/google-ads/services/google-ads.service';
 import { GoogleAdsAccountsService } from '@api/services/integrations/google-ads/services/google-ads-accounts.service';
 import { CredentialPlatform } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
 import { HttpException, HttpStatus } from '@nestjs/common';
 import { isAxiosError } from 'axios';
@@ -136,7 +136,7 @@ describe('GoogleAdsAccountsService', () => {
     service = new GoogleAdsAccountsService(
       credentialsService,
       googleAdsService,
-      { warn: vi.fn() } as unknown as LoggerService,
+      createMockLogger(),
     );
   });
 

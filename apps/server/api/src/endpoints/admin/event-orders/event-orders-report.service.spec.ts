@@ -1,5 +1,5 @@
 import { EventOrdersReportService } from '@api/endpoints/admin/event-orders/event-orders-report.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 function order(id: string, email: string, overrides = {}) {
@@ -24,10 +24,10 @@ function order(id: string, email: string, overrides = {}) {
 function buildService(orders: ReturnType<typeof order>[], users: unknown[]) {
   const findMany = vi.fn().mockResolvedValue(orders);
   const userFindMany = vi.fn().mockResolvedValue(users);
-  const prisma = {
+  const prisma = asPrismaService({
     eventOrder: { count: vi.fn().mockResolvedValue(orders.length), findMany },
     user: { findMany: userFindMany },
-  } as unknown as PrismaService;
+  });
 
   return {
     findMany,

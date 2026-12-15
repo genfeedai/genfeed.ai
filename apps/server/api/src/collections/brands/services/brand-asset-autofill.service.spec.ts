@@ -1,13 +1,13 @@
 import { BrandAssetAutofillService } from '@api/collections/brands/services/brand-asset-autofill.service';
 import type { BrandKitAssetsService } from '@api/collections/brands/services/brand-kit-assets.service';
 import type { BrandsService } from '@api/collections/brands/services/brands.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type {
   IBrandKitAssetImportCandidate,
   IBrandKitResolvedAssets,
   IScrapedBrandData,
 } from '@genfeedai/contracts/interfaces';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const SCOPE = { brandId: 'brand-1', organizationId: 'org-1', userId: 'user-1' };
@@ -24,7 +24,7 @@ describe('BrandAssetAutofillService', () => {
   let credentialFindMany: ReturnType<typeof vi.fn>;
   let importBrandKitAssets: ReturnType<typeof vi.fn>;
   let resolveBrandKitAssets: ReturnType<typeof vi.fn>;
-  let loggerService: { warn: ReturnType<typeof vi.fn> };
+  let loggerService: MockLogger;
   let service: BrandAssetAutofillService;
 
   function importedCandidates(): IBrandKitAssetImportCandidate[] {
@@ -39,15 +39,15 @@ describe('BrandAssetAutofillService', () => {
     resolveBrandKitAssets = vi
       .fn()
       .mockResolvedValue({ references: [] } satisfies IBrandKitResolvedAssets);
-    loggerService = { warn: vi.fn() };
+    loggerService = createMockLogger();
 
     service = new BrandAssetAutofillService(
-      {
+      asPrismaService({
         credential: { findMany: credentialFindMany },
-      } as unknown as PrismaService,
+      }),
       { importBrandKitAssets } as unknown as BrandsService,
       { resolveBrandKitAssets } as unknown as BrandKitAssetsService,
-      loggerService as unknown as LoggerService,
+      loggerService,
     );
   });
 

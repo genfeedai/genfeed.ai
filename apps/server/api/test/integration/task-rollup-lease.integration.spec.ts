@@ -37,7 +37,7 @@ import {
 } from '@api-test/e2e/e2e-test.utils';
 import { E2ETestModule } from '@api-test/e2e-test.module';
 import { WorkflowExecutionStatus } from '@genfeedai/prisma';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { Test, type TestingModule } from '@nestjs/testing';
 
 const LEASE_TTL_MS = 60_000;
@@ -55,12 +55,7 @@ describe('Workspace task rollup lease (real Postgres, #6265)', () => {
     prisma = moduleRef.get(PrismaService);
     service = new TasksService(
       prisma,
-      {
-        debug: vi.fn(),
-        error: vi.fn(),
-        log: vi.fn(),
-        warn: vi.fn(),
-      } as unknown as LoggerService,
+      createMockLogger(),
       {} as never,
       {} as never,
       {} as never,

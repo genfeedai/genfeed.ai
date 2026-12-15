@@ -5,7 +5,7 @@ import { FanvueController } from '@api/services/integrations/fanvue/controllers/
 import type { FanvueService } from '@api/services/integrations/fanvue/services/fanvue.service';
 import { CredentialPlatform } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
 import { ServiceUnavailableException } from '@nestjs/common';
 import type { Request } from 'express';
@@ -154,12 +154,12 @@ function setup({
     brandsService as unknown as BrandsService,
     credentialsService as unknown as CredentialsService,
     fanvueService as unknown as FanvueService,
-    {
+    createMockLogger({
       debug: silent,
       error: silent,
       log: silent,
       warn: silent,
-    } as unknown as LoggerService,
+    }),
   );
   return { controller, credentials };
 }

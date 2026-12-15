@@ -27,7 +27,6 @@ import {
   brandMemoryHitsToHarnessSources,
   collectKnowledgeReceipts,
 } from '@api/services/harness/harness-context-sources.util';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { brandAccessFixture } from '@api/shared/testing/brand-access.fixture';
 import {
   KnowledgeConflictStatus,
@@ -44,6 +43,7 @@ import type {
   KnowledgeSourceIngestWorkflowInput,
 } from '@genfeedai/contracts/interfaces';
 import { PrismaClient } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -301,7 +301,7 @@ describePostgres('Brand Knowledge end to end (PostgreSQL + pgvector)', () => {
         { schema },
       ),
     });
-    const prismaService = prisma as unknown as PrismaService;
+    const prismaService = asPrismaService(prisma);
     const logger = {
       debug: vi.fn(),
       error: vi.fn(),
@@ -753,7 +753,7 @@ describePostgres('Brand Knowledge end to end (PostgreSQL + pgvector)', () => {
     });
     const version = await records.getCurrentVersion(actorA, captured.source.id);
     const verifier = new KnowledgeReceiptVerifierService(
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       records,
     );
     const receipt = {
@@ -1257,7 +1257,7 @@ describePostgres('Brand Knowledge end to end (PostgreSQL + pgvector)', () => {
       isJudgeAvailable = true;
       judgeCalls = 0;
       detection = new KnowledgeConflictDetectionService(
-        prisma as unknown as PrismaService,
+        asPrismaService(prisma),
         judge as never,
       );
     });
@@ -1361,7 +1361,7 @@ describePostgres('Brand Knowledge end to end (PostgreSQL + pgvector)', () => {
       // The chat read path sees both open conflicts of the org-wide source, and
       // another tenant sees none of them.
       const lookup = new KnowledgeConflictLookupService(
-        prisma as unknown as PrismaService,
+        asPrismaService(prisma),
       );
       const orgVersion = await records.getCurrentVersion(
         actorAOrgOnly,

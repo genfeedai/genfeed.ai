@@ -7,7 +7,7 @@ import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticat
 import type { BrandsService } from '@api/collections/brands/services/brands.service';
 import type { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import type { SnapchatService } from '@api/services/integrations/snapchat/services/snapchat.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { Request } from 'express';
 import { describe, expect, it, vi } from 'vitest';
 import { SnapchatController } from './snapchat.controller';
@@ -98,11 +98,7 @@ function setup() {
       `https://accounts.snapchat.com/oauth2/authorize?state=${state}`,
   } as unknown as SnapchatService;
 
-  const logger = {
-    error: () => undefined,
-    log: () => undefined,
-    warn: () => undefined,
-  } as unknown as LoggerService;
+  const logger = createMockLogger();
 
   const controller = new SnapchatController(
     snapchatService,

@@ -12,8 +12,8 @@ import {
   DEFAULT_AGENT_CHAT_MODEL_KEY,
 } from '@genfeedai/contracts/constants';
 import { PrismaClient } from '@genfeedai/prisma';
-import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { asConfigService } from '@libs/config/config.mock';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import {
   afterAll,
@@ -41,13 +41,13 @@ const connectionString = process.env.AGENT_CHAT_REGISTRY_TEST_DATABASE_URL;
 describe.skipIf(!connectionString)(
   'AgentChatModelRegistryService organization text models (PostgreSQL)',
   () => {
-    const configService = {
+    const configService = asConfigService({
       get: (key: string) =>
         ({ DATABASE_URL: connectionString, GENFEED_CLOUD: '1' })[
           key as 'DATABASE_URL' | 'GENFEED_CLOUD'
         ],
       mediaUrlConfig: { cdnUrl: 'https://cdn.test' },
-    } as unknown as ConfigService;
+    });
     const setup = connectionString
       ? new PrismaClient({ adapter: new PrismaPg({ connectionString }) })
       : null;
@@ -82,9 +82,7 @@ describe.skipIf(!connectionString)(
           data: { id, label: id, slug: id, userId },
         });
       }
-      registry = new AgentChatModelRegistryService(prisma, {
-        warn: vi.fn(),
-      } as unknown as LoggerService);
+      registry = new AgentChatModelRegistryService(prisma, createMockLogger());
     });
 
     afterEach(async () => {

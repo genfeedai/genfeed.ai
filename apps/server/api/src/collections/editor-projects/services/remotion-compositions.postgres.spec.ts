@@ -6,11 +6,11 @@ import { RemotionCompositionsService } from '@api/collections/editor-projects/se
 import { buildValidatedEditorExportContract } from '@api/collections/editor-projects/utils/editor-export-contract.util';
 import type { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
 import type { FileQueueService } from '@api/services/files-microservice/queue/file-queue.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { EditorProjectStatus, MemberRole } from '@genfeedai/contracts';
 import { EDITOR_RENDERER_VERSION } from '@genfeedai/contracts/interfaces';
 import { PrismaClient } from '@genfeedai/prisma';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
 
@@ -68,12 +68,8 @@ describePostgres('Remotion durable submission with PostgreSQL', () => {
       ),
     });
     projects = new EditorProjectsService(
-      prisma as unknown as PrismaService,
-      {
-        log: vi.fn(),
-        error: vi.fn(),
-        debug: vi.fn(),
-      } as unknown as LoggerService,
+      asPrismaService(prisma),
+      createMockLogger(),
     );
     const scopedPrisma = {
       $transaction: prisma.$transaction.bind(prisma),
@@ -116,7 +112,7 @@ describePostgres('Remotion durable submission with PostgreSQL', () => {
       },
     };
     service = new RemotionCompositionsService(
-      scopedPrisma as unknown as PrismaService,
+      asPrismaService(scopedPrisma),
       projects,
       renderer as unknown as EditorRenderService,
       { registerAction: vi.fn() } as unknown as SystemWorkflowRunnerService,

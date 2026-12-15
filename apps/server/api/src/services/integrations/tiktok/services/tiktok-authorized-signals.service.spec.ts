@@ -10,14 +10,14 @@ import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { CacheService } from '@api/services/cache/cache.service';
 import { TiktokService } from '@api/services/integrations/tiktok/services/tiktok.service';
 import { TiktokAuthorizedSignalsService } from '@api/services/integrations/tiktok/services/tiktok-authorized-signals.service';
-import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { CredentialPlatform, TargetExecutionState } from '@genfeedai/contracts';
 import {
   type TikTokAuthorizedSignalEvidence,
   type TikTokAuthorizedSignalsSnapshot,
   tiktokAuthorizedSignalsSnapshotSchema,
 } from '@genfeedai/contracts/api-types/contracts/tiktok-authorized-signals.contract';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
 import { HttpService } from '@nestjs/axios';
 import { of, throwError } from 'rxjs';
@@ -275,8 +275,8 @@ describe('TiktokAuthorizedSignalsService', () => {
       cacheService as unknown as CacheService,
       credentialsService as unknown as CredentialsService,
       httpService as unknown as HttpService,
-      { log: vi.fn() } as unknown as LoggerService,
-      prisma as unknown as PrismaService,
+      createMockLogger(),
+      asPrismaService(prisma),
       tiktokService as unknown as TiktokService,
       {
         syncTikTokAuthorizedSnapshot: vi.fn().mockResolvedValue(undefined),

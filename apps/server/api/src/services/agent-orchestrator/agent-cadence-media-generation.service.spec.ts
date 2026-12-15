@@ -11,7 +11,7 @@ import {
   resolveAgentGenerationDimensions,
 } from '@genfeedai/contracts/constants';
 import { AgentGenerationQuoteUnavailableReason } from '@genfeedai/contracts/interfaces';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 const scope = {
@@ -48,9 +48,9 @@ function setup() {
     estimate as unknown as AgentGenerationEstimateService,
     approvals as unknown as McpApprovalPricingService,
     gateway as unknown as IAgentGenerationGateway,
-    {
+    asConfigService({
       ingredientsEndpoint: 'https://cdn.genfeed.ai/ingredients',
-    } as unknown as ConfigService,
+    }),
   );
   return { approvals, estimate, gateway, pricing, service };
 }

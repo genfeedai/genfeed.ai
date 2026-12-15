@@ -6,13 +6,13 @@ import {
   BusinessLogicException,
   UnsettleableReservationException,
 } from '@api/exceptions/business-logic.exception';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   LiveSessionStatus,
   LiveSessionTerminateReason,
 } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import type { IReserveCreditsInput } from '@genfeedai/contracts/interfaces/billing';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { HttpException, HttpStatus } from '@nestjs/common';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -236,7 +236,7 @@ describe('LiveSessionCreditsService', () => {
       },
     };
     service = new LiveSessionCreditsService(
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       credits as unknown as CreditsUtilsService,
       { findOne: async () => modelPricing } as unknown as ModelsService,
     );

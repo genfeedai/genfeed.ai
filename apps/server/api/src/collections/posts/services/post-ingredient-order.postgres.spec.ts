@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { PostsService } from '@api/collections/posts/services/posts.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { PostCategory, TargetExecutionState } from '@genfeedai/contracts';
 import { PrismaClient } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { loadScheduledActionPost } from '@workers/services/scheduled-post-action-load.util';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -36,7 +36,7 @@ describe.skipIf(!connectionString)(
       warn: vi.fn(),
     };
     const service = new PostsService(
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       logger as never,
       { completeMissions: vi.fn().mockResolvedValue([]) } as never,
     );
@@ -197,12 +197,10 @@ describe.skipIf(!connectionString)(
         where: { id: created.id },
       });
 
-      const post = await loadScheduledActionPost(
-        prisma as unknown as PrismaService,
-        { organizationId, postId: created.id } as Parameters<
-          typeof loadScheduledActionPost
-        >[1],
-      );
+      const post = await loadScheduledActionPost(asPrismaService(prisma), {
+        organizationId,
+        postId: created.id,
+      } as Parameters<typeof loadScheduledActionPost>[1]);
 
       expect(idsOf(post)).toEqual([media.b, media.c, media.a]);
     });

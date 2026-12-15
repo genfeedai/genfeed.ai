@@ -1,7 +1,7 @@
 import { ByokService } from '@api/services/byok/byok.service';
 import { ByokProviderFactoryService } from '@api/services/byok/byok-provider-factory.service';
 import { ByokProvider } from '@genfeedai/contracts';
-import { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 
 describe('ByokProviderFactoryService', () => {
   let service: ByokProviderFactoryService;
@@ -11,9 +11,9 @@ describe('ByokProviderFactoryService', () => {
     resolveApiKey: vi.fn(),
   } as unknown as ByokService;
 
-  const mockConfigService = {
+  const mockConfigService = asConfigService({
     get: vi.fn(),
-  } as unknown as ConfigService;
+  });
 
   beforeEach(() => {
     vi.clearAllMocks();

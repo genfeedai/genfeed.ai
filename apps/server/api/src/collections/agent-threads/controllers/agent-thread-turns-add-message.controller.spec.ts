@@ -7,7 +7,7 @@ import type { AgentThreadsService } from '@api/collections/agent-threads/service
 import type { TeammateMentionsService } from '@api/collections/mentions/services/teammate-mentions.service';
 import type { UsersService } from '@api/collections/users/services/users.service';
 import { AgentThreadAccessLevel } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 vi.mock('@api/helpers/utils/error-response/error-response.util', () => ({
   ErrorResponse: {
@@ -49,7 +49,7 @@ function buildController(accessLevel: AgentThreadAccessLevel) {
       }),
     } as unknown as AgentMessagesService,
     {} as UsersService,
-    { error: vi.fn(), warn: vi.fn() } as unknown as LoggerService,
+    createMockLogger(),
     {} as never,
   );
 }

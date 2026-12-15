@@ -20,11 +20,11 @@ import {
 } from '@api/collections/content-learning/services/learning-operation.service';
 import { LearningPolicyService } from '@api/collections/content-learning/services/learning-policy.service';
 import { LearningScopeStateService } from '@api/collections/content-learning/services/learning-scope-state.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   learningDescriptorTuple,
   learningRegisteredProfiles,
 } from '@genfeedai/harness';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 function policyFixture() {
   const descriptor = learningRegisteredProfiles(
@@ -170,11 +170,11 @@ function policyFixture() {
     })),
   };
   const scopes = new LearningScopeStateService(
-    tx as unknown as PrismaService,
+    asPrismaService(tx),
     dependencies as unknown as LearningDependencyService,
   );
   const service = new LearningPolicyService(
-    tx as unknown as PrismaService,
+    asPrismaService(tx),
     dependencies as unknown as LearningDependencyService,
     scopes,
   );

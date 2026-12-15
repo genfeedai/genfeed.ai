@@ -9,9 +9,9 @@ import type { AgentMessagesService } from '@api/collections/agent-messages/servi
 import type { AgentRoomDocument } from '@api/collections/agent-threads/schemas/agent-thread.schema';
 import { AgentThreadsService } from '@api/collections/agent-threads/services/agent-threads.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { AgentThreadStatus } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 type AgentThreadDelegate = {
   count: ReturnType<typeof vi.fn>;
@@ -52,20 +52,15 @@ describe('AgentThreadsService Prisma row contract', () => {
     snapshotDelegate = { findMany: vi.fn().mockResolvedValue([]) };
 
     service = new AgentThreadsService(
-      {
+      asPrismaService({
         agentMemory: memoryDelegate,
         agentThread: delegate,
         agentThreadSnapshot: snapshotDelegate,
         brand: brandDelegate,
         ingredient: ingredientDelegate,
         workflowExecution: { findMany: executionFindMany },
-      } as unknown as PrismaService,
-      {
-        debug: vi.fn(),
-        error: vi.fn(),
-        log: vi.fn(),
-        warn: vi.fn(),
-      } as unknown as LoggerService,
+      }),
+      createMockLogger(),
       {
         copyMessages: vi.fn(),
       } as unknown as AgentMessagesService,

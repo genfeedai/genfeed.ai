@@ -5,8 +5,8 @@ import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { ManagedInferenceRuntimeService } from '@api/services/integrations/managed-inference-runtime/managed-inference-runtime.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { PrismaClient } from '@genfeedai/prisma';
-import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { asConfigService } from '@libs/config/config.mock';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import { BadRequestException } from '@nestjs/common';
 import { PrismaPg } from '@prisma/adapter-pg';
@@ -36,13 +36,13 @@ const connectionString = process.env.CUSTOMER_INSTANCES_TEST_DATABASE_URL;
 describe.skipIf(!connectionString)(
   'AdminCustomerInstancesService PostgreSQL',
   () => {
-    const configService = {
+    const configService = asConfigService({
       get: (key: string) =>
         ({ DATABASE_URL: connectionString, GENFEED_CLOUD: '1' })[
           key as 'DATABASE_URL' | 'GENFEED_CLOUD'
         ],
       mediaUrlConfig: { cdnUrl: 'https://cdn.test' },
-    } as unknown as ConfigService;
+    });
     let prisma: PrismaService;
     let admin: AdminCustomerInstancesService;
     let runtime: ManagedInferenceRuntimeService;
@@ -53,7 +53,7 @@ describe.skipIf(!connectionString)(
       prisma = new PrismaService(configService);
       admin = new AdminCustomerInstancesService(prisma);
       runtime = new ManagedInferenceRuntimeService(
-        { error: vi.fn(), warn: vi.fn() } as unknown as LoggerService,
+        createMockLogger(),
         new CustomerInstanceResolverService(prisma),
       );
     });

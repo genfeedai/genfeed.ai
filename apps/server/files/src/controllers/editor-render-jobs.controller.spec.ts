@@ -2,7 +2,7 @@ import { EditorRenderJobsController } from '@files/controllers/editor-render-job
 import type { EditorRenderQueueService } from '@files/queues/editor-render-queue.service';
 import type { RemotionRenderCancellationService } from '@files/services/remotion/remotion-render-cancellation.service';
 import type { RemotionRenderJobService } from '@files/services/remotion/remotion-render-job.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { HttpException, HttpStatus } from '@nestjs/common';
 
 const REQUESTED_AT = '2026-11-05T12:00:00.000Z';
@@ -50,11 +50,11 @@ function controllerWith(job: { removeFails?: boolean; state: string }) {
         world.broadcasts.push([jobId, requestedAt]);
       },
     } as unknown as RemotionRenderCancellationService,
-    {
+    createMockLogger({
       warn: (_message: string, detail: unknown) => {
         world.warnings.push(detail);
       },
-    } as unknown as LoggerService,
+    }),
   );
   return { controller, world };
 }

@@ -3,7 +3,7 @@ import type { OrganizationSettingsService } from '@api/collections/organization-
 import type { OrganizationsService } from '@api/collections/organizations/services/organizations.service';
 import type { UsersService } from '@api/collections/users/services/users.service';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import {
   afterAll,
   afterEach,
@@ -26,9 +26,9 @@ vi.mock('@genfeedai/config', async (importOriginal) => {
 });
 
 // Reads the live process env so each test's vi.stubEnv reaches the service.
-const envConfigService = {
+const envConfigService = asConfigService({
   get: (key: string) => process.env[key],
-} as unknown as ConfigService;
+});
 
 const spawnSyncMock = vi.hoisted(() => vi.fn());
 

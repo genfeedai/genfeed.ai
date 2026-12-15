@@ -1,7 +1,7 @@
 import type { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import { WorkflowInputAssetResolverService } from '@api/collections/workflows/services/workflow-input-asset-resolver.service';
 import type { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 
 const LIBRARY = [
   { category: 'IMAGE', id: 'image-1', organizationId: 'org-1' },
@@ -31,10 +31,10 @@ function setup({ isAuthorized = true } = {}) {
   };
   const service = new WorkflowInputAssetResolverService(
     ingredientsService as unknown as IngredientsService,
-    {
+    asConfigService({
       ingredientsEndpoint: 'https://cdn.example/ingredients',
       isAuthorizedMediaDeliveryEnabled: isAuthorized,
-    } as unknown as ConfigService,
+    }),
     authorizedMediaUrls as unknown as AuthorizedMediaUrlService,
   );
   return { issued, service };

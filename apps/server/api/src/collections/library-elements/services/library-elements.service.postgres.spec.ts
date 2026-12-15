@@ -8,7 +8,6 @@ import { PersonaGrantReadService } from '@api/collections/personas/services/pers
 import { PersonasService } from '@api/collections/personas/services/personas.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { ValidationException } from '@api/exceptions/validation.exception';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   IngredientCategory,
   IngredientStatus,
@@ -16,7 +15,8 @@ import {
   PersonaAvailabilityMode,
 } from '@genfeedai/contracts';
 import { PrismaClient } from '@genfeedai/prisma';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -101,17 +101,12 @@ describe.skipIf(!connectionString)(
           userId,
         })),
       });
-      const prismaService = db as unknown as PrismaService;
+      const prismaService = asPrismaService(db);
       service = new LibraryElementsService(
         prismaService,
         new PersonasService(
           prismaService,
-          {
-            debug: vi.fn(),
-            error: vi.fn(),
-            log: vi.fn(),
-            warn: vi.fn(),
-          } as unknown as LoggerService,
+          createMockLogger(),
           new PersonaGrantReadService(prismaService),
         ),
       );

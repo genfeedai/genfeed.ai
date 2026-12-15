@@ -3,7 +3,7 @@ import {
   CredentialRefreshTargetMissingException,
 } from '@api/collections/credentials/credential-refresh-rejected.exception';
 import type { ServerCredentialStore } from '@api/index';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { CronCredentialsService } from '@workers/crons/credentials/cron.credentials.service';
 
 type Ctor = ConstructorParameters<typeof CronCredentialsService>;
@@ -73,14 +73,14 @@ describe('CronCredentialsService token refresh', () => {
 
     service = new CronCredentialsService(
       ...([
-        {
+        createMockLogger({
           error: (_message: string, error: unknown) =>
             reportedErrors.push(error),
           log: (message: string, context?: unknown) => {
             if (message.endsWith('completed')) summaries.push(context);
           },
           warn: (message: string) => warnings.push(message),
-        } as unknown as LoggerService,
+        }),
         {
           findAll: async ({
             where,

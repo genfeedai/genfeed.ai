@@ -1,7 +1,7 @@
 import { BrandLogoColorsService } from '@api/collections/brands/services/brand-logo-colors.service';
 import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { fakeFilesClient } from '@api/services/files-microservice/client/image-process.fixture';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { UnprocessableEntityException } from '@nestjs/common';
 import sharp from 'sharp';
 
@@ -17,11 +17,11 @@ vi.mock('@genfeedai/storage', async (importOriginal) => ({
   }),
 }));
 
-const prisma = {
+const prisma = asPrismaService({
   asset: {
     findFirst: async () => ({ cloudObjectKey: 'logos/logo-1', id: 'logo-1' }),
   },
-} as unknown as PrismaService;
+});
 
 function serviceWith(files: Pick<FilesClientService, 'processImage'>) {
   return new BrandLogoColorsService(prisma, files as FilesClientService);

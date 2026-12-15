@@ -6,7 +6,7 @@ import type {
   SystemWorkflowActionExecutor,
   SystemWorkflowRunnerService,
 } from '@api/collections/workflows/system-workflow-runner.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { describe, expect, it } from 'vitest';
 import { ClipperHandoffWorkflowService } from './clipper-handoff-workflow.service';
 
@@ -91,7 +91,7 @@ function createHarness(clip: HandoffClip = readyClip) {
     clipperProjects as unknown as ClipperProjectsService,
     clipperResults as unknown as ClipperResultsService,
     editors as unknown as EditorProjectsService,
-    { log: () => undefined } as unknown as LoggerService,
+    createMockLogger(),
     runner as unknown as SystemWorkflowRunnerService,
   );
   service.onModuleInit();

@@ -12,6 +12,9 @@ name: Deploy hosted SaaS Vercel frontends (reusable)
 # API/services. A failed API rollout therefore never exposes a new frontend.
 #
 on:
+  # Direct runs verify the display input at master. Only a reusable call
+  # supplies source_sha and can stage a deployment.
+  workflow_dispatch:
   workflow_call:
     inputs:
       release_tag:
@@ -24,6 +27,16 @@ on:
         required: true
         type: string
     secrets:
+      MARKETING_CONTENT_REPOSITORY:
+        required: false
+      MARKETING_CONTENT_COMMIT:
+        required: false
+      MARKETING_CONTENT_DIGEST:
+        required: false
+      GENFEED_BOT_CLIENT_ID:
+        required: false
+      GENFEED_BOT_PRIVATE_KEY:
+        required: false
       VERCEL_TOKEN:
         required: true
       NEXT_PUBLIC_POSTHOG_KEY:
@@ -37,7 +50,8 @@ permissions:
 
 jobs:
   deploy:
-    name: Deploy ${{ matrix.label }}
+    name: ${{ inputs.source_sha && 'Deploy' || 'Verify display input' }} ${{ matrix.label }}
+    if: ${{ github.ref == 'refs/heads/master' && github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: production
@@ -57,21 +71,22 @@ jobs:
       BUILD_ID: ${{ inputs.source_sha }}
       DOMAIN: ${{ vars.DOMAIN }}
       FRONTEND_REPOSITORY: ${{ github.repository }}
-      FRONTEND_SHA: ${{ inputs.source_sha }}
+      FRONTEND_SHA: ${{ inputs.source_sha || github.sha }}
       VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
-      VERCEL_PROJECT_ID: ${{ matrix.label == 'app' && vars.VERCEL_PROJECT_APP || matrix.label == 'web' && vars.VERCEL_PROJECT_WEB || matrix.label == 'docs' && vars.VERCEL_PROJECT_DOCS || '' }}
-      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_PROJECT_ID: ${{ inputs.source_sha && (matrix.label == 'app' && vars.VERCEL_PROJECT_APP || matrix.label == 'web' && vars.VERCEL_PROJECT_WEB || matrix.label == 'docs' && vars.VERCEL_PROJECT_DOCS) || '' }}
+      VERCEL_TOKEN: ${{ inputs.source_sha && secrets.VERCEL_TOKEN || '' }}
       NEXT_PUBLIC_POSTHOG_HOST: https://eu.i.posthog.com
-      NEXT_PUBLIC_POSTHOG_KEY: ${{ secrets.NEXT_PUBLIC_POSTHOG_KEY }}
-      SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+      NEXT_PUBLIC_POSTHOG_KEY: ${{ inputs.source_sha && secrets.NEXT_PUBLIC_POSTHOG_KEY || '' }}
+      SENTRY_AUTH_TOKEN: ${{ inputs.source_sha && secrets.SENTRY_AUTH_TOKEN || '' }}
       STRIPE_PRICE_SUBSCRIPTION_CREATOR_MONTHLY: ${{ vars.STRIPE_PRICE_SUBSCRIPTION_CREATOR_MONTHLY }}
       STRIPE_PRICE_SUBSCRIPTION_SCALE_MONTHLY: ${{ vars.STRIPE_PRICE_SUBSCRIPTION_SCALE_MONTHLY }}
       STRIPE_PRICE_SUBSCRIPTION_TEAM_MONTHLY: ${{ vars.STRIPE_PRICE_SUBSCRIPTION_TEAM_MONTHLY }}
       # Same remote cache as public CI. Empty token is a no-op (turbo still builds).
       TURBO_TEAM: ${{ vars.TURBO_TEAM }}
-      TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
+      TURBO_TOKEN: ${{ inputs.source_sha && secrets.TURBO_TOKEN || '' }}
     steps:
       - name: Require Vercel token
+        if: ${{ inputs.source_sha != '' }}
         run: |
           set -euo pipefail
           if [ -z "${VERCEL_TOKEN}" ]; then
@@ -80,7 +95,7 @@ jobs:
           fi
 
       - name: Require selected Vercel project ids
-        if: ${{ matrix.label == 'app' || matrix.label == 'web' }}
+        if: ${{ inputs.source_sha != '' && (matrix.label == 'app' || matrix.label == 'web') }}
         run: |
           set -euo pipefail
           if [ -z "${VERCEL_PROJECT_ID}" ]; then
@@ -99,7 +114,7 @@ jobs:
         run: echo "No Vercel project configured for ${{ matrix.label }}; skipping."
 
       - name: Checkout exact frontend source
-        if: ${{ env.VERCEL_PROJECT_ID != '' }}
+        if: ${{ env.VERCEL_PROJECT_ID != '' || matrix.label == 'web' }}
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ env.FRONTEND_REPOSITORY }}
@@ -107,7 +122,7 @@ jobs:
           persist-credentials: false
 
       # Each checkout supplies its own helper and Bun version pin.
-      - if: ${{ env.VERCEL_PROJECT_ID != '' }}
+      - if: ${{ env.VERCEL_PROJECT_ID != '' || matrix.label == 'web' }}
         uses: ./.github/actions/setup-bun-env
         with:
           install-command: HUSKY=0 bun install --frozen-lockfile --ignore-scripts
@@ -198,6 +213,60 @@ jobs:
           command -v bun
           command -v vercel
 
+      # Optional production-environment pins. Never fetch this input on PR builds.
+      - name: Check marketing display configuration
+        id: display
+        # Older rollback targets have neither component. If one is missing
+        # from a supported release, verification must still fail closed.
+        if: ${{ matrix.label == 'web' && hashFiles('apps/marketing/scripts/import-gift-content.ts', 'apps/marketing/src/data/gift-manifest.ts') != '' }}
+        env:
+          CONTENT_REPOSITORY: ${{ secrets.MARKETING_CONTENT_REPOSITORY }}
+          CONTENT_COMMIT: ${{ secrets.MARKETING_CONTENT_COMMIT }}
+          CONTENT_DIGEST: ${{ secrets.MARKETING_CONTENT_DIGEST }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${CONTENT_REPOSITORY}${CONTENT_COMMIT}${CONTENT_DIGEST}" ]]; then exit 0; fi
+          [[ -f apps/marketing/scripts/import-gift-content.ts && -f apps/marketing/src/data/gift-manifest.ts ]] || exit 1
+          [[ "$GITHUB_REF" == refs/heads/master && "$GITHUB_EVENT_NAME" == workflow_dispatch ]] || exit 1
+          [[ "$CONTENT_REPOSITORY" =~ ^[A-Za-z0-9_-][A-Za-z0-9_.-]*$ ]] || exit 1
+          [[ "$CONTENT_COMMIT" =~ ^[a-f0-9]{40}$ && "$CONTENT_DIGEST" =~ ^(v1:[a-f0-9]{64}:)?[a-f0-9]{64}$ ]] || exit 1
+          echo 'enabled=true' >> "$GITHUB_OUTPUT"
+          echo 'TURBO_CACHE=local:rw' >> "$GITHUB_ENV"
+          echo 'TURBO_TOKEN=' >> "$GITHUB_ENV"
+
+      - name: Mint scoped display reader
+        if: ${{ steps.display.outputs.enabled == 'true' }}
+        id: display-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.GENFEED_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.GENFEED_BOT_PRIVATE_KEY }}
+          owner: genfeedai
+          repositories: ${{ secrets.MARKETING_CONTENT_REPOSITORY }}
+          permission-contents: read
+
+      - name: Verify pinned display input
+        if: ${{ steps.display.outputs.enabled == 'true' }}
+        env:
+          CONTENT_REPOSITORY: ${{ secrets.MARKETING_CONTENT_REPOSITORY }}
+          CONTENT_COMMIT: ${{ secrets.MARKETING_CONTENT_COMMIT }}
+          CONTENT_DIGEST: ${{ secrets.MARKETING_CONTENT_DIGEST }}
+          GH_TOKEN: ${{ steps.display-token.outputs.token }}
+        run: |
+          set -euo pipefail
+          # A rollback to a single-file reader still verifies its own digest.
+          if [[ "$CONTENT_DIGEST" == v1:* && ! -f apps/marketing/src/data/christmas-content.ts ]]; then
+            single="${CONTENT_DIGEST#v1:}"
+            export CONTENT_DIGEST="${single%%:*}"
+          fi
+          bun apps/marketing/scripts/import-gift-content.ts
+
+      - name: Require verified input on direct runs
+        if: ${{ !inputs.source_sha && matrix.label == 'web' && steps.display.outputs.enabled != 'true' }}
+        run: |
+          echo "::error::Display input is not configured."
+          exit 1
+
       - name: Build ${{ matrix.label }}
         if: ${{ env.VERCEL_PROJECT_ID != '' }}
         run: vercel build --prod --token="${VERCEL_TOKEN}"
@@ -236,6 +305,7 @@ jobs:
       # An optional frontend with no project writes an empty file so the
       # promote workflow can tell "skipped" from "missing".
       - name: Record staged deployment
+        if: ${{ inputs.source_sha != '' }}
         env:
           LABEL: ${{ matrix.label }}
           DEPLOY_URL: ${{ steps.deploy.outputs.url }}
@@ -245,6 +315,7 @@ jobs:
           printf '%s' "${DEPLOY_URL}" > "${RUNNER_TEMP}/staged/${LABEL}.url"
 
       - name: Upload staged deployment
+        if: ${{ inputs.source_sha != '' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: vercel-staged-${{ matrix.label }}

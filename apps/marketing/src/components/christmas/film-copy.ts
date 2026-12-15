@@ -645,11 +645,42 @@ const examples = {
     'Regala el recuerdo de un paseo por la nieve y una broma que solo entendéis.',
   ],
 } as const;
-export function filmCopy(locale: MarketingLocale) {
+type FilmText = {
+  film: Record<keyof typeof phrases, string>;
+  recipients: Record<FilmRecipient, { title: string; example: string }>;
+};
+
+export function fallbackFilmText(locale: MarketingLocale): FilmText {
   const i = { en: 0, de: 1, fr: 2, es: 3 }[locale];
   return {
-    t: (key: keyof typeof phrases) => phrases[key][i],
-    gift: (key: FilmRecipient) => gifts[key][i],
-    example: (key: FilmRecipient) => examples[key][i],
+    film: Object.fromEntries(
+      Object.entries(phrases).map(([key, values]) => [key, values[i]]),
+    ) as FilmText['film'],
+    recipients: Object.fromEntries(
+      Object.entries(gifts).map(([key, values]) => [
+        key,
+        {
+          title: values[i],
+          example: examples[key as FilmRecipient][i],
+        },
+      ]),
+    ) as FilmText['recipients'],
+  };
+}
+
+declare const __CHRISTMAS_FILM_TEXT__: string;
+const imported: Record<MarketingLocale, FilmText> | undefined =
+  typeof __CHRISTMAS_FILM_TEXT__ === 'string'
+    ? JSON.parse(__CHRISTMAS_FILM_TEXT__)
+    : undefined;
+
+export function filmCopy(locale: MarketingLocale) {
+  const i = { en: 0, de: 1, fr: 2, es: 3 }[locale];
+  const copy = imported?.[locale];
+  return {
+    t: (key: keyof typeof phrases) => copy?.film[key] ?? phrases[key][i],
+    gift: (key: FilmRecipient) => copy?.recipients[key].title ?? gifts[key][i],
+    example: (key: FilmRecipient) =>
+      copy?.recipients[key].example ?? examples[key][i],
   };
 }

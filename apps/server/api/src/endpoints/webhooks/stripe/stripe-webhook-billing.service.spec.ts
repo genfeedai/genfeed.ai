@@ -4,7 +4,7 @@ import {
   stripeWebhookPeriod,
 } from '@api/endpoints/webhooks/stripe/stripe-webhook-billing.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
-import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { ConflictException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -39,7 +39,7 @@ describe('StripeWebhookBillingService', () => {
   };
   const accounts = { resolveForOrganization: vi.fn() };
   const service = new StripeWebhookBillingService(
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
     accounts as unknown as BillingAccountsService,
   );
   beforeEach(() => {

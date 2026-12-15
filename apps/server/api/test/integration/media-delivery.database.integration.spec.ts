@@ -2,12 +2,12 @@ import { generateKeyPairSync } from 'node:crypto';
 import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
 import { mediaSourceIdentity } from '@api/services/media-urls/media-delivery-policy.util';
 import { MediaUrlService } from '@api/services/media-urls/media-url.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { PRISMA_MODEL_METADATA, PrismaClient } from '@genfeedai/prisma';
 import { testId } from '@helpers/testing/test-id.helper';
-import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { asConfigService } from '@libs/config/config.mock';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { tenantModelsFromMetadata } from '@libs/prisma/discover-tenant-models';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import { createTenantGuardExtension } from '@libs/prisma/tenant-guard.extension';
 import { PrismaPg } from '@prisma/adapter-pg';
@@ -128,7 +128,7 @@ describe.skipIf(!databaseUrl)(
       const { privateKey } = generateKeyPairSync('rsa', {
         modulusLength: 2048,
       });
-      const config = {
+      const config = asConfigService({
         isAuthorizedMediaDeliveryEnabled: true,
         isCdnSigningEnabled: true,
         mediaUrlConfig: {
@@ -142,14 +142,14 @@ describe.skipIf(!databaseUrl)(
             ttlSeconds: 30,
           },
         },
-      } as unknown as ConfigService;
+      });
       urls = new MediaUrlService(config);
       vi.spyOn(urls, 'buildUrl');
       issuer = new AuthorizedMediaUrlService(
-        guarded as unknown as PrismaService,
+        asPrismaService(guarded),
         config,
         urls,
-        { error: vi.fn(), warn: vi.fn() } as unknown as LoggerService,
+        createMockLogger(),
       );
     });
     beforeEach(() => vi.clearAllMocks());

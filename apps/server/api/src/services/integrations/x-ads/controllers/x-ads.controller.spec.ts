@@ -15,7 +15,7 @@ import { XAdsController } from '@api/services/integrations/x-ads/controllers/x-a
 import type { XAdsService } from '@api/services/integrations/x-ads/services/x-ads.service';
 import type { XAdsOAuthService } from '@api/services/integrations/x-ads/services/x-ads-oauth.service';
 import { CredentialPlatform } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
 import {
   HttpException,
@@ -262,7 +262,7 @@ function setup({
   const controller = new XAdsController(
     brandsService as unknown as BrandsService,
     credentialsService as unknown as CredentialsService,
-    { error: silent, log: silent, warn: silent } as unknown as LoggerService,
+    createMockLogger({ error: silent, log: silent, warn: silent }),
     xAdsOAuthService as unknown as XAdsOAuthService,
     xAdsService as unknown as XAdsService,
   );

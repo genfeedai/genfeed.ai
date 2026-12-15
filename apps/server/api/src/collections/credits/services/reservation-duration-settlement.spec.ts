@@ -7,7 +7,7 @@ import { UnsettleableReservationException } from '@api/exceptions/business-logic
 import { photoAnimationSnapshot } from '@api/helpers/utils/credits/avatar-duration-quote.fixture';
 import { ActivitySource, CreditReservationStatus } from '@genfeedai/contracts';
 import { MEDIA_GENERATION_LATE_SETTLEMENT_MAX_OVERDRAFT_CREDITS } from '@genfeedai/contracts/constants';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 // $0.0385/s at 3.33x: a 12 s hold is 154 credits, 8 s costs 103. 20 s is $0.77,
@@ -198,17 +198,16 @@ describe('settleReservationAtDuration', () => {
   });
 
   it('caps the overrun at twice the hold and reports the excess', async () => {
-    const logger = {
+    const logger = createMockLogger({
       error: (message: string, context: unknown) => {
         loggedErrors.push({ context, message });
       },
-      warn: () => {},
-    };
+    });
 
     // 60 s costs 770 credits; the render may charge at most 2 x 154 = 308.
     await expect(
       settleReservationAtDuration(
-        { credits, logger: logger as unknown as LoggerService },
+        { credits, logger },
         { ...input, actualSeconds: 60 },
       ),
     ).resolves.toEqual({ settledCredits: HELD, topUpCredits: HELD });

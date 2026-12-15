@@ -62,6 +62,9 @@ export class AuthWhoamiController {
 
     return {
       data: {
+        // The key's own id, so the MCP server can name the session an approval
+        // card answer is made for (#13248). Never the key itself.
+        ...(isApiKey && user?.apiKeyId ? { apiKeyId: user.apiKeyId } : {}),
         canSwitchOrganizations: user?.canSwitchOrganizations === true,
         isApiKey,
         mcpAccessMode: user?.mcpAccessMode,
