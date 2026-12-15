@@ -1,7 +1,7 @@
 'use client';
 
 import { useLocale } from 'next-intl';
-import { useEffect, useState } from 'react';
+import { useCallback, useSyncExternalStore } from 'react';
 
 type VocabularyDefinitions = Readonly<Record<string, string>>;
 
@@ -37,6 +37,26 @@ export async function loadVocabularyDefinitions(
   return { ...english, ...translated };
 }
 
+const loadedDefinitions = new Map<string, VocabularyDefinitions>();
+const pendingLoads = new Set<string>();
+const listeners = new Set<() => void>();
+
+/** Loads a language once for every receipt; a failed load is tried again later. */
+async function requestDefinitions(locale: string): Promise<void> {
+  if (loadedDefinitions.has(locale) || pendingLoads.has(locale)) return;
+  pendingLoads.add(locale);
+  try {
+    loadedDefinitions.set(locale, await loadVocabularyDefinitions(locale));
+    for (const notify of listeners) notify();
+  } catch {
+    // The receipt shows without its explanations; the next one tries again.
+  } finally {
+    pendingLoads.delete(locale);
+  }
+}
+
+const getServerDefinitions = () => undefined;
+
 /**
  * What each production term means, by term id. Two hundred definitions are too
  * many for the messages every page loads, so they load when a receipt shows
@@ -44,22 +64,20 @@ export async function loadVocabularyDefinitions(
  */
 export function useVocabularyDefinitions(): VocabularyDefinitions | undefined {
   const locale = useLocale();
-  const [definitions, setDefinitions] = useState<VocabularyDefinitions>();
+  const subscribe = useCallback(
+    (notify: () => void) => {
+      listeners.add(notify);
+      void requestDefinitions(locale);
+      return () => {
+        listeners.delete(notify);
+      };
+    },
+    [locale],
+  );
 
-  useEffect(() => {
-    let isCurrent = true;
-    loadVocabularyDefinitions(locale).then(
-      (loaded) => {
-        if (isCurrent) setDefinitions(loaded);
-      },
-      () => {
-        if (isCurrent) setDefinitions(undefined);
-      },
-    );
-    return () => {
-      isCurrent = false;
-    };
-  }, [locale]);
-
-  return definitions;
+  return useSyncExternalStore(
+    subscribe,
+    () => loadedDefinitions.get(locale),
+    getServerDefinitions,
+  );
 }

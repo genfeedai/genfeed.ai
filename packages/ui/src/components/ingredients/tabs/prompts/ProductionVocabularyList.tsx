@@ -1,10 +1,12 @@
 'use client';
 
+import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import type { ProductionVocabularyListProps } from '@genfeedai/props/ui/generation-setup/generation-harness.props';
 import { SLOT_SOURCE_BADGE_VARIANT } from '@ui/ingredients/tabs/prompts/structured-prompt-blocks.util';
 import { useVocabularyDefinitions } from '@ui/ingredients/tabs/prompts/use-vocabulary-definitions';
 import { Badge } from '@ui/primitives/badge';
+import { Button } from '@ui/primitives/button';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
@@ -73,11 +75,13 @@ export default function ProductionVocabularyList({
         ))}
       </dl>
       {hiddenCount > 0 ? (
-        <button
+        <Button
           aria-expanded={isExpanded}
-          className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
           onClick={() => setIsExpanded((expanded) => !expanded)}
-          type="button"
+          size={ButtonSize.INLINE}
+          textTransform="none"
+          variant={ButtonVariant.GHOST}
+          withWrapper={false}
         >
           {isExpanded ? (
             <ChevronDown aria-hidden="true" className="size-3.5" />
@@ -89,7 +93,7 @@ export default function ProductionVocabularyList({
               ? translate('showLess')
               : translate('showMore', { count: hiddenCount })}
           </span>
-        </button>
+        </Button>
       ) : null}
     </div>
   );

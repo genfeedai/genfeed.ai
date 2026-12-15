@@ -68,9 +68,9 @@ describe('BriefCard', () => {
       <BriefCard action={card({ styleOptions })} onUiAction={onUiAction} />,
     );
 
-    const look = screen.getByRole('button', { name: /film noir/ });
+    const look = screen.getByRole('radio', { name: /film noir/ });
     fireEvent.click(look);
-    expect(look).toHaveAttribute('aria-pressed', 'true');
+    expect(look).toHaveAttribute('aria-checked', 'true');
     fireEvent.click(screen.getByRole('button', { name: 'Generate one' }));
 
     const { prompt } = onUiAction.mock.calls[0][1];
@@ -84,7 +84,7 @@ describe('BriefCard', () => {
       <BriefCard action={card({ styleOptions })} onUiAction={onUiAction} />,
     );
 
-    const look = screen.getByRole('button', { name: /Still life/ });
+    const look = screen.getByRole('radio', { name: /Still life/ });
     fireEvent.click(look);
     fireEvent.click(look);
     fireEvent.click(screen.getByRole('button', { name: 'Generate one' }));
