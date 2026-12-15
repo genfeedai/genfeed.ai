@@ -714,6 +714,12 @@ const ROUTE_CONTRACT: ContractRoute[] = [
     controller: 'workflowExecutions',
     tools: ['get_workflow_run'],
   },
+  {
+    method: 'Post',
+    sub: ':workflowId/executions/:executionId/approve',
+    controller: 'workflowExecution',
+    tools: ['answer_approval'],
+  },
 
   // ── Social inbox ──
   {

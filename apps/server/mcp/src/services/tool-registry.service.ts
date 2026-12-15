@@ -72,7 +72,10 @@ import {
   prepareToolBatch,
   withOmittedReleases,
 } from '@mcp/services/mcp-scheduled-batch.util';
-import { finalizeMcpToolResult } from '@mcp/services/mcp-tool-result.util';
+import {
+  finalizeMcpToolResult,
+  withWorkflowReviewResult,
+} from '@mcp/services/mcp-tool-result.util';
 import { namesYoutubeTarget } from '@mcp/services/mcp-youtube-approval.util';
 import {
   ACCOUNT_MANAGEMENT_TOOL_NAMES,
@@ -503,13 +506,21 @@ export class ToolRegistryService implements OnModuleInit {
       schedulerOptions,
     );
     const kind = ToolRegistryService.classify(name);
-    return finalizeMcpToolResult(
+    const finalized = await finalizeMcpToolResult(
       name,
       result,
       kind === 'agent-executor' || kind === 'onboarding',
       this.clientService,
       this.logger,
       args,
+    );
+    if (name !== 'execute_workflow' && name !== 'get_workflow_run')
+      return finalized;
+    return withWorkflowReviewResult(
+      name,
+      finalized,
+      this.clientService,
+      this.approvals.canAnswerInCard() ? this.cardApprovalProofs : undefined,
     );
   }
 

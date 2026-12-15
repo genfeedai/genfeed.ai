@@ -24,6 +24,7 @@ import {
   batchPendingFor,
   settledBatchText,
 } from '@mcp/services/mcp-scheduled-batch.util';
+import { answerWorkflowReview } from '@mcp/services/mcp-workflow-review.util';
 import { namesYoutubeTarget } from '@mcp/services/mcp-youtube-approval.util';
 import type {
   McpApprovalAnswer,
@@ -40,6 +41,7 @@ import {
   CARD_APPROVAL_PROOF_META_KEY,
   CARD_DIRECT_ANSWER_META_KEY,
   SCHEDULE_REVIEW_DIGEST_META_KEY,
+  WORKFLOW_REVIEW_PREFIX,
 } from '@mcp/ui/card-approval-proof';
 import { withApprovalCard } from '@mcp/ui/card-data';
 
@@ -119,6 +121,24 @@ export class McpApprovalRunner {
     toolName: string | undefined,
     args: Record<string, unknown> | undefined,
   ) {
+    if (answer.approvalId.startsWith(WORKFLOW_REVIEW_PREFIX)) {
+      if (
+        !this.deps.listsTool('answer_approval') ||
+        (toolName !== undefined &&
+          toolName !== 'get_workflow_run' &&
+          toolName !== 'execute_workflow')
+      ) {
+        return mcpToolErrorResult({
+          code: 'approval_not_run',
+          message: 'This connection cannot answer this workflow review.',
+        });
+      }
+      return answerWorkflowReview(
+        this.deps.client.workflows,
+        answer,
+        toolName === 'get_workflow_run' ? args?.runId : undefined,
+      );
+    }
     const settled = await settleApprovalAnswer(
       this.deps.client,
       this.deps.logger,

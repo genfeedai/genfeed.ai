@@ -30,6 +30,7 @@ import {
   CARD_APPROVAL_PROOF_ARGUMENT,
   CARD_APPROVAL_PROOF_META_KEY,
   CARD_DIRECT_ANSWER_META_KEY,
+  WORKFLOW_REVIEW_PREFIX,
 } from '@mcp/ui/card-approval-proof';
 import { CardBoundary } from '@mcp/ui/card-boundary';
 import {
@@ -202,6 +203,10 @@ function approvalFailureNotice(
     return 'This client did not confirm the answer, so Genfeed may not have it. Check the review in Genfeed before answering again.';
   if (error.message === 'approval_card_expired')
     return 'This card expired, so nothing was run. Ask to see it again, or review it in Genfeed.';
+  if (action.approvalId.startsWith(WORKFLOW_REVIEW_PREFIX))
+    return error.message === 'approval_stale'
+      ? 'This workflow review changed or was already answered. Check the run again.'
+      : 'The answer was not confirmed. Check the workflow run, organization and your permissions before trying again.';
   if (error.message === 'approval_stale')
     return 'These posts changed after this card was shown, so nothing was scheduled. Ask to review them again.';
   if (error.message === 'scheduling_failed')
@@ -623,6 +628,14 @@ function CardPreview({
           approvalId ? resolvedApprovals?.[approvalId] : undefined
         }
         when={when}
+        renderMedia={(item) => (
+          <MediaPreview
+            item={item}
+            bridge={bridge}
+            openImage={openImage}
+            onError={onMediaError}
+          />
+        )}
       />
     );
   if (current.kind === 'post') {
@@ -1110,6 +1123,14 @@ function Preview({ result, notice, bridge }: PreviewProps) {
     // Without it, only a connection that lists `resolve_approval` can decline.
     const meta = record(record(result)._meta);
     const proof = text(meta[CARD_APPROVAL_PROOF_META_KEY]);
+    if (!proof && action.approvalId.startsWith(WORKFLOW_REVIEW_PREFIX)) {
+      isSelectingRef.current = false;
+      setPendingBrandId('');
+      bridge.notify(
+        'This client did not supply the review proof. Check the run again or review it in Genfeed.',
+      );
+      return;
+    }
     const answerArguments = {
       decision: action.decision,
       organization: action.organization,

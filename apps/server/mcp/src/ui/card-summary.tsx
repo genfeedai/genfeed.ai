@@ -13,6 +13,7 @@ import type {
   PreviewBridge,
   SummaryCardProps,
 } from '@mcp/shared/interfaces/mcp-preview.interface';
+import { WORKFLOW_REVIEW_PREFIX } from '@mcp/ui/card-approval-proof';
 import { BriefComposer } from '@mcp/ui/card-composer';
 import {
   FactValue,
@@ -210,6 +211,7 @@ function withTrustedAvatars(
   };
 }
 export function SummaryCard({
+  renderMedia,
   item,
   bridge,
   isActionPending,
@@ -229,12 +231,13 @@ export function SummaryCard({
     (fact) => !hasIdentity || fact.label !== 'Handle',
   );
   const metrics = item.metrics ?? [];
-  // A scheduling review card offers Request changes, and says Rejected.
+  // Scheduling and workflow reviews both use Reject.
   const isReview = Boolean(
     item.actions?.some(
       (action) =>
         action.kind === 'resolve_approval' &&
-        action.decision === 'request_changes',
+        (action.decision === 'request_changes' ||
+          action.approvalId.startsWith(WORKFLOW_REVIEW_PREFIX)),
     ),
   );
   const statusNode = resolvedDecision ? (
@@ -290,6 +293,26 @@ export function SummaryCard({
         </div>
         {item.description && (
           <Description content={item.description} bridge={bridge} />
+        )}
+        {item.media?.map(
+          ({ id, kind, url }, index) =>
+            url && (
+              <div key={id} className="flex flex-col gap-1">
+                {renderMedia({
+                  ...item,
+                  kind,
+                  url,
+                  title: `Reference ${index + 1}`,
+                })}
+                <Button
+                  variant={ButtonVariant.GHOST}
+                  withWrapper={false}
+                  onClick={() => openExternal(bridge, url)}
+                >
+                  Open reference {index + 1}
+                </Button>
+              </div>
+            ),
         )}
         {item.composer && !resolvedDecision ? (
           <BriefComposer

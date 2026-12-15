@@ -152,7 +152,7 @@ export class ClientService {
   private readonly models3d: Models3dClient;
   /** The remix proxy; the ad import (#13240) calls it directly. */
   readonly remix: RemixClient;
-  private readonly workflows: WorkflowClient;
+  readonly workflows: WorkflowClient;
   private readonly workspace: WorkspaceClient;
   readonly ads: AdsClient;
   private readonly socialMessages: SocialMessagesClient;
