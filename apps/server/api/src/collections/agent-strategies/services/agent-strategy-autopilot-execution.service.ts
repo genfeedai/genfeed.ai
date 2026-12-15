@@ -93,6 +93,7 @@ export class AgentStrategyAutopilotExecutionService {
     defaultModel?: string,
     draftGenerator?: CadenceDraftGenerator,
     creditBudget = 0,
+    creditShare = creditBudget,
   ): Promise<{ contentGenerated: number; creditsUsed: number }> {
     const strategyOrganizationId = getStrategyOrganizationId(strategy);
     const claimed = await this.opportunitiesService.claimForGeneration(
@@ -109,6 +110,7 @@ export class AgentStrategyAutopilotExecutionService {
         defaultModel,
         draftGenerator,
         creditBudget,
+        creditShare,
       );
     } catch (error) {
       await this.opportunitiesService.updateStatus(
@@ -137,6 +139,7 @@ export class AgentStrategyAutopilotExecutionService {
     defaultModel?: string,
     draftGenerator?: CadenceDraftGenerator,
     creditBudget = 0,
+    creditShare = creditBudget,
   ): Promise<{ contentGenerated: number; creditsUsed: number }> {
     const organizationId = getStrategyOrganizationId(strategy);
     const targetPlatform = resolveOpportunityPlatform(strategy, opportunity);
@@ -161,6 +164,7 @@ export class AgentStrategyAutopilotExecutionService {
           platform: targetPlatform,
           userId,
           creditBudget,
+          creditShare,
         })
       : null;
     const draft = draftGenerator

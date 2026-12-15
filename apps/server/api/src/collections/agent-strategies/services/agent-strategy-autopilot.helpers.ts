@@ -387,3 +387,21 @@ export function resolveReviewTurboRunItemFormat(
     ? 'newsletter'
     : 'post';
 }
+
+/**
+ * The first opportunity's part of the run budget, weighted by estimated cost,
+ * so one expensive draft leaves room for the ones planned after it.
+ */
+export function resolveCreditShare(
+  runBudget: number,
+  pending: Pick<AgentStrategyOpportunityDocument, 'estimatedCreditCost'>[],
+): number {
+  const total = pending.reduce(
+    (sum, item) => sum + item.estimatedCreditCost,
+    0,
+  );
+  const own = pending[0]?.estimatedCreditCost ?? 0;
+  return total > 0 && own > 0
+    ? Math.floor((runBudget * own) / total)
+    : runBudget;
+}
