@@ -1,0 +1,34 @@
+diff --git a/dist/client/app-index.js b/dist/client/app-index.js
+index d17220d1d5a42f716328aecd9073a1507a587528..e25219562602eacd0369111b644021a53529c5a3 100644
+--- a/dist/client/app-index.js
++++ b/dist/client/app-index.js
+@@ -284,7 +284,11 @@ async function hydrate(instrumentationModules) {
+                 children: element
+             });
+         }
+-        _client.default.createRoot(appElement, reactRootOptions).render(element);
++        // Rendered in a transition like the hydration path below: at the default
++        // priority React can commit an empty document while the page is suspended.
++        _react.default.startTransition(()=>{
++            _client.default.createRoot(appElement, reactRootOptions).render(element);
++        });
+     } else {
+         _react.default.startTransition(()=>{
+             _client.default.hydrateRoot(appElement, reactEl, {
+diff --git a/dist/esm/client/app-index.js b/dist/esm/client/app-index.js
+index 369cd8603c95eb7057f2a61389fe20bb67848f53..6d6f1119c53240185f74995b86e5c6e85fc25d16 100644
+--- a/dist/esm/client/app-index.js
++++ b/dist/esm/client/app-index.js
+@@ -275,7 +275,11 @@ export async function hydrate(instrumentationModules) {
+                 children: element
+             });
+         }
+-        ReactDOMClient.createRoot(appElement, reactRootOptions).render(element);
++        // Rendered in a transition like the hydration path below: at the default
++        // priority React can commit an empty document while the page is suspended.
++        React.startTransition(()=>{
++            ReactDOMClient.createRoot(appElement, reactRootOptions).render(element);
++        });
+     } else {
+         React.startTransition(()=>{
+             ReactDOMClient.hydrateRoot(appElement, reactEl, {

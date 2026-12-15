@@ -1,4 +1,9 @@
-import { LOCALIZED_MARKETING_LOCALE_PATTERN } from './locale-codes';
+import {
+  LOCALE_ROUTE_PREFIX,
+  LOCALIZED_MARKETING_LOCALE_PATTERN,
+} from './locale-codes';
+
+const LOCALE_SEGMENT = `:locale(${LOCALIZED_MARKETING_LOCALE_PATTERN})`;
 
 /**
  * Translations live at `genfeed.ai/<language>/...`. A route folder named after
@@ -6,10 +11,6 @@ import { LOCALIZED_MARKETING_LOCALE_PATTERN } from './locale-codes';
  * `app/locales/[locale]` and these rewrites serve them under the language, the
  * way creator profiles are served under `@handle`.
  */
-export const LOCALE_ROUTE_PREFIX = '/locales';
-
-const LOCALE_SEGMENT = `:locale(${LOCALIZED_MARKETING_LOCALE_PATTERN})`;
-
 export const LOCALE_REWRITES = [
   {
     destination: `${LOCALE_ROUTE_PREFIX}/:locale`,

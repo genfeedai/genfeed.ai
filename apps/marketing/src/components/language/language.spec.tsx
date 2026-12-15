@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
+import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import LanguageSuggestion from './LanguageSuggestion';
 import LanguageSwitcher from './LanguageSwitcher';
@@ -144,6 +145,15 @@ describe('PageLanguageSwitcher', () => {
       'aria-current',
       'true',
     );
+  });
+
+  it('renders the same on the server, which sees the internal route', () => {
+    navigation.pathname = '/fr/pricing';
+    const inBrowser = renderToString(<PageLanguageSwitcher />);
+    navigation.pathname = '/locales/fr/pricing';
+
+    expect(inBrowser).toContain('FR');
+    expect(renderToString(<PageLanguageSwitcher />)).toBe(inBrowser);
   });
 
   it('shows nothing on a page with no translation', () => {

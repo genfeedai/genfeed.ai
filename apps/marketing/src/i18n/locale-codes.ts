@@ -24,6 +24,9 @@ export const DEFAULT_MARKETING_LOCALE = 'en' as const;
 export const LOCALIZED_MARKETING_LOCALE_PATTERN =
   LOCALIZED_MARKETING_LOCALES.join('|');
 
+/** The internal folder a translated page is rewritten to: `/locales/fr/pricing`. */
+export const LOCALE_ROUTE_PREFIX = '/locales';
+
 /** `og:locale` value for each language. */
 export const MARKETING_OG_LOCALES: Readonly<Record<MarketingLocale, string>> = {
   de: 'de_DE',

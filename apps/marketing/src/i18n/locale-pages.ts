@@ -4,6 +4,7 @@
  */
 import {
   DEFAULT_MARKETING_LOCALE,
+  LOCALE_ROUTE_PREFIX,
   LOCALIZED_MARKETING_LOCALES,
   type LocalizedMarketingLocale,
   type MarketingLocale,
@@ -151,6 +152,20 @@ export function localizeHref(href: string, locale: MarketingLocale): string {
 }
 
 /**
+ * The address a visitor sees. While a translated page is prerendered,
+ * `usePathname()` returns the internal `/locales/fr/pricing`; in the browser it
+ * returns `/fr/pricing`. Rendering from the raw value breaks hydration.
+ */
+export function publicPathname(pathname: string | null): string {
+  const path = pathname ?? '/';
+  const inner = path.startsWith(`${LOCALE_ROUTE_PREFIX}/`)
+    ? path.slice(LOCALE_ROUTE_PREFIX.length)
+    : path;
+
+  return isLocalizedMarketingLocale(inner.split('/')[1]) ? inner : path;
+}
+
+/**
  * Splits a pathname into its language and the English path of the page:
  * `/fr/pricing` is French `/pricing`, `/pricing` is English `/pricing`.
  */
@@ -158,7 +173,8 @@ export function splitLocalePath(pathname: string | null): {
   locale: MarketingLocale;
   path: string;
 } {
-  const segments = (pathname ?? '/').split('/');
+  const address = publicPathname(pathname);
+  const segments = address.split('/');
   const first = segments[1];
 
   if (isLocalizedMarketingLocale(first)) {
@@ -170,7 +186,7 @@ export function splitLocalePath(pathname: string | null): {
 
   return {
     locale: DEFAULT_MARKETING_LOCALE,
-    path: normalizePath(pathname ?? '/'),
+    path: normalizePath(address),
   };
 }
 

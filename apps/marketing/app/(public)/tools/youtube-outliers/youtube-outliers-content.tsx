@@ -13,6 +13,7 @@ import { Input } from '@ui/primitives/input';
 import { Heading } from '@ui/typography/heading';
 import { MetaLine } from '@ui/typography/meta-line';
 import { Text } from '@ui/typography/text';
+import { useEarlyInput } from '@web-hooks/ui/use-early-input';
 import {
   WEBSITE_ANALYTICS_EVENTS,
   type WebsiteAnalyticsEventProperties,
@@ -120,6 +121,7 @@ function OutlierRow({
 
 export default function YoutubeOutliersContent(): React.ReactElement {
   const [channel, setChannel] = useState('');
+  const channelRef = useEarlyInput(setChannel);
   const [result, setResult] = useState<IPublicYoutubeOutliersToolResult | null>(
     null,
   );
@@ -188,6 +190,7 @@ export default function YoutubeOutliersContent(): React.ReactElement {
             label="YouTube channel"
           >
             <Input
+              ref={channelRef}
               autoComplete="off"
               maxLength={200}
               onChange={(event) => setChannel(event.target.value)}
