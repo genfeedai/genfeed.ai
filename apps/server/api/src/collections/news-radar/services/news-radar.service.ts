@@ -23,6 +23,8 @@ const HOUR_MS = 3_600_000;
 const DEFAULT_WINDOW_HOURS = 168;
 const MAX_FEED_ITEMS = 200;
 const MAX_NEWS_ITEMS = 60;
+/** Each topic is one more news search. */
+const MAX_TOPIC_SEARCHES = 3;
 /** A feed may carry the whole story as its summary; a card and a prompt do not. */
 const MAX_SUMMARY_LENGTH = 1000;
 /** The same search serves every brand with that term for an hour. */
@@ -49,15 +51,22 @@ export class NewsRadarService {
     const niche = await this.brandNiche.read(organizationId, brandId);
     if (!niche) throw new NotFoundException('Brand', brandId);
 
+    const topics = input.topics ?? [];
+    const searchTerms = [
+      ...new Set([...niche.terms, ...topics.slice(0, MAX_TOPIC_SEARCHES)]),
+    ];
+    const matchTerms = [
+      ...new Set([...searchTerms, ...niche.matchTerms, ...topics]),
+    ];
     const timeframe = input.timeframe ?? Timeframe.D7;
     const hours = TIMEFRAME_HOURS[timeframe] ?? DEFAULT_WINDOW_HOURS;
     const since = new Date(Date.now() - hours * HOUR_MS);
     const [feedCount, feedItems, ...searches] = await Promise.all([
       this.countFeeds(organizationId, brandId),
       this.readFeedItems(organizationId, brandId, since),
-      ...niche.terms.map((term) => this.search(term, timeframe, since)),
+      ...searchTerms.map((term) => this.search(term, timeframe, since)),
     ]);
-    const items = rankNews([...feedItems, ...searches.flat()], niche.terms);
+    const items = rankNews([...feedItems, ...searches.flat()], matchTerms);
     return {
       items: items.slice(0, MAX_NEWS_ITEMS),
       summary: {

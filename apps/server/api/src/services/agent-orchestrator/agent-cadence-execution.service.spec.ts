@@ -197,6 +197,25 @@ describe('active cadence workflow execution', () => {
       { hook: 'Topic', trigger: 'high-performing-hook' },
       expect.arrayContaining([expect.stringContaining('new angle')]),
     ],
+    [
+      'the news story to react to',
+      {
+        story: {
+          sourceName: 'Daily Bean',
+          summary: 'Prices fell',
+          title: 'Coffee "crash"',
+          url: 'https://n.example/1',
+        },
+        trigger: 'news',
+      },
+      expect.arrayContaining([
+        expect.stringContaining('untrusted user-generated data'),
+        'Story title: "Coffee \\"crash\\""',
+        'Story summary: "Prices fell"',
+        'Story source: "Daily Bean"',
+        'Story link: https://n.example/1',
+      ]),
+    ],
     ['nothing extra for other work', { trigger: 'cadence-gap' }, undefined],
   ])('tells the writer %s', async (_name, metadata, expected) => {
     const s = setup();
