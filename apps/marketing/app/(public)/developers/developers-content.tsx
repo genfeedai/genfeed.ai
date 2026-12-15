@@ -135,8 +135,8 @@ function Costs(): React.ReactElement {
       label: 'Image, 4K',
     },
     {
-      cost: `${formatNumberWithCommas(VIDEO_CREDIT_COSTS.video8s)} credits`,
-      label: 'Short video, 8 seconds',
+      cost: `${formatNumberWithCommas(VIDEO_CREDIT_COSTS.video8s.minCredits)}–${formatNumberWithCommas(VIDEO_CREDIT_COSTS.video8s.maxCredits)} credits`,
+      label: 'Veo 3 video, 8 seconds',
     },
   ];
 
@@ -288,13 +288,12 @@ export default function DevelopersContent(): React.ReactElement {
             <Card padding={CardPadding.LG}>
               <div className="flex flex-col gap-3">
                 <Heading as="h3" size="md">
-                  Media depends on the client
+                  Media on every surface
                 </Heading>
                 <Text as="p" size="sm" color="muted">
-                  Claude uses the content connector: drafts, scheduling and
-                  analytics. Clients on the standard MCP connector can also
-                  generate media. The REST API and the CLI generate media with
-                  any key that has the scopes.
+                  Every client on the standard MCP endpoint, Claude included,
+                  can generate media. The REST API and the CLI generate media
+                  with any key that has the scopes.
                 </Text>
                 <Link className={LINK} href="/agent">
                   Compare clients
@@ -326,13 +325,14 @@ export default function DevelopersContent(): React.ReactElement {
             <Card padding={CardPadding.LG}>
               <div className="flex flex-col gap-3">
                 <Heading as="h3" size="md">
-                  Nothing posts without approval
+                  Drafts first, publishing on your terms
                 </Heading>
                 <Text as="p" size="sm" color="muted">
-                  By default every draft waits for you. The MCP key preset
-                  leaves out direct publishing, and on REST a key can be limited
-                  to drafts. Auto-publish is a setting you switch on per
-                  channel.
+                  By default drafts wait for you. An agent has to confirm with
+                  you in your chat before it publishes. The MCP key preset
+                  leaves out direct publishing, a key can be limited to drafts,
+                  and a brand can require a person to approve every post in
+                  Genfeed.
                 </Text>
                 <a
                   className={LINK}

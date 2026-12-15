@@ -92,7 +92,7 @@ export const buildPricingCopyFr: PricingCopyBuilder = (t) => {
       ],
       relatedTitle: 'Pour aller plus loin',
       signUp: 'Commencer',
-      title: 'Essayez sur votre marque, payez quand vous publiez.',
+      title: `Configurez votre marque gratuitement, puis commencez avec ${t.usd(t.starterPayUsd)}.`,
     },
     doneWithYou: {
       cta: 'Réserver un appel',
@@ -148,7 +148,7 @@ export const buildPricingCopyFr: PricingCopyBuilder = (t) => {
     },
     trialOffer,
     jsonLd: {
-      description: `Essayez Genfeed sur votre marque et payez quand vous publiez, avec des crédits dès ${t.usd(t.paygMinPurchase)}. ${proWithPrice} ajoute toutes les applications et des crédits mensuels. ${scaleWithPrice} ajoute des places et des espaces de travail clients illimités pour les agences. L’offre Fait avec vous démarre à ${t.usd(t.doneWithYouMonthlyPrice)}/mois, avec un engagement de 3 mois : nous gérons votre contenu avec vous.`,
+      description: `Configurez votre marque gratuitement, puis commencez avec ${t.usd(t.starterPayUsd)}. ${proWithPrice} ajoute toutes les applications et des crédits mensuels. ${scaleWithPrice} ajoute des places et des espaces de travail clients illimités pour les agences. L’offre Fait avec vous démarre à ${t.usd(t.doneWithYouMonthlyPrice)}/mois, avec un engagement de 3 mois : nous gérons votre contenu avec vous.`,
       name: 'Tarifs Genfeed',
       offers: {
         enterprise:
@@ -164,7 +164,7 @@ export const buildPricingCopyFr: PricingCopyBuilder = (t) => {
     },
     meta: {
       description: `${proWithPrice} pour les créateurs, ${teamWithPrice} pour les équipes, ${scaleWithPrice} pour les agences, Fait avec vous dès ${t.usd(t.doneWithYouMonthlyPrice)}/mois, sur rendez-vous.`,
-      title: 'Tarifs : Pro, Scale, Fait avec vous et paiement à l’usage',
+      title: 'Tarifs : Creator, Pro, Team, Scale et paiement à l’usage',
     },
     outputs: {
       creditsRange: (credits, maxCredits) =>
@@ -176,11 +176,11 @@ export const buildPricingCopyFr: PricingCopyBuilder = (t) => {
         'Image (4K)',
         'Vidéo courte (8 s)',
         'Clip avec avatar (4 s)',
-        'Voix off',
+        'Voix off (1 000 caractères)',
         'Article / publication SEO',
       ],
-      note: `Les prix des images valent pour FLUX.3. Les autres modèles sont tarifés par modèle au prix du fournisseur plus ${t.generationMarkupPercent} %, et Studio affiche les crédits exacts avant le lancement.`,
-      perMinute: '/min',
+      note: `Les prix des images valent pour FLUX.3 et ceux des vidéos pour Veo 3, sans et avec le son. Les autres modèles sont tarifés par modèle au prix du fournisseur plus ${t.generationMarkupPercent} %, et Studio affiche les crédits exacts avant le lancement.`,
+      pricedByLength: 'Selon la longueur',
       title: 'Combien coûte une production',
     },
     planCtas: {

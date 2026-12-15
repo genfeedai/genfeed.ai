@@ -306,7 +306,7 @@
     "moreSetup": "Plus de réglages",
     "searchFieldPlaceholder": "Rechercher {field}",
     "searchFields": "Rechercher des champs",
-    "autoHint": "Genfeed choisit le meilleur modèle et les meilleurs réglages",
+    "autoHint": "Auto choisit un modèle selon votre prompt et votre priorité",
     "searchModels": "Rechercher des modèles",
     "searchModelsPlaceholder": "Rechercher des modèles",
     "searchSetupFields": "Rechercher des champs de configuration",

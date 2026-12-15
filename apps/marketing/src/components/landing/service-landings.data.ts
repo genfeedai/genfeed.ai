@@ -1,3 +1,4 @@
+import { SIGN_UP_OFFER } from '@data/app-links';
 import { serviceOffering } from '@web-components/landing/service-offering.data';
 import {
   agentLandingProcess,
@@ -264,8 +265,7 @@ export const serviceLandingConfigs: ServiceLandingConfig[] = [
         question: 'Does it publish without my approval?',
       },
       {
-        answer:
-          'Try it on your brand first: connect your agent and create a first draft without a sales call. Publishing starts with a Genfeed plan or a credit pack.',
+        answer: `${SIGN_UP_OFFER} Generating and publishing run on credits or a plan. Connect your agent to the same workspace; no sales call is required.`,
         question: 'How does pricing work?',
       },
     ],

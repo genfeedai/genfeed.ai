@@ -22,7 +22,7 @@ export const AGENT_CLIENTS_COPY_DE: AgentClientsCopy = {
       about:
         'Claude ist der KI-Assistent von Anthropic im Web, auf dem Desktop und mobil. Er kann einen Remote-MCP-Server als eigenen Konnektor hinzufügen, sodass Genfeed-Tools in einem normalen Claude-Chat funktionieren.',
       description:
-        'Texten, erzeugen, planen und messen Sie Inhalte in Claude mit Ihren Genfeed-Marken. Verbinden Sie sich über einen Remote-MCP-Konnektor und geben Sie jeden Post frei.',
+        'Texten, erzeugen, planen und messen Sie Inhalte in Claude mit Ihren Genfeed-Marken. Verbinden Sie sich über einen Remote-MCP-Konnektor und prüfen Sie Entwürfe, bevor sie erscheinen.',
       extraFaq: [
         {
           answer:
@@ -117,7 +117,7 @@ export const AGENT_CLIENTS_COPY_DE: AgentClientsCopy = {
       extraFaq: [
         {
           answer:
-            'Ja. Bitten Sie den Bot, aus einer Anfrage eine Routine zu machen. Jeder Lauf entwirft in Genfeed und hält Posts zur Prüfung zurück, sodass in Ihrer Abwesenheit nichts erscheint, solange Sie es nicht erlauben.',
+            'Ja. Bitten Sie den Bot, aus einer Anfrage eine Routine zu machen. Jeder Lauf entwirft in Genfeed und hält Posts zur Prüfung zurück, und Sie entscheiden nach Ihrer Rückkehr, was erscheint.',
           question: 'Kann Grok Bot nach Zeitplan posten?',
         },
         {
@@ -350,10 +350,10 @@ export const AGENT_CLIENTS_COPY_DE: AgentClientsCopy = {
       connect: (name) => `Wie verbinde ich ${name} mit Genfeed?`,
       paid: 'Muss ich zum Start bezahlen?',
       paidAnswer:
-        'Sie können ein Konto anlegen und es ohne Kosten an Ihrer Marke ausprobieren. Das Veröffentlichen beginnt mit Ihrer ersten Zahlung, einem Tarif oder Guthaben ab 10 $; siehe https://genfeed.ai/de/pricing.',
+        'Sie können kostenlos ein Konto anlegen und Ihre Marke einrichten. Erzeugen und Veröffentlichen beginnen mit Ihrer ersten Zahlung: 5 $ für Credits im Wert von 10 $ oder ein Monatstarif; siehe https://genfeed.ai/de/pricing.',
       publish: (name) => `Kann ${name} ohne meine Freigabe veröffentlichen?`,
       publishAnswer: (name) =>
-        `Nein. ${name} entwirft Posts und Genfeed hält sie zur Prüfung zurück. Sie geben frei, bevor etwas erscheint, es sei denn, Sie richten einen Workflow ein, der direkt veröffentlicht.`,
+        `Standardmäßig warten Entwürfe in Genfeed auf Ihre Prüfung. Zum Planen oder Veröffentlichen muss ${name} zuerst in Ihrem Chat bei Ihnen nachfragen. Genfeed kann nicht prüfen, ob das geschehen ist, außer bei YouTube und Newslettern, die immer Ihre Freigabe in Genfeed brauchen. Um das für jeden Kanal zu verlangen, aktivieren Sie für die Marke, dass eine Person jeden Post freigeben muss, oder verbinden Sie sich mit einem API-Schlüssel, der nur Entwürfe erlaubt.`,
       source: 'Wo finde ich den Quellcode und die Einrichtungsanleitung?',
       sourceAnswer: (repository, docs) =>
         `Das Agent-Repository ist ${repository}. Verbindung, OAuth, API-Schlüssel und Berechtigungsumfänge sind unter ${docs} dokumentiert.`,

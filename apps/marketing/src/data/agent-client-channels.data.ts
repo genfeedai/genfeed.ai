@@ -7,7 +7,9 @@ import { getIntegrationBySlug } from '@data/integrations.data';
 import { fitDescription } from '@data/seo-copy';
 
 /**
- * Channels an agent can publish to through Genfeed. Each slug has a publisher
+ * Channels an agent can publish to through Genfeed. No slug may be `hidden` in
+ * `channel-capabilities.contract.ts`, which is why Pinterest, Reddit and
+ * Mastodon have no page. Each slug has a publisher
  * in `apps/server/api/src/services/integrations/publishers`, a user-connected
  * account, and a page under `/integrations/<slug>`. Channels without a
  * publisher (Discord, Telegram, Slack, Twitch, Medium) and WhatsApp, which
@@ -24,10 +26,6 @@ export const AGENT_CLIENT_CHANNEL_SLUGS = [
   'youtube',
   'facebook',
   'threads',
-  'pinterest',
-  'reddit',
-  'snapchat',
-  'mastodon',
   'wordpress',
   'ghost',
   'beehiiv',
@@ -90,38 +88,6 @@ const CHANNEL_COPY: Record<AgentClientChannelSlug, ChannelCopy> = {
       'Schedule the approved posts for Tuesday, Wednesday, and Thursday at 9am.',
     ],
   },
-  mastodon: {
-    noun: 'Posts',
-    prompts: [
-      'Draft a Mastodon post for our release notes, under 500 characters.',
-      'Add alt text to every image before scheduling.',
-      'Schedule the approved post for tomorrow morning.',
-    ],
-  },
-  pinterest: {
-    noun: 'Pins',
-    prompts: [
-      'Generate five vertical Pin images for our recipe collection.',
-      'Write keyword-rich Pin titles and descriptions for each image.',
-      'Schedule the approved Pins across the next two weeks.',
-    ],
-  },
-  reddit: {
-    noun: 'Posts',
-    prompts: [
-      'Draft a Reddit post sharing our open-source release, written for the community, not as an ad.',
-      'Suggest a title that fits the subreddit’s rules and hold the post for review.',
-      'Publish the approved post on Tuesday morning.',
-    ],
-  },
-  snapchat: {
-    noun: 'Posts',
-    prompts: [
-      'Generate a vertical behind-the-scenes clip from these product photos.',
-      'Write a short caption in our brand voice and hold it for review.',
-      'Schedule the approved clip for Friday afternoon.',
-    ],
-  },
   threads: {
     noun: 'Posts',
     prompts: [
@@ -171,6 +137,30 @@ export function getAgentClientChannelCopy(slug: AgentClientChannelSlug): {
 } {
   const { noun, prompts } = CHANNEL_COPY[slug];
   return { noun, prompts };
+}
+
+/** Channels whose posts Genfeed always holds until a person approves them. */
+const ALWAYS_REVIEWED_CHANNELS: ReadonlySet<AgentClientChannelSlug> = new Set([
+  'beehiiv',
+  'youtube',
+]);
+
+export function getAgentApprovalAnswer(
+  slug: AgentClientChannelSlug,
+  name: string,
+): string {
+  return ALWAYS_REVIEWED_CHANNELS.has(slug)
+    ? `No. ${name} posts always need your approval in Genfeed before they go out.`
+    : `By default, drafts wait in Genfeed for your review. To schedule or publish to ${name}, the agent has to confirm with you first, in your chat. Genfeed cannot check that it asked. To require approval in Genfeed, turn on “A person must approve every post” for the brand, or connect with a draft-only API key.`;
+}
+
+export function getAgentApprovalLimit(
+  slug: AgentClientChannelSlug,
+  name: string,
+): string {
+  return ALWAYS_REVIEWED_CHANNELS.has(slug)
+    ? `${name} posts always need your approval in Genfeed.`
+    : `The agent confirms with you in chat before it posts to ${name}. A brand can require approval in Genfeed instead.`;
 }
 
 export interface AgentClientChannelPage {
@@ -226,7 +216,7 @@ export function buildAgentClientChannelPage(
     channelSlug,
     description: fitDescription(
       `Connect ${client.name} to Genfeed for ${channelName}. Bring your brand context, media tools, and ${lowerNoun} into one creative workflow.`,
-      `Connect ${client.name} to Genfeed for ${channelName}. Bring your brand context, media tools and ${lowerNoun} into one workflow you review before it publishes.`,
+      `Connect ${client.name} to Genfeed for ${channelName}. Bring your brand context, media tools and ${lowerNoun} into one workflow, with drafts you can review first.`,
     ),
     faq: [
       {
@@ -240,7 +230,7 @@ export function buildAgentClientChannelPage(
         question: `Do I need a ${channelName} API key?`,
       },
       {
-        answer: `No. Genfeed holds ${lowerNoun} for review, and you approve before anything goes to ${channelName}, unless you set up a workflow that publishes directly.`,
+        answer: getAgentApprovalAnswer(channelSlug, channelName),
         question: `Does ${client.name} publish to ${channelName} without my approval?`,
       },
       {

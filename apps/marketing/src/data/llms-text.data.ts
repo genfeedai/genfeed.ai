@@ -1,3 +1,4 @@
+import { SIGN_UP_OFFER, STARTER_PRICE } from '@data/app-links';
 /**
  * Content of the website's two LLM discovery files:
  * - `/llms.txt`      — compact index with links (spec: https://llmstxt.org),
@@ -28,7 +29,7 @@ import { getPresetPages } from '@data/presets.data';
 import { products } from '@data/products.data';
 import { useCases } from '@data/use-cases.data';
 import { ModelCategory } from '@genfeedai/contracts';
-import { PLAN_COPY, websitePlans } from '@genfeedai/pricing';
+import { PLAN_COPY, TEAM_SEAT_LIMIT, websitePlans } from '@genfeedai/pricing';
 import { metadata } from '@helpers/media/metadata/metadata.helper';
 import type { PublicModelCatalogItem } from '@public/models/models-loader';
 import { LOCALIZED_MARKETING_LOCALES } from '@website-src/i18n/locale-codes';
@@ -38,7 +39,8 @@ import {
 } from '@website-src/i18n/locale-pages';
 
 const BASE_URL = 'https://genfeed.ai';
-const PRICING_SUMMARY = `${PLAN_COPY.payg.name} (${PLAN_COPY.payg.monthlyPrice}), ${PLAN_COPY.pro.name} (${PLAN_COPY.pro.priceLabel}), ${PLAN_COPY.scale.name} (${PLAN_COPY.scale.priceLabel}), ${PLAN_COPY.enterprise.name} (custom). Try it on your brand, pay when you publish.`;
+const PRICING_TIERS = `${PLAN_COPY.payg.name} (${PLAN_COPY.payg.monthlyPrice}), ${PLAN_COPY.creator.name} (${PLAN_COPY.creator.priceLabel}), ${PLAN_COPY.pro.name} (${PLAN_COPY.pro.priceLabel}), ${PLAN_COPY.team.name} (${PLAN_COPY.team.priceLabel}), ${PLAN_COPY.scale.name} (${PLAN_COPY.scale.priceLabel}), ${PLAN_COPY.enterprise.name} (custom)`;
+const PRICING_SUMMARY = `${PRICING_TIERS}. ${SIGN_UP_OFFER}`;
 const PUBLIC_MODELS_API_URL = 'https://api.genfeed.ai/v1/public/models';
 
 const CATEGORY_LABELS: Record<string, string> = {
@@ -251,7 +253,7 @@ export function buildLlmsIndex(): string {
   lines.push('# Genfeed.ai');
   lines.push('');
   lines.push(
-    `> ${metadata.description} Try it on your brand, pay when you publish: ${PLAN_COPY.pro.name} from ${PLAN_COPY.pro.monthlyPrice}, or credits from $10.`,
+    `> ${metadata.description} ${SIGN_UP_OFFER} Plans start at ${PLAN_COPY.creator.monthlyPrice}, or buy credits from $10.`,
   );
   lines.push('');
 
@@ -338,11 +340,9 @@ export function buildLlmsIndex(): string {
 
   lines.push('## Resources');
   lines.push('');
+  lines.push(`- [Pricing](${BASE_URL}/pricing): ${PRICING_TIERS}`);
   lines.push(
-    `- [Pricing](${BASE_URL}/pricing): ${PLAN_COPY.payg.name} (${PLAN_COPY.payg.monthlyPrice}), ${PLAN_COPY.pro.name} (${PLAN_COPY.pro.priceLabel}), ${PLAN_COPY.scale.name} (${PLAN_COPY.scale.priceLabel}), ${PLAN_COPY.enterprise.name} (custom)`,
-  );
-  lines.push(
-    `- [Brand OS for experts](${BASE_URL}/experts): Turn interviews, talks, and call notes into a scored positioning system and a reviewable content plan — nothing publishes without the expert's approval`,
+    `- [Brand OS for experts](${BASE_URL}/experts): Turn interviews, talks, and call notes into a scored positioning system and a reviewable content plan, with publish approval on by default`,
   );
   lines.push(
     `- [FAQ](${BASE_URL}/faq): Frequently asked questions about the platform`,
@@ -405,7 +405,7 @@ function renderModelSection(
   );
 
   s.push(
-    `Users never pick a model: the Genfeed router sends every job to the best model for the format, brief, and budget, with production model controls available through Enterprise scope. The live catalog is at ${BASE_URL}/models and ${PUBLIC_MODELS_API_URL}.`,
+    `Auto picks a model for the format, brief and budget of each job, and you can choose one yourself from the models your workspace enables. The live catalog is at ${BASE_URL}/models and ${PUBLIC_MODELS_API_URL}.`,
   );
   s.push('');
   if (count === 0) {
@@ -439,7 +439,7 @@ export function buildLlmsFull(
   s.push('# Genfeed.ai');
   s.push('');
   s.push(
-    `> ${metadata.description} Try it on your brand, pay when you publish: ${PLAN_COPY.pro.name} from ${PLAN_COPY.pro.monthlyPrice}, or credits from $10.`,
+    `> ${metadata.description} ${SIGN_UP_OFFER} Plans start at ${PLAN_COPY.creator.monthlyPrice}, or buy credits from $10.`,
   );
   s.push('');
 
@@ -540,7 +540,7 @@ export function buildLlmsFull(
   s.push('## Pricing');
   s.push('');
   s.push(
-    `Genfeed Cloud has no free tier: you try it on your brand during onboarding, and publishing starts with your first payment, a plan or a credit pack. Credits buy the output you generate (1 credit = $0.01 at the pay-as-you-go rate). Subscriptions include monthly credits at a ${PLAN_COPY.scale.creditRateAdvantage} better rate, higher API limits, and unlimited team seats. API access is included on every plan. Brands and connected channels are unlimited. ${PLAN_COPY.payg.name} includes one organization; ${PLAN_COPY.scale.name} adds multi-organization workflows. ${PLAN_COPY.scale.name} is ${PLAN_COPY.scale.monthlyPrice} with unlimited seats and a shared pool of ${PLAN_COPY.scale.includedCredits}. ${PLAN_COPY.enterprise.name} is custom.`,
+    `Genfeed Cloud has no free tier: setting up your brand is free, and generating and publishing start with your first payment, the ${STARTER_PRICE} starter pack, credits from $10 or a plan. Credits buy the output you generate (1 credit = $0.01 at the pay-as-you-go rate). Subscriptions include monthly credits and higher API limits; ${PLAN_COPY.scale.name} credits are ${PLAN_COPY.scale.creditRateAdvantage} cheaper. API access is included on every plan. Brands and connected channels are unlimited. ${PLAN_COPY.payg.name}, ${PLAN_COPY.creator.name} and ${PLAN_COPY.pro.name} have one seat. ${PLAN_COPY.team.name} is ${PLAN_COPY.team.monthlyPrice} with ${TEAM_SEAT_LIMIT} seats. ${PLAN_COPY.scale.name} is ${PLAN_COPY.scale.monthlyPrice} with unlimited seats and a shared pool of ${PLAN_COPY.scale.includedCredits}. ${PLAN_COPY.enterprise.name} is custom.`,
   );
   s.push('');
 

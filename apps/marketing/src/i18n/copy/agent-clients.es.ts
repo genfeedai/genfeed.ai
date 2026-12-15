@@ -22,7 +22,7 @@ export const AGENT_CLIENTS_COPY_ES: AgentClientsCopy = {
       about:
         'Claude es el asistente de IA de Anthropic en la web, el escritorio y el móvil. Puede añadir un servidor MCP remoto como conector personalizado, así que las herramientas de Genfeed funcionan en un chat normal de Claude.',
       description:
-        'Redacta, genera, programa y mide contenido en Claude con tus marcas de Genfeed. Conéctate mediante un conector MCP remoto y aprueba cada publicación.',
+        'Redacta, genera, programa y mide contenido en Claude con tus marcas de Genfeed. Conéctate mediante un conector MCP remoto y revisa los borradores antes de publicarlos.',
       extraFaq: [
         {
           answer:
@@ -117,7 +117,7 @@ export const AGENT_CLIENTS_COPY_ES: AgentClientsCopy = {
       extraFaq: [
         {
           answer:
-            'Sí. Pide al Bot que convierta una petición en una rutina. Cada ejecución redacta en Genfeed y deja las publicaciones pendientes de tu revisión, así que nada se publica mientras estás fuera salvo que lo permitas.',
+            'Sí. Pide al Bot que convierta una petición en una rutina. Cada ejecución redacta en Genfeed y deja las publicaciones pendientes de tu revisión, y tú decides qué se publica cuando vuelvas.',
           question: '¿Puede Grok Bot publicar con una programación?',
         },
         {
@@ -349,10 +349,10 @@ export const AGENT_CLIENTS_COPY_ES: AgentClientsCopy = {
       connect: (name) => `¿Cómo conecto ${name} a Genfeed?`,
       paid: '¿Tengo que pagar para empezar?',
       paidAnswer:
-        'Puedes crear una cuenta y probarla con tu marca sin coste. Publicar empieza con tu primer pago, una tarifa o créditos desde 10 $; consulta https://genfeed.ai/es/pricing.',
+        'Puedes crear una cuenta y configurar tu marca sin coste. Generar y publicar empieza con tu primer pago: 5 $ por 10 $ en créditos, o una tarifa mensual; consulta https://genfeed.ai/es/pricing.',
       publish: (name) => `¿Puede ${name} publicar sin mi aprobación?`,
       publishAnswer: (name) =>
-        `No. ${name} redacta publicaciones y Genfeed las deja en revisión. Apruebas antes de que se publique nada, salvo que configures un flujo que publique directamente.`,
+        `Por defecto, los borradores esperan tu revisión en Genfeed. Para programar o publicar, ${name} tiene que confirmarlo antes contigo en el chat. Genfeed no puede comprobar que lo haya hecho, salvo en YouTube y los boletines, que siempre necesitan tu aprobación en Genfeed. Para exigirlo en todos los canales, activa en la marca que una persona apruebe cada publicación, o conéctate con una clave de API que solo permita borradores.`,
       source: '¿Dónde está el código fuente y la guía de configuración?',
       sourceAnswer: (repository, docs) =>
         `El repositorio del agente es ${repository}. La conexión, OAuth, las claves de API y los alcances están documentados en ${docs}.`,

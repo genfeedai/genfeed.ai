@@ -1,5 +1,6 @@
 import {
   type AgentClientChannelSlug,
+  getAgentApprovalAnswer,
   getAgentClientChannelCopy,
 } from '@data/agent-client-channels.data';
 import { agentClients, GENFEED_PUBLIC_MCP_URL } from '@data/agent-clients.data';
@@ -104,7 +105,7 @@ export interface McpChannelPage {
 function readCapability(slug: McpChannelSlug): ChannelCapability {
   const capability = getChannelCapability(PLATFORM[slug]);
 
-  if (!capability || capability.status !== 'supported') {
+  if (capability?.status !== 'supported') {
     throw new Error(`No supported channel capability for MCP page: ${slug}`);
   }
 
@@ -137,10 +138,6 @@ function describeMedia(capability: ChannelCapability): string {
   return `Supports ${kinds}. ${count}${requirement}${imageSet}`;
 }
 
-function capitalize(text: string): string {
-  return text.charAt(0).toUpperCase() + text.slice(1);
-}
-
 function describeCaption(capability: ChannelCapability): string {
   const { extendedMaxLength, maxHashtags, maxLength, required } =
     capability.caption;
@@ -153,6 +150,7 @@ function describeCaption(capability: ChannelCapability): string {
   return `${length}${hashtags}${need}`;
 }
 
+/** YouTube always needs approval in Genfeed; other channels take it from the chat. */
 export function buildMcpChannelPage(slug: McpChannelSlug): McpChannelPage {
   const capability = readCapability(slug);
   const integration = getIntegrationBySlug(slug);
@@ -187,8 +185,8 @@ export function buildMcpChannelPage(slug: McpChannelSlug): McpChannelPage {
     canDo,
     channelSlug: slug,
     description: fitDescription(
-      `Connect ${name} to your agent over MCP. Draft, schedule and publish ${lowerNoun}, generate media and read results. Every ${singular} waits for your approval.`,
-      `Connect ${name} to your agent over MCP to draft, schedule and publish ${lowerNoun}. Every ${singular} waits for your approval before it goes out.`,
+      `Connect ${name} to your agent over MCP. Draft, schedule and publish ${lowerNoun}, generate media and read results. Drafts wait for your review.`,
+      `Connect ${name} to your agent over MCP to draft, schedule and publish ${lowerNoun}. Drafts wait for your review.`,
     ),
     faq: [
       {
@@ -196,11 +194,11 @@ export function buildMcpChannelPage(slug: McpChannelSlug): McpChannelPage {
         question: `What is the ${name} MCP server?`,
       },
       {
-        answer: `No. Genfeed holds each ${singular} for your review. Nothing goes to ${name} until you approve it, unless you switch on auto-publish for the channel or set up a workflow that publishes.`,
+        answer: getAgentApprovalAnswer(slug, name),
         question: `Can my agent post to ${name} without my approval?`,
       },
       {
-        answer: `${clientNames}, or any client that speaks Streamable HTTP MCP. Claude uses the content connector for drafts, scheduling and analytics; clients on the standard MCP connector can also generate media.`,
+        answer: `${clientNames}, or any client that speaks Streamable HTTP MCP. They all use the same endpoint to draft, generate media, schedule and read analytics.`,
         question: `Which agents work with ${name}?`,
       },
       {

@@ -190,7 +190,7 @@ export const CHROME_COPY_EN: ChromeCopy = {
         label: 'Presets',
       },
       publishing: {
-        description: 'Review, schedule, and publish everywhere',
+        description: 'Review, schedule, and publish to your channels',
         label: 'Publishing',
       },
       storyboard: {

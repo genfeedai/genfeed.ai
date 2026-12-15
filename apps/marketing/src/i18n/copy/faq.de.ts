@@ -116,7 +116,7 @@ export const buildFaqCategoriesDe: FaqCategoriesBuilder = (t) => ({
         question: 'Für wen ist Genfeed gedacht?',
       },
       {
-        answer: `Verbinden Sie den Agenten, den Sie ohnehin nutzen, oder registrieren Sie sich im Dashboard und probieren Sie Genfeed mit Ihrer Marke aus. Die Veröffentlichung beginnt mit Ihrer ersten Zahlung: Guthaben für die erzeugten Ergebnisse oder ein Tarif. Wählen Sie ${t.pro} (${t.proPrice}/Monat, ${t.proCredits} inklusive) für alle Apps in einem Workspace oder ${t.scale} (${t.scalePrice}/Monat, ${t.scaleCredits} inklusive), wenn Sie Inhalte für mehrere Kunden betreuen und Plätze, gemeinsame Freigaben und Workflows über mehrere Organisationen brauchen.`,
+        answer: `Verbinden Sie den Agenten, den Sie ohnehin nutzen, oder registrieren Sie sich im Dashboard, und richten Sie Ihre Marke kostenlos ein. Erstellen und Veröffentlichen beginnen mit Ihrer ersten Zahlung: ${t.starterPrice} für das Startpaket oder ein Tarif. ${t.creator} (${t.creatorPrice}/Monat) und ${t.pro} (${t.proPrice}/Monat, ${t.proCredits} inklusive) passen für eine Person. ${t.team} (${t.teamPrice}/Monat) bringt ${t.teamSeats} Plätze, und ${t.scale} (${t.scalePrice}/Monat, ${t.scaleCredits} inklusive) ist für Inhalte vieler Kunden.`,
         question: 'Wie fange ich an?',
       },
     ],
@@ -125,11 +125,11 @@ export const buildFaqCategoriesDe: FaqCategoriesBuilder = (t) => ({
     name: 'Preise',
     questions: [
       {
-        answer: `Mit Credits bezahlen Sie die Ergebnisse: 1 Credit entspricht einem Cent im Tarif ${t.payg}. Sie probieren Genfeed beim Onboarding mit Ihrer Marke aus, und die Veröffentlichung beginnt mit Ihrer ersten Zahlung. Abonnements enthalten monatliche Credits zu einem um ${t.creditAdvantage} besseren Preis, höhere API-Limits und gemeinsame Team-Plätze.`,
+        answer: `Mit Credits bezahlen Sie die Ergebnisse: 1 Credit entspricht einem Cent im Tarif ${t.payg}. Die Einrichtung Ihrer Marke ist kostenlos, Erstellen und Veröffentlichen beginnen mit Ihrer ersten Zahlung. Abonnements enthalten monatliche Credits und höhere API-Limits. Credits in ${t.scale} sind ${t.creditAdvantage} günstiger, und gemeinsame Plätze gibt es ab ${t.team}.`,
         question: 'Wie funktioniert die Preisgestaltung?',
       },
       {
-        answer: `${t.payg}: kein Abonnement, Credit-Pakete ab ${t.paygMinPurchase}. ${t.pro}: ${t.proPrice}/Monat mit allen Apps und ${t.proCredits} pro Monat. ${t.scale}: ${t.scalePrice}/Monat mit unbegrenzten Plätzen und einem gemeinsamen Pool von ${t.scaleCredits}. ${t.enterprise}: individuell.`,
+        answer: `${t.payg}: kein Abonnement, Credit-Pakete ab ${t.paygMinPurchase}. ${t.creator}: ${t.creatorPrice}/Monat mit ${t.creatorCredits} pro Monat. ${t.pro}: ${t.proPrice}/Monat mit allen Apps und ${t.proCredits}. ${t.team}: ${t.teamPrice}/Monat mit ${t.teamSeats} Plätzen und ${t.teamCredits}. ${t.scale}: ${t.scalePrice}/Monat mit unbegrenzten Plätzen und einem gemeinsamen Pool von ${t.scaleCredits}. ${t.enterprise}: individuell.`,
         question: 'Welche Tarife gibt es?',
       },
       {
@@ -137,11 +137,11 @@ export const buildFaqCategoriesDe: FaqCategoriesBuilder = (t) => ({
         question: 'Gibt es eine API?',
       },
       {
-        answer: `Nicht in Genfeed Cloud. Sie probieren Genfeed beim Onboarding mit Ihrer Marke aus, und die Veröffentlichung beginnt mit Ihrer ersten Zahlung: ein Tarif oder ${t.payg}-Credits ab ${t.paygMinPurchase} ohne Monatsgebühr. Kostenlos geht es mit dem Selbst-Hosting des Open-Source-Kerns.`,
+        answer: `Nicht in Genfeed Cloud. Die Einrichtung Ihrer Marke ist kostenlos, Erstellen und Veröffentlichen beginnen mit Ihrer ersten Zahlung: das Startpaket für ${t.starterPrice}, ${t.payg}-Credits ab ${t.paygMinPurchase} ohne Monatsgebühr oder ein Tarif. Kostenlos geht es mit dem Selbst-Hosting des Open-Source-Kerns.`,
         question: 'Gibt es eine kostenlose Option?',
       },
       {
-        answer: `Ein FLUX.3-Bild kostet ${t.imageMinCredits} bis ${t.imageMaxCredits} Credits bei 1K bis 2K, ein 8-Sekunden-Reel 600 Credits ($6,00), eine Sprachaufnahme 17 Credits pro Minute und ein Artikel 25 Credits. Andere Modelle werden je Modell zum Preis des Anbieters plus ${t.generationMarkup} % berechnet. Jeder Auftrag zeigt seinen Preis vor dem Start, und Sie können jeden Betrag ab ${t.paygMinPurchase} aufladen.`,
+        answer: `Ein FLUX.3-Bild kostet ${t.imageMinCredits} bis ${t.imageMaxCredits} Credits bei 1K bis 2K. Video, Avatar, Stimme und Artikel hängen von Modell und Länge ab: der Preis des Anbieters plus ${t.generationMarkup} %. Jeder Auftrag zeigt seinen Preis vor dem Start, und Sie können jeden Betrag ab ${t.paygMinPurchase} aufladen.`,
         question: 'Was kosten die Ergebnisse?',
       },
       {

@@ -22,7 +22,7 @@ export const AGENT_CLIENTS_COPY_EN: AgentClientsCopy = {
       about:
         'Claude is Anthropic’s AI assistant on the web, desktop, and mobile. It can add a remote MCP server as a custom connector, so Genfeed tools work inside a normal Claude chat.',
       description:
-        'Draft, generate, schedule and measure content in Claude with your Genfeed brands. Connect through a remote MCP connector and approve every post.',
+        'Draft, generate, schedule and measure content in Claude with your Genfeed brands. Connect through a remote MCP connector, and review drafts before they go out.',
       extraFaq: [
         {
           answer:
@@ -117,7 +117,7 @@ export const AGENT_CLIENTS_COPY_EN: AgentClientsCopy = {
       extraFaq: [
         {
           answer:
-            'Yes. Ask the Bot to turn a request into a routine. Each run drafts in Genfeed and holds posts for your review, so nothing publishes while you are away unless you allow it.',
+            'Yes. Ask the Bot to turn a request into a routine. Each run drafts in Genfeed and holds posts for your review, and you decide what publishes when you are back.',
           question: 'Can Grok Bot post on a schedule?',
         },
         {
@@ -348,10 +348,10 @@ export const AGENT_CLIENTS_COPY_EN: AgentClientsCopy = {
       connect: (name) => `How do I connect ${name} to Genfeed?`,
       paid: 'Do I have to pay to start?',
       paidAnswer:
-        'You can create an account and try it on your brand at no cost. Publishing starts with your first payment, a plan or credits from $10; see https://genfeed.ai/pricing.',
+        'You can create an account and set up your brand at no cost. Generating and publishing start with your first payment: $5 for $10 of credits, or a monthly plan; see https://genfeed.ai/pricing.',
       publish: (name) => `Can ${name} publish without my approval?`,
       publishAnswer: (name) =>
-        `No. ${name} drafts posts and Genfeed holds them for review. You approve before anything publishes, unless you set up a workflow that publishes directly.`,
+        `By default, drafts wait in Genfeed for your review. To schedule or publish, ${name} has to confirm with you first, in your chat. Genfeed can’t check that it asked, except on YouTube and newsletters, which always need your approval in Genfeed. To require that on every channel, turn on “A person must approve every post” for the brand, or connect with a draft-only API key.`,
       source: 'Where is the source and the setup guide?',
       sourceAnswer: (repository, docs) =>
         `The agent repository is ${repository}. Connection, OAuth, API keys, and scopes are documented at ${docs}.`,

@@ -70,6 +70,9 @@ export interface FaqPageCopy {
 export interface FaqTokens {
   agentNames: string;
   apiRateLimit: string;
+  creator: string;
+  creatorCredits: string;
+  creatorPrice: string;
   creditAdvantage: string;
   enterprise: string;
   generationMarkup: string;
@@ -83,6 +86,11 @@ export interface FaqTokens {
   scale: string;
   scaleCredits: string;
   scalePrice: string;
+  starterPrice: string;
+  team: string;
+  teamCredits: string;
+  teamPrice: string;
+  teamSeats: string;
 }
 
 export type FaqCategoriesBuilder = (tokens: FaqTokens) => FaqCategoriesCopy;

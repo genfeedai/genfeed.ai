@@ -306,7 +306,7 @@
     "moreSetup": "Weitere Einstellungen",
     "searchFieldPlaceholder": "{field} suchen",
     "searchFields": "Felder suchen",
-    "autoHint": "Genfeed wählt das beste Modell und die besten Einstellungen",
+    "autoHint": "Auto wählt ein Modell passend zu Prompt und Priorität",
     "searchModels": "Modelle suchen",
     "searchModelsPlaceholder": "Modelle suchen",
     "searchSetupFields": "Einrichtungsfelder suchen",

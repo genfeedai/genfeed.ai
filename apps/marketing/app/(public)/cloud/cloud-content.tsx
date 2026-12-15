@@ -71,7 +71,7 @@ export default function CloudContent() {
       <PageLayout
         compact
         title="One workspace for your team’s agents"
-        description={`Every teammate connects their own agent to the same brand library, roles, approvals and credit pool. Shared seats start on ${PLAN_COPY.scale.name}; ${PLAN_COPY.payg.name} and ${PLAN_COPY.pro.name} are one seat. The dashboard is where the team reviews, publishes and measures.`}
+        description={`Every teammate connects their own agent to the same brand library, roles, approvals and credit pool. Shared seats start on ${PLAN_COPY.team.name}; ${PLAN_COPY.payg.name}, ${PLAN_COPY.creator.name} and ${PLAN_COPY.pro.name} are one seat. The dashboard is where the team reviews, publishes and measures.`}
       >
         {/* Benefits */}
         <WebSection maxWidth="xl">
@@ -146,7 +146,7 @@ export default function CloudContent() {
         {/* Pricing CTA */}
         <CtaSection
           title="Connect your team’s agents"
-          description={`On ${PLAN_COPY.scale.name} and ${PLAN_COPY.enterprise.name}, every teammate connects their own agent to the same workspace, brand library, and approvals.`}
+          description={`On ${PLAN_COPY.team.name}, ${PLAN_COPY.scale.name} and ${PLAN_COPY.enterprise.name}, every teammate connects their own agent to the same workspace, brand library, and approvals.`}
         >
           <AgentFirstActions
             signUpHref={signUpHref}

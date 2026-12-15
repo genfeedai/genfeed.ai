@@ -30,7 +30,7 @@ export const FEATURES_COPY_DE: FeaturesCopy = {
     },
     {
       description:
-        'Die Leistung Ihrer Beiträge in einer Ansicht, und Ihre besten Beiträge kommen als Beispiele für das nächste Briefing zurück.',
+        'Die Leistung Ihrer Beiträge in einer Ansicht. Übernehmen Sie die besten ins Markengedächtnis, damit sie künftige Briefings leiten.',
       title: 'Sehen, was funktioniert hat',
     },
   ],

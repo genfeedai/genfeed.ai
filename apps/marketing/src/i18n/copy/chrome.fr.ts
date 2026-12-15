@@ -207,7 +207,7 @@ export const CHROME_COPY_FR: ChromeCopy = {
         label: 'Préréglages',
       },
       publishing: {
-        description: 'Relisez, planifiez et publiez partout',
+        description: 'Relisez, planifiez et publiez sur vos canaux',
         label: 'Publication',
       },
       storyboard: {

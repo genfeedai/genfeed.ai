@@ -91,7 +91,7 @@ export const buildPricingCopyEs: PricingCopyBuilder = (t) => {
       ],
       relatedTitle: 'Sigue explorando',
       signUp: 'Empezar',
-      title: 'Pruébalo con tu marca y paga cuando publiques.',
+      title: `Configura tu marca gratis y empieza con ${t.usd(t.starterPayUsd)}.`,
     },
     doneWithYou: {
       cta: 'Reservar una llamada',
@@ -147,7 +147,7 @@ export const buildPricingCopyEs: PricingCopyBuilder = (t) => {
     },
     trialOffer,
     jsonLd: {
-      description: `Prueba Genfeed con tu marca y paga cuando publiques, con créditos desde ${t.usd(t.paygMinPurchase)}. ${proWithPrice} añade todas las apps y créditos mensuales. ${scaleWithPrice} añade plazas ilimitadas y espacios de trabajo de clientes para agencias. Hecho contigo cuesta desde ${t.usd(t.doneWithYouMonthlyPrice)}/mes con un mínimo de 3 meses, y gestionamos tu contenido contigo.`,
+      description: `Configura tu marca gratis y empieza con ${t.usd(t.starterPayUsd)}. ${proWithPrice} añade todas las apps y créditos mensuales. ${scaleWithPrice} añade plazas ilimitadas y espacios de trabajo de clientes para agencias. Hecho contigo cuesta desde ${t.usd(t.doneWithYouMonthlyPrice)}/mes con un mínimo de 3 meses, y gestionamos tu contenido contigo.`,
       name: 'Precios de Genfeed',
       offers: {
         enterprise:
@@ -163,7 +163,7 @@ export const buildPricingCopyEs: PricingCopyBuilder = (t) => {
     },
     meta: {
       description: `${proWithPrice} para creadores, ${teamWithPrice} para equipos pequeños, ${scaleWithPrice} para agencias, Hecho contigo desde ${t.usd(t.doneWithYouMonthlyPrice)}/mes, tras una llamada.`,
-      title: 'Precios: Pro, Scale, Hecho contigo y pago por uso',
+      title: 'Precios: Creator, Pro, Team, Scale y pago por uso',
     },
     outputs: {
       creditsRange: (credits, maxCredits) =>
@@ -175,11 +175,11 @@ export const buildPricingCopyEs: PricingCopyBuilder = (t) => {
         'Imagen (4K)',
         'Vídeo corto (8 s)',
         'Clip con avatar (4 s)',
-        'Locución',
+        'Locución (1.000 caracteres)',
         'Artículo / publicación SEO',
       ],
-      note: `Los precios de las imágenes son para FLUX.3. Los demás modelos se tarifican por modelo al precio del proveedor más un ${t.generationMarkupPercent} %, y Studio muestra los créditos exactos antes de ejecutar.`,
-      perMinute: '/min',
+      note: `Los precios de las imágenes son para FLUX.3 y los de vídeo para Veo 3, sin y con audio. Los demás modelos se tarifican por modelo al precio del proveedor más un ${t.generationMarkupPercent} %, y Studio muestra los créditos exactos antes de ejecutar.`,
+      pricedByLength: 'Según la longitud',
       title: 'Cuánto cuestan los resultados',
     },
     planCtas: {

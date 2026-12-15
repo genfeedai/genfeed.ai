@@ -8,7 +8,7 @@ export const MCP_SCHEDULE_TITLE =
   'Schedule Social Posts with MCP and AI Agents';
 export const MCP_SCHEDULE_H1 = 'Schedule social posts with MCP';
 export const MCP_SCHEDULE_DESCRIPTION =
-  'Let your AI agent draft, generate media for and schedule posts to LinkedIn, X, Instagram, TikTok, YouTube and Facebook over MCP. You approve each post.';
+  'Let your AI agent draft, generate media for and schedule posts to LinkedIn, X, Instagram, TikTok, YouTube and Facebook over MCP. Drafts wait for your review.';
 
 export interface McpScheduleStep {
   detail: string;
@@ -43,7 +43,7 @@ export const MCP_SCHEDULE_STEPS: readonly McpScheduleStep[] = [
   },
   {
     detail:
-      'You review the draft in Genfeed, then the agent schedules it for the time and channels you named. Nothing publishes before you approve it.',
+      'You review the draft in Genfeed, then the agent confirms with you and schedules it for the time and channels you named.',
     title: 'Approve and schedule',
     tool: 'schedule_release',
   },
@@ -57,10 +57,10 @@ export const MCP_SCHEDULE_PROMPTS: readonly string[] = [
 ];
 
 export const MCP_SCHEDULE_LIMITS: readonly string[] = [
-  'Nothing is published without your approval, unless you switch on auto-publish for a channel.',
+  'Agents confirm with you in chat before they schedule or publish. Genfeed cannot check that they asked, so turn on “A person must approve every post” for the brand when you want approval in Genfeed.',
   'Each channel keeps its own rules: caption length, media count and format. The agent is told when a draft breaks one, per channel page.',
   'Instagram publishing needs a professional account. LinkedIn posts go out as the person who connected the account.',
-  'Claude uses the content connector for drafts, scheduling and analytics. Clients on the standard MCP connector can also generate media.',
+  'Every client on the standard MCP endpoint can draft, generate media, schedule and read analytics, Claude included.',
 ];
 
 export const MCP_SCHEDULE_FAQ = [
@@ -71,7 +71,7 @@ export const MCP_SCHEDULE_FAQ = [
   },
   {
     answer:
-      'Yes. Every post is saved as a draft and waits for your approval. The agent can schedule or publish only what you have approved, unless you turn on auto-publish for a channel or set up a workflow that publishes.',
+      'By default, drafts wait in Genfeed for your review. To schedule or publish, the agent has to confirm with you first, in your chat. Genfeed cannot check that it asked, except on YouTube and newsletters, which always need your approval in Genfeed. To require that on every channel, turn on “A person must approve every post” for the brand, or connect with a draft-only API key.',
     question: 'Can an agent post without my approval?',
   },
   {
