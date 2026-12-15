@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {
   compactBuildJson,
+  deduplicateSegmentPayloads,
   pruneBuildTraceFiles,
   pruneFullSegmentPayloads,
   pruneTracedSourceFiles,
@@ -227,4 +228,11 @@ const compactedJsonBytes = compactBuildJson(
 );
 process.stdout.write(
   `[desktop] compacted ${(compactedJsonBytes / (1024 * 1024)).toFixed(1)} MiB of build manifest whitespace\n`,
+);
+
+const sharedBytes = deduplicateSegmentPayloads(
+  path.join(outputRoot, relativeServerDirectory, '.next', 'server', 'app'),
+);
+process.stdout.write(
+  `[desktop] shared ${(sharedBytes / (1024 * 1024)).toFixed(1)} MiB of repeated route segments\n`,
 );

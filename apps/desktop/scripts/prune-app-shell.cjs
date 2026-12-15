@@ -1,3 +1,4 @@
+const { createHash } = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -111,6 +112,36 @@ function pruneFullSegmentPayloads(serverDirectory) {
   }
 
   return removedBytes;
+}
+
+// Next repeats the same prerendered layout under every route that uses it.
+// The unpacked macOS shell is read-only. Relative links keep every request
+// path readable when Electron moves the entire tree into the application.
+function deduplicateSegmentPayloads(appDirectory) {
+  const originals = new Map();
+  let savedBytes = 0;
+  for (const entry of fs.readdirSync(appDirectory, {
+    recursive: true,
+    withFileTypes: true,
+  })) {
+    if (!entry.isFile() || !entry.name.endsWith('.segment.rsc')) continue;
+    const file = path.join(entry.parentPath, entry.name);
+    const bytes = fs.readFileSync(file);
+    // Keep small payloads inline when a link could cost a filesystem block.
+    if (bytes.length <= 4096) continue;
+    const digest = createHash('sha256').update(bytes).digest('hex');
+    const original = originals.get(digest);
+    if (!original) {
+      originals.set(digest, file);
+      continue;
+    }
+    const target = path.relative(entry.parentPath, original);
+    const link = `${file}.link`;
+    fs.symlinkSync(target, link);
+    fs.renameSync(link, file);
+    savedBytes += bytes.length - Buffer.byteLength(target);
+  }
+  return savedBytes;
 }
 
 // Files inside `node_modules` that the packaged production server never loads.
@@ -249,6 +280,7 @@ function listTracedSourceFiles(serverDirectory) {
 
 module.exports = {
   compactBuildJson,
+  deduplicateSegmentPayloads,
   listTracedSourceFiles,
   pruneBuildTraceFiles,
   pruneFullSegmentPayloads,

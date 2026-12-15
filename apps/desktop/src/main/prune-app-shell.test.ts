@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 interface PruneAppShell {
+  deduplicateSegmentPayloads(appDirectory: string): number;
   listTracedSourceFiles(serverDirectory: string): string[];
   pruneBuildTraceFiles(directory: string): number;
   compactBuildJson(nextDirectory: string): number;
@@ -35,6 +36,31 @@ describe('desktop app shell pruning', () => {
 
   afterEach(() => {
     fs.rmSync(root, { force: true, recursive: true });
+  });
+
+  it('shares identical prerendered segments across routes after moving the shell', () => {
+    const payload = 'shared layout'.repeat(500);
+    write('app/a.segments/layout.segment.rsc', payload);
+    write('app/nested/b.segments/layout.segment.rsc', payload);
+    write('app/c.segments/layout.segment.rsc', 'other content'.repeat(500));
+    write('app/page.rsc', payload);
+
+    const app = path.join(root, 'app');
+    expect(prune.deduplicateSegmentPayloads(app)).toBeGreaterThan(0);
+    expect(prune.deduplicateSegmentPayloads(app)).toBe(0);
+    fs.renameSync(app, path.join(root, 'moved'));
+    const paths = [
+      'moved/a.segments/layout.segment.rsc',
+      'moved/nested/b.segments/layout.segment.rsc',
+    ];
+    expect(paths.map(read)).toEqual([payload, payload]);
+    expect(
+      paths.filter((file) => fs.lstatSync(path.join(root, file)).isFile()),
+    ).toHaveLength(1);
+    expect(read('moved/c.segments/layout.segment.rsc')).toBe(
+      'other content'.repeat(500),
+    );
+    expect(fs.lstatSync(path.join(root, 'moved/page.rsc')).isFile()).toBe(true);
   });
 
   it('removes traced TypeScript sources and keeps compiled output and assets', () => {
