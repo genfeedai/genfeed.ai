@@ -1,8 +1,11 @@
+import { TIKTOK_INBOX_DELIVERY_LABEL } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import { stripHtmlToPlainText } from '@genfeedai/helpers/security/strip-html.helper';
 import type {
   McpCard,
   McpCardFact,
   McpCardView,
+  McpGenericCardOptions,
+  McpGenericSection,
 } from '@mcp/shared/interfaces/mcp-app.interface';
 import {
   isDisplayField,
@@ -37,6 +40,8 @@ const MAX_FACT_CHARS = 300;
 const MAX_ROW_FACT_CHARS = 80;
 const MAX_CHIP_CHARS = 60;
 const MAX_EXCERPTS = 8;
+const MAX_WHOLE_FACTS = 40;
+const MAX_WHOLE_ROW_FACTS = 12;
 
 const READ_VERB_PATTERN = /^(?:get|list|search)_/;
 const TITLE_KEYS = [
@@ -47,6 +52,17 @@ const TITLE_KEYS = [
   'subject',
   'topic',
   'headline',
+];
+/** What an entry is called when it has no name of its own. */
+const NAMED_AFTER_KEYS = [
+  'adName',
+  'adSetName',
+  'adsetName',
+  'adGroupName',
+  'campaignName',
+  'participantName',
+  'senderName',
+  'authorName',
 ];
 const BODY_KEYS = [
   'description',
@@ -70,6 +86,8 @@ const DATE_KEYS = [
   'updatedAt',
 ];
 const LINK_KEYS = [
+  'authorizationUrl',
+  'nextStepUrl',
   'reviewUrl',
   'editorUrl',
   'projectUrl',
@@ -78,6 +96,8 @@ const LINK_KEYS = [
   'permalink',
   'url',
 ];
+/** The links whose name says what opens. */
+const LINK_NAME_PATTERN = /^(authorization|review|editor|project)Url$/;
 const KIND_KEYS = ['kind', 'type', 'category', 'platform'];
 const AUTHOR_KEYS = ['author', 'authorName', 'senderName', 'from', 'role'];
 
@@ -94,6 +114,9 @@ const ADDRESS_VALUE_PATTERN =
   /^(?:[a-z][a-z0-9+.-]*:\/\/|\/)\S*$|^[a-z][\w.-]*\/[\w./:-]+$/i;
 const SNAKE_CODE_PATTERN = /^[a-z0-9]+(?:_[a-z0-9]+)+$/i;
 const KEBAB_CODE_PATTERN = /^[a-z]+(?:-[a-z]+)+$/;
+const NAME_FIELD_PATTERN = /(?:name|handle|profile)$/i;
+/** An amount the service could not give, which is not the same as none. */
+const AMOUNT_FIELD_PATTERN = /(?:credits|cost|price|balance)$/i;
 const LOWERCASE_WORD_PATTERN = /^[a-z]+$/;
 const DATE_TIME_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 const DATE_LABEL_SUFFIX_PATTERN = / at$/;
@@ -104,7 +127,9 @@ const MILLISECONDS_SUFFIX_PATTERN = /(?:ms|milliseconds)$/i;
 const UNIT_LABEL_SUFFIX_PATTERN = / (?:bytes|seconds|ms|milliseconds)$/i;
 const PERCENT_SUFFIX_PATTERN = /(?:percent|percentage)$/i;
 const JSON_TEXT_PATTERN = /^\s*[{[]/;
-const HTML_TAG_PATTERN = /<\/?[a-z][^>]*>/i;
+/** Markup a rich text editor writes; `<your-name>` in plain text is not. */
+const HTML_TAG_PATTERN =
+  /<\/?(?:a|article|b|blockquote|br|code|div|em|figure|h[1-6]|i|img|li|ol|p|pre|script|section|span|strong|style|table|td|th|tr|u|ul)(?:\s[^>]*)?\/?>/i;
 const LABEL_WORD_PATTERN =
   /\b(?:linkedin|youtube|tiktok|instagram|ai|seo|url|3d|api)\b/gi;
 const LABEL_WORDS: Readonly<Record<string, string>> = {
@@ -157,6 +182,16 @@ function isBlank(value: unknown): boolean {
   );
 }
 
+function isJsonText(value: string): boolean {
+  if (!JSON_TEXT_PATTERN.test(value)) return false;
+  try {
+    JSON.parse(value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Written text: markup removed, and nothing that is an id, a code or JSON. */
 function prose(value: string): string {
   const plain = (
@@ -164,7 +199,7 @@ function prose(value: string): string {
   ).trim();
   return ID_VALUE_PATTERN.test(plain) ||
     ADDRESS_VALUE_PATTERN.test(plain) ||
-    JSON_TEXT_PATTERN.test(plain)
+    isJsonText(plain)
     ? ''
     : plain;
 }
@@ -181,24 +216,49 @@ function shortText(value: string): string {
     : plain;
 }
 
+/** A value as written when it is a name or a slug the next call takes. */
+function wholeValue(key: string, value: string): string {
+  const plain = value.trim();
+  return KEBAB_CODE_PATTERN.test(plain) ||
+    (NAME_FIELD_PATTERN.test(key) && !plain.includes('://'))
+    ? plain
+    : shortText(value);
+}
+
 function clipped(value: string, limit: number): string {
   return value.length > limit ? `${value.slice(0, limit).trimEnd()}…` : value;
 }
 
+function proseKey(
+  row: Record<string, unknown>,
+  keys: string[],
+): string | undefined {
+  return keys.find((key) => prose(text(row, key)));
+}
+
 function firstProse(row: Record<string, unknown>, keys: string[]): string {
-  for (const key of keys) {
-    const value = prose(text(row, key));
-    if (value) return value;
-  }
-  return '';
+  const key = proseKey(row, keys);
+  return key ? prose(text(row, key)) : '';
+}
+
+/** Small rates keep their digits in text: 0.0123 is not 0.01. */
+function exactAmount(value: number): string {
+  return new Intl.NumberFormat('en-US', { maximumFractionDigits: 6 }).format(
+    value,
+  );
 }
 
 function titleOf(row: Record<string, unknown>): string {
   return clipped(firstProse(row, TITLE_KEYS), 160);
 }
 
-function scalarFact(key: string, value: unknown): McpCardFact[] {
+function scalarFact(
+  key: string,
+  value: unknown,
+  isWhole: boolean,
+): McpCardFact[] {
   const label = labelOf(key);
+  const amount = isWhole ? exactAmount : formatAmount;
   if (typeof value === 'boolean') {
     return [
       {
@@ -215,44 +275,60 @@ function scalarFact(key: string, value: unknown): McpCardFact[] {
       return shown ? [{ label: unitLabel, value: shown }] : [];
     }
     if (MILLISECONDS_SUFFIX_PATTERN.test(key)) {
-      return [{ label: unitLabel, value: `${formatAmount(value / 1000)}s` }];
+      return [{ label: unitLabel, value: `${amount(value / 1000)}s` }];
     }
     if (SECONDS_SUFFIX_PATTERN.test(key)) {
-      return [{ label: unitLabel, value: `${formatAmount(value)}s` }];
+      return [{ label: unitLabel, value: `${amount(value)}s` }];
     }
     return [
       {
         label,
         value: PERCENT_SUFFIX_PATTERN.test(key)
-          ? `${formatAmount(value)}%`
-          : formatAmount(value),
+          ? `${amount(value)}%`
+          : amount(value),
       },
     ];
   }
   if (typeof value !== 'string') return [];
   if (key === 'platform') return [{ label, value: channelLabel(value) }];
-  const shown = shortText(value);
+  const shown = isWhole ? wholeValue(key, value) : shortText(value);
   return shown
     ? [
         {
           label: DATE_TIME_PATTERN.test(value)
             ? label.replace(DATE_LABEL_SUFFIX_PATTERN, '')
             : label,
-          value: clipped(shown, MAX_FACT_CHARS),
+          value: isWhole ? shown : clipped(shown, MAX_FACT_CHARS),
         },
       ]
     : [];
 }
 
 /** A list as chips: its own words, or the names of the things it holds. */
-function listFact(key: string, values: unknown[]): McpCardFact[] {
+function listFact(
+  key: string,
+  values: unknown[],
+  isWhole = false,
+): McpCardFact[] {
   const label = labelOf(key);
+  const limit = isWhole ? Number.POSITIVE_INFINITY : MAX_CHIP_CHARS;
   if (values.some(isRecordValue)) {
     const names = values.map((value) => titleOf(flatRow(value)));
+    if (isWhole && !names.every(Boolean)) {
+      const entries = values
+        .map((value) => {
+          const row = flatRow(value);
+          const kind = KIND_KEYS.find((item) => shortText(text(row, item)));
+          const details = inlineFacts(row, new Set(kind ? [kind] : []));
+          return [kind ? shortText(text(row, kind)) : '', details]
+            .filter(Boolean)
+            .join(': ');
+        })
+        .filter(Boolean);
+      return entries.length ? [{ label, value: entries.join('; ') }] : [];
+    }
     return names.every(Boolean)
-      ? chips(label, [
-          ...new Set(names.map((name) => clipped(name, MAX_CHIP_CHARS))),
-        ])
+      ? chips(label, [...new Set(names.map((name) => clipped(name, limit)))])
       : [
           {
             label,
@@ -263,15 +339,53 @@ function listFact(key: string, values: unknown[]): McpCardFact[] {
   const shown = values
     .map((value) =>
       typeof value === 'string'
-        ? shortText(value)
+        ? isWhole
+          ? wholeValue(key, value)
+          : shortText(value)
         : typeof value === 'number' && Number.isFinite(value)
           ? formatAmount(value)
           : '',
     )
     .filter(Boolean);
   return chips(label, [
-    ...new Set(shown.map((value) => clipped(value, MAX_CHIP_CHARS))),
+    ...new Set(shown.map((value) => clipped(value, limit))),
   ]);
+}
+
+/** The values of a nested entry on one line. */
+function inlineFacts(
+  row: Record<string, unknown>,
+  used: ReadonlySet<string> = new Set(),
+): string {
+  return factsOf(row, used, { isRow: true, isWhole: true })
+    .map(
+      ({ items, label, value }) =>
+        `${label.toLowerCase()} ${value || (items ?? []).map((item) => item.label).join(', ')}`,
+    )
+    .join(', ');
+}
+
+/** A change a person approves: what it was, and what it becomes. */
+function changeFact(
+  key: string,
+  change: Record<string, unknown>,
+): McpCardFact[] {
+  const [before, after] = [change.from, change.to].map((value) => {
+    if (isBlank(value)) return 'empty';
+    if (isRecordValue(value)) return inlineFacts(flatRow(value)) || 'not shown';
+    const [fact] = Array.isArray(value)
+      ? listFact(key, value, true)
+      : scalarFact(key, value, true);
+    const shown =
+      fact?.value || (fact?.items ?? []).map(({ label }) => label).join(', ');
+    return shown || (typeof value === 'string' ? value : 'not shown');
+  });
+  return [{ label: labelOf(key), value: `${before} → ${after}` }];
+}
+
+function isChange(value: Record<string, unknown>): boolean {
+  const keys = Object.keys(value);
+  return keys.length === 2 && 'from' in value && 'to' in value;
 }
 
 function isShown(key: string, value: unknown): boolean {
@@ -283,14 +397,37 @@ function isShown(key: string, value: unknown): boolean {
 function factsOf(
   row: Record<string, unknown>,
   used: ReadonlySet<string>,
-  isRow: boolean,
+  { isRow, isWhole }: McpGenericCardOptions,
 ): McpCardFact[] {
   return Object.entries(row)
-    .filter(([key, value]) => !used.has(key) && isShown(key, value))
+    .filter(
+      ([key, value]) =>
+        !used.has(key) &&
+        (isShown(key, value) ||
+          (isWhole &&
+            value === null &&
+            isDisplayField(key) &&
+            AMOUNT_FIELD_PATTERN.test(key))),
+    )
     .flatMap(([key, value]) => {
-      if (Array.isArray(value)) return listFact(key, value);
-      if (!isRecordValue(value)) return scalarFact(key, value);
+      if (value === null)
+        return [{ label: labelOf(key), value: 'Unavailable' }];
+      if (Array.isArray(value)) return listFact(key, value, isWhole);
+      if (!isRecordValue(value)) return scalarFact(key, value, isWhole);
       const child = flatRow(value);
+      if (isWhole) {
+        if (isChange(child)) return changeFact(key, child);
+        // A single result gives its nested lists a section each.
+        const listed = new Set(
+          isRow
+            ? []
+            : Object.keys(child).filter((item) => isRecordList(child[item])),
+        );
+        return factsOf(child, listed, { isRow, isWhole }).map((item) => ({
+          ...item,
+          label: `${labelOf(key)} ${item.label.toLowerCase()}`,
+        }));
+      }
       const name = titleOf(child);
       if (name) return [{ label: labelOf(key), value: name }];
       if (isRow) return [];
@@ -299,13 +436,17 @@ function factsOf(
         .flatMap(([childKey, item]) =>
           Array.isArray(item)
             ? listFact(childKey, item)
-            : scalarFact(childKey, item),
+            : scalarFact(childKey, item, false),
         )
         .map((item) => ({
           ...item,
           label: `${labelOf(key)}: ${item.label.toLowerCase()}`,
         }));
     });
+}
+
+function isRecordList(value: unknown): value is unknown[] {
+  return Array.isArray(value) && value.length > 0 && value.every(isRecordValue);
 }
 
 /** One entry per label: the card lists its facts by label. */
@@ -317,7 +458,10 @@ function uniqueFacts(facts: McpCardFact[], limit: number): McpCardFact[] {
 }
 
 /** The messages or passages a result holds, one line each. */
-function excerpts(row: Record<string, unknown>): {
+function excerpts(
+  row: Record<string, unknown>,
+  isWhole: boolean,
+): {
   key?: string;
   value: string;
 } {
@@ -329,10 +473,11 @@ function excerpts(row: Record<string, unknown>): {
       const body = titleOf(entry) ? '' : firstProse(entry, BODY_KEYS);
       const author = firstProse(entry, AUTHOR_KEYS);
       return body
-        ? `- ${author ? `${shortText(author)}: ` : ''}${clipped(body, 200)}`
+        ? `- ${author ? `${shortText(author)}: ` : ''}${isWhole ? body : clipped(body, 200)}`
         : '';
     });
     if (!lines.every(Boolean)) continue;
+    if (isWhole) return { key, value: lines.join('\n') };
     const more = lines.length - MAX_EXCERPTS;
     return {
       key,
@@ -348,49 +493,85 @@ function excerpts(row: Record<string, unknown>): {
 function genericCard(
   value: unknown,
   fallbackTitle: string,
-  isRow: boolean,
+  options: McpGenericCardOptions,
 ): McpCard {
+  const { isRow, isWhole } = options;
   const row = flatRow(value);
-  const named = titleOf(row);
+  const titleKeys = isWhole ? [...TITLE_KEYS, ...NAMED_AFTER_KEYS] : TITLE_KEYS;
+  const named = isWhole ? firstProse(row, titleKeys) : titleOf(row);
   const kind = KIND_KEYS.find((key) => shortText(text(row, key)));
   const title =
     named || (isRow && kind ? shortText(text(row, kind)) : '') || fallbackTitle;
   const body = firstProse(row, BODY_KEYS);
-  const passages = !isRow && !body ? excerpts(row) : { value: '' };
-  const status = text(row, ...STATUS_KEYS);
-  const url = LINK_KEYS.map((key) => safeCardUrl(text(row, key))).find(Boolean);
+  const passages =
+    !body && isRow === isWhole ? excerpts(row, isWhole) : { value: '' };
+  // `published` is also what a TikTok Inbox receipt reads; it is not live.
+  const isInboxDelivery = row.isInboxDelivery === true;
+  const status = isInboxDelivery
+    ? TIKTOK_INBOX_DELIVERY_LABEL
+    : text(row, ...STATUS_KEYS);
+  const linkKey = LINK_KEYS.find((key) => safeCardUrl(text(row, key)));
+  const url = linkKey && safeCardUrl(text(row, linkKey));
+  const linkName =
+    isWhole && linkKey
+      ? (LINK_NAME_PATTERN.exec(linkKey)?.[1]?.toLowerCase() ?? '')
+      : '';
   const platform = text(row, 'platform');
   const used = new Set([
-    ...TITLE_KEYS,
-    ...BODY_KEYS,
-    ...STATUS_KEYS,
-    ...DATE_KEYS,
+    ...(isWhole
+      ? [
+          proseKey(row, titleKeys),
+          proseKey(row, BODY_KEYS),
+          ...(isInboxDelivery
+            ? [...STATUS_KEYS, 'isInboxDelivery']
+            : [STATUS_KEYS.find((key) => text(row, key))]),
+          DATE_KEYS.find((key) => text(row, key)),
+        ].filter((key) => key !== undefined)
+      : [...TITLE_KEYS, ...BODY_KEYS, ...STATUS_KEYS, ...DATE_KEYS]),
     ...(platform ? ['platform'] : []),
     ...(isRow && !named && kind ? [kind] : []),
     ...(passages.key ? [passages.key] : []),
+    // The lists of a single result get a section each.
+    ...(isWhole && !isRow
+      ? Object.keys(row).filter((key) => isRecordList(row[key]))
+      : []),
   ]);
-  const facts = uniqueFacts(factsOf(row, used, isRow), isRow ? 50 : MAX_FACTS);
+  // A key is what the next call takes, and it is written for people to read.
+  const key = isWhole && isRow ? text(row, 'key') : '';
+  const facts = uniqueFacts(
+    [
+      ...(key && key !== title ? [{ label: 'Key', value: key }] : []),
+      ...factsOf(row, used, options),
+    ].filter(
+      (item) => !isWhole || (item.value !== title && item.value !== body),
+    ),
+    isRow ? 50 : isWhole ? MAX_WHOLE_FACTS : MAX_FACTS,
+  );
+  const limit = isWhole ? undefined : isRow ? 600 : 4000;
   return summaryCard(
     title,
     // A list is for scanning: short values only, and no flag that is off.
     isRow
       ? facts
-          .filter(
-            (item) =>
-              item.value !== 'No' && item.value.length <= MAX_ROW_FACT_CHARS,
+          .filter((item) => item.value !== 'No')
+          .filter((item) => isWhole || item.value.length <= MAX_ROW_FACT_CHARS)
+          .map((item) =>
+            isWhole
+              ? { ...item, value: clipped(item.value, MAX_FACT_CHARS) }
+              : item,
           )
-          .slice(0, MAX_ROW_FACTS)
+          .slice(0, isWhole ? MAX_WHOLE_ROW_FACTS : MAX_ROW_FACTS)
       : facts,
     {
       date: text(row, ...DATE_KEYS),
       description: (body === title ? '' : body || passages.value).slice(
         0,
-        isRow ? 600 : 4000,
+        limit,
       ),
       id: text(row, 'id'),
       platform,
       status,
-      ...(url ? { linkLabel: 'Open', url } : {}),
+      ...(url ? { linkLabel: `Open ${linkName}`.trim(), url } : {}),
     },
   );
 }
@@ -454,7 +635,10 @@ export function buildGenericView(name: string, payload: unknown): McpCardView {
     if (isList) {
       return {
         cards: collection.slice(0, MAX_CARDS).map((value, index) => {
-          const card = genericCard(value, title, true);
+          const card = genericCard(value, title, {
+            isRow: true,
+            isWhole: false,
+          });
           return { ...card, id: card.id || `${name}-${index}` };
         }),
         layout: 'cards',
@@ -467,7 +651,10 @@ export function buildGenericView(name: string, payload: unknown): McpCardView {
   const card =
     typeof payload === 'string'
       ? summaryCard(title, [], { description: prose(payload).slice(0, 4000) })
-      : genericCard(unwrapped(payload), title, false);
+      : genericCard(unwrapped(payload), title, {
+          isRow: false,
+          isWhole: false,
+        });
   const isEmpty =
     !card.description &&
     !card.status &&
@@ -481,4 +668,72 @@ export function buildGenericView(name: string, payload: unknown): McpCardView {
         : { status: 'completed' }
       : {}),
   });
+}
+
+function sectionsOf(
+  row: Record<string, unknown>,
+  prefix = '',
+): McpGenericSection[] {
+  return Object.entries(row)
+    .filter(([key, value]) => isShown(key, value))
+    .flatMap(([key, value]) => {
+      const title = prefix
+        ? `${prefix} ${labelOf(key).toLowerCase()}`
+        : labelOf(key);
+      if (isRecordList(value)) {
+        return [
+          {
+            cards: value.map((item, index) =>
+              genericCard(item, `${title} ${index + 1}`, {
+                isRow: true,
+                isWhole: true,
+              }),
+            ),
+            title,
+          },
+        ];
+      }
+      return isRecordValue(value) ? sectionsOf(flatRow(value), title) : [];
+    });
+}
+
+/**
+ * The same reading of a result with nothing cut short, for its text: every
+ * entry of a list, or one card followed by a section per list it holds.
+ */
+export function buildWholeGenericView(
+  name: string,
+  payload: unknown,
+): { card?: McpCard; sections: McpGenericSection[]; total?: number } {
+  const title = operationTitle(name);
+  const collection = collectionOf(payload);
+  if (collection) {
+    return {
+      sections: [
+        {
+          cards: collection.map((value, index) =>
+            isRecordValue(value)
+              ? genericCard(value, `Entry ${index + 1}`, {
+                  isRow: true,
+                  isWhole: true,
+                })
+              : summaryCard(String(value), []),
+          ),
+          title,
+        },
+      ],
+      total: totalOf(payload, collection.length),
+    };
+  }
+  if (typeof payload === 'string') {
+    return {
+      card: summaryCard(title, [], { description: prose(payload) }),
+      sections: [],
+    };
+  }
+  const row = unwrapped(payload);
+  return {
+    card: genericCard(row, title, { isRow: false, isWhole: true }),
+    sections: sectionsOf(row),
+  };
 }

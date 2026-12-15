@@ -18,7 +18,7 @@ const COPY = {
     reminder:
       'Your poster is waiting. Give someone you love the leading role this Christmas.',
     deadline:
-      'Order by 23 December, 12:00 CET, for a film to share on Christmas Eve',
+      'Order by 24 December, 10:00 CET, for a film to share on Christmas Eve',
     unsubscribe: 'Stop Christmas film reminders',
     preview: 'Your Christmas film poster is ready',
     review:
@@ -33,7 +33,7 @@ const COPY = {
     reminder:
       'Dein Plakat wartet auf dich. Verschenke die Hauptrolle zu Weihnachten.',
     deadline:
-      'Bestelle bis zum 23. Dezember, 12:00 Uhr MEZ, für einen Film an Heiligabend',
+      'Bestelle bis zum 24. Dezember, 10:00 Uhr MEZ, für einen Film an Heiligabend',
     unsubscribe: 'Erinnerungen zum Weihnachtsfilm abbestellen',
     preview: 'Dein Weihnachtsfilmplakat ist fertig',
     review:
@@ -49,7 +49,7 @@ const COPY = {
     reminder:
       'Votre affiche vous attend. Offrez le premier rôle à un être cher pour Noël.',
     deadline:
-      'Commandez avant le 23 décembre à 12 h (CET) pour offrir le film au réveillon',
+      'Commandez avant le 24 décembre à 10 h (CET) pour offrir le film au réveillon',
     unsubscribe: 'Se désabonner des rappels de Noël',
     preview: 'Votre affiche de Noël est prête',
     review:
@@ -64,7 +64,7 @@ const COPY = {
   es: {
     reminder: 'Tu cartel te espera. Regala el papel protagonista esta Navidad.',
     deadline:
-      'Pide tu película antes del 23 de diciembre a las 12:00 (CET) para verla en Nochebuena',
+      'Pide tu película antes del 24 de diciembre a las 10:00 (CET) para verla en Nochebuena',
     unsubscribe: 'Dejar de recibir recordatorios de Navidad',
     preview: 'Tu cartel de Navidad está listo',
     review:

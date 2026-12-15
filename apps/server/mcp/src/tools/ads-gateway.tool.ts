@@ -5,7 +5,7 @@ import type {
   AdsLiveSearchParams,
 } from '@mcp/services/client/client.types';
 import type { ClientService } from '@mcp/services/client.service';
-import { formatToolData } from '@mcp/shared/utils/tool-result-text.util';
+import { toolDataText } from '@mcp/ui/card-text';
 
 /**
  * Platform-generic ads gateway tools and public ads research discovery / live
@@ -79,7 +79,7 @@ export function handleAdsGatewayTool(
         structuredContent: { data: result },
         content: [
           {
-            text: `Ad Insights (${a.platform}):\n\n${formatToolData(result)}`,
+            text: `Ad Insights (${a.platform}):\n\n${toolDataText(result, name)}`,
             type: 'text' as const,
           },
         ],
@@ -93,7 +93,7 @@ export function handleAdsGatewayTool(
         structuredContent: { data: result },
         content: [
           {
-            text: `Ad Set Insights (${a.platform}):\n\n${formatToolData(result)}`,
+            text: `Ad Set Insights (${a.platform}):\n\n${toolDataText(result, name)}`,
             type: 'text' as const,
           },
         ],
@@ -106,7 +106,7 @@ export function handleAdsGatewayTool(
         structuredContent: { data: result },
         content: [
           {
-            text: `Saved Ads Discovery (${params.platform ?? 'meta'}, "${params.keyword}"):\n\n${formatToolData(result)}`,
+            text: `Saved Ads Discovery (${params.platform ?? 'meta'}, "${params.keyword}"):\n\n${toolDataText(result, name)}`,
             type: 'text' as const,
           },
         ],
@@ -119,7 +119,7 @@ export function handleAdsGatewayTool(
         structuredContent: { data: result },
         content: [
           {
-            text: `Live Ad Library Search (${params.platform ?? 'meta'}, "${params.keyword}"):\n\n${formatToolData(result)}`,
+            text: `Live Ad Library Search (${params.platform ?? 'meta'}, "${params.keyword}"):\n\n${toolDataText(result, name)}`,
             type: 'text' as const,
           },
         ],

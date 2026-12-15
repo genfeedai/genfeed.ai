@@ -25,6 +25,8 @@ import { Heading } from '@ui/typography/heading';
 import { MetaLine } from '@ui/typography/meta-line';
 import { Text } from '@ui/typography/text';
 import FaqGrid from '@web-components/content/FaqGrid';
+import { CHRISTMAS_EVENT } from '@web-components/events/event-countdown';
+import { EventCountdownTimer } from '@web-components/events/event-countdown-timer';
 import SectionHeader from '@web-components/marketing/SectionHeader';
 import type { MarketingLocale } from '@website-src/i18n/locale-codes';
 import { localizedPath } from '@website-src/i18n/locale-pages';
@@ -269,6 +271,23 @@ export function FilmHero({
         <Text as="p" className="mt-6 max-w-xl" variant="lede">
           {recipient ? example(recipient) : t('lede')}
         </Text>
+        <EventCountdownTimer
+          className="mt-8"
+          event={CHRISTMAS_EVENT}
+          labels={{
+            daysLeft: t('countdownDaysLeft'),
+            lastCall: t('countdownLastCall'),
+            late: t('countdownLate'),
+            next: t('countdownNext'),
+            order: t('countdownOrder'),
+            units: {
+              days: t('countdownDays'),
+              hours: t('countdownHours'),
+              minutes: t('countdownMinutes'),
+              seconds: t('countdownSeconds'),
+            },
+          }}
+        />
         <div
           className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center"
           data-landing-hero-cta

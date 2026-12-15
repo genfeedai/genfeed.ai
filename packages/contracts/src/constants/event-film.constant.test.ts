@@ -6,8 +6,8 @@ import {
   getEventCurrency,
 } from './event-pages.constant';
 
-it('takes Christmas Eve film orders until 23 December, 12:00 CET', () => {
-  expect(CHRISTMAS_FILM.cutoff).toBe('2026-12-23T11:00:00Z');
+it('takes Christmas Eve film orders until 24 December, 10:00 CET', () => {
+  expect(CHRISTMAS_FILM.cutoff).toBe('2026-12-24T09:00:00Z');
 });
 
 it('quotes the published story lengths and add-ons in local cents', () => {

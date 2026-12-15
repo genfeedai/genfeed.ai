@@ -84,7 +84,7 @@ export const CHRISTMAS_FILM: EventFilmConfig = {
   },
   sampleUrl:
     'https://cdn.genfeed.ai/assets/events/christmas/film/sample/christmas-film-sample-en.mp4',
-  cutoff: '2026-12-23T11:00:00Z',
+  cutoff: '2026-12-24T09:00:00Z',
 };
 
 export function filmTier(value: string): FilmTier {

@@ -605,7 +605,7 @@ describe('catalog REST handlers — LinkedIn', () => {
     });
 
     expect(client.getLinkedInAnalytics).toHaveBeenCalledWith('content-1', '7d');
-    expect(result.content[0].text).toContain('4200');
+    expect(result.content[0].text).toContain('4,200');
   });
 
   it('honours an explicit LinkedIn analytics range', async () => {
