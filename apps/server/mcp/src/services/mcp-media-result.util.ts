@@ -3,10 +3,10 @@ import { isGenerationEnhancementFailed } from '@genfeedai/contracts/interfaces';
 import { toMcpMediaToolResult } from '@genfeedai/helpers';
 import type { LoggerService } from '@libs/logger/logger.service';
 import {
-  formatToolData,
   harnessReceiptText,
   readableLabel,
 } from '@mcp/shared/utils/tool-result-text.util';
+import { toolDataText } from '@mcp/ui/card-text';
 
 // Bound both the response stream and its base64 expansion (4 MiB).
 const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
@@ -35,7 +35,7 @@ function readableMediaResult(
         : 'Media';
   const message = artifact
     ? `${title}\nStatus: ${readableLabel(artifact.status.toLowerCase())}${artifact.url ? `\n[Open ${artifact.kind}](${artifact.url})` : ''}`
-    : formatToolData(payload);
+    : toolDataText(payload);
   const receipt = harnessReceiptText(payload);
   const warning =
     payload.isEnhancementFailed === true ||

@@ -1,5 +1,5 @@
 import type { ClientService } from '@mcp/services/client.service';
-import { formatToolData } from '@mcp/shared/utils/tool-result-text.util';
+import { toolDataText } from '@mcp/ui/card-text';
 
 export function handleMetaAdsTool(
   client: ClientService,
@@ -21,7 +21,7 @@ export function handleMetaAdsTool(
         structuredContent: { data: result },
         content: [
           {
-            text: `Campaign Comparison:\n\n${formatToolData(result)}`,
+            text: `Campaign Comparison:\n\n${toolDataText(result, name)}`,
             type: 'text' as const,
           },
         ],
@@ -36,7 +36,7 @@ export function handleMetaAdsTool(
         structuredContent: { data: result },
         content: [
           {
-            text: `Ad Insights:\n\n${formatToolData(result)}`,
+            text: `Ad Insights:\n\n${toolDataText(result, name)}`,
             type: 'text' as const,
           },
         ],
@@ -51,7 +51,7 @@ export function handleMetaAdsTool(
         structuredContent: { data: result },
         content: [
           {
-            text: `Ad Set Insights:\n\n${formatToolData(result)}`,
+            text: `Ad Set Insights:\n\n${toolDataText(result, name)}`,
             type: 'text' as const,
           },
         ],
@@ -68,7 +68,7 @@ export function handleMetaAdsTool(
         structuredContent: { data: result },
         content: [
           {
-            text: `Campaign Insights:\n\n${formatToolData(result)}`,
+            text: `Campaign Insights:\n\n${toolDataText(result, name)}`,
             type: 'text' as const,
           },
         ],
@@ -84,7 +84,7 @@ export function handleMetaAdsTool(
         structuredContent: { data: result },
         content: [
           {
-            text: `Top Performers by ${a.metric}:\n\n${formatToolData(result)}`,
+            text: `Top Performers by ${a.metric}:\n\n${toolDataText(result, name)}`,
             type: 'text' as const,
           },
         ],
@@ -98,7 +98,7 @@ export function handleMetaAdsTool(
           {
             text:
               result.length > 0
-                ? `Found ${result.length} ad accounts:\n\n${formatToolData(result)}`
+                ? `Found ${result.length} ad accounts:\n\n${toolDataText(result, name)}`
                 : 'No Meta ad accounts found. Make sure your Facebook account has ads_management permission.',
             type: 'text' as const,
           },
@@ -116,7 +116,7 @@ export function handleMetaAdsTool(
           {
             text:
               result.length > 0
-                ? `Found ${result.length} creatives:\n\n${formatToolData(result)}`
+                ? `Found ${result.length} creatives:\n\n${toolDataText(result, name)}`
                 : 'No ad creatives found.',
             type: 'text' as const,
           },
@@ -135,7 +135,7 @@ export function handleMetaAdsTool(
           {
             text:
               result.length > 0
-                ? `Found ${result.length} campaigns:\n\n${formatToolData(result)}`
+                ? `Found ${result.length} campaigns:\n\n${toolDataText(result, name)}`
                 : 'No campaigns found.',
             type: 'text' as const,
           },

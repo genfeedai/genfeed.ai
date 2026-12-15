@@ -341,7 +341,7 @@ describe('MCP catalog presentation through the public registry', () => {
       expect(result.isError, visible).not.toBe(true);
       expect(visible).toBeTruthy();
       expect(visible).not.toMatch(
-        /result-private|org-private|user-private|approval-private|"id"\s*:/,
+        /result-private|org-private|user-private|approval-private|"id"\s*:|in the structured result/,
       );
       if (!['find_tools', 'resolve_approval'].includes(name))
         expect(result.structuredContent?.data).toBeDefined();

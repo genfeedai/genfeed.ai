@@ -1022,7 +1022,7 @@ describe('ToolRegistryService', () => {
     expect(clientService.executeAgentTool).not.toHaveBeenCalled();
     expect(
       (result as { content: { text: string }[] }).content[0].text,
-    ).toContain('Views: 1000');
+    ).toContain('Views: 1,000');
   });
 
   it('handleToolCall get_content_analytics article proxies to the agent executor', async () => {
@@ -1103,7 +1103,7 @@ describe('ToolRegistryService', () => {
         content: [
           {
             type: 'text',
-            text: `Found 1 ${noun}${qualifier}:\n\n- Title: Result`,
+            text: `Found 1 ${noun}${qualifier}:\n\n- Result`,
           },
         ],
       });

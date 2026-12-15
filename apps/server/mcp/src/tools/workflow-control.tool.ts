@@ -1,7 +1,7 @@
 import { isCatalogKey } from '@mcp/services/client/workflow.client';
 import type { ClientService } from '@mcp/services/client.service';
-import { formatToolData } from '@mcp/shared/utils/tool-result-text.util';
 import { executionFailureResult } from '@mcp/tools/execution-failure-result';
+import { toolDataText } from '@mcp/ui/card-text';
 
 type WorkflowControlToolResult = Promise<{
   content: Array<{ text: string; type: 'text' }>;
@@ -46,14 +46,14 @@ function requiredBooleanArg(
   return value;
 }
 
-function textDataResult(label: string, payload: unknown) {
+function textDataResult(label: string, payload: unknown, name: string) {
   const failure = executionFailureResult(payload);
   return {
     ...failure,
     structuredContent: { data: payload, ...failure.structuredContent },
     content: [
       {
-        text: `${label}:\n\n${formatToolData(payload)}`,
+        text: `${label}:\n\n${toolDataText(payload, name)}`,
         type: 'text' as const,
       },
     ],
@@ -73,18 +73,18 @@ export function handleWorkflowControlTool(
       const workflow = await client.duplicateWorkflow(
         requiredStringArg(a, 'workflowId'),
       );
-      return textDataResult('Workflow duplicated', workflow);
+      return textDataResult('Workflow duplicated', workflow, name);
     },
     get_workflow_run: async (a) => {
       const run = await client.getWorkflowRun(requiredStringArg(a, 'runId'));
-      return textDataResult('Workflow run', run);
+      return textDataResult('Workflow run', run, name);
     },
     install_system_workflow: async (a) => {
       const workflow = await client.installSystemWorkflow({
         brandId: optionalStringArg(a, 'brandId'),
         canonicalId: requiredStringArg(a, 'canonicalId'),
       });
-      return textDataResult('System workflow installed', workflow);
+      return textDataResult('System workflow installed', workflow, name);
     },
     inspect_workflow: async (a) => {
       const workflowId = requiredStringArg(a, 'workflowId');
@@ -93,10 +93,11 @@ export function handleWorkflowControlTool(
         const template = await client
           .inspectWorkflowTemplate(workflowId)
           .catch(() => undefined);
-        if (template) return textDataResult('Workflow template', template);
+        if (template)
+          return textDataResult('Workflow template', template, name);
       }
       const workflow = await client.inspectWorkflow(workflowId);
-      return textDataResult('Workflow', workflow);
+      return textDataResult('Workflow', workflow, name);
     },
     get_system_workflow_catalog: async (a) => {
       const entries = await client.listSystemWorkflowCatalog({
@@ -104,7 +105,7 @@ export function handleWorkflowControlTool(
         includeNonInstallable: a.includeNonInstallable === true,
         installedOnly: a.installedOnly === true,
       });
-      return textDataResult('System workflow catalog', entries);
+      return textDataResult('System workflow catalog', entries, name);
     },
     get_workflow_runs: async (a) => {
       const runs = await client.listWorkflowRuns({
@@ -114,7 +115,7 @@ export function handleWorkflowControlTool(
         trigger: optionalStringArg(a, 'trigger'),
         workflowId: optionalStringArg(a, 'workflowId'),
       });
-      return textDataResult('Workflow runs', runs);
+      return textDataResult('Workflow runs', runs, name);
     },
     set_workflow_schedule: async (a) => {
       const result = await client.setWorkflowSchedule(
@@ -125,7 +126,7 @@ export function handleWorkflowControlTool(
           timezone: optionalStringArg(a, 'timezone'),
         },
       );
-      return textDataResult('Workflow schedule updated', result);
+      return textDataResult('Workflow schedule updated', result, name);
     },
   };
 

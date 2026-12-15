@@ -1,49 +1,8 @@
-import { TIKTOK_INBOX_DELIVERY_LABEL } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import { isRecord } from '@genfeedai/utils/data/extract.util';
 import type { McpCardFact } from '@mcp/shared/interfaces/mcp-app.interface';
 
-const TRAILING_HIGH_SURROGATE_PATTERN = /[\uD800-\uDBFF]$/u;
-const OPEN_LINK_LINE_PATTERN = /^\s*(?:-\s+)*\[Open [^\]]+\]\(https?:\/\/.*\)$/;
 const CAMEL_CASE_BOUNDARY_PATTERN = /([a-z0-9])([A-Z])/g;
 const SEPARATORS_PATTERN = /[_-]/g;
-const URL_SUFFIX_PATTERN = /url$/i;
-const URL_LABEL_SUFFIX_PATTERN = / ?url$/i;
-const STATUS_FIELD_PATTERN = /^(status|state|executionState|role)$/;
-const LINE_STARTS_PATTERN = /^/gm;
-
-const MAX_ITEMS = 5;
-const MAX_DEPTH = 3;
-const MAX_FIELDS = 10;
-const MAX_STRING_CHARS = 240;
-const MAX_TEXT_CHARS = 2400;
-const MORE_DETAILS = '… More details are available in the structured result.';
-const PRIORITY_FIELD =
-  /^(status|state|executionState|message|error|reason|warnings?|diagnostics|correctiveAction|requiredAction|canSchedule|authorizationUrl|nextStepUrl|editorUrl|name|label|title)$/i;
-
-function preview(value: string): string {
-  return value.length <= MAX_STRING_CHARS
-    ? value
-    : `${value.slice(0, MAX_STRING_CHARS).replace(TRAILING_HIGH_SURROGATE_PATTERN, '')}… [full text in structured result]`;
-}
-
-/** Keep complete lines (especially signed links); never cut a URL in half. */
-function boundedSummary(value: string): string {
-  if (value.length <= MAX_TEXT_CHARS) return value;
-  const lines: string[] = [];
-  let length = MORE_DETAILS.length + 1;
-  let omitted = false;
-  for (const line of value.split('\n')) {
-    // Action/resource links remain usable for clients that only show text.
-    const isLink = OPEN_LINK_LINE_PATTERN.test(line);
-    if (!isLink && length + line.length + 1 > MAX_TEXT_CHARS) {
-      omitted = true;
-      continue;
-    }
-    lines.push(line);
-    if (!isLink) length += line.length + 1;
-  }
-  return (omitted ? [...lines, MORE_DETAILS] : lines).join('\n');
-}
 const ID_FIELD = /(?:^|[ _-])ids?$|^uuid$/i;
 const PRIVATE_FIELD =
   /token$|secret|password|^authorization$|^authorizationCode$|credentials|^headers$|^uploadUrl$|cursor|^generationHarness$/i;
@@ -79,81 +38,7 @@ function scalar(value: unknown): string {
     return Number.isFinite(value)
       ? String(Number(value.toPrecision(15)))
       : 'Unavailable';
-  return typeof value === 'string' ? preview(value) : '';
-}
-
-function fields(value: unknown, depth: number): string {
-  if (depth > MAX_DEPTH && value !== null && typeof value === 'object')
-    return 'Additional details are available in the structured result.';
-  if (Array.isArray(value)) {
-    if (!value.length) return 'None found.';
-    if (depth >= MAX_DEPTH && value.some(isRecord))
-      return `${value.length} items; details are available in the structured result.`;
-    const rows = value
-      .slice(0, MAX_ITEMS)
-      .map((item) => fields(item, depth + 1))
-      .filter(Boolean);
-    const remaining = value.length - MAX_ITEMS;
-    return (
-      rows.map((row) => `- ${row.replaceAll('\n', '\n  ')}`).join('\n') +
-      (remaining > 0 ? `\n… ${remaining} more in the structured result.` : '')
-    );
-  }
-  if (!isRecord(value)) return scalar(value);
-  // A TikTok Inbox receipt reads `published` but is not a live post.
-  const isInboxDelivery = value.isInboxDelivery === true;
-  const entries = Object.entries(value)
-    .filter(([key, item]) => isDisplayField(key) && item !== undefined)
-    .sort(
-      ([left], [right]) =>
-        Number(PRIORITY_FIELD.test(right)) - Number(PRIORITY_FIELD.test(left)),
-    );
-  const rendered = entries
-    .slice(0, MAX_FIELDS)
-    .flatMap(([key, item]) => {
-      if (URL_SUFFIX_PATTERN.test(key) && typeof item === 'string') {
-        try {
-          const url = new URL(item);
-          if (
-            ['https:', 'http:'].includes(url.protocol) &&
-            !url.username &&
-            !url.password
-          )
-            return [
-              `[Open ${
-                readableLabel(key)
-                  .replace(URL_LABEL_SUFFIX_PATTERN, '')
-                  .toLowerCase() || 'link'
-              }](${url.href.replaceAll('(', '%28').replaceAll(')', '%29')})`,
-            ];
-        } catch {
-          /* Invalid links have no display action. */
-        }
-        return [];
-      }
-      const rendered = fields(item, depth + 1);
-      if (!rendered) return [];
-      const display =
-        STATUS_FIELD_PATTERN.test(key) && typeof item === 'string'
-          ? isInboxDelivery && key !== 'role'
-            ? TIKTOK_INBOX_DELIVERY_LABEL
-            : readableLabel(item.toLowerCase())
-          : rendered;
-      return [
-        isRecord(item) || (Array.isArray(item) && item.length)
-          ? `${readableLabel(key)}:\n${display.replaceAll(LINE_STARTS_PATTERN, '  ')}`
-          : `${readableLabel(key)}: ${display}`,
-      ];
-    })
-    .join('\n');
-  return entries.length > MAX_FIELDS
-    ? `${rendered}\n${MORE_DETAILS}`
-    : rendered;
-}
-
-/** Display text is a summary. Identifiers and complete payloads stay in structuredContent. */
-export function formatToolData(value: unknown): string {
-  return boundedSummary(fields(value, 0)) || 'No additional details returned.';
+  return typeof value === 'string' ? value : '';
 }
 
 const HARNESS_SOURCES: Readonly<Record<string, string>> = {
@@ -281,18 +166,6 @@ export function harnessReceiptText(payload: unknown): string | undefined {
   ].join('\n');
 }
 
-export function dataToolResult(data: unknown, label?: string) {
-  const body = [formatToolData(data), harnessReceiptText(data)]
-    .filter(Boolean)
-    .join('\n\n');
-  return {
-    content: [
-      { type: 'text' as const, text: label ? `${label}\n\n${body}` : body },
-    ],
-    structuredContent: { data },
-  };
-}
-
 const BRAND_NAMES_SHOWN = 8;
 
 /** Which brands the caller can use, or how to get one when there are none. */
@@ -347,6 +220,17 @@ function organizationLines(value: unknown): string[] {
   ];
 }
 
+function spendLines(value: unknown): string[] {
+  const sources = (Array.isArray(value) ? value : []).flatMap((entry) =>
+    isRecord(entry) && typeof entry.source === 'string' && entry.source
+      ? [`- ${readableLabel(entry.source)}: ${scalar(entry.amount ?? null)}`]
+      : [],
+  );
+  return sources.length > 0
+    ? ['Credits used by source in the last 30 days:', ...sources]
+    : [];
+}
+
 export function accountToolText(
   value: unknown,
   options: { brandsUrl?: string; firstPaymentUrl?: string } = {},
@@ -390,7 +274,13 @@ export function accountToolText(
           Object.entries(usage).filter(([key]) => key !== 'currentBalance'),
         )
       : usage;
-    lines.push(formatToolData(metrics));
+    lines.push(
+      ...Object.entries(metrics).flatMap(([key, value]) => {
+        const shown = isDisplayField(key) ? scalar(value) : '';
+        return shown ? [`${readableLabel(key)}: ${shown}`] : [];
+      }),
+      ...spendLines(usage.breakdown),
+    );
   }
   return lines.join('\n') || 'Account details are unavailable.';
 }

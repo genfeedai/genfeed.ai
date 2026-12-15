@@ -15,7 +15,6 @@ import {
   type McpRole,
 } from '@genfeedai/mcp-kit';
 import { SATOSHI_FONT_RESOURCE_PATH } from '@genfeedai/ui/static/font';
-import { isRecord } from '@genfeedai/utils/data/extract.util';
 import { readKnowledgeSearchReceipts } from '@genfeedai/utils/knowledge/knowledge-receipt.util';
 import { LoggerService } from '@libs/logger/logger.service';
 import { ConfigService } from '@mcp/config/config.service';
@@ -87,10 +86,7 @@ import type { McpApprovalAnswer } from '@mcp/shared/interfaces/approval.interfac
 import type { CardDirectAnswers } from '@mcp/shared/interfaces/mcp-card-direct-answer.interface';
 import type { McpResource } from '@mcp/shared/interfaces/mcp-resource.interface';
 import type { SchedulerToolOptions } from '@mcp/shared/interfaces/scheduler-tool.interface';
-import {
-  accountToolText,
-  dataToolResult,
-} from '@mcp/shared/utils/tool-result-text.util';
+import { accountToolText } from '@mcp/shared/utils/tool-result-text.util';
 import { handleAccountManagementTool } from '@mcp/tools/account-management.tool';
 import { handleAdsGatewayTool } from '@mcp/tools/ads-gateway.tool';
 import { handleAgentChatTool } from '@mcp/tools/agent-chat.tool';
@@ -169,7 +165,7 @@ import {
   MCP_CARD_RESOURCE_HASH,
   withCardMetadata,
 } from '@mcp/ui/card-data';
-import { withoutBrandLogos } from '@mcp/ui/card-fields';
+import { dataToolResult } from '@mcp/ui/card-text';
 import { Injectable, type OnModuleInit, Optional } from '@nestjs/common';
 
 interface ToolCallParams {
@@ -553,6 +549,7 @@ export class ToolRegistryService implements OnModuleInit {
             this.logger,
           ),
           name,
+          args,
         );
       }
       case 'onboarding': {
@@ -564,7 +561,7 @@ export class ToolRegistryService implements OnModuleInit {
           undefined,
           timeoutMs,
         );
-        return this.toMcpResult(result, name);
+        return this.toMcpResult(result, name, args);
       }
       case 'content':
         return handleContentTool(this.clientService, name, args);
@@ -669,7 +666,11 @@ export class ToolRegistryService implements OnModuleInit {
     ];
   }
 
-  private toMcpResult(result: AgentToolResult, name: string) {
+  private toMcpResult(
+    result: AgentToolResult,
+    name: string,
+    args: Record<string, unknown>,
+  ) {
     if (!result.success) {
       const gated = toMcpToolErrorResult(
         result.error ?? 'Tool execution failed',
@@ -697,16 +698,11 @@ export class ToolRegistryService implements OnModuleInit {
         this.logger,
       ).then((media) => this.stampCreditsDebited(media, result.creditsUsed));
     }
-    const response = dataToolResult(
-      payload,
-      name === 'get_account' ? undefined : getToolByName(name)?.title,
-    );
-    // The card keeps the signed logos; the model's text does not.
-    if ((name === 'get_brands' || name === 'get_account') && isRecord(payload))
-      response.content[0].text = dataToolResult(
-        withoutBrandLogos(payload),
-        getToolByName(name)?.title,
-      ).content[0].text;
+    const response = dataToolResult(payload, {
+      actions: result.nextActions,
+      input: args,
+      name,
+    });
     // The same receipts a chat answer cites, so an external client can cite
     // the exact source versions behind each passage.
     if (name === 'search_knowledge')

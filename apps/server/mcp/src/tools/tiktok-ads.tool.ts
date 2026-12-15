@@ -1,5 +1,5 @@
 import type { ClientService } from '@mcp/services/client.service';
-import { formatToolData } from '@mcp/shared/utils/tool-result-text.util';
+import { toolDataText } from '@mcp/ui/card-text';
 
 /**
  * TikTok Ads read tools. Unlike Meta and Google, TikTok has no per-platform
@@ -32,7 +32,7 @@ export function handleTikTokAdsTool(
         structuredContent: { data: result },
         content: [
           {
-            text: `TikTok Campaign Insights:\n\n${formatToolData(result)}`,
+            text: `TikTok Campaign Insights:\n\n${toolDataText(result, name)}`,
             type: 'text' as const,
           },
         ],
@@ -52,7 +52,7 @@ export function handleTikTokAdsTool(
           {
             text:
               result.length > 0
-                ? `Found ${result.length} top-performing TikTok ads:\n\n${formatToolData(result)}`
+                ? `Found ${result.length} top-performing TikTok ads:\n\n${toolDataText(result, name)}`
                 : 'No TikTok top performers found.',
             type: 'text' as const,
           },
@@ -69,7 +69,7 @@ export function handleTikTokAdsTool(
           {
             text:
               result.length > 0
-                ? `Found ${result.length} TikTok ad accounts:\n\n${formatToolData(result)}`
+                ? `Found ${result.length} TikTok ad accounts:\n\n${toolDataText(result, name)}`
                 : 'No TikTok ad accounts found.',
             type: 'text' as const,
           },
@@ -88,7 +88,7 @@ export function handleTikTokAdsTool(
           {
             text:
               result.length > 0
-                ? `Found ${result.length} TikTok ad groups:\n\n${formatToolData(result)}`
+                ? `Found ${result.length} TikTok ad groups:\n\n${toolDataText(result, name)}`
                 : 'No TikTok ad groups found.',
             type: 'text' as const,
           },
@@ -107,7 +107,7 @@ export function handleTikTokAdsTool(
           {
             text:
               result.length > 0
-                ? `Found ${result.length} TikTok ads:\n\n${formatToolData(result)}`
+                ? `Found ${result.length} TikTok ads:\n\n${toolDataText(result, name)}`
                 : 'No TikTok ads found.',
             type: 'text' as const,
           },
@@ -125,7 +125,7 @@ export function handleTikTokAdsTool(
           {
             text:
               result.length > 0
-                ? `Found ${result.length} TikTok campaigns:\n\n${formatToolData(result)}`
+                ? `Found ${result.length} TikTok campaigns:\n\n${toolDataText(result, name)}`
                 : 'No TikTok campaigns found.',
             type: 'text' as const,
           },

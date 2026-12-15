@@ -10,8 +10,8 @@ import type {
 } from '@mcp/services/client/scheduler.client';
 import type { ClientService } from '@mcp/services/client.service';
 import type { SchedulerToolOptions } from '@mcp/shared/interfaces/scheduler-tool.interface';
-import { formatToolData } from '@mcp/shared/utils/tool-result-text.util';
 import { mcpToolErrorResult } from '@mcp/tools/mcp-tool-error';
+import { toolDataText } from '@mcp/ui/card-text';
 
 export const SCHEDULER_TOOL_NAMES = new Set([
   'control_scheduled_release',
@@ -80,7 +80,7 @@ export function handleSchedulerTool(
         action,
         ...(scheduledDate ? [scheduledDate] : []),
       );
-      return textDataResult('Scheduled release updated', result);
+      return textDataResult('Scheduled release updated', result, name);
     },
     create_scheduled_release: async (a) => {
       if (a.releases !== undefined) {
@@ -106,13 +106,14 @@ export function handleSchedulerTool(
       return textDataResult(
         'Scheduled release created',
         await verifiedRelease(client, result),
+        name,
       );
     },
     get_scheduled_release: async (a) => {
       const result = await client.getScheduledRelease(
         requiredString(a, 'releaseId'),
       );
-      return textDataResult('Scheduled release', result);
+      return textDataResult('Scheduled release', result, name);
     },
     get_scheduler_capabilities: async (a) => {
       const platform = optionalString(a, 'platform');
@@ -127,7 +128,7 @@ export function handleSchedulerTool(
           );
         }
         const result = await client.getSchedulerCapability(platform);
-        return textDataResult('Scheduler capability', result);
+        return textDataResult('Scheduler capability', result, name);
       }
       const result = await client.listSchedulerCapabilities({
         includeHidden: optionalBoolean(a, 'includeHidden'),
@@ -139,7 +140,7 @@ export function handleSchedulerTool(
           {
             text:
               result.length > 0
-                ? `Found ${result.length} scheduler capabilities:\n\n${formatToolData(result)}`
+                ? `Found ${result.length} scheduler capabilities:\n\n${toolDataText(result, name)}`
                 : 'No scheduler capabilities found.',
             type: 'text' as const,
           },
@@ -156,7 +157,7 @@ export function handleSchedulerTool(
           {
             text:
               result.length > 0
-                ? `Found ${result.length} publishing channels with readiness:\n\n${formatToolData(result)}`
+                ? `Found ${result.length} publishing channels with readiness:\n\n${toolDataText(result, name)}`
                 : 'No connected publishing channels found for this brand.',
             type: 'text' as const,
           },
@@ -173,12 +174,14 @@ export function handleSchedulerTool(
               requiredString(a, 'brandId'),
               optionalString(a, 'sourcePostId'),
             ),
+            name,
           );
         case 'plan': {
           const plan = requiredNonEmptyRecord(a, 'followUp');
           return textDataResult(
             'Post follow-up planned',
             await scheduler.planPostFollowUp(plan),
+            name,
           );
         }
         case 'update':
@@ -188,6 +191,7 @@ export function handleSchedulerTool(
               requiredString(a, 'followUpId'),
               requiredNonEmptyRecord(a, 'changes'),
             ),
+            name,
           );
         case 'approve':
           return textDataResult(
@@ -196,11 +200,13 @@ export function handleSchedulerTool(
               requiredString(a, 'followUpId'),
               requiredString(a, 'reviewFingerprint'),
             ),
+            name,
           );
         case 'cancel':
           return textDataResult(
             'Post follow-up cancelled',
             await scheduler.cancelPostFollowUp(requiredString(a, 'followUpId')),
+            name,
           );
         default:
           throw new McpToolInputError(
@@ -221,7 +227,7 @@ export function handleSchedulerTool(
           {
             text:
               result.length > 0
-                ? `Found ${result.length} music tracks:\n\n${formatToolData(result)}`
+                ? `Found ${result.length} music tracks:\n\n${toolDataText(result, name)}`
                 : 'No music tracks found.',
             type: 'text' as const,
           },
@@ -249,13 +255,13 @@ export function handleSchedulerTool(
         updateChanges(a, scope),
         targetId,
       );
-      return textDataResult('Scheduled release updated', result);
+      return textDataResult('Scheduled release updated', result, name);
     },
     validate_scheduler_target: async (a) => {
       const result = await client.validateSchedulerTarget(
         validateTargetPayload(a),
       );
-      return textDataResult('Scheduler target validation', result);
+      return textDataResult('Scheduler target validation', result, name);
     },
   };
 
@@ -317,6 +323,7 @@ async function createReleaseBatch(
         : {}),
       total: releases.length,
     },
+    'create_scheduled_release',
   );
 }
 
@@ -538,12 +545,12 @@ function validateTargetPayload(
   return payload;
 }
 
-function textDataResult(label: string, data: unknown) {
+function textDataResult(label: string, data: unknown, name: string) {
   return {
     structuredContent: { data },
     content: [
       {
-        text: `${label}:\n\n${formatToolData(data)}`,
+        text: `${label}:\n\n${toolDataText(data, name)}`,
         type: 'text' as const,
       },
     ],

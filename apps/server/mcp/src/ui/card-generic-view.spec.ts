@@ -211,24 +211,41 @@ describe('visual code cards', () => {
     unavailableReason: 'visual_code_renderer_unavailable',
   };
 
-  it('says in words whether rendering works, with which models and limits', () => {
+  it('says only that rendering is off when the renderer is offline', () => {
     const view = buildCardView('get_visual_code_catalog', catalog, []);
     expect(view?.cards[0]).toMatchObject({
       description:
         'The renderer is offline, so nothing can be rendered right now.',
-      facts: [
-        { label: 'Rendering', value: 'Unavailable' },
-        { label: 'Default model', value: 'Model A' },
-        { items: [{ label: 'Model A' }], label: 'Models' },
-        { label: 'Unavailable models', value: '1 of 2' },
-        { label: 'Largest size', value: '1920 × 1920' },
-        { label: 'Longest video', value: '60s' },
-        { label: 'Frame rates', value: '24, 30 fps' },
-        { label: 'Formats', value: 'MP4, PNG' },
-      ],
+      facts: [{ label: 'Rendering', value: 'Unavailable' }],
       title: 'Motion graphics',
     });
-    expect(shownText(view)).not.toMatch(/renderer_|vendor|4\.0\.1/);
+    expect(view?.cards[0]?.facts).toHaveLength(1);
+    expect(shownText(view)).not.toMatch(/renderer_|vendor|4\.0\.1|Model A/);
+  });
+
+  it('shows the models and limits when rendering works', () => {
+    const view = buildCardView(
+      'get_visual_code_catalog',
+      {
+        ...catalog,
+        isAvailable: true,
+        limits: { ...catalog.limits, maxPixels: 2_073_600 },
+        unavailableReason: undefined,
+      },
+      [],
+    );
+    expect(view?.cards[0]?.facts).toMatchObject([
+      { label: 'Rendering', value: 'Available' },
+      { label: 'Default model', value: 'Model A' },
+      { items: [{ label: 'Model A' }], label: 'Models' },
+      { label: 'Unavailable models', value: '1 of 2' },
+      { label: 'Largest size', value: '1920 × 1920' },
+      { label: 'Most pixels per frame', value: '2,073,600' },
+      { label: 'Longest video', value: '60s' },
+      { label: 'Frame rates', value: '24, 30 fps' },
+      { label: 'Formats', value: 'MP4, PNG' },
+    ]);
+    expect(shownText(view)).not.toMatch(/vendor|4\.0\.1/);
   });
 
   it('shows the most a run can cost', () => {
