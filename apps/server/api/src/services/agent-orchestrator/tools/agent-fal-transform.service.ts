@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import { ByokService } from '@api/services/byok/byok.service';
+import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { FalService } from '@api/services/integrations/fal/services/fal.service';
 import {
   encodeFalRequestRef,
@@ -87,6 +88,7 @@ export class AgentFalTransformService {
     private readonly fal: FalService,
     private readonly config: ConfigService,
     private readonly credits: CreditsUtilsService,
+    private readonly files: FilesClientService,
   ) {}
 
   async run(
@@ -300,7 +302,13 @@ export class AgentFalTransformService {
       const ceiling = z.int().nonnegative().safeParse(params.maximumCredits);
       if (!ceiling.success)
         return fail('maximumCredits must be a nonnegative integer.');
-      const cost = falTransformCost(operation, source.metadata, input.duration);
+      const probe =
+        operation === 'segment_video'
+          ? await this.files
+              .probeMediaFromUrl(sourceUrl, 'video')
+              .catch(() => null)
+          : null;
+      const cost = falTransformCost(operation, probe, input.duration);
       if (cost === null)
         return fail('Tracking needs a measured video duration and frame rate.');
       const amount = applyMargin(cost);
@@ -377,14 +385,19 @@ export class AgentFalTransformService {
 // second for the single Mirelo sample. Never take video length from the caller.
 function falTransformCost(
   operation: keyof typeof models,
-  metadata: { duration: number; fps: number | null } | null,
+  probe: { durationSeconds?: number | null; frameRate?: number | null } | null,
   duration: unknown,
 ): number | null {
   if (operation === 'segment_image') return 0.005;
   if (operation === 'video_sfx')
     return typeof duration === 'number' ? duration * 0.015 : null;
-  if (!metadata?.fps || metadata.fps <= 0 || metadata.duration <= 0)
+  if (
+    !probe?.frameRate ||
+    !probe.durationSeconds ||
+    probe.frameRate <= 0 ||
+    probe.durationSeconds <= 0
+  )
     return null;
-  const blocks = Math.ceil((metadata.duration * metadata.fps) / 16);
+  const blocks = Math.ceil((probe.durationSeconds * probe.frameRate) / 16);
   return Number.isSafeInteger(blocks) && blocks > 0 ? blocks * 0.005 : null;
 }

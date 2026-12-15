@@ -17,6 +17,7 @@ function harness() {
     state: 'completed',
     asset: { url: 'https://output.example/result' },
   });
+  const probeMediaFromUrl = vi.fn().mockResolvedValue(null);
   const credits = {
     reserveCredits: vi.fn().mockResolvedValue({ id: 'hold' }),
     settleReservation: vi.fn().mockResolvedValue(undefined),
@@ -31,8 +32,10 @@ function harness() {
       mediaUrlConfig: { cdnUrl: 'https://cdn.example' },
     } as never,
     credits as never,
+    { probeMediaFromUrl } as never,
   );
   return {
+    probeMediaFromUrl,
     credits,
     service,
     findFirst,
@@ -207,12 +210,9 @@ it.each([
       submitQueuedMedia,
       readQueuedMedia,
       lookupApiKeyWithIdentity,
-      findFirst,
+      probeMediaFromUrl,
     } = harness();
-    findFirst.mockResolvedValue({
-      s3Key: 'owned/source',
-      metadata: { duration: 20, fps: 24 },
-    });
+    probeMediaFromUrl.mockResolvedValue({ durationSeconds: 20, frameRate: 24 });
     const quote = await service.run(
       operation,
       { ...params, maximumCredits: 0 },

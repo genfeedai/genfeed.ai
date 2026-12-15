@@ -142,6 +142,8 @@ async function trim(job: IEditJob, source: string, destination: string, signal: 
       'yuv420p',
       '-c:a',
       'aac',
+      '-fs',
+      String(job.limits.outputBytes + 1),
       '-movflags',
       '+faststart',
       destination,
