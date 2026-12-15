@@ -15,6 +15,7 @@ import {
 } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { ApiKeyScope } from '@genfeedai/contracts';
 import type { AgentGenerationQuote } from '@genfeedai/contracts/interfaces';
+import { AUTO_MODEL_REASONS } from '@genfeedai/contracts/interfaces';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Body, Controller, Post } from '@nestjs/common';
 import {
@@ -71,6 +72,21 @@ export class RouterController {
           },
           type: 'object',
         },
+        autoModel: {
+          description: 'What put the model ahead of the next best one',
+          properties: {
+            prioritize: {
+              enum: ['balanced', 'quality', 'speed', 'cost'],
+              type: 'string',
+            },
+            reasons: {
+              items: { enum: [...AUTO_MODEL_REASONS], type: 'string' },
+              type: 'array',
+            },
+            strengths: { items: { type: 'string' }, type: 'array' },
+          },
+          type: 'object',
+        },
         modelDetails: {
           properties: {
             category: { type: 'string' },
@@ -83,8 +99,7 @@ export class RouterController {
         },
         reason: {
           description: 'Human-readable explanation for the selection',
-          example:
-            'Optimized for quality, high-quality prompt detected, supports photorealistic',
+          example: 'best fit for highest quality; strong at photorealistic',
           type: 'string',
         },
         selectedModel: {

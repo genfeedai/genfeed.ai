@@ -37,6 +37,43 @@ describe('GenerationHarnessReceipt', () => {
     expect(screen.getByText('brand-fidelity · 1.0')).toBeInTheDocument();
   });
 
+  it('says why Auto chose the model, and nothing when the model was named', () => {
+    const receipt = {
+      appliedPacks: [],
+      brandId: 'brand-1',
+      enhancedPrompt: 'A cat.',
+      originalPrompt: 'A cat.',
+      source: 'brand',
+      status: 'applied',
+    } as const;
+    const { rerender } = render(
+      <GenerationHarnessReceipt
+        receipt={{
+          ...receipt,
+          autoModel: {
+            prioritize: 'speed',
+            reasons: ['priority', 'prompt_strength'],
+            strengths: ['text-rendering', 'custom'],
+          },
+        }}
+      />,
+      { wrapper: EnglishMessages },
+    );
+
+    expect(screen.getByText('Why Auto chose this model')).toBeInTheDocument();
+    expect(screen.getByText('Best fit for fastest speed')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Strong at what the prompt asks for: Text rendering and custom',
+      ),
+    ).toBeInTheDocument();
+
+    rerender(<GenerationHarnessReceipt receipt={receipt} />);
+    expect(
+      screen.queryByText('Why Auto chose this model'),
+    ).not.toBeInTheDocument();
+  });
+
   it('explains the production terms behind the user words', async () => {
     const entry = (termId: string, term: string) =>
       ({

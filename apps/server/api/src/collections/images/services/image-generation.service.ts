@@ -269,6 +269,7 @@ export class ImageGenerationService {
     editing?: ImageEditingContext,
   ): Promise<JsonApiSingleResponse> {
     const {
+      autoModel,
       brand,
       model,
       modelEndpoint,
@@ -308,6 +309,7 @@ export class ImageGenerationService {
       promptOriginalText,
       editing,
     );
+    if (autoModel) generationHarness.autoModel = autoModel;
     const {
       brandPromptBranding,
       promptBuilderBrand,
@@ -614,6 +616,7 @@ export class ImageGenerationService {
     modelCategory: ModelCategory = ModelCategory.IMAGE,
     isAllowlistSkipped = false,
   ): Promise<{
+    autoModel?: GenerationHarnessReceipt['autoModel'];
     brand: ImageGenerationResolvedBrand;
     model: string;
     modelEndpoint: string;
@@ -659,7 +662,7 @@ export class ImageGenerationService {
       },
     );
 
-    const model = await resolveImageGenerationModel(
+    const { autoModel, model } = await resolveImageGenerationModel(
       {
         routerService: this.routerService,
         loggerService: this.loggerService,
@@ -748,6 +751,7 @@ export class ImageGenerationService {
     }
 
     return {
+      autoModel,
       brand,
       model,
       modelEndpoint,

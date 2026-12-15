@@ -1185,6 +1185,7 @@ describe('MusicGenerationService', () => {
         musicBrief,
       );
       created.routerService.selectModel.mockResolvedValue({
+        autoModel: { prioritize: 'balanced', reasons: ['only_available'] },
         reason: 'fixture',
         selectedModel: model,
       });
@@ -1267,7 +1268,12 @@ describe('MusicGenerationService', () => {
       );
       expect(created.sharedService.createMediaDocuments).toHaveBeenCalledWith(
         user,
-        expect.objectContaining({ generationPrompt: effective }),
+        expect.objectContaining({
+          generationHarness: expect.objectContaining({
+            autoModel: { prioritize: 'balanced', reasons: ['only_available'] },
+          }),
+          generationPrompt: effective,
+        }),
       );
       expect(created.musicProviderRegistry.generate).toHaveBeenCalledWith(
         expect.objectContaining({

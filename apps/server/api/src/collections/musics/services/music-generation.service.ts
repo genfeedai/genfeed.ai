@@ -135,7 +135,10 @@ export class MusicGenerationService {
         prioritize: createMusicDto.prioritize || 'balanced',
         prompt: effectiveText,
       });
-      model = recommendation.selectedModel as string;
+      model = recommendation.selectedModel;
+      if (generationHarness) {
+        generationHarness.autoModel = recommendation.autoModel;
+      }
 
       this.loggerService.log('Auto model routing selected', {
         promptPreview: effectiveText.substring(0, 100),

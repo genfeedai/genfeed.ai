@@ -219,6 +219,25 @@ describe('MCP readable tool results', () => {
       );
     });
 
+    it('says why Auto chose the model, and nothing when the reason is unreadable', () => {
+      const textFor = (autoModel: unknown) =>
+        harnessReceiptText({ generationHarness: { ...applied, autoModel } });
+
+      expect(
+        textFor({
+          prioritize: 'balanced',
+          reasons: ['prompt_strength', 'retired_reason', 'past_results'],
+          strengths: ['portrait'],
+        }),
+      ).toContain(
+        'Why Auto chose this model: strong at portrait; better recent results',
+      );
+      expect(textFor(undefined)).not.toContain('Why Auto');
+      expect(textFor({ prioritize: 'x', reasons: ['tie'] })).not.toContain(
+        'Why Auto',
+      );
+    });
+
     it('explains the production terms next to the words the user wrote', () => {
       const text = harnessReceiptText({
         generationHarness: {

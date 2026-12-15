@@ -2,6 +2,7 @@
 
 import type { GenerationHarnessReceiptProps } from '@genfeedai/props/ui/generation-setup/generation-harness.props';
 import BrandModeBadge from '@ui/ingredients/brand-mode-badge';
+import AutoModelNote from '@ui/ingredients/tabs/prompts/AutoModelNote';
 import BrandPaletteProof from '@ui/ingredients/tabs/prompts/BrandPaletteProof';
 import BrandReferencesNote from '@ui/ingredients/tabs/prompts/BrandReferencesNote';
 import ProductionVocabularyList from '@ui/ingredients/tabs/prompts/ProductionVocabularyList';
@@ -48,6 +49,7 @@ export default function GenerationHarnessReceipt({
               : translate('sourcePreference', { source: receipt.source })}
         </p>
       </div>
+      {receipt.autoModel ? <AutoModelNote choice={receipt.autoModel} /> : null}
       {receipt.brandReferences ? (
         <BrandReferencesNote references={receipt.brandReferences} />
       ) : null}
