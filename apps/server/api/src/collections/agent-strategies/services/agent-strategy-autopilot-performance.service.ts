@@ -368,6 +368,8 @@ export class AgentStrategyAutopilotPerformanceService {
     return [
       ...new Set(
         performance
+          // A post nobody saw is not a winner, however few posts there are.
+          .filter((item) => (item.performanceScore ?? 0) > 0)
           .sort((a, b) => b.performanceScore - a.performanceScore)
           .map((item) => item.hookUsed)
           .filter((hook): hook is string => Boolean(hook)),

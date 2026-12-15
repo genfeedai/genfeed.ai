@@ -104,6 +104,7 @@ describe('AgentStrategyAutopilotService', () => {
     const trendsService = {
       getTrends: vi.fn().mockResolvedValue([]),
       fetchAndCachePlatformTrends: vi.fn().mockResolvedValue([]),
+      getTrendSourceItems: vi.fn().mockResolvedValue([]),
     };
     const brandNiche = {
       terms: vi.fn().mockResolvedValue([]),
@@ -2289,6 +2290,70 @@ describe('AgentStrategyAutopilotService', () => {
       expect(deps.trendsService.getTrends).not.toHaveBeenCalled();
     });
 
+    it('stores the posts behind a trend on the opportunity', async () => {
+      const deps = createService();
+      deps.opportunitiesService.listOpenByStrategy.mockResolvedValue([]);
+      deps.brandNiche.terms.mockResolvedValue(['ai video']);
+      deps.trendsService.getTrends.mockResolvedValue(trendRows);
+      deps.trendsService.getTrendSourceItems.mockResolvedValue([
+        {
+          authorHandle: 'maker',
+          contentType: 'tweet',
+          id: 'source-1',
+          platform: 'twitter',
+          sourceUrl: 'https://x.com/maker/status/1',
+          text: 'One prompt,\nten ad variants.',
+        },
+        {
+          contentType: 'tweet',
+          id: 'source-2',
+          platform: 'twitter',
+          sourceUrl: 'https://x.com/other/status/2',
+        },
+      ]);
+
+      await deps.planningService.refreshOpportunities({
+        ...watcherStrategy,
+        topics: [],
+      } as never);
+
+      expect(deps.opportunitiesService.createIfMissing).toHaveBeenCalledWith(
+        expect.objectContaining({
+          metadata: expect.objectContaining({
+            sourcePosts: [
+              {
+                authorHandle: 'maker',
+                sourceUrl: 'https://x.com/maker/status/1',
+                text: 'One prompt, ten ad variants.',
+              },
+            ],
+          }),
+          sourceRef: 't3',
+        }),
+      );
+    });
+
+    it('still queues the trend when its posts cannot be read', async () => {
+      const deps = createService();
+      deps.opportunitiesService.listOpenByStrategy.mockResolvedValue([]);
+      deps.brandNiche.terms.mockResolvedValue(['ai video']);
+      deps.trendsService.getTrends.mockResolvedValue(trendRows);
+      deps.trendsService.getTrendSourceItems.mockRejectedValue(
+        new Error('Read failed'),
+      );
+
+      await deps.planningService.refreshOpportunities({
+        ...watcherStrategy,
+        topics: [],
+      } as never);
+
+      expect(queuedTrendIds(deps)).toEqual(['t3']);
+      expect(deps.logger.warn).toHaveBeenCalledWith(
+        expect.stringContaining('could not read the posts behind a trend'),
+        expect.objectContaining({ trendId: 't3' }),
+      );
+    });
+
     it('queues no off-topic trend after a refresh either', async () => {
       const deps = createService();
       deps.opportunitiesService.listOpenByStrategy.mockResolvedValue([]);
@@ -2303,6 +2368,107 @@ describe('AgentStrategyAutopilotService', () => {
       );
 
       expect(queuedTrendIds(deps)).toEqual([]);
+    });
+  });
+
+  describe('winning hook opportunities', () => {
+    const hookStrategy = {
+      ...baseStrategy,
+      opportunitySources: {
+        ...baseStrategy.opportunitySources,
+        eventTriggersEnabled: true,
+        evergreenCadenceEnabled: false,
+        trendWatchersEnabled: false,
+      },
+      postsPerWeek: 0,
+    };
+    const measured = (
+      id: string,
+      hookUsed: string,
+      performanceScore: number,
+    ) => ({
+      contentType: 'text',
+      hookUsed,
+      measuredAt: new Date(),
+      performanceScore,
+      platform: 'twitter',
+      postId: id,
+    });
+    const queuedHooks = async (
+      strategy: object,
+      docs: ReturnType<typeof measured>[],
+    ) => {
+      const deps = createService();
+      deps.agentStrategiesService.findOneById.mockResolvedValue(strategy);
+      deps.opportunitiesService.listOpenByStrategy.mockResolvedValue([]);
+      deps.contentPerformanceService.findAll.mockResolvedValue({
+        docs,
+        hasNextPage: false,
+        totalDocs: docs.length,
+      });
+      await deps.planningService.refreshOpportunities(strategy as never);
+      return deps.opportunitiesService.createIfMissing.mock.calls
+        .map(([input]) => input)
+        .filter((input) => input.sourceType === 'event');
+    };
+
+    it('queues the best three hooks and ignores posts without results', async () => {
+      const queued = await queuedHooks(hookStrategy, [
+        measured('p1', 'Third', 20),
+        measured('p2', 'First', 90),
+        measured('p3', 'Nobody saw this', 0),
+        measured('p4', 'Second', 50),
+        measured('p5', 'Fourth', 10),
+      ]);
+
+      expect(queued.map((input) => input.topic)).toEqual([
+        'First',
+        'Second',
+        'Third',
+      ]);
+    });
+
+    it('queues nothing when no post has results', async () => {
+      expect(
+        await queuedHooks(hookStrategy, [measured('p1', 'Unseen', 0)]),
+      ).toEqual([]);
+    });
+
+    it("uses the agent's own format and its cost", async () => {
+      const [queued] = await queuedHooks(
+        { ...hookStrategy, agentType: 'video_creator' },
+        [measured('p1', 'First', 90)],
+      );
+
+      expect(queued).toMatchObject({
+        estimatedCreditCost: 40,
+        formatCandidates: ['video'],
+      });
+    });
+
+    it('lets a hook return in a later month, after the earlier one expired', async () => {
+      vi.useFakeTimers();
+      try {
+        vi.setSystemTime(new Date('2026-11-20T12:00:00Z'));
+        const strategy = { ...hookStrategy, timezone: 'UTC' };
+        const [november] = await queuedHooks(strategy, [
+          measured('p1', 'First', 90),
+        ]);
+        vi.setSystemTime(new Date('2026-11-28T12:00:00Z'));
+        const [sameMonth] = await queuedHooks(strategy, [
+          measured('p1', 'First', 90),
+        ]);
+        vi.setSystemTime(new Date('2026-12-02T12:00:00Z'));
+        const [december] = await queuedHooks(strategy, [
+          measured('p1', 'First', 90),
+        ]);
+
+        expect(sameMonth.sourceRef).toBe(november.sourceRef);
+        expect(december.sourceRef).not.toBe(november.sourceRef);
+        expect(november.expiresAt).toEqual(new Date('2026-12-01T00:00:00Z'));
+      } finally {
+        vi.useRealTimers();
+      }
     });
   });
 

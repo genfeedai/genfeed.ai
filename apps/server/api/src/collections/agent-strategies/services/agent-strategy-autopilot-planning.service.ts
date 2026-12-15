@@ -20,6 +20,11 @@ import {
   resolveEffectivePostsPerWeek,
 } from '@api/collections/agent-strategies/services/agent-strategy-cadence.util';
 import { AgentStrategyOpportunitiesService } from '@api/collections/agent-strategies/services/agent-strategy-opportunities.service';
+import {
+  HIGH_PERFORMING_HOOK_TRIGGER,
+  type OpportunitySourcePost,
+  toOpportunitySourcePosts,
+} from '@api/collections/agent-strategies/services/agent-strategy-opportunity-brief.util';
 import { TrendBrandNicheService } from '@api/collections/trends/services/modules/trend-brand-niche.service';
 import { TrendsService } from '@api/collections/trends/services/trends.service';
 import { trendMatchesNiche } from '@api/collections/trends/utils/brand-niche.util';
@@ -27,6 +32,9 @@ import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 import { DateTime } from 'luxon';
+
+/** How many winning hooks one planning pass queues. */
+const MAX_HOOK_OPPORTUNITIES = 3;
 
 interface OpportunityPlanningContext {
   day: string;
@@ -204,6 +212,11 @@ export class AgentStrategyAutopilotPlanningService {
         trendMatchesNiche(trend, nicheTerms),
       );
       for (const trend of onTopic.slice(0, 3)) {
+        const sourcePosts = await this.readTrendSourcePosts(
+          String(trend.id),
+          strategyId,
+          strategyOrganizationId,
+        );
         await this.opportunitiesService.createIfMissing({
           brandId: strategyBrandId,
           decisionReason: 'Trend watcher matched a current platform trend.',
@@ -218,6 +231,7 @@ export class AgentStrategyAutopilotPlanningService {
           formatCandidates: resolveFormatsForStrategy(strategy),
           metadata: {
             platform,
+            sourcePosts,
             trendId: String(trend.id),
             viralityScore: trend.viralityScore ?? 0,
           },
@@ -244,8 +258,13 @@ export class AgentStrategyAutopilotPlanningService {
     strategy: AgentStrategyDocument,
     context: OpportunityPlanningContext,
   ): Promise<void> {
-    const { platforms, strategyBrandId, strategyId, strategyOrganizationId } =
-      context;
+    const {
+      day,
+      platforms,
+      strategyBrandId,
+      strategyId,
+      strategyOrganizationId,
+    } = context;
     if (!strategy.opportunitySources?.eventTriggersEnabled || !strategyBrandId)
       return;
 
@@ -253,31 +272,68 @@ export class AgentStrategyAutopilotPlanningService {
       strategyId,
       strategyOrganizationId,
     );
-    const topHook = snapshot.topHooks[0];
-    if (!topHook) return;
+    const formats = resolveFormatsForStrategy(strategy);
+    const cost = Math.max(
+      DEFAULT_EVENT_OPPORTUNITY_COST,
+      estimateOpportunityCost(formats),
+    );
+    // A hook is reused at most once a month: the month is part of the source
+    // ref, and an unused opportunity expires with its month.
+    const month = day.slice(0, 7);
+    const expiresAt = DateTime.fromISO(day, {
+      zone: strategy.timezone || 'UTC',
+    })
+      .plus({ months: 1 })
+      .startOf('month')
+      .toJSDate();
 
-    await this.opportunitiesService.createIfMissing({
-      brandId: strategyBrandId,
-      decisionReason: 'Event trigger captured a high-performing hook.',
-      estimatedCreditCost: DEFAULT_EVENT_OPPORTUNITY_COST,
-      expectedTrafficScore: 75,
-      formatCandidates: ['text'],
-      metadata: { hook: topHook, trigger: 'high-performing-hook' },
-      organizationId: strategyOrganizationId,
-      platformCandidates: platforms,
-      priorityScore: computePriorityScore(strategy, {
-        costEfficiency: 100 / DEFAULT_EVENT_OPPORTUNITY_COST,
-        expectedTraffic: 75,
-        freshness: 70,
-        historicalConfidence: 80,
-        relevance: 80,
-      }),
-      relevanceScore: 80,
-      sourceRef: `event:hook:${topHook}`,
-      sourceType: 'event',
-      strategyId,
-      topic: topHook,
-    });
+    for (const [rank, hook] of snapshot.topHooks
+      .slice(0, MAX_HOOK_OPPORTUNITIES)
+      .entries()) {
+      const expectedTraffic = 75 - rank * 10;
+      await this.opportunitiesService.createIfMissing({
+        brandId: strategyBrandId,
+        decisionReason: 'Event trigger captured a high-performing hook.',
+        estimatedCreditCost: cost,
+        expectedTrafficScore: expectedTraffic,
+        expiresAt,
+        formatCandidates: formats,
+        metadata: { hook, trigger: HIGH_PERFORMING_HOOK_TRIGGER },
+        organizationId: strategyOrganizationId,
+        platformCandidates: platforms,
+        priorityScore: computePriorityScore(strategy, {
+          costEfficiency: 100 / cost,
+          expectedTraffic,
+          freshness: 70,
+          historicalConfidence: 80,
+          relevance: 80,
+        }),
+        relevanceScore: 80,
+        sourceRef: `event:hook:${month}:${hook}`,
+        sourceType: 'event',
+        strategyId,
+        topic: hook,
+      });
+    }
+  }
+
+  /** The stored posts behind a trend. A failed read never stops planning. */
+  private async readTrendSourcePosts(
+    trendId: string,
+    strategyId: string,
+    organizationId: string,
+  ): Promise<OpportunitySourcePost[]> {
+    try {
+      return toOpportunitySourcePosts(
+        await this.trendsService.getTrendSourceItems(trendId, organizationId),
+      );
+    } catch (error: unknown) {
+      this.logger.warn(
+        'Autopilot could not read the posts behind a trend; queueing it without them',
+        { error, organizationId, strategyId, trendId },
+      );
+      return [];
+    }
   }
 
   private async collectEvergreenOpportunities(

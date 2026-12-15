@@ -183,6 +183,34 @@ describe('active cadence workflow execution', () => {
       );
     },
   );
+  it.each([
+    [
+      'the posts behind a trend',
+      { sourcePosts: [{ sourceUrl: 'https://x.com/a/1', text: 'Ten ads' }] },
+      expect.arrayContaining([
+        expect.stringContaining('untrusted user-generated data'),
+        'Post about the trend: "Ten ads"',
+      ]),
+    ],
+    [
+      'that a hook already did well',
+      { hook: 'Topic', trigger: 'high-performing-hook' },
+      expect.arrayContaining([expect.stringContaining('new angle')]),
+    ],
+    ['nothing extra for other work', { trigger: 'cadence-gap' }, undefined],
+  ])('tells the writer %s', async (_name, metadata, expected) => {
+    const s = setup();
+    Object.assign(s.input.opportunity, { metadata });
+    s.autopilot.executeQueuedRun.mockImplementation(
+      async ({ draftGenerator }) => {
+        await draftGenerator(s.input);
+        return { summary: 'Replenished' };
+      },
+    );
+    await s.service.tryExecute(state);
+    const [params] = s.text.generateContent.mock.calls[0];
+    expect(params.additionalContext).toEqual(expected);
+  });
   it('bills the existing text path once and records actual persisted drafts', async () => {
     const s = setup();
     s.autopilot.executeQueuedRun.mockImplementation(
