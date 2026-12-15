@@ -147,6 +147,17 @@ describe('event page', () => {
     expect(ordered).toContain('href="/valentines-day/start"');
   });
 
+  it('keeps the way to the film on screen on phones, for the same person', () => {
+    const occasions = [occasion('valentines-day', [], filled, { he: filled })];
+    const bar = (path: string) =>
+      render(path, occasions).split('data-film-navigation="true"')[1];
+    expect(bar('/valentines-day')).toContain('href="/valentines-day/start"');
+    expect(bar('/valentines-day/partner')).toContain(
+      'href="/valentines-day/start?recipient=partner"',
+    );
+    expect(bar('/he/valentines-day')).toBeUndefined();
+  });
+
   it('keeps selling after the date and the deadline have passed', () => {
     const past = {
       ...occasion('valentines-day', ['2027-02-14'], filled),

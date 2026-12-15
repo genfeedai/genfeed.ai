@@ -1,6 +1,7 @@
 import { type GiftPage, giftHub } from '@data/gift-pages';
 import { giftTheme } from '@data/gift-palette';
 import type { GiftLocale } from '@data/gift-paths';
+import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -40,7 +41,11 @@ export function GiftShell({ children, isOrder = false, page }: GiftShellProps) {
       );
   return (
     <div
-      className="relative isolate flex min-h-screen flex-col overflow-x-clip bg-background text-foreground [overflow-wrap:anywhere]"
+      className={cn(
+        'relative isolate flex min-h-screen flex-col overflow-x-clip bg-background text-foreground [overflow-wrap:anywhere]',
+        // Room for the start bar under the footer.
+        !isOrder && 'max-md:has-[[data-film-navigation]]:pb-20',
+      )}
       data-gift-page
       dir={locale === 'he' || locale === 'ar' ? 'rtl' : 'ltr'}
       lang={locale}

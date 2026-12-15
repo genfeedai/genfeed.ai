@@ -1,5 +1,11 @@
 'use client';
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import {
+  ButtonSize,
+  ButtonVariant,
+  CardGap,
+  CardVariant,
+} from '@genfeedai/contracts';
+import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
 import { Input } from '@ui/primitives/input';
 import type { MarketingLocale } from '@website-src/i18n/locale-codes';
@@ -42,7 +48,7 @@ export function FilmPhotoField({
     onChange({ file, url: URL.createObjectURL(file) });
   }
   return (
-    <div className="space-y-4 rounded-xl border border-border p-4 text-center">
+    <Card gap={CardGap.LG} isCentered variant={CardVariant.BORDERED}>
       <p className="font-medium">{name}</p>
       {photo && (
         // biome-ignore lint/performance/noImgElement: blob preview
@@ -54,9 +60,9 @@ export function FilmPhotoField({
       )}
       <Button
         ariaLabel={`${t(photo ? 'changePhoto' : 'choosePhoto')}: ${name}`}
-        className="w-full tracking-normal"
+        className="min-h-11"
         icon={<Camera className="size-5" />}
-        size={ButtonSize.PUBLIC}
+        size={ButtonSize.LG}
         textTransform="none"
         type="button"
         variant={ButtonVariant.SECONDARY}
@@ -77,6 +83,6 @@ export function FilmPhotoField({
           e.target.value = '';
         }}
       />
-    </div>
+    </Card>
   );
 }

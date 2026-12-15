@@ -86,8 +86,8 @@ export function FilmNamesField({
         {i > 0 && (
           <Button
             ariaLabel={`${t('remove')} ${person.name || i + 1}`}
-            className="tracking-normal"
-            size={ButtonSize.PUBLIC}
+            className="min-h-11"
+            size={ButtonSize.LG}
             textTransform="none"
             type="button"
             variant={ButtonVariant.GHOST}
@@ -107,8 +107,8 @@ export function FilmNamesField({
       )}
       {people.length < MAX_CAST + MAX_EXTRAS && (
         <Button
-          className="tracking-normal"
-          size={ButtonSize.PUBLIC}
+          className="min-h-11"
+          size={ButtonSize.LG}
           textTransform="none"
           type="button"
           variant={ButtonVariant.SECONDARY}

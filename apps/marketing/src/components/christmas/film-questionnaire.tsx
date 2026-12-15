@@ -499,8 +499,8 @@ export default function FilmQuestionnaire({
           <div className="flex flex-col gap-2">
             {people.length > 1 && (
               <Button
-                className="tracking-normal"
-                size={ButtonSize.PUBLIC}
+                className="min-h-11"
+                size={ButtonSize.LG}
                 type="button"
                 textTransform="none"
                 variant={ButtonVariant.GHOST}
@@ -517,8 +517,8 @@ export default function FilmQuestionnaire({
               </Button>
             )}
             <Button
-              className="tracking-normal"
-              size={ButtonSize.PUBLIC}
+              className="min-h-11"
+              size={ButtonSize.LG}
               type="button"
               textTransform="none"
               variant={ButtonVariant.GHOST}
@@ -613,18 +613,18 @@ export default function FilmQuestionnaire({
             variant={ButtonVariant.GHOST}
             disabled={busy || !step}
             onClick={back}
-            className="px-4 tracking-normal"
-            size={ButtonSize.PUBLIC}
+            className="min-h-12"
+            size={ButtonSize.LG}
             textTransform="none"
           >
             {t('back')}
           </Button>
           <Button
             type="button"
-            className="h-auto min-h-12 min-w-0 flex-1 whitespace-normal px-4 py-2 text-center leading-tight tracking-normal sm:flex-none"
+            className="h-auto min-h-12 min-w-0 flex-1 whitespace-normal text-center sm:flex-none"
             disabled={busy || !isValid}
             onClick={() => (step === last ? void submit() : advance())}
-            size={ButtonSize.PUBLIC}
+            size={ButtonSize.LG}
             textTransform="none"
           >
             {busy ? t('busy') : step === last ? t('start') : t('next')}

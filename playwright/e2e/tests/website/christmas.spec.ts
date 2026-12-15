@@ -382,6 +382,30 @@ test.describe('Website Christmas page', () => {
     });
   }
 
+  for (const locale of ['', '/fr', '/de', '/es']) {
+    test(`offers only the free poster in the top bar of ${locale}/christmas on a desktop`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ height: 900, width: 1280 });
+      const header = page.locator('header:visible');
+      for (const path of [
+        '/christmas',
+        '/christmas/grandparents',
+        '/christmas/start',
+      ]) {
+        await page.goto(`${locale}${path}`, { waitUntil: 'domcontentloaded' });
+        await expect(header).toHaveCount(1);
+        await expect(header.locator('a[href*="/sign-up"]')).toHaveCount(0);
+      }
+
+      await page.goto(`${locale}/christmas/grandparents`);
+      await page.locator('#film-versions').scrollIntoViewIfNeeded();
+      const poster = header.locator('a[href*="/christmas/start"]');
+      await expect(poster).toBeVisible();
+      await expect(poster).toHaveAttribute('href', /recipient=grandparents/);
+    });
+  }
+
   test('lets the logo sit on the hero and fills the top bar once the page scrolls', async ({
     page,
   }) => {

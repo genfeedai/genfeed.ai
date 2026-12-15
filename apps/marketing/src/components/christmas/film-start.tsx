@@ -27,6 +27,16 @@ const subscribeNever = () => () => {};
 const readSearch = () => window.location.search;
 const readNoSearch = () => '';
 
+export interface FilmStartProps {
+  locale: MarketingLocale;
+  slug?: EventSlug;
+  /** Left out, the questionnaire asks who the film is for. */
+  recipient?: FilmRecipient;
+  photoOrderToken?: string;
+  className?: string;
+  size?: ButtonSize;
+}
+
 /**
  * The button that starts the film questionnaire. It leads to the
  * questionnaire's page with the gift it is for and the landing page's ad
@@ -39,15 +49,7 @@ export function FilmStart({
   photoOrderToken,
   className,
   size,
-}: {
-  locale: MarketingLocale;
-  slug?: EventSlug;
-  /** Left out, the questionnaire asks who the film is for. */
-  recipient?: FilmRecipient;
-  photoOrderToken?: string;
-  className?: string;
-  size?: ButtonSize;
-}) {
+}: FilmStartProps) {
   const { t } = filmCopy(locale, slug);
   // The server has no address bar: the tags join the link once it hydrates.
   const search = useSyncExternalStore(subscribeNever, readSearch, readNoSearch);

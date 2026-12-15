@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 
 export interface ChristmasPageShellProps {
   children: ReactNode;
-  /** Use the film header on phones, including inside the locale layout. */
+  /** Lead to the free poster from the top bar, inside the locale layout too. */
   filmEntry?: boolean;
   /**
    * English pages bring their own slim top bar. A translated page sits
@@ -41,11 +41,7 @@ export default function ChristmasPageShell({
   if (!isStandalone) {
     return (
       <>
-        {filmEntry && (
-          <div data-film-mobile-header className="md:hidden">
-            {topbar}
-          </div>
-        )}
+        {filmEntry && <div data-film-header>{topbar}</div>}
         {page}
       </>
     );

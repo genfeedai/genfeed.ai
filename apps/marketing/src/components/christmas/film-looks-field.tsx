@@ -1,6 +1,7 @@
 'use client';
 import { Input } from '@ui/primitives/input';
 import { OptionTile, OptionTileGroup } from '@ui/primitives/option-tile';
+import { MetaLine } from '@ui/typography/meta-line';
 import type { MarketingLocale } from '@website-src/i18n/locale-codes';
 import { filmCopy } from './film-copy';
 import type { FilmPerson } from './film-draft';
@@ -48,9 +49,12 @@ export function FilmLooksField({
         </div>
       ))}
       <div className="space-y-2">
-        <p className="text-sm font-medium">
-          {label('details')} · {filmCopy(locale).t('optional')}
-        </p>
+        <MetaLine
+          as="p"
+          className="text-sm font-medium"
+          isInline
+          items={[label('details'), filmCopy(locale).t('optional')]}
+        />
         <OptionTileGroup
           ariaLabel={`${name}: ${label('details')}`}
           type="multiple"
