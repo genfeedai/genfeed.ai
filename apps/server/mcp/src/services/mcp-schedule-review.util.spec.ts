@@ -68,7 +68,7 @@ describe('the scheduling review (#13003)', () => {
           media: [
             { assetId: 'a2', kind: 'image', order: 0, url: null },
             { assetId: 'a1', kind: 'image', order: 1, url: null },
-          ],
+          ] satisfies IScheduledReleaseBatchPost['media'],
         },
       ],
       [
