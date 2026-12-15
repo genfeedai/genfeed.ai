@@ -1,4 +1,5 @@
 import type { AgentAutonomyMode } from '@genfeedai/contracts';
+import type { AgentStrategyPauseReason } from '@genfeedai/contracts/interfaces';
 import type { AgentStrategy as PrismaAgentStrategy } from '@genfeedai/prisma';
 
 export type { AgentStrategy as PrismaAgentStrategy } from '@genfeedai/prisma';
@@ -107,6 +108,9 @@ export type AgentStrategyDocument = Omit<
   reportingPolicy?: AgentStrategyReportingPolicy;
   reportsToLabel?: string;
   requiresManualReactivation?: boolean;
+  /** Set by the scheduler while the organization is short of credits. */
+  pauseReason?: AgentStrategyPauseReason | null;
+  pausedAt?: string | null;
   reserveTrendBudgetRemaining: number;
   runFrequency?: string;
   runHistory: AgentStrategyRunHistoryItem[];

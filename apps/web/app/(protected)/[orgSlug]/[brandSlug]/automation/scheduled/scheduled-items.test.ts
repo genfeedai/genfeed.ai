@@ -83,6 +83,15 @@ describe('toWorkflowScheduledItem', () => {
     ).toMatchObject({ nextRunAt: null, status: 'paused' });
   });
 
+  it('reads an agent waiting for credits as paused, and keeps its next run', () => {
+    expect(
+      toAgentScheduledItem(agent({ pauseReason: 'insufficient_credits' })),
+    ).toMatchObject({
+      nextRunAt: '2026-12-07T09:00:00.000Z',
+      status: 'paused',
+    });
+  });
+
   it('skips a workflow with no cron, and falls back to UTC without a timezone', () => {
     expect(toWorkflowScheduledItem(workflow({ schedule: '  ' }))).toBeNull();
     expect(

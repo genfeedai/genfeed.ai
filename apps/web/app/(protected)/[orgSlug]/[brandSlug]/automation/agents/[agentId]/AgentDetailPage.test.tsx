@@ -428,6 +428,24 @@ describe('AgentDetailPage', () => {
     );
   });
 
+  it('says the agent is waiting for credits, with the threshold and a top-up link', () => {
+    mockQueries({
+      strategy: {
+        isActive: true,
+        minCreditThreshold: 75,
+        pauseReason: 'insufficient_credits',
+      },
+    });
+    render(<AgentDetailPage agentId="strategy-1" />);
+
+    expect(screen.getByText('Paused: not enough credits')).toBeInTheDocument();
+    expect(screen.getByText(/\b75\b/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Add credits' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('/settings/credits'),
+    );
+  });
+
   it('surfaces posts with review lineage awaiting a decision in Needs you', () => {
     mockQueries({
       posts: [

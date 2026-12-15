@@ -81,6 +81,13 @@ describe('activity alert policy map (#5197)', () => {
     expect(
       getActivityAlertPolicy(ActivityKey.SOCIAL_REPLIES_RECEIVED)?.topic,
     ).toBe('social.reply');
+    expect(
+      getActivityAlertPolicy(ActivityKey.AGENT_PAUSED_LOW_CREDITS),
+    ).toEqual({
+      recipients: [{ channels: ['in_app'], recipient: 'organization-owner' }],
+      severity: 'warning',
+      topic: 'billing.credits',
+    });
     expect(getActivityAlertPolicy(ActivityKey.CREDITS_LOW)?.recipients).toEqual(
       [
         { channels: ['in_app'], recipient: 'organization-owner' },
@@ -187,6 +194,11 @@ describe('activity alert policy map (#5197)', () => {
         getActivityMessageDescriptor(ActivityKey.AGENT_REVIEW_EXPIRED),
       ),
     ).toBe('Agent review expired');
+    expect(
+      formatActivityMessage(
+        getActivityMessageDescriptor(ActivityKey.AGENT_PAUSED_LOW_CREDITS),
+      ),
+    ).toBe('Agent paused: not enough credits');
     expect(
       formatActivityMessage(
         getActivityMessageDescriptor(ActivityKey.SOCIAL_REPLIES_RECEIVED),

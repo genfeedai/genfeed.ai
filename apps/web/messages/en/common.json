@@ -191,7 +191,8 @@
     "agent": {
       "input_requested": "Agent is waiting on your answer",
       "review_changed": "Agent review updated",
-      "review_expired": "Agent review expired"
+      "review_expired": "Agent review expired",
+      "paused_low_credits": "Agent paused: not enough credits"
     },
     "social": {
       "replies": "New replies to your posts"
@@ -2018,8 +2019,10 @@
       "status": {
         "lastRunFailed": "Last run failed",
         "paused": "Paused",
-        "pausedAfterFailures": "Paused after {count, plural, one {# failed run} other {# failed runs}}"
-      }
+        "pausedAfterFailures": "Paused after {count, plural, one {# failed run} other {# failed runs}}",
+        "pausedLowCredits": "Paused: not enough credits (needs {threshold})"
+      },
+      "topUp": "Add credits"
     },
     "scheduled": {
       "title": "Scheduled",
@@ -2147,6 +2150,9 @@
       "loadingContent": "Loading agent content…",
       "loadingReport": "Loading the latest report…",
       "needsYouFailures": "{count, plural, one {# consecutive run failed} other {# consecutive runs failed}}.",
+      "needsYouLowCredits": "Paused until your organization has at least {threshold} credits. The agent restarts by itself at its next run after you add credits.",
+      "pausedLowCredits": "Paused: not enough credits",
+      "topUp": "Add credits",
       "needsYouPendingReview": "{count, plural, one {# post is} other {# posts are}} awaiting review.",
       "needsYouTitle": "Needs you",
       "noRecommendations": "No allocation recommendations yet.",

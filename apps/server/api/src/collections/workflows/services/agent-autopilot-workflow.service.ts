@@ -26,17 +26,25 @@ import { AUTOMATION_WORKFLOW_IDS } from '@api/collections/workflows/services/aut
 import type { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
 import { SYSTEM_WORKFLOW_RUNNER } from '@api/collections/workflows/workflows.tokens';
 import { scopedWhere } from '@api/index';
+import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
+import type { RecordingCommit } from '@api/services/activity-recording/activity-recording.types';
 import type { AgentRunBriefTargets } from '@api/services/agent-orchestrator/interfaces/agent-chat.interface';
 import { CacheService } from '@api/services/cache/cache.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
+  ActivityKey,
+  ActivitySource,
   AgentAutonomyMode,
   AgentRunFrequency,
   AgentThreadMode,
   AgentThreadStatus,
   normalizeAgentAutonomyMode,
 } from '@genfeedai/contracts';
-import { resolveWeeklyCreditBudget } from '@genfeedai/contracts/constants';
+import {
+  DEFAULT_AGENT_MIN_CREDIT_THRESHOLD,
+  resolveWeeklyCreditBudget,
+} from '@genfeedai/contracts/constants';
+import type { AgentStrategyPauseReason } from '@genfeedai/contracts/interfaces';
 import {
   type AgentThread,
   Prisma,
@@ -75,6 +83,8 @@ export type AgentStrategyConfig = {
   minCreditThreshold?: number;
   model?: string;
   nextRunAt?: string;
+  pauseReason?: AgentStrategyPauseReason | null;
+  pausedAt?: string | null;
   platforms?: string[];
   postsPerWeek?: number;
   requiresManualReactivation?: boolean;
@@ -153,6 +163,7 @@ export class AgentAutopilotWorkflowService {
     private readonly logger: LoggerService,
     @Inject(ConfigService)
     private readonly dispatchDatabaseConfig: ProactiveDispatchDatabaseConfig,
+    private readonly activityRecorder: ActivityRecorderService,
   ) {}
 
   async beginProactiveStrategies(
@@ -485,15 +496,14 @@ export class AgentAutopilotWorkflowService {
       );
 
     ownership?.assertOwned();
-    const minCreditThreshold = config.minCreditThreshold ?? 50;
+    const minCreditThreshold =
+      config.minCreditThreshold ?? DEFAULT_AGENT_MIN_CREDIT_THRESHOLD;
     if (orgBalance < minCreditThreshold) {
-      await ownership?.verifyOwned();
-      await this.prisma.agentStrategy.update({
-        // A strategy taken out of service keeps no schedule actor.
-        data: { isActive: false, scheduleInitiatingActor: Prisma.DbNull },
-        where: scopedWhere(organizationId, { id: strategyId }),
-      });
+      await this.pauseForLowCredits(strategy, config.runFrequency, ownership);
       return null;
+    }
+    if (config.pauseReason) {
+      await this.resumeAfterLowCredits(strategyId, organizationId, ownership);
     }
 
     const remainingBudget = Math.min(
@@ -771,25 +781,120 @@ export class AgentAutopilotWorkflowService {
     retryInMinutes?: number,
     ownership?: ProactiveDispatchOwnership,
   ): Promise<void> {
-    const now = new Date();
-    let nextRun: Date;
+    const nextRunAt = this.resolveNextRunAt(frequency, retryInMinutes);
+    await this.updateLockedConfig(
+      strategyId,
+      organizationId,
+      (existingConfig, isActive) => ({
+        ...existingConfig,
+        nextRunAt: isActive ? nextRunAt : null,
+      }),
+      ownership,
+    );
+  }
 
-    if (retryInMinutes && retryInMinutes > 0) {
-      nextRun = new Date(now.getTime() + retryInMinutes * 60 * 1000);
-    } else {
-      switch (frequency) {
-        case AgentRunFrequency.EVERY_6_HOURS:
-          nextRun = new Date(now.getTime() + 6 * 60 * 60 * 1000);
-          break;
-        case AgentRunFrequency.TWICE_DAILY:
-          nextRun = new Date(now.getTime() + 12 * 60 * 60 * 1000);
-          break;
-        default:
-          nextRun = new Date(now.getTime() + 24 * 60 * 60 * 1000);
-          break;
-      }
-    }
+  private resolveNextRunAt(
+    frequency: AgentRunFrequency | undefined,
+    retryInMinutes?: number,
+  ): string {
+    const minutes =
+      retryInMinutes && retryInMinutes > 0
+        ? retryInMinutes
+        : frequency === AgentRunFrequency.EVERY_6_HOURS
+          ? 6 * 60
+          : frequency === AgentRunFrequency.TWICE_DAILY
+            ? 12 * 60
+            : 24 * 60;
+    return new Date(Date.now() + minutes * 60 * 1000).toISOString();
+  }
 
+  /**
+   * Keeps the agent switched on and scheduled, so the next run after a top-up
+   * resumes by itself. The owner hears about it once per pause.
+   */
+  private async pauseForLowCredits(
+    strategy: AgentStrategySnapshot,
+    frequency: AgentRunFrequency | undefined,
+    ownership?: ProactiveDispatchOwnership,
+  ): Promise<void> {
+    const nextRunAt = this.resolveNextRunAt(frequency);
+    const pausedAt = new Date().toISOString();
+    let commit: RecordingCommit | undefined;
+
+    await this.updateLockedConfig(
+      strategy.id,
+      strategy.organizationId,
+      (existingConfig, isActive) => {
+        if (!isActive) return null;
+        return existingConfig.pauseReason
+          ? { ...existingConfig, nextRunAt }
+          : {
+              ...existingConfig,
+              nextRunAt,
+              pausedAt,
+              pauseReason: 'insufficient_credits',
+            };
+      },
+      ownership,
+      async (transaction, config) => {
+        if (config.pausedAt !== pausedAt) return;
+        const recorded = await this.activityRecorder.recordInTransaction(
+          transaction,
+          {
+            alert: {
+              deduplicationKey: `${ActivityKey.AGENT_PAUSED_LOW_CREDITS}/${strategy.id}/${pausedAt}`,
+              payload: { strategyId: strategy.id },
+              source: { id: strategy.id, type: 'agent_strategy' },
+            },
+            brandId: strategy.brandId ?? null,
+            data: { strategyId: strategy.id },
+            entityId: strategy.id,
+            entityModel: 'AgentStrategy',
+            key: ActivityKey.AGENT_PAUSED_LOW_CREDITS,
+            organizationId: strategy.organizationId,
+            source: ActivitySource.AGENT_RUN,
+            userId: strategy.userId,
+            value: strategy.label,
+          },
+        );
+        commit = recorded.commit;
+      },
+    );
+
+    if (commit) await this.activityRecorder.afterCommit(commit);
+  }
+
+  private async resumeAfterLowCredits(
+    strategyId: string,
+    organizationId: string,
+    ownership?: ProactiveDispatchOwnership,
+  ): Promise<void> {
+    await this.updateLockedConfig(
+      strategyId,
+      organizationId,
+      (existingConfig) => ({
+        ...existingConfig,
+        pausedAt: null,
+        pauseReason: null,
+      }),
+      ownership,
+    );
+  }
+
+  /** Rewrites the stored config under the strategy lock; null leaves it as is. */
+  private async updateLockedConfig(
+    strategyId: string,
+    organizationId: string,
+    change: (
+      config: Record<string, unknown>,
+      isActive: boolean,
+    ) => Record<string, unknown> | null,
+    ownership?: ProactiveDispatchOwnership,
+    afterUpdate?: (
+      transaction: Prisma.TransactionClient,
+      config: Record<string, unknown>,
+    ) => Promise<void>,
+  ): Promise<void> {
     await this.prisma.$transaction(async (transaction) => {
       await lockAgentStrategy(transaction, strategyId);
       ownership?.assertOwned();
@@ -799,17 +904,14 @@ export class AgentAutopilotWorkflowService {
       });
       ownership?.assertOwned();
       if (!record) return;
-      const existingConfig = this.readRecord(record.config);
+      const config = change(this.readRecord(record.config), record.isActive);
+      if (!config) return;
       await ownership?.verifyOwned();
       await transaction.agentStrategy.update({
-        data: {
-          config: toPrismaJson({
-            ...existingConfig,
-            nextRunAt: record.isActive ? nextRun.toISOString() : null,
-          }),
-        },
+        data: { config: toPrismaJson(config) },
         where: scopedWhere(organizationId, { id: strategyId }),
       });
+      await afterUpdate?.(transaction, config);
     });
   }
 

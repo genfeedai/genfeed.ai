@@ -14,6 +14,7 @@ import { WorkflowStoryExecutorRegistrarService } from '@api/collections/workflow
 import { OrganizationModuleAccessModule } from '@api/common/organization-modules/organization-module-access.module';
 import { DEFAULT_HTTP_TIMEOUT_MS } from '@api/constants/http-timeout.constant';
 import { WebhooksMediaModule } from '@api/endpoints/webhooks/webhooks-media.module';
+import { ActivityRecordingModule } from '@api/services/activity-recording/activity-recording.module';
 import { AgentEventRunService } from '@api/services/agent-event-run/agent-event-run.service';
 import { AgentRuntimeService } from '@api/services/agent-runtime/agent-runtime.service';
 import { AgentThreadingCoreModule } from '@api/services/agent-threading/agent-threading-core.module';
@@ -203,6 +204,7 @@ import { Module } from '@nestjs/common';
     YoutubeLongFormWorkflowService,
   ],
   imports: [
+    ActivityRecordingModule,
     BrandAccessModule,
     WebhooksMediaModule,
     OrganizationModuleAccessModule,

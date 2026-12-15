@@ -354,6 +354,7 @@ function setup() {
     {} as never,
     logger as never,
     { get: () => undefined },
+    {} as never,
   );
   const dispatch = () =>
     autopilot.dispatchProactiveStrategy({

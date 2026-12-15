@@ -223,6 +223,11 @@ export const ACTIVITY_ALERT_POLICIES = {
     severity: 'warning',
     topic: 'agent.status',
   },
+  [ActivityKey.AGENT_PAUSED_LOW_CREDITS]: {
+    recipients: [{ channels: ['in_app'], recipient: 'organization-owner' }],
+    severity: 'warning',
+    topic: 'billing.credits',
+  },
   [ActivityKey.CREDITS_LOW]: {
     recipients: [
       { channels: ['in_app'], recipient: 'organization-owner' },

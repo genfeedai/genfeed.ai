@@ -19,7 +19,10 @@ import {
 } from '@api/shared/services/base/base.service';
 import { AgentStrategyRunStatus } from '@genfeedai/contracts';
 import { resolveWeeklyCreditBudget } from '@genfeedai/contracts/constants';
-import type { IAgentStrategyPerformanceSnapshot } from '@genfeedai/contracts/interfaces';
+import type {
+  AgentStrategyPauseReason,
+  IAgentStrategyPerformanceSnapshot,
+} from '@genfeedai/contracts/interfaces';
 import { Prisma, toPrismaJson } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
 import { getTenantContext } from '@libs/prisma/tenant-context';
@@ -41,6 +44,8 @@ type AgentStrategyWriteDto = Partial<
   monthToDateCreditsUsed?: number;
   nextRunAt?: Date | null;
   organizationId?: string;
+  pauseReason?: AgentStrategyPauseReason | null;
+  pausedAt?: string | null;
   policies?: unknown;
   requiresManualReactivation?: boolean;
   reserveTrendBudgetRemaining?: number;
@@ -60,6 +65,9 @@ export type AgentStrategyCreateInput = CreateAgentStrategyDto & {
   schedulePrincipal?: WorkflowSchedulePrincipal | null;
   userId: string;
 };
+
+/** An agent someone or something switched off is off, not waiting for credits. */
+const CLEARED_PAUSE = { pauseReason: null, pausedAt: null } as const;
 
 /**
  * Prisma `AgentStrategy` stores domain extension fields in `config` and
@@ -90,6 +98,8 @@ const CONFIG_BACKED_KEYS = [
   'monthlyResetAt',
   'nextRunAt',
   'opportunitySources',
+  'pauseReason',
+  'pausedAt',
   'postsPerWeek',
   'publishingCeilingPerWeek',
   'readyDraftReserve',
@@ -385,6 +395,7 @@ export class AgentStrategiesService extends BaseService<
       updateData.requiresManualReactivation = false;
     } else if (!isActive && strategy.isActive) {
       updateData.nextRunAt = null;
+      Object.assign(updateData, CLEARED_PAUSE);
     }
 
     return this.patch(id, updateData as UpdateAgentStrategyDto);
@@ -512,7 +523,7 @@ export class AgentStrategiesService extends BaseService<
    */
   async pauseStrategy(id: string): Promise<void> {
     await this.mutateConfig(id, (config) => ({
-      config: { ...config, nextRunAt: null },
+      config: { ...config, ...CLEARED_PAUSE, nextRunAt: null },
       isActive: false,
     }));
   }
@@ -538,7 +549,12 @@ export class AgentStrategiesService extends BaseService<
    */
   async requireManualReactivation(id: string): Promise<void> {
     await this.mutateConfig(id, (config) => ({
-      config: { ...config, nextRunAt: null, requiresManualReactivation: true },
+      config: {
+        ...config,
+        ...CLEARED_PAUSE,
+        nextRunAt: null,
+        requiresManualReactivation: true,
+      },
       isActive: false,
     }));
   }

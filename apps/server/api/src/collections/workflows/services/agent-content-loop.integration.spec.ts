@@ -259,6 +259,7 @@ function setup(dailyCreditBudget = 20) {
     {} as never,
     logger as never,
     { get: () => undefined },
+    {} as never,
   );
   async function ingest() {
     const discovered = await sync.discoverItems({

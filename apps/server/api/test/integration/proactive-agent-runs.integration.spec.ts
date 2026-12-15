@@ -485,6 +485,7 @@ describe('proactive organization to strategy run and attributed draft integratio
       } as never,
       logger as never,
       { get: () => undefined },
+      {} as never,
     );
     const schedules = new PlatformWorkflowSchedulesService(
       prisma as never,

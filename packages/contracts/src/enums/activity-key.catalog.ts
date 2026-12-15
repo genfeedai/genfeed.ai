@@ -101,6 +101,7 @@ export type ActivityMessageId =
   | 'activity.post.unverified'
   | 'activity.agent.review_changed'
   | 'activity.agent.review_expired'
+  | 'activity.agent.paused_low_credits'
   | 'activity.agent.input_requested'
   | 'activity.social.replies'
   | 'activity.credits.low'
@@ -221,6 +222,7 @@ export const ACTIVITY_MESSAGE_ID_BY_KEY = {
   [ActivityKey.AGENT_INPUT_REQUESTED]: 'activity.agent.input_requested',
   [ActivityKey.AGENT_REVIEW_CHANGED]: 'activity.agent.review_changed',
   [ActivityKey.AGENT_REVIEW_EXPIRED]: 'activity.agent.review_expired',
+  [ActivityKey.AGENT_PAUSED_LOW_CREDITS]: 'activity.agent.paused_low_credits',
   [ActivityKey.SOCIAL_REPLIES_RECEIVED]: 'activity.social.replies',
   [ActivityKey.CREDITS_LOW]: 'activity.credits.low',
   [ActivityKey.WORKFLOW_REVIEW_REQUESTED]: 'activity.review.requested',
@@ -444,7 +446,7 @@ const SPECIAL_PARSERS: Array<(key: string) => ActivityKeyParts | null> = [
     return null;
   },
   (key) => {
-    if (key === 'credits-low') {
+    if (key === 'credits-low' || key === 'agent-paused-low-credits') {
       return {
         key,
         lifecycle: 'completed',
@@ -952,6 +954,9 @@ export function formatActivityMessage(
 
     case 'activity.agent.review_expired':
       return 'Agent review expired';
+
+    case 'activity.agent.paused_low_credits':
+      return 'Agent paused: not enough credits';
 
     case 'activity.social.replies':
       return 'New replies to your posts';

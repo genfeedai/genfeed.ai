@@ -456,6 +456,20 @@ describe('AgentHubPage', () => {
     ).toEqual(['All1']);
   });
 
+  it('leads an agent waiting for credits with a top-up link', () => {
+    mocks.strategies = [{ ...IDLE_AGENT, pauseReason: 'insufficient_credits' }];
+
+    render(<AgentHubPage />);
+
+    const row = screen.getByTestId('agent-row-needsYou-agent-4');
+    expect(
+      within(row).getByText(/Paused: not enough credits/),
+    ).toBeInTheDocument();
+    expect(
+      within(row).getByRole('link', { name: 'Add credits' }),
+    ).toHaveAttribute('href', expect.stringContaining('/settings/credits'));
+  });
+
   it('shows exactly one visible action per row, resolving Needs you inline', () => {
     mocks.strategies = [HEALTHY_AGENT, PAUSED_AGENT, FAILING_AGENT, IDLE_AGENT];
 

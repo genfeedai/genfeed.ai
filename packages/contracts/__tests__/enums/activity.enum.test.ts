@@ -185,6 +185,7 @@ describe('activity.enum', () => {
         'AGENT_INPUT_REQUESTED',
         'AGENT_REVIEW_CHANGED',
         'AGENT_REVIEW_EXPIRED',
+        'AGENT_PAUSED_LOW_CREDITS',
         'SOCIAL_REPLIES_RECEIVED',
         'CREDITS_LOW',
         'WORKFLOW_REVIEW_REQUESTED',

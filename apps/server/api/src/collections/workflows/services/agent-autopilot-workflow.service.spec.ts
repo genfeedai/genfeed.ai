@@ -3,6 +3,7 @@ import { AgentAutopilotWorkflowService } from '@api/collections/workflows/servic
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
 import { getActionDefinition } from '@genfeedai/actions';
 import {
+  ActivityKey,
   AgentAutonomyMode,
   AgentThreadMode,
   AgentThreadStatus,
@@ -94,6 +95,7 @@ describe('AgentAutopilotWorkflowService atomic actions', () => {
       {} as never,
       {} as never,
       { get: () => undefined },
+      {} as never,
     );
 
     const discovery = await service.discoverCreditResetStrategies('org-1', {
@@ -152,6 +154,7 @@ describe('AgentAutopilotWorkflowService.resetCreditWindow', () => {
       {} as never,
       {} as never,
       { get: () => undefined },
+      {} as never,
     );
     const result = await service.resetCreditWindow('org-1', {
       item: {
@@ -254,6 +257,13 @@ describe('AgentAutopilotWorkflowService dispatch budgets', () => {
         update: vi.fn().mockResolvedValue(row),
       },
     };
+    const activityRecorder = {
+      afterCommit: vi.fn().mockResolvedValue(undefined),
+      recordInTransaction: vi.fn().mockResolvedValue({
+        activity: { id: 'activity' },
+        commit: { activityId: 'activity' },
+      }),
+    };
     const runner = {
       enqueueWorkflow: vi.fn().mockResolvedValue({ executionId: 'run' }),
     };
@@ -267,8 +277,10 @@ describe('AgentAutopilotWorkflowService dispatch budgets', () => {
       {} as never,
       { error: vi.fn() } as never,
       { get: () => undefined },
+      activityRecorder as never,
     );
     return {
+      activityRecorder,
       service,
       runner,
       prisma,
@@ -279,6 +291,91 @@ describe('AgentAutopilotWorkflowService dispatch budgets', () => {
       snapshot,
     };
   }
+  describe('when credits run low', () => {
+    function setupStored(config: Record<string, unknown>) {
+      const context = setup({
+        dailyCreditBudget: 20,
+        minCreditThreshold: 50,
+        ...config,
+      });
+      context.prisma.agentStrategy.update.mockImplementation(
+        async ({ data }: { data: Partial<typeof context.row> }) =>
+          Object.assign(context.row, data),
+      );
+      return context;
+    }
+
+    it('pauses but keeps the agent switched on and scheduled, telling the owner once', async () => {
+      const { service, runner, row, credits, activityRecorder } = setupStored(
+        {},
+      );
+      credits.getOrganizationCreditsBalance.mockResolvedValue(49);
+
+      await service.dispatchProactiveStrategy({ item: row });
+      const pausedAt = row.config.pausedAt;
+      row.config.nextRunAt = '2026-01-01T00:00:00.000Z';
+      await service.dispatchProactiveStrategy({ item: row });
+
+      expect(credits.getOrganizationCreditsBalance).toHaveBeenCalledTimes(2);
+      expect(runner.enqueueWorkflow).not.toHaveBeenCalled();
+      expect(row.isActive).toBe(true);
+      expect(row.config).toMatchObject({
+        pauseReason: 'insufficient_credits',
+        pausedAt,
+      });
+      expect(Date.parse(String(row.config.nextRunAt))).toBeGreaterThan(
+        Date.now(),
+      );
+      expect(activityRecorder.recordInTransaction).toHaveBeenCalledTimes(1);
+      expect(activityRecorder.recordInTransaction).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          entityId: 'strategy',
+          key: ActivityKey.AGENT_PAUSED_LOW_CREDITS,
+          organizationId: 'org',
+          userId: 'owner',
+        }),
+      );
+      expect(activityRecorder.afterCommit).toHaveBeenCalledTimes(1);
+    });
+
+    it('resumes by itself once the balance reaches the threshold, and warns again on a later pause', async () => {
+      const { service, runner, row, credits, activityRecorder } = setupStored({
+        pauseReason: 'insufficient_credits',
+        pausedAt: '2026-12-01T00:00:00.000Z',
+      });
+      credits.getOrganizationCreditsBalance.mockResolvedValue(50);
+
+      await service.dispatchProactiveStrategy({ item: row });
+
+      expect(runner.enqueueWorkflow).toHaveBeenCalledTimes(1);
+      expect(row.config).toMatchObject({ pauseReason: null, pausedAt: null });
+      expect(activityRecorder.recordInTransaction).not.toHaveBeenCalled();
+
+      row.config.nextRunAt = '2026-01-01T00:00:00.000Z';
+      credits.getOrganizationCreditsBalance.mockResolvedValue(10);
+      await service.dispatchProactiveStrategy({ item: row });
+      expect(activityRecorder.recordInTransaction).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves an agent a member switched off alone', async () => {
+      const { service, runner, row, credits, activityRecorder } = setupStored(
+        {},
+      );
+      credits.getOrganizationCreditsBalance.mockImplementation(async () => {
+        row.isActive = false;
+        return 10;
+      });
+
+      await service.dispatchProactiveStrategy({ item: { ...row } });
+
+      expect(row.isActive).toBe(false);
+      expect(row.config.pauseReason).toBeUndefined();
+      expect(activityRecorder.recordInTransaction).not.toHaveBeenCalled();
+      expect(runner.enqueueWorkflow).not.toHaveBeenCalled();
+    });
+  });
+
   it('merges configuration over brand defaults, persists the weekly snapshot, and reuses its scoped thread', async () => {
     const { service, runner, prisma, row, snapshot } = setup({
       dailyCreditBudget: 20,
@@ -826,6 +923,7 @@ describe('AgentAutopilotWorkflowService.discoverProactiveStrategies', () => {
       {} as never,
       {} as never,
       { get: () => undefined },
+      {} as never,
     );
 
     const result = await service.discoverProactiveStrategies('org-1', {
@@ -875,6 +973,7 @@ describe('AgentAutopilotWorkflowService.discoverProactiveStrategies', () => {
       {} as never,
       {} as never,
       { get: () => undefined },
+      {} as never,
     );
 
     const result = await service.discoverProactiveStrategies('org-1', {
@@ -916,6 +1015,7 @@ describe('AgentAutopilotWorkflowService.discoverProactiveStrategies', () => {
       {} as never,
       {} as never,
       { get: () => undefined },
+      {} as never,
     );
 
     const result = await service.discoverProactiveStrategies('org-1', {
