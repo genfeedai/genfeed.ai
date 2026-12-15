@@ -167,10 +167,8 @@ describe('CURATED_MEDIA_MODELS', () => {
     [MODEL_KEYS.REPLICATE_SYNC_LIPSYNC_2, 0.05, 17, 85],
     // $0.083 per second at 3.33x is 27.639, ceiled to 28 credits a second.
     [MODEL_KEYS.REPLICATE_SYNC_LIPSYNC_2_PRO, 0.083, 28, 140],
-    // $0.12 per second (pro) at 3.33x is 39.96, ceiled to 40 credits a second.
-    [MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V3_MOTION_CONTROL, 0.12, 40, 200],
   ])(
-    'prices %s per output second so a platform-key run can be held',
+    'prices %s per output second so platform-key lip-sync can be held',
     (key, providerCostUsd, costPerUnit, cost) => {
       expect(
         CURATED_MEDIA_MODELS.find((model) => model.key === key),

@@ -421,20 +421,6 @@ describe('UNIFIED_MODEL_CATALOG', () => {
     expect(nanoBanana3?.isDefault).toBe(false);
   });
 
-  it('seeds Kling 3 motion control active, so a motion control node can be quoted', () => {
-    expect(
-      UNIFIED_MODEL_CATALOG.find(
-        (entry) =>
-          entry.key === MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V3_MOTION_CONTROL,
-      ),
-    ).toMatchObject({
-      category: ModelCategory.VIDEO_EDIT,
-      isActive: true,
-      isDefault: false,
-      lifecycle: ModelLifecycle.AVAILABLE,
-    });
-  });
-
   it('seeds Nano Banana 2.1 as the cloud image default', () => {
     const imageDefaults = UNIFIED_MODEL_CATALOG.filter(
       (entry) => entry.category === ModelCategory.IMAGE && entry.isDefault,

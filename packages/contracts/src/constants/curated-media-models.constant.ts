@@ -326,29 +326,6 @@ export const CURATED_MEDIA_MODELS = [
     providerCostUsd: 0.083,
   },
   /**
-   * Kling 3 motion control, billed per second of the reference video. Replicate
-   * lists $0.07/s (std) and $0.12/s (pro); seeded at pro, the action's default,
-   * so a platform key never under-bills. The reviewed sheet carries both rates.
-   */
-  {
-    category: ModelCategory.VIDEO_EDIT,
-    cost: 200,
-    costPerUnit: 40,
-    costTier: CostTier.HIGH,
-    qualityTier: QualityTier.HIGH,
-    speedTier: SpeedTier.SLOW,
-    description:
-      'Kling 3 Motion Control — makes the character in an image perform the motion of a 3 to 30 s reference video. 40 credits per second, 200 for a 5 s clip.',
-    isDefault: false,
-    isHighlighted: false,
-    key: MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V3_MOTION_CONTROL,
-    label: 'Kling 3 Motion Control',
-    pricingType: PricingType.PER_SECOND,
-    provider: ModelProvider.REPLICATE,
-    providerConfig: { name: 'kling-v3-motion-control', owner: 'kwaivgi' },
-    providerCostUsd: 0.12,
-  },
-  /**
    * Legacy MiniMax I2V. Replicate bills per clip: $0.19 at 768p/6s (the
    * seeded default), $0.32 at 768p/10s, $0.33 at 1080p/6s. The reviewed
    * sheet prices the selected duration/resolution; this USD is the 6s 768p
