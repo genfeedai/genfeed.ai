@@ -4,6 +4,7 @@ import { GiftDisplay } from '@web-components/gifts/gift-display';
 import { createGiftPageMetadataWithCanonical } from '@web-components/og/marketing-metadata';
 import type { Metadata, ResolvingMetadata } from 'next';
 import { notFound } from 'next/navigation';
+import { connection } from 'next/server';
 
 type Props = {
   params: Promise<{ language: string; occasion: string; path?: string[] }>;
@@ -42,5 +43,7 @@ export async function generateMetadata(
   };
 }
 export default async function Page(props: Props) {
-  return <GiftDisplay page={await resolve(props)} />;
+  // Order and dates follow the day of the visit, never the day of the build.
+  await connection();
+  return <GiftDisplay now={Date.now()} page={await resolve(props)} />;
 }

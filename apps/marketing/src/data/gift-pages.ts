@@ -1,5 +1,14 @@
-import type { GiftManifest } from './gift-manifest';
+import type { GiftManifest, GiftSections } from './gift-manifest';
+import type { GiftSlug } from './gift-palette';
 import { GIFT_LANGUAGES, type GiftLocale, giftPath } from './gift-paths';
+
+/**
+ * Events a visitor can order. Prices show for these only, so an event joins
+ * the list together with its order flow.
+ */
+const ORDERABLE_GIFTS: readonly GiftSlug[] = [];
+/** Remembrance has no season, deadline or countdown. */
+const NEVER_DATED: readonly GiftSlug[] = ['pet-memorial'];
 
 const hubTitles = {
   en: 'Gifts',
@@ -11,21 +20,67 @@ const hubTitles = {
   hi: 'उपहार',
   ta: 'பரிசுகள்',
 };
+export interface GiftLink {
+  path: string;
+  title: string;
+  description: string;
+  slug: GiftSlug;
+  /** The recipient's key, for its own illustration. */
+  subject?: string;
+  dates: string[];
+  image?: string;
+}
+
 export interface GiftPage {
   kind: 'hub' | 'occasion' | 'recipient';
   path: string;
+  slug: GiftSlug;
+  subject?: string;
   locale: GiftLocale;
   title: string;
   subtitle: string;
   example?: string;
   ogImage?: string;
+  image?: string;
   dates: string[];
-  links: { path: string; title: string; description: string }[];
+  /** When the event's offer closes, and the words over the countdown. */
+  deadline?: { at: string; label: string };
+  sections: GiftSections;
+  /** The home page's own headline and introduction. */
+  intro?: { title: string; description: string };
+  links: GiftLink[];
   languages: Record<string, string>;
   parent?: { path: string; title: string };
 }
 
-export function giftPages({ occasions }: GiftManifest) {
+type LocalizedGift = NonNullable<
+  GiftManifest['occasions'][number]['locales'][GiftLocale]
+>;
+
+function pageSections(copy: LocalizedGift, isOrderable: boolean): GiftSections {
+  const { hero, gallery, clips, cast, steps, recipientsHeading } = copy;
+  const { tiers, addOns, photoPack, faq, guarantee } = copy;
+  return {
+    hero,
+    gallery,
+    clips,
+    cast,
+    steps,
+    recipientsHeading,
+    faq,
+    guarantee,
+    ...(isOrderable && { tiers, addOns, photoPack }),
+  };
+}
+
+export function giftHub(locale: GiftLocale) {
+  return { path: giftPath(locale, 'gifts'), title: hubTitles[locale] };
+}
+
+export function giftPages(
+  { occasions, home }: GiftManifest,
+  orderable: readonly GiftSlug[] = ORDERABLE_GIFTS,
+) {
   const pages = new Map<string, GiftPage>();
   const variants = new Map<string, Record<string, string>>();
   function add(key: string, page: Omit<GiftPage, 'languages'>) {
@@ -37,48 +92,71 @@ export function giftPages({ occasions }: GiftManifest) {
     pages.set(page.path, { ...page, languages });
   }
   for (const locale of GIFT_LANGUAGES) {
-    const hub = { path: giftPath(locale, 'gifts'), title: hubTitles[locale] };
-    const links: GiftPage['links'] = [];
-    for (const { slug, dates, locales } of occasions) {
+    const hub = giftHub(locale);
+    const links: GiftLink[] = [];
+    for (const { slug, dates: known, deadline, locales } of occasions) {
       const copy = locales[locale];
       if (!copy) continue;
       const path = giftPath(locale, slug);
+      const dates = NEVER_DATED.includes(slug) ? [] : known;
       const children = Object.entries(copy.recipients).map(([key, r]) => {
-        const child = giftPath(locale, slug, key);
-        add(`${slug}/${key}`, {
-          kind: 'recipient',
-          path: child,
+        const link = {
+          path: giftPath(locale, slug, key),
+          slug,
+          subject: key,
           title: r.title,
+          dates,
+          image: r.image,
+        };
+        add(`${slug}/${key}`, {
+          ...link,
+          kind: 'recipient',
           subtitle: r.prompt,
           example: copy.example,
           locale,
-          dates,
           ogImage: r.ogImage,
+          sections: {},
           links: [],
           parent: { path, title: copy.title },
         });
-        return { path: child, title: r.title, description: r.prompt };
+        return { ...link, description: r.prompt };
       });
       add(slug, {
         kind: 'occasion',
         path,
+        slug,
         title: copy.title,
         subtitle: copy.description,
         example: copy.example,
         ogImage: copy.ogImage,
         locale,
         dates,
+        deadline:
+          deadline && copy.deadlineLabel && dates.length
+            ? { at: deadline, label: copy.deadlineLabel }
+            : undefined,
+        sections: pageSections(copy, orderable.includes(slug)),
         links: children,
         parent: hub,
       });
-      links.push({ path, title: copy.title, description: copy.description });
+      links.push({
+        path,
+        slug,
+        title: copy.title,
+        description: copy.description,
+        dates,
+        image: copy.hero?.image,
+      });
     }
     if (links.length)
       add('gifts', {
         kind: 'hub',
         ...hub,
+        slug: 'gifts',
         locale,
         dates: [],
+        sections: {},
+        intro: home?.[locale],
         links,
         subtitle: links
           .map((link) => link.title)

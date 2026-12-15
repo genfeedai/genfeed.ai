@@ -26,12 +26,12 @@ export function GiftNote({ locale }: { locale: GiftLocale }) {
   const [label, print] = labels[locale];
   return (
     <section className="space-y-5">
-      <div className="space-y-3 print:hidden">
+      <div className="flex flex-col gap-3 print:hidden">
         <Label htmlFor="gift-note">{label}</Label>
         <Textarea
           id="gift-note"
           dir="auto"
-          rows={5}
+          rows={8}
           autoComplete="off"
           maxLength={1000}
           value={note}

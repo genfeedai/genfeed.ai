@@ -104,7 +104,7 @@ const Card = memo(function Card({
 
   const cardClasses = cn(
     CARD_SURFACE_BASE_CLASS,
-    'text-left transition-[border-color,background-color,box-shadow] duration-150 ease-out',
+    'text-start transition-[border-color,background-color,box-shadow] duration-150 ease-out',
     // With the header above the surface the wrapper is the anchor target.
     id && !hasOuterHeader && 'scroll-mt-20',
     CARD_SURFACE_VARIANT_CLASSES[variant],
