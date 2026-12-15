@@ -13,6 +13,7 @@ import {
   GridFrameCell,
   GridFrameRow,
 } from '@ui/primitives/grid-frame';
+import Spinner from '@ui/primitives/spinner';
 import { Heading } from '@ui/typography/heading';
 import { MetaLine } from '@ui/typography/meta-line';
 import { Text } from '@ui/typography/text';
@@ -27,7 +28,7 @@ import {
   DEFAULT_MARKETING_LOCALE,
   type MarketingLocale,
 } from '@website-src/i18n/locale-codes';
-import { ArrowUp, LoaderCircle, Play } from 'lucide-react';
+import { ArrowUp, Play } from 'lucide-react';
 import Image from 'next/image';
 import {
   AdsDraft,
@@ -403,7 +404,7 @@ export default function HomeProduct({
                     <ArrowUp className="size-4" />
                   </span>
                   <span aria-hidden="true" className={WORKING_CLASS}>
-                    <LoaderCircle className="size-5 animate-spin text-muted-foreground" />
+                    <Spinner tone="muted" />
                   </span>
                 </div>
               </GridFrameCell>
