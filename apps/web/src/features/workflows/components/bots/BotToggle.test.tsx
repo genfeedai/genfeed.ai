@@ -2,8 +2,10 @@
 
 import '@testing-library/jest-dom/vitest';
 import { render, screen } from '@testing-library/react';
-import type { ComponentProps } from 'react';
+import { NextIntlClientProvider } from 'next-intl';
+import type { ComponentProps, ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
+import common from '../../../../../messages/en/common.json';
 
 vi.mock('@hooks/navigation/use-org-url', () => ({
   useOrgUrl: () => ({
@@ -27,6 +29,14 @@ vi.mock('next/navigation', () => ({
 
 const { default: BotToggle } = await import('./BotToggle');
 
+function wrapper({ children }: { children: ReactNode }) {
+  return (
+    <NextIntlClientProvider locale="en" messages={{ common }}>
+      {children}
+    </NextIntlClientProvider>
+  );
+}
+
 describe('BotToggle', () => {
   it('links back to the automation overview', () => {
     render(
@@ -38,6 +48,7 @@ describe('BotToggle', () => {
         editorPath="/automation/workflows/twitter-reply"
         configItems={[]}
       />,
+      { wrapper },
     );
 
     expect(
@@ -55,6 +66,7 @@ describe('BotToggle', () => {
         editorPath="/automation/workflows/twitter-reply"
         configItems={[{ label: 'Tone', value: 'Professional' }]}
       />,
+      { wrapper },
     );
 
     expect(

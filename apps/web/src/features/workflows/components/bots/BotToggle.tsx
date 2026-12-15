@@ -13,6 +13,7 @@ import { Switch } from '@ui/primitives/switch';
 import { ArrowLeft, Settings } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { useTranslations } from 'next-intl';
 import { type ReactNode, useState } from 'react';
 
 interface ConfigItem {
@@ -69,6 +70,7 @@ export default function BotToggle({
   disabledMessage = 'Bot is currently disabled',
   configItems,
 }: BotToggleProps): React.JSX.Element {
+  const translate = useTranslations('common.automation.workflows.bot');
   const { push } = useRouter();
   const getIntentProps = usePrefetchOnIntent();
   const { href } = useOrgUrl();
@@ -88,7 +90,7 @@ export default function BotToggle({
       <div className="flex items-center gap-4">
         <Link
           href={href(APP_ROUTES.AUTOMATION.OVERVIEW)}
-          aria-label="Back to automation"
+          aria-label={translate('backToAutomation')}
           className="p-2 hover:bg-muted transition-colors"
         >
           <ArrowLeft className="size-5" />
