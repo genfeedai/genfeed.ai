@@ -1,0 +1,290 @@
+import { orderByDate, upcomingDates } from '@data/gift-calendar';
+import { parseGiftManifest } from '@data/gift-manifest';
+import { giftPages } from '@data/gift-pages';
+import type { GiftSlug } from '@data/gift-palette';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import { GiftDisplay } from './gift-display';
+import { giftLabels } from './gift-labels';
+
+const now = Date.parse('2027-01-10T12:00:00Z');
+const image = '/assets/sample/still.jpg';
+const video = '/assets/sample/clip.mp4';
+const minimal = {
+  title: 'Sample title',
+  description: 'Sample description',
+  example: 'Sample letter',
+  recipients: { partner: { title: 'Sample partner', prompt: 'A question' } },
+};
+const filled = {
+  ...minimal,
+  deadlineLabel: 'Sample deadline',
+  hero: {
+    image,
+    video,
+    caption: 'Hero caption',
+    highlights: ['Hero highlight'],
+  },
+  gallery: {
+    title: 'Gallery title',
+    items: [1, 2, 3].map((n) => ({
+      image: `/assets/sample/${n}.jpg`,
+      alt: `Still ${n}`,
+    })),
+  },
+  clips: { title: 'Clips title', items: [{ video, poster: image }] },
+  cast: {
+    title: 'Cast title',
+    photoLabel: 'Photo',
+    characterLabel: 'Character',
+    items: [{ name: 'Cast name', photo: image, character: image }],
+  },
+  steps: {
+    title: 'Steps title',
+    items: [
+      { title: 'First', description: 'One' },
+      { title: 'Second', description: 'Two' },
+    ],
+  },
+  recipientsHeading: { title: 'Recipients title' },
+  tiers: {
+    title: 'Tiers title',
+    items: [{ name: 'Sample tier', price: '€11', features: ['A feature'] }],
+  },
+  addOns: {
+    title: 'Add-ons title',
+    items: [{ name: 'Sample extra', price: '€22' }],
+  },
+  photoPack: {
+    title: 'Photo pack title',
+    description: 'Photo pack text',
+    images: [image],
+  },
+  faq: {
+    title: 'FAQ title',
+    items: [{ question: 'Sample question?', answer: 'Sample answer' }],
+  },
+  guarantee: { title: 'Guarantee title', description: 'Guarantee text' },
+};
+const FREE_TITLES = [
+  'Hero caption',
+  'Hero highlight',
+  'Gallery title',
+  'Clips title',
+  'Cast title',
+  'Steps title',
+  'Recipients title',
+  'FAQ title',
+  'Guarantee title',
+];
+const PRICED_TITLES = ['Tiers title', 'Add-ons title', 'Photo pack title'];
+
+const occasion = (
+  slug: string,
+  dates: string[] = [],
+  en: object = minimal,
+  more: object = {},
+) => ({ slug, dates, locales: { en, ...more } });
+const manifest = (occasions: object[], more: object = {}) =>
+  parseGiftManifest(JSON.stringify({ version: 1, occasions, ...more }));
+
+function render(
+  path: string,
+  occasions: object[],
+  { orderable, at = now }: { orderable?: GiftSlug[]; at?: number } = {},
+) {
+  const page = giftPages(manifest(occasions), orderable).get(path);
+  if (!page) throw new Error(`No page at ${path}`);
+  return renderToStaticMarkup(<GiftDisplay now={at} page={page} />);
+}
+/** Destinations of the cards on a page, in reading order. */
+const cards = (html: string) =>
+  [
+    ...html
+      .slice(html.indexOf('<main'))
+      .matchAll(/<li[^>]*><a[^>]* href="([^"#]+)"/g),
+  ].map(([, path]) => path);
+
+describe('event page', () => {
+  it('shows only the parts an event has content for', () => {
+    const html = render('/valentines-day', [
+      occasion('valentines-day', ['2027-02-14']),
+    ]);
+    for (const text of [
+      minimal.title,
+      minimal.description,
+      minimal.example,
+      minimal.recipients.partner.title,
+      'dateTime="2027-02-14"',
+    ])
+      expect(html).toContain(text);
+    for (const text of [...FREE_TITLES, ...PRICED_TITLES])
+      expect(html).not.toContain(text);
+    expect(html).not.toMatch(/<video|role="timer"/);
+    // An illustration stands in for the missing hero picture.
+    expect(html).toContain('data:image/svg+xml');
+  });
+
+  it('adds each part with its content, in the order of a sales page', () => {
+    const html = render('/wedding', [occasion('wedding', [], filled)]);
+    const positions = FREE_TITLES.slice(2).map((text) => html.indexOf(text));
+    expect(positions.every((position) => position > 0)).toBe(true);
+    expect(positions).toEqual([...positions].sort((a, b) => a - b));
+    for (const text of FREE_TITLES) expect(html).toContain(text);
+    expect(html).toContain(`https://cdn.genfeed.ai${video}`);
+  });
+
+  it('keeps prices off the page until the event can be ordered', () => {
+    const occasions = [occasion('wedding', [], filled)];
+    const html = render('/wedding', occasions);
+    for (const text of PRICED_TITLES) expect(html).not.toContain(text);
+    expect(html).not.toMatch(
+      /[€$£]|checkout|coming soon|<button[^>]* disabled=""/i,
+    );
+    const ordered = render('/wedding', occasions, { orderable: ['wedding'] });
+    for (const text of [...PRICED_TITLES, '€11', '€22'])
+      expect(ordered).toContain(text);
+  });
+
+  it('links nowhere but to gift pages and the site', () => {
+    const html = render('/wedding', [occasion('wedding', [], filled)]);
+    const targets = [...html.matchAll(/href="([^"]+)"/g)].map(([, to]) => to);
+    expect(new Set(targets)).toEqual(
+      new Set(['/', '/gifts', '/wedding/partner', '#recipients']),
+    );
+  });
+});
+
+describe('deadline', () => {
+  const deadline = '2027-02-12T10:00:00+01:00';
+  const dated = {
+    ...occasion('valentines-day', ['2027-02-14'], filled),
+    deadline,
+  };
+  it('counts down on a dated event until the deadline has passed', () => {
+    expect(render('/valentines-day', [dated])).toContain('role="timer"');
+    expect(
+      render('/valentines-day', [dated], { at: Date.parse(deadline) }),
+    ).not.toContain('role="timer"');
+  });
+  it('never shows on an undated event or a pet memorial', () => {
+    for (const event of [
+      { ...dated, slug: 'birthday', dates: [] },
+      { ...dated, slug: 'pet-memorial' },
+    ]) {
+      const html = render(`/${event.slug}`, [event]);
+      expect(html).toContain(minimal.title);
+      expect(html).not.toMatch(/role="timer"|Sample deadline|<time/);
+    }
+  });
+});
+
+describe('gifts home page', () => {
+  const events = [
+    occasion('birthday'),
+    occasion('thanksgiving', ['2026-11-26']),
+    occasion('mothers-day', ['2027-05-09', '2027-03-14']),
+    occasion('pet-memorial', ['2027-01-20']),
+    occasion('valentines-day', ['2027-02-14']),
+  ];
+  it('lists the next events first, then undated ones, then past ones', () => {
+    const html = render('/gifts', events);
+    expect(cards(html)).toEqual([
+      '/valentines-day',
+      '/mothers-day',
+      '/birthday',
+      '/pet-memorial',
+      '/thanksgiving',
+    ]);
+    expect(html).toContain(giftLabels.en.comingUp);
+    expect(html).toContain(giftLabels.en.moreOccasions);
+    expect(html).not.toContain('2026-11-26');
+    expect(html).not.toContain('2027-01-20');
+  });
+  it('works with a single event and sells nothing', () => {
+    const html = render('/gifts', [occasion('wedding', [], filled)], {
+      orderable: ['wedding'],
+    });
+    expect(cards(html)).toEqual(['/wedding']);
+    expect(html).toContain(giftLabels.en.homeTitle);
+    expect(html).not.toMatch(/[€$£]/);
+  });
+  it('takes its introduction from the content when there is one', () => {
+    const page = giftPages(
+      manifest([occasion('wedding')], {
+        home: { en: { title: 'Own title', description: 'Own intro' } },
+      }),
+    ).get('/gifts');
+    if (!page) throw new Error('No home page');
+    const html = renderToStaticMarkup(<GiftDisplay now={now} page={page} />);
+    expect(html).toContain('Own title');
+    expect(html).not.toContain(giftLabels.en.homeTitle);
+  });
+});
+
+describe('languages', () => {
+  const occasions = [
+    occasion('wedding', [], minimal, { he: filled, fr: minimal }),
+  ];
+  it.each(['/he/gifts', '/he/wedding', '/he/wedding/partner'])(
+    'lays %s out from right to left',
+    (path) =>
+      expect(render(path, occasions)).toMatch(/<div[^>]* dir="rtl" lang="he"/),
+  );
+  it('links every translation and no other language', () => {
+    const html = render('/wedding', occasions);
+    expect(html).toMatch(/<div[^>]* dir="ltr" lang="en"/);
+    expect(cards(html)).toEqual(
+      expect.arrayContaining(['/wedding', '/fr/wedding', '/he/wedding']),
+    );
+    expect(html).not.toContain('/de/wedding');
+  });
+});
+
+describe('optional content', () => {
+  it.each([
+    ['markup', { faq: { title: '<b>x</b>', items: filled.faq.items } }],
+    ['an unknown field', { steps: { ...filled.steps, cta: 'x' } }],
+    [
+      'a single still',
+      { gallery: { title: 'x', items: [{ image, alt: '' }] } },
+    ],
+    [
+      'a foreign image',
+      { hero: { image: 'https://example.org/assets/a.jpg' } },
+    ],
+    ['a video without a poster', { hero: { video } }],
+    [
+      'an image as a video',
+      { clips: { title: 'x', items: [{ video: image, poster: image }] } },
+    ],
+    [
+      'an email address',
+      { guarantee: { title: 'x', description: 'a@example.org' } },
+    ],
+  ])('rejects %s without echoing it', (_, extra) => {
+    expect(() =>
+      manifest([occasion('wedding', [], { ...minimal, ...extra })]),
+    ).toThrow(/^Invalid gift display manifest$/);
+  });
+});
+
+describe('dates', () => {
+  it('keeps a date until it has ended everywhere', () => {
+    const end = Date.parse('2027-02-15T12:00:00Z');
+    expect(upcomingDates(['2027-02-14'], end - 1)).toEqual(['2027-02-14']);
+    expect(upcomingDates(['2027-02-14'], end)).toEqual([]);
+  });
+  it('shows the dates of one season only', () => {
+    expect(
+      upcomingDates(['2028-03-26', '2027-05-09', '2027-03-14'], now),
+    ).toEqual(['2027-03-14', '2027-05-09']);
+  });
+  it('keeps the given order among events without a date', () => {
+    const events = [
+      { id: 1, dates: [] },
+      { id: 2, dates: [] },
+    ];
+    expect(orderByDate(events, now).others).toEqual(events);
+  });
+});

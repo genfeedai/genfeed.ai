@@ -29,6 +29,7 @@ const item = {
   },
 };
 const raw = JSON.stringify({ version: 1, occasions: [item] });
+const now = Date.parse('2027-01-10T12:00:00Z');
 const parse = (input: unknown) =>
   parseGiftManifest(JSON.stringify({ version: 1, occasions: [input] }));
 
@@ -136,7 +137,7 @@ describe('optional display content', () => {
   it('renders RTL with a localized date and no inferred narrator or purchase', () => {
     const page = giftPages(parse(item)).get('/ar/valentines-day');
     if (!page) throw new Error('Missing translation');
-    const html = renderToStaticMarkup(<GiftDisplay page={page} />);
+    const html = renderToStaticMarkup(<GiftDisplay now={now} page={page} />);
     expect(html).toContain('dir="rtl"');
     expect(html).toContain('عنوان');
     expect(html).not.toContain('<textarea');
@@ -152,9 +153,9 @@ describe('optional display content', () => {
       subtitle: recipient.title,
       locale: 'en',
     });
-    expect(renderToStaticMarkup(<GiftDisplay page={child} />)).toContain(
-      '<textarea',
-    );
+    expect(
+      renderToStaticMarkup(<GiftDisplay now={now} page={child} />),
+    ).toContain('<textarea');
     expect(html).toContain('2027-02-14');
     expect(html).not.toMatch(/checkout|<audio|@example|christmas/i);
   });

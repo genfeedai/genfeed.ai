@@ -131,6 +131,31 @@ export function servingImages({ cluster, services, repository, execute }) {
   return [...images];
 }
 
+// The exact source commit an image was built from, fetched into the checkout.
+export function imageRevisionResolver(execute) {
+  const revisions = new Map();
+  return (image) => {
+    if (!revisions.has(image)) {
+      const metadata = JSON.parse(
+        execute('docker', [
+          'buildx',
+          'imagetools',
+          'inspect',
+          image,
+          '--format',
+          '{{json .Image}}',
+        ]),
+      );
+      const found = [...new Set(imageRevisions(metadata))];
+      if (found.length !== 1 || !SHA.test(found[0]))
+        throw new Error('Image lacks one exact verified OCI source revision');
+      execute('git', ['fetch', '--no-tags', 'origin', found[0]]);
+      revisions.set(image, found[0]);
+    }
+    return revisions.get(image);
+  };
+}
+
 export function verifyServingSchemas({
   cluster,
   services,
@@ -160,27 +185,7 @@ export function verifyServingSchemas({
   )
     throw new Error('Invalid serving-schema verification inputs');
   const git = (args) => execute('git', args).trim();
-  const revisions = new Map();
-  const revision = (image) => {
-    if (!revisions.has(image)) {
-      const metadata = JSON.parse(
-        execute('docker', [
-          'buildx',
-          'imagetools',
-          'inspect',
-          image,
-          '--format',
-          '{{json .Image}}',
-        ]),
-      );
-      const found = [...new Set(imageRevisions(metadata))];
-      if (found.length !== 1 || !SHA.test(found[0]))
-        throw new Error('Image lacks one exact verified OCI source revision');
-      git(['fetch', '--no-tags', 'origin', found[0]]);
-      revisions.set(image, found[0]);
-    }
-    return revisions.get(image);
-  };
+  const revision = imageRevisionResolver(execute);
   const candidate = revision(
     candidateImage ?? `${repository}@${candidateDigest}`,
   );

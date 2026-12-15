@@ -261,6 +261,57 @@ are no `genfeed.ai` / `genfeed-data` / VPC defaults in the apply path.
 `CONSOLE_DEPLOY_TOKEN` remains in use by CI issue/project reporters; retiring
 private deployment does not retire that reporting credential.
 
+## Hosted SaaS Hotfix
+
+Use this to ship one fix to the API or to a frontend without releasing
+everything else on `master`. `Deploy hosted SaaS` takes a `target`:
+
+| `target` | Deploys |
+| --- | --- |
+| `server` | API and workers, with their migrations |
+| `frontend` | app, website and docs |
+| `app`, `web` or `docs` | only that frontend |
+| `everything` (default) | both sides, as a release does |
+
+1. Merge the fix to `master` via PR, as usual.
+2. Find the commit that is live on the side you are fixing: the latest release
+   tag, or the source SHA in the title of a later successful `Deploy hosted
+   SaaS` run that covered that side.
+3. Branch from it, cherry-pick the merged fix without editing it, and push:
+
+   ```sh
+   git fetch origin
+   git switch -c hotfix/<name> <live commit>
+   git cherry-pick <commit on master>
+   git push -u origin HEAD
+   ```
+
+4. For `server` only, build the image from that branch and wait for it:
+   `gh workflow run build-server-image.yml --ref hotfix/<name>`.
+5. Rehearse, then run the same command with `dry_run=false`:
+
+   ```sh
+   gh workflow run deploy-hosted-saas.yml --ref master \
+     -f source_sha="$(git rev-parse HEAD)" -f target=<target> -f dry_run=true
+   ```
+
+6. Keep the branch until the next full release. The migration gate and later
+   hotfixes read the live commit from it.
+
+The deploy accepts a commit on `master`, or a branch that holds nothing but
+exact copies of `master` commits. It refuses an edited or conflicted pick. When
+the fix does not apply cleanly, also pick the commits it depends on, or ship a
+normal release. The combination itself has had no PR CI: the boot check,
+migration gate and production smoke still run, and nothing else does.
+
+A frontend hotfix first checks that the live server is compatible with its
+source, and stops before staging when it is not. A `server` hotfix has no such
+check against the live frontends, so confirm that the fix keeps the API
+contract they use.
+
+The next full release replaces every hotfix, because each one is already on
+`master`.
+
 ## Desktop Release
 
 Desktop releases are shipped separately from the main production release.

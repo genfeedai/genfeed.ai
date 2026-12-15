@@ -1,3 +1,5 @@
+import { GIFT_PALETTES, type GiftSlug } from '@data/gift-palette';
+
 const gold = '#ffda87';
 const cream = '#fff2dc';
 const berry = '#ff6861';
@@ -22,116 +24,67 @@ const rings = `<g fill="none" stroke-width="20"><circle cx="-49" r="87" stroke="
 const leaf = `<path fill="currentColor" d="M0 113L-7 58L-99 72L-82 48L-143 -8L-110 -13L-121 -62L-73 -45L-62 -72L-34 -26L-47 -115L-22 -100L0 -145L22 -100L47 -115L34 -26L62 -72L73 -45L121 -62L110 -13L143 -8L82 48L99 72L7 58L0 113"/>`;
 const gift = `<path fill="${berry}" d="M-111 -42H111V119H-111Z"/><path fill="#eb404a" d="M-124 -62H124V-13H-124Z"/><path stroke="${gold}" stroke-width="23" fill="none" d="M0 119V-62C-192 -69 -52 -198 0 -62C52 -198 192 -69 0 -62"/>`;
 
-// Ink, halo and central illustration, drawn around the origin of the medallion.
-const prints = {
-  gifts: ['#401937', '#792952', gift],
-  'valentines-day': [
-    '#560d29',
-    '#9d2648',
-    `${heart}<path fill="#ed364e" d="M0 -70C66 -173 230 -37 0 113Z"/><path fill="#ffb196" d="M0 -70L-84 -95L-113 -25L-58 -10Z"/><path fill="#ff8d80" d="M0 -70L-58 -10L0 113Z"/><path fill="#bf2149" d="M0 113L54 -10L112 -24Q110 36 0 113Z"/>${star(-58, -36, 23)}${star(60, 12, 10)}`,
-  ],
-  anniversary: [
-    '#291946',
-    '#573166',
-    `${rings}<g transform="translate(0 -99) scale(.38)">${heart}</g>`,
-  ],
-  wedding: [
-    '#12354c',
-    '#225871',
-    rings + star(48, -94, 32) + star(84, -121, 12),
-  ],
-  birthday: [
-    '#412055',
-    '#713577',
+// The central illustration, drawn around the origin of the medallion.
+const motifs: Record<GiftSlug, string> = {
+  gifts: gift,
+  'valentines-day': `${heart}<path fill="#ed364e" d="M0 -70C66 -173 230 -37 0 113Z"/><path fill="#ffb196" d="M0 -70L-84 -95L-113 -25L-58 -10Z"/><path fill="#ff8d80" d="M0 -70L-58 -10L0 113Z"/><path fill="#bf2149" d="M0 113L54 -10L112 -24Q110 36 0 113Z"/>${star(-58, -36, 23)}${star(60, 12, 10)}`,
+  anniversary: `${rings}<g transform="translate(0 -99) scale(.38)">${heart}</g>`,
+  wedding: rings + star(48, -94, 32) + star(84, -121, 12),
+  birthday:
     repeat(
       3,
       (i) =>
         `<g transform="translate(${(i - 1) * 65} -62)">${flame}<rect width="15" height="62" x="-7" fill="${mint}"/></g>`,
     ) +
-      `<rect x="-120" y="-10" width="240" height="123" rx="18" fill="${berry}"/><path fill="${cream}" d="M-120 40V4Q-120 -20 -98 -20H98Q120 -20 120 4V40${'q-30 47 -60 0'.repeat(4)}"/><path stroke="${gold}" stroke-width="11" d="M-144 115H144"/>`,
-  ],
-  'new-baby': [
-    '#2b315c',
-    '#495491',
-    crescent + star(62, -53, 30) + star(92, -86, 14),
-  ],
-  'pet-memorial': [
-    '#243446',
-    '#40556c',
-    `${repeat(
+    `<rect x="-120" y="-10" width="240" height="123" rx="18" fill="${berry}"/><path fill="${cream}" d="M-120 40V4Q-120 -20 -98 -20H98Q120 -20 120 4V40${'q-30 47 -60 0'.repeat(4)}"/><path stroke="${gold}" stroke-width="11" d="M-144 115H144"/>`,
+  'new-baby': crescent + star(62, -53, 30) + star(92, -86, 14),
+  'pet-memorial': `${repeat(
+    4,
+    (i) =>
+      `<ellipse transform="rotate(${(i - 1.5) * 35})" cy="-100" rx="24" ry="36" fill="${cream}"/>`,
+  )}<g transform="translate(0 53) rotate(180) scale(.64)">${heart}</g>`,
+  retirement:
+    `<circle cy="-23" r="97" fill="${gold}"/><path fill="#286269" d="M-150 0H150V120H-150Z"/>` +
+    repeat(
       4,
       (i) =>
-        `<ellipse transform="rotate(${(i - 1.5) * 35})" cy="-100" rx="24" ry="36" fill="${cream}"/>`,
-    )}<g transform="translate(0 53) rotate(180) scale(.64)">${heart}</g>`,
-  ],
-  retirement: [
-    '#133944',
-    '#286269',
-    `<circle cy="-23" r="97" fill="${gold}"/><path fill="#286269" d="M-150 0H150V120H-150Z"/>` +
-      repeat(
-        4,
-        (i) =>
-          `<path stroke="${mint}" stroke-linecap="round" stroke-width="11" d="M${-136 + i * 22} ${i * 26 + 6}h${272 - i * 44}"/>`,
-      ),
-  ],
-  'mothers-day': ['#552030', '#8d3249', flower],
-  'fathers-day': [
-    '#122744',
-    '#264872',
-    `<path fill="${mint}" d="M0 -144L32 -24L130 0L32 24L0 144L-32 24L-130 0L-32 -24Z"/><path fill="${gold}" d="M-90 90L-25 -25L90 -90L25 25Z"/><circle r="18" fill="${cream}"/>`,
-  ],
-  easter: [
-    '#263c37',
-    '#3a6859',
+        `<path stroke="${mint}" stroke-linecap="round" stroke-width="11" d="M${-136 + i * 22} ${i * 26 + 6}h${272 - i * 44}"/>`,
+    ),
+  'mothers-day': flower,
+  'fathers-day': `<path fill="${mint}" d="M0 -144L32 -24L130 0L32 24L0 144L-32 24L-130 0L-32 -24Z"/><path fill="${gold}" d="M-90 90L-25 -25L90 -90L25 25Z"/><circle r="18" fill="${cream}"/>`,
+  easter:
     `<path fill="${cream}" d="M0 -141C-102 -141 -177 133 0 133C177 133 102 -141 0 -141"/><path fill="none" stroke="${berry}" stroke-width="19" d="M-91 14l30 -24 30 24 31 -24 31 24 30 -24 30 24"/>` +
-      repeat(
-        3,
-        (i) =>
-          `<circle cx="${(i - 1) * 49}" cy="65" r="13" fill="#e69a3c"/><circle cx="${(i - 1) * 38}" cy="-62" r="10" fill="#53b098"/>`,
-      ),
-  ],
-  hanukkah: [
-    '#10224e',
-    '#204385',
+    repeat(
+      3,
+      (i) =>
+        `<circle cx="${(i - 1) * 49}" cy="65" r="13" fill="#e69a3c"/><circle cx="${(i - 1) * 38}" cy="-62" r="10" fill="#53b098"/>`,
+    ),
+  hanukkah:
     `<path fill="none" stroke="${gold}" stroke-width="12" d="M0 -96V113M-66 113H66${repeat(4, (i) => `M${-32 * (i + 1)} -57v19a${32 * (i + 1)} ${32 * (i + 1)} 0 0 0 ${64 * (i + 1)} 0v-19`)}"/>` +
-      repeat(
-        9,
-        (i) =>
-          `<g transform="translate(${(i - 4) * 32} ${i === 4 ? -102 : -63}) scale(.7)">${flame}</g>`,
-      ),
-  ],
-  diwali: [
-    '#3a103c',
-    '#78194e',
+    repeat(
+      9,
+      (i) =>
+        `<g transform="translate(${(i - 4) * 32} ${i === 4 ? -102 : -63}) scale(.7)">${flame}</g>`,
+    ),
+  diwali:
     `<g transform="translate(0 18) scale(3)">${flame}</g><ellipse cy="23" rx="137" ry="22" fill="${cream}"/><path fill="#fe744a" d="M-137 23Q0 62 137 23Q108 126 0 126Q-108 126 -137 23"/>` +
-      repeat(
-        7,
-        (i) =>
-          `<circle cx="${(i - 3) * 31}" cy="${83 - 2.8 * (3 - i) ** 2}" r="8" fill="${gold}"/>`,
-      ),
-  ],
-  'eid-al-fitr': [
-    '#063537',
-    '#16645b',
+    repeat(
+      7,
+      (i) =>
+        `<circle cx="${(i - 3) * 31}" cy="${83 - 2.8 * (3 - i) ** 2}" r="8" fill="${gold}"/>`,
+    ),
+  'eid-al-fitr':
     crescent + star(60, -53, 26) + star(89, -90, 12) + star(101, -23, 9),
-  ],
-  'eid-al-adha': [
-    '#1b284c',
-    '#384879',
-    `<path stroke="${gold}" stroke-width="6" d="M0 -165V-108"/><path fill="${gold}" d="M0 -119L72 -56V80L0 126L-72 80V-56Z"/><path fill="#8f493b" d="M-53 -43H53V71H-53Z"/>${star(0, 14, 39)}`,
-  ],
-  'thanksgiving-ca': ['#571e23', '#8e3031', `<g color="#ff9c4c">${leaf}</g>`],
-  thanksgiving: [
-    '#422122',
-    '#733934',
+  'eid-al-adha': `<path stroke="${gold}" stroke-width="6" d="M0 -165V-108"/><path fill="${gold}" d="M0 -119L72 -56V80L0 126L-72 80V-56Z"/><path fill="#8f493b" d="M-53 -43H53V71H-53Z"/>${star(0, 14, 39)}`,
+  'thanksgiving-ca': `<g color="#ff9c4c">${leaf}</g>`,
+  thanksgiving:
     `<path fill="${mint}" d="M-16 -57Q-25 -115 30 -132L44 -113Q10 -92 13 -57Z"/>` +
-      repeat(
-        5,
-        (i) =>
-          `<ellipse cx="${[-86, 86, -49, 49, 0][i]}" cy="17" rx="54" ry="${82 + i * 6}" fill="${['#dd593b', '#dd593b', '#f68237', '#f68237', '#ffad45'][i]}"/>`,
-      ),
-  ],
-} satisfies Record<string, [string, string, string]>;
+    repeat(
+      5,
+      (i) =>
+        `<ellipse cx="${[-86, 86, -49, 49, 0][i]}" cy="17" rx="54" ry="${82 + i * 6}" fill="${['#dd593b', '#dd593b', '#f68237', '#f68237', '#ffad45'][i]}"/>`,
+    ),
+};
 
 function valentineIllustration(subject: string | undefined, jewel: string) {
   if (subject === 'friends') {
@@ -143,16 +96,32 @@ function valentineIllustration(subject: string | undefined, jewel: string) {
   return jewel;
 }
 
+function illustrate(slug: GiftSlug, subject: string | undefined) {
+  return slug === 'valentines-day'
+    ? valentineIllustration(subject, motifs[slug])
+    : motifs[slug];
+}
+
+const isGiftSlug = (slug: string): slug is GiftSlug =>
+  Object.hasOwn(GIFT_PALETTES, slug);
+
+/**
+ * The event's illustration alone, without lettering or a ground: what a page
+ * shows where it has no picture of its own.
+ */
+export function giftMedallion(slug: GiftSlug, subject?: string): string {
+  const { halo } = GIFT_PALETTES[slug];
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-260 -260 520 520"><circle r="182" fill="${halo}"/><g fill="none" stroke="${gold}"><circle r="239" stroke-opacity=".65"/><circle r="214" stroke-opacity=".5" stroke-width="20" stroke-dasharray="2 20.41"/></g>${repeat(4, (i) => `<g transform="rotate(${90 * i})">${star(0, -240, 18)}</g>`)}${illustrate(slug, subject)}</svg>`;
+}
+
 export function giftArtwork(
-  slug: string,
+  requested: string,
   subject: string | undefined,
   rtl: boolean,
 ) {
-  const [ink, halo, motif] = Object.hasOwn(prints, slug)
-    ? prints[slug as keyof typeof prints]
-    : prints.gifts;
-  const illustration =
-    slug === 'valentines-day' ? valentineIllustration(subject, motif) : motif;
+  const slug = isGiftSlug(requested) ? requested : 'gifts';
+  const { ink, halo } = GIFT_PALETTES[slug];
+  const illustration = illustrate(slug, subject);
   return Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630">
  <defs><radialGradient id="light"><stop stop-color="${halo}"/><stop offset="1" stop-color="${ink}"/></radialGradient></defs>
  <rect width="1200" height="630" fill="${ink}"/>

@@ -46,6 +46,13 @@ A rehearsal still signs in to AWS with the production deploy role, as the
 production environment requires, but it only calls read APIs. A real rollback
 drill in production is a production write and needs the owner's go.
 
+## After a hotfix of one side
+
+This workflow always restores both sides. To undo only a
+[hotfix](../../RELEASING.md#hosted-saas-hotfix), run **Deploy hosted SaaS** on
+`master` with the hotfix's `target` and, as `source_sha`, the commit that was
+live on that side before it. Leave `image_tag` empty.
+
 ## What it does not do
 
 - It does not touch the database. The deploy lane takes an RDS snapshot before

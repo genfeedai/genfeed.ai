@@ -55,11 +55,30 @@ function setup() {
     ],
   };
   const writes: unknown[] = [];
+  const library: Record<string, string> = {};
+  let reads = 0;
   const http = {
-    get: async (url: string) =>
-      url === '/workflow-executions/run-1'
-        ? { data: { data: { id: 'run-1', attributes: attrs } } }
-        : { data: {} },
+    get: async (url: string) => {
+      if (url === '/workflow-executions/run-1')
+        return { data: { data: { id: 'run-1', attributes: attrs } } };
+      if (!url.startsWith('/ingredients/batch?ids=')) return { data: {} };
+      // Every read signs the Library URL again.
+      reads++;
+      return {
+        data: {
+          data: decodeURIComponent(url.split('=')[1])
+            .split(',')
+            .filter((id) => library[id])
+            .map((id) => ({
+              id,
+              attributes: {
+                category: library[id],
+                cdnUrl: `https://cdn.genfeed.ai/${id}?signature=${reads}`,
+              },
+            })),
+        },
+      };
+    },
     post: async (url: string, body: Record<string, unknown>) => {
       writes.push({ url, body });
       attrs.status = body.approved ? 'COMPLETED' : 'FAILED';
@@ -106,7 +125,7 @@ function setup() {
       cardProof: result._meta[CARD_APPROVAL_PROOF_META_KEY],
     };
   }
-  return { attrs, writes, card, read, registry, client };
+  return { attrs, writes, library, card, read, registry, client };
 }
 
 describe('workflow reviews in MCP', () => {
@@ -304,6 +323,73 @@ describe('workflow reviews in MCP', () => {
   it('withholds the proof when a reference cannot be shown safely', async () => {
     const { read, attrs } = setup();
     attrs.nodeResults[0].output.inputMediaUrls.push('javascript:invalid');
+    const result = await read();
+    expect(result._meta?.[CARD_APPROVAL_PROOF_META_KEY]).toBeUndefined();
+    expect(
+      result.structuredContent.genfeedCards.cards[0].actions,
+    ).toBeUndefined();
+  });
+  it.each(['approve', 'decline'])(
+    'shows a Library asset passed by id and accepts %s',
+    async (decision) => {
+      const { attrs, library, read, card, registry, writes } = setup();
+      library.asset1 = 'IMAGE';
+      Object.assign(attrs.metadata.pendingApproval, {
+        inputMedia: 'asset1',
+        rawMedia: 'asset1',
+      });
+      attrs.nodeResults[0].output.inputMediaUrls = [];
+      expect(
+        (await read()).structuredContent.genfeedCards.cards[0],
+      ).toMatchObject({
+        media: [
+          {
+            kind: 'image',
+            url: expect.stringContaining('https://cdn.genfeed.ai/asset1?'),
+          },
+        ],
+        actions: [{ label: 'Approve' }, { label: 'Reject' }],
+      });
+      await registry.handleToolCall({
+        name: 'answer_approval',
+        arguments: { ...(await card()), decision },
+      });
+      expect(writes).toMatchObject([
+        { body: { nodeId: 'review', approved: decision === 'approve' } },
+      ]);
+    },
+  );
+  it('shows Library ids next to URLs, in order and with their kind', async () => {
+    const { attrs, library, read } = setup();
+    library.asset1 = 'VIDEO';
+    attrs.nodeResults[0].output.inputMediaUrls = [media, 'asset1'];
+    expect(
+      (await read()).structuredContent.genfeedCards.cards[0],
+    ).toMatchObject({
+      media: [
+        { kind: 'image', url: media },
+        { kind: 'video', url: expect.stringContaining('/asset1?') },
+      ],
+      actions: [{ label: 'Approve' }, { label: 'Reject' }],
+    });
+  });
+  it('refuses an answer after the Library asset was swapped', async () => {
+    const { attrs, library, card, registry, writes } = setup();
+    Object.assign(library, { asset1: 'IMAGE', asset2: 'IMAGE' });
+    attrs.nodeResults[0].output.inputMediaUrls = ['asset1'];
+    const args = await card();
+    attrs.nodeResults[0].output.inputMediaUrls = ['asset2'];
+    expect(
+      await registry.handleToolCall({
+        name: 'answer_approval',
+        arguments: { ...args, decision: 'approve' },
+      }),
+    ).toMatchObject({ isError: true });
+    expect(writes).toEqual([]);
+  });
+  it('withholds the proof when a Library asset cannot be read', async () => {
+    const { attrs, read } = setup();
+    attrs.nodeResults[0].output.inputMediaUrls = ['unknown'];
     const result = await read();
     expect(result._meta?.[CARD_APPROVAL_PROOF_META_KEY]).toBeUndefined();
     expect(
