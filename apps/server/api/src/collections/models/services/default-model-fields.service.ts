@@ -1,11 +1,13 @@
 import { ModelsService } from '@api/collections/models/services/models.service';
 import { ModelCategory } from '@genfeedai/contracts';
+import { isVoiceSpeechModel } from '@genfeedai/contracts/constants';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable } from '@nestjs/common';
 
 /** Saved default-model fields of organizations and brands, by what they run. */
 const DEFAULT_MODEL_FIELD_CATEGORIES = {
   defaultCopywritingModel: ModelCategory.TEXT,
+  defaultImageEditModel: ModelCategory.IMAGE_EDIT,
   defaultImageModel: ModelCategory.IMAGE,
   defaultImageToVideoModel: ModelCategory.VIDEO,
   defaultModel: ModelCategory.TEXT,
@@ -14,6 +16,7 @@ const DEFAULT_MODEL_FIELD_CATEGORIES = {
   defaultMusicModel: ModelCategory.MUSIC,
   defaultRewritingModel: ModelCategory.TEXT,
   defaultVideoModel: ModelCategory.VIDEO,
+  defaultVoiceModel: ModelCategory.VOICE,
 } as const satisfies Record<string, ModelCategory>;
 
 type DefaultModelField = keyof typeof DEFAULT_MODEL_FIELD_CATEGORIES;
@@ -61,7 +64,11 @@ export class DefaultModelFieldsService {
       const category = DEFAULT_MODEL_FIELD_CATEGORIES[field];
       if (
         !models.some(
-          (model) => model.key === key && model.category === category,
+          (model) =>
+            model.key === key &&
+            model.category === category &&
+            // Avatar rows share the voice category and cannot speak a text.
+            (category !== ModelCategory.VOICE || isVoiceSpeechModel(model.key)),
         )
       ) {
         throw new BadRequestException(

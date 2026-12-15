@@ -92,8 +92,9 @@ export class AgentCadenceMediaGenerationService {
   ) {}
 
   /**
-   * Quotes the router's first choice, or the next model that fits `maxCredits`
-   * when the first choice costs more. When none fits, the quote is the cheapest
+   * Quotes the saved default, which is never swapped for a cheaper model, or
+   * the router's first choice, or the next model that fits `maxCredits` when
+   * that first choice costs more. When none fits, the quote is the cheapest
    * one found and still exceeds `maxCredits`: the caller decides whether the
    * run can afford it or holds the opportunity.
    */
@@ -130,6 +131,7 @@ export class AgentCadenceMediaGenerationService {
     const aspectRatio = resolveCadenceAspectRatio(kind, platform);
     const routed = await this.estimate.estimate(
       {
+        brandId: scope.brandId,
         organizationId: scope.organizationId,
         aspectRatio,
         category: kind,

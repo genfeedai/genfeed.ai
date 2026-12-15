@@ -28,7 +28,7 @@ describe('generation-request', () => {
     });
   });
 
-  it('builds a generation request body with defaults', () => {
+  it('leaves the model to the saved default when none is named', () => {
     expect(
       buildAgentGenerationRequestBody({
         aspectRatio: '1:1',
@@ -36,7 +36,6 @@ describe('generation-request', () => {
         promptText: 'Prompt',
       }),
     ).toEqual({
-      autoSelectModel: true,
       height: 1024,
       prioritize: DEFAULT_AGENT_GENERATION_PRIORITY,
       promptId: 'prompt-1',

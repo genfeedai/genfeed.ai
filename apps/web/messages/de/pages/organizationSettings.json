@@ -20,7 +20,7 @@
   "generationDefaults": {
     "generationDefaults": "Generierungsstandards",
     "brandLevelDefaultsCanOverride": "Standardwerte auf Markenebene können diese Werte überschreiben. Steht ein Feld auf Auto, bleiben die bestehende Vererbung und das System-Fallback erhalten.",
-    "theseAreTheOrganizationLevel": "Dies sind die Basismodelle der Organisation für die Generierung von Bildern, Videos, Bild-zu-Video und Musik. Marken können sie übernehmen oder in den Markeneinstellungen überschreiben.",
+    "theseAreTheOrganizationLevel": "Dies sind die Basismodelle der Organisation für Bilder, Bildbearbeitung, Videos, Bild-zu-Video, Stimme und Musik. Marken können sie übernehmen oder in den Markeneinstellungen überschreiben.",
     "media": "Medien",
     "defaultImageModel": "Standard-Bildmodell",
     "selectAnImageModel": "Bildmodell auswählen",
@@ -44,7 +44,11 @@
     "rewritingModel": "Umschreiben und Bearbeiten",
     "rewritingDescription": "Kürzt, korrigiert oder ändert vorhandenen Text.",
     "agentTextModel": "Textmodell für Agenten",
-    "agentTextDescription": "Das Modell, das Agenten für andere Textaufgaben verwenden."
+    "agentTextDescription": "Das Modell, das Agenten für andere Textaufgaben verwenden.",
+    "defaultImageEditModel": "Standardmodell für Bildbearbeitung",
+    "selectAnImageEditModel": "Bildbearbeitungsmodell auswählen",
+    "defaultVoiceModel": "Standard-Stimmmodell",
+    "selectAVoiceModel": "Stimmmodell auswählen"
   },
   "policy": {
     "autonomousAgentPolicy": "Richtlinie für autonome Agenten",

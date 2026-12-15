@@ -20,7 +20,7 @@
   "generationDefaults": {
     "generationDefaults": "Paramètres de génération par défaut",
     "brandLevelDefaultsCanOverride": "Les valeurs par défaut d’une marque peuvent remplacer celles-ci. Laisser un champ sur Auto conserve l’héritage existant et le comportement de repli du système.",
-    "theseAreTheOrganizationLevel": "Ce sont les modèles de référence de l’organisation pour la génération d’images, de vidéos, d’image vers vidéo et de musique. Les marques peuvent en hériter ou les remplacer dans leurs paramètres.",
+    "theseAreTheOrganizationLevel": "Ce sont les modèles de référence de l’organisation pour les images, la retouche d’image, la vidéo, l’image vers vidéo, la voix et la musique. Les marques peuvent en hériter ou les remplacer dans leurs paramètres.",
     "media": "Médias",
     "defaultImageModel": "Modèle d’image par défaut",
     "selectAnImageModel": "Choisir un modèle d’image",
@@ -44,7 +44,11 @@
     "rewritingModel": "Réécriture et modifications",
     "rewritingDescription": "Raccourcit, corrige ou modifie un texte existant.",
     "agentTextModel": "Modèle de texte des agents",
-    "agentTextDescription": "Le modèle que les agents utilisent pour les autres textes."
+    "agentTextDescription": "Le modèle que les agents utilisent pour les autres textes.",
+    "defaultImageEditModel": "Modèle de retouche d’image par défaut",
+    "selectAnImageEditModel": "Sélectionner un modèle de retouche d’image",
+    "defaultVoiceModel": "Modèle vocal par défaut",
+    "selectAVoiceModel": "Sélectionner un modèle vocal"
   },
   "policy": {
     "autonomousAgentPolicy": "Politique des agents autonomes",

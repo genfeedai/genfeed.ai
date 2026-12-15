@@ -1,10 +1,13 @@
 import { DefaultModelFieldsService } from '@api/collections/models/services/default-model-fields.service';
+import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 
 const platformModels = [
   { category: 'image', key: 'provider/image' },
   { category: 'image-edit', key: 'provider/image-edit' },
   { category: 'text', key: 'provider/text' },
   { category: 'video', key: 'provider/video' },
+  { category: 'voice', key: MODEL_KEYS.ELEVENLABS_V4 },
+  { category: 'voice', key: MODEL_KEYS.HEYGEN_AVATAR },
 ];
 const ownModel = { category: 'image', key: 'org-1/trained' };
 
@@ -28,10 +31,12 @@ describe('DefaultModelFieldsService', () => {
   it('accepts available models of the right type', async () => {
     await expect(
       validate({
+        defaultImageEditModel: 'provider/image-edit',
         defaultImageModel: 'provider/image',
         defaultImageToVideoModel: 'provider/video',
         defaultModel: 'provider/text',
         defaultVideoModel: 'provider/video',
+        defaultVoiceModel: MODEL_KEYS.ELEVENLABS_V4,
         label: 'Not a model',
       }),
     ).resolves.toBeUndefined();
@@ -40,6 +45,8 @@ describe('DefaultModelFieldsService', () => {
   it.each([
     ['defaultImageModel', 'provider/gone', 'image'],
     ['defaultImageModel', 'provider/image-edit', 'image'],
+    ['defaultImageEditModel', 'provider/image', 'image-edit'],
+    ['defaultVoiceModel', MODEL_KEYS.HEYGEN_AVATAR, 'voice'],
     ['defaultModelReview', 'provider/image', 'text'],
     ['defaultMusicModel', 'provider/video', 'music'],
   ])('refuses %s "%s"', async (field, key, category) => {

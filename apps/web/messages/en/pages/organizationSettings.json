@@ -20,7 +20,7 @@
   "generationDefaults": {
     "generationDefaults": "Generation Defaults",
     "brandLevelDefaultsCanOverride": "Brand-level defaults can override these values. Leaving a field on auto keeps the existing inheritance and system fallback behavior.",
-    "theseAreTheOrganizationLevel": "These are the organization-level baseline models for image, video, image-to-video, and music generation. Brands can inherit them or override them in brand settings.",
+    "theseAreTheOrganizationLevel": "These are the organization-level baseline models for images, image edits, video, image-to-video, voice, and music. Brands can inherit them or override them in brand settings.",
     "media": "Media",
     "defaultImageModel": "Default Image Model",
     "selectAnImageModel": "Select an image model",
@@ -44,7 +44,11 @@
     "rewritingModel": "Rewriting and edits",
     "rewritingDescription": "Shortens, fixes or changes existing text.",
     "agentTextModel": "Agent text model",
-    "agentTextDescription": "The model agents use for other text work."
+    "agentTextDescription": "The model agents use for other text work.",
+    "defaultImageEditModel": "Default Image Edit Model",
+    "selectAnImageEditModel": "Select an image edit model",
+    "defaultVoiceModel": "Default Voice Model",
+    "selectAVoiceModel": "Select a voice model"
   },
   "policy": {
     "autonomousAgentPolicy": "Autonomous Agent Policy",

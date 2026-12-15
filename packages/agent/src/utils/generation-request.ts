@@ -62,7 +62,6 @@ export function buildAgentGenerationRequestBody({
 }): Record<string, unknown> {
   const { width, height } = getDimensionsForAspectRatio(aspectRatio);
   const body: Record<string, unknown> = {
-    autoSelectModel: !modelKey,
     height,
     prioritize,
     promptId,
@@ -75,7 +74,9 @@ export function buildAgentGenerationRequestBody({
   }
 
   if (modelKey && isFlux3ImageModel(modelKey)) body.aspectRatio = aspectRatio;
+  // Without a model the server runs the brand's saved default, not Auto.
   if (modelKey) {
+    body.autoSelectModel = false;
     body.model = modelKey;
   }
 

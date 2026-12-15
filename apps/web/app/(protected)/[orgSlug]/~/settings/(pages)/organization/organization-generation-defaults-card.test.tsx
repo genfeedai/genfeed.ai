@@ -21,6 +21,7 @@ const mocks = vi.hoisted(() => ({
   retiredKeys: {} as Record<string, string>,
   settings: {
     defaultCopywritingModel: 'gpt-4o',
+    defaultImageEditModel: 'flux-edit',
     defaultImageModel: 'flux',
     defaultImageToVideoModel: 'kling',
     defaultModel: 'gpt-4o',
@@ -29,6 +30,7 @@ const mocks = vi.hoisted(() => ({
     defaultMusicModel: 'suno',
     defaultRewritingModel: 'claude-3-5',
     defaultVideoModel: 'runway',
+    defaultVoiceModel: 'elevenlabs/eleven_v4',
     enabledModelIds: ['text-1', 'text-2', 'text-3'],
   } as Record<string, unknown>,
 }));
@@ -73,6 +75,10 @@ vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
 
 vi.mock('@hooks/data/elements/use-elements/use-elements', () => ({
   useElements: () => ({
+    imageEditModels: [
+      { id: 'edit-1', key: 'flux-edit', label: 'Flux Edit' },
+      { id: 'edit-2', key: 'seedream-edit', label: 'Seedream Edit' },
+    ],
     imageModels: [
       { id: 'image-1', key: 'flux', label: 'Flux' },
       { id: 'image-2', key: 'seedream', label: 'Seedream' },
@@ -84,6 +90,10 @@ vi.mock('@hooks/data/elements/use-elements/use-elements', () => ({
     videoModels: [
       { id: 'video-1', key: 'runway', label: 'Runway' },
       { id: 'video-2', key: 'kling', label: 'Kling' },
+    ],
+    voiceModels: [
+      { id: 'voice-1', key: 'elevenlabs/eleven_v4', label: 'ElevenLabs' },
+      { id: 'voice-2', key: 'heygen/avatar', label: 'Avatar' },
     ],
   }),
 }));
@@ -188,6 +198,7 @@ describe('OrganizationGenerationDefaultsCard', () => {
     mocks.organizationId = 'org-1';
     mocks.settings = {
       defaultCopywritingModel: 'gpt-4o',
+      defaultImageEditModel: 'flux-edit',
       defaultImageModel: 'flux',
       defaultImageToVideoModel: 'kling',
       defaultModel: 'gpt-4o',
@@ -196,6 +207,7 @@ describe('OrganizationGenerationDefaultsCard', () => {
       defaultMusicModel: 'suno',
       defaultRewritingModel: 'claude-3-5',
       defaultVideoModel: 'runway',
+      defaultVoiceModel: 'elevenlabs/eleven_v4',
       enabledModelIds: ['text-1', 'text-2', 'text-3'],
     };
     mocks.getOrganizationsService.mockResolvedValue({
@@ -219,9 +231,11 @@ describe('OrganizationGenerationDefaultsCard', () => {
     expect(selects[3]).toHaveValue('claude-3-5');
     expect(selects[4]).toHaveValue('gpt-4o-mini');
     expect(selects[5]).toHaveValue('flux');
-    expect(selects[6]).toHaveValue('runway');
-    expect(selects[7]).toHaveValue('kling');
-    expect(selects[8]).toHaveValue('suno');
+    expect(selects[6]).toHaveValue('flux-edit');
+    expect(selects[7]).toHaveValue('runway');
+    expect(selects[8]).toHaveValue('kling');
+    expect(selects[9]).toHaveValue('elevenlabs/eleven_v4');
+    expect(selects[10]).toHaveValue('suno');
   });
 
   it('saves selected defaults and converts auto selections to null', async () => {
@@ -234,9 +248,11 @@ describe('OrganizationGenerationDefaultsCard', () => {
     fireEvent.change(selects[3], { target: { value: 'gpt-4o-mini' } });
     fireEvent.change(selects[4], { target: { value: 'claude-3-5' } });
     fireEvent.change(selects[5], { target: { value: 'seedream' } });
-    fireEvent.change(selects[6], { target: { value: 'kling' } });
-    fireEvent.change(selects[7], { target: { value: 'runway' } });
-    fireEvent.change(selects[8], { target: { value: 'udio' } });
+    fireEvent.change(selects[6], { target: { value: 'seedream-edit' } });
+    fireEvent.change(selects[7], { target: { value: 'kling' } });
+    fireEvent.change(selects[8], { target: { value: 'runway' } });
+    fireEvent.change(selects[9], { target: { value: 'none' } });
+    fireEvent.change(selects[10], { target: { value: 'udio' } });
 
     fireEvent.click(
       screen.getByRole('button', { name: 'Save Generation Defaults' }),
@@ -245,6 +261,7 @@ describe('OrganizationGenerationDefaultsCard', () => {
     await waitFor(() => {
       expect(mocks.patchSettings).toHaveBeenCalledWith('org-1', {
         defaultCopywritingModel: 'claude-3-5',
+        defaultImageEditModel: 'seedream-edit',
         defaultImageModel: 'seedream',
         defaultImageToVideoModel: 'runway',
         defaultModel: null,
@@ -253,6 +270,7 @@ describe('OrganizationGenerationDefaultsCard', () => {
         defaultMusicModel: 'udio',
         defaultRewritingModel: null,
         defaultVideoModel: 'kling',
+        defaultVoiceModel: null,
       });
       expect(mocks.refresh).toHaveBeenCalled();
       expect(mocks.notificationsSuccess).toHaveBeenCalledWith(

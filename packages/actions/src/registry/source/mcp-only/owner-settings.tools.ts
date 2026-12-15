@@ -38,6 +38,7 @@ export const MCP_OWNER_SETTINGS_TOOLS: SourceTool[] = [
           properties: {
             agentReplyStyle: text,
             defaultCopywritingModel: text,
+            defaultImageEditModel: text,
             defaultImageModel: text,
             defaultImageToVideoModel: text,
             defaultLocale: text,
@@ -47,6 +48,7 @@ export const MCP_OWNER_SETTINGS_TOOLS: SourceTool[] = [
             defaultMusicModel: text,
             defaultRewritingModel: text,
             defaultVideoModel: text,
+            defaultVoiceModel: text,
             defaultVoiceProvider: text,
             modelChanges: {
               type: 'array',
@@ -120,11 +122,13 @@ export const MCP_OWNER_SETTINGS_TOOLS: SourceTool[] = [
           additionalProperties: false,
           properties: {
             defaultCopywritingModel: text,
+            defaultImageEditModel: text,
             defaultImageModel: text,
             defaultImageToVideoModel: text,
             defaultMusicModel: text,
             defaultRewritingModel: text,
             defaultVideoModel: text,
+            defaultVoiceModel: text,
             description: text,
             isActive: bool,
             isPublicAnalyticsEnabled: bool,
