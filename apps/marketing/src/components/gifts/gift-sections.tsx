@@ -342,13 +342,13 @@ export function GiftRecipients({
                 <div className="p-4 sm:p-6">
                   <Heading
                     as="h3"
-                    className="flex items-start justify-between gap-4 font-serif font-normal"
+                    className="flex items-start justify-between gap-4 font-serif text-lg font-normal sm:text-xl"
                     size="xl"
                   >
                     {link.title}
                     <ArrowRight
                       aria-hidden="true"
-                      className="mt-1.5 size-4 shrink-0 text-primary rtl:-scale-x-100"
+                      className="mt-1.5 hidden size-4 shrink-0 text-primary sm:block rtl:-scale-x-100"
                     />
                   </Heading>
                   <Text
