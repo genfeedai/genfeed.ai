@@ -28,6 +28,18 @@ const UNSUPPORTED_CLAIMS: ReadonlyArray<{ claim: RegExp; reason: string }> = [
     claim: /\bROI tracking\b/i,
     reason: 'Genfeed links results to posts and does not track revenue',
   },
+  {
+    claim: /to every platform|publish (it )?everywhere/i,
+    reason: 'posts go to the channels a brand connects',
+  },
+  {
+    claim: /better output/i,
+    reason: 'no valid blind comparison supports it',
+  },
+  {
+    claim: /seats start on Scale/i,
+    reason: 'Team is the first plan with shared seats',
+  },
 ];
 
 function listCopyFiles(directory: string): string[] {
