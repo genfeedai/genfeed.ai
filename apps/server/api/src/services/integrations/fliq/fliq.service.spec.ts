@@ -96,6 +96,7 @@ describe('Fliq image integration', () => {
     expect(JSON.parse(request.body)).toEqual({
       model: 'dola-seedream-5-5-261028',
       prompt: 'A sunrise',
+      response_format: 'url',
       size: '2736x1536',
     });
   });

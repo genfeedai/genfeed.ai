@@ -325,13 +325,14 @@ describe('model.enum', () => {
   });
 
   describe('ModelProvider', () => {
-    it('should have 15 members', () => {
-      expect(Object.values(ModelProvider)).toHaveLength(15);
+    it('should have 16 members', () => {
+      expect(Object.values(ModelProvider)).toHaveLength(16);
     });
 
     it('should have correct values', () => {
       expect(ModelProvider.REPLICATE).toBe('replicate');
       expect(ModelProvider.FAL).toBe('fal');
+      expect(ModelProvider.FLIQ).toBe('fliq');
       expect(ModelProvider.OPENROUTER).toBe('openrouter');
       expect(ModelProvider.GENFEED_AI).toBe('genfeed-ai');
       expect(ModelProvider.MUREKA).toBe('mureka');

@@ -903,7 +903,10 @@ describe('ByokService explicit direct-provider credentials', () => {
         },
       });
       const statuses = await service.getStatus('org-direct');
-      expect(statuses).toHaveLength(20);
+      expect(statuses).toHaveLength(21);
+      expect(statuses).toContainEqual(
+        expect.objectContaining({ provider: ByokProvider.FLIQ, label: 'Fliq' }),
+      );
       expect(
         statuses.find((status) => status.provider === provider),
       ).toMatchObject({

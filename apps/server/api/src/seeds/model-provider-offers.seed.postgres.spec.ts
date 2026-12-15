@@ -1,11 +1,16 @@
 import { randomUUID } from 'node:crypto';
+import { findModelProviderOfferQuote } from '@api/collections/models/utils/model-provider-offer-quote.util';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import { REVIEWED_RATE_SHEET_ENTRIES } from '@genfeedai/pricing';
+import {
+  REVIEWED_RATE_SHEET_ENTRIES,
+  setRuntimeMarginMultiplier,
+} from '@genfeedai/pricing';
 import { type Prisma, PrismaClient } from '@genfeedai/prisma';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import {
+  FLIQ_SEEDANCE_INPUT_SCHEMA,
   seedProviderOfferAssociations,
   seedProviderOfferRegistrations,
 } from './model-provider-offers.seed';
@@ -93,9 +98,8 @@ describe.skipIf(!connectionString)(
         state: await seedanceRegistration(db),
       }));
 
-      // Two switches, five BeatAPI models, four Fliq models and seven fal models.
       expect(result).toEqual({
-        first: 18,
+        first: 19,
         second: 0,
         state: [
           { isActive: false },
@@ -145,6 +149,115 @@ describe.skipIf(!connectionString)(
       });
     });
 
+    it('quotes Seedance and Seedream after an operator enables Fliq', async () => {
+      setRuntimeMarginMultiplier(3.33);
+      await inRolledBackDatabase(async (db, seed) => {
+        const video = 'bytedance/seedance-2.5';
+        const image = 'fal-ai/seedream-5.5';
+        await db.model.createMany({
+          data: [
+            {
+              key: video,
+              endpoint: video,
+              category: 'video',
+              label: video,
+              provider: 'replicate',
+              isActive: true,
+            },
+            {
+              key: image,
+              endpoint: image,
+              category: 'image',
+              label: image,
+              provider: 'fal',
+              isActive: true,
+            },
+          ],
+        });
+        await seedProviderOfferRegistrations(seed);
+        const rates = REVIEWED_RATE_SHEET_ENTRIES.filter(
+          (entry) => entry.provider === 'fliq',
+        );
+        expect(await seedReviewedProviderRates(seed, rates)).toBe(5);
+        expect(await seedReviewedProviderRates(seed, rates)).toBe(0);
+        await seedProviderOfferAssociations(seed);
+        const clip = {
+          providerInput: {
+            prompt: 'Sunrise',
+            resolution: '720p',
+            duration: 6,
+            image: 'https://example.com/first.png',
+          },
+        };
+        await expect(
+          findModelProviderOfferQuote(seed, video, undefined, clip),
+        ).rejects.toThrow('No active provider offer');
+        await db.providerRoutingSetting.update({
+          where: { provider: 'fliq' },
+          data: { isActive: true },
+        });
+        const videoQuote = await findModelProviderOfferQuote(
+          seed,
+          video,
+          undefined,
+          clip,
+        );
+        expect(videoQuote).toMatchObject({
+          provider: 'fliq',
+          preparedProviderInput: { ...clip.providerInput, ratio: 'adaptive' },
+          routedDispatch: { endpoint: 'dreamina-seedance-2-5-260628' },
+        });
+        const tiers = [
+          [1024, '1K'],
+          [1536, '1.5K'],
+          [2048, '2K'],
+        ] as const;
+        for (const [width, resolution] of tiers) {
+          const quote = await findModelProviderOfferQuote(
+            seed,
+            image,
+            undefined,
+            { width, height: width, outputs: 1 },
+          );
+          expect(quote).toMatchObject({
+            provider: 'fliq',
+            preparedProviderInput: { resolution, size: `${width}x${width}` },
+          });
+        }
+      });
+    });
+
+    it('refreshes a rate-sheet Seedance schema once and preserves the switch', async () => {
+      await inRolledBackDatabase(async (db, seed) => {
+        await seedProviderOfferRegistrations(seed);
+        const endpoint = 'dreamina-seedance-2-0-260128';
+        const rates = REVIEWED_RATE_SHEET_ENTRIES.filter(
+          (entry) => entry.endpoint === endpoint && entry.provider === 'fliq',
+        );
+        await seedReviewedProviderRates(seed, rates);
+        const schema = FLIQ_SEEDANCE_INPUT_SCHEMA;
+        const { prompt, generate_audio, resolution, ratio, duration } =
+          schema.properties;
+        const textInput = {
+          ...schema,
+          properties: { prompt, generate_audio, resolution, ratio, duration },
+        };
+        await db.modelProviderContract.updateMany({
+          where: { provider: 'fliq', endpoint },
+          data: { inputSchema: textInput },
+        });
+        await db.model.update({
+          where: { key: 'fliq/seedance-2-0' },
+          data: { providerInputSchema: textInput, isActive: false },
+        });
+        expect(await seedReviewedProviderRates(seed, rates)).toBe(1);
+        expect(await seedReviewedProviderRates(seed, rates)).toBe(0);
+        expect(
+          await db.model.findUnique({ where: { key: 'fliq/seedance-2-0' } }),
+        ).toMatchObject({ providerInputSchema: schema, isActive: false });
+      });
+    });
+
     it('keeps the switches an operator already set', async () => {
       const result = await inRolledBackDatabase(async (db, seed) => {
         await db.providerRoutingSetting.create({
@@ -168,10 +281,8 @@ describe.skipIf(!connectionString)(
         };
       });
 
-      // The BeatAPI switch and models, three Fliq models and seven fal models are new; the
-      // operator's Fliq switch and Seedance 2.0 model state survive.
       expect(result).toEqual({
-        written: 16,
+        written: 17,
         state: [
           { isActive: true },
           {

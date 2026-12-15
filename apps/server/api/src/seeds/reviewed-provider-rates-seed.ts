@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import {
   deriveRequiredSelectorKeys,
   parseContractReviewedPricing,
@@ -281,7 +282,22 @@ async function seedEntry(
   const endpoint = model.endpoint || entry.endpoint;
   const version = hashReviewedRateSheetEntry(entry);
   const isForced = options.reviewedBy !== undefined;
-  if (model.reviewedProviderContractVersion === version && !isForced)
+  const fliqSchema =
+    entry.provider === 'fliq' ? FLIQ_SCHEMA_FIXTURES[endpoint] : undefined;
+  const refreshFliq = Boolean(
+    fliqSchema &&
+      isRecord(model.providerInputSchema) &&
+      model.providerInputSchema.$id === fliqSchema.schemaFamily &&
+      !isDeepStrictEqual(
+        model.providerInputSchema,
+        fliqSchema.openapi.components.schemas.Input,
+      ),
+  );
+  if (
+    model.reviewedProviderContractVersion === version &&
+    !isForced &&
+    !refreshFliq
+  )
     return false;
 
   if (model.reviewedProviderContractVersion && !isForced) {
@@ -301,7 +317,14 @@ async function seedEntry(
         )
       : null;
     // The reviewed contract already charges these rates.
-    if (parsed && hashReviewedRateSheetEntry(parsed) === version) return false;
+    if (parsed && hashReviewedRateSheetEntry(parsed) === version) {
+      if (
+        !refreshFliq ||
+        reviewed?.reviewedBy !== RATE_SHEET_REVIEWER ||
+        !isDeepStrictEqual(reviewed.inputSchema, model.providerInputSchema)
+      )
+        return false;
+    }
     // An operator approved something at or after the sheet's date.
     if (
       reviewed?.reviewedBy &&
@@ -316,7 +339,8 @@ async function seedEntry(
     entry.provider === 'beatapi'
       ? BEATAPI_SCHEMA_FIXTURES[entry.endpoint]
       : SCHEMA_FIXTURES[entry.endpoint];
-  const hasSchema = !isEmptySchema(model.providerInputSchema);
+  // Fliq 的接口定义随价格表一起维护，更新合约时同步对应的输入字段。
+  const hasSchema = !isEmptySchema(model.providerInputSchema) && !refreshFliq;
   // A contract is never promoted without an output schema: take it from the
   // shipped fixture, else from the latest provider contract observed for this
   // endpoint. With neither the model stays red.
@@ -440,14 +464,18 @@ async function seedEntry(
     },
     // Re-applying the sheet also repairs a contract whose stored invariants
     // went stale because the provider schema gained a toggle after seeding.
-    update: isForced
-      ? {
-          pricing,
-          reviewStatus: 'approved',
-          reviewedAt,
-          reviewedBy: options.reviewedBy,
-        }
-      : {},
+    update:
+      isForced || refreshFliq
+        ? {
+            ...(refreshFliq && fliqSchema
+              ? { inputSchema, openapi: fliqSchema.openapi }
+              : {}),
+            pricing,
+            reviewStatus: 'approved',
+            reviewedAt,
+            reviewedBy: options.reviewedBy ?? RATE_SHEET_REVIEWER,
+          }
+        : {},
     where: {
       provider_endpoint_version: {
         endpoint,

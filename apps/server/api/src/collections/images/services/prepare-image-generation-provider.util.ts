@@ -8,6 +8,7 @@ import type { ImageGenerationProviderRegistryService } from '@api/collections/im
 import { persistImageProviderOutput } from '@api/collections/images/services/persist-image-provider-output.util';
 import { MetadataEntity } from '@api/collections/metadata/entities/metadata.entity';
 import type { MetadataService } from '@api/collections/metadata/services/metadata.service';
+import type { DeferredCreditsRequest } from '@api/helpers/utils/credits/generation-credit-cost.util';
 
 type ImageProviderDocument = Pick<
   ImageGenerationSaveDocumentsResult,
@@ -43,6 +44,8 @@ export async function prepareImageGenerationProvider(
     routedInput: context.routedInput,
     abortSignal: context.abortSignal,
     apiKeyOverride: apiKeyOverride,
+    byokProvider: (context.request as unknown as DeferredCreditsRequest)
+      ?.creditsConfig?.provider,
     brandPromptBranding: context.brandPromptBranding,
     compiledDispatch: context.compiledDispatch,
     createImageDto: context.createImageDto,

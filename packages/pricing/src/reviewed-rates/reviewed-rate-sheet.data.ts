@@ -123,6 +123,42 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
     ],
   },
   {
+    provider: 'fliq',
+    endpoint: 'dreamina-seedance-2-5-260628',
+    sourceUrl: 'https://letsfliq.com/models/seedance-2.5',
+    verifiedAt: '2026-12-15T18:06:30.000Z',
+    rates: [
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.1028,
+        when: { resolution: '480p' },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.2311,
+        when: { resolution: '720p' },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.5686,
+        when: { resolution: '1080p' },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.9137,
+        when: { resolution: '4K' },
+        isPerOutput: true,
+      },
+    ],
+  },
+  {
     // fliq model page (read 2026-12-07), per second without video input, at
     // the pay-as-you-go list price (plans are 10% and 20% off). fliq says its
     // per-second prices are estimates because billing follows the tokens the
@@ -950,19 +986,30 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
     verifiedAt: '2026-11-21T09:00:00.000Z',
   },
   {
-    // Fliq's 2K tier. The offer asks for that tier only, so the rate is flat.
     endpoint: 'dola-seedream-5-5-261028',
     provider: 'fliq',
     rates: [
       {
         component: 'output',
         unit: 'output',
+        unitPriceUsd: 0.02,
+        when: { resolution: '1K' },
+      },
+      {
+        component: 'output',
+        unit: 'output',
+        unitPriceUsd: 0.02,
+        when: { resolution: '1.5K' },
+      },
+      {
+        component: 'output',
+        unit: 'output',
         unitPriceUsd: 0.035,
-        when: {},
+        when: { resolution: '2K' },
       },
     ],
     sourceUrl: 'https://letsfliq.com/models/seedream-5.5',
-    verifiedAt: '2026-12-07',
+    verifiedAt: '2026-12-15T18:06:30.000Z',
   },
   {
     endpoint: 'fal-ai/elevenlabs/music',

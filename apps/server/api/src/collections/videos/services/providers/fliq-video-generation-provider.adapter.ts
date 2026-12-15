@@ -4,6 +4,7 @@ import type {
   VideoGenerationProviderResult,
 } from '@api/collections/videos/services/video-generation.types';
 import { FliqService } from '@api/services/integrations/fliq/fliq.service';
+import { hasFliqCredentialBinding } from '@api/services/integrations/fliq/fliq-key-validation';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
@@ -23,12 +24,13 @@ export class FliqVideoGenerationProviderAdapter
   async generate(
     params: DispatchVideoGenerationParams,
   ): Promise<VideoGenerationProviderResult> {
-    if (params.apiKeyOverride)
-      throw new Error('Provider-bound credentials cannot be forwarded to Fliq');
+    if (!hasFliqCredentialBinding(params))
+      throw new Error('Fliq video generation requires a Fliq credential');
     const externalId = await this.fliq.submitVideo(
       params.modelEndpoint ?? params.model,
       params.promptParams,
       params.onProviderSubmissionStarted,
+      params.apiKeyOverride,
     );
     return {
       completion: 'polling',

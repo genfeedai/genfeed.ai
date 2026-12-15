@@ -88,6 +88,8 @@ export class ImageGenerationProviderRegistryService {
     request: ImageGenerationProviderRequest,
   ): Promise<PreparedImageGenerationProvider | null> {
     const provider = this.providerFor(request.model, request.modelProvider);
+    if (request.byokProvider === 'fliq' && provider !== 'fliq')
+      throw new Error('Fliq credentials require a Fliq image offer');
     const adapter = this.adapters.find(
       (candidate) => candidate.provider === provider,
     );

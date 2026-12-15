@@ -472,6 +472,8 @@ export class VideoGenerationExecutionService {
       abortSignal: context.abortSignal,
       preparedFalDispatch: context.preparedFalDispatch,
       apiKeyOverride: this.resolveByokApiKeyOverride(context),
+      byokProvider: (context.request as unknown as DeferredCreditsRequest)
+        ?.creditsConfig?.provider,
       duration: context.createVideoDto.duration,
       height: context.height,
       imageUrl: context.referenceImageUrls[0],

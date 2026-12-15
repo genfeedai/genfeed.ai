@@ -4,6 +4,7 @@ import type {
   PreparedImageGenerationProvider,
 } from '@api/collections/images/services/image-generation.types';
 import { FliqService } from '@api/services/integrations/fliq/fliq.service';
+import { hasFliqCredentialBinding } from '@api/services/integrations/fliq/fliq-key-validation';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 
@@ -26,9 +27,13 @@ export class FliqImageGenerationProviderAdapter
   ): Promise<PreparedImageGenerationProvider> {
     const size = request.routedInput?.size;
     const model = request.modelEndpoint;
-    if (typeof size !== 'string' || !model || request.apiKeyOverride)
+    if (
+      typeof size !== 'string' ||
+      !model ||
+      !hasFliqCredentialBinding(request)
+    )
       throw new ServiceUnavailableException(
-        'Fliq image generation needs a routed offer on the platform key',
+        'Fliq image generation needs a routed offer and a Fliq credential',
       );
 
     return {
@@ -44,6 +49,7 @@ export class FliqImageGenerationProviderAdapter
           { prompt: request.prompt, size },
           request.onProviderSubmissionStarted,
           request.abortSignal,
+          request.apiKeyOverride,
         );
         return {
           outputUrls: [url],

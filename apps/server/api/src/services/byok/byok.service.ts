@@ -11,6 +11,7 @@ import { BflDirectClient } from '@api/services/integrations/direct-media/bfl/bfl
 import { GoogleDirectClient } from '@api/services/integrations/direct-media/google/google-direct.client';
 import { RunwayDirectClient } from '@api/services/integrations/direct-media/runway/runway-direct.client';
 import { XaiDirectClient } from '@api/services/integrations/direct-media/xai/xai-direct.client';
+import { validateFliqKey } from '@api/services/integrations/fliq/fliq-key-validation';
 import {
   HIGGSFIELD_API_BASE,
   HIGGSFIELD_CREDENTIAL_PROBE_PATH,
@@ -210,6 +211,11 @@ const BYOK_PROVIDER_LABELS: Record<
     description: '',
     docsUrl: 'https://dev.runwayml.com',
     label: 'Runway',
+  },
+  [ByokProvider.FLIQ]: {
+    description: 'Seedance video and Seedream image generation',
+    docsUrl: 'https://letsfliq.com/docs',
+    label: 'Fliq',
   },
   [ByokProvider.VOYAGER]: {
     description: '',
@@ -621,6 +627,8 @@ export class ByokService {
           return await new BflDirectClient().validateCredential({ apiKey });
         case ByokProvider.RUNWAY:
           return await new RunwayDirectClient().validateCredential({ apiKey });
+        case ByokProvider.FLIQ:
+          return await validateFliqKey(apiKey);
         case ByokProvider.VOYAGER:
           return await validateVoyagerKey(this.httpService, apiKey);
         case ByokProvider.ANTHROPIC:

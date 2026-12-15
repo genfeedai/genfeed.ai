@@ -123,14 +123,19 @@ export class VideoProviderPollProcessor extends WorkerHost {
   ): Promise<VideoProviderRequestState> {
     let apiKey: string | undefined;
     if (data.isByok) {
-      if (data.provider !== 'fal' && data.provider !== 'heygen')
+      if (
+        data.provider !== 'fal' &&
+        data.provider !== 'heygen' &&
+        data.provider !== 'fliq'
+      )
         throw new Error('Unsupported BYOK video provider');
-      apiKey = (
-        await this.byok.lookupApiKey(
-          data.organizationId,
-          data.provider === 'fal' ? ByokProvider.FAL : ByokProvider.HEYGEN,
-        )
-      )?.apiKey;
+      const provider = {
+        fal: ByokProvider.FAL,
+        fliq: ByokProvider.FLIQ,
+        heygen: ByokProvider.HEYGEN,
+      }[data.provider];
+      apiKey = (await this.byok.lookupApiKey(data.organizationId, provider))
+        ?.apiKey;
       if (!apiKey) return { state: 'pending' };
     }
     switch (data.provider) {
@@ -139,7 +144,7 @@ export class VideoProviderPollProcessor extends WorkerHost {
       case 'heygen':
         return this.heygen.readVideoRequest(data.externalId, apiKey);
       case 'fliq':
-        return this.fliq.readVideoRequest(data.externalId);
+        return this.fliq.readVideoRequest(data.externalId, apiKey);
       case 'beatapi':
         return this.beatapi.readVideoRequest(data.externalId);
       case 'klingai':

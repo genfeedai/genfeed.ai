@@ -131,6 +131,7 @@ export interface ImageGenerationProviderRequest {
    * cannot honor it always charge credits (see `resolveModelByokProvider`).
    */
   apiKeyOverride?: string;
+  byokProvider?: string;
   brandPromptBranding: ImageGenerationContext['brandPromptBranding'];
   compiledDispatch?: ImageGenerationBriefDispatch;
   createImageDto: CreateImageDto;
