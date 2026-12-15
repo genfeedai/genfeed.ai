@@ -43,7 +43,10 @@ function renderFields(
   overrides: Partial<AgentProfilePlatformOverrideFieldsProps> = {},
 ): void {
   const props: AgentProfilePlatformOverrideFieldsProps = {
-    enabledModelIds: ['openai/gpt-5.6-luna', 'anthropic/claude-opus-5'],
+    textModelOptions: [
+      { label: 'Luna', value: 'openai/gpt-5.6-luna' },
+      { label: 'Opus', value: 'anthropic/claude-opus-5' },
+    ],
     onSave,
     onSelectChange,
     override,
@@ -150,14 +153,12 @@ describe('AgentProfilePlatformOverrideFields', () => {
     );
   });
 
-  it('lists the enabled model ids as model override options', async () => {
+  it('shows model names and saves the key of the picked one', async () => {
     const user = userEvent.setup();
     renderFields();
 
     await user.click(screen.getByRole('combobox', { name: /model override/i }));
-    await user.click(
-      screen.getByRole('option', { name: 'anthropic/claude-opus-5' }),
-    );
+    await user.click(screen.getByRole('option', { name: 'Opus' }));
 
     await waitFor(() =>
       expect(onSelectChange).toHaveBeenCalledWith(

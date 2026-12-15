@@ -45,8 +45,23 @@ vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
 vi.mock('@/hooks/data/organization/use-organization/use-organization', () => ({
   useOrganization: () => ({
     settings: {
-      enabledModelIds: ['openai/gpt-5.6-luna'],
+      enabledModelIds: ['model-1'],
     },
+  }),
+}));
+
+vi.mock('@/features/workflows/hooks/useWorkflowModelCatalog', () => ({
+  useWorkflowModelCatalog: () => ({
+    hasError: false,
+    isLoading: false,
+    models: [
+      {
+        category: 'text',
+        id: 'model-1',
+        key: 'openai/gpt-5.6-luna',
+        label: 'Luna',
+      },
+    ],
   }),
 }));
 
@@ -186,6 +201,26 @@ describe('BrandWritingVoiceEditor', () => {
     expect(
       screen.queryByRole('button', { name: 'Save' }),
     ).not.toBeInTheDocument();
+  });
+
+  it('shows the saved brand model by name', async () => {
+    render(
+      <BrandWritingVoiceEditor
+        brand={
+          new Brand({
+            ...brand,
+            agentConfig: { defaultModel: 'openai/gpt-5.6-luna' },
+          })
+        }
+        brandId="brand-1"
+        onRefreshBrand={onRefreshBrand}
+      />,
+    );
+
+    const modelPicker = screen.getByRole('combobox', {
+      name: 'Brand Content Generation Model Override',
+    });
+    await waitFor(() => expect(modelPicker).toHaveTextContent(/^Luna$/));
   });
 
   it('names the voice section without labeling agent defaults as brand voice', () => {

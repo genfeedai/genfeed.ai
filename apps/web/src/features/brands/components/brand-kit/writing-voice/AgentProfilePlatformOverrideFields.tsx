@@ -11,11 +11,12 @@ import {
   SelectValue,
 } from '@ui/primitives/select';
 import { useTranslations } from 'next-intl';
+import TextModelSelectItems from '@/features/models/components/models/TextModelSelectItems';
 
 const AUTO_MODEL_SELECT_VALUE = '__auto__';
 
 export default function AgentProfilePlatformOverrideFields({
-  enabledModelIds,
+  textModelOptions,
   isDisabled,
   onSave,
   onSelectChange,
@@ -86,11 +87,10 @@ export default function AgentProfilePlatformOverrideFields({
             <SelectItem value={AUTO_MODEL_SELECT_VALUE}>
               {translate('auto')}
             </SelectItem>
-            {enabledModelIds.map((model) => (
-              <SelectItem key={model} value={model}>
-                {model}
-              </SelectItem>
-            ))}
+            <TextModelSelectItems
+              options={textModelOptions}
+              savedKey={override.defaultModel}
+            />
           </SelectContent>
         </Select>
       </div>

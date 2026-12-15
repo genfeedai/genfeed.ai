@@ -6,6 +6,7 @@ import { CredentialsCoreModule } from '@api/collections/credentials/credentials-
 import { CreditsModule } from '@api/collections/credits/credits.module';
 import { MembersModule } from '@api/collections/members/members.module';
 import { ModelsModule } from '@api/collections/models/models.module';
+import { OrganizationSettingsModule } from '@api/collections/organization-settings/organization-settings.module';
 import { PostsCoreModule } from '@api/collections/posts/posts-core.module';
 import { PostAccountGenerationService } from '@api/collections/posts/services/post-account-generation.service';
 import { PostAccountGenerationBillingService } from '@api/collections/posts/services/post-account-generation-billing.service';
@@ -15,6 +16,7 @@ import { PostAccountLearningService } from '@api/collections/posts/services/post
 import { PostDraftGenerationService } from '@api/collections/posts/services/post-draft-generation.service';
 import { PostGenerationService } from '@api/collections/posts/services/post-generation.service';
 import { PostThreadGenerationService } from '@api/collections/posts/services/post-thread-generation.service';
+import { PostWritingModelService } from '@api/collections/posts/services/post-writing-model.service';
 import { TemplatesModule } from '@api/collections/templates/templates.module';
 import { TrendsModule } from '@api/collections/trends/trends.module';
 import { AgentContextAssemblyModule } from '@api/services/agent-context-assembly/agent-context-assembly.module';
@@ -42,6 +44,7 @@ import { Module } from '@nestjs/common';
     CreditsModule,
     MembersModule,
     ModelsModule,
+    OrganizationSettingsModule,
     PostsCoreModule,
     TemplatesModule,
     TrendsModule,
@@ -65,6 +68,7 @@ import { Module } from '@nestjs/common';
     PostDraftGenerationService,
     PostGenerationService,
     PostThreadGenerationService,
+    PostWritingModelService,
   ],
   exports: [
     PostGenerationService,

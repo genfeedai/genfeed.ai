@@ -1,5 +1,7 @@
+import type { IFieldOption } from '@genfeedai/contracts/interfaces';
+
 export type TextSectionProps = {
-  enabledModelIds: string[];
+  textModelOptions: readonly IFieldOption[];
   defaultModel: string;
   defaultModelReview: string;
   defaultModelUpdate: string;
