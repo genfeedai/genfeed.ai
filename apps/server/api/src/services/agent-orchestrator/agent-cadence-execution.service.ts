@@ -370,13 +370,14 @@ export class AgentCadenceExecutionService {
       };
     return this.media.quote(
       input.format,
+      input.platform,
       buildCadenceMediaPrompt(input.opportunity.topic),
       {
         brandId: strategy.brandId,
         organizationId: state.organizationId,
         userId: state.userId,
       },
-      Math.max(0, input.creditBudget - GENERATE_CONTENT_TEXT_CREDITS),
+      Math.max(0, input.creditShare - GENERATE_CONTENT_TEXT_CREDITS),
     );
   }
 

@@ -1,5 +1,6 @@
 import type { AgentStrategyDocument } from '@api/collections/agent-strategies/schemas/agent-strategy.schema';
 import { AgentStrategyAutopilotService } from '@api/collections/agent-strategies/services/agent-strategy-autopilot.service';
+import type { CadenceDraftGenerator } from '@api/collections/agent-strategies/services/agent-strategy-autopilot.types';
 import { AgentStrategyAutopilotExecutionService } from '@api/collections/agent-strategies/services/agent-strategy-autopilot-execution.service';
 import { AgentStrategyAutopilotPerformanceService } from '@api/collections/agent-strategies/services/agent-strategy-autopilot-performance.service';
 import { AgentStrategyAutopilotPlanningService } from '@api/collections/agent-strategies/services/agent-strategy-autopilot-planning.service';
@@ -1807,6 +1808,51 @@ describe('AgentStrategyAutopilotService', () => {
         decisionReason: expect.stringContaining('requires human review'),
       }),
     );
+  });
+
+  it('leaves the second video as much of the budget as the first', async () => {
+    const deps = createService();
+    deps.agentStrategiesService.findOneById.mockResolvedValue(
+      cadenceStrategy(),
+    );
+    deps.opportunitiesService.listOpenByStrategy.mockResolvedValue(
+      ['first', 'second'].map((id) => ({
+        id,
+        estimatedCreditCost: 40,
+        formatCandidates: ['video'],
+        platformCandidates: ['tiktok'],
+        priorityScore: 90,
+        sourceType: 'evergreen',
+        status: 'queued',
+        topic: `Teaser ${id}`,
+      })),
+    );
+    const spent: number[] = [];
+    // A model is chosen up to the share, so each draft spends all of it.
+    const draftGenerator = vi.fn(
+      async ({ creditShare }: { creditShare: number }) => {
+        spent.push(creditShare);
+        return {
+          draft: {
+            id: draftId,
+            description: 'Watch the teaser',
+            targetAttachments: ['https://cdn.example/video.mp4'],
+            targetSettings: { generation: { metadata: {} } },
+          },
+          creditsUsed: creditShare,
+        };
+      },
+    );
+    const result = await deps.service.executeQueuedRun({
+      organizationId,
+      strategyId,
+      userId,
+      runId: 'run',
+      creditBudget: 90,
+      draftGenerator: draftGenerator as unknown as CadenceDraftGenerator,
+    });
+    expect(spent).toEqual([45, 45]);
+    expect(result).toMatchObject({ contentGenerated: 2, creditsUsed: 90 });
   });
 
   it('records the generator hold reason when no draft is produced', async () => {

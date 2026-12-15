@@ -5,6 +5,7 @@ import { AgentStrategiesService } from '@api/collections/agent-strategies/servic
 import {
   strategyId as getStrategyId,
   strategyOrganizationId as getStrategyOrganizationId,
+  resolveCreditShare,
 } from '@api/collections/agent-strategies/services/agent-strategy-autopilot.helpers';
 import type {
   AgentStrategyPerformanceSnapshot,
@@ -163,7 +164,7 @@ export class AgentStrategyAutopilotService {
 
     let generatedCount = 0;
     let creditsUsed = 0;
-    for (const opportunity of selected) {
+    for (const [index, opportunity] of selected.entries()) {
       const executable = cadencePolicy.separate
         ? {
             ...opportunity,
@@ -174,13 +175,15 @@ export class AgentStrategyAutopilotService {
             },
           }
         : opportunity;
+      const runBudget = this.remainingRunBudget(pacing, creditsUsed);
       const result = await this.executionService.executeOpportunity(
         strategy,
         executable,
         input.userId,
         input.defaultModel,
         input.draftGenerator,
-        this.remainingRunBudget(pacing, creditsUsed),
+        runBudget,
+        resolveCreditShare(runBudget, selected.slice(index)),
       );
       generatedCount += result.contentGenerated;
       creditsUsed += result.creditsUsed;

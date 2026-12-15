@@ -101,6 +101,7 @@ function setup() {
   ]) as AgentCadenceExecutionService;
   const input = {
     creditBudget: 10,
+    creditShare: 10,
     format: 'text',
     platform: 'twitter',
     strategy,
@@ -318,6 +319,7 @@ describe('active cadence workflow execution', () => {
     );
     expect(s.media.quote).toHaveBeenCalledWith(
       'image',
+      'twitter',
       expect.stringContaining('Topic'),
       { brandId: 'brand', organizationId: 'organization', userId: 'user' },
       s.input.creditBudget - GENERATE_CONTENT_TEXT_CREDITS,
@@ -369,6 +371,25 @@ describe('active cadence workflow execution', () => {
       'organization',
     );
   });
+  it('still makes media that costs more than its share when the run can afford it', async () => {
+    const s = setup();
+    let generated: Awaited<ReturnType<CadenceDraftGenerator>> | undefined;
+    s.autopilot.executeQueuedRun.mockImplementation(
+      async ({ draftGenerator }) => {
+        generated = await draftGenerator({
+          ...s.input,
+          creditShare: GENERATE_CONTENT_TEXT_CREDITS + 1,
+          format: 'image',
+        });
+        return { summary: 'Replenished' };
+      },
+    );
+    await s.service.tryExecute(state);
+    expect(s.media.quote.mock.calls[0].at(-1)).toBe(1);
+    expect(generated).toMatchObject({
+      creditsUsed: GENERATE_CONTENT_TEXT_CREDITS + 4,
+    });
+  });
   it('holds an over-budget media opportunity with its quote before any spend', async () => {
     const s = setup();
     s.media.quote.mockResolvedValue({
@@ -394,6 +415,7 @@ describe('active cadence workflow execution', () => {
     });
     expect(s.media.quote).toHaveBeenCalledWith(
       'video',
+      'twitter',
       expect.any(String),
       expect.any(Object),
       s.input.creditBudget - GENERATE_CONTENT_TEXT_CREDITS,
