@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import NewsletterSubscribeForm from '@web-components/newsletter/NewsletterSubscribeForm';
+import { hydrateAfterTyping } from '@web-hooks/ui/use-early-input/hydrate-after-typing.testing';
 import { getChromeCopy } from '@website-src/i18n/copy/chrome';
 import { MarketingLocaleProvider } from '@website-src/i18n/locale-context';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -157,5 +158,18 @@ describe('NewsletterSubscribeForm', () => {
     );
 
     expect(screen.getByPlaceholderText('Votre e-mail')).toBeInTheDocument();
+  });
+
+  it('can be submitted with text typed before the page finished loading', async () => {
+    await hydrateAfterTyping(
+      <NewsletterSubscribeForm brandId="brand-1" source="footer" />,
+      'Email address',
+      'reader@example.com',
+    );
+
+    expect(screen.getByLabelText('Email address')).toHaveValue(
+      'reader@example.com',
+    );
+    expect(screen.getByRole('button', { name: 'Subscribe' })).toBeEnabled();
   });
 });

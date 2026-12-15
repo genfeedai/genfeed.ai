@@ -4,11 +4,11 @@
  */
 import {
   DEFAULT_MARKETING_LOCALE,
-  LOCALE_ROUTE_PREFIX,
   LOCALIZED_MARKETING_LOCALES,
   type LocalizedMarketingLocale,
   type MarketingLocale,
 } from './locale-codes';
+import { LOCALE_ROUTE_PREFIX } from './locale-routes';
 
 /** Endonyms, for a language switcher and for `hreflang` link titles. */
 export const MARKETING_LOCALE_LABELS: Readonly<

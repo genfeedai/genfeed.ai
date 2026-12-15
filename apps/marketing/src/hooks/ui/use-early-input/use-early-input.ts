@@ -1,4 +1,4 @@
-import { type RefObject, useEffect, useRef } from 'react';
+import { type RefCallback, useState } from 'react';
 
 /**
  * Hands over text typed before the page's scripts ran. React leaves that text
@@ -8,15 +8,16 @@ import { type RefObject, useEffect, useRef } from 'react';
  */
 export function useEarlyInput<
   T extends HTMLInputElement | HTMLTextAreaElement = HTMLInputElement,
->(onEarlyInput: (value: string) => void): RefObject<T | null> {
-  const fieldRef = useRef<T>(null);
-  const onEarlyInputRef = useRef(onEarlyInput);
+>(onEarlyInput: (value: string) => void): RefCallback<T> {
+  // Read once: the shared fields attach their ref again on every render.
+  const [readEarlyInput] = useState<RefCallback<T>>(() => {
+    let hasRead = false;
+    return (field: T | null) => {
+      if (!field || hasRead) return;
+      hasRead = true;
+      if (field.value) onEarlyInput(field.value);
+    };
+  });
 
-  // use-effect-audit: ignore reads the DOM once, for text typed before hydration
-  useEffect(() => {
-    const value = fieldRef.current?.value;
-    if (value) onEarlyInputRef.current(value);
-  }, []);
-
-  return fieldRef;
+  return readEarlyInput;
 }
