@@ -41,6 +41,7 @@ import {
 import {
   accountOf,
   approvalButtons,
+  autoModelFacts,
   fact,
   formatAmount,
   record,
@@ -285,7 +286,11 @@ function card(row: Record<string, unknown>, kind: McpCardKind): McpCard {
   const stage = text(row, 'stage', 'generationStage');
   const promptFacts = isMedia ? structuredPromptFacts(row) : [];
   const facts = isMedia
-    ? [...promptFacts, ...vocabularyFacts(row.generationHarness)]
+    ? [
+        ...promptFacts,
+        ...vocabularyFacts(row.generationHarness),
+        ...autoModelFacts(row.generationHarness),
+      ]
     : [];
   // The readable sections replace the prompt prose they were made from.
   const description = text(

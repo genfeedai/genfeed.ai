@@ -309,6 +309,25 @@
   },
   "generationHarness": {
     "appliedContext": "Contexto aplicado",
+    "autoModel": {
+      "reasons": {
+        "default": "Recomendado por defecto",
+        "only_available": "El único modelo disponible para esta solicitud",
+        "past_results": "Mejores resultados recientes",
+        "priority": {
+          "balanced": "El más adecuado para un resultado equilibrado",
+          "cost": "El más adecuado para el menor coste",
+          "quality": "El más adecuado para la máxima calidad",
+          "speed": "El más adecuado para la máxima velocidad"
+        },
+        "prompt_strength": "Destaca en lo que pide el prompt: {strengths}",
+        "prompt_style": "Encaja con el estilo y el detalle del prompt",
+        "quality_tier": "Nivel de calidad superior",
+        "request_fit": "Encaja con el tamaño, la duración o la voz que se pidió",
+        "tie": "Igualado con el siguiente mejor modelo"
+      },
+      "title": "Por qué Auto eligió este modelo"
+    },
     "brand": "Esta marca",
     "brandHintFollowsOff": "Sigue a la organización, donde está desactivado.",
     "brandHintFollowsOn": "Sigue a la organización, donde está activado.",

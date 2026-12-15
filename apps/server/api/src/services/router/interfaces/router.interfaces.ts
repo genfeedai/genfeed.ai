@@ -1,4 +1,5 @@
 import { ModelCategory } from '@genfeedai/contracts';
+import type { GenerationAutoModelChoice } from '@genfeedai/contracts/interfaces';
 
 /** What a generation prompt mostly asks for, as decided by the prompt-fit classifier. */
 export interface PromptFit {
@@ -83,6 +84,9 @@ export interface ModelResolution {
 
 export interface ModelRecommendation {
   selectedModel: string;
+  /** What put the model ahead of the next best one. */
+  autoModel: GenerationAutoModelChoice;
+  /** `autoModel` in plain English. */
   reason: string;
   modelDetails: {
     id: string;

@@ -1562,88 +1562,25 @@ describe('RouterService', () => {
       });
     });
 
-    describe('Reason Generation', () => {
-      it('should generate reason for quality optimization', async () => {
-        const model = createMockModel({
+    it('says so when only one model can run the request', async () => {
+      modelsService.findAllActive.mockResolvedValue([
+        createMockModel({
           category: ModelCategory.IMAGE,
           qualityTier: 'ultra',
-        });
-        modelsService.findAllActive.mockResolvedValue([model]);
+        }),
+      ]);
 
-        const options: ModelSelectionOptions = {
-          category: ModelCategory.IMAGE,
-          prioritize: 'quality',
-          prompt: 'A test',
-        };
-
-        const result = await service.selectModel(options);
-
-        expect(result.reason).toContain('quality');
+      const result = await service.selectModel({
+        category: ModelCategory.IMAGE,
+        prioritize: 'quality',
+        prompt: 'A photorealistic cinematic scene',
       });
 
-      it('should generate reason for speed optimization', async () => {
-        const model = createMockModel({
-          category: ModelCategory.IMAGE,
-          speedTier: 'fast',
-        });
-        modelsService.findAllActive.mockResolvedValue([model]);
-
-        const options: ModelSelectionOptions = {
-          category: ModelCategory.IMAGE,
-          prioritize: 'speed',
-          prompt: 'A test',
-        };
-
-        const result = await service.selectModel(options);
-
-        expect(result.reason).toContain('speed');
+      expect(result.autoModel).toEqual({
+        prioritize: 'quality',
+        reasons: ['only_available'],
       });
-
-      it('should generate reason for cost optimization', async () => {
-        const model = createMockModel({
-          category: ModelCategory.IMAGE,
-          costTier: 'low',
-        });
-        modelsService.findAllActive.mockResolvedValue([model]);
-
-        const options: ModelSelectionOptions = {
-          category: ModelCategory.IMAGE,
-          prioritize: 'cost',
-          prompt: 'A test',
-        };
-
-        const result = await service.selectModel(options);
-
-        expect(result.reason).toContain('cost');
-      });
-
-      it('should generate balanced reason when no specific optimization', async () => {
-        const model = createMockModel({ category: ModelCategory.IMAGE });
-        modelsService.findAllActive.mockResolvedValue([model]);
-
-        const options: ModelSelectionOptions = {
-          category: ModelCategory.IMAGE,
-          prompt: 'test',
-        };
-
-        const result = await service.selectModel(options);
-
-        expect(result.reason).toBe('balanced performance and quality');
-      });
-
-      it('should include detected features in reason', async () => {
-        const model = createMockModel({ category: ModelCategory.IMAGE });
-        modelsService.findAllActive.mockResolvedValue([model]);
-
-        const options: ModelSelectionOptions = {
-          category: ModelCategory.IMAGE,
-          prompt: 'A photorealistic cinematic scene',
-        };
-
-        const result = await service.selectModel(options);
-
-        expect(result.reason).toContain('supports');
-      });
+      expect(result.reason).toBe('the only model available for this request');
     });
   });
 

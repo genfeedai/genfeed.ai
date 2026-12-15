@@ -2,6 +2,7 @@ import type {
   CanonicalStructuredPrompt,
   StructuredPromptSlotProvenance,
 } from '@genfeedai/contracts/api-types/contracts/structured-asset-prompt.contract';
+import type { GenerationAutoModelChoice } from '@genfeedai/contracts/interfaces/content/auto-model-choice.interface';
 import type {
   GenerationBrandMode,
   GenerationBrandPaletteReceipt,
@@ -59,6 +60,10 @@ export interface StructuredPromptDiffProps {
 
 export interface GenerationBrandPaletteProofProps {
   palette: GenerationBrandPaletteReceipt;
+}
+
+export interface AutoModelNoteProps {
+  choice: GenerationAutoModelChoice;
 }
 
 export interface GenerationBrandReferencesNoteProps {

@@ -316,6 +316,7 @@ describe('MusicGenerationService', () => {
       metadataService,
       modelCreditQuote,
       modelsService,
+      musicPromptService,
       musicProviderRegistry,
       musicsService,
       organizationSettingsService,
@@ -370,6 +371,51 @@ describe('MusicGenerationService', () => {
       });
     },
   );
+
+  it('stores why Auto chose the model, and nothing when the request named it', async () => {
+    const created = createService();
+    const autoModel = {
+      prioritize: 'balanced' as const,
+      reasons: ['only_available' as const],
+    };
+    created.routerService.selectModel.mockResolvedValue({
+      autoModel,
+      reason: 'the only model available for this request',
+      selectedModel: 'auto-model',
+    });
+    vi.spyOn(created.musicPromptService, 'compose').mockImplementation(
+      async (_user, brandId, dto) => ({
+        effectiveText: dto.text,
+        generationHarness: {
+          appliedPacks: [],
+          brandId,
+          enhancedPrompt: dto.text,
+          originalPrompt: dto.text,
+          source: 'brand',
+          status: 'applied',
+        },
+      }),
+    );
+
+    await created.service.generateMusic(
+      user,
+      buildDto({ autoSelectModel: true }),
+      request,
+    );
+    await created.service.generateMusic(
+      user,
+      buildDto({ model: 'auto-model' }),
+      request,
+    );
+
+    const receipts = created.sharedService.createMediaDocuments.mock.calls.map(
+      ([, input]) => input.generationHarness,
+    );
+    expect(receipts.map((receipt) => receipt.autoModel)).toEqual([
+      autoModel,
+      undefined,
+    ]);
+  });
 
   it('persists and dispatches a music generation successfully', async () => {
     const created = createService();

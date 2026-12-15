@@ -377,6 +377,7 @@ describe('VideoGenerationService', () => {
       promptsService,
       replicateService,
       replicatePollQueueService,
+      routerService,
       service,
       creditsService,
       sharedService,
@@ -630,6 +631,35 @@ describe('VideoGenerationService', () => {
     ).rejects.toMatchObject({ response: { code: 'MISSING_DIALOGUE' } });
     expect(sharedService.createMediaDocuments).not.toHaveBeenCalled();
     expect(replicateService.generateTextToVideo).not.toHaveBeenCalled();
+  });
+
+  it('stores why Auto chose the model, and nothing when the request named it', async () => {
+    const { routerService, service, sharedService } = createService();
+    const autoModel = { prioritize: 'balanced', reasons: ['past_results'] };
+    routerService.selectModel.mockResolvedValue({
+      autoModel,
+      reason: 'better recent results',
+      selectedModel: NON_BATCH_MODEL,
+    });
+
+    await service.generateVideo(
+      buildUser(),
+      baseDto({ autoSelectModel: true, model: undefined }),
+      buildRequest(),
+    );
+    await service.generateVideo(
+      buildUser(),
+      baseDto({ model: NON_BATCH_MODEL }),
+      buildRequest(),
+    );
+
+    const receipts = sharedService.createMediaDocuments.mock.calls.map(
+      ([, input]) => input.generationHarness,
+    );
+    expect(receipts.map((receipt) => receipt.autoModel)).toEqual([
+      autoModel,
+      undefined,
+    ]);
   });
 
   it('enhances once and stores the exact prompt sent to the video provider', async () => {
