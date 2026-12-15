@@ -6,14 +6,21 @@ import { GenerateNewsletterTopicsDto } from '@api/collections/newsletters/dto/ge
 import { UpdateNewsletterDto } from '@api/collections/newsletters/dto/update-newsletter.dto';
 import type { NewsletterDocument } from '@api/collections/newsletters/schemas/newsletter.schema';
 import {
+  NEWSLETTER_DRAFT_ACTION_ID,
+  NEWSLETTER_DRAFT_WORKFLOW_ID,
+  NEWSLETTER_LOAD_DRAFT_ACTION_ID,
+  NEWSLETTER_LOAD_TOPICS_ACTION_ID,
+  NEWSLETTER_PERSIST_DRAFT_ACTION_ID,
+  NEWSLETTER_TOPICS_ACTION_ID,
+  NEWSLETTER_TOPICS_WORKFLOW_ID,
+  newsletterDraftWorkflow,
+  newsletterTopicsWorkflow,
+} from '@api/collections/newsletters/services/newsletter-workflow-definition';
+import {
   parseJsonArray,
   resolveDraftTitle,
 } from '@api/collections/newsletters/utils/newsletter-draft-text.util';
-import {
-  type SystemWorkflowGraphDefinition,
-  SystemWorkflowRunnerService,
-} from '@api/collections/workflows/system-workflow-runner.service';
-import { SystemWorkflowRetention } from '@api/collections/workflows/workflow-execution-retention.contract';
+import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
 import { TEXT_GENERATION_LIMITS } from '@api/constants/text-generation-limits.constant';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { AgentArtifactReferenceService, scopedWhere } from '@api/index';
@@ -24,7 +31,6 @@ import { TextTaskModelService } from '@api/services/text-task-model/text-task-mo
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { BaseService } from '@api/shared/services/base/base.service';
 import type { AggregatePaginateResult } from '@api/types/aggregate-paginate-result';
-import { createGenfeedActionNode } from '@genfeedai/actions';
 import { WorkflowExecutionTrigger } from '@genfeedai/contracts';
 import { LLM_DEFAULTS } from '@genfeedai/contracts/constants';
 import type { Prisma } from '@genfeedai/prisma';
@@ -82,111 +88,9 @@ type NewsletterGeneratedDraft = NewsletterDraftContext & {
   generatedContent: string;
 };
 
-const NEWSLETTER_DRAFT_ACTION_ID = 'newsletter.generate-draft';
-const NEWSLETTER_TOPICS_ACTION_ID = 'newsletter.generate-topics';
-const NEWSLETTER_LOAD_DRAFT_ACTION_ID = 'newsletter.load-draft-context';
-const NEWSLETTER_LOAD_TOPICS_ACTION_ID = 'newsletter.load-topic-context';
-const NEWSLETTER_PERSIST_DRAFT_ACTION_ID = 'newsletter.persist-draft';
-const NEWSLETTER_DRAFT_WORKFLOW_ID = 'newsletter.draft-generation';
-const NEWSLETTER_TOPICS_WORKFLOW_ID = 'newsletter.topic-generation';
 const DRAFT_UNAVAILABLE_PREFIX = 'Newsletter draft unavailable:';
 const DRAFT_BRAND_CONTEXT_UNAVAILABLE = `${DRAFT_UNAVAILABLE_PREFIX} brand context could not be loaded, so nothing was generated or saved. Try again.`;
 const DRAFT_PROVIDER_UNAVAILABLE = `${DRAFT_UNAVAILABLE_PREFIX} the text provider returned no draft, so nothing was saved. Try again.`;
-
-function newsletterTopicsWorkflow(): SystemWorkflowGraphDefinition {
-  return {
-    canonicalId: NEWSLETTER_TOPICS_WORKFLOW_ID,
-    organizationModule: 'publishing',
-    definition: {
-      edges: [
-        {
-          id: 'load-generate',
-          source: 'load-context',
-          target: 'generate-topics',
-          targetHandle: 'state',
-        },
-      ],
-      inputVariables: [
-        { key: 'brandId', label: 'Brand', required: true, type: 'string' },
-        {
-          key: 'dto',
-          label: 'Newsletter request',
-          required: true,
-          type: 'json',
-        },
-      ],
-      nodes: [
-        createGenfeedActionNode({
-          actionId: NEWSLETTER_LOAD_TOPICS_ACTION_ID,
-          id: 'load-context',
-          inputVariableKeys: ['brandId', 'dto'],
-        }),
-        createGenfeedActionNode({
-          actionId: NEWSLETTER_TOPICS_ACTION_ID,
-          id: 'generate-topics',
-        }),
-      ],
-    },
-    description: 'Loads brand continuity and generates newsletter topics.',
-    label: 'Newsletter Topic Generation',
-    resultNodeId: 'generate-topics',
-    retention: SystemWorkflowRetention.KEPT,
-    version: 1,
-  };
-}
-
-function newsletterDraftWorkflow(): SystemWorkflowGraphDefinition {
-  return {
-    canonicalId: NEWSLETTER_DRAFT_WORKFLOW_ID,
-    organizationModule: 'publishing',
-    definition: {
-      edges: [
-        {
-          id: 'load-generate',
-          source: 'load-context',
-          target: 'generate-draft',
-          targetHandle: 'state',
-        },
-        {
-          id: 'generate-persist',
-          source: 'generate-draft',
-          target: 'persist-draft',
-          targetHandle: 'state',
-        },
-      ],
-      inputVariables: [
-        { key: 'brandId', label: 'Brand', required: true, type: 'string' },
-        {
-          key: 'dto',
-          label: 'Newsletter request',
-          required: true,
-          type: 'json',
-        },
-      ],
-      nodes: [
-        createGenfeedActionNode({
-          actionId: NEWSLETTER_LOAD_DRAFT_ACTION_ID,
-          id: 'load-context',
-          inputVariableKeys: ['brandId', 'dto'],
-        }),
-        createGenfeedActionNode({
-          actionId: NEWSLETTER_DRAFT_ACTION_ID,
-          id: 'generate-draft',
-        }),
-        createGenfeedActionNode({
-          actionId: NEWSLETTER_PERSIST_DRAFT_ACTION_ID,
-          id: 'persist-draft',
-        }),
-      ],
-    },
-    description:
-      'Loads context, generates markdown, and persists a newsletter draft.',
-    label: 'Newsletter Draft Generation',
-    resultNodeId: 'persist-draft',
-    retention: SystemWorkflowRetention.KEPT,
-    version: 1,
-  };
-}
 
 @Traced()
 @Injectable()

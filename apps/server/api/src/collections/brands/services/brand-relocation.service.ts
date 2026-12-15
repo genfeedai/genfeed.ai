@@ -179,33 +179,6 @@ export class BrandRelocationService {
     new Set([MemberRole.OWNER, MemberRole.ADMIN]);
 
   /**
-   * Brand scalar columns co-updatable during a relocation PATCH. Relation
-   * fields (voice/music/user/organization) are intentionally excluded — they
-   * need their own handling. `isDeleted` is excluded too (#5295): it would
-   * bypass remove()'s last-brand guard.
-   */
-  private static readonly RELOCATION_PASSTHROUGH_FIELDS: readonly string[] = [
-    'label',
-    'description',
-    'slug',
-    'text',
-    'fontFamily',
-    'primaryColor',
-    'secondaryColor',
-    'backgroundColor',
-    'scope',
-    'isActive',
-    'isHighlighted',
-    'isFleetEnabled',
-    'defaultVideoModel',
-    'defaultImageModel',
-    'defaultImageToVideoModel',
-    'defaultMusicModel',
-    'defaultCopywritingModel',
-    'defaultRewritingModel',
-  ];
-
-  /**
    * Relocate a brand to another organization, cascading the denormalized
    * `organizationId` across every brand-owned record in one transaction. A runtime
    * orphan auditor rolls the whole move back if any dual-keyed table is left stale,
@@ -254,10 +227,7 @@ export class BrandRelocationService {
 
     await this.assertSourceKeepsAnotherBrand(brandId, sourceOrgId);
 
-    const passthrough = pickRelocationPassthrough(
-      updateBrandDto,
-      BrandRelocationService.RELOCATION_PASSTHROUGH_FIELDS,
-    );
+    const passthrough = pickRelocationPassthrough(updateBrandDto);
     this.logger.log('Relocating brand between organizations', {
       brandId,
       destOrgId,

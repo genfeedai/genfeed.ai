@@ -24,16 +24,16 @@ const INHERIT_VALUE = 'inherit';
 
 const WRITING_ROWS = [
   {
-    description: 'copywritingDescription',
+    descriptionKey: 'copywritingDescription',
     field: 'defaultCopywritingModel',
     id: 'brand-default-copywriting-model',
-    label: 'copywriting',
+    labelKey: 'copywriting',
   },
   {
-    description: 'rewritingDescription',
+    descriptionKey: 'rewritingDescription',
     field: 'defaultRewritingModel',
     id: 'brand-default-rewriting-model',
-    label: 'rewriting',
+    labelKey: 'rewriting',
   },
 ] as const;
 
@@ -74,12 +74,12 @@ export default function BrandWritingModelsSection({
       description={translate('description')}
       title={translate('title')}
     >
-      {WRITING_ROWS.map(({ description, field, id, label }) => (
+      {WRITING_ROWS.map(({ descriptionKey, field, id, labelKey }) => (
         <SettingsRow
           key={field}
-          description={translate(description)}
+          description={translate(descriptionKey)}
           htmlFor={id}
-          label={translate(label)}
+          label={translate(labelKey)}
         >
           <Select
             disabled={isSaving}

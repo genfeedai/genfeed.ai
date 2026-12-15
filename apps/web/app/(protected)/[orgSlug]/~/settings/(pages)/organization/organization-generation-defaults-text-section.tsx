@@ -14,39 +14,39 @@ import type { TextSectionProps } from '@/features/settings/props/organization-ge
 
 const TEXT_ROWS = [
   {
-    description: 'copywritingDescription',
+    descriptionKey: 'copywritingDescription',
     field: 'defaultCopywritingModel',
     id: 'org-default-copywriting-model',
-    label: 'copywritingModel',
-    placeholder: 'selectATextModel',
+    labelKey: 'copywritingModel',
+    placeholderKey: 'selectATextModel',
   },
   {
-    description: 'rewritingDescription',
+    descriptionKey: 'rewritingDescription',
     field: 'defaultRewritingModel',
     id: 'org-default-rewriting-model',
-    label: 'rewritingModel',
-    placeholder: 'selectATextModel',
+    labelKey: 'rewritingModel',
+    placeholderKey: 'selectATextModel',
   },
   {
-    description: 'agentTextDescription',
+    descriptionKey: 'agentTextDescription',
     field: 'defaultModel',
     id: 'org-default-content-model',
-    label: 'agentTextModel',
-    placeholder: 'selectATextModel',
+    labelKey: 'agentTextModel',
+    placeholderKey: 'selectATextModel',
   },
   {
-    description: null,
+    descriptionKey: null,
     field: 'defaultModelReview',
     id: 'org-default-content-review-model',
-    label: 'contentReviewModel',
-    placeholder: 'selectAReviewModel',
+    labelKey: 'contentReviewModel',
+    placeholderKey: 'selectAReviewModel',
   },
   {
-    description: null,
+    descriptionKey: null,
     field: 'defaultModelUpdate',
     id: 'org-default-content-revision-model',
-    label: 'contentRevisionModel',
-    placeholder: 'selectARevisionModel',
+    labelKey: 'contentRevisionModel',
+    placeholderKey: 'selectARevisionModel',
   },
 ] as const;
 
@@ -67,47 +67,51 @@ export default function OrganizationGenerationDefaultsTextSection({
       description={translate('controlsTheBaselineModelsUsed')}
       title={translate('textContent')}
     >
-      {TEXT_ROWS.map(({ description, field, id, label, placeholder }) => {
-        const isMixed = Boolean(mixedFields?.has(field));
+      {TEXT_ROWS.map(
+        ({ descriptionKey, field, id, labelKey, placeholderKey }) => {
+          const isMixed = Boolean(mixedFields?.has(field));
 
-        return (
-          <SettingsRow
-            key={field}
-            badge={
-              isMixed ? <MixedBadge testId={`mixed-badge-${field}`} /> : null
-            }
-            description={description ? translate(description) : undefined}
-            htmlFor={id}
-            label={translate(label)}
-          >
-            <Select
-              onValueChange={(value) =>
-                onChange(field, value === 'none' ? '' : value)
+          return (
+            <SettingsRow
+              key={field}
+              badge={
+                isMixed ? <MixedBadge testId={`mixed-badge-${field}`} /> : null
               }
-              value={isMixed ? '' : values[field] || 'none'}
+              description={
+                descriptionKey ? translate(descriptionKey) : undefined
+              }
+              htmlFor={id}
+              label={translate(labelKey)}
             >
-              <SelectTrigger id={id} className="w-full">
-                <SelectValue
-                  placeholder={
-                    isMixed
-                      ? translateMultiOrg('mixed')
-                      : translate(placeholder)
-                  }
-                />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="none">
-                  {translate('useSystemDefault')}
-                </SelectItem>
-                <TextModelSelectItems
-                  options={textModelOptions}
-                  savedKey={values[field]}
-                />
-              </SelectContent>
-            </Select>
-          </SettingsRow>
-        );
-      })}
+              <Select
+                onValueChange={(value) =>
+                  onChange(field, value === 'none' ? '' : value)
+                }
+                value={isMixed ? '' : values[field] || 'none'}
+              >
+                <SelectTrigger id={id} className="w-full">
+                  <SelectValue
+                    placeholder={
+                      isMixed
+                        ? translateMultiOrg('mixed')
+                        : translate(placeholderKey)
+                    }
+                  />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">
+                    {translate('useSystemDefault')}
+                  </SelectItem>
+                  <TextModelSelectItems
+                    options={textModelOptions}
+                    savedKey={values[field]}
+                  />
+                </SelectContent>
+              </Select>
+            </SettingsRow>
+          );
+        },
+      )}
 
       <p className="text-xs text-muted-foreground">
         {translate('autoKeepsTheSystemSelected')}
