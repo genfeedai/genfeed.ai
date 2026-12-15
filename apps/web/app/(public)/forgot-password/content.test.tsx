@@ -122,4 +122,39 @@ describe('ForgotPasswordContent', () => {
     expect(await screen.findByText('Too many reset attempts.')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Send link' })).toBeEnabled();
   });
+
+  it('returns to the email form when clicking Back after sending a reset link', async () => {
+    render(<ForgotPasswordContent />);
+
+    fireEvent.change(getEmailInput(), {
+      target: { value: 'first@example.com' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Send link' }));
+
+    expect(await screen.findByText('Check your email')).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Back to sign in' }),
+    ).toHaveAttribute('href', '/login/password');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+
+    expect(
+      screen.getByRole('heading', { name: 'Reset your password' }),
+    ).toBeInTheDocument();
+    expect(getEmailInput()).toHaveValue('first@example.com');
+
+    fireEvent.change(getEmailInput(), {
+      target: { value: 'second@example.com' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Send link' }));
+
+    await waitFor(() => {
+      expect(authClientMocks.requestPasswordReset).toHaveBeenLastCalledWith({
+        email: 'second@example.com',
+        redirectTo: `${window.location.origin}/reset-password`,
+      });
+    });
+    expect(await screen.findByText('Check your email')).toBeInTheDocument();
+    expect(screen.getByText('second@example.com')).toBeInTheDocument();
+  });
 });
