@@ -41,7 +41,7 @@ describe('ArticleReviewService', () => {
         summary: 'Article summary',
       } as unknown as ArticleDocument,
       'org_1',
-      { reviewModel: 'review-model' },
+      { generationModel: 'generation-model', reviewModel: 'review-model' },
       { promptBuilder: {} },
       'clarity',
       onBilling,
@@ -75,7 +75,10 @@ describe('ArticleReviewService', () => {
 
     const result = await service.reviseDraft({
       draft: storedDraft,
-      modelConfig: { updateModel: 'update-model' },
+      modelConfig: {
+        generationModel: 'generation-model',
+        updateModel: 'update-model',
+      },
       organizationId: 'org_1',
       prompt: 'Write it',
       review: {
@@ -112,7 +115,10 @@ describe('ArticleReviewService', () => {
 
     const result = await service.reviseDraft({
       draft: storedDraft,
-      modelConfig: { updateModel: 'update-model' },
+      modelConfig: {
+        generationModel: 'generation-model',
+        updateModel: 'update-model',
+      },
       organizationId: 'org_1',
       prompt: 'Write it',
       review: {
@@ -171,7 +177,10 @@ describe('ArticleReviewService', () => {
         label: 'Original title',
         summary: 'Original summary',
       },
-      modelConfig: { updateModel: 'update-model' },
+      modelConfig: {
+        generationModel: 'generation-model',
+        updateModel: 'update-model',
+      },
       organizationId: 'org_1',
       prompt: 'Write it',
       review: {
