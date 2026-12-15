@@ -13,12 +13,16 @@ import { quoteSnapshotHash } from '@api/helpers/utils/credits/quote-snapshot.uti
 import { workflowFundingFixture } from '@api/helpers/utils/credits/workflow-generation-funding.fixture';
 import type { ByokService } from '@api/services/byok/byok.service';
 import type { PromptBuilderService } from '@api/services/prompt-builder/prompt-builder.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { personasServiceStub } from '@api/shared/testing/personas-service.stub';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import type { WorkflowGenerationNodeAllocation } from '@genfeedai/contracts/interfaces/billing';
-import { createExecutableActionNode } from '@genfeedai/workflows/engine';
+import { findReviewedRateSheetEntry } from '@genfeedai/pricing';
+import {
+  createExecutableActionNode,
+  unwrapExecutableActionNode,
+} from '@genfeedai/workflows/engine';
 import type { LoggerService } from '@libs/logger/logger.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@api/collections/models/services/models.service', () => ({
@@ -77,6 +81,52 @@ function dispatchInput(
     context: { ...input.context, executionId: input.context.executionId ?? '' },
     funding,
     operationId: allocation.operationId,
+  };
+}
+/** The single-URI output and reviewed tariff that the production catalog holds for a model. */
+function reviewedModel(modelKey: string) {
+  const sheet = findReviewedRateSheetEntry('replicate', modelKey);
+  if (!sheet) throw new Error(`No reviewed rates for ${modelKey}`);
+  return {
+    profile: billableProfile({
+      key: modelKey,
+      rateVersion: 'v1',
+      requiredSelectorKeys: ['resolution'],
+      requiresReviewedRates: true,
+      reviewedPricing: {
+        currency: 'USD',
+        invariantSelectors: sheet.invariantSelectors,
+        rates: sheet.rates,
+        reviewStatus: 'approved',
+        sourceUrl: sheet.sourceUrl,
+        verifiedAt: sheet.verifiedAt,
+        version: 'v1',
+      },
+    }),
+    row: {
+      id: 'model-1',
+      key: modelKey,
+      provider: 'replicate',
+      endpoint: modelKey,
+      isActive: true,
+      isDeleted: false,
+      reviewedProviderContractVersion: 'single-uri-v1',
+      providerContracts: [
+        {
+          modelId: 'model-1',
+          provider: 'replicate',
+          endpoint: modelKey,
+          version: 'single-uri-v1',
+          reviewStatus: 'approved',
+          mappingStatus: 'supported',
+          inputSchema: {},
+          outputSchema: { type: 'string', format: 'uri' },
+          openapi: {},
+          pricing: [],
+          schemaFamily: 'media',
+        },
+      ],
+    },
   };
 }
 function fixture(byok = false) {
@@ -140,7 +190,7 @@ function fixture(byok = false) {
   const service = new WorkflowMediaBillingPlanService(
     preparation,
     route,
-    { model: { findFirst } } as unknown as PrismaService,
+    asPrismaService({ model: { findFirst } }),
     quoteService,
   );
   return {
@@ -193,6 +243,86 @@ describe('server-owned single-operation workflow media billing compiler', () => 
     expect(f.findBillablePricingProfile).not.toHaveBeenCalled();
     expect(f.lookupApiKeyWithIdentity).not.toHaveBeenCalled();
   });
+  it('accepts the unwrapped node the engine hands to its executor', async () => {
+    const f = fixture();
+    const planned = await f.service.prepareAllocation(args);
+    const validated = await f.service.validateDispatch(
+      dispatchInput(planned.allocation, {
+        ...args,
+        node: unwrapExecutableActionNode(args.node),
+      }),
+    );
+    expect(validated.operationId).toBe(planned.allocation.operationId);
+    expect(validated.prepared.input).toEqual(planned.prepared.input);
+  });
+  it('rejects an unwrapped node that runs a different action than the frozen one', async () => {
+    const f = fixture();
+    const planned = await f.service.prepareAllocation(args);
+    await expect(
+      f.service.validateDispatch(
+        dispatchInput(planned.allocation, {
+          ...args,
+          node: { ...unwrapExecutableActionNode(args.node), type: 'videoGen' },
+        }),
+      ),
+    ).rejects.toThrow(failure);
+  });
+  it.each([
+    {
+      actionId: 'imageGen',
+      imageField: { image_input: ['https://public.test/upstream.png'] },
+      model: MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_PRO,
+      parameters: { height: 2752, resolution: '2K', width: 1536 },
+    },
+    {
+      actionId: 'videoGen',
+      imageField: { first_frame_image: 'https://public.test/upstream.png' },
+      model: MODEL_KEYS.REPLICATE_ALIBABA_HAPPYWAN,
+      parameters: {
+        aspectRatio: '9:16',
+        duration: 15,
+        generate_audio: true,
+        height: 1920,
+        resolution: '720p',
+        width: 1080,
+      },
+    },
+  ] as const)(
+    'dispatches $model at its frozen price once upstream nodes supply the prompt and image',
+    async ({ actionId, imageField, model, parameters }) => {
+      const f = fixture();
+      const { profile, row } = reviewedModel(model);
+      f.setProfile(profile);
+      f.findFirst.mockResolvedValue(row);
+      const node = createExecutableActionNode({
+        actionId,
+        id: args.node.id,
+        parameters: { ...parameters, brandId: 'brand-1', model },
+      });
+      const planned = await f.service.prepareAllocation({
+        ...args,
+        inputs: new Map([['prompt', 'Workflow generation']]),
+        node,
+      });
+      const validated = await f.service.validateDispatch(
+        dispatchInput(planned.allocation, {
+          ...args,
+          inputs: new Map([
+            ['prompt', 'A person stretching at home'],
+            ['image', 'https://public.test/upstream.png'],
+          ]),
+          node: unwrapExecutableActionNode(node),
+        }),
+      );
+      expect(validated.prepared.input).toMatchObject(imageField);
+      expect(validated.prepared.input.prompt).toContain(
+        'A person stretching at home',
+      );
+      expect(validated.dispatchFingerprint).toBe(
+        planned.allocation.dispatch.billableFingerprint,
+      );
+    },
+  );
   it('pins BYOK without a tariff, quote or guessed selector policy', async () => {
     const f = fixture(true);
     f.findBillablePricingProfile.mockRejectedValue(

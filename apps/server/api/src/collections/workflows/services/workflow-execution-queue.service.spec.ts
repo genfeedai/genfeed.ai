@@ -24,6 +24,7 @@ import {
   SystemWorkflowDispatchClass,
   WORKFLOW_BACKGROUND_QUEUE,
 } from '@genfeedai/contracts/queue';
+import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 import { HttpException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -37,15 +38,6 @@ function createMockQueue() {
     getJobs: vi.fn().mockResolvedValue([]),
     removeJobScheduler: vi.fn().mockResolvedValue(true),
     upsertJobScheduler: vi.fn().mockResolvedValue({ id: 'scheduled-job-1' }),
-  };
-}
-
-function createMockLogger() {
-  return {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
   };
 }
 
@@ -85,7 +77,7 @@ describe('WorkflowExecutionQueueService', () => {
   let mockBackgroundQueue: ReturnType<typeof createMockQueue>;
   let mockAgentTurnQueue: ReturnType<typeof createMockQueue>;
   let mockScheduledPublishQueue: ReturnType<typeof createMockQueue>;
-  let mockLogger: ReturnType<typeof createMockLogger>;
+  let mockLogger: MockLogger;
   let mockModuleAccess: { assertAccess: ReturnType<typeof vi.fn> };
 
   beforeEach(() => {

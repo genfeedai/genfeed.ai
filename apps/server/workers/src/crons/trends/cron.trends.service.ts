@@ -21,6 +21,7 @@ import {
   type SystemWorkflowGraphDefinition,
   SystemWorkflowRunnerService,
 } from '@api/collections/workflows/system-workflow-runner.service';
+import { OrganizationModuleAccessService } from '@api/common/organization-modules/organization-module-access.service';
 import { runWithApifyCaller } from '@api/services/integrations/apify/utils/apify-caller.context';
 import {
   fromPrismaCredentialPlatform,
@@ -37,6 +38,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@workers/config/config.service';
 import { TrendIngestionHealthService } from '@workers/services/trend-ingestion-health.service';
+import { findOrganizationsRefusedTrendRefresh } from '@workers/services/trend-refresh-admission.util';
 
 const SYSTEM_MAINTENANCE_PRINCIPAL_ID = 'genfeed-public-tools';
 const REFRESH_WINDOW_MS = TREND_REFRESH_WINDOW_MS;
@@ -53,6 +55,7 @@ export class CronTrendsService implements OnModuleInit {
     private readonly workflowQueue: WorkflowExecutionQueueService,
     private readonly workflowRunner: SystemWorkflowRunnerService,
     private readonly ingestionHealth: TrendIngestionHealthService,
+    private readonly moduleAccess: OrganizationModuleAccessService,
   ) {}
 
   onModuleInit(): void {
@@ -208,7 +211,7 @@ export class CronTrendsService implements OnModuleInit {
   private async discoverNativeTrendTasks(): Promise<{
     items: ScopedTrendRefreshTask[];
   }> {
-    const credentials = await this.findConnectedBrandCredentials([
+    const connected = await this.findConnectedBrandCredentials([
       PrismaCredentialPlatform.INSTAGRAM,
       PrismaCredentialPlatform.LINKEDIN,
       PrismaCredentialPlatform.PINTEREST,
@@ -217,6 +220,8 @@ export class CronTrendsService implements OnModuleInit {
       PrismaCredentialPlatform.TWITTER,
       PrismaCredentialPlatform.YOUTUBE,
     ]);
+
+    const credentials = await this.withoutRefusedOrganizations(connected);
 
     // A platform missing from this line was never scheduled; compare it with
     // the connected scopes the missed-window check counts for that platform.
@@ -231,6 +236,7 @@ export class CronTrendsService implements OnModuleInit {
     this.loggerService.log('Discovered scoped trend refresh tasks', {
       context: this.context,
       scheduledByPlatform,
+      skippedWithoutDiscovery: connected.length - credentials.length,
     });
 
     return {
@@ -284,7 +290,9 @@ export class CronTrendsService implements OnModuleInit {
     // The search is billed per run, so only a brand that read its trends in the
     // last seven days keeps it. The first read of any other brand starts one
     // search (TrendsService.noteBrandRead), so an idle brand costs nothing.
-    const tasks = [...nicheBrands.values()];
+    const tasks = await this.withoutRefusedOrganizations([
+      ...nicheBrands.values(),
+    ]);
     const isRead = await Promise.all(
       tasks.map((task) =>
         this.trendsService.hasBrandReadRecently(
@@ -301,6 +309,19 @@ export class CronTrendsService implements OnModuleInit {
     });
 
     return { items };
+  }
+
+  /** Drops work the runner would refuse before its first step. */
+  private async withoutRefusedOrganizations<
+    T extends { organizationId: string | null },
+  >(rows: T[]): Promise<T[]> {
+    const refused = await findOrganizationsRefusedTrendRefresh(
+      this.moduleAccess,
+      rows.flatMap(({ organizationId }) => organizationId ?? []),
+    );
+    return rows.filter(
+      ({ organizationId }) => !organizationId || !refused.has(organizationId),
+    );
   }
 
   private findConnectedBrandCredentials(platforms: PrismaCredentialPlatform[]) {

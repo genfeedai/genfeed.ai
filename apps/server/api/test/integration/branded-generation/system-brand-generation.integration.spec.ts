@@ -19,10 +19,10 @@ import { BrandedModeResolverService } from '@api/services/branded-text-generatio
 import { BrandedTextGenerationService } from '@api/services/branded-text-generation/branded-text-generation.service';
 import type { BrandedTextGenerationRequestV1 } from '@api/services/branded-text-generation/branded-text-generation.types';
 import { HarnessGenerationService } from '@api/services/harness/harness-generation.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { BrandedGenerationInputV1 } from '@genfeedai/contracts/interfaces/content/branded-generation.interface';
 import { PrismaClient } from '@genfeedai/prisma';
 import { createMediaUrlExtension } from '@libs/prisma/media-url.extension';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -96,10 +96,10 @@ describe.each([true, false])(
         createMediaUrlExtension({ cdnUrl: 'https://cdn.example.test' }),
       ) as unknown as PrismaClient;
       const access = new BrandedGenerationReceiptAccessService(
-        new BrandAccessService(prisma as unknown as PrismaService),
+        new BrandAccessService(asPrismaService(prisma)),
       );
       receipts = new BrandedGenerationReceiptsService(
-        prisma as unknown as PrismaService,
+        asPrismaService(prisma),
         access,
         new BrandedGenerationPromptStoreService(access),
       );
@@ -174,7 +174,7 @@ describe.each([true, false])(
     }
 
     function build() {
-      const db = prisma as unknown as PrismaService;
+      const db = asPrismaService(prisma);
       const access = new BrandedGenerationReceiptAccessService(
         new BrandAccessService(db),
       );

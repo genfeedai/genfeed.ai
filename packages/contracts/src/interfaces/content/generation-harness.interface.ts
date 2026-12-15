@@ -4,6 +4,8 @@ import type {
 } from '../../api-types/contracts/structured-asset-prompt.contract';
 import type { LearningGenerationReceipt } from '../analytics/content-learning.interface';
 import type { KnowledgeReceipt } from '../knowledge-base/knowledge-retrieval.interface';
+import type { GenerationAutoModelChoice } from './auto-model-choice.interface';
+import type { ProductionVocabularyReceiptEntry } from './production-vocabulary.interface';
 
 export interface GenerationHarnessSettings {
   organizationEnabled: boolean | null;
@@ -52,6 +54,8 @@ export interface GenerationHarnessReceipt {
   structuredPrompt?: CanonicalStructuredPrompt;
   /** Which layer supplied each structured slot (`user`, `brand`, or `enhanced`). */
   slotProvenance?: StructuredPromptSlotProvenance;
+  /** Professional image and video terms in the submitted prompt, explained to the user. */
+  vocabulary?: ProductionVocabularyReceiptEntry[];
   /** Exclusions the enhancer asked for; dispatched only to models with a native negative prompt. */
   negativePrompt?: string;
   /** The media brand brief the enhancer was given, verbatim; absent when the brief had nothing visual. */
@@ -78,6 +82,11 @@ export interface GenerationHarnessReceipt {
   isEnhancementFailed?: boolean;
   /** Absent on receipts written before brand modes existed. */
   brandMode?: GenerationBrandMode;
+  /**
+   * Why Auto picked the model. Absent when the model was chosen by name or by a
+   * saved default, and on receipts written before the reason was kept.
+   */
+  autoModel?: GenerationAutoModelChoice;
   /** Absent when the member wrote the prompt. */
   promptAuthor?: GenerationPromptAuthor;
   /** The brand revision the enhancement was pinned to; never set in `raw` mode. */

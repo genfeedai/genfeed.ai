@@ -2,7 +2,6 @@ import { AutonomousPublishPolicyService } from '@api/services/autonomous-publish
 import { buildAgentReviewActivity } from '@api/services/notifications/workflow-notifications/workflow-outcome-activity';
 import type { TurboRunItemFull } from '@api/services/turbo-run/turbo-run.types';
 import { TurboRunReviewService } from '@api/services/turbo-run/turbo-run-review.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   AgentPublishDecision,
   ContentFormat,
@@ -13,6 +12,7 @@ import {
   TurboRunStatus,
 } from '@genfeedai/contracts';
 import type { ITurboRunSummary } from '@genfeedai/contracts/interfaces';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { ConflictException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -198,7 +198,7 @@ describe('Autonomous review transaction boundary', () => {
     f.current().item.reviewDecision = ReviewDecision.APPROVED;
     f.current().post.reviewDecision = PersistedReviewDecision.APPROVED;
     const realPolicy = new AutonomousPublishPolicyService(
-      f.tx as unknown as PrismaService,
+      asPrismaService(f.tx),
       f.activityRecorder as unknown as ConstructorParameters<
         typeof AutonomousPublishPolicyService
       >[1],

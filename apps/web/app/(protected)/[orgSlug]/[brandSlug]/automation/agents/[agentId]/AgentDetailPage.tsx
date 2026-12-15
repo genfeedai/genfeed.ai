@@ -7,6 +7,7 @@ import {
 } from '@genfeedai/contracts';
 import {
   APP_ROUTES,
+  DEFAULT_AGENT_MIN_CREDIT_THRESHOLD,
   EMPTY_PAGE_TOTALS,
   ITEMS_PER_PAGE,
 } from '@genfeedai/contracts/constants';
@@ -52,12 +53,14 @@ import RecordFactLine from '@/components/record-detail/RecordFactLine';
 import type { AgentDetailPageProps } from '@/features/automation/props/agent-strategy.props';
 import { useWorkflowExecutions } from '@/hooks/data/workflow-executions/use-workflow-executions';
 import AgentWorkflowRunDialog from '../AgentWorkflowRunDialog';
+import { isPausedForLowCredits } from '../agent-credit-pause';
 import { getAgentTypeIcon, getAgentTypeLabel } from '../agent-type-display';
 import {
   buildContentAgentUpdatePrompt,
   useOpenContentAgentConversation,
 } from '../open-content-agent-conversation';
 import AgentActivitySection from './AgentActivitySection';
+import AgentDailyVideoBudgetCard from './AgentDailyVideoBudgetCard';
 import AgentDetailNeedsYou from './AgentDetailNeedsYou';
 import AgentLatestReport from './AgentLatestReport';
 import AgentOpportunityPanel from './AgentOpportunityPanel';
@@ -76,7 +79,7 @@ function AgentDetailPageContent({ agentId }: AgentDetailPageProps) {
   const notificationsService = NotificationsService.getInstance();
   const searchParams = useSearchParams();
   const router = useRouter();
-  const { href } = useOrgUrl();
+  const { href, orgHref } = useOrgUrl();
   const collectionScope = useCollectionScope();
   const isReady = isCollectionFetchReady(collectionScope);
   const brandParams = toBrandListParams(collectionScope);
@@ -133,7 +136,8 @@ function AgentDetailPageContent({ agentId }: AgentDetailPageProps) {
   const cadenceEnabled = Boolean(
     strategy &&
       (strategy.publishingCeilingPerWeek !== undefined ||
-        strategy.readyDraftReserve !== undefined),
+        strategy.readyDraftReserve !== undefined ||
+        (strategy.videosPerDay ?? 0) > 0),
   );
   const {
     data: performance,
@@ -365,6 +369,8 @@ function AgentDetailPageContent({ agentId }: AgentDetailPageProps) {
     );
   }
 
+  const isLowCreditPause = isPausedForLowCredits(strategy);
+
   return (
     <Container
       label={strategy.label}
@@ -386,8 +392,18 @@ function AgentDetailPageContent({ agentId }: AgentDetailPageProps) {
         <SubbarControls
           primaryAction={
             <div className="flex items-center gap-2">
-              <Badge variant={strategy.isActive ? 'success' : 'secondary'}>
-                {strategy.isActive ? 'Active' : 'Inactive'}
+              <Badge
+                variant={
+                  strategy.isActive && !isLowCreditPause
+                    ? 'success'
+                    : 'secondary'
+                }
+              >
+                {isLowCreditPause
+                  ? detail('pausedLowCredits')
+                  : strategy.isActive
+                    ? 'Active'
+                    : 'Inactive'}
               </Badge>
               <CollectionItemActions
                 overflow={overflow}
@@ -440,6 +456,11 @@ function AgentDetailPageContent({ agentId }: AgentDetailPageProps) {
           failuresDescription={detail('needsYouFailures', {
             count: strategy.consecutiveFailures,
           })}
+          isPausedForLowCredits={isLowCreditPause}
+          lowCreditsDescription={detail('needsYouLowCredits', {
+            threshold:
+              strategy.minCreditThreshold ?? DEFAULT_AGENT_MIN_CREDIT_THRESHOLD,
+          })}
           pendingReviewCount={pendingReviewCount}
           pendingReviewDescription={detail('needsYouPendingReview', {
             count: pendingReviewCount,
@@ -448,6 +469,8 @@ function AgentDetailPageContent({ agentId }: AgentDetailPageProps) {
           reviewLabel={detail('reviewContent')}
           runsHref={href(APP_ROUTES.AUTOMATION.RUNS)}
           title={detail('needsYouTitle')}
+          topUpHref={orgHref(APP_ROUTES.SETTINGS.CREDITS)}
+          topUpLabel={detail('topUp')}
           viewRunsLabel={detail('viewRuns')}
         />
 
@@ -457,6 +480,12 @@ function AgentDetailPageContent({ agentId }: AgentDetailPageProps) {
         />
 
         <AgentStrategyPublishToggles
+          agentId={agentId}
+          strategy={strategy}
+          onSaved={refresh}
+        />
+
+        <AgentDailyVideoBudgetCard
           agentId={agentId}
           strategy={strategy}
           onSaved={refresh}

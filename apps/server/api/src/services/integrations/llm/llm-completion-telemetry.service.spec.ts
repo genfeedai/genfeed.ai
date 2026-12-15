@@ -7,8 +7,8 @@ import type {
   ILlmCompletionTelemetryEvent,
   ILlmVendorCostRecordInput,
 } from '@genfeedai/contracts/interfaces';
-import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { asConfigService } from '@libs/config/config.mock';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 interface CapturedEvent {
@@ -76,20 +76,17 @@ describe('LlmCompletionTelemetryService', () => {
       return '';
     },
   };
-  const logger = {
-    debug: () => undefined,
+  const logger = createMockLogger({
     error: (message: string) => {
       errors.push(message);
     },
-    log: () => undefined,
-    warn: () => undefined,
-  };
+  });
 
   function createService(withQueue = false): LlmCompletionTelemetryService {
     return new LlmCompletionTelemetryService(
       ledger as unknown as LlmVendorCostLedgerService,
-      configService as unknown as ConfigService,
-      logger as unknown as LoggerService,
+      asConfigService(configService),
+      logger,
       withQueue
         ? (queue as unknown as LlmCostSettlementQueueService)
         : undefined,

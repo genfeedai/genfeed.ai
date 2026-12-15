@@ -7,6 +7,8 @@ import Field from '@ui/primitives/field';
 import { Form } from '@ui/primitives/form';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
+import { MailCheck } from 'lucide-react';
+import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { type ChangeEvent, type FormEvent, useState } from 'react';
@@ -17,13 +19,15 @@ import {
   toAbsolutePasswordResetURL,
 } from '../auth-callback-url';
 import {
+  AUTH_LINK_CLASS_NAME,
   AUTH_PRIMARY_BUTTON_CLASS_NAME,
-  AuthCheckEmail,
+  AuthFooterPrompt,
   AuthFormActions,
 } from '../auth-ui';
 
 export default function ForgotPasswordContent() {
   const translate = useTranslations('common.forgotPasswordForm');
+  const translateLogin = useTranslations('common.loginForm');
   const searchParams = useSearchParams();
   const [email, setEmail] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -61,6 +65,11 @@ export default function ForgotPasswordContent() {
     }
   }
 
+  function handleBackToForm() {
+    setIsEmailSent(false);
+    setErrorMessage(null);
+  }
+
   if (isEmailSent) {
     return (
       <AuthFormLayout
@@ -71,7 +80,26 @@ export default function ForgotPasswordContent() {
         logoSize="compact"
         title={translate('checkEmail')}
       >
-        <AuthCheckEmail backHref={loginHref} />
+        <div className="w-full space-y-4 text-center">
+          <MailCheck
+            className="mx-auto size-8 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <Button
+            type="button"
+            variant={ButtonVariant.SECONDARY}
+            className="h-10 w-full justify-center"
+            onClick={handleBackToForm}
+            withWrapper={false}
+          >
+            {translateLogin('back')}
+          </Button>
+          <AuthFooterPrompt>
+            <Link href={loginHref} className={AUTH_LINK_CLASS_NAME}>
+              {translateLogin('backToSignIn')}
+            </Link>
+          </AuthFooterPrompt>
+        </div>
       </AuthFormLayout>
     );
   }

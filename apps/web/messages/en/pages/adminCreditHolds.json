@@ -17,7 +17,6 @@
   "reasonPlaceholder": "Why is this recovery necessary?",
   "cancel": "Cancel",
   "recoveryFailed": "Recovery failed. Refresh the holds and review their status before retrying.",
-  "refresh": "Refresh holds",
   "next": "Next holds",
   "first": "First holds",
   "reviewHolds": "Review holds",

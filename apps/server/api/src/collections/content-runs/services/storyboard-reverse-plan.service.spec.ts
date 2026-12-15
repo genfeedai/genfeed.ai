@@ -65,6 +65,7 @@ function setup(
   stored: StoryboardNativeRunConfig = config(),
   analyse = vi.fn(async () => ({
     kind: 'video' as const,
+    provenance: null,
     runtimeBudgetSeconds: 30,
     analysis: {
       title: 'Bottle reverse',
@@ -177,9 +178,10 @@ describe('StoryboardReversePlanService', () => {
     ]);
   });
 
-  it('reports the text on screen it read from the reference', async () => {
+  it("reports the brand's lines for the reference's text on screen, not its words", async () => {
     const analyse = vi.fn(async () => ({
       kind: 'image' as const,
+      provenance: null,
       analysis: {
         title: 'Portrait',
         style,
@@ -188,6 +190,7 @@ describe('StoryboardReversePlanService', () => {
         overlays: [
           {
             text: 'NEW',
+            rewrite: 'Fresh drop',
             startSeconds: null,
             endSeconds: null,
             position: '',
@@ -204,7 +207,7 @@ describe('StoryboardReversePlanService', () => {
     });
     expect(analysis).toEqual({
       kind: 'image',
-      overlays: ['NEW'],
+      overlays: ['Fresh drop'],
       style: 'Warm studio, soft grain',
     });
     expect(saved[0].plan.styleReferenceAssetIds).toEqual(['image-1']);

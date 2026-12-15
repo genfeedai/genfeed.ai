@@ -5,7 +5,7 @@ import {
   getToolsForSurface,
 } from '@genfeedai/actions';
 import { isRecord } from '@genfeedai/utils/data/extract.util';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { ClientService } from '@mcp/services/client.service';
 import { createEndpointRegistries } from '@mcp/services/tool-registry.endpoints.testing';
 import type { McpAppResult } from '@mcp/shared/interfaces/mcp-app.interface';
@@ -59,6 +59,14 @@ function inputFor(schema: unknown, key = ''): unknown {
 function build() {
   let approval: Record<string, unknown> = {};
   const content = {
+    editPost: vi.fn().mockResolvedValue({
+      description: 'Example content',
+      editedOnPlatform: true,
+      label: null,
+      platform: 'linkedin',
+      postId: 'input-private',
+      publishedUrl: 'https://example.com/result',
+    }),
     moveAssets: vi.fn().mockResolvedValue({
       moved: [
         {
@@ -139,10 +147,17 @@ function build() {
       if (key === 'workspaceApp') return workspaceApp;
       if (key === 'brandKit') return { updateSection: async () => undefined };
       if (key === 'content') return content;
+      if (key === 'remix') return { importResearchAd: async () => fixture };
+      if (key === 'ads')
+        return {
+          discoverAds: async () => fixture,
+          searchAds: async () => fixture,
+        };
       if (key === 'ownerSettings')
         return {
           deleteBrand: async () => undefined,
           disconnectChannel: async () => undefined,
+          listContentAgents: async () => [],
           previewChannelDisconnect: async () => ({
             channel: { id: 'credential-private' },
             scheduledPosts: [],
@@ -176,15 +191,10 @@ function build() {
       return target[key];
     },
   });
-  const logger = {
-    debug: vi.fn(),
-    error: vi.fn(),
-    warn: vi.fn(),
-    log: vi.fn(),
-  };
+  const logger = createMockLogger();
   return createEndpointRegistries(
     client as unknown as ClientService,
-    logger as unknown as LoggerService,
+    logger,
     'superadmin',
   );
 }
@@ -194,6 +204,7 @@ function argsFor(tool: CanonicalToolDefinition): Record<string, unknown> {
   const args = inputFor(tool.parameters) as Record<string, unknown>;
   if (tool.name === 'get_articles') args.query = 'AI';
   if (tool.name === 'update_article_draft') args.label = 'Example';
+  if (tool.name === 'edit_published_post') args.description = 'Example';
   if (tool.name === 'save_character') args.handle = 'example';
   if (tool.name === 'update_remix_concept')
     args.edits = { output: { count: 2 } };
@@ -205,6 +216,7 @@ function argsFor(tool: CanonicalToolDefinition): Record<string, unknown> {
   if (tool.name === 'manage_brand_kit')
     args.fields = { primaryColor: '#AABBCC' };
   if (tool.name === 'manage_organization_settings') args.action = 'read';
+  if (tool.name === 'manage_content_agent') args.action = 'list';
   if (tool.name === 'manage_channel_settings') {
     args.action = 'posting_times';
     args.credentialId = 'credential-private';
@@ -340,7 +352,7 @@ describe('MCP catalog presentation through the public registry', () => {
       expect(result.isError, visible).not.toBe(true);
       expect(visible).toBeTruthy();
       expect(visible).not.toMatch(
-        /result-private|org-private|user-private|approval-private|"id"\s*:/,
+        /result-private|org-private|user-private|approval-private|"id"\s*:|in the structured result/,
       );
       if (!['find_tools', 'resolve_approval'].includes(name))
         expect(result.structuredContent?.data).toBeDefined();

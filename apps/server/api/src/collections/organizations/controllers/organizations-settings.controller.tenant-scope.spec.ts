@@ -1,5 +1,6 @@
 import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
+import { DefaultModelFieldsService } from '@api/collections/models/services/default-model-fields.service';
 import { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
 import { PublishingQuotaTierService } from '@api/collections/organization-settings/services/publishing-quota-tier.service';
 import { VoyagerOrgModelsService } from '@api/collections/organization-settings/services/voyager-org-models.service';
@@ -86,6 +87,12 @@ describe('Organization settings authorized path reads (#6176)', () => {
         { provide: PublishingQuotaTierService, useValue: {} },
         { provide: BrandsService, useValue: { findOne: read } },
         { provide: IngredientsService, useValue: {} },
+        {
+          provide: DefaultModelFieldsService,
+          useValue: new DefaultModelFieldsService({
+            findAvailableModels: async () => [],
+          } as never),
+        },
         {
           provide: AgentPolicyOverridesService,
           useValue: {

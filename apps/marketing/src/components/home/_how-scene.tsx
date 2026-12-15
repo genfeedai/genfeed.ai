@@ -19,12 +19,13 @@ const REVIEW_VARIANTS = ['outline', 'outline', 'info', 'success'] as const;
 
 /**
  * The three steps played in order: the agent connects, the brief goes in and
- * the answer comes back, then the work lands for review and moves on to
- * scheduled and published.
+ * the answer comes back, then the work waits for review and moves on to
+ * scheduled and published. Only the statuses move: every card keeps its
+ * content from the first paint to the last.
  */
 const PHASES = ['start', 'connect', 'ask', 'answer', 'review', 'done'] as const;
 type Phase = (typeof PHASES)[number];
-const DURATIONS = [900, 1500, 1400, 1700, 1500, 3000] as const;
+const DURATIONS = [900, 1500, 1400, 1700, 1500, 0] as const;
 const RESTING_STEP = PHASES.indexOf('done');
 
 const reached = (phase: Phase, target: Phase): boolean =>
@@ -36,9 +37,6 @@ function activeCard(phase: Phase): number {
   if (phase === 'ask' || phase === 'answer') return 1;
   return 2;
 }
-
-const SHOWN = 'translate-y-0 opacity-100';
-const HIDDEN = 'translate-y-1 opacity-0';
 
 /** A flat mock row: a 1px rule above, label left, state right. */
 const MOCK_ROW_CLASS =
@@ -89,19 +87,27 @@ function AskMock({
   copy: HomeCopy['how']['askMock'];
   phase: Phase;
 }): React.ReactElement {
-  const fade = (target: Phase) =>
-    cn('transition-all duration-500', reached(phase, target) ? SHOWN : HIDDEN);
+  const isAnswered = reached(phase, 'answer');
   return (
     <div className="flex flex-col gap-4">
-      <div className={cn('border-y border-border py-2.5', fade('ask'))}>
+      <div
+        className={cn(
+          'border-y border-border py-2.5 transition-colors duration-300',
+          phase === 'ask' && 'bg-gray-100',
+        )}
+      >
         <Text size="sm">{copy.prompt}</Text>
       </div>
-      <Text className={fade('answer')} color="muted" size="sm">
+      <Text color="muted" size="sm">
         {copy.answer}
       </Text>
-      <span className={cn('flex flex-wrap gap-1.5', fade('answer'))}>
+      <span className="flex flex-wrap gap-1.5">
         {copy.badges.map((badge) => (
-          <Badge casing="normal" key={badge} variant="outline">
+          <Badge
+            casing="normal"
+            key={badge}
+            variant={isAnswered ? 'success' : 'outline'}
+          >
             {badge}
           </Badge>
         ))}
@@ -124,14 +130,13 @@ function ReviewMock({
         <div
           className={cn(
             MOCK_ROW_CLASS,
-            'transition-all duration-500',
-            reached(phase, 'review') ? SHOWN : HIDDEN,
+            'transition-colors duration-300',
+            phase === 'review' && 'bg-gray-100',
           )}
           key={row.label}
-          style={{ transitionDelay: `${index * 120}ms` }}
         >
           <Text size="sm">{row.label}</Text>
-          {/* Everything lands as a draft to review, then moves on. */}
+          {/* Everything waits as a draft to review, then moves on. */}
           <Badge
             casing="normal"
             variant={isDone ? REVIEW_VARIANTS[index] : 'outline'}
@@ -149,14 +154,17 @@ interface HomeHowSceneProps {
 }
 
 /**
- * The three steps as one scene that plays while it is on screen: the agent
- * connects, the brief goes in and comes back done, and the work lands in the
- * dashboard and moves on. At rest it is the finished picture.
+ * The three steps as one scene that plays once, the first time it is on
+ * screen, and stays finished. The cards are never empty and never step back.
  */
 export default function HomeHowScene({
   copy,
 }: HomeHowSceneProps): React.ReactElement {
-  const { isPlaying, sceneRef, step } = useSceneLoop(DURATIONS, RESTING_STEP);
+  const { isPlaying, sceneRef, step } = useSceneLoop(
+    DURATIONS,
+    RESTING_STEP,
+    'once',
+  );
   const phase = PHASES[step] ?? 'done';
   const card = activeCard(phase);
   const stepMocks: readonly React.ReactElement[] = [
@@ -176,7 +184,7 @@ export default function HomeHowScene({
       ref={sceneRef}
     >
       {copy.steps.map((item, index) => (
-        <li className="relative" data-reveal="up" key={item.title}>
+        <li className="relative" key={item.title}>
           <SchematicNode
             className="flex h-full flex-col gap-5 p-6 transition-shadow duration-300"
             isActive={isPlaying && index === card}
@@ -202,11 +210,11 @@ export default function HomeHowScene({
             <>
               <SchematicConnector
                 className="absolute left-full top-1/2 hidden w-10 min-w-0 -translate-y-1/2 lg:block"
-                isActive={!isPlaying || card > index}
+                isActive={card > index}
               />
               <SchematicConnector
                 className="absolute left-1/2 top-full h-10 min-h-0 -translate-x-1/2 lg:hidden"
-                isActive={!isPlaying || card > index}
+                isActive={card > index}
                 orientation="vertical"
               />
             </>

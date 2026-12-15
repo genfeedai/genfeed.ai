@@ -7,7 +7,7 @@ import type { FilesKenBurnsEffectService } from '@files/services/files/ken-burns
 import type { FilesSplitScreenService } from '@files/services/files/split/files-split-screen.service';
 import type { WebSocketService } from '@files/services/websocket/websocket.service';
 import type { ImageJobData } from '@files/shared/interfaces/job.interface';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 import type { Job } from 'bullmq';
 
 vi.mock('node:fs/promises', () => ({
@@ -65,11 +65,7 @@ describe('ImageProcessor', () => {
     getPath: ReturnType<typeof vi.fn>;
     resizeImage: ReturnType<typeof vi.fn>;
   };
-  let logger: {
-    error: ReturnType<typeof vi.fn>;
-    log: ReturnType<typeof vi.fn>;
-    warn: ReturnType<typeof vi.fn>;
-  };
+  let logger: MockLogger;
 
   beforeEach(() => {
     webSocketService = {
@@ -92,11 +88,7 @@ describe('ImageProcessor', () => {
       getPath: vi.fn().mockReturnValue('/tmp/images/ingredient-1'),
       resizeImage: vi.fn().mockResolvedValue(Buffer.from('resized-image')),
     };
-    logger = {
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    };
+    logger = createMockLogger();
 
     processor = new ImageProcessor(
       webSocketService as unknown as WebSocketService,
@@ -105,7 +97,7 @@ describe('ImageProcessor', () => {
       filesSplitScreenService as unknown as FilesSplitScreenService,
       filesPortraitBlurService as unknown as FilesPortraitBlurService,
       filesService as unknown as FilesService,
-      logger as unknown as LoggerService,
+      logger,
     );
   });
 

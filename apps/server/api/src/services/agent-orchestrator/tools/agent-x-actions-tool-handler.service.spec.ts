@@ -3,7 +3,7 @@ import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tool
 import { AgentXActionsToolHandler } from '@api/services/agent-orchestrator/tools/agent-x-actions-tool-handler.service';
 import { Platform } from '@genfeedai/contracts';
 
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 describe('AgentXActionsToolHandler', () => {
@@ -14,11 +14,7 @@ describe('AgentXActionsToolHandler', () => {
   };
 
   const createHandler = (creditsUtilsService?: unknown) => {
-    const loggerService = {
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    } as unknown as LoggerService;
+    const loggerService = createMockLogger();
 
     const twitterService = {
       getTweetById: vi.fn(),

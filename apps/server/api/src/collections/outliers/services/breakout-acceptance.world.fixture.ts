@@ -8,7 +8,6 @@ import {
 import { createPostIngredientLinks } from '@api/collections/posts/services/post-ingredient-links.util';
 import { PostLifecycleService } from '@api/post-lifecycle/post-lifecycle.service';
 import { PublishApprovalsService } from '@api/publish-approvals/publish-approvals.service';
-import type { ServerLogger } from '@api/server.dependencies';
 import { TwitterResponseMapper } from '@api/services/integrations/twitter/services/twitter-response.mapper';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
@@ -28,8 +27,9 @@ import {
   IngredientStatus,
   PrismaClient,
 } from '@genfeedai/prisma';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 import { createMediaUrlExtension } from '@libs/prisma/media-url.extension';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import type { PrismaService as LibsPrismaService } from '@libs/prisma/prisma.service';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { SchedulerPublishStateService } from '@workers/services/scheduler-publish-state.service';
@@ -43,24 +43,17 @@ import { beforeAll } from 'vitest';
  * unique ids so suites can share the CI-provisioned, fully migrated database.
  */
 
-export const silentLogger: ServerLogger = {
-  error: () => {},
-  log: () => {},
-  warn: () => {},
-};
+export const silentLogger: MockLogger = createMockLogger();
 
 /** A LoggerService double that records warnings, so suites can assert on swallowed failures. */
 export function recordingLogger() {
   const warnings: Array<{ message: string; meta: unknown }> = [];
-  const logger = {
-    debug: () => {},
-    error: () => {},
-    log: () => {},
+  const logger = createMockLogger({
     warn: (message: string, meta?: unknown) => {
       warnings.push({ message, meta });
     },
-  };
-  return { logger: logger as unknown as LoggerService, warnings };
+  });
+  return { logger, warnings };
 }
 
 /** Narrows a looked-up fixture value; a missing one is a broken scenario, not a result. */
@@ -127,7 +120,7 @@ export function openAcceptanceDatabase(connectionString: string): {
       await lock.end();
     },
     db,
-    prisma: db as unknown as PrismaService,
+    prisma: asPrismaService(db),
   };
 }
 
@@ -496,7 +489,7 @@ export async function publishOwnPost(
   const lifecycle = new PostLifecycleService(db, silentLogger);
   const scheduler = new SchedulerPublishStateService(
     db as unknown as LibsPrismaService,
-    silentLogger as unknown as LoggerService,
+    silentLogger,
     lifecycle,
   );
   const ref = { id: postId, organizationId: world.organizationId };

@@ -22,6 +22,7 @@ import {
 } from '@genfeedai/contracts/interfaces/content/generation-entry.interface';
 import { testId } from '@helpers/testing/test-id.helper';
 import { LoggerService } from '@libs/logger/logger.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import {
   crossOrgUnsafe,
   runWithTenantContext,
@@ -88,7 +89,7 @@ describe('IngredientsService', () => {
       updateMany: vi.fn().mockResolvedValue({ count: 0 }),
     };
 
-    prisma = { ingredient: ingredientDelegate } as unknown as PrismaService;
+    prisma = asPrismaService({ ingredient: ingredientDelegate });
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [

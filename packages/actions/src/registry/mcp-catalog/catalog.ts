@@ -208,7 +208,7 @@ export const MCP_CATALOG_TOOLS = [
   {
     name: 'get_ads',
     description:
-      'Read ad accounts, campaigns, ad groups, creatives, insights and top performers for Meta, Google and TikTok, and public ad research. Read-only.',
+      'Read ad accounts, campaigns, ad groups, creatives, insights and top performers for Meta, Google and TikTok, plus saved public ad discovery and live Meta/TikTok Ad Library keyword search. Read-only.',
     operations: [
       { action: 'ads_ad_insights', executes: 'get_ads_ad_insights' },
       { action: 'ads_adset_insights', executes: 'get_ads_adset_insights' },
@@ -255,6 +255,8 @@ export const MCP_CATALOG_TOOLS = [
       },
       { action: 'research', executes: 'get_ads_research' },
       { action: 'research_detail', executes: 'get_ad_research_detail' },
+      { action: 'discover', executes: 'get_ads_discover' },
+      { action: 'search', executes: 'get_ads_search' },
     ],
   },
   {
@@ -341,7 +343,7 @@ export const MCP_CATALOG_TOOLS = [
   {
     name: 'schedule_release',
     description:
-      'Create or update a multi-channel release from prepared text and media. Run check_channel(action=validate) for each channel first. create takes input={release:{...}} for one release or input={releases:[...]} for a batch, never the release fields at the top of input, and saves a draft by default; a scheduled status or date requests future or recurring publishing. When the release is made from a draft you saved earlier with save_post, pass the id of that draft as release.draftPostId: the draft is retired and replaced by the release, so no second copy is left in the library. Without it the draft stays. update changes content, media, recurrence, timing or one target. Scheduling or changing a release never waits in the web approvals queue: the first call changes nothing and returns what to confirm; after the person agrees in this conversation, repeat it with confirmed true in the input. Drafts need no confirmation. follow_up manages delayed quotes, reposts, reshares and Story promotions. List and review the plan before approving with its reviewFingerprint and confirmed true.',
+      'Create or update a multi-channel release from prepared text and media. Run check_channel(action=validate) for each channel first. create takes input={release:{...}} for one release or input={releases:[...]} for a batch, never the release fields at the top of input, and saves a draft by default; a scheduled status or date requests future or recurring publishing. When the release is made from a draft you saved earlier with save_post, pass the id of that draft as release.draftPostId: the draft is retired and replaced by the release, so no second copy is left in the library. Without it the draft stays. update changes content, media, recurrence, timing or one target. Scheduling or changing a release never waits in the web approvals queue: the first call changes nothing and returns what to confirm; after the person agrees in this conversation, repeat it with confirmed true in the input. Drafts need no confirmation. follow_up manages delayed quotes, reposts, reshares and Story promotions. Plan X quotes before publication with the source target post ID and a connected X credential from any authorized brand in the same organization. delayMinutes counts from actual publication. List and review the plan before approving with its reviewFingerprint and confirmed true.',
     claudeActions: ['create', 'update'],
     operations: [
       { action: 'create', executes: 'create_scheduled_release' },
@@ -352,11 +354,12 @@ export const MCP_CATALOG_TOOLS = [
   {
     name: 'control_release',
     description:
-      'Control a release. control requests cancel, reopen (undo a cancel on the same release), pause, resume or publish-now of a scheduled release; publish publishes an owned, reviewed article publicly; remove_post deletes a post from Genfeed, a published one included, with deleteMedia the Library media only it uses, and with deleteOnPlatform the copy on its network first (X and Mastodon only, refused elsewhere; without it the network copy stays live); remove_asset deletes one Library asset by assetId from every post that uses it; move_assets moves up to 100 Library assets by assetIds to targetBrandId, which may be a brand of another organization the person belongs to; newsletter_send emails or schedules a newsletter issue to the brand’s subscribers. Review first with get_content, and check_channel(action=validate) before publish-now. publish-now, resume, publish, remove_post, remove_asset and move_assets change nothing on the first call: show the person what returns, and after they agree in this conversation repeat it with confirmed true in the input. cancel and pause need no confirmation. newsletter_send takes no confirmed input: it waits in Genfeed until a person approves it there, and nothing is emailed before that. After a delete or a move read back with get_content(action=posts) and get_assets.',
+      'Control a release. control requests cancel, reopen (undo a cancel on the same release), pause, resume or publish-now of a scheduled release; publish publishes an owned, reviewed article publicly; edit_post edits a published post on its social network and in Genfeed (LinkedIn, Mastodon, YouTube, Dev.to, Reddit, WordPress, Ghost, Beehiiv, Shopify, Discord, Slack, Telegram, Google Business; refused elsewhere), or with localOnly true updates only Genfeed’s stored copy after a manual edit on X, Instagram or another network; remove_post deletes a post from Genfeed, a published one included, with deleteMedia the Library media only it uses, and with deleteOnPlatform the copy on its network first (X and Mastodon only, refused elsewhere; without it the network copy stays live); remove_asset deletes one Library asset by assetId from every post that uses it; move_assets moves up to 100 Library assets by assetIds to targetBrandId, which may be a brand of another organization the person belongs to; newsletter_send emails or schedules a newsletter issue to the brand’s subscribers. Review first with get_content, and check_channel(action=validate) before publish-now. publish-now, resume, publish, edit_post, remove_post, remove_asset and move_assets change nothing on the first call: show the person what returns, and after they agree in this conversation repeat it with confirmed true in the input. cancel and pause need no confirmation. newsletter_send takes no confirmed input: it waits in Genfeed until a person approves it there, and nothing is emailed before that. After a delete or a move read back with get_content(action=posts) and get_assets.',
     claudeActions: ['control', 'publish'],
     operations: [
       { action: 'control', executes: 'control_scheduled_release' },
       { action: 'publish', executes: 'publish_article' },
+      { action: 'edit_post', executes: 'edit_published_post' },
       { action: 'remove_post', executes: 'delete_post' },
       { action: 'remove_asset', executes: 'delete_asset' },
       { action: 'move_assets', executes: 'move_library_assets' },
@@ -418,7 +421,7 @@ export const MCP_CATALOG_TOOLS = [
   {
     name: 'generate_media',
     description:
-      'Generate and transform media; renders spend credits or bill a connected provider, so check get_generation_catalog first and poll check_job until the job ends. brief shows the brief for a video or image before anything renders and renders nothing; media makes an image, voice or music, or one video clip (a video of more than one clip is a plan: use plan_video, because a further clip of a piece with no approved plan is refused); sourceVideoId with Kling 4.0/Flash edits that owned Library video and preserves its length and aspect ratio, while videoReferences borrow motion; versions shows the versions made from a brief as one card; transform edits media, including SAM 3 image segmentation, video object tracking, masks and cutouts (segment_image, segment_video) and Mirelo frame-synchronized sound effects (video_sfx), billed to your fal key; model_3d makes a 3D model; visual_code, visual_code_revise, visual_code_retry, visual_code_export and visual_code_cancel run custom motion graphics and Three.js 3D scenes through Remotion; plan_video (also for one continuous take, as a plan with one shot), plan_slideshow and plan_long_form plan a piece and start_video, start_slideshow and start_long_form run the approved plan.',
+      'Generate and transform media; renders spend credits or bill a connected provider, so check get_generation_catalog first and poll check_job until the job ends. brief shows the brief for a video or image before anything renders and renders nothing; media makes an image, voice or music, or one video clip (a video of more than one clip is a plan: use plan_video, because a further clip of a piece with no approved plan is refused); sourceVideoId with Kling 4.0/Flash edits that owned Library video and preserves its length and aspect ratio, while videoReferences borrow motion; versions shows the versions made from a brief as one card; transform edits media, including SAM 3 image segmentation, video object tracking, masks and cutouts (segment_image, segment_video) and Mirelo frame-synchronized sound effects (video_sfx), use maximumCredits 0 to quote, then the approved cap for Genfeed credits, or omit for your fal key; model_3d makes a 3D model; visual_code, visual_code_revise, visual_code_retry, visual_code_export and visual_code_cancel run custom motion graphics and Three.js 3D scenes through Remotion; plan_video (also for one continuous take, as a plan with one shot), plan_slideshow and plan_long_form plan a piece and start_video, start_slideshow and start_long_form run the approved plan.',
     operations: [
       { action: 'brief', executes: 'propose_brief' },
       { action: 'media', executes: 'generate' },
@@ -447,7 +450,7 @@ export const MCP_CATALOG_TOOLS = [
   {
     name: 'setup_brand',
     description:
-      'Set a brand up. onboard creates a brand from a URL or details; interview_start, interview_answer and interview_skip run the brand interview; connect_account and connect_oauth link a social account; brand_kit manages the kit: the brand name, visual identity, writing voice and strategy sections, saving a standing brand rule the person states, and approving the draft (input.action picks what); brand_settings changes the handle, description, active state and default models or deletes it (owner or admin, brand-settings:write); channel_settings disconnects a connected channel or reads and replaces its posting times (input.action picks what); voice_draft and voice_save draft and save the brand voice; generation_settings sets the brand defaults for generation.',
+      "Set a brand up. onboard creates a brand from a URL or details; interview_start, interview_answer and interview_skip run the brand interview; connect_account and connect_oauth link a social account; brand_kit manages the kit: the brand name, visual identity, writing voice and strategy sections, saving a standing brand rule the person states, and approving the draft (input.action picks what); brand_settings changes the handle, description, active state and default models or deletes it (owner or admin, brand-settings:write); channel_settings disconnects a connected channel or reads and replaces its posting times (input.action picks what); content_agent lists the brand's content agents, sets an agent's daily budget and daily videos, or pauses it (owner or admin, input.action picks what); voice_draft and voice_save draft and save the brand voice; generation_settings sets the brand defaults for generation.",
     claudeActions: [
       'onboard',
       'interview_start',
@@ -464,6 +467,7 @@ export const MCP_CATALOG_TOOLS = [
       { action: 'brand_kit', executes: 'manage_brand_kit' },
       { action: 'brand_settings', executes: 'manage_brand_settings' },
       { action: 'channel_settings', executes: 'manage_channel_settings' },
+      { action: 'content_agent', executes: 'manage_content_agent' },
       { action: 'voice_draft', executes: 'draft_brand_voice_profile' },
       { action: 'voice_save', executes: 'save_brand_voice_profile' },
       { action: 'generation_settings', executes: 'set_generation_settings' },
@@ -486,9 +490,10 @@ export const MCP_CATALOG_TOOLS = [
   {
     name: 'save_remix',
     description:
-      'Prepare a remix without generating anything. import_source imports a public X, Instagram or TikTok post as a source and needs approval; concept saves a remix concept from an imported source; concept_update edits it at the expected revision; attach_source picks the Library video to analyze; storyboard_remix saves a storyboard remix.',
+      'Prepare a remix without generating anything. import_source imports a public X, Instagram or TikTok post as a source and needs approval; import_ad copies a public ad from get_ads research into the Library to reverse into a storyboard, and needs approval; concept saves a remix concept from an imported source; concept_update edits it at the expected revision; attach_source picks the Library video to analyze; storyboard_remix saves a storyboard remix.',
     operations: [
       { action: 'import_source', executes: 'import_source_post' },
+      { action: 'import_ad', executes: 'import_research_ad' },
       { action: 'concept', executes: 'create_remix_concept' },
       { action: 'concept_update', executes: 'update_remix_concept' },
       { action: 'attach_source', executes: 'attach_remix_analysis_source' },

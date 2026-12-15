@@ -9,6 +9,13 @@
 # all services stable -> deploy Vercel frontends -> live
 # post-deploy smoke.
 #
+# Target: `everything` (default; releases and rollbacks) runs both sides.
+# `server` skips the frontend jobs. `frontend`, or one of `app`, `web` and
+# `docs`, skips the ECS job and instead proves that production already serves
+# the API and schema those frontends were built against. A later job accepts
+# the other side only as `skipped`, and only when the target leaves it out: a
+# failed, cancelled or unexpectedly skipped side still stops it.
+#
 # The caller validates the exact public source commit. This engine must use that
 # source SHA for application code/images and never the console repository SHA.
 #
@@ -33,6 +40,11 @@ on:
         description: "exact public genfeed.ai source commit to deploy"
         required: true
         type: string
+      target:
+        description: "everything, frontend, app, web, docs or server"
+        required: false
+        default: everything
+        type: string
       image_tag:
         description: "server image tag to deploy (default: current SHA)"
         required: false
@@ -49,6 +61,16 @@ on:
         default: false
         type: boolean
     secrets:
+      MARKETING_CONTENT_REPOSITORY:
+        required: false
+      MARKETING_CONTENT_COMMIT:
+        required: false
+      MARKETING_CONTENT_DIGEST:
+        required: false
+      GENFEED_BOT_CLIENT_ID:
+        required: false
+      GENFEED_BOT_PRIVATE_KEY:
+        required: false
       VERCEL_TOKEN:
         required: true
       NEXT_PUBLIC_POSTHOG_KEY:
@@ -100,6 +122,7 @@ env:
 jobs:
   deploy:
     name: Deploy ECS
+    if: ${{ contains(fromJSON('["everything","server"]'), inputs.target) }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     outputs:
@@ -332,7 +355,7 @@ jobs:
             echo "sha=$REQUESTED_TAG" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          echo "::error::server:${HEAD_SHA} was not found, and server-image inputs changed after newest available ancestor ${ANCESTOR}. Wait for the Full Suite server image build for ${HEAD_SHA}, then re-dispatch."
+          echo "::error::server:${HEAD_SHA} was not found, and server-image inputs changed after newest available ancestor ${ANCESTOR}. Wait for the Full Suite server image build for ${HEAD_SHA}, or for a hotfix run Build Server Image on its branch, then re-dispatch."
           exit 1
 
       - name: Prepare hosted server image
@@ -709,19 +732,104 @@ jobs:
             --timeout-seconds 1200 \
             --stop-on-timeout
 
+  # Frontend-only targets skip the ECS job, so nothing they need from the server
+  # is deployed with them. Compare the commit with the server images that are
+  # live now and stop before promotion when it carries API, contract or schema
+  # changes production does not serve. Read-only, so a dry run executes it too.
+  verify-frontend-compatibility:
+    name: Verify live server compatibility
+    if: ${{ contains(fromJSON('["frontend","app","web","docs"]'), inputs.target) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: Checkout public deploy engine
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: ops
+          persist-credentials: false
+
+      - name: Checkout exact public application source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.source_sha }}
+          # Full commit history for the merge base with the live server commit.
+          fetch-depth: 0
+          filter: blob:none
+          path: source
+          persist-credentials: false
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to ECR
+        run: |
+          aws ecr get-login-password --region "$AWS_REGION" \
+            | docker login --username AWS --password-stdin \
+              "$(aws sts get-caller-identity --query Account --output text).dkr.ecr.$AWS_REGION.amazonaws.com"
+
+      - uses: opentofu/setup-opentofu@a1320f892987e89d278cc92dc5adc984fb93aca4 # v2.0.2
+        with:
+          tofu_version: "1.12.2"
+          tofu_wrapper: false
+
+      - name: Tofu init
+        working-directory: ops/${{ env.TF_DIR }}
+        run: |
+          tofu init -input=false \
+            -backend-config="bucket=${TF_STATE_BUCKET}" \
+            -backend-config="key=${TF_STATE_KEY}" \
+            -backend-config="region=${AWS_REGION}"
+
+      - name: Compare with the live server
+        working-directory: ops/${{ env.TF_DIR }}
+        env:
+          SOURCE_SHA: ${{ inputs.source_sha }}
+          TARGET: ${{ inputs.target }}
+        run: |
+          set -euo pipefail
+          CLUSTER=$(tofu output -raw cluster_name)
+          SERVICES=$(tofu output -json service_names)
+          REPOSITORY=$(aws ecr describe-repositories --repository-names "$ECR_REPOSITORY_NAME" --query 'repositories[0].repositoryUri' --output text)
+          if ! result="$(node "${GITHUB_WORKSPACE}/ops/scripts/deploy/hosted-saas/verify-frontend-compatibility.mjs" \
+            --cluster "$CLUSTER" --services "$SERVICES" --repository "$REPOSITORY" \
+            --source-sha "$SOURCE_SHA" --cwd "${GITHUB_WORKSPACE}/source" 2>&1)"; then
+            echo "${result}"
+            echo "::error::${TARGET} cannot ship alone at ${SOURCE_SHA}: production does not serve the API or schema it was built with. The files are listed above."
+            exit 1
+          fi
+          echo "${result}"
+          {
+            echo "## Live server compatibility"
+            echo ""
+            echo "${result}"
+          } >> "${GITHUB_STEP_SUMMARY}"
+
   # Builds and stages the frontends alongside the ECS rollout with
   # `--skip-domain`: nothing is live until promote-vercel-frontends runs, and
   # that waits for the API/services rollout to succeed.
   deploy-vercel-frontends:
     name: Deploy Vercel frontends
-    if: ${{ !inputs.dry_run }}
+    if: ${{ !inputs.dry_run && contains(fromJSON('["everything","frontend","app","web","docs"]'), inputs.target) }}
     permissions:
       contents: read
     uses: ./.github/workflows/_deploy-hosted-saas-vercel.yml
     with:
       release_tag: ${{ inputs.release_tag }}
       source_sha: ${{ inputs.source_sha }}
+      target: ${{ inputs.target }}
     secrets:
+      MARKETING_CONTENT_REPOSITORY: ${{ secrets.MARKETING_CONTENT_REPOSITORY }}
+      MARKETING_CONTENT_COMMIT: ${{ secrets.MARKETING_CONTENT_COMMIT }}
+      MARKETING_CONTENT_DIGEST: ${{ secrets.MARKETING_CONTENT_DIGEST }}
+      GENFEED_BOT_CLIENT_ID: ${{ secrets.GENFEED_BOT_CLIENT_ID }}
+      GENFEED_BOT_PRIVATE_KEY: ${{ secrets.GENFEED_BOT_PRIVATE_KEY }}
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
       NEXT_PUBLIC_POSTHOG_KEY: ${{ secrets.NEXT_PUBLIC_POSTHOG_KEY }}
       SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
@@ -731,12 +839,21 @@ jobs:
     name: Promote Vercel frontends
     # Only after migrations, boot smoke and the service rollout succeeded.
     # If either side fails nothing is promoted and production keeps serving the
-    # previous frontend.
-    needs: [deploy, deploy-vercel-frontends]
-    if: ${{ !inputs.dry_run && needs.deploy.result == 'success' && needs.deploy-vercel-frontends.result == 'success' }}
+    # previous frontend. A frontend-only target has no rollout to wait for; the
+    # live server compatibility check takes its place.
+    needs: [deploy, deploy-vercel-frontends, verify-frontend-compatibility]
+    if: >-
+      ${{ !inputs.dry_run && !cancelled()
+      && needs.deploy-vercel-frontends.result == 'success'
+      && ((inputs.target == 'everything' && needs.deploy.result == 'success')
+      || (contains(fromJSON('["frontend","app","web","docs"]'), inputs.target)
+      && needs.deploy.result == 'skipped'
+      && needs.verify-frontend-compatibility.result == 'success')) }}
     permissions:
       contents: read
     uses: ./.github/workflows/_deploy-hosted-saas-vercel-promote.yml
+    with:
+      target: ${{ inputs.target }}
     secrets:
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
 
@@ -745,8 +862,15 @@ jobs:
     # Smoke the live API surface whenever the ECS deploy succeeded. A Vercel
     # frontend failure must not SKIP this job (default needs-failure behavior),
     # otherwise an API regression ships unverified when a frontend deploy flakes.
+    # A frontend-only target smokes once promotion has started, even when one of
+    # the frontends failed to promote: another may already be live.
     needs: [deploy, deploy-vercel-frontends, promote-vercel-frontends]
-    if: ${{ !inputs.dry_run && always() && needs.deploy.result == 'success' }}
+    if: >-
+      ${{ !inputs.dry_run && always()
+      && (needs.deploy.result == 'success'
+      || (contains(fromJSON('["frontend","app","web","docs"]'), inputs.target)
+      && needs.deploy.result == 'skipped'
+      && needs.promote-vercel-frontends.result != 'skipped')) }}
     runs-on: ubuntu-latest
     environment: production
     # Ceiling for the configured URL set. Per URL: (SMOKE_RETRY+1) attempts *
@@ -770,6 +894,7 @@ jobs:
           WEB_HOST: ${{ vars.WEB_HOST }}
           DOCS_HOST: ${{ vars.DOCS_HOST }}
           SOURCE_SHA: ${{ inputs.source_sha }}
+          TARGET: ${{ inputs.target }}
           SMOKE_RETRY: "6"
           SMOKE_RETRY_DELAY: "10"
           SMOKE_MAX_TIME: "20"
@@ -848,6 +973,12 @@ jobs:
             cat "${RUNNER_TEMP}/post-deploy-smoke/summary.md"
             echo ""
             echo "Public source SHA: \`${SOURCE_SHA}\`"
+            echo ""
+            echo "Deployed target: \`${TARGET}\`"
+            if [ "${TARGET}" != "everything" ]; then
+              echo ""
+              echo "Only this target runs the source SHA above. The rest of production keeps the commit it already served."
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
 
       # Signed-in journey: sign in as the production canary account, then read
@@ -903,8 +1034,10 @@ jobs:
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           SOURCE_SHA: ${{ inputs.source_sha }}
+          TARGET: ${{ inputs.target }}
         with:
           script: |
+            const target = process.env.TARGET;
             const sourceSha = process.env.SOURCE_SHA || '';
             if (!/^[0-9a-f]{40}$/.test(sourceSha)) {
               throw new Error('Invalid source SHA (expected exact lowercase 40-character commit)');
@@ -918,12 +1051,19 @@ jobs:
               ``,
               `- Failed run: ${runUrl}`,
               `- Public source SHA: \`${sourceSha}\``,
+              `- Deployed target: \`${target}\``,
               ``,
               `See the smoke job log on the failed run for the checked hosts.`,
               ``,
               `This means the production deploy completed but the live public surface did not pass smoke verification.`,
               ``,
               `To restore the previous stable release (API, workers, and frontends), run the "Rollback hosted SaaS" workflow from master; see docs/operations/rollback.md.`,
+              ...(target === 'everything'
+                ? []
+                : [
+                    ``,
+                    `Only \`${target}\` was deployed. To undo just that, run "Deploy hosted SaaS" with the same target and the commit it served before.`,
+                  ]),
             ].join('\n');
 
             try {
@@ -979,7 +1119,17 @@ jobs:
   promote-server-image:
     name: Promote verified server image
     needs: [deploy, deploy-vercel-frontends, promote-vercel-frontends, post-deploy-smoke]
-    if: ${{ !inputs.dry_run }}
+    # Never for a frontend-only target: it leaves the server image alone.
+    if: >-
+      ${{ !inputs.dry_run && !cancelled()
+      && needs.deploy.result == 'success'
+      && needs.post-deploy-smoke.result == 'success'
+      && ((inputs.target == 'everything'
+      && needs.deploy-vercel-frontends.result == 'success'
+      && needs.promote-vercel-frontends.result == 'success')
+      || (inputs.target == 'server'
+      && needs.deploy-vercel-frontends.result == 'skipped'
+      && needs.promote-vercel-frontends.result == 'skipped')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     environment: production

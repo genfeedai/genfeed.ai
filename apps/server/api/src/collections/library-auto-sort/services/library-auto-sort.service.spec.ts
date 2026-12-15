@@ -7,7 +7,6 @@ import { calculateReportedTextCredits } from '@api/helpers/utils/text-pricing/te
 import type { CacheService } from '@api/services/cache/cache.service';
 import type { LlmDispatcherService } from '@api/services/integrations/llm/llm-dispatcher.service';
 import type { MediaUrlService } from '@api/services/media-urls/media-url.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { AssetScope } from '@genfeedai/contracts';
 import {
   LIBRARY_AUTO_SORT_MAX_VISION_CALLS,
@@ -15,8 +14,9 @@ import {
 } from '@genfeedai/contracts/api-types/contracts';
 import { LLM_DEFAULTS } from '@genfeedai/contracts/constants';
 import { testId } from '@helpers/testing/test-id.helper';
-import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { asConfigService } from '@libs/config/config.mock';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const ORG = testId('org');
@@ -311,15 +311,15 @@ describe('LibraryAutoSortService', () => {
       },
     );
     service = new LibraryAutoSortService(
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       cache as unknown as CacheService,
       { completeStructured } as unknown as LlmDispatcherService,
       {
         buildUrl: (key: string) => `${CDN}/${key}?signed`,
         buildUrlFromAbsolute: (url: string) => `${url}?signed`,
       } as unknown as MediaUrlService,
-      { cdnUrl: CDN } as unknown as ConfigService,
-      { warn: vi.fn() } as unknown as LoggerService,
+      asConfigService({ cdnUrl: CDN }),
+      createMockLogger(),
     );
   });
 

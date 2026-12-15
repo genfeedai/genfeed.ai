@@ -1,7 +1,7 @@
 import type { ActivityDocument } from '@api/collections/activities/schemas/activity.schema';
 import { collapsePostActivities } from '@api/collections/activities/utils/activity-post-groups.util';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ActivityKey } from '@genfeedai/contracts';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 interface Where {
   AND?: Array<Where & { userId?: string }>;
@@ -129,7 +129,7 @@ function prismaWith(events: ActivityDocument[]) {
         : where.entityId.in.includes(String(row.entityId)))) &&
     (!where.action || where.action.in.includes(String(row.action))) &&
     (!where.id || where.id.in.includes(String(row.id)));
-  return {
+  return asPrismaService({
     activity: {
       findMany: async ({ take, where }: { take?: number; where: Where }) =>
         events.filter((row) => matches(where, row)).slice(0, take),
@@ -138,7 +138,7 @@ function prismaWith(events: ActivityDocument[]) {
       findMany: async ({ where }: { where: Where }) =>
         POSTS.filter((row) => matches({ ...where, isDeleted: false }, row)),
     },
-  } as unknown as PrismaService;
+  });
 }
 
 const POST_ONE_EVENTS = [

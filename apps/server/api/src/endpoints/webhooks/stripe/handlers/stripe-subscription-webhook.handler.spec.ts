@@ -16,7 +16,7 @@ import type {
   ISubscriptionOssReadModel,
   ISubscriptionsService,
 } from '@genfeedai/contracts/interfaces/billing';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 type Row = Record<string, unknown>;
@@ -142,7 +142,7 @@ describe('StripeSubscriptionWebhookHandler', () => {
     };
 
     handler = new StripeSubscriptionWebhookHandler(
-      {
+      createMockLogger({
         error: (message: string, context: unknown) => {
           errors.push([message, context]);
         },
@@ -152,7 +152,7 @@ describe('StripeSubscriptionWebhookHandler', () => {
         warn: (message: string, context: unknown) => {
           warnings.push([message, context]);
         },
-      } as unknown as LoggerService,
+      }),
       subscriptions as unknown as ISubscriptionsService,
       {
         findOne: async ({ id }: { id: string }) =>

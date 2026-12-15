@@ -17,8 +17,8 @@ import {
   SYSTEM_WORKFLOW_PRINCIPAL_ID,
 } from '@api/collections/workflows/system-workflow.contract';
 import type { SystemWorkflowActionRequest } from '@api/collections/workflows/system-workflow-runner.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { MemberRole } from '@genfeedai/contracts';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const runtime = vi.hoisted(() => ({ cloud: true }));
@@ -76,11 +76,11 @@ function fixture() {
   const findKey = vi
     .fn()
     .mockResolvedValue({ scopes: ['admin', 'knowledge:read'] });
-  const prisma = {
+  const prisma = asPrismaService({
     member: { findFirst: findMember },
     organization: { findFirst: organizationIssuerLookup(findKey, 'org') },
     workflowExecution: { findFirst: findExecution },
-  } as unknown as PrismaService;
+  });
   const action = {
     context: {
       organizationId: 'org',
@@ -273,12 +273,12 @@ describe('Knowledge backfill fan-out chain', () => {
     const findDiscovery = vi.fn().mockResolvedValue({
       output: { items: [{ sourceId: 'other' }, stored] },
     });
-    const prisma = {
+    const prisma = asPrismaService({
       member: { findFirst: findMember },
       apiKey: { findFirst: vi.fn() },
       workflowExecution: { findFirst: vi.fn(executionLookup(rows)) },
       workflowExecutionNodeResult: { findFirst: findDiscovery },
-    } as unknown as PrismaService;
+    });
     const action = {
       context: {
         organizationId: 'org',

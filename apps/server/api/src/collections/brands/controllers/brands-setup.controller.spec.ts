@@ -3,7 +3,7 @@ import { BrandsSetupController } from '@api/collections/brands/controllers/brand
 import type { BrandSetupService } from '@api/collections/brands/services/brand-setup.service';
 import type { BrandWebsitePreviewService } from '@api/collections/brands/services/brand-website-preview.service';
 import type { BrandsService } from '@api/collections/brands/services/brands.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 interface BrandRow {
   id: string;
@@ -91,20 +91,20 @@ describe('BrandsSetupController', () => {
         };
       },
     };
-    const loggerService = {
+    const loggerService = createMockLogger({
       error: (message: string, context: unknown) => {
         logs.push({ context, message });
       },
       log: (message: string, context: unknown) => {
         logs.push({ context, message });
       },
-    };
+    });
 
     controller = new BrandsSetupController(
       brandsService as unknown as BrandsService,
       brandSetupService as unknown as BrandSetupService,
       brandWebsitePreviewService as unknown as BrandWebsitePreviewService,
-      loggerService as unknown as LoggerService,
+      loggerService,
     );
   });
 

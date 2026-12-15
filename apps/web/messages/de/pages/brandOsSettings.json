@@ -214,7 +214,9 @@
       "brand_validation": "Markenvalidierung bestanden",
       "fact_check": "Faktencheck bestanden"
     },
-    "invalid": "Diese Richtlinie kann noch nicht gespeichert werden: {error}"
+    "invalid": "Diese Richtlinie kann noch nicht gespeichert werden: {error}",
+    "memberApproval": "Jeder Beitrag braucht die Freigabe einer Person",
+    "memberApprovalDescription": "Nichts wird veröffentlicht, bis jemand aus deinem Team es in Genfeed oder auf einer Freigabekarte genehmigt. Ein Ja, das dein Agent aus dem Chat meldet, zählt nicht; auch Workflows und API-Schlüssel warten."
   },
   "palette": {
     "addCandidate": "{hex} zur Palette hinzufügen",

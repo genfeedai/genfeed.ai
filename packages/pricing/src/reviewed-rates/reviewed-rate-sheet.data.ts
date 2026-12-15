@@ -2363,6 +2363,58 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
     verifiedAt: '2026-11-04T07:39:26.000Z',
   },
   {
+    endpoint: 'kling/v4.5-preview/text-to-video',
+    provider: 'fal',
+    rates: [
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.049,
+        when: {
+          resolution: '480p',
+        },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.197,
+        when: {
+          resolution: '1080p',
+        },
+        isPerOutput: true,
+      },
+    ],
+    sourceUrl: 'https://fal.ai/models/kling/v4.5-preview/text-to-video',
+    verifiedAt: '2026-12-15T00:00:00.000Z',
+  },
+  {
+    endpoint: 'kling/v4.5-preview/image-to-video',
+    provider: 'fal',
+    rates: [
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.049,
+        when: {
+          resolution: '480p',
+        },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.197,
+        when: {
+          resolution: '1080p',
+        },
+        isPerOutput: true,
+      },
+    ],
+    sourceUrl: 'https://fal.ai/models/kling/v4.5-preview/image-to-video',
+    verifiedAt: '2026-12-15T00:00:00.000Z',
+  },
+  {
     endpoint: 'minimax/h3-max/director',
     provider: 'fal',
     rates: [
@@ -5215,6 +5267,35 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
     verifiedAt: '2026-12-14T00:00:00.000Z',
   },
   {
+    endpoint: 'alibaba/happy-wan/us/prime/text-to-video',
+    provider: 'fal',
+    rates: [
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.068,
+        when: { resolution: '480p' },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.14,
+        when: { resolution: '720p' },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.28,
+        when: { resolution: '1080p' },
+        isPerOutput: true,
+      },
+    ],
+    sourceUrl: 'https://fal.ai/models/alibaba/happy-wan/us/prime/text-to-video',
+    verifiedAt: '2026-12-15T00:00:00.000Z',
+  },
+  {
     endpoint: 'blackforestlabs/flux-3.1/edit-image',
     provider: 'fal',
     rates: [
@@ -5339,6 +5420,43 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
     sourceUrl:
       'https://fal.ai/models/blackforestlabs/flux-3.1/fast/reference-to-video',
     verifiedAt: '2026-12-14T00:00:00.000Z',
+  },
+  {
+    endpoint: 'blackforestlabs/flux-3.1/fast/text-to-video',
+    provider: 'fal',
+    rates: [
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.1,
+        when: { resolution: '720p' },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.2,
+        when: { resolution: '1080p' },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.26,
+        when: { resolution: '1440p' },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.39,
+        when: { resolution: '2160p' },
+        isPerOutput: true,
+      },
+    ],
+    sourceUrl:
+      'https://fal.ai/models/blackforestlabs/flux-3.1/fast/text-to-video',
+    verifiedAt: '2026-12-15T00:00:00.000Z',
   },
   {
     endpoint: 'blackforestlabs/flux-3.1/image-to-video',
@@ -6016,5 +6134,113 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
     ],
     sourceUrl: 'https://fal.ai/models/minimax/h3/reference-to-video',
     verifiedAt: '2026-12-14T00:00:00.000Z',
+  },
+  {
+    endpoint: 'minimax/h3/text-to-video/lora',
+    provider: 'fal',
+    rates: [
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.0625,
+        when: { resolution: '480P' },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.075,
+        when: { resolution: '768P' },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.1625,
+        when: { resolution: '2K' },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.2,
+        when: { resolution: '4K' },
+        isPerOutput: true,
+      },
+    ],
+    sourceUrl: 'https://fal.ai/models/minimax/h3/text-to-video/lora',
+    verifiedAt: '2026-12-15T00:00:00.000Z',
+  },
+  {
+    endpoint: 'pixverse/v7/image-to-video',
+    provider: 'fal',
+    rates: [
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.03552,
+        when: { resolution: '480p' },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.07104,
+        when: { resolution: '720p' },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.14208,
+        when: { resolution: '1080p' },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.2664,
+        when: { resolution: '2k' },
+        isPerOutput: true,
+      },
+    ],
+    sourceUrl: 'https://fal.ai/models/pixverse/v7/image-to-video',
+    verifiedAt: '2026-12-15T00:00:00.000Z',
+  },
+  {
+    endpoint: 'pixverse/v7/text-to-video',
+    provider: 'fal',
+    rates: [
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.03552,
+        when: { resolution: '480p' },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.07104,
+        when: { resolution: '720p' },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.14208,
+        when: { resolution: '1080p' },
+        isPerOutput: true,
+      },
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.2664,
+        when: { resolution: '2k' },
+        isPerOutput: true,
+      },
+    ],
+    sourceUrl: 'https://fal.ai/models/pixverse/v7/text-to-video',
+    verifiedAt: '2026-12-15T00:00:00.000Z',
   },
 ];

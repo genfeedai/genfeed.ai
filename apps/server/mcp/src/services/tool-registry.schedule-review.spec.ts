@@ -3,7 +3,7 @@ import {
   type IScheduledReleaseBatchPost,
   MCP_APPROVAL_EXCLUDED_INDEXES_ARGUMENT,
 } from '@genfeedai/contracts/interfaces';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { ClientService } from '@mcp/services/client.service';
 import {
   type CardApprovalProofs,
@@ -11,6 +11,7 @@ import {
 } from '@mcp/services/mcp-card-approval-proof.util';
 import { createEndpointRegistries } from '@mcp/services/tool-registry.endpoints.testing';
 import type { McpApprovalResource } from '@mcp/shared/interfaces/approval.interface';
+import { McpUpstreamError } from '@mcp/tools/mcp-tool-error';
 import { SCHEDULE_REVIEW_DIGEST_META_KEY } from '@mcp/ui/card-approval-proof';
 
 /**
@@ -231,15 +232,10 @@ function build(cardApprovalProofs?: CardApprovalProofs) {
       validateScheduledReleaseBatch: vi.fn().mockResolvedValue([]),
     },
   };
-  const logger = {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  };
+  const logger = createMockLogger();
   const registry = createEndpointRegistries(
     client as unknown as ClientService,
-    logger as unknown as LoggerService,
+    logger,
     'admin',
     cardApprovalProofs,
   );
@@ -418,6 +414,41 @@ describe('ToolRegistryService — scheduling review card (#13003)', () => {
     })) as ReviewResult;
 
     expect(result.structuredContent?.code).toBe('approval_stale');
+    expect(client.createScheduledRelease).not.toHaveBeenCalled();
+  });
+
+  it('offers no Approve when the posts to review cannot be read', async () => {
+    const { client, registry } = build(proofs());
+    client.scheduler.previewScheduledReleaseBatch.mockRejectedValue(
+      new Error('network down'),
+    );
+
+    const card = await schedule(registry, { release: linkedinRelease });
+
+    // An Approve would sign no posts and always fail as stale: the review
+    // inbox answers this one instead.
+    expect(card.structuredContent?.code).toBe('approval_pending');
+    expect(card.structuredContent?.canApproveInCard).toBeUndefined();
+    expect(card._meta?.[PROOF_KEY]).toBeUndefined();
+  });
+
+  it('tells an expired card apart from a refused one', async () => {
+    let now = 1_000_000;
+    const clocked = createCardApprovalProofs(
+      'service-key',
+      { userId: 'user-1' },
+      () => now,
+    );
+    const { client, registry } = build(clocked ?? undefined);
+    const card = await schedule(registry, { release: linkedinRelease });
+    now += 10 * 60 * 1000 + 1;
+
+    const result = await answer(registry, card, 'approve');
+
+    expect(result.isError).toBe(true);
+    expect(result.structuredContent?.code).toBe('approval_card_expired');
+    expect(result.content[0].text).toContain('expired');
+    expect(client.confirmApproval).not.toHaveBeenCalled();
     expect(client.createScheduledRelease).not.toHaveBeenCalled();
   });
 
@@ -615,5 +646,73 @@ describe('ToolRegistryService — scheduling review card (#13003)', () => {
     expect(result.structuredContent?.code).toBe('approval_pending');
     expect(client.createScheduledRelease).not.toHaveBeenCalled();
     expect(client.runYoutubeApproved).not.toHaveBeenCalled();
+  });
+
+  describe('a brand that requires a person to approve every post', () => {
+    const memberHold = {
+      detail: 'The Policy requires a person to approve every post.',
+      index: 0,
+      isClearedByConfirmation: false,
+      platform: 'linkedin',
+      rule: 'member_approval_required',
+    };
+
+    it.each([
+      ['with a card', proofs],
+      ['without one', () => undefined],
+    ])(
+      'queues a yes the agent reported and creates no release, for a client %s',
+      async (_name, cardProofs) => {
+        const { approvals, client, registry } = build(cardProofs());
+        client.scheduler.previewReleasePolicyHolds.mockResolvedValue([
+          memberHold,
+        ]);
+
+        const result = await schedule(registry, {
+          confirmed: true,
+          release: linkedinRelease,
+        });
+
+        expect(result.structuredContent?.code).toBe('approval_pending');
+        expect(approvals.get('apr-1')?.status).toBe(McpApprovalStatus.PENDING);
+        expect(client.createScheduledRelease).not.toHaveBeenCalled();
+      },
+    );
+
+    it('tells the person that approving on the card releases the post', async () => {
+      const { client, registry } = build(proofs());
+      client.scheduler.previewReleasePolicyHolds.mockResolvedValue([
+        memberHold,
+      ]);
+
+      const card = await schedule(registry, { release: linkedinRelease });
+
+      expect(JSON.stringify(card.content)).toContain(
+        'Approving on the card counts as that review',
+      );
+      const approved = await answer(registry, card, 'approve');
+      expect(approved.isError).toBeFalsy();
+      expect(client.createScheduledRelease).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not queue a create the API refused, since it left a paused release', async () => {
+      const { approvals, client, registry } = build();
+      client.createScheduledRelease.mockRejectedValue(
+        new McpUpstreamError('A person must approve this post', {
+          body: { code: 'member_approval_required' },
+          status: 409,
+        }),
+      );
+
+      const result = await schedule(registry, {
+        confirmed: true,
+        release: linkedinRelease,
+      });
+
+      expect(result.isError).toBe(true);
+      expect(JSON.stringify(result)).toContain('publishing_held');
+      expect(JSON.stringify(result)).toContain('Do not create another release');
+      expect(approvals.size).toBe(0);
+    });
   });
 });

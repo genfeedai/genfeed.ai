@@ -603,6 +603,7 @@ describe('PostsService', () => {
     it('sends the new text to the platform edit route', async () => {
       const edited = {
         description: 'New text',
+        editedOnPlatform: true,
         label: null,
         platform: 'mastodon',
         postId: 'post-123',

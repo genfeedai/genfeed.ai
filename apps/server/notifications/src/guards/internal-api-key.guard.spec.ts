@@ -1,7 +1,7 @@
-import { LoggerService } from '@libs/logger/logger.service';
+import { asConfigService } from '@libs/config/config.mock';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { ExecutionContext } from '@nestjs/common';
 import { UnauthorizedException } from '@nestjs/common';
-import { ConfigService } from '@notifications/config/config.service';
 import type { Request } from 'express';
 import { InternalApiKeyGuard } from './internal-api-key.guard';
 
@@ -13,7 +13,7 @@ const createContext = (request: Partial<Request>): ExecutionContext =>
   }) as ExecutionContext;
 
 describe('InternalApiKeyGuard', () => {
-  const logger = { warn: vi.fn() } as unknown as LoggerService;
+  const logger = createMockLogger();
 
   afterEach(() => {
     vi.clearAllMocks();
@@ -21,10 +21,10 @@ describe('InternalApiKeyGuard', () => {
 
   it('allows requests with the configured bearer token', () => {
     const guard = new InternalApiKeyGuard(
-      {
+      asConfigService({
         get: vi.fn().mockReturnValue('secret-token'),
         isDevelopment: false,
-      } as unknown as ConfigService,
+      }),
       logger,
     );
 
@@ -39,10 +39,10 @@ describe('InternalApiKeyGuard', () => {
 
   it('rejects invalid bearer tokens', () => {
     const guard = new InternalApiKeyGuard(
-      {
+      asConfigService({
         get: vi.fn().mockReturnValue('secret-token'),
         isDevelopment: false,
-      } as unknown as ConfigService,
+      }),
       logger,
     );
 
@@ -55,10 +55,10 @@ describe('InternalApiKeyGuard', () => {
 
   it('fails closed outside development when the key is missing', () => {
     const guard = new InternalApiKeyGuard(
-      {
+      asConfigService({
         get: vi.fn().mockReturnValue(undefined),
         isDevelopment: false,
-      } as unknown as ConfigService,
+      }),
       logger,
     );
 
@@ -69,10 +69,10 @@ describe('InternalApiKeyGuard', () => {
 
   it('allows the documented development bypass when the key is missing', () => {
     const guard = new InternalApiKeyGuard(
-      {
+      asConfigService({
         get: vi.fn().mockReturnValue(undefined),
         isDevelopment: true,
-      } as unknown as ConfigService,
+      }),
       logger,
     );
 

@@ -362,6 +362,11 @@ export class LlmDispatcherService {
     });
   }
 
+  /**
+   * Structured answer about one audio or video file. OpenAI reads video only
+   * through its own API, so an `openai/*` video review runs there and never
+   * falls back to OpenRouter; every other request runs on OpenRouter.
+   */
   async completeMediaStructured<TResult>(
     params: Omit<OpenRouterMediaCompletionParams, 'format'> & {
       schema: ZodType<TResult>;
@@ -373,8 +378,13 @@ export class LlmDispatcherService {
     organizationId?: string,
     callContext?: ILlmCompletionCallContext,
   ): Promise<TResult> {
+    const provider =
+      params.media.type === 'input_video' &&
+      this.preferredProviderForModel(params.model) === 'openai'
+        ? 'openai'
+        : 'openrouter';
     const apiKeyOverride = organizationId
-      ? await this.resolveApiKey(organizationId, 'openrouter')
+      ? await this.resolveApiKey(organizationId, provider)
       : undefined;
     const format = buildStructuredResponseFormat(
       params.schemaName,
@@ -389,17 +399,22 @@ export class LlmDispatcherService {
           : params.prompt;
         const response = await this.dispatchWithTelemetry(
           () =>
-            this.openRouterService.mediaCompletion(
-              { ...params, format, prompt },
-              apiKeyOverride,
-            ),
+            provider === 'openai'
+              ? this.openAiLlmService.videoCompletion(
+                  { ...params, format, prompt },
+                  apiKeyOverride,
+                )
+              : this.openRouterService.mediaCompletion(
+                  { ...params, format, prompt },
+                  apiKeyOverride,
+                ),
           {
             model: params.model,
             messages: [{ role: 'user', content: params.prompt }],
             max_tokens: params.maxOutputTokens,
           },
           organizationId,
-          'openrouter',
+          provider,
           Boolean(apiKeyOverride),
           callContext,
         );

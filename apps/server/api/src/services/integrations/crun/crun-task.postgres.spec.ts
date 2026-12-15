@@ -6,7 +6,6 @@ import type { ByokService } from '@api/services/byok/byok.service';
 import type { CrunClient } from '@api/services/integrations/crun/crun-client.service';
 import type { CrunPreparedTask } from '@api/services/integrations/crun/crun-task.schema';
 import { CrunTaskService } from '@api/services/integrations/crun/crun-task.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   ActivitySource,
   IngredientCategory,
@@ -15,7 +14,8 @@ import {
 } from '@genfeedai/contracts';
 import { quoteModelBillablePricing } from '@genfeedai/pricing';
 import { PrismaClient, toPrismaJson } from '@genfeedai/prisma';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
 import { z } from 'zod';
@@ -93,13 +93,13 @@ describe('Crun durable PostgreSQL submission and leases', () => {
       adapter: new PrismaPg({ connectionString: url.toString() }, { schema }),
     });
     service = new CrunTaskService(
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       {
         lookupApiKey: vi.fn().mockResolvedValue(undefined),
       } as unknown as ByokService,
-      {
+      asConfigService({
         get: () => key,
-      } as unknown as ConfigService,
+      }),
       { createTask, taskInfo } as unknown as CrunClient,
     );
   });
@@ -396,7 +396,7 @@ describe('Crun durable PostgreSQL submission and leases', () => {
       [prepared.ingredientId, JSON.stringify(receipt)],
     );
     const byokTasks = new CrunTaskService(
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       {
         lookupApiKey: async () => ({ apiKey: key }),
         lookupRetainedCrunApiKey: async () => ({ apiKey: key }),
@@ -413,7 +413,7 @@ describe('Crun durable PostgreSQL submission and leases', () => {
     const before = createTask.mock.calls.length;
     expect(
       await persistSubmissionFailure(
-        prisma as unknown as PrismaService,
+        asPrismaService(prisma),
         { id: prepared.ingredientId, organizationId: prepared.organizationId },
         { status: IngredientStatus.FAILED },
         false,
@@ -473,7 +473,7 @@ describe('Crun durable PostgreSQL submission and leases', () => {
       ]);
       expect(
         await persistSubmissionFailure(
-          prisma as unknown as PrismaService,
+          asPrismaService(prisma),
           {
             id: prepared.ingredientId,
             organizationId: prepared.organizationId,
@@ -556,7 +556,7 @@ describe('Crun durable PostgreSQL submission and leases', () => {
       ),
     ).toHaveLength(4);
     const restarted = new CrunTaskService(
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       {} as never,
       {} as never,
       {} as never,

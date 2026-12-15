@@ -1,5 +1,12 @@
 {
   "organicSearch": {
+    "aiSearch": "Google AI Overviews and AI Mode",
+    "archive": "Download daily history (CSV)",
+    "noArchive": "History will appear after the first daily sync with data.",
+    "citations": "AI citations and mentions",
+    "importHint": "Open a Bing or Clarity CSV, or prepare ChatGPT Business Hub data with Date, Mentions and Website Clicks columns. Files stay in this tab.",
+    "invalidCsv": "Use a CSV up to 2 MB with a date, page, topic or query and whole citation, mention or click counts. Use English headers.",
+    "topRows": "Top {count} of {total} rows by the first metric",
     "title": "Organic search",
     "briefs": "Search opportunities",
     "property": "Choose a property",
@@ -184,7 +191,8 @@
     "agent": {
       "input_requested": "Agent is waiting on your answer",
       "review_changed": "Agent review updated",
-      "review_expired": "Agent review expired"
+      "review_expired": "Agent review expired",
+      "paused_low_credits": "Agent paused: not enough credits"
     },
     "social": {
       "replies": "New replies to your posts"
@@ -1240,6 +1248,24 @@
         "label": "Rail",
         "reset": "Reset rail to default"
       },
+      "defaultModels": {
+        "title": "Default models",
+        "description": "Only for you. Each task starts on the model you pick here, in every brand. Work that runs on a schedule keeps the brand’s models.",
+        "inherit": "Use the brand or organization default",
+        "retired": "Retired",
+        "retiredHelp": "This model is no longer available. Pick another one.",
+        "saveError": "Could not save the model",
+        "copywriting": "Copywriting",
+        "copywritingDescription": "Posts, captions, articles, scripts, threads and hooks.",
+        "rewriting": "Rewriting and edits",
+        "rewritingDescription": "Shortens, fixes or changes existing text.",
+        "image": "Image",
+        "imageEdit": "Image edits",
+        "video": "Video",
+        "imageToVideo": "Image-to-Video",
+        "voice": "Voice",
+        "music": "Music"
+      },
       "mcpApproval": {
         "cardTitle": "MCP approvals",
         "label": "Require approval for MCP requests",
@@ -1491,6 +1517,11 @@
         "description": "Let a response that passes every check schedule itself. That includes your brand rules, the quality gate and the fact check. Off keeps every response as a draft for review.",
         "confirm": "Lets a response schedule itself without your review",
         "requiresResponses": "Turn on breakout responses first."
+      },
+      "breakoutDrafts": {
+        "label": "Breakout drafts",
+        "description": "When one of your posts takes off, save it as a draft for each of your other connected channels. Spends no credits. Drafts are never scheduled or published.",
+        "confirm": "Saves a draft for every other connected channel when a post takes off"
       },
       "brandVision": {
         "label": "Brand vision checks",
@@ -2006,8 +2037,10 @@
       "status": {
         "lastRunFailed": "Last run failed",
         "paused": "Paused",
-        "pausedAfterFailures": "Paused after {count, plural, one {# failed run} other {# failed runs}}"
-      }
+        "pausedAfterFailures": "Paused after {count, plural, one {# failed run} other {# failed runs}}",
+        "pausedLowCredits": "Paused: not enough credits (needs {threshold})"
+      },
+      "topUp": "Add credits"
     },
     "scheduled": {
       "title": "Scheduled",
@@ -2101,6 +2134,24 @@
       }
     },
     "agentDetail": {
+      "dailyVideos": {
+        "budget": "Daily budget",
+        "count": "Videos per day",
+        "countOff": "Off",
+        "off": "Turn on daily videos to get new ones to approve every day, based on your brand, news and trends.",
+        "on": "Every video waits for your approval. The budget covers everything this agent makes, so a small one means fewer videos that day.",
+        "saveError": "Could not save the daily video plan",
+        "saved": "Daily video plan saved",
+        "style": "Style",
+        "styles": {
+          "cinematic": "Cinematic",
+          "news_explainer": "News explainer",
+          "none": "Agent decides",
+          "product_demo": "Product demo",
+          "ugc": "User-generated (UGC)"
+        },
+        "title": "Daily videos"
+      },
       "activate": "Activate",
       "activityDailyReport": "Daily report",
       "activityExecution": "Execution — {status}",
@@ -2135,6 +2186,9 @@
       "loadingContent": "Loading agent content…",
       "loadingReport": "Loading the latest report…",
       "needsYouFailures": "{count, plural, one {# consecutive run failed} other {# consecutive runs failed}}.",
+      "needsYouLowCredits": "Paused until your organization has at least {threshold} credits. The agent restarts by itself at its next run after you add credits.",
+      "pausedLowCredits": "Paused: not enough credits",
+      "topUp": "Add credits",
       "needsYouPendingReview": "{count, plural, one {# post is} other {# posts are}} awaiting review.",
       "needsYouTitle": "Needs you",
       "noRecommendations": "No allocation recommendations yet.",

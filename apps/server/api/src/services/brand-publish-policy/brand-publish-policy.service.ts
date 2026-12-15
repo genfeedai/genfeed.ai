@@ -14,6 +14,7 @@ import {
   type BrandPolicyEvaluationInput,
   createDefaultBrandPublishPolicy,
   evaluateBrandPublishPolicyRules,
+  MEMBER_APPROVAL_VIOLATION,
   needsBrandPolicyJudge,
   parseBrandPublishPolicy,
   resolveBrandPolicyWindows,
@@ -114,6 +115,8 @@ export interface BrandPolicyEvaluationOptions {
    * else already holds the draft", so the judge still checks the text.
    */
   isConversationConfirmed?: boolean;
+  /** The person approved it themselves, which also clears a required approval. */
+  isMemberApproved?: boolean;
 }
 
 interface EffectiveBrandPolicy {
@@ -219,8 +222,11 @@ export class BrandPublishPolicyService {
     if (
       !options.isJudgeEnabled ||
       (!needsBrandPolicyJudge(policy) && guardrails.length === 0) ||
-      (options.isConversationConfirmed
-        ? withoutConversationClearedViolations(ruleViolations)
+      (options.isConversationConfirmed || options.isMemberApproved
+        ? withoutConversationClearedViolations(
+            ruleViolations,
+            options.isMemberApproved,
+          )
         : ruleViolations
       ).length > 0
     )
@@ -253,6 +259,30 @@ export class BrandPublishPolicyService {
   }
 
   /**
+   * The post's brand when its approved Policy requires a person to approve
+   * every post, else null.
+   */
+  async findMemberApprovalBrandId(
+    organizationId: string,
+    postId: string,
+    db: PolicyDb = this.prisma,
+  ): Promise<string | null> {
+    const post = await db.post.findFirst({
+      select: { brandId: true },
+      where: scopedWhere(organizationId, { id: postId }),
+    });
+    if (!post) return null;
+    const content = await this.readApprovedContent(
+      db,
+      organizationId,
+      post.brandId,
+    );
+    return parseBrandPublishPolicy(content.policy)?.isMemberApprovalRequired
+      ? post.brandId
+      : null;
+  }
+
+  /**
    * Records the rules a draft broke on its review item. A raw write, so the
    * post's `updatedAt`, which review and approval versions bind to, does not
    * move; an unchanged list is not written.
@@ -265,6 +295,20 @@ export class BrandPublishPolicyService {
   ): Promise<void> {
     const json = JSON.stringify(violations);
     await db.$executeRaw`UPDATE "posts" SET "policyViolations" = ${json}::jsonb WHERE "id" = ${postId} AND "organizationId" = ${organizationId} AND "isDeleted" = false AND "policyViolations" IS DISTINCT FROM ${json}::jsonb`;
+  }
+
+  /**
+   * Drops the required-approval reason once it no longer holds the post; any
+   * other recorded rule stays. A raw write, like {@link recordViolations}.
+   */
+  async clearMemberApprovalViolation(
+    organizationId: string,
+    postId: string,
+    db: PolicyDb = this.prisma,
+  ): Promise<void> {
+    const { rule } = MEMBER_APPROVAL_VIOLATION;
+    const held = JSON.stringify([{ rule }]);
+    await db.$executeRaw`UPDATE "posts" SET "policyViolations" = (SELECT COALESCE(jsonb_agg(violation ORDER BY position), '[]'::jsonb) FROM jsonb_array_elements("policyViolations") WITH ORDINALITY AS recorded(violation, position) WHERE violation->>'rule' IS DISTINCT FROM ${rule}) WHERE "id" = ${postId} AND "organizationId" = ${organizationId} AND "isDeleted" = false AND "policyViolations" @> ${held}::jsonb`;
   }
 
   /** The categories of the attached media, for the draft format. */

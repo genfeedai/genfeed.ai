@@ -4,6 +4,7 @@ import { NewslettersService } from '@api/collections/newsletters/services/newsle
 import { AgentArtifactReferenceService, SERVER_TOKENS } from '@api/index';
 import { ContentHarnessModule } from '@api/services/harness/harness.module';
 import { OpenRouterModule } from '@api/services/integrations/openrouter/openrouter.module';
+import { TextTaskModelModule } from '@api/services/text-task-model/text-task-model.module';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { LoggerModule } from '@libs/logger/logger.module';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -13,6 +14,7 @@ import { Module } from '@nestjs/common';
   controllers: [NewslettersController],
   exports: [NewslettersService],
   imports: [
+    TextTaskModelModule,
     BrandsCoreModule,
     ContentHarnessModule,
     LoggerModule,

@@ -228,11 +228,16 @@ describe('AnalyticsSocialCollectionService', () => {
     );
   });
 
-  it('records collection state and rethrows provider failures', async () => {
+  it.each([
+    ['keeps measuring a post whose account login expired', 401, []],
+    [
+      'stops measuring a post the provider rejects',
+      422,
+      [['post-1', { isAnalyticsEnabled: false }]],
+    ],
+  ])('%s', async (_name, status, patches) => {
     const harness = createHarness();
-    const error = Object.assign(new Error('credential rejected'), {
-      status: 401,
-    });
+    const error = Object.assign(new Error('provider rejected'), { status });
     vi.mocked(harness.socialAnalytics.getMediaAnalytics).mockRejectedValue(
       error,
     );
@@ -242,9 +247,7 @@ describe('AnalyticsSocialCollectionService', () => {
     ).rejects.toBe(error);
 
     expect(harness.collectionState.markFailed).toHaveBeenCalled();
-    expect(harness.posts.patch).toHaveBeenCalledWith('post-1', {
-      isAnalyticsEnabled: false,
-    });
+    expect(harness.posts.patch.mock.calls).toEqual(patches);
   });
 
   it('rejects batch-shaped inputs at the action boundary', async () => {

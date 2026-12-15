@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import { StoryboardRunStoreService } from '@api/collections/content-runs/services/storyboard-run-store.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { StoryboardNativeRunConfig } from '@genfeedai/contracts/api-types/contracts/storyboard-run.contract';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it } from 'vitest';
 
 const config: StoryboardNativeRunConfig = {
@@ -108,9 +108,11 @@ function setup(storedConfig: unknown = config) {
   return {
     hooks,
     row: rows[0],
-    store: new StoryboardRunStoreService({
-      contentRun,
-    } as unknown as PrismaService),
+    store: new StoryboardRunStoreService(
+      asPrismaService({
+        contentRun,
+      }),
+    ),
   };
 }
 

@@ -9,9 +9,9 @@ import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { IAgentGenerationGateway } from '@api/services/agent-orchestrator/gateway/agent-generation-gateway.interface';
 import type { CacheService } from '@api/services/cache/cache.service';
 import type { TurboRunService } from '@api/services/turbo-run/turbo-run.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { Platform } from '@genfeedai/contracts';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const REQUEST_KEY = '5f0d2c1e-3a51-4f7e-9a55-0f8b3b6c0d11';
@@ -83,13 +83,13 @@ describe('NewsDraftService', () => {
       {} as ApiKeysService,
       brands as unknown as BrandsService,
       memoryCache() as unknown as CacheService,
-      {
+      asConfigService({
         ingredientsEndpoint: 'https://cdn.example/ingredients',
-      } as unknown as ConfigService,
+      }),
       gateway as unknown as IAgentGenerationGateway,
       {} as MembersService,
       posts as unknown as PostsService,
-      { post: { findFirst: findPost } } as unknown as PrismaService,
+      asPrismaService({ post: { findFirst: findPost } }),
       turboRuns as unknown as TurboRunService,
     );
   });

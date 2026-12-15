@@ -39,7 +39,9 @@ function card(
         views: 48200,
       },
       {
+        author: { handle: '@creator' },
         id: 'out-7',
+        likes: 61_000,
         multiple: 8.4,
         platform: 'tiktok',
         postedAt: '2026-11-28T10:00:00.000Z',
@@ -79,6 +81,30 @@ describe('WhatWorkedCard', () => {
         .closest('a')
         ?.getAttribute('href'),
     ).toBe('https://www.instagram.com/reel/abc');
+  });
+
+  it('names the creator and says which counts the platform did not report', () => {
+    render(<WhatWorkedCard action={card()} />);
+
+    const outlier = screen.getAllByTestId('what-worked-item')[1];
+    expect(outlier.textContent).toContain('@creator');
+    expect(outlier.textContent).not.toContain('@@creator');
+    expect(within(outlier).getByText('61K')).toBeTruthy();
+    expect(within(outlier).getAllByText('Unavailable').length).toBe(3);
+  });
+
+  it('asks for an analysis by id without picking the post as the reference', () => {
+    const onUiAction = vi.fn();
+    render(<WhatWorkedCard action={card()} onUiAction={onUiAction} />);
+
+    const outlier = screen.getAllByTestId('what-worked-item')[1];
+    fireEvent.click(within(outlier).getByRole('button', { name: 'Analyze' }));
+
+    const [name, payload] = onUiAction.mock.calls[0];
+    expect(name).toBe('send_prompt');
+    expect(payload.prompt).toContain('out-7');
+    expect(payload.prompt).not.toContain('Morning routine');
+    expect(within(outlier).queryByText('Reference')).toBeNull();
   });
 
   it('names the platform in the title when the read was for one', () => {

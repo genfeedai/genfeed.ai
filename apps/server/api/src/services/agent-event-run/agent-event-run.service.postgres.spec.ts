@@ -3,9 +3,9 @@ import type { AgentStrategiesService } from '@api/collections/agent-strategies/s
 import { AgentEventRunService } from '@api/services/agent-event-run/agent-event-run.service';
 import { buildAgentEventKey } from '@api/services/agent-event-run/agent-event-run.util';
 import type { AgentRuntimeService } from '@api/services/agent-runtime/agent-runtime.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { IAgentRuntimeStartTurnInput } from '@genfeedai/contracts/interfaces';
 import { AgentEventRunStatus, PrismaClient } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import {
   afterAll,
@@ -159,7 +159,7 @@ describe.skipIf(!connectionString)(
       });
       isWithheld = vi.fn(async () => false);
       service = new AgentEventRunService(
-        database() as unknown as PrismaService,
+        asPrismaService(database()),
         strategies,
         { startTurn } as unknown as AgentRuntimeService,
         logger as never,

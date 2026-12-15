@@ -588,7 +588,7 @@
     },
     "approval": {
       "title": "Approbation de publication",
-      "description": "L’approbation fige la version, la destination, le moment et la politique : le chat n’autorise jamais une publication à lui seul.",
+      "description": "L’approbation couvre cette version, cette destination, ce moment et cette politique. Un agent connecté peut aussi publier après avoir signalé votre accord, et l’historique ci-dessous l’indique.",
       "version": "Version",
       "destination": "Destination",
       "timing": "Moment",
@@ -599,6 +599,34 @@
       "publishNow": "Publier maintenant",
       "requiresConfirmation": "Confirmation de publication requise",
       "awaitingTypedApproval": "En attente d’une approbation saisie"
+    },
+    "approvalMethod": {
+      "app": "Approuvé dans Genfeed",
+      "card": "Approuvé sur une carte",
+      "agent_reported": "Accord signalé par un agent",
+      "agent": "Envoyé par un agent, aucun accord enregistré",
+      "workflow": "Envoyé par un workflow",
+      "api": "Envoyé avec une clé API",
+      "unknown": "Non enregistré"
+    },
+    "approvalStatus": {
+      "approved": "Approuvé",
+      "queued": "En file d’attente",
+      "executing": "Publication en cours",
+      "published": "Publié",
+      "failed": "Échec",
+      "cancelled": "Annulé",
+      "invalidated": "Plus valide"
+    },
+    "approvalHistory": {
+      "title": "Approuvés récemment",
+      "description": "Les dernières publications autorisées et la façon dont chaque accord a été donné.",
+      "loadFailed": "Impossible de charger les approbations récentes.",
+      "post": "Publication",
+      "method": "Mode d’approbation",
+      "account": "Compte",
+      "approvedAt": "Approuvé le",
+      "scheduledAt": "Départ"
     },
     "gate": {
       "title": "Contrôle avant publication",

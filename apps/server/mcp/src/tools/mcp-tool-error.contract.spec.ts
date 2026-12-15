@@ -12,6 +12,7 @@ import {
   approvalPendingToolResult,
   classifyMcpToolFailure,
   confirmationRequiredToolResult,
+  isInsufficientCreditsFailure,
   isMcpToolRefusal,
   type McpToolError,
   McpUpstreamError,
@@ -211,6 +212,68 @@ describe('MCP tool error contract', () => {
       message: 'Insufficient credits: 10 required, 3 available',
       nextStepUrl: appUrl(APP_ROUTES.SETTINGS.CREDITS),
     });
+  });
+
+  it.each([
+    ['outputs does not apply to type video', ['outputs']],
+    [
+      'duration, videoReferences do not apply to type image',
+      ['duration', 'videoReferences'],
+    ],
+  ] as const)(
+    'explains how to correct %s in both result channels',
+    (message, fields) => {
+      const result = toMcpToolErrorResult(message);
+      expect(result?.structuredContent.code).toBe('validation_failed');
+      expect(
+        result?.structuredContent.errors?.map(({ field }) => field),
+      ).toEqual(fields);
+      for (const field of fields) {
+        expect(result?.content[0].text).toContain(`Remove ${field}`);
+      }
+      expect(result?.content[0].text).toContain(message.split(' ').at(-1));
+    },
+  );
+
+  it.each([
+    'Provider out of credit: Replicate reported insufficient credit for this request.',
+    'Replicate rejected the request due to insufficient credit.',
+    new McpUpstreamError('Upstream refused the request', {
+      status: 502,
+      body: {
+        title: 'Provider out of credit',
+        detail: 'Insufficient credits: internal details',
+      },
+    }),
+    new HttpException(
+      { title: 'Provider out of credit', detail: 'internal details' },
+      402,
+    ),
+  ])(
+    'keeps provider credit refusals separate from wallet payments (%#)',
+    (error) => {
+      const result = toMcpToolErrorResult(error);
+      expect(result).toMatchObject({
+        isError: true,
+        structuredContent: {
+          code: 'provider_out_of_credit',
+          message: expect.stringContaining('provider'),
+        },
+      });
+      expect(result?.content[0].text).toBe(result?.structuredContent.message);
+      expect(result?.structuredContent).not.toHaveProperty('nextStepUrl');
+      expect(JSON.stringify(result)).not.toContain('internal details');
+      expect(isInsufficientCreditsFailure(error)).toBe(false);
+    },
+  );
+
+  it('retains the check_job warning when the provider refusal left a persisted video', () => {
+    const result = toMcpToolErrorResult(
+      'Provider out of credit: Replicate reported insufficient credit for this request. The video job asset-1 was created and may still finish. Check it with check_job before retrying: a retry can create and bill a second job.',
+    );
+    expect(result?.structuredContent.message).toContain('asset-1');
+    expect(result?.content[0].text).toContain('check_job');
+    expect(result?.structuredContent).not.toHaveProperty('nextStepUrl');
   });
 
   it('returns rate_limited with retryAfterSeconds and no invented URL', () => {

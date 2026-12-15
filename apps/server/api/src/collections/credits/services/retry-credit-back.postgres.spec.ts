@@ -24,7 +24,8 @@ import {
   RETRY_CREDIT_BACK_WINDOW_MS,
 } from '@genfeedai/contracts/constants';
 import { PrismaClient } from '@genfeedai/prisma';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import {
   afterAll,
@@ -91,12 +92,14 @@ function holdPreliminaryCapReads(
           }
         : bindToTarget(target, property),
   });
-  return new Proxy(client, {
-    get: (target, property) =>
-      property === 'creditTransaction'
-        ? creditTransaction
-        : bindToTarget(target, property),
-  }) as unknown as PrismaService;
+  return asPrismaService(
+    new Proxy(client, {
+      get: (target, property) =>
+        property === 'creditTransaction'
+          ? creditTransaction
+          : bindToTarget(target, property),
+    }),
+  );
 }
 
 interface Attempt {
@@ -118,12 +121,7 @@ describe.skipIf(!connectionString)('retry credit back (PostgreSQL)', () => {
     if (!prisma) throw new Error('A test database URL is required');
     return prisma;
   };
-  const logger = {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  } as unknown as LoggerService;
+  const logger = createMockLogger();
   let suffix: string;
   let userId: string;
   let otherUserId: string;
@@ -233,7 +231,7 @@ describe.skipIf(!connectionString)('retry credit back (PostgreSQL)', () => {
     organizationId = `rcb-org-${suffix}`;
     billingAccountId = `rcb-billing-${suffix}`;
     brandId = `rcb-brand-${suffix}`;
-    const prismaService = database() as unknown as PrismaService;
+    const prismaService = asPrismaService(database());
     const transaction = new TransactionUtil(prismaService, logger);
     const balance = new CreditBalanceService(prismaService, logger);
     const ledger = new CreditTransactionsService(

@@ -309,6 +309,25 @@
   },
   "generationHarness": {
     "appliedContext": "Applied context",
+    "autoModel": {
+      "reasons": {
+        "default": "Recommended by default",
+        "only_available": "The only model available for this request",
+        "past_results": "Better recent results",
+        "priority": {
+          "balanced": "Best fit for a balanced result",
+          "cost": "Best fit for lowest cost",
+          "quality": "Best fit for highest quality",
+          "speed": "Best fit for fastest speed"
+        },
+        "prompt_strength": "Strong at what the prompt asks for: {strengths}",
+        "prompt_style": "Suits the style and detail of the prompt",
+        "quality_tier": "Higher quality tier",
+        "request_fit": "Fits the requested size, length or speech",
+        "tie": "Level with the next best model"
+      },
+      "title": "Why Auto chose this model"
+    },
     "brand": "This brand",
     "brandHintFollowsOff": "Follows the organization, which is off.",
     "brandHintFollowsOn": "Follows the organization, which is on.",
@@ -392,7 +411,14 @@
     },
     "submittedPrompt": "Submitted prompt",
     "systemDefault": "System default",
-    "title": "Prompt enhancement"
+    "title": "Prompt enhancement",
+    "vocabulary": {
+      "title": "Production terms in your prompt",
+      "hint": "What your words are called on a film set or in a studio. These terms are in the prompt; the result may not show all of them.",
+      "heardAs": "You wrote “{words}”",
+      "showMore": "{count, plural, one {Show # more term} other {Show # more terms}}",
+      "showLess": "Show fewer terms"
+    }
   },
   "dateRangePicker": {
     "apply": "Apply",

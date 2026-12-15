@@ -29,11 +29,16 @@ function own(id: string, views: number) {
 function outlier(id: string) {
   return {
     captionExcerpt: `caption ${id}`,
-    creator: { handle: 'creator' },
+    comments: 120,
+    coverUrl: `https://p16.tiktokcdn.com/${id}.jpeg`,
+    creator: { avatarUrl: null, displayName: 'Creator', handle: 'creator' },
     id,
+    likes: 0,
     outlierRatio: 9.2,
     platform: 'tiktok',
     publishedAt: new Date('2026-11-28T10:00:00.000Z'),
+    saves: null,
+    shares: null,
     url: `https://www.tiktok.com/@creator/video/${id}`,
     views: 900_000,
   };
@@ -90,15 +95,20 @@ describe('get_what_worked', () => {
     expect((card as { items: unknown[] }).items).toHaveLength(4);
   });
 
-  it('reads outliers as numbers and a link, of the same format', async () => {
+  it('reads outliers as numbers, a link and a linked cover, of the same format', async () => {
     const result = await handler.getWhatWorked({ format: 'video' }, ctx);
 
     expect(library.listOutliers).toHaveBeenCalledWith(
       expect.objectContaining({ type: ['video', 'reel'] }),
     );
     const data = result.data as { items: Array<Record<string, unknown>> };
+    // An unreported count is left out; a reported zero is kept.
     expect(data.items.at(-1)).toEqual({
+      author: { handle: 'creator', name: 'Creator' },
+      comments: 120,
+      coverUrl: 'https://p16.tiktokcdn.com/o2.jpeg',
       id: 'o2',
+      likes: 0,
       multiple: 9.2,
       platform: 'tiktok',
       postedAt: '2026-11-28T10:00:00.000Z',

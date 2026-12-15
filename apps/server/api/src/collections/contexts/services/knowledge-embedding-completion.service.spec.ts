@@ -4,9 +4,9 @@ import type { ContextEmbeddingProviderService } from '@api/collections/contexts/
 import type { ContextEmbeddingQueueService } from '@api/collections/contexts/services/context-embedding-queue.service';
 import type { ContextEmbeddingWriteService } from '@api/collections/contexts/services/context-embedding-write.service';
 import { KnowledgeEmbeddingCompletionService } from '@api/collections/contexts/services/knowledge-embedding-completion.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { KnowledgeProcessingState } from '@genfeedai/contracts';
 import { type KnowledgeSourceVersion, Prisma } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 function fixture() {
@@ -169,7 +169,7 @@ function fixture() {
     }),
   };
   const service = new KnowledgeEmbeddingCompletionService(
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
     writer as unknown as ContextEmbeddingWriteService,
     provider as unknown as ContextEmbeddingProviderService,
     queue as unknown as ContextEmbeddingQueueService,

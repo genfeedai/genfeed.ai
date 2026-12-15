@@ -7,9 +7,9 @@ import type {
   SkillHandler,
 } from '@api/services/skill-executor/interfaces/skill-executor.interfaces';
 import { SkillBrandBriefService } from '@api/services/skill-executor/skill-brand-brief.service';
+import { TextTaskModelService } from '@api/services/text-task-model/text-task-model.service';
 import { ContentIntelligencePlatform } from '@genfeedai/contracts';
 import { measurePlatformText } from '@genfeedai/contracts/api-types/contracts/platform-text-length.contract';
-import { LLM_DEFAULTS } from '@genfeedai/contracts/constants';
 import {
   describePlatformTextLimit,
   getPlatformTextLimit,
@@ -26,6 +26,7 @@ export class ContentWritingHandler implements SkillHandler {
     private readonly llmDispatcherService: LlmDispatcherService,
     private readonly loggerService: LoggerService,
     private readonly skillBrandBriefService: SkillBrandBriefService,
+    private readonly textTaskModel: TextTaskModelService,
   ) {}
 
   async execute(
@@ -84,10 +85,12 @@ export class ContentWritingHandler implements SkillHandler {
               role: 'user',
             },
           ],
-          model:
-            typeof params.model === 'string'
-              ? params.model
-              : LLM_DEFAULTS.contentWriting,
+          model: await this.textTaskModel.resolve('copywriting', {
+            brandId: context.brandId,
+            explicit: typeof params.model === 'string' ? params.model : null,
+            organizationId: context.organizationId,
+            platform: targetPlatform,
+          }),
           temperature: 0.7,
         },
         context.organizationId,

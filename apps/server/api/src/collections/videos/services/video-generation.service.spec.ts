@@ -22,6 +22,7 @@ import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { testModelCreditQuote } from '@api/helpers/utils/credits/model-billable-quote.fixture';
 import { VideoGenerationPollSchedulerService } from '@api/queues/video-provider-poll/video-generation-poll-scheduler.service';
 import { assertRedactedVideoGenerationBriefEvidence } from '@api/services/generation-brief/redact-generation-brief-evidence';
+import { testMediaTaskModel } from '@api/services/router/media-task-model.fixture';
 import { personasServiceStub } from '@api/shared/testing/personas-service.stub';
 import {
   IngredientCategory,
@@ -41,7 +42,7 @@ import {
 } from '@genfeedai/contracts/constants/ad-presets.constant';
 import type { IIngredient } from '@genfeedai/contracts/interfaces';
 import { testId } from '@helpers/testing/test-id.helper';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { HttpException, HttpStatus } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -110,9 +111,6 @@ describe('VideoGenerationService', () => {
         secondaryColor: '#000',
         text: 'text',
       }),
-    };
-    const organizationSettingsService = {
-      findOne: vi.fn().mockResolvedValue(null),
     };
     const modelRegistrationService = {
       validateModelForOrg: vi
@@ -267,12 +265,7 @@ describe('VideoGenerationService', () => {
           Promise.resolve(`https://s3.example.com/videos/${id}?signed=true`),
         ),
     };
-    const loggerService = {
-      debug: vi.fn(),
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    } as unknown as LoggerService;
+    const loggerService = createMockLogger();
     const personas = personasServiceStub();
     const preparationService = new VideoGenerationPreparationService(
       new VideoReferenceUrlService(
@@ -287,7 +280,7 @@ describe('VideoGenerationService', () => {
       ingredientsService as never,
       loggerService,
       modelRegistrationService as never,
-      organizationSettingsService as never,
+      testMediaTaskModel(),
       personas,
       promptBuilderService as never,
       promptsService as never,
@@ -382,6 +375,7 @@ describe('VideoGenerationService', () => {
       promptsService,
       replicateService,
       replicatePollQueueService,
+      routerService,
       service,
       creditsService,
       sharedService,
@@ -635,6 +629,35 @@ describe('VideoGenerationService', () => {
     ).rejects.toMatchObject({ response: { code: 'MISSING_DIALOGUE' } });
     expect(sharedService.createMediaDocuments).not.toHaveBeenCalled();
     expect(replicateService.generateTextToVideo).not.toHaveBeenCalled();
+  });
+
+  it('stores why Auto chose the model, and nothing when the request named it', async () => {
+    const { routerService, service, sharedService } = createService();
+    const autoModel = { prioritize: 'balanced', reasons: ['past_results'] };
+    routerService.selectModel.mockResolvedValue({
+      autoModel,
+      reason: 'better recent results',
+      selectedModel: NON_BATCH_MODEL,
+    });
+
+    await service.generateVideo(
+      buildUser(),
+      baseDto({ autoSelectModel: true, model: undefined }),
+      buildRequest(),
+    );
+    await service.generateVideo(
+      buildUser(),
+      baseDto({ model: NON_BATCH_MODEL }),
+      buildRequest(),
+    );
+
+    const receipts = sharedService.createMediaDocuments.mock.calls.map(
+      ([, input]) => input.generationHarness,
+    );
+    expect(receipts.map((receipt) => receipt.autoModel)).toEqual([
+      autoModel,
+      undefined,
+    ]);
   });
 
   it('enhances once and stores the exact prompt sent to the video provider', async () => {

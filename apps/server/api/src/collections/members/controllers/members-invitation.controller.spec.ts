@@ -5,7 +5,7 @@ import type { MembersService } from '@api/collections/members/services/members.s
 import { brandAccessFixture } from '@api/shared/testing/brand-access.fixture';
 import { MemberRole } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { HttpException, RequestMethod } from '@nestjs/common';
 import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
 
@@ -53,12 +53,7 @@ const mockInvitationService = {
   revokeInvitation: vi.fn(),
 } as unknown as InvitationService;
 
-const mockLoggerService = {
-  debug: vi.fn(),
-  error: vi.fn(),
-  log: vi.fn(),
-  warn: vi.fn(),
-} as unknown as LoggerService;
+const mockLoggerService = createMockLogger();
 
 function pageOf<T>(docs: T[]) {
   return {

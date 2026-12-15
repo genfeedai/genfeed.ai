@@ -1,5 +1,5 @@
 import type { ClientService } from '@mcp/services/client.service';
-import { formatToolData } from '@mcp/shared/utils/tool-result-text.util';
+import { toolDataText } from '@mcp/ui/card-text';
 
 export const ANALYTICS_TOOL_NAMES: ReadonlySet<string> = new Set<string>([
   'get_video_analytics',
@@ -25,7 +25,7 @@ export async function handleAnalyticsTool(
         structuredContent: { data: analytics },
         content: [
           {
-            text: `Video Analytics (${timeRange}):\n\n${formatToolData(analytics)}`,
+            text: `Video Analytics (${timeRange}):\n\n${toolDataText(analytics, name)}`,
             type: 'text' as const,
           },
         ],
@@ -48,7 +48,7 @@ export async function handleAnalyticsTool(
           structuredContent: { data: analytics },
           content: [
             {
-              text: `Analytics for ${contentType}:\n\n${formatToolData(analytics)}`,
+              text: `Analytics for ${contentType}:\n\n${toolDataText(analytics, name)}`,
               type: 'text' as const,
             },
           ],
@@ -72,7 +72,7 @@ export async function handleAnalyticsTool(
         structuredContent: { data: result.data },
         content: [
           {
-            text: `Analytics for ${contentType} (lifetime totals):\n\n${formatToolData(result.data)}`,
+            text: `Analytics for ${contentType} (lifetime totals):\n\n${toolDataText(result.data, name)}`,
             type: 'text' as const,
           },
         ],
@@ -84,7 +84,7 @@ export async function handleAnalyticsTool(
         structuredContent: { data: connectionStatus },
         content: [
           {
-            text: formatToolData(connectionStatus),
+            text: toolDataText(connectionStatus, name),
             type: 'text' as const,
           },
         ],
@@ -102,7 +102,7 @@ export async function handleAnalyticsTool(
         structuredContent: { data: linkedInAnalytics },
         content: [
           {
-            text: formatToolData(linkedInAnalytics),
+            text: toolDataText(linkedInAnalytics, name),
             type: 'text' as const,
           },
         ],

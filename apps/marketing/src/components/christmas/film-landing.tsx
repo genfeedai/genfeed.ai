@@ -6,11 +6,11 @@ import {
 } from '@genfeedai/contracts';
 import {
   CHRISTMAS_FILM,
+  CHRISTMAS_RECIPIENTS,
+  type ChristmasRecipient,
   FILM_ADDONS,
-  FILM_RECIPIENTS,
   FILM_TIERS,
   type FilmAddon,
-  type FilmRecipient,
   type FilmTier,
   getEventCurrency,
 } from '@genfeedai/contracts/constants';
@@ -18,27 +18,31 @@ import { cn } from '@genfeedai/helpers';
 import { cdnAsset } from '@helpers/media/cdn/cdn.helper';
 import Card from '@ui/card/Card';
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
-import { Avatar } from '@ui/primitives/avatar';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { Heading } from '@ui/typography/heading';
 import { MetaLine } from '@ui/typography/meta-line';
 import { Text } from '@ui/typography/text';
 import FaqGrid from '@web-components/content/FaqGrid';
+import { CHRISTMAS_EVENT } from '@web-components/events/event-countdown';
+import { EventCountdownTimer } from '@web-components/events/event-countdown-timer';
 import SectionHeader from '@web-components/marketing/SectionHeader';
 import type { MarketingLocale } from '@website-src/i18n/locale-codes';
 import { localizedPath } from '@website-src/i18n/locale-pages';
 import { ArrowRight, Check, Play, ShieldCheck } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { filmDuration, formatPrice } from './christmas-format';
+import { filmDuration, filmFromPrice, formatPrice } from './christmas-format';
+import { christmasMedia, type Scene } from './christmas-media';
+import { AccentTitle, FilmCard } from './film-card';
 import { FilmCastCompare } from './film-cast-compare';
 import { filmCopy } from './film-copy';
+import { filmLandingCopy } from './film-landing-copy';
 import { FilmStart } from './film-start';
 
 export interface FilmLandingProps {
   locale: MarketingLocale;
-  recipient?: FilmRecipient;
+  recipient?: ChristmasRecipient;
 }
 
 export interface FilmHeroProps extends FilmLandingProps {
@@ -67,32 +71,15 @@ const EVERGREEN_STAMP =
 const film = (path: string) =>
   cdnAsset(`/assets/events/christmas/film/${path}`);
 
-type Scene =
-  | 'couple-market'
-  | 'couple-window'
-  | 'family-morning'
-  | 'grand-kitchen'
-  | 'grand-ornament'
-  | 'hero-tv'
-  | 'kid-forest'
-  | 'kid-moon';
-
 const scene = (key: Scene) => film(`scenes/${key}.webp`);
 
-/** The gallery leads with one large frame, then four smaller ones. */
-const GALLERY: Scene[] = [
-  'grand-ornament',
-  'couple-market',
-  'kid-moon',
-  'family-morning',
-  'grand-kitchen',
-];
-
-/** Short animated moments; each poster is the clip's first frame. */
-const CLIPS = ['couple-window', 'kid-forest'] as const;
-
-/** An example photo beside the character drawn from it. */
-const CAST = ['couple', 'grandparents', 'family'] as const;
+const {
+  gallery: GALLERY,
+  clips: CLIPS,
+  cast: CAST,
+  recipientScenes: RECIPIENT_SCENES,
+} = christmasMedia;
+const sampleUrl = christmasMedia.sampleUrl ?? CHRISTMAS_FILM.sampleUrl;
 
 const STEPS: { body: FilmPhrase; image: string; title: FilmPhrase }[] = [
   { body: 'step1Body', image: film('photos/family.webp'), title: 'step1Title' },
@@ -104,15 +91,6 @@ const STEPS: { body: FilmPhrase; image: string; title: FilmPhrase }[] = [
   { body: 'step3Body', image: scene('grand-kitchen'), title: 'step3Title' },
   { body: 'step4Body', image: scene('family-morning'), title: 'step4Title' },
 ];
-
-const RECIPIENT_SCENES: Record<FilmRecipient, Scene> = {
-  everything: 'couple-window',
-  grandparents: 'grand-ornament',
-  kids: 'kid-moon',
-  mum: 'grand-kitchen',
-  parents: 'family-morning',
-  partner: 'couple-market',
-};
 
 /** A longer film has more scenes, so its strip shows more frames. */
 const TIER_FRAMES: Record<FilmTier, Scene[]> = {
@@ -171,8 +149,8 @@ function ExampleBadge({ label }: { label: string }) {
 /** The cast member the hero's chip shows, photo then character. */
 const HERO_CAST = 'grandparents';
 
-/** The film framed like a card on the mantelpiece, with its price stamp and a cast chip. */
-function FilmCard({
+/** The hero's film: the sample when there is one, else a still that leads to the clips. */
+function HeroFilm({
   fromPrice,
   locale,
 }: {
@@ -181,80 +159,71 @@ function FilmCard({
 }) {
   const { t } = filmCopy(locale);
   return (
-    <div className="relative mx-auto w-full max-w-xl px-2 pt-4 sm:px-4 lg:max-w-none">
-      <figure className="relative rotate-1 rounded-3xl border border-border bg-card p-3 shadow-lg md:p-4">
-        <div className="relative aspect-[16/10] overflow-hidden rounded-2xl bg-muted">
-          {CHRISTMAS_FILM.sampleUrl ? (
-            <VideoPlayer
-              src={CHRISTMAS_FILM.sampleUrl}
-              mediaProps={{ poster: scene('hero-tv'), preload: 'metadata' }}
-              mediaClassName="object-cover"
-            />
-          ) : (
-            <>
-              <Image
-                alt=""
-                className="object-cover"
-                fill
-                priority
-                sizes="(max-width: 1024px) 100vw, 55vw"
-                src={scene('hero-tv')}
+    <FilmCard
+      caption={
+        sampleUrl ? filmLandingCopy(locale).t('sample') : t('fromExample')
+      }
+      cast={{
+        character: film(`characters/${HERO_CAST}.webp`),
+        photo: film(`photos/${HERO_CAST}.webp`),
+      }}
+      stamp={{
+        className: EVERGREEN_STAMP,
+        label: t('from'),
+        price: fromPrice,
+      }}
+    >
+      {sampleUrl ? (
+        <VideoPlayer
+          src={sampleUrl}
+          mediaProps={{ poster: scene('hero-tv'), preload: 'metadata' }}
+          mediaClassName="object-cover"
+        />
+      ) : (
+        <>
+          <Image
+            alt=""
+            className="object-cover"
+            fill
+            priority
+            sizes="(max-width: 1024px) 100vw, 55vw"
+            src={scene('hero-tv')}
+          />
+          <a
+            aria-label={t('watchExample')}
+            className="group absolute inset-0 flex items-center justify-center"
+            href={`#${EXAMPLES_ID}`}
+          >
+            <span className="flex size-16 items-center justify-center rounded-full bg-card/90 text-primary shadow-lg transition-transform group-hover:scale-105 md:size-20">
+              <Play
+                aria-hidden="true"
+                className="ml-1 size-7 fill-current md:size-8"
               />
-              <a
-                aria-label={t('watchExample')}
-                className="group absolute inset-0 flex items-center justify-center"
-                href={`#${EXAMPLES_ID}`}
-              >
-                <span className="flex size-16 items-center justify-center rounded-full bg-card/90 text-primary shadow-lg transition-transform group-hover:scale-105 md:size-20">
-                  <Play
-                    aria-hidden="true"
-                    className="ml-1 size-7 fill-current md:size-8"
-                  />
-                </span>
-              </a>
-            </>
-          )}
-        </div>
-        <figcaption className="px-1 pt-3 text-right font-serif text-sm italic text-muted-foreground">
-          {t('fromExample')}
-        </figcaption>
-      </figure>
-      <p
-        className={cn(
-          'absolute -top-1 right-0 flex size-20 rotate-[10deg] flex-col items-center justify-center rounded-full text-center leading-tight shadow-lg md:size-24',
-          EVERGREEN_STAMP,
-        )}
-      >
-        <Text as="span" color="inherit" size="xs" variant="eyebrow">
-          {t('from')}
-        </Text>
-        <span className="text-base font-semibold tabular-nums md:text-lg">
-          {fromPrice}
-        </span>
-      </p>
-      <div
-        aria-hidden="true"
-        className="absolute -bottom-4 left-0 flex -rotate-2 items-center gap-2 rounded-full border border-border bg-card p-1.5 pr-3 shadow-lg"
-      >
-        <Avatar size="lg" src={film(`photos/${HERO_CAST}.webp`)} />
-        <ArrowRight className="size-4 text-muted-foreground" />
-        <Avatar size="lg" src={film(`characters/${HERO_CAST}.webp`)} />
-      </div>
-    </div>
+            </span>
+          </a>
+        </>
+      )}
+    </FilmCard>
   );
 }
 
-/** The title with its last words set apart, as on a card. */
-function FilmTitle({ locale }: { locale: MarketingLocale }) {
-  const { t } = filmCopy(locale);
-  const title = t('title');
-  const accent = t('titleAccent');
-  if (!title.endsWith(accent)) return title;
+/** The way into the questionnaire, repeated as the page makes its case. */
+function FilmCta({ locale, recipient }: FilmLandingProps) {
   return (
-    <>
-      {title.slice(0, -accent.length)}
-      <em className="text-primary">{accent}</em>
-    </>
+    <div
+      className="mt-10 flex flex-col items-center gap-3 text-center"
+      data-film-cta
+    >
+      <FilmStart
+        className="w-full sm:w-auto"
+        locale={locale}
+        recipient={recipient}
+        size={ButtonSize.PUBLIC}
+      />
+      <Text as="p" color="subtle-70" size="sm">
+        {filmCopy(locale).t('preview')}
+      </Text>
+    </div>
   );
 }
 
@@ -264,15 +233,11 @@ export function FilmHero({
   locale,
   recipient,
 }: FilmHeroProps) {
-  const { t, gift, example } = filmCopy(locale);
-  const currency = getEventCurrency(locale);
-  const fromPrice = formatPrice(
-    Math.min(
-      ...FILM_TIERS.map((k) => CHRISTMAS_FILM.tiers[k].prices[currency]),
-    ),
-    locale,
-  );
+  const { t, example } = filmCopy(locale);
+  const { headline, t: landing } = filmLandingCopy(locale);
+  const fromPrice = filmFromPrice(CHRISTMAS_FILM, locale);
   const trust = [
+    landing('quick'),
     `${t('from')} ${fromPrice}`,
     t(isBeforeCutoff() ? 'deadline' : 'late'),
     t('guaranteeTitle'),
@@ -288,12 +253,41 @@ export function FilmHero({
         <Badge casing="normal" shape="pill" size="xl" variant="outline">
           {t('preview')}
         </Badge>
-        <Heading as="h1" className="mt-5 font-serif font-normal" size="display">
-          {recipient ? gift(recipient) : <FilmTitle locale={locale} />}
+        <Heading
+          as="h1"
+          className={cn(
+            'mt-5 font-serif font-normal',
+            // A named film is a longer line; the button stays above the fold.
+            recipient && 'sm:text-5xl lg:text-5xl xl:text-6xl',
+          )}
+          size="display"
+        >
+          {recipient ? (
+            headline(recipient)
+          ) : (
+            <AccentTitle accent={t('titleAccent')} title={t('title')} />
+          )}
         </Heading>
         <Text as="p" className="mt-6 max-w-xl" variant="lede">
           {recipient ? example(recipient) : t('lede')}
         </Text>
+        <EventCountdownTimer
+          className="mt-8"
+          event={CHRISTMAS_EVENT}
+          labels={{
+            daysLeft: t('countdownDaysLeft'),
+            lastCall: t('countdownLastCall'),
+            late: t('countdownLate'),
+            next: t('countdownNext'),
+            order: t('countdownOrder'),
+            units: {
+              days: t('countdownDays'),
+              hours: t('countdownHours'),
+              minutes: t('countdownMinutes'),
+              seconds: t('countdownSeconds'),
+            },
+          }}
+        />
         <div
           className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center"
           data-landing-hero-cta
@@ -329,14 +323,14 @@ export function FilmHero({
         </ul>
       </div>
       <div className="order-1 min-w-0 lg:order-2">
-        <FilmCard fromPrice={fromPrice} locale={locale} />
+        <HeroFilm fromPrice={fromPrice} locale={locale} />
       </div>
     </section>
   );
 }
 
 /** Frames from example films, then two moments in motion. */
-function FilmScenes({ locale }: { locale: MarketingLocale }) {
+function FilmScenes({ locale, recipient }: FilmLandingProps) {
   const { t } = filmCopy(locale);
   return (
     <section className={SECTION}>
@@ -397,13 +391,14 @@ function FilmScenes({ locale }: { locale: MarketingLocale }) {
             </li>
           ))}
         </ul>
+        <FilmCta locale={locale} recipient={recipient} />
       </div>
     </section>
   );
 }
 
 /** Where the photo comes in: an example photo beside the character drawn from it. */
-function FilmCast({ locale }: { locale: MarketingLocale }) {
+function FilmCast({ locale, recipient }: FilmLandingProps) {
   const { t } = filmCopy(locale);
   return (
     <div className="border-y border-border bg-card/40">
@@ -434,22 +429,23 @@ function FilmCast({ locale }: { locale: MarketingLocale }) {
           items={[t('dragCompare'), t('photoNote')]}
           size="sm"
         />
+        <FilmCta locale={locale} recipient={recipient} />
       </section>
     </div>
   );
 }
 
-/** The film offer below the hero: scenes, photos, steps, recipients, versions and extras. */
+/** The film offer below the hero: photos, scenes, steps, recipients, versions and extras. */
 export function FilmOffer({ locale, recipient }: FilmLandingProps) {
   const { t, gift, example } = filmCopy(locale);
   const currency = getEventCurrency(locale);
   return (
     <>
-      <FilmScenes locale={locale} />
+      <FilmCast locale={locale} recipient={recipient} />
 
-      <FilmCast locale={locale} />
+      <FilmScenes locale={locale} recipient={recipient} />
 
-      <section className={SECTION}>
+      <section className={cn(SECTION, 'pt-0 md:pt-0')}>
         <SectionHeader className="mb-10 md:mb-14" title={t('how')} />
         <ol className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {STEPS.map(({ body, image, title }, index) => (
@@ -488,12 +484,13 @@ export function FilmOffer({ locale, recipient }: FilmLandingProps) {
             </Card>
           ))}
         </ol>
+        <FilmCta locale={locale} recipient={recipient} />
       </section>
 
       <section className={cn(SECTION, 'pt-0 md:pt-0')}>
         <SectionHeader className="mb-10 md:mb-14" title={t('who')} />
         <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {FILM_RECIPIENTS.map((r) => (
+          {CHRISTMAS_RECIPIENTS.map((r) => (
             <li key={r}>
               <Link
                 aria-current={r === recipient ? 'page' : undefined}
@@ -622,17 +619,7 @@ export function FilmOffer({ locale, recipient }: FilmLandingProps) {
               );
             })}
           </ul>
-          <div className="mt-10 flex flex-col items-center gap-3 text-center">
-            <FilmStart
-              className="w-full sm:w-auto"
-              locale={locale}
-              recipient={recipient}
-              size={ButtonSize.PUBLIC}
-            />
-            <Text as="p" color="subtle-70" size="sm">
-              {t('preview')}
-            </Text>
-          </div>
+          <FilmCta locale={locale} recipient={recipient} />
         </section>
       </div>
 

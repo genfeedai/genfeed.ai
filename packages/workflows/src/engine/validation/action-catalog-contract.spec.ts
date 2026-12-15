@@ -315,3 +315,29 @@ describe('search_knowledge output contract', () => {
     ).toThrow('Action contract output validation failed');
   });
 });
+
+describe('videoGen input contract', () => {
+  it('accepts the provider aspect_ratio field', () => {
+    const action = getActionDefinition('videoGen');
+    const contract = compileActionContract('videoGen', {
+      inputSchema: (action?.inputSchema ?? {}) as ActionContractJsonSchema,
+      outputSchema: (action?.outputSchema ?? {}) as ActionContractJsonSchema,
+    });
+
+    expect(() =>
+      contract.validateInput(
+        {
+          aspect_ratio: '9:16',
+          model: 'alibaba/happywan',
+          prompt: 'Talk to camera',
+        },
+        {
+          nodeId: 'generate-ugc-video',
+          runId: 'run-1',
+          workflowId: 'wf-1',
+          workflowVersionId: 'v1',
+        },
+      ),
+    ).not.toThrow();
+  });
+});

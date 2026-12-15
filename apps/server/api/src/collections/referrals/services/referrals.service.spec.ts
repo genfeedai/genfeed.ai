@@ -3,15 +3,15 @@ import { CreditsUtilsService } from '@api/collections/credits/services/credits.u
 import { ReferralsService } from '@api/collections/referrals/services/referrals.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
-import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   ActivitySource,
   ReferralClaimStatus,
   ReferralRewardStatus,
   ReferralStatus,
 } from '@genfeedai/contracts';
-import { ConfigService } from '@libs/config/config.service';
-import { LoggerService } from '@libs/logger/logger.service';
+import { asConfigService } from '@libs/config/config.mock';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import {
   assertTenantScopedQuery,
@@ -187,14 +187,14 @@ describe('ReferralsService', () => {
       resolveForOrganization: vi.fn().mockResolvedValue({ id: 'ba_referred' }),
     };
     const config = { get: vi.fn().mockReturnValue('https://app.example.test') };
-    const logger = { error: vi.fn(), log: vi.fn(), warn: vi.fn() };
+    const logger = createMockLogger();
     activities = { record: vi.fn() };
     service = new ReferralsService(
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       billing as unknown as BillingAccountsService,
       credits as unknown as CreditsUtilsService,
-      config as unknown as ConfigService,
-      logger as unknown as LoggerService,
+      asConfigService(config),
+      logger,
       activities as unknown as ActivityRecorderService,
     );
   });

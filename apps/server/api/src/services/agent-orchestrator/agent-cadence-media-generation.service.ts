@@ -12,10 +12,13 @@ import {
   toMediaResponseRecord,
 } from '@api/services/agent-orchestrator/tools/agent-media-generation-response-readers';
 import { AgentGenerationEstimateService } from '@api/services/router/agent-generation-estimate.service';
-import { ActivitySource, RouterPriority } from '@genfeedai/contracts';
+import {
+  ActivitySource,
+  ContentIntelligencePlatform,
+  RouterPriority,
+} from '@genfeedai/contracts';
 import {
   DEFAULT_AGENT_IMAGE_ASPECT_RATIO,
-  DEFAULT_AGENT_VIDEO_ASPECT_RATIO,
   DEFAULT_AGENT_VIDEO_DURATION_SECONDS,
   resolveAgentGenerationDimensions,
 } from '@genfeedai/contracts/constants';
@@ -37,6 +40,8 @@ export interface CadenceMediaScope {
 export type CadenceMediaQuote =
   | {
       isAvailable: true;
+      /** The shape the quote priced and the generation renders. */
+      aspectRatio: string;
       /** The brand whose identity the generation applies. */
       brandId: string;
       constraint: ApprovedGenerationQuoteConstraint;
@@ -52,6 +57,20 @@ export type CadenceMediaResult =
   | { isGenerated: false; reason: string };
 
 const MAX_MEDIA_PROMPT_LENGTH = 1500;
+
+/** Feeds that show a vertical video full screen; the others show it landscape. */
+const VERTICAL_VIDEO_PLATFORMS: ReadonlySet<string> = new Set([
+  ContentIntelligencePlatform.INSTAGRAM,
+  ContentIntelligencePlatform.TIKTOK,
+]);
+
+function resolveCadenceAspectRatio(
+  kind: CadenceMediaKind,
+  platform: string,
+): string {
+  if (kind === 'image') return DEFAULT_AGENT_IMAGE_ASPECT_RATIO;
+  return VERTICAL_VIDEO_PLATFORMS.has(platform) ? '9:16' : '16:9';
+}
 
 /**
  * Media for cadence drafts, priced and dispatched through the same machinery
@@ -72,20 +91,58 @@ export class AgentCadenceMediaGenerationService {
     private readonly configService: ConfigService,
   ) {}
 
+  /**
+   * Quotes the saved default, which is never swapped for a cheaper model, or
+   * the router's first choice, or the next model that fits `maxCredits` when
+   * that first choice costs more. When none fits, the quote is the cheapest
+   * one found and still exceeds `maxCredits`: the caller decides whether the
+   * run can afford it or holds the opportunity.
+   */
   async quote(
     kind: CadenceMediaKind,
+    platform: string,
     prompt: string,
     scope: Pick<CadenceMediaScope, 'brandId' | 'organizationId' | 'userId'>,
+    maxCredits: number,
   ): Promise<CadenceMediaQuote> {
-    const routed = await this.estimate.estimate({
-      organizationId: scope.organizationId,
-      category: kind,
-      ...(kind === 'video'
-        ? { duration: DEFAULT_AGENT_VIDEO_DURATION_SECONDS }
-        : {}),
-      prioritize: RouterPriority.QUALITY,
-      prompt: this.clampPrompt(prompt),
-    });
+    // The first choice is priced before any limit applies, because it costs no
+    // credits when the organization pays the provider with its own key.
+    const first = await this.quoteRoutedModel(kind, platform, prompt, scope);
+    if (!first.isAvailable || first.credits <= maxCredits) return first;
+    const fitting = await this.quoteRoutedModel(
+      kind,
+      platform,
+      prompt,
+      scope,
+      maxCredits,
+    );
+    return fitting.isAvailable && fitting.credits < first.credits
+      ? fitting
+      : first;
+  }
+
+  private async quoteRoutedModel(
+    kind: CadenceMediaKind,
+    platform: string,
+    prompt: string,
+    scope: Pick<CadenceMediaScope, 'brandId' | 'organizationId' | 'userId'>,
+    maxCredits?: number,
+  ): Promise<CadenceMediaQuote> {
+    const aspectRatio = resolveCadenceAspectRatio(kind, platform);
+    const routed = await this.estimate.estimate(
+      {
+        brandId: scope.brandId,
+        organizationId: scope.organizationId,
+        aspectRatio,
+        category: kind,
+        ...(kind === 'video'
+          ? { duration: DEFAULT_AGENT_VIDEO_DURATION_SECONDS }
+          : {}),
+        prioritize: RouterPriority.QUALITY,
+        prompt: this.clampPrompt(prompt),
+      },
+      { maxCredits },
+    );
     if (!routed.isAvailable || !routed.modelKey)
       return {
         isAvailable: false,
@@ -95,7 +152,7 @@ export class AgentCadenceMediaGenerationService {
     try {
       evidence = await this.pricing.prepare(
         'generate',
-        { model: routed.modelKey, type: kind },
+        { aspectRatio, model: routed.modelKey, type: kind },
         {
           brandId: scope.brandId,
           organizationId: scope.organizationId,
@@ -112,6 +169,7 @@ export class AgentCadenceMediaGenerationService {
         reason: `The ${kind} model ${routed.modelKey} has no exact billable quote; the opportunity is held without provider dispatch.`,
       };
     return {
+      aspectRatio,
       brandId: scope.brandId,
       constraint,
       credits: evidence.credits,
@@ -128,11 +186,7 @@ export class AgentCadenceMediaGenerationService {
   ): Promise<CadenceMediaResult> {
     const isVideo = quote.kind === 'video';
     // The same dimensions, duration and single output the approval quote froze.
-    const dimensions = resolveAgentGenerationDimensions(
-      isVideo
-        ? DEFAULT_AGENT_VIDEO_ASPECT_RATIO
-        : DEFAULT_AGENT_IMAGE_ASPECT_RATIO,
-    );
+    const dimensions = resolveAgentGenerationDimensions(quote.aspectRatio);
     const text = this.clampPrompt(prompt);
     const body: Record<string, unknown> = {
       agentStrategyId: scope.strategyId,

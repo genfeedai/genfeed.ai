@@ -1,7 +1,7 @@
 import { RetiredModelException } from '@api/helpers/exceptions/retired-model/retired-model.exception';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ModelLifecycle } from '@genfeedai/contracts';
 import type { ExecutableNode } from '@genfeedai/workflows/engine';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
 import { assertNoRetiredWorkflowModels } from './assert-no-retired-workflow-models.util';
 
@@ -18,7 +18,7 @@ const prismaWith = (rows: Row[]) => {
   const findMany = vi.fn().mockResolvedValue(rows);
   return {
     findMany,
-    prisma: { model: { findMany } } as unknown as PrismaService,
+    prisma: asPrismaService({ model: { findMany } }),
   };
 };
 

@@ -3,7 +3,7 @@ import type { HarnessProfilesService } from '@api/collections/harness-profiles/s
 import type { ServerLogger, ServerPrisma } from '@api/server.dependencies';
 import type { EmailPerformanceService } from '@api/services/email-performance/email-performance.service';
 import type { HarnessWinnerPromotionService } from '@api/services/harness/harness-winner-promotion.service';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { EmailDigestService } from './email-digest.service';
 import type {
@@ -60,9 +60,9 @@ describe('EmailDigestService workflow actions', () => {
         log: vi.fn(),
         warn: vi.fn(),
       } as unknown as ServerLogger,
-      {
+      asConfigService({
         get: vi.fn(() => 'https://app.genfeed.ai'),
-      } as unknown as ConfigService,
+      }),
       {
         listPromotedWinners: vi.fn().mockResolvedValue([]),
       } as unknown as HarnessWinnerPromotionService,

@@ -22,8 +22,8 @@ import type {
 } from '@genfeedai/contracts/interfaces/billing';
 import type { CreditDeductionJobData } from '@genfeedai/contracts/queue';
 import { quoteModelBillablePricing } from '@genfeedai/pricing';
-import type { LoggerService } from '@libs/logger/logger.service';
-import type { PrismaService } from '@libs/prisma/prisma.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import type { RedisService } from '@libs/redis/redis.service';
 import { CreditDeductionProcessor } from '@workers/processors/api/queues/credit-deduction/credit-deduction.processor';
 import type { Job } from 'bullmq';
@@ -349,13 +349,12 @@ function world() {
     {
       getPublisher: () => (state.isRedisAvailable ? publisher : null),
     } as unknown as RedisService,
-    {
+    createMockLogger({
       debug: log('debug'),
       error: log('error'),
-      log: () => undefined,
       warn: log('warn'),
-    } as unknown as LoggerService,
-    prisma as unknown as PrismaService,
+    }),
+    asPrismaService(prisma),
     // The real shared threshold owner over the in-memory inputs.
     new LowCreditThresholdService(
       prisma as unknown as ApiPrismaService,

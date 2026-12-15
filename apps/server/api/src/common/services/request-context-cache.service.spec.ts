@@ -1,5 +1,5 @@
 import { RequestContextCacheService } from '@api/common/services/request-context-cache.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { RedisService } from '@libs/redis/redis.service';
 
 describe('RequestContextCacheService', () => {
@@ -67,11 +67,11 @@ describe('RequestContextCacheService', () => {
       {
         getPublisher: () => (isRedisConnected ? publisher : null),
       } as unknown as RedisService,
-      {
+      createMockLogger({
         debug: record('debug'),
         error: record('error'),
         warn: record('warn'),
-      } as unknown as LoggerService,
+      }),
     );
   });
 

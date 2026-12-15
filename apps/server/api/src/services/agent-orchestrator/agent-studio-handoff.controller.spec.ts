@@ -8,7 +8,7 @@ import type {
   AgentStudioHandoffPayload,
   AgentStudioHandoffScope,
 } from '@genfeedai/contracts/interfaces';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 /** In-memory stand-in for the Redis cache the real handoff service writes. */
 function createCache() {
@@ -56,7 +56,7 @@ function setup(
       return resolveIdentity(scope, payload);
     },
   } as unknown as AgentStudioHandoffIdentityService;
-  const logger = { log: () => undefined } as unknown as LoggerService;
+  const logger = createMockLogger();
   const controller = new AgentStudioHandoffController(
     new AgentStudioHandoffService(cache),
     identityService,

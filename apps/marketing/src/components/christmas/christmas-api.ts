@@ -220,6 +220,7 @@ export function resendEventLink(input: {
 }
 
 export function previewFilm(input: {
+  slug: EventSlug;
   locale: MarketingLocale;
   filmType: FilmType;
   recipient: FilmRecipient;

@@ -14,6 +14,8 @@ import type { AssembledBrandContext } from '@api/services/agent-context-assembly
 import { HarnessGenerationService } from '@api/services/harness/harness-generation.service';
 import { LlmDispatcherService } from '@api/services/integrations/llm/llm-dispatcher.service';
 import { LlmStructuredOutputError } from '@api/services/integrations/llm/llm-structured-output.error';
+import { testTextTaskModel } from '@api/services/text-task-model/text-task-model.fixture';
+import { TextTaskModelService } from '@api/services/text-task-model/text-task-model.service';
 import { brandAccessFixture } from '@api/shared/testing/brand-access.fixture';
 import { getActionDefinition } from '@genfeedai/actions';
 import type { IBrandOsRevision } from '@genfeedai/contracts/interfaces';
@@ -293,6 +295,7 @@ describe('ContentGeneratorService', () => {
     const module = await Test.createTestingModule({
       providers: [
         ContentGeneratorService,
+        { provide: TextTaskModelService, useValue: testTextTaskModel() },
         {
           provide: AgentContextAssemblyService,
           useValue: contextAssemblyService,
@@ -725,6 +728,7 @@ describe('ContentGeneratorService harness prompt via resolveBrief (#3020)', () =
     const module = await Test.createTestingModule({
       providers: [
         ContentGeneratorService,
+        { provide: TextTaskModelService, useValue: testTextTaskModel() },
         { provide: ConfigService, useValue: { get: vi.fn() } },
         {
           provide: AgentContextAssemblyService,
@@ -908,6 +912,7 @@ describe('ContentGeneratorService actual typed final prompt composition', () => 
       const module = await Test.createTestingModule({
         providers: [
           ContentGeneratorService,
+          { provide: TextTaskModelService, useValue: testTextTaskModel() },
           {
             provide: AgentContextAssemblyService,
             useValue: {
@@ -1004,6 +1009,7 @@ describe('ContentGeneratorService strict onboarding saved brand context', () => 
     const module = await Test.createTestingModule({
       providers: [
         ContentGeneratorService,
+        { provide: TextTaskModelService, useValue: testTextTaskModel() },
         { provide: AgentContextAssemblyService, useValue: assembly },
         {
           provide: LoggerService,

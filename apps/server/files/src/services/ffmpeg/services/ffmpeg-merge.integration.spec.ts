@@ -7,7 +7,7 @@ import type { FFmpegCoreService } from '@files/services/ffmpeg/services/ffmpeg-c
 import { FFmpegMergeService } from '@files/services/ffmpeg/services/ffmpeg-merge.service';
 import type { FFprobeData } from '@files/shared/interfaces/ffmpeg.interfaces';
 import { VideoTransition } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import ffmpegStaticPath from 'ffmpeg-static';
 import ffprobeStatic from 'ffprobe-static';
 
@@ -159,9 +159,7 @@ describeRealFFmpeg('real FFmpeg transition merging', () => {
           await Promise.all(files.map((file) => fs.rm(file, { force: true })));
         },
       } as unknown as FFmpegCoreService,
-      {
-        debug: vi.fn(),
-      } as unknown as LoggerService,
+      createMockLogger(),
     );
   });
 

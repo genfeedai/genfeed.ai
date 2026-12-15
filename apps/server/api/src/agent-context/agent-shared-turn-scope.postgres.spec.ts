@@ -6,7 +6,6 @@ import { AgentThreadsService } from '@api/collections/agent-threads/services/age
 import type { ServerPrisma } from '@api/server.dependencies';
 import { AgentToolMutationAuthorizationService } from '@api/services/agent-orchestrator/tools/agent-tool-mutation-authorization.service';
 import { hasMediaRecordAccess } from '@api/services/media-urls/media-delivery-policy.util';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   AgentThreadKind,
   AgentThreadShareLevel,
@@ -14,6 +13,7 @@ import {
   MemberRole,
 } from '@genfeedai/contracts';
 import { PrismaClient } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { ForbiddenException } from '@nestjs/common';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -57,15 +57,12 @@ describe.skipIf(!connectionString)(
       warn: vi.fn(),
     };
     const brandAccess = () =>
-      new BrandAccessService(database() as unknown as PrismaService);
+      new BrandAccessService(asPrismaService(database()));
     const access = () =>
-      new AgentThreadAccessService(
-        database() as unknown as PrismaService,
-        brandAccess(),
-      );
+      new AgentThreadAccessService(asPrismaService(database()), brandAccess());
     const shares = () =>
       new AgentThreadSharesService(
-        database() as unknown as PrismaService,
+        asPrismaService(database()),
         access(),
         brandAccess(),
         { refresh: async () => null } as never,
@@ -402,11 +399,11 @@ describe.skipIf(!connectionString)(
           logger as never,
           undefined,
           new AgentThreadsService(
-            database() as unknown as PrismaService,
+            asPrismaService(database()),
             logger as never,
             {} as never,
           ),
-          database() as unknown as PrismaService,
+          asPrismaService(database()),
         );
 
       async function collaboratorMode(savedMode?: string) {

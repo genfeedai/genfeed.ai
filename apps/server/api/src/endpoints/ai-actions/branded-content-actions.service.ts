@@ -139,7 +139,10 @@ export class BrandedContentActionsService {
     maxCharacters: number;
     maxTokens: number;
     platform: CredentialPlatform;
-    request: Pick<SocialContentRequestV1, 'actor' | 'requestKey'>;
+    request: Pick<
+      SocialContentRequestV1,
+      'actor' | 'defaultsUserId' | 'requestKey'
+    >;
     spec: Pick<
       BrandedTextRunSpecV1,
       'knowledgeSourceIds' | 'knowledgeSpaceIds' | 'prompt' | 'sourceText'
@@ -150,6 +153,7 @@ export class BrandedContentActionsService {
       actor: input.request.actor,
       brandId: input.brandId,
       contentType: input.isThread ? 'thread' : 'post',
+      defaultsUserId: input.request.defaultsUserId,
       gate: input.gate,
       generation: {
         maxTokens: input.maxTokens,
@@ -158,6 +162,7 @@ export class BrandedContentActionsService {
       label: input.label,
       platform: input.platform,
       requestKey: input.request.requestKey,
+      task: 'copywriting',
     });
     if (outcome.kind === 'rejected') {
       return {

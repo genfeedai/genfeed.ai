@@ -1,8 +1,9 @@
 import { BreakoutRemixOfferService } from '@api/collections/outliers/services/breakout-remix-offer.service';
 import type { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ActivityKey, ActivitySource, Platform } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
+import type { EventEmitter2 } from '@nestjs/event-emitter';
 
 const actor = { organizationId: 'org-a', userId: 'user-a' };
 const source = {
@@ -69,12 +70,12 @@ function harness(
 ) {
   const activities: RecordedActivity[] = [];
   const warnings: { context: Record<string, unknown>; message: string }[] = [];
-  const prisma = {
+  const prisma = asPrismaService({
     breakoutResponse: {
       findFirst: async ({ where }: { where: Record<string, unknown> }) =>
         rows.find((row) => matches(row, where)) ?? null,
     },
-  } as unknown as PrismaService;
+  });
   // The recorder deduplicates on the alert key: a repeat returns the first row.
   const recorder = {
     record: async (input: Omit<RecordedActivity, 'id'>) => {
@@ -89,13 +90,25 @@ function harness(
       return { id: activity.id };
     },
   } as unknown as ActivityRecorderService;
-  const logger = {
+  const logger = createMockLogger({
     warn: (message: string, context: Record<string, unknown>) => {
       warnings.push({ context, message });
     },
-  } as unknown as LoggerService;
-  const service = new BreakoutRemixOfferService(prisma, recorder, logger);
-  return { activities, service, warnings };
+  });
+  const emitted: { event: string; payload: unknown }[] = [];
+  const events = {
+    emit: (event: string, payload: unknown) => {
+      emitted.push({ event, payload });
+      return true;
+    },
+  } as unknown as EventEmitter2;
+  const service = new BreakoutRemixOfferService(
+    prisma,
+    recorder,
+    logger,
+    events,
+  );
+  return { activities, emitted, service, warnings };
 }
 
 describe('BreakoutRemixOfferService', () => {
@@ -149,6 +162,44 @@ describe('BreakoutRemixOfferService', () => {
     await expect(h.service.offer(actor, source)).resolves.toBe('activity-1');
 
     expect(h.activities).toHaveLength(1);
+  });
+
+  it('announces the winner on every collection so opt-in drafts can follow', async () => {
+    const h = harness([response()]);
+
+    await h.service.offer(actor, source);
+    await h.service.offer(actor, source);
+
+    const winner = {
+      event: 'breakout.winner.detected',
+      payload: {
+        brandId: 'brand-a',
+        organizationId: 'org-a',
+        platform: Platform.TWITTER,
+        postId: 'post-a',
+        responseId: 'response-a',
+        sourcePostId: null,
+        userId: 'user-a',
+      },
+    };
+    expect(h.emitted).toEqual([winner, winner]);
+  });
+
+  it('announces a native winner by its source post', async () => {
+    const h = harness([
+      response({
+        nativeSourcePost: { id: 'source-a', text: null },
+        sourcePost: null,
+      }),
+    ]);
+
+    await h.service.offer(actor, source);
+
+    expect(h.emitted[0]?.payload).toMatchObject({
+      offer: expect.objectContaining({ id: 'activity-1' }),
+      postId: null,
+      sourcePostId: 'source-a',
+    });
   });
 
   it('points at the native source post when the account post was not published from Genfeed', async () => {
@@ -210,6 +261,7 @@ describe('BreakoutRemixOfferService', () => {
 
     await expect(h.service.offer(actor, source)).resolves.toBeNull();
     expect(h.activities).toEqual([]);
+    expect(h.emitted).toEqual([]);
   });
 
   it.each([
@@ -221,6 +273,7 @@ describe('BreakoutRemixOfferService', () => {
 
     await expect(h.service.offer(otherActor, source)).resolves.toBeNull();
     expect(h.activities).toEqual([]);
+    expect(h.emitted).toEqual([]);
   });
 
   it('does not fail the collection when recording the offer fails', async () => {

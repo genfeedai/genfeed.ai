@@ -4,6 +4,8 @@ import { getAllAgentClientSlugs } from '@data/agent-clients.data';
 import { getAllAppProductSlugs } from '@data/app-products.data';
 import { getAllBestListSlugs } from '@data/best-lists.data';
 import { getAllCompetitorSlugs } from '@data/competitors.data';
+import { giftSitemap } from '@data/gift-pages';
+import { publicGifts } from '@data/gifts.server';
 import { helpArticleSlugs } from '@data/help-articles.data';
 import { getAllIntegrationSlugs } from '@data/integrations.data';
 import { launchArticleSlugs } from '@data/launch-articles.data';
@@ -15,10 +17,10 @@ import { getPublishedReleases } from '@data/releases.data';
 import { getAllUseCaseSlugs } from '@data/use-cases.data';
 import {
   articleHandle,
+  CHRISTMAS_RECIPIENTS,
   creatorArticlePath,
   creatorPostPath,
   creatorProfilePath,
-  FILM_RECIPIENTS,
   GENFEED_BRAND_HANDLE,
 } from '@genfeedai/contracts/constants';
 import { releasePath } from '@public/changelog/release-notes';
@@ -97,7 +99,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.7,
       url: 'https://genfeed.ai/christmas',
     },
-    ...FILM_RECIPIENTS.map((recipient) => ({
+    ...CHRISTMAS_RECIPIENTS.map((recipient) => ({
       changeFrequency: 'weekly' as const,
       priority: 0.7,
       url: `https://genfeed.ai/christmas/${recipient}`,
@@ -613,13 +615,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ];
 
   const seen = new Set<string>();
-  return withLanguageVersions(
-    allRoutes.filter((route) => {
-      if (seen.has(route.url)) {
-        return false;
-      }
-      seen.add(route.url);
-      return true;
-    }),
-  );
+  return [
+    ...giftSitemap(publicGifts),
+    ...withLanguageVersions(
+      allRoutes.filter((route) => {
+        if (seen.has(route.url)) {
+          return false;
+        }
+        seen.add(route.url);
+        return true;
+      }),
+    ),
+  ];
 }

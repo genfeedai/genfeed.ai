@@ -29,6 +29,7 @@ export default function AgentSettingsShell({
     );
   return (
     <Container
+      label={t('title')}
       fullWidth
       moduleChrome
       headerTabs={{

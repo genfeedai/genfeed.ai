@@ -7,6 +7,8 @@ import {
   agentPostPreviewPopulate,
 } from '@api/services/agent-orchestrator/tools/agent-post-preview.util';
 import { agentToolCreditEstimate } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
+import { testMediaTaskModel } from '@api/services/router/media-task-model.fixture';
+import { testTextTaskModel } from '@api/services/text-task-model/text-task-model.fixture';
 import { brandAccessFixture } from '@api/shared/testing/brand-access.fixture';
 import { requireUiAction } from '@api-test/helpers/agent-ui-action';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
@@ -86,7 +88,7 @@ import type { CreateReleaseGroupInput } from '@genfeedai/contracts/api-types/con
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
 
 import { testId } from '@helpers/testing/test-id.helper';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import {
   BadRequestException,
   InternalServerErrorException,
@@ -179,11 +181,7 @@ describe('AgentToolExecutorService', () => {
 
   const createService = (threadMode: 'manual' | 'auto' = 'manual') => {
     const recurringWorkflowId = 'test-object-id';
-    const loggerService = {
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    } as unknown as LoggerService;
+    const loggerService = createMockLogger();
 
     const configService = {
       ingredientsEndpoint: 'https://cdn.example.test/ingredients',
@@ -1147,6 +1145,7 @@ describe('AgentToolExecutorService', () => {
       generationGateway as never,
       onboardingHandler,
       brandsService as never,
+      testMediaTaskModel(),
       contentQualityScorerService as never,
     );
     const mediaGenerationHandler = new AgentMediaGenerationToolHandler(
@@ -1179,6 +1178,7 @@ describe('AgentToolExecutorService', () => {
             status: 'none',
           }),
         } as never,
+        testTextTaskModel(),
       ),
       assetGenerationService,
       new AgentMediaTurboRunService(
@@ -2353,6 +2353,7 @@ describe('AgentToolExecutorService', () => {
         ],
         platform: 'instagram',
         publishedAt: null,
+        publishedUrl: null,
         releaseId: null,
         scheduledDate: scheduledDate.toISOString(),
         state: TargetExecutionState.SCHEDULED,
@@ -6782,6 +6783,7 @@ describe('AgentToolExecutorService', () => {
               status: 'none',
             }),
           } as never,
+          testTextTaskModel(),
         ),
         new AgentMediaAssetGenerationService(
           loggerService,
@@ -6789,6 +6791,7 @@ describe('AgentToolExecutorService', () => {
           generationGatewayWithoutScorer as never,
           onboardingWithoutScorer,
           brandsService as never,
+          testMediaTaskModel(),
           undefined, // contentQualityScorerService intentionally absent
         ),
         new AgentMediaTurboRunService(

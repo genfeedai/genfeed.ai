@@ -6,7 +6,7 @@ import AgentProfilePlatformOverrideFields from './AgentProfilePlatformOverrideFi
 import AgentProfilePlatformOverrideWideFields from './AgentProfilePlatformOverrideWideFields';
 
 export default function AgentProfilePlatformOverride({
-  enabledModelIds,
+  textModelOptions,
   isDisabled,
   label,
   onSave,
@@ -30,7 +30,7 @@ export default function AgentProfilePlatformOverride({
 
       <div className="grid gap-4 md:grid-cols-2">
         <AgentProfilePlatformOverrideFields
-          enabledModelIds={enabledModelIds}
+          textModelOptions={textModelOptions}
           isDisabled={isDisabled}
           onSave={onSave}
           onSelectChange={onSelectChange}

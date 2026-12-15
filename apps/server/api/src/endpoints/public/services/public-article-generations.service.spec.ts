@@ -2,7 +2,7 @@ import {
   findArticleGenerationRefs,
   PublicArticleGenerationsService,
 } from '@api/endpoints/public/services/public-article-generations.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it } from 'vitest';
 
 interface IngredientRow {
@@ -50,7 +50,7 @@ function createService(
   rows: IngredientRow[],
   accessLevel = 'public',
 ) {
-  const prisma = {
+  const prisma = asPrismaService({
     article: {
       findFirst: async () =>
         content === null
@@ -74,7 +74,7 @@ function createService(
             ),
         ),
     },
-  } as unknown as PrismaService;
+  });
   return new PublicArticleGenerationsService(prisma);
 }
 

@@ -1,6 +1,7 @@
 import { AgentStrategiesService } from '@api/collections/agent-strategies/services/agent-strategies.service';
 import { WorkflowExecutionsService } from '@api/collections/workflow-executions/services/workflow-executions.service';
 import * as dispatchLock from '@api/collections/workflows/services/agent-autopilot-dispatch-lock.util';
+import { AgentAutopilotScheduleService } from '@api/collections/workflows/services/agent-autopilot-schedule.service';
 import { AgentAutopilotWorkflowService } from '@api/collections/workflows/services/agent-autopilot-workflow.service';
 import { AGENT_RUNTIME_WORKFLOW_DEFINITIONS } from '@api/collections/workflows/services/agent-runtime-workflow-definitions';
 import {
@@ -354,6 +355,7 @@ function setup() {
     {} as never,
     logger as never,
     { get: () => undefined },
+    new AgentAutopilotScheduleService(prisma as never, {} as never),
   );
   const dispatch = () =>
     autopilot.dispatchProactiveStrategy({

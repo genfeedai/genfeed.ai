@@ -20,7 +20,7 @@ import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import type { CreditsConfig } from '@genfeedai/contracts/interfaces';
 import { IngredientSerializer } from '@genfeedai/serializers';
 import { testId } from '@helpers/testing/test-id.helper';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import {
   type ExecutionContext,
   ForbiddenException,
@@ -53,15 +53,12 @@ describe('ImagesUpscaleController', () => {
     outputFormat: 'jpg',
     upscaleFactor: '4x',
   });
-  const loggerService = {
-    error: vi.fn(),
-    log: vi.fn(),
-  };
+  const loggerService = createMockLogger();
   const imageUpscaleService = {
     upscaleImage: vi.fn(),
   };
   const controller = new ImagesUpscaleController(
-    loggerService as unknown as LoggerService,
+    loggerService,
     imageUpscaleService as unknown as ImageUpscaleService,
   );
 

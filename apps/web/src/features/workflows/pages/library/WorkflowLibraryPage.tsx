@@ -7,10 +7,10 @@ import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
 import SearchField from '@ui/content/search-field/SearchField';
 import Container from '@ui/layout/container/Container';
 import SelectionToolbar from '@ui/lists/selection-toolbar/SelectionToolbar';
+import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
 import PaginationStepper from '@ui/navigation/pagination/PaginationStepper';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
-import { SegmentedControl } from '@ui/primitives/segmented-control';
 import {
   CalendarClock,
   Copy,
@@ -245,7 +245,34 @@ export default function WorkflowLibraryPage() {
         }}
         placeholder={translate('library.searchPlaceholder')}
         value={searchInput}
-      />
+      >
+        {sections.length > 1 ? (
+          <FilterMenu
+            facets={[
+              {
+                defaultValue: 'all',
+                key: 'section',
+                label: translate('library.sectionsLabel'),
+                onChange: (id) => {
+                  clearSelection();
+                  setSection(id);
+                },
+                options: sections.map(({ id, title }) => ({
+                  label: title,
+                  value: id,
+                })),
+                selection: 'single',
+                value: activeSection.id,
+              },
+            ]}
+            isAttached
+            onClear={() => {
+              clearSelection();
+              setSection('all');
+            }}
+          />
+        ) : null}
+      </SearchField>
     ),
     refresh: (
       <ButtonRefresh
@@ -322,22 +349,6 @@ export default function WorkflowLibraryPage() {
           </Button>
         </SelectionToolbar>
 
-        {sections.length > 1 ? (
-          <div className="overflow-x-auto pb-1">
-            <SegmentedControl
-              ariaLabel={translate('library.sectionsLabel')}
-              onValueChange={(id) => {
-                clearSelection();
-                setSection(id);
-              }}
-              options={sections.map(({ id, title }) => ({
-                label: title,
-                value: id,
-              }))}
-              value={activeSection.id}
-            />
-          </div>
-        ) : null}
         <section
           aria-label={activeSection.title}
           data-testid={`workflow-section-${activeSection.id}`}

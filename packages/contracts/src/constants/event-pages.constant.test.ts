@@ -89,7 +89,9 @@ describe('EVENT_PAGES', () => {
 
   it('recognises only configured slugs', () => {
     expect(isEventSlug('christmas')).toBe(true);
+    expect(isEventSlug('valentines-day')).toBe(true);
     expect(isEventSlug('toString')).toBe(false);
-    expect(isEventSlug('easter')).toBe(false);
+    expect(isEventSlug('easter')).toBe(true);
+    expect(isEventSlug('halloween')).toBe(false);
   });
 });

@@ -16,7 +16,10 @@ import {
 } from '@api/shared/services/base/base.service';
 import { paginatedQueryCacheTag } from '@api/shared/utils/query-cache/query-cache.util';
 import { AgentAutonomyMode, AgentRunFrequency } from '@genfeedai/contracts';
-import { getAgentProgramTemplate } from '@genfeedai/contracts/constants';
+import {
+  getAgentProgramTemplate,
+  resolveWeeklyCreditBudget,
+} from '@genfeedai/contracts/constants';
 import type { Prisma } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
@@ -316,7 +319,7 @@ export class AgentCampaignsService extends BaseService<
       teamGroup: role.teamGroup,
       topics: [],
       userId: input.userId,
-      weeklyCreditBudget: role.dailyCreditBudget * 5,
+      weeklyCreditBudget: resolveWeeklyCreditBudget(role.dailyCreditBudget),
     };
   }
 

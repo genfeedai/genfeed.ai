@@ -3,7 +3,7 @@ import {
   AccessBootstrapCacheService,
 } from '@api/common/services/access-bootstrap-cache.service';
 import { MemberRole } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { RedisService } from '@libs/redis/redis.service';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -106,12 +106,11 @@ describe('AccessBootstrapCacheService', () => {
     const redis = {
       getPublisher: () => (isRedisConfigured ? publisher : null),
     } as unknown as RedisService;
-    const logger = {
-      debug: () => undefined,
+    const logger = createMockLogger({
       error: (message: string) => {
         errors.push(message);
       },
-    } as unknown as LoggerService;
+    });
 
     service = new AccessBootstrapCacheService(redis, logger);
   });

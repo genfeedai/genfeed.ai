@@ -15,7 +15,6 @@ import {
   StripeUpcomingInvoiceError,
   StripeUpcomingInvoiceErrorCode,
 } from '@api/services/integrations/stripe/services/stripe-upcoming-invoice.error';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { SubscriptionPlan, SubscriptionStatus } from '@genfeedai/contracts';
 import {
   type ISubscriptionOssReadModel,
@@ -24,7 +23,8 @@ import {
   SubscriptionPreviewFailureCode,
 } from '@genfeedai/contracts/interfaces/billing';
 import { Prisma } from '@genfeedai/prisma';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { BadRequestException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 import { SubscriptionsService } from './subscriptions.service';
@@ -155,7 +155,7 @@ describe('SubscriptionsService', () => {
     resolvePlanCredits: MockFn;
     resolveTierFromPriceId: MockFn;
   };
-  let logger: { debug: MockFn; error: MockFn; log: MockFn; warn: MockFn };
+  let logger: MockLogger;
   let service: SubscriptionsService;
 
   beforeEach(() => {
@@ -212,20 +212,15 @@ describe('SubscriptionsService', () => {
       resolvePlanCredits: vi.fn().mockResolvedValue(null),
       resolveTierFromPriceId: vi.fn().mockReturnValue(null),
     };
-    logger = {
-      debug: vi.fn(),
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    };
+    logger = createMockLogger();
 
     service = new SubscriptionsService(
-      {
+      asPrismaService({
         customer: customerDelegate,
         organizationSetting: organizationSettingDelegate,
         subscription: subscriptionDelegate,
-      } as unknown as PrismaService,
-      logger as unknown as LoggerService,
+      }),
+      logger,
       creditGrantService as unknown as SubscriptionCreditGrantService,
       stripeService as unknown as StripeService,
       customersService as unknown as CustomersService,

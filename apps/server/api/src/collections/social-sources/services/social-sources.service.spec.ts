@@ -16,18 +16,13 @@ import { SocialSourcesService } from '@api/collections/social-sources/services/s
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { SourceCollectionFailedException } from '@api/services/source-collector/source-collection-failed.exception';
 import type { SourceCollectorFailure } from '@api/services/source-collector/source-collector.types';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { tenantReadQuery } from '@api-test/helpers/tenant-read.fixture';
 import { SocialSourcePlatform, SocialSourceType } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 describe('SocialSourcesService', () => {
-  const logger = {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  } as unknown as LoggerService;
+  const logger = createMockLogger();
 
   const sourcePostsService = {
     findByExternalIdScoped: vi.fn(),
@@ -60,7 +55,7 @@ describe('SocialSourcesService', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     service = new SocialSourcesService(
-      { brand, credential, socialSource } as unknown as PrismaService,
+      asPrismaService({ brand, credential, socialSource }),
       logger,
       sourcePostsService as never,
       sourceCollector as never,

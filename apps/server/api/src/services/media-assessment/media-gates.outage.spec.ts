@@ -32,9 +32,10 @@ import type {
   IPlatformFeatureSettings,
   TypedDecisionProvider,
 } from '@genfeedai/contracts/interfaces';
+import { asConfigService } from '@libs/config/config.mock';
 import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
-import type { PrismaService } from '@libs/prisma/prisma.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 /**
  * Provider-outage matrix for the media gates (#4883).
@@ -119,9 +120,9 @@ function decisionProvider(outage: Outage): TypedDecisionProvider {
 
 function config(outage: Outage): ConfigService {
   const apiKey = outage === 'none' ? '' : 'test-openai-key';
-  return {
+  return asConfigService({
     get: (key: string) => (key === 'OPENAI_API_KEY' ? apiKey : undefined),
-  } as unknown as ConfigService;
+  });
 }
 
 function platformSettings(
@@ -152,14 +153,6 @@ function moderationProviders(outage: Outage): ModerationProviders {
         ? new NullModerationProvider()
         : moderationProvider(outage),
   };
-}
-
-function logger(): LoggerService {
-  return {
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  } as unknown as LoggerService;
 }
 
 function perception(): IMediaPerception {
@@ -238,18 +231,18 @@ describe.each<Outage>(['none', 'timeout'])(
     it('moderation persists no verdict and raises no activity', async () => {
       const w = writes();
       const service = new MediaModerationService(
-        {
+        asPrismaService({
           ingredient: { findFirst: vi.fn().mockResolvedValue({ id: 'a' }) },
           mediaModeration: {
             findFirst: vi.fn().mockResolvedValue(null),
             upsert: w.moderationUpsert,
           },
-        } as unknown as PrismaService,
+        }),
         perceptionService(),
         moderationProviders(outage),
         { record: w.activityRecord } as unknown as ActivityRecorderService,
         platformSettings(outage),
-        logger(),
+        createMockLogger(),
       );
 
       const run = service.moderate(JOB);
@@ -267,7 +260,7 @@ describe.each<Outage>(['none', 'timeout'])(
       const w = writes();
       const updateMany = vi.fn().mockResolvedValue({ count: 1 });
       const service = new MediaVisionEvaluationService(
-        {
+        asPrismaService({
           evaluation: { create: w.evaluationCreate },
           ingredient: {
             findFirst: vi.fn().mockResolvedValue({
@@ -288,7 +281,7 @@ describe.each<Outage>(['none', 'timeout'])(
               .mockResolvedValueOnce(null),
             updateMany,
           },
-        } as unknown as PrismaService,
+        }),
         perceptionService(),
         {
           scoreVisionFrames: vi.fn(() =>
@@ -298,7 +291,7 @@ describe.each<Outage>(['none', 'timeout'])(
           ),
         } as unknown as ContentQualityScorerService,
         platformSettings(outage),
-        logger(),
+        createMockLogger(),
       );
 
       await expect(service.evaluate(JOB)).resolves.toBe('failed');
@@ -319,10 +312,10 @@ describe.each<Outage>(['none', 'timeout'])(
         {
           resolve: vi.fn(async () => provider),
         } as unknown as TypedDecisionProviderResolver,
-        logger(),
+        createMockLogger(),
       );
       const service = new MediaTextDecisionService(
-        {
+        asPrismaService({
           ingredient: {
             findFirst: vi.fn().mockResolvedValue({
               brand: { description: 'Pastry studio.', label: 'Crumb' },
@@ -338,11 +331,11 @@ describe.each<Outage>(['none', 'timeout'])(
               .fn()
               .mockResolvedValue([{ description: 'Dessert of the day' }]),
           },
-        } as unknown as PrismaService,
+        }),
         perceptionService(),
         typedDecisions,
         platformSettings(outage),
-        logger(),
+        createMockLogger(),
       );
 
       try {
@@ -375,7 +368,7 @@ describe.each<Outage>(['none', 'timeout'])(
           }),
         };
         const service = new MediaAssessmentService(
-          {
+          asPrismaService({
             evaluation: { findMany: vi.fn().mockResolvedValue([]) },
             ingredient: {
               findMany: vi
@@ -387,7 +380,7 @@ describe.each<Outage>(['none', 'timeout'])(
               findMany: vi.fn().mockResolvedValue([perceptionRow()]),
             },
             mediaTextDecision: { findMany: vi.fn().mockResolvedValue([]) },
-          } as unknown as PrismaService,
+          }),
           readiness as unknown as MediaReadinessService,
           config(outage),
           new TypedDecisionService(
@@ -395,7 +388,7 @@ describe.each<Outage>(['none', 'timeout'])(
             {
               resolve: vi.fn(async () => provider),
             } as unknown as TypedDecisionProviderResolver,
-            logger(),
+            createMockLogger(),
           ),
           platformSettings(outage, overrides),
         );

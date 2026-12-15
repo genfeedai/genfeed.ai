@@ -6,7 +6,7 @@ import { AgentOrchestratorUiActionMutationService } from '@api/services/agent-or
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { buildLogicalWriteKey } from '@genfeedai/actions/server';
 import { AgentThreadMode } from '@genfeedai/contracts';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { ConfigService as EnvironmentConfigService } from '@nestjs/config';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -30,10 +30,13 @@ describe('atomic agent mutation admission with PostgreSQL', () => {
         'Mutation admission integration requires an explicit local test database.',
       );
     }
-    prisma = new PrismaService({
-      get: (key: string) => (key === 'DATABASE_URL' ? databaseUrl : undefined),
-      mediaUrlConfig: { cdnUrl: 'https://example.test' },
-    } as unknown as ConfigService);
+    prisma = new PrismaService(
+      asConfigService({
+        get: (key: string) =>
+          key === 'DATABASE_URL' ? databaseUrl : undefined,
+        mediaUrlConfig: { cdnUrl: 'https://example.test' },
+      }),
+    );
     await prisma.$connect();
     await prisma.user.create({ data: { id: userId, handle: userId } });
     await prisma.organization.create({

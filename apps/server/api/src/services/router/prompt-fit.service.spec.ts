@@ -6,14 +6,14 @@ import {
 } from '@api/services/router/prompt-fit.service';
 import type { TypedDecisionService } from '@api/services/typed-decisions/typed-decision.service';
 import { ModelCategory } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 describe('PromptFitService', () => {
   let choose: ReturnType<typeof vi.fn>;
   let isProviderBound: ReturnType<typeof vi.fn>;
   let cache: Map<string, unknown>;
   let cacheService: CacheService;
-  const logger = { debug: vi.fn(), warn: vi.fn() } as unknown as LoggerService;
+  const logger = createMockLogger();
 
   function build(withCache = true): PromptFitService {
     return new PromptFitService(

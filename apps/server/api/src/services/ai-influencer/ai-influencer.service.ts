@@ -10,6 +10,7 @@ import { FalService } from '@api/services/integrations/fal/services/fal.service'
 import { InstagramService } from '@api/services/integrations/instagram/services/instagram.service';
 import { OpenRouterService } from '@api/services/integrations/openrouter/services/openrouter.service';
 import { TwitterService } from '@api/services/integrations/twitter/services/twitter.service';
+import { TextTaskModelService } from '@api/services/text-task-model/text-task-model.service';
 import { requireRelationId } from '@api/shared/utils/relation-id/relation-id.util';
 import {
   CredentialPlatform,
@@ -20,7 +21,6 @@ import {
   LoraStatus,
 } from '@genfeedai/contracts';
 import { describeChannelHashtagRule } from '@genfeedai/contracts/api-types/contracts/channel-hashtags.contract';
-import { LLM_DEFAULTS } from '@genfeedai/contracts/constants';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
@@ -71,7 +71,6 @@ const SUPPORTED_PLATFORMS: readonly AiInfluencerPlatform[] = [
 
 const DEFAULT_IMAGE_WIDTH = 1024;
 const DEFAULT_IMAGE_HEIGHT = 1024;
-const CAPTION_MODEL = LLM_DEFAULTS.contentWriting;
 const IMAGE_MODEL = 'fal-ai/flux-lora';
 const MAX_CAPTION_LENGTH = 2200; // Instagram caption limit
 const CAPTION_TEMPERATURE = 0.8;
@@ -90,6 +89,7 @@ export class AiInfluencerService {
     private readonly twitterService: TwitterService,
     private readonly filesClientService: FilesClientService,
     private readonly loggerService: LoggerService,
+    private readonly textTaskModel: TextTaskModelService,
     @Optional()
     private readonly harnessGenerationService?: HarnessGenerationService,
     @Optional()
@@ -368,7 +368,11 @@ export class AiInfluencerService {
             role: 'user',
           },
         ],
-        model: CAPTION_MODEL,
+        model: await this.textTaskModel.resolve('copywriting', {
+          brandId: this.readString(personaRecord.brandId),
+          organizationId: this.readString(personaRecord.organizationId),
+          platform: 'instagram',
+        }),
         temperature: CAPTION_TEMPERATURE,
       });
 

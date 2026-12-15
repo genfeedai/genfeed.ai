@@ -21,7 +21,7 @@ import {
 import { ProviderAccountPurgeService } from '@api/collections/credentials/services/provider-account-purge.service';
 
 import { CredentialPlatform, SubscriptionTier } from '@genfeedai/contracts';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import type { EventEmitter2 } from '@nestjs/event-emitter';
 
 const KEY =
@@ -109,9 +109,11 @@ describe('CredentialsService', () => {
       (callback: (tx: typeof prisma) => Promise<unknown>) => callback(prisma),
     );
     logger = { debug: vi.fn(), error: vi.fn(), log: vi.fn(), warn: vi.fn() };
-    crypto = new CredentialCryptoService({
-      tokenEncryptionKey: KEY,
-    } as unknown as ConfigService);
+    crypto = new CredentialCryptoService(
+      asConfigService({
+        tokenEncryptionKey: KEY,
+      }),
+    );
     filesClient = {
       uploadToS3: vi.fn(async (key: string) => ({
         publicUrl: `https://cdn.genfeed.ai/ingredients/social-avatars/${key}`,

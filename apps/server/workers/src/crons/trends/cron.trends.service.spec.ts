@@ -7,11 +7,12 @@ import {
 } from '@api/collections/trends/services/trends-maintenance-workflow-definition';
 import { WorkflowExecutionQueueService } from '@api/collections/workflows/services/workflow-execution-queue.service';
 import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
+import { OrganizationModuleAccessService } from '@api/common/organization-modules/organization-module-access.service';
 import { WorkflowExecutionTrigger } from '@genfeedai/contracts';
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
 import { LoggerService } from '@libs/logger/logger.service';
 import { PrismaService } from '@libs/prisma/prisma.service';
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, HttpException } from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { ConfigService } from '@workers/config/config.service';
 import { CronTrendsService } from '@workers/crons/trends/cron.trends.service';
@@ -24,6 +25,7 @@ type CapturedAction = (request: {
 describe('CronTrendsService', () => {
   let service: CronTrendsService;
   let actions: Map<string, CapturedAction>;
+  let moduleAccess: { assertAccess: ReturnType<typeof vi.fn> };
   let config: { isDevSchedulersEnabled: boolean };
   let queue: { queueSystemWorkflow: ReturnType<typeof vi.fn> };
   let trends: Record<string, ReturnType<typeof vi.fn>>;
@@ -38,6 +40,7 @@ describe('CronTrendsService', () => {
 
   beforeEach(async () => {
     actions = new Map();
+    moduleAccess = { assertAccess: vi.fn().mockResolvedValue(undefined) };
     config = { isDevSchedulersEnabled: true };
     queue = {
       queueSystemWorkflow: vi.fn().mockResolvedValue('job-1'),
@@ -79,6 +82,7 @@ describe('CronTrendsService', () => {
             checkMissedWindows: vi.fn().mockResolvedValue(undefined),
           },
         },
+        { provide: OrganizationModuleAccessService, useValue: moduleAccess },
         { provide: TrendsService, useValue: trends },
         { provide: PrismaService, useValue: prisma },
         { provide: ConfigService, useValue: config },
@@ -214,6 +218,39 @@ describe('CronTrendsService', () => {
     });
     expect(prisma.trendPreferences.findMany).not.toHaveBeenCalled();
   });
+
+  it.each([
+    [{}, 'linkedin'],
+    [{ dataset: 'niche-videos' }, 'tiktok'],
+  ])(
+    'schedules nothing for an organization without paid Discovery (%o)',
+    async (input, platform) => {
+      prisma.credential.findMany.mockResolvedValue(
+        ['org-1', 'org-2'].map((organizationId) => ({
+          brandId: `brand-${organizationId}`,
+          organizationId,
+          platform: platform.toUpperCase(),
+        })),
+      );
+      moduleAccess.assertAccess.mockImplementation(
+        async (organizationId: string) => {
+          if (organizationId === 'org-2')
+            throw new HttpException(
+              {
+                code: 'ORGANIZATION_MODULE_SUBSCRIPTION_REQUIRED',
+                moduleId: 'discovery',
+              },
+              403,
+            );
+        },
+      );
+      const action = actions.get(TRENDS_MAINTENANCE_ACTION_IDS.DISCOVER_SCOPED);
+
+      await expect(action?.({ input })).resolves.toEqual({
+        items: [expect.objectContaining({ organizationId: 'org-1', platform })],
+      });
+    },
+  );
 
   it('schedules one niche video search per brand with niche keywords or a TikTok account', async () => {
     prisma.credential.findMany.mockResolvedValue([

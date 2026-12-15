@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { HOME_TREND_ADS } from './_assets';
 import HomeLoop from './_loop';
 
 /** The share of the scene that has to show before it plays. */
@@ -66,6 +67,16 @@ describe('HomeLoop', () => {
       expect(channel).toHaveAttribute('data-live', 'true');
     }
     expect(screen.getByText('Live on every channel')).toBeInTheDocument();
+  });
+
+  it('shows the serum the post is about, in the 4:5 it was made in', () => {
+    render(<HomeLoop />);
+
+    const image = screen.getByTestId('home-publish-image');
+    expect(decodeURIComponent(image.getAttribute('src') ?? '')).toContain(
+      HOME_TREND_ADS[0],
+    );
+    expect(image.parentElement).toHaveClass('aspect-[4/5]');
   });
 
   it('lets a visitor write the post again and schedule it to every channel', () => {

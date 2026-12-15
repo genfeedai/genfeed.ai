@@ -11,6 +11,7 @@ import type { BrandedGenerationReceiptInspectorInput } from '@genfeedai/props/co
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { BrandedGenerationReceiptsService } from '@services/ai/branded-generation-receipts.service';
+import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
 import Container from '@ui/layout/container/Container';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
@@ -310,6 +311,7 @@ export default function GenerationReceiptsContent() {
     detail.hasBrandId;
   const brandId = matched ? detail.brandId : '';
   const { state, load } = useReceiptList(organizationId, brandId);
+  const [detailsVersion, setDetailsVersion] = useState(0);
   const mediaIds = useMemo(
     () =>
       state.items.flatMap((item) => {
@@ -320,16 +322,21 @@ export default function GenerationReceiptsContent() {
   );
   const media = useGenerationReceiptMedia(mediaIds);
   return (
-    <Container fullWidth>
+    <Container
+      fullWidth
+      refresh={
+        <ButtonRefresh
+          onClick={() => {
+            void load();
+            setDetailsVersion((version) => version + 1);
+          }}
+          isRefreshing={state.loading}
+          isDisabled={state.loading || !brandId}
+          label={t('refresh')}
+        />
+      }
+    >
       <div className="space-y-6">
-        <Button
-          size={ButtonSize.SM}
-          variant={ButtonVariant.SECONDARY}
-          disabled={state.loading || !brandId}
-          onClick={() => void load()}
-        >
-          {t('refresh')}
-        </Button>
         {detail.isLoading || state.loading ? (
           <InlineMessage tone="muted">{t('loading')}</InlineMessage>
         ) : null}
@@ -385,6 +392,7 @@ export default function GenerationReceiptsContent() {
               brandId={brandId}
               receiptId={selected.receiptId}
               revision={selected.revision}
+              refreshKey={detailsVersion}
               isOpen
             />
           </>

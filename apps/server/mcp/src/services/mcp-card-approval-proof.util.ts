@@ -19,10 +19,14 @@ export interface CardApprovalProofs {
   mint(approvalId: string, reviewDigest?: string): string;
   /**
    * What the proof signed, when it was minted for this approval, for this
-   * member, and is still fresh; null otherwise. `reviewDigest` is empty when
-   * the card showed no posts.
+   * member, and is still fresh; `'expired'` when it was but its time ran out,
+   * so the card can say so; null otherwise. `reviewDigest` is empty when the
+   * card showed no posts.
    */
-  verify(approvalId: string, proof: unknown): { reviewDigest: string } | null;
+  verify(
+    approvalId: string,
+    proof: unknown,
+  ): { reviewDigest: string } | 'expired' | null;
 }
 
 /**
@@ -64,13 +68,16 @@ export function createCardApprovalProofs(
       ) {
         return null;
       }
-      if (expiresAt < now()) return null;
       const expected = Buffer.from(sign(approvalId, reviewDigest, expiresAt));
       const given = Buffer.from(signature);
-      return given.length === expected.length &&
-        timingSafeEqual(given, expected)
-        ? { reviewDigest }
-        : null;
+      if (
+        given.length !== expected.length ||
+        !timingSafeEqual(given, expected)
+      ) {
+        return null;
+      }
+      // Only a genuine proof is told apart as expired.
+      return expiresAt < now() ? 'expired' : { reviewDigest };
     },
   };
 }

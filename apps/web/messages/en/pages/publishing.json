@@ -588,7 +588,7 @@
     },
     "approval": {
       "title": "Publish approval",
-      "description": "Approval pins version, destination, timing, and policy — chat never authorizes publish on its own.",
+      "description": "Approval covers this version, destination, timing and policy. A connected agent can also publish after reporting your yes, and the record below says so.",
       "version": "Version",
       "destination": "Destination",
       "timing": "Timing",
@@ -599,6 +599,34 @@
       "publishNow": "Publish now",
       "requiresConfirmation": "Requires publish confirmation",
       "awaitingTypedApproval": "Awaiting typed approval"
+    },
+    "approvalMethod": {
+      "app": "Approved in Genfeed",
+      "card": "Approved on a card",
+      "agent_reported": "Agent reported a yes",
+      "agent": "Sent by an agent, no yes recorded",
+      "workflow": "Sent by a workflow",
+      "api": "Sent with an API key",
+      "unknown": "Not recorded"
+    },
+    "approvalStatus": {
+      "approved": "Approved",
+      "queued": "Queued",
+      "executing": "Publishing",
+      "published": "Published",
+      "failed": "Failed",
+      "cancelled": "Cancelled",
+      "invalidated": "No longer valid"
+    },
+    "approvalHistory": {
+      "title": "Recently approved",
+      "description": "The latest posts cleared to publish, and how each yes was given.",
+      "loadFailed": "Recent approvals could not be loaded.",
+      "post": "Post",
+      "method": "How it was approved",
+      "account": "Account",
+      "approvedAt": "Approved",
+      "scheduledAt": "Goes out"
     },
     "gate": {
       "title": "Publish gate",

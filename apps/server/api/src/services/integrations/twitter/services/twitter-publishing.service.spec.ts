@@ -32,7 +32,7 @@ import {
   TwitterPublishingService,
 } from '@api/services/integrations/twitter/services/twitter-publishing.service';
 import { XArticleValidationError } from '@api/services/integrations/twitter/utils/x-article-content-state.util';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 
 describe('TwitterPublishingService (X Articles)', () => {
   let service: TwitterPublishingService;
@@ -49,14 +49,11 @@ describe('TwitterPublishingService (X Articles)', () => {
       }>
     >
   >;
-  let logger: {
-    error: ReturnType<typeof vi.fn>;
-    log: ReturnType<typeof vi.fn>;
-  };
+  let logger: MockLogger;
 
   beforeEach(() => {
     vi.clearAllMocks();
-    logger = { error: vi.fn(), log: vi.fn() };
+    logger = createMockLogger();
     resolveCredential = vi.fn(async () => ({
       accessToken: 'enc-token',
       grantedScopes: ['tweet.read', 'tweet.write', 'media.write'],
@@ -64,7 +61,7 @@ describe('TwitterPublishingService (X Articles)', () => {
     }));
     service = new TwitterPublishingService(
       'https://api.test/ingredients',
-      logger as unknown as LoggerService,
+      logger,
       resolveCredential,
     );
   });

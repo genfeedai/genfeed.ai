@@ -10,6 +10,7 @@ vi.mock('@libs/utils/encryption/encryption.util', () => ({
 import { SERVER_TOKENS } from '@api/server.dependencies';
 import { CredentialPlatform, PublishErrorKind } from '@genfeedai/contracts';
 import { ConfigService } from '@libs/config/config.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
 import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
 import { HttpService } from '@nestjs/axios';
@@ -25,11 +26,7 @@ describe('BeehiivService', () => {
   let credentialsFindOneMock: ReturnType<typeof vi.fn>;
   let credentialsResolveMock: ReturnType<typeof vi.fn>;
 
-  const loggerMock = {
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  } as unknown as LoggerService;
+  const loggerMock = createMockLogger();
 
   const mockPublication = {
     created: 1_700_000_000,

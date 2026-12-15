@@ -5,6 +5,8 @@
  */
 
 import { fakeProcessImage } from '@api/services/files-microservice/client/image-process.fixture';
+import { asConfigService } from '@libs/config/config.mock';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { vi } from 'vitest';
 
 export const createMockReplicateService = () => ({
@@ -690,21 +692,13 @@ export const createMockQueue = () => ({
   resume: vi.fn().mockResolvedValue(undefined),
 });
 
-export const createMockLoggerService = () => ({
-  debug: vi.fn(),
-  error: vi.fn(),
-  log: vi.fn(),
-  verbose: vi.fn(),
-  warn: vi.fn(),
-});
-
 export const createMockConfigService = (
   config: Record<string, unknown> = {},
 ) => {
   const publicApiUrl = config.GENFEEDAI_API_PUBLIC_URL;
   const internalApiUrl = config.GENFEEDAI_API_URL;
 
-  return {
+  return asConfigService({
     apiUrl:
       (typeof publicApiUrl === 'string' && publicApiUrl.trim()) ||
       (typeof internalApiUrl === 'string' && internalApiUrl.trim()) ||
@@ -731,18 +725,10 @@ export const createMockConfigService = (
       };
       return defaults[key];
     }),
-    getNumber: vi.fn((key: string) => {
-      const defaults: Record<string, number> = {
-        PORT: 3001,
-        REDIS_PORT: 6379,
-        ...config,
-      } as Record<string, number>;
-      return defaults[key];
-    }),
     // PrismaService validates this at construction; tests run unsigned.
     ingredientsEndpoint: 'https://cdn.test/ingredients',
     mediaUrlConfig: { cdnUrl: 'https://cdn.test' },
-  };
+  });
 };
 
 export const createMockHttpService = () => {
@@ -878,7 +864,7 @@ export const createAllExternalServiceMocks = () => ({
   klingAIService: createMockKlingAIService(),
   leonardoAIService: createMockLeonardoAIService(),
   linkedInService: createMockLinkedInService(),
-  loggerService: createMockLoggerService(),
+  loggerService: createMockLogger(),
   mediumService: createMockMediumService(),
   newsService: createMockNewsService(),
   notificationsService: createMockNotificationsService(),

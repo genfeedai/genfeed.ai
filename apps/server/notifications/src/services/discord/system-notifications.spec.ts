@@ -1,4 +1,6 @@
 import type { AddressInfo } from 'node:net';
+import { asConfigService } from '@libs/config/config.mock';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
 import { discordWebhookUrl } from '@libs/security/discord-webhook-url';
 import type { INestApplication } from '@nestjs/common';
@@ -26,11 +28,11 @@ const event = {
 function service() {
   return new DiscordService(
     {} as NotificationRuntimeSettingsService,
-    {
+    asConfigService({
       get: () => undefined,
       isDiscordEnabled: () => false,
-    } as unknown as ConfigService,
-    { log: vi.fn() } as unknown as LoggerService,
+    }),
+    createMockLogger(),
     {} as DiscordBotService,
   );
 }

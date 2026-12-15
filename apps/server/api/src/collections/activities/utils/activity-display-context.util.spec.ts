@@ -4,7 +4,7 @@ import {
   loadActivityNames,
   loadBreakoutPreviews,
 } from '@api/collections/activities/utils/activity-display-context.util';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 type Where = { id?: { in: string[] }; postId?: { in: string[] } };
 
@@ -21,7 +21,7 @@ function table<T extends { id: string }>(
   };
 }
 
-const prisma = {
+const prisma = asPrismaService({
   brand: table([{ id: 'brand-1', label: 'Vincent Ships It' }]),
   breakoutResponse: table([
     {
@@ -145,7 +145,7 @@ const prisma = {
           where.userId.in.includes(member.userId),
       ),
   },
-} as unknown as PrismaService;
+});
 
 const activity = (overrides: Partial<ActivityDocument>): ActivityDocument =>
   ({

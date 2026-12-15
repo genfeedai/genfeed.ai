@@ -1,6 +1,7 @@
 import { CacheService } from '@api/services/cache/cache.service';
 import { CacheClientService } from '@api/services/cache/cache-client.service';
 import { CacheTagsService } from '@api/services/cache/cache-tags.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Test, TestingModule } from '@nestjs/testing';
 import type Redis from 'ioredis';
@@ -55,12 +56,7 @@ describe('CacheService', () => {
   beforeEach(async () => {
     isClientReady = true;
 
-    const mockLogger: LoggerService = {
-      debug: vi.fn(),
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    } as unknown as LoggerService;
+    const mockLogger: LoggerService = createMockLogger();
 
     mockRedisClient = {
       del: vi.fn(),

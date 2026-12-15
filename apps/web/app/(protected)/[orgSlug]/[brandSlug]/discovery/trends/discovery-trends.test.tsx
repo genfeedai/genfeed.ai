@@ -16,17 +16,34 @@ import DiscoveryTrends from './discovery-trends';
 
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
-  return { useTranslations: translateFromCatalog };
+  return {
+    useFormatter: () => ({
+      dateTime: (date: Date) => date.toISOString().slice(0, 16),
+    }),
+    useTranslations: translateFromCatalog,
+  };
 });
 
 const mocks = vi.hoisted(() => ({
   getCorpusFreshnessHealth: vi.fn(),
+  getPreferences: vi.fn(),
   getTrendsDiscovery: vi.fn(),
   getTrendingHashtags: vi.fn(),
   getTrendingSounds: vi.fn(),
   getTrendsService: vi.fn(),
   getViralVideos: vi.fn(),
   push: vi.fn(),
+  scanNiche: vi.fn().mockResolvedValue(undefined),
+  scanStatus: undefined as
+    | {
+        hasPlan: boolean;
+        library: 'trends';
+        limit: { maxScans: number; windowHours: number } | null;
+        nextAvailableAt: string | null;
+        remaining: number | null;
+        used: number;
+      }
+    | undefined,
   scope: {
     brandId: 'brand-1',
     isReady: true,
@@ -36,7 +53,18 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@hooks/navigation/use-org-url', () => ({
-  useOrgUrl: () => ({ href: (path: string) => `/org-1/brand-1${path}` }),
+  useOrgUrl: () => ({
+    href: (path: string) => `/org-1/brand-1${path}`,
+    orgHref: (path: string) => `/org-1${path}`,
+  }),
+}));
+
+vi.mock('@/features/trends/desk/use-niche-scan', () => ({
+  useNicheScan: () => ({
+    isScanning: false,
+    scan: mocks.scanNiche,
+    status: mocks.scanStatus,
+  }),
 }));
 
 vi.mock('@hooks/navigation/use-collection-scope/use-collection-scope', () => ({
@@ -298,6 +326,11 @@ function configureSuccessfulService() {
       totalSegments: healthyPlatforms.length,
     },
   });
+  mocks.getPreferences.mockResolvedValue({
+    categories: [],
+    hashtags: [],
+    keywords: ['ai video'],
+  });
   mocks.getTrendsDiscovery.mockResolvedValue({
     trends: [
       makeTrend(),
@@ -334,6 +367,7 @@ describe('DiscoveryTrends', () => {
   });
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.scanStatus = undefined;
     mocks.scope = {
       brandId: 'brand-1',
       isReady: true,
@@ -343,6 +377,7 @@ describe('DiscoveryTrends', () => {
     configureSuccessfulService();
     mocks.getTrendsService.mockResolvedValue({
       getCorpusFreshnessHealth: mocks.getCorpusFreshnessHealth,
+      getPreferences: mocks.getPreferences,
       getTrendsDiscovery: mocks.getTrendsDiscovery,
       getTrendingHashtags: mocks.getTrendingHashtags,
       getTrendingSounds: mocks.getTrendingSounds,
@@ -680,6 +715,11 @@ describe('DiscoveryTrends', () => {
   });
 
   it('renders an empty observed topic state without requiring connections', async () => {
+    mocks.getPreferences.mockResolvedValue({
+      categories: [],
+      hashtags: [],
+      keywords: ['ai video'],
+    });
     mocks.getTrendsDiscovery.mockResolvedValue({ trends: [] });
     renderDiscoveryTrends();
     expect(
@@ -705,5 +745,102 @@ describe('DiscoveryTrends', () => {
     const corpusHealthSignal = corpusHealthCall?.[0] as AbortSignal;
     view.unmount();
     expect(corpusHealthSignal.aborted).toBe(true);
+  });
+
+  it('falls back to the shared market feed when brand trends are empty and shows the scan limit CTA when no scans remain', async () => {
+    mocks.scanStatus = {
+      hasPlan: false,
+      library: 'trends',
+      limit: { maxScans: 1, windowHours: 168 },
+      nextAvailableAt: '2026-12-20T12:00:00.000Z',
+      remaining: 0,
+      used: 1,
+    };
+    mocks.getTrendsDiscovery.mockImplementation(
+      async ({ relevance }: { relevance: string }) =>
+        relevance === 'market'
+          ? { trends: [makeTrend({ id: 'market-1', topic: 'Market topic' })] }
+          : { trends: [] },
+    );
+    mocks.getViralVideos.mockImplementation(
+      async ({ relevance }: { relevance: string }) =>
+        relevance === 'market'
+          ? [makeViralVideo({ id: 'market-video', title: 'Market video' })]
+          : [],
+    );
+    mocks.getTrendingHashtags.mockImplementation(
+      async ({ relevance }: { relevance: string }) =>
+        relevance === 'market'
+          ? [{ hashtag: '#MarketTag', platform: Platform.TIKTOK }]
+          : [],
+    );
+    mocks.getTrendingSounds.mockImplementation(
+      async ({ relevance }: { relevance: string }) =>
+        relevance === 'market'
+          ? [
+              {
+                playUrl: 'https://example.test/sound',
+                soundName: 'Market sound',
+              },
+            ]
+          : [],
+    );
+
+    renderDiscoveryTrends();
+
+    expect(await screen.findByText('Market topic')).toBeInTheDocument();
+    expect(await screen.findByText('Market video')).toBeInTheDocument();
+    expect(await screen.findByText('#MarketTag')).toBeInTheDocument();
+    expect(await screen.findByText('Market sound')).toBeInTheDocument();
+    expect(screen.getByTestId('shared-trends-fallback')).toHaveTextContent(
+      'Showing shared market trends',
+    );
+    const limitAlert = screen.getByTestId('research-scan-limit');
+    expect(
+      within(limitAlert).getByRole('link', { name: 'See plans' }),
+    ).toHaveAttribute('href', '/org-1/settings/subscription');
+    expect(
+      within(screen.getByTestId('shared-trends-fallback')).queryByRole('link', {
+        name: 'See plans',
+      }),
+    ).not.toBeInTheDocument();
+    expect(mocks.scanNiche).not.toHaveBeenCalled();
+  });
+
+  it('shows the set niche keywords CTA instead of subscribe when a subscribed brand has no niche keywords', async () => {
+    mocks.scanStatus = {
+      hasPlan: true,
+      library: 'trends',
+      limit: { maxScans: 5, windowHours: 24 },
+      nextAvailableAt: null,
+      remaining: 5,
+      used: 0,
+    };
+    mocks.getPreferences.mockResolvedValue({
+      categories: [],
+      hashtags: [],
+      keywords: [],
+    });
+    mocks.getTrendsDiscovery.mockImplementation(
+      async ({ relevance }: { relevance: string }) =>
+        relevance === 'market'
+          ? { trends: [makeTrend({ id: 'market-1', topic: 'Shared topic' })] }
+          : { trends: [] },
+    );
+    mocks.getViralVideos.mockResolvedValue([]);
+    mocks.getTrendingHashtags.mockResolvedValue([]);
+    mocks.getTrendingSounds.mockResolvedValue([]);
+
+    renderDiscoveryTrends();
+
+    expect(await screen.findByText('Shared topic')).toBeInTheDocument();
+    const fallback = screen.getByTestId('shared-trends-fallback');
+    expect(fallback).toHaveTextContent('Showing shared market trends');
+    expect(
+      within(fallback).getByRole('link', { name: 'Set niche keywords' }),
+    ).toHaveAttribute('href', '/org-1/brand-1/settings/profile');
+    expect(
+      screen.queryByRole('link', { name: 'See plans' }),
+    ).not.toBeInTheDocument();
   });
 });

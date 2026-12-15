@@ -2,8 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { McpApprovalsService } from '@api/collections/mcp-approvals/services/mcp-approvals.service';
 import { ReviewInboxDecisionService } from '@api/collections/review-inbox/services/review-inbox-decision.service';
 import { ScheduledReleaseBatchApprovalService } from '@api/collections/review-inbox/services/scheduled-release-batch-approval.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { PrismaClient } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import {
   afterAll,
@@ -27,7 +27,7 @@ describe.skipIf(!connectionString)(
     const db = connectionString
       ? new PrismaClient({ adapter: new PrismaPg({ connectionString }) })
       : null;
-    const prisma = db as unknown as PrismaService;
+    const prisma = asPrismaService(db ?? {});
     const logger = {
       error: vi.fn(),
       log: vi.fn(),

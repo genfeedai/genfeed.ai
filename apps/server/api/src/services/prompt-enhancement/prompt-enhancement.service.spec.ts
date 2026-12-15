@@ -1,5 +1,6 @@
 import { DEFAULT_TEXT_MODEL } from '@api/constants/default-text-model.constant';
 import { TEXT_GENERATION_LIMITS } from '@api/constants/text-generation-limits.constant';
+import { loadCinematicLexiconGuidance } from '@api/endpoints/ai-actions/prompts/cinematic-enhancement';
 import {
   MEDIA_PROMPT_OUTPUT_CONTRACT,
   VIDEO_PROMPT_OUTPUT_CONTRACT,
@@ -173,7 +174,7 @@ describe('PromptEnhancementService', () => {
         messages: [
           {
             role: 'system',
-            content: `Existing Studio template\n\nSelected skill\n\n${MEDIA_PROMPT_OUTPUT_CONTRACT}`,
+            content: `Existing Studio template\n\nSelected skill\n\n${loadCinematicLexiconGuidance()}\n\n${MEDIA_PROMPT_OUTPUT_CONTRACT}`,
           },
           { role: 'user', content: input.userPrompt },
         ],
@@ -257,6 +258,27 @@ describe('PromptEnhancementService', () => {
       openRouter.chatCompletion.mock.calls[0]?.[0].messages[0].content,
     ).toContain('Cinematography vocabulary');
   });
+
+  it.each([
+    ['a custom template that replaces the default guidance', 'House style.'],
+    ['the default guidance', '  '],
+  ])(
+    'gives the enhancer the production vocabulary once with %s',
+    async (_label, template) => {
+      const { service, templates, openRouter } = setup();
+      templates.getRenderedPrompt.mockResolvedValue(template);
+      await service.enhance({
+        ...input,
+        contentType: 'image',
+        structuredOutput: true,
+      });
+
+      const system = String(
+        openRouter.chatCompletion.mock.calls[0]?.[0].messages[0].content,
+      );
+      expect(system.split('- Rembrandt lighting:')).toHaveLength(2);
+    },
+  );
 
   it('preserves explicit Studio template keys without a model', async () => {
     const { service, templates } = setup();

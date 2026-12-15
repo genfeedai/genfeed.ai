@@ -6,16 +6,18 @@ vi.mock('@genfeedai/prisma', async () => {
 });
 
 import { ListeningTopicAttributionService } from '@api/collections/listening-topics/services/listening-topic-attribution.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { TargetExecutionState } from '@genfeedai/contracts';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 describe('ListeningTopicAttributionService', () => {
   const listeningTheme = { findFirst: vi.fn() };
   const post = { findMany: vi.fn() };
-  const service = new ListeningTopicAttributionService({
-    listeningTheme,
-    post,
-  } as unknown as PrismaService);
+  const service = new ListeningTopicAttributionService(
+    asPrismaService({
+      listeningTheme,
+      post,
+    }),
+  );
 
   beforeEach(() => {
     vi.clearAllMocks();

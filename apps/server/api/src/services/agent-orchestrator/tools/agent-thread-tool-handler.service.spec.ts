@@ -1,7 +1,7 @@
 import { AgentThreadToolHandler } from '@api/services/agent-orchestrator/tools/agent-thread-tool-handler.service';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { GENERATE_CONTENT_TEXT_CREDITS } from '@genfeedai/contracts/constants';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Child = {
@@ -28,7 +28,7 @@ const xPost = {
 };
 
 function createHandler() {
-  const loggerService = { error: vi.fn(), log: vi.fn() };
+  const loggerService = createMockLogger();
   let children: Child[] = [];
   let nextId = 1;
   const postsService = {
@@ -71,7 +71,7 @@ function createHandler() {
   };
   const agentScopeContextService = { assertResourceBrand: vi.fn() };
   const handler = new AgentThreadToolHandler(
-    loggerService as unknown as LoggerService,
+    loggerService,
     postsService as never,
     brandedContentActions as never,
     creditsUtilsService as never,
@@ -134,6 +134,7 @@ describe('AgentThreadToolHandler', () => {
         actor: { organizationId: 'org-1', userId: 'user-1' },
         brandId: 'brand-1',
         count: 3,
+        defaultsUserId: 'user-1',
         originalContent: 'Launch day',
         requestKey: expect.stringMatching(/^[0-9a-f-]{36}$/u),
         tone: 'viral',

@@ -3,9 +3,9 @@ import {
   classifyOwnAccountPost,
 } from '@api/collections/brands/services/brand-voice-corpus.service';
 import { VOICE_CORPUS_SAMPLE_CAP } from '@api/collections/brands/utils/brand-voice-corpus.util';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { SocialSourceType, TargetExecutionState } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 interface OwnAccountRowFixture {
   authorHandle: string | null;
@@ -51,8 +51,8 @@ describe('BrandVoiceCorpusService', () => {
       sourcePost: { findMany: vi.fn().mockResolvedValue([]) },
     };
     service = new BrandVoiceCorpusService(
-      prisma as unknown as PrismaService,
-      { debug: vi.fn() } as unknown as LoggerService,
+      asPrismaService(prisma),
+      createMockLogger(),
     );
   });
 

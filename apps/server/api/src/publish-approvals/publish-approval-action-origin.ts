@@ -3,7 +3,11 @@ import {
   normalizeActionOrigin,
   withActionOriginMetadata,
 } from '@api/action-origin/action-origin.context';
-import { ActionOrigin } from '@genfeedai/contracts';
+import {
+  ActionOrigin,
+  PublishApprovalMethod,
+  readPublishApprovalMethod,
+} from '@genfeedai/contracts';
 
 export function buildApprovalProvenance(
   provenance: Record<string, unknown> | undefined,
@@ -73,33 +77,26 @@ export function readProvenanceConfirmed(provenance: unknown): boolean {
   );
 }
 
+/** How much each way of saying yes vouches for a held post. */
+const CONFIRMATION_RANKS: Partial<Record<PublishApprovalMethod, number>> = {
+  [PublishApprovalMethod.APP]: 3,
+  [PublishApprovalMethod.CARD]: 2,
+  [PublishApprovalMethod.AGENT_REPORTED]: 1,
+};
+
 /**
- * How much a publish approval vouches for a held post: 2 when a member made it
- * in the app, 1 when the person confirmed an MCP publish in the conversation,
- * 0 otherwise. A reused approval only ever moves up this scale.
+ * How much the request in flight vouches for a held post: 3 when a member made
+ * it in the app, 2 when they pressed Approve on a card, 1 when an MCP client
+ * reported their yes, 0 otherwise. A reused approval only ever moves up this
+ * scale.
  */
-function approvalConfirmationRank(
-  origin: ReturnType<typeof normalizeActionOrigin>,
-  isConfirmed: boolean,
-): 0 | 1 | 2 {
-  if (isInteractiveApprovalOrigin(origin)) return 2;
-  return isConfirmed ? 1 : 0;
+export function readCurrentConfirmationRank(): number {
+  return readProvenanceConfirmationRank(getActionOriginContext());
 }
 
-/** The confirmation rank of the request in flight. */
-export function readCurrentConfirmationRank(): 0 | 1 | 2 {
-  return approvalConfirmationRank(
-    readApprovalOrigin(),
-    isConfirmedInConversation(),
-  );
-}
-
-/** The confirmation rank recorded on an approval's provenance. */
-export function readProvenanceConfirmationRank(provenance: unknown): 0 | 1 | 2 {
-  return approvalConfirmationRank(
-    readProvenanceOrigin(provenance),
-    readProvenanceConfirmed(provenance),
-  );
+/** The same rank, for what an approval's provenance recorded. */
+export function readProvenanceConfirmationRank(provenance: unknown): number {
+  return CONFIRMATION_RANKS[readPublishApprovalMethod(provenance)] ?? 0;
 }
 
 /** The MCP approval a member answered Approve on for the YouTube call that minted an approval. */
@@ -150,4 +147,18 @@ export function restoreApprovalProvenance(
       : {}),
     origin: normalizeActionOrigin(provenance.origin),
   });
+}
+
+/** Whether a person approved this themselves, in the app or on a card. */
+export function isProvenanceMemberApproval(provenance: unknown): boolean {
+  const method = readPublishApprovalMethod(provenance);
+  return (
+    method === PublishApprovalMethod.APP ||
+    method === PublishApprovalMethod.CARD
+  );
+}
+
+/** {@link isProvenanceMemberApproval} for the request being served. */
+export function isCurrentMemberApproval(): boolean {
+  return isProvenanceMemberApproval(getActionOriginContext());
 }

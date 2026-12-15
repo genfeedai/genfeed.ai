@@ -1,6 +1,6 @@
 import type { CacheClientService } from '@api/services/cache/cache-client.service';
 import { CacheTagsService } from '@api/services/cache/cache-tags.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { describe, expect, it } from 'vitest';
 
 type Log = { context: Record<string, unknown>; level: string; message: string };
@@ -77,12 +77,12 @@ function buildService(
       instance: redis,
       isReady: options.isReady ?? true,
     } as unknown as CacheClientService,
-    {
+    createMockLogger({
       debug: record('debug'),
       error: record('error'),
       log: record('log'),
       warn: record('warn'),
-    } as unknown as LoggerService,
+    }),
   );
   return { epochs, expirations, logs, service, sets, unlinked, values };
 }

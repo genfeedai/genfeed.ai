@@ -22,6 +22,7 @@ describe('story film contracts', () => {
   it('prices extra people on the server and excludes them from subsequent purchases', () => {
     expect(
       filmQuote(
+        CHRISTMAS_FILM,
         film,
         { tier: 'classic', addons: ['book', 'letter'] },
         getEventCurrency('de'),
@@ -29,14 +30,26 @@ describe('story film contracts', () => {
       ),
     ).toEqual({ amountCents: 7450, addons: ['book', 'letter', 'extraPerson'] });
     expect(
-      filmQuote(film, { tier: 'classic', addons: ['song'] }, 'usd', true)
-        .amountCents,
+      filmQuote(
+        CHRISTMAS_FILM,
+        film,
+        { tier: 'classic', addons: ['song'] },
+        'usd',
+        true,
+      ).amountCents,
     ).toBe(2399);
     expect(() =>
-      filmQuote(film, { tier: 'classic', addons: ['radio'] }, 'eur', false),
+      filmQuote(
+        CHRISTMAS_FILM,
+        film,
+        { tier: 'classic', addons: ['radio'] },
+        'eur',
+        false,
+      ),
     ).toThrow();
     expect(() =>
       filmQuote(
+        CHRISTMAS_FILM,
         { ...film, filmType: 'kids' },
         { tier: 'classic', addons: ['letter'] },
         'eur',

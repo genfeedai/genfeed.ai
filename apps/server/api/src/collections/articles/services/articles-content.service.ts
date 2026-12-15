@@ -61,7 +61,6 @@ import {
 import {
   ARTICLE_SECTION_GUIDANCE,
   creatorArticlePath,
-  LLM_DEFAULTS,
   normalizeArticleSlug,
 } from '@genfeedai/contracts/constants';
 import type { AccountPublishingContext } from '@genfeedai/contracts/interfaces';
@@ -303,8 +302,7 @@ export class ArticlesContentService {
         },
         failureMessage: 'Failed to generate content from AI service',
         harnessContext: context.harnessContext,
-        model:
-          context.modelConfig.generationModel || LLM_DEFAULTS.contentWriting,
+        model: context.modelConfig.generationModel,
         onBilling: (charge) => {
           billedCredits += charge.amount;
         },

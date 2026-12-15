@@ -10,14 +10,14 @@ import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { CacheService } from '@api/services/cache/cache.service';
 import { LinkedInService } from '@api/services/integrations/linkedin/services/linkedin.service';
 import { LinkedInAuthorizedSignalsService } from '@api/services/integrations/linkedin/services/linkedin-authorized-signals.service';
-import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { CredentialPlatform, TargetExecutionState } from '@genfeedai/contracts';
 import {
   type LinkedinAuthorizedSignalEvidence,
   type LinkedinAuthorizedSignalsSnapshot,
   linkedinAuthorizedSignalsSnapshotSchema,
 } from '@genfeedai/contracts/api-types/contracts/linkedin-authorized-signals.contract';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
 import { HttpService } from '@nestjs/axios';
 import { of, throwError } from 'rxjs';
@@ -268,8 +268,8 @@ describe('LinkedInAuthorizedSignalsService', () => {
       credentialsService as unknown as CredentialsService,
       httpService as unknown as HttpService,
       linkedInService as unknown as LinkedInService,
-      { log: vi.fn(), warn: vi.fn() } as unknown as LoggerService,
-      prisma as unknown as PrismaService,
+      createMockLogger(),
+      asPrismaService(prisma),
       enrollmentsService as unknown as SocialWarmupEnrollmentsService,
     );
   });

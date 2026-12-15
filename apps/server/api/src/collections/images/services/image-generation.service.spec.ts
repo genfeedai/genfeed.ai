@@ -19,6 +19,7 @@ import { noCharacterAdmission } from '@api/collections/personas/utils/character-
 import type { RequestWithContext as ExpressRequest } from '@api/common/middleware/request-context.middleware';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { testModelCreditQuote } from '@api/helpers/utils/credits/model-billable-quote.fixture';
+import { testMediaTaskModel } from '@api/services/router/media-task-model.fixture';
 import {
   IngredientOrigin,
   IngredientStatus,
@@ -31,7 +32,7 @@ import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { mapReplicateBillingTiers } from '@genfeedai/pricing';
 import { REPLICATE_VARIANT_FIXTURES } from '@genfeedai/pricing/reviewed-rates/replicate-variants.fixture';
 import { testId } from '@helpers/testing/test-id.helper';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
@@ -295,12 +296,7 @@ const createService = () => {
     cdnUrl: REFERENCE_CDN,
     ingredientsEndpoint: REFERENCE_INGREDIENTS_ENDPOINT,
   };
-  const loggerService = {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  } as unknown as LoggerService;
+  const loggerService = createMockLogger();
   const providerRegistry = new ImageGenerationProviderRegistryService(
     new KlingAiImageGenerationProviderAdapter(klingAIService as never),
     new FalImageGenerationProviderAdapter(falService as never),
@@ -383,6 +379,7 @@ const createService = () => {
       cancelProcessingIngredient: vi.fn(),
     } as never,
     enhancementService as never,
+    testMediaTaskModel(),
   );
 
   return {
@@ -951,6 +948,35 @@ describe('ImageGenerationService', () => {
         'Image model resolved from constant fallback',
         expect.objectContaining({ model: NON_BATCH_REPLICATE_MODEL }),
       );
+    });
+
+    it('stores why Auto chose the model, and nothing when the request named it', async () => {
+      const { routerService, service, sharedService } = createService();
+      const autoModel = { prioritize: 'balanced', reasons: ['past_results'] };
+      routerService.selectModel.mockResolvedValue({
+        autoModel,
+        reason: 'better recent results',
+        selectedModel: FAL_MODEL,
+      });
+
+      await service.generateImage(
+        buildUser(),
+        baseDto({ autoSelectModel: true, model: undefined }),
+        buildRequest(),
+      );
+      await service.generateImage(
+        buildUser(),
+        baseDto({ model: FAL_MODEL }),
+        buildRequest(),
+      );
+
+      const receipts = sharedService.createMediaDocuments.mock.calls.map(
+        ([, input]) => input.generationHarness,
+      );
+      expect(receipts.map((receipt) => receipt.autoModel)).toEqual([
+        autoModel,
+        undefined,
+      ]);
     });
 
     it('leaves auto-select on the scoring path', async () => {

@@ -4,7 +4,7 @@ import type { MediaPerceptionQueueService } from '@api/services/media-perception
 import type { MediaTextDecisionService } from '@api/services/media-text-decisions/media-text-decision.service';
 import type { MediaModerationService } from '@api/services/moderation/media-moderation.service';
 import type { MediaModerationQueueService } from '@api/services/moderation/media-moderation-queue.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { CronMediaPerceptionService } from '@workers/crons/media-perception/cron.media-perception.service';
 
 interface Candidate {
@@ -111,11 +111,10 @@ function createWorld() {
         () => world.undecided,
       ),
     } as unknown as MediaTextDecisionService,
-    {
+    createMockLogger({
       error: (message: string, meta: Record<string, unknown>) =>
         world.errors.push({ message, ...meta }),
-      log: () => undefined,
-    } as unknown as LoggerService,
+    }),
   );
   return { service, world };
 }

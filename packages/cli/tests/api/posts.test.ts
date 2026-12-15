@@ -61,4 +61,31 @@ describe('api/posts', () => {
       path: '/posts/post-1/deletions',
     });
   });
+
+  it('edits a published post through the platform-edits route with optional localOnly and brandId', async () => {
+    mockPost.mockImplementation(async (path: string, body: unknown) => ({ body, path }));
+
+    const { editPost } = await import('../../src/api/posts');
+
+    await expect(editPost('post-1', { description: 'Updated copy' })).resolves.toEqual({
+      body: { description: 'Updated copy' },
+      path: '/posts/post-1/platform-edits',
+    });
+    await expect(
+      editPost('post-2', {
+        brandId: 'brand-1',
+        description: 'Updated X copy',
+        label: 'Title',
+        localOnly: true,
+      })
+    ).resolves.toEqual({
+      body: {
+        brandId: 'brand-1',
+        description: 'Updated X copy',
+        label: 'Title',
+        localOnly: true,
+      },
+      path: '/posts/post-2/platform-edits',
+    });
+  });
 });

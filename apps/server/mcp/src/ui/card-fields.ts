@@ -4,7 +4,13 @@ import type {
   McpCardAction,
   McpCardFact,
   McpCardMetric,
+  McpCardView,
 } from '@mcp/shared/interfaces/mcp-app.interface';
+import {
+  autoModelText,
+  productionVocabularyLines,
+  structuredPromptSections,
+} from '@mcp/shared/utils/tool-result-text.util';
 
 const SEPARATORS_PATTERN = /[_-]/g;
 
@@ -54,6 +60,39 @@ export function fact(label: string, value: unknown): McpCardFact[] {
   return shown ? [{ label, value: shown }] : [];
 }
 
+/**
+ * The structured prompt the generation sent (SUBJECT, CAMERA, …), as the
+ * card's labelled rows. A failed job keeps them: they say what was asked for.
+ */
+export function structuredPromptFacts(
+  row: Record<string, unknown>,
+): McpCardFact[] {
+  return structuredPromptSections(
+    record(row.generationHarness).structuredPrompt,
+  ).map(({ label, value }) => ({
+    label: `${label.charAt(0)}${label.slice(1).toLowerCase()}`,
+    value: value.slice(0, 600),
+  }));
+}
+
+const CARD_VOCABULARY_TERMS = 4;
+
+/** What the prompt's production terms mean, so a card teaches them too. */
+export function vocabularyFacts(receipt: unknown): McpCardFact[] {
+  const lines = productionVocabularyLines(receipt).slice(
+    0,
+    CARD_VOCABULARY_TERMS,
+  );
+  return lines.length > 0
+    ? [{ label: 'Production terms', value: lines.join('\n') }]
+    : [];
+}
+
+export function autoModelFacts(receipt: unknown): McpCardFact[] {
+  const value = autoModelText(receipt);
+  return value ? [{ label: 'Why Auto chose this model', value }] : [];
+}
+
 export function words(value: string): string {
   const spaced = value.replace(SEPARATORS_PATTERN, ' ').toLowerCase();
   return `${spaced.charAt(0).toUpperCase()}${spaced.slice(1)}`;
@@ -93,6 +132,54 @@ export function summaryCard(
     ...extra,
     facts,
   };
+}
+
+/** A view of one card, with no count beside its title. */
+export function single(title: string, card: McpCard): McpCardView {
+  return {
+    cards: [card],
+    isCountHidden: true,
+    layout: 'cards',
+    title,
+    total: 1,
+  };
+}
+
+export function list(value: unknown): string[] {
+  return (Array.isArray(value) ? value : []).filter(
+    (item): item is string => typeof item === 'string' && Boolean(item.trim()),
+  );
+}
+
+/** A list of short strings as chips, e.g. model names or answered fields. */
+export function chips(
+  label: string,
+  values: string[],
+  limit = 12,
+): McpCardFact[] {
+  if (!values.length) return [];
+  const shown = values.slice(0, limit);
+  const more = values.length - shown.length;
+  return [
+    {
+      items: [
+        ...shown.map((value) => ({ label: value })),
+        ...(more > 0 ? [{ label: `+${more} more` }] : []),
+      ],
+      label,
+      value: values.join(', '),
+    },
+  ];
+}
+
+/** A file size in the unit people read it in. */
+export function size(bytes: unknown): string {
+  if (typeof bytes !== 'number' || !Number.isFinite(bytes) || bytes <= 0) {
+    return '';
+  }
+  return bytes >= 1024 * 1024 * 1024
+    ? `${formatAmount(bytes / (1024 * 1024 * 1024))} GB`
+    : `${formatAmount(bytes / (1024 * 1024))} MB`;
 }
 
 export function metric(
@@ -182,6 +269,7 @@ export function approvalButtons(
   canApprove: boolean,
   canDecline: boolean,
   approveLabel = 'Approve',
+  declineLabel = 'Decline',
 ): { actions?: McpCardAction[] } {
   if (!canApprove && !canDecline) return {};
   const button = (decision: 'approve' | 'decline', label: string) => ({
@@ -193,7 +281,7 @@ export function approvalButtons(
   return {
     actions: [
       ...(canApprove ? [button('approve', approveLabel)] : []),
-      button('decline', 'Decline'),
+      button('decline', declineLabel),
     ],
   };
 }

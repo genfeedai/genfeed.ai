@@ -4,8 +4,8 @@ import type { RecordActivityInput } from '@api/services/activity-recording/activ
 import type { AgentThreadSnapshotDocument } from '@api/services/agent-threading/schemas/agent-thread-snapshot.schema';
 import { AgentInputAlertService } from '@api/services/agent-threading/services/agent-input-alert.service';
 import { ActivityKey, AgentThreadStatus } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { beforeEach, describe, expect, it } from 'vitest';
 
 function snapshot(requestIds: string[]): AgentThreadSnapshotDocument {
   return {
@@ -40,7 +40,7 @@ describe('AgentInputAlertService', () => {
         },
       } as unknown as ActivityRecorderService,
       { findOneSelect: async () => thread } as unknown as AgentThreadsService,
-      { warn: vi.fn() } as unknown as LoggerService,
+      createMockLogger(),
     );
   });
 
@@ -104,7 +104,7 @@ describe('AgentInputAlertService', () => {
         },
       } as unknown as ActivityRecorderService,
       { findOneSelect: async () => thread } as unknown as AgentThreadsService,
-      { warn: vi.fn() } as unknown as LoggerService,
+      createMockLogger(),
     );
 
     await expect(record([], ['req-1'])).resolves.toBe(0);

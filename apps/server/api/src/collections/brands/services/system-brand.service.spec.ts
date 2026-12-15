@@ -4,8 +4,8 @@ import {
   SystemBrandService,
 } from '@api/collections/brands/services/system-brand.service';
 import { SYSTEM_WORKFLOW_PRINCIPAL_ID } from '@api/collections/workflows/system-workflow.contract';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { IBrandOsRevision } from '@genfeedai/contracts/interfaces';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { getTenantContext } from '@libs/prisma/tenant-context';
 import { ConflictException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
@@ -28,7 +28,7 @@ function setup(options: {
     return revision;
   });
   const service = new SystemBrandService(
-    { brand: { create, findFirst } } as unknown as PrismaService,
+    asPrismaService({ brand: { create, findFirst } }),
     { ensureBaselineDraft } as unknown as BrandOsRevisionsService,
   );
   return {

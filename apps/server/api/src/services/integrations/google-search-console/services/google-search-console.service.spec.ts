@@ -1,7 +1,7 @@
 import type { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { GoogleSearchConsoleService } from '@api/services/integrations/google-search-console/services/google-search-console.service';
 import type { GoogleSearchConsoleOAuthService } from '@api/services/integrations/google-search-console/services/google-search-console-oauth.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { HttpService } from '@nestjs/axios';
 import { of, throwError } from 'rxjs';
 
@@ -32,6 +32,7 @@ const analytics = [
 ];
 
 interface AnalyticsQuery {
+  scope?: string;
   dimensions: string[];
   rowLimit: number;
 }
@@ -103,10 +104,13 @@ describe('GoogleSearchConsoleService', () => {
         return of({
           data: {
             responseAggregationType: 'auto',
-            rows: analytics.slice(0, query.rowLimit).map((row) => ({
-              ...row,
-              keys: row.keys.slice(0, query.dimensions.length),
-            })),
+            rows:
+              query.scope === 'generativeAi'
+                ? [{ keys: ['2026-06-02'], clicks: 2, impressions: 10 }]
+                : analytics.slice(0, query.rowLimit).map((row) => ({
+                    ...row,
+                    keys: row.keys.slice(0, query.dimensions.length),
+                  })),
           },
         });
       },
@@ -157,15 +161,26 @@ describe('GoogleSearchConsoleService', () => {
       credentialsService as unknown as CredentialsService,
       oauth as unknown as GoogleSearchConsoleOAuthService,
       http as unknown as HttpService,
-      {
-        error: (message: string) => errors.push(message),
-      } as unknown as LoggerService,
+      createMockLogger({ error: (message: string) => errors.push(message) }),
     );
   });
 
   it('lists verified Search Console sites with the bearer token', async () => {
     await expect(service.listSites('access-token')).resolves.toEqual([
       { id: SITE, permissionLevel: 'siteOwner', siteUrl: SITE },
+    ]);
+  });
+
+  it('requests the distinct generative AI dataset', async () => {
+    const result = await service.getSearchAnalytics('access-token', {
+      siteUrl: SITE,
+      startDate: '2026-06-01',
+      endDate: '2026-06-29',
+      dimensions: ['date'],
+      scope: 'generativeAi',
+    });
+    expect(result.rows).toMatchObject([
+      { date: '2026-06-02', clicks: 2, impressions: 10 },
     ]);
   });
 

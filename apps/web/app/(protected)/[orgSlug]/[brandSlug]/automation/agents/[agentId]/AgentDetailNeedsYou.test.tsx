@@ -13,12 +13,16 @@ vi.mock('next/link', () => ({
 const baseProps = {
   failureCount: 0,
   failuresDescription: 'N consecutive run failures.',
+  isPausedForLowCredits: false,
+  lowCreditsDescription: 'Paused until credits are added.',
   pendingReviewCount: 0,
   pendingReviewDescription: 'Content is waiting on review.',
   reviewHref: '/review',
   reviewLabel: 'Review',
   runsHref: '/runs',
   title: 'Needs you',
+  topUpHref: '/credits',
+  topUpLabel: 'Add credits',
   viewRunsLabel: 'View runs',
 };
 

@@ -1,12 +1,12 @@
 import type { NotificationsService } from '@api/services/notifications/notifications.service';
 import { SystemNotificationDeliveryError } from '@api/services/notifications/system-notification-delivery.error';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type {
   SystemEventDelivery,
   SystemEventWebhook,
   SystemNotificationDestination,
 } from '@genfeedai/prisma';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
 import {
   MAX_DELIVERY_ATTEMPTS,
@@ -143,12 +143,12 @@ function setup() {
     },
   };
   client.current = prisma;
-  const logger = { warn: vi.fn() };
+  const logger = createMockLogger();
   const send = vi.fn(async (_event, target) => {
     if (target.provider === 'email') throw new Error('provider failed');
   });
   const service = new SystemEventDeliveryService(
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
     {
       target: (destination: SystemNotificationDestination) => ({
         provider: destination.provider,
@@ -156,7 +156,7 @@ function setup() {
       }),
     } as unknown as SystemNotificationDestinationsService,
     { deliverSystemNotification: send } as unknown as NotificationsService,
-    logger as unknown as LoggerService,
+    logger,
   );
   return { service, send, event, deliveries, destinations, prisma, logger };
 }

@@ -440,7 +440,34 @@ describe('generation-setup.store', () => {
           1,
         ),
       ).toEqual({
-        setupByScope: { 'agent:thread-1:image': setup, [SCOPE]: setup },
+        setupByScope: {
+          'agent:thread-1:image': setup,
+          [SCOPE]: { ...setup, sources: {} },
+        },
+      });
+    });
+
+    it('releases the Auto that Studio stored as a pick, and keeps a real pick', async () => {
+      const picked: GenerationSetup = {
+        sources: { modelKey: 'user', outputs: 'user' },
+        values: { ...DEFAULTS, modelKey: 'studio/picked' },
+      };
+      const auto: GenerationSetup = {
+        sources: { modelKey: 'user', outputs: 'user' },
+        values: { ...DEFAULTS, modelKey: '' },
+      };
+      const migrate = useGenerationSetupStore.persist.getOptions().migrate;
+
+      expect(
+        await migrate?.(
+          { setupByScope: { 'studio:image': auto, 'studio:video': picked } },
+          3,
+        ),
+      ).toEqual({
+        setupByScope: {
+          'studio:image': { ...auto, sources: { outputs: 'user' } },
+          'studio:video': picked,
+        },
       });
     });
 

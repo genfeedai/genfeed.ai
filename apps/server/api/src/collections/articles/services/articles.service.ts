@@ -22,6 +22,7 @@ import {
   requiredString,
 } from '@api/collections/articles/utils/article-workflow-input.util';
 import { revalidatePublicArticlePages } from '@api/collections/articles/utils/public-article-revalidation.util';
+import { TextTaskModelService } from '@api/services/text-task-model/text-task-model.service';
 
 export { buildArticleGenerationWorkflowDefinition } from '@api/collections/articles/services/article-workflow-definitions';
 
@@ -84,7 +85,6 @@ import { DEFAULT_MINI_TEXT_MODEL } from '@api/constants/default-mini-text-model.
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { HandleErrors } from '@api/helpers/decorators/error-handler.decorator';
 import { ArticleFilterUtil } from '@api/helpers/utils/article-filter/article-filter.util';
-import { resolveGenerationDefaultModel } from '@api/helpers/utils/generation-defaults/generation-defaults.util';
 import {
   PUBLIC_ARTICLE_BRAND_INCLUDE,
   stripPrivateBrand,
@@ -102,7 +102,6 @@ import {
   paginatedQueryCacheTag,
 } from '@api/shared/utils/query-cache/query-cache.util';
 import { WorkflowExecutionTrigger } from '@genfeedai/contracts';
-import { LLM_DEFAULTS } from '@genfeedai/contracts/constants';
 import type { Prisma } from '@genfeedai/prisma';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -155,6 +154,7 @@ export class ArticlesService
     private readonly articleVersionService: ArticleVersionService,
     private readonly articleInsightsService: ArticleInsightsService,
     private readonly articleRemixService: ArticleRemixService,
+    private readonly textTaskModel: TextTaskModelService,
     @Optional()
     private readonly activityRecorder?: ActivityRecorderService,
     @Optional()
@@ -181,6 +181,7 @@ export class ArticlesService
         const brandId = requiredString(input.brandId, 'brandId');
         const modelConfig = await this.resolveArticleCycleModelConfig(
           context.organizationId,
+          context.brandId,
           dto.model,
         );
         return this.requireArticlesContentService().prepareGeneration(
@@ -777,8 +778,10 @@ export class ArticlesService
       throw new NotFoundException('Article');
     }
 
-    const modelConfig =
-      await this.resolveArticleCycleModelConfig(organizationId);
+    const modelConfig = await this.resolveArticleCycleModelConfig(
+      organizationId,
+      article.brandId,
+    );
     return this.requireArticlesContentService().prepareExistingReview(
       article,
       organizationId,
@@ -793,32 +796,28 @@ export class ArticlesService
    *
    * `generationModelOverride` is the per-request model (`GenerateArticlesDto.model`,
    * which the agent orchestrator fills from `agentPolicy.generationModelOverride`)
-   * and follows the same explicit > org default > system default precedence the
-   * image/video paths use. Only the generation step is overridden — review and
-   * update keep their configured models.
+   * and wins over the brand's and the organization's copywriting default. Only
+   * the generation step is overridden: review and update keep their configured
+   * models.
    */
   async resolveArticleCycleModelConfig(
     organizationId: string,
+    brandId?: string | null,
     generationModelOverride?: string,
   ): Promise<ArticleCycleModelConfig> {
-    // Articles are prose people read, so the system default is the content
-    // writing model, not the Admin default TEXT model (which serves agent chat
-    // and cheap background text). Explicit and org-configured models still win.
-    const systemDefault = LLM_DEFAULTS.contentWriting;
     const settings = await this.organizationSettingsService?.findOneSelect(
       scopedWhere(organizationId, {}),
       {
-        defaultModel: true,
         defaultModelReview: true,
         defaultModelUpdate: true,
       },
     );
 
     return {
-      generationModel: resolveGenerationDefaultModel<string>({
+      generationModel: await this.textTaskModel.resolve('copywriting', {
+        brandId,
         explicit: generationModelOverride,
-        organizationDefault: settings?.defaultModel,
-        systemDefault,
+        organizationId,
       }),
       reviewModel: settings?.defaultModelReview || DEFAULT_MINI_TEXT_MODEL,
       updateModel: settings?.defaultModelUpdate || DEFAULT_MINI_TEXT_MODEL,

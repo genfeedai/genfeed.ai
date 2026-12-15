@@ -1,6 +1,6 @@
 import { SystemEventSignupListener } from '@api/auth/better-auth/listeners/system-event-signup.listener';
 import type { SystemEventsService } from '@api/services/system-events/system-events.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 describe('signup system event listener', () => {
@@ -11,7 +11,7 @@ describe('signup system event listener', () => {
     const warn = vi.fn();
     const listener = new SystemEventSignupListener(
       { recordSignup } as unknown as SystemEventsService,
-      { warn } as unknown as LoggerService,
+      createMockLogger({ warn }),
     );
     await expect(
       listener.onSignup({ userId: 'canonical-id', email: null }),

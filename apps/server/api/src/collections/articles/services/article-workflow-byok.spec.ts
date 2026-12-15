@@ -1,3 +1,5 @@
+import { testTextTaskModel } from '@api/services/text-task-model/text-task-model.fixture';
+
 vi.mock('@genfeedai/prisma', async () => {
   const { canonicalPrismaMock } = await import(
     '@api/shared/testing/prisma-mock'
@@ -189,9 +191,6 @@ function createHarness() {
     })),
   };
   const prisma = {
-    _runtimeDataModel: {
-      models: { Article: { fields: [{ name: 'id' }, { name: 'isDeleted' }] } },
-    },
     article: {},
   };
   const service = new ArticlesService(
@@ -201,6 +200,7 @@ function createHarness() {
     new ArticleVersionService(logger as never),
     articleInsights as never,
     new ArticleRemixService(logger as never),
+    testTextTaskModel(),
     undefined,
     undefined,
     content as never,

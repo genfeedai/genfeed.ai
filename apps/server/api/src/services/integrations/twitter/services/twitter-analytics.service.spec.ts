@@ -1,4 +1,4 @@
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { TwitterApi } from 'twitter-api-v2';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TwitterAnalyticsService } from './twitter-analytics.service';
@@ -53,11 +53,7 @@ describe('TwitterAnalyticsService', () => {
   const resolveDefaultClient = vi.fn(
     () => ({ v2: { get: bearerGet } }) as unknown as TwitterApi,
   );
-  const logger = {
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  } as unknown as LoggerService;
+  const logger = createMockLogger();
   let service: TwitterAnalyticsService;
 
   beforeEach(() => {

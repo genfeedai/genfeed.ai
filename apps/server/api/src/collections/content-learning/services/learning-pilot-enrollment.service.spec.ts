@@ -6,12 +6,12 @@ import {
   LearningPilotEnrollmentService,
   withdrawLearningPilotEnrollmentsV1,
 } from '@api/collections/content-learning/services/learning-pilot-enrollment.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ContentLearningExperimentStatus as ExperimentStatus } from '@genfeedai/contracts';
 import {
   learningDescriptorTuple,
   learningRegisteredProfiles,
 } from '@genfeedai/harness';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@api/shared/modules/prisma/prisma.service', () => ({
@@ -261,10 +261,10 @@ async function build() {
     },
   };
   const operationService = new LearningOperationService(
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
   );
   const service = new LearningPilotEnrollmentService(
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
     operationService,
     dependencies as never,
   );

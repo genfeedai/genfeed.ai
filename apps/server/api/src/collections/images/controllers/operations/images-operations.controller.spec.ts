@@ -7,6 +7,8 @@ import {
 } from '@api/services/harness/media-prompt-enhancement.service';
 import { MediaGenerationReceiptsService } from '@api/services/media-generation-receipts/media-generation-receipts.service';
 import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
+import { testMediaTaskModel } from '@api/services/router/media-task-model.fixture';
+import { MediaTaskModelService } from '@api/services/router/media-task-model.service';
 
 vi.mock('@api/services/integrations/klingai/services/klingai.service', () => ({
   KlingAIService: class {},
@@ -569,6 +571,10 @@ describe('ImagesOperationsController', () => {
           },
         },
         {
+          provide: MediaTaskModelService,
+          useValue: testMediaTaskModel({ image: MODEL_KEYS.LEONARDOAI }),
+        },
+        {
           provide: RouterService,
           useValue: {
             getDefaultModel: vi.fn().mockResolvedValue(MODEL_KEYS.LEONARDOAI),
@@ -665,6 +671,7 @@ describe('ImagesOperationsController', () => {
       module.get(TagsService),
       imageGenerationService,
       module.get(AuthorizedMediaUrlService),
+      testMediaTaskModel(),
     );
     brandsService = module.get(BrandsService);
     imagesService = module.get(ImagesService);

@@ -27,7 +27,7 @@ import {
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { testId } from '@helpers/testing/test-id.helper';
 import { ConfigService } from '@libs/config/config.service';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 import { getUserRoomName } from '@libs/websockets/room-name.util';
 import { HttpStatus } from '@nestjs/common';
 import type { Request } from 'express';
@@ -80,10 +80,7 @@ describe('ImageUpscaleService', () => {
   let imagesService: {
     findOne: ReturnType<typeof vi.fn>;
   };
-  let loggerService: {
-    error: ReturnType<typeof vi.fn>;
-    log: ReturnType<typeof vi.fn>;
-  };
+  let loggerService: MockLogger;
   let metadataService: { patch: ReturnType<typeof vi.fn> };
   let promptBuilderService: { buildPrompt: ReturnType<typeof vi.fn> };
   let replicateService: { runModel: ReturnType<typeof vi.fn> };
@@ -107,10 +104,7 @@ describe('ImageUpscaleService', () => {
     imagesService = {
       findOne: vi.fn().mockResolvedValue(parent),
     };
-    loggerService = {
-      error: vi.fn(),
-      log: vi.fn(),
-    };
+    loggerService = createMockLogger();
     metadataService = { patch: vi.fn() };
     promptBuilderService = {
       buildPrompt: vi.fn().mockResolvedValue({
@@ -137,7 +131,7 @@ describe('ImageUpscaleService', () => {
       } as ConfigService,
       failedGenerationService as unknown as FailedGenerationService,
       imagesService as unknown as ImagesService,
-      loggerService as unknown as LoggerService,
+      loggerService,
       metadataService as unknown as MetadataService,
       promptBuilderService as unknown as PromptBuilderService,
       replicateService as unknown as ReplicateService,

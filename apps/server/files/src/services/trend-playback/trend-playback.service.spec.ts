@@ -1,13 +1,13 @@
 import { TrendPlaybackService } from '@files/services/trend-playback/trend-playback.service';
 import type { UploadService } from '@files/services/upload/upload.service';
 import type { YtDlpService } from '@files/services/ytdlp/ytdlp.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { BadRequestException } from '@nestjs/common';
 
 describe('TrendPlaybackService', () => {
   const storedKeys: string[] = [];
   const downloadedUrls: string[] = [];
-  const logger = { log: vi.fn() } as unknown as LoggerService;
+  const logger = createMockLogger();
 
   const ytDlp = {
     downloadShortVideo: vi.fn(async (url: string, outputPath: string) => {

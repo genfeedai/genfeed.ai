@@ -217,8 +217,10 @@ describe('AgentStrategyConfig', () => {
       expect(createStrategy).toHaveBeenCalled();
     });
     expect(createStrategy.mock.calls[0]?.[0]).toMatchObject({
+      dailyCreditBudget: 100,
       label: 'Fresh plan',
       postsPerWeek: 14,
+      weeklyCreditBudget: 700,
     });
   });
 

@@ -7,6 +7,7 @@ import { BrandedTextRunnerService } from '@api/endpoints/ai-actions/branded-text
 import { MissingProviderKeyException } from '@api/helpers/exceptions/missing-provider-key/missing-provider-key.exception';
 import { hashBrandedGenerationTextV1 } from '@api/services/branded-generation-receipts/branded-generation-hash.util';
 import type { BrandedTextGenerationRequestV1 } from '@api/services/branded-text-generation/branded-text-generation.types';
+import { testTextTaskModel } from '@api/services/text-task-model/text-task-model.fixture';
 import { TargetExecutionState } from '@genfeedai/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -57,9 +58,10 @@ function createService() {
       modeResolver as never,
       posts as never,
       {} as never,
-      {
-        resolveModelKey: vi.fn().mockResolvedValue('openai/mini-text'),
-      } as never,
+      testTextTaskModel({
+        copywriting: 'openai/mini-text',
+        rewriting: 'openai/mini-text',
+      }),
       material as never,
       { find: vi.fn().mockResolvedValue([]) } as never,
     ),

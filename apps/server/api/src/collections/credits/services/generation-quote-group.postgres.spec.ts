@@ -4,11 +4,11 @@ import type { CreditsUtilsService } from '@api/collections/credits/services/cred
 import { GenerationQuoteGroupService } from '@api/collections/credits/services/generation-quote-group.service';
 import type { GenerationCreditReservationRequest } from '@api/helpers/utils/credits/generation-credit-reservation.util';
 import { billableProfile } from '@api/helpers/utils/credits/model-billable-quote.fixture';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { MEDIA_GENERATION_GROUP_WORKLOAD_TYPE } from '@genfeedai/contracts/constants';
 import { quoteModelBillablePricing } from '@genfeedai/pricing';
 import { Prisma, PrismaClient } from '@genfeedai/prisma';
 import type { LoggerService } from '@libs/logger/logger.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -73,7 +73,7 @@ describe.skipIf(!connectionString)(
       });
       service = new GenerationQuoteGroupService(
         {} as CreditsUtilsService,
-        prisma as unknown as PrismaService,
+        asPrismaService(prisma),
         {} as LoggerService,
       );
     });

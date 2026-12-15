@@ -28,6 +28,7 @@ import { BeehiivProviderError } from '@api/services/integrations/beehiiv/errors/
 import { BeehiivService } from '@api/services/integrations/beehiiv/services/beehiiv.service';
 import { CredentialPlatform } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
 import { getTenantContext } from '@libs/prisma/tenant-context';
 import {
@@ -56,10 +57,7 @@ describe('BeehiivController', () => {
     updateExternalProfile: ReturnType<typeof vi.fn>;
   };
 
-  const loggerMock = {
-    error: vi.fn(),
-    log: vi.fn(),
-  } as unknown as LoggerService;
+  const loggerMock = createMockLogger();
 
   const mockUser = {
     organizationId: testId('org'),

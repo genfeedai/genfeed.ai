@@ -119,7 +119,7 @@ describeWithDatabase('Publish flow real-backend proof (#334)', () => {
         PostsService,
         GhostPublisherService,
         { provide: GhostService, useValue: ghostServiceMock },
-        // The default mocked ConfigService only exposes `.get()`/`.getNumber()` —
+        // The default mocked ConfigService has no `.tokenEncryptionKey` —
         // CredentialCryptoService and GhostPublisherService's base class need the
         // real `.tokenEncryptionKey`/`.ingredientsEndpoint` getters, so this
         // spec's real instance overrides the default (last provider wins).

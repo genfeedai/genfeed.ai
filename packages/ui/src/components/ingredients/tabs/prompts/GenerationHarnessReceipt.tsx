@@ -2,8 +2,10 @@
 
 import type { GenerationHarnessReceiptProps } from '@genfeedai/props/ui/generation-setup/generation-harness.props';
 import BrandModeBadge from '@ui/ingredients/brand-mode-badge';
+import AutoModelNote from '@ui/ingredients/tabs/prompts/AutoModelNote';
 import BrandPaletteProof from '@ui/ingredients/tabs/prompts/BrandPaletteProof';
 import BrandReferencesNote from '@ui/ingredients/tabs/prompts/BrandReferencesNote';
+import ProductionVocabularyList from '@ui/ingredients/tabs/prompts/ProductionVocabularyList';
 import StructuredPromptBlocks from '@ui/ingredients/tabs/prompts/StructuredPromptBlocks';
 import KnowledgeReceiptList from '@ui/knowledge/KnowledgeReceiptList';
 import { InlineMessage } from '@ui/primitives/inline-message';
@@ -47,6 +49,7 @@ export default function GenerationHarnessReceipt({
               : translate('sourcePreference', { source: receipt.source })}
         </p>
       </div>
+      {receipt.autoModel ? <AutoModelNote choice={receipt.autoModel} /> : null}
       {receipt.brandReferences ? (
         <BrandReferencesNote references={receipt.brandReferences} />
       ) : null}
@@ -70,6 +73,9 @@ export default function GenerationHarnessReceipt({
           </p>
         </div>
       )}
+      {receipt.vocabulary?.length ? (
+        <ProductionVocabularyList vocabulary={receipt.vocabulary} />
+      ) : null}
       {receipt.appliedPacks.length > 0 ? (
         <div className="space-y-1">
           <p className="text-xs font-medium text-muted-foreground">

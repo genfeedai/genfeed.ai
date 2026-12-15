@@ -9,6 +9,7 @@ import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticat
 import { GenerationBillingService } from '@api/collections/credits/services/generation-billing.service';
 import { CreateMusicDto } from '@api/collections/musics/dto/create-music.dto';
 import { MusicGenerationService } from '@api/collections/musics/services/music-generation.service';
+import { MusicGenerationCreditsService } from '@api/collections/musics/services/music-generation-credits.service';
 import { MusicGenerationNotificationsService } from '@api/collections/musics/services/music-generation-notifications.service';
 import { MusicGenerationProviderRegistryService } from '@api/collections/musics/services/music-generation-provider-registry.service';
 import { MusicPromptService } from '@api/collections/musics/services/music-prompt.service';
@@ -110,7 +111,9 @@ describe('MusicGenerationService', () => {
           boundHolds.set(workloadId, hold);
           return hold;
         }),
+      checkOrganizationCreditsAvailable: vi.fn().mockResolvedValue(true),
       deductCreditsFromOrganization: vi.fn().mockResolvedValue(undefined),
+      getOrganizationCreditsBalance: vi.fn().mockResolvedValue(3),
       findReservationForWorkload: vi
         .fn()
         .mockImplementation(async ({ organizationId, workloadId }) => {
@@ -264,17 +267,30 @@ describe('MusicGenerationService', () => {
         bindOutput: vi.fn(),
       } as never,
     );
+    const modelCreditQuote = {
+      quoteSnapshotByKey: vi
+        .fn()
+        .mockImplementation(async (modelKey: string, input) => ({
+          credits: 7 * input.outputs,
+          modelKey,
+          provider: input.provider,
+        })),
+    };
     const musicPromptService = new MusicPromptService(
       harnessGenerationService,
       skillsAvailable ? skillRuntime : undefined,
     );
     const service = new MusicGenerationService(
       brandsService as never,
-      generationBilling,
       loggerService as never,
       ingredientCompletionService as never,
       metadataService as never,
       modelsService as never,
+      new MusicGenerationCreditsService(
+        creditsUtilsService as never,
+        generationBilling,
+        modelCreditQuote as never,
+      ),
       musicGenerationNotificationsService,
       musicProviderRegistry as never,
       organizationSettingsService as never,
@@ -298,7 +314,9 @@ describe('MusicGenerationService', () => {
       ingredientCompletionService,
       loggerService,
       metadataService,
+      modelCreditQuote,
       modelsService,
+      musicPromptService,
       musicProviderRegistry,
       musicsService,
       organizationSettingsService,
@@ -353,6 +371,51 @@ describe('MusicGenerationService', () => {
       });
     },
   );
+
+  it('stores why Auto chose the model, and nothing when the request named it', async () => {
+    const created = createService();
+    const autoModel = {
+      prioritize: 'balanced' as const,
+      reasons: ['only_available' as const],
+    };
+    created.routerService.selectModel.mockResolvedValue({
+      autoModel,
+      reason: 'the only model available for this request',
+      selectedModel: 'auto-model',
+    });
+    vi.spyOn(created.musicPromptService, 'compose').mockImplementation(
+      async (_user, brandId, dto) => ({
+        effectiveText: dto.text,
+        generationHarness: {
+          appliedPacks: [],
+          brandId,
+          enhancedPrompt: dto.text,
+          originalPrompt: dto.text,
+          source: 'brand',
+          status: 'applied',
+        },
+      }),
+    );
+
+    await created.service.generateMusic(
+      user,
+      buildDto({ autoSelectModel: true }),
+      request,
+    );
+    await created.service.generateMusic(
+      user,
+      buildDto({ model: 'auto-model' }),
+      request,
+    );
+
+    const receipts = created.sharedService.createMediaDocuments.mock.calls.map(
+      ([, input]) => input.generationHarness,
+    );
+    expect(receipts.map((receipt) => receipt.autoModel)).toEqual([
+      autoModel,
+      undefined,
+    ]);
+  });
 
   it('persists and dispatches a music generation successfully', async () => {
     const created = createService();
@@ -1019,6 +1082,46 @@ describe('MusicGenerationService', () => {
       created.creditsUtilsService.deductCreditsFromOrganization,
     ).not.toHaveBeenCalled();
   });
+
+  it.each([
+    ['the saved default', {}, 'brand-model'],
+    ['Auto', { autoSelectModel: true }, 'auto-model'],
+  ])(
+    'prices a request without a model on %s before any document exists',
+    async (_label, overrides, expectedModel) => {
+      const created = createService();
+      created.creditsUtilsService.checkOrganizationCreditsAvailable.mockResolvedValue(
+        false,
+      );
+
+      await expect(
+        created.service.generateMusic(
+          user,
+          buildDto({ model: undefined, outputs: 2, ...overrides }),
+          {
+            creditsConfig: {
+              amount: 0,
+              deferred: true,
+              settlement: 'completion',
+            },
+            originalUrl: '/api/musics',
+            user,
+          } as unknown as Request,
+        ),
+      ).rejects.toMatchObject({
+        message: 'Insufficient credits: 14 required, 3 available',
+        status: HttpStatus.PAYMENT_REQUIRED,
+      });
+
+      expect(created.modelCreditQuote.quoteSnapshotByKey).toHaveBeenCalledWith(
+        expectedModel,
+        expect.objectContaining({ outputs: 2 }),
+      );
+      expect(created.promptsService.create).not.toHaveBeenCalled();
+      expect(created.sharedService.createMediaDocuments).not.toHaveBeenCalled();
+      expect(created.musicProviderRegistry.generate).not.toHaveBeenCalled();
+    },
+  );
 
   it('binds the hold before the provider id is persisted so a fast webhook finds it', async () => {
     const created = createService();

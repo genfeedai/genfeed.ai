@@ -5,7 +5,7 @@ import {
   RenderTaskProtectionService,
   RenderTaskStoppingError,
 } from '@files/processors/render-task-protection.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const AGENT_URI = 'http://169.254.170.2/api/task-1';
@@ -122,9 +122,7 @@ function fakeEcs(
 
 describe('RenderTaskProtectionService', () => {
   const warn = vi.fn();
-  const service = new RenderTaskProtectionService({
-    warn,
-  } as unknown as LoggerService);
+  const service = new RenderTaskProtectionService(createMockLogger({ warn }));
 
   beforeEach(() => {
     vi.stubEnv('ECS_AGENT_URI', AGENT_URI);

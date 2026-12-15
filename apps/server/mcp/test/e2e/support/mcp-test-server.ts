@@ -1,6 +1,7 @@
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { asConfigService } from '@libs/config/config.mock';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { ConfigService } from '@mcp/config/config.service';
 import { AuthService } from '@mcp/services/auth.service';
 import type { PostHogAnalyticsService } from '@mcp/services/posthog-analytics.service';
@@ -56,12 +57,7 @@ export interface McpTestServer {
 
 const MODERN_PROTOCOL_VERSION = '2026-07-28';
 
-const silentLogger = {
-  debug: () => undefined,
-  error: () => undefined,
-  log: () => undefined,
-  warn: () => undefined,
-} as unknown as LoggerService;
+const silentLogger = createMockLogger();
 
 function parseRpcBody(wire: string, contentType: string | null) {
   const text = contentType?.includes('text/event-stream')
@@ -82,10 +78,10 @@ function parseRpcBody(wire: string, contentType: string | null) {
 export async function startMcpTestServer(
   apiBaseUrl: string,
 ): Promise<McpTestServer> {
-  const configService = {
+  const configService: ConfigService = asConfigService({
     get: (key: string) =>
       key === 'GENFEEDAI_API_URL' ? apiBaseUrl : undefined,
-  } as unknown as ConfigService;
+  });
   const httpService = new HttpService();
   const authService = new AuthService(httpService, configService, silentLogger);
   const streamableHttpService = new StreamableHttpService(

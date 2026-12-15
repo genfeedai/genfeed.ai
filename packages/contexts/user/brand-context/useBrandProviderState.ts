@@ -1,7 +1,11 @@
 import { isBetterAuthEnabled } from '@genfeedai/auth-client';
 import { isSelfHostedDeployment } from '@genfeedai/config/deployment';
 import { parseScopedAppPath } from '@genfeedai/contracts/constants';
-import type { IBrand, ICredential } from '@genfeedai/contracts/interfaces';
+import type {
+  IBrand,
+  ICredential,
+  IOrganizationSetting,
+} from '@genfeedai/contracts/interfaces';
 import { useAuthIdentity } from '@genfeedai/hooks/auth/use-auth-identity/use-auth-identity';
 import { useAuthUser } from '@genfeedai/hooks/auth/use-auth-user/use-auth-user';
 import {
@@ -20,7 +24,7 @@ import {
   getAuthPublicData,
   getPlaywrightAuthState,
 } from '@helpers/auth/auth.helper';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { usePathname } from 'next/navigation';
 import {
   startTransition,
@@ -426,12 +430,22 @@ export function useBrandProviderState({
     staleTime: BRAND_CONTEXT_CACHE_TTL_MS,
   });
 
-  const refreshSettings = useCallback(async () => {
-    // Settings are part of the 60s client bootstrap snapshot; refetching
-    // without dropping it re-serves the pre-mutation values (#5416).
-    clearClientProtectedBootstrapCache();
-    await refetchSettings();
-  }, [refetchSettings]);
+  const queryClient = useQueryClient();
+  const refreshSettings = useCallback(
+    async (saved?: IOrganizationSetting) => {
+      // Settings are part of the 60s client bootstrap snapshot; refetching
+      // without dropping it re-serves the pre-mutation values (#5416).
+      clearClientProtectedBootstrapCache();
+      if (saved && scopedOrganizationId) {
+        const queryKey = ['brand-context-settings', scopedOrganizationId];
+        await queryClient.cancelQueries({ queryKey, exact: true });
+        queryClient.setQueryData(queryKey, saved);
+        return;
+      }
+      await refetchSettings();
+    },
+    [refetchSettings, queryClient, scopedOrganizationId],
+  );
 
   const {
     data: fleetCapabilities = null,

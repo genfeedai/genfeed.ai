@@ -12,7 +12,6 @@ import {
   createMockHttpService,
   createMockInstagramService,
   createMockLinkedInService,
-  createMockLoggerService,
   createMockPinterestService,
   createMockPublisherFactoryService,
   createMockPublisherService,
@@ -223,32 +222,11 @@ describe('External Services Mocks', () => {
     });
   });
 
-  describe('Logger Service Mock', () => {
-    it('should create valid logger service mock', () => {
-      const mock = createMockLoggerService();
-
-      expect(mock).toHaveProperty('log');
-      expect(mock).toHaveProperty('error');
-      expect(mock).toHaveProperty('warn');
-      expect(mock).toHaveProperty('debug');
-      expect(mock).toHaveProperty('verbose');
-    });
-
-    it('should be callable without throwing', () => {
-      const mock = createMockLoggerService();
-
-      expect(() => mock.log('test')).not.toThrow();
-      expect(() => mock.error('test')).not.toThrow();
-      expect(() => mock.warn('test')).not.toThrow();
-    });
-  });
-
   describe('Config Service Mock', () => {
     it('should create valid config service mock with defaults', () => {
       const mock = createMockConfigService();
 
       expect(mock).toHaveProperty('get');
-      expect(mock).toHaveProperty('getNumber');
     });
 
     it('should return default values', () => {
@@ -260,9 +238,9 @@ describe('External Services Mocks', () => {
     });
 
     it('should allow custom config overrides', () => {
-      const mock = createMockConfigService({ CUSTOM_KEY: 'custom_value' });
+      const mock = createMockConfigService({ FAL_API_KEY: 'custom_value' });
 
-      expect(mock.get('CUSTOM_KEY')).toBe('custom_value');
+      expect(mock.get('FAL_API_KEY')).toBe('custom_value');
     });
   });
 

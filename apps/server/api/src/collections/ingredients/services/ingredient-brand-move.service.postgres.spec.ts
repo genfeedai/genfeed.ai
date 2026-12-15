@@ -26,8 +26,8 @@ import {
   MCP_OAUTH_SESSION_KIND,
 } from '@genfeedai/contracts/constants';
 import { PrismaClient } from '@genfeedai/prisma';
-import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { asConfigService } from '@libs/config/config.mock';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import { ForbiddenException } from '@nestjs/common';
 import { type ModuleRef, Reflector } from '@nestjs/core';
@@ -67,19 +67,14 @@ describe.skipIf(!connectionString)(
       }
       return raw;
     };
-    const configService = {
+    const configService = asConfigService({
       get: (key: string) =>
         ({ DATABASE_URL: connectionString, GENFEED_CLOUD: '1' })[
           key as 'DATABASE_URL' | 'GENFEED_CLOUD'
         ],
       mediaUrlConfig: { cdnUrl: 'https://cdn.test' },
-    } as unknown as ConfigService;
-    const logger = {
-      debug: vi.fn(),
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    };
+    });
+    const logger = createMockLogger();
 
     const suffix = randomUUID().slice(0, 8);
     const id = (name: string) => `move-${name}-${suffix}`;
@@ -121,13 +116,9 @@ describe.skipIf(!connectionString)(
     ) => {
       const user = { ...keyUser, allowedBrandIds };
       const reflector = new Reflector();
-      const controller = new IngredientsMovesController(
-        service,
-        logger as unknown as LoggerService,
-        {
-          get: () => ({ invalidateByTags: async () => 0 }),
-        } as unknown as ModuleRef,
-      );
+      const controller = new IngredientsMovesController(service, logger, {
+        get: () => ({ invalidateByTags: async () => 0 }),
+      } as unknown as ModuleRef);
       const guard = new RolesGuard(reflector, members);
       await guard.assertRoles(
         { user } as RolesGuardRequest,
@@ -200,16 +191,12 @@ describe.skipIf(!connectionString)(
       vi.stubEnv('GENFEED_CLOUD', '1');
       const db = database();
       guarded = new PrismaService(configService);
-      members = new MembersService(
-        guarded,
-        logger as unknown as LoggerService,
-        {} as never,
-      );
+      members = new MembersService(guarded, logger, {} as never);
       service = new IngredientBrandMoveService(
         guarded,
         new BrandAccessService(guarded),
         members,
-        logger as unknown as LoggerService,
+        logger,
       );
 
       await db.user.createMany({

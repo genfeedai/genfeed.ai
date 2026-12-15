@@ -41,6 +41,17 @@ export function clampBriefVersionCount(value: unknown): number {
   return Math.min(BRIEF_MAX_VERSION_COUNT, Math.max(1, Math.trunc(value)));
 }
 
+/** The `style` of a brief whose person wants no look suggested. */
+export const BRIEF_STYLE_NONE = 'none';
+
+/** The look the person picked on the brief card: one of their own assets. */
+export interface BriefStylePick {
+  assetId: string;
+  kind: BriefFormat;
+  /** Production vocabulary names that describe the look. */
+  terms: readonly string[];
+}
+
 /**
  * What the person changed on the brief card before pressing the arrow. Each
  * value is optional: an absent one means the brief's own value stands, and no
@@ -52,6 +63,28 @@ export interface BriefGenerationOverrides {
   /** An aspect ratio such as 9:16. */
   aspect?: string;
   lengthSeconds?: number;
+  style?: BriefStylePick;
+}
+
+/** A vocabulary name that is safe to put in a prompt: one short phrase. */
+const BRIEF_STYLE_TERM_PATTERN = /^[\p{L}\p{N}][\p{L}\p{N} '’/&-]{0,59}$/u;
+
+/**
+ * The sentence that carries the picked look; empty when there is none. An image
+ * goes along as a style reference. A video cannot, so its terms carry the look.
+ */
+function styleInstruction(style: BriefStylePick | undefined): string {
+  if (!style || !isBriefId(style.assetId)) return '';
+  const terms = style.terms.filter((term) =>
+    BRIEF_STYLE_TERM_PATTERN.test(term),
+  );
+  if (style.kind === 'video' && terms.length === 0) return '';
+  const look = terms.length > 0 ? ` (${terms.join(', ')})` : '';
+  const how =
+    style.kind === 'image'
+      ? `pass ${style.assetId} in references as a style reference`
+      : 'describe that look in the prompt with those terms, and do not pass the video itself';
+  return ` Use the look of my ${style.kind} ${style.assetId}${look} for every version: ${how}. Take only its style, camera, lens, light and colour; keep the brief's subject and scenes, and do not copy its footage or words.`;
 }
 
 /** A model key or aspect ratio that is safe to put in a prompt. */
@@ -95,7 +128,7 @@ function versionsInstruction(
   round: number,
   overrides: BriefGenerationOverrides = {},
 ) {
-  return `${subject}${overridesInstruction(overrides)} Make each one with its own generate_media(action=media) call that passes briefId ${briefId} and uses the brief's hook, scenes, length and format and the brand kit, and vary only the camera and the pacing between versions. Then call generate_media(action=versions) with briefId ${briefId}, round ${round} and the asset ids, and show the versions card.`;
+  return `${subject}${overridesInstruction(overrides)}${styleInstruction(overrides.style)} Make each one with its own generate_media(action=media) call that passes briefId ${briefId} and uses the brief's hook, scenes, length and format and the brand kit, and vary only the camera and the pacing between versions. Then call generate_media(action=versions) with briefId ${briefId}, round ${round} and the asset ids, and show the versions card.`;
 }
 
 export function buildBriefGenerateVersionsPrompt(
@@ -126,9 +159,12 @@ export function buildBriefGenerateOnePrompt(
   );
 }
 
-export function buildBriefEditPrompt(briefId: string): string {
+export function buildBriefEditPrompt(
+  briefId: string,
+  style?: BriefStylePick,
+): string {
   if (!isBriefId(briefId)) return '';
-  return `I want to change brief ${briefId}. Ask me what to change, then show the updated brief card. Do not generate anything until I press a generate button.`;
+  return `I want to change brief ${briefId}.${styleInstruction(style)} Ask me what to change, then show the updated brief card. Do not generate anything until I press a generate button.`;
 }
 
 /** "Generate more" adds a round of versions of the same brief. */

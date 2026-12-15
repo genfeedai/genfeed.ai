@@ -18,7 +18,6 @@ import { PostThreadGenerationService } from '@api/collections/posts/services/pos
 import { TemplatesModule } from '@api/collections/templates/templates.module';
 import { TrendsModule } from '@api/collections/trends/trends.module';
 import { AgentContextAssemblyModule } from '@api/services/agent-context-assembly/agent-context-assembly.module';
-import { AgentChatModelRegistryModule } from '@api/services/agent-orchestrator/agent-chat-model-registry.module';
 import { BrandedTextGenerationModule } from '@api/services/branded-text-generation/branded-text-generation.module';
 import { ByokModule } from '@api/services/byok/byok.module';
 import { ContentHarnessModule } from '@api/services/harness/harness.module';
@@ -26,6 +25,7 @@ import { ReplicateModule } from '@api/services/integrations/replicate/replicate.
 import { NotificationsPublisherModule } from '@api/services/notifications/publisher/notifications-publisher.module';
 import { PromptBuilderModule } from '@api/services/prompt-builder/prompt-builder.module';
 import { SourceCollectorModule } from '@api/services/source-collector/source-collector.module';
+import { TextTaskModelModule } from '@api/services/text-task-model/text-task-model.module';
 import { ACCOUNT_GENERATION_QUEUE } from '@genfeedai/contracts/queue';
 import { LoggerModule } from '@libs/logger/logger.module';
 import { BullModule } from '@nestjs/bullmq';
@@ -46,7 +46,6 @@ import { Module } from '@nestjs/common';
     TemplatesModule,
     TrendsModule,
     AgentContextAssemblyModule,
-    AgentChatModelRegistryModule,
     BrandedTextGenerationModule,
     ByokModule,
     ContentHarnessModule,
@@ -54,6 +53,7 @@ import { Module } from '@nestjs/common';
     NotificationsPublisherModule,
     PromptBuilderModule,
     SourceCollectorModule,
+    TextTaskModelModule,
     LoggerModule,
   ],
   providers: [

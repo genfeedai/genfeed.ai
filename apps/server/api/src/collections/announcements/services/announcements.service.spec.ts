@@ -1,6 +1,6 @@
 import { AnnouncementsService } from '@api/collections/announcements/services/announcements.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 describe('AnnouncementsService.getAll', () => {
@@ -10,13 +10,8 @@ describe('AnnouncementsService.getAll', () => {
       count: vi.fn().mockResolvedValue(23),
       findMany: vi.fn().mockResolvedValue(rows),
     };
-    const prisma = { announcement: delegate } as unknown as PrismaService;
-    const logger = {
-      debug: vi.fn(),
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    } as unknown as LoggerService;
+    const prisma = asPrismaService({ announcement: delegate });
+    const logger = createMockLogger();
     const service = new AnnouncementsService(prisma, logger);
 
     const result = await service.getAll(2, 10);

@@ -1,11 +1,11 @@
 import { BrandRemixRunPersistenceService } from '@api/collections/content-runs/services/brand-remix-run-persistence.service';
 import { BrandRemixRunProviderDispatchService } from '@api/collections/content-runs/services/brand-remix-run-provider-dispatch.service';
 import { BrandRemixRunStateService } from '@api/collections/content-runs/services/brand-remix-run-state.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   type BrandRemixRunConfig,
   brandRemixRunConfigSchema,
 } from '@genfeedai/contracts/api-types/contracts/brand-remix-run.contract';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { ConflictException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -77,9 +77,9 @@ describe('BrandRemixRunProviderDispatchService', () => {
 
   beforeEach(() => {
     vi.resetAllMocks();
-    const prisma = {
+    const prisma = asPrismaService({
       contentRun: { findFirst: vi.fn(), updateMany: vi.fn() },
-    } as unknown as PrismaService;
+    });
     const persistence = new BrandRemixRunPersistenceService(prisma);
     const state = new BrandRemixRunStateService(prisma, persistence);
     dispatch = new BrandRemixRunProviderDispatchService(

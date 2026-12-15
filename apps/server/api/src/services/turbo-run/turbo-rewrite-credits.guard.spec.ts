@@ -1,21 +1,23 @@
 import type { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import type { ModelsService } from '@api/collections/models/services/models.service';
 import { baseModelKey } from '@api/collections/models/utils/model-key.util';
-import { DEFAULT_MINI_TEXT_MODEL } from '@api/constants/default-mini-text-model.constant';
 import {
   CreditsGuard,
   type CreditsGuardRequest,
 } from '@api/helpers/guards/credits/credits.guard';
 import { testModelCreditQuote } from '@api/helpers/utils/credits/model-billable-quote.fixture';
 import type { ByokService } from '@api/services/byok/byok.service';
+import { testTextTaskModel } from '@api/services/text-task-model/text-task-model.fixture';
 import { TurboRewriteCreditsGuard } from '@api/services/turbo-run/turbo-rewrite-credits.guard';
 import { runtimeSettingsMock } from '@api-test/helpers/runtime-settings.mock';
 import { ActivitySource, CreditReservationStatus } from '@genfeedai/contracts';
-import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { asConfigService } from '@libs/config/config.mock';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { describe, expect, it, vi } from 'vitest';
+
+const SAVED_MODEL = 'openai/saved';
 
 describe('TurboRewriteCreditsGuard admission', () => {
   it.each([false, true])(
@@ -33,25 +35,20 @@ describe('TurboRewriteCreditsGuard admission', () => {
       };
       const models = {
         findOne: vi.fn().mockResolvedValue({
-          key: baseModelKey(DEFAULT_MINI_TEXT_MODEL),
+          key: baseModelKey(SAVED_MODEL),
           pricingType: 'per-token',
           minCost: 1,
         }),
       };
       const creditsGuard = new CreditsGuard(
-        runtimeSettingsMock({ get: vi.fn() } as unknown as ConfigService),
+        runtimeSettingsMock(asConfigService({ get: vi.fn() })),
         new Reflector(),
         credits as unknown as CreditsUtilsService,
         models as unknown as ModelsService,
         {
           isByokActiveForProvider: vi.fn().mockResolvedValue(false),
         } as unknown as ByokService,
-        {
-          debug: vi.fn(),
-          log: vi.fn(),
-          warn: vi.fn(),
-          error: vi.fn(),
-        } as unknown as LoggerService,
+        createMockLogger(),
         testModelCreditQuote(models as never),
       );
       const attributes = {
@@ -61,16 +58,36 @@ describe('TurboRewriteCreditsGuard admission', () => {
       };
       const request = {
         body: isJsonApi ? { data: { attributes } } : attributes,
+        params: { id: 'run-1' },
         user: { id: 'user-1', userId: 'user-1', organizationId: 'org-1' },
       } as unknown as CreditsGuardRequest;
       const context = {
         switchToHttp: () => ({ getRequest: () => request }),
       } as unknown as ExecutionContext;
+      const prisma = {
+        turboRun: {
+          findFirst: vi.fn().mockResolvedValue({ brandId: 'brand-1' }),
+        },
+      };
+      const textTaskModel = testTextTaskModel({ rewriting: SAVED_MODEL });
       await expect(
-        new TurboRewriteCreditsGuard(creditsGuard).canActivate(context),
+        new TurboRewriteCreditsGuard(
+          creditsGuard,
+          prisma as never,
+          textTaskModel,
+        ).canActivate(context),
       ).resolves.toBe(true);
       expect(models.findOne).toHaveBeenCalledWith({
-        key: baseModelKey(DEFAULT_MINI_TEXT_MODEL),
+        key: baseModelKey(SAVED_MODEL),
+      });
+      expect(textTaskModel.resolve).toHaveBeenCalledWith('rewriting', {
+        brandId: 'brand-1',
+        organizationId: 'org-1',
+        userId: 'user-1',
+      });
+      expect(prisma.turboRun.findFirst.mock.calls[0]?.[0].where).toMatchObject({
+        id: 'run-1',
+        organizationId: 'org-1',
       });
       expect(credits.checkOrganizationCreditsAvailable).toHaveBeenCalledWith(
         'org-1',
@@ -81,7 +98,7 @@ describe('TurboRewriteCreditsGuard admission', () => {
       expect(request.creditsConfig).toMatchObject({
         amount: 2,
         isReservationDeferred: true,
-        modelKey: DEFAULT_MINI_TEXT_MODEL,
+        modelKey: SAVED_MODEL,
         source: ActivitySource.POST_ENHANCEMENT,
       });
       expect(request.creditsConfig?.reservationId).toBeUndefined();
@@ -108,9 +125,13 @@ describe('TurboRewriteCreditsGuard admission', () => {
       } as unknown as ExecutionContext;
 
       await expect(
-        new TurboRewriteCreditsGuard({
-          admit,
-        } as unknown as CreditsGuard).canActivate(context),
+        new TurboRewriteCreditsGuard(
+          {
+            admit,
+          } as unknown as CreditsGuard,
+          {} as never,
+          testTextTaskModel(),
+        ).canActivate(context),
       ).rejects.toThrow('Select between 1 and 100 Turbo run items');
       expect(admit).not.toHaveBeenCalled();
     },

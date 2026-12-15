@@ -5,6 +5,7 @@ import {
 import { AgentGenerationCostToolHandler } from '@api/services/agent-orchestrator/tools/agent-generation-cost-tool-handler.service';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { AgentGenerationEstimateService } from '@api/services/router/agent-generation-estimate.service';
+import { testMediaTaskModel } from '@api/services/router/media-task-model.fixture';
 import { ModelCategory } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { AgentGenerationQuoteUnavailableReason } from '@genfeedai/contracts/interfaces';
@@ -43,6 +44,7 @@ function configuredProviderRow(overrides: Record<string, unknown> = {}) {
 function setup(options?: {
   balance?: number | Error;
   estimateSpeech?: ReturnType<typeof vi.fn>;
+  personal?: Parameters<typeof testMediaTaskModel>[1];
   resolveModelKey?: ReturnType<typeof vi.fn>;
   row?: unknown;
   selectModel?: ReturnType<typeof vi.fn>;
@@ -67,6 +69,7 @@ function setup(options?: {
     logger as never,
     testModelCreditQuote({ findOne: async () => row } as never),
     { buildPrompt: vi.fn() } as never,
+    testMediaTaskModel(),
   );
   return {
     creditsUtilsService,
@@ -75,6 +78,7 @@ function setup(options?: {
       creditsUtilsService as never,
       estimateService,
       { estimateSpeech } as never,
+      testMediaTaskModel({}, options?.personal),
     ),
     estimateSpeech,
     logger,
@@ -337,10 +341,10 @@ describe('AgentGenerationCostToolHandler', () => {
       }));
       const { handler } = setup({ estimateSpeech });
       const result = await handler.execute(voiceParams, ctx);
-      expect(estimateSpeech).toHaveBeenCalledWith('org-1', {
-        text: 'Hello there',
-        voiceId: 'v-1',
-      });
+      expect(estimateSpeech).toHaveBeenCalledWith(
+        { brandId: 'brand-1', organizationId: 'org-1' },
+        { text: 'Hello there', voiceId: 'v-1' },
+      );
       expect(result.data).toEqual({
         balance: 42,
         estimate: {
@@ -351,6 +355,28 @@ describe('AgentGenerationCostToolHandler', () => {
           status: 'estimated',
         },
       });
+    });
+
+    it("quotes the member's own saved voice model", async () => {
+      const estimateSpeech = vi.fn(async () => ({
+        billingMode: 'platform',
+        characters: 11,
+        credits: 3,
+        modelKey: 'elevenlabs/eleven_v4',
+      }));
+      const { handler } = setup({
+        estimateSpeech,
+        personal: { voice: 'elevenlabs/eleven_v4' },
+      });
+      await handler.execute(voiceParams, ctx);
+      expect(estimateSpeech).toHaveBeenCalledWith(
+        { brandId: 'brand-1', organizationId: 'org-1' },
+        {
+          model: 'elevenlabs/eleven_v4',
+          text: 'Hello there',
+          voiceId: 'v-1',
+        },
+      );
     });
 
     it('reports zero credits when the organization own provider key pays', async () => {

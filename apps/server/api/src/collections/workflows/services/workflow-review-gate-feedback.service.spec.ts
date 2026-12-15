@@ -1,9 +1,9 @@
 import { WorkflowReviewGateFeedbackService } from '@api/collections/workflows/services/workflow-review-gate-feedback.service';
 import type { AutonomousPublishPolicyService } from '@api/services/autonomous-publishing/autonomous-publish-policy.service';
 import type { HarnessReviewFeedbackService } from '@api/services/harness/harness-review-feedback.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ReviewDecision } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 interface PostRow {
@@ -82,12 +82,12 @@ describe('WorkflowReviewGateFeedbackService', () => {
     };
 
     service = new WorkflowReviewGateFeedbackService(
-      prisma as unknown as PrismaService,
-      {
+      asPrismaService(prisma),
+      createMockLogger({
         error: (message: string) => {
           errors.push(message);
         },
-      } as unknown as LoggerService,
+      }),
       {
         recordReviewDecision: async (
           input: Record<string, unknown>,

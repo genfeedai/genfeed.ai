@@ -4,10 +4,15 @@ export type AutomationSettingKey = keyof Pick<
   IOrganizationSetting,
   | 'isBreakoutResponsesEnabled'
   | 'isBreakoutAutoPublishEnabled'
+  | 'isBreakoutRepurposeDraftsEnabled'
   | 'isBrandVisionChecksEnabled'
 >;
 
 export type AutomationSettingField = {
   key: AutomationSettingKey;
-  messageKey: 'breakoutResponses' | 'breakoutAutoPublish' | 'brandVision';
+  messageKey:
+    | 'breakoutResponses'
+    | 'breakoutAutoPublish'
+    | 'breakoutDrafts'
+    | 'brandVision';
 };

@@ -109,6 +109,7 @@ export class McpAuthGuard implements CanActivate {
 
     request.authContext = {
       accessMode: authResult.accessMode,
+      apiKeyId: authResult.apiKeyId,
       canSwitchOrganizations: authResult.canSwitchOrganizations,
       hasBrandKitEditAccess: authResult.hasBrandKitEditAccess,
       organizationId: authResult.organizationId,

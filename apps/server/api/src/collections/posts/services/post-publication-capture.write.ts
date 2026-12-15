@@ -34,6 +34,66 @@ const LEADING_AT_SIGN_PATTERN = /^@/;
 /** A thread is a handful of posts; this only bounds a malformed one. */
 const THREAD_POST_LIMIT = 500;
 
+export function publicationIdentities(
+  platform: ExtensionPublicationCaptureInput['platform'],
+  normalized: NormalizedExtensionPublication,
+) {
+  const identities: Prisma.PostWhereInput[] = [];
+  if (normalized.externalId)
+    identities.push({ externalId: normalized.externalId });
+  if (normalized.url) identities.push({ url: normalized.url });
+  // Several URL forms (for example Instagram /p/ and /reel/) name one
+  // publication; the persisted URL identity catches those duplicates.
+  if (normalized.urlIdentity)
+    identities.push({
+      AND: [
+        {
+          targetSettings: {
+            path: ['extensionCapture', 'urlIdentity', 'kind'],
+            equals: normalized.urlIdentity.kind,
+          },
+        },
+        {
+          targetSettings: {
+            path: ['extensionCapture', 'urlIdentity', 'value'],
+            equals: normalized.urlIdentity.value,
+          },
+        },
+      ],
+    });
+  // Match the previously persisted LinkedIn permalink tokens as well as the
+  // canonical activity id, so another URL form reuses an older recording.
+  if (
+    platform === 'linkedin' &&
+    normalized.urlIdentity &&
+    DIGITS_ONLY_PATTERN.test(normalized.urlIdentity.value)
+  ) {
+    const activityId = normalized.urlIdentity.value;
+    for (const valueFilter of [
+      { equals: `urn:li:activity:${activityId}` },
+      { string_contains: `activity-${activityId}-` },
+    ]) {
+      identities.push({
+        AND: [
+          {
+            targetSettings: {
+              path: ['extensionCapture', 'urlIdentity', 'kind'],
+              equals: 'linkedin-activity',
+            },
+          },
+          {
+            targetSettings: {
+              path: ['extensionCapture', 'urlIdentity', 'value'],
+              ...valueFilter,
+            },
+          },
+        ],
+      });
+    }
+  }
+  return identities;
+}
+
 export async function recordExternalPublicationWrite(
   prisma: PrismaService,
   input: ExtensionPublicationCaptureInput,
@@ -91,59 +151,7 @@ async function recordExternalPublicationInTransaction(
     capture.platform,
   ]);
   await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key},0))::text`;
-  const identities: Prisma.PostWhereInput[] = [];
-  if (normalized.externalId)
-    identities.push({ externalId: normalized.externalId });
-  if (normalized.url) identities.push({ url: normalized.url });
-  // Several URL forms (for example Instagram /p/ and /reel/) name one
-  // publication; the persisted URL identity catches those duplicates.
-  if (normalized.urlIdentity)
-    identities.push({
-      AND: [
-        {
-          targetSettings: {
-            path: ['extensionCapture', 'urlIdentity', 'kind'],
-            equals: normalized.urlIdentity.kind,
-          },
-        },
-        {
-          targetSettings: {
-            path: ['extensionCapture', 'urlIdentity', 'value'],
-            equals: normalized.urlIdentity.value,
-          },
-        },
-      ],
-    });
-  // Match the previously persisted LinkedIn permalink tokens as well as the
-  // canonical activity id, so another URL form reuses an older recording.
-  if (
-    capture.platform === 'linkedin' &&
-    normalized.urlIdentity &&
-    DIGITS_ONLY_PATTERN.test(normalized.urlIdentity.value)
-  ) {
-    const activityId = normalized.urlIdentity.value;
-    for (const valueFilter of [
-      { equals: `urn:li:activity:${activityId}` },
-      { string_contains: `activity-${activityId}-` },
-    ]) {
-      identities.push({
-        AND: [
-          {
-            targetSettings: {
-              path: ['extensionCapture', 'urlIdentity', 'kind'],
-              equals: 'linkedin-activity',
-            },
-          },
-          {
-            targetSettings: {
-              path: ['extensionCapture', 'urlIdentity', 'value'],
-              ...valueFilter,
-            },
-          },
-        ],
-      });
-    }
-  }
+  const identities = publicationIdentities(capture.platform, normalized);
   const existing = await tx.post.findMany({
     where: {
       organizationId: scope.organizationId,

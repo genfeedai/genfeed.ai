@@ -2,9 +2,9 @@ import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.
 import type { ImportedSourceRecord } from '@api/collections/imported-sources/services/imported-source-state';
 import { readImportedSourceEnvelope } from '@api/collections/imported-sources/services/imported-source-state';
 import { ImportedSourcesService } from '@api/collections/imported-sources/services/imported-sources.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { IngredientOrigin } from '@genfeedai/contracts';
 import type { Prisma } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, expect, it, vi } from 'vitest';
 
 const user: AuthenticatedUser = {
@@ -133,7 +133,7 @@ function mockDatabase() {
 beforeEach(() => {
   rows = [];
   db = mockDatabase();
-  service = new ImportedSourcesService(db as unknown as PrismaService);
+  service = new ImportedSourcesService(asPrismaService(db));
 });
 const save = () => service.save(user, user.brandId, input);
 it('writes only USER TEXT DRAFT immutable Ingredient using canonical userId and no generation', async () => {

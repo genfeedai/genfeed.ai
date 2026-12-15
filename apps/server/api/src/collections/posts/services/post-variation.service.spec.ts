@@ -11,9 +11,10 @@ import { PostsService } from '@api/collections/posts/services/posts.service';
 import { TrendReferenceCorpusService } from '@api/collections/trends/services/trend-reference-corpus.service';
 import type { CacheInvalidationService } from '@api/common/services/cache-invalidation.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
+import { testTextTaskModel } from '@api/services/text-task-model/text-task-model.fixture';
 import { TurboRunService } from '@api/services/turbo-run/turbo-run.service';
-import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ContentIntelligencePlatform } from '@genfeedai/contracts';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 describe('PostVariationService', () => {
   const contentGeneratorService = { generateContent: vi.fn() };
@@ -44,12 +45,13 @@ describe('PostVariationService', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     service = new PostVariationService(
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       contentGeneratorService as unknown as ContentGeneratorService,
       turboRunService as unknown as TurboRunService,
       postsService as unknown as PostsService,
       trendReferenceCorpusService as unknown as TrendReferenceCorpusService,
       cacheInvalidationService as unknown as CacheInvalidationService,
+      testTextTaskModel(),
     );
     prisma.brand.findFirst.mockResolvedValue({
       agentConfig: { voice: { style: 'direct and practical' } },

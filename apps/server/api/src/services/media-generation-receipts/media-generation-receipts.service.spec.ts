@@ -12,7 +12,6 @@ import type { BrandedGenerationReceiptsService } from '@api/services/branded-gen
 import { fakeFilesClient } from '@api/services/files-microservice/client/image-process.fixture';
 import { MediaGenerationReceiptsService } from '@api/services/media-generation-receipts/media-generation-receipts.service';
 import type { MediaGenerationReceiptOpenInputV1 } from '@api/services/media-generation-receipts/media-generation-receipts.types';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   CreditReservationStatus,
   IngredientCategory,
@@ -33,7 +32,8 @@ import {
   BrandOsRevisionStatus,
   toPrismaJson,
 } from '@genfeedai/prisma';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import {
   BadRequestException,
   ServiceUnavailableException,
@@ -322,13 +322,13 @@ function fixture() {
         projectProvisionalBrandIdentitySnapshot(draftRow(), time),
       ),
   };
-  const logger = { warn: vi.fn() };
+  const logger = createMockLogger();
   const service = new MediaGenerationReceiptsService(
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
     receipts as unknown as BrandedGenerationReceiptsService,
     material as unknown as BrandedGenerationArtifactMaterialService,
     snapshots as unknown as BrandIdentitySnapshotService,
-    logger as unknown as LoggerService,
+    logger,
     new BrandValidationService(fakeFilesClient),
   );
   return { service, receipts, material, prisma, snapshots, logger, binding };

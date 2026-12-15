@@ -75,7 +75,6 @@ import {
   createMockFileQueueService,
   createMockFilesClientService,
   createMockHttpService,
-  createMockLoggerService,
   createMockRedisService,
   createMockReplicateService,
   createMockStripeService,
@@ -83,6 +82,7 @@ import {
 import { toPrismaCredentialPlatform } from '@genfeedai/contracts';
 // Service tokens for dependency injection
 import { ConfigService } from '@libs/config/config.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
 import { PrismaService as LibsPrismaService } from '@libs/prisma/prisma.service';
 import { RedisService } from '@libs/redis/redis.service';
@@ -144,7 +144,7 @@ export const EXTERNAL_SERVICE_MOCK_PROVIDERS = [
   },
   {
     provide: LoggerService,
-    useFactory: () => createMockLoggerService(),
+    useFactory: () => createMockLogger(),
   },
   {
     provide: CacheService,

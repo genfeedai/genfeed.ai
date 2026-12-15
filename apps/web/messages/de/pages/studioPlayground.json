@@ -113,6 +113,11 @@
     "availableCredits": "{credits} verfügbar",
     "balanceLoading": "Guthaben wird geladen…",
     "balanceUnavailable": "Guthaben nicht verfügbar",
+    "savedModel": {
+      "brand": "{model} · Von deiner Marke festgelegt",
+      "organization": "{model} · Von deiner Organisation festgelegt",
+      "personal": "{model} · Deine eigene Wahl"
+    },
     "estimateAfterSelection": "Schätzung nach der Modellauswahl verfügbar",
     "estimateLoading": "Schätzung wird geladen…",
     "estimateUnavailable": "Schätzung nicht verfügbar",
@@ -347,7 +352,6 @@
   "focusedPreview": {
     "title": "Fokussierte Vorschau",
     "open": "Vorschau öffnen",
-    "back": "Zurück zur Galerie",
     "previous": "Vorheriges Asset",
     "next": "Nächstes Asset",
     "related": "Verwandte Assets",

@@ -29,6 +29,10 @@ import type {
 } from '@mcp/shared/interfaces/approval.interface';
 import { HttpException } from '@nestjs/common';
 import { ZodError } from 'zod';
+import {
+  classifyMediaFailure,
+  isProviderOutOfCredit,
+} from './media-generation-failure';
 
 const DIGITS_ONLY_PATTERN = /^\d+$/;
 const VALIDATION_FAILED_ERROR_PATTERN = /validation failed/i;
@@ -45,11 +49,13 @@ export const MCP_TOOL_ERROR_CODES = [
   'unauthorized',
   'plan_required',
   'insufficient_credits',
+  'provider_out_of_credit',
   'rate_limited',
   'validation_failed',
   'approval_pending',
   'approval_stale',
   'approval_not_run',
+  'approval_card_expired',
   'scheduling_failed',
   'confirmation_required',
   'brand_required',
@@ -337,6 +343,15 @@ export function confirmationRequiredToolResult(
   invalidReleases?: IScheduledReleaseBatchItemError[],
   policy?: McpPolicyPreview,
 ): McpToolErrorResult {
+  if (toolName === 'edit_published_post') {
+    return mcpToolErrorResult({
+      code: 'confirmation_required',
+      toolName,
+      message:
+        'Nothing was changed. Show the person the post, the exact new text or title, and whether this edits the live copy on the social network or only updates Genfeed’s stored copy (localOnly), then ask them to confirm in this conversation. ' +
+        'Only after they agree, repeat this same call with confirmed set to true. Never set confirmed on your own.',
+    });
+  }
   if (isMcpRemovalTool(toolName)) {
     return mcpToolErrorResult({
       code: 'confirmation_required',
@@ -408,7 +423,12 @@ function policyMessage(
   const lines = (isCleared: boolean): string[] => [
     ...new Set(
       policy.holds
-        .filter((hold) => hold.isClearedByConfirmation === isCleared)
+        .filter(
+          (hold) =>
+            (hold.isClearedByConfirmation ||
+              (isCardReview && hold.rule === 'member_approval_required')) ===
+            isCleared,
+        )
         .map((hold) => `- ${holdLabel(hold, policy.titles)}: ${hold.detail}`),
     ),
   ];
@@ -777,6 +797,14 @@ export function classifyMcpToolFailure(
     });
   }
 
+  if (domainCode === MEMBER_APPROVAL_REQUIRED_CODE) {
+    return compactToolError({
+      code: 'publishing_held',
+      message:
+        'This brand requires a person to approve every post, and a yes reported by an agent does not count. Nothing was published. If this created a release, it is paused: ask the person to open it in Genfeed and approve it there. Do not create another release.',
+    });
+  }
+
   if (
     domainCode === 'brand_policy_held' ||
     domainCode === 'branded_receipt_held'
@@ -805,6 +833,9 @@ export function classifyMcpToolFailure(
           : 'Validation failed',
     });
   }
+
+  const mediaFailure = classifyMediaFailure(title, message);
+  if (mediaFailure) return compactToolError(mediaFailure);
 
   // Cloud has no free tier: an organization that never paid cannot schedule
   // or publish. A plan or a credit pack fixes it, so the plans page is the
@@ -903,14 +934,25 @@ export function isMcpToolRefusal(error: unknown): boolean {
 /** The code the API answers a YouTube call with when no member approved it. */
 const YOUTUBE_APPROVAL_REQUIRED_CODE = 'youtube_member_approval_required';
 
+/** The code the API answers with when the brand requires a person's approval. */
+const MEMBER_APPROVAL_REQUIRED_CODE = 'member_approval_required';
+
 /**
- * Whether the API refused this call only because it acts on YouTube and no
- * member approved it, so the call can be queued for the member's approval.
+ * Whether the API refused this call only because no member approved it, for
+ * YouTube or for a brand that requires it, so the call can be queued for the
+ * member's approval. A refused create already left a paused release for that
+ * brand, so queueing it would schedule the posts twice: only a call on an
+ * existing release is queued.
  */
-export function isYoutubeApprovalRequired(error: unknown): boolean {
+export function isMemberApprovalQueueable(
+  error: unknown,
+  name: string,
+): boolean {
+  const { domainCode } = readMcpToolFailureSignals(error);
   return (
-    readMcpToolFailureSignals(error).domainCode ===
-    YOUTUBE_APPROVAL_REQUIRED_CODE
+    domainCode === YOUTUBE_APPROVAL_REQUIRED_CODE ||
+    (domainCode === MEMBER_APPROVAL_REQUIRED_CODE &&
+      name === 'control_scheduled_release')
   );
 }
 
@@ -920,7 +962,9 @@ export function isYoutubeApprovalRequired(error: unknown): boolean {
  * empty wallet, so this is how its first refused generation shows.
  */
 export function isInsufficientCreditsFailure(error: unknown): boolean {
-  const { domainCode, message, status } = readMcpToolFailureSignals(error);
+  const signals = readMcpToolFailureSignals(error);
+  if (isProviderOutOfCredit(signals.title, signals.message)) return false;
+  const { domainCode, message, status } = signals;
   return (
     domainCode === 'INSUFFICIENT_CREDITS' ||
     status === 402 ||

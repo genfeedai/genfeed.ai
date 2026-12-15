@@ -9,6 +9,7 @@ import { InstagramBusinessDiscoveryProvider } from '@api/services/source-collect
 import { TwitterAppBearerProvider } from '@api/services/source-collector/providers/twitter-official.provider';
 import { SourceCollectorService } from '@api/services/source-collector/source-collector.service';
 import type { CollectedSourcePost } from '@api/services/source-collector/source-collector.types';
+import { readPostCoverUrl } from '@api/services/source-collector/source-post-cover';
 import { Platform, SocialSourcePlatform } from '@genfeedai/contracts';
 import type {
   OutlierLibraryPlatform,
@@ -32,9 +33,11 @@ function toPostInput(
     return null;
   }
   return {
+    authorAvatarUrl: post.authorAvatarUrl ?? null,
     authorFollowersCount: post.authorFollowersCount ?? null,
     caption: post.text,
     comments: post.metrics?.comments ?? null,
+    coverUrl: readPostCoverUrl(post),
     externalId: post.id,
     format: toPostFormat(post),
     hashtags: post.hashtags,
@@ -42,6 +45,8 @@ function toPostInput(
     isPromoted: post.isPromoted ?? null,
     likes: post.metrics?.likes ?? null,
     publishedAt: post.createdAt,
+    saves: post.metrics?.saves ?? null,
+    shares: post.metrics?.shares ?? null,
     url: post.contentUrl,
     views: post.metrics?.views ?? null,
   };

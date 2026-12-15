@@ -3,7 +3,7 @@ import type { TurboProjectReconcileService } from '@api/collections/turbo-projec
 import type { TurboRunReconcileService } from '@api/services/turbo-run/turbo-run-reconcile.service';
 import type { TurboRunWorkflowService } from '@api/services/turbo-run/turbo-run-workflow.service';
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { CronTurboRunReconcileService } from '@workers/crons/turbo-run/cron.turbo-run-reconcile.service';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -46,15 +46,14 @@ describe('CronTurboRunReconcileService', () => {
     errors = [];
 
     service = new CronTurboRunReconcileService(
-      {
+      createMockLogger({
         error: (message: string) => {
           errors.push(message);
         },
         log: (message: string, context: Record<string, unknown>) => {
           logs.push({ context, message });
         },
-        warn: () => {},
-      } as unknown as LoggerService,
+      }),
       {
         findStrandedTurboRuns: async () => stranded,
         reconcileSettlementShortfalls: async () => {

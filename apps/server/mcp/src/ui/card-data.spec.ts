@@ -149,6 +149,25 @@ describe('MCP Apps card contract', () => {
   });
 
   it.each([
+    ['scheduled', 'cancelled', 'cancelled'],
+    ['scheduled', 'paused', 'paused'],
+    ['scheduled', 'skipped', 'skipped'],
+    ['public', 'published', 'published'],
+    // Only the legacy status says a live post is not public.
+    ['unlisted', 'published', 'unlisted'],
+  ])(
+    'reads a post with status %s and state %s as %s',
+    (status, state, shown) => {
+      const view = buildCardView('get_posts', {
+        posts: [{ id: 'post', label: 'Post', platform: 'x', state, status }],
+        total: 1,
+      });
+
+      expect(view?.cards[0].status).toBe(shown);
+    },
+  );
+
+  it.each([
     ['image', 'image'],
     ['video', 'video'],
     ['music', 'audio'],
@@ -1087,8 +1106,13 @@ describe('MCP Apps card contract', () => {
     expect(view.cards[0]).toMatchObject({
       description: 'Carousel 1',
       platform: 'instagram',
-      status: 'pending_approval',
     });
+    expect(view.cards.map((card) => card.status || null)).toEqual([
+      null,
+      null,
+      null,
+      'pending_approval',
+    ]);
     expect(view.cards[0].media?.map((item) => item.url)).toEqual([
       'https://cdn.genfeed.ai/0-a.png',
       'https://cdn.genfeed.ai/0-b.png',
@@ -1657,6 +1681,47 @@ describe('generated media cards', () => {
       { label: 'Style & mood', value: 'authentic UGC, warm' },
     ]);
     expect(item.description).toBe('');
+  });
+
+  it('explains production terms and still shows the prompt without sections', () => {
+    const [item] =
+      buildCardView('get_assets', {
+        assets: [
+          {
+            ...failedVideo,
+            generationHarness: {
+              vocabulary: [{ heard: 'from above', termId: 'high-angle-shot' }],
+            },
+          },
+        ],
+      })?.cards ?? [];
+
+    expect(item.facts).toEqual([
+      {
+        label: 'Production terms',
+        value: expect.stringMatching(/^"from above" → high-angle shot: ./),
+      },
+    ]);
+    expect(item.description).toContain('A lively authentic creator selfie');
+  });
+
+  it('says why Auto chose the model', () => {
+    const [item] =
+      buildCardView('get_assets', {
+        assets: [
+          {
+            ...failedVideo,
+            generationHarness: {
+              autoModel: { prioritize: 'cost', reasons: ['priority'] },
+            },
+          },
+        ],
+      })?.cards ?? [];
+
+    expect(item.facts).toContainEqual({
+      label: 'Why Auto chose this model',
+      value: 'best fit for lowest cost',
+    });
   });
 
   it('titles a card by its kind when the label only repeats the prompt', () => {

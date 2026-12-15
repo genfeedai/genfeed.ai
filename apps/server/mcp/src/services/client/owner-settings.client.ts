@@ -1,3 +1,4 @@
+import type { AgentVideoPreset } from '@genfeedai/contracts/constants';
 import { McpUpstreamError } from '@mcp/tools/mcp-tool-error';
 import type { BaseApiClient } from './base-api-client';
 import type { ApiError } from './client.types';
@@ -39,6 +40,25 @@ export const BRAND_SETTINGS_REFUSED_MESSAGE =
 
 export const CHANNEL_SETTINGS_REFUSED_MESSAGE =
   'This connection cannot disconnect a channel here. Disconnecting needs the brand-settings:write scope, an owner or admin role in the organization, and a channel of a brand inside the connection. Reconnect the Genfeed connector without limiting its scopes to read-only, use the standard /mcp endpoint, or disconnect the channel in the Genfeed web app (Brand Settings, Channels).';
+
+export const CONTENT_AGENT_REFUSED_MESSAGE =
+  'This connection cannot manage content agents here. Managing them needs the brand-settings:write scope, an owner or admin role in the organization, and a brand inside the connection. Reconnect the Genfeed connector without limiting its scopes to read-only, use the standard /mcp endpoint, or change the agent in the Genfeed web app (Automation, Agents).';
+
+/** A change to what a content agent makes and spends per day. */
+export interface DailyVideoPlan {
+  dailyCreditBudget?: number;
+  videoPreset?: AgentVideoPreset;
+  videosPerDay?: number;
+}
+
+export interface ContentAgentSummary {
+  dailyCreditBudget: number;
+  id: string;
+  isActive: boolean;
+  label: string | null;
+  videoPreset: AgentVideoPreset | null;
+  videosPerDay: number;
+}
 
 export interface ChannelPostingTime {
   hour: number;
@@ -265,6 +285,62 @@ export class OwnerSettingsClient {
         return postingTimesOf(response.data);
       },
       this.base.failWithDetail('Failed to change the posting times'),
+    );
+  }
+
+  listContentAgents(brandId: string): Promise<ContentAgentSummary[]> {
+    return this.base.request(
+      'reading the content agents',
+      async (http) =>
+        this.base.unwrapData<ContentAgentSummary[]>(
+          await http.get(
+            `/brands/${encodeURIComponent(brandId)}/content-agents`,
+          ),
+        ),
+      this.refusal(
+        'Failed to read the content agents',
+        CONTENT_AGENT_REFUSED_MESSAGE,
+      ),
+    );
+  }
+
+  updateDailyVideoPlan(
+    brandId: string,
+    agentId: string,
+    plan: DailyVideoPlan,
+  ): Promise<ContentAgentSummary> {
+    return this.base.request(
+      'changing the daily video plan',
+      async (http) =>
+        this.base.unwrapData<ContentAgentSummary>(
+          await http.patch(
+            `/brands/${encodeURIComponent(brandId)}/content-agents/${encodeURIComponent(agentId)}/daily-video-plan`,
+            plan,
+          ),
+        ),
+      this.refusal(
+        'Failed to change the daily video plan',
+        CONTENT_AGENT_REFUSED_MESSAGE,
+      ),
+    );
+  }
+
+  pauseContentAgent(
+    brandId: string,
+    agentId: string,
+  ): Promise<ContentAgentSummary> {
+    return this.base.request(
+      'pausing the content agent',
+      async (http) =>
+        this.base.unwrapData<ContentAgentSummary>(
+          await http.post(
+            `/brands/${encodeURIComponent(brandId)}/content-agents/${encodeURIComponent(agentId)}/pause`,
+          ),
+        ),
+      this.refusal(
+        'Failed to pause the content agent',
+        CONTENT_AGENT_REFUSED_MESSAGE,
+      ),
     );
   }
 

@@ -3,9 +3,9 @@ import { BrandAccessService } from '@api/authorization/brand-access/brand-access
 import { ActivitiesController } from '@api/collections/activities/controllers/activities.controller';
 import { ActivitiesQueryDto } from '@api/collections/activities/dto/activities-query.dto';
 import type { ActivitiesService } from '@api/collections/activities/services/activities.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { MemberRole } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import type { Request } from 'express';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -87,19 +87,21 @@ const activitiesService = {
 };
 
 function accessFor(role: MemberRole, brandIds: string[]): BrandAccessService {
-  return new BrandAccessService({
-    member: {
-      findFirst: vi.fn().mockResolvedValue({
-        brands: brandIds.map((id) => ({ id })),
-        role: { key: role },
-      }),
-    },
-  } as unknown as PrismaService);
+  return new BrandAccessService(
+    asPrismaService({
+      member: {
+        findFirst: vi.fn().mockResolvedValue({
+          brands: brandIds.map((id) => ({ id })),
+          role: { key: role },
+        }),
+      },
+    }),
+  );
 }
 
 function controllerFor(role: MemberRole, brandIds: string[]) {
   return new ActivitiesController(
-    { error: vi.fn(), log: vi.fn() } as unknown as LoggerService,
+    createMockLogger(),
     activitiesService as unknown as ActivitiesService,
     accessFor(role, brandIds),
   );

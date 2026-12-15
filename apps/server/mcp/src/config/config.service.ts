@@ -26,6 +26,11 @@ export class ConfigService extends createServiceConfig<IEnvConfig>({
     GENFEEDAI_MICROSERVICES_FILES_URL: Joi.string().uri().optional().allow(''),
     // MCP-specific
     GENFEEDAI_API_KEY: Joi.string().optional().allow(''),
+    // This server's own key for the API's /v1/internal/* routes; falls back
+    // to GENFEEDAI_API_KEY.
+    GENFEEDAI_API_KEY_MCP: Joi.string().optional().allow(''),
+    // Approval cards answer over HTTPS instead of a host tool call (#13248).
+    MCP_CARD_DIRECT_ANSWER: Joi.boolean().default(false),
     POSTHOG_HOST: Joi.string().uri().optional().allow(''),
     POSTHOG_PROJECT_API_KEY: Joi.string().optional().allow(''),
     // Per-caller request cap for the MCP transport (sliding window). Keyed by

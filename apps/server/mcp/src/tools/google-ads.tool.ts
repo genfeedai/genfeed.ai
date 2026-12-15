@@ -1,5 +1,5 @@
 import type { ClientService } from '@mcp/services/client.service';
-import { formatToolData } from '@mcp/shared/utils/tool-result-text.util';
+import { toolDataText } from '@mcp/ui/card-text';
 
 export function handleGoogleAdsTool(
   client: ClientService,
@@ -24,7 +24,7 @@ export function handleGoogleAdsTool(
         structuredContent: { data: result },
         content: [
           {
-            text: `Ad Group Insights:\n\n${formatToolData(result)}`,
+            text: `Ad Group Insights:\n\n${toolDataText(result, name)}`,
             type: 'text' as const,
           },
         ],
@@ -43,7 +43,7 @@ export function handleGoogleAdsTool(
         structuredContent: { data: result },
         content: [
           {
-            text: `Campaign Metrics:\n\n${formatToolData(result)}`,
+            text: `Campaign Metrics:\n\n${toolDataText(result, name)}`,
             type: 'text' as const,
           },
         ],
@@ -61,7 +61,7 @@ export function handleGoogleAdsTool(
         structuredContent: { data: result },
         content: [
           {
-            text: `Keyword Performance:\n\n${formatToolData(result)}`,
+            text: `Keyword Performance:\n\n${toolDataText(result, name)}`,
             type: 'text' as const,
           },
         ],
@@ -80,7 +80,7 @@ export function handleGoogleAdsTool(
         structuredContent: { data: result },
         content: [
           {
-            text: `Search Terms Report:\n\n${formatToolData(result)}`,
+            text: `Search Terms Report:\n\n${toolDataText(result, name)}`,
             type: 'text' as const,
           },
         ],
@@ -99,7 +99,7 @@ export function handleGoogleAdsTool(
           {
             text:
               result.length > 0
-                ? `Found ${result.length} campaigns:\n\n${formatToolData(result)}`
+                ? `Found ${result.length} campaigns:\n\n${toolDataText(result, name)}`
                 : 'No campaigns found.',
             type: 'text' as const,
           },
@@ -114,7 +114,7 @@ export function handleGoogleAdsTool(
           {
             text:
               result.length > 0
-                ? `Found ${result.length} Google Ads accounts:\n\n${formatToolData(result)}`
+                ? `Found ${result.length} Google Ads accounts:\n\n${toolDataText(result, name)}`
                 : 'No Google Ads accounts found.',
             type: 'text' as const,
           },

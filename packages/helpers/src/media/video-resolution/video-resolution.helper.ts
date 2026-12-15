@@ -56,6 +56,14 @@ export const videoModelResolutions: VideoModelResolution[] = [
     ],
   },
   {
+    default: '1080p',
+    model: MODEL_KEYS.FAL_KLING_V4_5_PREVIEW,
+    resolutions: [
+      { label: '480p', value: '480p' },
+      { label: '1080p', value: '1080p' },
+    ],
+  },
+  {
     default: '768P',
     model: MODEL_KEYS.FAL_MINIMAX_H3_MAX,
     resolutions: [

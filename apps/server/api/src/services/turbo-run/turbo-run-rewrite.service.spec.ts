@@ -1,7 +1,6 @@
 import type { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import type { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
 import { TurboRunRewriteService } from '@api/services/turbo-run/turbo-run-rewrite.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   ActivityKey,
   ActivitySource,
@@ -13,6 +12,7 @@ import type {
   TurboRewriteJobData,
   TurboRewriteJobResult,
 } from '@genfeedai/contracts/queue';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import type { Queue } from 'bullmq';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -20,6 +20,7 @@ const updatedAt = new Date('2026-09-27T10:00:00Z');
 const credits = {
   amountPerItem: 1,
   description: 'Turbo rewrite (text model)',
+  modelKey: 'openai/saved',
   source: ActivitySource.POST_ENHANCEMENT,
 };
 const items = [
@@ -99,7 +100,7 @@ function setup() {
   const websocket = { publishBackgroundTaskUpdate: vi.fn() };
   const service = new TurboRunRewriteService(
     queue as unknown as Queue<TurboRewriteJobData, TurboRewriteJobResult>,
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
     activities as unknown as ActivityRecorderService,
     websocket as unknown as NotificationsPublisherService,
   );

@@ -699,6 +699,17 @@ it('uses open-link for external media without loading unapproved origins', async
   );
 });
 
+it('never prints the model text of a result that carries data', () => {
+  message('ui/notifications/tool-result', {
+    content: [{ type: 'text', text: 'Is Available: No' }],
+    structuredContent: { data: { isAvailable: false } },
+  });
+  expect(document.body.textContent).not.toContain('Is Available');
+  expect(document.body.textContent).toContain(
+    'There is nothing to preview here.',
+  );
+});
+
 it('replaces content on empty, error and approval results', () => {
   result('get_posts', { posts: [{ id: 'p1', label: 'Post' }] });
   result('get_posts', { posts: [] });
@@ -859,6 +870,7 @@ it('renders the content calendar with gap days and draft counts', () => {
         id: 'p1',
         platform: 'instagram',
         scheduledDate: '2026-10-04T09:00:00.000Z',
+        status: 'scheduled',
       },
     ],
   });
@@ -870,8 +882,7 @@ it('renders the content calendar with gap days and draft counts', () => {
   expect(days).toHaveLength(2);
   expect(days[0]?.querySelector('.slot')?.textContent).not.toContain('Launch');
   expect(days[0]?.querySelector('b')).toBeNull();
-  expect(days[1]?.textContent).toContain('Nothing scheduled');
-  expect(days[1]?.textContent).toContain('Nothing scheduled');
+  expect(days[1]?.textContent).toContain('No posts');
   expect(document.getElementById('summary')?.textContent).toContain(
     '1 scheduled',
   );
@@ -1186,6 +1197,72 @@ describe('calendar slots', () => {
     expect(card?.textContent).toContain('First line.');
     expect(card?.textContent).toContain('Second line, in full.');
   });
+
+  describe('of a published post', () => {
+    const publishedUrl = 'https://x.com/genfeed/status/1';
+    beforeEach(() => {
+      result('get_posts', {
+        days: 1,
+        draftsCount: 0,
+        gapDays: [],
+        scheduled: [
+          {
+            description: 'It is live',
+            id: 'p1',
+            media: [
+              {
+                id: 'm1',
+                kind: 'image',
+                url: 'https://cdn.genfeed.ai/live.png',
+              },
+            ],
+            platform: 'x',
+            publishedUrl,
+            scheduledDate: '2026-10-04T14:30:00.000Z',
+            status: 'published',
+          },
+          {
+            description: 'Still to come',
+            id: 'p2',
+            platform: 'x',
+            scheduledDate: '2026-10-04T15:30:00.000Z',
+            status: 'scheduled',
+          },
+        ],
+      });
+    });
+
+    it('shows its real status and counts each status apart', () => {
+      const slots = document.querySelectorAll('.slot');
+      expect(slots[0]?.textContent).toContain('Published');
+      expect(slots[0]?.textContent).not.toContain('Scheduled');
+      expect(slots[1]?.textContent).toContain('Scheduled');
+      const summary = document.getElementById('summary')?.textContent;
+      expect(summary).toContain('1 published');
+      expect(summary).toContain('1 scheduled');
+    });
+
+    it('opens the public post, and offers no link for one that is not live', async () => {
+      const links = document.querySelectorAll<HTMLElement>(
+        '[aria-label="Open published post"]',
+      );
+      expect(links).toHaveLength(1);
+      links[0]?.click();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(hostCalls('ui/open-link')[0]?.params).toEqual({
+        url: publishedUrl,
+      });
+    });
+
+    it('shows its picture with the text when hovered or focused', async () => {
+      slot()?.focus();
+      await vi.advanceTimersByTimeAsync(300);
+      const card = document.querySelector(
+        '[data-radix-popper-content-wrapper]',
+      );
+      expect(card?.querySelector('img[alt="Post media"]')).not.toBeNull();
+    });
+  });
 });
 
 it('lets a draft without a channel browse every slide in publishing order', () => {
@@ -1346,7 +1423,7 @@ it('marks the viewer-local current calendar day with a shared badge', () => {
   });
   const today = document.querySelector('section[aria-current="date"]');
   expect(today?.textContent).toContain('Today');
-  expect(today?.textContent).toContain('Nothing scheduled');
+  expect(today?.textContent).toContain('No posts');
   expect(today?.querySelector('h2')).not.toBeNull();
 });
 
@@ -1539,6 +1616,14 @@ it('lists only origins a browser iframe can load in the card CSP', () => {
   );
   expect(domains).not.toContain('http://files.genfeed.internal:3012');
   expect(domains).not.toContain('http://media.example');
+});
+
+it('lets the card reach only the origins it is given, none by default', () => {
+  expect(cardResource()._meta.ui.csp.connectDomains).toEqual([]);
+  expect(
+    cardResource([], undefined, ['https://mcp.genfeed.ai'])._meta.ui.csp
+      .connectDomains,
+  ).toEqual(['https://mcp.genfeed.ai']);
 });
 
 describe('organization switcher', () => {
@@ -1936,6 +2021,61 @@ describe('approval card', () => {
       );
     }
 
+    it('shows workflow references and rejects through the host with the organization and proof', async () => {
+      const approvalId = 'workflow:run-1:digest';
+      message('ui/notifications/tool-result', {
+        _meta: { 'genfeed/cardApprovalProof': proof },
+        structuredContent: {
+          genfeedCards: {
+            layout: 'cards',
+            title: 'Workflow run',
+            cards: [
+              {
+                id: 'run-1',
+                kind: 'summary',
+                title: 'Review workflow run',
+                organization: 'org-1',
+                description: 'A rainy street',
+                media: [
+                  {
+                    id: 'one',
+                    kind: 'image',
+                    url: 'https://cdn.genfeed.ai/street.jpg',
+                  },
+                ],
+                actions: [
+                  {
+                    kind: 'resolve_approval',
+                    approvalId,
+                    decision: 'decline',
+                    label: 'Reject',
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      });
+      expect(document.body.textContent).toContain('A rainy street');
+      expect(document.querySelector('img')?.src).toContain('street.jpg');
+      buttonNamed('Reject')?.click();
+      await vi.advanceTimersByTimeAsync(0);
+      const call = toolCall();
+      expect(call?.params).toEqual({
+        name: 'answer_approval',
+        arguments: {
+          approvalId,
+          decision: 'decline',
+          organization: 'org-1',
+          cardProof: proof,
+        },
+      });
+      reply(call?.id, { content: [{ type: 'text', text: 'Stopped.' }] });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(document.body.textContent).toContain('Rejected');
+      expect(buttonNamed('Reject')).toBeUndefined();
+    });
+
     it('shows Approve beside Decline only when the card can prove the click', () => {
       showApprovable();
 
@@ -1992,6 +2132,94 @@ describe('approval card', () => {
       expect(document.body.textContent).not.toContain('Approved');
       expect(buttonNamed('Approve')).toBeDefined();
       expect(document.body.textContent).toContain('still waiting in Genfeed');
+    });
+
+    it('shows the answer, not live buttons, after the widget reloads when the host persists state', async () => {
+      let widgetState: unknown = { unrelated: 'keep' };
+      vi.stubGlobal('openai', {
+        get widgetState() {
+          return widgetState;
+        },
+        setWidgetState(value: unknown) {
+          widgetState = value;
+        },
+      });
+      showApprovable();
+      buttonNamed('Approve')?.click();
+      await vi.advanceTimersByTimeAsync(0);
+      reply(toolCall()?.id, {
+        content: [{ text: 'Scheduled.', type: 'text' }],
+      });
+      await vi.advanceTimersByTimeAsync(0);
+
+      message('ui/resource-teardown', {});
+      const script = cardResource().text.match(
+        /<script>([\s\S]*?)<\/script>/,
+      )?.[1];
+      if (!script) throw new Error('Missing widget script');
+      new Function(script)();
+      showApprovable();
+
+      expect(document.body.textContent).toContain('Approved');
+      expect(buttonNamed('Approve')).toBeUndefined();
+      expect(widgetState).toMatchObject({
+        genfeedResolvedApprovals: { 'apr-1': 'approve' },
+        unrelated: 'keep',
+      });
+    });
+
+    it('waits past ten seconds while the host holds the call on its own confirm', async () => {
+      showApprovable();
+      buttonNamed('Approve')?.click();
+      await vi.advanceTimersByTimeAsync(0);
+      const call = toolCall();
+
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(document.body.textContent).not.toContain('Genfeed did not');
+
+      reply(call?.id, { content: [{ text: 'Scheduled.', type: 'text' }] });
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(document.body.textContent).toContain('Approved');
+    });
+
+    it('says the outcome is unknown, not refused, when the host fails the call', async () => {
+      showApprovable();
+      buttonNamed('Approve')?.click();
+      await vi.advanceTimersByTimeAsync(0);
+
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          source: window.parent,
+          data: {
+            jsonrpc: '2.0',
+            id: toolCall()?.id,
+            error: { code: -32000, message: 'User denied' },
+          },
+        }),
+      );
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(document.body.textContent).toContain(
+        'Check the review in Genfeed before answering again',
+      );
+      expect(document.body.textContent).not.toContain('Only the member');
+    });
+
+    it('says the card expired when its proof ran out', async () => {
+      showApprovable();
+      buttonNamed('Approve')?.click();
+      await vi.advanceTimersByTimeAsync(0);
+
+      reply(toolCall()?.id, {
+        content: [{ text: 'This approval card expired.', type: 'text' }],
+        isError: true,
+        structuredContent: { code: 'approval_card_expired' },
+      });
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(document.body.textContent).toContain('This card expired');
+      expect(buttonNamed('Approve')).toBeDefined();
     });
   });
 
@@ -2052,7 +2280,9 @@ describe('follow-up feedback on a summary card', () => {
     });
   }
   const pick = () =>
-    document.querySelector<HTMLButtonElement>('.content-card button');
+    Array.from(
+      document.querySelectorAll<HTMLButtonElement>('article.post button'),
+    ).find((button) => /use as reference/i.test(button.textContent ?? ''));
 
   it('marks the chosen action as sending, then accepted, and locks it', async () => {
     showPicks();
@@ -2068,6 +2298,27 @@ describe('follow-up feedback on a summary card', () => {
     expect(document.body.textContent).toContain('Accepted. Follow the next');
   });
 
+  it('keeps "Use as reference" available after "Analyze" was accepted', async () => {
+    const analyze = () =>
+      Array.from(
+        document.querySelectorAll<HTMLButtonElement>('article.post button'),
+      ).find((button) => /analyze/i.test(button.textContent ?? ''));
+    showPicks();
+    analyze()?.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(pick()?.disabled).toBe(true);
+    reply(hostCalls('ui/message')[0]?.id, {});
+    await vi.advanceTimersByTimeAsync(0);
+    expect(analyze()?.disabled).toBe(true);
+    expect(pick()?.disabled).toBe(false);
+
+    pick()?.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(JSON.stringify(hostCalls('ui/message')[1])).toContain(
+      'as the reference',
+    );
+  });
+
   it('offers retry on the chosen action when the host refuses it', async () => {
     showPicks();
     pick()?.click();
@@ -2080,6 +2331,64 @@ describe('follow-up feedback on a summary card', () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(pick()?.textContent).toBe('Retry use as reference');
     expect(pick()?.disabled).toBe(false);
+  });
+});
+
+describe('an outlier shown as a post', () => {
+  const coverUrl = 'https://p16-sign.tiktokcdn.com/cover.jpeg';
+  const cover = () =>
+    document.querySelector<HTMLImageElement>(`img[src="${coverUrl}"]`);
+  beforeEach(() => {
+    message('ui/notifications/tool-result', {
+      structuredContent: {
+        genfeedCards: buildCardView('get_what_worked', {}, [
+          {
+            id: 'what-worked-post',
+            items: [
+              {
+                author: { handle: 'creator' },
+                coverUrl,
+                id: 'out-7',
+                likes: 61_000,
+                multiple: 8.4,
+                platform: 'tiktok',
+                source: 'outlier',
+                title: 'Morning routine',
+                views: 910_000,
+              },
+            ],
+            periodDays: 30,
+            title: 'What worked',
+            type: 'what_worked_card',
+          },
+        ]),
+      },
+    });
+  });
+
+  it('shows its cover, creator and numbers', () => {
+    const post = document.querySelector('article.post');
+    expect(cover()).not.toBeNull();
+    expect(post?.textContent).toContain('creator');
+    expect(post?.textContent).toContain('Outlier');
+    expect(post?.textContent).not.toContain('Your Account');
+    expect(post?.textContent).toContain('Morning routine');
+    expect(post?.textContent).toContain('Likes');
+    expect(post?.textContent).toContain('Unavailable');
+    expect(post?.textContent).toContain('Analyze');
+  });
+
+  it('falls back to the text once the cover link has expired', async () => {
+    cover()?.dispatchEvent(new Event('error'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(cover()).toBeNull();
+    expect(document.querySelector('article.post')?.textContent).toContain(
+      'Morning routine',
+    );
+    expect(document.body.textContent).not.toContain('Unable to load');
+    expect(document.body.textContent).not.toMatch(
+      /media required|attach media/i,
+    );
   });
 });
 
@@ -2529,7 +2838,7 @@ it('plays ready versions inline and replaces a pending version without allowing 
 });
 
 describe('the scheduling review card (#13003)', () => {
-  function reviewResult(count: number) {
+  function reviewResult(count: number, media: object[] = []) {
     return withApprovalCard({
       content: [],
       isError: true,
@@ -2560,7 +2869,7 @@ describe('the scheduling review card (#13003)', () => {
               },
             ],
             index,
-            media: [],
+            media,
             platform: 'linkedin',
             scheduledAt: '2026-12-20T10:00:00.000Z',
             text: `Caption ${index + 1}`,
@@ -2598,5 +2907,44 @@ describe('the scheduling review card (#13003)', () => {
     expect(document.body.textContent).toContain('linkedin · @acme');
     expect(document.body.textContent).toContain('facebook · Acme Page');
     expect(document.body.textContent).toContain('Facebook caption 1');
+  });
+
+  it('stacks the cards in one column, with the status and buttons once below the posts (#13296)', () => {
+    message('ui/notifications/tool-result', reviewResult(2));
+
+    const cards = document.querySelector('#cards');
+    expect(cards?.classList.contains('grid-cols-1')).toBe(true);
+    expect(cards?.className).not.toContain('auto-fit');
+    expect(document.body.textContent?.match(/Pending approval/g)).toHaveLength(
+      1,
+    );
+    const closing = cards?.lastElementChild;
+    expect(closing?.textContent).toContain('Pending approval');
+    for (const label of ['Approve & schedule 2', 'Request changes', 'Reject']) {
+      const buttons = [...document.querySelectorAll('button')].filter(
+        (button) => button.textContent?.trim() === label,
+      );
+      expect(buttons).toHaveLength(1);
+      expect(closing?.contains(buttons[0])).toBe(true);
+    }
+  });
+
+  it('shows all six LinkedIn slides before the person approves (#13296)', () => {
+    const slides = Array.from({ length: 6 }, (_, order) => ({
+      assetId: `slide-${order}`,
+      kind: 'image',
+      order,
+      url: `https://cdn.genfeed.ai/slide-${order}.png?Signature=abc`,
+    }));
+    message('ui/notifications/tool-result', reviewResult(1, slides));
+
+    const sources = [...document.querySelectorAll('#cards img')].map((image) =>
+      image.getAttribute('src'),
+    );
+    expect(sources).toEqual(slides.map((slide) => slide.url));
+    expect(document.body.textContent).not.toContain('more not shown');
+    expect(document.body.textContent).not.toContain(
+      'Attachment preview unavailable',
+    );
   });
 });

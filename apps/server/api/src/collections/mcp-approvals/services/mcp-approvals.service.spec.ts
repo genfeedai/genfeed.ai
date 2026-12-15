@@ -10,11 +10,11 @@ import {
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { runWithTenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.context';
 import type { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ActionOrigin, ActivityKey, ApiKeyScope } from '@genfeedai/contracts';
 import { MCP_APPROVAL_EXCLUDED_INDEXES_ARGUMENT } from '@genfeedai/contracts/interfaces';
 import { type McpApproval, Prisma } from '@genfeedai/prisma';
 import type { LoggerService } from '@libs/logger/logger.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -68,7 +68,7 @@ describe('McpApprovalsService', () => {
     mcpApproval.updateMany.mockResolvedValue({ count: 1 });
 
     service = new McpApprovalsService(
-      { mcpApproval } as unknown as PrismaService,
+      asPrismaService({ mcpApproval }),
       mockLogger as LoggerService,
       mockNotificationsPublisher as ActivityRecorderService,
       brandAccess as unknown as BrandAccessService,
@@ -100,7 +100,7 @@ describe('McpApprovalsService', () => {
   describe('findStatusForActor', () => {
     it('fails closed when brand authorization is unavailable', async () => {
       const unavailable = new McpApprovalsService(
-        { mcpApproval } as unknown as PrismaService,
+        asPrismaService({ mcpApproval }),
         mockLogger as LoggerService,
         mockNotificationsPublisher as ActivityRecorderService,
       );
@@ -255,7 +255,7 @@ describe('McpApprovalsService', () => {
       const quote = testMcpApprovalPricing();
       const prepare = vi.fn().mockResolvedValue(quote);
       const priced = new McpApprovalsService(
-        { mcpApproval } as unknown as PrismaService,
+        asPrismaService({ mcpApproval }),
         mockLogger as LoggerService,
         mockNotificationsPublisher as ActivityRecorderService,
         brandAccess as unknown as BrandAccessService,
@@ -940,7 +940,7 @@ describe('McpApprovalsService', () => {
     const brand = { findFirst: vi.fn() };
     const scoped = () =>
       new McpApprovalsService(
-        { brand, mcpApproval, organization } as unknown as PrismaService,
+        asPrismaService({ brand, mcpApproval, organization }),
         mockLogger as LoggerService,
         mockNotificationsPublisher as ActivityRecorderService,
       );

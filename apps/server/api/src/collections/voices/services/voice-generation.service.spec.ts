@@ -1,6 +1,7 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import type { ElevenLabsAccountVoicesService } from '@api/collections/voices/services/elevenlabs-account-voices.service';
 import { ElevenLabsSpeechBindingService } from '@api/collections/voices/services/elevenlabs-speech-binding.service';
+import { SpeechModelService } from '@api/collections/voices/services/speech-model.service';
 import { VoiceCreditsService } from '@api/collections/voices/services/voice-credits.service';
 import { VoiceGenerationService } from '@api/collections/voices/services/voice-generation.service';
 import { VoicePromptPreparationService } from '@api/collections/voices/services/voice-prompt-preparation.service';
@@ -11,6 +12,7 @@ import { ElevenLabsService } from '@api/services/integrations/elevenlabs/service
 import type { ElevenLabsConnectionService } from '@api/services/integrations/elevenlabs/services/elevenlabs-connection.service';
 import { HeyGenService } from '@api/services/integrations/heygen/services/heygen.service';
 import { HeyGenSpeechVoicesService } from '@api/services/integrations/heygen/services/heygen-speech-voices.service';
+import { testMediaTaskModel } from '@api/services/router/media-task-model.fixture';
 import { RouterService } from '@api/services/router/router.service';
 import { SharedService } from '@api/shared/services/shared/shared.service';
 import { ElevenLabsError } from '@elevenlabs/elevenlabs-js';
@@ -29,7 +31,7 @@ import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
 import { compileActionContract } from '@genfeedai/workflows/engine';
 import { testId } from '@helpers/testing/test-id.helper';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 import {
   BadRequestException,
   HttpException,
@@ -88,10 +90,7 @@ describe('VoiceGenerationService', () => {
   };
   let files: { uploadToS3: ReturnType<typeof vi.fn> };
   let router: { selectModel: ReturnType<typeof vi.fn> };
-  let logger: {
-    error: ReturnType<typeof vi.fn>;
-    warn: ReturnType<typeof vi.fn>;
-  };
+  let logger: MockLogger;
   let shared: { createMediaDocuments: ReturnType<typeof vi.fn> };
   let credits: {
     assertOrganizationCanAfford: ReturnType<typeof vi.fn>;
@@ -122,7 +121,10 @@ describe('VoiceGenerationService', () => {
   let notifications: { publishBackgroundTaskUpdate: ReturnType<typeof vi.fn> };
   let service: VoiceGenerationService;
 
-  function build(skillRuntime?: unknown): VoiceGenerationService {
+  function build(
+    skillRuntime?: unknown,
+    savedVoiceModel?: string,
+  ): VoiceGenerationService {
     return new VoiceGenerationService(
       new ElevenLabsSpeechBindingService(
         accountVoices as unknown as ElevenLabsAccountVoicesService,
@@ -133,8 +135,11 @@ describe('VoiceGenerationService', () => {
       heygen as unknown as HeyGenService,
       heygen as unknown as HeyGenSpeechVoicesService,
       files as unknown as FilesClientService,
-      router as unknown as RouterService,
-      logger as unknown as LoggerService,
+      new SpeechModelService(
+        testMediaTaskModel({ voice: savedVoiceModel }),
+        router as unknown as RouterService,
+      ),
+      logger,
       shared as unknown as SharedService,
       credits as unknown as VoiceCreditsService,
       voices as unknown as VoicesService,
@@ -216,7 +221,7 @@ describe('VoiceGenerationService', () => {
         .fn()
         .mockResolvedValue({ selectedModel: elevenLabsModel }),
     };
-    logger = { error: vi.fn(), warn: vi.fn() };
+    logger = createMockLogger();
     shared = {
       createMediaDocuments: vi.fn().mockResolvedValue({
         ingredientData: { id: ingredientId },
@@ -1044,11 +1049,14 @@ describe('VoiceGenerationService', () => {
       });
       credits.quoteSpeech.mockResolvedValue(quote);
 
-      const estimate = await service.estimateSpeech(organizationId, {
-        text: 'Hello',
-        voiceId: 'public-voice',
-        voiceProvider: VoiceProvider.HEYGEN,
-      });
+      const estimate = await service.estimateSpeech(
+        { organizationId },
+        {
+          text: 'Hello',
+          voiceId: 'public-voice',
+          voiceProvider: VoiceProvider.HEYGEN,
+        },
+      );
 
       expect(estimate).toEqual({
         billingMode: 'platform',
@@ -1065,33 +1073,63 @@ describe('VoiceGenerationService', () => {
       credits.quoteSpeech.mockResolvedValue(quote);
       const text = 'Hi 👋!';
 
-      await service.estimateSpeech(organizationId, {
-        text,
-        voiceId: 'voice-1',
-      });
+      await service.estimateSpeech(
+        { organizationId },
+        {
+          text,
+          voiceId: 'voice-1',
+        },
+      );
       await service.generate(user, { text, voiceId: 'voice-1' });
 
       const [estimated, admitted] = credits.quoteSpeech.mock.calls;
       expect(estimated).toEqual(admitted);
     });
 
+    it('quotes and runs the saved voice model, unless Auto is chosen', async () => {
+      const saved = 'elevenlabs/eleven_v4';
+      credits.quoteSpeech.mockResolvedValue(quote);
+      const withSaved = build(undefined, saved);
+      const request = { text: 'Hello', voiceId: 'voice-1' };
+
+      await withSaved.estimateSpeech({ organizationId }, request);
+      await withSaved.generate(user, request);
+      await withSaved.estimateSpeech(
+        { organizationId },
+        { ...request, autoSelectModel: true },
+      );
+
+      const eligible = router.selectModel.mock.calls.map(
+        ([request]) => request.eligibleModelKeys,
+      );
+      expect(eligible[0]).toEqual([saved]);
+      expect(eligible[1]).toEqual([saved]);
+      expect(eligible[2].length).toBeGreaterThan(1);
+    });
+
     it('is free when the organization own provider key pays, and still needs a priced model', async () => {
       credits.quoteSpeech.mockResolvedValue(quote);
 
-      const estimate = await service.estimateSpeech(organizationId, {
-        text: 'Hello',
-        voiceId: 'voice-1',
-      });
+      const estimate = await service.estimateSpeech(
+        { organizationId },
+        {
+          text: 'Hello',
+          voiceId: 'voice-1',
+        },
+      );
 
       expect(estimate).toMatchObject({ billingMode: 'byok', credits: 0 });
       credits.quoteSpeech.mockRejectedValue(
         new ServiceUnavailableException('Speech pricing is unavailable'),
       );
       await expect(
-        service.estimateSpeech(organizationId, {
-          text: 'Hello',
-          voiceId: 'voice-1',
-        }),
+        service.estimateSpeech(
+          { organizationId },
+          {
+            text: 'Hello',
+            voiceId: 'voice-1',
+          },
+        ),
       ).rejects.toBeInstanceOf(ServiceUnavailableException);
     });
 
@@ -1100,11 +1138,14 @@ describe('VoiceGenerationService', () => {
         selectedModel: MODEL_KEYS.HEYGEN_VOICE,
       });
       await expect(
-        service.estimateSpeech(organizationId, {
-          text: 'a'.repeat(5_001),
-          voiceId: 'heygen-voice',
-          voiceProvider: VoiceProvider.HEYGEN,
-        }),
+        service.estimateSpeech(
+          { organizationId },
+          {
+            text: 'a'.repeat(5_001),
+            voiceId: 'heygen-voice',
+            voiceProvider: VoiceProvider.HEYGEN,
+          },
+        ),
       ).rejects.toBeInstanceOf(BadRequestException);
 
       router.selectModel.mockResolvedValue({ selectedModel: elevenLabsModel });
@@ -1112,10 +1153,13 @@ describe('VoiceGenerationService', () => {
         new BadRequestException('Import it first.'),
       );
       await expect(
-        service.estimateSpeech(organizationId, {
-          text: 'Hello',
-          voiceId: 'unknown-voice',
-        }),
+        service.estimateSpeech(
+          { organizationId },
+          {
+            text: 'Hello',
+            voiceId: 'unknown-voice',
+          },
+        ),
       ).rejects.toBeInstanceOf(BadRequestException);
       expect(credits.quoteSpeech).not.toHaveBeenCalled();
     });

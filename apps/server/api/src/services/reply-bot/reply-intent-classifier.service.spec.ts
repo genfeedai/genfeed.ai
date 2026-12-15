@@ -8,7 +8,7 @@ import type { TypedDecisionService } from '@api/services/typed-decisions/typed-d
 import { DEFAULT_PLATFORM_FEATURE_SETTINGS } from '@genfeedai/contracts/constants';
 import type { IPlatformFeatureSettings } from '@genfeedai/contracts/interfaces';
 import { REPLY_INTENT_VALUES } from '@genfeedai/contracts/interfaces';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 type FeatureOverrides = Partial<IPlatformFeatureSettings>;
@@ -33,11 +33,7 @@ function createHarness(overrides: FeatureOverrides) {
       ...overrides,
     })),
   } as unknown as PlatformSettingsService;
-  const logger = {
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  } as unknown as LoggerService;
+  const logger = createMockLogger();
   const typedDecisionService = {
     choose: vi.fn(),
     isProviderBound: vi.fn(async () => true),

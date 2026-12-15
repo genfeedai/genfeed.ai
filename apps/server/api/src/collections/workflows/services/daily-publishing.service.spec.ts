@@ -23,9 +23,9 @@ import {
   dailyPublishingAccountDefinition,
 } from '@api/collections/workflows/templates/daily-publishing-workflow.template';
 import { ContentQualityScorerService } from '@api/services/content-quality/content-quality-scorer.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { getActionDefinition } from '@genfeedai/actions';
 import { MemberRole } from '@genfeedai/contracts';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import type { ModuleRef } from '@nestjs/core';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -99,7 +99,7 @@ function setup() {
   const ref = {
     get: (token: unknown) =>
       token === BrandAccessService
-        ? new BrandAccessService(prisma as unknown as PrismaService)
+        ? new BrandAccessService(asPrismaService(prisma))
         : token === OutliersService
           ? outliers
           : token === SystemWorkflowRunnerService
@@ -115,7 +115,7 @@ function setup() {
                     : undefined,
   };
   new DailyPublishingService(
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
     ref as unknown as ModuleRef,
   ).onModuleInit();
   const state = {

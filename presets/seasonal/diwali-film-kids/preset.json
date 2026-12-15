@@ -1,0 +1,27 @@
+{
+  "key": "diwali-film-kids",
+  "label": "Diwali film · Children",
+  "type": "video",
+  "description": "A narrated Diwali story with a personalized poster and illustrated scenes.",
+  "cover": "https://cdn.genfeed.ai/assets/cards/presets/diwali-film-kids.webp",
+  "prompt": "Follow a line of light across two thresholds to bring a shared memory home. Use only chosen details such as Tamil Deepavali dawn and kolam, Gujarati visits, Bengali evening gatherings, Marathi lanterns, North Indian homecoming or a call between homes. Let a child solve a gentle puzzle with help from a familiar companion. Keep the adventure safe and nonromantic. Preserve supplied clothing and head coverings. Never infer beliefs, customs, ancestry or relationships. No invented rites, blessings, sacred text or religious figures. No deities, sacred symbols, fireworks or children handling flames. Never select a tradition from language or appearance.",
+  "values": {
+    "filmType": "kids",
+    "questionsKey": "story-film-questions-kids",
+    "scenesKey": "story-film-scenes-kids",
+    "styleKey": "story-film-style-feature",
+    "musicKey": "story-film-music-occasions",
+    "title": {
+      "en": "A Diwali film for {{names}}",
+      "de": "Ein Diwali-Film für {{names}}",
+      "fr": "Un film de Diwali pour {{names}}",
+      "es": "Una película de Diwali para {{names}}"
+    },
+    "sample": {
+      "en": "For {{names}}: a thread of light joined two doorways.",
+      "de": "Für {{names}}: Ein Lichtfaden verband zwei Türen.",
+      "fr": "Pour {{names}} : un fil de lumière reliait deux portes.",
+      "es": "Para {{names}}: un hilo de luz unía dos puertas."
+    }
+  }
+}

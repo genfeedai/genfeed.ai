@@ -12,6 +12,7 @@ import { FalModule } from '@api/services/integrations/fal/fal.module';
 import { InstagramModule } from '@api/services/integrations/instagram/instagram.module';
 import { OpenRouterModule } from '@api/services/integrations/openrouter/openrouter.module';
 import { TwitterModule } from '@api/services/integrations/twitter/twitter.module';
+import { TextTaskModelModule } from '@api/services/text-task-model/text-task-model.module';
 import { ConfigModule } from '@libs/config/config.module';
 import { LoggerModule } from '@libs/logger/logger.module';
 import { Module } from '@nestjs/common';
@@ -20,6 +21,7 @@ import { Module } from '@nestjs/common';
   controllers: [AiInfluencerController],
   exports: [AiInfluencerService, AiInfluencerWorkflowService],
   imports: [
+    TextTaskModelModule,
     ConfigModule,
     ContentHarnessModule,
     LoggerModule,

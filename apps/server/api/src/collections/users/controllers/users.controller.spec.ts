@@ -16,7 +16,7 @@ import { brandAccessFixture } from '@api/shared/testing/brand-access.fixture';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
 import type { ISubscriptionsService } from '@genfeedai/contracts/interfaces/billing';
 import { testId } from '@helpers/testing/test-id.helper';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import { assertTenantScopedQuery } from '@libs/prisma/tenant-guard';
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
@@ -64,12 +64,9 @@ describe('UsersController', () => {
     protocol: 'https',
   } as never;
 
-  const mockLogger = {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  };
+  const mockLogger = createMockLogger();
+
+  const defaultModelFields = { validate: vi.fn() };
 
   beforeEach(() => {
     usersService = {
@@ -178,10 +175,11 @@ describe('UsersController', () => {
       usersService as unknown as UsersService,
       organizationsService as unknown as OrganizationsService,
       settingsService as unknown as SettingsService,
-      mockLogger as unknown as LoggerService,
+      mockLogger,
       membersService as unknown as MembersService,
       userAccessCacheService,
       notificationPreferenceService as never,
+      defaultModelFields as never,
     );
   });
 
@@ -712,6 +710,28 @@ describe('UsersController', () => {
         }),
       );
       expect(result).toBeDefined();
+    });
+
+    it('saves nothing when a default model is not one the member can use', async () => {
+      usersService.findOne.mockResolvedValue({
+        id: userId,
+        settings: { defaultImageModel: 'x/old', id: settingsId },
+      });
+      defaultModelFields.validate.mockRejectedValueOnce(
+        new BadRequestException('not an available image model'),
+      );
+
+      await expect(
+        relationshipsController.updateSettings(mockRequest, mockUser, userId, {
+          defaultImageModel: 'x/wrong',
+        } as never),
+      ).rejects.toBeInstanceOf(BadRequestException);
+
+      expect(defaultModelFields.validate.mock.calls.at(-1)?.[0]).toMatchObject({
+        changes: { defaultImageModel: 'x/wrong' },
+        stored: { defaultImageModel: 'x/old' },
+      });
+      expect(settingsService.patch).not.toHaveBeenCalled();
     });
 
     it('rejects updating another user settings with 403', async () => {

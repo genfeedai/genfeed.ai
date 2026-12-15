@@ -1,7 +1,6 @@
 import type { LearningDependencyService } from '@api/collections/content-learning/services/learning-dependency.service';
 import { learningHash } from '@api/collections/content-learning/services/learning-operation.service';
 import { LearningReleaseService } from '@api/collections/content-learning/services/learning-release.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type {
   LearningDependencyKindV1,
   LearningDependencyRefV1,
@@ -12,6 +11,7 @@ import {
   type Prisma,
   toPrismaJson,
 } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@api/shared/modules/prisma/prisma.service', () => ({
@@ -149,7 +149,7 @@ function fixture() {
     requestId: 'request',
   };
   const service = new LearningReleaseService(
-    root as unknown as PrismaService,
+    asPrismaService(root),
     dependencies as unknown as LearningDependencyService,
   );
   return {

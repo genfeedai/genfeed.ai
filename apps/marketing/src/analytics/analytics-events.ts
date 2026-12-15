@@ -1,4 +1,7 @@
+import type { EventSlug } from '@genfeedai/contracts/constants';
 import type { MarketingLocale } from '@website-src/i18n/locale-codes';
+
+import type { FilmFunnelProperties } from './film-funnel';
 
 /**
  * PostHog product-analytics event taxonomy for the marketing website.
@@ -29,6 +32,7 @@ export const WEBSITE_ANALYTICS_EVENTS = {
   EVENT_PHOTO_UPLOADED: 'event_photo_uploaded',
   EVENT_PHOTOS_VIEWED: 'event_photos_viewed',
   EVENT_SHARE_CLICKED: 'event_share_clicked',
+  FILM_QUESTIONNAIRE: 'film_questionnaire',
   START_SIGNUP: 'start_signup',
   YOUTUBE_CLIPPER_ANALYSIS_COMPLETED: 'youtube_clipper_analysis_completed',
   YOUTUBE_CLIPPER_AUTH_HANDOFF: 'youtube_clipper_auth_handoff',
@@ -66,7 +70,7 @@ export type WebsiteCtaPayload = Record<
  * and counts: never an email, a photo, a token or a look the visitor typed.
  */
 export interface EventPageAnalyticsProperties {
-  readonly slug: 'christmas';
+  readonly slug: EventSlug;
   readonly product?: 'photos' | 'film';
   readonly tier?: string;
   readonly addons?: string[];
@@ -82,6 +86,7 @@ export interface EventPageAnalyticsProperties {
 }
 
 export interface WebsiteAnalyticsEventProperties {
+  [WEBSITE_ANALYTICS_EVENTS.FILM_QUESTIONNAIRE]: FilmFunnelProperties;
   [WEBSITE_ANALYTICS_EVENTS.EVENT_CHECKOUT_STARTED]: EventPageAnalyticsProperties;
   [WEBSITE_ANALYTICS_EVENTS.EVENT_DISCOVER_CLICKED]: EventPageAnalyticsProperties;
   [WEBSITE_ANALYTICS_EVENTS.EVENT_DOWNLOAD_CLICKED]: EventPageAnalyticsProperties;

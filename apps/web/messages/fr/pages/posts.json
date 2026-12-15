@@ -18,8 +18,7 @@
     "dropBlocked": "Cette publication ne peut pas être déplacée pour le moment",
     "dropMissingSchedule": "Cette publication n’a pas de date planifiée vers laquelle la déplacer",
     "dropRefused": "Cette colonne ne peut pas être modifiée en faisant glisser une carte",
-    "loadError": "Impossible de charger le tableau des publications",
-    "refresh": "Actualiser"
+    "loadError": "Impossible de charger le tableau des publications"
   },
   "composer": {
     "account": "Compte de publication",

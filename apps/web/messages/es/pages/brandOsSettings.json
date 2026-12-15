@@ -214,7 +214,9 @@
       "brand_validation": "Validación de marca superada",
       "fact_check": "Verificación de hechos superada"
     },
-    "invalid": "Esta política aún no se puede guardar: {error}"
+    "invalid": "Esta política aún no se puede guardar: {error}",
+    "memberApproval": "Una persona debe aprobar cada publicación",
+    "memberApprovalDescription": "Nada se publica hasta que alguien de tu equipo lo aprueba en Genfeed o en una tarjeta de aprobación. Un sí que tu agente comunica desde el chat no cuenta, y los flujos de trabajo y las claves API también esperan."
   },
   "palette": {
     "addCandidate": "Añadir {hex} a la paleta",

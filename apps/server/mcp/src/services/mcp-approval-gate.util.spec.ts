@@ -14,6 +14,7 @@ describe('isMcpApprovalGated', () => {
     'generate',
     'transform_media',
     'publish_article',
+    'edit_published_post',
     'send_social_dm',
     'send_newsletter',
     'delete_post',
@@ -32,6 +33,7 @@ describe('isMcpApprovalGated', () => {
     'generate_content',
     'repurpose_post',
     'import_source_post',
+    'import_research_ad',
   ])('lets %s through: neither media generation nor posting', (name) => {
     expect(isMcpApprovalGated(name)).toBe(false);
   });
@@ -69,6 +71,7 @@ describe('requiresMcpToolApproval', () => {
   it.each([
     'control_scheduled_release',
     'publish_article',
+    'edit_published_post',
     'delete_post',
     'delete_asset',
   ])('never queues %s on the web and skips the policy lookup', async (name) => {
@@ -122,6 +125,7 @@ describe('requiresMcpAgentConfirmation', () => {
       }),
     ).toBe(true);
     expect(requiresMcpAgentConfirmation('publish_article', {})).toBe(true);
+    expect(requiresMcpAgentConfirmation('edit_published_post', {})).toBe(true);
     expect(requiresMcpAgentConfirmation('delete_post', {})).toBe(true);
     expect(requiresMcpAgentConfirmation('delete_asset', {})).toBe(true);
   });

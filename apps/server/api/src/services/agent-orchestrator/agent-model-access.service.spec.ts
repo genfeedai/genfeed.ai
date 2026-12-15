@@ -1,12 +1,12 @@
 import { OrganizationPaidAccessService } from '@api/common/subscriptions/organization-paid-access.service';
 import { AgentModelAccessService } from '@api/services/agent-orchestrator/agent-model-access.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { SubscriptionPlan, SubscriptionStatus } from '@genfeedai/contracts';
 import {
   AGENT_CHAT_MODEL_KEYS,
   LLM_DEFAULTS,
 } from '@genfeedai/contracts/constants';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 const configMocks = vi.hoisted(() => ({
   hasOrganizationBilling: vi.fn(() => true),
@@ -58,8 +58,8 @@ function createService(options: {
   };
   const service = new AgentModelAccessService(
     new OrganizationPaidAccessService(
-      prisma as unknown as PrismaService,
-      { warn: vi.fn() } as unknown as LoggerService,
+      asPrismaService(prisma),
+      createMockLogger(),
     ),
   );
   return { prisma, service };

@@ -1,5 +1,5 @@
-import type { LoggerService } from '@libs/logger/logger.service';
-import type { ConfigService } from '@mcp/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { McpUpstreamError } from '@mcp/tools/mcp-tool-error';
 import type { HttpService } from '@nestjs/axios';
 import type { AxiosInstance } from 'axios';
@@ -17,15 +17,15 @@ function createClient(status: number) {
     },
     interceptors: { request: { use: () => 0 } },
   } as unknown as AxiosInstance;
-  const logger = {
+  const logger = createMockLogger({
     debug: () => levels.push('debug'),
     error: () => levels.push('error'),
     warn: () => levels.push('warn'),
-  } as unknown as LoggerService;
+  });
   const base = new BaseApiClient(
     logger,
     { axiosRef: { create: () => http } } as unknown as HttpService,
-    { get: () => undefined } as unknown as ConfigService,
+    asConfigService({ get: () => undefined }),
   );
   return { client: new ContentClient(base), levels };
 }

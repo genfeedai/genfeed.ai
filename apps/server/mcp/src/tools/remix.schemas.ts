@@ -24,6 +24,7 @@ export const remixToolSchemas = {
         ),
     })
     .strict(),
+  import_research_ad: z.object({ brandId: opaqueId, adId: opaqueId }).strict(),
   create_remix_concept: z
     .object({ brandId: opaqueId, sourcePostId: opaqueId })
     .strict(),

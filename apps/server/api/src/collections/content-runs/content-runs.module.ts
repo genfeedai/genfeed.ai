@@ -86,6 +86,7 @@ import { XAdsModule } from '@api/services/integrations/x-ads/x-ads.module';
 import { MediaPerceptionModule } from '@api/services/media-perception/media-perception.module';
 import { MediaUrlsModule } from '@api/services/media-urls/media-urls.module';
 import { RouterModule } from '@api/services/router/router.module';
+import { TextTaskModelModule } from '@api/services/text-task-model/text-task-model.module';
 import { TurboRunModule } from '@api/services/turbo-run/turbo-run.module';
 import { VideoRecipesModule } from '@api/services/video-recipes/video-recipes.module';
 import { VideoStitchModule } from '@api/services/video-stitch/video-stitch.module';
@@ -121,6 +122,7 @@ import { Module } from '@nestjs/common';
     ContentRunRecommendationsService,
   ],
   imports: [
+    TextTaskModelModule,
     PersonasCoreModule,
     PlatformSettingsModule,
     PostsCoreModule,

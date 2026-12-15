@@ -28,11 +28,11 @@ import { BrandSubscribersService } from '@api/collections/newsletter-subscribers
 import type { NewslettersService } from '@api/collections/newsletters/services/newsletters.service';
 import { EmailPerformanceService } from '@api/services/email-performance/email-performance.service';
 import type { NotificationsService } from '@api/services/notifications/notifications.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { IEmailDeliveryRequest } from '@genfeedai/contracts/interfaces';
 import { PrismaClient } from '@genfeedai/prisma';
-import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { asConfigService } from '@libs/config/config.mock';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import type { Request } from 'express';
 import { Pool } from 'pg';
@@ -140,7 +140,7 @@ describe.skipIf(!connectionString)(
       prisma = new PrismaClient({
         adapter: new PrismaPg({ connectionString: url.toString() }, { schema }),
       });
-      const db = prisma as unknown as PrismaService;
+      const db = asPrismaService(prisma);
       const notifications = {
         deliverEmail: async (request: IEmailDeliveryRequest) => {
           if (rejectNextDelivery) {
@@ -151,7 +151,7 @@ describe.skipIf(!connectionString)(
           return `msg-${outbox.length}-${randomUUID()}`;
         },
       } as unknown as NotificationsService;
-      const config = {
+      const config = asConfigService({
         apiUrl: 'https://api.genfeed.test',
         get isAuthorizedMediaDeliveryEnabled() {
           return privateCdn;
@@ -169,7 +169,7 @@ describe.skipIf(!connectionString)(
         },
         get: (key: string) =>
           key === 'TOKEN_ENCRYPTION_KEY' ? 'k'.repeat(32) : undefined,
-      } as unknown as ConfigService;
+      });
       const emails = new NewsletterEmailService(
         db,
         {} as NewsletterSettingsService,
@@ -211,7 +211,7 @@ describe.skipIf(!connectionString)(
         hasSubscriberCapacity: checkCapacity,
         remainingEmails: capacity,
       } as unknown as NewsletterUsageService;
-      const logger = { warn: () => undefined } as unknown as LoggerService;
+      const logger = createMockLogger();
       const brandAccess = {
         assert: async () => undefined,
       } as unknown as BrandAccessService;
@@ -265,9 +265,9 @@ describe.skipIf(!connectionString)(
         {} as never,
         {} as never,
         {} as never,
-        {
+        asConfigService({
           get: () => `whsec_${Buffer.from('local-test').toString('base64')}`,
-        } as unknown as ConfigService,
+        }),
         logger,
         new NewsletterProviderEventsService(db),
       );

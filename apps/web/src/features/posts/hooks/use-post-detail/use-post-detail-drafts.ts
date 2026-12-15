@@ -17,6 +17,7 @@ export interface UsePostDetailDraftsOptions {
   handleUpdateChild: (childId: string, updates: Partial<IPost>) => void;
   onSaveError?: () => void;
   onSaved?: () => void;
+  onChildSaved?: () => void;
 }
 
 export interface UsePostDetailDraftsReturn {
@@ -67,6 +68,7 @@ export function usePostDetailDrafts({
   handleUpdateChild,
   onSaveError,
   onSaved,
+  onChildSaved,
 }: UsePostDetailDraftsOptions): UsePostDetailDraftsReturn {
   const [labelDraft, setLabelState] = useState('');
   const [descriptionDraft, setDescriptionState] = useState('');
@@ -282,7 +284,8 @@ export function usePostDetailDrafts({
 
         const updatedPost = await service.patch(postIdToSave, updates);
 
-        onSaved?.();
+        if (postIdToSave !== session.postId && onChildSaved) onChildSaved();
+        else onSaved?.();
         if (!session.refs.currentDescriptions.current.has(postIdToSave))
           return true;
         // The draft keeps whatever was typed while the request was in flight.
@@ -335,7 +338,14 @@ export function usePostDetailDrafts({
         return false;
       }
     },
-    [session, getPostsService, handleUpdateChild, setPost, onSaved],
+    [
+      session,
+      getPostsService,
+      handleUpdateChild,
+      setPost,
+      onSaved,
+      onChildSaved,
+    ],
   );
 
   // One writer per post. Only acknowledge the text that actually reached the server.

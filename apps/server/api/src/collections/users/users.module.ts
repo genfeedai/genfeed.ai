@@ -5,6 +5,7 @@
  */
 import { BrandsCoreModule } from '@api/collections/brands/brands-core.module';
 import { MembersModule } from '@api/collections/members/members.module';
+import { ModelsModule } from '@api/collections/models/models.module';
 import { OrganizationsCoreModule } from '@api/collections/organizations/organizations-core.module';
 import { SettingsModule } from '@api/collections/settings/settings.module';
 import { SubscriptionsModule } from '@api/collections/subscriptions/subscriptions.module';
@@ -44,6 +45,7 @@ import { Module } from '@nestjs/common';
     ServerFunnelCaptureModule,
     FilesClientModule,
     MembersModule,
+    ModelsModule,
     NotificationsModule,
     OrganizationsCoreModule,
     SettingsModule,

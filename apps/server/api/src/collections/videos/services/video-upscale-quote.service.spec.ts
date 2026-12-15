@@ -2,9 +2,9 @@ import type { ModelCreditQuoteService } from '@api/collections/models/services/m
 import type { ModelsService } from '@api/collections/models/services/models.service';
 import { VideoUpscaleQuoteService } from '@api/collections/videos/services/video-upscale-quote.service';
 import type { ModelCreditQuoteInput } from '@api/helpers/utils/credits/model-credit-quote.util';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { testId } from '@helpers/testing/test-id.helper';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 const organizationId = testId('org');
 const videoId = testId('video');
@@ -34,7 +34,7 @@ function createService(options: { duration?: number | null; video?: boolean }) {
   const service = new VideoUpscaleQuoteService(
     { quoteSnapshotByKey } as unknown as ModelCreditQuoteService,
     { findOne } as unknown as ModelsService,
-    { ingredient: { findFirst } } as unknown as PrismaService,
+    asPrismaService({ ingredient: { findFirst } }),
   );
 
   return { findFirst, quoteSnapshotByKey, service };

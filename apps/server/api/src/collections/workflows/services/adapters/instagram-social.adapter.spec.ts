@@ -1,6 +1,6 @@
 import { InstagramSocialAdapter } from '@api/collections/workflows/services/adapters/instagram-social.adapter';
 import type { InstagramService } from '@api/services/integrations/instagram/services/instagram.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 describe('InstagramSocialAdapter', () => {
@@ -9,29 +9,19 @@ describe('InstagramSocialAdapter', () => {
     postComment: ReturnType<typeof vi.fn>;
     sendDirectMessage: ReturnType<typeof vi.fn>;
   };
-  let mockLogger: {
-    debug: ReturnType<typeof vi.fn>;
-    error: ReturnType<typeof vi.fn>;
-    log: ReturnType<typeof vi.fn>;
-    warn: ReturnType<typeof vi.fn>;
-  };
+  let mockLogger: MockLogger;
 
   beforeEach(() => {
     mockInstagramService = {
       postComment: vi.fn().mockResolvedValue({ commentId: 'comment_123' }),
       sendDirectMessage: vi.fn().mockResolvedValue('msg_456'),
     };
-    mockLogger = {
-      debug: vi.fn(),
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    };
+    mockLogger = createMockLogger();
     // Cast at the constructor boundary so the adapter's dependencies can grow
     // without re-fingerprinting the spec-typecheck baseline (see #2674).
     adapter = new InstagramSocialAdapter(
       mockInstagramService as unknown as InstagramService,
-      mockLogger as unknown as LoggerService,
+      mockLogger,
     );
   });
 

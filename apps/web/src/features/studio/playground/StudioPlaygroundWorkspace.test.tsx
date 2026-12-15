@@ -149,7 +149,17 @@ const mocks = vi.hoisted(() => ({
   applyTypeSettings: vi.fn(),
   brandId: { value: 'brand-1' },
   selectedBrand: {
-    value: undefined as { references?: readonly unknown[] } | undefined,
+    value: undefined as
+      | {
+          defaultImageModel?: string;
+          defaultImageToVideoModel?: string;
+          defaultVideoModel?: string;
+          references?: readonly unknown[];
+        }
+      | undefined,
+  },
+  personalSettings: {
+    value: undefined as { defaultImageModel?: string } | undefined,
   },
   organizationId: { value: 'org-1' },
   authIdentity: { value: 'identity-1' },
@@ -215,6 +225,7 @@ const mocks = vi.hoisted(() => ({
     skillSlugs: [],
   })),
   submit: vi.fn(),
+  submittedSettings: vi.fn(),
   type: { value: 'image' },
   preserveSettings: { value: false },
   isHydrated: { value: true },
@@ -315,6 +326,12 @@ vi.mock('@contexts/user/brand-context/brand-context', () => ({
     brandId: mocks.brandId.value,
     organizationId: mocks.organizationId.value,
     selectedBrand: mocks.selectedBrand.value,
+  }),
+}));
+
+vi.mock('@contexts/user/user-context/user-context', () => ({
+  useOptionalUser: () => ({
+    currentUser: { settings: mocks.personalSettings.value },
   }),
 }));
 
@@ -671,6 +688,7 @@ vi.mock(
         },
         settingsByType: legacy.settingsByType ?? { image: { outputs: 2 } },
         setType: mocks.setType,
+        sources: legacy.sources ?? {},
         type: mocks.type.value,
         updateSettings: mocks.updateSettings,
       };
@@ -698,11 +716,14 @@ vi.mock('@/features/studio/prompt-gallery/PromptGalleryModal', () => ({
 }));
 
 vi.mock('@/features/studio/playground/hooks/useStudioGeneration', () => ({
-  useStudioGeneration: () => ({
+  useStudioGeneration: ({ settings }: { settings: unknown }) => ({
     jobs: [],
     rehydratePending: mocks.rehydratePending,
     removeJob: mocks.removeJob,
-    submit: mocks.submit,
+    submit: (...submission: unknown[]) => {
+      mocks.submittedSettings(settings);
+      return mocks.submit(...submission);
+    },
   }),
 }));
 
@@ -717,7 +738,7 @@ vi.mock(
     }: StudioPlaygroundFocusedPreviewProps) => (
       <div data-testid="studio-focused-preview">
         <button type="button" onClick={onClose}>
-          Back to gallery
+          Close preview
         </button>
         <button
           type="button"
@@ -907,6 +928,7 @@ describe('StudioPlaygroundWorkspace', () => {
     mocks.isHydrated.value = true;
     mocks.brandId.value = 'brand-1';
     mocks.selectedBrand.value = undefined;
+    mocks.personalSettings.value = undefined;
     mocks.organizationId.value = 'org-1';
     mocks.authIdentity.value = 'identity-1';
     mocks.getToken.mockResolvedValue('test-token');
@@ -1878,7 +1900,7 @@ describe('StudioPlaygroundWorkspace', () => {
     expect(mocks.applyTypeSettings).toHaveBeenCalledTimes(2);
   });
 
-  it('opens and navigates one focused inspector without replacing the draft, then restores gallery focus and scroll', async () => {
+  it('opens one focused inspector over the gallery without replacing the draft, then returns focus', async () => {
     const jobs: StudioPlaygroundJob[] = ['image-9', 'image-10'].map((id) => ({
       createdAt: 1,
       id,
@@ -1904,17 +1926,13 @@ describe('StudioPlaygroundWorkspace', () => {
       mocks.composer.mock.calls.at(-1)?.[0].onPromptChange('Keep this draft'),
     );
     act(() => mocks.results.mock.calls.at(-1)?.[0].onSelect(jobs[0]));
-    const scrollContainer = screen
-      .getByTestId('studio-results')
-      .closest('[tabindex="-1"]') as HTMLDivElement;
-    scrollContainer.scrollTop = 180;
-    scrollContainer.scrollTo = vi.fn();
     const openButton = screen.getByRole('button', { name: 'Open preview' });
     openButton.focus();
     fireEvent.click(openButton);
-    expect(screen.queryByTestId('studio-results')).not.toBeInTheDocument();
+    // A modal over the gallery: the results stay mounted underneath.
+    expect(screen.getByTestId('studio-focused-preview')).toBeVisible();
+    expect(screen.getByTestId('studio-results')).toBeInTheDocument();
     expect(screen.getAllByTestId('studio-inspector')).toHaveLength(1);
-    expect(scrollContainer.scrollTo).toHaveBeenLastCalledWith({ top: 0 });
     fireEvent.click(screen.getByRole('button', { name: 'Next focused asset' }));
     expect(screen.getByText('Prompt for image-10')).toBeVisible();
     expect(mocks.composer.mock.calls.at(-1)?.[0].prompt).toBe(
@@ -1922,14 +1940,38 @@ describe('StudioPlaygroundWorkspace', () => {
     );
     expect(mocks.applyTypeSettings).not.toHaveBeenCalled();
     expect(mocks.clearAttachments).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Back to gallery' }));
-    expect(screen.getByTestId('studio-results')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Close preview' }));
+    expect(
+      screen.queryByTestId('studio-focused-preview'),
+    ).not.toBeInTheDocument();
     await waitFor(() =>
       expect(
         screen.getByRole('button', { name: 'Open preview' }),
       ).toHaveFocus(),
     );
-    expect(scrollContainer.scrollTo).toHaveBeenLastCalledWith({ top: 180 });
+  });
+
+  it('closes the focused preview when an action loads the composer', () => {
+    const job: StudioPlaygroundJob = {
+      id: 'selected',
+      createdAt: 1,
+      prompt: 'Selected asset',
+      type: 'image',
+      status: IngredientStatus.GENERATED,
+    };
+    mocks.gallery.mockReturnValue({
+      isLoadingGallery: false,
+      refresh: vi.fn(),
+      storedJobs: [job],
+    });
+    render(<StudioPlaygroundWorkspace />, { wrapper: ContextSidebarHost });
+    act(() => mocks.results.mock.calls.at(-1)?.[0].onSelect(job));
+    fireEvent.click(screen.getByRole('button', { name: 'Open preview' }));
+    expect(screen.getByTestId('studio-focused-preview')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Vary' }));
+    expect(
+      screen.queryByTestId('studio-focused-preview'),
+    ).not.toBeInTheDocument();
   });
 
   it('keeps the focused preview open while the prompt is edited', () => {
@@ -1947,10 +1989,6 @@ describe('StudioPlaygroundWorkspace', () => {
     });
     render(<StudioPlaygroundWorkspace />, { wrapper: ContextSidebarHost });
     act(() => mocks.results.mock.calls.at(-1)?.[0].onSelect(job));
-    const scrollContainer = screen
-      .getByTestId('studio-results')
-      .closest('[tabindex="-1"]') as HTMLDivElement;
-    scrollContainer.scrollTo = vi.fn();
     fireEvent.click(screen.getByRole('button', { name: 'Open preview' }));
     expect(screen.getByTestId('studio-focused-preview')).toBeVisible();
 
@@ -1981,10 +2019,6 @@ describe('StudioPlaygroundWorkspace', () => {
         wrapper: ContextSidebarHost,
       });
       act(() => mocks.results.mock.calls.at(-1)?.[0].onSelect(job));
-      const scrollContainer = screen
-        .getByTestId('studio-results')
-        .closest('[tabindex="-1"]') as HTMLDivElement;
-      scrollContainer.scrollTo = vi.fn();
       fireEvent.click(screen.getByRole('button', { name: 'Open preview' }));
       expect(screen.getByTestId('studio-focused-preview')).toBeVisible();
       const scopedValue =
@@ -2631,6 +2665,113 @@ describe('StudioPlaygroundWorkspace', () => {
         modelKey: AUTO_MODEL_OPTION_VALUE,
       });
     }
+  });
+
+  describe('saved default models', () => {
+    const catalog = [
+      { key: 'provider/saved', label: 'Saved model' },
+      { key: 'provider/animate', label: 'Animate model' },
+      { key: 'provider/live', label: 'Live model' },
+    ];
+    const start = (
+      type: 'image' | 'video',
+      modelKey: string,
+      sources: Record<string, string> = {},
+    ) => {
+      mocks.type.value = type;
+      mocks.models.value = {
+        isLoadingModels: false,
+        isModelCatalogReady: true,
+        models: catalog,
+      };
+      mocks.selectedBrand.value = {
+        defaultImageModel: 'provider/saved',
+        defaultImageToVideoModel: 'provider/animate',
+        defaultVideoModel: 'provider/saved',
+      };
+      mocks.settings.mockReturnValue({
+        resetSettings: vi.fn(),
+        settings: { ...getDefaultStudioPlaygroundSettings(type), modelKey },
+        sources,
+        updateSettings: vi.fn(),
+      });
+    };
+    const composer = () => mocks.composer.mock.calls.at(-1)?.[0];
+
+    it.each([true, false])(
+      'shows and runs the brand default with no pick (Advanced: %s)',
+      async (isAdvancedMode) => {
+        mocks.advancedMode.value = {
+          isAdvancedMode,
+          isLoaded: true,
+          setAdvancedMode: vi.fn(),
+        };
+        start('image', AUTO_MODEL_OPTION_VALUE);
+        render(<StudioPlaygroundWorkspace />);
+        act(() => composer().onPromptChange('A coast'));
+        await act(async () => composer().onSubmit());
+
+        expect(composer().savedModelSource).toBe('brand');
+        expect(composer().settings.modelKey).toBe('provider/saved');
+        expect(mocks.submittedSettings).toHaveBeenCalledExactlyOnceWith(
+          expect.objectContaining({ modelKey: 'provider/saved' }),
+        );
+      },
+    );
+
+    it("shows and runs the member's own default over the brand's", async () => {
+      start('image', AUTO_MODEL_OPTION_VALUE);
+      mocks.personalSettings.value = { defaultImageModel: 'provider/live' };
+      render(<StudioPlaygroundWorkspace />);
+      act(() => composer().onPromptChange('A coast'));
+      await act(async () => composer().onSubmit());
+
+      expect(composer().savedModelSource).toBe('personal');
+      expect(mocks.submittedSettings).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ modelKey: 'provider/live' }),
+      );
+    });
+
+    it('runs the picked model instead of the brand default', async () => {
+      start('image', 'provider/live', { modelKey: 'user' });
+      render(<StudioPlaygroundWorkspace />);
+      act(() => composer().onPromptChange('A coast'));
+      await act(async () => composer().onSubmit());
+
+      expect(composer().savedModelSource).toBeUndefined();
+      expect(mocks.submittedSettings).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ modelKey: 'provider/live' }),
+      );
+    });
+
+    it('moves to the image-to-video default once a still is attached', () => {
+      start('video', AUTO_MODEL_OPTION_VALUE);
+      const { rerender } = render(<StudioPlaygroundWorkspace />);
+      expect(composer().settings.modelKey).toBe('provider/saved');
+
+      mocks.attachments.mockReturnValue({
+        ...mocks.attachments(),
+        attachments: [{ id: 'upload-1', kind: 'image', status: 'completed' }],
+      });
+      rerender(<StudioPlaygroundWorkspace />);
+
+      expect(composer().settings.modelKey).toBe('provider/animate');
+    });
+
+    it('names the brand default when a retired pick is replaced by it', async () => {
+      start('image', 'provider/retired', { modelKey: 'user' });
+      render(<StudioPlaygroundWorkspace />);
+      await act(async () => {});
+
+      expect(mocks.updateSettings).toHaveBeenCalledWith({
+        modelKey: AUTO_MODEL_OPTION_VALUE,
+      });
+      expect(
+        notifications().getByText(
+          'Your saved model is no longer available — Studio switched to Saved model.',
+        ),
+      ).toBeInTheDocument();
+    });
   });
 
   it('returns a hidden saved model to Auto in simple mode', async () => {

@@ -1,3 +1,4 @@
+import { testTextTaskModel } from '@api/services/text-task-model/text-task-model.fixture';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -20,13 +21,13 @@ import { ArticlesService } from '@api/collections/articles/services/articles.ser
 import type { ArticlesContentService } from '@api/collections/articles/services/articles-content.service';
 import type { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
 import { DEFAULT_MINI_TEXT_MODEL } from '@api/constants/default-mini-text-model.constant';
-import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { getActionDefinition } from '@genfeedai/actions';
 import { LLM_DEFAULTS, MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { isRecord } from '@genfeedai/contracts/constants/type-guards.constant';
 import { compileActionContract } from '@genfeedai/workflows/engine';
-import { ConfigService } from '@libs/config/config.service';
-import { LoggerService } from '@libs/logger/logger.service';
+import { asConfigService } from '@libs/config/config.mock';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import type { ModuleRef } from '@nestjs/core';
 
 const ARTICLE_LOAD_GENERATION_ACTION_ID = 'article.generation.load-context';
@@ -39,7 +40,7 @@ type CapturedWorkflowAction = (request: {
 /**
  * `GenerateArticlesDto.model` carries the agent's
  * `agentPolicy.generationModelOverride` into article generation. It has to win
- * over the org default for the generation step only — the review and update
+ * over the saved copywriting model for the generation step only — the review and update
  * steps keep their own configured models.
  */
 describe('ArticlesService article cycle model config', () => {
@@ -47,41 +48,30 @@ describe('ArticlesService article cycle model config', () => {
 
   function buildService(
     settings: {
-      defaultModel?: string;
       defaultModelReview?: string;
       defaultModelUpdate?: string;
     } | null,
     {
       hasSettingsService = true,
       runWorkflow,
+      savedCopywritingModel,
     }: {
       hasSettingsService?: boolean;
       runWorkflow?: (request: { inputValues: Record<string, unknown> }) => {
         result: unknown;
       };
+      savedCopywritingModel?: string;
     } = {},
   ) {
-    const prisma = {
-      _runtimeDataModel: {
-        models: {
-          Article: {
-            fields: [{ name: 'id' }, { name: 'isDeleted' }],
-          },
-        },
-      },
+    const prisma = asPrismaService({
       article: {},
-    } as unknown as PrismaService;
+    });
 
-    const logger = {
-      debug: vi.fn(),
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    } as unknown as LoggerService;
+    const logger = createMockLogger();
 
-    const configService = {
+    const configService = asConfigService({
       get: vi.fn(),
-    } as unknown as ConfigService;
+    });
 
     const organizationSettingsService = {
       findOne: vi.fn().mockResolvedValue(settings),
@@ -110,6 +100,9 @@ describe('ArticlesService article cycle model config', () => {
       new ArticleVersionService(logger),
       new ArticleInsightsService(logger, configService),
       new ArticleRemixService(logger),
+      testTextTaskModel(
+        savedCopywritingModel ? { copywriting: savedCopywritingModel } : {},
+      ),
       undefined, // notificationsService
       hasSettingsService ? organizationSettingsService : undefined,
       articlesContentService,
@@ -128,15 +121,20 @@ describe('ArticlesService article cycle model config', () => {
     };
   }
 
-  it('prefers the per-request generation model over the org default', async () => {
-    const { service } = buildService({
-      defaultModel: MODEL_KEYS.REPLICATE_ANTHROPIC_CLAUDE_4_5_SONNET,
-      defaultModelReview: MODEL_KEYS.REPLICATE_GOOGLE_GEMINI_2_5_FLASH,
-      defaultModelUpdate: MODEL_KEYS.REPLICATE_GOOGLE_GEMINI_2_5_FLASH,
-    });
+  it('prefers the per-request generation model over the saved copywriting model', async () => {
+    const { service } = buildService(
+      {
+        defaultModelReview: MODEL_KEYS.REPLICATE_GOOGLE_GEMINI_2_5_FLASH,
+        defaultModelUpdate: MODEL_KEYS.REPLICATE_GOOGLE_GEMINI_2_5_FLASH,
+      },
+      {
+        savedCopywritingModel: MODEL_KEYS.REPLICATE_ANTHROPIC_CLAUDE_4_5_SONNET,
+      },
+    );
 
     const config = await service.resolveArticleCycleModelConfig(
       organizationId,
+      'brand_1',
       MODEL_KEYS.REPLICATE_GOOGLE_GEMINI_3_PRO,
     );
 
@@ -147,9 +145,9 @@ describe('ArticlesService article cycle model config', () => {
     });
   });
 
-  it('falls back to the org default when no override is supplied', async () => {
-    const { service } = buildService({
-      defaultModel: MODEL_KEYS.REPLICATE_ANTHROPIC_CLAUDE_4_5_SONNET,
+  it('uses the saved copywriting model when no override is supplied', async () => {
+    const { service } = buildService(null, {
+      savedCopywritingModel: MODEL_KEYS.REPLICATE_ANTHROPIC_CLAUDE_4_5_SONNET,
     });
 
     const config = await service.resolveArticleCycleModelConfig(organizationId);
@@ -174,6 +172,7 @@ describe('ArticlesService article cycle model config', () => {
 
     const config = await service.resolveArticleCycleModelConfig(
       organizationId,
+      'brand_1',
       MODEL_KEYS.REPLICATE_GOOGLE_GEMINI_3_PRO,
     );
 
@@ -187,6 +186,7 @@ describe('ArticlesService article cycle model config', () => {
 
     const config = await service.resolveArticleCycleModelConfig(
       organizationId,
+      'brand_1',
       MODEL_KEYS.REPLICATE_GOOGLE_GEMINI_3_PRO,
     );
 
@@ -241,8 +241,8 @@ describe('ArticlesService article cycle model config', () => {
   });
 
   it('hands the per-request model to the content service', async () => {
-    const { actions, articlesContentService, service } = buildService({
-      defaultModel: MODEL_KEYS.REPLICATE_ANTHROPIC_CLAUDE_4_5_SONNET,
+    const { actions, articlesContentService, service } = buildService(null, {
+      savedCopywritingModel: MODEL_KEYS.REPLICATE_ANTHROPIC_CLAUDE_4_5_SONNET,
     });
 
     // Generation is workflow-backed: the model override travels through the

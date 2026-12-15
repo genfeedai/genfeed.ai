@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { hydrateAfterTyping } from '@web-hooks/ui/use-early-input/hydrate-after-typing.testing';
 import type { AnchorHTMLAttributes, ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import YoutubeLongFormContent from './youtube-long-form-content';
@@ -152,5 +153,20 @@ describe('YoutubeLongFormContent', () => {
     expect(
       screen.getByRole('button', { name: 'Save YouTube source to Library' }),
     ).toHaveTextContent('Source saved');
+  });
+
+  it('can be submitted with text typed before the page finished loading', async () => {
+    await hydrateAfterTyping(
+      <YoutubeLongFormContent />,
+      'YouTube URL',
+      'https://www.youtube.com/watch?v=abc12345',
+    );
+
+    expect(screen.getByLabelText('YouTube URL')).toHaveValue(
+      'https://www.youtube.com/watch?v=abc12345',
+    );
+    expect(
+      screen.getByRole('button', { name: 'Transform YouTube video' }),
+    ).toBeEnabled();
   });
 });

@@ -14,7 +14,7 @@ import type { BrandRelocationJobsService } from '@api/collections/brands/service
 import type { BrandsService } from '@api/collections/brands/services/brands.service';
 import type { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import type { LinksService } from '@api/collections/links/services/links.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { ForbiddenException } from '@nestjs/common';
 import type { Request } from 'express';
 
@@ -34,13 +34,13 @@ function setup(status = 'processing') {
       .fn()
       .mockRejectedValue(new Error('refresh unavailable')),
   };
-  const logger = { warn: vi.fn() };
+  const logger = createMockLogger();
   const controller = new BrandRelocationsController(
     jobs as unknown as BrandRelocationJobsService,
     brands as unknown as BrandsService,
     {} as CredentialsService,
     {} as LinksService,
-    logger as unknown as LoggerService,
+    logger,
   );
   const request = {} as Request;
   const user = {

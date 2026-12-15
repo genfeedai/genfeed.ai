@@ -84,3 +84,16 @@ export class AdsResearchLaunchPrepDto extends AdsResearchActionDto {
   @IsBoolean()
   createWorkflow?: boolean;
 }
+
+/** A public ad whose media is copied into the brand's Library. */
+export class AdsResearchImportDto {
+  /** The ad's id in public research. */
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(200)
+  adId!: string;
+
+  @IsOptional()
+  @IsEntityId()
+  brandId?: string;
+}

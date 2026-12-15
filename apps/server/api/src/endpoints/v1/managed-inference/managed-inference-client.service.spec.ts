@@ -9,15 +9,15 @@ import {
 } from '@api/endpoints/v1/managed-inference/dto/managed-inference-request.dto';
 import { ManagedInferenceClientService } from '@api/endpoints/v1/managed-inference/managed-inference-client.service';
 import { axiosResponse } from '@api-test/helpers/axios-response';
-import { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { HttpService } from '@nestjs/axios';
 import { BadRequestException } from '@nestjs/common';
 import { of } from 'rxjs';
 
 describe('ManagedInferenceClientService', () => {
-  const configService = {
+  const configService = asConfigService({
     get: vi.fn(),
-  } as unknown as ConfigService;
+  });
 
   const httpService = {
     post: vi.fn(),

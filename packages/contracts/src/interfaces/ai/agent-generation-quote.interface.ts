@@ -10,6 +10,10 @@ import type { GenerationExecutionDimensions } from '../billing/generation-credit
 export interface AgentGenerationQuoteRequest {
   /** Aspect ratio the Agent request will execute with; drives dimensions. */
   aspectRatio?: string;
+  /** Auto was picked: the router chooses and saved default models are passed over. */
+  autoSelectModel?: boolean;
+  /** Brand whose saved default models apply when no model is named. */
+  brandId?: string;
   category: 'image' | 'image-edit' | 'music' | 'video';
   duration?: number;
   /** Video audio toggle; admission prices it as the `audio` selector. */
@@ -19,7 +23,7 @@ export interface AgentGenerationQuoteRequest {
   modelKey?: string;
   outputs?: number;
   prioritize?: RouterPriority;
-  /** Required only when the server must route an image or video (no `modelKey`). */
+  /** Required when the router must pick an image or video model (Auto, or nothing saved). */
   prompt?: string;
   quality?: string;
   /** Source URLs already selected by the caller; quoting never fetches them. */
@@ -33,6 +37,11 @@ export interface AgentGenerationQuoteRequest {
 /** Server-side quote input: the request plus the authenticated organization. */
 export interface AgentGenerationQuoteInput extends AgentGenerationQuoteRequest {
   organizationId: string;
+  /**
+   * Whose own default model applies when the request names none. Left out for
+   * scheduled and shared quotes, which follow the brand.
+   */
+  userId?: string;
   /** Authorized compiled edit input, supplied only by server-side consent preparation. */
   preparedVideo?: {
     providerInput: Record<string, unknown>;

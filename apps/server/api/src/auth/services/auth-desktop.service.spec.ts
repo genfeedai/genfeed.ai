@@ -4,7 +4,8 @@ import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticat
 import type { ApiKeysService } from '@api/collections/api-keys/services/api-keys.service';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { testId } from '@helpers/testing/test-id.helper';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { mockGetIsSuperAdmin } = vi.hoisted(() => ({
@@ -134,10 +135,7 @@ function buildService(options: BuildServiceOptions = {}) {
       issuedSessionTokens.delete(token);
     }),
   } as unknown as BetterAuthService;
-  const logger = {
-    error: vi.fn(),
-    warn: vi.fn(),
-  } as unknown as LoggerService;
+  const logger = createMockLogger();
   // A transaction that keeps what its callback wrote, or puts every code back
   // as it was when the callback throws.
   const runTransaction = async <R>(
@@ -155,7 +153,7 @@ function buildService(options: BuildServiceOptions = {}) {
       throw error;
     }
   };
-  const prisma = {
+  const prisma = asPrismaService({
     $transaction: vi.fn(runTransaction),
     desktopAuthCode: {
       create: vi.fn(async ({ data }: { data: Record<string, unknown> }) => {
@@ -204,7 +202,7 @@ function buildService(options: BuildServiceOptions = {}) {
         },
       ),
     },
-  } as unknown as PrismaService;
+  });
 
   return {
     apiKeysService,

@@ -1,3 +1,4 @@
+import { IsEntityId } from '@api/helpers/validation/entity-id.validator';
 import { ModelCategory, RouterPriority } from '@genfeedai/contracts';
 import {
   IMAGE_EDIT_SIZES,
@@ -47,17 +48,36 @@ export class EstimateGenerationCreditsDto {
   @IsNotEmpty()
   @ValidateIf(
     (dto: EstimateGenerationCreditsDto) =>
+      dto.autoSelectModel === true &&
       !dto.modelKey &&
       dto.category !== ModelCategory.IMAGE_EDIT &&
       dto.category !== ModelCategory.MUSIC,
   )
   @ApiProperty({
     description:
-      'The prompt as the Agent wrote it. Required only when the server must route (no modelKey).',
+      'The prompt as the Agent wrote it. Required for Auto. Without it, a request that names no model is quoted only when a default model is saved.',
     example: 'A futuristic city at sunset with flying cars',
     required: false,
   })
   readonly prompt?: string;
+
+  @IsBoolean()
+  @IsOptional()
+  @ApiProperty({
+    description:
+      'Auto was picked: the router chooses and saved default models are passed over',
+    required: false,
+  })
+  readonly autoSelectModel?: boolean;
+
+  @IsEntityId()
+  @IsOptional()
+  @ApiProperty({
+    description:
+      'Brand whose saved default models apply when no model is named',
+    required: false,
+  })
+  readonly brandId?: string;
 
   @IsIn(ESTIMATE_CATEGORIES)
   @ApiProperty({

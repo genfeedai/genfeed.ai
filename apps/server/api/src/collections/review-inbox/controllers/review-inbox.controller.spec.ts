@@ -1,8 +1,13 @@
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import { ReviewInboxController } from '@api/collections/review-inbox/controllers/review-inbox.controller';
+import type { PublishApprovalHistoryService } from '@api/collections/review-inbox/services/publish-approval-history.service';
 import type { ReviewInboxService } from '@api/collections/review-inbox/services/review-inbox.service';
 import type { ReviewInboxDecisionService } from '@api/collections/review-inbox/services/review-inbox-decision.service';
 import type { ScheduledReleaseBatchApprovalService } from '@api/collections/review-inbox/services/scheduled-release-batch-approval.service';
+import {
+  PublishApprovalMethod,
+  PublishApprovalStatus,
+} from '@genfeedai/contracts';
 import type { IReviewInboxItem } from '@genfeedai/contracts/interfaces';
 import type { Request } from 'express';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -66,6 +71,8 @@ describe('ReviewInboxController', () => {
     resolveViewerAccess: vi.fn(),
   };
   const decisions = { decide: vi.fn(), decideMany: vi.fn() };
+  const scheduledBatches = { getReview: vi.fn(), resumeStalled: vi.fn() };
+  const approvalHistory = { listRecent: vi.fn() };
   let controller: ReviewInboxController;
 
   beforeEach(() => {
@@ -75,7 +82,8 @@ describe('ReviewInboxController', () => {
     controller = new ReviewInboxController(
       reviewInbox as unknown as ReviewInboxService,
       decisions as unknown as ReviewInboxDecisionService,
-      {} as unknown as ScheduledReleaseBatchApprovalService,
+      scheduledBatches as unknown as ScheduledReleaseBatchApprovalService,
+      approvalHistory as unknown as PublishApprovalHistoryService,
     );
   });
 
@@ -95,6 +103,42 @@ describe('ReviewInboxController', () => {
         }),
         id: 'workflow_review_gate:exec-1:gate-1',
         type: 'review-inbox-item',
+      }),
+    ]);
+  });
+
+  it('lists the publish approval history within the viewer access', async () => {
+    approvalHistory.listRecent.mockResolvedValue([
+      {
+        actorLabel: 'Ada Lovelace',
+        approvedAt: '2026-12-15T10:00:00.000Z',
+        brandId: 'brand-1',
+        brandLabel: 'Acme',
+        id: 'approval-1',
+        method: PublishApprovalMethod.AGENT_REPORTED,
+        platforms: ['linkedin'],
+        postId: 'post-1',
+        postLabel: 'Launch post',
+        scheduledAt: null,
+        status: PublishApprovalStatus.PUBLISHED,
+      },
+    ]);
+
+    const response = await controller.listHistory(buildRequest(), user);
+
+    expect(approvalHistory.listRecent).toHaveBeenCalledWith(
+      { brandId: 'brand-1', organizationId: 'org-1' },
+      access,
+    );
+    expect(response.data).toEqual([
+      expect.objectContaining({
+        attributes: expect.objectContaining({
+          method: 'agent_reported',
+          postLabel: 'Launch post',
+          status: 'published',
+        }),
+        id: 'approval-1',
+        type: 'publish-approval-history',
       }),
     ]);
   });
@@ -140,4 +184,34 @@ describe('ReviewInboxController', () => {
     });
     expect(response).toBe(result);
   });
+
+  it.each([
+    ['as it stands', 'pending', false],
+    ['again once a stalled run resumes', 'scheduling', true],
+  ])(
+    'reads a batch %s with media signed for the viewer',
+    async (_label, status, resumed) => {
+      reviewInbox.resolveViewerAccess.mockResolvedValue({
+        ...access,
+        canResolveMcpApprovals: true,
+      });
+      scheduledBatches.resumeStalled.mockResolvedValue(resumed);
+      scheduledBatches.getReview
+        .mockImplementationOnce(async (org: string, viewer: string) => ({
+          media: `signed:${org}:${viewer}`,
+          status,
+        }))
+        .mockImplementationOnce(async (org: string, viewer: string) => ({
+          media: `signed:${org}:${viewer}`,
+          status: 'scheduled',
+        }));
+
+      await expect(
+        controller.getBatch(buildRequest(), user, 'approval-1'),
+      ).resolves.toEqual({
+        media: 'signed:org-1:user-1',
+        status: resumed ? 'scheduled' : status,
+      });
+    },
+  );
 });

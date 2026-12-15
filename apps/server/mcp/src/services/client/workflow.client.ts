@@ -1,4 +1,8 @@
 import type { WorkflowTemplateEstimate } from '@genfeedai/contracts/constants/workflow-template-summary.constant';
+import {
+  workflowReviewAssetIds,
+  workflowReviewCosts,
+} from '@mcp/services/mcp-workflow-review.util';
 import type {
   SystemWorkflowCatalogEntry,
   SystemWorkflowCatalogListParams,
@@ -6,6 +10,7 @@ import type {
   WorkflowCreateParams,
   WorkflowListParams,
   WorkflowResponse,
+  WorkflowReviewDecision,
   WorkflowRunListParams,
   WorkflowRunResponse,
   WorkflowScheduleParams,
@@ -146,6 +151,10 @@ function mapWorkflowRunResource(
     id: resourceId(resource),
     metadata: readObjectLikeOrEmpty(attrs.metadata),
     nodeResults: asArray(attrs.nodeResults),
+    organizationId: asString(attrs.organizationId),
+    ...(readObjectLikeOrEmpty(attrs.metadata).pendingApproval
+      ? { reviewCosts: workflowReviewCosts(attrs) }
+      : {}),
     progress: asNumber(attrs.progress),
     startedAt: asString(attrs.startedAt),
     status: asString(attrs.status),
@@ -153,6 +162,29 @@ function mapWorkflowRunResource(
     updatedAt: asString(attrs.updatedAt),
     workflowId: asString(attrs.workflowId),
   };
+}
+
+const VIDEO_CATEGORY = /^(?:VIDEO|AVATAR)/i;
+const AUDIO_CATEGORY = /^(?:VOICE|MUSIC|AUDIO)/i;
+
+function mapReviewAssets(
+  value: unknown,
+): NonNullable<WorkflowRunResponse['reviewAssets']> {
+  return Object.fromEntries(
+    asArray(value).flatMap((row) => {
+      const resource = readObjectLikeOrEmpty(row) as JsonApiResource;
+      const attrs = readObjectLikeOrEmpty(resource.attributes);
+      const url = asString(attrs.cdnUrl);
+      if (!url) return [];
+      const category = asString(attrs.category) ?? '';
+      const kind = VIDEO_CATEGORY.test(category)
+        ? 'video'
+        : AUDIO_CATEGORY.test(category)
+          ? 'audio'
+          : 'image';
+      return [[resourceId(resource), { kind, url }]];
+    }),
+  );
 }
 
 /** Workflow authoring, execution, and template discovery. */
@@ -370,6 +402,28 @@ export class WorkflowClient {
     );
   }
 
+  submitWorkflowReview(
+    workflowId: string,
+    runId: string,
+    decision: WorkflowReviewDecision,
+  ) {
+    return this.base.request(
+      'answering workflow review',
+      async (http) => {
+        const response = await http.post(
+          `/workflows/${encodeURIComponent(workflowId)}/executions/${encodeURIComponent(runId)}/approve`,
+          decision,
+        );
+        return this.base.unwrapData<{
+          executionId: string;
+          nodeId: string;
+          status: 'approved' | 'rejected';
+        }>(response);
+      },
+      this.base.failWithDetail('Failed to answer workflow review'),
+    );
+  }
+
   getWorkflowRun(runId: string): Promise<WorkflowRunResponse> {
     this.base.logger.debug(`Getting workflow run ID: ${runId}`);
 
@@ -381,6 +435,17 @@ export class WorkflowClient {
         );
         const resource = this.base.unwrapData<JsonApiResource>(response);
         const run = mapWorkflowRunResource(resource);
+        const assetIds = workflowReviewAssetIds(run);
+        if (assetIds.length) {
+          // An asset that cannot be read stays out, and the review then
+          // cannot be answered without seeing it.
+          const assets = await http
+            .get(
+              `/ingredients/batch?ids=${encodeURIComponent(assetIds.join(','))}`,
+            )
+            .catch(() => undefined);
+          run.reviewAssets = mapReviewAssets(assets?.data?.data);
+        }
         const inputValues = readObjectLikeOrEmpty(
           readObjectLikeOrEmpty(resource?.attributes).inputValues,
         );

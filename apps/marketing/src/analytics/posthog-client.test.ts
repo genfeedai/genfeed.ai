@@ -413,6 +413,22 @@ describe('referral analytics boundary', () => {
     return mocks.posthogInit.mock.calls[0][1].before_send as BeforeSendFn;
   }
 
+  it('keeps the AI source across navigation without storing a campaign value', async () => {
+    window.history.replaceState({}, '', '/?utm_source=chatgpt.com');
+    const scrub = await beforeSend();
+    window.history.replaceState({}, '', '/pricing');
+    expect(
+      scrub({
+        uuid: 'cta',
+        event: 'start_signup',
+        properties: { token: 'phc_testkey' },
+      })?.properties,
+    ).toMatchObject({
+      acquisition_channel: 'AI Assistant',
+      ai_assistant: 'ChatGPT',
+    });
+  });
+
   it('scrubs page URLs, referrers and nested vitals without changing campaign data', async () => {
     const scrub = await beforeSend();
     const event: CaptureResult = {
@@ -508,5 +524,65 @@ describe('referral analytics boundary', () => {
     });
     expect(result?.properties.trackingName).toBe('hero_primary');
     expect(JSON.stringify(result)).not.toContain('ABCDEF23JKMN');
+  });
+});
+
+describe('public Christmas questionnaire transport', () => {
+  afterEach(() => {
+    window.history.replaceState({}, '', '/');
+    // biome-ignore lint/suspicious/noDocumentCookie: reset synthetic consent
+    document.cookie = 'genfeed_consent=; Max-Age=0; Path=/';
+  });
+
+  it('only sends bounded fields, even after SDK enrichment, and rechecks permission', async () => {
+    window.history.replaceState({}, '', '/fr/christmas/start?recipient=secret');
+    // biome-ignore lint/suspicious/noDocumentCookie: synthetic consent
+    document.cookie = 'genfeed_consent=granted; Path=/';
+    const client = await loadClient();
+    client.initWebsiteAnalytics();
+    await flushInit();
+    const protect = mocks.posthogInit.mock.calls[0][1].before_send;
+    const event = () => ({
+      event: 'film_questionnaire',
+      uuid: 'test',
+      properties: {
+        action: 'step_viewed',
+        step: 2,
+        locale: 'fr',
+        stage: 'secret',
+        reason: 'secret',
+        distinct_id: 'secret',
+        $current_url: window.location.href,
+        $referrer: 'https://example.com/secret',
+        email: 'secret@example.com',
+        $elements: [{ text: 'secret' }],
+        $set_once: { name: 'secret' },
+      },
+      $set: { name: 'secret' },
+      $set_once: { name: 'secret' },
+    });
+    expect(protect({ ...event(), event: '$autocapture' })).toBeNull();
+    expect(protect(event())).toEqual({
+      event: 'film_questionnaire',
+      uuid: 'test',
+      properties: {
+        action: 'step_viewed',
+        step: 2,
+        locale: 'fr',
+        token: 'phc_testkey',
+        $cookieless_mode: true,
+        $process_person_profile: false,
+      },
+    });
+    const invalid = event();
+    invalid.properties.action = 'secret';
+    expect(protect(invalid)).toBeNull();
+    window.history.replaceState({}, '', '/christmas/photos/secret/film');
+    expect(protect(event())).toBeNull();
+    window.history.replaceState({}, '', '/christmas/start');
+    // biome-ignore lint/suspicious/noDocumentCookie: revocation before buffered event flush
+    document.cookie = 'genfeed_consent=denied; Path=/';
+    expect(protect(event())).toBeNull();
+    expect(window.dataLayer).toEqual([]);
   });
 });

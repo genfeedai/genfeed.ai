@@ -11,7 +11,7 @@ import {
   IngredientStatus,
   VideoTransition,
 } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger, type MockLogger } from '@libs/logger/logger.mock';
 import { getUserRoomName } from '@libs/websockets/room-name.util';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -49,10 +49,7 @@ describe('AutoMergeService', () => {
   let websocketService: {
     publishBackgroundTaskUpdate: ReturnType<typeof vi.fn>;
   };
-  let loggerService: Record<
-    'debug' | 'error' | 'log' | 'warn',
-    ReturnType<typeof vi.fn>
-  >;
+  let loggerService: MockLogger;
   let service: AutoMergeService;
 
   const trigger = async (ingredient: IngredientDocument) => {
@@ -81,16 +78,11 @@ describe('AutoMergeService', () => {
     ingredientsService = {
       findAll: vi.fn(async () => ({ docs: group })),
     };
-    loggerService = {
-      debug: vi.fn(),
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    };
+    loggerService = createMockLogger();
     websocketService = { publishBackgroundTaskUpdate: vi.fn() };
     service = new AutoMergeService(
       ingredientsService as unknown as IngredientsService,
-      loggerService as unknown as LoggerService,
+      loggerService,
       fixture.service,
       websocketService as unknown as NotificationsPublisherService,
     );

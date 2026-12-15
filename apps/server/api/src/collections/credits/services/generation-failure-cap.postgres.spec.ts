@@ -9,14 +9,14 @@ import {
 } from '@api/collections/credits/services/generation-failure-cap.util';
 import type { CacheInvalidationService } from '@api/common/services/cache-invalidation.service';
 import { TransactionUtil } from '@api/helpers/utils/transaction/transaction.util';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { CreditReservationStatus } from '@genfeedai/contracts';
 import {
   GENERATION_POOL_WORKLOAD_TYPE,
   MEDIA_GENERATION_WORKLOAD_TYPE,
 } from '@genfeedai/contracts/constants';
 import { PrismaClient } from '@genfeedai/prisma';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import {
   afterAll,
@@ -45,12 +45,7 @@ describe.skipIf(!connectionString)(
       if (!prisma) throw new Error('A test database URL is required');
       return prisma;
     };
-    const logger = {
-      debug: vi.fn(),
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    } as unknown as LoggerService;
+    const logger = createMockLogger();
     let suffix: string;
     let userId: string;
     let organizationId: string;
@@ -136,7 +131,7 @@ describe.skipIf(!connectionString)(
       otherOrganizationId = `gfc-other-${suffix}`;
       billingAccountId = `gfc-billing-${suffix}`;
       otherBillingAccountId = `gfc-other-billing-${suffix}`;
-      const prismaService = database() as unknown as PrismaService;
+      const prismaService = asPrismaService(database());
       const balance = new CreditBalanceService(prismaService, logger);
       const ledger = new CreditTransactionsService(
         prismaService,

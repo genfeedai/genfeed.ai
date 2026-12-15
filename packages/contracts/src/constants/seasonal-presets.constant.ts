@@ -1,6 +1,6 @@
 import { EVENT_PAGES } from './event-pages.constant';
 import type { PlatformFlagKey } from './feature-flags.constant';
-import { SEASONAL_PRESET_DATA } from './preset-catalog.generated';
+import { SEASONAL_PRESET_DATA } from './generated/preset-catalog';
 
 export type SeasonalPreset = (typeof SEASONAL_PRESET_DATA)[number];
 

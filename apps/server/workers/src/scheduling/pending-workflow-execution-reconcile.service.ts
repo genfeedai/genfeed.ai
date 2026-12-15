@@ -39,6 +39,19 @@ const AGENT_TURN_NEVER_STARTED_ERROR_MESSAGE =
 const NEVER_CLAIMED_ERROR_MESSAGE =
   'This run was queued but no worker ever picked it up. Send a new message to retry.';
 
+const USER_RUN_NEVER_STARTED_ERROR_MESSAGE =
+  'This workflow run never started. Run the workflow again.';
+
+/**
+ * Which population a cohort sweeps. `system` rows (`isSystemAction: true`) are
+ * queued under `system-workflow-${id}`; `user` rows are created and started in
+ * one runner call and carry no job at all, so a `PENDING` one this old was
+ * refused or abandoned before it started (e.g. refused at credit admission
+ * before that path closed its own row).
+ */
+type ExecutionScope = 'system' | 'user';
+type ExecutionCohortKey = `${ExecutionScope}-${'recent' | 'ancient'}`;
+
 /**
  * Page size for each cohort's keyset sweep (#5319). Passed explicitly to the
  * finder and used here to detect "this page is the end of the lap" so the
@@ -56,6 +69,14 @@ const SWEEP_PAGE_SIZE = 200;
  * removed (`removeOnFail`/manual ops) after exhausting retries. Either way,
  * the caller (an agent thread polling for its turn to finish) must not keep
  * waiting on a run that will never move again.
+ *
+ * The same sweep also covers user workflow runs (`isSystemAction: false`,
+ * `ExecutionScope`): they never carry a job by execution id, so a user run
+ * still `PENDING` past the staleness bound was refused or abandoned before
+ * `startExecution` (credit admission refusals before that path closed its own
+ * row left rows 1-7 days old in production, #12737). Runs that wait by design
+ * (delay, review gate, running graph) are `RUNNING`, not `PENDING`, so they
+ * never match. Each scope has its own recent and ancient lap.
  *
  * Two cohorts, two closing paths (#5252 review):
  * - Recent (createdAt within the last 24h, but past the 5-minute staleness
@@ -113,8 +134,10 @@ export class PendingWorkflowExecutionReconcileService {
    * far simpler than persisting sweep progress for what is already a
    * best-effort backstop, not a source of truth.
    */
-  private recentLap: StalePendingSystemExecutionLap | undefined;
-  private ancientLap: StalePendingSystemExecutionLap | undefined;
+  private readonly laps = new Map<
+    ExecutionCohortKey,
+    StalePendingSystemExecutionLap
+  >();
 
   constructor(
     private readonly workflowExecutions: WorkflowExecutionsService,
@@ -132,26 +155,87 @@ export class PendingWorkflowExecutionReconcileService {
 
     await this.reconcileUnstartedAgentTurns(now, createdAfter);
 
-    const recent = await this.sweepCohort(this.recentLap, {
-      fetchBoundary: () =>
-        this.staleExecutionFinder.findUpperBoundary(staleBefore, createdAfter),
-      fetchPage: (options) =>
-        this.staleExecutionFinder.findMany(staleBefore, createdAfter, options),
-    });
-    this.recentLap = recent.lap;
-    for (const candidate of recent.candidates) {
-      await this.reconcileCandidate(candidate, 'fail');
-    }
+    const cohorts: Array<{
+      action: 'cancel' | 'fail';
+      finder: StalePendingSystemExecutionCohortFinder;
+      key: ExecutionCohortKey;
+      scope: ExecutionScope;
+    }> = [
+      {
+        action: 'fail',
+        finder: {
+          fetchBoundary: () =>
+            this.staleExecutionFinder.findUpperBoundary(
+              staleBefore,
+              createdAfter,
+            ),
+          fetchPage: (options) =>
+            this.staleExecutionFinder.findMany(
+              staleBefore,
+              createdAfter,
+              options,
+            ),
+        },
+        key: 'system-recent',
+        scope: 'system',
+      },
+      {
+        action: 'cancel',
+        finder: {
+          fetchBoundary: () =>
+            this.staleExecutionFinder.findUpperBoundaryAncient(createdAfter),
+          fetchPage: (options) =>
+            this.staleExecutionFinder.findManyAncient(createdAfter, options),
+        },
+        key: 'system-ancient',
+        scope: 'system',
+      },
+      {
+        action: 'fail',
+        finder: {
+          fetchBoundary: () =>
+            this.staleExecutionFinder.findUpperBoundaryUser(
+              staleBefore,
+              createdAfter,
+            ),
+          fetchPage: (options) =>
+            this.staleExecutionFinder.findManyUser(
+              staleBefore,
+              createdAfter,
+              options,
+            ),
+        },
+        key: 'user-recent',
+        scope: 'user',
+      },
+      {
+        action: 'cancel',
+        finder: {
+          fetchBoundary: () =>
+            this.staleExecutionFinder.findUpperBoundaryAncientUser(
+              createdAfter,
+            ),
+          fetchPage: (options) =>
+            this.staleExecutionFinder.findManyAncientUser(
+              createdAfter,
+              options,
+            ),
+        },
+        key: 'user-ancient',
+        scope: 'user',
+      },
+    ];
 
-    const ancient = await this.sweepCohort(this.ancientLap, {
-      fetchBoundary: () =>
-        this.staleExecutionFinder.findUpperBoundaryAncient(createdAfter),
-      fetchPage: (options) =>
-        this.staleExecutionFinder.findManyAncient(createdAfter, options),
-    });
-    this.ancientLap = ancient.lap;
-    for (const candidate of ancient.candidates) {
-      await this.reconcileCandidate(candidate, 'cancel');
+    for (const { action, finder, key, scope } of cohorts) {
+      const swept = await this.sweepCohort(this.laps.get(key), finder);
+      if (swept.lap) {
+        this.laps.set(key, swept.lap);
+      } else {
+        this.laps.delete(key);
+      }
+      for (const candidate of swept.candidates) {
+        await this.reconcileCandidate(candidate, action, scope);
+      }
     }
   }
 
@@ -283,6 +367,7 @@ export class PendingWorkflowExecutionReconcileService {
       cancelRequestedAt: Date | null;
     },
     cohortAction: 'cancel' | 'fail',
+    scope: ExecutionScope,
   ): Promise<void> {
     // A row the deploy drain intentionally emptied of its job (#5450) is
     // closed silently whatever its age: `completeExecution` would emit a
@@ -296,15 +381,22 @@ export class PendingWorkflowExecutionReconcileService {
       );
       if (hasLiveJob) return;
 
+      // Agent threads belong to system runs only; a user run has no thread to end.
+      const hasThread = scope === 'system';
       if (action === 'fail') {
-        await this.agentExecutionRecoveryEvents?.recordExecutionEnded(
-          candidate.id,
-          { error: NEVER_CLAIMED_ERROR_MESSAGE, type: 'failed' },
-        );
+        const errorMessage = hasThread
+          ? NEVER_CLAIMED_ERROR_MESSAGE
+          : USER_RUN_NEVER_STARTED_ERROR_MESSAGE;
+        if (hasThread) {
+          await this.agentExecutionRecoveryEvents?.recordExecutionEnded(
+            candidate.id,
+            { error: errorMessage, type: 'failed' },
+          );
+        }
         await this.workflowExecutions.completeExecution(
           candidate.id,
           candidate.organizationId,
-          NEVER_CLAIMED_ERROR_MESSAGE,
+          errorMessage,
         );
         this.logger.error(
           `${this.logContext} surfaced a never-claimed workflow execution`,
@@ -318,10 +410,12 @@ export class PendingWorkflowExecutionReconcileService {
 
       // The thread ends its run too, or it would stay "Running" in a sidebar
       // that reads only the thread summary (#5636), however old the turn.
-      await this.agentExecutionRecoveryEvents?.recordExecutionEnded(
-        candidate.id,
-        { type: 'cancelled' },
-      );
+      if (hasThread) {
+        await this.agentExecutionRecoveryEvents?.recordExecutionEnded(
+          candidate.id,
+          { type: 'cancelled' },
+        );
+      }
       await this.workflowExecutions.cancelExecution(
         candidate.id,
         candidate.organizationId,

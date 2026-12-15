@@ -309,6 +309,25 @@
   },
   "generationHarness": {
     "appliedContext": "Angewendeter Kontext",
+    "autoModel": {
+      "reasons": {
+        "default": "Standardmäßig empfohlen",
+        "only_available": "Das einzige verfügbare Modell für diese Anfrage",
+        "past_results": "Bessere Ergebnisse in letzter Zeit",
+        "priority": {
+          "balanced": "Passt am besten für ein ausgewogenes Ergebnis",
+          "cost": "Passt am besten für niedrigste Kosten",
+          "quality": "Passt am besten für höchste Qualität",
+          "speed": "Passt am besten für höchste Geschwindigkeit"
+        },
+        "prompt_strength": "Stark in dem, was der Prompt verlangt: {strengths}",
+        "prompt_style": "Passt zu Stil und Detailgrad des Prompts",
+        "quality_tier": "Höhere Qualitätsstufe",
+        "request_fit": "Passt zur gewünschten Größe, Länge oder Sprachausgabe",
+        "tie": "Gleichauf mit dem nächstbesten Modell"
+      },
+      "title": "Warum Auto dieses Modell gewählt hat"
+    },
     "brand": "Diese Marke",
     "brandHintFollowsOff": "Folgt der Organisation, bei der es ausgeschaltet ist.",
     "brandHintFollowsOn": "Folgt der Organisation, bei der es eingeschaltet ist.",
@@ -392,7 +411,14 @@
     },
     "submittedPrompt": "Gesendeter Prompt",
     "systemDefault": "Systemstandard",
-    "title": "Prompt-Verbesserung"
+    "title": "Prompt-Verbesserung",
+    "vocabulary": {
+      "title": "Fachbegriffe in deinem Prompt",
+      "hint": "So heißen deine Worte am Filmset oder im Studio. Diese Begriffe stehen im Prompt; das Ergebnis zeigt vielleicht nicht alle.",
+      "heardAs": "Du hast „{words}“ geschrieben",
+      "showMore": "{count, plural, one {# weiteren Begriff anzeigen} other {# weitere Begriffe anzeigen}}",
+      "showLess": "Weniger Begriffe anzeigen"
+    }
   },
   "dateRangePicker": {
     "apply": "Anwenden",

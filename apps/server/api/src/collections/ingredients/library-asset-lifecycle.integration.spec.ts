@@ -58,8 +58,8 @@ import { ElevenLabsService } from '@api/services/integrations/elevenlabs/service
 import { HedraService } from '@api/services/integrations/hedra/services/hedra.service';
 import { HeyGenService } from '@api/services/integrations/heygen/services/heygen.service';
 import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
+import { testMediaTaskModel } from '@api/services/router/media-task-model.fixture';
 import { PresignedUploadService } from '@api/services/uploads/presigned-upload.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { SharedService } from '@api/shared/services/shared/shared.service';
 import {
   IngredientCategory,
@@ -82,7 +82,8 @@ import {
   VoiceSerializer,
 } from '@genfeedai/serializers';
 import { ValidationConfigService } from '@libs/config/services/validation.config';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { HttpException, HttpStatus } from '@nestjs/common';
 import type { ModuleRef } from '@nestjs/core';
 import type { Request } from 'express';
@@ -358,12 +359,7 @@ describe('Library asset lifecycle', () => {
   let assetSeq = 0;
   let captionSeq = 0;
 
-  const logger = {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  } as unknown as LoggerService;
+  const logger = createMockLogger();
 
   const owner = {
     id: USER_ID,
@@ -464,7 +460,7 @@ describe('Library asset lifecycle', () => {
       }),
     } as unknown as ModuleRef;
 
-    const prisma = {
+    const prisma = asPrismaService({
       caption: createMemoryDelegate(captionRows),
       folder: createMemoryDelegate(folderRows),
       ingredient: {
@@ -491,7 +487,7 @@ describe('Library asset lifecycle', () => {
           return Promise.resolve(row);
         }),
       },
-    } as unknown as PrismaService;
+    });
 
     imagesService = new ImagesService(prisma, logger, moduleRef);
     const videosService = new VideosService(prisma, logger, moduleRef);
@@ -577,6 +573,7 @@ describe('Library asset lifecycle', () => {
       } as never,
       { generateVideo: vi.fn() } as never,
       { projectIngredients: vi.fn() } as never,
+      testMediaTaskModel(),
     );
     gifsController = new GifsController(
       gifsService,

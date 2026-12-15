@@ -17,7 +17,7 @@ import {
   collectServiceRegisteredDefinitions,
   collectSystemWorkflowDefinitions,
 } from '@api/shared/testing/system-workflow-definition-discovery';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { ModuleRef } from '@nestjs/core';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -554,7 +554,7 @@ describe('workflow contentHash byte-identity with the pre-#5912 serializer', () 
       create.mockClear();
       const service = new DefaultRecurringContentService(
         {} as PrismaService,
-        { debug: vi.fn(), log: vi.fn() } as unknown as LoggerService,
+        createMockLogger(),
         {} as ModuleRef,
         {} as AutonomousProducerInstallService,
       );
@@ -608,7 +608,7 @@ describe('workflow contentHash byte-identity with the pre-#5912 serializer', () 
     create.mockClear();
     const service = new DefaultRecurringContentService(
       {} as PrismaService,
-      { debug: vi.fn(), log: vi.fn() } as unknown as LoggerService,
+      createMockLogger(),
       {} as ModuleRef,
       {} as AutonomousProducerInstallService,
     );

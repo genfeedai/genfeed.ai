@@ -4,8 +4,8 @@ import {
   loadTelegramWorkflows,
   toTelegramSystemWorkflowDefinition,
 } from '@api/services/telegram-bot/telegram-workflow-loader';
-import type { LoggerService } from '@libs/logger/logger.service';
-import { describe, expect, it, vi } from 'vitest';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { describe, expect, it } from 'vitest';
 
 const workflow: WorkflowJson = {
   description: 'Generates one image.',
@@ -133,11 +133,7 @@ describe('toTelegramSystemWorkflowDefinition', () => {
   });
 
   it('loads the five pinned catalog workflows and turns each into a system workflow', async () => {
-    const logger = {
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    } as unknown as LoggerService;
+    const logger = createMockLogger();
 
     const workflows = await loadTelegramWorkflows(logger);
 

@@ -27,6 +27,14 @@ export class SettingEntity extends BaseEntity implements Setting {
   declare readonly railAppOrder: Setting['railAppOrder'];
   declare readonly hiddenAppIds: Setting['hiddenAppIds'];
   declare readonly homeAppId: Setting['homeAppId'];
+  declare readonly defaultImageModel: Setting['defaultImageModel'];
+  declare readonly defaultImageEditModel: Setting['defaultImageEditModel'];
+  declare readonly defaultVideoModel: Setting['defaultVideoModel'];
+  declare readonly defaultImageToVideoModel: Setting['defaultImageToVideoModel'];
+  declare readonly defaultMusicModel: Setting['defaultMusicModel'];
+  declare readonly defaultVoiceModel: Setting['defaultVoiceModel'];
+  declare readonly defaultCopywritingModel: Setting['defaultCopywritingModel'];
+  declare readonly defaultRewritingModel: Setting['defaultRewritingModel'];
   declare readonly isAgentAssetsPanelOpen: Setting['isAgentAssetsPanelOpen'];
   declare readonly generationPriority: Setting['generationPriority'];
   declare readonly dashboardPreferences: Setting['dashboardPreferences'];

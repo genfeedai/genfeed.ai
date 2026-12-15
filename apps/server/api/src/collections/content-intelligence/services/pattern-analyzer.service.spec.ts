@@ -24,14 +24,10 @@ import {
   parsePlatformFeatureSettings,
 } from '@genfeedai/contracts/constants';
 import type { IPlatformFeatureSettings } from '@genfeedai/contracts/interfaces';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mockLogger = {
-  error: vi.fn(),
-  log: vi.fn(),
-  warn: vi.fn(),
-};
+const mockLogger = createMockLogger();
 
 const mockLlmDispatcherService = {
   completeStructured: vi.fn(),
@@ -87,7 +83,7 @@ function setDecisionConfig(
 
 function makeService() {
   return new PatternAnalyzerService(
-    mockLogger as unknown as LoggerService,
+    mockLogger,
     mockLlmDispatcherService as unknown as LlmDispatcherService,
     mockContentIntelligenceService as unknown as ContentIntelligenceService,
     mockCreatorScraperService as unknown as CreatorScraperService,

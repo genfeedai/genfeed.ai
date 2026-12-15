@@ -1,8 +1,8 @@
 import type { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import type { RecordActivityInput } from '@api/services/activity-recording/activity-recording.types';
 import { TargetExecutionState } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
-import type { PrismaService } from '@libs/prisma/prisma.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { CronManualPostRemindersService } from '@workers/crons/posts/cron.manual-post-reminders.service';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -41,8 +41,8 @@ async function sweep(
     return Promise.resolve(pages[queries.length - 1] ?? []);
   });
   const service = new CronManualPostRemindersService(
-    { error: vi.fn() } as unknown as LoggerService,
-    { post: { findMany } } as never as PrismaService,
+    createMockLogger(),
+    asPrismaService({ post: { findMany } }),
     {
       record: vi.fn((activity: RecordActivityInput) => {
         if (activity.entityId === failFor) {

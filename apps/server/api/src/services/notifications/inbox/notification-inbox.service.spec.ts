@@ -420,6 +420,27 @@ describe('NotificationInboxService', () => {
       );
     },
   );
+  it('sends a low-credit agent pause to the top-up page', async () => {
+    const { service, prisma } = await setup();
+    prisma.notificationInboxItem.findMany.mockResolvedValue([
+      fixture(1, {
+        topic: 'billing.credits',
+        event: {
+          sourceId: 'strategy',
+          sourceType: 'agent_strategy',
+          eventKey: 'agent-paused-low-credits',
+          payload: { strategyId: 'strategy' },
+        },
+      }),
+    ]);
+    prisma.agentStrategy.findMany.mockResolvedValue([
+      { id: 'strategy', label: 'Agent', brand: { slug: 'main' } },
+    ]);
+
+    expect((await service.list('org', 'recipient')).docs[0]).toMatchObject({
+      sourceHref: '/acme/~/settings/credits',
+    });
+  });
   it('does not use a revoked strategy or payload route to reveal its home', async () => {
     const { service, prisma } = await setup();
     prisma.notificationInboxItem.findMany.mockResolvedValue([

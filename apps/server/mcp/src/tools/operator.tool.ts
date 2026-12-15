@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { OperatorClient } from '@mcp/services/client/operator.client';
-import { formatToolData } from '@mcp/shared/utils/tool-result-text.util';
+import { toolDataText } from '@mcp/ui/card-text';
 
 export const OPERATOR_TOOL_NAMES: ReadonlySet<string> = new Set([
   'get_operator',
@@ -42,7 +42,7 @@ function text(label: string, payload: unknown) {
   return {
     content: [
       {
-        text: `${label}:\n\n${formatToolData(payload)}`,
+        text: `${label}:\n\n${toolDataText(payload)}`,
         type: 'text' as const,
       },
     ],

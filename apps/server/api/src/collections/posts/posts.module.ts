@@ -4,6 +4,7 @@ import { PostLinkTrackingService } from '@api/collections/posts/services/post-li
 import { TwitterModule } from '@api/services/integrations/twitter/twitter.module';
 import { YoutubeModule } from '@api/services/integrations/youtube/youtube.module';
 import { MediaUrlsModule } from '@api/services/media-urls/media-urls.module';
+import { TextTaskModelModule } from '@api/services/text-task-model/text-task-model.module';
 /**
  * Posts Module
  * Published content tracking: schedule posts, track post status, manage recurring posts,
@@ -49,10 +50,10 @@ import { PublishApprovalsModule } from '@api/collections/publish-approvals/publi
 import { TemplatesModule } from '@api/collections/templates/templates.module';
 import { TrendsModule } from '@api/collections/trends/trends.module';
 import { CreditsGuard } from '@api/helpers/guards/credits/credits.guard';
+import { TextTaskModelGuard } from '@api/helpers/guards/credits/text-task-model.guard';
 import { CreditsInterceptor } from '@api/helpers/interceptors/credits/credits.interceptor';
 import { QueuesModule } from '@api/queues/core/queues.module';
 import { AgentContextAssemblyModule } from '@api/services/agent-context-assembly/agent-context-assembly.module';
-import { AgentChatModelRegistryModule } from '@api/services/agent-orchestrator/agent-chat-model-registry.module';
 import { ByokModule } from '@api/services/byok/byok.module';
 import { BeehiivModule } from '@api/services/integrations/beehiiv/beehiiv.module';
 import { DevtoModule } from '@api/services/integrations/devto/devto.module';
@@ -120,7 +121,7 @@ import { Module } from '@nestjs/common';
     EvaluationReadModule,
     PostGenerationModule,
     AnalyticsCollectionModule,
-    AgentChatModelRegistryModule,
+    TextTaskModelModule,
     AgentContextAssemblyModule,
     QueuesModule,
     ActivitiesModule,
@@ -160,6 +161,7 @@ import { Module } from '@nestjs/common';
     PostRepurposeService,
     PostVariationService,
     PostVariationSourceGuard,
+    TextTaskModelGuard,
     ReviewablePostsService,
   ],
 })

@@ -5,6 +5,7 @@ import type {
 } from '@api/endpoints/ai-actions/branded-text-actions.types';
 import { BrandedTextRunnerService } from '@api/endpoints/ai-actions/branded-text-runner.service';
 import type { BrandedTextGenerationRequestV1 } from '@api/services/branded-text-generation/branded-text-generation.types';
+import { testTextTaskModel } from '@api/services/text-task-model/text-task-model.fixture';
 import { PostFormat, TargetExecutionState } from '@genfeedai/contracts';
 import { getChannelCapability } from '@genfeedai/contracts/api-types/contracts';
 import { LLM_DEFAULTS } from '@genfeedai/contracts/constants';
@@ -47,13 +48,7 @@ function createService() {
       modeResolver as never,
       posts as never,
       {} as never,
-      {
-        resolveModelKey: vi
-          .fn()
-          .mockImplementation(
-            async (key?: string) => key ?? 'openai/mini-text',
-          ),
-      } as never,
+      testTextTaskModel(),
       material as never,
       credentials as never,
     ),

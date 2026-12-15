@@ -2,9 +2,9 @@ import {
   classifyModelRowPricingAttention,
   findUnpriceableModelIds,
 } from '@api/collections/models/utils/model-pricing-attention.util';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ModelLifecycle } from '@genfeedai/contracts';
 import type { Model } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 /** An active Replicate row the provider stopped serving: no price at all. */
@@ -78,10 +78,10 @@ describe('findUnpriceableModelIds', () => {
   function build(rows: Model[]) {
     const modelFindMany = vi.fn().mockResolvedValue(rows);
     const contractFindMany = vi.fn().mockResolvedValue([]);
-    const prisma = {
+    const prisma = asPrismaService({
       model: { findMany: modelFindMany },
       modelProviderContract: { findMany: contractFindMany },
-    } as unknown as PrismaService;
+    });
     return { contractFindMany, modelFindMany, prisma };
   }
 

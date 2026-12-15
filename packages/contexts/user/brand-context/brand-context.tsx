@@ -34,7 +34,7 @@ export interface BrandContextType {
   /** True when settings are being loaded */
   settingsLoading: boolean;
   /** Refresh organization settings */
-  refreshSettings: () => Promise<void>;
+  refreshSettings: (saved?: IOrganizationSetting) => Promise<void>;
   /** Brand-scoped fleet capability state */
   fleetCapabilities: IFleetCapabilities | null;
   fleetCapabilitiesLoading: boolean;

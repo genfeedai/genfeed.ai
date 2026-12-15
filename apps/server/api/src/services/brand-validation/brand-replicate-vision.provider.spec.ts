@@ -18,7 +18,7 @@ import {
   DEFAULT_PLATFORM_FEATURE_SETTINGS,
 } from '@genfeedai/contracts/constants';
 import type { IPlatformFeatureSettings } from '@genfeedai/contracts/interfaces';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { Prediction } from 'replicate';
 import sharp from 'sharp';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -91,7 +91,7 @@ function setup({ rows, settings = {} }: SetupOptions = {}) {
     get: vi.fn(async () => prediction()),
   };
   const ledger = { record: vi.fn(async () => undefined) };
-  const logger = { warn: vi.fn() };
+  const logger = createMockLogger();
   const catalogRows = rows ?? [catalogRow(), DETECT_ROW];
   // A fake of the one Prisma query the catalog service makes: an active,
   // platform-owned Replicate row with this key and capability.
@@ -131,7 +131,7 @@ function setup({ rows, settings = {} }: SetupOptions = {}) {
     platformSettings as unknown as PlatformSettingsService,
     new BrandVisionModelCatalogService(prisma as never),
     ledger as unknown as MediaVendorCostLedgerService,
-    logger as unknown as LoggerService,
+    logger,
   );
   return { ledger, logger, platformSettings, predictions, prisma, provider };
 }

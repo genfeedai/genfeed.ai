@@ -6,7 +6,7 @@ import { workflowGenerationOperationId } from '@api/helpers/utils/credits/workfl
 import { workflowFundingFixture } from '@api/helpers/utils/credits/workflow-generation-funding.fixture';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { Prisma } from '@genfeedai/prisma';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 const assertWorkflowExecutionAdmission = vi.hoisted(() => vi.fn());
@@ -19,7 +19,7 @@ function service() {
   return new WorkflowGenerationBillingService(
     {} as PrismaService,
     {} as CreditsUtilsService,
-    { error: vi.fn(), log: vi.fn() } as unknown as LoggerService,
+    createMockLogger(),
   );
 }
 

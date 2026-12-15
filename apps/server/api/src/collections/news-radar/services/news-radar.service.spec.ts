@@ -3,9 +3,9 @@ import type { TrendBrandNicheService } from '@api/collections/trends/services/mo
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { CacheService } from '@api/services/cache/cache.service';
 import type { NewsService } from '@api/services/integrations/news/news.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { Timeframe } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const INPUT = { brandId: 'brand-1', organizationId: 'org-1' };
@@ -13,7 +13,7 @@ const INPUT = { brandId: 'brand-1', organizationId: 'org-1' };
 describe('NewsRadarService', () => {
   const brandNiche = { read: vi.fn() };
   const cache = { get: vi.fn(), set: vi.fn() };
-  const logger = { warn: vi.fn() };
+  const logger = createMockLogger();
   const news = { isConfigured: true, searchNews: vi.fn() };
   const prisma = {
     rssFeedItem: { findMany: vi.fn() },
@@ -24,7 +24,10 @@ describe('NewsRadarService', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     news.isConfigured = true;
-    brandNiche.read.mockResolvedValue({ terms: ['coffee', 'tea'] });
+    brandNiche.read.mockResolvedValue({
+      matchTerms: ['coffee', 'tea'],
+      terms: ['coffee', 'tea'],
+    });
     cache.get.mockResolvedValue(null);
     news.searchNews.mockResolvedValue([]);
     prisma.rssFeedItem.findMany.mockResolvedValue([]);
@@ -32,9 +35,9 @@ describe('NewsRadarService', () => {
     service = new NewsRadarService(
       brandNiche as unknown as TrendBrandNicheService,
       cache as unknown as CacheService,
-      logger as unknown as LoggerService,
+      logger,
       news as unknown as NewsService,
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
     );
   });
 
@@ -101,6 +104,52 @@ describe('NewsRadarService', () => {
     expect(cache.set.mock.calls[0]?.[2]).toEqual({ ttl: 3600 });
     expect(radar.items).toHaveLength(2);
     expect(radar.items.every((item) => item.origin === 'search')).toBe(true);
+  });
+
+  it("searches an agent's first three topics too, and matches on all of them", async () => {
+    news.searchNews.mockImplementation(async (term: string) =>
+      term === 'coffee'
+        ? [{ title: 'Grinders recalled', url: 'https://n.example/grinders' }]
+        : [],
+    );
+
+    const radar = await service.read({
+      ...INPUT,
+      topics: ['espresso', 'roasting', 'latte art', 'grinders'],
+    });
+
+    expect(news.searchNews.mock.calls.map(([term]) => term)).toEqual([
+      'coffee',
+      'tea',
+      'espresso',
+      'roasting',
+      'latte art',
+    ]);
+    expect(radar.items[0]?.matchedTerms).toEqual(['coffee', 'grinders']);
+    expect(radar.summary.nicheTerms).toEqual(['coffee', 'tea']);
+  });
+
+  it('matches a feed story on one word of a description-only niche', async () => {
+    news.isConfigured = false;
+    brandNiche.read.mockResolvedValue({
+      matchTerms: ['specialty', 'coffee', 'roaster'],
+      terms: ['specialty coffee roaster'],
+    });
+    prisma.rssFeedItem.findMany.mockResolvedValue([
+      {
+        createdAt: new Date(),
+        imageUrl: null,
+        publishedAt: new Date(),
+        rssSource: { label: 'My feed' },
+        summary: null,
+        title: 'Coffee prices fall',
+        url: 'https://a.example/1',
+      },
+    ]);
+
+    const radar = await service.read(INPUT);
+
+    expect(radar.items[0]?.matchedTerms).toEqual(['coffee']);
   });
 
   it('reuses a kept search', async () => {

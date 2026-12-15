@@ -183,6 +183,25 @@ describe('read-only live breakout capacity evidence', () => {
       },
     });
   });
+  it('derives unset weekly and monthly limits from the daily budget', async () => {
+    const h = fixture();
+    Reflect.deleteProperty(h.strategy.config, 'weeklyCreditBudget');
+    Reflect.deleteProperty(
+      h.strategy.policies.budgetPolicy,
+      'monthlyCreditBudget',
+    );
+    const result = await readBreakoutLiveCapacity(h.tx, input);
+    const base = await readBreakoutLiveCapacity(fixture().tx, input);
+    if (result.status !== 'available' || base.status !== 'available')
+      throw new Error('expected available capacity');
+    // 700 a week instead of 300, and 3,100 for October instead of 500.
+    expect(result.budget.remainingWeeklyCredits).toBe(
+      Number(base.budget.remainingWeeklyCredits) + 400,
+    );
+    expect(result.budget.remainingMonthlyCredits).toBe(
+      Number(base.budget.remainingMonthlyCredits) + 2600,
+    );
+  });
   describe('pacing across a funded plan', () => {
     // 2026-10-15 of a 31-day month with a 500 monthly budget: expected spend 241.94.
     const spend = (used: number, own: number) =>

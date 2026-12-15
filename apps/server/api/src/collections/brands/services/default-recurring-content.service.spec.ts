@@ -10,7 +10,8 @@ import type { AutonomousProducerInstallService } from '@api/collections/workflow
 import type { WorkflowSchedulerService } from '@api/collections/workflows/services/workflow-scheduler.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { Prisma } from '@genfeedai/prisma';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import type { ModuleRef } from '@nestjs/core';
 
 /**
@@ -292,7 +293,7 @@ function createFakePrisma(options: FakePrismaOptions) {
     },
   );
 
-  const prisma = {
+  const prisma = asPrismaService({
     $transaction: transactionSpy,
     brand: {
       findFirst: async () => options.brand,
@@ -338,18 +339,9 @@ function createFakePrisma(options: FakePrismaOptions) {
     workflowExecution: {
       findFirst: async () => null,
     },
-  } as unknown as PrismaService;
+  });
 
   return { committed, committedVersions, prisma, transactionSpy };
-}
-
-function createLogger() {
-  return {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  } as unknown as LoggerService;
 }
 
 function createWorkflowScheduler(
@@ -373,7 +365,7 @@ function createService(
 ): DefaultRecurringContentService {
   return new DefaultRecurringContentService(
     prisma,
-    createLogger(),
+    createMockLogger(),
     { get: () => workflowSchedulerService } as unknown as ModuleRef,
     producerInstall,
   );
@@ -447,7 +439,7 @@ describe('DefaultRecurringContentService', () => {
         workflow_newsletter: 'FAILED',
         workflow_post: 'COMPLETED',
       };
-      const prisma = {
+      const prisma = asPrismaService({
         workflow: { findMany: async () => workflows },
         workflowExecution: {
           findFirst: async ({ where }: { where: { workflowId: string } }) => {
@@ -455,7 +447,7 @@ describe('DefaultRecurringContentService', () => {
             return status ? { status, workflowId: where.workflowId } : null;
           },
         },
-      } as unknown as PrismaService;
+      });
 
       const status = await createService(prisma).getStatus(
         ORGANIZATION_ID,
@@ -624,10 +616,10 @@ describe('DefaultRecurringContentService', () => {
       },
     );
 
-    const prisma = {
+    const prisma = asPrismaService({
       ...basePrisma,
       $transaction: overriddenTransactionSpy,
-    } as unknown as PrismaService;
+    });
 
     const service = createService(prisma);
 
@@ -661,12 +653,12 @@ describe('DefaultRecurringContentService', () => {
       error.code = 'P2002';
       throw error;
     });
-    const prisma = {
+    const prisma = asPrismaService({
       $transaction: transactionSpy,
       brand: { findFirst: async () => buildBrand() },
       credential: { findFirst: async () => null },
       workflow: { findMany: async () => [], update: vi.fn() },
-    } as unknown as PrismaService;
+    });
     const service = createService(prisma);
 
     await expect(
@@ -708,7 +700,7 @@ describe('DefaultRecurringContentService', () => {
     // Override findMany to return empty (simulate bulk read pre-dating the
     // first caller's commit), while the committed store already has the rows.
     const findManySpy = vi.fn(async () => []);
-    const prismaWithEmptyBulkRead = {
+    const prismaWithEmptyBulkRead = asPrismaService({
       ...prisma,
       workflow: {
         ...((prisma as unknown as Record<string, unknown>).workflow as Record<
@@ -717,7 +709,7 @@ describe('DefaultRecurringContentService', () => {
         >),
         findMany: findManySpy,
       },
-    } as unknown as PrismaService;
+    });
 
     const service = createService(prismaWithEmptyBulkRead);
 
@@ -764,12 +756,12 @@ describe('DefaultRecurringContentService', () => {
       error.code = 'P2034';
       throw error;
     });
-    const prisma = {
+    const prisma = asPrismaService({
       $transaction: transactionSpy,
       brand: { findFirst: async () => buildBrand() },
       credential: { findFirst: async () => null },
       workflow: { findMany: async () => [], update: vi.fn() },
-    } as unknown as PrismaService;
+    });
     const service = createService(prisma);
 
     await expect(
@@ -784,12 +776,12 @@ describe('DefaultRecurringContentService', () => {
     const transactionSpy = vi.fn(async () => {
       throw new Error('connection lost');
     });
-    const prisma = {
+    const prisma = asPrismaService({
       $transaction: transactionSpy,
       brand: { findFirst: async () => buildBrand() },
       credential: { findFirst: async () => null },
       workflow: { findMany: async () => [], update: vi.fn() },
-    } as unknown as PrismaService;
+    });
     const service = createService(prisma);
 
     await expect(
@@ -1009,12 +1001,7 @@ describe('DefaultRecurringContentService', () => {
     const updateSpy = vi.fn(rawPrisma.workflow.update);
     rawPrisma.workflow.update = updateSpy;
     const warnSpy = vi.fn();
-    const logger = {
-      debug: vi.fn(),
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: warnSpy,
-    } as unknown as LoggerService;
+    const logger = createMockLogger({ warn: warnSpy });
     const service = new DefaultRecurringContentService(
       prisma,
       logger,
@@ -1150,7 +1137,7 @@ describe('DefaultRecurringContentService', () => {
       rawPrisma.workflow.update = updateSpy;
       const service = new DefaultRecurringContentService(
         prisma,
-        createLogger(),
+        createMockLogger(),
         {
           get: () => {
             throw new Error('WorkflowSchedulerService is not registered');

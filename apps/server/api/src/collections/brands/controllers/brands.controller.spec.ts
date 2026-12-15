@@ -1,5 +1,6 @@
 import type { BrandEntity } from '@api/collections/brands/entities/brand.entity';
 import { BrandRelocationJobsService } from '@api/collections/brands/services/brand-relocation-jobs.service';
+import { DefaultModelFieldsService } from '@api/collections/models/services/default-model-fields.service';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { brandAccessFixture } from '@api/shared/testing/brand-access.fixture';
 import type { AggregatePaginateResult } from '@api/types/aggregate-paginate-result';
@@ -121,6 +122,15 @@ describe('BrandsController', () => {
       controllers: [BrandsAgentConfigController, BrandsController],
       providers: [
         { provide: BrandRelocationJobsService, useValue: relocationJobs },
+        {
+          provide: DefaultModelFieldsService,
+          useValue: new DefaultModelFieldsService({
+            findAvailableModels: async () => [
+              { category: 'image', key: 'provider/image' },
+              { category: 'text', key: 'provider/text' },
+            ],
+          } as never),
+        },
         {
           provide: REQUEST,
           useValue: mockRequest,
@@ -539,6 +549,65 @@ describe('BrandsController', () => {
       mockBrand.id,
       mockUser.organizationId,
       actor,
+    );
+  });
+
+  describe('default models', () => {
+    it('refuses a patch naming an unknown model and saves nothing', async () => {
+      brandsService.findOne.mockResolvedValue(mockBrand as never);
+
+      await expect(
+        controller.patch(mockRequest, mockUser, mockBrand.id, {
+          defaultImageModel: 'provider/gone',
+        }),
+      ).rejects.toMatchObject({ status: 400 });
+
+      expect(brandsService.patch).not.toHaveBeenCalled();
+    });
+
+    it('saves other fields while a stored default has been retired', async () => {
+      const stored = { ...mockBrand, defaultImageModel: 'provider/gone' };
+      brandsService.findOne.mockResolvedValue(stored as never);
+      brandsService.patch.mockResolvedValue({
+        ...stored,
+        description: 'New',
+      } as never);
+
+      const result = await controller.patch(
+        mockRequest,
+        mockUser,
+        mockBrand.id,
+        { defaultImageModel: 'provider/gone', description: 'New' },
+      );
+
+      expect(result.data).toMatchObject({ description: 'New' });
+    });
+
+    it.each([
+      {},
+      { 'idempotency-key': 'b59b0757-e219-4ba4-b4f6-80aee3a88a34' },
+    ])(
+      'refuses a move naming an unknown model before queueing it (headers %o)',
+      async (headers) => {
+        brandsService.findOne.mockResolvedValue({
+          ...mockBrand,
+          organizationId: testId('org', 2),
+        } as never);
+
+        await expect(
+          controller.patch(
+            { ...mockRequest, headers } as unknown as Request,
+            mockUser,
+            mockBrand.id,
+            {
+              defaultImageModel: 'provider/gone',
+              organizationId: mockUser.organizationId,
+            },
+          ),
+        ).rejects.toMatchObject({ status: 400 });
+
+        expect(relocationJobs.enqueue).not.toHaveBeenCalled();
+      },
     );
   });
 
@@ -990,6 +1059,10 @@ describe('BrandsController', () => {
           defaultImageModel: null,
           defaultImageToVideoModel: null,
           defaultMusicModel: null,
+          defaultCopywritingModel: null,
+          defaultImageEditModel: null,
+          defaultVoiceModel: null,
+          defaultRewritingModel: null,
           defaultVideoModel: null,
           deletedSlug: null,
           endCardAssetId: null,

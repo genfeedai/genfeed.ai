@@ -1,5 +1,5 @@
-import type { LoggerService } from '@libs/logger/logger.service';
-import type { ConfigService } from '@notifications/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { TelegramService } from '@notifications/services/telegram/telegram.service';
 
 // Telegram as the service sees it: the bots created and the messages delivered.
@@ -37,16 +37,16 @@ describe('TelegramService', () => {
       logs.push({ level, message });
     };
     return new TelegramService(
-      {
+      asConfigService({
         get: (key: string) =>
           key === 'TELEGRAM_BOT_TOKEN' ? config.token : undefined,
         isTelegramEnabled: () => config.isEnabled,
-      } as unknown as ConfigService,
-      {
+      }),
+      createMockLogger({
         error: record('error'),
         log: record('log'),
         warn: record('warn'),
-      } as unknown as LoggerService,
+      }),
     );
   }
 

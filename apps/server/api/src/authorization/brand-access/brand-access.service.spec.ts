@@ -1,9 +1,9 @@
 import { organizationIssuerLookup } from '@api/authorization/brand-access/actor-api-key.fixture';
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { SYSTEM_WORKFLOW_PRINCIPAL_ID } from '@api/collections/workflows/system-workflow.contract';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { MemberRole } from '@genfeedai/contracts';
 import type { Prisma } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { ForbiddenException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -39,11 +39,11 @@ function fixture() {
         ? { id: brandId }
         : null;
     });
-  const prisma = {
+  const prisma = asPrismaService({
     organization: { findFirst: organizationIssuerLookup(findKey, 'org-a') },
     member: { findFirst: findMember },
     brand: { findFirst: findBrand },
-  } as unknown as PrismaService;
+  });
   return {
     member,
     findMember,

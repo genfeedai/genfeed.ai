@@ -4,14 +4,14 @@ import {
   importedSourceRootId,
 } from '@api/collections/imported-sources/services/imported-source-state';
 import type { AdsResearchService } from '@api/endpoints/ads-research/ads-research.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { BrandRemixAdPlatform } from '@genfeedai/contracts/api-types/contracts/brand-remix-run.contract';
 import type { ImportedSourceSnapshotInput } from '@genfeedai/contracts/api-types/contracts/imported-source.contract';
 import { AdsPlatform } from '@genfeedai/contracts/interfaces';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 describe('BrandRemixSourceResolverService', () => {
-  const prisma = {
+  const prisma = asPrismaService({
     credential: { findFirst: vi.fn() },
     ingredient: { findFirst: vi.fn() },
     outlierPost: { findFirst: vi.fn() },
@@ -19,7 +19,7 @@ describe('BrandRemixSourceResolverService', () => {
     savedAd: { findFirst: vi.fn() },
     sourcePost: { findFirst: vi.fn() },
     trendSourceReference: { findFirst: vi.fn() },
-  } as unknown as PrismaService;
+  });
   const adsResearchService = { getAdDetail: vi.fn() };
   const runtime = {
     now: () => new Date('2026-08-20T10:00:00.000Z'),

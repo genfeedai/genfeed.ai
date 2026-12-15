@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { BrandReachService } from '@api/collections/brands/services/brand-reach.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { PrismaClient } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
 import {
@@ -129,7 +129,7 @@ describe.skipIf(!connectionString)(
       prisma = new PrismaClient({
         adapter: new PrismaPg({ connectionString: url.toString() }, { schema }),
       });
-      service = new BrandReachService(prisma as unknown as PrismaService);
+      service = new BrandReachService(asPrismaService(prisma));
     });
 
     afterAll(async () => {

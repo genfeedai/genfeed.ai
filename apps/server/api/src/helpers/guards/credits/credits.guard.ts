@@ -24,6 +24,7 @@ import {
 import {
   CREDITS_DEFER_MODEL_RESOLUTION_KEY,
   CREDITS_KEY,
+  type RouteCreditsConfig,
 } from '@api/helpers/decorators/credits/credits.decorator';
 import {
   hasGenerationSourceActionId,
@@ -75,6 +76,8 @@ export interface CreditsGuardRequest extends Omit<Request, 'user'> {
     deferred?: boolean;
   };
   creditsOutputCount?: number;
+  /** Set by `TextTaskModelGuard` for a route that bills a saved model. */
+  textTaskModelKey?: string;
 }
 
 // DTO for credits body validation
@@ -110,10 +113,10 @@ export class CreditsGuard implements CanActivate {
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    const creditsConfig = this.reflector.getAllAndOverride<CreditsConfig>(
-      CREDITS_KEY,
-      [context.getHandler(), context.getClass()],
-    );
+    const request = context.switchToHttp().getRequest<CreditsGuardRequest>();
+    const creditsConfig = this.reflector.getAllAndOverride<
+      RouteCreditsConfig | undefined
+    >(CREDITS_KEY, [context.getHandler(), context.getClass()]);
     const shouldDeferModelResolution =
       this.reflector.getAllAndOverride<boolean>(
         CREDITS_DEFER_MODEL_RESOLUTION_KEY,
@@ -121,10 +124,27 @@ export class CreditsGuard implements CanActivate {
       ) === true;
 
     return this.admit(
-      context.switchToHttp().getRequest<CreditsGuardRequest>(),
-      creditsConfig,
+      request,
+      creditsConfig?.textTask
+        ? this.textTaskCredits(request, creditsConfig)
+        : creditsConfig,
       shouldDeferModelResolution,
     );
+  }
+
+  /** Prices the saved model only; a model named in the body never counts. */
+  private textTaskCredits(
+    request: CreditsGuardRequest,
+    { textTask, ...creditsConfig }: RouteCreditsConfig,
+  ): CreditsConfig {
+    if (!request.textTaskModelKey) {
+      throw new Error(`No model was resolved for the ${textTask} task`);
+    }
+    return {
+      ...creditsConfig,
+      isBodyModelIgnored: true,
+      modelKey: request.textTaskModelKey,
+    };
   }
 
   /**

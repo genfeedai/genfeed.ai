@@ -125,6 +125,7 @@ export class ApifySocialProvider implements SourceTimelineProvider {
         posts: videos.map(
           (video): CollectedSourcePost => ({
             ...normalizeSourcePostFlags(video),
+            authorAvatarUrl: video.authorMeta?.avatar,
             authorFollowersCount: video.authorMeta?.fans,
             authorUsername: video.authorMeta?.name || handle,
             contentType: 'video',
@@ -142,7 +143,8 @@ export class ApifySocialProvider implements SourceTimelineProvider {
             },
             platform: SocialSourcePlatform.TIKTOK,
             text: video.text ?? '',
-            thumbnailUrl: video.musicMeta?.coverUrl,
+            thumbnailUrl:
+              video.videoMeta?.coverUrl || video.videoMeta?.originalCoverUrl,
           }),
         ),
         provider: 'apify',
@@ -275,7 +277,8 @@ export class ApifySocialProvider implements SourceTimelineProvider {
             },
             platform: SocialSourcePlatform.TIKTOK,
             text: video.text ?? '',
-            thumbnailUrl: video.musicMeta?.coverUrl,
+            thumbnailUrl:
+              video.videoMeta?.coverUrl || video.videoMeta?.originalCoverUrl,
           },
         ],
         provider: 'apify',

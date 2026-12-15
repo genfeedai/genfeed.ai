@@ -7,7 +7,7 @@ import type { LoggerService } from '@libs/logger/logger.service';
 import type { ClientService } from '@mcp/services/client.service';
 import { toNativeMcpMediaResult } from '@mcp/services/mcp-media-result.util';
 import { describeOrganizationChoices } from '@mcp/services/mcp-organization-required-result.util';
-import { formatToolData } from '@mcp/shared/utils/tool-result-text.util';
+import { toolDataText } from '@mcp/ui/card-text';
 
 type AccountManagementToolResult = {
   content: McpMediaToolResult['content'];
@@ -101,7 +101,7 @@ async function describeOrganizations(
         organizations.length > 1
           ? `This connection works inside ${workingIn}. To work in another, reconnect and choose it on the consent screen (choose "All organizations" to use every one of them).\n\n`
           : ''
-      }${formatToolData({ brands: brands.map(({ label }) => label), organizations: readable })}`;
+      }${toolDataText({ brands: brands.map(({ label }) => label), organizations: readable })}`;
   return {
     content: [
       {
@@ -140,7 +140,7 @@ export function handleAccountManagementTool(
     get_job_status: async (a) => {
       const jobId = String(a.jobId);
       let status: Record<string, unknown>;
-      if (jobId.startsWith('fal1.')) {
+      if (jobId.startsWith('fal1.') || jobId.startsWith('fal1c.')) {
         const brandId = jobId.split('.')[1];
         const result = await client.executeAgentTool(
           'transform_media',
@@ -159,7 +159,7 @@ export function handleAccountManagementTool(
       const statusText =
         artifact.content[0]?.type === 'text'
           ? artifact.content[0].text
-          : formatToolData(status);
+          : toolDataText(status, name);
       return {
         content: [
           {

@@ -6,6 +6,7 @@ import { normalizeProviderVideoDuration } from '@api/services/prompt-builder/bui
 import { ReplicatePromptBuilder } from '@api/services/prompt-builder/builders/replicate-prompt.builder';
 import { PromptBuilderService } from '@api/services/prompt-builder/prompt-builder.service';
 import { AgentGenerationEstimateService } from '@api/services/router/agent-generation-estimate.service';
+import { testMediaTaskModel } from '@api/services/router/media-task-model.fixture';
 import { ModelCategory } from '@genfeedai/contracts';
 import {
   MODEL_KEYS,
@@ -62,6 +63,7 @@ describe('Studio estimate parity with admission', () => {
     logger as never,
     modelCreditQuote,
     promptBuilder,
+    testMediaTaskModel(),
   );
   const admission = new VideoGenerationCreditsService(
     {
@@ -202,6 +204,7 @@ describe('Studio estimate parity with admission', () => {
       logger as never,
       modelCreditQuote,
       promptBuilder,
+      testMediaTaskModel(),
     );
     const request = {
       category: 'video' as const,
@@ -325,6 +328,7 @@ describe('Studio estimate parity with admission', () => {
       { getOrganizationCreditsBalance: vi.fn(async () => 1) } as never,
       estimateService,
       { estimateSpeech: vi.fn() } as never,
+      testMediaTaskModel(),
     ).execute(
       { aspectRatio: '1:1', modelKey, resolution: '2K', type: 'image' },
       ctx,
@@ -353,11 +357,13 @@ describe('Studio estimate parity with admission', () => {
       logger as never,
       modelCreditQuote,
       promptBuilder,
+      testMediaTaskModel(),
     );
     const tool = await new AgentGenerationCostToolHandler(
       { getOrganizationCreditsBalance: vi.fn(async () => 1) } as never,
       autoService,
       { estimateSpeech: vi.fn() } as never,
+      testMediaTaskModel(),
     ).execute(
       { duration: 8, prompt: 'A drone shot over a bay', type: 'video' },
       ctx,

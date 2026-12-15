@@ -8,6 +8,7 @@ import type { LoggerService } from '@libs/logger/logger.service';
 import type { ClientService } from '@mcp/services/client.service';
 import type { CardApprovalProofs } from '@mcp/services/mcp-card-approval-proof.util';
 import type { McpAppResult } from '@mcp/shared/interfaces/mcp-app.interface';
+import type { CardDirectAnswers } from '@mcp/shared/interfaces/mcp-card-direct-answer.interface';
 import type { SchedulerToolOptions } from '@mcp/shared/interfaces/scheduler-tool.interface';
 
 export interface McpApprovalResource {
@@ -127,6 +128,8 @@ export interface McpApprovalRunnerDeps {
   client: ClientService;
   logger: LoggerService;
   cardApprovalProofs?: CardApprovalProofs;
+  /** Lets the card answer over HTTPS instead of a host tool call (#13248). */
+  cardDirectAnswers?: CardDirectAnswers;
   /** Whether this connection lists the tool. */
   listsTool(name: string): boolean;
   /** Agent-executor tools record their own outcome on the API. */

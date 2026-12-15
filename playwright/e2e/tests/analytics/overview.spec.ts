@@ -264,6 +264,10 @@ test.describe('Analytics Overview', () => {
           previousStartDate: '2026-02-01',
           previousEndDate: '2026-02-28',
           current: metrics,
+          generativeAi: {
+            current: { clicks: 3, impressions: 12, ctr: 0.25 },
+            previous: null,
+          },
           previous: { ...metrics, clicks: 18 },
           queries: [{ keys: ['studio product photography'], ...metrics }],
           countries: [],
@@ -293,6 +297,61 @@ test.describe('Analytics Overview', () => {
       page.getByRole('cell', { name: 'studio product photography' }),
     ).toBeVisible();
     await expect(page.getByRole('cell', { name: '10%' })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Google AI Overviews and AI Mode' }),
+    ).toBeVisible();
+    await expect(page.getByText('25%', { exact: true }).first()).toBeVisible();
+  });
+  test('organic search downloads history when live search is unavailable', async ({
+    authenticatedPage: page,
+  }) => {
+    const property = 'sc-domain:example.com';
+    await page.route(
+      createPlaywrightApiRoutePattern('services/google-search-console/report'),
+      async (route) => {
+        const params = new URL(route.request().url()).searchParams;
+        if (params.get('propertiesOnly') === 'true') {
+          await route.fulfill({ json: { properties: [property] } });
+        } else if (
+          params.get('archive') === 'true' &&
+          params.get('siteUrl') === property
+        ) {
+          await route.fulfill({
+            json: {
+              properties: [property],
+              archive: [
+                {
+                  day: '2026-10-12',
+                  generativeAi: true,
+                  clicks: 3,
+                  impressions: 12,
+                  position: null,
+                },
+              ],
+            },
+          });
+        } else {
+          await route.fulfill({
+            status: 503,
+            json: { message: 'Search Console unavailable' },
+          });
+        }
+      },
+    );
+    await page.goto(OVERVIEW_ROUTE);
+    await page.getByText('Organic search', { exact: true }).click();
+    const button = page.getByRole('button', {
+      name: 'Download daily history (CSV)',
+    });
+    await expect(button).toBeVisible({ timeout: 30000 });
+    const pending = page.waitForEvent('download');
+    await button.click();
+    const download = await pending;
+    expect(download.suggestedFilename()).toBe('search-console.csv');
+    const stream = await download.createReadStream();
+    let csv = '';
+    for await (const chunk of stream) csv += chunk;
+    expect(csv).toContain('2026-10-12,generativeAi,3,12,0.25,');
   });
   test.describe('Page Display', () => {
     test('should show the connect-accounts empty state without analytics data', async ({

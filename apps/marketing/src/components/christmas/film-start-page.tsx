@@ -26,6 +26,7 @@ export function FilmStartPage({
   const isStandalone = locale === 'en';
   return (
     <ChristmasPageShell
+      filmEntry={!photoOrderToken}
       isStandalone={isStandalone}
       logoHref={localizedPath(
         photoOrderToken
@@ -39,6 +40,7 @@ export function FilmStartPage({
         isStandalone={isStandalone}
         locale={locale}
         photoOrderToken={photoOrderToken}
+        slug="christmas"
       />
     </ChristmasPageShell>
   );

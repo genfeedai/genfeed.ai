@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { FilmPreviewDto } from '@api/events/dto/event-film.dto';
 import { normalizeEventEmail } from '@api/events/event-email.util';
 import { filmScoreCredit, filmStyleKey } from '@api/events/event-film-catalog';
+import { filmConfig } from '@api/events/event-film-config';
 import { EventFilmFulfilmentService } from '@api/events/event-film-fulfilment.service';
 import { filmPets } from '@api/events/event-film-pets';
 import { filmEdition } from '@api/events/event-film-render';
@@ -15,8 +16,10 @@ import {
   type EventFilmView,
   FILM_ADDONS,
   FILM_TYPES,
+  filmOffered,
   filmTier,
   getEventCurrency,
+  isEventSlug,
 } from '@genfeedai/contracts/constants';
 import { WORKFLOW_CATALOG_SOURCE } from '@genfeedai/contracts/constants/workflow-catalog.generated';
 import { toPrismaJson } from '@genfeedai/prisma';
@@ -46,7 +49,7 @@ export class EventFilmsService {
       ? await this.prisma.eventOrder.findFirst({
           where: {
             tokenHash: this.links.hashToken(dto.photoOrderToken),
-            slug: 'christmas',
+            slug: dto.slug,
             film: null,
             isDeleted: false,
             paidAt: { not: null },
@@ -60,6 +63,7 @@ export class EventFilmsService {
     const ids = dto.uploadIds ?? [];
     if (
       !email ||
+      !filmOffered(filmConfig(dto.slug), dto.filmType, dto.recipient) ||
       (source && ids.length) ||
       (ids.length > 1 && ids.length !== dto.names.length) ||
       (!source &&
@@ -106,7 +110,7 @@ export class EventFilmsService {
       await tx.eventOrder.create({
         data: {
           id,
-          slug: 'christmas',
+          slug: dto.slug,
           email,
           locale: dto.locale,
           currency: getEventCurrency(dto.locale),
@@ -120,7 +124,7 @@ export class EventFilmsService {
               catalogCommit: WORKFLOW_CATALOG_SOURCE.commit,
               names: dto.names.map((name) => name.trim()),
               filmType: dto.filmType,
-              styleKey: filmStyleKey(dto.filmType),
+              styleKey: filmStyleKey(dto.slug, dto.filmType),
               recipient: dto.recipient,
               letter: dto.letter?.trim(),
               sourceKeys,
@@ -147,14 +151,14 @@ export class EventFilmsService {
         tokenHash: this.links.hashToken(token),
         expiresAt: { gt: new Date() },
         isDeleted: false,
-        slug: 'christmas',
       },
       include: {
         film: { include: { items: { orderBy: { position: 'asc' } } } },
       },
     });
-    if (!order?.film) throw new NotFoundException('Film');
-    return { ...order, film: order.film };
+    if (!order?.film || !isEventSlug(order.slug))
+      throw new NotFoundException('Film');
+    return { ...order, slug: order.slug, film: order.film };
   }
 
   async view(token: string, sessionId?: string): Promise<EventFilmView> {
@@ -204,6 +208,7 @@ export class EventFilmsService {
           )
         : undefined;
     return {
+      slug: order.slug,
       paid,
       names: film.names,
       purchase: purchase

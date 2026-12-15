@@ -403,6 +403,18 @@ describe('AgentGenerationGatewayService decorator parity', () => {
     },
   );
 
+  // Parity alone stays green if both routes stop deferring, and a music request
+  // without a model is then refused before its model is known.
+  it.each(['generateImage', 'generateMusic', 'generateVideo'])(
+    '%s lets a request without a model reach model resolution',
+    async (gatewayMethod) => {
+      const captured = await runAllRoutes();
+      expect(
+        captured.get(gatewayMethod)?.shouldDeferCreditsUntilModelResolution,
+      ).toBe(true);
+    },
+  );
+
   it('hands avatar generation the request while service admission owns its credit hold', async () => {
     const generateAvatarVideo = vi.fn().mockResolvedValue({
       externalId: 'heygen-1',

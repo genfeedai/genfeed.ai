@@ -1,8 +1,8 @@
 import { VariationGroupScoringService } from '@api/collections/content-performance/services/variation-group-scoring.service';
 import type { PostsService } from '@api/collections/posts/services/posts.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { TargetExecutionState } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const organizationId = 'org-1';
@@ -82,16 +82,11 @@ function createHarness() {
   const postsService = { find } as unknown as PostsService;
 
   const findMany = vi.fn().mockResolvedValue(performanceRows);
-  const prisma = {
+  const prisma = asPrismaService({
     contentPerformance: { findMany },
-  } as unknown as PrismaService;
+  });
 
-  const logger = {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  } as unknown as LoggerService;
+  const logger = createMockLogger();
 
   const service = new VariationGroupScoringService(
     postsService,

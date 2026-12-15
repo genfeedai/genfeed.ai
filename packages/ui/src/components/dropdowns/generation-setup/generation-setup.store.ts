@@ -147,7 +147,7 @@ export interface GenerationSetupState {
 }
 
 export const GENERATION_SETUP_STORAGE_KEY = 'genfeed-generation-setup';
-export const GENERATION_SETUP_STORE_VERSION = 3;
+export const GENERATION_SETUP_STORE_VERSION = 4;
 
 /**
  * #4676: before the Studio bridge decoupled `brandingMode` from
@@ -173,6 +173,24 @@ function backfillBrandingModeForDisabledEnhancement(
         scope,
         { ...setup, values: { ...setup.values, brandingMode: 'off' } },
       ];
+    }),
+  );
+}
+
+/**
+ * Studio used to mark its own switch to Auto as the user's pick. That stored
+ * Auto must not hide a saved default model, so it goes back to unchosen.
+ */
+function releaseStudioAutoModel(
+  setupByScope: Record<string, GenerationSetup>,
+): Record<string, GenerationSetup> {
+  return Object.fromEntries(
+    Object.entries(setupByScope).map(([scope, setup]) => {
+      if (!scope.startsWith('studio:') || setup.values.modelKey) {
+        return [scope, setup];
+      }
+      const { modelKey: _modelKey, ...sources } = setup.sources;
+      return [scope, { ...setup, sources }];
     }),
   );
 }
@@ -388,6 +406,7 @@ export const useGenerationSetupStore = create<GenerationSetupState>()(
       // them, so persisted placeholders can hold a stale media lock. v2 → v3
       // backfills `brandingMode` for scopes that relied on enhance-off to
       // suppress branding (`backfillBrandingModeForDisabledEnhancement`).
+      // v3 → v4 releases Studio's stored Auto (`releaseStudioAutoModel`).
       migrate: (persisted) => {
         const setupByScope =
           (persisted as Partial<GenerationSetupState> | undefined)
@@ -398,8 +417,10 @@ export const useGenerationSetupStore = create<GenerationSetupState>()(
           ),
         );
         return {
-          setupByScope: backfillBrandingModeForDisabledEnhancement(
-            withoutStalePlaceholders,
+          setupByScope: releaseStudioAutoModel(
+            backfillBrandingModeForDisabledEnhancement(
+              withoutStalePlaceholders,
+            ),
           ),
         };
       },

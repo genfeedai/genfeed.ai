@@ -112,6 +112,7 @@ describe('tool credit pricing', () => {
     'generate_content',
     'repurpose_post',
     'import_source_post',
+    'import_research_ad',
     'start_brand_interview',
   ])('runs %s without an MCP approval', (name) => {
     expect(requiresMcpApproval(getToolByName(name))).toBe(false);
@@ -339,4 +340,17 @@ describe('tool credit pricing', () => {
       ).toBeNull();
     }
   });
+});
+
+it('reserves the approved transform ceiling in estimates and never prices polling', () => {
+  const estimate = (args: Record<string, unknown>) =>
+    estimateToolCreditCost(
+      'transform_media',
+      args,
+      pricingOf('transform_media'),
+    );
+  expect(estimate({ operation: 'segment_video', maximumCredits: 42 })).toBe(42);
+  expect(estimate({ operation: 'segment_image', maximumCredits: 0 })).toBe(0);
+  expect(estimate({ operation: 'video_sfx' })).toBe(0);
+  expect(estimate({ operation: 'transform_status' })).toBe(0);
 });

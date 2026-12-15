@@ -24,7 +24,7 @@ import {
 } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import type { ImageGenerationJobData } from '@genfeedai/contracts/queue';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { JobsOptions, Queue } from 'bullmq';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -168,11 +168,7 @@ describe('Image generation durable BullMQ queue', () => {
     leonardoCalls = [];
     byokKeys = new Map();
 
-    const logger = {
-      error: () => undefined,
-      log: () => undefined,
-      warn: () => undefined,
-    } as unknown as LoggerService;
+    const logger = createMockLogger();
 
     const fakeQueue = {
       add: async (

@@ -1,5 +1,6 @@
 import { AgentMediaTextGenerationService } from '@api/services/agent-orchestrator/tools/agent-media-text-generation.service';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
+import { testTextTaskModel } from '@api/services/text-task-model/text-task-model.fixture';
 import { describe, expect, it, vi } from 'vitest';
 
 /** A headless MCP call: no thread brand, so brand comes from params or the member. */
@@ -112,6 +113,7 @@ function createService(options: { hasCredits?: boolean } = {}) {
     knowledgeSelection as never,
     scriptGeneration as never,
     textReceipt as never,
+    testTextTaskModel(),
     turboRunService as never,
     logger as never,
   );
@@ -514,6 +516,7 @@ describe('AgentMediaTextGenerationService billing and brand scope', () => {
       expect(brandedTextActions.run).toHaveBeenCalledExactlyOnceWith({
         actor: { organizationId: 'org-1', userId: 'user-1' },
         brandId: 'brand-1',
+        defaultsUserId: 'user-1',
         mode: 'rewrite',
         platform: 'twitter',
         requestKey: params.requestKey,
@@ -682,6 +685,7 @@ describe('AgentMediaTextGenerationService billing and brand scope', () => {
       ).toHaveBeenCalledExactlyOnceWith({
         actor: { organizationId: 'org-1', userId: 'user-1' },
         brandId: 'brand-1',
+        defaultsUserId: 'user-1',
         platform: 'twitter',
         postAuthor: '@ada',
         postContent: 'We just launched.',

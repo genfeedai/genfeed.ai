@@ -20,11 +20,11 @@ import type {
   StripeService,
 } from '@api/services/integrations/stripe/services/stripe.service';
 import type { NotificationsService } from '@api/services/notifications/notifications.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { AgentFailureReason } from '@genfeedai/contracts';
 import { PrismaClient } from '@genfeedai/prisma';
-import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { asConfigService } from '@libs/config/config.mock';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PrismaPg } from '@prisma/adapter-pg';
 import {
   afterAll,
@@ -64,19 +64,15 @@ describe.skipIf(!connectionString)(
     });
     const email = `buyer-${randomUUID()}@example.com`;
 
-    const config = {
+    const config = asConfigService({
       get: (key: string) =>
         ({
           BETTER_AUTH_SECRET: 'event-orders-test-secret',
           GENFEEDAI_PUBLIC_URL: 'https://genfeed.test',
           STRIPE_SECRET_KEY: 'sk_test_events',
         })[key],
-    } as unknown as ConfigService;
-    const logger = {
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    } as unknown as LoggerService;
+    });
+    const logger = createMockLogger();
 
     let sessionCounter = 0;
     const sessionsCreate = vi.fn(async (_params: unknown) => {
@@ -177,7 +173,7 @@ describe.skipIf(!connectionString)(
       ),
     } as unknown as NotificationsService;
 
-    const db = prisma as unknown as PrismaService;
+    const db = asPrismaService(prisma);
     const links = new EventOrderLinkService(config);
     const uploads = new EventUploadsService(db, files, logger);
     const checkout = new EventCheckoutService(

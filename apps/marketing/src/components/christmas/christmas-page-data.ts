@@ -1,4 +1,4 @@
-import type { FilmRecipient } from '@genfeedai/contracts/constants';
+import type { ChristmasRecipient } from '@genfeedai/contracts/constants';
 import { createPageMetadataWithCanonical } from '@web-components/og/marketing-metadata';
 import { getChristmasCopy } from '@website-src/i18n/copy/christmas';
 import type { MarketingLocale } from '@website-src/i18n/locale-codes';
@@ -11,6 +11,12 @@ import {
 import type { Metadata, ResolvingMetadata } from 'next';
 import { filmCopy } from './film-copy';
 
+declare const __CHRISTMAS_OG_LOCALES__: string;
+const ogLocales: typeof MARKETING_OG_LOCALES =
+  typeof __CHRISTMAS_OG_LOCALES__ === 'string'
+    ? JSON.parse(__CHRISTMAS_OG_LOCALES__)
+    : MARKETING_OG_LOCALES;
+
 export const CHRISTMAS_PATH = '/christmas';
 
 /** The photo packs, apart from the film that /christmas sells. */
@@ -19,7 +25,7 @@ export const CHRISTMAS_PHOTOS_PATH = '/christmas/photos';
 /** Title, description, canonical URL and language links of /christmas in one language. */
 export function buildChristmasMetadata(
   locale: MarketingLocale,
-  recipient?: FilmRecipient,
+  recipient?: ChristmasRecipient,
 ) {
   const { t, gift, example } = filmCopy(locale);
   return buildLocalizedMetadata(
@@ -68,12 +74,12 @@ function buildLocalizedMetadata(
       },
       openGraph: {
         ...base.openGraph,
-        locale: MARKETING_OG_LOCALES[locale],
+        locale: ogLocales[locale],
         ...(languages
           ? {
               alternateLocale: ['en', ...LOCALIZED_MARKETING_LOCALES]
                 .filter((other) => other !== locale)
-                .map((other) => MARKETING_OG_LOCALES[other as MarketingLocale]),
+                .map((other) => ogLocales[other as MarketingLocale]),
             }
           : {}),
       },

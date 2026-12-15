@@ -1,5 +1,12 @@
 {
   "organicSearch": {
+    "aiSearch": "Vistas creadas con IA y Modo IA de Google",
+    "archive": "Descargar historial diario (CSV)",
+    "noArchive": "El historial aparecerá tras la primera sincronización con datos.",
+    "citations": "Citas y menciones de IA",
+    "importHint": "Abre un CSV de Bing o Clarity, o prepara los datos de ChatGPT Business Hub con las columnas Date, Mentions y Website Clicks. El archivo permanece en esta pestaña.",
+    "invalidCsv": "CSV de hasta 2 MB con fecha, página, tema o consulta y cantidades enteras de citas, menciones o clics. Encabezados en inglés.",
+    "topRows": "Primeras {count} de {total} filas según la primera métrica",
     "title": "Búsqueda orgánica",
     "briefs": "Oportunidades de búsqueda",
     "property": "Elige una propiedad",
@@ -62,6 +69,24 @@
       "rail": {
         "label": "Barra lateral",
         "reset": "Restablecer la barra lateral"
+      },
+      "defaultModels": {
+        "title": "Modelos predeterminados",
+        "description": "Solo para ti. Cada tarea empieza con el modelo que elijas aquí, en todas las marcas. El trabajo programado mantiene los modelos de la marca.",
+        "inherit": "Usar el valor de la marca o la organización",
+        "retired": "Retirado",
+        "retiredHelp": "Este modelo ya no está disponible. Elige otro.",
+        "saveError": "No se pudo guardar el modelo",
+        "copywriting": "Redacción",
+        "copywritingDescription": "Publicaciones, descripciones, artículos, guiones, hilos y ganchos.",
+        "rewriting": "Reescritura y edición",
+        "rewritingDescription": "Acorta, corrige o cambia un texto existente.",
+        "image": "Imagen",
+        "imageEdit": "Edición de imagen",
+        "video": "Vídeo",
+        "imageToVideo": "Imagen a vídeo",
+        "voice": "Voz",
+        "music": "Música"
       },
       "mcpApproval": {
         "cardTitle": "Aprobaciones de MCP",
@@ -837,6 +862,11 @@
         "confirm": "Permite que una respuesta se programe sola sin tu revisión",
         "requiresResponses": "Activa primero las respuestas a breakouts."
       },
+      "breakoutDrafts": {
+        "label": "Borradores de breakouts",
+        "description": "Cuando una de tus publicaciones despega, guárdala como borrador para cada uno de tus otros canales conectados. No gasta créditos. Los borradores nunca se programan ni se publican.",
+        "confirm": "Guarda un borrador para cada otro canal conectado cuando una publicación despega"
+      },
       "brandVision": {
         "label": "Comprobaciones visuales de marca",
         "description": "Lee tus imágenes y vídeos en busca de texto, logotipos y productos obligatorios antes de que puedan aprobarse.",
@@ -1598,7 +1628,8 @@
     "agent": {
       "input_requested": "El agente espera tu respuesta",
       "review_changed": "Revisión del agente actualizada",
-      "review_expired": "Revisión del agente caducada"
+      "review_expired": "Revisión del agente caducada",
+      "paused_low_credits": "Agente en pausa: no hay créditos suficientes"
     },
     "social": {
       "replies": "Nuevas respuestas a tus publicaciones"
@@ -2474,8 +2505,10 @@
       "status": {
         "lastRunFailed": "Falló la última ejecución",
         "paused": "En pausa",
-        "pausedAfterFailures": "En pausa tras {count, plural, one {# ejecución fallida} other {# ejecuciones fallidas}}"
-      }
+        "pausedAfterFailures": "En pausa tras {count, plural, one {# ejecución fallida} other {# ejecuciones fallidas}}",
+        "pausedLowCredits": "En pausa: créditos insuficientes (necesita {threshold})"
+      },
+      "topUp": "Añadir créditos"
     },
     "scheduled": {
       "title": "Programado",
@@ -2569,6 +2602,24 @@
       }
     },
     "agentDetail": {
+      "dailyVideos": {
+        "budget": "Presupuesto diario",
+        "count": "Vídeos al día",
+        "countOff": "Desactivado",
+        "off": "Activa los vídeos diarios para recibir cada día vídeos nuevos que aprobar, basados en tu marca, las noticias y las tendencias.",
+        "on": "Cada vídeo espera tu aprobación. El presupuesto cubre todo lo que crea este agente, así que uno pequeño da menos vídeos ese día.",
+        "saveError": "No se pudo guardar el plan de vídeos diarios",
+        "saved": "Plan de vídeos diarios guardado",
+        "style": "Estilo",
+        "styles": {
+          "cinematic": "Cinematográfico",
+          "news_explainer": "Noticia explicada",
+          "none": "Decide el agente",
+          "product_demo": "Demostración de producto",
+          "ugc": "Contenido de usuario (UGC)"
+        },
+        "title": "Vídeos diarios"
+      },
       "activate": "Activar",
       "activityDailyReport": "Informe diario",
       "activityExecution": "Ejecución — {status}",
@@ -2603,6 +2654,9 @@
       "loadingContent": "Cargando el contenido del agente…",
       "loadingReport": "Cargando el último informe…",
       "needsYouFailures": "{count, plural, one {# ejecución consecutiva falló} other {# ejecuciones consecutivas fallaron}}.",
+      "needsYouLowCredits": "En pausa hasta que tu organización tenga al menos {threshold} créditos. El agente se reanuda solo en su próxima ejecución después de añadir créditos.",
+      "pausedLowCredits": "En pausa: créditos insuficientes",
+      "topUp": "Añadir créditos",
       "needsYouPendingReview": "{count, plural, one {# publicación está} other {# publicaciones están}} pendiente de revisión.",
       "needsYouTitle": "Te necesita",
       "noRecommendations": "Aún no hay recomendaciones de asignación.",

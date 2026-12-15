@@ -9,6 +9,7 @@ import { TelegramConversationService } from '@api/services/telegram-bot/telegram
 import { TelegramMessageHandlerService } from '@api/services/telegram-bot/telegram-message-handler.service';
 import type { TelegramWorkflowRunnerService } from '@api/services/telegram-bot/telegram-workflow-runner.service';
 import { FileInputType } from '@genfeedai/contracts';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { LoggerService } from '@libs/logger/logger.service';
 import { safeFetch } from '@libs/security/destination-guard';
 import type { Context } from 'grammy';
@@ -201,11 +202,7 @@ describe('TelegramMessageHandlerService media inputs', () => {
 
   beforeEach(() => {
     vi.mocked(safeFetch).mockReset();
-    logger = {
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    } as unknown as LoggerService;
+    logger = createMockLogger();
     promptNextInput = vi.fn();
     uploadToS3 = vi.fn().mockResolvedValue({
       publicUrl: 'https://cdn.genfeed.ai/telegram-media',

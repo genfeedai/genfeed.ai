@@ -2,10 +2,10 @@ vi.unmock('@genfeedai/prisma');
 
 import type { AgentStrategyDocument } from '@api/collections/agent-strategies/schemas/agent-strategy.schema';
 import { AgentStrategiesService } from '@api/collections/agent-strategies/services/agent-strategies.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { expectCloudGuardPasses } from '@api/shared/testing/cloud-guard-assertions';
 import { AgentType } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 
 describe('AgentStrategiesService', () => {
@@ -23,13 +23,8 @@ describe('AgentStrategiesService', () => {
 
   beforeEach(() => {
     service = new AgentStrategiesService(
-      {} as unknown as PrismaService,
-      {
-        debug: vi.fn(),
-        error: vi.fn(),
-        log: vi.fn(),
-        warn: vi.fn(),
-      } as unknown as LoggerService,
+      asPrismaService({}),
+      createMockLogger(),
     );
 
     patchSpy = vi
@@ -83,7 +78,7 @@ describe('AgentStrategiesService', () => {
     });
   });
 
-  it('clears the schedule when deactivating', async () => {
+  it('clears the schedule and any credit pause when deactivating', async () => {
     vi.spyOn(service, 'findOneById').mockResolvedValue(makeStrategy(true));
 
     await service.setActive('strategy-1', 'org-1', false);
@@ -91,6 +86,8 @@ describe('AgentStrategiesService', () => {
     expect(patchSpy).toHaveBeenCalledWith('strategy-1', {
       isActive: false,
       nextRunAt: null,
+      pausedAt: null,
+      pauseReason: null,
     });
   });
 
@@ -411,7 +408,7 @@ describe('AgentStrategiesService budget and atomic run persistence', () => {
   });
 
   it.each([
-    [10, undefined, 50],
+    [10, undefined, 70],
     [10, 0, 0],
     [undefined, undefined, 0],
   ])(
@@ -444,11 +441,11 @@ describe('AgentStrategiesService budget and atomic run persistence', () => {
       12,
     ],
     [{ dailyCreditBudget: 10, weeklyCreditBudget: 0 }, { label: 'changed' }, 0],
-    [{ dailyCreditBudget: 10 }, { label: 'changed' }, 50],
+    [{ dailyCreditBudget: 10 }, { label: 'changed' }, 70],
     [
       { dailyCreditBudget: 10, weeklyCreditBudget: 12 },
       { dailyCreditBudget: 20 },
-      100,
+      140,
     ],
     [
       { dailyCreditBudget: 10 },

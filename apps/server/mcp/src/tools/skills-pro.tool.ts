@@ -1,6 +1,6 @@
 import { SKILL_MODALITIES } from '@genfeedai/contracts/constants/skill-modalities.constant';
 import type { ClientService } from '@mcp/services/client.service';
-import { formatToolData } from '@mcp/shared/utils/tool-result-text.util';
+import { toolDataText } from '@mcp/ui/card-text';
 
 export const SKILLS_PRO_TOOL_NAMES = new Set([
   'archive_skill',
@@ -22,7 +22,7 @@ export async function handleSkillsProTool(
     const result = await client.verifySkillsProEntitlement(
       requiredString(args, 'receiptId'),
     );
-    return textDataResult('Skills Pro entitlement', result);
+    return textDataResult('Skills Pro entitlement', result, name);
   }
 
   if (name === 'create_skill') {
@@ -47,13 +47,14 @@ export async function handleSkillsProTool(
       ownerKind: typeof args.ownerKind === 'string' ? args.ownerKind : 'user',
       slug: requiredString(args, 'slug'),
     });
-    return textDataResult('Skill created', result);
+    return textDataResult('Skill created', result, name);
   }
 
   if (name === 'fork_skill') {
     return textDataResult(
       'Skill forked',
       await client.forkSkill(requiredString(args, 'skillId')),
+      name,
     );
   }
 
@@ -61,6 +62,7 @@ export async function handleSkillsProTool(
     return textDataResult(
       'Skill exported',
       await client.exportSkill(requiredString(args, 'skillId')),
+      name,
     );
   }
 
@@ -69,6 +71,7 @@ export async function handleSkillsProTool(
     return textDataResult(
       'Skill published',
       await client.publishSkill(requiredString(args, 'skillId'), audience),
+      name,
     );
   }
 
@@ -76,6 +79,7 @@ export async function handleSkillsProTool(
     return textDataResult(
       'Skill archived',
       await client.archiveSkill(requiredString(args, 'skillId')),
+      name,
     );
   }
 
@@ -86,6 +90,7 @@ export async function handleSkillsProTool(
         requiredString(args, 'skillId'),
         requiredString(args, 'versionId'),
       ),
+      name,
     );
   }
 
@@ -94,7 +99,7 @@ export async function handleSkillsProTool(
       requiredString(args, 'receiptId'),
       requiredString(args, 'skillSlug'),
     );
-    return textDataResult('Skills Pro skill installed', result);
+    return textDataResult('Skills Pro skill installed', result, name);
   }
 
   throw new Error(`Unknown Skills Pro tool: ${name}`);
@@ -108,12 +113,12 @@ function requiredString(args: Record<string, unknown>, key: string): string {
   return value;
 }
 
-function textDataResult(label: string, payload: unknown) {
+function textDataResult(label: string, payload: unknown, name: string) {
   return {
     structuredContent: { data: payload },
     content: [
       {
-        text: `${label}:\n\n${formatToolData(payload)}`,
+        text: `${label}:\n\n${toolDataText(payload, name)}`,
         type: 'text' as const,
       },
     ],

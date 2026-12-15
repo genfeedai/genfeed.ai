@@ -22,7 +22,7 @@ import {
   VoiceProvider,
 } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { HttpException, HttpStatus } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -176,11 +176,7 @@ describe('AvatarVideoGenerationService', () => {
         id: 'avatar-1',
       }),
     };
-    const loggerService = {
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    } as unknown as LoggerService;
+    const loggerService = createMockLogger();
     const metadataService = {
       patch: vi.fn().mockResolvedValue(undefined),
     };

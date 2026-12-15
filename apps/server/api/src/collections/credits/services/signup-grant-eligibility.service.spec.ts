@@ -6,22 +6,20 @@ import {
 import type { PrismaTransactionClient } from '@api/helpers/utils/transaction/transaction.util';
 import * as deployment from '@genfeedai/config';
 import { CreditTransactionCategory } from '@genfeedai/contracts';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 
 describe('SignupGrantEligibilityService', () => {
   const userFindFirst = vi.fn();
   const grantFindFirst = vi.fn();
   const grantCount = vi.fn();
   const sessionFindFirst = vi.fn();
-  const logger = { log: vi.fn(), warn: vi.fn() };
+  const logger = createMockLogger();
   const tx = {
     creditTransaction: { count: grantCount, findFirst: grantFindFirst },
     session: { findFirst: sessionFindFirst },
     user: { findFirst: userFindFirst },
   } as unknown as PrismaTransactionClient;
-  const service = new SignupGrantEligibilityService(
-    logger as unknown as LoggerService,
-  );
+  const service = new SignupGrantEligibilityService(logger);
   const input = { source: 'onboarding-trial', userId: 'user-1' };
 
   beforeEach(() => {

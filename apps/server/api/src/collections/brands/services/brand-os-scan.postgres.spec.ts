@@ -6,11 +6,11 @@ import { BrandWatermarkLogoService } from '@api/collections/brands/services/bran
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { BrandScraperService } from '@api/services/brand-scraper/brand-scraper.service';
 import type { WebsiteBrandScrapeEvidence } from '@api/services/brand-scraper/interfaces/brand-scraper.interfaces';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { IBrandKitDraft } from '@genfeedai/contracts/interfaces';
 import { buildBrandKitDraftFromBrand } from '@genfeedai/helpers';
 import { Prisma, PrismaClient, toPrismaJson } from '@genfeedai/prisma';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { ConflictException } from '@nestjs/common';
 import { PrismaPg } from '@prisma/adapter-pg';
 import {
@@ -237,17 +237,17 @@ describe.skipIf(!connectionString)(
     };
     function revisions(): BrandOsRevisionsService {
       return new BrandOsRevisionsService(
-        database() as unknown as PrismaService,
+        asPrismaService(database()),
         {} as BrandKitAssetsService,
-        new BrandWatermarkLogoService(database() as unknown as PrismaService),
+        new BrandWatermarkLogoService(asPrismaService(database())),
       );
     }
     function makeService(revisionService = revisions()): BrandOsScanService {
       return new BrandOsScanService(
-        database() as unknown as PrismaService,
+        asPrismaService(database()),
         scraper as unknown as BrandScraperService,
         revisionService,
-        { warn: vi.fn() } as unknown as LoggerService,
+        createMockLogger(),
       );
     }
     const input = () => ({
@@ -562,15 +562,15 @@ describe.skipIf(!connectionString)(
             },
           });
           const extendedRevisions = new BrandOsRevisionsService(
-            extended as unknown as PrismaService,
+            asPrismaService(extended),
             {} as BrandKitAssetsService,
-            new BrandWatermarkLogoService(extended as unknown as PrismaService),
+            new BrandWatermarkLogoService(asPrismaService(extended)),
           );
           const service = new BrandOsScanService(
-            extended as unknown as PrismaService,
+            asPrismaService(extended),
             scraper as unknown as BrandScraperService,
             extendedRevisions,
-            { warn: vi.fn() } as unknown as LoggerService,
+            createMockLogger(),
           );
           expect((await service.start(input())).errorCode).toBe(
             'brand_scan.timed_out',
@@ -612,15 +612,15 @@ describe.skipIf(!connectionString)(
         },
       });
       const writer = new BrandOsRevisionsService(
-        extended as unknown as PrismaService,
+        asPrismaService(extended),
         {} as BrandKitAssetsService,
-        new BrandWatermarkLogoService(extended as unknown as PrismaService),
+        new BrandWatermarkLogoService(asPrismaService(extended)),
       );
       const service = new BrandOsScanService(
-        extended as unknown as PrismaService,
+        asPrismaService(extended),
         scraper as unknown as BrandScraperService,
         writer,
-        { warn: vi.fn() } as unknown as LoggerService,
+        createMockLogger(),
       );
       const gate = gateScraper();
       const pending = service.start(input());
@@ -673,15 +673,15 @@ describe.skipIf(!connectionString)(
           },
         });
         const writer = new BrandOsRevisionsService(
-          extended as unknown as PrismaService,
+          asPrismaService(extended),
           {} as BrandKitAssetsService,
-          new BrandWatermarkLogoService(extended as unknown as PrismaService),
+          new BrandWatermarkLogoService(asPrismaService(extended)),
         );
         const service = new BrandOsScanService(
-          extended as unknown as PrismaService,
+          asPrismaService(extended),
           scraper as unknown as BrandScraperService,
           writer,
-          { warn: vi.fn() } as unknown as LoggerService,
+          createMockLogger(),
         );
         const gate = gateScraper();
         const pending = service.start(input()).catch((error) => error);

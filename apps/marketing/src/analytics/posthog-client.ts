@@ -2,12 +2,19 @@
 
 import { pushGoogleTagManagerEvent } from '@ui/shell/google-tag-manager';
 import type { BeforeSendFn, PostHog } from 'posthog-js';
+import { aiAssistant } from './ai-assistant';
 import {
   deriveWebsiteEventsFromCta,
+  WEBSITE_ANALYTICS_EVENTS,
   type WebsiteAnalyticsEvent,
   type WebsiteAnalyticsEventProperties,
   type WebsiteCtaPayload,
 } from './analytics-events';
+import {
+  filmConsentGranted,
+  isPublicFilmStart,
+  safeFilmProperties,
+} from './film-funnel';
 import { hasPrivatePath } from './private-path';
 import { runWhenIdle } from './run-when-idle';
 
@@ -61,6 +68,7 @@ interface TrackedCtaEventDetail {
 }
 
 let client: PostHog | null = null;
+let assistant: string | undefined;
 let hasInitStarted = false;
 const pendingEvents: PendingEvent[] = [];
 
@@ -225,9 +233,24 @@ const protectWebsiteAnalytics: BeforeSendFn = (event) => {
       /* Ignore a malformed SDK URL. */
     }
   }
+  // Option buttons can expose answers through the SDK's element text.
+  if (event.event === '$autocapture' && isPublicFilmStart()) return null;
+  if (event.event === WEBSITE_ANALYTICS_EVENTS.FILM_QUESTIONNAIRE) {
+    if (!isPublicFilmStart() || !filmConsentGranted()) return null;
+    const properties = safeFilmProperties(event.properties ?? {});
+    if (!properties) return null;
+    delete event.$set;
+    delete event.$set_once;
+    event.properties = { ...properties, token: POSTHOG_KEY };
+    return event;
+  }
   event.properties = scrubWebsiteAnalyticsValue(
     event.properties,
   ) as typeof event.properties;
+  if (assistant && event.properties) {
+    event.properties.acquisition_channel = 'AI Assistant';
+    event.properties.ai_assistant = assistant;
+  }
   if (event.$set) {
     event.$set = scrubWebsiteAnalyticsValue(event.$set) as typeof event.$set;
   }
@@ -307,6 +330,7 @@ export function initWebsiteAnalytics(): void {
     return;
   }
   hasInitStarted = true;
+  assistant = aiAssistant(window.location.search, document.referrer);
 
   window.addEventListener(
     'genfeed:marketing:button-click',
@@ -325,6 +349,7 @@ export function __resetWebsiteAnalyticsForTests(): void {
     );
   }
   client = null;
+  assistant = undefined;
   hasInitStarted = false;
   pendingEvents.length = 0;
 }

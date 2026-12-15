@@ -1,7 +1,7 @@
 import type { Prisma } from '@genfeedai/prisma';
 
 /**
- * The per-organization opt-ins that gate paid or autonomous work (#6526, #6727). Owners and
+ * The per-organization opt-ins that gate paid or autonomous work (#6526, #6727, #13088). Owners and
  * admins turn them on; every one of them is off until then.
  */
 export type OrganizationAutomationSettings = Readonly<{
@@ -9,6 +9,8 @@ export type OrganizationAutomationSettings = Readonly<{
   isBreakoutResponsesEnabled: boolean;
   /** A response output that passed every check may schedule itself. */
   isBreakoutAutoPublishEnabled: boolean;
+  /** A detected own-account breakout may become draft posts for the brand's other channels. */
+  isBreakoutRepurposeDraftsEnabled: boolean;
   /** A provider may read branded visuals, when the platform switch also allows it. */
   isBrandVisionChecksEnabled: boolean;
 }>;
@@ -17,6 +19,7 @@ export type OrganizationAutomationSettings = Readonly<{
 const ORGANIZATION_AUTOMATION_SETTINGS_OFF: OrganizationAutomationSettings = {
   isBrandVisionChecksEnabled: false,
   isBreakoutAutoPublishEnabled: false,
+  isBreakoutRepurposeDraftsEnabled: false,
   isBreakoutResponsesEnabled: false,
 };
 
@@ -40,6 +43,7 @@ export async function readOrganizationAutomationSettings(
     select: {
       isBrandVisionChecksEnabled: true,
       isBreakoutAutoPublishEnabled: true,
+      isBreakoutRepurposeDraftsEnabled: true,
       isBreakoutResponsesEnabled: true,
     },
     where: { organizationId },
@@ -47,6 +51,8 @@ export async function readOrganizationAutomationSettings(
   return {
     isBrandVisionChecksEnabled: row?.isBrandVisionChecksEnabled === true,
     isBreakoutAutoPublishEnabled: row?.isBreakoutAutoPublishEnabled === true,
+    isBreakoutRepurposeDraftsEnabled:
+      row?.isBreakoutRepurposeDraftsEnabled === true,
     isBreakoutResponsesEnabled: row?.isBreakoutResponsesEnabled === true,
   };
 }

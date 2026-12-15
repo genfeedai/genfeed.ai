@@ -163,6 +163,27 @@ describe('cards for settings, plans and receipts', () => {
     });
   });
 
+  it('explains the production terms of an enhanced prompt', () => {
+    const [item] =
+      buildCardView('enhance_prompt', {
+        generationHarness: {
+          enhancedPrompt: 'A diner, high-angle shot.',
+          originalPrompt: 'a diner from above',
+          status: 'applied',
+          vocabulary: [{ heard: 'from above', termId: 'high-angle-shot' }],
+        },
+        prompt: 'A diner, high-angle shot.',
+      })?.cards ?? [];
+
+    expect(item.facts).toEqual([
+      { label: 'Original', value: 'a diner from above' },
+      {
+        label: 'Production terms',
+        value: expect.stringMatching(/^"from above" → high-angle shot: ./),
+      },
+    ]);
+  });
+
   it('marks a failed enhancement that fell back to the typed prompt', () => {
     expect(
       buildCardView('enhance_prompt', {

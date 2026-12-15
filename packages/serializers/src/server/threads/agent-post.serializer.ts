@@ -139,6 +139,9 @@ export function serializeAgentPost(
     media,
     platform: post.platform ?? null,
     publishedAt: post.publishedAt ?? null,
+    // Not `url`: a record with an id, a status and a `url` reads as a Library
+    // asset to the media delivery projection, which would replace the link.
+    publishedUrl: isInboxDelivery ? null : httpUrl(post.url),
     ...generationReceipt,
     // The release (post group) that get_scheduled_release,
     // update_scheduled_release and control_scheduled_release accept.

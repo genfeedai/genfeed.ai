@@ -88,6 +88,7 @@ export const ORGANIZATION_CATCH_ALL_PAGE = '/:orgSlug/~/:orgRootApp/*segments?';
 export const ORGANIZATION_APP_CATCH_ALL_PAGES = Object.freeze([
   '/:orgSlug/~/library/*segments?',
   '/:orgSlug/~/publishing/*segments?',
+  '/:orgSlug/~/publishing/campaigns/*segments?',
   '/:orgSlug/~/newsletter/*segments?',
 ] as const);
 
@@ -222,6 +223,9 @@ export const PUBLIC_ROUTE_CLASSIFICATION_REGISTRY = Object.freeze([
     '/founder-content',
     '/gemini',
     '/gemini/:channel',
+    '/gift-pages/:language/:occasion/*path?',
+    '/gift-pages/:language/:occasion/film/:token',
+    '/gift-pages/:language/:occasion/start',
     '/hermes',
     '/hermes/:channel',
     '/grok',

@@ -1,3 +1,5 @@
+import { testTextTaskModel } from '@api/services/text-task-model/text-task-model.fixture';
+
 vi.mock('@genfeedai/prisma', async () => {
   const { canonicalPrismaMock } = await import(
     '@api/shared/testing/prisma-mock'
@@ -33,11 +35,6 @@ describe('article header prompt workflow registration', () => {
       warn: vi.fn(),
     };
     const prisma = {
-      _runtimeDataModel: {
-        models: {
-          Article: { fields: [{ name: 'id' }, { name: 'isDeleted' }] },
-        },
-      },
       article: {},
     };
     const service = new ArticlesService(
@@ -47,6 +44,7 @@ describe('article header prompt workflow registration', () => {
       new ArticleVersionService(logger as never),
       articleInsights as never,
       new ArticleRemixService(logger as never),
+      testTextTaskModel(),
       undefined,
       undefined,
       {} as never,

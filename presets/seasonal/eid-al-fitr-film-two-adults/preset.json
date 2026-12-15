@@ -1,0 +1,27 @@
+{
+  "key": "eid-al-fitr-film-two-adults",
+  "label": "Eid al-Fitr film · Two adults",
+  "type": "video",
+  "description": "A narrated Eid al-Fitr story with a personalized poster and illustrated scenes.",
+  "cover": "https://cdn.genfeed.ai/assets/cards/presets/eid-al-fitr-film-two-adults.webp",
+  "prompt": "Follow a colourful envelope through morning preparations after Ramadan. Let its arrival echo a remembered reunion. Use only the family’s greeting. Show the stated bond through two viewpoints, including chosen family or friends. Assume no romance. Preserve supplied clothing and head coverings. Never infer beliefs, customs, ancestry or relationships. No invented rites, blessings, sacred text or religious figures. No sacrifices, prophets, pilgrimage scenes, ritual reenactments, recitations, calls to prayer or decorative script.",
+  "values": {
+    "filmType": "two-adults",
+    "questionsKey": "story-film-questions-two-adults",
+    "scenesKey": "story-film-scenes-two-adults",
+    "styleKey": "story-film-style-feature",
+    "musicKey": "story-film-music-occasions",
+    "title": {
+      "en": "An Eid al-Fitr film for {{names}}",
+      "de": "Ein Film zum Zuckerfest für {{names}}",
+      "fr": "Un film de l’Aïd al-Fitr pour {{names}}",
+      "es": "Una película de Eid al-Fitr para {{names}}"
+    },
+    "sample": {
+      "en": "For {{names}}: a bright envelope waited behind the door.",
+      "de": "Für {{names}}: Hinter der Tür wartete ein bunter Umschlag.",
+      "fr": "Pour {{names}} : une enveloppe colorée attendait derrière la porte.",
+      "es": "Para {{names}}: un sobre de colores esperaba detrás de la puerta."
+    }
+  }
+}

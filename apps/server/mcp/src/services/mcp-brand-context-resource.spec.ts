@@ -1,5 +1,5 @@
 import type { AgentToolResult } from '@genfeedai/contracts/interfaces';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { McpResourceUri } from '@mcp/mcp/resource-catalog';
 import type { ClientService } from '@mcp/services/client.service';
 import { isBrandContextUri } from '@mcp/services/mcp-brand-context-resource.util';
@@ -116,12 +116,7 @@ function createRegistry(
   client: ReturnType<typeof createApi>['client'],
   accessMode: 'claude' | 'standard' = 'standard',
 ) {
-  const logger = {
-    debug: () => undefined,
-    error: () => undefined,
-    log: () => undefined,
-    warn: () => undefined,
-  } as unknown as LoggerService;
+  const logger = createMockLogger();
   return new ToolRegistryService(
     client as unknown as ClientService,
     logger,

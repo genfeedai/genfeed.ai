@@ -14,9 +14,9 @@ import type {
   AgentImportedSourceIngestInput,
   AgentSourceArtifact,
 } from '@api/services/agent-source-ingest/agent-source-ingest.interface';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { IngredientOrigin } from '@genfeedai/contracts';
 import type { Prisma } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { BadRequestException } from '@nestjs/common';
 import { beforeEach, expect, it, vi } from 'vitest';
 
@@ -220,18 +220,20 @@ async function capture(selection?: {
   url: string;
   availability: 'accessible' | 'unknown' | 'embed_only' | 'unavailable';
 }) {
-  const result = await new ImportedSourcesService(
-    db as unknown as PrismaService,
-  ).save(user, scope.brandId, {
-    snapshot: {
-      kind: 'page',
-      canonicalUrl: 'https://example.com/source',
-      title: 'Source',
-      capturedText: 'original',
-      contentBasis: 'visible_page',
-      ...(selection ? { selectedMedia: selection } : {}),
+  const result = await new ImportedSourcesService(asPrismaService(db)).save(
+    user,
+    scope.brandId,
+    {
+      snapshot: {
+        kind: 'page',
+        canonicalUrl: 'https://example.com/source',
+        title: 'Source',
+        capturedText: 'original',
+        contentBasis: 'visible_page',
+        ...(selection ? { selectedMedia: selection } : {}),
+      },
     },
-  });
+  );
   return {
     sourceId: result.id,
     sourceIdentityDigest: result.identityDigest,
@@ -250,7 +252,7 @@ beforeEach(async () => {
     artifact(id),
   );
   service = new AgentImportedSourceIngestService(
-    db as unknown as PrismaService,
+    asPrismaService(db),
     downloader as unknown as AgentSourceDownloadService,
   );
   input = await capture({

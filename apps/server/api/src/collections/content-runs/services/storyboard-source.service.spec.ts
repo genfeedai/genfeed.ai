@@ -2,8 +2,8 @@ import type { BrandRemixRunPlanningService } from '@api/collections/content-runs
 import type { BrandRemixSceneSourceService } from '@api/collections/content-runs/services/brand-remix-scene-source.service';
 import { StoryboardSourceService } from '@api/collections/content-runs/services/storyboard-source.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { personasServiceStub } from '@api/shared/testing/personas-service.stub';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { ConflictException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -40,7 +40,7 @@ function setup() {
     planning,
     videos,
     service: new StoryboardSourceService(
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       planning as unknown as BrandRemixRunPlanningService,
       videos as unknown as BrandRemixSceneSourceService,
       personas,

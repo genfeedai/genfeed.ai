@@ -192,6 +192,10 @@ const { default: OrgPublishingSurface } = await import(
   './org-publishing-surface'
 );
 
+const { default: OrgCampaignSurface } = await import(
+  '../campaigns/[[...segments]]/org-campaign-surface'
+);
+
 describe('OrgPublishingSurface', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -328,79 +332,6 @@ describe('OrgPublishingSurface', () => {
     );
   });
 
-  it('renders org-scoped Publish Campaigns', async () => {
-    const element = await OrgPublishingSurface({
-      params: Promise.resolve({
-        orgSlug: 'acme',
-        segments: ['campaigns'],
-      }),
-    });
-
-    render(element);
-
-    expect(screen.getByTestId('posts-layout-content')).toBeInTheDocument();
-    expect(screen.getByTestId('campaigns-list-page')).toBeInTheDocument();
-  });
-
-  it('renders the organization campaign comparison page', async () => {
-    const element = await OrgPublishingSurface({
-      params: Promise.resolve({
-        orgSlug: 'acme',
-        segments: ['campaigns', 'compare'],
-      }),
-    });
-
-    render(element);
-
-    expect(
-      screen.getByTestId('publishing-campaign-compare'),
-    ).toBeInTheDocument();
-  });
-
-  it('renders an org-scoped campaign detail without leaking Automate Programs', async () => {
-    const element = await OrgPublishingSurface({
-      params: Promise.resolve({
-        orgSlug: 'acme',
-        segments: ['campaigns', 'cmp-1'],
-      }),
-    });
-
-    render(element);
-
-    expect(screen.getByTestId('campaign-detail-shell')).toHaveAttribute(
-      'data-campaign-id',
-      'cmp-1',
-    );
-    expect(screen.getByTestId('campaign-overview')).toBeInTheDocument();
-  });
-
-  it('filters org campaign content through the posts desk', async () => {
-    const searchParams = Promise.resolve({ page: '1' });
-    const element = await OrgPublishingSurface({
-      params: Promise.resolve({
-        orgSlug: 'acme',
-        segments: ['campaigns', 'cmp-1', 'content'],
-      }),
-      searchParams,
-    });
-
-    render(element);
-
-    expect(renderPostsListPageMock).toHaveBeenCalledWith({
-      campaignId: 'cmp-1',
-      scope: PageScope.ORGANIZATION,
-      searchParams,
-    });
-    expect(renderPostsListPageMock.mock.calls[0][0].searchParams).toBe(
-      searchParams,
-    );
-    expect(screen.getByTestId('campaign-detail-shell')).toHaveAttribute(
-      'data-section',
-      'content',
-    );
-    expect(screen.getByTestId('posts-list-page')).toBeInTheDocument();
-  });
-
   it.each(['pending', 'processing', 'published', 'scheduled', 'failed'])(
     'returns not found for the retired org /publishing/%s route',
     async (segment) => {
@@ -418,13 +349,11 @@ describe('OrgPublishingSurface', () => {
 
   it.each([
     ['overview', 'extra'],
+    ['campaigns'],
     ['posts', 'content-1', 'extra'],
     ['content', 'extra'],
-    ['campaigns', 'compare', 'extra'],
-    ['campaigns', 'new', 'extra'],
-    ['campaigns', 'cmp-1', 'content', 'extra'],
   ])(
-    'returns not found for surplus org publishing segments %j',
+    'returns not found outside the publishing catch-all for %j',
     async (...segments) => {
       await expect(
         OrgPublishingSurface({
@@ -459,5 +388,96 @@ describe('OrgPublishingSurface', () => {
     expect(detail).toHaveAttribute('data-org', 'org-A');
     expect(detail).toHaveAttribute('data-brand-id', '');
     expect(detail).not.toHaveAttribute('data-brand');
+  });
+});
+
+describe('OrgCampaignSurface', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('renders org-scoped Publish Campaigns', async () => {
+    const element = await OrgCampaignSurface({
+      params: Promise.resolve({
+        orgSlug: 'acme',
+      }),
+    });
+
+    render(element);
+
+    expect(screen.getByTestId('posts-layout-content')).toBeInTheDocument();
+    expect(screen.getByTestId('campaigns-list-page')).toBeInTheDocument();
+  });
+
+  it('renders the organization campaign comparison page', async () => {
+    const element = await OrgCampaignSurface({
+      params: Promise.resolve({
+        orgSlug: 'acme',
+        segments: ['compare'],
+      }),
+    });
+
+    render(element);
+
+    expect(
+      screen.getByTestId('publishing-campaign-compare'),
+    ).toBeInTheDocument();
+  });
+
+  it('renders an org-scoped campaign detail without leaking Automate Programs', async () => {
+    const element = await OrgCampaignSurface({
+      params: Promise.resolve({
+        orgSlug: 'acme',
+        segments: ['cmp-1'],
+      }),
+    });
+
+    render(element);
+
+    expect(screen.getByTestId('campaign-detail-shell')).toHaveAttribute(
+      'data-campaign-id',
+      'cmp-1',
+    );
+    expect(screen.getByTestId('campaign-overview')).toBeInTheDocument();
+  });
+
+  it('filters org campaign content through the posts desk', async () => {
+    const searchParams = Promise.resolve({ page: '1' });
+    const element = await OrgCampaignSurface({
+      params: Promise.resolve({
+        orgSlug: 'acme',
+        segments: ['cmp-1', 'content'],
+      }),
+      searchParams,
+    });
+
+    render(element);
+
+    expect(renderPostsListPageMock).toHaveBeenCalledWith({
+      campaignId: 'cmp-1',
+      scope: PageScope.ORGANIZATION,
+      searchParams,
+    });
+    expect(renderPostsListPageMock.mock.calls[0][0].searchParams).toBe(
+      searchParams,
+    );
+    expect(screen.getByTestId('campaign-detail-shell')).toHaveAttribute(
+      'data-section',
+      'content',
+    );
+    expect(screen.getByTestId('posts-list-page')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['compare', 'extra'],
+    ['new', 'extra'],
+    ['cmp-1', 'content', 'extra'],
+    ['cmp-1', 'unknown'],
+  ])('rejects invalid campaign segments %j', async (...segments) => {
+    await expect(
+      OrgCampaignSurface({
+        params: Promise.resolve({ orgSlug: 'acme', segments }),
+      }),
+    ).rejects.toThrow('NEXT_NOT_FOUND');
   });
 });

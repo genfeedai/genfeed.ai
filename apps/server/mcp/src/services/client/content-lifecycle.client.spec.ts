@@ -186,4 +186,51 @@ describe('post lists', () => {
       ['live-post', 'published', undefined],
     ]);
   });
+
+  it('posts published-post edits to /posts/:postId/platform-edits', async () => {
+    const calls: { body: unknown; path: string }[] = [];
+    const response = {
+      description: 'Updated copy',
+      editedOnPlatform: false,
+      label: null,
+      platform: 'twitter',
+      postId: 'post-1',
+      publishedUrl: 'https://x.com/a/status/123456789',
+    };
+    const http = {
+      post: async (path: string, body: unknown) => {
+        calls.push({ body, path });
+        return { data: response };
+      },
+    };
+    const client = new ContentClient({
+      failWithDetail: (message: string) => () => {
+        throw new Error(message);
+      },
+      logger: { debug: () => undefined },
+      request: async (
+        _operation: string,
+        call: (client: typeof http) => Promise<unknown>,
+      ) => call(http),
+    } as unknown as BaseApiClient);
+
+    const result = await client.editPost({
+      brandId: 'brand-1',
+      description: 'Updated copy',
+      localOnly: true,
+      postId: 'post-1',
+    });
+
+    expect(calls).toEqual([
+      {
+        body: {
+          brandId: 'brand-1',
+          description: 'Updated copy',
+          localOnly: true,
+        },
+        path: '/posts/post-1/platform-edits',
+      },
+    ]);
+    expect(result).toEqual(response);
+  });
 });

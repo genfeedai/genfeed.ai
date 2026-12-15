@@ -19,6 +19,7 @@ import {
   ModelCategory,
 } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
+import { asConfigService } from '@libs/config/config.mock';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Test, type TestingModule } from '@nestjs/testing';
@@ -81,7 +82,7 @@ describe('AssetsOperationsController', () => {
       findOne: vi.fn().mockResolvedValue(mockBrand),
     } as unknown as vi.Mocked<BrandsService>;
 
-    configService = { isProduction: false } as unknown as ConfigService;
+    configService = asConfigService({ isProduction: false });
 
     loggerService = {
       error: vi.fn(),

@@ -2,11 +2,11 @@ import { SuperAdminGuard } from '@api/common/guards/super-admin.guard';
 import { IpWhitelistGuard } from '@api/endpoints/admin/guards/ip-whitelist.guard';
 import { HarnessActivationController } from '@api/endpoints/admin/harness/harness-activation.controller';
 import { ContentHarnessService } from '@api/services/harness/harness.service';
-import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { asConfigService } from '@libs/config/config.mock';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { GUARDS_METADATA } from '@nestjs/common/constants';
 import type { Request } from 'express';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 const request = {
   get: () => 'api.genfeed.ai',
@@ -17,8 +17,8 @@ const request = {
 } as unknown as Request;
 
 function createController(): HarnessActivationController {
-  const config = { get: () => undefined } as unknown as ConfigService;
-  const logger = { log: vi.fn(), warn: vi.fn() } as unknown as LoggerService;
+  const config = asConfigService({ get: () => undefined });
+  const logger = createMockLogger();
   return new HarnessActivationController(
     new ContentHarnessService(config, logger),
   );

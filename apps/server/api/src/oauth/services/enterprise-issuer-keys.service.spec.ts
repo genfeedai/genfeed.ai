@@ -1,4 +1,4 @@
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { safeFetch } from '@libs/security/destination-guard';
 import { exportJWK, generateKeyPair, jwtVerify, SignJWT } from 'jose';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -28,9 +28,7 @@ async function keyPair(kid: string) {
 }
 
 function buildService() {
-  return new EnterpriseIssuerKeysService({
-    warn: () => undefined,
-  } as unknown as LoggerService);
+  return new EnterpriseIssuerKeysService(createMockLogger());
 }
 
 /** Serves the discovery document and a mutable key set, counting key fetches. */

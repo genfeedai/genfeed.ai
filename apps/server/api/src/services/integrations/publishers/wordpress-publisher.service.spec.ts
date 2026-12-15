@@ -8,6 +8,7 @@ import { CredentialPlatform, PublishErrorKind } from '@genfeedai/contracts';
 import { CredentialPlatform as PrismaCredentialPlatform } from '@genfeedai/prisma';
 import { testId } from '@helpers/testing/test-id.helper';
 import { ConfigService } from '@libs/config/config.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -27,11 +28,7 @@ describe('WordpressPublisherService', () => {
   beforeEach(() => {
     configService = {} as ConfigService;
 
-    logger = {
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    } as unknown as LoggerService;
+    logger = createMockLogger();
 
     wordpressService = {
       createPost: vi.fn(),

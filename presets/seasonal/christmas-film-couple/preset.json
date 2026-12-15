@@ -10,6 +10,7 @@
     "questionsKey": "story-film-questions-couple",
     "scenesKey": "story-film-scenes-couple",
     "styleKey": "story-film-style-animated",
+    "musicKey": "story-film-music",
     "title": {
       "en": "A Christmas film for {{names}}",
       "de": "Ein Weihnachtsfilm für {{names}}",

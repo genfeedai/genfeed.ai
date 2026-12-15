@@ -252,6 +252,16 @@ export class CreateOrganizationSettingDto {
   @ApiProperty({
     default: false,
     description:
+      "Saves a detected own-account breakout as draft posts for the brand's other connected channels (#13088). Deterministic, never scheduled or published. Off by default; owners and admins may change it.",
+    required: false,
+  })
+  readonly isBreakoutRepurposeDraftsEnabled?: boolean;
+
+  @IsBoolean()
+  @IsOptional()
+  @ApiProperty({
+    default: false,
+    description:
       'Paid provider reading of branded visuals (#6727). Off by default; owners and admins may change it.',
     required: false,
   })
@@ -681,6 +691,47 @@ export class CreateOrganizationSettingDto {
     required: false,
   })
   readonly defaultMusicModel?: string;
+
+  @IsString()
+  @IsOptional()
+  @ApiProperty({
+    description: 'Text model that writes new copy for the organization',
+    nullable: true,
+    required: false,
+    type: String,
+  })
+  readonly defaultCopywritingModel?: string | null;
+
+  @IsString()
+  @IsOptional()
+  @ApiProperty({
+    description: 'Text model that rewrites existing copy for the organization',
+    nullable: true,
+    required: false,
+    type: String,
+  })
+  readonly defaultRewritingModel?: string | null;
+
+  @IsString()
+  @IsOptional()
+  @ApiProperty({
+    description:
+      'Image model that changes an existing image for the organization',
+    nullable: true,
+    required: false,
+    type: String,
+  })
+  readonly defaultImageEditModel?: string | null;
+
+  @IsString()
+  @IsOptional()
+  @ApiProperty({
+    description: 'Speech model that speaks for the organization',
+    nullable: true,
+    required: false,
+    type: String,
+  })
+  readonly defaultVoiceModel?: string | null;
 
   @ValidateNested()
   @Type(() => AgentPolicyDto)

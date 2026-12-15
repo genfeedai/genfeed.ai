@@ -1,20 +1,5 @@
 import type { CacheService } from '@api/services/cache/cache.service';
-import type { LoggerService } from '@libs/logger/logger.service';
 import { type Mock, vi } from 'vitest';
-
-export const mockLoggerService = (): Partial<LoggerService> => ({
-  debug: vi.fn(),
-  error: vi.fn(),
-  log: vi.fn(),
-  verbose: vi.fn(),
-  warn: vi.fn(),
-});
-
-/** A config stub that reads every key from `config`. */
-export const mockConfigService = (config: Record<string, unknown> = {}) => ({
-  get: vi.fn((key: string) => config[key]),
-  getNumber: vi.fn((key: string) => Number(config[key])),
-});
 
 export const mockCacheService = (): Partial<CacheService> => ({
   exists: vi.fn().mockResolvedValue(false),

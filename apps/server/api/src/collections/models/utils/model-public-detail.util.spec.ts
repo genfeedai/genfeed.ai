@@ -1,10 +1,10 @@
 import { findPublicModelDetailBySlug } from '@api/collections/models/utils/model-public-detail.util';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   AssetScope,
   IngredientCategory,
   IngredientStatus,
 } from '@genfeedai/contracts';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@api/collections/models/utils/model-pricing-attention.util', () => ({
@@ -45,7 +45,7 @@ function buildMockPrisma(ingredientRows: unknown[] = []) {
   };
 
   const ingredientFindMany = vi.fn().mockResolvedValue(ingredientRows);
-  const prisma = {
+  const prisma = asPrismaService({
     ingredient: {
       findMany: ingredientFindMany,
     },
@@ -63,7 +63,7 @@ function buildMockPrisma(ingredientRows: unknown[] = []) {
     providerRoutingSetting: {
       findMany: vi.fn().mockResolvedValue([]),
     },
-  } as unknown as PrismaService;
+  });
 
   return { ingredientFindMany, prisma };
 }

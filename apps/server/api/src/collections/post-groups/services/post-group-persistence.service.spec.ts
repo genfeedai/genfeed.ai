@@ -9,7 +9,6 @@ import { PostGroupReadinessService } from '@api/collections/post-groups/services
 import { seedReleaseListPage } from '@api/collections/post-groups/services/post-group-release-list.testing';
 import { PublishingProviderSetupService } from '@api/collections/publishing-setup/services/publishing-provider-setup.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   CredentialPlatform,
   PostEntityModel,
@@ -20,7 +19,9 @@ import {
   TargetExecutionState,
   TargetValidationState,
 } from '@genfeedai/contracts';
+import { asConfigService } from '@libs/config/config.mock';
 import type { ConfigService } from '@libs/config/config.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { BadRequestException } from '@nestjs/common';
 
 /**
@@ -29,12 +30,12 @@ import { BadRequestException } from '@nestjs/common';
  * token state alone.
  */
 function buildFullyConfiguredConfigService(): ConfigService {
-  return {
+  return asConfigService({
     get: (key: string) =>
       key.endsWith('_URI') || key.endsWith('_URL')
         ? 'https://app.example.com/oauth/callback'
         : `${key}-value`,
-  } as unknown as ConfigService;
+  });
 }
 
 describe('PostGroupPersistenceService', () => {
@@ -80,7 +81,7 @@ describe('PostGroupPersistenceService', () => {
       },
     };
     service = new PostGroupPersistenceService(
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       contractService,
       new PostGroupReadinessService(
         new CredentialPublishingReadinessService(

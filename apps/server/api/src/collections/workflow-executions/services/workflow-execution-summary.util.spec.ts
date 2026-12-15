@@ -1,5 +1,5 @@
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { WorkflowExecutionStatus } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
 import { readWorkflowExecutionSummary } from './workflow-execution-summary.util';
 
@@ -33,9 +33,9 @@ describe('readWorkflowExecutionSummary', () => {
         { status: WorkflowExecutionStatus.COMPLETED, _count: { _all: 3 } },
         { status: WorkflowExecutionStatus.FAILED, _count: { _all: 1 } },
       ]);
-    const prisma = {
+    const prisma = asPrismaService({
       workflowExecution: { groupBy },
-    } as unknown as PrismaService;
+    });
     const where = { organizationId: 'org-1', isDeleted: false };
     const start = new Date('2026-09-23T22:00:00Z');
     const end = new Date('2026-09-24T22:00:00Z');

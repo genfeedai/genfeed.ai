@@ -1,7 +1,6 @@
 import { BillingAccountsService } from '@api/collections/billing-accounts/services/billing-accounts.service';
 import { PlanLimitExceededException } from '@api/exceptions/business-logic.exception';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   BillingAccountBudgetPolicy,
   BillingAccountMemberRole,
@@ -15,11 +14,12 @@ import {
 import { REFERRAL_REWARD_REVERSAL_REFERENCE_TYPE } from '@genfeedai/contracts/constants';
 import { PRISMA_MODEL_METADATA } from '@genfeedai/prisma';
 import { BillingAccountSerializer } from '@genfeedai/serializers';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import {
   billingAccountModelNamesFromMetadata,
   tenantModelsFromMetadata,
 } from '@libs/prisma/discover-tenant-models';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import { assertTenantScopedQuery } from '@libs/prisma/tenant-guard';
 import { ConflictException, ForbiddenException } from '@nestjs/common';
@@ -250,8 +250,8 @@ function world() {
   };
 
   const service = new BillingAccountsService(
-    prisma as unknown as PrismaService,
-    { log: () => undefined } as unknown as LoggerService,
+    asPrismaService(prisma),
+    createMockLogger(),
   );
 
   const seed = (name: string, row: Row) => {

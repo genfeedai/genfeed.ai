@@ -29,6 +29,9 @@ function isBrowserOrigin({ hostname, protocol }: URL): boolean {
 export function cardResource(
   origins: readonly string[] = ['https://cdn.genfeed.ai'],
   fontUrl = `https://mcp.genfeed.ai${SATOSHI_FONT_RESOURCE_PATH}?v=${MCP_CARD_RESOURCE_HASH}`,
+  // Origins the card may fetch: the MCP server, when it answers approvals
+  // directly (#13248).
+  connectDomains: readonly string[] = [],
 ) {
   const mediaOrigins = [
     ...new Set(
@@ -49,7 +52,10 @@ export function cardResource(
   ];
   return {
     _meta: {
-      ui: { csp: { connectDomains: [], resourceDomains }, prefersBorder: true },
+      ui: {
+        csp: { connectDomains: [...connectDomains], resourceDomains },
+        prefersBorder: true,
+      },
     },
     mimeType: MCP_APP_MIME_TYPE,
     text: cardHtml(mediaOrigins, fontUrl),

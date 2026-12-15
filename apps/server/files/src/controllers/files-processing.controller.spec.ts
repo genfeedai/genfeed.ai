@@ -6,7 +6,7 @@ import { ImagesSplitService } from '@files/services/images/images-split.service'
 import { VideoThumbnailService } from '@files/services/thumbnails/video-thumbnail.service';
 import { UploadService } from '@files/services/upload/upload.service';
 import type { StorageProvider } from '@genfeedai/storage';
-import { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { HttpException, HttpStatus } from '@nestjs/common';
 import sharp from 'sharp';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -46,12 +46,7 @@ describe('FilesProcessingController direct-to-S3 split-image', () => {
   beforeEach(() => {
     vi.clearAllMocks();
 
-    const logger = {
-      debug: vi.fn(),
-      error: vi.fn(),
-      log: vi.fn(),
-      warn: vi.fn(),
-    } as unknown as LoggerService;
+    const logger = createMockLogger();
 
     storage = {
       delete: vi.fn().mockResolvedValue(undefined),

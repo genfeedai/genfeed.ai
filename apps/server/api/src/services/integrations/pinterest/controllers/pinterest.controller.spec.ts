@@ -1,6 +1,7 @@
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { PinterestController } from '@api/services/integrations/pinterest/controllers/pinterest.controller';
 import { PinterestService } from '@api/services/integrations/pinterest/services/pinterest.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Test, TestingModule } from '@nestjs/testing';
 
@@ -13,7 +14,7 @@ describe('PinterestController', () => {
     getPinAnalytics: vi.fn(),
     searchPins: vi.fn(),
   } as unknown as PinterestService;
-  const loggerMock = { log: vi.fn() } as unknown as LoggerService;
+  const loggerMock = createMockLogger();
   const brandsServiceMock = {
     findOne: vi.fn().mockResolvedValue({
       id: 'brand-id',

@@ -27,8 +27,16 @@ import type {
   VersionReviewItemProps,
 } from '@mcp/shared/interfaces/mcp-preview.interface';
 import {
+  APPROVAL_REFUSED,
+  approvalFailureNotice,
+  reviewOutcomeMessage,
+  withLeftOutCount,
+} from '@mcp/ui/card-approval-answer';
+import {
   CARD_APPROVAL_PROOF_ARGUMENT,
   CARD_APPROVAL_PROOF_META_KEY,
+  CARD_DIRECT_ANSWER_META_KEY,
+  WORKFLOW_REVIEW_PREFIX,
 } from '@mcp/ui/card-approval-proof';
 import { CardBoundary } from '@mcp/ui/card-boundary';
 import {
@@ -37,9 +45,12 @@ import {
   parseDay,
 } from '@mcp/ui/card-calendar';
 import { CalendarSlot } from '@mcp/ui/card-calendar-slot';
-import { scheduleApproveLabel } from '@mcp/ui/card-fields';
+import { answerDirectly } from '@mcp/ui/card-direct-answer';
 import {
+  countByStatus,
   FollowUpButtons,
+  isFollowUpLocked,
+  MetricList,
   OrganizationSwitcher,
   PendingPreview,
   presentStatus,
@@ -55,11 +66,12 @@ import {
   SummaryCard,
 } from '@mcp/ui/card-summary';
 import {
+  isPlatformCover,
   mediaUrl,
   record,
   safeUrl,
   text,
-  trustedAvatarUrl,
+  trustedImageUrl,
 } from '@mcp/ui/card-urls';
 import { VersionSplit, VersionsReview } from '@mcp/ui/card-versions';
 import {
@@ -132,53 +144,57 @@ function restoreFollowUps(): Map<string, FollowUpState> {
   );
 }
 
-function persistFollowUps(states: Map<string, FollowUpState>) {
+/** Merges into the host's saved widget state, where the host keeps one. */
+function writeWidgetState(patch: Record<string, unknown>) {
   const host = record(Reflect.get(window, 'openai'));
   if (typeof host.setWidgetState !== 'function') return;
   try {
-    host.setWidgetState({
-      ...record(host.widgetState),
-      genfeedFollowUps: [...states]
-        .filter(([, state]) => state.status !== 'failed')
-        .slice(-24)
-        .map(([cardId, state]) => ({ cardId, ...state })),
-    });
+    host.setWidgetState({ ...record(host.widgetState), ...patch });
   } catch {
     // Widget persistence is optional; the live card still keeps its lock.
   }
 }
 
+function persistFollowUps(states: Map<string, FollowUpState>) {
+  writeWidgetState({
+    genfeedFollowUps: [...states]
+      .filter(([, state]) => state.status !== 'failed')
+      .slice(-24)
+      .map(([cardId, state]) => ({ cardId, ...state })),
+  });
+}
+
+const persistedApprovals = z
+  .record(
+    z.string().max(200),
+    z.enum(['approve', 'decline', 'request_changes']),
+  )
+  .refine((answers) => Object.keys(answers).length <= 24);
+
 /**
- * A review card's Approve counts only the posts still in the batch, so the
- * person sees how many they schedule after leaving some out.
+ * Approvals this card already answered, so a reopened conversation shows the
+ * outcome instead of live buttons. Only hosts that keep widget state remember.
  */
-function withLeftOutCount(
-  item: McpCard,
-  leftOut: readonly number[] | undefined,
-): McpCard {
-  if (!leftOut?.length || !item.actions) return item;
-  return {
-    ...item,
-    actions: item.actions.map((action) =>
-      action.kind === 'resolve_approval' &&
-      action.decision === 'approve' &&
-      action.postCount !== undefined
-        ? {
-            ...action,
-            label: scheduleApproveLabel(action.postCount - leftOut.length),
-          }
-        : action,
+function restoreResolvedApprovals(): Record<string, McpApprovalDecision> {
+  const parsed = persistedApprovals.safeParse(
+    record(record(Reflect.get(window, 'openai')).widgetState)
+      .genfeedResolvedApprovals,
+  );
+  return parsed.success ? parsed.data : {};
+}
+
+function persistResolvedApprovals(
+  answers: Record<string, McpApprovalDecision>,
+) {
+  writeWidgetState({
+    genfeedResolvedApprovals: Object.fromEntries(
+      Object.entries(answers).slice(-24),
     ),
-  };
+  });
 }
-/** What the card tells the model after the person answers a scheduling review. */
-function reviewOutcomeMessage(decision: McpApprovalDecision): string {
-  if (decision === 'approve')
-    return 'I approved the scheduling review card, and it scheduled the posts I kept. Do not schedule them again.';
-  if (decision === 'request_changes')
-    return 'I requested changes on the scheduling review card. Nothing was scheduled. Ask me what to change, revise the posts, then show a new review.';
-  return 'I rejected the scheduling review card. Nothing was scheduled. Do not schedule these posts.';
-}
+
+/** How long the card waits on an answer before it says the outcome is unknown. */
+const APPROVAL_ANSWER_TIMEOUT_MS = 10 * 60 * 1000;
 function readOrganizations(
   value: unknown,
 ): McpOrganizationSwitcher | undefined {
@@ -269,7 +285,7 @@ function BrandList({
     <Card padding={CardPadding.SM} className="brands col-span-full min-w-0">
       <ul className="flex flex-col divide-y divide-border">
         {items.map((item) => {
-          const avatarUrl = trustedAvatarUrl(item.avatarUrl, bridge.origins);
+          const avatarUrl = trustedImageUrl(item.avatarUrl, bridge.origins);
           const handle = item.facts
             ?.find((fact) => fact.label === 'Handle')
             ?.value.replace(LEADING_AT_SIGN_PATTERN, '');
@@ -397,10 +413,10 @@ function MediaPreview({
     ratio: number;
   } | null>(null);
   const src =
-    mediaUrl(item.url, bridge.origins) ||
-    (item.kind === 'image'
-      ? mediaUrl(item.thumbnailUrl, bridge.origins)
-      : undefined);
+    item.kind === 'image'
+      ? trustedImageUrl(item.url, bridge.origins) ||
+        trustedImageUrl(item.thumbnailUrl, bridge.origins)
+      : mediaUrl(item.url, bridge.origins);
   const aspectRatio = loadedFrame?.src === src ? loadedFrame?.ratio : undefined;
   if (!src) return null;
   if (item.kind === 'image')
@@ -510,6 +526,9 @@ function CardPreview({
   onToggleLeaveOut,
 }: CardPreviewProps) {
   const { current, isUntrackable, refresh } = usePendingCard(item, bridge);
+  // A platform's cover link expires and cannot be read again, so the post then
+  // shows as text with its public link.
+  const [failedCoverId, setFailedCoverId] = useState<string | null>(null);
   const {
     hasError: failed,
     isReloading,
@@ -558,10 +577,18 @@ function CardPreview({
           approvalId ? resolvedApprovals?.[approvalId] : undefined
         }
         when={when}
+        renderMedia={(item) => (
+          <MediaPreview
+            item={item}
+            bridge={bridge}
+            openImage={openImage}
+            onError={onMediaError}
+          />
+        )}
       />
     );
   if (current.kind === 'post') {
-    const avatarUrl = trustedAvatarUrl(
+    const avatarUrl = trustedImageUrl(
       current.author?.avatarUrl,
       bridge.origins,
     );
@@ -598,6 +625,7 @@ function CardPreview({
         )}
         <PlatformPreview
           className="min-w-0"
+          isPublished={current.status.toLowerCase() === 'published'}
           target={{
             id: current.id,
             platform: current.platform || 'social',
@@ -605,7 +633,7 @@ function CardPreview({
             title,
             author: current.account
               ? {
-                  avatarUrl: trustedAvatarUrl(
+                  avatarUrl: trustedImageUrl(
                     current.account.avatarUrl,
                     bridge.origins,
                   ),
@@ -615,7 +643,7 @@ function CardPreview({
               : { ...current.author, avatarUrl },
             media: media.filter(
               (item): item is McpCardMedia & { kind: 'image' | 'video' } =>
-                item.kind !== 'audio',
+                item.kind !== 'audio' && item.id !== failedCoverId,
             ),
           }}
           statusLabel={
@@ -640,7 +668,8 @@ function CardPreview({
           renderMedia={(mediaItem) =>
             mediaUrl(mediaItem.url, bridge.origins) ||
             (mediaItem.kind === 'image' &&
-              mediaUrl(mediaItem.thumbnailUrl, bridge.origins)) ? (
+              (trustedImageUrl(mediaItem.url, bridge.origins) ||
+                trustedImageUrl(mediaItem.thumbnailUrl, bridge.origins))) ? (
               <MediaPreview
                 isFill
                 item={{
@@ -656,7 +685,14 @@ function CardPreview({
                 }}
                 bridge={bridge}
                 openImage={openImage}
-                onError={onMediaError}
+                onError={
+                  isPlatformCover(mediaItem, bridge.origins)
+                    ? () => {
+                        setFailedCoverId(mediaItem.id);
+                        bridge.resize();
+                      }
+                    : onMediaError
+                }
               />
             ) : (
               <Text as="p" size="xs" color="muted">
@@ -692,6 +728,16 @@ function CardPreview({
             />
           ))}
         {failedNotice}
+        {current.metrics?.length ? (
+          <MetricList metrics={current.metrics} />
+        ) : null}
+        <FollowUpButtons
+          actions={current.actions}
+          isDisabled={Boolean(isActionPending)}
+          state={followUpState}
+          onAction={onAction}
+          title={current.description}
+        />
       </article>
     );
   }
@@ -927,9 +973,9 @@ function Preview({ result, notice, bridge }: PreviewProps) {
   const [switchError, setSwitchError] = useState('');
   const [selectedBrandId, setSelectedBrandId] = useState('');
   const [pendingBrandId, setPendingBrandId] = useState('');
-  const [resolvedApprovals, setResolvedApprovals] = useState<
-    Record<string, McpApprovalDecision>
-  >({});
+  const [resolvedApprovals, setResolvedApprovals] = useState(
+    restoreResolvedApprovals,
+  );
   const [leftOutPosts, setLeftOutPosts] = useState<Record<string, number[]>>(
     {},
   );
@@ -949,15 +995,19 @@ function Preview({ result, notice, bridge }: PreviewProps) {
     setSwitched(undefined);
     setSwitchError('');
     setSelectedBrandId('');
-    setResolvedApprovals({});
+    setResolvedApprovals(restoreResolvedApprovals());
     setLeftOutPosts({});
     bridge.resize();
   }, [result, bridge]);
   const days = localCalendarDays(view?.calendar?.days || []);
+  const calendarPosts = days.flatMap((day) => day.posts);
   const fallback =
     result === undefined
       ? 'Loading content…'
-      : Array.isArray(record(result).content)
+      : // An error or a plain message is written for people. Text beside data
+        // is the model's summary of that data, not something to read in a card.
+        (record(result).isError || !record(result).structuredContent) &&
+          Array.isArray(record(result).content)
         ? (record(result).content as unknown[])
             .map((part) => {
               const row = record(part);
@@ -1040,28 +1090,55 @@ function Preview({ result, notice, bridge }: PreviewProps) {
     // With the proof from the pending result's `_meta`, both buttons answer
     // through `answer_approval`, a tool hosts hide from the model (#9754).
     // Without it, only a connection that lists `resolve_approval` can decline.
-    const proof = text(
-      record(record(result)._meta)[CARD_APPROVAL_PROOF_META_KEY],
-    );
-    bridge
-      .request('tools/call', {
-        name: proof ? 'answer_approval' : 'resolve_approval',
-        arguments: {
-          approvalId: action.approvalId,
-          decision: action.decision,
-          organization: action.organization,
-          ...(excludedIndexes.length ? { excludedIndexes } : {}),
-          ...(proof ? { [CARD_APPROVAL_PROOF_ARGUMENT]: proof } : {}),
+    const meta = record(record(result)._meta);
+    const proof = text(meta[CARD_APPROVAL_PROOF_META_KEY]);
+    if (!proof && action.approvalId.startsWith(WORKFLOW_REVIEW_PREFIX)) {
+      isSelectingRef.current = false;
+      setPendingBrandId('');
+      bridge.notify(
+        'This client did not supply the review proof. Check the run again or review it in Genfeed.',
+      );
+      return;
+    }
+    const answerArguments = {
+      decision: action.decision,
+      organization: action.organization,
+      ...(excludedIndexes.length ? { excludedIndexes } : {}),
+    };
+    const answerThroughHost = () =>
+      bridge.request(
+        'tools/call',
+        {
+          name: proof ? 'answer_approval' : 'resolve_approval',
+          arguments: {
+            approvalId: action.approvalId,
+            ...answerArguments,
+            ...(proof ? { [CARD_APPROVAL_PROOF_ARGUMENT]: proof } : {}),
+          },
         },
-      })
+        // The host may hold the call on its own confirm dialog, and an approved
+        // batch takes a while to schedule: a short wait would report a refusal
+        // for an answer that went through.
+        { timeoutMs: APPROVAL_ANSWER_TIMEOUT_MS },
+      );
+    // With a direct-answer ticket the card answers the server itself, so the
+    // host asks nothing a second time (#13248); any failure falls back.
+    answerDirectly(meta[CARD_DIRECT_ANSWER_META_KEY], answerArguments)
+      .then((outcome) => outcome ?? answerThroughHost())
       .then((outcome) => {
         const answer = record(outcome);
-        if (answer.isError)
-          throw new Error(text(record(answer.structuredContent).code));
-        setResolvedApprovals((current) => ({
-          ...current,
-          [action.approvalId]: action.decision,
-        }));
+        if (answer.isError) {
+          const refusal = new Error(
+            text(record(answer.structuredContent).code),
+          );
+          refusal.name = APPROVAL_REFUSED;
+          throw refusal;
+        }
+        setResolvedApprovals((current) => {
+          const next = { ...current, [action.approvalId]: action.decision };
+          persistResolvedApprovals(next);
+          return next;
+        });
         // An approved action returns its own result: show it in place.
         const fresh =
           action.decision === 'approve' ? readView(outcome) : undefined;
@@ -1082,17 +1159,7 @@ function Preview({ result, notice, bridge }: PreviewProps) {
             .catch(() => undefined);
       })
       .catch((error: unknown) =>
-        bridge.notify(
-          error instanceof Error && error.message === 'approval_stale'
-            ? 'These posts changed after this card was shown, so nothing was scheduled. Ask to review them again.'
-            : error instanceof Error && error.message === 'scheduling_failed'
-              ? 'Genfeed could not schedule any of these posts, so nothing was scheduled. Ask why to see the reason for each post.'
-              : action.decision === 'approve'
-                ? isScheduleReview
-                  ? 'Genfeed did not schedule these posts. Nothing was scheduled; they are still waiting for review in Genfeed.'
-                  : 'Genfeed did not approve the action. Only the member who asked for it, as an owner or admin, can approve it here. It is still waiting in Genfeed.'
-                : 'This client could not answer the review. Review it in Genfeed instead.',
-        ),
+        bridge.notify(approvalFailureNotice(error, action, isScheduleReview)),
       )
       .finally(() => {
         isSelectingRef.current = false;
@@ -1107,7 +1174,7 @@ function Preview({ result, notice, bridge }: PreviewProps) {
   ) {
     if (isSelectingRef.current) return;
     const previous = followUpsRef.current.get(cardId);
-    if (previous && previous.status !== 'failed') return;
+    if (isFollowUpLocked(action, previous)) return;
     isSelectingRef.current = true;
     function update(status: FollowUpState['status']) {
       const next = new Map(followUpsRef.current);
@@ -1227,7 +1294,14 @@ function Preview({ result, notice, bridge }: PreviewProps) {
             id="summary"
             className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground"
           >
-            <StatusText status="scheduled" label={`${view.total} scheduled`} />
+            {countByStatus(calendarPosts).map(({ label, status }) => (
+              <StatusText key={label} status={status} label={label} />
+            ))}
+            {view.total > calendarPosts.length && (
+              <Text size="xs" color="muted">
+                {`${view.total} posts in total`}
+              </Text>
+            )}
             <StatusText
               status="needs_attention"
               label={`${days.filter((day) => !day.posts.length).length} open ${
@@ -1284,7 +1358,7 @@ function Preview({ result, notice, bridge }: PreviewProps) {
             {notice ||
               (!view
                 ? fallback ||
-                  'No preview is available. The tool result remains available in the conversation.'
+                  'There is nothing to preview here. The assistant has the full result.'
                 : '')}
           </Text>
         )}
@@ -1293,7 +1367,7 @@ function Preview({ result, notice, bridge }: PreviewProps) {
           className={
             view?.layout === 'calendar'
               ? 'calendar grid grid-cols-[repeat(auto-fill,minmax(min(100%,320px),1fr))] gap-2'
-              : `${view?.layout === 'posts' ? 'posts' : ''} grid grid-cols-[repeat(auto-fit,minmax(min(100%,320px),1fr))] gap-3`
+              : `${view?.layout === 'posts' ? 'posts' : ''} grid ${view?.isApproval ? 'grid-cols-1' : 'grid-cols-[repeat(auto-fit,minmax(min(100%,320px),1fr))]'} gap-3`
           }
         >
           {view?.layout === 'versions' ? (
@@ -1366,13 +1440,13 @@ function Preview({ result, notice, bridge }: PreviewProps) {
                           key={post.id || `${post.date}-${post.description}`}
                           className="slot py-1 first:pt-0 last:pb-0"
                         >
-                          <CalendarSlot origins={bridge.origins} post={post} />
+                          <CalendarSlot bridge={bridge} post={post} />
                         </li>
                       ))}
                     </ul>
                   ) : (
                     <Text size="xs" color="muted">
-                      Nothing scheduled
+                      No posts
                     </Text>
                   )}
                 </Card>
@@ -1497,7 +1571,7 @@ export function mount(origins: readonly string[]) {
     origins,
     displayModes: [],
     resize,
-    request(method, params) {
+    request(method, params, options) {
       return new Promise((resolve, reject) => {
         const id = nextId++;
         const timer = setTimeout(() => {
@@ -1505,7 +1579,7 @@ export function mount(origins: readonly string[]) {
           const error = new Error('The host did not respond.');
           error.name = 'HostResponseTimeout';
           reject(error);
-        }, 10000);
+        }, options?.timeoutMs ?? 10000);
         pending.set(id, { resolve, reject, timer });
         send({ id, method, params });
       });

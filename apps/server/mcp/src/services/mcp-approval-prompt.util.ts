@@ -6,7 +6,10 @@ import type {
 } from '@genfeedai/contracts/interfaces';
 import { isRecord } from '@genfeedai/utils/data/extract.util';
 import type { McpApprovalAnswer } from '@mcp/shared/interfaces/approval.interface';
-import { SCHEDULE_REVIEW_DIGEST_META_KEY } from '@mcp/ui/card-approval-proof';
+import {
+  SCHEDULE_REVIEW_DIGEST_META_KEY,
+  WORKFLOW_REVIEW_META_KEY,
+} from '@mcp/ui/card-approval-proof';
 import {
   CLIENT_CAPABILITIES_META_KEY,
   createRequestStateCodec,
@@ -385,9 +388,25 @@ export async function promptForApproval(
   call: { args: Record<string, unknown>; toolName: string },
   result: unknown,
 ): Promise<InputRequiredResult | null> {
+  const review =
+    isRecord(result) && isRecord(result._meta)
+      ? result._meta[WORKFLOW_REVIEW_META_KEY]
+      : undefined;
+  const workflow =
+    isRecord(review) &&
+    typeof review.approvalId === 'string' &&
+    typeof review.message === 'string'
+      ? { approvalId: review.approvalId, message: review.message }
+      : undefined;
   const pending = readPendingApproval(result);
-  if (!pending) return null;
-  const message = approvalPromptMessage(pending, call.args);
+  const approvalId = workflow?.approvalId ?? pending?.approvalId;
+  if (!approvalId) return null;
+  const message = workflow
+    ? [
+        workflow.message,
+        'Accept to resume this run, decline to reject and stop it, or cancel to keep it waiting.',
+      ].join('\n')
+    : pending && approvalPromptMessage(pending, call.args);
   if (!message) return null;
   return inputRequired({
     inputRequests: {
@@ -400,8 +419,10 @@ export async function promptForApproval(
     // execution name a catalog call maps to.
     requestState: await codec.mint(
       {
-        approvalId: pending.approvalId,
-        ...(pending.reviewDigest ? { reviewDigest: pending.reviewDigest } : {}),
+        approvalId,
+        ...(pending?.reviewDigest
+          ? { reviewDigest: pending.reviewDigest }
+          : {}),
         toolName: call.toolName,
       },
       ctx,

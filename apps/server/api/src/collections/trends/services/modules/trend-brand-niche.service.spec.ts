@@ -30,6 +30,7 @@ describe('TrendBrandNicheService', () => {
 
     await expect(service.read('org-1', 'brand-1')).resolves.toEqual({
       brand: { id: 'brand-1', label: 'Genfeed' },
+      matchTerms: ['ai video', 'aivideo', 'marketing'],
       terms: ['ai video', 'aivideo', 'marketing'],
     });
     expect(findOne).toHaveBeenCalledWith({
@@ -40,24 +41,27 @@ describe('TrendBrandNicheService', () => {
     expect(getPreferences).toHaveBeenCalledWith('org-1', 'brand-1');
   });
 
-  it('falls back to the leading words of the description when nothing is set', async () => {
+  it('searches a description as one phrase but matches on its single words', async () => {
     const { service } = serviceWith({
       brand: { ...BRAND, description: 'AI video tools for marketing teams' },
     });
 
-    await expect(service.terms('org-1', 'brand-1')).resolves.toEqual([
-      'ai video tools marketing',
-    ]);
+    await expect(service.read('org-1', 'brand-1')).resolves.toMatchObject({
+      terms: ['ai video tools marketing'],
+    });
+    const matchTerms = await service.matchTerms('org-1', 'brand-1');
+    expect(matchTerms).toContain('marketing');
+    expect(matchTerms).not.toContain('ai video tools marketing');
   });
 
   it('has no terms for a brand with no niche, and no read for a missing brand', async () => {
     await expect(
-      serviceWith({ brand: BRAND }).service.terms('org-1', 'brand-1'),
+      serviceWith({ brand: BRAND }).service.matchTerms('org-1', 'brand-1'),
     ).resolves.toEqual([]);
 
     const missing = serviceWith({ brand: null }).service;
     await expect(missing.read('org-1', 'brand-1')).resolves.toBeNull();
-    await expect(missing.terms('org-1', 'brand-1')).resolves.toEqual([]);
+    await expect(missing.matchTerms('org-1', 'brand-1')).resolves.toEqual([]);
   });
 
   it("lists the organization's brands by id and label", async () => {

@@ -588,7 +588,7 @@
     },
     "approval": {
       "title": "Aprobación de publicación",
-      "description": "La aprobación fija la versión, el destino, el momento y la política: el chat nunca autoriza una publicación por sí solo.",
+      "description": "La aprobación cubre esta versión, destino, momento y política. Un agente conectado también puede publicar tras comunicar tu sí, y el registro de abajo lo indica.",
       "version": "Versión",
       "destination": "Destino",
       "timing": "Momento",
@@ -599,6 +599,34 @@
       "publishNow": "Publicar ahora",
       "requiresConfirmation": "Requiere confirmación de publicación",
       "awaitingTypedApproval": "Esperando aprobación escrita"
+    },
+    "approvalMethod": {
+      "app": "Aprobado en Genfeed",
+      "card": "Aprobado en una tarjeta",
+      "agent_reported": "Un agente comunicó el sí",
+      "agent": "Enviado por un agente, sin un sí registrado",
+      "workflow": "Enviado por un flujo de trabajo",
+      "api": "Enviado con una clave de API",
+      "unknown": "No registrado"
+    },
+    "approvalStatus": {
+      "approved": "Aprobado",
+      "queued": "En cola",
+      "executing": "Publicando",
+      "published": "Publicado",
+      "failed": "Fallido",
+      "cancelled": "Cancelado",
+      "invalidated": "Ya no es válido"
+    },
+    "approvalHistory": {
+      "title": "Aprobado recientemente",
+      "description": "Las últimas publicaciones autorizadas y cómo se dio cada sí.",
+      "loadFailed": "No se pudieron cargar las aprobaciones recientes.",
+      "post": "Publicación",
+      "method": "Cómo se aprobó",
+      "account": "Cuenta",
+      "approvedAt": "Aprobado el",
+      "scheduledAt": "Sale"
     },
     "gate": {
       "title": "Control previo a la publicación",

@@ -2,10 +2,10 @@ import type { ModelsService } from '@api/collections/models/services/models.serv
 import type { ByokService } from '@api/services/byok/byok.service';
 import { MediaGenerationCostService } from '@api/services/media-vendor-cost/media-generation-cost.service';
 import type { MediaVendorCostLedgerService } from '@api/services/media-vendor-cost/media-vendor-cost-ledger.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ByokProvider } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 
 type LedgerRow = Record<string, unknown>;
 type ModelRow = Record<string, unknown> & { key: string };
@@ -54,15 +54,11 @@ describe('MediaGenerationCostService', () => {
           ledger.push(row);
         },
       } as unknown as MediaVendorCostLedgerService,
-      {
-        debug: () => undefined,
-        error: (message: string) => errors.push(message),
-        log: () => undefined,
-      } as unknown as LoggerService,
-      {
+      createMockLogger({ error: (message: string) => errors.push(message) }),
+      asPrismaService({
         crunGenerationTask: { findFirst: async () => null },
         ingredient: { findFirst: async () => null },
-      } as unknown as PrismaService,
+      }),
     );
   });
 

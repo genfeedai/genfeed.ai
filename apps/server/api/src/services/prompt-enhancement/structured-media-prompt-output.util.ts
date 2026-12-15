@@ -4,6 +4,7 @@ import {
   getStructuredPromptJsonSchema,
   type ImageStructuredPrompt,
   type MusicStructuredPrompt,
+  type ReportedVocabularyTerm,
   type StructuredPromptAssetType,
   type StructuredPromptJsonSchemaSpec,
   type StructuredPromptSlotProvenance,
@@ -46,6 +47,7 @@ Fill the visual categories accurately from the user's request and any brand brie
 - theme: plain color words from the brand palette when applicable (never hex codes).
 - visibleText: exact text to render ONLY when the user explicitly asked for text in the image, otherwise null.
 - avoid: array of concrete visual defects/artifacts to exclude, or null when nothing needs excluding.
+- vocabulary: array of {term, heard} for professional terms you wrote in the fields above in place of the user's plain words. term is a name from the production vocabulary; heard is the user's exact words, copied from their request. null when you translated nothing.
 Respect every locked user pick verbatim and never contradict it. Never mention model names, aspect ratios, resolution, steps, CFG or sampler settings.`;
 
 export const STRUCTURED_VIDEO_PROMPT_CONTRACT = `Structured output contract (overrides any output format described above):
@@ -61,7 +63,7 @@ Describe one continuous clip whose combined visual fields read naturally in 80 t
 - continuity: what must match the start frame or the previous clip, ONLY when one is attached, otherwise null.
 - camera: one shot size and framing.
 - cameraMovement: exactly ONE camera movement (never add a second move).
-- lens: optional focal/device look only when useful (do not invent aperture/f-stops/film grain).
+- lens: optional focal/device look only when useful (never invent aperture or f-stop numbers; film grain only when the user asks for a film look).
 - lighting: one clear lighting setup.
 - style: one visual aesthetic.
 - mood: emotional atmosphere.
@@ -70,6 +72,7 @@ Describe one continuous clip whose combined visual fields read naturally in 80 t
 - sounds: array of concrete ambient audio/SFX cues, or null when silent.
 - speech: spoken line ONLY when the user requested dialogue, otherwise null.
 - avoid: array of concrete artifacts/defects to exclude, or null when nothing needs excluding.
+- vocabulary: array of {term, heard} for professional terms you wrote in the fields above in place of the user's plain words. term is a name from the production vocabulary; heard is the user's exact words, copied from their request. null when you translated nothing.
 Stay strictly on what the user asked for. Respect every locked user pick verbatim and never contradict it. Never mention model names, aspect ratios, resolution or generation settings.`;
 
 const STRUCTURED_MUSIC_PROMPT_CONTRACT = `Structured output contract (overrides any output format described above):
@@ -123,6 +126,8 @@ export interface ParsedStructuredMediaPrompt {
   voiceSettings?: CompiledVoiceSettings;
   structuredPrompt: CanonicalStructuredPrompt;
   slotProvenance: StructuredPromptSlotProvenance;
+  /** Terms the enhancer says it translated. Unverified. */
+  vocabulary: ReportedVocabularyTerm[];
 }
 
 function tryParseJsonObject(raw: string): Record<string, unknown> | null {
@@ -140,6 +145,19 @@ function tryParseJsonObject(raw: string): Record<string, unknown> | null {
   } catch {
     return null;
   }
+}
+
+function parseReportedVocabulary(value: unknown): ReportedVocabularyTerm[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((entry: unknown) => {
+    if (!entry || typeof entry !== 'object') return [];
+    const { heard, term } = entry as Partial<
+      Record<keyof ReportedVocabularyTerm, unknown>
+    >;
+    return typeof heard === 'string' && typeof term === 'string'
+      ? [{ heard, term }]
+      : [];
+  });
 }
 
 /**
@@ -165,8 +183,9 @@ export function parseStructuredMediaPromptResponse(
     return null;
   }
 
+  const { vocabulary, ...slots } = parsedObject;
   const candidate = normalizeCanonicalStructuredPrompt({
-    ...parsedObject,
+    ...slots,
     assetType: contentType,
   });
 
@@ -204,5 +223,6 @@ export function parseStructuredMediaPromptResponse(
     prompt: compiled.prompt,
     slotProvenance: merged.provenance,
     structuredPrompt: validated.data,
+    vocabulary: parseReportedVocabulary(vocabulary),
   };
 }

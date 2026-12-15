@@ -5,8 +5,8 @@ import { deriveMcpToolPresentation } from '../tool-annotations';
 import { MCP_REMIX_TOOLS } from './remix.tools';
 
 describe('MCP remix discovery and policy', () => {
-  it('keeps eight explicit MCP-only schemas', () => {
-    expect(MCP_REMIX_TOOLS).toHaveLength(8);
+  it('keeps nine explicit MCP-only schemas', () => {
+    expect(MCP_REMIX_TOOLS).toHaveLength(9);
     for (const tool of MCP_REMIX_TOOLS) {
       expect(tool.parameters.additionalProperties).toBe(false);
       const catalog = CURATED_ACTION_CATALOG.find(
@@ -20,6 +20,7 @@ describe('MCP remix discovery and policy', () => {
 
   it.each([
     'import_source_post',
+    'import_research_ad',
     'start_remix_generation',
     'control_remix_generation',
   ])('requires durable approval for %s', (name) => {
@@ -56,7 +57,11 @@ describe('MCP remix discovery and policy', () => {
       idempotentHint: true,
       openWorldHint: false,
     });
-    for (const name of ['import_source_post', 'create_remix_concept'])
+    for (const name of [
+      'import_source_post',
+      'import_research_ad',
+      'create_remix_concept',
+    ])
       expect(
         deriveMcpToolPresentation(name, MUTATION_POLICY_BY_NAME[name])
           .annotations,

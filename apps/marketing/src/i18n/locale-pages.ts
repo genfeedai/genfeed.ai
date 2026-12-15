@@ -8,6 +8,7 @@ import {
   type LocalizedMarketingLocale,
   type MarketingLocale,
 } from './locale-codes';
+import { LOCALE_ROUTE_PREFIX } from './locale-routes';
 
 /** Endonyms, for a language switcher and for `hreflang` link titles. */
 export const MARKETING_LOCALE_LABELS: Readonly<
@@ -40,32 +41,51 @@ export type LocalizedPages = Readonly<
  */
 const ALL_LANGUAGES = ['fr', 'de', 'es'] as const;
 
+export const christmasDirectory = {
+  '/christmas': 'Christmas films',
+  '/christmas/photos': 'Christmas photos',
+  '/christmas/partner': 'Christmas film for your partner',
+  '/christmas/kids': 'Christmas film for kids',
+  '/christmas/mum': 'Christmas film for mum',
+  '/christmas/parents': 'Christmas film for parents',
+  '/christmas/grandparents': 'Christmas film for grandparents',
+  '/christmas/everything': 'Christmas film for someone who has everything',
+};
+declare const __CHRISTMAS_DIRECTORY__: string;
+const titles: typeof christmasDirectory =
+  typeof __CHRISTMAS_DIRECTORY__ === 'string'
+    ? JSON.parse(__CHRISTMAS_DIRECTORY__)
+    : christmasDirectory;
+
 export const LOCALIZED_PAGES: LocalizedPages = {
   '/': { locales: ['fr', 'de', 'es'], title: 'Home' },
   '/agent': { locales: ['fr', 'de', 'es'], title: 'Agent' },
   '/chatgpt': { locales: ALL_LANGUAGES, title: 'ChatGPT' },
-  '/christmas': { locales: ALL_LANGUAGES, title: 'Christmas films' },
-  '/christmas/photos': { locales: ALL_LANGUAGES, title: 'Christmas photos' },
+  '/christmas': { locales: ALL_LANGUAGES, title: titles['/christmas'] },
+  '/christmas/photos': {
+    locales: ALL_LANGUAGES,
+    title: titles['/christmas/photos'],
+  },
   '/christmas/partner': {
     locales: ALL_LANGUAGES,
-    title: 'Christmas film for your partner',
+    title: titles['/christmas/partner'],
   },
   '/christmas/kids': {
     locales: ALL_LANGUAGES,
-    title: 'Christmas film for kids',
+    title: titles['/christmas/kids'],
   },
-  '/christmas/mum': { locales: ALL_LANGUAGES, title: 'Christmas film for mum' },
+  '/christmas/mum': { locales: ALL_LANGUAGES, title: titles['/christmas/mum'] },
   '/christmas/parents': {
     locales: ALL_LANGUAGES,
-    title: 'Christmas film for parents',
+    title: titles['/christmas/parents'],
   },
   '/christmas/grandparents': {
     locales: ALL_LANGUAGES,
-    title: 'Christmas film for grandparents',
+    title: titles['/christmas/grandparents'],
   },
   '/christmas/everything': {
     locales: ALL_LANGUAGES,
-    title: 'Christmas film for someone who has everything',
+    title: titles['/christmas/everything'],
   },
   '/claude': { locales: ALL_LANGUAGES, title: 'Claude' },
   '/claude-code': { locales: ALL_LANGUAGES, title: 'Claude Code' },
@@ -132,6 +152,20 @@ export function localizeHref(href: string, locale: MarketingLocale): string {
 }
 
 /**
+ * The address a visitor sees. While a translated page is prerendered,
+ * `usePathname()` returns the internal `/locales/fr/pricing`; in the browser it
+ * returns `/fr/pricing`. Rendering from the raw value breaks hydration.
+ */
+export function publicPathname(pathname: string | null): string {
+  const path = pathname ?? '/';
+  const inner = path.startsWith(`${LOCALE_ROUTE_PREFIX}/`)
+    ? path.slice(LOCALE_ROUTE_PREFIX.length)
+    : path;
+
+  return isLocalizedMarketingLocale(inner.split('/')[1]) ? inner : path;
+}
+
+/**
  * Splits a pathname into its language and the English path of the page:
  * `/fr/pricing` is French `/pricing`, `/pricing` is English `/pricing`.
  */
@@ -139,7 +173,8 @@ export function splitLocalePath(pathname: string | null): {
   locale: MarketingLocale;
   path: string;
 } {
-  const segments = (pathname ?? '/').split('/');
+  const address = publicPathname(pathname);
+  const segments = address.split('/');
   const first = segments[1];
 
   if (isLocalizedMarketingLocale(first)) {
@@ -151,7 +186,7 @@ export function splitLocalePath(pathname: string | null): {
 
   return {
     locale: DEFAULT_MARKETING_LOCALE,
-    path: normalizePath(pathname ?? '/'),
+    path: normalizePath(address),
   };
 }
 

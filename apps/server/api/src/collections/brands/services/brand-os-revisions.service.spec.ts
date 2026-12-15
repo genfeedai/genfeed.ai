@@ -4,7 +4,6 @@ import { BrandOsRevisionsService } from '@api/collections/brands/services/brand-
 import { BrandWatermarkLogoService } from '@api/collections/brands/services/brand-watermark-logo.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { hashBrandGenerationRulesReviewV1 } from '@api/services/branded-generation-receipts/branded-generation-hash.util';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { createDefaultBrandPublishPolicy } from '@genfeedai/contracts/api-types/contracts/brand-publish-policy.contract';
 import type { BrandVideoFinishingV1 } from '@genfeedai/contracts/api-types/contracts/brand-video-finishing.contract';
 import { brandGenerationRulesV1Schema } from '@genfeedai/contracts/api-types/contracts/branded-generation.contract';
@@ -20,6 +19,7 @@ import {
   BrandOsRevisionStatus,
   type Prisma,
 } from '@genfeedai/prisma';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 
 const ORG = 'org-1';
@@ -236,16 +236,14 @@ function harness(initial: BrandOsRevision[] = [], legacyAgentConfig?: unknown) {
     prisma,
     rows,
     service: new BrandOsRevisionsService(
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       {
         resolveBrandKitAssets: vi.fn().mockResolvedValue({ references: [] }),
       } as unknown as BrandKitAssetsService,
-      new BrandWatermarkLogoService(prisma as unknown as PrismaService),
+      new BrandWatermarkLogoService(asPrismaService(prisma)),
     ),
     tx,
-    watermarks: new BrandOperatorWatermarkService(
-      prisma as unknown as PrismaService,
-    ),
+    watermarks: new BrandOperatorWatermarkService(asPrismaService(prisma)),
   };
 }
 

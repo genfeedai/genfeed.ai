@@ -2,7 +2,7 @@ import { runWithWorkflowAccounting } from '@api/collections/workflow-executions/
 import { CreditDeductionQueueService } from '@api/queues/credit-deduction/credit-deduction-queue.service';
 import { ActivitySource } from '@genfeedai/contracts';
 import type { QueuedCreditChargeData } from '@genfeedai/contracts/queue';
-import type { LoggerService } from '@libs/logger/logger.service';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import { BadRequestException } from '@nestjs/common';
 import type { Queue } from 'bullmq';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -80,10 +80,7 @@ describe('CreditDeductionQueueService', () => {
       },
     } as unknown as Queue;
 
-    service = new CreditDeductionQueueService(queue, {
-      error: () => undefined,
-      log: () => undefined,
-    } as unknown as LoggerService);
+    service = new CreditDeductionQueueService(queue, createMockLogger());
   });
 
   it.each([

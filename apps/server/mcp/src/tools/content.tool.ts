@@ -11,6 +11,7 @@ import type {
 } from '@genfeedai/contracts/interfaces';
 import type { ClientService } from '@mcp/services/client.service';
 import type { ArticleResponse } from '@mcp/shared/interfaces/article.interface';
+import { MOVE_REFUSAL_TEXT } from '@mcp/shared/utils/asset-move-text.util';
 import { formatListResult } from '@mcp/shared/utils/format-list-result.util';
 import {
   CONTENT_CAMPAIGN_TOOL_NAMES,
@@ -26,6 +27,7 @@ export const CONTENT_TOOL_NAMES: ReadonlySet<string> = new Set<string>([
   'get_article_preview',
   'publish_article',
   'get_articles',
+  'edit_published_post',
   'delete_post',
   'delete_asset',
   'save_character',
@@ -64,18 +66,6 @@ function readAssetIds(args: Record<string, unknown>): string[] {
   }
   return [...new Set(value)];
 }
-
-const MOVE_REFUSAL_TEXT: Record<LibraryAssetMoveRefusalReason, string> = {
-  already_in_brand: 'already in that brand',
-  in_progress: 'still generating',
-  move_failed: 'failed and rolled back',
-  not_editable: 'not editable by this member',
-  not_found: 'not found in this organization',
-  used_by_brand: 'used by a brand or organization setting',
-  used_by_character: 'used by a character',
-  used_by_library_element: 'used by a saved Library element',
-  used_by_post: 'used by a post; detach it first',
-};
 
 /**
  * Counts per outcome; the ids stay in the structured result, so the agent can
@@ -354,6 +344,50 @@ export async function handleContentTool(
           {
             type: 'text' as const,
             text: `Article publication status: ${article.status}.`,
+          },
+        ],
+      };
+    }
+    case 'edit_published_post': {
+      const postId = requireArticleString(args, 'postId', 160);
+      const brandId = readOptionalBrandId(args);
+      const description =
+        args.description === undefined
+          ? undefined
+          : requireArticleString(args, 'description', 100_000);
+      const label =
+        args.label === undefined
+          ? undefined
+          : requireArticleString(args, 'label', 300);
+      if (description === undefined && label === undefined) {
+        throw new McpToolInputError(
+          'Pass at least one of description or label to edit',
+          'description',
+        );
+      }
+      if (args.localOnly !== undefined && typeof args.localOnly !== 'boolean') {
+        throw new McpToolInputError(
+          'localOnly must be true or false',
+          'localOnly',
+        );
+      }
+      const edited = await client.content.editPost({
+        ...(brandId ? { brandId } : {}),
+        ...(description !== undefined ? { description } : {}),
+        ...(label !== undefined ? { label } : {}),
+        ...(args.localOnly === true ? { localOnly: true } : {}),
+        postId,
+      });
+      const whereLine = edited.editedOnPlatform
+        ? `Published post edited on ${edited.platform} and updated in Genfeed.`
+        : `Published post updated in Genfeed only (localOnly: true). The copy on ${edited.platform} was not changed by Genfeed.`;
+      const urlLine = edited.publishedUrl ? ` URL: ${edited.publishedUrl}` : '';
+      return {
+        structuredContent: { data: edited },
+        content: [
+          {
+            type: 'text' as const,
+            text: `${whereLine}${urlLine}`,
           },
         ],
       };

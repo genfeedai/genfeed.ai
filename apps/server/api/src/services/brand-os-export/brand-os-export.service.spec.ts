@@ -1,11 +1,11 @@
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import { BrandOsExportService } from '@api/services/brand-os-export/brand-os-export.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ApiKeyScope, MemberRole } from '@genfeedai/contracts';
 import { Prisma } from '@genfeedai/prisma';
-import type { ConfigService } from '@libs/config/config.service';
-import type { LoggerService } from '@libs/logger/logger.service';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { asConfigService } from '@libs/config/config.mock';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
+import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 
 const actor: AuthenticatedUser = {
   brandId: 'brand-1',
@@ -54,7 +54,7 @@ describe('Brand OS export publication boundary', () => {
   let revisions: ReturnType<typeof approved>[];
   let service: BrandOsExportService;
   let db: ReturnType<typeof database>;
-  let log: ReturnType<typeof vi.fn>;
+  let log: Mock;
   function database() {
     return {
       $queryRaw: vi.fn().mockResolvedValue([{ id: 'brand-1' }]),
@@ -138,12 +138,12 @@ describe('Brand OS export publication boundary', () => {
     );
     log = vi.fn();
     service = new BrandOsExportService(
-      db as unknown as PrismaService,
-      {
+      asPrismaService(db),
+      asConfigService({
         apiUrl: 'https://api.public.example.com',
         get: () => 'http://api.genfeed.internal:3010',
-      } as unknown as ConfigService,
-      { log } as unknown as LoggerService,
+      }),
+      createMockLogger({ log }),
     );
   });
   it('returns unavailable without approved revisions, then private member download', async () => {

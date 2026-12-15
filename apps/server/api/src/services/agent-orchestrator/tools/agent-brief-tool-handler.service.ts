@@ -3,6 +3,7 @@ import { BrandOsRevisionsService } from '@api/collections/brands/services/brand-
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { readOptionalString } from '@api/services/agent-orchestrator/tools/agent-tool-parameter-readers';
+import { BriefStyleOptionsService } from '@api/services/agent-orchestrator/tools/brief-style-options.service';
 import {
   type ReferenceScene,
   ReferenceSceneReadService,
@@ -36,6 +37,9 @@ const MAX_RULE_CHARS = 160;
 const MAX_RULES = 8;
 const MAX_SCENE_SECONDS = 600;
 const MAX_LENGTH_SECONDS = 1800;
+
+const STYLE_OPTIONS_NOTE =
+  "No look was named, so the card also offers looks from the brand's own posts. Picking one is optional. If the card is not visible to the person, list the looks in words with their terms. Ask once: when you show this brief again, pass style with the look they picked, or none when they passed.";
 
 function clip(value: string, max: number): string {
   return value.length > max ? `${value.slice(0, max - 3)}...` : value;
@@ -178,6 +182,7 @@ export class AgentBriefToolHandler {
     private readonly revisions: BrandOsRevisionsService,
     private readonly ingredients: IngredientsService,
     private readonly referenceScenes: ReferenceSceneReadService,
+    private readonly styleOptions: BriefStyleOptionsService,
   ) {}
 
   async proposeBrief(
@@ -199,14 +204,15 @@ export class AgentBriefToolHandler {
     const format =
       BRIEF_FORMATS.find((value) => value === params.format) ?? 'video';
     const reference = readReference(params.reference);
+    const brandId =
+      readOptionalString(params.brandId) ??
+      ctx.validatedScope?.brandId ??
+      ctx.brandId;
     const referenceRead =
       reference?.source === 'own' && format === 'video'
         ? await this.referenceScenes.read(
             {
-              brandId:
-                readOptionalString(params.brandId) ??
-                ctx.validatedScope?.brandId ??
-                ctx.brandId,
+              brandId,
               organizationId: ctx.organizationId,
               userId: ctx.userId,
             },
@@ -237,10 +243,17 @@ export class AgentBriefToolHandler {
       params.versionCount ?? BRIEF_DEFAULT_VERSION_COUNT,
     );
 
-    const brandId =
-      readOptionalString(params.brandId) ??
-      ctx.validatedScope?.brandId ??
-      ctx.brandId;
+    const style = await this.styleOptions.resolve(
+      {
+        brandId,
+        format,
+        hasReference: reference !== undefined,
+        hook,
+        scenes,
+        style: readOptionalString(params.style),
+      },
+      ctx,
+    );
     const approved = brandId
       ? await this.revisions.findApproved(ctx.organizationId, brandId)
       : null;
@@ -269,6 +282,7 @@ export class AgentBriefToolHandler {
       ...(lengthSeconds !== undefined ? { lengthSeconds } : {}),
       ...(reference ? { reference } : {}),
       scenes,
+      ...style,
       title: 'Brief',
       type: 'brief_card' as const,
       versionCount,
@@ -298,6 +312,8 @@ export class AgentBriefToolHandler {
             : {}),
         ...(reference ? { reference } : {}),
         scenes,
+        ...style,
+        ...(style.styleOptions ? { styleNote: STYLE_OPTIONS_NOTE } : {}),
         versionCount,
       },
       nextActions: [card],

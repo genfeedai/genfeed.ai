@@ -388,11 +388,13 @@ describe('batch approval prompt', () => {
         isRemoved: false,
         media: [
           {
+            assetId: 'asset-1',
             kind: 'image' as const,
             order: 0,
             url: 'https://cdn.example.com/a.jpg',
           },
           {
+            assetId: 'asset-1',
             kind: 'image' as const,
             order: 1,
             url: 'https://cdn.example.com/b.jpg',
