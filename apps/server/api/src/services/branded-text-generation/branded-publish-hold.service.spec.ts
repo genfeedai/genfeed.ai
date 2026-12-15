@@ -40,6 +40,7 @@ function makePolicy(input: {
     ) => work(input.isLocked ?? false),
   );
   return {
+    clearMemberApprovalViolation: vi.fn().mockResolvedValue(undefined),
     buildEvaluation: vi.fn(
       async (
         facts: BrandPolicyDraftFacts,
@@ -816,6 +817,37 @@ describe('BrandedPublishHoldService', () => {
     ])('publishes what the person approved %s', async (_name, request) => {
       await expect(holdOf(request, [], 'video')).resolves.toBeUndefined();
     });
+
+    it.each<[string, Partial<Request>, boolean]>([
+      [
+        'a person approves it in the app',
+        { isHumanApproval: true, isMemberApproved: true },
+        true,
+      ],
+      ['a person approves it on a card', { isMemberApproved: true }, true],
+      ['the brand drops the rule', {}, false],
+    ])(
+      'takes the stale reason off the post once %s',
+      async (_name, request, isMemberApprovalRequired) => {
+        const policy = makePolicy({ isMemberApprovalRequired });
+        let reasons = ['member_approval_required', 'format_review'];
+        policy.clearMemberApprovalViolation.mockImplementation(async () => {
+          reasons = reasons.filter(
+            (rule) => rule !== 'member_approval_required',
+          );
+        });
+        const { service } = makeService({ policy });
+
+        await service.assertPostPublishable({
+          ...scope,
+          isHumanApproval: false,
+          isPolicyBound: false,
+          ...request,
+        });
+
+        expect(reasons).toEqual(['format_review']);
+      },
+    );
 
     it('still holds a banned topic the person approved on a card', async () => {
       await expect(

@@ -14,6 +14,7 @@ import {
   type BrandPolicyEvaluationInput,
   createDefaultBrandPublishPolicy,
   evaluateBrandPublishPolicyRules,
+  MEMBER_APPROVAL_VIOLATION,
   needsBrandPolicyJudge,
   parseBrandPublishPolicy,
   resolveBrandPolicyWindows,
@@ -294,6 +295,20 @@ export class BrandPublishPolicyService {
   ): Promise<void> {
     const json = JSON.stringify(violations);
     await db.$executeRaw`UPDATE "posts" SET "policyViolations" = ${json}::jsonb WHERE "id" = ${postId} AND "organizationId" = ${organizationId} AND "isDeleted" = false AND "policyViolations" IS DISTINCT FROM ${json}::jsonb`;
+  }
+
+  /**
+   * Drops the required-approval reason once it no longer holds the post; any
+   * other recorded rule stays. A raw write, like {@link recordViolations}.
+   */
+  async clearMemberApprovalViolation(
+    organizationId: string,
+    postId: string,
+    db: PolicyDb = this.prisma,
+  ): Promise<void> {
+    const { rule } = MEMBER_APPROVAL_VIOLATION;
+    const held = JSON.stringify([{ rule }]);
+    await db.$executeRaw`UPDATE "posts" SET "policyViolations" = (SELECT COALESCE(jsonb_agg(violation ORDER BY position), '[]'::jsonb) FROM jsonb_array_elements("policyViolations") WITH ORDINALITY AS recorded(violation, position) WHERE violation->>'rule' IS DISTINCT FROM ${rule}) WHERE "id" = ${postId} AND "organizationId" = ${organizationId} AND "isDeleted" = false AND "policyViolations" @> ${held}::jsonb`;
   }
 
   /** The categories of the attached media, for the draft format. */

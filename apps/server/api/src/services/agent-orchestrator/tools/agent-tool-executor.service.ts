@@ -70,6 +70,7 @@ import {
   describeToolFailureForLog,
   isDeliberateToolRejection,
 } from '@api/services/agent-orchestrator/tools/agent-tool-failure.util';
+import { isMemberConfirmedInThread } from '@api/services/agent-orchestrator/tools/agent-tool-mutation-approval.util';
 import { AgentToolMutationAuthorizationService } from '@api/services/agent-orchestrator/tools/agent-tool-mutation-authorization.service';
 import { readOptionalString } from '@api/services/agent-orchestrator/tools/agent-tool-parameter-readers';
 import {
@@ -576,7 +577,7 @@ export class AgentToolExecutorService implements OnModuleInit {
       return await runWithActionOrigin(
         {
           ...resolveNestedActionOrigin(ActionOrigin.AGENT),
-          ...(context.confirmationOrigin === 'thread-ui-action'
+          ...(isMemberConfirmedInThread(context)
             ? { isMemberConfirmedInThread: true }
             : {}),
           ...(parseGenerationEntry(context.generationEntry)

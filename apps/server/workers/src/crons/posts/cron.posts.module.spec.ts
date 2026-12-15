@@ -191,6 +191,7 @@ describe('CronPostsModule publish approvals provider', () => {
         BrandPublishPolicyService,
         {
           describePost: vi.fn().mockResolvedValue(null),
+          clearMemberApprovalViolation: vi.fn().mockResolvedValue(undefined),
           findMemberApprovalBrandId: vi.fn().mockResolvedValue(null),
         },
       ],

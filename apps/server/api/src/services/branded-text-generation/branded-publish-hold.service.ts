@@ -31,6 +31,7 @@ type HoldPrisma = Pick<
 type HoldPolicy = Pick<
   BrandPublishPolicyService,
   | 'buildEvaluation'
+  | 'clearMemberApprovalViolation'
   | 'describePost'
   | 'findMemberApprovalBrandId'
   | 'recordViolations'
@@ -471,7 +472,14 @@ export class BrandedPublishHoldService implements IPublishApprovalHold {
     isMemberApproved?: boolean;
     transaction?: Prisma.TransactionClient;
   }): Promise<void> {
-    if (input.isHumanApproval) return;
+    if (input.isHumanApproval) {
+      await this.policy.clearMemberApprovalViolation(
+        input.organizationId,
+        input.postId,
+        input.transaction,
+      );
+      return;
+    }
     const receiptHold = await this.findHold(input.organizationId, input.postId);
     // A receipt hold has no Policy rule behind it, so the reason is recorded
     // on the post like one: the post page shows it to the reviewer.
@@ -502,5 +510,10 @@ export class BrandedPublishHoldService implements IPublishApprovalHold {
             input.transaction,
           );
     if (hold) throw new BrandedPublishHoldException(hold);
+    await this.policy.clearMemberApprovalViolation(
+      input.organizationId,
+      input.postId,
+      input.transaction,
+    );
   }
 }
