@@ -864,20 +864,12 @@ export class AgentMediaTextGenerationService {
         topic,
         variants: variationsCount,
       });
+    const chargeLabel = `Agent tool: generate_content (${normalizedType})`;
     if (outcome.kind === 'failed') {
-      return this.chargeStoppedText(
-        ctx,
-        brandId,
-        `Agent tool: generate_content (${normalizedType})`,
-        outcome,
-      );
+      return this.chargeStoppedText(ctx, brandId, chargeLabel, outcome);
     }
     if (outcome.hasNewDispatch) {
-      await this.chargeTextGeneration(
-        ctx,
-        brandId,
-        `Agent tool: generate_content (${normalizedType})`,
-      );
+      await this.chargeTextGeneration(ctx, brandId, chargeLabel);
     }
     const { posts, postId, receiptId, receiptState } = outcome.result;
     const content = isThread ? posts.join('\n\n') : posts[0];
