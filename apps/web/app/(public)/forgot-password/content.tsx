@@ -92,7 +92,7 @@ export default function ForgotPasswordContent() {
             onClick={handleBackToForm}
             withWrapper={false}
           >
-            Back
+            {translateLogin('back')}
           </Button>
           <AuthFooterPrompt>
             <Link href={loginHref} className={AUTH_LINK_CLASS_NAME}>
