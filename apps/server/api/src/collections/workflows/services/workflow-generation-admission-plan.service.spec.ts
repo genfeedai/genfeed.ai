@@ -359,52 +359,56 @@ describe('WorkflowGenerationAdmissionPlanService', () => {
     );
   });
 
-  it('gives a video node whose prompt comes from upstream a placeholder prompt at admission', async () => {
-    const videoNode = (parameters: Record<string, unknown>) => ({
-      id: 'video',
-      type: 'genfeedAction',
-      label: 'Video',
-      config: { actionId: 'videoGen', parameters },
-      inputs: [],
-      isLocked: false,
-      cachedOutput: undefined,
-    });
-    const promptEdge = {
-      id: 'prompt-edge',
-      source: 'input',
-      target: 'video',
-      sourceHandle: undefined,
-      targetHandle: 'prompt',
-    };
-    const promptsFor = async (
-      node: ReturnType<typeof videoNode>,
-      edges: ExecutableWorkflow['edges'],
-    ) => {
-      const { billingPlan, service } = makeService({
-        source: available(node, edges),
+  it.each(['imageGen', 'videoGen'])(
+    'gives a %s node whose prompt comes from upstream a placeholder prompt at admission',
+    async (actionId) => {
+      const mediaNode = (parameters: Record<string, unknown>) => ({
+        id: 'fed-media',
+        type: 'genfeedAction',
+        label: 'Media',
+        config: { actionId, parameters },
+        inputs: [],
+        isLocked: false,
+        cachedOutput: undefined,
       });
-      await service.fundExecution('execution-1', 'org');
-      return new Map(
-        billingPlan.prepareAllocation.mock.calls.map(([call]) => [
-          call.node.id,
-          call.inputs.get('prompt'),
-        ]),
-      );
-    };
+      const promptEdge = {
+        id: 'prompt-edge',
+        source: 'input',
+        target: 'fed-media',
+        sourceHandle: undefined,
+        targetHandle: 'prompt',
+      };
+      const promptsFor = async (
+        node: ReturnType<typeof mediaNode>,
+        edges: ExecutableWorkflow['edges'],
+      ) => {
+        const { billingPlan, service } = makeService({
+          source: available(node, edges),
+        });
+        await service.fundExecution('execution-1', 'org');
+        return new Map(
+          billingPlan.prepareAllocation.mock.calls.map(([call]) => [
+            call.node.id,
+            call.inputs.get('prompt'),
+          ]),
+        );
+      };
 
-    // Fed by a node that has not run yet: the placeholder lets the brief compile.
-    const unresolved = await promptsFor(videoNode({}), []);
-    expect(unresolved.get('video')).toBeUndefined();
-    const fed = await promptsFor(videoNode({}), [
-      { ...promptEdge, source: 'media' },
-    ]);
-    expect(fed.get('video')).toEqual(expect.any(String));
-    expect(String(fed.get('video')).length).toBeGreaterThan(0);
-    // The image node is never given one, and a static prompt is kept.
-    expect(fed.get('media')).toBeUndefined();
-    const authored = await promptsFor(videoNode({ prompt: 'A real prompt' }), [
-      { ...promptEdge, source: 'media' },
-    ]);
-    expect(authored.get('video')).toBeUndefined();
-  });
+      // Fed by a node that has not run yet: the placeholder lets the brief compile.
+      const unresolved = await promptsFor(mediaNode({}), []);
+      expect(unresolved.get('fed-media')).toBeUndefined();
+      const fed = await promptsFor(mediaNode({}), [
+        { ...promptEdge, source: 'media' },
+      ]);
+      expect(fed.get('fed-media')).toEqual(expect.any(String));
+      expect(String(fed.get('fed-media')).length).toBeGreaterThan(0);
+      // A node without a prompt edge is never given one, and a static prompt is kept.
+      expect(fed.get('media')).toBeUndefined();
+      const authored = await promptsFor(
+        mediaNode({ prompt: 'A real prompt' }),
+        [{ ...promptEdge, source: 'media' }],
+      );
+      expect(authored.get('fed-media')).toBeUndefined();
+    },
+  );
 });
