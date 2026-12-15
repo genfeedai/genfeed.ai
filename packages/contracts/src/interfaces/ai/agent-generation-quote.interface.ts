@@ -37,6 +37,11 @@ export interface AgentGenerationQuoteRequest {
 /** Server-side quote input: the request plus the authenticated organization. */
 export interface AgentGenerationQuoteInput extends AgentGenerationQuoteRequest {
   organizationId: string;
+  /**
+   * Whose own default model applies when the request names none. Left out for
+   * scheduled and shared quotes, which follow the brand.
+   */
+  userId?: string;
   /** Authorized compiled edit input, supplied only by server-side consent preparation. */
   preparedVideo?: {
     providerInput: Record<string, unknown>;

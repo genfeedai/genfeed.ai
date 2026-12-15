@@ -58,6 +58,7 @@ import { ElevenLabsService } from '@api/services/integrations/elevenlabs/service
 import { HedraService } from '@api/services/integrations/hedra/services/hedra.service';
 import { HeyGenService } from '@api/services/integrations/heygen/services/heygen.service';
 import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
+import { testMediaTaskModel } from '@api/services/router/media-task-model.fixture';
 import { PresignedUploadService } from '@api/services/uploads/presigned-upload.service';
 import { SharedService } from '@api/shared/services/shared/shared.service';
 import {
@@ -572,6 +573,7 @@ describe('Library asset lifecycle', () => {
       } as never,
       { generateVideo: vi.fn() } as never,
       { projectIngredients: vi.fn() } as never,
+      testMediaTaskModel(),
     );
     gifsController = new GifsController(
       gifsService,

@@ -373,6 +373,7 @@ Requirements:
       brandId: resolvedBrandId,
       organizationId: identity.organizationId,
       platform: dto.platform,
+      userId: identity.userId ?? identity.id,
     });
     const brandPromptBranding = buildPromptBrandingFromBrand(brand);
     const { input } = await this.promptBuilderService.buildPrompt(

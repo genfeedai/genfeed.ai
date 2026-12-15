@@ -865,6 +865,14 @@ describe('Serializer Attributes', () => {
       expect(settingAttributes).toContain('railAppOrder');
       expect(settingAttributes).toContain('hiddenAppIds');
       expect(settingAttributes).toContain('homeAppId');
+      expect(settingAttributes).toContain('defaultImageModel');
+      expect(settingAttributes).toContain('defaultImageEditModel');
+      expect(settingAttributes).toContain('defaultVideoModel');
+      expect(settingAttributes).toContain('defaultImageToVideoModel');
+      expect(settingAttributes).toContain('defaultMusicModel');
+      expect(settingAttributes).toContain('defaultVoiceModel');
+      expect(settingAttributes).toContain('defaultCopywritingModel');
+      expect(settingAttributes).toContain('defaultRewritingModel');
       expect(settingAttributes).toContain('isVideoNotificationsEmail');
     });
   });

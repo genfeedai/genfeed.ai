@@ -14,6 +14,7 @@ export interface StudioSavedModelParams {
   isModelCatalogReady: boolean;
   models: readonly IModel[];
   organization: SavedMediaModels | null | undefined;
+  personal: SavedMediaModels | null | undefined;
   settings: StudioPlaygroundSettings;
   sources: GenerationSetup['sources'];
   type: StudioPlaygroundType;

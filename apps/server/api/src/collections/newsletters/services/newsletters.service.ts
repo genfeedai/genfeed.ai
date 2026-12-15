@@ -64,10 +64,15 @@ type NewsletterTopicContext = {
   recent: NewsletterContextSnapshot[];
 };
 
+/** A draft request, with the model picked for this run when there is one. */
+export type NewsletterDraftRequest = GenerateNewsletterDraftDto & {
+  model?: string;
+};
+
 type NewsletterDraftContext = {
   contextNewsletters: NewsletterContextSnapshot[];
   ctx: TenantContext;
-  dto: GenerateNewsletterDraftDto;
+  dto: NewsletterDraftRequest;
   /** Set when the draft was written from the default packs. */
   notice?: string;
   prompt: string;
@@ -591,7 +596,7 @@ export class NewslettersService
   }
 
   async generateDraft(
-    dto: GenerateNewsletterDraftDto,
+    dto: NewsletterDraftRequest,
     ctx: TenantContext,
   ): Promise<NewsletterDocument & { notice?: string }> {
     const request = this.projectDraftDto(dto);
@@ -626,7 +631,7 @@ export class NewslettersService
   }
 
   private async loadDraftGenerationContext(
-    dto: GenerateNewsletterDraftDto,
+    dto: NewsletterDraftRequest,
     ctx: TenantContext,
   ): Promise<NewsletterDraftContext> {
     this.assertContext(ctx);
@@ -658,7 +663,7 @@ export class NewslettersService
    * own rules the default packs write the draft and it carries a notice.
    */
   private async resolveDraftHarnessBrief(
-    dto: GenerateNewsletterDraftDto,
+    dto: NewsletterDraftRequest,
     ctx: TenantContext,
     hasBrand: boolean,
   ): Promise<{ notice?: string; text: string }> {
@@ -704,6 +709,7 @@ export class NewslettersService
         ],
         model: await this.textTaskModel.resolve('copywriting', {
           brandId: state.ctx.brandId,
+          explicit: state.dto.model,
           organizationId: state.ctx.organizationId,
         }),
         temperature: 0.55,
@@ -762,8 +768,8 @@ export class NewslettersService
     return this.readRecord(value) as unknown as GenerateNewsletterTopicsDto;
   }
 
-  private readDraftDto(value: unknown): GenerateNewsletterDraftDto {
-    return this.readRecord(value) as unknown as GenerateNewsletterDraftDto;
+  private readDraftDto(value: unknown): NewsletterDraftRequest {
+    return this.readRecord(value) as unknown as NewsletterDraftRequest;
   }
 
   private readTenantContext(
@@ -882,9 +888,7 @@ export class NewslettersService
     };
   }
 
-  private projectDraftDto(
-    dto: GenerateNewsletterDraftDto,
-  ): GenerateNewsletterDraftDto {
+  private projectDraftDto(dto: NewsletterDraftRequest): NewsletterDraftRequest {
     return {
       ...(dto.angle === undefined ? {} : { angle: dto.angle }),
       ...(dto.contextNewsletterIds === undefined
@@ -893,6 +897,7 @@ export class NewslettersService
       ...(dto.instructions === undefined
         ? {}
         : { instructions: dto.instructions }),
+      ...(dto.model === undefined ? {} : { model: dto.model }),
       ...(dto.newsletterId === undefined
         ? {}
         : { newsletterId: dto.newsletterId }),

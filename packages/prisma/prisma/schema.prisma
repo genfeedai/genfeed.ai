@@ -1977,6 +1977,16 @@ model Setting {
   // The app the member lands on after login. Null falls back to the
   // organization default, then Workspace.
   homeAppId                        String?
+  // #13313 the member's own default model per content task. Null falls back to
+  // the brand, then the organization, then the platform.
+  defaultImageModel                String?
+  defaultImageEditModel            String?
+  defaultVideoModel                String?
+  defaultImageToVideoModel         String?
+  defaultMusicModel                String?
+  defaultVoiceModel                String?
+  defaultCopywritingModel          String?
+  defaultRewritingModel            String?
   isAgentAssetsPanelOpen          Boolean                    @default(false)
   generationPriority               GenerationPriority         @default(QUALITY)
   // #4672 saved default agent mode ('auto' | 'manual' | 'plan') applied to

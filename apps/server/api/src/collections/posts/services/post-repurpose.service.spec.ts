@@ -4,6 +4,8 @@ import { PostRepurposeService } from '@api/collections/posts/services/post-repur
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
+import { testTextTaskModel } from '@api/services/text-task-model/text-task-model.fixture';
+import { TextTaskModelService } from '@api/services/text-task-model/text-task-model.service';
 import { TurboRunService } from '@api/services/turbo-run/turbo-run.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
@@ -66,6 +68,7 @@ describe('PostRepurposeService', () => {
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
+        { provide: TextTaskModelService, useValue: testTextTaskModel() },
         { provide: AuthorizedMediaUrlService, useValue: mediaIssuer },
         PostRepurposeService,
         { provide: PostsService, useValue: postsService },

@@ -282,6 +282,94 @@ export class CreateSettingDto {
   })
   readonly homeAppId?: string | null;
 
+  @IsOptional()
+  @IsString()
+  @ApiProperty({
+    description:
+      "The member's own default image model. Null uses the brand or organization default",
+    nullable: true,
+    required: false,
+    type: String,
+  })
+  readonly defaultImageModel?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @ApiProperty({
+    description:
+      "The member's own default image edit model. Null uses the brand or organization default",
+    nullable: true,
+    required: false,
+    type: String,
+  })
+  readonly defaultImageEditModel?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @ApiProperty({
+    description:
+      "The member's own default text-to-video model. Null uses the brand or organization default",
+    nullable: true,
+    required: false,
+    type: String,
+  })
+  readonly defaultVideoModel?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @ApiProperty({
+    description:
+      "The member's own default image-to-video model. Null uses the brand or organization default",
+    nullable: true,
+    required: false,
+    type: String,
+  })
+  readonly defaultImageToVideoModel?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @ApiProperty({
+    description:
+      "The member's own default music model. Null uses the brand or organization default",
+    nullable: true,
+    required: false,
+    type: String,
+  })
+  readonly defaultMusicModel?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @ApiProperty({
+    description:
+      "The member's own default voice model. Null uses the brand or organization default",
+    nullable: true,
+    required: false,
+    type: String,
+  })
+  readonly defaultVoiceModel?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @ApiProperty({
+    description:
+      "The member's own default copywriting model. Null uses the brand or organization default",
+    nullable: true,
+    required: false,
+    type: String,
+  })
+  readonly defaultCopywritingModel?: string | null;
+
+  @IsOptional()
+  @IsString()
+  @ApiProperty({
+    description:
+      "The member's own default rewriting model. Null uses the brand or organization default",
+    nullable: true,
+    required: false,
+    type: String,
+  })
+  readonly defaultRewritingModel?: string | null;
+
   @IsBoolean()
   @IsOptional()
   @ApiProperty({

@@ -18,6 +18,7 @@ import {
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { CreditsInterceptor } from '@api/helpers/interceptors/credits/credits.interceptor';
 import { API_KEY_MEDIA_WRITE_SCOPES } from '@api/helpers/utils/auth/api-key-route-scope-sets.util';
+import { MediaTaskModelService } from '@api/services/router/media-task-model.service';
 import { ActivitySource, ModelCategory } from '@genfeedai/contracts';
 import type { JsonApiSingleResponse } from '@genfeedai/contracts/interfaces';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -39,6 +40,7 @@ export class MusicsOperationsController {
   constructor(
     readonly loggerService: LoggerService,
     private readonly musicGenerationService: MusicGenerationService,
+    private readonly mediaTaskModel: MediaTaskModelService,
   ) {}
 
   @Post()
@@ -60,7 +62,11 @@ export class MusicsOperationsController {
   ): Promise<JsonApiSingleResponse> {
     return this.musicGenerationService.generateMusic(
       user,
-      createMusicDto,
+      await this.mediaTaskModel.withPersonalDefault(
+        'music',
+        user,
+        createMusicDto,
+      ),
       request,
     );
   }

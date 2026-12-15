@@ -1248,6 +1248,24 @@
         "label": "Rail",
         "reset": "Reset rail to default"
       },
+      "defaultModels": {
+        "title": "Default models",
+        "description": "Only for you. Each task starts on the model you pick here, in every brand. Work that runs on a schedule keeps the brand’s models.",
+        "inherit": "Use the brand or organization default",
+        "retired": "Retired",
+        "retiredHelp": "This model is no longer available. Pick another one.",
+        "saveError": "Could not save the model",
+        "copywriting": "Copywriting",
+        "copywritingDescription": "Posts, captions, articles, scripts, threads and hooks.",
+        "rewriting": "Rewriting and edits",
+        "rewritingDescription": "Shortens, fixes or changes existing text.",
+        "image": "Image",
+        "imageEdit": "Image edits",
+        "video": "Video",
+        "imageToVideo": "Image-to-Video",
+        "voice": "Voice",
+        "music": "Music"
+      },
       "mcpApproval": {
         "cardTitle": "MCP approvals",
         "label": "Require approval for MCP requests",

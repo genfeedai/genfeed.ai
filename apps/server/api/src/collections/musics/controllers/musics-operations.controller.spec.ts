@@ -14,6 +14,7 @@ import {
   ValidateModel,
 } from '@api/helpers/guards/models/models.guard';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
+import { testMediaTaskModel } from '@api/services/router/media-task-model.fixture';
 import { ActivitySource, ModelCategory } from '@genfeedai/contracts';
 import type {
   CreditsConfig,
@@ -54,6 +55,7 @@ describe('MusicsOperationsController', () => {
     controller = new MusicsOperationsController(
       loggerService,
       musicGenerationService as unknown as MusicGenerationService,
+      testMediaTaskModel(),
     );
   });
 

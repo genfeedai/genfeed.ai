@@ -37,14 +37,14 @@ type SavedMediaModelField =
   | 'defaultVideoModel'
   | 'defaultVoiceModel';
 
-/** The saved default models a brand or an organization can carry. */
+/** The saved default models a member, a brand or an organization can carry. */
 export type SavedMediaModels = Partial<
   Record<SavedMediaModelField, string | null>
 >;
 
 export interface SavedGenerationModel {
   modelKey: string;
-  source: 'brand' | 'organization';
+  source: 'brand' | 'organization' | 'personal';
 }
 
 const SAVED_MODEL_FIELDS = {
@@ -90,9 +90,9 @@ export function resolveGenerationModelStart(
 }
 
 /**
- * The saved default that applies when nobody chose a model: the brand's, then
- * the organization's. A default outside the offered models is skipped; leave
- * `models` out while the offer is still unknown.
+ * The saved default that applies when nobody chose a model: the member's own,
+ * then the brand's, then the organization's. A default outside the offered
+ * models is skipped; leave `models` out while the offer is still unknown.
  */
 export function findSavedGenerationModel({
   brand,
@@ -100,19 +100,22 @@ export function findSavedGenerationModel({
   hasStartFrame,
   models,
   organization,
+  personal,
 }: {
   brand: SavedMediaModels | null | undefined;
   generationType: keyof typeof SAVED_MODEL_FIELDS;
   hasStartFrame: boolean;
   models: readonly { key: string }[] | undefined;
   organization: SavedMediaModels | null | undefined;
+  personal: SavedMediaModels | null | undefined;
 }): SavedGenerationModel | undefined {
   const field =
     generationType === 'video' && hasStartFrame
       ? 'defaultImageToVideoModel'
       : SAVED_MODEL_FIELDS[generationType];
-  for (const source of ['brand', 'organization'] as const) {
-    const modelKey = (source === 'brand' ? brand : organization)?.[field];
+  const saved = { brand, organization, personal };
+  for (const source of ['personal', 'brand', 'organization'] as const) {
+    const modelKey = saved[source]?.[field];
     if (
       modelKey &&
       (!models || models.some((model) => model.key === modelKey))

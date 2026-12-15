@@ -17,27 +17,13 @@ import SettingsSection from '@ui/settings/SettingsSection';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import TextModelSelectItems from '@/features/models/components/models/TextModelSelectItems';
+import { WRITING_MODEL_ROWS } from '@/features/models/constants/default-model-rows';
 import { useEnabledTextModelOptions } from '@/features/models/hooks/useEnabledTextModelOptions';
 import { useOrganization } from '@/hooks/data/organization/use-organization/use-organization';
 
 const INHERIT_VALUE = 'inherit';
 
-const WRITING_ROWS = [
-  {
-    descriptionKey: 'copywritingDescription',
-    field: 'defaultCopywritingModel',
-    id: 'brand-default-copywriting-model',
-    labelKey: 'copywriting',
-  },
-  {
-    descriptionKey: 'rewritingDescription',
-    field: 'defaultRewritingModel',
-    id: 'brand-default-rewriting-model',
-    labelKey: 'rewriting',
-  },
-] as const;
-
-type WritingModelField = (typeof WRITING_ROWS)[number]['field'];
+type WritingModelField = (typeof WRITING_MODEL_ROWS)[number]['field'];
 
 export default function BrandWritingModelsSection({
   brand,
@@ -74,11 +60,11 @@ export default function BrandWritingModelsSection({
       description={translate('description')}
       title={translate('title')}
     >
-      {WRITING_ROWS.map(({ descriptionKey, field, id, labelKey }) => (
+      {WRITING_MODEL_ROWS.map(({ descriptionKey, field, labelKey }) => (
         <SettingsRow
           key={field}
           description={translate(descriptionKey)}
-          htmlFor={id}
+          htmlFor={`brand-${field}`}
           label={translate(labelKey)}
         >
           <Select
@@ -86,7 +72,7 @@ export default function BrandWritingModelsSection({
             onValueChange={(value) => handleChange(field, value)}
             value={brand[field] || INHERIT_VALUE}
           >
-            <SelectTrigger id={id} className="w-full">
+            <SelectTrigger id={`brand-${field}`} className="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

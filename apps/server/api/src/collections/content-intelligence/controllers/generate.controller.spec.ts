@@ -4,6 +4,8 @@ import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { GenerateController } from '@api/collections/content-intelligence/controllers/generate.controller';
 import { ContentGeneratorService } from '@api/collections/content-intelligence/services/content-generator.service';
 import { MembersService } from '@api/collections/members/services/members.service';
+import { testTextTaskModel } from '@api/services/text-task-model/text-task-model.fixture';
+import { TextTaskModelService } from '@api/services/text-task-model/text-task-model.service';
 import { RATE_LIMIT_KEY } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { testId } from '@helpers/testing/test-id.helper';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -105,6 +107,7 @@ describe('GenerateController', () => {
       const module = await Test.createTestingModule({
         controllers: [GenerateController],
         providers: [
+          { provide: TextTaskModelService, useValue: testTextTaskModel() },
           {
             provide: ContentGeneratorService,
             useValue: contentGeneratorService,

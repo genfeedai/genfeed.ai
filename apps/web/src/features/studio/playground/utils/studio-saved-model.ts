@@ -19,6 +19,7 @@ function findStudioSavedModel({
   isModelCatalogReady,
   models,
   organization,
+  personal,
   type,
 }: Omit<StudioSavedModelParams, 'isAdvancedMode' | 'settings' | 'sources'>) {
   return type === 'avatar'
@@ -29,6 +30,7 @@ function findStudioSavedModel({
         hasStartFrame: hasImageInput,
         models: isModelCatalogReady ? models : undefined,
         organization,
+        personal,
       });
 }
 

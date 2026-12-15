@@ -5,9 +5,14 @@ import { describe, expect, it, vi } from 'vitest';
 interface SavedRows {
   brand?: Record<string, unknown> | null;
   organization?: Record<string, unknown> | null;
+  personal?: Record<string, string>;
 }
 
-function setup({ brand = null, organization = null }: SavedRows = {}) {
+function setup({
+  brand = null,
+  organization = null,
+  personal = {},
+}: SavedRows = {}) {
   const prisma = {
     brand: { findFirst: vi.fn().mockResolvedValue(brand) },
     organizationSetting: { findFirst: vi.fn().mockResolvedValue(organization) },
@@ -15,10 +20,22 @@ function setup({ brand = null, organization = null }: SavedRows = {}) {
   const registry = {
     resolveModelKey: vi.fn(async (key?: string) => key),
   };
+  const personalDefaultModel = {
+    find: vi.fn(
+      async (
+        field: string,
+        { userId }: { userId?: string | null },
+      ): Promise<string | undefined> => (userId ? personal[field] : undefined),
+    ),
+  };
   return {
     prisma,
     registry,
-    service: new TextTaskModelService(registry as never, prisma as never),
+    service: new TextTaskModelService(
+      registry as never,
+      prisma as never,
+      personalDefaultModel as never,
+    ),
   };
 }
 
@@ -115,5 +132,38 @@ describe('TextTaskModelService', () => {
       service.resolve('rewriting', { brandId: 'brand-1' }),
     ).resolves.toBe(LLM_DEFAULTS.productTextFallback);
     expect(prisma.brand.findFirst).not.toHaveBeenCalled();
+  });
+
+  describe("a member's own default", () => {
+    const personal = {
+      defaultCopywritingModel: 'x/my-copy',
+      defaultRewritingModel: 'x/my-rewrite',
+    };
+
+    it.each([
+      ['copywriting', 'x/my-copy', 'x/platform'],
+      ['rewriting', 'x/my-rewrite', 'x/brand-rewrite'],
+    ] as const)(
+      'runs %s for the member, and the brand default for shared work',
+      async (task, own, shared) => {
+        const { service } = setup({ brand, organization, personal });
+        const onPlatform = { ...scope, platform: 'twitter' };
+        await expect(
+          service.resolve(task, { ...onPlatform, userId: 'user-1' }),
+        ).resolves.toBe(own);
+        await expect(service.resolve(task, onPlatform)).resolves.toBe(shared);
+      },
+    );
+
+    it('loses to the model picked for this run', async () => {
+      const { service } = setup({ personal });
+      await expect(
+        service.resolve('copywriting', {
+          ...scope,
+          explicit: 'x/picked',
+          userId: 'user-1',
+        }),
+      ).resolves.toBe('x/picked');
+    });
   });
 });

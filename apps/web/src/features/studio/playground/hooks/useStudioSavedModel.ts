@@ -7,7 +7,7 @@ import { resolveStudioSavedModel } from '@/features/studio/playground/utils/stud
 import type { StudioSavedModelParams } from '@/features/studio/props/studio-saved-model.props';
 
 /**
- * Starts Studio on the brand's or organization's saved default model. Uploads
+ * Starts Studio on the member's, brand's or organization's saved default model. Uploads
  * decide which video default applies, and the default decides which uploads
  * are accepted, so audio is accepted when either video default takes it.
  */
@@ -16,6 +16,7 @@ export function useStudioSavedModel({
   isModelCatalogReady,
   models,
   organization,
+  personal,
   settings,
   sources,
   type,
@@ -31,6 +32,7 @@ export function useStudioSavedModel({
         isModelCatalogReady,
         models,
         organization,
+        personal,
         settings,
         sources,
         type,
@@ -53,6 +55,7 @@ export function useStudioSavedModel({
     isModelCatalogReady,
     models,
     organization,
+    personal,
     settings,
     sources,
     type,
