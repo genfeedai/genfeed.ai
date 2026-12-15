@@ -16,6 +16,7 @@ import type {
   ReviewInboxMemberInput,
   ReviewInboxViewerAccess,
 } from '@api/collections/review-inbox/review-inbox.types';
+import { resolveAllowedBrandIds } from '@api/collections/review-inbox/utils/review-inbox-brand-scope.util';
 import {
   RolesGuard,
   type RolesGuardRequest,
@@ -233,7 +234,7 @@ export class ReviewInboxService {
     input: ReviewInboxListInput,
     access: ReviewInboxViewerAccess,
   ): Promise<IReviewInboxItem[]> {
-    const allowedBrandIds = this.resolveAllowedBrandIds(
+    const allowedBrandIds = resolveAllowedBrandIds(
       input.brandId ?? null,
       access.brandIds,
     );
@@ -264,20 +265,6 @@ export class ReviewInboxService {
           : null,
       }))
       .sort((left, right) => left.requestedAt.localeCompare(right.requestedAt));
-  }
-
-  /**
-   * `undefined` means every brand. A brand-scoped view narrows to that brand,
-   * and never past what a brand-restricted member may see. Rows without a
-   * brand are organization-level and always stay visible.
-   */
-  private resolveAllowedBrandIds(
-    brandId: string | null,
-    memberBrandIds: string[] | undefined,
-  ): string[] | undefined {
-    if (!brandId) return memberBrandIds;
-    if (memberBrandIds && !memberBrandIds.includes(brandId)) return [];
-    return [brandId];
   }
 
   private async listWorkflowReviewGates(
