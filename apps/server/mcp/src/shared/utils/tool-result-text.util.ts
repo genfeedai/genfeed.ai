@@ -220,6 +220,17 @@ function organizationLines(value: unknown): string[] {
   ];
 }
 
+function spendLines(value: unknown): string[] {
+  const sources = (Array.isArray(value) ? value : []).flatMap((entry) =>
+    isRecord(entry) && typeof entry.source === 'string' && entry.source
+      ? [`- ${readableLabel(entry.source)}: ${scalar(entry.amount ?? null)}`]
+      : [],
+  );
+  return sources.length > 0
+    ? ['Credits used by source in the last 30 days:', ...sources]
+    : [];
+}
+
 export function accountToolText(
   value: unknown,
   options: { brandsUrl?: string; firstPaymentUrl?: string } = {},
@@ -268,6 +279,7 @@ export function accountToolText(
         const shown = isDisplayField(key) ? scalar(value) : '';
         return shown ? [`${readableLabel(key)}: ${shown}`] : [];
       }),
+      ...spendLines(usage.breakdown),
     );
   }
   return lines.join('\n') || 'Account details are unavailable.';

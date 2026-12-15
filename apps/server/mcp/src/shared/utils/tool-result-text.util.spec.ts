@@ -147,6 +147,26 @@ describe('MCP readable tool results', () => {
     ).toContain('Credits used in the last 7 days: 12');
   });
 
+  it('lists spend by source as readable lines and leaves chart series out', () => {
+    const text = accountToolText({
+      usage: {
+        breakdown: [
+          { amount: 12, count: 3, source: 'image-generation' },
+          { amount: 4, count: 1, source: 'caption' },
+        ],
+        dailySeries: [{ amount: 12, date: '2026-01-02' }],
+        usage30Days: 16,
+      },
+    });
+
+    expect(text.split('\n')).toEqual([
+      'Credits used in the last 30 days: 16',
+      'Credits used by source in the last 30 days:',
+      '- Image generation: 12',
+      '- Caption: 4',
+    ]);
+  });
+
   describe('generation harness receipt', () => {
     const applied = {
       appliedPacks: [{ id: 'brand-voice', version: '1.2.0' }],
