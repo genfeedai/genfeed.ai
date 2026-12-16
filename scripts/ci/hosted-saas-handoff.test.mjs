@@ -465,8 +465,29 @@ test('display configuration skips absent pins and rejects incomplete or untruste
   );
   assert.deepEqual(check({}), [
     0,
-    'enabled=true\nTURBO_CACHE=local:rw\nTURBO_TOKEN=\n',
+    'enabled=true\nTURBO_CACHE=local:rw\nTURBO_REMOTE_ONLY=\nTURBO_TOKEN=\n',
   ]);
+
+  // The Vercel build env sets TURBO_REMOTE_ONLY, and turbo refuses to start
+  // when that meets TURBO_CACHE (v0.3.22, run 49707471651).
+  const stepEnv = Object.fromEntries(
+    check({})[1]
+      .trim()
+      .split('\n')
+      .map((line) => line.split('=')),
+  );
+  const root = fileURLToPath(new URL('../..', import.meta.url));
+  const plan = spawnSync(
+    join(root, 'node_modules/.bin/turbo'),
+    ['run', 'build', '--filter=@genfeedai/marketing', '--dry=json'],
+    {
+      cwd: root,
+      encoding: 'utf8',
+      env: { PATH: process.env.PATH, TURBO_REMOTE_ONLY: 'true', ...stepEnv },
+      maxBuffer: 64 * 1024 * 1024,
+    },
+  );
+  assert.equal(plan.status, 0, plan.stderr);
 });
 
 test('rollback redeploy maps the same secrets as the release deploy', () => {
