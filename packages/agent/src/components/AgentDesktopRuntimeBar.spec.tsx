@@ -5,7 +5,7 @@ import {
   buildAgentRuntimeCatalog,
   DESKTOP_ANTIGRAVITY_CLI_RUNTIME_OPTION,
 } from '@genfeedai/agent/utils/agent-runtime-options.util';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -118,6 +118,56 @@ describe('AgentDesktopRuntimeBar', () => {
     await user.click(screen.getByRole('option', { name: 'Thinking: High' }));
     expect(useAgentChatStore.getState().acpConfigValues.thought_level).toBe(
       'high',
+    );
+  });
+
+  it('starts on the CLI default when the CLI names none, and can go back to it', async () => {
+    const user = userEvent.setup();
+    useAgentChatStore.setState(useAgentChatStore.getInitialState(), true);
+    const onRuntimeChange = vi.fn();
+    const selection: AgentRuntimeSelection = {
+      ...buildSelection([]),
+      capabilities: {
+        configOptions: [],
+        models: [{ id: 'gpt-6.3-astra', label: 'GPT-6.3-Astra' }],
+        runtimeKey: 'local/codex-cli',
+        transport: 'cli-stream',
+      },
+      onRuntimeChange,
+      selectedRuntime: {
+        ...DESKTOP_ANTIGRAVITY_CLI_RUNTIME_OPTION,
+        key: 'local/codex-cli',
+        requestedModel: '',
+      },
+    };
+    const { rerender } = render(
+      <AgentDesktopRuntimeBar selection={selection} />,
+    );
+    const defaultLabel =
+      screen.getByTestId('acp-live-model-select').textContent ?? '';
+    expect(defaultLabel).toMatch(/default/i);
+
+    rerender(
+      <AgentDesktopRuntimeBar
+        selection={{
+          ...selection,
+          selectedRuntime: {
+            ...selection.selectedRuntime,
+            requestedModel: 'gpt-6.3-astra',
+          },
+        }}
+      />,
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('acp-live-model-select')).toHaveTextContent(
+        'GPT-6.3-Astra',
+      ),
+    );
+
+    await user.click(screen.getByTestId('acp-live-model-select'));
+    await user.click(screen.getByRole('option', { name: defaultLabel }));
+    expect(onRuntimeChange).toHaveBeenCalledWith(
+      expect.objectContaining({ requestedModel: '' }),
     );
   });
 

@@ -1504,6 +1504,21 @@ describe('DesktopCliAgentRuntimeService with LocalControlPlaneServer', () => {
         localControlPlane,
         platform: 'darwin',
         spawnProcess: (_command, args) => {
+          if (args.includes('--input-format')) {
+            const modelProbe = new FakeChild();
+            modelProbe.emitLines([
+              {
+                response: {
+                  response: {
+                    models: [{ displayName: 'Opus 5.5', value: 'opus' }],
+                  },
+                },
+                type: 'control_response',
+              },
+            ]);
+            modelProbe.close(0);
+            return modelProbe as unknown as ChildProcess;
+          }
           capturedArgs.push(...args);
           return child as unknown as ChildProcess;
         },
@@ -1513,6 +1528,7 @@ describe('DesktopCliAgentRuntimeService with LocalControlPlaneServer', () => {
       const caps = await service.listCapabilities('local/claude-cli');
       expect(caps[0]?.features?.supportsWorkspaceFolder).toBe(true);
       expect(caps[0]?.features?.supportsFork).toBe(true);
+      expect(caps[0]?.models).toEqual([{ id: 'opus', label: 'Opus 5.5' }]);
 
       await service.startTurn(
         {

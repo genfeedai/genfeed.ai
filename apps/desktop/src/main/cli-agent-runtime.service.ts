@@ -41,6 +41,7 @@ import {
 } from './acp/local-agent-provider.adapter';
 import { removeStaleClaudeMcpConfigs } from './cli-agent-args.util';
 import { buildCliAgentLaunchEnvironment } from './cli-agent-launch-environment.util';
+import { CliAgentModelCatalog } from './cli-agent-model-catalog';
 import {
   buildDesktopCliAgentSystemPrompt,
   DESKTOP_CLI_AGENT_CARDS_FINAL_READ_BUDGET_MS,
@@ -48,7 +49,6 @@ import {
   DESKTOP_CLI_AGENT_RUNTIMES,
   DESKTOP_CLI_AGENT_TURN_TIMEOUT_MS,
   type DesktopCliAgentRuntimeDefinition,
-  GENFEED_MCP_TOKEN_ENV_VAR,
 } from './cli-agent-runtime.constants';
 import {
   classifyDesktopCliAgentFailure,
@@ -57,7 +57,6 @@ import {
   parseDesktopCliAgentTurnRequest,
   toPersistedToolCall,
 } from './cli-agent-runtime-request.util';
-import { buildDesktopToolPath } from './local-tools.util';
 import {
   buildWorkspaceAgentPromptRule,
   isWorkspaceAgentPlatformSupported,
@@ -196,6 +195,7 @@ export class DesktopCliAgentRuntimeService {
   private readonly killProcessTree: (child: ChildProcess) => void;
   private readonly maxConcurrentTurns: number;
   private readonly mcpConfigDir: string;
+  private readonly modelCatalog: CliAgentModelCatalog;
   private readonly now: () => Date;
   private readonly spawnProcess: DesktopCliAgentSpawn;
   private readonly turnTimeoutMs: number;
@@ -217,6 +217,11 @@ export class DesktopCliAgentRuntimeService {
     this.turnTimeoutMs =
       options.turnTimeoutMs ?? DESKTOP_CLI_AGENT_TURN_TIMEOUT_MS;
     this.workspaceDir = path.join(options.workDir, 'workspace');
+    this.modelCatalog = new CliAgentModelCatalog({
+      killProcessTree: this.killProcessTree,
+      spawnProcess: this.spawnProcess,
+      workspaceDir: this.workspaceDir,
+    });
 
     void removeStaleClaudeMcpConfigs(this.mcpConfigDir).catch(() => {
       // Best effort; each turn writes a fresh uniquely named file.
@@ -482,12 +487,7 @@ export class DesktopCliAgentRuntimeService {
       this.workspaceDirPrepared = true;
     }
 
-    const environment: NodeJS.ProcessEnv = {
-      ...process.env,
-      PATH: buildDesktopToolPath(),
-    };
-    delete environment.ELECTRON_RUN_AS_NODE;
-    delete environment[GENFEED_MCP_TOKEN_ENV_VAR];
+    const environment = buildCliAgentLaunchEnvironment(null);
 
     const results: IDesktopCliAgentRuntimeCapabilities[] = [];
     for (const key of keys) {
@@ -502,7 +502,14 @@ export class DesktopCliAgentRuntimeService {
         results.push({
           configOptions: [],
           features,
-          models: [],
+          models:
+            runtime.provider === 'claude' || runtime.provider === 'codex'
+              ? await this.modelCatalog.list(
+                  runtime.provider,
+                  environment,
+                  forceRefresh,
+                )
+              : [],
           runtimeKey: key,
           transport: 'cli-stream',
         });
