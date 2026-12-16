@@ -529,4 +529,85 @@ describe('DeskLightTableView', () => {
       within(getCard()).getByRole('button', { name: 'Remix' }),
     ).toBeDisabled();
   });
+
+  it('renders a paid competitor ad with AdsMediaTile, opens detail on click, and disables remix for disclosure-only X ads', () => {
+    const metaAd = {
+      accountName: 'Acme Running',
+      body: 'Zero-drop trainers.',
+      channel: 'all' as const,
+      explanation: 'Meta Ad Library creative.',
+      id: 'ad-1',
+      imageUrls: ['https://cdn.example.com/ad.jpg'],
+      longevity: { daysLive: 18, isStillRunning: true, score: 65 },
+      metrics: {},
+      platform: 'meta' as const,
+      previewUrl: 'https://cdn.example.com/ad.jpg',
+      source: 'public' as const,
+      sourceId: 'meta-1',
+      sourceLabel: 'Meta Ad Library',
+      title: 'Run lighter',
+      usagePolicy: 'remix_allowed' as const,
+      videoUrls: [],
+    };
+    const xAd = {
+      ...metaAd,
+      id: 'ad-2',
+      platform: 'x' as const,
+      previewUrl: undefined,
+      imageUrls: [],
+      sourceId: 'x-1',
+      sourceLabel: 'X Ads Repository disclosure',
+      title: 'X disclosure ad',
+      usagePolicy: 'disclosure_only' as const,
+    };
+    const onSelectAd = vi.fn();
+    renderView({
+      items: [
+        buildItem({
+          authorName: 'Acme Running',
+          contentType: 'image',
+          id: 'ad-1',
+          key: 'ad:public:ad-1',
+          kind: 'ad',
+          platform: 'meta',
+          raw: { ad: metaAd, kind: 'ad' },
+          remixSelector: { adPerformanceId: 'ad-1', kind: 'public_ad' },
+          source: 'ads',
+          thumbnailUrl: 'https://cdn.example.com/ad.jpg',
+          title: 'Run lighter',
+        }),
+        buildItem({
+          authorName: 'Acme Running',
+          contentType: 'post',
+          id: 'ad-2',
+          key: 'ad:public:ad-2',
+          kind: 'ad',
+          platform: 'x',
+          raw: { ad: xAd, kind: 'ad' },
+          remixSelector: null,
+          source: 'ads',
+          title: 'X disclosure ad',
+        }),
+      ],
+      onSelectAd,
+    });
+
+    const metaTile = within(
+      screen.getByTestId('desk-light-card-ad:public:ad-1'),
+    );
+    expect(metaTile.getAllByText(/Paid/).length).toBeGreaterThan(0);
+    expect(metaTile.getAllByText(/18d live/).length).toBeGreaterThan(0);
+    fireEvent.click(
+      metaTile.getByRole('button', { name: 'Inspect Run lighter' }),
+    );
+    expect(onSelectAd).toHaveBeenCalledWith(metaAd);
+    fireEvent.click(metaTile.getByRole('button', { name: 'Remix' }));
+    expect(mocks.openRemix).toHaveBeenCalledWith({
+      adPerformanceId: 'ad-1',
+      kind: 'public_ad',
+    });
+
+    const xTile = within(screen.getByTestId('desk-light-card-ad:public:ad-2'));
+    expect(xTile.getByRole('button', { name: 'Remix' })).toBeDisabled();
+  });
 });

@@ -470,6 +470,7 @@ export function DetailSidebar({
             <Button
               variant={ButtonVariant.SECONDARY}
               size={ButtonSize.SM}
+              disabled={detail.usagePolicy === 'disclosure_only'}
               onClick={onOpenRemix}
               icon={<Sparkles className="size-4" />}
             >
@@ -479,6 +480,7 @@ export function DetailSidebar({
               <Button
                 variant={ButtonVariant.DEFAULT}
                 size={ButtonSize.SM}
+                disabled={detail.usagePolicy === 'disclosure_only'}
                 isLoading={busyAction === 'workflow'}
                 onClick={() => onRunAction('workflow')}
                 icon={<Wrench className="size-4" />}
@@ -490,6 +492,7 @@ export function DetailSidebar({
               <Button
                 variant={ButtonVariant.SECONDARY}
                 size={ButtonSize.SM}
+                disabled={detail.usagePolicy === 'disclosure_only'}
                 isLoading={busyAction === 'launch_prep'}
                 onClick={() => onRunAction('launch_prep')}
                 icon={<Rocket className="size-4" />}

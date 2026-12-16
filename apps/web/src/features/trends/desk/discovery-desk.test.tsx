@@ -192,16 +192,72 @@ vi.mock('@/features/trends/desk/desk-empty-states', () => ({
   ),
 }));
 
+vi.mock('@contexts/ui/context-sidebar-context', () => ({
+  ContextSidebarPanel: ({
+    children,
+    selection,
+  }: {
+    children?: unknown;
+    selection: unknown;
+  }) =>
+    selection ? <div data-testid="context-sidebar">{children}</div> : null,
+}));
+
+vi.mock('@/features/research/ads/AdsResearchDetailSidebar', () => ({
+  DetailSidebar: () => <div data-testid="ads-detail-sidebar" />,
+}));
+
+vi.mock('@/features/trends/desk/use-desk-ad-detail', () => ({
+  useDeskAdDetail: () => ({
+    actionError: null,
+    adPackResult: null,
+    annotateSavedAd: <T,>(ad: T) => ad,
+    brandLabel: 'Brand',
+    busyAction: null,
+    closeDetail: vi.fn(),
+    detail: null,
+    detailLoading: false,
+    launchPrepResult: null,
+    openRemix: vi.fn(),
+    runAction: vi.fn(),
+    savedMutating: false,
+    selectAd: vi.fn(),
+    selectedAd: null,
+    selectedAdOrigin: 'automatic',
+    selectedKey: '',
+    toggleSaved: vi.fn(),
+    updateSavedNote: vi.fn(),
+    workflowResult: null,
+  }),
+}));
+
 vi.mock('@/features/trends/desk/desk-filter-rail', () => ({
   default: ({
+    onOriginChange,
     onSourceChange,
+    origin,
     source,
   }: {
+    onOriginChange?: (value: 'all' | 'organic' | 'paid') => void;
     onSourceChange: (value: string) => void;
+    origin?: string;
     source: string;
   }) => (
-    <div data-source={source} data-testid="desk-filter-rail">
-      {['all', 'trends', 'imported'].map((value) => (
+    <div
+      data-origin={origin}
+      data-source={source}
+      data-testid="desk-filter-rail"
+    >
+      {(['all', 'organic', 'paid'] as const).map((value) => (
+        <button
+          key={`origin-${value}`}
+          onClick={() => onOriginChange?.(value)}
+          type="button"
+        >
+          {`origin ${value}`}
+        </button>
+      ))}
+      {['all', 'trends', 'imported', 'ads'].map((value) => (
         <button key={value} onClick={() => onSourceChange(value)} type="button">
           {`source ${value}`}
         </button>
@@ -595,6 +651,55 @@ describe('DiscoveryDesk', () => {
       screen.getByText('2 followed sources couldn’t sync'),
     ).toBeInTheDocument();
     expect(screen.getByText(/^@nasa, @spacex\./)).toBeInTheDocument();
+  });
+
+  it('mixes paid competitor ads with organic posts and filters them via Organic / Paid', () => {
+    const organicItem = buildItem({
+      key: 'trend:organic',
+      source: 'trends',
+      title: 'Organic creator trend',
+    });
+    const paidItem = buildItem({
+      authorName: 'Acme Running',
+      key: 'ad:public:1',
+      kind: 'ad',
+      platform: 'meta',
+      raw: {
+        ad: {
+          channel: 'all',
+          explanation: 'Meta Ad Library creative',
+          id: '1',
+          metrics: {},
+          platform: 'meta',
+          source: 'public',
+          sourceId: 'meta-1',
+          title: 'Competitor spring ad',
+          usagePolicy: 'remix_allowed',
+        },
+        kind: 'ad',
+      } as never,
+      source: 'ads',
+      title: 'Competitor spring ad',
+    });
+    mocks.useDiscoveryDeskItems.mockReturnValue({
+      ...mocks.useDiscoveryDeskItems(),
+      items: [organicItem, paidItem],
+    });
+
+    render(<DiscoveryDesk />);
+
+    expect(screen.getByText('Organic creator trend')).toBeInTheDocument();
+    expect(screen.getByText('Competitor spring ad')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'origin paid' }));
+    expect(mocks.setParamState).toHaveBeenCalledWith('origin', 'paid');
+    expect(screen.getByText('Competitor spring ad')).toBeInTheDocument();
+    expect(screen.queryByText('Organic creator trend')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'origin organic' }));
+    expect(mocks.setParamState).toHaveBeenCalledWith('origin', 'organic');
+    expect(screen.getByText('Organic creator trend')).toBeInTheDocument();
+    expect(screen.queryByText('Competitor spring ad')).not.toBeInTheDocument();
   });
 
   it('keeps observed findings visible when another query fails', () => {
