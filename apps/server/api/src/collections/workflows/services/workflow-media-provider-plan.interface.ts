@@ -18,6 +18,11 @@ export interface WorkflowMediaProviderPlanInput {
   params: Record<string, unknown>;
   context: ExecutionContext;
   node: ExecutableNode;
+  /**
+   * Pricing only: an earlier step of the run still has to make the motion
+   * control image. A dispatch never sets it, so it always needs the real one.
+   */
+  isImagePending?: boolean;
 }
 
 interface WorkflowMediaProviderPlanBase {
