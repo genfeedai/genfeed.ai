@@ -6,7 +6,8 @@ import type {
 } from '@genfeedai/props/components/platform-preview.props';
 import { DEFAULT_PLATFORM_PREVIEW_AUTHOR_NAME } from '@ui/posts/platform-preview/PlatformPreview.data';
 
-const HTTP_URL_PATTERN = /https?:\/\/[^\s]+/;
+const HTTP_URL_PATTERN = /https?:\/\/[^\s<>"']+/i;
+const TRAILING_PUNCTUATION_PATTERN = /[.,;:!?)\]}]+$/;
 
 export function formatHandle(handle?: string): string | undefined {
   const normalizedHandle = handle?.trim();
@@ -53,5 +54,17 @@ export function getPreviewStatus(
 }
 
 export function extractFirstUrl(text: string): string | null {
-  return text.match(HTTP_URL_PATTERN)?.[0] ?? null;
+  return (
+    text
+      .match(HTTP_URL_PATTERN)?.[0]
+      .replace(TRAILING_PUNCTUATION_PATTERN, '') ?? null
+  );
+}
+
+const WWW_PREFIX = /^www\./;
+
+export function getUrlDomain(url: string): string {
+  return URL.canParse(url)
+    ? new URL(url).hostname.replace(WWW_PREFIX, '')
+    : url;
 }

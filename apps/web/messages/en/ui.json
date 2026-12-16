@@ -712,8 +712,6 @@
     "valid": "Valid",
     "emptyCaption": "Draft preview appears here.",
     "truncated": "Truncated after {count} characters.",
-    "noLinkPreview": "No link preview available",
-    "linkPending": "Link card pending",
     "videoAlt": "Video {count}",
     "mediaAlt": "Media {count}",
     "animated": "Animated",

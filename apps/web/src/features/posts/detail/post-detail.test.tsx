@@ -100,7 +100,21 @@ vi.mock(
   }),
 );
 vi.mock('@/components/editors/LazyRichTextEditor', () => ({
-  default: () => null,
+  default: ({
+    onChange,
+    placeholder,
+    value,
+  }: {
+    onChange: (value: string) => void;
+    placeholder?: string;
+    value: string;
+  }) => (
+    <textarea
+      onChange={(event) => onChange(event.target.value)}
+      placeholder={placeholder}
+      value={value}
+    />
+  ),
 }));
 
 vi.mock(
@@ -155,13 +169,18 @@ vi.mock(
 );
 
 vi.mock('@/components/previews/TargetPreview', () => ({
-  default: ({ presentation, release }: TargetPreviewProps) => (
+  default: ({ presentation, release, replies }: TargetPreviewProps) => (
     <div
       data-testid="target-preview"
       data-content={release.baseContent}
+      data-first-comment={release.attachments?.[0]?.body}
       data-presentation={presentation}
+      data-replies={JSON.stringify(replies?.map((reply) => reply.caption))}
     />
   ),
+}));
+vi.mock('@/components/previews/use-link-previews', () => ({
+  useLinkPreviews: () => ({}),
 }));
 
 function buildPost(overrides: Partial<IPost> = {}): IPost {
@@ -289,7 +308,9 @@ describe('PostDetail', () => {
     );
     render(<PostDetail postId="post-1" scope={PageScope.PUBLISHING} />);
     await user.type(
-      screen.getByRole('textbox', { name: 'Next post in the thread' }),
+      within(
+        screen.getByRole('group', { name: 'Next post in the thread' }),
+      ).getByRole('textbox'),
       'My reply',
     );
     await user.click(screen.getByRole('button', { name: /Add reply/ }));
@@ -980,9 +1001,9 @@ describe('PostDetail standalone composer', () => {
     const previews = within(screen.getByTestId('post-sidebar')).getAllByTestId(
       'target-preview',
     );
-    expect(previews).toHaveLength(2);
+    expect(previews).toHaveLength(1);
     expect(previews[0]).toHaveAttribute('data-content', '');
-    expect(previews[1]).toHaveAttribute('data-content', 'Updated reply');
+    expect(previews[0]).toHaveAttribute('data-replies', '["Updated reply"]');
   });
 
   it('shows a first comment under the post as a comment, never as a second post', () => {
@@ -1000,9 +1021,12 @@ describe('PostDetail standalone composer', () => {
     );
     render(<PostDetail postId="post-1" scope={PageScope.PUBLISHING} />);
     const sidebar = within(screen.getByTestId('post-sidebar'));
-    expect(sidebar.getAllByTestId('target-preview')).toHaveLength(1);
-    expect(sidebar.getByText('First comment')).toBeVisible();
-    expect(sidebar.getByText('#closeup #glam #beauty')).toBeVisible();
+    const preview = sidebar.getByTestId('target-preview');
+    expect(preview).toHaveAttribute(
+      'data-first-comment',
+      '#closeup #glam #beauty',
+    );
+    expect(preview).toHaveAttribute('data-replies', '[]');
   });
 
   it('keeps unresolved platform state inside the inspector preview', () => {

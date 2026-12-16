@@ -212,23 +212,26 @@ test.describe('Core Content Loop', () => {
       postDetail.getByRole('link', { name: 'Open editor' }),
     ).toBeVisible();
 
-    // The post's preview stays above the section tabs, whichever one is open.
+    // The section icons sit in the sidebar header and switch the whole panel;
+    // the post's preview belongs to Publish.
+    const sections = authenticatedPage.getByTestId('post-inspector-views');
+    const publish = sections.getByRole('button', { name: 'Publish' });
     const preview = postDetail
       .getByText('Draft a publishable post from this winning concept.')
       .first();
-    await expect(
-      postDetail.getByRole('radio', { name: 'Publish' }),
-    ).toBeChecked();
+    await expect(publish).toHaveAttribute('aria-pressed', 'true');
     await expect(postDetail.getByTestId('post-when-dock')).toBeVisible();
     await expect(preview).toBeVisible();
 
-    await postDetail.getByRole('radio', { name: 'Checks' }).click();
+    await sections.getByRole('button', { name: 'Checks' }).click();
     await expect(postDetail.getByText('Quality evaluation')).toBeVisible();
     await expect(postDetail.getByTestId('post-when-dock')).toBeHidden();
-    await expect(preview).toBeVisible();
+    await expect(preview).toBeHidden();
 
-    await postDetail.getByRole('radio', { name: 'Engagement' }).click();
+    await sections.getByRole('button', { name: 'Engagement' }).click();
     await expect(postDetail.getByText('Estimated Engagement')).toBeVisible();
+
+    await publish.click();
     await expect(preview).toBeVisible();
   });
 });

@@ -1,19 +1,16 @@
 'use client';
 
-import { CardGap, CardPadding, CardVariant } from '@genfeedai/contracts';
-import {
-  type ChannelValidationIssue,
-  getCaptionCeiling,
-} from '@genfeedai/contracts/api-types/contracts';
+import type { ChannelValidationIssue } from '@genfeedai/contracts/api-types/contracts';
 import type {
   PlatformPreviewCaptionProps,
   PlatformPreviewCharacterCounterProps,
   PlatformPreviewRendererProps,
 } from '@genfeedai/props/components/platform-preview.props';
-import Card from '@ui/card/Card';
 import { PreviewPresentation } from '@ui/posts/platform-preview/PlatformPreview.context';
-import { getCaptionPreviewState } from '@ui/posts/platform-preview/PlatformPreview.data';
-import { extractFirstUrl } from '@ui/posts/platform-preview/platform-preview.helpers';
+import {
+  extractFirstUrl,
+  getUrlDomain,
+} from '@ui/posts/platform-preview/platform-preview.helpers';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
@@ -143,107 +140,43 @@ export function ValidationIssues({ target }: PlatformPreviewRendererProps) {
 }
 
 export function LinkPreviewCard({ target }: PlatformPreviewRendererProps) {
-  const translate = useTranslations('ui.platformPreview');
   const url = target.linkPreview?.url ?? extractFirstUrl(target.caption);
 
   if (!url || !target.capability?.media.kinds.includes('link')) {
     return null;
   }
 
-  const domain =
-    target.linkPreview?.domain ??
-    (() => {
-      try {
-        return new URL(url).hostname;
-      } catch {
-        return url;
-      }
-    })();
+  const domain = target.linkPreview?.domain ?? getUrlDomain(url);
 
   return (
-    <div className="mt-3 overflow-hidden rounded-lg border border-border bg-background/10">
+    <div
+      className="mt-3 overflow-hidden rounded-lg border border-border bg-background/10"
+      data-testid="preview-link-card"
+    >
       {target.linkPreview?.imageUrl ? (
+        // The picture sits on the linked site, so any host must be able to load.
         <Image
           src={target.linkPreview.imageUrl}
           alt=""
           width={640}
           height={320}
+          unoptimized
           className="aspect-[2/1] w-full object-cover outline-media"
         />
-      ) : (
-        <div className="flex aspect-[2/1] items-center justify-center bg-muted text-xs text-muted-foreground">
-          {translate('noLinkPreview')}
-        </div>
-      )}
+      ) : null}
       <div className="grid gap-1 p-3">
-        <p className="text-xs uppercase text-muted-foreground">{domain}</p>
-        <p className="line-clamp-2 text-sm font-medium text-foreground">
-          {target.linkPreview?.title ?? translate('linkPending')}
-        </p>
+        <p className="text-xs text-muted-foreground">{domain}</p>
+        {target.linkPreview?.title ? (
+          <p className="line-clamp-2 text-sm font-medium text-foreground">
+            {target.linkPreview.title}
+          </p>
+        ) : null}
         {target.linkPreview?.description ? (
           <p className="line-clamp-2 text-xs text-foreground/60">
             {target.linkPreview.description}
           </p>
         ) : null}
       </div>
-    </div>
-  );
-}
-
-export function ThreadSegments({ target }: PlatformPreviewRendererProps) {
-  const translate = useTranslations('ui.platformPreview');
-  if (target.threadSegments.length <= 1) {
-    return <CaptionText target={target} />;
-  }
-
-  return (
-    <div className="grid gap-3">
-      {target.threadSegments.map((segment, index) => {
-        const state = getCaptionPreviewState(
-          segment.caption,
-          target.platform,
-          target.capability?.caption.maxLength,
-          target.capability
-            ? getCaptionCeiling(target.capability.caption)
-            : undefined,
-        );
-
-        return (
-          <div key={segment.id} className="flex gap-3">
-            <div className="flex flex-col items-center">
-              <span className="flex size-6 items-center justify-center rounded-full bg-muted text-xs font-semibold text-foreground/70">
-                {index + 1}
-              </span>
-              {index < target.threadSegments.length - 1 ? (
-                <span className="mt-2 h-full min-h-8 w-px bg-border" />
-              ) : null}
-            </div>
-            <Card
-              variant={CardVariant.BORDERED}
-              padding={CardPadding.SM}
-              gap={CardGap.NONE}
-              className="min-w-0 flex-1"
-            >
-              <div className="mb-2 flex items-center justify-between gap-2">
-                <span className="text-xs font-medium text-foreground/70">
-                  {segment.label ??
-                    translate('threadPost', { count: index + 1 })}
-                </span>
-                <CharacterCounter state={state} />
-              </div>
-              {segment.caption.trim() ? (
-                <p className="description whitespace-pre-wrap break-words text-sm leading-6 text-foreground/90">
-                  {renderCaptionEntities(state.previewText)}
-                </p>
-              ) : (
-                <p className="text-sm text-muted-foreground">
-                  {translate('emptyCaption')}
-                </p>
-              )}
-            </Card>
-          </div>
-        );
-      })}
     </div>
   );
 }

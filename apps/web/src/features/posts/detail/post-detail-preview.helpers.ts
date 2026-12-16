@@ -2,6 +2,7 @@ import {
   IngredientCategory,
   Platform,
   PostVisibility,
+  ReleaseAttachmentKind,
   ReleaseTargetSource,
   TargetAnalyticsCapability,
   TargetAnalyticsCollectionState,
@@ -88,6 +89,7 @@ export function buildPostTargetPreview(
   post: IPost,
   descriptionDraft: string,
   credential: ICredential | undefined,
+  firstComment = '',
 ): TargetPreviewProps | null {
   if (!post.platform) {
     return null;
@@ -105,7 +107,20 @@ export function buildPostTargetPreview(
       platform: post.platform,
     },
     release: {
-      attachments: [],
+      attachments: firstComment
+        ? [
+            {
+              body: firstComment,
+              createdAt: post.createdAt,
+              id: `${post.id}-first-comment`,
+              isDeleted: false,
+              kind: ReleaseAttachmentKind.COMMENT,
+              order: 0,
+              releaseId: post.groupId ?? post.id,
+              updatedAt: post.updatedAt,
+            },
+          ]
+        : [],
       baseContent: caption,
       media: buildPostMedia(post),
       title: post.label?.trim() || caption || 'Untitled post',
