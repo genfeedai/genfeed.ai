@@ -1,5 +1,6 @@
 'use client';
 
+import type { ResearchScanStatus } from '@genfeedai/contracts/interfaces';
 import {
   Dialog,
   DialogBody,
@@ -9,6 +10,8 @@ import {
   DialogTitle,
 } from '@ui/primitives/dialog';
 import { useTranslations } from 'next-intl';
+import ResearchScanBadge from '@/features/research/scans/ResearchScanBadge';
+import ResearchScanLimitAlert from '@/features/research/scans/ResearchScanLimitAlert';
 import {
   AdsResearchWatchlistPanel,
   type AdsResearchWatchlistPanelProps,
@@ -17,6 +20,8 @@ import {
 export type AdsResearchWatchlistModalProps = AdsResearchWatchlistPanelProps & {
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
+  /** Optional ads-library scan balance shown inside the modal header. */
+  scanStatus?: ResearchScanStatus;
 };
 
 /**
@@ -26,6 +31,7 @@ export type AdsResearchWatchlistModalProps = AdsResearchWatchlistPanelProps & {
 export function AdsResearchWatchlistModal({
   isOpen,
   onOpenChange,
+  scanStatus,
   ...panelProps
 }: AdsResearchWatchlistModalProps) {
   const translate = useTranslations('pages.adsResearch.watchlist');
@@ -34,10 +40,14 @@ export function AdsResearchWatchlistModal({
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl">
         <DialogHeader>
-          <DialogTitle>{translate('title')}</DialogTitle>
+          <div className="flex flex-wrap items-center justify-between gap-2 pr-6">
+            <DialogTitle>{translate('title')}</DialogTitle>
+            {scanStatus ? <ResearchScanBadge status={scanStatus} /> : null}
+          </div>
           <DialogDescription>{translate('description')}</DialogDescription>
         </DialogHeader>
         <DialogBody className="flex flex-col gap-4">
+          {scanStatus ? <ResearchScanLimitAlert status={scanStatus} /> : null}
           <div>
             <AdsResearchWatchlistPanel {...panelProps} />
           </div>

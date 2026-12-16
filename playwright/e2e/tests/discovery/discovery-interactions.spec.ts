@@ -367,6 +367,180 @@ test.describe('Discovery — deep interactions', () => {
     );
   });
 
+  test('For you lets people choose and watch competitors from the Sources menu without auto-scanning (#11560, #7372)', async ({
+    authenticatedPage,
+  }, testInfo) => {
+    await mockDiscoveryDeskFollowingFeed(authenticatedPage);
+    await mockAdsResearchResults(authenticatedPage);
+
+    const watched: Array<{
+      advertiserHandle: string;
+      advertiserName: string;
+      freshnessState: string;
+      id: string;
+      lastSnapshotRecordCount?: number;
+      platform: string;
+    }> = [
+      {
+        advertiserHandle: 'nike',
+        advertiserName: 'Nike',
+        freshnessState: 'fresh',
+        id: 'watched-1',
+        lastSnapshotRecordCount: 8,
+        platform: 'meta',
+      },
+    ];
+    const polledUrls: string[] = [];
+
+    await authenticatedPage.route(
+      /\/research\/scans\/?(?:\?.*)?$/,
+      async (route) => {
+        await route.fulfill({
+          body: JSON.stringify({
+            data: [
+              {
+                hasPlan: false,
+                library: 'ads',
+                limit: { maxScans: 1, windowMs: 604_800_000 },
+                nextAvailableAt: null,
+                remaining: 1,
+                used: 0,
+              },
+              {
+                hasPlan: true,
+                library: 'trends',
+                limit: { maxScans: 5, windowMs: 86_400_000 },
+                nextAvailableAt: null,
+                remaining: 5,
+                used: 0,
+              },
+            ],
+          }),
+          contentType: 'application/json',
+          status: 200,
+        });
+      },
+    );
+
+    await authenticatedPage.route(
+      /\/ads\/research\/watchlist-readiness\/?(?:\?.*)?$/,
+      async (route) => {
+        await route.fulfill({
+          body: JSON.stringify([
+            {
+              available: true,
+              blockers: [],
+              documentationUrl: 'https://www.facebook.com/ads/library/',
+              platform: 'meta',
+              provider: 'meta_ad_library',
+              status: 'available',
+            },
+          ]),
+          contentType: 'application/json',
+          status: 200,
+        });
+      },
+    );
+
+    await authenticatedPage.route(
+      /\/ad-watched-advertisers(?:\/[^/?]+)?(?:\?.*)?$/,
+      async (route) => {
+        const method = route.request().method();
+        if (method === 'POST') {
+          const payload = route.request().postDataJSON() as {
+            advertiserHandle?: string;
+            platform?: string;
+          };
+          const handle = (payload.advertiserHandle || 'competitor').replace(
+            /^@/,
+            '',
+          );
+          const created = {
+            advertiserHandle: handle,
+            advertiserName: handle,
+            freshnessState: 'unavailable',
+            id: `watched-${watched.length + 1}`,
+            platform: payload.platform || 'meta',
+          };
+          watched.push(created);
+          await route.fulfill({
+            body: JSON.stringify({
+              data: {
+                attributes: created,
+                id: created.id,
+                type: 'ad-watched-advertisers',
+              },
+            }),
+            contentType: 'application/json',
+            status: 201,
+          });
+          return;
+        }
+        await route.fulfill({
+          body: JSON.stringify({
+            data: watched.map((entry) => ({
+              attributes: entry,
+              id: entry.id,
+              type: 'ad-watched-advertisers',
+            })),
+          }),
+          contentType: 'application/json',
+          status: 200,
+        });
+      },
+    );
+
+    await authenticatedPage.route(
+      /\/ads\/research\/watchlist\/[^/]+\/poll(?:\?.*)?$/,
+      async (route) => {
+        polledUrls.push(route.request().url());
+        await route.fulfill({
+          body: JSON.stringify({
+            advertiserId: 'watched-1',
+            recordCount: 2,
+            status: 'success',
+          }),
+          contentType: 'application/json',
+          status: 200,
+        });
+      },
+    );
+
+    await assertRouteRenders(authenticatedPage, `${BASE}/feed`);
+    expect(polledUrls).toEqual([]);
+
+    await authenticatedPage.getByRole('button', { name: 'Sources' }).click();
+    const watchItem = authenticatedPage.getByRole('menuitem', {
+      name: /Watch competitors/,
+    });
+    await expect(watchItem).toBeVisible();
+    await captureEvidence(
+      authenticatedPage,
+      testInfo,
+      'discovery-sources-menu',
+    );
+
+    await watchItem.click();
+    const dialog = authenticatedPage.getByRole('dialog');
+    await expect(dialog.getByText('Watched competitors')).toBeVisible();
+    await expect(dialog.getByText('1 of 1 scan left this week')).toBeVisible();
+    await expect(dialog.getByText('Nike')).toBeVisible();
+
+    await dialog.getByLabel('Advertiser handle').fill('@allbirds');
+    await dialog.getByRole('button', { name: 'Watch competitor' }).click();
+    await expect(dialog.getByText('allbirds')).toBeVisible();
+    expect(polledUrls).toEqual([]);
+
+    await captureEvidence(
+      authenticatedPage,
+      testInfo,
+      'discovery-sources-watchlist-modal',
+    );
+
+    await dialog.getByRole('button', { name: 'Poll nike now' }).click();
+    await expect.poll(() => polledUrls.length).toBe(1);
+  });
+
   test('Source Outliers lists videos that beat their creator and plays one on its platform', async ({
     authenticatedPage,
   }) => {

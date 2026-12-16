@@ -3525,6 +3525,7 @@
         "followSource": "Quelle folgen",
         "manageSources": "Quellen verwalten",
         "syncAll": "Alle synchronisieren",
+        "watchCompetitors": "Wettbewerber beobachten",
         "manageSourcesDescription": "{count, plural, one {# Quelle für diese Marke gefolgt.} other {# Quellen für diese Marke gefolgt.}}",
         "noSourcesFollowed": "Noch keine Quellen gefolgt.",
         "list": "Liste",
