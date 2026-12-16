@@ -44,15 +44,11 @@ export class ContextEmbeddingProviderService {
       throw new ContextEmbeddingProviderError('PROVIDER_REJECTED', false);
     }
     const model = modelIdentifier ?? (await this.selectModel());
-    try {
-      const response = await this.openRouter.embeddings({
-        input: normalized,
-        model,
-      });
-      return this.validate(response.data[0]?.embedding);
-    } catch (error: unknown) {
-      this.rethrowClassified(error);
-    }
+    const response = await this.openRouter.embeddings({
+      input: normalized,
+      model,
+    });
+    return this.validate(response.data[0]?.embedding);
   }
 
   async stored(text: string, modelIdentifier: string): Promise<number[]> {

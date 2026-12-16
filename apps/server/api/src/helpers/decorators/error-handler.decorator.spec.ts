@@ -1,14 +1,24 @@
 import { HandleErrors } from '@api/helpers/decorators/error-handler.decorator';
+import { createMockLogger } from '@libs/logger/logger.mock';
 import type { LoggerService } from '@libs/logger/logger.service';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
+
+interface LoggedEntry {
+  message: string;
+  meta: unknown;
+}
 
 function createFixture(impl: () => Promise<string>) {
-  const logger = {
-    debug: vi.fn(),
-    error: vi.fn(),
-    log: vi.fn(),
-    warn: vi.fn(),
-  } as unknown as LoggerService;
+  const warnings: LoggedEntry[] = [];
+  const errors: LoggedEntry[] = [];
+  const logger = createMockLogger({
+    error: (message: string, meta?: unknown) => {
+      errors.push({ message, meta });
+    },
+    warn: (message: string, meta?: unknown) => {
+      warnings.push({ message, meta });
+    },
+  });
 
   class SampleService {
     constructor(readonly logger: LoggerService) {}
@@ -19,7 +29,7 @@ function createFixture(impl: () => Promise<string>) {
     }
   }
 
-  return { logger, service: new SampleService(logger) };
+  return { errors, service: new SampleService(logger), warnings };
 }
 
 describe('HandleErrors', () => {
@@ -49,34 +59,42 @@ describe('HandleErrors', () => {
   ])(
     'logs %s as a warning instead of an error while rethrowing for transaction retry',
     async (_label, error) => {
-      const { logger, service } = createFixture(() => Promise.reject(error));
+      const { errors, service, warnings } = createFixture(() =>
+        Promise.reject(error),
+      );
 
       await expect(service.run()).rejects.toBe(error);
-      expect(logger.warn).toHaveBeenCalledWith(
-        'SampleService.run transient transaction failure',
-        expect.objectContaining({
-          context: 'credits',
-          error: error.message,
-          operation: 'get or create balance',
-        }),
-      );
-      expect(logger.error).not.toHaveBeenCalled();
+      expect(warnings).toEqual([
+        {
+          message: 'SampleService.run transient transaction failure',
+          meta: expect.objectContaining({
+            context: 'credits',
+            error: error.message,
+            operation: 'get or create balance',
+          }),
+        },
+      ]);
+      expect(errors).toEqual([]);
     },
   );
 
   it('logs non-transient failures as errors and rethrows', async () => {
     const error = new Error('unexpected database failure');
-    const { logger, service } = createFixture(() => Promise.reject(error));
+    const { errors, service, warnings } = createFixture(() =>
+      Promise.reject(error),
+    );
 
     await expect(service.run()).rejects.toBe(error);
-    expect(logger.error).toHaveBeenCalledWith(
-      'SampleService.run failed',
-      expect.objectContaining({
-        context: 'credits',
-        error: 'unexpected database failure',
-        operation: 'get or create balance',
-      }),
-    );
-    expect(logger.warn).not.toHaveBeenCalled();
+    expect(errors).toEqual([
+      {
+        message: 'SampleService.run failed',
+        meta: expect.objectContaining({
+          context: 'credits',
+          error: 'unexpected database failure',
+          operation: 'get or create balance',
+        }),
+      },
+    ]);
+    expect(warnings).toEqual([]);
   });
 });

@@ -50,18 +50,6 @@ describe('stored and query embedding provider boundaries', () => {
       model: 'existing-model',
     });
   });
-  it('classifies OpenRouter 400 responses on query embeddings as PROVIDER_REJECTED', async () => {
-    const f = fixture();
-    f.openRouter.embeddings.mockRejectedValue({
-      isAxiosError: true,
-      message: 'Bad Request',
-      response: { status: 400 },
-    });
-    await expect(f.service.query('query')).rejects.toMatchObject({
-      safeFailureCode: 'PROVIDER_REJECTED',
-      isRetryable: false,
-    });
-  });
   it('bounds a stored request with both cancellation and a 60-second timeout', async () => {
     const f = fixture();
     await expect(f.service.stored('stored', 'pinned-model')).resolves.toBe(
