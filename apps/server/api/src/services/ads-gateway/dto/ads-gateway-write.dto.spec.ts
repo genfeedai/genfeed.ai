@@ -4,6 +4,8 @@ import {
   AdsGatewayCreateAdDto,
   AdsGatewayCreateAdSetDto,
   AdsGatewayCreateCampaignDto,
+  AdsGatewayUpdateAdDto,
+  AdsGatewayUpdateAdSetDto,
   AdsGatewayUpdateCampaignDto,
 } from '@api/services/ads-gateway/dto/ads-gateway-write.dto';
 import { type ArgumentMetadata, BadRequestException } from '@nestjs/common';
@@ -30,6 +32,8 @@ describe('ads gateway write bodies', () => {
     const wired: Array<[string, unknown]> = [
       ['createCampaign', AdsGatewayCreateCampaignDto],
       ['updateCampaign', AdsGatewayUpdateCampaignDto],
+      ['updateAdSet', AdsGatewayUpdateAdSetDto],
+      ['updateAd', AdsGatewayUpdateAdDto],
       ['createAdSet', AdsGatewayCreateAdSetDto],
       ['createAd', AdsGatewayCreateAdDto],
     ];
@@ -43,6 +47,18 @@ describe('ads gateway write bodies', () => {
         ) as unknown[],
       ).toContain(dto);
     }
+  });
+
+  it('refuses ad budgets and invalid end dates', async () => {
+    await refuses(AdsGatewayUpdateAdDto, {
+      ...context,
+      name: 'New',
+      dailyBudget: 1,
+    });
+    await refuses(AdsGatewayUpdateAdSetDto, {
+      ...context,
+      endTime: '2026-02-31',
+    });
   });
 
   describe('every write', () => {

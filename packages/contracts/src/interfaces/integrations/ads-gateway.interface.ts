@@ -106,9 +106,16 @@ export interface CreateCampaignInput {
   specialAdCategories?: string[];
 }
 
-export interface UpdateCampaignInput {
+export interface UpdateAdInput {
   name?: string;
   status?: string;
+}
+
+export interface UpdateAdSetInput extends UpdateCampaignInput {
+  endTime?: string;
+}
+
+export interface UpdateCampaignInput extends UpdateAdInput {
   dailyBudget?: number;
   lifetimeBudget?: number;
 }
@@ -197,6 +204,16 @@ export interface IAdsAdapter {
     campaignId: string,
     input: UpdateCampaignInput,
   ): Promise<UnifiedCampaign>;
+  updateAdSet?(
+    ctx: AdsAdapterContext,
+    adSetId: string,
+    input: UpdateAdSetInput,
+  ): Promise<UnifiedAdSet>;
+  updateAd?(
+    ctx: AdsAdapterContext,
+    adId: string,
+    input: UpdateAdInput,
+  ): Promise<UnifiedAd>;
   listAdSets(
     ctx: AdsAdapterContext,
     campaignId: string,

@@ -15,6 +15,8 @@ import {
   AdsGatewayCreateAdDto,
   AdsGatewayCreateAdSetDto,
   AdsGatewayCreateCampaignDto,
+  AdsGatewayUpdateAdDto,
+  AdsGatewayUpdateAdSetDto,
   AdsGatewayUpdateCampaignDto,
 } from '@api/services/ads-gateway/dto/ads-gateway-write.dto';
 import { ApiKeyScope, MemberRole } from '@genfeedai/contracts';
@@ -24,6 +26,7 @@ import {
   BadRequestException,
   Body,
   Controller,
+  NotImplementedException,
   Param,
   Post,
   Put,
@@ -70,6 +73,7 @@ export class AdsGatewayWriteController {
       user,
       validPlatform,
       { adAccountId, credentialId, loginCustomerId },
+      'write',
     );
 
     return adapter.createCampaign(ctx, input);
@@ -99,6 +103,7 @@ export class AdsGatewayWriteController {
       user,
       validPlatform,
       { adAccountId, credentialId, loginCustomerId },
+      'write',
     );
 
     return adapter.updateCampaign(ctx, campaignId, input);
@@ -126,6 +131,7 @@ export class AdsGatewayWriteController {
       user,
       validPlatform,
       { adAccountId, credentialId, loginCustomerId },
+      'write',
     );
 
     return adapter.createAdSet(ctx, input);
@@ -153,9 +159,70 @@ export class AdsGatewayWriteController {
       user,
       validPlatform,
       { adAccountId, credentialId, loginCustomerId },
+      'write',
     );
 
     return adapter.createAd(ctx, input);
+  }
+
+  @Put(':platform/adsets/:adSetId')
+  @RolesDecorator(...ADS_WRITE_ROLES)
+  @RequiredScopes(...ADS_WRITE_SCOPES)
+  @ApiOperation({
+    operationId: 'AdsGatewayController.updateAdSet',
+    summary: 'updateAdSet',
+  })
+  async updateAdSet(
+    @CurrentUser() user: User,
+    @Param('platform') platform: string,
+    @Param('adSetId') adSetId: string,
+    @Body() body: AdsGatewayUpdateAdSetDto,
+  ) {
+    const validPlatform = this.requestContextService.validatePlatform(platform);
+    this.assertPausedOnlyStatus(body.status);
+    const adapter = this.adsGatewayService.getAdapter(validPlatform);
+    if (!adapter.updateAdSet)
+      throw new NotImplementedException(
+        'This platform does not support updateAdSet.',
+      );
+    const { credentialId, adAccountId, loginCustomerId, ...input } = body;
+    const ctx = await this.requestContextService.createAdapterContext(
+      user,
+      validPlatform,
+      { adAccountId, credentialId, loginCustomerId },
+      'write',
+    );
+    return adapter.updateAdSet(ctx, adSetId, input);
+  }
+
+  @Put(':platform/ads/:adId')
+  @RolesDecorator(...ADS_WRITE_ROLES)
+  @RequiredScopes(...ADS_WRITE_SCOPES)
+  @ApiOperation({
+    operationId: 'AdsGatewayController.updateAd',
+    summary: 'updateAd',
+  })
+  async updateAd(
+    @CurrentUser() user: User,
+    @Param('platform') platform: string,
+    @Param('adId') adId: string,
+    @Body() body: AdsGatewayUpdateAdDto,
+  ) {
+    const validPlatform = this.requestContextService.validatePlatform(platform);
+    this.assertPausedOnlyStatus(body.status);
+    const adapter = this.adsGatewayService.getAdapter(validPlatform);
+    if (!adapter.updateAd)
+      throw new NotImplementedException(
+        'This platform does not support updateAd.',
+      );
+    const { credentialId, adAccountId, loginCustomerId, ...input } = body;
+    const ctx = await this.requestContextService.createAdapterContext(
+      user,
+      validPlatform,
+      { adAccountId, credentialId, loginCustomerId },
+      'write',
+    );
+    return adapter.updateAd(ctx, adId, input);
   }
 
   private assertPausedOnlyStatus(status: unknown): void {
