@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import type { DiscoveryDeskItem } from '@/features/trends/props/discovery-desk.props';
 import '@testing-library/jest-dom/vitest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -197,7 +198,7 @@ vi.mock('@contexts/ui/context-sidebar-context', () => ({
     children,
     selection,
   }: {
-    children?: unknown;
+    children?: ReactNode;
     selection: unknown;
   }) =>
     selection ? <div data-testid="context-sidebar">{children}</div> : null,
