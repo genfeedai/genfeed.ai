@@ -3,6 +3,7 @@ import { AdsPlatform } from '@genfeedai/contracts/interfaces';
 
 const ADS_CREDENTIAL_PLATFORMS: Record<AdsPlatform, CredentialPlatform> = {
   [AdsPlatform.GOOGLE]: CredentialPlatform.GOOGLE_ADS,
+  [AdsPlatform.LINKEDIN]: CredentialPlatform.LINKEDIN_ADS,
   [AdsPlatform.META]: CredentialPlatform.FACEBOOK,
   [AdsPlatform.TIKTOK]: CredentialPlatform.TIKTOK,
   [AdsPlatform.X]: CredentialPlatform.X_ADS,

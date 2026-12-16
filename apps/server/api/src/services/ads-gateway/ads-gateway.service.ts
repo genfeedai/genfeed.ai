@@ -1,4 +1,5 @@
 import { GoogleAdsAdapter } from '@api/services/ads-gateway/adapters/google-ads.adapter';
+import { LinkedInAdsAdapter } from '@api/services/ads-gateway/adapters/linkedin-ads.adapter';
 import { MetaAdsAdapter } from '@api/services/ads-gateway/adapters/meta-ads.adapter';
 import { TikTokAdsAdapter } from '@api/services/ads-gateway/adapters/tiktok-ads.adapter';
 import { XAdsAdapter } from '@api/services/ads-gateway/adapters/x-ads.adapter';
@@ -24,6 +25,7 @@ export class AdsGatewayService {
     googleAdapter: GoogleAdsAdapter,
     tiktokAdapter: TikTokAdsAdapter,
     xAdsAdapter: XAdsAdapter,
+    linkedInAdsAdapter: LinkedInAdsAdapter,
     private readonly logger: LoggerService,
   ) {
     this.adapters = new Map<AdsPlatform, IAdsAdapter>([
@@ -31,6 +33,7 @@ export class AdsGatewayService {
       [AdsPlatform.GOOGLE, googleAdapter],
       [AdsPlatform.TIKTOK, tiktokAdapter],
       [AdsPlatform.X, xAdsAdapter],
+      [AdsPlatform.LINKEDIN, linkedInAdsAdapter],
     ]);
   }
 

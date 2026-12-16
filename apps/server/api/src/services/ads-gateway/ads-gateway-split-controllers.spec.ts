@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { GoogleAdsAdapter } from '@api/services/ads-gateway/adapters/google-ads.adapter';
+import { LinkedInAdsAdapter } from '@api/services/ads-gateway/adapters/linkedin-ads.adapter';
 import { MetaAdsAdapter } from '@api/services/ads-gateway/adapters/meta-ads.adapter';
 import { TikTokAdsAdapter } from '@api/services/ads-gateway/adapters/tiktok-ads.adapter';
 import { XAdsAdapter } from '@api/services/ads-gateway/adapters/x-ads.adapter';
@@ -83,6 +84,7 @@ describe('Ads Gateway split controllers', () => {
       GoogleAdsAdapter,
       TikTokAdsAdapter,
       XAdsAdapter,
+      LinkedInAdsAdapter,
     ]);
   });
 

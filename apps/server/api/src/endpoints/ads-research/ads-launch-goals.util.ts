@@ -45,9 +45,7 @@ export function resolveAdsLaunchObjectives(
   return { campaign, adSet: META_OPTIMIZATION_GOALS[campaign] };
 }
 
-export function toPlatformLabel(
-  platform: AdsResearchPlatform | AdsPlatform,
-): string {
+export function toPlatformLabel(platform: AdsResearchPlatform): string {
   switch (platform) {
     case AdsPlatform.META:
       return 'Meta Ads';

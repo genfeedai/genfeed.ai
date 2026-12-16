@@ -65,6 +65,10 @@ describe('ads research action bodies', () => {
       'a platform the app does not know',
       { adId: 'a', platform: 'myspace', source: 'public' },
     ],
+    [
+      'an ads platform research has no source for',
+      { adId: 'a', platform: 'linkedin', source: 'my_accounts' },
+    ],
   ])('rejects %s', async (_label, value) => {
     await expect(run(AdsResearchActionDto, value)).rejects.toThrow(
       BadRequestException,

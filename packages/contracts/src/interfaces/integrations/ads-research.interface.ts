@@ -1,8 +1,19 @@
-import type { AdsPlatform } from './ads-gateway.interface';
+import { AdsPlatform, adsPlatformValues } from './ads-gateway.interface';
 
 export type AdsResearchSource = 'public' | 'my_accounts' | 'all';
 /** Connected + public ads research platforms (Discovery → Ads Intelligence). */
-export type AdsResearchPlatform = AdsPlatform;
+export type AdsResearchPlatform = Exclude<AdsPlatform, AdsPlatform.LINKEDIN>;
+
+/** LinkedIn is a gateway platform only: research has no LinkedIn source. */
+export const adsResearchPlatformValues = adsPlatformValues.filter(
+  (platform) => platform !== AdsPlatform.LINKEDIN,
+);
+
+export function isAdsResearchPlatform(
+  value: string,
+): value is AdsResearchPlatform {
+  return adsResearchPlatformValues.some((platform) => platform === value);
+}
 
 export enum AdsChannel {
   ALL = 'all',

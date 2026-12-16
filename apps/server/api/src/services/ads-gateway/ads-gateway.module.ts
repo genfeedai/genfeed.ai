@@ -1,5 +1,6 @@
 import { CredentialsCoreModule } from '@api/collections/credentials/credentials-core.module';
 import { GoogleAdsAdapter } from '@api/services/ads-gateway/adapters/google-ads.adapter';
+import { LinkedInAdsAdapter } from '@api/services/ads-gateway/adapters/linkedin-ads.adapter';
 import { MetaAdsAdapter } from '@api/services/ads-gateway/adapters/meta-ads.adapter';
 import { TikTokAdsAdapter } from '@api/services/ads-gateway/adapters/tiktok-ads.adapter';
 import { XAdsAdapter } from '@api/services/ads-gateway/adapters/x-ads.adapter';
@@ -36,6 +37,7 @@ import { Module } from '@nestjs/common';
     GoogleAdsAdapter,
     TikTokAdsAdapter,
     XAdsAdapter,
+    LinkedInAdsAdapter,
   ],
 })
 export class AdsGatewayModule {}
