@@ -95,6 +95,13 @@ export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGrou
       spec: 'services/integrations/ghost/controllers/ghost.controller.spec.ts',
     },
     {
+      // The brand is looked up inside the caller's organization, and against
+      // the brands of a brand-limited key, before the token is used: any other
+      // brand is refused and no credential is stored.
+      fields: ['TikTokAdsConnectDto.brandId'],
+      spec: 'services/integrations/tiktok-ads/controllers/tiktok-ads.controller.spec.ts',
+    },
+    {
       fields: ['BeehiivConnectDto.brandId'],
       spec: 'services/integrations/beehiiv/controllers/beehiiv.controller.spec.ts',
     },
