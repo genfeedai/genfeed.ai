@@ -676,9 +676,14 @@ function buildApprovalView(
       : undefined;
   const card = summaryCard(
     words(text(data, 'toolName')) || 'Action',
-    credits === undefined
-      ? []
-      : fact('Estimated cost', `${formatAmount(credits)} credits`),
+    [
+      ...(Array.isArray(data.adFacts) ? data.adFacts : []).flatMap((item) =>
+        fact(text(record(item), 'label'), record(item).value),
+      ),
+      ...(credits === undefined
+        ? []
+        : fact('Estimated cost', `${formatAmount(credits)} credits`)),
+    ],
     {
       ...approvalButtons(
         approvalId,

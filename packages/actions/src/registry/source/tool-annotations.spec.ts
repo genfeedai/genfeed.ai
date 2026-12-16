@@ -1191,6 +1191,7 @@ describe('MCP tool annotations', () => {
       name === 'transform_media' ||
       name === 'import_source_post' ||
       name === 'import_research_ad' ||
+      name === 'create_ads_meta_draft' ||
       name === 'capture_knowledge' ||
       name === 'request_media_upload' ||
       name === 'complete_media_upload' ||
