@@ -41,6 +41,7 @@ import {
 import { buildMetaCampaign } from '@api/services/integrations/meta-ads/utils/meta-campaign.util';
 import {
   extractMetaMetricValue,
+  metaInsightsQuery,
   normalizeMetaInsights,
 } from '@api/services/integrations/meta-ads/utils/meta-insights.util';
 import {
@@ -508,6 +509,52 @@ export class MetaAdsService {
     return this.getInsights(accessToken, `${adId}/insights`, params);
   }
 
+  async listEntityResults(
+    accessToken: string,
+    adAccountId: string,
+    params: MetaInsightsParams & {
+      level: NonNullable<MetaInsightsParams['level']>;
+      parentId?: string;
+    },
+  ) {
+    const { level, parentId } = params;
+    const entityField = `${level}_id`;
+    const parentField = level === 'ad' ? 'adset_id' : 'campaign_id';
+    const query = metaInsightsQuery(params);
+    const rows = await this.listGraphPages<Record<string, unknown>>(
+      accessToken,
+      `${parentId ?? adAccountId}/insights`,
+      {
+        ...query,
+        level,
+        limit: 200,
+        fields: [
+          query.fields,
+          'account_id',
+          entityField,
+          ...(parentId ? [parentField] : []),
+        ].join(','),
+      },
+      true,
+    );
+    return rows.flatMap((row) => {
+      const entityId = row[entityField];
+      if (
+        typeof entityId !== 'string' ||
+        !entityId ||
+        `act_${row.account_id}` !== adAccountId ||
+        (parentId && row[parentField] !== parentId)
+      )
+        return [];
+      const insights = normalizeMetaInsights(row);
+      return insights.impressions > 0 ||
+        insights.spend > 0 ||
+        insights.clicks > 0
+        ? [{ entityId, insights }]
+        : [];
+    });
+  }
+
   private async getInsights(
     accessToken: string,
     path: string,
@@ -516,30 +563,7 @@ export class MetaAdsService {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
     try {
-      const fields = (
-        params?.fields || [
-          'spend',
-          'impressions',
-          'clicks',
-          'ctr',
-          'cpc',
-          'cpm',
-          'reach',
-          'frequency',
-          'actions',
-          'action_values',
-          'cost_per_action_type',
-        ]
-      ).join(',');
-
-      const queryParams: Record<string, unknown> = { fields };
-
-      if (params?.datePreset) {
-        queryParams.date_preset = params.datePreset;
-      } else if (params?.timeRange) {
-        queryParams.time_range = JSON.stringify(params.timeRange);
-      }
-
+      const queryParams = metaInsightsQuery(params);
       const response = await this.makeRequest<{
         data: Array<Record<string, unknown>>;
       }>(accessToken, path, queryParams);
