@@ -16,6 +16,7 @@ import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decora
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
+import { brandRestrictionWhere } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
 import { serializeSingle } from '@api/helpers/utils/response/response.util';
 import { SelectGoogleAdsAccountDto } from '@api/services/integrations/google-ads/dto/select-google-ads-account.dto';
 import {
@@ -444,6 +445,7 @@ export class GoogleAdsController {
         organizationId: user.organizationId as string,
         platform: CredentialPlatform.GOOGLE_ADS,
         userId: (user.userId ?? user.id) as string,
+        ...brandRestrictionWhere(user),
       },
       { accessToken: true, externalParentId: true },
     );

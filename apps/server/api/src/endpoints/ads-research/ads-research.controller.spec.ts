@@ -290,6 +290,7 @@ describe('AdsResearchController', () => {
           brandName: 'Nike',
           industry: 'fashion',
         }),
+        mockUser,
       );
     });
 
@@ -310,6 +311,7 @@ describe('AdsResearchController', () => {
       expect(service.listAds).toHaveBeenCalledWith(
         organizationId,
         expect.objectContaining({ limit: 25 }),
+        mockUser,
       );
     });
 
@@ -320,6 +322,7 @@ describe('AdsResearchController', () => {
       expect(service.listAds).toHaveBeenCalledWith(
         organizationId,
         expect.objectContaining({ limit: undefined }),
+        mockUser,
       );
     });
 
@@ -372,6 +375,7 @@ describe('AdsResearchController', () => {
           platform: 'facebook',
           source: 'meta_ads',
         }),
+        mockUser,
       );
       expect(result).toEqual({ id: 'ad-1', title: 'Test Ad' });
     });
@@ -431,16 +435,20 @@ describe('AdsResearchController', () => {
             new TenantContextInterceptor().intercept(context, { handle }),
           ),
         ).resolves.toEqual({ id: 'ad-1', title: 'Test Ad' });
-        expect(service.getAdDetail).toHaveBeenCalledWith(organizationId, {
-          adAccountId: undefined,
-          brandId,
-          channel: undefined,
-          credentialId: undefined,
-          id: 'ad-1',
-          loginCustomerId: undefined,
-          platform: undefined,
-          source: 'public',
-        });
+        expect(service.getAdDetail).toHaveBeenCalledWith(
+          organizationId,
+          {
+            adAccountId: undefined,
+            brandId,
+            channel: undefined,
+            credentialId: undefined,
+            id: 'ad-1',
+            loginCustomerId: undefined,
+            platform: undefined,
+            source: 'public',
+          },
+          actor,
+        );
         expect(request.user).toBe(actor);
         expect(request.context).toEqual(originalContext);
       },
@@ -455,6 +463,7 @@ describe('AdsResearchController', () => {
       expect(service.generateAdPack).toHaveBeenCalledWith(
         organizationId,
         expect.objectContaining({ adId: 'ad-1', brandId, source: 'meta_ads' }),
+        mockUser,
       );
       expect(result).toEqual({ adPack: { headlines: [] } });
     });
@@ -474,6 +483,7 @@ describe('AdsResearchController', () => {
           source: 'meta_ads',
           userId,
         }),
+        mockUser,
       );
     });
 
@@ -556,6 +566,7 @@ describe('AdsResearchController', () => {
           source: 'meta_ads',
           userId,
         }),
+        mockUser,
       );
     });
   });

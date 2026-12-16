@@ -1,5 +1,6 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
+import { brandRestrictionWhere } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
 import { extractRequestContext } from '@api/helpers/utils/auth/auth.util';
 import { mapAdsCredentialPlatform } from '@api/services/ads-gateway/ads-credential-platform.util';
 import { toPrismaCredentialPlatform } from '@genfeedai/contracts';
@@ -52,6 +53,7 @@ export class AdsGatewayRequestContextService {
   ): Promise<AdsAdapterContext> {
     const { organizationId } = extractRequestContext(user);
     const credentialAuth = await this.resolveCredentialAuth(
+      user,
       input.credentialId,
       organizationId,
       platform,
@@ -70,6 +72,7 @@ export class AdsGatewayRequestContextService {
   }
 
   private async resolveCredentialAuth(
+    user: User,
     credentialId: string,
     organizationId: string,
     platform: AdsPlatform,
@@ -83,6 +86,7 @@ export class AdsGatewayRequestContextService {
         platform: toPrismaCredentialPlatform(
           mapAdsCredentialPlatform(platform),
         ),
+        ...brandRestrictionWhere(user),
       },
       { accessToken: true, accessTokenSecret: true, externalParentId: true },
     );

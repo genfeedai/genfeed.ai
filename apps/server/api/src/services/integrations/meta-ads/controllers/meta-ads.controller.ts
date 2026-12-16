@@ -7,6 +7,7 @@ import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decora
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
+import { brandRestrictionWhere } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
 import {
   INVALID_CAMPAIGN_STATUS_MESSAGE,
   isAcceptedCampaignStatus,
@@ -419,6 +420,7 @@ export class MetaAdsController {
         organizationId: organizationId,
         platform: CredentialPlatform.FACEBOOK,
         userId: userId,
+        ...brandRestrictionWhere(user),
       },
       { accessToken: true },
     );

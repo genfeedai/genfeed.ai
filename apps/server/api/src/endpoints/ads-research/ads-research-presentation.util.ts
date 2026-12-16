@@ -1,3 +1,4 @@
+import type { AdPerformanceDocument } from '@api/collections/ad-performance/schemas/ad-performance.schema';
 import { toPlatformLabel } from '@api/endpoints/ads-research/ads-launch-goals.util';
 import {
   AdsChannel,
@@ -9,8 +10,10 @@ import type {
   AdPack,
   AdsResearchDetail,
   AdsResearchItem,
+  AdsResearchLongevity,
   AdsResearchPlatform,
 } from '@genfeedai/contracts/interfaces/integrations/ads-research.interface';
+import { resolvePaidCreativeLongevity } from '@genfeedai/integrations/ads';
 
 interface ConnectedItemParams {
   platform: AdsResearchPlatform;
@@ -209,4 +212,25 @@ export function normalizeAdsResearchPlatform(
     return AdsPlatform.X;
   }
   return platform as AdsResearchPlatform;
+}
+
+/**
+ * Turn the run dates an archive published into a persistence score. This is
+ * the only performance-shaped number a competitor row ever carries: archives
+ * disclose how long an advertiser kept paying for a creative, never how it
+ * performed, and a long-lived ad is the honest proxy for a winning one.
+ */
+export function resolveAdsItemLongevity(
+  item: AdPerformanceDocument,
+): AdsResearchLongevity | undefined {
+  return (
+    resolvePaidCreativeLongevity(
+      {
+        isHalted: item.isHalted === true,
+        presentationEndDate: item.presentationEndDate as string | undefined,
+        presentationStartDate: item.presentationStartDate as string | undefined,
+      },
+      new Date(),
+    ) ?? undefined
+  );
 }

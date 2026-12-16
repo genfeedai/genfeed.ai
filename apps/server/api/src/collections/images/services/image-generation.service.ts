@@ -17,6 +17,7 @@ import {
 import {
   buildImageBriefRunInput,
   buildImageDirection,
+  requestBrandLayer,
   resolveRawImageDispatchPrompt,
 } from '@api/collections/images/services/image-generation-direction.util';
 import { ImageGenerationAlreadyClaimedError } from '@api/collections/images/services/image-generation-dispatch-claim.service';
@@ -896,6 +897,7 @@ export class ImageGenerationService {
           promptOriginalText,
         );
     if (autoModel) generationHarness.autoModel = autoModel;
+    requestBrandLayer(generationHarness, createImageDto.brandLayer);
 
     return {
       ...(await resolveImageReferenceInputs({

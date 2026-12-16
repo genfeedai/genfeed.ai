@@ -182,6 +182,20 @@ export function getDefaultStudioPlaygroundSettings(
   };
 }
 
+function resolveBrandLayer({
+  brandLayerHeadline,
+  brandLayerLogo,
+}: StudioPlaygroundSettings): PromptTextareaSchema['brandLayer'] {
+  const headline = optionalText(brandLayerHeadline);
+
+  return headline || brandLayerLogo
+    ? {
+        ...(headline ? { headline } : {}),
+        ...(brandLayerLogo ? { logo: true } : {}),
+      }
+    : undefined;
+}
+
 /**
  * Turns composer + settings state into the full `PromptTextareaSchema` the
  * generation payload builders consume. This is where Studio regains the
@@ -247,6 +261,9 @@ export function buildStudioPromptData({
     avatarId: undefined,
     blacklist: settings.blacklist,
     brand: brandId,
+    // Only a still can carry the logo and headline; the renderer works on a
+    // copy, so the clean picture stays in the Library.
+    brandLayer: type === 'image' ? resolveBrandLayer(settings) : undefined,
     brandingMode: settings.brandingMode,
     camera: capabilities.hasLook ? optionalText(settings.camera) : undefined,
     cameraMovement: capabilities.hasLook

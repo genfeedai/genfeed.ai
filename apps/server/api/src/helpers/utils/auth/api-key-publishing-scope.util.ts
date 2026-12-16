@@ -14,6 +14,11 @@ export type ApiKeyPublishingContext = Pick<
   'isApiKey' | 'scopes' | 'apiKeyId'
 >;
 
+/** The key context an agent turn carries, including the brands the key is limited to. */
+export interface AgentApiKeyContext extends ApiKeyPublishingContext {
+  allowedBrandIds?: AuthenticatedUser['allowedBrandIds'];
+}
+
 export const API_KEY_POSTING_CONFIGURATION_SCOPES = [
   ApiKeyScope.POSTS_DRAFT,
   ApiKeyScope.POSTS_SCHEDULE,

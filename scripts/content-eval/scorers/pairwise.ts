@@ -3,7 +3,7 @@
  *
  * - pointwise: both answers scored alone on the locked rubric, compared with
  *   a tie band — position cannot bias it because the judge never sees both;
- * - ordered: autoevals Battle run in both orderings (A-then-B, B-then-A). A
+ * - ordered: the battle rubric run in both orderings (A-then-B, B-then-A). A
  *   judge that prefers whichever answer it saw first flips between them;
  *   that pair counts toward the position-bias rate and is scored a tie.
  *

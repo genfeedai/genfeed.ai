@@ -287,6 +287,22 @@ export const OVERLAP_TOOLS: SourceTool[] = [
             'Image only. Render the subject on a transparent background (PNG). Only Nano Banana 3 supports it; other models ignore it and say so. Prices the same as the resolution tier asked for.',
           type: 'boolean',
         },
+        brandLayer: {
+          description:
+            "Image only. Off by default. Asks the model for a clean picture, then lays the brand kit's own logo file and an exact headline in the brand font over a copy. The job returns the clean picture; once delivered, generationHarness.brandLayer names the copy's ingredientId. Put the headline here, not in prompt.",
+          properties: {
+            headline: {
+              description: 'Exact single-line text to set. Max 120 characters.',
+              maxLength: 120,
+              type: 'string',
+            },
+            logo: {
+              description: "Place the brand kit's logo.",
+              type: 'boolean',
+            },
+          },
+          type: 'object',
+        },
         brandMode: {
           description:
             "Image, video, music or voice only. Pass 'raw' only after the user explicitly chose to generate without brand: no brand identity applies. Never set it on your own after a brand enhancement failure.",

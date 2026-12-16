@@ -196,18 +196,19 @@ function releaseStudioAutoModel(
 }
 
 /**
- * Subject and action describe one shot, so they stay in memory and are never
- * written to storage: a reload must not add last session's subject to the next
- * generation.
+ * Subject, action and headline describe one shot, so they stay in memory and
+ * are never written to storage: a reload must not add last session's subject to
+ * the next generation, or print its headline over it.
  */
 function withoutPerShotFields(
   setupByScope: Record<string, GenerationSetup>,
 ): Record<string, GenerationSetup> {
   return Object.fromEntries(
     Object.entries(setupByScope).map(([scope, setup]) => {
-      const { action, subject, ...values } = setup.values;
+      const { action, brandLayerHeadline, subject, ...values } = setup.values;
       const {
         action: actionSource,
+        brandLayerHeadline: brandLayerHeadlineSource,
         subject: subjectSource,
         ...sources
       } = setup.sources;

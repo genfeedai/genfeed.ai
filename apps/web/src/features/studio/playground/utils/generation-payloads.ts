@@ -120,6 +120,10 @@ export function buildImagePayload(
 ): ImageGenerationPayload {
   return {
     ...basePayload,
+    // Crun images come back from its own quoted pipeline, which refuses a layer.
+    ...(promptData.brandLayer && !basePayload.model?.startsWith('crun/')
+      ? { brandLayer: promptData.brandLayer }
+      : {}),
     format:
       (promptData.format as IngredientFormat) || IngredientFormat.PORTRAIT,
     ...(basePayload.model && isFlux3ImageModel(basePayload.model)

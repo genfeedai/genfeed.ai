@@ -42,6 +42,22 @@ describe('CreateImageDto', () => {
       expect(await errorsFor('yes')).toHaveLength(1);
     });
 
+    it('takes a single-line brand headline and rejects a long or broken one', async () => {
+      const errorsFor = async (brandLayer: unknown) =>
+        (
+          await validate(
+            plainToInstance(CreateImageDto, { brandLayer, text: 'a prompt' }),
+          )
+        ).filter((error) => error.property === 'brandLayer');
+
+      expect(
+        await errorsFor({ headline: 'Ouvert dimanche', logo: true }),
+      ).toEqual([]);
+      expect(await errorsFor({ headline: 'a'.repeat(121) })).toHaveLength(1);
+      expect(await errorsFor({ headline: 'one\ntwo' })).toHaveLength(1);
+      expect(await errorsFor({ logo: 'yes' })).toHaveLength(1);
+    });
+
     it('accepts a references array at the maximum size', async () => {
       expect(await referencesErrorsFor(10)).toEqual([]);
     });
