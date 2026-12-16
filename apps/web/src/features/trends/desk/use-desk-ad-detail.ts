@@ -7,7 +7,6 @@ import type {
   AdsResearchDetail,
   AdsResearchItem,
   AdsResearchPlatform,
-  CampaignLaunchPrep,
   ISavedAd,
 } from '@genfeedai/contracts/interfaces';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
@@ -20,6 +19,9 @@ import { useOptionalDiscoveryRemix } from '@/features/research/remix/DiscoveryRe
 import { useOptionalResearchWorkSurface } from '@/features/research/work-surface/ResearchWorkSurfaceProvider';
 import { toAdsResearchFinding } from '@/features/research/work-surface/research-work-surface.types';
 import { useSavedAds } from '@/hooks/data/analytics/use-saved-ads/use-saved-ads';
+
+/** The feed has no ad account picker, so it can't prepare a launch plan. */
+type DeskAdAction = 'ad_pack' | 'workflow';
 
 type SelectedDeskAdRef = {
   channel?: AdsChannel;
@@ -62,13 +64,9 @@ export function useDeskAdDetail() {
   );
 
   const [selectedAd, setSelectedAd] = useState<SelectedDeskAdRef | null>(null);
-  const [busyAction, setBusyAction] = useState<
-    'ad_pack' | 'workflow' | 'launch_prep' | null
-  >(null);
+  const [busyAction, setBusyAction] = useState<DeskAdAction | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [adPackResult, setAdPackResult] = useState<AdPack | null>(null);
-  const [launchPrepResult, setLaunchPrepResult] =
-    useState<CampaignLaunchPrep | null>(null);
   const [workflowResult, setWorkflowResult] = useState<{
     description?: string;
     workflowId: string;
@@ -135,7 +133,6 @@ export function useDeskAdDetail() {
     (ad: AdsResearchItem) => {
       setActionError(null);
       setAdPackResult(null);
-      setLaunchPrepResult(null);
       setWorkflowResult(null);
       setSelectedAd({
         channel: ad.channel,
@@ -155,7 +152,6 @@ export function useDeskAdDetail() {
     setSelectedAd(null);
     setActionError(null);
     setAdPackResult(null);
-    setLaunchPrepResult(null);
     setWorkflowResult(null);
     surface?.clearFinding();
   }, [surface]);
@@ -254,7 +250,7 @@ export function useDeskAdDetail() {
   );
 
   const runAction = useCallback(
-    async (action: 'ad_pack' | 'workflow' | 'launch_prep') => {
+    async (action: DeskAdAction) => {
       if (!selectedAd || selectedAd.usagePolicy === 'disclosure_only') return;
       setBusyAction(action);
       setActionError(null);
@@ -273,24 +269,16 @@ export function useDeskAdDetail() {
         if (action === 'ad_pack') {
           const result = await service.generateAdPack(payload);
           setAdPackResult(result);
-          setLaunchPrepResult(null);
           setWorkflowResult(null);
           return;
         }
-        if (action === 'workflow') {
-          const result = await service.createRemixWorkflow(payload);
-          setAdPackResult(result.adPack);
-          setLaunchPrepResult(null);
-          setWorkflowResult({
-            description: result.workflowDescription,
-            workflowId: result.workflowId,
-            workflowName: result.workflowName,
-          });
-          return;
-        }
-        throw new Error(
-          'Choose a connected credential and ad account before preparing a campaign for review.',
-        );
+        const result = await service.createRemixWorkflow(payload);
+        setAdPackResult(result.adPack);
+        setWorkflowResult({
+          description: result.workflowDescription,
+          workflowId: result.workflowId,
+          workflowName: result.workflowName,
+        });
       } catch (error) {
         setActionError(
           error instanceof Error ? error.message : 'Action failed. Try again.',
@@ -315,7 +303,6 @@ export function useDeskAdDetail() {
     closeDetail,
     detail,
     detailLoading,
-    launchPrepResult,
     openRemix,
     runAction,
     savedMutating: saved.isMutating,
