@@ -217,6 +217,32 @@ describe('Release group serialization', () => {
     });
     expect(result.data.relationships).toHaveProperty('targets');
   });
+
+  test("includes the text of the release's and each channel's replies", () => {
+    const result = ReleaseGroupSerializer.serialize({
+      attachments: [
+        { body: 'Make yours', id: 'rel_1:release:0', kind: 'thread' },
+      ],
+      id: 'rel_1',
+      targets: [
+        {
+          attachments: [
+            { body: 'genfeed.ai', id: 'rel_1:tgt_1:0', kind: 'comment' },
+          ],
+          id: 'tgt_1',
+          platform: 'twitter',
+        },
+      ],
+    });
+
+    const replies = (
+      result.included as { attributes: { body?: string }; type: string }[]
+    ).filter(({ type }) => type === 'attachments');
+    expect(replies.map(({ attributes }) => attributes.body).sort()).toEqual([
+      'Make yours',
+      'genfeed.ai',
+    ]);
+  });
 });
 
 describe('Channel target serialization', () => {
