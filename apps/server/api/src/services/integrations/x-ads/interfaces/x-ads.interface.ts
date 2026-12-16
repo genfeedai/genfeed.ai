@@ -16,7 +16,6 @@ export interface XAdsAccount {
   id: string;
   name: string;
   timezone: string;
-  currency: string;
   approvalStatus: string;
 }
 
@@ -50,7 +49,6 @@ export interface XAdsLineItem {
   bidAmountLocalMicro?: number;
   dailyBudgetAmountLocalMicro?: number;
   totalBudgetAmountLocalMicro?: number;
-  targeting?: Record<string, unknown>;
   placements?: string[];
   startTime?: string;
   endTime?: string;
@@ -66,6 +64,29 @@ export interface XAdsPromotedTweet {
 
 export interface XAdsTweet {
   id: string;
+  name?: string;
+  text?: string;
+  linkUrl?: string;
+  imageUrl?: string;
+  thumbnailUrl?: string;
+  videoId?: string;
+}
+
+export interface XAdsTweetMediaWireShape {
+  id_str: string;
+  media_url_https?: string | null;
+  type?: string;
+}
+
+export interface XAdsTweetWireShape {
+  id_str: string;
+  name?: string | null;
+  full_text?: string | null;
+  entities?: {
+    media?: XAdsTweetMediaWireShape[];
+    urls?: Array<{ expanded_url?: string | null }>;
+  };
+  extended_entities?: { media?: XAdsTweetMediaWireShape[] };
 }
 
 interface XAdsInsightsMetrics {
