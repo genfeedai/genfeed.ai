@@ -164,6 +164,9 @@ describe('AdsGatewayRequestContextService', () => {
       }),
     ).rejects.toBeInstanceOf(UnauthorizedException);
     await expect(
+      service.metaDraftContext(user, otherOrgCredentialId),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
+    await expect(
       service.createAdapterContext(user, AdsPlatform.META, {
         adAccountId: 'act-123',
         credentialId,

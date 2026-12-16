@@ -62,7 +62,7 @@ export const MCP_ADS_WRITE_TOOLS: SourceTool[] = [
   {
     name: 'create_ads_meta_draft',
     description:
-      'Create a paused traffic campaign, paused ad set and one paused ad per Library asset after approval. Draft settings use the account minimum daily budget and business country. Review budget and audience in Ads Manager before publishing. Retry partial results with the identical requestId and input. For review_required, check Ads Manager before doing anything else.',
+      'Create a paused traffic campaign, paused ad set and one paused ad per Library asset after approval. Draft settings use the account minimum daily budget and business country. Review budget and audience in Ads Manager before publishing. The draft declares no special ad category: for credit, employment, housing, or political and social issue ads, tell the user to set it in Ads Manager before publishing. Retry partial results with the identical requestId and input. For review_required, check Ads Manager before doing anything else.',
     creditCost: 0,
     requiredRole: 'user',
     parameters: {
