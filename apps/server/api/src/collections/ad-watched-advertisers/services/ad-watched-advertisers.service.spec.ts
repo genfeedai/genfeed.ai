@@ -298,7 +298,7 @@ describe('AdWatchedAdvertisersService persistence boundary', () => {
           id: 'credential-1',
           isDeleted: false,
           organizationId: 'org-1',
-          platform: 'TIKTOK',
+          platform: 'TIKTOK_ADS',
         },
         select: { brandId: true },
       });

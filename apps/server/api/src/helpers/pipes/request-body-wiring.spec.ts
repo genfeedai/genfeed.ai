@@ -40,6 +40,8 @@ import { ShopifyController } from '@api/services/integrations/shopify/controller
 import { SnapchatController } from '@api/services/integrations/snapchat/controllers/snapchat.controller';
 import { ThreadsController } from '@api/services/integrations/threads/controllers/threads.controller';
 import { TiktokController } from '@api/services/integrations/tiktok/controllers/tiktok.controller';
+import { TikTokAdsController } from '@api/services/integrations/tiktok-ads/controllers/tiktok-ads.controller';
+import { TikTokAdsConnectDto } from '@api/services/integrations/tiktok-ads/dto/tiktok-ads-connect.dto';
 import { TwitterController } from '@api/services/integrations/twitter/controllers/twitter.controller';
 import { WordpressController } from '@api/services/integrations/wordpress/controllers/wordpress.controller';
 import { XAdsController } from '@api/services/integrations/x-ads/controllers/x-ads.controller';
@@ -219,6 +221,12 @@ const BODY_BINDINGS: ReadonlyArray<
     TiktokController,
     'verify',
     CreateCredentialVerifyDto,
+  ],
+  [
+    'TikTokAdsController.connect',
+    TikTokAdsController,
+    'connect',
+    TikTokAdsConnectDto,
   ],
   [
     'TwitterController.verify',

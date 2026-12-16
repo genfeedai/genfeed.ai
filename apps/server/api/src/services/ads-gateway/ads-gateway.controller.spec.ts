@@ -187,7 +187,7 @@ describe('AdsGatewayController', () => {
     it.each([
       [AdsPlatform.META, CredentialPlatform.FACEBOOK],
       [AdsPlatform.GOOGLE, CredentialPlatform.GOOGLE_ADS],
-      [AdsPlatform.TIKTOK, CredentialPlatform.TIKTOK],
+      [AdsPlatform.TIKTOK, CredentialPlatform.TIKTOK_ADS],
       [AdsPlatform.X, CredentialPlatform.X_ADS],
     ] as const)(
       'scopes a %s credential to an active connected provider row',

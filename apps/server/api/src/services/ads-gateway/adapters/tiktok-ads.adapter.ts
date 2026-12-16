@@ -73,7 +73,13 @@ export class TikTokAdsAdapter implements IAdsAdapter {
   ) {}
 
   async getAdAccounts(ctx: AdsAdapterContext): Promise<UnifiedAdAccount[]> {
-    const accounts = await this.tiktokAdsService.getAdAccounts(ctx.accessToken);
+    // TikTok only names a token's advertisers to the app that issued it, so the
+    // account this credential was connected with is the one to read.
+    const advertiserId = ctx.connectedAccountId || ctx.adAccountId;
+    const accounts = await this.tiktokAdsService.getAdAccounts(
+      ctx.accessToken,
+      advertiserId ? [advertiserId] : [],
+    );
 
     return accounts.map((a) => ({
       currency: a.currency,

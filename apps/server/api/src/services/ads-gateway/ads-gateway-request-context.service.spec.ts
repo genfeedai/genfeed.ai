@@ -64,7 +64,7 @@ describe('AdsGatewayRequestContextService', () => {
   it.each([
     [AdsPlatform.META, CredentialPlatform.FACEBOOK],
     [AdsPlatform.GOOGLE, CredentialPlatform.GOOGLE_ADS],
-    [AdsPlatform.TIKTOK, CredentialPlatform.TIKTOK],
+    [AdsPlatform.TIKTOK, CredentialPlatform.TIKTOK_ADS],
     [AdsPlatform.X, CredentialPlatform.X_ADS],
   ] as const)(
     'resolves %s credentials from the connected tenant-scoped provider row',
@@ -126,6 +126,43 @@ describe('AdsGatewayRequestContextService', () => {
         credentialId,
       }),
     ).resolves.toMatchObject({ accessToken: 'own-token' });
+  });
+
+  it('reads TikTok ads with the ads account, never the organic login', async () => {
+    const organicCredentialId = testId('credential', 2);
+    const rows = [
+      {
+        accessToken: EncryptionUtil.encrypt('organic-token'),
+        externalId: 'organic-profile',
+        id: organicCredentialId,
+        platform: 'TIKTOK',
+      },
+      {
+        accessToken: EncryptionUtil.encrypt('ads-token'),
+        externalId: 'advertiser-1',
+        id: credentialId,
+        platform: 'TIKTOK_ADS',
+      },
+    ];
+    credentialsService.findOne.mockImplementation(
+      async (where: { id: string; platform: string }) =>
+        rows.find(
+          (row) => row.id === where.id && row.platform === where.platform,
+        ) ?? null,
+    );
+    const read = (id: string) =>
+      service.createAdapterContext(user, AdsPlatform.TIKTOK, {
+        adAccountId: '',
+        credentialId: id,
+      });
+
+    await expect(read(organicCredentialId)).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
+    await expect(read(credentialId)).resolves.toMatchObject({
+      accessToken: 'ads-token',
+      connectedAccountId: 'advertiser-1',
+    });
   });
 
   it("refuses a brand-limited key another brand's credential", async () => {

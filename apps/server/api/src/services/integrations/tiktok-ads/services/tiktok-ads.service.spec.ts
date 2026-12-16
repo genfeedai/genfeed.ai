@@ -64,11 +64,22 @@ describe('TikTokAdsService', () => {
   });
 
   describe('getAdAccounts', () => {
-    it('should return empty array when list is null/missing', async () => {
-      httpService.get.mockReturnValue(of(makeApiResponse({ list: null })));
-      const accounts = await service.getAdAccounts(ACCESS_TOKEN);
-      expect(accounts).toEqual([]);
+    it('reads nothing for a credential without an advertiser', async () => {
+      await expect(service.getAdAccounts(ACCESS_TOKEN, [])).resolves.toEqual(
+        [],
+      );
     });
+
+    it.each([40102, 40104])(
+      'treats code %i as a token to reconnect',
+      async (code) => {
+        httpService.get.mockReturnValue(of(makeApiResponse({}, code)));
+
+        await expect(
+          service.getAdAccounts(ACCESS_TOKEN, ['advertiser-1']),
+        ).rejects.toBeInstanceOf(TikTokAdsAuthorizationError);
+      },
+    );
 
     it('reports a revoked access token as a reconnect warning, not an error', async () => {
       httpService.get.mockReturnValue(
@@ -83,7 +94,7 @@ describe('TikTokAdsService', () => {
       );
 
       const failure = await service
-        .getAdAccounts(ACCESS_TOKEN)
+        .getAdAccounts(ACCESS_TOKEN, ['advertiser-1'])
         .catch((error: unknown) => error);
 
       expect(failure).toBeInstanceOf(TikTokAdsAuthorizationError);
@@ -95,9 +106,9 @@ describe('TikTokAdsService', () => {
 
     it('should throw and log error when API returns non-zero code', async () => {
       httpService.get.mockReturnValue(of(makeApiResponse({}, 40001)));
-      await expect(service.getAdAccounts(ACCESS_TOKEN)).rejects.toThrow(
-        'TikTok API error 40001',
-      );
+      await expect(
+        service.getAdAccounts(ACCESS_TOKEN, ['advertiser-1']),
+      ).rejects.toThrow('TikTok API error 40001');
       expect(logger.error).toHaveBeenCalled();
     });
   });

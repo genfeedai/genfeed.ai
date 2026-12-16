@@ -266,7 +266,7 @@ export function remixCredentialPlatform(
     case BrandRemixAdPlatform.X:
       return CredentialPlatform.X_ADS;
     case BrandRemixAdPlatform.TIKTOK:
-      return CredentialPlatform.TIKTOK;
+      return CredentialPlatform.TIKTOK_ADS;
   }
 }
 

@@ -57,6 +57,25 @@ describe('AdAutomationWorkflowService', () => {
     expect(JSON.stringify(result)).not.toContain('encrypted-secret');
   });
 
+  it('finds TikTok ad credentials apart from the organic login', async () => {
+    const { credentials, service } = createService();
+    const rows = [
+      { brandId: 'brand-1', id: 'organic', platform: 'tiktok' },
+      { brandId: 'brand-1', id: 'ads', platform: 'tiktok_ads' },
+    ];
+    credentials.findAll.mockImplementation(
+      async ({ where }: { where: { platform: string } }) => ({
+        docs: rows.filter((row) => row.platform === where.platform),
+      }),
+    );
+
+    await expect(
+      service.discoverCredentials('org-1', { platform: 'tiktok' }),
+    ).resolves.toEqual({
+      credentials: [{ brandId: 'brand-1', credentialId: 'ads' }],
+    });
+  });
+
   it('fails closed when optimization is not enabled', async () => {
     const { service } = createService();
 

@@ -239,12 +239,15 @@ describe('TikTok ads gateway reads', () => {
           timezone: 'Europe/Paris',
         },
       ],
-      'oauth2/advertiser/get': [
-        { advertiser_id: 'advertiser-1', advertiser_name: 'Advertiser' },
-      ],
     });
 
-    await expect(read(adapter.getAdAccounts(context))).resolves.toEqual([
+    // The gateway lists accounts before one is chosen.
+    const accounts = adapter.getAdAccounts({
+      ...context,
+      adAccountId: '',
+      connectedAccountId: 'advertiser-1',
+    });
+    await expect(read(accounts)).resolves.toEqual([
       {
         currency: 'EUR',
         id: 'advertiser-1',
