@@ -63,6 +63,7 @@ import {
 } from '@api/services/agent-orchestrator/tools/agent-storyboard-tool-handler.service';
 import { AgentThreadToolHandler } from '@api/services/agent-orchestrator/tools/agent-thread-tool-handler.service';
 import { moveUndeclaredBrandArgument } from '@api/services/agent-orchestrator/tools/agent-tool-brand-argument.util';
+import { assertToolBrandAccess } from '@api/services/agent-orchestrator/tools/agent-tool-brand-scope.util';
 import { AgentToolCatalogHandler } from '@api/services/agent-orchestrator/tools/agent-tool-catalog-handler.service';
 import { dispatchRegisteredAgentTool } from '@api/services/agent-orchestrator/tools/agent-tool-dispatch.routes';
 import {
@@ -72,7 +73,6 @@ import {
 } from '@api/services/agent-orchestrator/tools/agent-tool-failure.util';
 import { isMemberConfirmedInThread } from '@api/services/agent-orchestrator/tools/agent-tool-mutation-approval.util';
 import { AgentToolMutationAuthorizationService } from '@api/services/agent-orchestrator/tools/agent-tool-mutation-authorization.service';
-import { readOptionalString } from '@api/services/agent-orchestrator/tools/agent-tool-parameter-readers';
 import {
   AGENT_TOOL_WORKFLOW_DEFINITIONS,
   findAgentToolWorkflowDefinition,
@@ -98,6 +98,7 @@ import {
 } from '@api/services/agent-orchestrator/utils/agent-generation-brief.util';
 import {
   type AgentInitiatingPrincipal,
+  apiKeyContextFromPrincipal,
   projectAgentInitiatingPrincipal,
 } from '@api/services/agent-orchestrator/utils/agent-initiating-principal.util';
 import { motionProjectCard } from '@api/services/agent-orchestrator/utils/motion-project-card.util';
@@ -655,6 +656,11 @@ export class AgentToolExecutorService implements OnModuleInit {
     context: ToolExecutionContext,
   ): Promise<AgentToolResult> {
     context = { ...context };
+    if (!context.apiKeyContext && context.initiatingPrincipal?.isApiKey) {
+      context.apiKeyContext = apiKeyContextFromPrincipal(
+        context.initiatingPrincipal,
+      );
+    }
     delete context.proactiveTextDraftOnly;
     delete context.approvedGenerationQuote;
     delete context.scheduleAuthorityPrincipal;
@@ -676,7 +682,7 @@ export class AgentToolExecutorService implements OnModuleInit {
         );
       }
 
-      await this.assertToolBrandScope(toolName, parameters, context);
+      await this.assertToolBrandScope(toolName, parameters, context, true);
       await this.workObjects.assertReady(context, toolName);
       await this.assertBriefAsked(toolName, parameters, context);
       const policyResult = await this.mutationAuthorizationService.authorize(
@@ -853,19 +859,12 @@ export class AgentToolExecutorService implements OnModuleInit {
     toolName: CuratedActionName,
     parameters: Record<string, unknown>,
     context: ToolExecutionContext,
+    hydrateAllowedBrandIds = false,
   ): Promise<void> {
-    const actor = {
-      userId: context.userId,
-      organizationId: context.organizationId,
-      ...context.apiKeyContext,
-    };
-    const parameterBrandId = readOptionalString(parameters.brandId);
-    for (const brandId of new Set(
-      [context.brandId, parameterBrandId].filter((id): id is string =>
-        Boolean(id),
-      ),
-    )) {
-      await this.brandAccessService.assert(actor, brandId);
+    const { allowedBrandIds, isApiKey, parameterBrandId } =
+      await assertToolBrandAccess(this.brandAccessService, parameters, context);
+    if (hydrateAllowedBrandIds && isApiKey && context.apiKeyContext) {
+      context.apiKeyContext = { ...context.apiKeyContext, allowedBrandIds };
     }
     const scope = context.validatedScope;
     if (!scope) return;

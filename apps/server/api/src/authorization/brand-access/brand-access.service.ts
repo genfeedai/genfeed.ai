@@ -176,8 +176,11 @@ export class BrandAccessService {
     actor: BrandAccessActor,
     tx: Prisma.TransactionClient,
   ): Promise<string[] | undefined> {
-    if (!actor.isApiKey || !actor.apiKeyId?.trim()) {
+    if (!actor.isApiKey) {
       return undefined;
+    }
+    if (!actor.apiKeyId?.trim()) {
+      throw new ForbiddenException('Brand access denied');
     }
     const key = await tx.apiKey.findFirst({
       where: {
@@ -187,7 +190,10 @@ export class BrandAccessService {
       },
       select: { metadata: true },
     });
-    return readApiKeyAllowedBrandIds(key?.metadata);
+    if (!key) {
+      throw new ForbiddenException('Brand access denied');
+    }
+    return readApiKeyAllowedBrandIds(key.metadata);
   }
 
   async predicate(

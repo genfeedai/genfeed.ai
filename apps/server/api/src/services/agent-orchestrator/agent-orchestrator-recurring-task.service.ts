@@ -17,7 +17,10 @@ import {
   type ParsedCadencePhrase,
   parseCadencePhrase,
 } from '@api/services/agent-orchestrator/utils/agent-cadence-phrase.util';
-import type { AgentInitiatingPrincipal } from '@api/services/agent-orchestrator/utils/agent-initiating-principal.util';
+import {
+  type AgentInitiatingPrincipal,
+  apiKeyContextFromPrincipal,
+} from '@api/services/agent-orchestrator/utils/agent-initiating-principal.util';
 import {
   extractRecurringContentCount,
   extractStyleNotes,
@@ -158,7 +161,11 @@ export class AgentOrchestratorRecurringTaskService {
 
     this.applyRecurringTaskAnswer(draft, fieldId, params.answer);
 
+    const apiKeyContext = apiKeyContextFromPrincipal(
+      params.initiatingPrincipal,
+    );
     const context: AgentChatContext = {
+      ...(apiKeyContext ? { apiKeyContext } : {}),
       executionId: params.executionId,
       ...(params.initiatingPrincipal
         ? { initiatingPrincipal: params.initiatingPrincipal }
