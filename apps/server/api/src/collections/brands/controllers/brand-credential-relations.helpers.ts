@@ -1,7 +1,10 @@
 import type { BrandDocument } from '@api/collections/brands/schemas/brand.schema';
 import type { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { fromPrismaCredentialPlatform } from '@genfeedai/contracts';
-import { resolveDirectMessageCapability } from '@genfeedai/helpers';
+import {
+  resolveAdsCapability,
+  resolveDirectMessageCapability,
+} from '@genfeedai/helpers';
 
 /**
  * Resolve the brand's connected accounts onto the response.
@@ -15,7 +18,7 @@ import { resolveDirectMessageCapability } from '@genfeedai/helpers';
  * SCREAMING `CredentialPlatform` Prisma enum, while the UI, posts and OAuth
  * routes all speak the lowercase domain `Platform` ids.
  *
- * `directMessageCapability` is derived here because the brand serializer's
+ * The capability verdicts are derived here because the brand serializer's
  * nested credential relation does not run the credential serializer's
  * derivations.
  */
@@ -39,13 +42,15 @@ export async function attachBrandCredentialRelations(
       const platform =
         fromPrismaCredentialPlatform(credential.platform) ??
         credential.platform;
+      const grant = {
+        grantedScopes: credential.grantedScopes,
+        grantedScopesCapturedAt: credential.grantedScopesCapturedAt,
+        platform,
+      };
       return {
         ...credential,
-        directMessageCapability: resolveDirectMessageCapability({
-          grantedScopes: credential.grantedScopes,
-          grantedScopesCapturedAt: credential.grantedScopesCapturedAt,
-          platform,
-        }),
+        adsCapability: resolveAdsCapability(grant),
+        directMessageCapability: resolveDirectMessageCapability(grant),
         platform,
       };
     }),

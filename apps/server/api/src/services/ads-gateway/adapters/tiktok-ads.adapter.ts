@@ -210,6 +210,11 @@ export class TikTokAdsAdapter implements IAdsAdapter {
     input: UpdateCampaignInput,
   ): Promise<UnifiedCampaign> {
     this.assertPausedOnlyStatus(input.status);
+    if (input.dailyBudget !== undefined && input.lifetimeBudget !== undefined) {
+      throw new BadRequestException(
+        'A TikTok campaign has either a daily or a lifetime budget, not both. Nothing was changed.',
+      );
+    }
 
     const providerStatus = resolveProviderCampaignStatus(
       this.platform,

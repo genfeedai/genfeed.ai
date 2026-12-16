@@ -5,7 +5,7 @@ import {
   PersistedReviewDecision,
 } from '@genfeedai/contracts';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const ORG_ID = 'org-1';
@@ -80,6 +80,39 @@ describe('CampaignPaidActivationService', () => {
         postIds: ['cpost00000001'],
       }),
     ).rejects.toBeInstanceOf(BadRequestException);
+    expect(adapter.createCampaign).not.toHaveBeenCalled();
+  });
+
+  it('creates nothing when the connection may only read ads', async () => {
+    asMock(prisma.campaign.findFirst).mockResolvedValue({
+      brandId: 'cbrand0000001',
+      id: CAMPAIGN_ID,
+      name: 'Q4',
+      objective: 'Reach',
+    });
+    asMock(prisma.post.findMany).mockResolvedValue([
+      {
+        id: 'cpost00000001',
+        reviewDecision: PersistedReviewDecision.APPROVED,
+        url: 'https://genfeed.ai/p/1',
+      },
+    ]);
+    asMock(prisma.campaignPaidActivation.findFirst).mockResolvedValue(null);
+    requestContext.createAdapterContext.mockImplementation(
+      async (_user, _platform, _input, mode) => {
+        if (mode === 'write') throw new ForbiddenException('ads_management');
+        return { accessToken: 'token' };
+      },
+    );
+
+    await expect(
+      service.prepare(ORG_ID, USER, CAMPAIGN_ID, {
+        adAccountId: 'act-1',
+        credentialId: 'ccred00000001',
+        platform: 'meta',
+        postIds: ['cpost00000001'],
+      }),
+    ).rejects.toBeInstanceOf(ForbiddenException);
     expect(adapter.createCampaign).not.toHaveBeenCalled();
   });
 

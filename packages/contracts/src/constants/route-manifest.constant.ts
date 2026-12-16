@@ -75,6 +75,15 @@ export const ROUTE_MANIFEST_APPS: readonly RouteManifestApp[] = [
     id: 'analytics',
     organizationModule: 'analytics',
   },
+  {
+    rootPath: '/ads',
+    bareRootRedirect: '/ads/campaigns',
+    flag: 'ads',
+    group: 'daily',
+    homePath: '/ads/campaigns',
+    id: 'ads',
+    organizationModule: 'ads',
+  },
   // Studio apps need a brand. Their org routes pick the member's last-used
   // brand, or hand one-off generation to Agent when there is none.
   {
@@ -943,6 +952,16 @@ export const ROUTE_MANIFEST_GROUPS: readonly RouteManifestGroup[] = [
       { path: '/library/voices', scopes: ['brand'], title: 'Assets' },
       { path: '/library/captions', scopes: ['brand'], title: 'Assets' },
     ],
+  },
+  {
+    scopes: ['organization', 'brand'],
+    surfaceKey: 'ads',
+    mode: 'canvas',
+    productClass: 'control-plane',
+    telemetryClass: 'product',
+    fallback: '/ads/campaigns',
+    switcherItems: ['ads'],
+    pages: ['/ads', '/ads/campaigns'],
   },
   {
     scopes: ['organization', 'brand'],

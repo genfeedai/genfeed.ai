@@ -20,6 +20,7 @@ import type { AppRailProps } from '@/props/ui/app-rail.props';
 // `true`, so a missing key silently keeps its item visible and the
 // no-modules-released case could never reach Workspace alone.
 const featureFlags = vi.hoisted(() => ({
+  ads: true,
   agent: true,
   analytics: true,
   automation: true,
@@ -150,6 +151,7 @@ vi.mock('@genfeedai/contracts/constants', async (importOriginal) => {
     ...actual,
     APP_DISPLAY_LABELS: {
       admin: 'Admin',
+      ads: 'Ads',
       agent: 'Agent',
       analytics: 'Analytics',
       automation: 'Automation',
@@ -160,6 +162,7 @@ vi.mock('@genfeedai/contracts/constants', async (importOriginal) => {
       workspace: 'Workspace',
     },
     APP_RAIL_FEATURE_FLAGS: {
+      ads: 'ads',
       agent: 'agent',
       messages: 'messages',
       automation: 'automation',
@@ -237,6 +240,7 @@ const CORE_APP_IDS = [
   'library',
   'publishing',
   'analytics',
+  'ads',
   'playground',
 ];
 
@@ -304,6 +308,7 @@ describe('AppRail', () => {
       'Go to Library',
       'Go to Publishing',
       'Go to Analytics',
+      'Go to Ads',
       'Go to Playground',
       'Go to Newsletter',
       'Go to Storyboard',
@@ -316,7 +321,7 @@ describe('AppRail', () => {
     ]);
     expect(registered[3].shortcut).toEqual(['G', '4']);
     expect(registered[5].shortcut).toEqual(['G', '6']);
-    expect(registered[6].shortcut).toEqual(['G', '7']);
+    expect(registered[7].shortcut).toEqual(['G', '8']);
     act(() => {
       registered[3].action();
     });
@@ -520,7 +525,7 @@ describe('AppRail', () => {
       via: 'shortcut',
       surface: 'desktop',
     });
-    expect(commands.registerCommands.mock.lastCall?.[0]).toHaveLength(16);
+    expect(commands.registerCommands.mock.lastCall?.[0]).toHaveLength(17);
     expect(commands.registerCommands.mock.lastCall?.[0].at(-1)).toMatchObject({
       label: 'Go to Admin',
       shortcut: undefined,
@@ -643,6 +648,7 @@ describe('AppRail', () => {
       'Library',
       'Publishing',
       'Analytics',
+      'Ads',
       'Playground',
     ];
     expect(
@@ -687,6 +693,7 @@ describe('AppRail', () => {
       'app-rail-item-library',
       'app-rail-item-publishing',
       'app-rail-item-analytics',
+      'app-rail-item-ads',
       'app-rail-item-playground',
       'app-rail-item-storyboard',
     ]);
@@ -719,6 +726,7 @@ describe('AppRail', () => {
       'app-rail-item-library',
       'app-rail-item-publishing',
       'app-rail-item-analytics',
+      'app-rail-item-ads',
       'app-rail-item-playground',
     ]);
   });
@@ -953,6 +961,7 @@ describe('AppRail', () => {
       'Go to Library',
       'Go to Publishing',
       'Go to Analytics',
+      'Go to Ads',
       'Go to Playground',
       'Go to Newsletter',
       'Go to Storyboard',
@@ -1074,6 +1083,27 @@ describe('AppRail', () => {
     expect(
       screen.queryByRole('link', { name: 'Storyboard' }),
     ).not.toBeInTheDocument();
+  });
+
+  it('hides Ads from a customer rail until it is released', () => {
+    const customer = {
+      hasOrganizationBilling: true,
+      hasPaidModuleSubscription: false,
+      moduleOverrides: {},
+    };
+    const rail = (flags: Record<string, boolean>) => (
+      <AppRail
+        orgSlug="acme"
+        modulePreferences={resolveOrganizationModulePreferences(
+          customer,
+          flags,
+        )}
+      />
+    );
+    const { rerender } = render(rail(RELEASED_FLAGS));
+    expect(screen.queryByRole('link', { name: 'Ads' })).toBeNull();
+    rerender(rail({ ...RELEASED_FLAGS, release_ads: true }));
+    expect(screen.getByRole('link', { name: 'Ads' })).toBeInTheDocument();
   });
 
   it('hides the Agent app until it is released, and shows it once it is', () => {
@@ -1985,6 +2015,7 @@ describe('AppRail', () => {
         'library',
         'publishing',
         'analytics',
+        'ads',
         'playground',
       ]);
     });
@@ -2155,7 +2186,7 @@ describe('AppRail', () => {
         );
 
         expect(screen.queryByRole('button', { name: /^More/ })).toBeNull();
-        expect(screen.getAllByTestId(/^app-rail-item-/)).toHaveLength(7);
+        expect(screen.getAllByTestId(/^app-rail-item-/)).toHaveLength(8);
       });
 
       it('marks More active while the open app waits inside it', () => {
@@ -2238,6 +2269,7 @@ describe('AppRail', () => {
         'discovery',
         'library',
         'publishing',
+        'ads',
         'playground',
       ]);
     });
@@ -2260,10 +2292,11 @@ describe('AppRail', () => {
         'publishing',
         'library',
         'analytics',
+        'ads',
         'playground',
       ]);
       expect(screen.getByRole('status')).toHaveTextContent(
-        'Library moved to position 5 of 7.',
+        'Library moved to position 5 of 8.',
       );
     });
 
@@ -2310,6 +2343,7 @@ describe('AppRail', () => {
         'discovery',
         'publishing',
         'analytics',
+        'ads',
         'playground',
       ]);
       expect(screen.queryByTestId('app-rail-item-menu')).toBeNull();

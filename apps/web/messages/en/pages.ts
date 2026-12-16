@@ -24,6 +24,7 @@ import adminTrainings from './pages/adminTrainings.json';
 import adminUsers from './pages/adminUsers.json';
 import adminVoices from './pages/adminVoices.json';
 import adminWorkflows from './pages/adminWorkflows.json';
+import adsManager from './pages/adsManager.json';
 import adsResearch from './pages/adsResearch.json';
 import agentCampaigns from './pages/agentCampaigns.json';
 import agentFailures from './pages/agentFailures.json';
@@ -118,6 +119,7 @@ const pages = {
   adminUsers,
   adminVoices,
   adminWorkflows,
+  adsManager,
   adsResearch,
   agentFailures,
   analytics,
