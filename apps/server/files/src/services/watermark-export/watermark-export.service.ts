@@ -6,12 +6,16 @@ import path from 'node:path';
 import { FILES_TMP_ROOT } from '@files/constants/path.constants';
 import { FFmpegService } from '@files/services/ffmpeg/services/ffmpeg.service';
 import { S3Service } from '@files/services/s3/s3.service';
-import { overlayTitle } from '@files/services/thumbnails/thumbnail-title-overlay.util';
+import {
+  overlayTitle,
+  type TitledImage,
+} from '@files/services/thumbnails/thumbnail-title-overlay.util';
 import { isCloudDeployment } from '@genfeedai/config';
 import type {
   IWatermarkExportRequest,
   IWatermarkExportResult,
   IWatermarkLayer,
+  WatermarkPosition,
 } from '@genfeedai/contracts/interfaces';
 import { assertSafeObjectKey, type StorageProvider } from '@genfeedai/storage';
 import { safeSharp } from '@libs/media/safe-sharp.util';
@@ -49,6 +53,23 @@ const MAX_TITLE_CHARS = 120;
 const MIN_TITLE_WIDTH = 64;
 /** Mean brightness (0-255) from which the area under a mark counts as light. */
 const LIGHT_BACKGROUND_BRIGHTNESS = 140;
+const OPPOSITE_EDGE: Record<WatermarkPosition, WatermarkPosition> = {
+  'bottom-left': 'top-left',
+  'bottom-right': 'top-right',
+  'top-left': 'bottom-left',
+  'top-right': 'bottom-right',
+};
+
+/** Moves a mark on the title's edge to the other one, on the same side. */
+function clearOfTitle(
+  layer: IWatermarkLayer,
+  titleEdge: TitledImage['edge'],
+): IWatermarkLayer {
+  return titleEdge && layer.position.startsWith(titleEdge)
+    ? { ...layer, position: OPPOSITE_EDGE[layer.position] }
+    : layer;
+}
+
 const invalid = (message: string) => new BadRequestException(message);
 
 /** Printable on one line: no control characters, something besides spaces. */
@@ -192,23 +213,22 @@ export class WatermarkExportService {
       );
       for await (const chunk of createReadStream(input)) digest.update(chunk);
       // The title goes under the marks, so a mark is matched to what it covers.
-      const still = isVideo
-        ? undefined
-        : request.title
-          ? await overlayTitle(
-              await safeSharp(input, { limitInputPixels: MAX_PIXELS })
-                .rotate()
-                .png()
-                .toBuffer(),
-              request.title.text,
-              request.title.style,
-            )
-          : input;
+      const titled = request.title
+        ? await overlayTitle(
+            await safeSharp(input, { limitInputPixels: MAX_PIXELS })
+              .rotate()
+              .png()
+              .toBuffer(),
+            request.title.text,
+            request.title.style,
+          )
+        : undefined;
+      const still = isVideo ? undefined : (titled?.image ?? input);
       const overlays: OverlayOptions[] = [];
       const overlayPaths: string[] = [];
       for (const [index, layer] of request.layers.entries()) {
         const placed = await this.placeLayer(
-          layer,
+          clearOfTitle(layer, titled?.edge),
           width,
           height,
           directory,
