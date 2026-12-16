@@ -1,6 +1,6 @@
 {
   "text": {
-    "digest": "sha256:4088ed8689e9ffd744540d2ddf178580d46f39f38278ba35d801328aafcdad93",
+    "digest": "sha256:d7680d950a0d334f259cdd67b6f510802525aa8e6243479e5140a7c400dd4ea6",
     "files": [
       {
         "digest": "sha256:d59ac21b872f21f23d3d53700b3616fd55a782827e2e99d6b97c609bab72ec6f",
@@ -59,7 +59,7 @@
         "path": "scripts/content-eval/dispatchers/live.ts"
       },
       {
-        "digest": "sha256:428c7822f435893a791941bf7e5590bfc428fd7cdad276be0c45ca73a9b1c281",
+        "digest": "sha256:7b80af730eff8b6abf9c2b0766d514739faa826cb1a888a0284d3a2d4846027c",
         "path": "scripts/content-eval/scorers/rubrics.ts"
       }
     ],

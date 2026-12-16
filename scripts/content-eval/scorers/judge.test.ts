@@ -1,6 +1,6 @@
 import { AGENT_CHAT_MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { describe, expect, it } from 'vitest';
-import type { FixtureRow } from '../contracts';
+import type { EvalDispatcher, FixtureRow } from '../contracts';
 import { fixtureRowSchema } from '../contracts';
 import { createStubDispatcher } from '../dispatchers/stub';
 import { SpendCapExceededError, SpendLedger } from '../spend';
@@ -31,11 +31,6 @@ const ROW: FixtureRow = fixtureRowSchema.parse({
 });
 
 describe('rubrics', () => {
-  it('uses the autoevals battle template verbatim', () => {
-    expect(BATTLE_RUBRIC.promptTemplate).toContain('[Response 1]');
-    expect(BATTLE_RUBRIC.choiceScores).toEqual({ No: 0, Yes: 1 });
-  });
-
   it('hashes rubric text so a wording change changes the digest', () => {
     expect(rubricDigest(CONTENT_QUALITY_RUBRIC)).toMatch(
       /^sha256:[0-9a-f]{64}$/,
@@ -116,6 +111,52 @@ describe('createEvalJudge', () => {
     });
 
     expect(forward.isFirstPreferred).toBe(!swapped.isFirstPreferred);
+  });
+
+  it('gives the battle judge the brand facts and limits the writer had, once for both responses', async () => {
+    const stub = createStubDispatcher();
+    const prompts: string[] = [];
+    const recording: EvalDispatcher = {
+      ...stub,
+      completeStructured: (request) => {
+        prompts.push(
+          request.messages.map((message) => String(message.content)).join('\n'),
+        );
+        return stub.completeStructured(request);
+      },
+    };
+    const judge = createEvalJudge({
+      dispatcher: recording,
+      ledger: new SpendLedger(10),
+      seed: 1,
+    });
+
+    await judge.battle({
+      first: 'Answer one.',
+      judgeRegistryKey: JUDGE,
+      row: fixtureRowSchema.parse({
+        ...ROW,
+        input: {
+          brief: {
+            bannedPhrases: ['game-changer'],
+            guidance: 'Facts you may use: 10-year warranty.',
+            isCtaRequired: true,
+            maxCharacters: 280,
+          },
+          platform: 'twitter',
+          prompt: 'Announce a skillet.',
+        },
+      }),
+      second: 'Answer two.',
+    });
+
+    const [prompt = ''] = prompts;
+    expect(prompt.split('Facts you may use: 10-year warranty.')).toHaveLength(
+      2,
+    );
+    expect(prompt).toContain('Never use: game-changer.');
+    expect(prompt).toContain('Stay under 280 characters.');
+    expect(prompt).toContain('End with a clear call to action.');
   });
 
   it('turns a provider failure into a null vote but lets the spend cap through', async () => {
