@@ -90,9 +90,10 @@ interface GoogleAdsResponsiveVideoAd extends GoogleAdsSearchAd {
 }
 
 /** Unlike the other video ads, its buttons are assets of their own. */
-interface GoogleAdsDemandGenVideoAd
-  extends Omit<GoogleAdsResponsiveVideoAd, 'callToActions'> {
+interface GoogleAdsDemandGenVideoAd extends GoogleAdsSearchAd {
   callToActions?: GoogleAdsMediaAsset[];
+  longHeadlines?: GoogleAdsTextAsset[];
+  videos?: GoogleAdsMediaAsset[];
 }
 
 interface GoogleAdsVideoButton {
