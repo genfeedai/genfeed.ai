@@ -255,6 +255,9 @@ export function recipeFromPromptData(
       ? { crunControls: { ...settings.crunControls } }
       : {}),
     aspectRatio: settings.aspectRatio,
+    ...(type === 'avatar' && settings.avatarDelivery
+      ? { avatarDelivery: settings.avatarDelivery }
+      : {}),
     blacklist: promptData.blacklist ?? [],
     brandingMode: resolveRecipeBrandingMode(type, promptData.isBrandingEnabled),
     action: optionalText(promptData.action),
@@ -577,8 +580,13 @@ export function settingsPatchFromRecipe(
   recipe: StudioPlaygroundRecipe,
 ): Partial<StudioPlaygroundSettings> {
   const modelKey = optionalText(recipe.modelKey);
+  // Avatar recipes without a delivery predate the format picker: their square
+  // and 1K were never chosen or sent, so the current choices stay.
+  const hasOutputFormat =
+    recipe.type !== 'avatar' || recipe.avatarDelivery !== undefined;
 
   return {
+    ...(recipe.avatarDelivery ? { avatarDelivery: recipe.avatarDelivery } : {}),
     ...(modelKey?.startsWith('crun/') &&
     (recipe.type === 'image' || recipe.type === 'video')
       ? {
@@ -596,7 +604,9 @@ export function settingsPatchFromRecipe(
           editSeed: recipe.imageEdit.seed,
         }
       : {}),
-    ...(recipe.aspectRatio ? { aspectRatio: recipe.aspectRatio } : {}),
+    ...(hasOutputFormat && recipe.aspectRatio
+      ? { aspectRatio: recipe.aspectRatio }
+      : {}),
     blacklist: recipe.blacklist,
     // Unknown (undefined) means the source never recorded the applied brand
     // state — leave the composer's current Brand voice setting alone rather
@@ -616,7 +626,9 @@ export function settingsPatchFromRecipe(
     mood: recipe.mood,
     outputs: recipe.outputs,
     promptTemplate: recipe.promptTemplate,
-    ...(recipe.resolution ? { resolution: recipe.resolution } : {}),
+    ...(hasOutputFormat && recipe.resolution
+      ? { resolution: recipe.resolution }
+      : {}),
     scene: recipe.scene,
     speech: recipe.speech,
     style: recipe.style,

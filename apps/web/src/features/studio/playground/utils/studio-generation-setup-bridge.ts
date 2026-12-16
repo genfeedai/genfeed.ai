@@ -76,6 +76,7 @@ export const STUDIO_RESIDUAL_SETTINGS_KEYS = [
   'editSize',
   'editSeed',
   'editPrimaryId',
+  'avatarDelivery',
   'avatarPhotoUrl',
   'avatarRef',
   'voiceRef',

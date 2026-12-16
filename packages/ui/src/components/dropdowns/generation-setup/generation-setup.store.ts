@@ -1,4 +1,8 @@
-import { normalizeMusicSettings } from '@genfeedai/contracts/constants';
+import {
+  DEFAULT_AVATAR_VIDEO_ASPECT_RATIO,
+  HEYGEN_AVATAR_6_DEFAULT_RESOLUTION,
+  normalizeMusicSettings,
+} from '@genfeedai/contracts/constants';
 /**
  * Shared Unified Generation Setup store. One scope-keyed map backs both the
  * Studio composer and the agent composer so a single `GenerationSetupPopover`
@@ -147,7 +151,7 @@ export interface GenerationSetupState {
 }
 
 export const GENERATION_SETUP_STORAGE_KEY = 'genfeed-generation-setup';
-export const GENERATION_SETUP_STORE_VERSION = 4;
+export const GENERATION_SETUP_STORE_VERSION = 5;
 
 /**
  * #4676: before the Studio bridge decoupled `brandingMode` from
@@ -193,6 +197,36 @@ function releaseStudioAutoModel(
       return [scope, { ...setup, sources }];
     }),
   );
+}
+
+/**
+ * Studio stored a square format and an image resolution for avatars before
+ * either could be chosen; every avatar video was portrait 1080p. Reset them so
+ * the first video after the picker arrives keeps the format it always had.
+ */
+function resetUnchosenAvatarFormat(
+  setupByScope: Record<string, GenerationSetup>,
+): Record<string, GenerationSetup> {
+  const scope = buildStudioGenerationSetupScope('avatar');
+  const setup = setupByScope[scope];
+  if (!setup) return setupByScope;
+  const {
+    aspectRatio: _aspectRatio,
+    resolution: _resolution,
+    ...sources
+  } = setup.sources;
+  return {
+    ...setupByScope,
+    [scope]: {
+      ...setup,
+      sources,
+      values: {
+        ...setup.values,
+        aspectRatio: DEFAULT_AVATAR_VIDEO_ASPECT_RATIO,
+        resolution: HEYGEN_AVATAR_6_DEFAULT_RESOLUTION,
+      },
+    },
+  };
 }
 
 /**
@@ -408,7 +442,8 @@ export const useGenerationSetupStore = create<GenerationSetupState>()(
       // backfills `brandingMode` for scopes that relied on enhance-off to
       // suppress branding (`backfillBrandingModeForDisabledEnhancement`).
       // v3 → v4 releases Studio's stored Auto (`releaseStudioAutoModel`).
-      migrate: (persisted) => {
+      // v4 → v5 resets the avatar format (`resetUnchosenAvatarFormat`).
+      migrate: (persisted, version) => {
         const setupByScope =
           (persisted as Partial<GenerationSetupState> | undefined)
             ?.setupByScope ?? {};
@@ -417,12 +452,13 @@ export const useGenerationSetupStore = create<GenerationSetupState>()(
             ([scope]) => !isNewAgentThreadScope(scope),
           ),
         );
+        const migrated = releaseStudioAutoModel(
+          backfillBrandingModeForDisabledEnhancement(withoutStalePlaceholders),
+        );
+        // A format stored from v5 on was chosen, so later upgrades keep it.
         return {
-          setupByScope: releaseStudioAutoModel(
-            backfillBrandingModeForDisabledEnhancement(
-              withoutStalePlaceholders,
-            ),
-          ),
+          setupByScope:
+            version < 5 ? resetUnchosenAvatarFormat(migrated) : migrated,
         };
       },
       name: GENERATION_SETUP_STORAGE_KEY,

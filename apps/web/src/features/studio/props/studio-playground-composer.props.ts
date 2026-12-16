@@ -85,6 +85,13 @@ export interface StudioComposerOutputControlsProps {
   settings: StudioPlaygroundSettings;
 }
 
+export interface StudioAvatarDeliveryControlsProps {
+  /** The engine the render resolves to, or empty for Auto. */
+  modelKey: string;
+  onSettingsChange: StudioSettingsPatchHandler;
+  settings: StudioPlaygroundSettings;
+}
+
 export interface StudioComposerImageControlsProps {
   droppedEditingControls: boolean;
   editSourceLimit: number;

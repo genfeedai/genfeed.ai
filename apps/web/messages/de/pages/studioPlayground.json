@@ -1,4 +1,16 @@
 {
+  "avatarDelivery": {
+    "delivery": "Vortragsstil",
+    "resolution": "Videoauflösung",
+    "aspectRatio": "Videoformat",
+    "needsAvatar6": "Vortragsstil und 2K benötigen einen Avatar, der Avatar 6 unterstützt.",
+    "options": {
+      "natural": "Natürlich",
+      "calm": "Ruhig",
+      "energetic": "Energisch",
+      "direct": "Direkt in die Kamera"
+    }
+  },
   "editImage": {
     "fluxResolution": "FLUX-Auflösung",
     "fluxAspectRatio": "FLUX-Seitenverhältnis",

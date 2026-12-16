@@ -1,5 +1,6 @@
 import { RouterPriority } from '@genfeedai/contracts';
 import {
+  isAvatarDelivery,
   isImageEditSize,
   normalizeMusicSettings,
 } from '@genfeedai/contracts/constants';
@@ -176,8 +177,15 @@ export function sanitizeStudioPlaygroundSettings(
       value.editSeed <= 2147483647
         ? value.editSeed
         : undefined,
+    ...(type === 'avatar' && isAvatarDelivery(value.avatarDelivery)
+      ? { avatarDelivery: value.avatarDelivery }
+      : {}),
     aspectRatio: pickString(
-      aspectRatio,
+      // Avatar setups saved before the format picker hold a square nobody
+      // chose. Their videos were portrait, so they stay portrait.
+      type === 'avatar' && !isAvatarDelivery(value.avatarDelivery)
+        ? undefined
+        : aspectRatio,
       getStudioAspectRatios(type, resolvedModelKey),
       defaults.aspectRatio,
     ),
