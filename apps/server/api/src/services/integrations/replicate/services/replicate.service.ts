@@ -8,10 +8,7 @@ import type {
 } from '@api/services/integrations/openrouter/dto/openrouter.dto';
 import { isOpenRouterTextModel } from '@api/services/integrations/openrouter/openrouter-model.util';
 import { OpenRouterService } from '@api/services/integrations/openrouter/services/openrouter.service';
-import {
-  ReplicateProviderError,
-  toReplicateProviderError,
-} from '@api/services/integrations/replicate/errors/replicate-provider.error';
+import { toReplicateProviderError } from '@api/services/integrations/replicate/errors/replicate-provider.error';
 import { resolvePredictionTarget } from '@api/services/integrations/replicate/helpers/replicate-prediction-target.util';
 import { ReplicateQuotaCircuitBreaker } from '@api/services/integrations/replicate/helpers/replicate-quota-circuit-breaker';
 import { createPredictionRetryingThrottle } from '@api/services/integrations/replicate/helpers/replicate-throttle-retry.util';
@@ -259,18 +256,7 @@ export class ReplicateService {
 
       const client = this.getClientForRequest(apiKeyOverride);
       if (!apiKeyOverride) {
-        const openError = this.quotaCircuitBreaker.check();
-        if (openError) {
-          this.loggerService.warn(
-            `${url} skipped: Replicate quota circuit breaker open`,
-            {
-              reason: openError.reason,
-              retryAfterMs: openError.retryAfterMs,
-              statusCode: openError.statusCode,
-            },
-          );
-          throw openError;
-        }
+        this.quotaCircuitBreaker.assertClosed(this.loggerService, url);
       }
       // A BYOK prediction lives in the customer's Replicate account, whose
       // deliveries are signed with that account's secret. The platform
@@ -295,23 +281,15 @@ export class ReplicateService {
         },
       );
 
-      if (!apiKeyOverride) {
-        this.quotaCircuitBreaker.recordSuccess();
-      }
+      if (!apiKeyOverride) this.quotaCircuitBreaker.recordSuccess();
       return res.id;
     } catch (error: unknown) {
-      const providerError = toReplicateProviderError(error);
-      if (
-        providerError instanceof ReplicateProviderError &&
-        providerError.circuitBroken
-      ) {
-        throw providerError;
-      }
-      if (!apiKeyOverride) {
-        this.quotaCircuitBreaker.recordFailure(providerError);
-      }
-      this.loggerService.error(`${url} failed`, providerError);
-      throw providerError;
+      throw this.quotaCircuitBreaker.handleError(
+        toReplicateProviderError(error),
+        !apiKeyOverride,
+        this.loggerService,
+        url,
+      );
     }
   }
 
@@ -408,12 +386,8 @@ export class ReplicateService {
         throw error;
       }
     } catch (error: unknown) {
-      const providerError = toReplicateProviderError(error);
-      if (!apiKeyOverride) {
-        this.quotaCircuitBreaker.recordFailure(providerError);
-      }
-      this.loggerService.error(`${url} failed`, providerError);
-      throw providerError;
+      this.loggerService.error(`${url} failed`, error);
+      throw error;
     }
   }
 
@@ -629,12 +603,8 @@ export class ReplicateService {
 
       return { text: output };
     } catch (error: unknown) {
-      const providerError = toReplicateProviderError(error);
-      if (!apiKeyOverride) {
-        this.quotaCircuitBreaker.recordFailure(providerError);
-      }
-      this.loggerService.error(`${url} failed`, providerError);
-      throw providerError;
+      this.loggerService.error(`${url} failed`, error);
+      throw error;
     }
   }
 

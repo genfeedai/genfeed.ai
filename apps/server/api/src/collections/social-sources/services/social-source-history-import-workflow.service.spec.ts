@@ -6,8 +6,8 @@ import {
   classifySourceCollectorFailure,
   SourceCollectionFailedException,
 } from '@api/services/source-collector/source-collection-failed.exception';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 describe('SocialSourceHistoryImportWorkflowService', () => {
@@ -34,7 +34,7 @@ describe('SocialSourceHistoryImportWorkflowService', () => {
       },
     };
     const service = new SocialSourceHistoryImportWorkflowService(
-      prisma as unknown as PrismaService,
+      asPrismaService(prisma),
       historyImport as unknown as SocialSourceHistoryImportService,
       socialSourcesService as unknown as SocialSourcesService,
       {} as unknown as SystemWorkflowRunnerService,

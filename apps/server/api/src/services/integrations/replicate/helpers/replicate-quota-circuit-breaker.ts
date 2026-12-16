@@ -3,6 +3,7 @@ import {
   ReplicateProviderError,
 } from '@api/services/integrations/replicate/errors/replicate-provider.error';
 import { AgentFailureReason } from '@genfeedai/contracts';
+import type { LoggerService } from '@libs/logger/logger.service';
 
 const DEFAULT_INSUFFICIENT_CREDIT_COOLDOWN_MS = 60_000;
 const DEFAULT_RATE_LIMIT_COOLDOWN_MS = 15_000;
@@ -74,6 +75,39 @@ export class ReplicateQuotaCircuitBreaker {
       reason: error.reason,
       statusCode: error.statusCode,
     };
+  }
+
+  assertClosed(
+    logger: Pick<LoggerService, 'warn'>,
+    context: string,
+    nowMs: number = Date.now(),
+  ): void {
+    const openError = this.check(nowMs);
+    if (!openError) {
+      return;
+    }
+    logger.warn(`${context} skipped: Replicate quota circuit breaker open`, {
+      reason: openError.reason,
+      retryAfterMs: openError.retryAfterMs,
+      statusCode: openError.statusCode,
+    });
+    throw openError;
+  }
+
+  handleError(
+    error: Error,
+    isPlatformKey: boolean,
+    logger: Pick<LoggerService, 'error'>,
+    context: string,
+  ): Error {
+    if (error instanceof ReplicateProviderError && error.circuitBroken) {
+      return error;
+    }
+    if (isPlatformKey) {
+      this.recordFailure(error);
+    }
+    logger.error(`${context} failed`, error);
+    return error;
   }
 
   recordSuccess(): void {
