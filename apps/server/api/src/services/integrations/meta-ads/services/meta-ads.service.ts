@@ -782,6 +782,8 @@ export class MetaAdsService {
       read: (fields) =>
         this.makeRequest<MetaEditRow>(accessToken, id, { fields }),
       write: (data) => this.saveEdit(accessToken, id, data),
+      refreshFailed: () =>
+        this.loggerService.warn(`Meta ${level} saved but refresh failed`),
       offset: () => this.getBudgetOffset(accessToken, adAccountId),
     });
   }

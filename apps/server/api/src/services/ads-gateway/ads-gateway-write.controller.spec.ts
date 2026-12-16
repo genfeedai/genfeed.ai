@@ -52,6 +52,8 @@ describe('AdsGatewayWriteController', () => {
         async (...args: unknown[]) => {
           const entry = { args, operation, platform };
           providerWrites.push(entry);
+          if (platform === 'meta' && operation.startsWith('update'))
+            return null;
           return entry;
         };
       return {
@@ -59,6 +61,8 @@ describe('AdsGatewayWriteController', () => {
         createAdSet: write('createAdSet'),
         createCampaign: write('createCampaign'),
         updateCampaign: write('updateCampaign'),
+        updateAdSet: write('updateAdSet'),
+        updateAd: write('updateAd'),
       };
     };
     const requestContext = {
@@ -101,6 +105,18 @@ describe('AdsGatewayWriteController', () => {
     expect(logs).toEqual(['AdsGatewayController testMethod started for meta']);
   });
 
+  it.each(['updateCampaign', 'updateAdSet', 'updateAd'] as const)(
+    'acknowledges %s with only the fields saved if the refresh fails',
+    async (method) => {
+      const applied = { name: 'Renamed', status: 'PAUSED' };
+      expect(
+        await controller[method](user, 'meta', '1', {
+          ...contextFields,
+          ...applied,
+        }),
+      ).toEqual({ id: '1', applied, record: null });
+    },
+  );
   it('updates the named campaign with the stripped input', async () => {
     const input = { lifetimeBudget: 300, name: 'Renamed', status: 'PAUSED' };
 
@@ -110,9 +126,13 @@ describe('AdsGatewayWriteController', () => {
         ...input,
       }),
     ).resolves.toEqual({
-      args: [contextFor('google'), 'campaign-1', input],
-      operation: 'updateCampaign',
-      platform: 'google',
+      id: 'campaign-1',
+      applied: input,
+      record: {
+        args: [contextFor('google'), 'campaign-1', input],
+        operation: 'updateCampaign',
+        platform: 'google',
+      },
     });
   });
 

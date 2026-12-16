@@ -75,9 +75,18 @@ async function editMeta(
   if (changes.status !== undefined && changes.status !== 'PAUSED')
     throw new Error('Only PAUSED is supported.');
   const data = await client.ads.updateMetaEntity(collection, id, changes);
+  const text = toolDataText(data, name);
   return {
     structuredContent: { data },
-    content: [{ type: 'text' as const, text: toolDataText(data, name) }],
+    content: [
+      {
+        type: 'text' as const,
+        text:
+          data.record === null
+            ? `Saved. The refreshed values could not be loaded. Do not send this change again. ${text}`
+            : text,
+      },
+    ],
   };
 }
 

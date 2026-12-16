@@ -48,6 +48,7 @@ export const editMetaEntity = traced(
       read: (fields: string) => Promise<MetaEditRow>;
       write: (data: Record<string, unknown>) => Promise<unknown>;
       offset: () => Promise<number>;
+      refreshFailed: () => void;
     },
   ) => {
     assertMetaPaused(input.status);
@@ -106,13 +107,18 @@ export const editMetaEntity = traced(
       Object.assign(data, converted);
     }
     await graph.write(data);
-    const { row, identityValue } = await read(fields[level]);
-    return {
-      row,
-      identityValue,
-      offset:
-        offset ??
-        (row.daily_budget || row.lifetime_budget ? await graph.offset() : 1),
-    };
+    try {
+      const { row, identityValue } = await read(fields[level]);
+      return {
+        row,
+        identityValue,
+        offset:
+          offset ??
+          (row.daily_budget || row.lifetime_budget ? await graph.offset() : 1),
+      };
+    } catch {
+      graph.refreshFailed();
+      return null;
+    }
   },
 );

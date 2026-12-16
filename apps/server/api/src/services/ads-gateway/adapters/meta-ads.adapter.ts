@@ -187,15 +187,17 @@ export class MetaAdsAdapter implements IAdsAdapter {
     ctx: AdsAdapterContext,
     campaignId: string,
     input: UpdateCampaignInput,
-  ): Promise<UnifiedCampaign> {
+  ): Promise<UnifiedCampaign | null> {
     this.assertEdit(ctx, campaignId, input.status);
-    const { row, offset, identityValue } = await this.metaAdsService.editEntity(
+    const saved = await this.metaAdsService.editEntity(
       ctx.accessToken,
       ctx.adAccountId,
       'campaign',
       campaignId,
       input,
     );
+    if (!saved) return null;
+    const { row, offset, identityValue } = saved;
     return this.toCampaign({
       dailyBudget: readMetaBudget(row.daily_budget, offset),
       lifetimeBudget: readMetaBudget(row.lifetime_budget, offset),
@@ -212,15 +214,17 @@ export class MetaAdsAdapter implements IAdsAdapter {
     ctx: AdsAdapterContext,
     adSetId: string,
     input: UpdateAdSetInput,
-  ): Promise<UnifiedAdSet> {
+  ): Promise<UnifiedAdSet | null> {
     this.assertEdit(ctx, adSetId, input.status);
-    const { row, offset, identityValue } = await this.metaAdsService.editEntity(
+    const saved = await this.metaAdsService.editEntity(
       ctx.accessToken,
       ctx.adAccountId,
       'adset',
       adSetId,
       input,
     );
+    if (!saved) return null;
+    const { row, offset, identityValue } = saved;
     return this.toAdSet(readMetaAdSet(row, offset), identityValue);
   }
 
@@ -228,15 +232,17 @@ export class MetaAdsAdapter implements IAdsAdapter {
     ctx: AdsAdapterContext,
     adId: string,
     input: UpdateAdInput,
-  ): Promise<UnifiedAd> {
+  ): Promise<UnifiedAd | null> {
     this.assertEdit(ctx, adId, input.status);
-    const { row } = await this.metaAdsService.editEntity(
+    const saved = await this.metaAdsService.editEntity(
       ctx.accessToken,
       ctx.adAccountId,
       'ad',
       adId,
       input,
     );
+    if (!saved) return null;
+    const { row } = saved;
     return this.toAd({
       id: row.id,
       name: row.name,

@@ -106,6 +106,14 @@ export interface CreateCampaignInput {
   specialAdCategories?: string[];
 }
 
+/** A resolved update was saved. A null record means the refresh failed.
+ * Use a read to get current values. Never repeat the write for this reason. */
+export interface AdsUpdateResult<TEntity, TChanges> {
+  id: string;
+  applied: TChanges;
+  record: TEntity | null;
+}
+
 export interface UpdateAdInput {
   name?: string;
   status?: string;
@@ -203,17 +211,17 @@ export interface IAdsAdapter {
     ctx: AdsAdapterContext,
     campaignId: string,
     input: UpdateCampaignInput,
-  ): Promise<UnifiedCampaign>;
+  ): Promise<UnifiedCampaign | null>;
   updateAdSet?(
     ctx: AdsAdapterContext,
     adSetId: string,
     input: UpdateAdSetInput,
-  ): Promise<UnifiedAdSet>;
+  ): Promise<UnifiedAdSet | null>;
   updateAd?(
     ctx: AdsAdapterContext,
     adId: string,
     input: UpdateAdInput,
-  ): Promise<UnifiedAd>;
+  ): Promise<UnifiedAd | null>;
   listAdSets(
     ctx: AdsAdapterContext,
     campaignId: string,

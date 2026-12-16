@@ -21,6 +21,7 @@ import {
 } from '@api/services/ads-gateway/dto/ads-gateway-write.dto';
 import { MetaLibraryDraftService } from '@api/services/integrations/meta-ads/services/meta-library-draft.service';
 import { ApiKeyScope, MemberRole } from '@genfeedai/contracts';
+import type { AdsUpdateResult } from '@genfeedai/contracts/interfaces';
 import { LoggerService } from '@libs/logger/logger.service';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
 import {
@@ -38,6 +39,14 @@ import { MetaLibraryDraftDto } from './dto/meta-library-draft.dto';
 
 const ADS_WRITE_ROLES = [MemberRole.OWNER, MemberRole.ADMIN] as const;
 const ADS_WRITE_SCOPES = [ApiKeyScope.ADMIN] as const;
+
+function savedUpdate<TEntity, TChanges>(
+  id: string,
+  applied: TChanges,
+  record: TEntity | null,
+): AdsUpdateResult<TEntity, TChanges> {
+  return { id, applied, record };
+}
 
 @AutoSwagger()
 @OrganizationModule('discovery')
@@ -109,7 +118,8 @@ export class AdsGatewayWriteController {
       'write',
     );
 
-    return adapter.updateCampaign(ctx, campaignId, input);
+    const record = await adapter.updateCampaign(ctx, campaignId, input);
+    return savedUpdate(campaignId, input, record);
   }
 
   @Post(':platform/adsets')
@@ -195,7 +205,8 @@ export class AdsGatewayWriteController {
       { adAccountId, credentialId, loginCustomerId },
       'write',
     );
-    return adapter.updateAdSet(ctx, adSetId, input);
+    const record = await adapter.updateAdSet(ctx, adSetId, input);
+    return savedUpdate(adSetId, input, record);
   }
 
   @Put(':platform/ads/:adId')
@@ -225,7 +236,8 @@ export class AdsGatewayWriteController {
       { adAccountId, credentialId, loginCustomerId },
       'write',
     );
-    return adapter.updateAd(ctx, adId, input);
+    const record = await adapter.updateAd(ctx, adId, input);
+    return savedUpdate(adId, input, record);
   }
 
   @Post('meta/library-drafts')
