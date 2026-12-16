@@ -94,6 +94,8 @@ export interface NormalizedPaidCreativeRecord
   targetingCountries?: string[];
   targetingCriteria?: string[];
   usagePolicy: PaidCreativeUsagePolicy;
+  /** Number of creative versions/variants disclosed by the archive, if any. */
+  versionCount?: number;
 }
 
 export interface MetaAdAccountInput {

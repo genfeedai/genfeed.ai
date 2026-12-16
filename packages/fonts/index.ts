@@ -1,6 +1,6 @@
 export {
+  dmSans,
   fontClassNames,
   fontVariables,
-  satoshi,
-  zodiak,
+  fraunces,
 } from '@genfeedai/fonts/fonts';

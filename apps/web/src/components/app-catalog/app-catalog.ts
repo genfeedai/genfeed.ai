@@ -24,6 +24,7 @@ export const APP_CATALOG: Record<
   OrganizationModuleId | NativeSecondaryAppId,
   AppCatalogPresentation
 > = {
+  ads: { art: 'stats', category: 'publish', tone: 'info' },
   newsletter: { art: 'inbox', category: 'publish', tone: 'primary' },
   analytics: {
     art: 'stats',

@@ -1634,7 +1634,7 @@ describe('BrandOsRevisionsService', () => {
       expect(content.sourceType).toBe('system');
       expect(content.fields.label?.currentValue).toBe('Acme');
       expect(content.fields.voiceTone?.currentValue).toBe('Bold and punchy');
-      expect(content.fields.fontFamily?.currentValue).toBe('Satoshi');
+      expect(content.fields.fontFamily?.currentValue).toBe('DM Sans');
       expect(
         brandGenerationRulesV1Schema.safeParse(content.generationRules).success,
       ).toBe(true);

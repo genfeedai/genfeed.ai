@@ -133,19 +133,24 @@ test('a staged brand font is declared by the renderer and attributed to its asse
   assertBrandFontObservations(assert, media.evidence, {
     frame: 2,
     fontHash: sha256Prefixed(await readFile(EVIDENCE_FONT_PATH)),
-    platformFamily: 'Zodiak',
+    platformFamily: 'Fraunces',
   });
 });
 
-test('a staged OpenType brand font under a brand alias is used the same way', {
+test('a staged TrueType brand font under a brand alias is used the same way', {
   skip: !browser,
   timeout: 240_000,
 }, async () => {
-  const path = EVIDENCE_FONT_PATH.replace(/\.woff2$/, '.otf');
+  const path = fileURLToPath(
+    new URL(
+      '../../apps/server/files/public/assets/fonts/fraunces.ttf',
+      import.meta.url,
+    ),
+  );
   const [media] = await render(
     [{ format: 'png', frame: 1 }],
-    brandFontInput([{ format: 'png', frame: 1 }], 'brand-font-otf', {
-      mime: 'font/otf',
+    brandFontInput([{ format: 'png', frame: 1 }], 'brand-font-ttf', {
+      mime: 'font/ttf',
       path,
       family: 'Brand Display',
     }),
@@ -154,7 +159,7 @@ test('a staged OpenType brand font under a brand alias is used the same way', {
     family: 'Brand Display',
     frame: 1,
     fontHash: sha256Prefixed(await readFile(path)),
-    platformFamily: 'Zodiak',
+    platformFamily: 'Fraunces',
   });
 });
 
