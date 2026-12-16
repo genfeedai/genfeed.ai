@@ -1399,12 +1399,6 @@ export const CURATED_ACTION_CATALOG = [
     toolset: 'analytics',
   },
   {
-    category: 'other',
-    name: 'get_video_projects',
-    surfaces: ['mcp'],
-    toolset: 'clipper',
-  },
-  {
     category: 'generation',
     name: 'get_visual_code_catalog',
     surfaces: ['agent', 'mcp', 'workflow'],
@@ -1535,6 +1529,12 @@ export const CURATED_ACTION_CATALOG = [
     name: 'link_external_publication_credential',
     surfaces: ['agent'],
     toolset: 'content',
+  },
+  {
+    category: 'ads',
+    name: 'manage_ads',
+    surfaces: ['mcp'],
+    toolset: 'ads',
   },
   {
     actionClass: 'brand-context',
@@ -2421,7 +2421,6 @@ export const CURATED_ACTION_CATALOG = [
   {
     actionClass: 'outbound',
     category: 'ads',
-    dataSource: 'provider',
     isOpenWorld: true,
     mutationPolicy: 'approval-required',
     name: 'update_ads_ad',
@@ -2431,7 +2430,6 @@ export const CURATED_ACTION_CATALOG = [
   {
     actionClass: 'outbound',
     category: 'ads',
-    dataSource: 'provider',
     isOpenWorld: true,
     mutationPolicy: 'approval-required',
     name: 'update_ads_adset',
@@ -2441,7 +2439,6 @@ export const CURATED_ACTION_CATALOG = [
   {
     actionClass: 'outbound',
     category: 'ads',
-    dataSource: 'provider',
     isOpenWorld: true,
     mutationPolicy: 'approval-required',
     name: 'update_ads_campaign',

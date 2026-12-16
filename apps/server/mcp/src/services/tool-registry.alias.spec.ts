@@ -297,7 +297,7 @@ describe('canonical MCP dispatch and immediate retirement', () => {
     ],
     [
       { action: 'post', input: {} },
-      '"post" is not an action of get_content. Use one of: posts, release, articles, article_preview, newsletters.',
+      '"post" is not an action of get_content. Use one of: posts, release, articles, article_preview, newsletters, clip_projects, clip_project, highlights, clip_context, editor_projects, editor_project.',
     ],
   ])('tells the agent how to repair %j', async (arguments_, guidance) => {
     const { registry, module } = await build();

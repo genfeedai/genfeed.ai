@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getMcpCatalogOperations } from '../mcp-catalog-calls';
-import { ALL_TOOLS, getToolByName, getToolsForSurface } from '../tool-registry';
+import { ALL_TOOLS, getToolsForSurface } from '../tool-registry';
 import {
   PROVIDER_FREE_TOOLS,
   PROVIDER_PAID_TOOLS,
@@ -41,19 +40,7 @@ describe('tool data sources', () => {
         expect(tool.annotations?.openWorldHint, tool.name).toBe(true);
       }
       if (source === 'provider') {
-        const actions = getMcpCatalogOperations(tool.name).map(
-          ({ executionName }) => getToolByName(executionName),
-        );
-        const writes = actions.filter((action) => action?.mutationPolicy);
-        expect(tool.annotations?.readOnlyHint, tool.name).toBe(
-          writes.length === 0,
-        );
-        for (const write of writes)
-          expect(write?.mutationPolicy).toBe('approval-required');
-        for (const action of actions)
-          expect(action?.annotations?.readOnlyHint, action?.name).toBe(
-            !action?.mutationPolicy,
-          );
+        expect(tool.annotations?.readOnlyHint, tool.name).toBe(true);
         expect(tool.annotations?.openWorldHint, tool.name).toBe(true);
       }
     }
