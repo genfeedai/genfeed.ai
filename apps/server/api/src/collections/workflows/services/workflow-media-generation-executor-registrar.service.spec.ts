@@ -665,6 +665,12 @@ describe('WorkflowMediaGenerationExecutorRegistrarService', () => {
       },
     );
     const helper = {
+      requireMediaAsset: async (id: string) => ({
+        id,
+        brandId: 'brand-1',
+        category: 'IMAGE',
+      }),
+      buildMediaIngredientUrl: (id: string) => `https://api.test/images/${id}`,
       buildVideoIngredientUrl: (ingredientId: string) =>
         `https://api.test/videos/${ingredientId}`,
       createAndLinkProcessingOutput,
@@ -724,8 +730,8 @@ describe('WorkflowMediaGenerationExecutorRegistrarService', () => {
     expect(replicateService.runModel).toHaveBeenCalledWith(
       MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V3_VIDEO,
       expect.objectContaining({
-        end_image: 'last-frame-1',
-        start_image: 'first-frame-1',
+        end_image: 'https://api.test/images/last-frame-1',
+        start_image: 'https://api.test/images/first-frame-1',
       }),
       undefined,
       'continuation-1',

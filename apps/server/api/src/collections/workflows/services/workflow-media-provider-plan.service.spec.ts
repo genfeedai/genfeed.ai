@@ -56,7 +56,8 @@ function fixture() {
       typeof value === 'string'
         ? value.match(/\/(?:videos|images)\/([^/?#]+)/i)?.[1]
         : undefined,
-    buildMediaIngredientUrl: (id: string) => `https://api.test/images/${id}`,
+    buildMediaIngredientUrl: (id: string, category: IngredientCategory) =>
+      `https://api.test/${category === IngredientCategory.VIDEO ? 'videos' : 'images'}/${id}`,
     buildVideoIngredientUrl: (id: string) => `https://api.test/videos/${id}`,
   } as unknown as WorkflowEngineExecutorHelperService;
   const buildPrompt = vi.fn().mockResolvedValue({
@@ -360,6 +361,120 @@ describe('WorkflowMediaProviderPlanService internal media URLs (#6037)', () => {
 });
 
 describe('WorkflowMediaProviderPlanService', () => {
+  it('prepares Library photos for both image steps and grants access only at dispatch', async () => {
+    const f = fixture();
+    f.config.isAuthorizedMediaDeliveryEnabled = true;
+    const image = node('imageGen', {
+      model: MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_PRO,
+      prompt: 'portrait',
+    });
+    for (const id of ['photo-1', 'sheet-1']) {
+      f.requireMediaAsset.mockResolvedValueOnce({
+        id,
+        brandId: 'brand-1',
+        category: IngredientCategory.IMAGE,
+      });
+      const plan = await f.service.prepareNode(
+        image,
+        new Map([['image', id]]),
+        context,
+      );
+      expect(plan.input.image_input).toEqual([`https://api.test/images/${id}`]);
+      const grant = `https://storage.test/${id}?Signature=fresh`;
+      f.mediaIssuer.issueExecutionUrls.mockResolvedValueOnce(
+        new Map([[id, grant]]),
+      );
+      expect(
+        await f.service.authorizeProviderInput(plan.input, {
+          ...context,
+          brandId: 'brand-1',
+        }),
+      ).toMatchObject({ image_input: [grant] });
+    }
+  });
+
+  it('resolves Library first and last frames for video without signed delivery', async () => {
+    const f = fixture();
+    f.requireMediaAsset.mockImplementation(async (id: string) => ({
+      id,
+      brandId: 'brand-1',
+      category: IngredientCategory.IMAGE,
+    }));
+    const plan = await f.service.prepareNode(
+      node('videoGen', {
+        model: MODEL_KEYS.REPLICATE_ALIBABA_HAPPYWAN,
+        prompt: 'walk',
+        duration: 3,
+        resolution: '720p',
+      }),
+      new Map([
+        ['image', 'frame-1'],
+        ['lastFrame', 'frame-2'],
+      ]),
+      context,
+    );
+    expect(plan.input).toMatchObject({
+      first_frame_image: 'https://api.test/images/frame-1',
+      last_frame_image: 'https://api.test/images/frame-2',
+    });
+  });
+
+  it('rejects a bare photo outside the run brand before preparing a provider request', async () => {
+    const f = fixture();
+    f.requireMediaAsset.mockResolvedValueOnce({
+      id: 'other',
+      brandId: 'other-brand',
+      category: IngredientCategory.IMAGE,
+    });
+    await expect(
+      f.service.prepareNode(
+        node('imageGen', {
+          model: MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_PRO,
+          prompt: 'photo',
+        }),
+        new Map([['image', 'other']]),
+        context,
+      ),
+    ).rejects.toThrow('Reference');
+  });
+
+  it('rejects a relative path instead of sending it as a provider URI', async () => {
+    const f = fixture();
+    await expect(
+      f.service.prepareNode(
+        node('imageGen', {
+          model: MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_PRO,
+          prompt: 'photo',
+        }),
+        new Map([['image', '/images/photo-1']]),
+        context,
+      ),
+    ).rejects.toThrow('Reference');
+  });
+
+  it('resolves a bare Library video through the existing video delivery path', async () => {
+    const f = fixture();
+    f.requireMediaAsset.mockResolvedValueOnce({
+      id: 'clip-1',
+      brandId: 'brand-1',
+      category: IngredientCategory.VIDEO,
+    });
+    const plan = await f.service.prepareNode(
+      node('videoGen', {
+        model: MODEL_KEYS.REPLICATE_BYTEDANCE_SEEDANCE_2_5,
+        prompt: 'extend',
+        duration: 8,
+        actionVerb: 'extend',
+        parentIngredientId: 'clip-1',
+      }),
+      new Map([['videoReference', 'clip-1']]),
+      context,
+    );
+    expect(plan.input.reference_videos).toEqual([
+      'https://storage.test/source.mp4?signed=1',
+    ]);
+  });
+
   it('dispatches the resolution tier a Nano Banana 2 node asks for', async () => {
     const f = fixture();
     const nodeInputs = new Map([['prompt', 'a bottle']]);
