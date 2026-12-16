@@ -3,6 +3,7 @@ import type { ServerLogger } from '@api/server.dependencies';
 import type {
   IPublisher,
   MediaInfo,
+  MediaShape,
   PostValidationResult,
   PublishContext,
   PublisherPostInput,
@@ -128,9 +129,10 @@ export abstract class BasePublisherService implements IPublisher {
   ): string;
 
   /**
-   * Extract media information from a post
+   * Describe a post's media without its URLs. Verification uses this: it only
+   * looks a publish up, so its context never carries signed media URLs.
    */
-  protected extractMediaInfo(post: PublisherPostInput): MediaInfo {
+  protected extractMediaShape(post: PublisherPostInput): MediaShape {
     const ingredients = post.ingredients || [];
     const hasIngredients = ingredients && ingredients.length > 0;
 
@@ -153,23 +155,31 @@ export abstract class BasePublisherService implements IPublisher {
       (post.category === PostCategory.IMAGE ||
         (post.category === PostCategory.TEXT && hasIngredients));
 
+    return {
+      hasIngredients,
+      ingredientIds,
+      isCarousel,
+      isDocumentPost,
+      isImagePost,
+    };
+  }
+
+  /**
+   * Extract media information from a post
+   */
+  protected extractMediaInfo(post: PublisherPostInput): MediaInfo {
+    const ingredients = post.ingredients || [];
+    const shape = this.extractMediaShape(post);
+
     const mediaUrls = ingredients.map((ingredient) =>
-      this.requireAuthorizedMediaUrl(ingredient, !isImagePost),
+      this.requireAuthorizedMediaUrl(ingredient, !shape.isImagePost),
     );
 
     const altTexts = ingredients.map((ingredient) =>
       this.getAltText(ingredient),
     );
 
-    return {
-      altTexts,
-      hasIngredients,
-      ingredientIds,
-      isCarousel,
-      isDocumentPost,
-      isImagePost,
-      mediaUrls,
-    };
+    return { ...shape, altTexts, mediaUrls };
   }
 
   protected isDocumentIngredient(ingredient: unknown): boolean {
