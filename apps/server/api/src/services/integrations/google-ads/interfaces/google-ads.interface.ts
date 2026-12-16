@@ -41,15 +41,17 @@ export interface GoogleAdsMetricsRow {
   impressions?: string;
 }
 
+interface GoogleAdsCampaignFields {
+  advertisingChannelType: string;
+  endDateTime?: string;
+  id: string;
+  name: string;
+  startDateTime?: string;
+  status: string;
+}
+
 export interface GoogleAdsCampaignRow {
-  campaign: {
-    advertisingChannelType: string;
-    endDateTime?: string;
-    id: string;
-    name: string;
-    startDateTime?: string;
-    status: string;
-  };
+  campaign: GoogleAdsCampaignFields;
   campaignBudget?: { amountMicros?: string; totalAmountMicros?: string };
   customer?: { timeZone?: string };
 }
@@ -59,61 +61,59 @@ export interface GoogleAdsTextAsset {
 }
 
 /** A picture or video inside an ad, as the asset's resource name. */
-export interface GoogleAdsMediaAsset {
+interface GoogleAdsMediaAsset {
   asset?: string;
+}
+
+interface GoogleAdsSearchAd {
+  descriptions?: GoogleAdsTextAsset[];
+  headlines?: GoogleAdsTextAsset[];
+}
+
+interface GoogleAdsDisplayAd extends GoogleAdsSearchAd {
+  callToActionText?: string;
+  longHeadline?: GoogleAdsTextAsset;
+  marketingImages?: GoogleAdsMediaAsset[];
+}
+
+interface GoogleAdsMultiAssetAd extends GoogleAdsSearchAd {
+  callToActionText?: string;
+  marketingImages?: GoogleAdsMediaAsset[];
+  squareMarketingImages?: GoogleAdsMediaAsset[];
+}
+
+interface GoogleAdsVideoAd extends GoogleAdsSearchAd {
+  longHeadlines?: GoogleAdsTextAsset[];
+  videos?: GoogleAdsMediaAsset[];
+}
+
+interface GoogleAdsAdFields {
+  demandGenMultiAssetAd?: GoogleAdsMultiAssetAd;
+  demandGenVideoResponsiveAd?: GoogleAdsVideoAd;
+  finalUrls?: string[];
+  id: string;
+  imageAd?: { imageUrl?: string };
+  name: string;
+  responsiveDisplayAd?: GoogleAdsDisplayAd;
+  responsiveSearchAd?: GoogleAdsSearchAd;
+  videoAd?: { video?: GoogleAdsMediaAsset };
+  videoResponsiveAd?: GoogleAdsVideoAd;
 }
 
 export interface GoogleAdsAdRow {
   adGroup: { id: string };
-  adGroupAd: {
-    ad: {
-      demandGenMultiAssetAd?: {
-        callToActionText?: string;
-        descriptions?: GoogleAdsTextAsset[];
-        headlines?: GoogleAdsTextAsset[];
-        marketingImages?: GoogleAdsMediaAsset[];
-        squareMarketingImages?: GoogleAdsMediaAsset[];
-      };
-      demandGenVideoResponsiveAd?: {
-        descriptions?: GoogleAdsTextAsset[];
-        headlines?: GoogleAdsTextAsset[];
-        longHeadlines?: GoogleAdsTextAsset[];
-        videos?: GoogleAdsMediaAsset[];
-      };
-      finalUrls?: string[];
-      id: string;
-      imageAd?: { imageUrl?: string };
-      name: string;
-      responsiveDisplayAd?: {
-        callToActionText?: string;
-        descriptions?: GoogleAdsTextAsset[];
-        headlines?: GoogleAdsTextAsset[];
-        longHeadline?: GoogleAdsTextAsset;
-        marketingImages?: GoogleAdsMediaAsset[];
-      };
-      responsiveSearchAd?: {
-        descriptions?: GoogleAdsTextAsset[];
-        headlines?: GoogleAdsTextAsset[];
-      };
-      videoAd?: { video?: GoogleAdsMediaAsset };
-      videoResponsiveAd?: {
-        descriptions?: GoogleAdsTextAsset[];
-        headlines?: GoogleAdsTextAsset[];
-        longHeadlines?: GoogleAdsTextAsset[];
-        videos?: GoogleAdsMediaAsset[];
-      };
-    };
-    status: string;
-  };
+  adGroupAd: { ad: GoogleAdsAdFields; status: string };
   campaign?: { advertisingChannelType?: string };
 }
 
+interface GoogleAdsAssetFields {
+  imageAsset?: { fullSize?: { url?: string } };
+  resourceName?: string;
+  youtubeVideoAsset?: { youtubeVideoId?: string };
+}
+
 export interface GoogleAdsAssetRow {
-  asset: {
-    imageAsset?: { fullSize?: { url?: string } };
-    resourceName?: string;
-    youtubeVideoAsset?: { youtubeVideoId?: string };
-  };
+  asset: GoogleAdsAssetFields;
 }
 
 export interface GoogleAdsAdGroupInsights extends GoogleAdsMetrics {
