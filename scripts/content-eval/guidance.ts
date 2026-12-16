@@ -9,6 +9,9 @@ export function guidanceRules(row: FixtureRow): string[] {
   return [
     brief.guidance,
     platform ? `Platform: ${platform}.` : null,
+    brief.minCharacters
+      ? `Write at least ${brief.minCharacters} characters.`
+      : null,
     brief.maxCharacters
       ? `Stay under ${brief.maxCharacters} characters.`
       : null,

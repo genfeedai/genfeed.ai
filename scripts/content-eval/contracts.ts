@@ -124,7 +124,7 @@ export interface EvalMessage {
 }
 
 export interface EvalStructuredRequest<TResult> {
-  /** Production evaluations parse free text; do not constrain their decoding. */
+  /** The answer is free text, not JSON; do not constrain its decoding. */
   decoding?: 'text';
   maxTokens: number;
   messages: EvalMessage[];

@@ -67,7 +67,7 @@ import {
 export const GENERATION_SCHEMA_NAME = 'content_eval_generation';
 /**
  * Long-form kinds (articles, LinkedIn articles, newsletters) asked for
- * 1,200 to 1,500 characters plus a JSON wrapper, and the first live baseline
+ * 1,200 to 1,500 characters, and the first live baseline
  * cut 5 of 36 outputs off at 1,024 tokens, so every text arm gets 4,096.
  */
 export const GENERATION_MAX_TOKENS = 4096;
@@ -78,13 +78,20 @@ export const GENERATION_MAX_TOKENS = 4096;
 export const SKILL_GENERATION_MAX_TOKENS = 8192;
 const GENERATION_TEMPERATURE = 0.7;
 
-const generationSchema = z.object({ text: z.string().min(1) });
+const generationSchema = z.string().min(1);
 
 export function generationMaxTokens(contestant: Contestant): number {
   return contestant.guidanceArm === 'skill'
     ? SKILL_GENERATION_MAX_TOKENS
     : GENERATION_MAX_TOKENS;
 }
+
+/**
+ * Every arm gets this, so plain text answers hold only the content and no arm
+ * loses a comparison for a preamble or a list of options.
+ */
+const ANSWER_FORMAT =
+  'Reply with one finished piece of content only: no preamble, options or comments.';
 
 /**
  * The prompt a contestant sees. `raw` is the bare request; `brief` adds the
@@ -95,7 +102,10 @@ export function buildGenerationMessages(
   row: FixtureRow,
   contestant: Contestant,
 ): EvalMessage[] {
-  const user: EvalMessage = { content: row.input.prompt, role: 'user' };
+  const user: EvalMessage = {
+    content: `${row.input.prompt}\n\n${ANSWER_FORMAT}`,
+    role: 'user',
+  };
   if (contestant.guidanceArm === 'raw') {
     return [user];
   }
@@ -312,6 +322,9 @@ async function answerRow(
           rubricVersion: null,
         },
         {
+          // The answer is one text, so no JSON wrapper: models filled it with
+          // remarks about the JSON itself instead of the content asked for.
+          decoding: 'text',
           maxTokens: generationMaxTokens(contestant),
           messages: buildGenerationMessages(row, contestant),
           model: contestant.registryKey,
@@ -334,7 +347,7 @@ async function answerRow(
           cutOffReason(null, generationMaxTokens(contestant)),
         );
       }
-      text = generated.response.value.text;
+      text = generated.response.value;
       generationCallId = generated.provenance.callId;
     }
   } catch (error: unknown) {

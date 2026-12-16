@@ -52,13 +52,13 @@ function between(text: string, start: string, end: string): string | null {
   return (to === -1 ? rest : rest.slice(0, to)).trim();
 }
 
-function stubGeneration(model: string, messages: EvalMessage[]): unknown {
+function stubGeneration(model: string, messages: EvalMessage[]): string {
   const prompt = textOf(messages.find((message) => message.role === 'user'));
   const hasBrief = messages.some((message) => message.role === 'system');
   const voice = stubQuality(model) > 0.5 ? 'Bold take:' : 'Quick note:';
   const closer = hasBrief ? ' Follow us for more.' : '';
 
-  return { text: `${voice} ${prompt}${closer}` };
+  return `${voice} ${prompt}${closer}`;
 }
 
 function stubJudgement(
@@ -174,8 +174,8 @@ export function createStubDispatcher(
       }
 
       if (request.role === 'generation' && cutOffModels.has(request.model)) {
-        // The answer stopped mid-JSON, so the schema could not parse it; the
-        // provider still billed the full token limit.
+        // The answer stopped before any usable text; the provider still billed
+        // the full token limit.
         throw new EvalDispatchError(
           `Stub cut-off for ${request.model}`,
           {

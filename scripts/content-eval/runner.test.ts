@@ -241,6 +241,39 @@ describe('runContentEval with the stub dispatcher', () => {
     expect(createDispatcher).not.toHaveBeenCalled();
   });
 
+  it('asks every writer for plain text and scores the answer as written', async () => {
+    const answer = 'We shipped the weekly changelog. Read it before Friday.';
+    const writerFormats: Array<{ decoding?: string; prompt: string }> = [];
+    const stub = createStubDispatcher();
+    const { report } = await runContentEval(
+      options({
+        createDispatcher: async (): Promise<EvalDispatcher> => ({
+          ...stub,
+          async completeStructured(request) {
+            const response = await stub.completeStructured(request);
+            if (request.role !== 'generation') {
+              return response;
+            }
+            writerFormats.push({
+              decoding: request.decoding,
+              prompt: String(request.messages.at(-1)?.content),
+            });
+            return { ...response, value: request.schema.parse(answer) };
+          },
+        }),
+      }),
+    );
+
+    expect(writerFormats).toHaveLength(6);
+    for (const { decoding, prompt } of writerFormats) {
+      expect(decoding).toBe('text');
+      expect(prompt).toContain('one finished piece of content only');
+    }
+    expect(
+      report.outcome.contestants.map((summary) => summary.voidRate),
+    ).toEqual([0, 0]);
+  });
+
   it('voids a contestant whose generation fails instead of failing the run', async () => {
     const { report } = await runContentEval(
       options({
