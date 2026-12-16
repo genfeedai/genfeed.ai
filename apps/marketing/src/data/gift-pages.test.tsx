@@ -138,20 +138,21 @@ describe('optional display content', () => {
     expect(pages.has('/valentines-day/film/key')).toBe(false);
   });
   it('renders RTL with a localized date and no inferred narrator or purchase', () => {
-    const page = giftPages(parse(item)).get('/ar/valentines-day');
+    const pages = giftPages(parse(item));
+    const page = pages.get('/ar/valentines-day');
     if (!page) throw new Error('Missing translation');
     const html = renderToStaticMarkup(<GiftDisplay now={now} page={page} />);
     expect(html).toContain('dir="rtl"');
     expect(html).toContain('عنوان');
     expect(html).not.toContain('<textarea');
-    expect(giftPreview(page)).toEqual({
+    expect(giftPreview(page, pages)).toEqual({
       title: 'عنوان',
       subtitle: en.description,
       locale: 'ar',
     });
-    const child = giftPages(parse(item)).get('/valentines-day/partner');
+    const child = pages.get('/valentines-day/partner');
     if (!child) throw new Error('Missing recipient');
-    expect(giftPreview(child)).toEqual({
+    expect(giftPreview(child, pages)).toEqual({
       title: en.title,
       subtitle: recipient.title,
       locale: 'en',
@@ -161,6 +162,40 @@ describe('optional display content', () => {
     expect(order).not.toContain('<textarea');
     expect(html).toContain('2027-02-14');
     expect(html).not.toMatch(/checkout|<audio|@example|christmas/i);
+  });
+  it("puts each page's own hero picture on its social card", () => {
+    const hero = '/assets/events/valentines-day/hero.webp';
+    const portrait = '/assets/events/valentines-day/partner.webp';
+    const withHero = {
+      ...en,
+      hero: { title: 'Your story as a film', image: hero },
+      recipients: {
+        partner: { ...recipient, image: portrait },
+        mum: recipient,
+      },
+    };
+    const pages = giftPages(parse({ ...item, locales: { en: withHero } }));
+    const preview = (path: string) => {
+      const page = pages.get(path);
+      if (!page) throw new Error(`Missing ${path}`);
+      return giftPreview(page, pages);
+    };
+    const event = { title: en.title, locale: 'en' };
+    expect(preview('/valentines-day')).toEqual({
+      ...event,
+      subtitle: 'Your story as a film',
+      image: hero,
+    });
+    expect(preview('/valentines-day/partner')).toEqual({
+      ...event,
+      subtitle: recipient.title,
+      image: portrait,
+    });
+    expect(preview('/valentines-day/mum').image).toBe(hero);
+    expect(preview('/gifts')).toMatchObject({
+      subtitle: 'Your story as a film',
+      image: hero,
+    });
   });
   it('takes orders for every gift event, only in a language the order flow speaks', () => {
     expect(giftOrder('fr', 'valentines-day')).toEqual({
