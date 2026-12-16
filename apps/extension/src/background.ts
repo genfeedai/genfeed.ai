@@ -965,6 +965,7 @@ async function generateReplyWithMedia(
       request.imagePrompt ||
       `Create a visually engaging image that complements this reply: "${reply.substring(0, 200)}"`;
 
+    const workspace = await requireWorkspace();
     const imageResponse = await workspaceFetch(`${API_BASE}/images`, {
       body: JSON.stringify({
         height: 1024,
@@ -988,9 +989,14 @@ async function generateReplyWithMedia(
     }
 
     const imageUrl = `${ingredientsEndpoint}/images/${imageData.data.id}`;
-    const imageDataUrl = await waitForGeneratedImage(() =>
-      fetchBlobAsDataUrl(imageUrl, token),
-    );
+    // The image belongs to the workspace that requested it: a workspace change
+    // ends the wait instead of counting as "not ready yet".
+    const imageDataUrl = await waitForGeneratedImage(async () => {
+      assertWorkspace(workspace);
+      const dataUrl = await fetchBlobAsDataUrl(imageUrl, token);
+      assertWorkspace(workspace);
+      return dataUrl;
+    }).catch(() => null);
 
     if (!imageDataUrl) {
       sendResponse({

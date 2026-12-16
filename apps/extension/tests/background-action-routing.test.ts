@@ -1035,6 +1035,40 @@ describe('Library references in agent turns', () => {
       }
     });
 
+    it('stops without media when the workspace changes while the image is being fetched', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'Date'] });
+      try {
+        mocks.generateReplyVariants.mockResolvedValue({
+          hasBrandVoice: true,
+          variants: ['Reply from the first workspace'],
+        });
+        mocks.fetch
+          .mockResolvedValueOnce({
+            json: async () => ({ data: { id: 'img-switched' } }),
+            ok: true,
+          })
+          .mockImplementationOnce(async () => {
+            mocks.workspaceBrand = 'brand-2';
+            return pngResponse();
+          })
+          .mockResolvedValue(pngResponse());
+
+        const respond = vi.fn();
+        expect(backgroundListener(mediaRequest, {}, respond)).toBe(true);
+
+        await vi.advanceTimersByTimeAsync(5000);
+        await vi.waitFor(() => expect(respond).toHaveBeenCalled());
+
+        expect(respond).toHaveBeenCalledWith({
+          error: 'Could not fetch image, reply generated without media',
+          reply: 'Reply from the first workspace',
+          success: true,
+        });
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('falls back to the existing error path when the image is never ready', async () => {
       vi.useFakeTimers({ toFake: ['setTimeout', 'Date'] });
       try {
@@ -1086,7 +1120,11 @@ vi.mock('~services/workspace.service', async () => {
   };
   return {
     requireWorkspace: snapshot,
-    assertWorkspace: vi.fn(),
+    assertWorkspace: (expected: { brandId: string | null }) => {
+      if (expected.brandId !== mocks.workspaceBrand) {
+        throw new Error('Your workspace changed.');
+      }
+    },
     loadWorkspace: snapshot,
     scopedWorkspaceRequest: async (
       path: string,
