@@ -255,7 +255,6 @@ const AUDITED_READ_PRESENTATIONS = [
 const MERGED_READ_PRESENTATIONS = [
   ['check_job', 'Check Job', true, false, true, false],
   ['find_workflows', 'Find Workflows', true, false, true, false],
-  ['get_ads', 'Get Ads', true, false, true, true],
   ['get_content', 'Get Content', true, false, true, true],
   ['get_context', 'Get Context', true, false, true, true],
   [
@@ -273,6 +272,7 @@ const MERGED_READ_PRESENTATIONS = [
 ];
 
 const MERGED_WRITE_PRESENTATIONS = [
+  ['get_ads', 'Get Ads', false, true, false, true],
   ['control_release', 'Control Release', false, true, false, true],
   ['find_inspiration', 'Find Inspiration', false, false, false, true],
   ['generate_media', 'Generate Media', false, true, false, true],
@@ -384,6 +384,9 @@ const FROZEN_MCP_PRESENTATIONS = [
     false,
   ],
   ['create_article_draft', 'Create Article Draft', false, true, false, false],
+  ['update_ads_ad', 'Update Ads Ad', false, true, false, true],
+  ['update_ads_adset', 'Update Ads Adset', false, true, false, true],
+  ['update_ads_campaign', 'Update Ads Campaign', false, true, false, true],
   ['update_article_draft', 'Update Article Draft', false, true, false, false],
   ['create_brand_from_url', 'Create Brand From Url', false, true, false, false],
   ['create_chat', 'Create Chat', false, true, false, false],

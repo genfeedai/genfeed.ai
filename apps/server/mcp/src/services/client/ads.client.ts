@@ -93,6 +93,17 @@ function adsOnError(
   };
 }
 
+function metaWriteError(error: ApiError): never {
+  const detail = readSafeAdsDetail(error);
+  const status = readAdsHttpStatus(error);
+  const message = detail?.includes('ads_management')
+    ? 'Reconnect Meta and grant ads_management to change ads.'
+    : status === 403
+      ? 'Meta ads changes require an owner or admin with admin scope.'
+      : (detail ?? 'Meta ad change failed.');
+  throw new McpUpstreamError(message, { status });
+}
+
 function isAdsAccessRefused(detail: string | undefined): boolean {
   return detail !== undefined && ACCESS_REFUSED_DETAIL.test(detail);
 }
@@ -204,6 +215,25 @@ function firstAdsDetail(error: ApiError): string | undefined {
  */
 export class AdsClient {
   constructor(private readonly base: BaseApiClient) {}
+
+  updateMetaEntity(
+    collection: 'campaigns' | 'adsets' | 'ads',
+    id: string,
+    changes: Record<string, unknown>,
+  ) {
+    return this.base.request(
+      'editing Meta ads',
+      async (http) =>
+        this.base.unwrapData(
+          await http.put(
+            `/ads/meta/${collection}/${encodeURIComponent(id)}`,
+            changes,
+          ),
+        ),
+      metaWriteError,
+      { hasSensitiveErrorDetails: true },
+    );
+  }
 
   // ── Meta Ads ──
 

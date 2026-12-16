@@ -208,10 +208,13 @@ export const MCP_CATALOG_TOOLS = [
   {
     name: 'get_ads',
     description:
-      'Read ad accounts, campaigns, ad groups, creatives, insights and top performers for Meta, Google and TikTok, plus saved public ad discovery and live Meta/TikTok Ad Library keyword search. Read-only. Connected ad accounts need the ads:read scope and an owner, admin or analytics role.',
+      'Read campaigns, creatives, insights, public discovery and live Ad Library search. Connected reads require ads:read. Owners and admins with admin scope can request meta_update_campaign, meta_update_adset or meta_update_ad. Each edit waits for approval. Supply only changes. Budgets use account currency and can change live spend. Only PAUSED is accepted. Omit status to preserve delivery.',
     operations: [
       { action: 'ads_ad_insights', executes: 'get_ads_ad_insights' },
       { action: 'ads_adset_insights', executes: 'get_ads_adset_insights' },
+      { action: 'meta_update_campaign', executes: 'update_ads_campaign' },
+      { action: 'meta_update_adset', executes: 'update_ads_adset' },
+      { action: 'meta_update_ad', executes: 'update_ads_ad' },
       { action: 'meta_accounts', executes: 'get_meta_ad_accounts' },
       { action: 'meta_campaigns', executes: 'get_meta_campaigns' },
       { action: 'meta_creatives', executes: 'get_meta_ad_creatives' },
