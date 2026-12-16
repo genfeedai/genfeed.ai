@@ -48,7 +48,7 @@ export class StoryboardAnimaticVoiceService {
       isDeleted: false,
       organizationId,
     });
-    const provider = voice?.provider;
+    const provider = voice?.voiceProvider;
     const externalVoiceId =
       typeof voice?.externalVoiceId === 'string'
         ? voice.externalVoiceId
@@ -56,11 +56,15 @@ export class StoryboardAnimaticVoiceService {
     if (provider === VoiceProvider.ELEVENLABS && externalVoiceId)
       return {
         externalVoiceId,
-        provider,
+        provider: VoiceProvider.ELEVENLABS,
         modelKey: MODEL_KEYS.ELEVENLABS_FLASH_V2_5,
       };
     if (provider === VoiceProvider.HEYGEN && externalVoiceId)
-      return { externalVoiceId, provider, modelKey: MODEL_KEYS.HEYGEN_VOICE };
+      return {
+        externalVoiceId,
+        provider: VoiceProvider.HEYGEN,
+        modelKey: MODEL_KEYS.HEYGEN_VOICE,
+      };
     throw new ConflictException(
       'This voice cannot speak a draft. Choose an ElevenLabs or HeyGen voice for the presenter.',
     );
