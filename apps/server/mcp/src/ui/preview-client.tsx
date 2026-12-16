@@ -55,6 +55,7 @@ import {
   PendingPreview,
   presentStatus,
   ReloadPreviewButton,
+  StatusCheckLine,
   StatusText,
 } from '@mcp/ui/card-parts';
 import { cards } from '@mcp/ui/card-preview-data';
@@ -232,6 +233,7 @@ function readView(result: unknown): McpCardView | undefined {
     title: text(view.title) || 'Genfeed content',
     isCountHidden: view.isCountHidden === true,
     isApproval: view.isApproval === true,
+    isStatusCheck: view.isStatusCheck === true,
     total:
       typeof view.total === 'number' && Number.isFinite(view.total)
         ? Math.max(0, view.total)
@@ -996,6 +998,7 @@ function Preview({ result, notice, bridge }: PreviewProps) {
   const [leftOutPosts, setLeftOutPosts] = useState<Record<string, number[]>>(
     {},
   );
+  const [isCheckOpen, setIsCheckOpen] = useState(false);
   const isSelectingRef = useRef(false);
   const resultView = useMemo(() => readView(result), [result]);
   const view = switched ?? resultView;
@@ -1012,6 +1015,7 @@ function Preview({ result, notice, bridge }: PreviewProps) {
     setSwitched(undefined);
     setSwitchError('');
     setSelectedBrandId('');
+    setIsCheckOpen(false);
     setResolvedApprovals(restoreResolvedApprovals());
     setLeftOutPosts({});
     bridge.resize();
@@ -1297,6 +1301,20 @@ function Preview({ result, notice, bridge }: PreviewProps) {
     isBrandList,
     onTurn: () => bridge.resize(),
   });
+  const checkedCard =
+    view?.isStatusCheck && !isCheckOpen ? view.cards[0] : undefined;
+  if (checkedCard)
+    return (
+      <div className="px-3 py-2">
+        <StatusCheckLine
+          current={checkedCard}
+          onShowPreview={() => {
+            flushSync(() => setIsCheckOpen(true));
+            bridge.resize();
+          }}
+        />
+      </div>
+    );
   return (
     <>
       <div className="p-3 sm:p-4">
