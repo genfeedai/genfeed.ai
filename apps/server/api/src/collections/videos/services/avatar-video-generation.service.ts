@@ -663,7 +663,7 @@ export class AvatarVideoGenerationService {
       identity.avatarRef = admitted.avatarRef;
       identity.heygenConnection = admitted.connection;
     } else {
-      identity.photoUrl = await this.resolvePhotoUrl(
+      identity.photoUrl = await this.referenceService.resolvePhotoUrl(
         params,
         context,
         identity.photoIngredientId,
@@ -698,20 +698,6 @@ export class AvatarVideoGenerationService {
         identity.voiceRef?.ownership,
       );
     }
-  }
-
-  private async resolvePhotoUrl(
-    params: AvatarVideoGenerationParams,
-    context: AvatarVideoGenerationContext,
-    resolvedPhotoIngredientId?: string,
-    resolvedPhotoUrl?: string,
-  ): Promise<string> {
-    return this.referenceService.resolvePhotoUrl(
-      params,
-      context,
-      resolvedPhotoIngredientId,
-      resolvedPhotoUrl,
-    );
   }
 
   private async resolveAudioSource(
