@@ -25,7 +25,7 @@ export type HandleUiActionDeps = Pick<
   activeThreadId: string | null;
   activeUiAction: string | null;
   apiService: AgentApiService;
-  followLatestTurn: (behavior?: ScrollBehavior) => void;
+  followLatestTurn: () => void;
   isBusy: boolean;
   isReadOnly: boolean;
   sendMessage: (content: string) => Promise<void>;
@@ -121,7 +121,7 @@ export async function handleAgentUiAction(
     deps.setError(null);
 
     try {
-      deps.followLatestTurn('smooth');
+      deps.followLatestTurn();
       await deps.sendMessage(prompt);
       return true;
     } catch (err) {

@@ -1,12 +1,9 @@
 'use client';
 
 import { prefersReducedMotion } from '@genfeedai/helpers/ui/prefers-reduced-motion.helper';
-import { deferredLogger } from '@services/core/deferred-logger';
 import type { RefObject } from 'react';
 import { useEffect, useRef } from 'react';
 
-const INSERT_BEFORE_ERROR_PATTERN = /insertBefore/;
-const NOT_A_CHILD_ERROR_PATTERN = /not a child of this node/i;
 const TOP_PERCENT_START_PATTERN = /^top\s+(\d{1,3})%$/;
 
 const DEFAULT_DURATION_SECONDS = 0.8;
@@ -43,10 +40,6 @@ export interface GsapAnimation {
   };
 }
 
-type GsapContextHandle = {
-  revert: () => void;
-};
-
 interface SavedInlineStyle {
   opacity: string;
   transform: string;
@@ -71,51 +64,6 @@ function queryMountedHtmlElements(
   return queryMountedElements(container, selector).filter(
     (element): element is HTMLElement => element instanceof HTMLElement,
   );
-}
-
-function isDomInsertionRace(error: unknown): boolean {
-  if (typeof DOMException !== 'undefined' && error instanceof DOMException) {
-    if (error.name === 'NotFoundError') {
-      return true;
-    }
-  }
-
-  if (!(error instanceof Error)) {
-    return false;
-  }
-
-  return (
-    error.name === 'NotFoundError' ||
-    INSERT_BEFORE_ERROR_PATTERN.test(error.message) ||
-    NOT_A_CHILD_ERROR_PATTERN.test(error.message)
-  );
-}
-
-function runMountedInsertion(run: () => void): boolean {
-  try {
-    run();
-    return true;
-  } catch (error) {
-    if (isDomInsertionRace(error)) {
-      return false;
-    }
-
-    throw error;
-  }
-}
-
-function revertGsapContext(ctx: GsapContextHandle | null): void {
-  if (!ctx) {
-    return;
-  }
-
-  try {
-    ctx.revert();
-  } catch (error) {
-    if (!isDomInsertionRace(error)) {
-      deferredLogger.error('Failed to revert GSAP context', error);
-    }
-  }
 }
 
 /**
@@ -461,113 +409,6 @@ export function useGsapEntrance<T extends HTMLElement = HTMLDivElement>(
       touched.clear();
     };
   }, [animations, enabled]);
-
-  return containerRef;
-}
-
-interface GsapTimelineStep {
-  selector: string;
-  from: {
-    opacity?: number;
-    y?: number;
-    x?: number;
-    scale?: number;
-  };
-  duration?: number;
-  stagger?: number;
-  offset?: string; // e.g., '-=0.4'
-}
-
-export interface UseGsapTimelineOptions {
-  steps: GsapTimelineStep[];
-  enabled?: boolean;
-}
-
-/**
- * Hook for GSAP timeline animations (sequential with overlapping).
- * Perfect for hero sections where elements animate in sequence.
- */
-export function useGsapTimeline<T extends HTMLElement = HTMLDivElement>(
-  options: UseGsapTimelineOptions,
-): RefObject<T | null> {
-  const { steps, enabled = true } = options;
-  const containerRef = useRef<T | null>(null);
-
-  // use-effect-audit: ignore creates and reverts a GSAP timeline on the DOM
-  useEffect(() => {
-    if (
-      !enabled ||
-      typeof window === 'undefined' ||
-      steps.length === 0 ||
-      prefersReducedMotion()
-    ) {
-      return;
-    }
-
-    let ctx: GsapContextHandle | null = null;
-    const abortController = new AbortController();
-
-    const initGsap = async () => {
-      let gsap: typeof import('gsap').default;
-
-      try {
-        const gsapModule = await import('gsap');
-        gsap = gsapModule.default;
-      } catch {
-        return;
-      }
-
-      const container = containerRef.current;
-      if (abortController.signal.aborted || !isMountedHost(container)) {
-        return;
-      }
-
-      try {
-        ctx = gsap.context(() => {
-          const tl = gsap.timeline();
-
-          for (const step of steps) {
-            if (!isMountedHost(container)) {
-              return;
-            }
-
-            const elements = queryMountedElements(container, step.selector);
-            if (elements.length === 0) continue;
-
-            const fromVars: Record<string, unknown> = { ...step.from };
-            const toVars: Record<string, unknown> = {
-              duration: step.duration ?? 0.8,
-              ease: 'power4.out',
-              opacity: 1,
-              x: 0,
-              y: 0,
-            };
-
-            if (step.stagger) {
-              toVars.stagger = step.stagger;
-            }
-
-            runMountedInsertion(() => {
-              tl.fromTo(elements, fromVars, toVars, step.offset);
-            });
-          }
-        }, container);
-      } catch (error) {
-        if (isDomInsertionRace(error)) {
-          return;
-        }
-
-        deferredLogger.error('Failed to start GSAP timeline animation', error);
-      }
-    };
-
-    void initGsap();
-
-    return () => {
-      abortController.abort();
-      revertGsapContext(ctx);
-    };
-  }, [steps, enabled]);
 
   return containerRef;
 }

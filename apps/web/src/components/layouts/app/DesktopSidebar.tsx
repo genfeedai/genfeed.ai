@@ -13,8 +13,6 @@ import {
   SIDEBAR_DEFAULT_WIDTH,
   SIDEBAR_MAX_WIDTH,
   SIDEBAR_MIN_WIDTH,
-  SIDEBAR_TRANSITION_DURATION_MS,
-  SIDEBAR_TRANSITION_EASING,
 } from './app-layout.utils';
 
 const SIDEBAR_COLLAPSED_WIDTH = 0;
@@ -29,7 +27,6 @@ type DesktopSidebarProps = {
    */
   embedded?: boolean;
   isCollapsed: boolean;
-  isResizing?: boolean;
   onResizeKeyDown?: (event: ReactKeyboardEvent<HTMLButtonElement>) => void;
   onResizeStart?: (event: ReactPointerEvent<HTMLButtonElement>) => void;
   /** Expanded width for aria-valuenow; visual width uses CSS var when expanded. */
@@ -39,10 +36,6 @@ type DesktopSidebarProps = {
 /**
  * Left nav rail. Expanded width is driven by `--desktop-sidebar-width` on the
  * layout root so drag can update the var without re-rendering MenuShared.
- *
- * Collapsing is a curtain: the rail's width animates, but its content keeps
- * the expanded width and is clipped, so labels never re-wrap mid-animation.
- * The content fades on the rail's own clock (see `app-layout.utils`).
  */
 export default function DesktopSidebar({
   ariaLabel,
@@ -50,7 +43,6 @@ export default function DesktopSidebar({
   collapsedWidth = SIDEBAR_COLLAPSED_WIDTH,
   embedded = false,
   isCollapsed,
-  isResizing = false,
   onResizeKeyDown,
   onResizeStart,
   width = SIDEBAR_DEFAULT_WIDTH,
@@ -68,24 +60,15 @@ export default function DesktopSidebar({
   return (
     <aside
       aria-label={ariaLabel}
-      // Page menu: the one surface exempt from the product motion policy.
-      data-motion="allow"
       data-testid="desktop-sidebar-rail"
       className={cn(
-        // The one tinted band of the shell (the `menu` token: near-black in
-        // dark, off-white in light), so the menu reads apart from both the
-        // rail and the page. The right edge is
-        // the divider, painted inside the clip so it rides the curtain and is
-        // gone at width 0 instead of popping out as a border would.
+        // Clip the divider with the menu so it disappears at zero width.
         'hidden flex-col overflow-hidden bg-menu md:flex',
         'after:pointer-events-none after:absolute after:inset-y-0 after:right-0 after:z-10 after:w-px after:bg-border',
         embedded ? 'relative h-full min-h-0 shrink-0' : 'fixed bottom-0 z-30',
       )}
       style={{
         minWidth: widthStyle,
-        transition: isResizing
-          ? 'none'
-          : `width ${SIDEBAR_TRANSITION_DURATION_MS}ms ${SIDEBAR_TRANSITION_EASING}, min-width ${SIDEBAR_TRANSITION_DURATION_MS}ms ${SIDEBAR_TRANSITION_EASING}`,
         width: widthStyle,
         // Fixed only when the host has no content shell to sit in.
         ...(embedded
@@ -102,9 +85,6 @@ export default function DesktopSidebar({
         inert={isCollapsed}
         style={{
           opacity: isCollapsed ? 0 : 1,
-          transition: isResizing
-            ? 'none'
-            : `opacity ${SIDEBAR_TRANSITION_DURATION_MS}ms ${SIDEBAR_TRANSITION_EASING}`,
           width: contentWidth,
         }}
       >

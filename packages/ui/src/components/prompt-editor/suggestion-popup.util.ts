@@ -59,6 +59,7 @@ export function createSuggestionPopupRenderer<TComponentProps extends object>(
       },
     );
     popup = tippy('body', {
+      animation: false,
       appendTo: () => document.body,
       content: renderer.element,
       // Read through `latestProps` so a caret moved between onStart and mount

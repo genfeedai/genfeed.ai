@@ -9,14 +9,8 @@
 
 export function pinConversationScrollToBottom(
   container: HTMLElement | null,
-  behavior: ScrollBehavior = 'auto',
 ): void {
   if (!container) {
-    return;
-  }
-
-  if (behavior === 'smooth' && typeof container.scrollTo === 'function') {
-    container.scrollTo({ behavior, top: container.scrollHeight });
     return;
   }
 

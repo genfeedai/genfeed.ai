@@ -124,8 +124,11 @@ describe('useAppRailPreview', () => {
     expect(screen.queryByTestId('app-rail-preview')).toBeNull();
 
     wait(200);
-    expect(screen.getByTestId('app-rail-preview')).toHaveTextContent(
-      'Library content',
+    const preview = screen.getByTestId('app-rail-preview');
+    expect(preview).toHaveTextContent('Library content');
+    expect(preview).not.toHaveAttribute('data-motion');
+    expect(preview.className).not.toMatch(
+      /animate-in|fade-in|slide-in|transition-/,
     );
     expect(screen.getByTestId('app-rail-preview-open-library')).toHaveAttribute(
       'href',

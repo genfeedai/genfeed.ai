@@ -11,6 +11,7 @@ import { PageScope } from '@genfeedai/contracts';
 import type { IModel } from '@genfeedai/contracts/interfaces';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -19,11 +20,13 @@ import {
 } from '@testing-library/react';
 import SearchField from '@ui/content/search-field/SearchField';
 import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
+import type { ComponentProps } from 'react';
+import type { LazyModalModel } from '@/components/lazy/modal/LazyModal';
 import ModelsList from '@/features/models/list/models-list';
 import type { ModelsListProps } from '@/features/models/props/models.props';
 import '@testing-library/jest-dom/vitest';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
@@ -41,7 +44,21 @@ vi.mock('@helpers/ui/modal/modal.helper', () => ({
 }));
 
 vi.mock('@/components/lazy/modal/LazyModal', () => ({
-  LazyModalModel: () => null,
+  LazyModalModel: ({
+    entity,
+    onClose,
+    onConfirm,
+  }: ComponentProps<typeof LazyModalModel>) => (
+    <div data-testid="model-editor">
+      <span>{entity?.label ?? 'Add Model'}</span>
+      <button onClick={() => onClose?.()} type="button">
+        Close editor
+      </button>
+      <button onClick={() => onConfirm?.()} type="button">
+        Save editor
+      </button>
+    </div>
+  ),
 }));
 
 vi.mock('@contexts/user/brand-context/brand-context', () => ({
@@ -161,6 +178,10 @@ function renderModelsList(
 }
 
 describe('ModelsList', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     mockSearchParams = '';
@@ -274,6 +295,43 @@ describe('ModelsList', () => {
       screen.getAllByRole('button', { name: 'Edit model' }).length,
     ).toBeGreaterThan(0);
   });
+
+  it.each(['Close editor', 'Save editor'])(
+    'keeps the next model when the editor reopens right after "%s"',
+    async (leaveEditor) => {
+      mockFindAllPage.mockResolvedValue(
+        paginatedResponse([
+          buildModel(),
+          buildModel({ id: 'model-2', key: 'veo', label: 'Veo' }),
+        ]),
+      );
+      renderModelsList(PageScope.SUPERADMIN);
+      await screen.findAllByText('Veo');
+      vi.useFakeTimers();
+      const editModel = (label: string) => {
+        const row = screen
+          .getAllByText(label)
+          .map((match) => match.closest('tr'))
+          .find((candidate) => candidate !== null);
+        if (!row) throw new Error(`Missing row for ${label}`);
+        fireEvent.click(
+          within(row).getByRole('button', { name: 'Edit model' }),
+        );
+      };
+      const editor = screen.getByTestId('model-editor');
+
+      editModel('Flux Dev');
+      expect(within(editor).getByText('Flux Dev')).toBeInTheDocument();
+      fireEvent.click(
+        within(editor).getByRole('button', { name: leaveEditor }),
+      );
+      expect(within(editor).getByText('Add Model')).toBeInTheDocument();
+
+      editModel('Veo');
+      await act(() => vi.advanceTimersByTimeAsync(1_000));
+      expect(within(editor).getByText('Veo')).toBeInTheDocument();
+    },
+  );
 
   it('puts an extra row action in the actions section beside edit', async () => {
     const onClick = vi.fn();

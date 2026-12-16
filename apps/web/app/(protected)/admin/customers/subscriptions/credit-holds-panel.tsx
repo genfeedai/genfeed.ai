@@ -61,7 +61,7 @@ export default function CreditHoldsPanel({
   // from a row action or from the link in the stuck-hold email. A stable ref
   // callback runs once, on mount.
   const scrollIntoViewOnOpen = useCallback((section: HTMLElement | null) => {
-    section?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+    section?.scrollIntoView?.({ behavior: 'auto', block: 'start' });
   }, []);
   const actionLabel = t(
     action === CreditHoldRecoveryAction.CHARGE

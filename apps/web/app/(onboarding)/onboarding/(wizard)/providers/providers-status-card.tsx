@@ -12,11 +12,7 @@ export default function ProvidersStatusCard({
   const translate = useTranslations('pages.onboarding.providers');
 
   return (
-    <Card
-      className="provider-card opacity-0"
-      padding={CardPadding.LG}
-      gap={CardGap.NONE}
-    >
+    <Card padding={CardPadding.LG} gap={CardGap.NONE}>
       <div className="mb-5">
         <h2 className="text-lg font-semibold text-foreground">
           Default access

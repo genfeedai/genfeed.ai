@@ -213,7 +213,7 @@ export function MediaCarousel({
     if (!track) {
       return;
     }
-    track.scrollTo({ behavior: 'smooth', left: next * track.clientWidth });
+    track.scrollTo({ behavior: 'auto', left: next * track.clientWidth });
   }, []);
 
   const syncIndex = useCallback(() => {

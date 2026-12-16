@@ -754,8 +754,7 @@ describe('AppRail', () => {
       'text-foreground',
     );
     expect(workspace).not.toHaveClass('bg-foreground/10', 'bg-foreground/5');
-    // The active fill is the sidebar's sliding highlight, with the same token
-    // the hover fill uses.
+    // The active highlight and hover fill use the same token.
     expect(
       workspace.querySelector('[data-sidebar-active-highlight]'),
     ).toHaveClass('bg-foreground/5');

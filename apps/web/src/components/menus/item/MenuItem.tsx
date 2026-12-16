@@ -46,7 +46,7 @@ export default function MenuItem({
 
     // One glyph for every state: swapping outline for solid on the active row
     // made the icon jump on each route change. Active shows through color and
-    // the sliding highlight instead.
+    // the shared highlight instead.
     const IconComponent = OutlineIcon ?? SolidIcon;
 
     if (IconComponent) {
@@ -97,7 +97,7 @@ export default function MenuItem({
 
   const activeClasses = isIconVariant
     ? isHorizontalLayout
-      ? // The active fill is the sliding highlight, not a class here.
+      ? // The active fill is the shared highlight, not a class here.
         sidebarRowStateClassName(isActive, '')
       : '' // No outer wrapper styling for vertical card variant - highlighting is on the icon itself
     : isActive

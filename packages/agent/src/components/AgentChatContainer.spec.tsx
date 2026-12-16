@@ -2673,7 +2673,6 @@ describe('AgentChatContainer', () => {
     await waitFor(() => {
       expect(pinConversationScrollToBottomMock).toHaveBeenCalledWith(
         expect.anything(),
-        'smooth',
       );
     });
   });

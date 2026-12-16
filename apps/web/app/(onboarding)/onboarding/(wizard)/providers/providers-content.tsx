@@ -8,7 +8,6 @@ import {
 } from '@genfeedai/contracts/constants';
 import type { OnboardingAccessMode } from '@genfeedai/contracts/interfaces';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
-import { useGsapTimeline } from '@hooks/ui/use-gsap-entrance';
 import { logger } from '@services/core/logger.service';
 import type { InstallReadinessResponse } from '@services/onboarding/onboarding.service';
 import { UsersService } from '@services/organization/users.service';
@@ -27,33 +26,6 @@ import ProvidersActionBar, {
 import ProvidersServerList from './providers-server-list';
 import ProvidersStatusCard from './providers-status-card';
 import ProvidersToolList from './providers-tool-list';
-
-const TIMELINE_STEPS = [
-  {
-    duration: 0.8,
-    from: { opacity: 0, y: 20 },
-    selector: '.step-badge',
-  },
-  {
-    duration: 1,
-    from: { opacity: 0, y: 30 },
-    offset: '-=0.4',
-    selector: '.step-headline',
-  },
-  {
-    duration: 0.8,
-    from: { opacity: 0, y: 20 },
-    offset: '-=0.5',
-    selector: '.step-description',
-  },
-  {
-    duration: 0.6,
-    from: { opacity: 0, y: 30 },
-    offset: '-=0.3',
-    selector: '.provider-card',
-    stagger: 0.08,
-  },
-];
 
 function formatAccessStatus(readiness: InstallReadinessResponse): string {
   if (readiness.access.selectedMode === 'cloud') {
@@ -86,7 +58,6 @@ function formatAccessStatus(readiness: InstallReadinessResponse): string {
 
 export default function ProvidersContent() {
   const translate = useTranslations('pages.onboarding.providers');
-  const sectionRef = useGsapTimeline<HTMLDivElement>({ steps: TIMELINE_STEPS });
   const { currentUser } = useCurrentUser();
   const { handleStepComplete } = useOnboarding();
   const getUsersService = useAuthedService((token: string) =>
@@ -212,12 +183,12 @@ export default function ProvidersContent() {
   };
 
   return (
-    <div ref={sectionRef}>
-      <h1 className="step-headline opacity-0 mb-4 text-4xl font-semibold leading-none tracking-tight text-foreground md:text-5xl text-balance">
+    <div>
+      <h1 className="mb-4 text-4xl font-semibold leading-none tracking-tight text-foreground md:text-5xl text-balance">
         Configure your access.
       </h1>
 
-      <p className="step-description opacity-0 mb-10 max-w-2xl text-lg text-muted-foreground">
+      <p className="mb-10 max-w-2xl text-lg text-muted-foreground">
         {accessSurface === 'saas'
           ? 'Use Genfeed Cloud for hosted generation, or bring your own provider keys with a Scale plan.'
           : 'Genfeed uses the server-configured providers by default. Add your own provider API keys only if you want to override hosted access, or switch to Genfeed Cloud if you want the managed path instead.'}

@@ -2,6 +2,8 @@ import { APP_ROUTES, ONBOARDING_STEPS } from '@genfeedai/contracts/constants';
 import type { Locator, Page } from '@playwright/test';
 import { expect } from '@playwright/test';
 
+const STEP_BADGE_PATTERN = /^Step \d+ of \d+$/;
+
 /** Classic wizard pages and the optional brand guide review. */
 
 export class OnboardingPage {
@@ -13,13 +15,15 @@ export class OnboardingPage {
 
   readonly providerContinueButton: Locator;
   readonly summaryContinueButton: Locator;
-  readonly successIcon: Locator;
   readonly goToStudioButton: Locator;
 
   constructor(page: Page) {
     this.page = page;
 
-    this.stepBadge = page.locator('.step-badge').first();
+    // Next keeps previous steps hidden in the DOM; match the active one.
+    this.stepBadge = page
+      .getByText(STEP_BADGE_PATTERN)
+      .filter({ visible: true });
     this.continueButton = page.getByRole('button', { name: 'Continue' });
     this.skipButton = page.getByRole('button', { name: /Skip/i });
 
@@ -29,7 +33,6 @@ export class OnboardingPage {
     this.summaryContinueButton = page.getByRole('button', {
       name: /Continue with self-hosted/i,
     });
-    this.successIcon = page.locator('.success-icon');
     this.goToStudioButton = page.getByRole('button', {
       name: /Enter Workspace|Go to Studio/i,
     });
@@ -70,7 +73,6 @@ export class OnboardingPage {
     await expect
       .poll(() => new URL(this.page.url()).pathname)
       .toBe(APP_ROUTES.ONBOARDING.SUCCESS);
-    await this.successIcon.waitFor({ state: 'visible', timeout: 30000 });
-    await expect(this.goToStudioButton).toBeVisible();
+    await expect(this.goToStudioButton).toBeVisible({ timeout: 30000 });
   }
 }

@@ -29,6 +29,9 @@ describe('AdminContextSidebar', () => {
       </ContextSidebarProvider>,
     );
 
+    const rail = screen.getByRole('complementary');
+    expect(rail.style.transition).toBe('');
+    expect(rail).toHaveStyle({ width: '384px' });
     expect(screen.getByTestId('context-sidebar-outlet')).toHaveTextContent(
       'Role detail',
     );
@@ -44,6 +47,10 @@ describe('AdminContextSidebar', () => {
       </ContextSidebarProvider>,
     );
 
+    const rail = screen.getByRole('complementary', { hidden: true });
+    expect(rail.style.transition).toBe('');
+    expect(rail).toHaveStyle({ width: '0px' });
+    expect(rail).toHaveAttribute('inert');
     expect(screen.queryByText('Role detail')).not.toBeInTheDocument();
   });
 });

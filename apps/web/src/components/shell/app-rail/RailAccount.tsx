@@ -68,7 +68,7 @@ function RailLink({
   testId,
 }: RailLinkProps) {
   const className = cn(
-    'inline-flex size-8 shrink-0 items-center justify-center rounded-lg transition-[background-color,color] duration-150',
+    'inline-flex size-8 shrink-0 items-center justify-center rounded-lg',
     'hover:bg-foreground/5 hover:text-foreground',
     SHELL_CHROME_FOCUS_CLASS,
     isActive ? 'bg-foreground/5 text-foreground' : 'text-foreground/50',

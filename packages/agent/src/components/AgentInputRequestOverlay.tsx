@@ -36,8 +36,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
-
-const AUTO_ADVANCE_DELAY_MS = 200;
+import { flushSync } from 'react-dom';
 
 export function AgentInputRequestOverlay({
   answers: controlledAnswers,
@@ -78,17 +77,8 @@ export function AgentInputRequestOverlay({
   const submittingRef = useRef(false);
   const requestIdRef = useRef(request.inputRequestId);
   requestIdRef.current = request.inputRequestId;
-  const autoAdvanceTimerRef = useRef<number | null>(null);
-
-  const clearAutoAdvance = useCallback(() => {
-    if (autoAdvanceTimerRef.current !== null) {
-      window.clearTimeout(autoAdvanceTimerRef.current);
-      autoAdvanceTimerRef.current = null;
-    }
-  }, []);
 
   useResetOnChange([request.inputRequestId], () => {
-    clearAutoAdvance();
     setLocalAnswers({});
     setLocalQuestionIndex(0);
     setLocalSubmissionError(null);
@@ -186,14 +176,12 @@ export function AgentInputRequestOverlay({
 
       // Immediate-submit options (e.g. "Skip" in onboarding) bypass multi-select limits.
       if (isImmediateOption) {
-        clearAutoAdvance();
         void submitAnswer(option.label, option.id);
         return;
       }
 
       // Single-select, single-question: submit immediately on click/key.
       if (!activeQuestion.isMultiSelect && !isMultiQuestion) {
-        clearAutoAdvance();
         void submitAnswer(option.label, option.id);
         return;
       }
@@ -234,19 +222,14 @@ export function AgentInputRequestOverlay({
         });
       }
 
-      // Multi-question single-select: brief optimistic tick, then auto-advance if not final.
+      // Multi-question single-select: advance immediately if not final.
       if (!activeQuestion.isMultiSelect && !progress.isLastQuestion) {
-        clearAutoAdvance();
-        autoAdvanceTimerRef.current = window.setTimeout(() => {
-          autoAdvanceTimerRef.current = null;
-          advanceQuestion();
-        }, AUTO_ADVANCE_DELAY_MS);
+        advanceQuestion();
       }
     },
     [
       activeQuestion,
       advanceQuestion,
-      clearAutoAdvance,
       isMultiQuestion,
       isSubmitting,
       onToggleOption,
@@ -268,38 +251,36 @@ export function AgentInputRequestOverlay({
     handleOptionSelect,
   };
 
-  const attachShortcutListener = useCallback(
-    (node: HTMLDivElement | null) => {
-      if (!node || typeof document === 'undefined') {
+  const attachShortcutListener = useCallback((node: HTMLDivElement | null) => {
+    if (!node || typeof document === 'undefined') {
+      return;
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      const current = shortcutStateRef.current;
+      if (current.disabled || !current.activeQuestion) {
         return;
       }
-      const onKeyDown = (event: KeyboardEvent) => {
-        const current = shortcutStateRef.current;
-        if (current.disabled || !current.activeQuestion) {
-          return;
-        }
-        const digit = resolveOptionShortcutDigit(event);
-        if (Number.isNaN(digit)) {
-          return;
-        }
-        const option = current.activeQuestion.options[digit - 1];
-        if (!option) {
-          return;
-        }
-        event.preventDefault();
-        if (event.repeat) {
-          return;
-        }
+      const digit = resolveOptionShortcutDigit(event);
+      if (Number.isNaN(digit)) {
+        return;
+      }
+      const option = current.activeQuestion.options[digit - 1];
+      if (!option) {
+        return;
+      }
+      event.preventDefault();
+      if (event.repeat) {
+        return;
+      }
+      flushSync(() => {
         current.handleOptionSelect(option.id);
-      };
-      document.addEventListener('keydown', onKeyDown);
-      return () => {
-        document.removeEventListener('keydown', onKeyDown);
-        clearAutoAdvance();
-      };
-    },
-    [clearAutoAdvance],
-  );
+      });
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, []);
 
   if (!activeQuestion) {
     return <div className="hidden" />;
