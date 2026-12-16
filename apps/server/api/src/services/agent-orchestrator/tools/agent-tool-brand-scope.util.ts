@@ -5,6 +5,7 @@ import {
   type AgentInitiatingPrincipal,
   apiKeyContextFromPrincipal,
 } from '@api/services/agent-orchestrator/utils/agent-initiating-principal.util';
+import { traced } from '@libs/tracing/traced';
 
 export interface ToolBrandAccessContext {
   apiKeyContext?: ApiKeyPublishingContext;
@@ -20,40 +21,43 @@ export interface ToolBrandAccessContext {
  * revoked keys take effect immediately, including on tools without an explicit
  * brand parameter.
  */
-export async function assertToolBrandAccess(
-  brandAccessService: BrandAccessService,
-  parameters: Record<string, unknown>,
-  context: ToolBrandAccessContext,
-): Promise<string | undefined> {
-  const effectiveApiKeyContext =
-    context.apiKeyContext ??
-    apiKeyContextFromPrincipal(context.initiatingPrincipal);
-  const actor = {
-    userId: context.userId,
-    organizationId: context.organizationId,
-    ...effectiveApiKeyContext,
-  };
-  const parameterBrandId = readOptionalString(parameters.brandId);
-  const parameterBrandIds = Array.isArray(parameters.brandIds)
-    ? parameters.brandIds.filter(
-        (id): id is string => typeof id === 'string' && id.trim().length > 0,
-      )
-    : [];
-  const targetBrandIds = new Set(
-    [
-      context.brandId,
-      parameterBrandId,
-      readOptionalString(parameters.sourceBrandId),
-      readOptionalString(parameters.targetBrandId),
-      ...parameterBrandIds,
-    ].filter((id): id is string => Boolean(id)),
-  );
-  if (targetBrandIds.size > 0) {
-    for (const brandId of targetBrandIds) {
-      await brandAccessService.assert(actor, brandId);
+export const assertToolBrandAccess = traced(
+  'assertToolBrandAccess',
+  async (
+    brandAccessService: BrandAccessService,
+    parameters: Record<string, unknown>,
+    context: ToolBrandAccessContext,
+  ): Promise<string | undefined> => {
+    const effectiveApiKeyContext =
+      context.apiKeyContext ??
+      apiKeyContextFromPrincipal(context.initiatingPrincipal);
+    const actor = {
+      userId: context.userId,
+      organizationId: context.organizationId,
+      ...effectiveApiKeyContext,
+    };
+    const parameterBrandId = readOptionalString(parameters.brandId);
+    const parameterBrandIds = Array.isArray(parameters.brandIds)
+      ? parameters.brandIds.filter(
+          (id): id is string => typeof id === 'string' && id.trim().length > 0,
+        )
+      : [];
+    const targetBrandIds = new Set(
+      [
+        context.brandId,
+        parameterBrandId,
+        readOptionalString(parameters.sourceBrandId),
+        readOptionalString(parameters.targetBrandId),
+        ...parameterBrandIds,
+      ].filter((id): id is string => Boolean(id)),
+    );
+    if (targetBrandIds.size > 0) {
+      for (const brandId of targetBrandIds) {
+        await brandAccessService.assert(actor, brandId);
+      }
+    } else if (actor.isApiKey) {
+      await brandAccessService.resolve(actor);
     }
-  } else if (actor.isApiKey) {
-    await brandAccessService.resolve(actor);
-  }
-  return parameterBrandId;
-}
+    return parameterBrandId;
+  },
+);
