@@ -1,22 +1,19 @@
 'use client';
 
 import { ButtonSize, ButtonVariant, ModalEnum } from '@genfeedai/contracts';
-import {
-  CONTENT_LANGUAGES,
-  type ContentLanguage,
-} from '@genfeedai/contracts/api-types/contracts/content-language.contract';
+import type { ContentLanguage } from '@genfeedai/contracts/api-types/contracts/content-language.contract';
 import { POST_TRANSLATION_CHARACTERS_PER_CREDIT } from '@genfeedai/contracts/constants/post-translation.constant';
 import { closeModal } from '@genfeedai/helpers/ui/modal/modal.helper';
 import type { ModalPostTranslateProps } from '@genfeedai/props/modals/modal-post-translate.props';
+import ContentLanguagePicker from '@ui/content/language-picker/ContentLanguagePicker';
 import InsetSurface from '@ui/display/inset-surface/InsetSurface';
 import ModalActions from '@ui/modals/actions/ModalActions';
 import Modal from '@ui/modals/modal/Modal';
 import { Button } from '@ui/primitives/button';
-import { Checkbox } from '@ui/primitives/checkbox';
 import FormControl from '@ui/primitives/field';
 import { Languages } from 'lucide-react';
-import { useLocale, useTranslations } from 'next-intl';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useTranslations } from 'next-intl';
+import { useCallback, useRef, useState } from 'react';
 import { useModalAutoOpen } from '@/hooks/ui/use-modal-auto-open/use-modal-auto-open';
 
 export default function ModalPostTranslate({
@@ -27,7 +24,6 @@ export default function ModalPostTranslate({
   onClose,
 }: ModalPostTranslateProps) {
   const translate = useTranslations('ui.modalPostTranslate');
-  const locale = useLocale();
 
   useModalAutoOpen(ModalEnum.POST_TRANSLATE, { isOpen, openKey });
 
@@ -36,23 +32,8 @@ export default function ModalPostTranslate({
   const onSubmitRef = useRef(onSubmit);
   onSubmitRef.current = onSubmit;
 
-  const languageOptions = useMemo(() => {
-    const names = new Intl.DisplayNames([locale], { type: 'language' });
-    return CONTENT_LANGUAGES.filter((code) => code !== source.language).map(
-      (code) => ({ code, name: names.of(code) ?? code }),
-    );
-  }, [locale, source.language]);
-
   const [languages, setLanguages] = useState<ContentLanguage[]>([]);
   const [isLoading, setIsLoading] = useState(false);
-
-  const handleToggle = useCallback((code: ContentLanguage) => {
-    setLanguages((current) =>
-      current.includes(code)
-        ? current.filter((language) => language !== code)
-        : [...current, code],
-    );
-  }, []);
 
   const handleCancel = useCallback(() => {
     closeModal(ModalEnum.POST_TRANSLATE);
@@ -97,21 +78,13 @@ export default function ModalPostTranslate({
         </InsetSurface>
 
         <FormControl label={translate('languages')} isRequired>
-          <div
-            aria-label={translate('languages')}
-            className="grid grid-cols-2 gap-3 text-sm"
-            role="group"
-          >
-            {languageOptions.map(({ code, name }) => (
-              <Checkbox
-                isChecked={languages.includes(code)}
-                isDisabled={isLoading}
-                key={code}
-                label={name}
-                onCheckedChange={() => handleToggle(code)}
-              />
-            ))}
-          </div>
+          <ContentLanguagePicker
+            ariaLabel={translate('languages')}
+            excludedLanguage={source.language}
+            isDisabled={isLoading}
+            languages={languages}
+            onChange={setLanguages}
+          />
         </FormControl>
 
         <p className="text-sm text-muted-foreground">

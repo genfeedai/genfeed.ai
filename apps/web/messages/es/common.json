@@ -3809,6 +3809,16 @@
       "zoom": "Zoom ligero",
       "zoomHint": "Recortar un 5 % aproximadamente desde el centro"
     },
+    "translate": {
+      "confirmAction": "{count, plural, =0 {Traducir} one {Traducir · # idioma} other {Traducir · # idiomas}}",
+      "description": "Se dobla la voz y se sincronizan los labios. Cada idioma se convierte en una versión propia de este vídeo y solo pagas por las versiones creadas.",
+      "dialogLabel": "Traducir vídeo",
+      "failed": "No se pudo traducir el vídeo",
+      "languages": "Idiomas",
+      "notVideo": "Solo se pueden traducir vídeos",
+      "partial": "{count, plural, one {Traducción iniciada} other {# traducciones iniciadas}}. Sin traducir y sin coste: {languages}",
+      "started": "{count, plural, one {Traducción iniciada. Aparecerá como una versión.} other {# traducciones iniciadas. Aparecerán como versiones.}}"
+    },
     "upscale": {
       "confirmAction": "{cost, plural, one {Ampliar · # crédito} other {Ampliar · # créditos}}",
       "confirmActionUnpriced": "Ampliar · calculando precio…",

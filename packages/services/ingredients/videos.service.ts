@@ -1,3 +1,4 @@
+import type { ContentLanguage } from '@genfeedai/contracts/api-types/contracts/content-language.contract';
 import type {
   ICaption,
   IIngredient,
@@ -215,6 +216,16 @@ export class VideosService extends IngredientsService<Video> {
         params,
       )
       .then((res) => this.mapOne(res.data));
+  }
+
+  /** Resolves with the versions that started, one per accepted language. */
+  public async postTranslate(
+    id: string,
+    body: { languages: ContentLanguage[] },
+  ) {
+    return await this.instance
+      .post<JsonApiResponseDocument>(buildResourcePath(id, 'translate'), body)
+      .then((res) => this.mapMany(res.data));
   }
 
   public async postTrim(id: string, startTime: number, endTime: number) {

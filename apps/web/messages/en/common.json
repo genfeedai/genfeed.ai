@@ -3337,6 +3337,16 @@
       "zoom": "Slight zoom",
       "zoomHint": "Crop in about 5% from the centre"
     },
+    "translate": {
+      "confirmAction": "{count, plural, =0 {Translate} one {Translate · # language} other {Translate · # languages}}",
+      "description": "The voice is dubbed and the lips are matched. Each language becomes its own version of this video, and you only pay for versions that are made.",
+      "dialogLabel": "Translate video",
+      "failed": "The video could not be translated",
+      "languages": "Languages",
+      "notVideo": "Only videos can be translated",
+      "partial": "{count, plural, one {Translation started} other {# translations started}}. Not translated, not charged: {languages}",
+      "started": "{count, plural, one {Translation started. It will appear as a version.} other {# translations started. They will appear as versions.}}"
+    },
     "upscale": {
       "confirmAction": "{cost, plural, one {Upscale · # credit} other {Upscale · # credits}}",
       "confirmActionUnpriced": "Upscale · pricing…",

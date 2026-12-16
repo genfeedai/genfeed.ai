@@ -23,6 +23,7 @@ type VideoActionHandlers = {
   handleReverse: (ingredient: IVideo) => void;
   handleMirror: (ingredient: IVideo) => void;
   handleRepostVariant: (ingredient: IVideo) => void;
+  handleTranslate: (ingredient: IVideo) => void;
   handleMarkArchived: (ingredient: IVideo) => void;
   handleMarkRejected: (ingredient: IVideo) => void;
   handleMarkValidated: (ingredient: IVideo) => void;
@@ -154,6 +155,7 @@ export default function MasonryVideoActionsBar({
                   onReverse={onReverse || handlers.handleReverse}
                   onMirror={onMirror || handlers.handleMirror}
                   onRepostVariant={handlers.handleRepostVariant}
+                  onTranslate={handlers.handleTranslate}
                   onOpenInEditor={onOpenInEditor}
                   onResize={onResize}
                   onSeeDetails={onSeeDetails}

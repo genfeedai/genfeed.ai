@@ -24,7 +24,7 @@ vi.mock('@genfeedai/hooks/navigation/use-org-url', () => ({
 
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@ui/tests/next-intl.stub');
-  return { useTranslations: translateFromCatalog };
+  return { useLocale: () => 'en', useTranslations: translateFromCatalog };
 });
 
 vi.mock('@/components/evaluation/card/EvaluationCard', () => ({

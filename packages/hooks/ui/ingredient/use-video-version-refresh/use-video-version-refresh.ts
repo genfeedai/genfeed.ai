@@ -13,7 +13,7 @@ interface UseVideoVersionRefreshOptions {
 
 /**
  * Refreshes the list when a new version of a video (mirror, reverse, repost
- * variant) is created, and again when its encode finishes or fails. The API
+ * variant, translations) is created, and again when its encode finishes or fails. The API
  * answers with the new version while it is still processing and announces the
  * end on the version's own socket path, which no list listens to.
  */
@@ -41,31 +41,33 @@ export function useVideoVersionRefresh({
   }, []);
 
   return useCallback(
-    (version?: IIngredient) => {
+    (...versions: (IIngredient | undefined)[]) => {
       void onRefreshRef.current?.();
-      if (!version?.id) {
-        return;
-      }
 
       const unsubscribers = unsubscribersRef.current;
-      const unsubscribeSocket = subscribe<IMediaEventData>(
-        WebSocketPaths.video(version.id),
-        (event) => {
-          if (
-            event.status !== WebSocketEventStatus.COMPLETED &&
-            event.status !== WebSocketEventStatus.FAILED
-          ) {
-            return;
-          }
-          release();
-          void onRefreshRef.current?.();
-        },
-      );
-      function release() {
-        unsubscribeSocket();
-        unsubscribers.delete(release);
+      for (const version of versions) {
+        if (!version?.id) {
+          continue;
+        }
+        const unsubscribeSocket = subscribe<IMediaEventData>(
+          WebSocketPaths.video(version.id),
+          (event) => {
+            if (
+              event.status !== WebSocketEventStatus.COMPLETED &&
+              event.status !== WebSocketEventStatus.FAILED
+            ) {
+              return;
+            }
+            release();
+            void onRefreshRef.current?.();
+          },
+        );
+        const release = () => {
+          unsubscribeSocket();
+          unsubscribers.delete(release);
+        };
+        unsubscribers.add(release);
       }
-      unsubscribers.add(release);
     },
     [subscribe],
   );
