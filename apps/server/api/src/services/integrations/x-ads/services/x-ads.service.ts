@@ -116,14 +116,14 @@ export class XAdsService {
       const response = await this.makePaginatedRequest<{
         id: string;
         type: string;
-        entity_status: XAdsEntityStatus;
+        able_to_fund: boolean;
         currency: string;
       }>(credentials, `/accounts/${accountId}/funding_instruments`);
 
       return response.map((instrument) => ({
         currency: instrument.currency,
-        entityStatus: instrument.entity_status,
         id: instrument.id,
+        isAbleToFund: instrument.able_to_fund,
         type: instrument.type,
       }));
     } catch (error: unknown) {

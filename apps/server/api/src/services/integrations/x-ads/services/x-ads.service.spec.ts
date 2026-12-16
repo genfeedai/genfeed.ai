@@ -141,8 +141,8 @@ describe('XAdsService', () => {
         .mockResolvedValueOnce({
           data: [
             {
+              able_to_fund: true,
               currency: 'USD',
-              entity_status: 'ACTIVE',
               id: 'fi-1',
               type: 'CREDIT_CARD',
             },
@@ -152,8 +152,8 @@ describe('XAdsService', () => {
         .mockResolvedValueOnce({
           data: [
             {
+              able_to_fund: false,
               currency: 'USD',
-              entity_status: 'PAUSED',
               id: 'fi-2',
               type: 'CREDIT_CARD',
             },
