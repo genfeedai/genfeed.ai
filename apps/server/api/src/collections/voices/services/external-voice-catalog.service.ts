@@ -1,4 +1,5 @@
 import { ElevenLabsService } from '@api/services/integrations/elevenlabs/services/elevenlabs.service';
+import { HEYGEN_PLATFORM_KEY_ENABLED } from '@api/services/integrations/heygen/heygen-platform-access';
 import { HeyGenService } from '@api/services/integrations/heygen/services/heygen.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ExternalVoice, type Prisma, VoiceProvider } from '@genfeedai/prisma';
@@ -200,7 +201,9 @@ export class ExternalVoiceCatalogService {
         );
       }
 
-      if (provider === VoiceProvider.HEYGEN) {
+      // The global sync reads on the platform key; without it the stored
+      // HeyGen voices stay as they are.
+      if (provider === VoiceProvider.HEYGEN && HEYGEN_PLATFORM_KEY_ENABLED) {
         const voices = await this.heygenService.getVoices();
         this.addSyncCounts(
           result,
