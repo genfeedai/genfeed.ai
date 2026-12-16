@@ -63,6 +63,7 @@ import {
 } from '@api/services/agent-orchestrator/tools/agent-storyboard-tool-handler.service';
 import { AgentThreadToolHandler } from '@api/services/agent-orchestrator/tools/agent-thread-tool-handler.service';
 import { moveUndeclaredBrandArgument } from '@api/services/agent-orchestrator/tools/agent-tool-brand-argument.util';
+import { assertToolBrandAccess } from '@api/services/agent-orchestrator/tools/agent-tool-brand-scope.util';
 import { AgentToolCatalogHandler } from '@api/services/agent-orchestrator/tools/agent-tool-catalog-handler.service';
 import { dispatchRegisteredAgentTool } from '@api/services/agent-orchestrator/tools/agent-tool-dispatch.routes';
 import {
@@ -72,7 +73,6 @@ import {
 } from '@api/services/agent-orchestrator/tools/agent-tool-failure.util';
 import { isMemberConfirmedInThread } from '@api/services/agent-orchestrator/tools/agent-tool-mutation-approval.util';
 import { AgentToolMutationAuthorizationService } from '@api/services/agent-orchestrator/tools/agent-tool-mutation-authorization.service';
-import { readOptionalString } from '@api/services/agent-orchestrator/tools/agent-tool-parameter-readers';
 import {
   AGENT_TOOL_WORKFLOW_DEFINITIONS,
   findAgentToolWorkflowDefinition,
@@ -860,36 +860,11 @@ export class AgentToolExecutorService implements OnModuleInit {
     parameters: Record<string, unknown>,
     context: ToolExecutionContext,
   ): Promise<void> {
-    const effectiveApiKeyContext =
-      context.apiKeyContext ??
-      apiKeyContextFromPrincipal(context.initiatingPrincipal);
-    const actor = {
-      userId: context.userId,
-      organizationId: context.organizationId,
-      ...effectiveApiKeyContext,
-    };
-    const parameterBrandId = readOptionalString(parameters.brandId);
-    const parameterBrandIds = Array.isArray(parameters.brandIds)
-      ? parameters.brandIds.filter(
-          (id): id is string => typeof id === 'string' && id.trim().length > 0,
-        )
-      : [];
-    const targetBrandIds = new Set(
-      [
-        context.brandId,
-        parameterBrandId,
-        readOptionalString(parameters.sourceBrandId),
-        readOptionalString(parameters.targetBrandId),
-        ...parameterBrandIds,
-      ].filter((id): id is string => Boolean(id)),
+    const parameterBrandId = await assertToolBrandAccess(
+      this.brandAccessService,
+      parameters,
+      context,
     );
-    if (targetBrandIds.size > 0) {
-      for (const brandId of targetBrandIds) {
-        await this.brandAccessService.assert(actor, brandId);
-      }
-    } else if (actor.isApiKey) {
-      await this.brandAccessService.resolve(actor);
-    }
     const scope = context.validatedScope;
     if (!scope) return;
 

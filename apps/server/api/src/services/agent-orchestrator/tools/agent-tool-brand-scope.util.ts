@@ -1,0 +1,59 @@
+import type { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
+import type { ApiKeyPublishingContext } from '@api/helpers/utils/auth/api-key-publishing-scope.util';
+import { readOptionalString } from '@api/services/agent-orchestrator/tools/agent-tool-parameter-readers';
+import {
+  type AgentInitiatingPrincipal,
+  apiKeyContextFromPrincipal,
+} from '@api/services/agent-orchestrator/utils/agent-initiating-principal.util';
+
+export interface ToolBrandAccessContext {
+  apiKeyContext?: ApiKeyPublishingContext;
+  brandId?: string;
+  initiatingPrincipal?: AgentInitiatingPrincipal;
+  organizationId: string;
+  userId: string;
+}
+
+/**
+ * Enforces live brand-access and API key checks for a tool invocation before
+ * execution. Re-reads the API key from `BrandAccessService` so narrowed or
+ * revoked keys take effect immediately, including on tools without an explicit
+ * brand parameter.
+ */
+export async function assertToolBrandAccess(
+  brandAccessService: BrandAccessService,
+  parameters: Record<string, unknown>,
+  context: ToolBrandAccessContext,
+): Promise<string | undefined> {
+  const effectiveApiKeyContext =
+    context.apiKeyContext ??
+    apiKeyContextFromPrincipal(context.initiatingPrincipal);
+  const actor = {
+    userId: context.userId,
+    organizationId: context.organizationId,
+    ...effectiveApiKeyContext,
+  };
+  const parameterBrandId = readOptionalString(parameters.brandId);
+  const parameterBrandIds = Array.isArray(parameters.brandIds)
+    ? parameters.brandIds.filter(
+        (id): id is string => typeof id === 'string' && id.trim().length > 0,
+      )
+    : [];
+  const targetBrandIds = new Set(
+    [
+      context.brandId,
+      parameterBrandId,
+      readOptionalString(parameters.sourceBrandId),
+      readOptionalString(parameters.targetBrandId),
+      ...parameterBrandIds,
+    ].filter((id): id is string => Boolean(id)),
+  );
+  if (targetBrandIds.size > 0) {
+    for (const brandId of targetBrandIds) {
+      await brandAccessService.assert(actor, brandId);
+    }
+  } else if (actor.isApiKey) {
+    await brandAccessService.resolve(actor);
+  }
+  return parameterBrandId;
+}
