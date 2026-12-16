@@ -207,6 +207,36 @@ test.describe('Website Christmas page', () => {
     });
   }
 
+  test('keeps the hero buttons in place when the countdown starts', async ({
+    browser,
+    page,
+  }) => {
+    const viewport = { height: 844, width: 390 };
+    const ctaTop = async (target: Page) => {
+      await target.evaluate(() => document.fonts.ready.then(() => undefined));
+      return target
+        .locator('[data-landing-hero-cta]')
+        .evaluate((cta) => cta.getBoundingClientRect().top + window.scrollY);
+    };
+
+    const serverOnly = await browser.newContext({
+      javaScriptEnabled: false,
+      viewport,
+    });
+    const serverPage = await serverOnly.newPage();
+    await serverPage.goto(
+      new URL('/de/christmas', test.info().project.use.baseURL).href,
+    );
+    const before = await ctaTop(serverPage);
+    await serverOnly.close();
+
+    await page.setViewportSize(viewport);
+    await page.clock.setFixedTime(new Date('2026-12-16T12:00:00Z'));
+    await page.goto('/de/christmas');
+    await expect(page.getByText('Nur noch 7 Tage')).toBeVisible();
+    expect(Math.abs((await ctaTop(page)) - before)).toBeLessThanOrEqual(1);
+  });
+
   test('leads from the film hero to the examples, the versions and the guarantee', async ({
     page,
   }) => {
