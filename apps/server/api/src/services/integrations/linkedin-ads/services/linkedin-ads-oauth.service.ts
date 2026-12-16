@@ -1,6 +1,9 @@
 import { getSafeLinkedInOAuthErrorLog } from '@api/services/integrations/linkedin/utils/linkedin-oauth-error.util';
 import type { LinkedInAdsOAuthTokens } from '@api/services/integrations/linkedin-ads/interfaces/linkedin-ads.interface';
-import { LINKEDIN_ADS_SCOPES } from '@api/services/integrations/linkedin-ads/services/linkedin-ads-scopes.util';
+import {
+  decodeLinkedInScopeField,
+  LINKEDIN_ADS_SCOPES,
+} from '@api/services/integrations/linkedin-ads/services/linkedin-ads-scopes.util';
 import { isUnconfiguredSecret } from '@genfeedai/config';
 import { readOAuthTokenScopeField } from '@genfeedai/helpers';
 import { ConfigService } from '@libs/config/config.service';
@@ -50,7 +53,7 @@ export class LinkedInAdsOAuthService {
       return {
         accessToken: response.access_token,
         expiresIn: response.expires_in,
-        scope: readOAuthTokenScopeField(response),
+        scope: decodeLinkedInScopeField(readOAuthTokenScopeField(response)),
       };
     } catch (error: unknown) {
       this.loggerService.error(

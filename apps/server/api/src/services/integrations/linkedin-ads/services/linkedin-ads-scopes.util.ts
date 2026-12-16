@@ -16,6 +16,13 @@ export function createLinkedInAdsScopeException(
   );
 }
 
+/** LinkedIn answers with a URL-encoded list, such as `r_ads%20rw_ads`. */
+export function decodeLinkedInScopeField(scope: unknown): unknown {
+  return typeof scope === 'string'
+    ? new URLSearchParams(`scope=${scope}`).get('scope')
+    : scope;
+}
+
 /**
  * Refuse a token LinkedIn says lacks an ads permission. A response that does
  * not name its grants is let through: the account lookup settles it.

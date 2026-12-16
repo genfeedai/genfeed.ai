@@ -1,5 +1,6 @@
 import { LinkedInAdsOAuthService } from '@api/services/integrations/linkedin-ads/services/linkedin-ads-oauth.service';
 import { requireLinkedInAdsScopes } from '@api/services/integrations/linkedin-ads/services/linkedin-ads-scopes.util';
+import { parseGrantedOAuthScopes } from '@genfeedai/helpers';
 import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { HttpException, ServiceUnavailableException } from '@nestjs/common';
@@ -9,6 +10,10 @@ interface FakeAuthClientOptions {
   clientSecret: string;
   redirectUrl: string;
 }
+
+const tokenResponse = vi.hoisted(() => ({
+  scope: undefined as string | undefined,
+}));
 
 // Stands in for LinkedIn's SDK: it builds the real authorization URL shape and
 // redeems one known code.
@@ -32,7 +37,7 @@ vi.mock('linkedin-api-client', () => ({
       return {
         access_token: 'member-token',
         expires_in: 5184000,
-        scope: 'r_ads,r_ads_reporting,rw_ads',
+        scope: tokenResponse.scope,
       };
     }
   },
@@ -82,14 +87,38 @@ describe('LinkedInAdsOAuthService', () => {
     );
   });
 
-  it('returns the token with the grants LinkedIn named', async () => {
-    await expect(
-      createService().exchangeAuthCodeForAccessToken('good-code'),
-    ).resolves.toEqual({
-      accessToken: 'member-token',
-      expiresIn: 5184000,
-      scope: 'r_ads,r_ads_reporting,rw_ads',
-    });
+  it.each([
+    'r_ads,r_ads_reporting,rw_ads',
+    'r_ads%2Cr_ads_reporting%2Crw_ads',
+    'r_ads%20r_ads_reporting%20rw_ads',
+    'r_ads+r_ads_reporting+rw_ads',
+  ])(
+    'returns the token with the grants LinkedIn named as %s',
+    async (scope) => {
+      tokenResponse.scope = scope;
+
+      const tokens =
+        await createService().exchangeAuthCodeForAccessToken('good-code');
+
+      expect(tokens).toMatchObject({
+        accessToken: 'member-token',
+        expiresIn: 5184000,
+      });
+      expect(parseGrantedOAuthScopes(tokens.scope)).toEqual([
+        'r_ads',
+        'r_ads_reporting',
+        'rw_ads',
+      ]);
+    },
+  );
+
+  it('leaves the grants open when LinkedIn names none', async () => {
+    tokenResponse.scope = undefined;
+
+    const tokens =
+      await createService().exchangeAuthCodeForAccessToken('good-code');
+
+    expect(tokens.scope).toBeUndefined();
   });
 
   it('passes a refused code on to the caller', async () => {
