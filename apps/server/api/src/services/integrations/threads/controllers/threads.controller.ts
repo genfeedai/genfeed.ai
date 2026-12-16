@@ -239,31 +239,10 @@ export class ThreadsController {
         });
       }
 
-      // Exchange short-lived token for long-lived token
-      let longTokenRes: AxiosResponse<ThreadsLongLivedTokenResponse>;
-      try {
-        longTokenRes = await firstValueFrom(
-          this.httpService.get(`${this.graphUrl}/access_token`, {
-            params: {
-              access_token: shortLivedToken,
-              client_secret: clientSecret,
-              grant_type: OAuthGrantType.TH_EXCHANGE_TOKEN,
-            },
-          }),
-        );
-      } catch (error: unknown) {
-        this.loggerService.error(
-          `${url} - Failed to exchange for long-lived token`,
-          {
-            error:
-              (error as { response?: { data?: unknown } })?.response?.data ||
-              (error as Error)?.message,
-          },
-        );
-        throw error;
-      }
-
-      const { access_token, expires_in } = longTokenRes.data || {};
+      const { access_token, expires_in } = await this.exchangeLongLivedToken(
+        shortLivedToken,
+        clientSecret,
+      );
 
       if (!access_token) {
         return returnBadRequest({
@@ -305,6 +284,37 @@ export class ThreadsController {
         throw error;
       }
       return returnInternalServerError('Failed to verify Threads OAuth');
+    }
+  }
+
+  private async exchangeLongLivedToken(
+    shortLivedToken: string,
+    clientSecret: string,
+  ): Promise<Partial<ThreadsLongLivedTokenResponse>> {
+    try {
+      const response = await firstValueFrom(
+        this.httpService.get<ThreadsLongLivedTokenResponse>(
+          `${this.graphUrl}/access_token`,
+          {
+            params: {
+              access_token: shortLivedToken,
+              client_secret: clientSecret,
+              grant_type: OAuthGrantType.TH_EXCHANGE_TOKEN,
+            },
+          },
+        ),
+      );
+      return response.data || {};
+    } catch (error: unknown) {
+      this.loggerService.error(
+        `${this.constructorName} - Failed to exchange for long-lived token`,
+        {
+          error:
+            (error as { response?: { data?: unknown } })?.response?.data ||
+            (error as Error)?.message,
+        },
+      );
+      throw error;
     }
   }
 
