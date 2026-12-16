@@ -1,5 +1,9 @@
 'use client';
 
+import {
+  PROVEN_AD_MIN_DAYS_RUNNING,
+  PROVEN_AD_MIN_VERSIONS,
+} from '@genfeedai/contracts/interfaces';
 import type { FilterMenuFacet } from '@genfeedai/props/ui/forms/filter-menu.props';
 import { getPlatformIcon } from '@helpers/ui/platform-icon/platform-icon.helper';
 import type { TrendsSummary } from '@props/trends/trends-page.props';
@@ -8,6 +12,7 @@ import { useTranslations } from 'next-intl';
 import type { DiscoveryDeskContentTypeFilter } from '@/features/trends/desk/desk-state';
 import type {
   DiscoveryDeskItem,
+  DiscoveryDeskOriginFilter,
   DiscoveryDeskSort,
 } from '@/features/trends/props/discovery-desk.props';
 
@@ -18,14 +23,23 @@ const CONTENT_TYPE_OPTIONS: DiscoveryDeskContentTypeFilter[] = [
   'post',
 ];
 
+const ORIGIN_OPTIONS: DiscoveryDeskOriginFilter[] = ['all', 'organic', 'paid'];
+
 /** Where a signal comes from. `following` opens the Following deck. */
-const SOURCE_OPTIONS = ['trends', 'imported', 'following', 'outliers'] as const;
+const SOURCE_OPTIONS = [
+  'trends',
+  'imported',
+  'following',
+  'ads',
+  'outliers',
+] as const;
 
 const SORT_OPTIONS: DiscoveryDeskSort[] = [
   'velocity',
   'virality',
   'recency',
   'engagement',
+  'days_running',
 ];
 
 export default function DeskFilterRail({
@@ -37,8 +51,12 @@ export default function DeskFilterRail({
   items,
   summary,
   onContentTypeChange,
+  onOriginChange,
+  onProvenOnlyChange,
   onSort,
   onSourceChange,
+  origin = 'all',
+  provenOnly = false,
   sort,
   source,
 }: {
@@ -51,8 +69,12 @@ export default function DeskFilterRail({
   summary: TrendsSummary;
   contentType: DiscoveryDeskContentTypeFilter;
   onContentTypeChange: (value: DiscoveryDeskContentTypeFilter) => void;
+  onOriginChange?: (value: DiscoveryDeskOriginFilter) => void;
+  onProvenOnlyChange?: (value: boolean) => void;
   onSort: (value: DiscoveryDeskSort) => void;
   onSourceChange: (value: string) => void;
+  origin?: DiscoveryDeskOriginFilter;
+  provenOnly?: boolean;
   sort: DiscoveryDeskSort;
   source: string;
 }) {
@@ -64,7 +86,62 @@ export default function DeskFilterRail({
       ...items.map((item) => item.platform),
     ]),
   ).sort();
+  const organicCount = items.filter((item) => item.kind !== 'ad').length;
+  const paidCount = items.length - organicCount;
+  const provenCount = items.filter(
+    (item) => item.kind === 'ad' && item.isProven,
+  ).length;
   const facets: FilterMenuFacet[] = [
+    ...(onOriginChange
+      ? [
+          {
+            defaultValue: 'all',
+            key: 'origin',
+            label: translate('filters.origin'),
+            onChange: (value: string) =>
+              onOriginChange(value as DiscoveryDeskOriginFilter),
+            options: ORIGIN_OPTIONS.map((option) => ({
+              count:
+                option === 'all'
+                  ? items.length
+                  : option === 'organic'
+                    ? organicCount
+                    : paidCount,
+              label: translate(`filters.origins.${option}`),
+              value: option,
+            })),
+            selection: 'single' as const,
+            value: origin,
+          },
+        ]
+      : []),
+    ...(onProvenOnlyChange
+      ? [
+          {
+            defaultValue: 'all',
+            key: 'proven',
+            label: translate('filters.proven'),
+            onChange: (value: string) => onProvenOnlyChange(value === 'proven'),
+            options: [
+              {
+                count: items.length,
+                label: translate('filters.provenOptions.all'),
+                value: 'all',
+              },
+              {
+                count: provenCount,
+                label: translate('filters.provenOptions.proven', {
+                  days: PROVEN_AD_MIN_DAYS_RUNNING,
+                  versions: PROVEN_AD_MIN_VERSIONS,
+                }),
+                value: 'proven',
+              },
+            ],
+            selection: 'single' as const,
+            value: provenOnly ? 'proven' : 'all',
+          },
+        ]
+      : []),
     {
       defaultValue: 'all',
       key: 'source',
@@ -152,6 +229,8 @@ export default function DeskFilterRail({
       onClear={() => {
         onClearPlatforms();
         onContentTypeChange('all');
+        onOriginChange?.('all');
+        onProvenOnlyChange?.(false);
         onSourceChange('all');
       }}
     />

@@ -41,6 +41,12 @@ export const ORGANIZATION_MODULES = {
     requiresSubscription: false,
     platformFlagKey: 'analytics',
   },
+  ads: {
+    label: 'Ads',
+    isDefaultEnabled: true,
+    requiresSubscription: false,
+    platformFlagKey: 'ads',
+  },
   motion: {
     label: 'Motion',
     isDefaultEnabled: false,

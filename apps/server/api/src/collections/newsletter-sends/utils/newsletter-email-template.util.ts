@@ -76,6 +76,18 @@ const EMAIL_FONT_STACKS: Readonly<
     heading:
       "'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, Courier, monospace",
   },
+  DM_SANS: {
+    body: "'DM Sans', 'Helvetica Neue', Helvetica, Arial, sans-serif",
+    heading: "'DM Sans', 'Helvetica Neue', Helvetica, Arial, sans-serif",
+  },
+  DM_SANS_BOLD: {
+    body: "'DM Sans', 'Helvetica Neue', Helvetica, Arial, sans-serif",
+    heading: "'DM Sans', 'Helvetica Neue', Helvetica, Arial, sans-serif",
+  },
+  FRAUNCES: {
+    body: EMAIL_FONT_STACK,
+    heading: "'Fraunces', Georgia, 'Times New Roman', Times, serif",
+  },
   GEORGIA: {
     body: "Georgia, 'Times New Roman', Times, serif",
     heading: "Georgia, 'Times New Roman', Times, serif",

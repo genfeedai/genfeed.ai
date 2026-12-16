@@ -1,7 +1,12 @@
 import { fromPrismaCredentialPlatform } from '@genfeedai/contracts';
-import type { DirectMessageCapability } from '@genfeedai/contracts/interfaces';
+import type {
+  AdsCapability,
+  DirectMessageCapability,
+  DirectMessageCapabilityInput,
+} from '@genfeedai/contracts/interfaces';
 import {
   createEntityAttributes,
+  resolveAdsCapability,
   resolveDirectMessageCapability,
 } from '@genfeedai/helpers';
 
@@ -51,6 +56,29 @@ export function computeNeedsAccountSelection(
   );
 }
 
+function readScopeGrant(
+  record: Record<string, unknown>,
+): DirectMessageCapabilityInput | undefined {
+  if (typeof record.platform !== 'string') {
+    return undefined;
+  }
+
+  const capturedAt = record.grantedScopesCapturedAt;
+
+  return {
+    grantedScopes: Array.isArray(record.grantedScopes)
+      ? record.grantedScopes.filter(
+          (scope): scope is string => typeof scope === 'string',
+        )
+      : [],
+    grantedScopesCapturedAt:
+      capturedAt instanceof Date || typeof capturedAt === 'string'
+        ? capturedAt
+        : null,
+    platform: record.platform,
+  };
+}
+
 /**
  * DM read capability from the stored grant (see
  * `resolveDirectMessageCapability`). Derived here so the raw scope list never
@@ -59,25 +87,16 @@ export function computeNeedsAccountSelection(
 export function computeDirectMessageCapability(
   record: Record<string, unknown>,
 ): DirectMessageCapability | undefined {
-  if (typeof record.platform !== 'string') {
-    return undefined;
-  }
+  const grant = readScopeGrant(record);
+  return grant && resolveDirectMessageCapability(grant);
+}
 
-  const grantedScopes = Array.isArray(record.grantedScopes)
-    ? record.grantedScopes.filter(
-        (scope): scope is string => typeof scope === 'string',
-      )
-    : [];
-  const capturedAt = record.grantedScopesCapturedAt;
-
-  return resolveDirectMessageCapability({
-    grantedScopes,
-    grantedScopesCapturedAt:
-      capturedAt instanceof Date || typeof capturedAt === 'string'
-        ? capturedAt
-        : null,
-    platform: record.platform,
-  });
+/** Ads read capability, derived here for the same reason. */
+export function computeAdsCapability(
+  record: Record<string, unknown>,
+): AdsCapability | undefined {
+  const grant = readScopeGrant(record);
+  return grant && resolveAdsCapability(grant);
 }
 
 const publicFields = [
@@ -91,6 +110,7 @@ const publicFields = [
   'externalAvatar',
   'needsAccountSelection',
   'directMessageCapability',
+  'adsCapability',
   'accessTokenExpiry',
   'label',
   'description',

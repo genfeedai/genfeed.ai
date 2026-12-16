@@ -71,6 +71,34 @@ export interface AdsResearchLongevity {
   score: number;
 }
 
+/** Minimum days running for a competitor ad to count as proven (#12361). */
+export const PROVEN_AD_MIN_DAYS_RUNNING = 14;
+
+/** Minimum creative versions reported by an archive for an ad to count as proven (#12361). */
+export const PROVEN_AD_MIN_VERSIONS = 3;
+
+/**
+ * Whether a competitor ad meets the proven bar: ran at least
+ * `PROVEN_AD_MIN_DAYS_RUNNING` days or has at least `PROVEN_AD_MIN_VERSIONS`
+ * versions. An ad with neither a known run length nor a version count is never
+ * considered proven.
+ */
+export function isProvenAd(
+  ad: Pick<AdsResearchItem, 'longevity' | 'versionCount'>,
+): boolean {
+  const daysLive = ad.longevity?.daysLive;
+  const hasProvenDuration =
+    typeof daysLive === 'number' &&
+    Number.isFinite(daysLive) &&
+    daysLive >= PROVEN_AD_MIN_DAYS_RUNNING;
+  const hasProvenVersions =
+    typeof ad.versionCount === 'number' &&
+    Number.isFinite(ad.versionCount) &&
+    ad.versionCount >= PROVEN_AD_MIN_VERSIONS;
+
+  return hasProvenDuration || hasProvenVersions;
+}
+
 export interface AdsResearchItem {
   id: string;
   sourceId: string;
@@ -96,6 +124,10 @@ export interface AdsResearchItem {
   metricValue?: number;
   metricLabel?: string;
   longevity?: AdsResearchLongevity;
+  /** ISO timestamp of the day the archive record was read. */
+  observedAt?: string;
+  /** Number of creative versions/variants reported by the archive, when disclosed. */
+  versionCount?: number;
   explanation: string;
   credentialId?: string;
   adAccountId?: string;

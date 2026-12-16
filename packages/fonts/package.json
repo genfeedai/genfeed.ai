@@ -1,5 +1,5 @@
 {
-  "description": "Self-hosted fonts for Genfeed.ai - Satoshi + Zodiak",
+  "description": "Self-hosted fonts for Genfeed.ai - DM Sans + Fraunces",
   "devDependencies": {
     "@genfeedai/tsconfig": "workspace:*"
   },

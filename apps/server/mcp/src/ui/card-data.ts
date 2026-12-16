@@ -12,7 +12,7 @@ import {
 import type { AgentUiAction } from '@genfeedai/contracts/interfaces';
 import { stripHtmlToPlainText } from '@genfeedai/helpers/security/strip-html.helper';
 import {
-  SATOSHI_FONT_RESOURCE_PATH,
+  DM_SANS_FONT_RESOURCE_PATH,
   staticSurfaceFontCss,
 } from '@genfeedai/ui/static/font';
 import type {
@@ -73,7 +73,7 @@ export const MCP_CARD_RESOURCE_HASH = createHash('sha256')
   .update(preview.script)
   .update(preview.css)
   .update(staticSurfaceFontCss)
-  .update(SATOSHI_FONT_RESOURCE_PATH)
+  .update(DM_SANS_FONT_RESOURCE_PATH)
   .digest('hex')
   .slice(0, 12);
 const MCP_CARD_RESOURCE_URI_PREFIX = 'ui://genfeed/content-cards-v5-';

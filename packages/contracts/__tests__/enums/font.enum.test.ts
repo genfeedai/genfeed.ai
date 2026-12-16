@@ -23,6 +23,9 @@ describe('font.enum', () => {
           'ARCHIVO_BLACK',
           'BANGERS',
           'SPACE_GROTESK_BOLD',
+          'FRAUNCES',
+          'DM_SANS',
+          'DM_SANS_BOLD',
         ]),
       );
     });

@@ -1,3 +1,4 @@
+import { AdsChannel, AdsPlatform } from '@genfeedai/contracts/interfaces';
 import {
   fireEvent,
   render,
@@ -528,5 +529,99 @@ describe('DeskLightTableView', () => {
     expect(
       within(getCard()).getByRole('button', { name: 'Remix' }),
     ).toBeDisabled();
+  });
+
+  it('renders a paid competitor ad with AdsMediaTile, opens detail on click, and disables remix for disclosure-only X ads', () => {
+    const metaAd = {
+      accountName: 'Acme Running',
+      body: 'Zero-drop trainers.',
+      channel: AdsChannel.ALL,
+      explanation: 'Meta Ad Library creative.',
+      id: 'ad-1',
+      imageUrls: ['https://cdn.example.com/ad.jpg'],
+      longevity: { daysLive: 18, isStillRunning: true, score: 65 },
+      metrics: {},
+      observedAt: '2026-12-10T00:00:00.000Z',
+      platform: AdsPlatform.META,
+      previewUrl: 'https://cdn.example.com/ad.jpg',
+      source: 'public' as const,
+      sourceId: 'meta-1',
+      sourceLabel: 'Meta Ad Library',
+      title: 'Run lighter',
+      usagePolicy: 'remix_allowed' as const,
+      versionCount: 3,
+      videoUrls: [],
+    };
+    const xAd = {
+      ...metaAd,
+      id: 'ad-2',
+      longevity: undefined,
+      observedAt: undefined,
+      platform: AdsPlatform.X,
+      previewUrl: undefined,
+      imageUrls: [],
+      sourceId: 'x-1',
+      sourceLabel: 'X Ads Repository disclosure',
+      title: 'X disclosure ad',
+      usagePolicy: 'disclosure_only' as const,
+      versionCount: undefined,
+    };
+    const onSelectAd = vi.fn();
+    renderView({
+      items: [
+        buildItem({
+          authorName: 'Acme Running',
+          contentType: 'image',
+          daysRunning: 18,
+          id: 'ad-1',
+          isProven: true,
+          key: 'ad:public:ad-1',
+          kind: 'ad',
+          observedAt: '2026-12-10T00:00:00.000Z',
+          platform: 'meta',
+          raw: { ad: metaAd, kind: 'ad' },
+          remixSelector: { adPerformanceId: 'ad-1', kind: 'public_ad' },
+          source: 'ads',
+          thumbnailUrl: 'https://cdn.example.com/ad.jpg',
+          title: 'Run lighter',
+          versionCount: 3,
+        }),
+        buildItem({
+          authorName: 'Acme Running',
+          contentType: 'post',
+          id: 'ad-2',
+          isProven: false,
+          key: 'ad:public:ad-2',
+          kind: 'ad',
+          platform: 'x',
+          raw: { ad: xAd, kind: 'ad' },
+          remixSelector: null,
+          source: 'ads',
+          title: 'X disclosure ad',
+        }),
+      ],
+      onSelectAd,
+    });
+
+    const metaTile = within(
+      screen.getByTestId('desk-light-card-ad:public:ad-1'),
+    );
+    expect(metaTile.getAllByText(/Paid/).length).toBeGreaterThan(0);
+    expect(metaTile.getAllByText(/Proven/).length).toBeGreaterThan(0);
+    expect(metaTile.getAllByText(/18d live/).length).toBeGreaterThan(0);
+    expect(metaTile.getAllByText(/3 versions/).length).toBeGreaterThan(0);
+    expect(metaTile.getAllByText(/Read/).length).toBeGreaterThan(0);
+    fireEvent.click(
+      metaTile.getByRole('button', { name: 'Inspect Run lighter' }),
+    );
+    expect(onSelectAd).toHaveBeenCalledWith(metaAd);
+    fireEvent.click(metaTile.getByRole('button', { name: 'Remix' }));
+    expect(mocks.openRemix).toHaveBeenCalledWith({
+      adPerformanceId: 'ad-1',
+      kind: 'public_ad',
+    });
+
+    const xTile = within(screen.getByTestId('desk-light-card-ad:public:ad-2'));
+    expect(xTile.getByRole('button', { name: 'Remix' })).toBeDisabled();
   });
 });

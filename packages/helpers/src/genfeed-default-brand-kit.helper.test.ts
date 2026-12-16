@@ -19,7 +19,7 @@ describe('genfeed default brand kit', () => {
     expect(draft.fields.voiceTone?.currentValue).toBe('Bold and punchy');
     expect(draft.fields.primaryColor?.currentValue).toBe('#F5EFE6');
     expect(draft.fields.backgroundColor?.currentValue).toBe('#0A0A0A');
-    expect(draft.fields.fontFamily?.currentValue).toBe('Satoshi');
+    expect(draft.fields.fontFamily?.currentValue).toBe('DM Sans');
     expect(draft.fields.logo?.currentValue).toBeUndefined();
     expect(draft.assetCandidates).toEqual([]);
     expect(draft.sourceType).toBe('system');
@@ -39,6 +39,23 @@ describe('genfeed default brand kit', () => {
     ];
     expect(all.length).toBeGreaterThan(0);
     expect(all.every((rule) => rule.required === false)).toBe(true);
+  });
+
+  it('still recognises a copy seeded from an earlier version', () => {
+    const current = buildGenfeedDefaultKitDraft(brand);
+    const earlier = {
+      ...current,
+      evidence: current.evidence.map((entry) =>
+        entry.sourceId === GENFEED_DEFAULT_KIT_SOURCE_ID
+          ? { ...entry, sourceId: 'genfeed_default@1' }
+          : entry,
+      ),
+    };
+
+    expect(isGenfeedDefaultKitDraft(earlier)).toBe(true);
+    expect(isGenfeedDefaultKitDraft(stripGenfeedDefaultKit(earlier))).toBe(
+      false,
+    );
   });
 
   it('detects the marker and strips it with the seeded rules', () => {

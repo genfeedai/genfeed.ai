@@ -61,6 +61,10 @@
       "label": "Analytics",
       "description": "Account and content analytics, insights, outliers and performance."
     },
+    "ads": {
+      "label": "Ads",
+      "description": "Campaigns, ad sets and ads that brands already run on connected ad accounts."
+    },
     "automation": {
       "label": "Automation",
       "description": "Workflows, their runs and templates, and social content sources."
