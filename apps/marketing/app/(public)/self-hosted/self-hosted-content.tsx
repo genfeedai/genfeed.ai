@@ -1,4 +1,4 @@
-import { getAppSignUpUrl, SIGN_UP_LABEL } from '@data/app-links';
+import { getAppSignUpUrl, SIGN_UP_LABEL, SIGN_UP_OFFER } from '@data/app-links';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { EnvironmentService } from '@services/core/environment.service';
 import { Button } from '@ui/primitives/button';
@@ -79,17 +79,17 @@ const FAQ_ITEMS = [
   },
   {
     answer:
-      'Self-host gives you full control and zero platform fees, but you run the infrastructure and updates yourself, and you bring your own model provider keys. Managed cloud handles all of that, adds managed credits and support, and you pay when you publish. Most teams self-host to evaluate, then move to cloud to skip the ops.',
+      'Self-host gives you full control and zero platform fees, but you run the infrastructure and updates yourself, and you bring your own model provider keys. Managed cloud handles all of that, adds managed credits and support, and you pay for what you generate.',
     question: 'Self-host or managed cloud?',
   },
   {
     answer:
-      'Community support lives on GitHub: issues, discussions, and the docs. Managed cloud plans add direct support and SLAs.',
+      'Community support lives on GitHub: issues, discussions, and the docs. Managed cloud plans add email support, and Enterprise adds custom terms.',
     question: 'Do I get support?',
   },
   {
     answer:
-      'Anytime. Start self-hosted, then move to managed cloud whenever the operational overhead outweighs the control. Your workflows and content model carry over.',
+      'Anytime. Start self-hosted, then create a managed cloud account when you would rather not run the infrastructure. Data does not move over automatically, so plan to set up your brand and workflows again.',
     question: 'Can I move to cloud later?',
   },
 ];
@@ -102,7 +102,7 @@ export default function SelfHostedContent() {
     <MarketingEntrance hero={false} sections={false}>
       <PageLayout
         title={<>Open source. Self-host on your own infra.</>}
-        description="Genfeed is open source under AGPL-3.0. Install it with one command or a checksummed release bundle, run it with Docker Compose, then point your agent at your own MCP endpoint. Add your own model provider keys. Or skip the ops on managed cloud and pay when you publish."
+        description="Genfeed is open source under AGPL-3.0. Install it with one command or a checksummed release bundle, run it with Docker Compose, then point your agent at your own MCP endpoint. Add your own model provider keys. Or skip the ops on managed cloud and pay for what you generate."
       >
         <WebSection maxWidth="lg" py="md">
           <div className="flex flex-col items-center gap-4 sm:flex-row sm:justify-center">
@@ -287,8 +287,8 @@ export default function SelfHostedContent() {
                   'We run the infrastructure and updates',
                   'Managed credits: pay only for output',
                   'No ops, no scaling to manage',
-                  'Direct support and SLAs on paid plans',
-                  'Try it on your brand, pay when you publish',
+                  'Email support on paid plans',
+                  SIGN_UP_OFFER,
                 ].map((item) => (
                   <li
                     key={item}
@@ -314,7 +314,7 @@ export default function SelfHostedContent() {
         <CtaSection
           bg="subtle"
           title="Ship it your way"
-          description="Use managed cloud and pay when you publish, or deploy the open-source core free on your own infrastructure."
+          description="Use managed cloud and pay for what you generate, or deploy the open-source core free on your own infrastructure."
         >
           <Button size={ButtonSize.PUBLIC} asChild>
             <a href={cloudSignUpHref} target="_blank" rel="noopener noreferrer">

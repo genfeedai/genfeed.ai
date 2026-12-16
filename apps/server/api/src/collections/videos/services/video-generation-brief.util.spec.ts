@@ -5,6 +5,7 @@ import {
   collectGenerationSourceIds,
   prepareGenerationBrief,
 } from '@api/collections/videos/services/video-generation-brief.util';
+import { REMAINING_VIDEO_GENERATION_BRIEF_FAMILIES } from '@api/services/generation-brief/remaining-video-generation-brief-families';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import type { GenerationHarnessReceipt } from '@genfeedai/contracts/interfaces';
 import { describe, expect, it, vi } from 'vitest';
@@ -327,4 +328,95 @@ describe('prepareGenerationBrief reference videos', () => {
 
     expect(findOne).not.toHaveBeenCalled();
   });
+});
+
+describe('prepareGenerationBrief end frames', () => {
+  const endFrameModels = REMAINING_VIDEO_GENERATION_BRIEF_FAMILIES.flatMap(
+    ({ profiles, spec }) =>
+      spec.firstFrameField && spec.lastFrameField
+        ? profiles
+            .filter(({ references }) =>
+              references.nativeFields.includes(spec.lastFrameField as string),
+            )
+            .map(
+              ({ modelKey }) =>
+                [
+                  modelKey,
+                  spec.firstFrameField as string,
+                  spec.lastFrameField as string,
+                ] as const,
+            )
+        : [],
+  );
+
+  function prepareWithFrames(model: string, ownedIds: string[]) {
+    const deps = {
+      configService: { isAuthorizedMediaDeliveryEnabled: true },
+      filesClientService: {},
+      ingredientsService: {
+        findOne: vi
+          .fn()
+          .mockResolvedValue({ metadata: { height: 1280, width: 720 } }),
+      },
+      referenceUrls: {
+        resolveUrl: vi.fn(
+          async ({
+            organizationId,
+            referenceId,
+          }: {
+            organizationId: string;
+            referenceId: string;
+          }) =>
+            organizationId === 'org-1' && ownedIds.includes(referenceId)
+              ? `https://storage.test/${referenceId}`
+              : null,
+        ),
+      },
+    } as unknown as CompiledDispatchReferenceDeps;
+    return prepareGenerationBrief(deps, {
+      generationHarness: {
+        enhancedPrompt: 'The player returns a lob',
+        status: 'skipped',
+      } as unknown as GenerationHarnessReceipt,
+      height: 1280,
+      resolved: {
+        audioReferenceUrls: new Map(),
+        createVideoDto: { endFrame: 'image-2' },
+        grantedAvatarOwners: new Map(),
+        model,
+        referenceIds: ['image-1'],
+        user: { organizationId: 'org-1' },
+      } as unknown as ResolvedVideoGenerationRequest,
+      width: 720,
+    });
+  }
+
+  it.each(endFrameModels)(
+    'sends %s both frames as links, in %s and %s',
+    async (model, firstFrameField, lastFrameField) => {
+      const { compiledDispatch } = await prepareWithFrames(model, [
+        'image-1',
+        'image-2',
+      ]);
+
+      expect(compiledDispatch).toMatchObject({
+        [firstFrameField]: 'https://storage.test/image-1',
+        [lastFrameField]: 'https://storage.test/image-2',
+      });
+    },
+  );
+
+  it.each([MODEL_KEYS.FAL_KLING_V4_5_PREVIEW, MODEL_KEYS.FAL_MINIMAX_H3_MAX])(
+    'refuses an end frame %s cannot resolve',
+    async (model) => {
+      await expect(prepareWithFrames(model, ['image-1'])).rejects.toMatchObject(
+        {
+          response: {
+            detail:
+              'Could not resolve a source URL for the end_image_url reference',
+          },
+        },
+      );
+    },
+  );
 });

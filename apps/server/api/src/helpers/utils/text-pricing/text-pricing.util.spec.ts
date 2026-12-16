@@ -8,6 +8,7 @@ import {
   MINIMUM_ACTION_CREDITS,
   roundUpTextCredits,
 } from '@api/helpers/utils/text-pricing/text-pricing.util';
+import { AGENT_CHAT_MODELS } from '@genfeedai/contracts/constants';
 import { describe, expect, it } from 'vitest';
 
 describe('text-pricing.util', () => {
@@ -159,6 +160,61 @@ describe('calculateReportedTextCredits', () => {
     );
   });
 
+  it('falls back to token-rate pricing when a paid model reports cost: 0 with positive tokens', () => {
+    const fromTokens = calculateReportedTextCredits(model, {
+      completion_tokens: 40,
+      prompt_tokens: 900,
+    });
+    expect(
+      calculateReportedTextCredits(model, {
+        completion_tokens: 40,
+        cost: 0,
+        prompt_tokens: 900,
+        total_tokens: 940,
+      }),
+    ).toBe(fromTokens);
+    expect(fromTokens).toBeGreaterThan(0);
+  });
+
+  it('subtracts cached prompt tokens and avoids double-billing reasoning tokens', () => {
+    const uncached = calculateReportedTextCredits(model, {
+      completion_tokens: 500,
+      prompt_tokens: 10_000,
+      total_tokens: 10_500,
+    });
+    const withCacheAndReasoning = calculateReportedTextCredits(model, {
+      completion_tokens: 500,
+      completion_tokens_details: { reasoning_tokens: 300 },
+      prompt_tokens: 10_000,
+      prompt_tokens_details: { cached_tokens: 8_000 },
+      total_tokens: 10_500,
+    });
+    const withCacheOnly = calculateReportedTextCredits(model, {
+      completion_tokens: 500,
+      prompt_tokens: 10_000,
+      prompt_tokens_details: { cached_tokens: 8_000 },
+      total_tokens: 10_500,
+    });
+
+    expect(withCacheOnly).toBeLessThan(uncached);
+    expect(withCacheAndReasoning).toBe(withCacheOnly);
+  });
+
+  it('bills cached tokens in full for a model with no known cached rate', () => {
+    const gemini = AGENT_CHAT_MODELS.find(
+      ({ isFree, key }) => key.startsWith('google/') && !isFree,
+    );
+    const usage = { completion_tokens: 500, prompt_tokens: 10_000 };
+
+    expect(gemini).toBeDefined();
+    expect(
+      calculateReportedTextCredits(gemini?.key ?? '', {
+        ...usage,
+        prompt_tokens_details: { cached_tokens: 8_000 },
+      }),
+    ).toBe(calculateReportedTextCredits(gemini?.key ?? '', usage));
+  });
+
   it('falls back to the minimum when neither cost nor pricing is known', () => {
     expect(
       calculateReportedTextCredits('unknown/not-a-model', {
@@ -250,6 +306,118 @@ describe('calculateSettledTextCredits', () => {
         completion_tokens: 500,
         cost: Number.NaN,
         prompt_tokens: 1_000,
+      }),
+    ).toBe(0.53);
+  });
+
+  it('falls through to token rates when a paid model reports cost: 0 with positive tokens', () => {
+    expect(
+      calculateSettledTextCredits(geminiFlash, 'hi', 'ok', {
+        completion_tokens: 500,
+        cost: 0,
+        prompt_tokens: 1_000,
+        total_tokens: 1_500,
+      }),
+    ).toBe(0.53);
+  });
+
+  it('allows cost: 0 on an explicitly free model or when zero tokens were used', () => {
+    expect(
+      calculateSettledTextCredits(
+        { ...geminiFlash, isFree: true },
+        'hi',
+        'ok',
+        {
+          completion_tokens: 500,
+          cost: 0,
+          prompt_tokens: 1_000,
+          total_tokens: 1_500,
+        },
+      ),
+    ).toBe(0);
+    expect(
+      calculateSettledTextCredits(geminiFlash, 'hi', 'ok', {
+        completion_tokens: 0,
+        cost: 0,
+        prompt_tokens: 0,
+        total_tokens: 0,
+      }),
+    ).toBe(0);
+  });
+
+  it('bills cached tokens at the configured cached rate, and at the full input rate without one', () => {
+    // 10,000 prompt (8,000 cached, 2,000 uncached) + 500 completion.
+    // Without cached rate configured: 10,000 * $0.75/1M + 500 * $3.75/1M = $0.009375 -> x2 / 0.01 = 1.875 -> 1.88.
+    expect(
+      calculateSettledTextCredits(geminiFlash, 'hi', 'ok', {
+        completion_tokens: 500,
+        cost: 0,
+        prompt_tokens: 10_000,
+        prompt_tokens_details: { cached_tokens: 8_000 },
+        total_tokens: 10_500,
+      }),
+    ).toBe(1.88);
+
+    // With cached rate configured ($0.075/1M): + 8,000 * $0.075/1M ($0.0006) -> $0.003975 -> x2 / 0.01 = 0.795 -> 0.80.
+    expect(
+      calculateSettledTextCredits(
+        { ...geminiFlash, cachedInputCostPerMillionTokens: 0.075 },
+        'hi',
+        'ok',
+        {
+          completion_tokens: 500,
+          prompt_tokens: 10_000,
+          prompt_tokens_details: { cached_tokens: 8_000 },
+          total_tokens: 10_500,
+        },
+      ),
+    ).toBe(0.8);
+  });
+
+  it('never bills cached tokens at zero on a per-token row without a cached rate', () => {
+    const perToken = {
+      inputCostPerMillionTokens: 100,
+      outputCostPerMillionTokens: 200,
+      pricingType: 'per-token',
+    };
+    const usage = { completion_tokens: 0, prompt_tokens: 10_000 };
+
+    expect(
+      calculateSettledTextCredits(perToken, 'hi', 'ok', {
+        ...usage,
+        prompt_tokens_details: { cached_tokens: 10_000 },
+      }),
+    ).toBe(calculateSettledTextCredits(perToken, 'hi', 'ok', usage));
+  });
+
+  it('does not double-bill reasoning_tokens already included in completion_tokens', () => {
+    // prompt (1,000) + completion (500) === total_tokens (1,500), so 300 reasoning tokens are already inside completion_tokens.
+    expect(
+      calculateSettledTextCredits(geminiFlash, 'hi', 'ok', {
+        completion_tokens: 500,
+        completion_tokens_details: { reasoning_tokens: 300 },
+        prompt_tokens: 1_000,
+        total_tokens: 1_500,
+      }),
+    ).toBe(0.53);
+
+    // When total_tokens is omitted and reasoning_tokens <= completion_tokens, still no double-billing.
+    expect(
+      calculateSettledTextCredits(geminiFlash, 'hi', 'ok', {
+        completion_tokens: 500,
+        completion_tokens_details: { reasoning_tokens: 300 },
+        prompt_tokens: 1_000,
+      }),
+    ).toBe(0.53);
+
+    // When total_tokens shows reasoning_tokens were excluded from completion_tokens (1,000 + 200 < 1,500),
+    // bill 200 + 300 = 500 total completion tokens (0.53 credits).
+    expect(
+      calculateSettledTextCredits(geminiFlash, 'hi', 'ok', {
+        completion_tokens: 200,
+        completion_tokens_details: { reasoning_tokens: 300 },
+        prompt_tokens: 1_000,
+        total_tokens: 1_500,
       }),
     ).toBe(0.53);
   });

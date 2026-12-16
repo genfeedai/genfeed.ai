@@ -821,7 +821,7 @@ export const HOW_IT_WORKS: HowItWorksStep[] = [
   },
   {
     description:
-      'Inside Genfeed, skills use platform tools like create_post, generate, and rate_content for even better output.',
+      'Inside Genfeed, skills use platform tools like create_post, generate, and rate_content so drafts use your brand context.',
     icon: Package,
     number: '04',
     title: 'Better with Genfeed',

@@ -1,7 +1,7 @@
 {
   "approvalGate": {
     "title": "Sie haben das letzte Wort",
-    "description": "Solange diese Sperre aktiv ist, wird nichts ohne Ihre Genehmigung veröffentlicht. Wenn Sie Auto-Veröffentlichung aktivieren, entfällt die Sperre – genehmigte Ausgaben werden automatisch veröffentlicht."
+    "description": "Workflows und Content-Agenten warten in Genfeed auf Ihre Freigabe, bevor sie veröffentlichen. Wenn Sie Auto-Veröffentlichung aktivieren, veröffentlichen sie ohne diese Freigabe."
   },
   "page": {
     "brandNotFound": "Marke nicht gefunden.",
@@ -16,7 +16,7 @@
     "eGWeekdaysAt9am": "z. B. werktags um 9 Uhr → 0 9 * * 1-5",
     "timezone": "Zeitzone",
     "selectTimezone": "Zeitzone auswählen",
-    "publishApprovedOutputsAutomatically": "Veröffentlicht freigegebene Ergebnisse automatisch.",
+    "publishApprovedOutputsAutomatically": "Workflows und Content-Agenten dürfen ohne Ihre Freigabe veröffentlichen.",
     "autoPublish": "Automatisch veröffentlichen",
     "weekdaysAt9": "Werktags um 9:00 Uhr",
     "everyDayAt9": "Täglich um 9:00 Uhr",

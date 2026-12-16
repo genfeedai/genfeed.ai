@@ -26,6 +26,13 @@ describe('agent client channel pages', () => {
     },
   );
 
+  it.each(['pinterest', 'reddit', 'mastodon', 'snapchat'])(
+    'never promises scheduling to %s, which the scheduler hides',
+    (slug) => {
+      expect(isAgentClientChannelSlug(slug)).toBe(false);
+    },
+  );
+
   it('builds a unique title and a short description for every client and channel', () => {
     const titles = new Set<string>();
 

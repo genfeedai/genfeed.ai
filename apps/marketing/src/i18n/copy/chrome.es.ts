@@ -207,7 +207,7 @@ export const CHROME_COPY_ES: ChromeCopy = {
         label: 'Preajustes',
       },
       publishing: {
-        description: 'Revisa, programa y publica en todas partes',
+        description: 'Revisa, programa y publica en tus canales',
         label: 'Publicación',
       },
       storyboard: {

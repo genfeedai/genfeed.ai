@@ -79,7 +79,13 @@ const {
   cast: CAST,
   recipientScenes: RECIPIENT_SCENES,
 } = christmasMedia;
-const sampleUrl = christmasMedia.sampleUrl ?? CHRISTMAS_FILM.sampleUrl;
+/** The sample film, told in the visitor's language. */
+const SAMPLE_FILMS: Record<MarketingLocale, string | null> = {
+  en: christmasMedia.sampleUrl ?? CHRISTMAS_FILM.sampleUrl,
+  de: film('sample/christmas-film-sample-de.mp4'),
+  fr: film('sample/christmas-film-sample-fr.mp4'),
+  es: film('sample/christmas-film-sample-es.mp4'),
+};
 
 const STEPS: { body: FilmPhrase; image: string; title: FilmPhrase }[] = [
   { body: 'step1Body', image: film('photos/family.webp'), title: 'step1Title' },
@@ -158,11 +164,10 @@ function HeroFilm({
   locale: MarketingLocale;
 }) {
   const { t } = filmCopy(locale);
+  const sampleUrl = SAMPLE_FILMS[locale];
   return (
     <FilmCard
-      caption={
-        sampleUrl ? filmLandingCopy(locale).t('sample') : t('fromExample')
-      }
+      caption={t('fromExample')}
       cast={{
         character: film(`characters/${HERO_CAST}.webp`),
         photo: film(`photos/${HERO_CAST}.webp`),

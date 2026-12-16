@@ -22,7 +22,7 @@ export const AGENT_CLIENTS_COPY_FR: AgentClientsCopy = {
       about:
         'Claude est l’assistant IA d’Anthropic sur le web, le bureau et mobile. Il peut ajouter un serveur MCP distant comme connecteur personnalisé : les outils Genfeed fonctionnent donc dans une conversation Claude ordinaire.',
       description:
-        'Rédigez, générez, programmez et mesurez vos contenus dans Claude avec vos marques Genfeed. Connectez-vous par un connecteur MCP distant et validez chaque post.',
+        'Rédigez, générez, programmez et mesurez vos contenus dans Claude avec vos marques Genfeed. Connectez-vous par un connecteur MCP distant et relisez les brouillons avant leur publication.',
       extraFaq: [
         {
           answer:
@@ -117,7 +117,7 @@ export const AGENT_CLIENTS_COPY_FR: AgentClientsCopy = {
       extraFaq: [
         {
           answer:
-            'Oui. Demandez au Bot de transformer une demande en routine. Chaque exécution rédige dans Genfeed et garde les posts en attente de votre relecture : rien ne se publie en votre absence, sauf si vous l’autorisez.',
+            'Oui. Demandez au Bot de transformer une demande en routine. Chaque exécution rédige dans Genfeed et garde les posts en attente de votre relecture ; vous décidez à votre retour de ce qui est publié.',
           question: 'Grok Bot peut-il publier selon un calendrier ?',
         },
         {
@@ -199,7 +199,7 @@ export const AGENT_CLIENTS_COPY_FR: AgentClientsCopy = {
       'Connectez votre agent à votre espace de travail Genfeed.',
     othersTitle: 'Utilisez Genfeed avec d’autres agents IA',
     platformsDescription: (name) =>
-      `${name} rédige et programme pour chaque canal que vous connectez dans Genfeed, et publie après votre relecture.`,
+      `${name} rédige et programme pour chaque canal que vous connectez dans Genfeed, et publie avec votre accord.`,
     platformsTitle: (name) =>
       `Sur quelles plateformes ${name} peut-il publier ?`,
     signUp: 'Commencer à créer',
@@ -353,10 +353,10 @@ export const AGENT_CLIENTS_COPY_FR: AgentClientsCopy = {
       connect: (name) => `Comment connecter ${name} à Genfeed ?`,
       paid: 'Faut-il payer pour commencer ?',
       paidAnswer:
-        'Vous pouvez créer un compte et l’essayer sur votre marque sans frais. La publication commence avec votre premier paiement, une offre ou des crédits à partir de 10 $ ; voir https://genfeed.ai/fr/pricing.',
+        'Vous pouvez créer un compte et configurer votre marque sans frais. La génération et la publication commencent avec votre premier paiement : 5 $ pour 10 $ de crédits, ou une offre mensuelle ; voir https://genfeed.ai/fr/pricing.',
       publish: (name) => `${name} peut-il publier sans mon accord ?`,
       publishAnswer: (name) =>
-        `Non. ${name} rédige des posts et Genfeed les garde en relecture. Vous validez avant toute publication, sauf si vous configurez un workflow qui publie directement.`,
+        `Par défaut, les brouillons attendent votre relecture dans Genfeed. Pour programmer ou publier, ${name} doit d’abord vous demander confirmation dans votre chat. Genfeed ne peut pas vérifier qu’il l’a fait, sauf pour YouTube et les newsletters, qui exigent toujours votre validation dans Genfeed. Pour l’exiger sur tous les canaux, activez pour la marque la validation de chaque post par une personne, ou connectez-vous avec une clé API limitée aux brouillons.`,
       source: 'Où trouver le code source et le guide de configuration ?',
       sourceAnswer: (repository, docs) =>
         `Le dépôt de l’agent est ${repository}. La connexion, l’OAuth, les clés d’API et les portées sont documentés sur ${docs}.`,

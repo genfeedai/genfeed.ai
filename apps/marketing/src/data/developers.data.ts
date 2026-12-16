@@ -62,7 +62,7 @@ export const QUICK_START_TABS: readonly QuickStartTab[] = [
     id: 'mcp',
     label: 'MCP',
     returns:
-      'The agent calls generate_text, which saves a draft and returns its postId. Media comes from generate_media, which runs asynchronously: check_job until it finishes. Nothing publishes until you approve it.',
+      'The agent calls generate_text, which saves a draft and returns its postId. Media comes from generate_media, which runs asynchronously: check_job until it finishes. The draft waits for your review.',
   },
   {
     blocks: [
@@ -216,7 +216,7 @@ export const DEVELOPERS_FAQ: readonly DevelopersFaq[] = [
   },
   {
     answer:
-      'No, not by default. The MCP key preset is approval-first and leaves out direct publishing. On the REST API, drafting, scheduling, approving and publishing are separate scopes (posts:draft, posts:schedule, posts:approve, posts:publish), so a key can be limited to drafts. Auto-publish is a setting you switch on channel by channel.',
+      'Not by default. Over MCP, an agent has to confirm with you in your chat before it schedules or publishes; Genfeed cannot check that it asked. The MCP key preset leaves out direct publishing, and a brand can require a person to approve every post in Genfeed. On the REST API, drafting, scheduling, approving and publishing are separate scopes (posts:draft, posts:schedule, posts:approve, posts:publish), so a key can be limited to drafts. Auto-publish is a setting you switch on channel by channel.',
     question: 'Can my code publish without approval?',
   },
   {

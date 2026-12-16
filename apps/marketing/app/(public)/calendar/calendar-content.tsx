@@ -24,23 +24,7 @@ import {
   RefreshCw,
   Sparkles,
 } from 'lucide-react';
-import Image from 'next/image';
 import Link from 'next/link';
-
-const SHOWCASE_IMAGES = [
-  {
-    alt: 'Content calendar grid view',
-    src: 'https://images.unsplash.com/photo-1506784983877-45594efa4cbe?w=400&q=80&fit=crop',
-  },
-  {
-    alt: 'Scheduled posts pipeline',
-    src: 'https://images.unsplash.com/photo-1611224923853-80b023f02d71?w=400&q=80&fit=crop',
-  },
-  {
-    alt: 'Approval workflow review',
-    src: 'https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?w=400&q=80&fit=crop',
-  },
-];
 
 const FEATURES = [
   {
@@ -82,7 +66,7 @@ const STEPS = [
   {
     icon: Sparkles,
     label: 'Publish',
-    sublabel: 'Send approved posts out to every platform',
+    sublabel: 'Send approved posts out to your connected channels',
   },
 ];
 
@@ -136,27 +120,6 @@ export default function CalendarContent() {
               </div>
             </div>
           </Card>
-        </section>
-
-        {/* Calendar Showcase */}
-        <section className="max-w-4xl mx-auto pb-16 px-6">
-          <div className="grid grid-cols-3 gap-1.5">
-            {SHOWCASE_IMAGES.map((img) => (
-              <div
-                key={img.alt}
-                className="relative aspect-[9/16] overflow-hidden rounded-md outline-media"
-              >
-                <Image
-                  src={img.src}
-                  alt={img.alt}
-                  fill
-                  sizes="(max-width: 768px) 33vw, 25vw"
-                  className="object-cover"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
-              </div>
-            ))}
-          </div>
         </section>
 
         {/* Features Grid */}
@@ -225,7 +188,7 @@ export default function CalendarContent() {
             </GridFrameRow>
           </GridFrame>
           <Text className="text-sm text-muted-foreground text-center mt-8">
-            Once it is approved here, publish it everywhere from the{' '}
+            Once it is approved here, publish it to your channels from the{' '}
             <Link
               href="/products/publishing"
               className="text-foreground underline underline-offset-4"

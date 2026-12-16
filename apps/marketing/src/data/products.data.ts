@@ -99,7 +99,7 @@ export const products: Product[] = [
       },
       {
         description:
-          'Choose from specialized agents for Twitch and YouTube chat, Instagram and X DMs, replies, workflow orchestration, and content production.',
+          'Choose from specialized agents for YouTube chat, scheduled Twitch messages, Instagram DMs, X replies, workflow orchestration, and content production.',
         icon: '',
         title: 'Agent library',
       },
@@ -126,7 +126,7 @@ export const products: Product[] = [
         agents: [
           {
             description:
-              'Moderate Twitch chat, react to live events, and keep conversations on-brand.',
+              'Send scheduled link drops and prompts in Twitch chat.',
             name: 'Twitch Chat Agent',
           },
           {
@@ -141,8 +141,8 @@ export const products: Product[] = [
           },
           {
             description:
-              'Run X replies and DMs with deterministic follow-up logic and escalation paths.',
-            name: 'X Reply + DM Agents',
+              'Draft and route X replies with review and escalation paths.',
+            name: 'X Reply Agent',
           },
         ],
         description:
@@ -208,6 +208,7 @@ export const products: Product[] = [
     slug: 'hire-agents',
     tagline: 'One interface, many agents, deterministic execution',
     targetAudience: [
+      'Solo creators and founders running a daily content cadence',
       'Operators running multiple Genfeed products',
       'Teams that want autonomous execution without losing control',
       'Growth and engagement teams managing conversations at scale',
@@ -226,7 +227,7 @@ export const products: Product[] = [
         description:
           'Handle live and asynchronous engagement with specialized agents',
         example:
-          'Twitch chat agent moderates live chat while X and Instagram agents handle replies and DMs from the same operating layer',
+          'A Twitch agent posts scheduled prompts while X and Instagram agents handle replies and DMs from the same operating layer',
         title: 'Engagement coverage',
       },
       {
@@ -295,8 +296,8 @@ export const products: Product[] = [
     integrations: ['ChatGPT', 'OpenAI API'],
     name: 'ChatGPT Integration',
     pricing: {
-      recommended: 'scale',
-      why: 'Includes ChatGPT integration, unlimited commands, and advanced workflow automation.',
+      recommended: 'pro',
+      why: 'Included on every plan with per-minute API rate limits. Spend credits only on what you generate.',
     },
     relatedProducts: ['mcp', 'hire-agents'],
     seoTitle: 'ChatGPT Integration for Genfeed',
@@ -349,8 +350,7 @@ export const products: Product[] = [
       },
       {
         problem: 'An agent publishing something you never saw',
-        solution:
-          'Drafts wait in review. You approve before anything goes to a connected channel',
+        solution: 'Drafts wait in review before they go to a connected channel',
       },
     ],
     category: 'Developer Tools',
@@ -390,7 +390,7 @@ export const products: Product[] = [
       },
       {
         description:
-          'Posts wait for your approval before they publish, unless a workflow allows direct publishing.',
+          'Posts wait for your review by default. Workflows and channel auto-publish can publish directly when you turn them on.',
         icon: '',
         title: 'Review gates',
       },
@@ -409,7 +409,7 @@ export const products: Product[] = [
     ],
     name: 'MCP Server',
     pricing: {
-      recommended: 'scale',
+      recommended: 'pro',
       why: 'MCP access comes with every plan. Tool calls have no usage cap, only a standard per-minute rate limit; agents spend credits on what they generate.',
     },
     relatedLinks: [
@@ -478,14 +478,14 @@ export const products: Product[] = [
       {
         problem: 'Limited mobile access to Genfeed features',
         solution:
-          'Full mobile app with approvals, notifications, and content preview',
+          'Experimental mobile app with approvals, notifications, and content preview',
       },
     ],
     category: 'Mobile',
     cta: 'Join Alpha',
     ctaBody: 'Join the alpha and approve, review and publish from your phone.',
     description:
-      'Mobile companion app for Genfeed.ai. Approve content, receive notifications, and manage your workspace from iOS or Android devices.',
+      'Experimental mobile companion for Genfeed.ai, built from source. Approve content and manage your workspace. Not in the app stores yet.',
     features: [
       {
         description:
@@ -518,7 +518,7 @@ export const products: Product[] = [
     name: 'Mobile App',
     pricing: {
       recommended: 'payg',
-      why: 'Open-source mobile app. Free to use with any Genfeed account.',
+      why: 'Experimental open-source app, not in the app stores yet. Build it from source and use it with any Genfeed account.',
     },
     relatedProducts: ['extension', 'docs', 'mcp'],
     seoTitle: 'Mobile App: Approve & Publish On the Go',
@@ -697,7 +697,7 @@ export const products: Product[] = [
       },
       {
         description:
-          'Built with Plasmo framework. Open source and available on Chrome Web Store.',
+          'Built with Plasmo framework. Open source in the Genfeed repository; not listed in the Chrome Web Store yet.',
         icon: '',
         title: 'Chrome extension',
       },

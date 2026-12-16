@@ -13,6 +13,7 @@ import {
   X_PLAYER_CARD_PATH,
   X_PLAYER_FRAME_ANCESTORS,
 } from './src/data/x-player-card';
+import { AGENT_CLIENT_SLUGS } from './src/i18n/copy/agent-client-slugs';
 import { LOCALIZED_MARKETING_LOCALE_PATTERN } from './src/i18n/locale-codes';
 import { LOCALE_REDIRECTS, LOCALE_REWRITES } from './src/i18n/locale-routes';
 
@@ -132,6 +133,12 @@ const config = createAppNextConfig({
   redirects: async () => [
     ...gifts.redirects,
     ...LOCALE_REDIRECTS,
+    // Agents cannot publish to these channels, so their pages were removed.
+    {
+      destination: '/:client',
+      permanent: true,
+      source: `/:client(${AGENT_CLIENT_SLUGS.join('|')})/:channel(mastodon|pinterest|reddit|snapchat)`,
+    },
     {
       destination: 'https://api.genfeed.ai/v1/openapi.json',
       permanent: false,

@@ -12,18 +12,16 @@ describe('HomeProviders', () => {
     expect(
       screen.getByRole('heading', {
         level: 2,
-        name: 'Every model, no choosing',
+        name: 'Every model, automatic or your pick',
       }),
     ).toBeInTheDocument();
   });
 
-  it('tells visitors they do not need to pick a model', () => {
+  it('tells visitors Auto picks a model and they can choose one instead', () => {
     render(<HomeProviders />);
 
     expect(
-      screen.getByText(
-        /you do not need to pick one: genfeed chooses the model/i,
-      ),
+      screen.getByText(/auto picks one that fits each brief, or you choose/i),
     ).toBeInTheDocument();
   });
 

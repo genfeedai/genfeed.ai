@@ -98,7 +98,9 @@ describe('DevelopersContent', () => {
       within(limits as HTMLElement).getByRole('link', { name: 'Instagram' }),
     ).toHaveAttribute('href', '/integrations/instagram');
     expect(
-      within(limits as HTMLElement).getByText('Nothing posts without approval'),
+      within(limits as HTMLElement).getByText(
+        'Drafts first, publishing on your terms',
+      ),
     ).toBeInTheDocument();
   });
 

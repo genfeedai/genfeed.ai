@@ -38,8 +38,8 @@ import {
  *   the only output meter (account-sharing can't dodge a usage meter).
  * - BYOK (bring your own provider keys) is a Pro+ subscription feature: BYOK
  *   generations draw no credits and carry no per-usage fee.
- * - Models are never user-selected: the Genfeed router picks the best model
- *   for each format, brief, and budget
+ * - Auto picks the model for each format, brief and budget; a user can also
+ *   choose one from the models their workspace enables
  *
  * @updated 2026-12-07
  */
@@ -414,40 +414,6 @@ export function applyMargin(
   return Math.max(credits, 2); // absolute minimum floor
 }
 
-/**
- * Internal credit costs (hidden from users)
- * Used for margin tracking and cost accounting only
- *
- * Exchange rate: 1 credit = $0.01
- *
- * See: https://github.com/genfeedai/genfeed.ai/issues?q=is%3Aissue+pricing
- */
-export const INTERNAL_CREDIT_COSTS = {
-  /** Long-form article: 25 credits = $0.25 */
-  articlePerPost: 25,
-  /** Image (1K/2K): 50 credits = $0.50 */
-  image: 50,
-  /** Image (4K): 100 credits = $1.00 */
-  image4k: 100,
-  /** Video per second: 75 credits = $0.75/sec */
-  videoPerSecond: 75,
-  /** Voice per minute: 17 credits = $0.17 */
-  voicePerMinute: 17,
-} as const;
-
-/**
- * Video duration helpers
- * Standard video durations and their credit costs
- */
-export const VIDEO_CREDIT_COSTS = {
-  /** 4 second video: 300 credits = $3.00 */
-  video4s: INTERNAL_CREDIT_COSTS.videoPerSecond * 4,
-  /** 8 second video: 600 credits = $6.00 */
-  video8s: INTERNAL_CREDIT_COSTS.videoPerSecond * 8,
-  /** 15 second video: 1125 credits = $11.25 */
-  video15s: INTERNAL_CREDIT_COSTS.videoPerSecond * 15,
-} as const;
-
 /** HeyGen's per-second avatar renders: photo animation and the trained-look engines. */
 const AVATAR_RATE_ENDPOINTS: readonly string[] = [
   MODEL_KEYS.HEYGEN_AVATAR,
@@ -464,33 +430,92 @@ export interface CreditRange {
 }
 
 /**
+ * The cheapest and dearest credit price of `quantity` units across the
+ * reviewed rates of `endpoints`, at the default margin. Admission prices a run
+ * from the same rates, so a public figure cannot drift from the hold.
+ */
+function reviewedCreditRange(
+  provider: string,
+  endpoints: readonly string[],
+  unit: string,
+  quantity: number,
+): CreditRange {
+  const credits = REVIEWED_RATE_SHEET_ENTRIES.filter(
+    (entry) =>
+      entry.provider === provider && endpoints.includes(entry.endpoint),
+  ).flatMap((entry) =>
+    entry.rates
+      .filter((rate) => rate.unit === unit)
+      .map((rate) =>
+        applyMargin(
+          rate.unitPriceUsd * quantity,
+          DEFAULT_GENERATION_MARGIN_MULTIPLIER,
+        ),
+      ),
+  );
+  if (credits.length === 0)
+    throw new Error(`No reviewed ${provider} rate per ${unit}`);
+  return {
+    maxCredits: Math.max(...credits),
+    minCredits: Math.min(...credits),
+  };
+}
+
+/**
  * Credits for an avatar clip of `seconds`, from the reviewed HeyGen
  * per-second rates at the default margin: a photo animation is the floor, an
  * Avatar V digital twin the ceiling. Admission prices a render from the same
  * rates, so the public figure cannot drift from the hold.
  */
 export function avatarClipCreditRange(seconds: number): CreditRange {
-  const credits = REVIEWED_RATE_SHEET_ENTRIES.filter(
-    (entry) =>
-      entry.provider === 'heygen' &&
-      AVATAR_RATE_ENDPOINTS.includes(entry.endpoint),
-  ).flatMap((entry) =>
-    entry.rates
-      .filter((rate) => rate.unit === 'second')
-      .map((rate) =>
-        applyMargin(
-          rate.unitPriceUsd * seconds,
-          DEFAULT_GENERATION_MARGIN_MULTIPLIER,
-        ),
-      ),
+  return reviewedCreditRange(
+    'heygen',
+    AVATAR_RATE_ENDPOINTS,
+    'second',
+    seconds,
   );
-  if (credits.length === 0)
-    throw new Error('No reviewed HeyGen per-second avatar rate');
-  return {
-    maxCredits: Math.max(...credits),
-    minCredits: Math.min(...credits),
-  };
 }
+
+/**
+ * Credits for a Veo 3 clip of `seconds`, from the reviewed Replicate rates at
+ * the default margin: the floor is a silent clip, the ceiling one with audio.
+ */
+export function veo3ClipCreditRange(seconds: number): CreditRange {
+  return reviewedCreditRange(
+    'replicate',
+    [MODEL_KEYS.REPLICATE_GOOGLE_VEO_3],
+    'second',
+    seconds,
+  );
+}
+
+/** Public video prices: Veo 3 at the length the website quotes. */
+export const VIDEO_CREDIT_COSTS = {
+  video8s: veo3ClipCreditRange(8),
+} as const;
+
+/** ElevenLabs speech models, each billed per character. */
+const SPEECH_RATE_ENDPOINTS: readonly string[] = [
+  'elevenlabs/eleven_flash_v2_5',
+  'elevenlabs/eleven_multilingual_v2',
+  'elevenlabs/eleven_v4',
+  'elevenlabs/eleven_v4_turbo',
+];
+
+/** Credits for reading `characters` aloud, across the ElevenLabs models. */
+export function speechCreditRange(characters: number): CreditRange {
+  return reviewedCreditRange(
+    'elevenlabs',
+    SPEECH_RATE_ENDPOINTS,
+    'character',
+    characters,
+  );
+}
+
+/** Public voiceover price: 1,000 characters, a little over a minute read aloud. */
+export const VOICE_CREDIT_COSTS = {
+  voice1kCharacters: speechCreditRange(1000),
+} as const;
 
 /** Standard avatar clip lengths and their credit range. */
 export const AVATAR_CREDIT_COSTS = {
@@ -543,7 +568,7 @@ export const websitePlans: WebsitePlanProps[] = [
     label: PLAN_LABELS.payg,
     outputs: null,
     price: PLAN_PRICES.payg,
-    target: 'Teams trying Genfeed on one brand',
+    target: 'Solo creators and small teams starting on one brand',
     tier: 'payg',
     type: 'payg',
     valueProposition:
@@ -961,26 +986,6 @@ export const WEBSITE_CREDIT_PACKS = PAYG_CREDIT_PACKS.filter((p) =>
  */
 export function creditPackTotalCredits(pack: CreditPackTier): number {
   return pack.credits + (pack.bonus ?? 0);
-}
-
-/**
- * Convert credits to approximate output estimates.
- * Uses INTERNAL_CREDIT_COSTS for calculations.
- */
-export function creditsToOutputEstimate(credits: number): {
-  images: number;
-  videoMinutes: number;
-  voiceMinutes: number;
-} {
-  const rawImages = credits / INTERNAL_CREDIT_COSTS.image;
-  const rawVideoMin = credits / INTERNAL_CREDIT_COSTS.videoPerSecond / 60;
-  const rawVoiceMin = credits / INTERNAL_CREDIT_COSTS.voicePerMinute;
-
-  return {
-    images: Math.round(rawImages / 100) * 100,
-    videoMinutes: Math.round(rawVideoMin),
-    voiceMinutes: Math.round(rawVoiceMin / 100) * 100,
-  };
 }
 
 /**
