@@ -478,6 +478,9 @@ export class PaidCreativeResearchIngestionService {
       targetingCountries: creative.targetingCountries,
       targetingCriteria: creative.targetingCriteria,
       usagePolicy: creative.usagePolicy,
+      ...(typeof creative.versionCount === 'number'
+        ? { versionCount: creative.versionCount }
+        : {}),
       videoUrls: creative.videoUrls ?? videoUrls,
     };
   }

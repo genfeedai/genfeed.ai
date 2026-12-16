@@ -74,7 +74,7 @@ const ORPHAN_ALLOWLIST = new Set<string>([
   '/custom-models',
   '/done-with-you',
   '/founder-content',
-  '/launch-content',
+  '/launch',
   '/podcast-to-content',
   '/x',
   '/linkedin',

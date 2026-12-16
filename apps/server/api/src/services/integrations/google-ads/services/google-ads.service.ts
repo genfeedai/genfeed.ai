@@ -34,7 +34,7 @@ import { Traced } from '@libs/tracing/traced';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
 import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
 import { HttpService } from '@nestjs/axios';
-import { Inject, Injectable } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { firstValueFrom } from 'rxjs';
 import { logTokenRefreshFailure } from '../../_shared/token-refresh-failure.util';
 import {
@@ -409,17 +409,21 @@ export class GoogleAdsService {
         }>(accessToken, customerId, budgetQuery, loginCustomerId);
         const budgetResourceName = budgetResults[0]?.campaign.campaignBudget;
 
-        if (budgetResourceName) {
-          mutateOperations.push({
-            campaignBudgetOperation: {
-              update: {
-                amountMicros: Math.round(input.dailyBudget * 1_000_000),
-                resourceName: budgetResourceName,
-              },
-              updateMask: 'amount_micros',
-            },
-          });
+        if (!budgetResourceName) {
+          throw new BadRequestException(
+            'Google Ads returned no budget for this campaign. Nothing was changed.',
+          );
         }
+
+        mutateOperations.push({
+          campaignBudgetOperation: {
+            update: {
+              amountMicros: Math.round(input.dailyBudget * 1_000_000),
+              resourceName: budgetResourceName,
+            },
+            updateMask: 'amount_micros',
+          },
+        });
       }
 
       if (mutateOperations.length === 0) {

@@ -206,9 +206,9 @@ const DONE_WITH_YOU_LANDINGS: readonly LandingEntry[] = [
     slug: 'founder-content',
   },
   {
-    description: 'The content around a launch, from teaser to recap.',
+    description: 'Videos, posts and articles from what you just shipped.',
     label: 'Launch content',
-    slug: 'launch-content',
+    slug: 'launch',
   },
   {
     description: 'One podcast episode turned into a week of posts.',

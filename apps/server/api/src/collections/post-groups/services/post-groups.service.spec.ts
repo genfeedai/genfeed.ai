@@ -597,6 +597,42 @@ describe('PostGroupsService', () => {
     });
   });
 
+  it('refuses a new release with one link in two replies, unless it copies a past post', async () => {
+    const create = (source: 'agent' | 'calendar-republish') =>
+      service.create(
+        'org-1',
+        'user-1',
+        {
+          attachments: [
+            { body: 'Make yours: genfeed.ai/christmas', kind: 'thread' },
+          ],
+          baseContent: 'Launch note for X',
+          brandId: 'brand-1',
+          status: ReleaseStatus.DRAFT,
+          targets: [
+            {
+              attachments: [
+                { body: 'https://genfeed.ai/christmas', kind: 'comment' },
+              ],
+              credentialId: 'cred-x',
+              platform: CredentialPlatform.TWITTER,
+              settings: { replyPolicy: 'everyone' },
+            },
+          ],
+          timezone: 'UTC',
+          title: 'Launch note',
+        },
+        undefined,
+        { source },
+      );
+
+    await expect(create('agent')).rejects.toThrow(/carry the same link/);
+    expect(prisma.postGroup.create).not.toHaveBeenCalled();
+
+    await create('calendar-republish');
+    expect(prisma.postGroup.create).toHaveBeenCalled();
+  });
+
   it.each([
     CredentialPlatform.GHOST,
     CredentialPlatform.WORDPRESS,

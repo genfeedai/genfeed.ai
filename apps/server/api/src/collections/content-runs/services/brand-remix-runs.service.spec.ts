@@ -16,6 +16,7 @@ import {
   IngredientStatus,
   PersistedReviewDecision,
   ReferenceImageCategory,
+  VoiceProvider,
 } from '@genfeedai/contracts';
 import { brandRemixRunConfigSchema } from '@genfeedai/contracts/api-types/contracts/brand-remix-run.contract';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
@@ -908,6 +909,44 @@ describe('BrandRemixRunsService', () => {
       ).not.toHaveBeenCalled();
       expect(contentRun.updateMany).not.toHaveBeenCalled();
       expect(byokService.isByokActiveForProvider).not.toHaveBeenCalled();
+    });
+
+    it('rejects a remix voice whose provider cannot speak for an avatar', async () => {
+      const created = await createPersistedRun();
+      contentRun.findFirst.mockResolvedValue(created);
+      (
+        prisma.ingredient.findMany as ReturnType<typeof vi.fn>
+      ).mockResolvedValue([
+        {
+          brandId: 'brand-1',
+          category: 'AVATAR',
+          id: 'avatar-1',
+          status: IngredientStatus.GENERATED,
+        },
+        {
+          brandId: 'brand-1',
+          category: 'VOICE',
+          externalVoiceId: 'voice-external-1',
+          id: 'voice-1',
+          sampleAudioUrl: null,
+          status: IngredientStatus.GENERATED,
+          voiceProvider: VoiceProvider.HEDRA,
+        },
+      ]);
+
+      await expect(
+        service.start('org-1', 'run-1', user, request as never, {
+          expectedRevision: 1,
+        }),
+      ).rejects.toMatchObject({
+        response: {
+          detail: 'The selected voice must be a usable saved brand voice.',
+          title: 'Invalid remix voice',
+        },
+      });
+      expect(
+        avatarVideoGenerationService.generateAvatarVideo,
+      ).not.toHaveBeenCalled();
     });
 
     it('fails closed for a foreign remix voice without disclosing existence', async () => {

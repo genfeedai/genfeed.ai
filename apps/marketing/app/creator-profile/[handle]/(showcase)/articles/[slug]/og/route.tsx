@@ -1,5 +1,5 @@
 import { getEditorialArticleCard } from '@data/editorial-og.data';
-import { loadSatoshiSatoriFonts } from '@genfeedai/fonts/og';
+import { loadDmSansSatoriFonts } from '@genfeedai/fonts/og';
 import { getArticleCoverPalette } from '@web-components/creator/article-cover.palette';
 import { BrandMark } from '@web-components/og/brand-mark';
 import { renderMarketingOg } from '@web-components/og/marketing-og';
@@ -57,7 +57,7 @@ export async function GET(
       style={{
         background: `radial-gradient(120% 140% at 12% 0%, ${palette.to} 0%, ${palette.from} 52%, ${palette.base} 100%)`,
         display: 'flex',
-        fontFamily: 'Satoshi',
+        fontFamily: 'DM Sans',
         height: '100%',
         position: 'relative',
         width: '100%',
@@ -146,7 +146,7 @@ export async function GET(
     </div>,
     {
       ...SIZE,
-      fonts: await loadSatoshiSatoriFonts(),
+      fonts: await loadDmSansSatoriFonts(),
       headers: {
         'Cache-Control': 'public, max-age=3600, stale-while-revalidate=86400',
       },

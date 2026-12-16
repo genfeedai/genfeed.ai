@@ -6,6 +6,26 @@ import {
   listPublicHeyGenVoices,
 } from './heygen-voice-listing';
 
+const platformConnection = {
+  apiKey: 'platform-key',
+  binding: {
+    provider: 'heygen' as const,
+    kind: 'platform' as const,
+    organizationId: 'org-1',
+    credentialVersionId: 'version-1',
+  },
+};
+
+const ownConnection = {
+  apiKey: 'byok-key',
+  binding: {
+    provider: 'heygen' as const,
+    kind: 'byok' as const,
+    organizationId: 'org-1',
+    credentialVersionId: 'cred-1',
+  },
+};
+
 const publicVoice = {
   connection: {
     kind: 'platform' as const,
@@ -25,9 +45,8 @@ function listing(
 ): HeyGenVoiceListing {
   return {
     constructorName: 'HeyGenService',
-    getPlatformApiKey: () => 'platform-key',
-    lookupPersonalCredential: vi.fn().mockResolvedValue(undefined),
-    platformCredentialVersion: () => 'version-1',
+    lookupPersonalConnection: vi.fn().mockResolvedValue(undefined),
+    lookupPublicConnection: vi.fn().mockResolvedValue(platformConnection),
     readVoiceCatalog: vi.fn().mockResolvedValue([publicVoice]),
     warn: vi.fn(),
     ...overrides,
@@ -35,29 +54,23 @@ function listing(
 }
 
 describe('listPublicHeyGenVoices', () => {
-  it('returns nothing and skips HeyGen when the platform key is missing', async () => {
-    const reader = listing({ getPlatformApiKey: () => '' });
+  it('returns nothing and skips HeyGen when no connection serves them', async () => {
+    const reader = listing({
+      lookupPublicConnection: vi.fn().mockResolvedValue(undefined),
+    });
 
     await expect(listPublicHeyGenVoices(reader, 'org-1')).resolves.toEqual([]);
     expect(reader.readVoiceCatalog).not.toHaveBeenCalled();
   });
 
-  it('reads the public partition on the platform key', async () => {
+  it('reads the public partition on the connection that serves it', async () => {
     const reader = listing();
 
     await expect(listPublicHeyGenVoices(reader, 'org-1')).resolves.toEqual([
       publicVoice,
     ]);
     expect(reader.readVoiceCatalog).toHaveBeenCalledWith(
-      {
-        apiKey: 'platform-key',
-        binding: {
-          provider: 'heygen',
-          kind: 'platform',
-          organizationId: 'org-1',
-          credentialVersionId: 'version-1',
-        },
-      },
+      platformConnection,
       'public',
     );
   });
@@ -75,7 +88,7 @@ describe('listPersonalHeyGenVoices', () => {
 
   it('lets a credential lookup failure surface', async () => {
     const reader = listing({
-      lookupPersonalCredential: vi
+      lookupPersonalConnection: vi
         .fn()
         .mockRejectedValue(new Error('storage down')),
     });
@@ -88,35 +101,21 @@ describe('listPersonalHeyGenVoices', () => {
 
   it('reads the private partition with the workspace credential', async () => {
     const reader = listing({
-      lookupPersonalCredential: vi.fn().mockResolvedValue({
-        apiKey: 'byok-key',
-        credentialId: 'cred-1',
-      }),
+      lookupPersonalConnection: vi.fn().mockResolvedValue(ownConnection),
     });
 
     await expect(listPersonalHeyGenVoices(reader, 'org-1')).resolves.toEqual([
       publicVoice,
     ]);
     expect(reader.readVoiceCatalog).toHaveBeenCalledWith(
-      {
-        apiKey: 'byok-key',
-        binding: {
-          provider: 'heygen',
-          kind: 'byok',
-          organizationId: 'org-1',
-          credentialVersionId: 'cred-1',
-        },
-      },
+      ownConnection,
       'private',
     );
   });
 
   it('keeps stock voices when the workspace listing fails', async () => {
     const reader = listing({
-      lookupPersonalCredential: vi.fn().mockResolvedValue({
-        apiKey: 'byok-key',
-        credentialId: 'cred-1',
-      }),
+      lookupPersonalConnection: vi.fn().mockResolvedValue(ownConnection),
       readVoiceCatalog: vi.fn().mockRejectedValue(new Error('heygen down')),
     });
 

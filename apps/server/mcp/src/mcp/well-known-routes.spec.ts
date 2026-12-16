@@ -165,7 +165,7 @@ describe('registerWellKnownRoutes', () => {
   it('serves the canonical product font cross-origin without authentication', async () => {
     ({ baseUrl, server } = await listen());
     const response = await fetch(
-      `${baseUrl}/assets/fonts/satoshi-variable.woff2?v=qa`,
+      `${baseUrl}/assets/fonts/dm-sans-variable.woff2?v=qa`,
     );
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).toContain('font/woff2');

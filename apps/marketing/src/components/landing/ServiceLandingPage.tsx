@@ -22,6 +22,7 @@ import {
 import RelatedLinks from '@web-components/content/RelatedLinks';
 import BookingSection from '@web-components/landing/BookingSection';
 import DoneWithYouScope from '@web-components/landing/DoneWithYouScope';
+import LandingExample from '@web-components/landing/LandingExample';
 import LandingFooter from '@web-components/landing/LandingFooter';
 import { pitchLandingConfigBySlug } from '@web-components/landing/pitch-pages.data';
 import {
@@ -230,6 +231,8 @@ export default function ServiceLandingPage({
               </GridFrameRow>
             </GridFrame>
           </WebSection>
+
+          {config.example ? <LandingExample example={config.example} /> : null}
 
           <WebSection maxWidth="xl" className="gsap-section">
             <SectionHeader

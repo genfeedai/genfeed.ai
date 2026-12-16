@@ -1,53 +1,53 @@
 import localFont from 'next/font/local';
 
 /**
- * Satoshi - Primary sans-serif font for UI and body text
- * Download from: https://fontshare.com/fonts/satoshi
+ * DM Sans - Primary sans-serif font for UI and body text
+ * Source: https://fonts.google.com/specimen/DM+Sans (SIL OFL 1.1)
  *
  * Font files required in ./files/:
- * - Satoshi-Variable.woff2
+ * - DMSans-Variable.woff2
  */
-export const satoshi = localFont({
+export const dmSans = localFont({
   display: 'swap',
   preload: true,
   src: [
     {
-      path: './files/Satoshi-Variable.woff2',
+      path: './files/DMSans-Variable.woff2',
       style: 'normal',
       weight: '300 900',
     },
   ],
   // Distinct name so next/font's <html> class never collides with the
-  // `:root { --font-sans }` token. `:root` bridges --font-sans -> --font-satoshi
+  // `:root { --font-sans }` token. `:root` bridges --font-sans -> --font-dm-sans
   // with the system stack as fallback, removing the injection-order footgun.
-  variable: '--font-satoshi',
+  variable: '--font-dm-sans',
 });
 
 /**
- * Zodiak - Editorial serif font for headlines and accents
- * Download from: https://fontshare.com/fonts/zodiak
+ * Fraunces - Editorial serif font for headlines and accents
+ * Source: https://fonts.google.com/specimen/Fraunces (SIL OFL 1.1)
  *
  * Font files required in ./files/:
- * - Zodiak-Variable.woff2
- * - Zodiak-VariableItalic.woff2
+ * - Fraunces-Variable.woff2
+ * - Fraunces-VariableItalic.woff2
  */
-export const zodiak = localFont({
+export const fraunces = localFont({
   display: 'swap',
   preload: false, // Only preload primary font
   src: [
     {
-      path: './files/Zodiak-Variable.woff2',
+      path: './files/Fraunces-Variable.woff2',
       style: 'normal',
       weight: '100 900',
     },
     {
-      path: './files/Zodiak-VariableItalic.woff2',
+      path: './files/Fraunces-VariableItalic.woff2',
       style: 'italic',
       weight: '100 900',
     },
   ],
-  // Distinct name — `:root` bridges --font-serif -> --font-zodiak (see satoshi).
-  variable: '--font-zodiak',
+  // Distinct name — `:root` bridges --font-serif -> --font-fraunces (see dmSans).
+  variable: '--font-fraunces',
 });
 
 /**
@@ -55,12 +55,12 @@ export const zodiak = localFont({
  * @example
  * <html className={fontVariables}>
  */
-export const fontVariables = `${satoshi.variable} ${zodiak.variable}`;
+export const fontVariables = `${dmSans.variable} ${fraunces.variable}`;
 
 /**
  * Font class names for direct usage
  */
 export const fontClassNames = {
-  sans: satoshi.className,
-  serif: zodiak.className,
+  sans: dmSans.className,
+  serif: fraunces.className,
 };
