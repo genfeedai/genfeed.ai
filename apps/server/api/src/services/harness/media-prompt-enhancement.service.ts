@@ -338,6 +338,7 @@ export class MediaPromptEnhancementService {
         input.contentType === 'voice'
           ? result
           : buildMediaPromptFromHarness(result, brief, {
+              isWordingKept: input.keepWording === true,
               ...(subjectLock ? { subjectLock } : {}),
             });
       const knowledgeReceipts = collectKnowledgeReceipts(
