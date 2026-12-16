@@ -242,15 +242,16 @@ describe('buildPostTargetPreview', () => {
   it('carries a first comment as an attachment, and none when it is empty', () => {
     const withComment = buildPostTargetPreview(
       makePost(),
+      '',
       undefined,
-      null,
       '#closeup',
     );
-    expect(withComment.release.attachments).toMatchObject([
+    expect(withComment?.release.attachments).toMatchObject([
       { body: '#closeup', kind: ReleaseAttachmentKind.COMMENT },
     ]);
 
-    const without = buildPostTargetPreview(makePost(), undefined, null);
-    expect(without.release.attachments ?? []).toHaveLength(0);
+    const without = buildPostTargetPreview(makePost(), '', undefined);
+    expect(without).not.toBeNull();
+    expect(without?.release.attachments ?? []).toHaveLength(0);
   });
 });
