@@ -220,25 +220,23 @@ export function useModalPostBatch(props: ModalPostBatchProps) {
   const closeModalPost = useCallback(() => {
     closeModal(ModalEnum.POST_BATCH);
 
-    setTimeout(() => {
-      form.reset();
-      hasInitializedDate.current = false;
-      hasUserEditedPlatforms.current = false;
-      hasUserEditedSchedule.current = false;
-      platformInitKeyRef.current = null;
-      isPublishingRef.current = false;
-      credentialsLoadedRef.current = false;
-      hasAttemptedRefreshRef.current = false;
+    form.reset();
+    hasInitializedDate.current = false;
+    hasUserEditedPlatforms.current = false;
+    hasUserEditedSchedule.current = false;
+    platformInitKeyRef.current = null;
+    isPublishingRef.current = false;
+    credentialsLoadedRef.current = false;
+    hasAttemptedRefreshRef.current = false;
 
-      setPlatformConfigs([]);
-      setGlobalScheduledDate(null);
-      setView('compose');
-      setError(null);
-      setPlatformStatuses([]);
+    setPlatformConfigs([]);
+    setGlobalScheduledDate(null);
+    setView('compose');
+    setError(null);
+    setPlatformStatuses([]);
 
-      onConfirmRef.current?.();
-      onCloseRef.current?.();
-    }, 300);
+    onConfirmRef.current?.();
+    onCloseRef.current?.();
   }, [form]);
 
   const connectChannel = async (config: IPostPlatformConfig) => {

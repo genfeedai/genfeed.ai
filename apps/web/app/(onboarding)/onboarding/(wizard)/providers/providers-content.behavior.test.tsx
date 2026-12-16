@@ -12,8 +12,8 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import type { ReactNode } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ReactElement, ReactNode } from 'react';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { ONBOARDING_STORAGE_KEYS } from '@/lib/onboarding/onboarding-access.util';
 import ProvidersContent from './providers-content';
 
@@ -64,10 +64,6 @@ vi.mock('@hooks/auth/use-auth-identity/use-auth-identity', async () => ({
 vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
   useAuthedService: (factory: (token: string) => unknown) => async () =>
     factory('api-token'),
-}));
-
-vi.mock('@hooks/ui/use-gsap-entrance', () => ({
-  useGsapTimeline: () => vi.fn(),
 }));
 
 vi.mock('@services/core/logger.service', () => ({
@@ -160,6 +156,31 @@ vi.mock('next-intl', async () => {
   return { useTranslations: translateFromCatalog };
 });
 
+/**
+ * jsdom loads no stylesheet, so give the hidden utility its real effect, and
+ * ask for reduced motion so that no animation can reveal hidden content later.
+ */
+function renderWithoutMotion(ui: ReactElement) {
+  const style = document.createElement('style');
+  style.textContent = '.opacity-0 { opacity: 0; }';
+  document.head.append(style);
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn((query: string) => ({
+      addEventListener: vi.fn(),
+      matches: query.includes('prefers-reduced-motion'),
+      media: query,
+      removeEventListener: vi.fn(),
+    })),
+  );
+  onTestFinished(() => {
+    style.remove();
+    vi.unstubAllGlobals();
+  });
+
+  return render(ui, { wrapper: queryClientWrapper() });
+}
+
 describe('ProvidersContent behavior', () => {
   beforeEach(() => {
     assignMock.mockReset();
@@ -227,6 +248,23 @@ describe('ProvidersContent behavior', () => {
 
     localStorage.setItem(ONBOARDING_STORAGE_KEYS.brandDomain, 'acme.co');
     localStorage.setItem(ONBOARDING_STORAGE_KEYS.brandName, 'Acme');
+  });
+
+  it('shows the whole page with no animation running', async () => {
+    renderWithoutMotion(<ProvidersContent />);
+
+    expect(screen.getByRole('heading', { level: 1 })).toBeVisible();
+    expect(
+      await screen.findByRole('button', {
+        name: 'Continue with server defaults',
+      }),
+    ).toBeVisible();
+    for (const element of [
+      ...screen.getAllByRole('button'),
+      ...screen.getAllByRole('heading'),
+    ]) {
+      expect(element).toBeVisible();
+    }
   });
 
   it('persists server mode and advances to the summary step', async () => {

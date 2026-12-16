@@ -75,15 +75,6 @@ export default function BotToggle({
   const getIntentProps = usePrefetchOnIntent();
   const { href } = useOrgUrl();
   const [isEnabled, setIsEnabled] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
-
-  async function handleToggle(): Promise<void> {
-    setIsLoading(true);
-    // Simulate API call
-    await new Promise((resolve) => setTimeout(resolve, 500));
-    setIsEnabled(!isEnabled);
-    setIsLoading(false);
-  }
 
   return (
     <div className="space-y-6">
@@ -115,8 +106,7 @@ export default function BotToggle({
 
           <Switch
             checked={isEnabled}
-            isDisabled={isLoading}
-            onCheckedChange={handleToggle}
+            onCheckedChange={setIsEnabled}
             size="md"
           />
         </div>
