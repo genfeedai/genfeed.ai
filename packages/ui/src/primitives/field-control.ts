@@ -30,7 +30,7 @@ export const fieldControlInputClassName =
   'file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground';
 
 export const fieldControlTriggerClassName =
-  'items-center justify-between gap-2 whitespace-nowrap [&>span]:line-clamp-1';
+  'items-center justify-between gap-2 whitespace-nowrap';
 
 /**
  * Density and height of a field control. `md` is the default 32px row, `sm`
