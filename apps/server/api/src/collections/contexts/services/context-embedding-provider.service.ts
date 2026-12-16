@@ -4,7 +4,7 @@ import { RouterService } from '@api/services/router/router.service';
 import { ModelCategory } from '@genfeedai/contracts';
 import { CONTEXT_EMBEDDING_DIMENSION } from '@genfeedai/contracts/constants';
 import { Traced } from '@libs/tracing/traced';
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { isAxiosError } from 'axios';
 
 export class ContextEmbeddingProviderError extends Error {
@@ -24,6 +24,8 @@ export class ContextEmbeddingProviderError extends Error {
   }
 }
 
+const MAX_QUERY_EMBEDDING_CHARS = 1_500;
+
 @Traced()
 @Injectable()
 export class ContextEmbeddingProviderService {
@@ -37,8 +39,15 @@ export class ContextEmbeddingProviderService {
   }
 
   async query(text: string, modelIdentifier?: string): Promise<number[]> {
+    const normalized = text.trim().slice(0, MAX_QUERY_EMBEDDING_CHARS);
+    if (!normalized) {
+      throw new BadRequestException('Embedding query text must not be blank.');
+    }
     const model = modelIdentifier ?? (await this.selectModel());
-    const response = await this.openRouter.embeddings({ input: text, model });
+    const response = await this.openRouter.embeddings({
+      input: normalized,
+      model,
+    });
     return this.validate(response.data[0]?.embedding);
   }
 
@@ -52,32 +61,36 @@ export class ContextEmbeddingProviderService {
       );
       return this.validate(response.data[0]?.embedding);
     } catch (error: unknown) {
-      if (error instanceof ContextEmbeddingProviderError) throw error;
-      if (error instanceof MissingProviderKeyException) {
-        throw new ContextEmbeddingProviderError('PROVIDER_AUTH', false);
-      }
-      if (
-        signal.aborted ||
-        (isAxiosError(error) &&
-          (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT'))
-      ) {
-        throw new ContextEmbeddingProviderError('TIMEOUT', true);
-      }
-      if (isAxiosError(error)) {
-        const status = error.response?.status;
-        if (status === undefined)
-          throw new ContextEmbeddingProviderError('NETWORK', true);
-        if (status === 408)
-          throw new ContextEmbeddingProviderError('TIMEOUT', true);
-        if (status === 429)
-          throw new ContextEmbeddingProviderError('RATE_LIMITED', true);
-        if (status >= 500)
-          throw new ContextEmbeddingProviderError('PROVIDER_UNAVAILABLE', true);
-        if (status === 401 || status === 403)
-          throw new ContextEmbeddingProviderError('PROVIDER_AUTH', false);
-      }
-      throw new ContextEmbeddingProviderError('PROVIDER_REJECTED', false);
+      this.rethrowClassified(error, signal);
     }
+  }
+
+  private rethrowClassified(error: unknown, signal?: AbortSignal): never {
+    if (error instanceof ContextEmbeddingProviderError) throw error;
+    if (error instanceof MissingProviderKeyException) {
+      throw new ContextEmbeddingProviderError('PROVIDER_AUTH', false);
+    }
+    if (
+      signal?.aborted ||
+      (isAxiosError(error) &&
+        (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT'))
+    ) {
+      throw new ContextEmbeddingProviderError('TIMEOUT', true);
+    }
+    if (isAxiosError(error)) {
+      const status = error.response?.status;
+      if (status === undefined)
+        throw new ContextEmbeddingProviderError('NETWORK', true);
+      if (status === 408)
+        throw new ContextEmbeddingProviderError('TIMEOUT', true);
+      if (status === 429)
+        throw new ContextEmbeddingProviderError('RATE_LIMITED', true);
+      if (status >= 500)
+        throw new ContextEmbeddingProviderError('PROVIDER_UNAVAILABLE', true);
+      if (status === 401 || status === 403)
+        throw new ContextEmbeddingProviderError('PROVIDER_AUTH', false);
+    }
+    throw new ContextEmbeddingProviderError('PROVIDER_REJECTED', false);
   }
 
   private validate(value: number[] | undefined): number[] {

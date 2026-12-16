@@ -64,7 +64,7 @@ import {
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
-import { Injectable, Optional } from '@nestjs/common';
+import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 
 /**
  * Nano Banana models take source and reference images as an `image_input`
@@ -272,7 +272,13 @@ export class WorkflowMediaProviderPlanService {
           (reference): reference is string => typeof reference === 'string',
         )
       : undefined;
-    const prompt = typeof params.prompt === 'string' ? params.prompt : '';
+    const prompt =
+      typeof params.prompt === 'string' ? params.prompt.trim() : '';
+    if (!prompt) {
+      throw new BadRequestException(
+        'Image generation requires a non-empty prompt.',
+      );
+    }
     const height = typeof params.height === 'number' ? params.height : 1080;
     const width = typeof params.width === 'number' ? params.width : 1920;
     const negativePrompt =
@@ -656,12 +662,13 @@ export class WorkflowMediaProviderPlanService {
       args.context.organizationId,
     );
     if (reviewed.status !== 'reviewed')
-      throw new Error(
+      throw new BadRequestException(
         `Reviewed Fal workflow preparation is unresolved: ${reviewed.reason}`,
       );
     const resolve = (assetId: string): string => {
       const url = args.referenceReplacements.get(assetId);
-      if (!url) throw new Error('Fal workflow reference is unresolved');
+      if (!url)
+        throw new BadRequestException('Fal workflow reference is unresolved');
       return url;
     };
     const images = args.referenceAssetIds?.map(resolve) ?? [];

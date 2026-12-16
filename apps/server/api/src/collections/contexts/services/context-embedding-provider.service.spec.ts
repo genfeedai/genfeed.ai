@@ -1,6 +1,8 @@
 import { ContextEmbeddingProviderService } from '@api/collections/contexts/services/context-embedding-provider.service';
+import { MissingProviderKeyException } from '@api/helpers/exceptions/missing-provider-key/missing-provider-key.exception';
 import type { OpenRouterService } from '@api/services/integrations/openrouter/services/openrouter.service';
 import type { RouterService } from '@api/services/router/router.service';
+import { BadRequestException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.unmock('axios');
@@ -30,6 +32,31 @@ describe('stored and query embedding provider boundaries', () => {
     await expect(f.service.query('query')).resolves.toBe(f.embedding);
     expect(f.openRouter.embeddings).toHaveBeenCalledExactlyOnceWith({
       input: 'query',
+      model: 'existing-model',
+    });
+  });
+  it('rejects blank query text with a 400 BadRequestException before calling OpenRouter', async () => {
+    const f = fixture();
+    await expect(f.service.query('   ')).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    expect(f.openRouter.embeddings).not.toHaveBeenCalled();
+  });
+  it('propagates MissingProviderKeyException unchanged on query embeddings', async () => {
+    const f = fixture();
+    const missingKey = new MissingProviderKeyException(
+      'OpenRouter',
+      'OPENROUTER_API_KEY',
+    );
+    f.openRouter.embeddings.mockRejectedValue(missingKey);
+    await expect(f.service.query('query')).rejects.toBe(missingKey);
+  });
+  it('bounds oversized query text to avoid OpenRouter 400 token-limit rejections', async () => {
+    const f = fixture();
+    const oversized = 'a'.repeat(3_000);
+    await expect(f.service.query(oversized)).resolves.toBe(f.embedding);
+    expect(f.openRouter.embeddings).toHaveBeenCalledExactlyOnceWith({
+      input: 'a'.repeat(1_500),
       model: 'existing-model',
     });
   });
