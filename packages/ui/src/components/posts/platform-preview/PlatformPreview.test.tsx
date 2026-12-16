@@ -1038,6 +1038,23 @@ describe('a published post preview', () => {
       expect(onReadMore).toHaveBeenCalledWith(button);
     });
 
+    it.each([CredentialPlatform.INSTAGRAM, CredentialPlatform.TIKTOK])(
+      'cuts the caption the same way on %s',
+      (platform) => {
+        layOut(900);
+        const onReadMore = vi.fn();
+        render(
+          <PlatformPreview
+            onReadMore={onReadMore}
+            target={{ ...target, platform }}
+          />,
+        );
+        const button = screen.getByRole('button', { name: 'Read more' });
+        fireEvent.click(button);
+        expect(onReadMore).toHaveBeenCalledWith(button);
+      },
+    );
+
     it('offers nothing when the caption fits', () => {
       layOut(190);
       render(<PlatformPreview onReadMore={vi.fn()} target={target} />);

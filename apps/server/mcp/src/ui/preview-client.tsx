@@ -81,6 +81,7 @@ import {
   readFreshCard,
   useMediaFailure,
 } from '@mcp/ui/use-card-media';
+import { useCardPages } from '@mcp/ui/use-card-pages';
 import uiMessages from '@preview-messages/ui';
 import Card from '@ui/card/Card';
 import PlatformBadge from '@ui/display/platform-badge/PlatformBadge';
@@ -116,9 +117,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
 import { z } from 'zod';
-
-/** Posts or files a result shows at once; the pager reaches the rest. */
-const CARDS_PER_PAGE = 6;
 
 const persistedFollowUps = z
   .array(
@@ -1001,9 +999,6 @@ function Preview({ result, notice, bridge }: PreviewProps) {
   const isSelectingRef = useRef(false);
   const resultView = useMemo(() => readView(result), [result]);
   const view = switched ?? resultView;
-  const [page, setPage] = useState({ view, index: 0 });
-  // A page belongs to the view it was turned in: a new result starts at its first.
-  const pageIndex = page.view === view ? page.index : 0;
   const [image, setImage] = useState<ImagePreview | null>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
   const closeButton = useRef<HTMLButtonElement | null>(null);
@@ -1297,24 +1292,11 @@ function Preview({ result, notice, bridge }: PreviewProps) {
     view.cards.every((item) =>
       item.actions?.some((action) => action.kind === 'select_brand'),
     );
-  // An approval covers every card in its view, so none may hide on another page.
-  const isPaged =
-    view !== undefined &&
-    !view.isApproval &&
-    !isBrandList &&
-    !['calendar', 'versions'].includes(view.layout) &&
-    view.cards.length > CARDS_PER_PAGE;
-  const pageCount = isPaged ? Math.ceil(view.cards.length / CARDS_PER_PAGE) : 1;
-  const pageCards = isPaged
-    ? view.cards.slice(
-        pageIndex * CARDS_PER_PAGE,
-        (pageIndex + 1) * CARDS_PER_PAGE,
-      )
-    : view?.cards;
-  function turnPage(index: number) {
-    setPage({ view, index });
-    bridge.resize();
-  }
+  const { cards, pager } = useCardPages({
+    view,
+    isBrandList,
+    onTurn: () => bridge.resize(),
+  });
   return (
     <>
       <div className="p-3 sm:p-4">
@@ -1493,7 +1475,7 @@ function Preview({ result, notice, bridge }: PreviewProps) {
               </section>
             ))
           ) : (
-            pageCards?.map((item) => (
+            cards.map((item) => (
               <CardBoundary
                 key={
                   item.id ||
@@ -1518,18 +1500,7 @@ function Preview({ result, notice, bridge }: PreviewProps) {
             ))
           )}
         </div>
-        {isPaged && (
-          <PaginationStepper
-            className="mt-3"
-            hasNext={pageIndex < pageCount - 1}
-            hasPrevious={pageIndex > 0}
-            nextLabel="Next page"
-            onNext={() => turnPage(pageIndex + 1)}
-            onPrevious={() => turnPage(pageIndex - 1)}
-            previousLabel="Previous page"
-            status={`Page ${pageIndex + 1} of ${pageCount}`}
-          />
-        )}
+        {pager && <PaginationStepper className="mt-3" {...pager} />}
         <Text as="footer" size="xs" color="muted" id="footer" className="mt-3">
           {view && view.layout !== 'calendar' && view.total > view.cards.length
             ? `Showing ${view.cards.length} of ${view.total}. Ask for more or narrow your search.`

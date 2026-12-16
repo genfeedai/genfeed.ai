@@ -5,6 +5,7 @@ import type {
   McpCardFact,
   McpCardMetric,
   McpCardScheduleReview,
+  McpCardView,
   McpOrganizationSwitcher,
 } from '@mcp/shared/interfaces/mcp-app.interface';
 import type { ImgHTMLAttributes, ReactNode } from 'react';
@@ -39,6 +40,25 @@ export interface OrganizationSwitcherProps {
   isSwitching: boolean;
   onSwitch(organizationId: string): void;
   switcher: McpOrganizationSwitcher;
+}
+export interface CardPagesOptions {
+  view: McpCardView | undefined;
+  /** Every card picks a brand; the list is shown whole. */
+  isBrandList: boolean;
+  onTurn(): void;
+}
+interface CardPager {
+  hasNext: boolean;
+  hasPrevious: boolean;
+  nextLabel: string;
+  onNext(): void;
+  onPrevious(): void;
+  previousLabel: string;
+  status: string;
+}
+export interface CardPages {
+  cards: readonly McpCard[];
+  pager?: CardPager;
 }
 export interface CardPreviewProps {
   item: McpCard;
