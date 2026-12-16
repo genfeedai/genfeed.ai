@@ -590,8 +590,32 @@
     "loading": "Chargement des éléments enfants"
   },
   "avatarTwin": {
-    "title": "Créer votre jumeau numérique",
-    "subtitle": "Filmez-vous une seule fois. Genfeed entraîne un avatar et une voix de vous dans votre propre compte HeyGen, pour que chaque vidéo puisse vous mettre en scène.",
+    "title": "Jumeaux numériques",
+    "subtitle": "Filmez-vous ou invitez une personne à créer un avatar et une voix dans votre compte HeyGen connecté.",
+    "invite": {
+      "retention": "Genfeed supprime la copie de la bibliothèque après un envoi réussi. HeyGen conserve la vidéo jusqu’à la suppression du jumeau.",
+      "step": "Vidéo",
+      "self": "Me cloner",
+      "other": "Inviter une autre personne",
+      "select": "Choisir un jumeau",
+      "add": "Ajouter un jumeau",
+      "name": "Nom de la personne",
+      "file": "Enregistrement vidéo",
+      "guide": "Choisissez un MP4, MOV ou WebM sans coupure avec une seule personne parlant clairement. De 15 secondes à 10 minutes, 200 Mo maximum. Durée idéale de deux minutes.",
+      "invalid": "Choisissez une vidéo MP4, MOV ou WebM lisible de 15 secondes à 10 minutes.",
+      "permission": "J’ai l’autorisation d’importer cet enregistrement et de cloner le visage et la voix de cette personne dans HeyGen.",
+      "start": "Lancer l’entraînement",
+      "waiting": "En attente du consentement de {name} sur HeyGen.",
+      "share": "Partagez ce lien privé ou ce code QR uniquement avec {name}. Cette personne a 24 heures pour enregistrer son consentement sur HeyGen sans créer de compte.",
+      "qr": "Code QR de consentement pour {name}",
+      "link": "Lien privé de consentement",
+      "expires": "Expire le {time}",
+      "copy": "Copier le lien",
+      "copied": "Copié",
+      "copyError": "Sélectionnez et copiez le lien manuellement.",
+      "create": "Créer le lien de consentement",
+      "retry": "Importer une autre prise"
+    },
     "steps": {
       "connect": "Connexion",
       "record": "Enregistrement",
@@ -662,7 +686,7 @@
     "loadError": "Impossible de charger votre jumeau numérique. Actualisez la page pour réessayer.",
     "entry": {
       "title": "Créer votre jumeau numérique",
-      "body": "Filmez-vous une seule fois et utilisez votre propre visage et votre propre voix dans des vidéos avec avatar.",
+      "body": "Filmez-vous ou invitez une personne à créer un avatar et une voix dans votre compte HeyGen connecté.",
       "action": "Créer le jumeau"
     },
     "remove": {

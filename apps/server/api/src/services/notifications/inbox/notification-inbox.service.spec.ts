@@ -646,7 +646,7 @@ describe('NotificationInboxService', () => {
       expect.objectContaining({
         outcome: 'completed',
         severity: 'success',
-        sourceHref: '/acme/acme-brand/library/avatars/twin',
+        sourceHref: '/acme/acme-brand/library/avatars/twin?twinId=twin-1',
         topic: 'generation.status',
       }),
     );

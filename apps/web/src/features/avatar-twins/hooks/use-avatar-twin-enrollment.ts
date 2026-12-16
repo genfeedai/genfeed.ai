@@ -19,6 +19,7 @@ import { HeyGenService } from '@services/ingredients/heygen.service';
 import { VideosService } from '@services/ingredients/videos.service';
 import { BrandsService } from '@services/social/brands.service';
 import { useQueryClient } from '@tanstack/react-query';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useMemo, useState } from 'react';
 import type {
   AvatarTwinBrandUsage,
@@ -49,7 +50,7 @@ function newIdempotencyKey(): string {
 }
 
 /**
- * The person's latest digital twin and every step that moves it forward:
+ * The selected digital twin and every step that moves it forward:
  * submit a take, open consent, delete. While the provider is still working
  * the twin is re-read every few seconds and whenever the tab regains focus
  * (the person comes back from the consent page).
@@ -68,6 +69,18 @@ export function useAvatarTwinEnrollment(): AvatarTwinEnrollment {
   const { brandId } = useCollectionScope();
   const { refreshBrands, selectedBrand } = useBrand();
 
+  const pathname = usePathname();
+  const router = useRouter();
+  const search = useSearchParams();
+  const selectedId = search.get('twinId');
+  const selectTwin = useCallback(
+    (id: string) => {
+      const params = new URLSearchParams(search.toString());
+      params.set('twinId', id);
+      router.replace(`${pathname}?${params}`, { scroll: false });
+    },
+    [pathname, router, search],
+  );
   const [isRetaking, setIsRetaking] = useState(false);
   const [submitPhase, setSubmitPhase] = useState<AvatarTwinSubmitPhase | null>(
     null,
@@ -84,19 +97,26 @@ export function useAvatarTwinEnrollment(): AvatarTwinEnrollment {
     service: (token: string) => HeyGenService.getInstance(token),
   });
 
-  const twinQuery = useAuthedQuery<AvatarTwinsService, IAvatarTwin | null>({
+  const twinQuery = useAuthedQuery<AvatarTwinsService, IAvatarTwin[]>({
     queryFn: async (service, signal) => {
-      const [latest] = await service.list(signal);
-      if (!latest) return null;
-      // The list is what we stored; a single read asks the provider.
-      return isWaiting(latest) ? service.get(latest.id, signal) : latest;
+      const twins = await service.list(signal);
+      const selected = twins.find((t) => t.id === selectedId) ?? twins[0];
+      if (!selected || !isWaiting(selected)) return twins;
+      const current = await service.get(selected.id, signal);
+      return twins.map((t) => (t.id === selected.id ? current : t));
     },
-    queryKey: TWINS_KEY,
-    refetchInterval: (query) =>
-      isWaiting(query.state.data) ? POLL_INTERVAL_MS : false,
+    queryKey: [...TWINS_KEY, selectedId],
+    refetchInterval: (query) => {
+      const twins = query.state.data;
+      return isWaiting(twins?.find((t) => t.id === selectedId) ?? twins?.[0])
+        ? POLL_INTERVAL_MS
+        : false;
+    },
     refetchOnWindowFocus: true,
     service: (token: string) => AvatarTwinsService.getInstance(token),
   });
+  const twins = twinQuery.data ?? [];
+  const twin = twins.find((t) => t.id === selectedId) ?? twins[0] ?? null;
 
   const refreshTwin = useCallback(
     () => queryClient.invalidateQueries({ queryKey: TWINS_KEY }),
@@ -108,6 +128,8 @@ export function useAvatarTwinEnrollment(): AvatarTwinEnrollment {
       isRecordingKept,
       name,
       recording,
+      subject,
+      hasSubjectPermission,
     }: AvatarTwinSubmitInput): Promise<void> => {
       setUploadProgress(0);
       setSubmitPhase('uploading');
@@ -130,12 +152,15 @@ export function useAvatarTwinEnrollment(): AvatarTwinEnrollment {
 
         setSubmitPhase('starting');
         const twins = await getTwinsService();
-        await twins.start({
+        const started = await twins.start({
+          subject,
+          hasSubjectPermission,
           idempotencyKey: newIdempotencyKey(),
           isRecordingKept,
           name,
           sourceIngredientId: saved.id,
         });
+        selectTwin(started.id);
         setIsRetaking(false);
         await refreshTwin();
       } catch (error: unknown) {
@@ -145,15 +170,15 @@ export function useAvatarTwinEnrollment(): AvatarTwinEnrollment {
         setSubmitPhase(null);
       }
     },
-    [getTwinsService, getVideosService, refreshTwin],
+    [getTwinsService, getVideosService, refreshTwin, selectTwin],
   );
 
   const openConsent = useCallback(
-    async (twinId: string, returnPath: string): Promise<string> => {
+    async (twinId: string, returnPath?: string) => {
       const twins = await getTwinsService();
       const link = await twins.requestConsentLink(twinId, returnPath);
       await refreshTwin();
-      return link.consentUrl;
+      return link;
     },
     [getTwinsService, refreshTwin],
   );
@@ -173,14 +198,14 @@ export function useAvatarTwinEnrollment(): AvatarTwinEnrollment {
     selectedBrand?.id === brandId ? selectedBrand?.agentConfig : undefined;
   const brandUsage = useMemo<AvatarTwinBrandUsage | null>(() => {
     if (!brandId) return null;
-    const lookId = twinQuery.data?.providerLookId;
+    const lookId = twin?.providerLookId;
     return {
       hasVoice: Boolean(
         brandConfig?.defaultVoiceRef || brandConfig?.defaultVoiceId,
       ),
       isUsingTwin: !!lookId && brandConfig?.defaultAvatarRef?.lookId === lookId,
     };
-  }, [brandConfig, brandId, twinQuery.data?.providerLookId]);
+  }, [brandConfig, brandId, twin?.providerLookId]);
 
   const applyToBrand = useCallback(
     async (twin: IAvatarTwin, voice: AvatarTwinVoiceChoice): Promise<void> => {
@@ -230,7 +255,9 @@ export function useAvatarTwinEnrollment(): AvatarTwinEnrollment {
     setIsRetaking,
     submit,
     submitPhase,
-    twin: twinQuery.data ?? null,
+    twin,
+    twins,
+    selectTwin,
     uploadProgress,
     applyToBrand,
   };

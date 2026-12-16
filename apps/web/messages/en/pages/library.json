@@ -590,8 +590,32 @@
     "loading": "Loading child assets"
   },
   "avatarTwin": {
-    "title": "Create your digital twin",
-    "subtitle": "Record yourself once. Genfeed trains an avatar and a voice of you in your own HeyGen account, so every video can star you.",
+    "title": "Digital twins",
+    "subtitle": "Record yourself or invite someone to create an avatar and voice in your connected HeyGen account.",
+    "invite": {
+      "retention": "Genfeed deletes the Library copy after successful submission. HeyGen keeps the recording until you delete the twin.",
+      "step": "Footage",
+      "self": "Clone myself",
+      "other": "Invite someone else",
+      "select": "Select a twin",
+      "add": "Add a twin",
+      "name": "Person’s name",
+      "file": "Video recording",
+      "guide": "Choose an uncut MP4, MOV or WebM with one person speaking clearly. Use 15 seconds to 10 minutes, up to 200 MB. Two minutes works best.",
+      "invalid": "Choose a playable MP4, MOV or WebM video between 15 seconds and 10 minutes.",
+      "permission": "I have permission to upload this recording and clone this person’s face and voice in HeyGen.",
+      "start": "Start training",
+      "waiting": "Waiting for {name} to record consent on HeyGen.",
+      "share": "Share this private link or QR code only with {name}. They have 24 hours to record consent on HeyGen. They don’t need an account.",
+      "qr": "Consent QR code for {name}",
+      "link": "Private consent link",
+      "expires": "Expires {time}",
+      "copy": "Copy consent link",
+      "copied": "Copied",
+      "copyError": "Select and copy the link manually.",
+      "create": "Create consent link",
+      "retry": "Upload another take"
+    },
     "steps": {
       "connect": "Connect",
       "record": "Record",
@@ -662,7 +686,7 @@
     "loadError": "Your digital twin could not be loaded. Refresh the page to try again.",
     "entry": {
       "title": "Create your digital twin",
-      "body": "Record yourself once and use your own face and voice in avatar videos.",
+      "body": "Record yourself or invite someone to create an avatar and voice in your connected HeyGen account.",
       "action": "Create Twin"
     },
     "remove": {

@@ -11,6 +11,8 @@ import {
 } from '@services/core/json-api';
 
 export interface StartAvatarTwinInput {
+  subject?: 'self' | 'external';
+  hasSubjectPermission?: boolean;
   idempotencyKey: string;
   /** Keep the recording in the Library after HeyGen has it. */
   isRecordingKept?: boolean;
@@ -18,7 +20,7 @@ export interface StartAvatarTwinInput {
   sourceIngredientId: string;
 }
 
-/** Digital twins the signed-in person records of themselves. */
+/** Digital twins managed by the signed-in person. */
 export class AvatarTwinsService extends HTTPBaseService {
   constructor(token: string) {
     super(`${EnvironmentService.apiEndpoint}/avatar-twins`, token);
@@ -54,7 +56,7 @@ export class AvatarTwinsService extends HTTPBaseService {
 
   async requestConsentLink(
     id: string,
-    returnPath: string,
+    returnPath?: string,
   ): Promise<IAvatarTwinConsentLink> {
     const response = await this.instance.post<{
       data: IAvatarTwinConsentLink;
