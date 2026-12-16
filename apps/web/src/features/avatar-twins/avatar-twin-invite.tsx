@@ -1,12 +1,14 @@
 'use client';
 
 import { ButtonVariant } from '@genfeedai/contracts';
+import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import { Alert, AlertDescription } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import { Checkbox } from '@ui/primitives/checkbox';
+import { Input } from '@ui/primitives/input';
 import { Progress } from '@ui/primitives/progress';
 import { useTranslations } from 'next-intl';
-import { useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import {
   AVATAR_TWIN_MAX_BYTES,
   AVATAR_TWIN_MAX_SECONDS,
@@ -34,12 +36,15 @@ export default function AvatarTwinInvite({
   const [permission, setPermission] = useState(false);
   const [error, setError] = useState('');
   const busy = !!submitPhase;
-  useEffect(() => {
-    if (!recording) return;
-    const url = URL.createObjectURL(recording);
-    setPreview(url);
-    return () => URL.revokeObjectURL(url);
-  }, [recording]);
+  const mountPreview = useCallback(
+    (element: HTMLDivElement | null) => {
+      if (!element || !recording) return;
+      const url = URL.createObjectURL(recording);
+      setPreview(url);
+      return () => URL.revokeObjectURL(url);
+    },
+    [recording],
+  );
 
   const choose = (file?: File) => {
     setPermission(false);
@@ -77,31 +82,28 @@ export default function AvatarTwinInvite({
   return (
     <div className="grid gap-6 lg:grid-cols-2">
       <div className="flex flex-col gap-4">
-        <label className="flex flex-col gap-2 text-sm">
-          {t('invite.name')}
-          <input
-            className="rounded-md border border-border bg-background p-2"
-            disabled={busy}
-            maxLength={64}
-            value={name}
-            onChange={(event) => {
-              setName(event.target.value);
-              setPermission(false);
-            }}
-          />
-        </label>
-        <label className="flex flex-col gap-2 text-sm">
-          {t('invite.file')}
-          <input
-            type="file"
-            accept="video/mp4,video/quicktime,video/webm"
-            disabled={busy}
-            onChange={(event) => {
-              choose(event.target.files?.[0]);
-              event.target.value = '';
-            }}
-          />
-        </label>
+        <Input
+          label={t('invite.name')}
+          disabled={busy}
+          maxLength={64}
+          value={name}
+          onChange={(event) => {
+            setName(event.target.value);
+            setPermission(false);
+          }}
+        />
+
+        <Input
+          label={t('invite.file')}
+          type="file"
+          accept="video/mp4,video/quicktime,video/webm"
+          disabled={busy}
+          onChange={(event) => {
+            choose(event.target.files?.[0]);
+            event.target.value = '';
+          }}
+        />
+
         <p className="text-sm text-muted-foreground">{t('invite.guide')}</p>
         <Checkbox
           isChecked={permission}
@@ -137,30 +139,32 @@ export default function AvatarTwinInvite({
           ) : null}
         </div>
       </div>
-      {preview ? (
-        <video
-          muted
-          key={preview}
-          className="max-h-96 w-full rounded-lg bg-black"
-          aria-label={t('invite.file')}
-          controls
-          playsInline
-          preload="metadata"
-          src={preview}
-          onError={() => {
-            setValid(false);
-            setError(t('invite.invalid'));
-          }}
-          onLoadedMetadata={({ currentTarget }) => {
-            const { duration, videoWidth } = currentTarget;
-            const ok =
-              videoWidth > 0 &&
-              duration >= AVATAR_TWIN_MIN_SECONDS &&
-              duration <= AVATAR_TWIN_MAX_SECONDS;
-            setValid(ok);
-            setError(ok ? '' : t('invite.invalid'));
-          }}
-        />
+      {recording ? (
+        <div ref={mountPreview}>
+          {preview ? (
+            <VideoPlayer
+              key={preview}
+              className="aspect-video w-full overflow-hidden rounded-lg"
+              ariaLabel={t('invite.file')}
+              src={preview}
+              mediaProps={{
+                onError: () => {
+                  setValid(false);
+                  setError(t('invite.invalid'));
+                },
+                onLoadedMetadata: ({ currentTarget }) => {
+                  const { duration, videoWidth } = currentTarget;
+                  const ok =
+                    videoWidth > 0 &&
+                    duration >= AVATAR_TWIN_MIN_SECONDS &&
+                    duration <= AVATAR_TWIN_MAX_SECONDS;
+                  setValid(ok);
+                  setError(ok ? '' : t('invite.invalid'));
+                },
+              }}
+            />
+          ) : null}
+        </div>
       ) : null}
     </div>
   );

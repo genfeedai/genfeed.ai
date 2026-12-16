@@ -594,7 +594,6 @@
     "subtitle": "Record yourself or invite someone to create an avatar and voice in your connected HeyGen account.",
     "invite": {
       "retention": "Genfeed deletes the Library copy after successful submission. HeyGen keeps the recording until you delete the twin.",
-      "step": "Footage",
       "self": "Clone myself",
       "other": "Invite someone else",
       "select": "Select a twin",
@@ -618,7 +617,7 @@
     },
     "steps": {
       "connect": "Connect",
-      "record": "Record",
+      "record": "Footage",
       "consent": "Consent",
       "done": "Ready"
     },

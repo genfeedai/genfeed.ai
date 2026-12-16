@@ -4,9 +4,10 @@ import { AvatarTwinStatus } from '@genfeedai/contracts';
 import type { IAvatarTwinConsentLink } from '@genfeedai/contracts/interfaces';
 import { ClipboardService } from '@services/core/clipboard.service';
 import { Button } from '@ui/primitives/button';
+import { Input } from '@ui/primitives/input';
 import { useTranslations } from 'next-intl';
 import { QRCodeSVG } from 'qrcode.react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { AvatarTwinProgressProps } from './props/avatar-twin.props';
 
 export default function AvatarTwinConsentShare({
@@ -18,19 +19,7 @@ export default function AvatarTwinConsentShare({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!link) return;
-    const timer = setTimeout(
-      () => setLink(undefined),
-      Date.parse(link.expiresAt) - Date.now(),
-    );
-    return () => clearTimeout(timer);
-  }, [link]);
-
-  useEffect(() => {
-    if (twin.status === AvatarTwinStatus.CONSENT_REJECTED) setLink(undefined);
-  }, [twin.status]);
-
+  const active = link && twin.status !== AvatarTwinStatus.CONSENT_REJECTED;
   const issue = async () => {
     setBusy(true);
     setError('');
@@ -64,18 +53,28 @@ export default function AvatarTwinConsentShare({
       data-sentry-mask=""
     >
       <p className="text-sm">{t('invite.share', { name: twin.name })}</p>
-      {link ? (
-        <>
+      {active ? (
+        <div
+          className="flex w-full flex-col items-start gap-3"
+          ref={(element) => {
+            if (!element) return;
+            const timer = setTimeout(
+              () => setLink(undefined),
+              Date.parse(link.expiresAt) - Date.now(),
+            );
+            return () => clearTimeout(timer);
+          }}
+        >
           <QRCodeSVG
             value={link.consentUrl}
             size={192}
             marginSize={4}
             title={t('invite.qr', { name: twin.name })}
           />
-          <input
+          <Input
             className="w-full rounded-md border border-border bg-background p-2 text-sm"
             aria-label={t('invite.link')}
-            readOnly
+            isReadOnly
             value={link.consentUrl}
             onFocus={(event) => event.target.select()}
           />
@@ -88,7 +87,7 @@ export default function AvatarTwinConsentShare({
             label={copied ? t('invite.copied') : t('invite.copy')}
             onClick={() => void copy()}
           />
-        </>
+        </div>
       ) : (
         <Button
           isLoading={busy}

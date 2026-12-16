@@ -594,7 +594,6 @@
     "subtitle": "Filmez-vous ou invitez une personne à créer un avatar et une voix dans votre compte HeyGen connecté.",
     "invite": {
       "retention": "Genfeed supprime la copie de la bibliothèque après un envoi réussi. HeyGen conserve la vidéo jusqu’à la suppression du jumeau.",
-      "step": "Vidéo",
       "self": "Me cloner",
       "other": "Inviter une autre personne",
       "select": "Choisir un jumeau",
@@ -618,7 +617,7 @@
     },
     "steps": {
       "connect": "Connexion",
-      "record": "Enregistrement",
+      "record": "Vidéo",
       "consent": "Consentement",
       "done": "Prêt"
     },

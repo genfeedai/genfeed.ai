@@ -65,7 +65,7 @@ export default function AvatarTwinWizard() {
 
   const steps = [
     { id: 'connect', label: translate('steps.connect') },
-    { id: 'record', label: translate('invite.step') },
+    { id: 'record', label: translate('steps.record') },
     { id: 'consent', label: translate('steps.consent') },
     { id: 'done', label: translate('steps.done') },
   ];

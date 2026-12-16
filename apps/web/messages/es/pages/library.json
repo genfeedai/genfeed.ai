@@ -594,7 +594,6 @@
     "subtitle": "Grábate o invita a alguien a crear un avatar y una voz en tu cuenta de HeyGen conectada.",
     "invite": {
       "retention": "Genfeed elimina la copia de la biblioteca tras el envío correcto. HeyGen conserva la grabación hasta que elimines el gemelo.",
-      "step": "Vídeo",
       "self": "Clonarme",
       "other": "Invitar a otra persona",
       "select": "Elegir un gemelo",
@@ -618,7 +617,7 @@
     },
     "steps": {
       "connect": "Conectar",
-      "record": "Grabar",
+      "record": "Vídeo",
       "consent": "Consentimiento",
       "done": "Listo"
     },

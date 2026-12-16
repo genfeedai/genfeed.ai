@@ -594,7 +594,6 @@
     "subtitle": "Nimm dich selbst auf oder lade jemanden ein, einen Avatar und eine Stimme in deinem verbundenen HeyGen-Konto zu erstellen.",
     "invite": {
       "retention": "Genfeed löscht die Kopie in der Bibliothek nach erfolgreicher Übermittlung. HeyGen behält die Aufnahme, bis du den Zwilling löschst.",
-      "step": "Aufnahme",
       "self": "Mich klonen",
       "other": "Andere Person einladen",
       "select": "Zwilling auswählen",
@@ -618,7 +617,7 @@
     },
     "steps": {
       "connect": "Verbinden",
-      "record": "Aufnehmen",
+      "record": "Aufnahme",
       "consent": "Einwilligung",
       "done": "Bereit"
     },
