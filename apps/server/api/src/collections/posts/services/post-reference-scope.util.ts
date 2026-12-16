@@ -1,4 +1,4 @@
-import { editablePostMediaWhere } from '@api/collections/posts/services/post-ingredient-links.util';
+import { attachableMediaWhere } from '@api/collections/posts/services/post-ingredient-links.util';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import type { Prisma } from '@genfeedai/prisma';
 import { traced } from '@libs/tracing/traced';
@@ -46,12 +46,17 @@ async function assertMediaInOrganization(
 ): Promise<void> {
   const wanted = distinct(ingredients);
   if (wanted.length === 0) return;
-  // tenant-scope-ignore: both branches filter by organizationId; only the edited post may keep media deleted from the Library since
+  // tenant-scope-ignore: filtered by organizationId below; only the edited post may keep media deleted from the Library since
   const found = await client.ingredient.findMany({
     select: { id: true },
-    where: editedPostId
-      ? editablePostMediaWhere(organizationId, wanted, { id: editedPostId })
-      : scopedWhere(organizationId, { id: { in: wanted } }),
+    where: {
+      ...attachableMediaWhere(
+        organizationId,
+        editedPostId ? { id: editedPostId } : undefined,
+      ),
+      id: { in: wanted },
+      organizationId,
+    },
   });
   const owned = new Set(found.map((row) => row.id));
   const missing = wanted.find((id) => !owned.has(id));

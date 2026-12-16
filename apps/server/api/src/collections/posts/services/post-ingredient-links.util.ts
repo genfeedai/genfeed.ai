@@ -47,17 +47,17 @@ export function orderedPostIngredientLinks<
 }
 
 /**
- * Media an edit may name: live assets, plus deleted ones that the edited posts
- * already use. Deleting a Library asset leaves it on those posts, so saving one
- * again keeps it, and no other post can pick it up.
+ * Which media a post write may name: live assets, plus deleted ones that the
+ * edited posts already use. Deleting a Library asset leaves it on those posts,
+ * so saving one again keeps it, and no other post can pick it up. The caller
+ * still filters by id and organization.
  */
-export function editablePostMediaWhere(
+export function attachableMediaWhere(
   organizationId: string,
-  ids: readonly string[],
-  editedPosts: Prisma.PostWhereInput,
+  editedPosts?: Prisma.PostWhereInput,
 ): Prisma.IngredientWhereInput {
+  if (!editedPosts) return { isDeleted: false };
   return {
-    id: { in: [...ids] },
     OR: [
       { isDeleted: false },
       {
@@ -69,7 +69,6 @@ export function editablePostMediaWhere(
         },
       },
     ],
-    organizationId,
   };
 }
 

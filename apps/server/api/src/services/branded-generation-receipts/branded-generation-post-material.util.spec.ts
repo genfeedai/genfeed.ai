@@ -77,6 +77,15 @@ describe('complete canonical post material', () => {
     });
   });
 
+  it('binds media deleted from the Library after the post used it', () => {
+    const record = post();
+    record.category = PostCategory.IMAGE;
+    const trashed = { ...image(), isDeleted: true };
+    record.ingredients = [trashed];
+
+    expect(binding(record).artifact.parts).toHaveLength(1);
+  });
+
   it('binds caption, media membership, storage version and metadata changes', () => {
     const record = post();
     record.category = PostCategory.IMAGE;

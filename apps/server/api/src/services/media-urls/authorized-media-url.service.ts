@@ -4,6 +4,12 @@ import {
 } from '@api/collections/personas/utils/persona-references.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import {
+  BRAND_IDENTITY_CATEGORIES,
+  BRAND_IDENTITY_FOLDERS,
+  resolveAssetStorageKey,
+  trustedAssetKey,
+} from '@api/services/media-urls/asset-storage-key.util';
+import {
   hasMediaRecordAccess,
   isMediaScopeMember,
   isPendingMediaSource,
@@ -14,11 +20,15 @@ import {
   requireStoredMediaKey,
 } from '@api/services/media-urls/media-delivery-policy.util';
 import { createTenantTtlCache } from '@api/services/media-urls/media-signing-cache.util';
+import {
+  readDeletedCoverSources,
+  readLiveSources,
+  readPostMediaSources,
+} from '@api/services/media-urls/media-source-read.util';
 import { MediaUrlService } from '@api/services/media-urls/media-url.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { isCloudDeployment } from '@genfeedai/config';
 import { PersonaAvailabilityMode, PostVisibility } from '@genfeedai/contracts';
-import { INSTAGRAM_COVER_IMAGE_SETTING_KEY } from '@genfeedai/contracts/api-types/contracts/instagram-publishing.contract';
 import type {
   MediaAssetProjection,
   MediaDeliveryGrant,
@@ -27,7 +37,7 @@ import type {
   MediaDeliverySource,
   MediaResourceProjection,
 } from '@genfeedai/contracts/interfaces';
-import { AssetCategory, AssetParent, type Prisma } from '@genfeedai/prisma';
+import { AssetParent } from '@genfeedai/prisma';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import {
@@ -43,7 +53,6 @@ import {
 } from '@nestjs/common';
 import * as Sentry from '@sentry/nestjs';
 
-const HTTP_PROTOCOL_PREFIX_PATTERN = /^https?:\/\//i;
 const MAX_LOGGED_GRANT_SKIPS = 10_000;
 
 /** Only record identities cross this boundary; raw URLs/keys are never inputs. */
@@ -147,7 +156,13 @@ export class AuthorizedMediaUrlService implements OnModuleInit {
     const found = new Set(sources.map((source) => source.id));
     const missing = [...new Set(ingredientIds)].filter((id) => !found.has(id));
     if (missing.length > 0) {
-      sources.push(...(await this.readDeletedCovers(organizationId, missing)));
+      sources.push(
+        ...(await readDeletedCoverSources(
+          this.prisma,
+          organizationId,
+          missing,
+        )),
+      );
     }
     return this.grantAll(ingredientIds, sources);
   }
@@ -593,88 +608,15 @@ export class AuthorizedMediaUrlService implements OnModuleInit {
     organizationId: string,
     ingredientIds: readonly string[],
   ): Promise<MediaDeliverySource[]> {
-    return this.findSources(organizationId, ingredientIds, {
-      isDeleted: false,
-    });
+    return readLiveSources(this.prisma, organizationId, ingredientIds);
   }
 
-  /**
-   * Live assets, plus deleted ones that a live post of the organization still
-   * uses and whose file is still stored. Only for showing and publishing posts.
-   */
+  /** Also deleted media a live post still uses: showing and publishing posts. */
   readPostMediaSources(
     organizationId: string,
     ingredientIds: readonly string[],
   ): Promise<MediaDeliverySource[]> {
-    return this.findSources(organizationId, ingredientIds, {
-      OR: [
-        { isDeleted: false },
-        {
-          postLinks: {
-            some: { organizationId, post: { isDeleted: false } },
-          },
-          storagePurgedAt: null,
-        },
-      ],
-    });
-  }
-
-  /** A cover image is named in the post's settings, not linked to the post. */
-  private async readDeletedCovers(
-    organizationId: string,
-    ingredientIds: readonly string[],
-  ): Promise<MediaDeliverySource[]> {
-    const named = await Promise.all(
-      ingredientIds.map((id) =>
-        this.prisma.post.findFirst({
-          select: { id: true },
-          where: {
-            isDeleted: false,
-            organizationId,
-            targetSettings: {
-              equals: id,
-              path: [INSTAGRAM_COVER_IMAGE_SETTING_KEY],
-            },
-          },
-        }),
-      ),
-    );
-    return this.findSources(
-      organizationId,
-      ingredientIds.filter((_id, index) => named[index]),
-      { storagePurgedAt: null },
-    );
-  }
-
-  private async findSources(
-    organizationId: string,
-    ingredientIds: readonly string[],
-    where: Prisma.IngredientWhereInput,
-  ): Promise<MediaDeliverySource[]> {
-    if (!organizationId)
-      throw new ForbiddenException('An organization is required');
-    if (ingredientIds.length > 500) {
-      const sources: MediaDeliverySource[] = [];
-      for (let index = 0; index < ingredientIds.length; index += 500) {
-        sources.push(
-          ...(await this.findSources(
-            organizationId,
-            ingredientIds.slice(index, index + 500),
-            where,
-          )),
-        );
-      }
-      return sources;
-    }
-    // tenant-scope-ignore: filtered by organizationId below; each caller states which deleted assets it may read
-    return this.prisma.ingredient.findMany({
-      select: MEDIA_DELIVERY_SOURCE_SELECT,
-      where: {
-        ...where,
-        id: { in: [...new Set(ingredientIds)] },
-        organizationId,
-      },
-    });
+    return readPostMediaSources(this.prisma, organizationId, ingredientIds);
   }
 
   /**
@@ -1053,33 +995,3 @@ const createSigningCache = () => ({
   assets: createTenantTtlCache<CachedAsset>(),
   sources: createTenantTtlCache<MediaDeliverySource>(),
 });
-
-function resolveAssetStorageKey(asset: CachedAsset): string | null {
-  const folder =
-    asset.parentType === AssetParent.BRAND
-      ? BRAND_IDENTITY_FOLDERS[asset.category]
-      : undefined;
-  return trustedAssetKey(
-    asset.cloudObjectKey || (folder ? `${folder}/${asset.id}` : null),
-  );
-}
-
-const BRAND_IDENTITY_FOLDERS: Partial<Record<AssetCategory, string>> = {
-  [AssetCategory.BANNER]: 'banners',
-  [AssetCategory.LOGO]: 'logos',
-};
-const BRAND_IDENTITY_CATEGORIES = Object.keys(
-  BRAND_IDENTITY_FOLDERS,
-) as AssetCategory[];
-
-function trustedAssetKey(key: string | null): string | null {
-  if (
-    !key ||
-    HTTP_PROTOCOL_PREFIX_PATTERN.test(key) ||
-    key.startsWith('/') ||
-    key.includes('\\') ||
-    key.split('/').some((seg) => !seg || seg === '.' || seg === '..')
-  )
-    return null;
-  return key;
-}

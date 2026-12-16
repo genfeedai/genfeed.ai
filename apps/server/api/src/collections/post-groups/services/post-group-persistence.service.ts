@@ -26,7 +26,7 @@ import { assertReleaseScheduleUnlocked } from '@api/collections/post-groups/serv
 import { retireSourceDraft } from '@api/collections/post-groups/services/post-group-source-draft.util';
 import { postCategoryForIngredientCategories } from '@api/collections/posts/services/channel-target-schedule-validation.util';
 import {
-  editablePostMediaWhere,
+  attachableMediaWhere,
   flattenPostIngredients,
   orderedPostIngredientLinks,
 } from '@api/collections/posts/services/post-ingredient-links.util';
@@ -438,27 +438,26 @@ export class PostGroupPersistenceService {
    * Targets share the release media, so their Post category comes from the
    * linked ingredients' own categories. Left at the column default (TEXT), a
    * video target reads as an image to channel validation and publishers.
-   * `editedGroupId` names the release an edit rewrites, which may keep media
-   * that was deleted from the Library after it was attached.
+   * `edited` is the release being rewritten: it may keep media deleted since.
    */
   async resolveTargetCategory(
     tx: SchedulerTx,
     organizationId: string,
     media: CreatePostGroupParams['input']['media'],
-    editedGroupId?: string,
+    edited?: { groupId: string },
   ): Promise<PostCategory> {
     const ingredientIds = (media ?? []).map((item) => item.assetId);
     if (ingredientIds.length === 0) {
       return PostCategory.TEXT;
     }
-    // tenant-scope-ignore: both branches filter by organizationId; only the edited release may keep media deleted from the Library since
+    // tenant-scope-ignore: filtered by organizationId below; only the edited release may keep media deleted from the Library since
     const ingredients = await tx.ingredient.findMany({
       select: { category: true, id: true },
-      where: editedGroupId
-        ? editablePostMediaWhere(organizationId, ingredientIds, {
-            groupId: editedGroupId,
-          })
-        : scopedWhere(organizationId, { id: { in: ingredientIds } }),
+      where: {
+        ...attachableMediaWhere(organizationId, edited),
+        id: { in: ingredientIds },
+        organizationId,
+      },
     });
     // A release names its media by id; one that is not this organization's is
     // refused here, before any target links it.

@@ -196,7 +196,7 @@ describe.skipIf(!connectionString)(
           prisma as never,
           organizationId,
           [{ assetId: media }] as never,
-          groupId,
+          groupId === undefined ? undefined : { groupId },
         );
 
       beforeAll(async () => {

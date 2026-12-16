@@ -406,7 +406,6 @@ export class PostsController extends BaseCRUDController<
         },
         ingredientLinks: orderedPostIngredientLinks(
           { include: { metadata: true } },
-          // Media deleted from the Library stays on the posts that use it.
           { organizationId: tenant.organizationId },
         ),
       },

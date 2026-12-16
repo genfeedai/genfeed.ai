@@ -819,7 +819,7 @@ export async function applyReleaseTargetUpdates(
         tx,
         context.organizationId,
         context.input.media,
-        context.groupId,
+        { groupId: context.groupId },
       );
     for (const target of context.currentTargets) {
       if (!GROUP_ACTION_STATES.has(target.targetExecutionState)) {
