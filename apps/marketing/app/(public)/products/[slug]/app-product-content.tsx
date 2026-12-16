@@ -198,7 +198,7 @@ export default function AppProductContent({ product }: AppProductContentProps) {
         <section className="gsap-section mx-auto max-w-4xl px-6 pb-24">
           <SectionHeading
             eyebrow="Access and pricing"
-            title="Pay when you publish"
+            title="Pay for what you generate"
           />
           <Text
             as="p"

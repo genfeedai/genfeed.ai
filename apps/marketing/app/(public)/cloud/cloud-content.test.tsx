@@ -29,13 +29,13 @@ describe('CloudContent', () => {
     expect(
       screen.getByText(
         new RegExp(
-          `Shared seats start on ${PLAN_COPY.scale.name}; ${PLAN_COPY.payg.name} and ${PLAN_COPY.pro.name} are one seat`,
+          `Shared seats start on ${PLAN_COPY.team.name}; ${PLAN_COPY.payg.name}, ${PLAN_COPY.creator.name} and ${PLAN_COPY.pro.name} are one seat`,
         ),
       ),
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        `On ${PLAN_COPY.scale.name} and ${PLAN_COPY.enterprise.name}, every teammate connects their own agent to the same workspace, brand library, and approvals.`,
+        `On ${PLAN_COPY.team.name}, ${PLAN_COPY.scale.name} and ${PLAN_COPY.enterprise.name}, every teammate connects their own agent to the same workspace, brand library, and approvals.`,
       ),
     ).toBeInTheDocument();
   });

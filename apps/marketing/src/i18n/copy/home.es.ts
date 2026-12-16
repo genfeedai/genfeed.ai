@@ -1,3 +1,4 @@
+import { PLAN_COPY } from '@genfeedai/pricing';
 import type { HomeCopy } from './home-types';
 
 export const HOME_COPY_ES: HomeCopy = {
@@ -62,7 +63,7 @@ export const HOME_COPY_ES: HomeCopy = {
   faq: { readAll: 'Leer todas las respuestas', title: 'Preguntas' },
   hero: {
     agentsLabel: 'Funciona con tu agente',
-    body: 'Los agentes detectan tendencias, crean vídeo, imágenes, publicaciones y artículos con tu marca, publican en todas partes y miden lo que funciona.',
+    body: 'Los agentes detectan tendencias, crean vídeo, imágenes, publicaciones y artículos con tu marca, publican en tus canales y miden lo que funciona.',
     connectAgent: 'Conectar un agente',
     start: (price) => `Empieza por ${price}`,
     signUp: 'Empezar',
@@ -146,7 +147,7 @@ export const HOME_COPY_ES: HomeCopy = {
       },
       {
         description:
-          'Mira qué publicaciones funcionaron. Las mejores se convierten en ejemplos para el siguiente brief.',
+          'Mira qué publicaciones funcionaron y guarda las mejores en la memoria de tu marca.',
         title: 'Analítica',
       },
     ],
@@ -311,8 +312,8 @@ export const HOME_COPY_ES: HomeCopy = {
   },
   providers: {
     body: (modelCount, providerCount) =>
-      `Aquí figuran ${modelCount} modelos de ${providerCount} proveedores. No tienes que elegir uno: Genfeed escoge el modelo que encaja con cada brief. Los planes de suscripción pueden usar tus propias claves de proveedor.`,
+      `Aquí figuran ${modelCount} modelos de ${providerCount} proveedores. Auto escoge uno que encaje con cada brief, o lo eliges tú. Desde ${PLAN_COPY.pro.name} puedes usar tus propias claves de proveedor.`,
     cta: 'Ver todos los modelos',
-    title: 'Todos los modelos, sin elegir',
+    title: 'Todos los modelos, en automático o a tu elección',
   },
 };

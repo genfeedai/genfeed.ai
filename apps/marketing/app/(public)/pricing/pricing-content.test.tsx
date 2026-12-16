@@ -8,6 +8,7 @@ import {
   getPlanByTier,
   getScalePlan,
   IMAGE_CREDIT_COSTS,
+  VOICE_CREDIT_COSTS,
 } from '@genfeedai/pricing';
 import { withSimulatedNumberLocale } from '@shared/localeTestUtils';
 import { fireEvent, render, screen, within } from '@testing-library/react';
@@ -500,6 +501,18 @@ describe('PricingContent', () => {
     // Photo animation to Avatar 6 at 2K: 24–87 credits, not the old 400.
     expect(row).toHaveTextContent('24–87 credits');
     expect(row).not.toHaveTextContent('400 credits');
+  });
+
+  it('prices voiceover by characters and leaves articles to the quote', () => {
+    render(<PricingContent />);
+
+    const { maxCredits, minCredits } = VOICE_CREDIT_COSTS.voice1kCharacters;
+    expect(
+      screen.getByText('Voiceover (1,000 characters)').parentElement,
+    ).toHaveTextContent(`${minCredits}–${maxCredits} credits`);
+    expect(
+      screen.getByText('Article / SEO post').parentElement,
+    ).toHaveTextContent('Quoted by length');
   });
 
   it('prices images from the reviewed FLUX.3 rates, not a flat 50 credits', () => {

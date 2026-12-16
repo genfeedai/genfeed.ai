@@ -183,7 +183,7 @@ export default function ServiceLandingPage({
                         ? SIGN_UP_OFFER
                         : isBookingPage
                           ? 'Contract per customer'
-                          : 'Self-serve, pay when you publish'}
+                          : 'Self-serve, pay per output'}
                     </span>
                     <span className="border border-border px-3 py-2 text-muted-foreground">
                       {config.priceLabel ??

@@ -1,5 +1,9 @@
 import { creatorSupportAppPath } from '@genfeedai/contracts/constants';
 import { APP_ROUTES } from '@genfeedai/contracts/constants/routes.constant';
+import {
+  ONBOARDING_STARTER_PACK,
+  PAYG_CREDITS_PER_USD,
+} from '@genfeedai/pricing';
 import { EnvironmentService } from '@services/core/environment.service';
 
 /**
@@ -13,13 +17,16 @@ export function getAppUrl(route: string, search = ''): string {
 
 /**
  * The one label every sign-up button on the site reads. Genfeed Cloud has no
- * free tier: a new account tries Genfeed on its own brand during onboarding,
- * and publishing starts with the first payment (a plan or a credit pack).
+ * free tier: setting up a brand costs nothing, and generating and publishing
+ * start with the first payment (the starter pack, a credit pack or a plan).
  */
 export const SIGN_UP_LABEL = 'Start creating';
 
+/** What a new account pays first, e.g. `$5`. */
+export const STARTER_PRICE = `$${ONBOARDING_STARTER_PACK.credits / PAYG_CREDITS_PER_USD}`;
+
 /** The same offer as a sentence, where a call to action needs one. */
-export const SIGN_UP_OFFER = 'Try it on your brand, pay when you publish.';
+export const SIGN_UP_OFFER = `Set up your brand free, then start with ${STARTER_PRICE}.`;
 
 export function getAppSignUpUrl(search = ''): string {
   return getAppUrl(APP_ROUTES.SIGN_UP, search);

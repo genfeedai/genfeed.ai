@@ -1,3 +1,4 @@
+import { getAgentApprovalLimit } from '@data/agent-client-channels.data';
 import { agentClients, GENFEED_MCP_DOCS_URL } from '@data/agent-clients.data';
 import { getAppSignUpUrl } from '@data/app-links';
 import { MCP_CONFIG_SNIPPET } from '@data/developers.data';
@@ -193,9 +194,8 @@ export default function McpChannelContent({
               </Heading>
               <ul className="flex flex-col gap-3">
                 {[
-                  `Nothing goes to ${page.name} without your approval, unless you switch on auto-publish for the channel.`,
+                  getAgentApprovalLimit(page.channelSlug, page.name),
                   ...page.limits,
-                  'Claude uses the content connector for drafts, scheduling and analytics. Clients on the standard MCP connector can also generate media.',
                 ].map((item) => (
                   <li className="flex gap-3 text-sm text-foreground" key={item}>
                     <X

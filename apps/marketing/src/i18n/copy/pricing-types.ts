@@ -145,7 +145,7 @@ export interface PricingPageCopy {
     creditsRange: (credits: number, maxCredits?: number) => string;
     labels: readonly [string, string, string, string, string, string];
     note: string;
-    perMinute: string;
+    pricedByLength: string;
     title: string;
   };
   /** `null` keeps the features the pricing package words. */

@@ -115,7 +115,7 @@ export const buildFaqCategoriesEs: FaqCategoriesBuilder = (t) => ({
         question: '¿Para quién es Genfeed?',
       },
       {
-        answer: `Conecta el agente que ya usas, o regístrate en el panel y pruébalo con tu marca. La publicación empieza con tu primer pago: créditos por lo que generes, o un plan. Suscríbete a ${t.pro} (${t.proPrice}/mes, ${t.proCredits} incluidos) para tener todas las apps en un solo espacio de trabajo, o a ${t.scale} (${t.scalePrice}/mes, ${t.scaleCredits} incluidos) cuando gestiones contenido para varios clientes y necesites plazas, aprobaciones compartidas y flujos de trabajo con varias organizaciones.`,
+        answer: `Conecta el agente que ya usas, o regístrate en el panel, y configura tu marca gratis. Generar y publicar empieza con tu primer pago: ${t.starterPrice} por el paquete inicial, o un plan. ${t.creator} (${t.creatorPrice}/mes) y ${t.pro} (${t.proPrice}/mes, ${t.proCredits} incluidos) sirven para una persona. ${t.team} (${t.teamPrice}/mes) añade ${t.teamSeats} plazas, y ${t.scale} (${t.scalePrice}/mes, ${t.scaleCredits} incluidos) es para gestionar contenido de muchos clientes.`,
         question: '¿Cómo empiezo?',
       },
     ],
@@ -124,11 +124,11 @@ export const buildFaqCategoriesEs: FaqCategoriesBuilder = (t) => ({
     name: 'Precios',
     questions: [
       {
-        answer: `Los créditos compran resultados: 1 crédito equivale a un céntimo en la tarifa del plan ${t.payg}. Pruebas Genfeed con tu marca durante la incorporación, y la publicación empieza con tu primer pago. Las suscripciones incluyen créditos mensuales a una tarifa ${t.creditAdvantage} mejor, límites de API más altos y plazas de equipo compartidas.`,
+        answer: `Los créditos compran resultados: 1 crédito equivale a un céntimo en la tarifa del plan ${t.payg}. Configurar tu marca es gratis, y generar y publicar empieza con tu primer pago. Las suscripciones incluyen créditos mensuales y límites de API más altos. Los créditos de ${t.scale} son un ${t.creditAdvantage} más baratos, y las plazas compartidas empiezan en ${t.team}.`,
         question: '¿Cómo funcionan los precios?',
       },
       {
-        answer: `${t.payg}: sin suscripción, paquetes de créditos desde ${t.paygMinPurchase}. ${t.pro}: ${t.proPrice}/mes con todas las apps y ${t.proCredits} al mes. ${t.scale}: ${t.scalePrice}/mes con plazas ilimitadas y una reserva compartida de ${t.scaleCredits}. ${t.enterprise}: a medida.`,
+        answer: `${t.payg}: sin suscripción, paquetes de créditos desde ${t.paygMinPurchase}. ${t.creator}: ${t.creatorPrice}/mes con ${t.creatorCredits} al mes. ${t.pro}: ${t.proPrice}/mes con todas las apps y ${t.proCredits}. ${t.team}: ${t.teamPrice}/mes con ${t.teamSeats} plazas y ${t.teamCredits}. ${t.scale}: ${t.scalePrice}/mes con plazas ilimitadas y una reserva compartida de ${t.scaleCredits}. ${t.enterprise}: a medida.`,
         question: '¿Qué planes hay?',
       },
       {
@@ -136,11 +136,11 @@ export const buildFaqCategoriesEs: FaqCategoriesBuilder = (t) => ({
         question: '¿Hay una API?',
       },
       {
-        answer: `No en Genfeed Cloud. Lo pruebas con tu marca durante la incorporación, y la publicación empieza con tu primer pago: un plan, o créditos ${t.payg} desde ${t.paygMinPurchase} sin cuota mensual. La vía gratuita es autoalojar el núcleo de código abierto.`,
+        answer: `No en Genfeed Cloud. Configurar tu marca es gratis, y generar y publicar empieza con tu primer pago: el paquete inicial de ${t.starterPrice}, créditos ${t.payg} desde ${t.paygMinPurchase} sin cuota mensual, o un plan. La vía gratuita es autoalojar el núcleo de código abierto.`,
         question: '¿Hay una opción gratuita?',
       },
       {
-        answer: `Una imagen FLUX.3 cuesta de ${t.imageMinCredits} a ${t.imageMaxCredits} créditos en 1K a 2K, un reel de 8 segundos 600 créditos ($6,00), una locución 17 créditos por minuto y un artículo 25 créditos. Los demás modelos se tarifican por modelo al precio del proveedor más un ${t.generationMarkup} %. Cada trabajo muestra su precio antes de ejecutarse, y puedes recargar cualquier importe desde ${t.paygMinPurchase}.`,
+        answer: `Una imagen FLUX.3 cuesta de ${t.imageMinCredits} a ${t.imageMaxCredits} créditos en 1K a 2K. El precio de vídeo, avatar, voz y artículos depende del modelo y la longitud: el precio del proveedor más un ${t.generationMarkup} %. Cada trabajo muestra su precio antes de ejecutarse, y puedes recargar cualquier importe desde ${t.paygMinPurchase}.`,
         question: '¿Cuánto cuestan los resultados?',
       },
       {

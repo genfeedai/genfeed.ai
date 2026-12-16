@@ -70,7 +70,7 @@ export const buildPricingCopyEn: PricingCopyBuilder = (t) => {
       related: null,
       relatedTitle: 'Keep exploring',
       signUp: 'Start creating',
-      title: 'Try it on your brand, pay when you publish.',
+      title: `Set up your brand free, then start with ${t.usd(t.starterPayUsd)}.`,
     },
     doneWithYou: {
       cta: serviceOffering.cta,
@@ -120,7 +120,7 @@ export const buildPricingCopyEn: PricingCopyBuilder = (t) => {
     },
     trialOffer,
     jsonLd: {
-      description: `Try Genfeed on your brand and pay when you publish, with credits from ${t.usd(t.paygMinPurchase)}. ${proWithPrice} adds every app and monthly credits. ${scaleWithPrice} adds unlimited seats and client workspaces for agencies. ${serviceOffering.name} is from ${t.usd(t.doneWithYouMonthlyPrice)}/month with a 3-month minimum, and we run your content with you.`,
+      description: `Set up your brand free, then start with ${t.usd(t.starterPayUsd)}. ${proWithPrice} adds every app and monthly credits. ${scaleWithPrice} adds unlimited seats and client workspaces for agencies. ${serviceOffering.name} is from ${t.usd(t.doneWithYouMonthlyPrice)}/month with a 3-month minimum, and we run your content with you.`,
       name: 'Genfeed Pricing',
       offers: {
         enterprise:
@@ -136,7 +136,7 @@ export const buildPricingCopyEn: PricingCopyBuilder = (t) => {
     },
     meta: {
       description: `${proWithPrice} for creators, ${teamWithPrice} for small teams, ${scaleWithPrice} for agencies, ${serviceOffering.name} from ${t.usd(t.doneWithYouMonthlyPrice)}/month, booked on a call.`,
-      title: 'Pricing: Pro, Scale, Done with you and PAYG',
+      title: 'Pricing: Creator, Pro, Team, Scale and PAYG',
     },
     outputs: {
       creditsRange: (credits, maxCredits) =>
@@ -148,11 +148,11 @@ export const buildPricingCopyEn: PricingCopyBuilder = (t) => {
         'Image (4K)',
         'Short video (8s)',
         'Avatar clip (4s)',
-        'Voiceover',
+        'Voiceover (1,000 characters)',
         'Article / SEO post',
       ],
-      note: `Image prices are for FLUX.3. Other models are priced per model at the provider's price plus ${t.generationMarkupPercent}%, and Studio shows the exact credits before you run.`,
-      perMinute: '/min',
+      note: `Image prices are for FLUX.3 and video prices for Veo 3, without and with audio. Other models are priced per model at the provider's price plus ${t.generationMarkupPercent}%, and Studio shows the exact credits before you run.`,
+      pricedByLength: 'Quoted by length',
       title: 'What output costs',
     },
     planCtas: null,

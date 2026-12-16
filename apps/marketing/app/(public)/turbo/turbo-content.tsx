@@ -1,3 +1,4 @@
+import { STARTER_PRICE } from '@data/app-links';
 import { ButtonSize } from '@genfeedai/contracts';
 import { EnvironmentService } from '@services/core/environment.service';
 import PricingStrip from '@ui/marketing/PricingStrip';
@@ -39,7 +40,7 @@ const STEPS = [
 const FAQS = [
   {
     question: 'Do I need a credit card?',
-    answer: 'No. Create your account and your first posts come with it.',
+    answer: `Not to create your account and set up your brand. Your first posts start with a ${STARTER_PRICE} payment.`,
   },
   {
     question: 'What if my website says little about my business?',
@@ -53,7 +54,8 @@ const FAQS = [
   },
   {
     question: 'Does anything post automatically?',
-    answer: 'No. You approve every post.',
+    answer:
+      'Not by default. Drafts wait for your approval unless you turn on auto-publish for a channel.',
   },
 ];
 
@@ -120,20 +122,21 @@ export default function TurboContent() {
         </section>
         <section className="gsap-section max-w-4xl mx-auto pb-16 px-6">
           <Heading as="h2" className="mb-2" size="2xl">
-            Nothing posts without you
+            Drafts wait for you
           </Heading>
           <Text as="p" color="muted">
-            Every draft waits for your approval. Reject one and tell us why; we
-            keep your reason with it.
+            By default, drafts wait for your approval. Reject one and tell us
+            why; the reason stays on that draft.
           </Text>
         </section>
         <section className="gsap-section max-w-4xl mx-auto pb-16 px-6">
           <Heading as="h2" className="mb-2" size="2xl">
-            Learns from what you approve
+            Reuses your approved examples
           </Heading>
           <Text as="p" color="muted">
-            Drafts you approve become examples for your next batches, and once
-            you have published posts, the ones that perform guide them too.
+            Up to five recent drafts you approve without edits become examples
+            for your next batches. On channels with analytics, you can also
+            promote top published posts into brand memory.
           </Text>
         </section>
         <section className="max-w-4xl mx-auto pb-16 px-6">

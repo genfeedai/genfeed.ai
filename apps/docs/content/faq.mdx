@@ -9,7 +9,7 @@ description: 'Find answers about running your own Genfeed instance: install opti
 Genfeed is an open-source, AGPL-3.0 content workflow platform you run on your own
 infrastructure. The self-hosted distribution is a single-tenant Docker stack with
 the web app, REST API, workers, and MCP server. The repository also contains
-source for desktop, mobile, browser, and VS Code clients.
+source for desktop, mobile, and browser clients.
 
 ## How do I install it?
 
@@ -29,8 +29,9 @@ region. See [Models and Providers](/models) and
 
 Yes, to generate content. Self-hosted Genfeed has no Genfeed credits: you add
 your own keys for providers such as OpenAI, Anthropic, Replicate, fal, and
-ElevenLabs, and you pay those providers directly. The keys in
-`.env.example` are optional and blank by default. See
+ElevenLabs, and you pay those providers directly. `OPENROUTER_API_KEY`
+is required before the first start; the other provider keys in `.env.example`
+are optional. See
 [Provider API Keys](/self-host/provider-api-keys).
 
 ## Can I run open-source models locally?

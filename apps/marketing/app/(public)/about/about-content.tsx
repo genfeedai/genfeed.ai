@@ -1,7 +1,17 @@
-import { getAppSignUpUrl, SIGN_UP_LABEL, SIGN_UP_OFFER } from '@data/app-links';
+import {
+  getAppSignUpUrl,
+  SIGN_UP_LABEL,
+  SIGN_UP_OFFER,
+  STARTER_PRICE,
+} from '@data/app-links';
 import { getStandaloneRelatedLinks } from '@data/related-links.data';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
-import { formatPrice, IMAGE_CREDIT_COSTS, PLAN_COPY } from '@genfeedai/pricing';
+import {
+  formatPrice,
+  IMAGE_CREDIT_COSTS,
+  PLAN_COPY,
+  TEAM_SEAT_LIMIT,
+} from '@genfeedai/pricing';
 import { metadata } from '@helpers/media/metadata/metadata.helper';
 import { EnvironmentService } from '@services/core/environment.service';
 import { Button } from '@ui/primitives/button';
@@ -78,7 +88,7 @@ const SERVICES = [
   },
   {
     description:
-      'Analytics show how each post performs across your channels. The next brief starts from what worked instead of guesswork.',
+      'Analytics show how each post performs across your channels. You can start the next brief from a post that worked.',
     title: 'Measure',
   },
 ] as const;
@@ -102,9 +112,8 @@ const DIFFERENTIATORS = [
       <>
         <InternalLink href="/vs/buffer">Buffer</InternalLink> schedules posts
         but does not generate video, images, or voice.{' '}
-        <InternalLink href="/vs/runway">Runway</InternalLink> generates video
-        but does not publish it to your channels. Genfeed does both in one
-        workspace.
+        <InternalLink href="/vs/runway">Runway</InternalLink> is built around
+        generating video. Genfeed creates and publishes in one workspace.
       </>
     ),
     title: 'Creation and publishing in one tool',
@@ -112,22 +121,21 @@ const DIFFERENTIATORS = [
   {
     body: (
       <>
-        Paid plans include unlimited seats, and every plan includes unlimited
-        brands and connected channels. Buffer charges per connected channel and{' '}
-        <InternalLink href="/vs/jasper">Jasper</InternalLink> charges per seat,
-        so their cost grows with your team.
+        Every plan includes unlimited brands and connected channels.{' '}
+        {PLAN_COPY.team.name} includes {TEAM_SEAT_LIMIT} seats and{' '}
+        {PLAN_COPY.scale.name} has no seat limit. Buffer charges per connected
+        channel, so its cost grows with every account you add.
       </>
     ),
-    title: 'No per-seat or per-channel pricing',
+    title: 'No per-channel or per-seat fees',
   },
   {
     body: (
       <>
-        At the {PLAN_COPY.payg.name} rate one credit is one cent, and
-        subscriptions buy credits cheaper. A FLUX.3 image costs{' '}
-        {IMAGE_CREDIT_COSTS.image1kTo2k.minCredits} credits at 1K and an
-        8-second reel costs 600 credits, and you see the price before you
-        generate.
+        At the {PLAN_COPY.payg.name} rate one credit is one cent. A FLUX.3 image
+        costs {IMAGE_CREDIT_COSTS.image1kTo2k.minCredits} credits at 1K. Video,
+        voice and articles are priced by model and length, at the provider’s
+        price plus a fixed margin, and you see the price before you generate.
       </>
     ),
     title: 'Published prices per output',
@@ -135,9 +143,10 @@ const DIFFERENTIATORS = [
   {
     body: (
       <>
-        Try it on your brand, then pay when you publish: {PLAN_COPY.payg.name}{' '}
-        tops up from $10 and you pay only for what you generate. Subscriptions
-        are month to month, and {PLAN_COPY.scale.nameWithPrice} includes{' '}
+        Set up your brand free, then start with {STARTER_PRICE}.{' '}
+        {PLAN_COPY.payg.name} tops up from $10 and you pay only for what you
+        generate. Subscriptions are month to month, and{' '}
+        {PLAN_COPY.scale.nameWithPrice} includes{' '}
         {PLAN_COPY.scale.includedCredits} at a{' '}
         {PLAN_COPY.scale.creditRateAdvantage} better rate.
       </>
@@ -193,7 +202,7 @@ const KEY_FACTS = [
   },
   {
     label: 'Pricing',
-    value: `${PLAN_COPY.payg.nameWithPrice}, ${PLAN_COPY.pro.nameWithPrice}, ${PLAN_COPY.scale.nameWithPrice}, ${serviceOffering.name} (from ${formatPrice(serviceOffering.startingMonthlyPrice)}/month). Credits cost $0.01 each on ${PLAN_COPY.payg.name} and less on subscriptions.`,
+    value: `${PLAN_COPY.payg.nameWithPrice}, ${PLAN_COPY.creator.nameWithPrice}, ${PLAN_COPY.pro.nameWithPrice}, ${PLAN_COPY.team.nameWithPrice}, ${PLAN_COPY.scale.nameWithPrice}, ${serviceOffering.name} (from ${formatPrice(serviceOffering.startingMonthlyPrice)}/month). Credits cost $0.01 each on ${PLAN_COPY.payg.name} and less on ${PLAN_COPY.scale.name}.`,
   },
   {
     label: 'Contract terms',
@@ -271,12 +280,12 @@ const FAQ_ITEMS = [
     question: 'Is Genfeed really open source?',
   },
   {
-    answer: `There is no free tier on the cloud: you try it on your brand, then pay when you publish. ${PLAN_COPY.payg.name} is pay per output, at one cent per credit. ${PLAN_COPY.pro.name} is ${PLAN_COPY.pro.monthlyPrice}, ${PLAN_COPY.scale.name} is ${PLAN_COPY.scale.monthlyPrice}, and ${SERVICE_PRICE}.`,
+    answer: `There is no free tier on the cloud: setting up your brand is free, then you start with ${STARTER_PRICE}. ${PLAN_COPY.payg.name} is pay per output, at one cent per credit. ${PLAN_COPY.creator.name} is ${PLAN_COPY.creator.monthlyPrice}, ${PLAN_COPY.pro.name} is ${PLAN_COPY.pro.monthlyPrice}, ${PLAN_COPY.team.name} is ${PLAN_COPY.team.monthlyPrice}, ${PLAN_COPY.scale.name} is ${PLAN_COPY.scale.monthlyPrice}, and ${SERVICE_PRICE}.`,
     question: 'How much does Genfeed cost?',
   },
   {
     answer:
-      'Genfeed does not train models on your content, and you own the rights to what you generate. Prompts and media are sent to the AI providers that run each job and are processed under their terms.',
+      'Genfeed does not train models on your content, and claims no ownership of what you generate. Your rights to an output also depend on the terms of the AI provider that made it. Prompts and media are sent to the AI providers that run each job and are processed under their terms.',
     question: 'Does Genfeed train AI on my content?',
   },
   {
