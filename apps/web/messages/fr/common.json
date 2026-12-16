@@ -3811,7 +3811,7 @@
     },
     "translate": {
       "confirmAction": "{count, plural, =0 {Traduire} one {Traduire · # langue} other {Traduire · # langues}}",
-      "description": "La voix est doublée et les lèvres sont synchronisées. Chaque langue devient une version distincte de cette vidéo, et vous ne payez que les versions créées.",
+      "description": "La voix est doublée et les lèvres sont synchronisées. Chaque langue devient une version distincte de cette vidéo. Le traitement passe par votre compte HeyGen connecté et est facturé par HeyGen.",
       "dialogLabel": "Traduire la vidéo",
       "failed": "La vidéo n’a pas pu être traduite",
       "languages": "Langues",

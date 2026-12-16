@@ -3811,7 +3811,7 @@
     },
     "translate": {
       "confirmAction": "{count, plural, =0 {Übersetzen} one {Übersetzen · # Sprache} other {Übersetzen · # Sprachen}}",
-      "description": "Die Stimme wird synchronisiert und die Lippen werden angepasst. Jede Sprache wird eine eigene Version dieses Videos, und Sie zahlen nur für erstellte Versionen.",
+      "description": "Die Stimme wird synchronisiert und die Lippen werden angepasst. Jede Sprache wird zu einer eigenen Version dieses Videos. Das läuft über Ihr verbundenes HeyGen-Konto und wird von HeyGen abgerechnet.",
       "dialogLabel": "Video übersetzen",
       "failed": "Das Video konnte nicht übersetzt werden",
       "languages": "Sprachen",

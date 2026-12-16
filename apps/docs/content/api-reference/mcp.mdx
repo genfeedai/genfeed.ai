@@ -336,8 +336,9 @@ these options.
 `generate_media(action=transform)` with `operation: "translate"`, `videoId` and `languages`
 (ISO 639-1 codes such as `["es", "de"]`) dubs a finished Library video through HeyGen, the same
 way `POST /videos/:videoId/translate` does. Each language starts its own video, linked to the
-original and charged on its own. Poll the returned ids with `check_job`. A refused language
-does not stop the others, so compare the returned videos with the languages you asked for.
+original. It runs on the organization's own connected HeyGen account, which HeyGen bills;
+Genfeed charges no credits. Poll the returned ids with `check_job`. A refused language does
+not stop the others, so compare the returned videos with the languages you asked for.
 
 ## Digital twin
 

@@ -3811,7 +3811,7 @@
     },
     "translate": {
       "confirmAction": "{count, plural, =0 {Traducir} one {Traducir · # idioma} other {Traducir · # idiomas}}",
-      "description": "Se dobla la voz y se sincronizan los labios. Cada idioma se convierte en una versión propia de este vídeo y solo pagas por las versiones creadas.",
+      "description": "La voz se dobla y los labios se sincronizan. Cada idioma se convierte en una versión propia de este vídeo. Se ejecuta en tu cuenta de HeyGen conectada y HeyGen la factura.",
       "dialogLabel": "Traducir vídeo",
       "failed": "No se pudo traducir el vídeo",
       "languages": "Idiomas",
