@@ -6,7 +6,6 @@ import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
 
 const clientConstructor = vi.fn();
-const forcedAlignmentCreate = vi.fn();
 const ivcCreate = vi.fn();
 const textToSpeechConvert = vi.fn();
 const voicesDelete = vi.fn();
@@ -17,7 +16,6 @@ vi.mock('@elevenlabs/elevenlabs-js', () => ({
   ElevenLabsClient: function ElevenLabsClient(this: never, options: unknown) {
     clientConstructor(options);
     return {
-      forcedAlignment: { create: forcedAlignmentCreate },
       textToSpeech: { convertWithTimestamps: textToSpeechConvert },
       voices: {
         delete: voicesDelete,
@@ -27,12 +25,6 @@ vi.mock('@elevenlabs/elevenlabs-js', () => ({
       },
     };
   },
-}));
-
-const createReadStream = vi.fn(() => 'read-stream');
-
-vi.mock('node:fs', () => ({
-  default: { createReadStream },
 }));
 
 const { ElevenLabsService } = await import('./elevenlabs.service');
@@ -69,7 +61,6 @@ describe('ElevenLabsService', () => {
     textToSpeechConvert.mockResolvedValue({ audioBase64: 'AAAA' });
     ivcCreate.mockResolvedValue({ voiceId: 'voice-new' });
     voicesDelete.mockResolvedValue(undefined);
-    forcedAlignmentCreate.mockResolvedValue({ words: [] });
   });
 
   it('forwards explicit language and voice speed without changing existing defaults', async () => {
@@ -646,83 +637,6 @@ describe('ElevenLabsService', () => {
 
       await expect(
         service.deleteVoice('v1', 'customer-key'),
-      ).rejects.toThrowError(providerError);
-      expect(loggerService.error).toHaveBeenCalled();
-    });
-  });
-
-  describe('forcedAlignment', () => {
-    it('streams the file and renders SRT cues from the word timings', async () => {
-      const { service } = createHarness();
-      forcedAlignmentCreate.mockResolvedValue({
-        words: [
-          { end: 1.5, start: 0, text: 'Hello' },
-          { end: 3.25, start: 1.5, text: 'world' },
-        ],
-      });
-
-      const srt = await service.forcedAlignment(
-        '/tmp/a.mp3',
-        'Hello world',
-        undefined,
-        undefined,
-        'customer-key',
-      );
-
-      expect(createReadStream).toHaveBeenCalledWith('/tmp/a.mp3');
-      expect(forcedAlignmentCreate).toHaveBeenCalledWith({
-        file: 'read-stream',
-        text: 'Hello world',
-      });
-      expect(srt).toBe(
-        '1\n00:00:00,000 --> 00:00:01,500\nHello\n\n2\n00:00:01,500 --> 00:00:03,250\nworld\n',
-      );
-    });
-
-    it('renders timestamps past the one minute mark', async () => {
-      const { service } = createHarness();
-      forcedAlignmentCreate.mockResolvedValue({
-        words: [{ end: 3661.125, start: 61.5, text: 'late' }],
-      });
-
-      const srt = await service.forcedAlignment(
-        '/tmp/a.mp3',
-        'late',
-        undefined,
-        undefined,
-        'customer-key',
-      );
-
-      expect(srt).toBe('1\n00:01:01,500 --> 01:01:01,125\nlate\n');
-    });
-
-    it('returns an empty document when no words are aligned', async () => {
-      const { service } = createHarness();
-
-      await expect(
-        service.forcedAlignment(
-          '/tmp/a.mp3',
-          'nothing',
-          undefined,
-          undefined,
-          'customer-key',
-        ),
-      ).resolves.toBe('');
-    });
-
-    it('logs and rethrows a provider failure', async () => {
-      const { loggerService, service } = createHarness();
-      const providerError = new Error('unsupported media');
-      forcedAlignmentCreate.mockRejectedValue(providerError);
-
-      await expect(
-        service.forcedAlignment(
-          '/tmp/a.mp3',
-          'text',
-          undefined,
-          undefined,
-          'customer-key',
-        ),
       ).rejects.toThrowError(providerError);
       expect(loggerService.error).toHaveBeenCalled();
     });

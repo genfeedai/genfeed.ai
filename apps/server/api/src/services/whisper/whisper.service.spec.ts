@@ -250,6 +250,29 @@ describe('WhisperService', () => {
     });
   });
 
+  it('times the words of a stored video from its extracted audio', async () => {
+    const words = [{ endSeconds: 0.5, startSeconds: 0, text: 'Hello' }];
+    replicateMock.transcribeWords = vi.fn().mockResolvedValue(words);
+
+    await expect(
+      service.transcribeVideoWords(
+        'video-1',
+        { s3Key: 'ingredients/avatars/video-1.mp4' },
+        'org-1',
+      ),
+    ).resolves.toEqual(words);
+    expect(conversions).toEqual([
+      {
+        ...audioSettings,
+        s3Key: 'ingredients/avatars/video-1.mp4',
+      },
+    ]);
+    expect(replicateMock.transcribeWords).toHaveBeenCalledWith({
+      data: Buffer.from('video-data'),
+      filename: 'video-1.mp3',
+    });
+  });
+
   describe('generateCaptions', () => {
     it('converts a fresh organization-bound grant instead of a supplied source when activated', async () => {
       isIssuerEnabled = true;

@@ -300,4 +300,40 @@ describe('HeygenService', () => {
       ).rejects.toThrow('Avatar quote response is malformed');
     },
   );
+
+  it('reads the timed words of a finished avatar video', async () => {
+    const abort = new AbortController();
+    const words = [{ endSeconds: 0.5, startSeconds: 0, text: 'Hello' }];
+    mockPost.mockResolvedValueOnce({
+      data: {
+        data: {
+          attributes: { words },
+          id: 'video-1',
+          type: 'avatar-speech',
+        },
+      },
+    });
+
+    await expect(service.fetchSpeech('video-1', abort.signal)).resolves.toEqual(
+      { words },
+    );
+    expect(mockPost).toHaveBeenCalledWith(
+      'https://api.test.com/v1/videos/video-1/speech',
+      {},
+      expect.objectContaining({ signal: abort.signal }),
+    );
+  });
+
+  it.each([
+    ['no words', []],
+    ['a word without text', [{ endSeconds: 1, startSeconds: 0 }]],
+    ['a word that ends first', [{ endSeconds: 0, startSeconds: 1, text: 'a' }]],
+  ])('rejects a speech response with %s', async (_label, words) => {
+    mockPost.mockResolvedValueOnce({
+      data: { data: { attributes: { words } } },
+    });
+    await expect(service.fetchSpeech('video-1')).rejects.toThrow(
+      'Avatar speech response is malformed',
+    );
+  });
 });
