@@ -118,7 +118,7 @@ describe('AdsGatewayWriteController', () => {
     },
   );
   it('updates the named campaign with the stripped input', async () => {
-    const input = { lifetimeBudget: 300, name: 'Renamed', status: 'PAUSED' };
+    const input = { dailyBudget: 30, name: 'Renamed', status: 'PAUSED' };
 
     await expect(
       controller.updateCampaign(user, 'google', 'campaign-1', {
