@@ -16,17 +16,26 @@ export class ReplicateProviderError extends Error {
   readonly reason: AgentFailureReason;
   readonly isRetryable: boolean;
   readonly statusCode?: number;
+  readonly retryAfterMs?: number;
+  readonly circuitBroken: boolean;
 
   constructor(
     reason: AgentFailureReason,
     message: string,
-    options: { isRetryable: boolean; statusCode?: number },
+    options: {
+      circuitBroken?: boolean;
+      isRetryable: boolean;
+      retryAfterMs?: number;
+      statusCode?: number;
+    },
   ) {
     super(message);
     this.name = ReplicateProviderError.name;
     this.reason = reason;
     this.isRetryable = options.isRetryable;
     this.statusCode = options.statusCode;
+    this.retryAfterMs = options.retryAfterMs;
+    this.circuitBroken = options.circuitBroken ?? false;
     if (reason === AgentFailureReason.INSUFFICIENT_CREDITS)
       this.providerBalance = {
         failure: 'insufficient-credit',
@@ -35,6 +44,31 @@ export class ReplicateProviderError extends Error {
     else if (reason === AgentFailureReason.RATE_LIMITED)
       this.providerBalance = { failure: 'throttled', provider: 'replicate' };
   }
+}
+
+/** Replicate's `Retry-After` (seconds) on a 429, from a Response or a plain headers object. */
+export function readReplicateRetryAfterMs(error: unknown): number | undefined {
+  const headers = (error as { response?: { headers?: unknown } })?.response
+    ?.headers;
+  let raw: unknown;
+  if (headers && typeof (headers as Headers).get === 'function') {
+    raw = (headers as Headers).get('retry-after');
+  } else if (headers && typeof headers === 'object') {
+    raw = (headers as Record<string, unknown>)['retry-after'];
+  }
+  const seconds = Number(raw);
+  return Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : undefined;
+}
+
+/** True when Replicate refused a request due to account credit depletion or rate-limit throttling. */
+export function isReplicateQuotaError(
+  error: unknown,
+): error is ReplicateProviderError {
+  return (
+    error instanceof ReplicateProviderError &&
+    (error.reason === AgentFailureReason.INSUFFICIENT_CREDITS ||
+      error.reason === AgentFailureReason.RATE_LIMITED)
+  );
 }
 
 function readStatusCode(error: unknown): number | undefined {
@@ -146,6 +180,8 @@ export function toReplicateProviderError(error: unknown): Error {
     );
     return new ReplicateProviderError(reason, message, {
       isRetryable,
+      retryAfterMs:
+        statusCode === 429 ? readReplicateRetryAfterMs(error) : undefined,
       statusCode,
     });
   }

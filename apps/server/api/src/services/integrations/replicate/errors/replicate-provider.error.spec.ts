@@ -1,4 +1,5 @@
 import {
+  isReplicateQuotaError,
   isReplicateSubmissionRejected,
   ReplicateProviderError,
   toReplicateProviderError,
@@ -70,5 +71,19 @@ describe('toReplicateProviderError', () => {
 
     expect(toReplicateProviderError(raw)).toBe(raw);
     expect(isReplicateSubmissionRejected(raw)).toBe(false);
+  });
+
+  it('extracts retryAfterMs on 429 and identifies quota errors via isReplicateQuotaError', () => {
+    const rateLimited = toReplicateProviderError({
+      message: 'status 429',
+      response: { headers: { 'retry-after': '12' }, status: 429 },
+    });
+    const insufficient = toReplicateProviderError(apiError(402));
+    const forbidden = toReplicateProviderError(apiError(403));
+
+    expect(isReplicateQuotaError(rateLimited)).toBe(true);
+    expect((rateLimited as ReplicateProviderError).retryAfterMs).toBe(12_000);
+    expect(isReplicateQuotaError(insufficient)).toBe(true);
+    expect(isReplicateQuotaError(forbidden)).toBe(false);
   });
 });

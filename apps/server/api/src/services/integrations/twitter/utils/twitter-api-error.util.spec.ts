@@ -8,8 +8,11 @@ import {
   isTwitterOAuthCodeError,
   isTwitterPostNotFound,
   isTwitterRateLimitError,
+  isTwitterReplyRestrictionError,
   isTwitterScopeOrTierError,
   mapTwitterApiError,
+  TwitterProviderError,
+  toTwitterProviderError,
   X_CREDENTIAL_ERROR,
   X_CREDITS_DEPLETED_ERROR,
   X_RATE_LIMIT_ERROR,
@@ -255,5 +258,71 @@ describe('isTwitterPostNotFound', () => {
     ['nothing', undefined],
   ])('is false for %s', (_label, lookup) => {
     expect(isTwitterPostNotFound(lookup)).toBe(false);
+  });
+});
+
+describe('toTwitterProviderError', () => {
+  it('classifies X 403 monthly spend cap as non-retryable with providerBalance', () => {
+    const raw = Object.assign(
+      new Error(
+        'Request failed with code 403 - Forbidden: Your monthly spend cap has been reached. (see https://api.x.com/2/problems/spend-cap-reached)',
+      ),
+      {
+        code: 403,
+        data: {
+          detail: 'Your monthly spend cap has been reached.',
+          status: 403,
+          title: 'Forbidden',
+          type: 'https://api.x.com/2/problems/spend-cap-reached',
+        },
+      },
+    );
+
+    const typed = toTwitterProviderError(raw);
+    expect(typed).toBeInstanceOf(TwitterProviderError);
+    expect(typed).toMatchObject({
+      code: 403,
+      isRetryable: false,
+      providerBalance: {
+        failure: 'insufficient-credit',
+        provider: 'twitter',
+      },
+      reason: 'spend_cap_reached',
+      statusCode: 403,
+    });
+  });
+
+  it('classifies X 403 reply/quote restriction as non-retryable without providerBalance', () => {
+    const raw = Object.assign(
+      new Error(
+        'Request failed with code 403 - Authorization Error: You can only reply to or quote posts where you are mentioned or are the author. (see https://api.x.com/2/problems/not-authorized-for-resource)',
+      ),
+      {
+        code: 403,
+        data: {
+          detail:
+            'You can only reply to or quote posts where you are mentioned or are the author.',
+          status: 403,
+          title: 'Authorization Error',
+          type: 'https://api.x.com/2/problems/not-authorized-for-resource',
+        },
+      },
+    );
+
+    expect(isTwitterReplyRestrictionError(raw)).toBe(true);
+    const typed = toTwitterProviderError(raw);
+    expect(typed).toBeInstanceOf(TwitterProviderError);
+    expect(typed).toMatchObject({
+      code: 403,
+      isRetryable: false,
+      providerBalance: undefined,
+      reason: 'reply_restricted',
+      statusCode: 403,
+    });
+  });
+
+  it('leaves unrelated errors unchanged', () => {
+    const raw = new Error('socket hang up');
+    expect(toTwitterProviderError(raw)).toBe(raw);
   });
 });
