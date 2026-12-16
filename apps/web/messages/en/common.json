@@ -468,6 +468,7 @@
         "mediaInvite": "Need images, video or audio?",
         "mediaInviteAction": "Connect all tools",
         "tiles": {
+          "ads": "Ads",
           "analytics": "Analytics",
           "articles": "Articles",
           "brands": "Brands",

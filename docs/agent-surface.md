@@ -259,6 +259,20 @@ disconnect, and a content agent's daily video plan and pause.
 - **Why they are actions, not tools.** The tool listing is capped at 30 for an
   ordinary caller, so these are actions of `manage_workspace` and `setup_brand`.
 
+### Ad account reads on `/mcp` (decision, 2026-12-16)
+
+API keys act as `user` at most, so an owner's connection was refused by the ads
+read routes, which need an owner, admin or analytics role. The standard `/mcp`
+connection now carries `ads:read`.
+
+- **What it does.** On the Meta, Google and ads gateway read routes only, a key
+  holding `ads:read` is checked on its issuer's live membership role. Every other
+  route keeps the cap, and ad writes are not covered.
+- **What it does not do.** It never replaces a role: a member without one of the
+  three roles is still refused. A connection limited to some brands reads only
+  ad accounts connected to those brands.
+- **Existing connections** keep their scopes and must reconnect to get it.
+
 ## CLI
 
 `packages/cli` publishes `@genfeedai/cli` with two identical binaries, `genfeed`

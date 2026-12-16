@@ -21,8 +21,8 @@ describe('api-key.enum', () => {
   });
 
   describe('ApiKeyScope', () => {
-    it('should have 32 members', () => {
-      expect(Object.values(ApiKeyScope)).toHaveLength(32);
+    it('should have 33 members', () => {
+      expect(Object.values(ApiKeyScope)).toHaveLength(33);
     });
 
     it('should have correct values', () => {
@@ -59,6 +59,7 @@ describe('api-key.enum', () => {
       expect(ApiKeyScope.POSTS_APPROVE).toBe('posts:approve');
       expect(ApiKeyScope.POSTS_PUBLISH).toBe('posts:publish');
       expect(ApiKeyScope.ANALYTICS_READ).toBe('analytics:read');
+      expect(ApiKeyScope.ADS_READ).toBe('ads:read');
       expect(ApiKeyScope.MODELS3D_READ).toBe('models3d:read');
       expect(ApiKeyScope.MODELS3D_WRITE).toBe('models3d:write');
       expect(ApiKeyScope.ADMIN).toBe('admin');

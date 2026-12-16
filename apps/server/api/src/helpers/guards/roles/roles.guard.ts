@@ -4,6 +4,7 @@ import { MembersService } from '@api/collections/members/services/members.servic
 import { RoleEntity } from '@api/collections/roles/entities/role.entity';
 import {
   ALLOW_TARGET_ORGANIZATION_MEMBERSHIP_KEY,
+  API_KEY_ROLE_GRANT_KEY,
   ROLES_KEY,
   SKIP_ROLES_KEY,
 } from '@api/helpers/decorators/roles/roles.decorator';
@@ -12,7 +13,7 @@ import { resolveApiKeyEffectiveMemberRole } from '@api/helpers/utils/auth/api-ke
 import { getIsSuperAdmin } from '@api/helpers/utils/auth/auth.util';
 import { isEntityId } from '@api/helpers/validation/entity-id.validator';
 import { PopulateBuilder } from '@api/shared/utils/populate/populate.util';
-import { MemberRole } from '@genfeedai/contracts';
+import { type ApiKeyScope, MemberRole } from '@genfeedai/contracts';
 import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import {
   CanActivate,
@@ -35,6 +36,11 @@ export interface AssertRolesOptions {
    * requiring it to equal `user.organizationId` (#12762).
    */
   allowTargetOrganizationMembership?: boolean;
+  /**
+   * Scope that lets an API key be checked on its issuer's live membership role
+   * instead of the capped one. Set from `@ApiKeyRoleGrant()`.
+   */
+  apiKeyRoleGrant?: ApiKeyScope;
   /**
    * Accept the membership an earlier guard read for this request. Only the
    * guard adapter sets it: in-process callers can run long after the guards,
@@ -67,12 +73,20 @@ export class RolesGuard implements CanActivate {
         ALLOW_TARGET_ORGANIZATION_MEMBERSHIP_KEY,
         context.getHandler(),
       ) === true;
+    const apiKeyRoleGrant = this.reflector.get<ApiKeyScope | undefined>(
+      API_KEY_ROLE_GRANT_KEY,
+      context.getHandler(),
+    );
 
     return this.assertRoles(
       context.switchToHttp().getRequest<RolesGuardRequest>(),
       requiredRoles,
       skipRoles,
-      { allowTargetOrganizationMembership, canReuseRequestMembership: true },
+      {
+        allowTargetOrganizationMembership,
+        apiKeyRoleGrant,
+        canReuseRequestMembership: true,
+      },
     );
   }
 
@@ -204,10 +218,26 @@ export class RolesGuard implements CanActivate {
       );
     }
 
-    const effectiveRole = resolveApiKeyEffectiveMemberRole(user, memberRole);
+    const grantScope = options?.apiKeyRoleGrant;
+    const hasRoleGrant =
+      grantScope !== undefined && user.scopes?.includes(grantScope) === true;
+    const effectiveRole = hasRoleGrant
+      ? memberRole
+      : resolveApiKeyEffectiveMemberRole(user, memberRole);
     const hasRequiredRole = orgLevelRoles.includes(effectiveRole);
 
     if (!hasRequiredRole) {
+      // The person's role is enough and only the key's cap refused it.
+      if (grantScope && orgLevelRoles.includes(memberRole)) {
+        throw new HttpException(
+          {
+            detail: `This API key needs the ${grantScope} scope`,
+            title: 'Roles - Forbidden',
+          },
+          HttpStatus.FORBIDDEN,
+        );
+      }
+
       throw new HttpException(
         {
           detail: `Required roles: ${orgLevelRoles.join(', ')}. Your role: ${effectiveRole}`,

@@ -52,7 +52,7 @@ function readCauseCode(error: ApiError): string | undefined {
     : undefined;
 }
 
-function readRetryAfterSeconds(error: ApiError): number | undefined {
+export function readRetryAfterSeconds(error: ApiError): number | undefined {
   const headers = error.response?.headers;
   if (!isHeaderRecord(headers)) return undefined;
   const fromGetter =

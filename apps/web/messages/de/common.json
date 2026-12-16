@@ -1905,6 +1905,7 @@
         "mediaInvite": "Sie brauchen Bilder, Video oder Audio?",
         "mediaInviteAction": "Alle Tools verbinden",
         "tiles": {
+          "ads": "Anzeigen",
           "analytics": "Analysen",
           "articles": "Artikel",
           "brands": "Marken",

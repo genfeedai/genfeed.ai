@@ -1208,6 +1208,7 @@ describe('Admin endpoint grant', () => {
         'brand-kit:write',
         'organization-settings:write',
         'brand-settings:write',
+        'ads:read',
       ]);
       expect(key.metadata).toMatchObject({ mcpAccessMode: 'standard' });
     },

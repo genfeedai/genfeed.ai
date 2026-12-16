@@ -1,6 +1,7 @@
 import { MembersService } from '@api/collections/members/services/members.service';
 import {
   ALLOW_TARGET_ORGANIZATION_MEMBERSHIP_KEY,
+  API_KEY_ROLE_GRANT_KEY,
   ROLES_KEY,
   SKIP_ROLES_KEY,
 } from '@api/helpers/decorators/roles/roles.decorator';
@@ -464,6 +465,71 @@ describe('RolesGuard', () => {
     });
 
     await expect(guard.canActivate(context)).resolves.toBe(true);
+  });
+
+  describe('@ApiKeyRoleGrant (#13403)', () => {
+    const activate = (memberRole: MemberRole, scopes: ApiKeyScope[]) => {
+      const metadata: Record<string, unknown> = {
+        [API_KEY_ROLE_GRANT_KEY]: ApiKeyScope.ADS_READ,
+        [ROLES_KEY]: [MemberRole.OWNER, MemberRole.ADMIN, MemberRole.ANALYTICS],
+      };
+      vi.spyOn(reflector, 'get').mockImplementation(
+        (key: unknown) => metadata[String(key)],
+      );
+      mockMembersService.findOne.mockResolvedValue({
+        role: { key: memberRole },
+      });
+
+      return guard.canActivate(
+        createContext({
+          isApiKey: true,
+          organizationId: TOKEN_ORGANIZATION_ID,
+          scopes,
+          userId: USER_ID,
+        }),
+      );
+    };
+
+    it.each([MemberRole.OWNER, MemberRole.ADMIN, MemberRole.ANALYTICS])(
+      "checks a key holding the scope on its issuer's %s role",
+      async (memberRole) => {
+        await expect(
+          activate(memberRole, [ApiKeyScope.ADS_READ]),
+        ).resolves.toBe(true);
+      },
+    );
+
+    it('still refuses a key whose issuer lacks the role', async () => {
+      await expectForbidden(activate(MemberRole.USER, [ApiKeyScope.ADS_READ]));
+    });
+
+    it('names the missing scope when only the key cap refused', async () => {
+      await expect(
+        activate(MemberRole.OWNER, [ApiKeyScope.ANALYTICS_READ]),
+      ).rejects.toMatchObject({
+        response: { detail: 'This API key needs the ads:read scope' },
+      });
+    });
+
+    it('keeps the cap on routes that declare no grant', async () => {
+      vi.spyOn(reflector, 'get').mockImplementation((key: unknown) =>
+        key === ROLES_KEY ? [MemberRole.OWNER] : undefined,
+      );
+      mockMembersService.findOne.mockResolvedValue({
+        role: { key: MemberRole.OWNER },
+      });
+
+      await expectForbidden(
+        guard.canActivate(
+          createContext({
+            isApiKey: true,
+            organizationId: TOKEN_ORGANIZATION_ID,
+            scopes: [ApiKeyScope.ADS_READ],
+            userId: USER_ID,
+          }),
+        ),
+      );
+    });
   });
 
   describe('@AllowTargetOrganizationMembership (#12762)', () => {

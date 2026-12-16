@@ -2,6 +2,7 @@
 
 import LoginBetterAuth from '@app/(public)/login/login-better-auth';
 import {
+  ApiKeyScope,
   ButtonVariant,
   CardGap,
   CardPadding,
@@ -35,6 +36,7 @@ import {
   Coins,
   Image as ImageIcon,
   Lock,
+  Megaphone,
   MessageSquareText,
   Newspaper,
   Palette,
@@ -70,12 +72,23 @@ const PUBLISHING_SCOPES: readonly string[] = [
   'posts:publish',
 ];
 
-function getRequestedScopes(scope: string | null, isClaude: boolean): string[] {
-  const ceiling: readonly string[] = isClaude
-    ? MCP_CLAUDE_SCOPE_CEILING
-    : API_KEY_SCOPE_PRESETS.mcp;
+function getScopeCeiling(isClaude: boolean, isAdmin: boolean): string[] {
+  if (isClaude) {
+    return [...MCP_CLAUDE_SCOPE_CEILING];
+  }
+  return isAdmin
+    ? [...API_KEY_SCOPE_PRESETS.mcp]
+    : [...API_KEY_SCOPE_PRESETS.mcp, ApiKeyScope.ADS_READ];
+}
+
+function getRequestedScopes(
+  scope: string | null,
+  isClaude: boolean,
+  isAdmin: boolean,
+): string[] {
+  const ceiling = getScopeCeiling(isClaude, isAdmin);
   return (
-    scope?.split(WHITESPACE_RUN_PATTERN).filter(Boolean) ?? [...ceiling]
+    scope?.split(WHITESPACE_RUN_PATTERN).filter(Boolean) ?? ceiling
   ).filter((candidate) => ceiling.includes(candidate));
 }
 
@@ -107,6 +120,7 @@ function getAvailableAccessLevels(
 }
 
 type ConsentTileKey =
+  | 'ads'
   | 'analytics'
   | 'articles'
   | 'brands'
@@ -160,6 +174,7 @@ const CONSENT_TILES: {
   { icon: Coins, key: 'credits', scopes: ['credits:read'] },
   { icon: BarChart3, key: 'analytics', scopes: ['analytics:read'] },
   { icon: TrendingUp, key: 'trends', scopes: ['analytics:read'] },
+  { icon: Megaphone, key: 'ads', scopes: ['ads:read'] },
 ];
 
 /**
@@ -308,8 +323,8 @@ export default function OAuthConsentContent() {
     resolveMcpAccessModeForResource(requestedResource ?? '') === 'admin';
   const requestedScope = searchParams.get('scope') || null;
   const requestedScopes = useMemo(
-    () => getRequestedScopes(requestedScope, isClaude),
-    [requestedScope, isClaude],
+    () => getRequestedScopes(requestedScope, isClaude, isAdmin),
+    [requestedScope, isClaude, isAdmin],
   );
   const accessLevels = useMemo(
     () => getAccessLevels(requestedScopes),

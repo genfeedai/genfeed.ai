@@ -60,6 +60,11 @@ export enum ApiKeyScope {
   POSTS_APPROVE = 'posts:approve',
   POSTS_PUBLISH = 'posts:publish',
   ANALYTICS_READ = 'analytics:read',
+  /**
+   * Read connected ad accounts. On the ads read routes it lifts the API key
+   * role cap, so the issuer's live membership role is what those routes check.
+   */
+  ADS_READ = 'ads:read',
   ADMIN = 'admin',
 }
 

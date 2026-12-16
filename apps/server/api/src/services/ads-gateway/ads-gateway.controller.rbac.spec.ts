@@ -65,14 +65,18 @@ describe('AdsGatewayController RBAC', () => {
   );
 
   it.each(READ_HANDLERS)(
-    'requires an analytics-read scope for %s',
+    'accepts the ads-read, analytics-read or admin scope for %s',
     (handler) => {
       const metadata = Reflect.getMetadata(
         API_KEY_SCOPES_KEY,
         AdsGatewayController.prototype[handler],
       );
 
-      expect(metadata).toEqual([ApiKeyScope.ANALYTICS_READ, ApiKeyScope.ADMIN]);
+      expect(metadata).toEqual([
+        ApiKeyScope.ADS_READ,
+        ApiKeyScope.ANALYTICS_READ,
+        ApiKeyScope.ADMIN,
+      ]);
     },
   );
 

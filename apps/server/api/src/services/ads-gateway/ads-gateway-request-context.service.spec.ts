@@ -128,6 +128,33 @@ describe('AdsGatewayRequestContextService', () => {
     ).resolves.toMatchObject({ accessToken: 'own-token' });
   });
 
+  it("refuses a brand-limited key another brand's credential", async () => {
+    const row = {
+      accessToken: EncryptionUtil.encrypt('other-brand-token'),
+      brandId: testId('brand', 2),
+    };
+    credentialsService.findOne.mockImplementation(
+      async (where: { brandId?: { in: string[] } }) =>
+        where.brandId && !where.brandId.in.includes(row.brandId) ? null : row,
+    );
+    const scope = { adAccountId: 'act-123', credentialId };
+
+    await expect(
+      service.createAdapterContext(
+        { ...user, allowedBrandIds: [testId('brand')] } as unknown as User,
+        AdsPlatform.META,
+        scope,
+      ),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
+    await expect(
+      service.createAdapterContext(
+        { ...user, allowedBrandIds: [row.brandId] } as unknown as User,
+        AdsPlatform.META,
+        scope,
+      ),
+    ).resolves.toMatchObject({ accessToken: 'other-brand-token' });
+  });
+
   it('decrypts credentials and returns only the bounded adapter context', async () => {
     credentialsService.findOne.mockResolvedValue({
       accessToken: EncryptionUtil.encrypt('x-access-token'),

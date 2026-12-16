@@ -1,3 +1,4 @@
+import type { ApiKeyScope } from '@genfeedai/contracts';
 import { SetMetadata } from '@nestjs/common';
 
 export const ROLES_KEY = 'roles';
@@ -35,3 +36,13 @@ export const ALLOW_TARGET_ORGANIZATION_MEMBERSHIP_KEY =
  */
 export const AllowTargetOrganizationMembership = () =>
   SetMetadata(ALLOW_TARGET_ORGANIZATION_MEMBERSHIP_KEY, true);
+
+export const API_KEY_ROLE_GRANT_KEY = 'apiKeyRoleGrant';
+
+/**
+ * Names the scope that lifts the API key role cap on this handler only. A key
+ * holding it is checked on its issuer's live membership role, which must still
+ * be one `@RolesDecorator` lists. Without it the key stays capped at `user`.
+ */
+export const ApiKeyRoleGrant = (scope: ApiKeyScope) =>
+  SetMetadata(API_KEY_ROLE_GRANT_KEY, scope);
