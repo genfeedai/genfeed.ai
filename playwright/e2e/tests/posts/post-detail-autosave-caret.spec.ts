@@ -132,9 +132,7 @@ test.describe('Post detail auto-save caret', () => {
     await expect(title).toHaveValue('LaunchABCDEF day titleZ ');
 
     // Body: the same in the editor.
-    // Click right after "First", as a person would. Moving the selection by
-    // script after a click elsewhere races the editor, which puts its own
-    // selection back 20 ms after it gets focus.
+    // Click right after "First", as a person would.
     const spot = await editor
       .locator('p')
       .first()
@@ -152,7 +150,26 @@ test.describe('Post detail auto-save caret', () => {
           y: caretBox.top + caretBox.height / 2 - box.top,
         };
       });
-    await editor.locator('p').first().click({ position: spot });
+    // The editor puts its own selection back 20 ms after it first gets focus. On
+    // a slow machine that can undo the click, so type only once the editor
+    // itself has the caret there. A second click finds it already focused.
+    await expect(async () => {
+      await editor.locator('p').first().click({ position: spot });
+      await expect
+        .poll(
+          () =>
+            editor.evaluate(
+              (el) =>
+                (
+                  el as HTMLElement & {
+                    editor?: { state: { selection: { from: number } } };
+                  }
+                ).editor?.state.selection.from,
+            ),
+          { timeout: 1_000 },
+        )
+        .toBe('First'.length + 1);
+    }).toPass({ timeout: 15_000 });
     await page.keyboard.type('12');
     await expect.poll(() => gates.length, { timeout: 15_000 }).toBe(4);
     await page.keyboard.type('34');
