@@ -5,12 +5,10 @@ import {
   serviceLandingConfigBySlug,
 } from '@web-components/landing/service-landings.data';
 
-const config = serviceLandingConfigBySlug[
-  'launch-content'
-] as ServiceLandingConfig;
+const config = serviceLandingConfigBySlug['launch'] as ServiceLandingConfig;
 
 export const metadata = createServiceLandingMetadata(config);
 
-export default function LaunchContentPage() {
-  return <ServiceLandingPage slug="launch-content" />;
+export default function LaunchPage() {
+  return <ServiceLandingPage slug="launch" />;
 }
