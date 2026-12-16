@@ -137,8 +137,19 @@ function createHarness() {
           row.oauthState !== null &&
           filter.oauthState.in.includes(row.oauthState),
       ) ?? null,
-    findPendingOAuthCredential: async (state: string) =>
-      rows.find((row) => row.oauthState === state) ?? null,
+    findPendingOAuthCredential: async (
+      state: string,
+      platform: CredentialPlatform,
+      scope: object = {},
+    ) =>
+      rows.find((row) =>
+        matches(row, {
+          ...scope,
+          isConnected: false,
+          oauthState: state,
+          platform,
+        }),
+      ) ?? null,
     patchAll: async (_filter: object, patch: Partial<StoredCredential>) => {
       for (const row of rows) {
         Object.assign(row, patch);
@@ -311,6 +322,10 @@ describe('LinkedInAdsController', () => {
     it.each([
       ['an approval', { code: 'code', state: 'state-1' }],
       ['a refusal', { error: 'user_cancelled_login', state: 'state-1' }],
+      [
+        'a refusal with a padded state',
+        { error: 'user_cancelled_login', state: ' state-1 ' },
+      ],
     ])(
       'leaves the row alone when a key limited to another brand sends %s',
       async (_label, body) => {
@@ -331,6 +346,46 @@ describe('LinkedInAdsController', () => {
         );
         expect(linkedIn.redeemedCodes).toEqual([]);
         expect(row).toEqual(before);
+      },
+    );
+
+    it.each([
+      ['organization', { organizationId: 'org-b' }],
+      ['user', { id: 'user-b', userId: 'user-b' }],
+    ])(
+      'leaves the row alone when another %s sends a refusal',
+      async (_label, caller) => {
+        const { controller, row } = await createPending();
+        const before = { ...row };
+
+        const failure = await failureOf(
+          controller.verify(
+            request,
+            { ...owner, ...caller } as AuthenticatedUser,
+            { error: 'user_cancelled_login', state: 'state-1' },
+          ),
+        );
+
+        expect(failure.status).toBe(HttpStatus.BAD_REQUEST);
+        expect(row).toEqual(before);
+      },
+    );
+
+    it.each(['state-1', ' state-1 '])(
+      'records the refusal of the person who started it, for state "%s"',
+      async (state) => {
+        const { controller, row } = await createPending();
+
+        const failure = await failureOf(
+          controller.verify(request, owner, {
+            error: 'user_cancelled_login',
+            state,
+          }),
+        );
+
+        expect(failure.status).toBe(HttpStatus.BAD_REQUEST);
+        expect(row.isConnected).toBe(false);
+        expect(row.oauthState).not.toBe('state-1');
       },
     );
 
