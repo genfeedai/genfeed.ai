@@ -74,6 +74,17 @@ describe('resolveMediaSubjectLock', () => {
     );
   });
 
+  it.each([
+    'Open-source content software for creators.',
+    'An independent consulting agency.',
+  ])('keeps the requested subject instead of forcing a person: %s', (text) => {
+    const lock = resolveMediaSubjectLock('Launch image for the app.', text);
+
+    expect(lock).toContain('Depict the subject the request names.');
+    expect(lock).not.toContain('Depict the person');
+    expect(lock).toContain('Do not invent a device');
+  });
+
   it('adds the hiring feeling only when the prompt itself is about hiring', () => {
     expect(
       resolveMediaSubjectLock('Explain the product to leaders.', corpus),
