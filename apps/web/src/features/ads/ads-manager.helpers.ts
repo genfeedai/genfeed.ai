@@ -107,12 +107,12 @@ export function pickAdAccount(
   );
 }
 
-export function isActiveStatus(status: string): boolean {
+function isActiveStatus(status: string): boolean {
   return status.toUpperCase() === 'ACTIVE';
 }
 
 /** Paused itself, or stopped because its campaign or ad set is paused. */
-export function isPausedStatus(status: string): boolean {
+function isPausedStatus(status: string): boolean {
   return status.toUpperCase().endsWith('PAUSED');
 }
 

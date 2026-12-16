@@ -44,7 +44,7 @@ export interface AdsManagerLocation {
   status?: string;
 }
 
-export interface AdsBreadcrumbEntry {
+interface AdsBreadcrumbEntry {
   label: string;
   /** Absent on the level being shown. */
   href?: string;
