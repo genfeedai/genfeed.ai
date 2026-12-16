@@ -58,12 +58,12 @@ describe('EditorWorkspace', () => {
     );
   });
 
-  it('shows the finish step for the avatar video in the URL', () => {
+  it('shows the finish step for the avatar video in the URL', async () => {
     mocks.searchParams = new URLSearchParams('avatar=avatar-1');
 
     render(<EditorWorkspace />);
 
-    expect(screen.getByText('Finish avatar-1')).toBeInTheDocument();
+    expect(await screen.findByText('Finish avatar-1')).toBeInTheDocument();
     expect(screen.queryByText('Projects list')).not.toBeInTheDocument();
   });
 });
