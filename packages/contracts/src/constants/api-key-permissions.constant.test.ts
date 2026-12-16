@@ -73,6 +73,7 @@ describe('API key permission registry', () => {
 
   it('shows the read preset as Read on every readable resource', () => {
     expect(resolveApiKeyPermissionLevels(API_KEY_SCOPE_PRESETS.read)).toEqual({
+      ads: 'read',
       analytics: 'read',
       articles: 'read',
       brands: 'read',
@@ -94,6 +95,7 @@ describe('API key permission registry', () => {
     expect(
       resolveApiKeyPermissionLevels(API_KEY_SCOPE_PRESETS.content),
     ).toEqual({
+      ads: 'none',
       analytics: 'none',
       articles: 'write',
       brands: 'read',

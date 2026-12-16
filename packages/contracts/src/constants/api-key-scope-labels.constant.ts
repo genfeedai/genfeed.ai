@@ -24,4 +24,5 @@ export const API_KEY_SCOPE_OPTIONS = [
   { label: 'Brands', scopes: ['brands:read'] },
   { label: 'Credits', scopes: ['credits:read'] },
   { label: 'Analytics', scopes: ['analytics:read'] },
+  { label: 'Ads', scopes: ['ads:read'] },
 ] as const;

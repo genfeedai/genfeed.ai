@@ -39,14 +39,18 @@ describe('MetaAdsController RBAC', () => {
   );
 
   it.each(READ_METHODS)(
-    'should require an analytics-read scope for %s',
+    'should accept the ads-read, analytics-read or admin scope for %s',
     (method) => {
       const metadata = Reflect.getMetadata(
         API_KEY_SCOPES_KEY,
         MetaAdsController.prototype[method],
       );
 
-      expect(metadata).toEqual([ApiKeyScope.ANALYTICS_READ, ApiKeyScope.ADMIN]);
+      expect(metadata).toEqual([
+        ApiKeyScope.ADS_READ,
+        ApiKeyScope.ANALYTICS_READ,
+        ApiKeyScope.ADMIN,
+      ]);
     },
   );
 
