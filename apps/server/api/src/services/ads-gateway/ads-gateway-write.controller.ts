@@ -47,7 +47,7 @@ function savedUpdate<TEntity, TChanges>(
 }
 
 @AutoSwagger()
-@OrganizationModule('discovery')
+@OrganizationModule('ads')
 @Controller('ads')
 @UseGuards(RolesGuard)
 export class AdsGatewayWriteController {
