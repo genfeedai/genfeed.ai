@@ -23,6 +23,12 @@ describe('buildImageGenerationBody', () => {
     );
   });
 
+  it('hands the brand layer over as asked, for the request to validate', () => {
+    const brandLayer = { headline: 'Open on Sunday', logo: true };
+    expect(imageBody({ brandLayer })).toMatchObject({ brandLayer });
+    expect(imageBody({})).not.toHaveProperty('brandLayer');
+  });
+
   it('routes only when no model is chosen', () => {
     expect(imageBody({})).toMatchObject({ autoSelectModel: true });
     const named = imageBody({}, 'openai/gpt-image-2');
