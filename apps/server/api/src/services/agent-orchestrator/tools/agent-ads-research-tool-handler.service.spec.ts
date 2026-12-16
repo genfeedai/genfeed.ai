@@ -88,6 +88,41 @@ describe('AgentAdsResearchToolHandler CTA hrefs', () => {
     ]);
   });
 
+  it("hands every ads read the calling key's brand limit", async () => {
+    const limit = { allowedBrandIds: ['brand-1'], isApiKey: true };
+    const refuseUnlimited = (position: number) =>
+      vi.fn(async (...args: unknown[]) => {
+        throw new Error(
+          args[position] === limit ? 'limited read' : 'unlimited read',
+        );
+      });
+    const { handler } = createHandler({
+      createRemixWorkflow: refuseUnlimited(1),
+      generateAdPack: refuseUnlimited(2),
+      getAdDetail: refuseUnlimited(2),
+      listAds: refuseUnlimited(2),
+      prepareCampaignForReview: refuseUnlimited(1),
+    });
+    const context = { ...BRANDED_CONTEXT, apiKeyContext: limit };
+    const params = { adId: 'ad-1', source: 'my_accounts' };
+
+    await expect(handler.listAdsResearch({}, context)).rejects.toThrow(
+      /^limited read/,
+    );
+    await expect(handler.getAdResearchDetail(params, context)).rejects.toThrow(
+      /^limited read/,
+    );
+    await expect(handler.generateAdPack(params, context)).rejects.toThrow(
+      /^limited read/,
+    );
+    await expect(
+      handler.createAdRemixWorkflow(params, context),
+    ).rejects.toThrow(/^limited read/);
+    await expect(
+      handler.prepareAdLaunchReview(params, context),
+    ).rejects.toThrow(/^limited read/);
+  });
+
   it('passes the resolved context brand through list and detail reads', async () => {
     const { adsResearchService, handler } = createHandler({
       getAdDetail: vi.fn().mockResolvedValue({
@@ -122,10 +157,12 @@ describe('AgentAdsResearchToolHandler CTA hrefs', () => {
     expect(adsResearchService.listAds).toHaveBeenCalledWith(
       'organization-1',
       expect.objectContaining({ brandId: 'brand-1' }),
+      undefined,
     );
     expect(adsResearchService.getAdDetail).toHaveBeenCalledWith(
       'organization-1',
       expect.objectContaining({ brandId: 'brand-1' }),
+      undefined,
     );
   });
 

@@ -54,4 +54,20 @@ describe('smoke text fixture', () => {
       expect(guided).toContain('Never use:');
     }
   });
+
+  it('tells the guided writer every length limit its answer is checked against', () => {
+    const limited = rows.filter((row) => row.input.brief?.minCharacters);
+    expect(limited.length).toBeGreaterThan(0);
+    for (const row of limited) {
+      const [system] = buildGenerationMessages(row, {
+        guidanceArm: 'brief',
+        id: 'brief',
+        isCompiled: false,
+        registryKey: 'x/y',
+      });
+      expect(system?.content).toContain(
+        `Write at least ${row.input.brief?.minCharacters} characters.`,
+      );
+    }
+  });
 });

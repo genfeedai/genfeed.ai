@@ -4,9 +4,9 @@ export const BRAND_OFFERING_SUBJECT_LOCK: Record<BrandOfferingKind, string> = {
   physical:
     'Depict the named physical product. Do not replace it with a different object.',
   service:
-    'This brand is a service. Depict the person and the outcome. Do not invent a device, bottle, package, or gadget the user did not name.',
+    'This brand is a service. Depict the subject the request names. Show a person only when the request asks for one or names no subject. Do not invent a device, bottle, package, or gadget the user did not name.',
   software:
-    'This brand is software. Depict the person and the feeling the outcome changes. Do not invent a device, bottle, package, or gadget.',
+    'This brand is software. Depict the subject the request names. Show a person only when the request asks for one or names no subject. Do not invent a device, bottle, package, or gadget the user did not name.',
   unknown: 'Do not invent a physical product the user did not name.',
 };
 

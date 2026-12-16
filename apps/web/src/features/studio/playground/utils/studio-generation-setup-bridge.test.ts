@@ -87,6 +87,26 @@ describe('studioSettingsFieldsToGenerationSetupPatch', () => {
     ).toMatchObject({ action: 'walking', subject: 'a courier' });
   });
 
+  it('carries the logo and headline both ways, including turned off', () => {
+    for (const layer of [
+      { brandLayerHeadline: 'Back to work', brandLayerLogo: true },
+      { brandLayerHeadline: '', brandLayerLogo: false },
+    ]) {
+      const patch = studioSettingsFieldsToGenerationSetupPatch({
+        ...settings,
+        ...layer,
+      });
+
+      expect(patch).toMatchObject(layer);
+      expect(
+        generationSetupValuesToStudioSettingsPatch({
+          ...getDefaultGenerationSetupValues('image'),
+          ...patch,
+        }),
+      ).toMatchObject(layer);
+    }
+  });
+
   it('never leaks a residual-only field into the patch', () => {
     const patch = studioSettingsFieldsToGenerationSetupPatch({
       ...settings,

@@ -478,6 +478,28 @@ export class WorkflowNodeContinuationService {
     } | null;
   }
 
+  /**
+   * Whether any continuation row exists for `(executionId, nodeId)` in any
+   * status (`PENDING_SUBMISSION`, `SUBMITTED`, `COMPLETED`, `FAILED`). Used
+   * before retrying a failed node: once a continuation row exists, a provider
+   * job may already have been accepted and automatic resubmission is unsafe.
+   */
+  async hasContinuationForNode(input: {
+    executionId: string;
+    nodeId: string;
+    organizationId: string;
+  }): Promise<boolean> {
+    const row = await this.prisma.workflowNodeContinuation.findFirst({
+      select: { id: true },
+      where: {
+        executionId: input.executionId,
+        nodeId: input.nodeId,
+        organizationId: input.organizationId,
+      },
+    });
+    return Boolean(row);
+  }
+
   async ownsSuspendedNode(input: {
     actionId: string;
     executionId: string;

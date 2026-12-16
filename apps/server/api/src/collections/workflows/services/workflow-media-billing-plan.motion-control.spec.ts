@@ -318,3 +318,73 @@ describe('a Kling 4 edit is priced on the source and the output', () => {
     },
   );
 });
+
+describe('a character image made by an earlier step of the same run', () => {
+  const model = MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH;
+  const readyArgs = () => motionArgs({ model, qualityMode: 'std' });
+  const withoutImage = () => ({
+    ...readyArgs(),
+    inputs: new Map<string, unknown>([['video', 'video-1']]),
+  });
+  const pendingArgs = () => ({ ...withoutImage(), isImagePending: true });
+
+  it.each([model, MODEL])(
+    'costs the same before %s has its image, then dispatches with the real one',
+    async (modelKey) => {
+      const f = fixture({ model: modelKey, seconds: 5 });
+      const args = motionArgs({ model: modelKey, qualityMode: 'std' });
+      const pending = await f.service.prepareAllocation({
+        ...args,
+        inputs: new Map<string, unknown>([['video', 'video-1']]),
+        isImagePending: true,
+      });
+      const ready = await f.service.prepareAllocation(args);
+
+      expect(pending.allocation.quote?.credits).toBeGreaterThan(0);
+      expect(pending.allocation.quote?.credits).toBe(
+        ready.allocation.quote?.credits,
+      );
+      const validated = await f.service.validateDispatch(
+        dispatchInput(pending.allocation, args),
+      );
+      expect(validated.prepared.input).toEqual(ready.prepared.input);
+      expect(validated.prepared.output.references).toEqual([
+        'image-1',
+        'video-1',
+      ]);
+    },
+  );
+
+  it('still refuses a missing image when no step will make one', async () => {
+    const f = fixture({ model, seconds: 5 });
+
+    await expect(
+      f.service.prepareAllocation(withoutImage()),
+    ).rejects.toMatchObject({
+      response: { detail: 'Connect the character image.' },
+    });
+  });
+
+  it('refuses to dispatch when the earlier step delivered no image', async () => {
+    const f = fixture({ model, seconds: 5 });
+    const planned = await f.service.prepareAllocation(pendingArgs());
+
+    await expect(
+      f.service.validateDispatch({
+        ...dispatchInput(planned.allocation, readyArgs()),
+        ...pendingArgs(),
+        context,
+      }),
+    ).rejects.toMatchObject({
+      response: { detail: 'Connect the character image.' },
+    });
+  });
+
+  it('is refused up front on a customer key, whose run is pinned to the exact input', async () => {
+    const f = fixture({ byok: true, model, seconds: 5 });
+
+    await expect(f.service.prepareAllocation(pendingArgs())).rejects.toThrow(
+      'your own Replicate key',
+    );
+  });
+});

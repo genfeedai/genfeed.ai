@@ -3,7 +3,10 @@ import {
   buildImageBriefDirection,
   buildImageBriefRunInput,
   buildImageDirection,
+  requestBrandLayer,
+  resolveRawImageDispatchPrompt,
 } from '@api/collections/images/services/image-generation-direction.util';
+import type { GenerationHarnessReceipt } from '@genfeedai/contracts/interfaces';
 
 describe('buildImageDirection', () => {
   it('humanizes Studio slugs into locked slots and binding enhancer direction lines', () => {
@@ -104,4 +107,52 @@ describe('buildImageBriefRunInput', () => {
     expect(input.resolution).toBe('2K');
     expect(input.transparentBackground).toBe(true);
   });
+});
+
+describe('requestBrandLayer', () => {
+  const harness = () =>
+    ({
+      enhancedPrompt: 'A croissant on a hillside',
+      originalPrompt: 'croissant',
+    }) as GenerationHarnessReceipt;
+
+  it('asks for a clean picture without telling the model the headline', () => {
+    const receipt = harness();
+    requestBrandLayer(receipt, { headline: ' Open on Sunday ', logo: true });
+
+    expect(receipt.brandLayer).toEqual({
+      headline: 'Open on Sunday',
+      logo: true,
+      status: 'pending',
+      version: 1,
+    });
+    for (const prompt of [
+      receipt.enhancedPrompt,
+      resolveRawImageDispatchPrompt(receipt),
+    ]) {
+      expect(prompt).toContain('no logos, no lettering and no watermark');
+      expect(prompt).toContain('lower third');
+      expect(prompt).toContain('top corners');
+      expect(prompt).not.toContain('Open on Sunday');
+    }
+  });
+
+  it('keeps the corners clear for a logo on its own', () => {
+    const receipt = harness();
+    requestBrandLayer(receipt, { logo: true });
+
+    expect(receipt.enhancedPrompt).toContain('Keep the corners calm');
+    expect(receipt.enhancedPrompt).not.toContain('lower third');
+  });
+
+  it.each([undefined, {}, { logo: false }, { headline: '  ' }])(
+    'changes nothing when no layer is asked for: %j',
+    (request) => {
+      const receipt = harness();
+      requestBrandLayer(receipt, request);
+
+      expect(receipt).toEqual(harness());
+      expect(resolveRawImageDispatchPrompt(receipt)).toBe('croissant');
+    },
+  );
 });

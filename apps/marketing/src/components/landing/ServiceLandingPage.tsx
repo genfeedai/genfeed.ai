@@ -138,7 +138,7 @@ export default function ServiceLandingPage({
           isHeroVisualStacked={config.isAgentFirst}
           title={
             <>
-              {config.heroTitle} <span>{config.heroAccent}</span>.
+              {config.heroTitle} <span>{config.heroAccent}</span>
             </>
           }
           description={config.heroDescription}

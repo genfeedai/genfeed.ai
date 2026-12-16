@@ -98,7 +98,7 @@ describe('calibration cost quote', () => {
       call({ rubricVersion: 'content-quality-scorer' }),
       call({ rubricVersion: 'content-quality-scorer+criteria' }),
       call({ model: LUNA, rubricVersion: 'content-quality-v1' }),
-      call({ model: LUNA, rubricVersion: 'autoevals-battle@0.3.0' }),
+      call({ model: LUNA, rubricVersion: 'content-battle-v1' }),
       call({ kind: 'generation', promptTokens: 1_000_000 }),
     ];
     const quote = quoteReport(

@@ -278,13 +278,14 @@ describe('runCheckProductRouteInventory', () => {
     // The Christmas photo offer moved to its own /christmas/photos page.
     // Discovery > News came: one page per brand and one per organization.
     // Gift pages gained their own order pages: start and the private film link.
+    // The website gained two landing pages that compare headlines.
     expect(runCheckProductRouteInventory()).toMatchObject({
       appPublicRouteCount: 25,
       issues: [],
       protectedPageCount: 249,
       protectedRouteCount: 277,
-      publicRouteCount: 157,
-      websitePublicRouteCount: 132,
+      publicRouteCount: 159,
+      websitePublicRouteCount: 134,
     });
   });
 });

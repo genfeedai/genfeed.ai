@@ -3,7 +3,7 @@ import { mergeRequestedSkillSlugs } from '@api/collections/skills/utils/requeste
 import { VisualProjectsService } from '@api/collections/visual-projects/services/visual-projects.service';
 import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
 import {
-  type ApiKeyPublishingContext,
+  type AgentApiKeyContext,
   assertApiKeyAgentPublishingScope as assertScope,
 } from '@api/helpers/utils/auth/api-key-publishing-scope.util';
 import type { ApprovedGenerationQuoteConstraint } from '@api/helpers/utils/credits/generation-credit-cost.util';
@@ -186,7 +186,7 @@ export interface ToolExecutionContext {
   /** Transient constraint issued by mutation authorization; stripped from incoming contexts. */
   proactiveTextDraftOnly?: true;
   creditBudget?: number;
-  apiKeyContext?: ApiKeyPublishingContext;
+  apiKeyContext?: AgentApiKeyContext;
   /**
    * The authenticated principal a schedule saved by this tool call is bound to.
    * Captured where the request is authenticated; never derived from a workflow

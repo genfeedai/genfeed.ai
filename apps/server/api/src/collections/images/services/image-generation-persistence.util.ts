@@ -152,7 +152,10 @@ function buildLegacyImagePromptInput(
     branding: brandPromptBranding,
     brandingMode: createImageDto.brandingMode,
     camera: createImageDto.camera,
-    fontFamily: createImageDto.fontFamily,
+    // With a layer, code sets the headline: a named font makes the model draw text.
+    fontFamily: generationHarness.brandLayer
+      ? undefined
+      : createImageDto.fontFamily,
     isBrandingEnabled: createImageDto.isBrandingEnabled,
     lens: createImageDto.lens,
     lighting: createImageDto.lighting,

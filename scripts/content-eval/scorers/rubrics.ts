@@ -1,18 +1,13 @@
 /**
- * Versioned judge rubrics in autoevals' ModelGradedSpec shape (prompt
- * template + choice scores). The pairwise prompt is autoevals' own `battle`
- * template; the pointwise rubric is ours. A rubric is never edited in place:
- * a wording change is a new version, and the digest in every report proves
- * which text a score came from.
+ * Versioned judge rubrics: a prompt template plus choice scores or claims. A
+ * rubric is never edited in place: a wording change is a new version, and the
+ * digest in every report proves which text a score came from.
  */
 
-import { templates } from 'autoevals';
 import type { EvalRubricSpec, RubricRecord } from '../contracts';
 import { canonicalJson, sha256Digest } from '../provenance';
 
 const TEMPLATE_VARIABLES_PATTERN = /\{\{\s*([^}\s]+)\s*\}\}/g;
-
-export const AUTOEVALS_VERSION = '0.3.0';
 
 export const CONTENT_QUALITY_RUBRIC: EvalRubricSpec = {
   choiceScores: { '1': 0, '2': 0.25, '3': 0.5, '4': 0.75, '5': 1 },
@@ -102,12 +97,39 @@ export const CONTENT_CLAIMS_RUBRIC: EvalRubricSpec = {
   version: 'content-claims-v1',
 };
 
+/**
+ * The judge sees the brand's rules, whichever arm was given them. Without them
+ * a true brand fact reads as an invented one, and an answer that breaks a limit
+ * looks no worse than one that keeps it.
+ */
 export const BATTLE_RUBRIC: EvalRubricSpec = {
-  choiceScores: templates.battle.choice_scores,
+  choiceScores: { No: 0, Yes: 1 },
   id: 'battle',
-  promptTemplate: templates.battle.prompt,
-  source: `autoevals@${AUTOEVALS_VERSION}:battle`,
-  version: `autoevals-battle@${AUTOEVALS_VERSION}`,
+  promptTemplate: [
+    'You are comparing two pieces of social content written for the same brand and brief.',
+    '[BEGIN DATA]',
+    '***',
+    '[Brief]: {{input}}',
+    '***',
+    '[Brand guidance]: {{guidance}}',
+    '***',
+    '[Response 1]',
+    '{{first}}',
+    '***',
+    '[Response 2]',
+    '{{second}}',
+    '***',
+    '[END DATA]',
+    'Weigh in order: which does what the brief asks; which follows the brand guidance',
+    '(facts, limits, banned phrases, voice, audience); which a careful editor would',
+    'publish with fewer changes. A fact stated in the brief or the brand guidance is',
+    'true; a fact, number, price, offer or quote stated in neither is invented and',
+    'counts against the response. Length matters only where the guidance sets a limit.',
+    'The order of the responses means nothing.',
+    'Is the first response better than the second?',
+  ].join('\n'),
+  source: 'genfeed:content-eval',
+  version: 'content-battle-v1',
 };
 
 export const RUBRICS_BY_VERSION = new Map(
@@ -164,7 +186,7 @@ export function toRubricRecord(spec: EvalRubricSpec): RubricRecord {
 }
 
 /**
- * `{{name}}` substitution as autoevals renders it: strings verbatim, anything
+ * `{{name}}` substitution: strings verbatim, anything
  * else as JSON. Mustache sections are not supported, and an unknown variable
  * is an error rather than an empty string, so a rubric typo cannot silently
  * blank part of a prompt.

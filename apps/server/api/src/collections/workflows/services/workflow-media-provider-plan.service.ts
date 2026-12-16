@@ -146,6 +146,9 @@ export class WorkflowMediaProviderPlanService {
     node: ExecutableNode,
     inputs: ReadonlyMap<string, unknown>,
     context: ExecutionContext,
+    {
+      isImagePending,
+    }: Pick<WorkflowMediaProviderPlanInput, 'isImagePending'> = {},
   ): Promise<WorkflowMediaProviderPlan> {
     const executable = unwrapExecutableActionNode(node);
     if (executable.type === 'imageGen') {
@@ -161,6 +164,7 @@ export class WorkflowMediaProviderPlanService {
       return this.prepareMotionControl({
         ...request,
         context,
+        isImagePending,
         node: executable,
       });
     }

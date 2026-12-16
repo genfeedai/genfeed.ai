@@ -127,6 +127,12 @@ function readOptions(
   };
 }
 
+/** Stands in for the image an earlier step makes; a priced plan is never sent. */
+const PENDING_IMAGE = {
+  category: IngredientCategory.IMAGE,
+  id: 'pending-image',
+} as const;
+
 /** A stored Library asset of this organization and brand, or a field-level refusal. */
 async function requireAsset(
   helper: WorkflowEngineExecutorHelperService,
@@ -235,7 +241,7 @@ export const planMotionControl = traced(
   'planMotionControl',
   async (
     deps: MotionControlPlanDependencies,
-    { model, params, context }: WorkflowMediaProviderPlanInput,
+    { model, params, context, isImagePending }: WorkflowMediaProviderPlanInput,
   ): Promise<WorkflowMotionControlProviderPlan> => {
     const { helper } = deps;
     const options = readOptions(model, params);
@@ -243,13 +249,16 @@ export const planMotionControl = traced(
     const [imageValue] = readStrings(params.references);
     const [videoValue] = readStrings(params.videoReferences);
     const scope = { brandId, organizationId: context.organizationId };
-    const image = await requireAsset(
-      helper,
-      imageValue,
-      'image',
-      IMAGE_CATEGORIES,
-      scope,
-    );
+    const isPriceOnly = Boolean(isImagePending) && !imageValue;
+    const image = isPriceOnly
+      ? PENDING_IMAGE
+      : await requireAsset(
+          helper,
+          imageValue,
+          'image',
+          IMAGE_CATEGORIES,
+          scope,
+        );
     const video = await requireAsset(
       helper,
       videoValue,
@@ -262,11 +271,13 @@ export const planMotionControl = traced(
         'The motion reference video has no stored file. Choose another video.',
         'video',
       );
-    const { personaId } = await deps.admitCharacters({
-      brandId,
-      organizationId: context.organizationId,
-      values: [imageValue],
-    });
+    const { personaId } = isPriceOnly
+      ? { personaId: undefined }
+      : await deps.admitCharacters({
+          brandId,
+          organizationId: context.organizationId,
+          values: [imageValue],
+        });
     const prompt = typeof params.prompt === 'string' ? params.prompt : '';
     const { compiled, providerOptions, referenceQuoteEvidence } = compileRun({
       evidence: await measureMotionControlReference(deps.files(), {
