@@ -299,6 +299,9 @@ export default function PostDetailContent({
         <PostDetailThreadFooter
           canAddThread={canAddThread}
           canAddFirstComment={canAddFirstComment}
+          nextPosition={
+            threadPosts.length > 1 ? threadPosts.length + 1 : undefined
+          }
           isLastChildGrokTweet={isLastChildGrokTweet}
           grokQuestion={grokQuestion}
           isTogglingGrok={isTogglingGrok}

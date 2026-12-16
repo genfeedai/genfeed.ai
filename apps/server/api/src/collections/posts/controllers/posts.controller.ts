@@ -406,7 +406,7 @@ export class PostsController extends BaseCRUDController<
         },
         ingredientLinks: orderedPostIngredientLinks(
           { include: { metadata: true } },
-          { organizationId: tenant.organizationId, isDeleted: false },
+          { organizationId: tenant.organizationId },
         ),
       },
       where: {

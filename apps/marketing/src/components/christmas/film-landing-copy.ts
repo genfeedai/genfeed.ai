@@ -50,6 +50,13 @@ const PHRASES = {
     'Répondez en quelques touches, photo facultative',
     'Casi todo con un toque y la foto es opcional',
   ],
+  /** Beside the price: what a buyer pays after the first order. */
+  once: [
+    'One payment, no subscription',
+    'Einmal zahlen, kein Abo',
+    'Un seul paiement, sans abonnement',
+    'Un solo pago, sin suscripción',
+  ],
 } as const satisfies Record<string, LocalWords>;
 
 export function filmLandingCopy(locale: MarketingLocale) {

@@ -56,7 +56,7 @@ const MOTION_KINDS = new Set<ContentKind>(['ugc', 'video']);
 
 /** Copy-voice and bookkeeping words: an image or video model renders them as scene content. */
 const COPY_CUE =
-  /\b(tone|voice|writing|write|written|sound like|persona|personality|audience|cadence|copy|headline|hooks?|captions?|messaging|beliefs|phrasing|phrases|wording|language|listicles?|motivational|harness)\b/i;
+  /\b(tone|voice|writing|write|written|sound like|persona|personality|audience|cadence|copy|headline|hooks?|captions?|messaging|beliefs|phrasing|phrases|wording|language|listicles?|motivational|harness|swear(?:ing|s)?|profanity|f-bombs?|line breaks?|sentences?|paragraphs?|emojis?|hashtags?)\b/i;
 
 /** Directive openers that restate the request or the copy policy rather than the look. */
 const NON_VISUAL_OPENER =
@@ -298,6 +298,33 @@ function buildMotionHarnessSuffix(brief: ContentHarnessBrief): string {
   return parts.join(' ');
 }
 
+/**
+ * What a finished prompt still needs from the brand: what to avoid, cited facts
+ * and, for a still, the subject lock. Palette, look and composition stay out:
+ * the author already directed the shot and a second direction contradicts it.
+ */
+function buildKeptWordingSuffix(
+  brief: ContentHarnessBrief,
+  subjectLock: string | undefined,
+): string {
+  const constraints = withoutPaletteAndFont(
+    toVisualCues(brief.guardrails, { shouldKeepPolicy: false }),
+  ).slice(0, MAX_VISUAL_CUES);
+  const facts = selectMediaKnowledgeSources(brief).map((source) =>
+    toSentence(source.content),
+  );
+  const lock = MOTION_KINDS.has(brief.metadata.contentType)
+    ? undefined
+    : subjectLock?.trim();
+  return [
+    constraints.length > 0 ? `Brand constraints: ${constraints.join(' ')}` : '',
+    facts.length > 0 ? `Brand facts: ${facts.join(' ')}` : '',
+    lock ?? '',
+  ]
+    .filter(Boolean)
+    .join(' ');
+}
+
 function buildGenericHarnessSuffix(
   brief: ContentHarnessBrief,
   options: { maxSourceChars: number; maxSources: number },
@@ -516,11 +543,14 @@ export function buildMediaEnhancerBrief(
  * Visual kinds get a short brand look and the subject lock, not the whole
  * brief. Video and ugc get a palette in plain words and the authored look: the
  * subject lock steers the enhancer instead (see `MediaPromptEnhancementService`).
+ * A visual prompt whose wording is kept gets the brand's constraints and facts
+ * only, never its look.
  */
 export function buildMediaPromptFromHarness(
   userPrompt: string,
   brief: ContentHarnessBrief | null | undefined,
   options?: {
+    isWordingKept?: boolean;
     maxSourceChars?: number;
     maxSources?: number;
     subjectLock?: string;
@@ -535,14 +565,20 @@ export function buildMediaPromptFromHarness(
     return prompt;
   }
 
-  const suffix = MOTION_KINDS.has(brief.metadata.contentType)
-    ? buildMotionHarnessSuffix(brief)
-    : VISUAL_KINDS.has(brief.metadata.contentType)
-      ? buildVisualHarnessSuffix(brief, options?.subjectLock)
-      : buildGenericHarnessSuffix(brief, {
-          maxSourceChars: options?.maxSourceChars ?? 200,
-          maxSources: options?.maxSources ?? 4,
-        });
+  const { contentType } = brief.metadata;
+  let suffix: string;
+  if (options?.isWordingKept && VISUAL_KINDS.has(contentType)) {
+    suffix = buildKeptWordingSuffix(brief, options.subjectLock);
+  } else if (MOTION_KINDS.has(contentType)) {
+    suffix = buildMotionHarnessSuffix(brief);
+  } else if (VISUAL_KINDS.has(contentType)) {
+    suffix = buildVisualHarnessSuffix(brief, options?.subjectLock);
+  } else {
+    suffix = buildGenericHarnessSuffix(brief, {
+      maxSourceChars: options?.maxSourceChars ?? 200,
+      maxSources: options?.maxSources ?? 4,
+    });
+  }
 
   if (!suffix) {
     return prompt;

@@ -284,7 +284,7 @@ export const MCP_CONTENT_TOOLS: SourceTool[] = [
   {
     creditCost: 0,
     description:
-      'Delete a Library asset (image, video, audio) by assetId, whatever it is attached to: posts that use it lose that media. Prefer deleting the post with its media when the media belongs to one post. Confirm with the person first: the first call deletes nothing, and after they agree in this conversation, with the asset named, you repeat it with confirmed true. Afterwards read back with get_assets to confirm it is gone.',
+      'Delete a Library asset (image, video, audio) by assetId. Posts that already use it keep it and still publish with it; nothing new can use it. To drop media from a post, edit or delete the post. Confirm with the person first: the first call deletes nothing, and after they agree in this conversation, with the asset named, you repeat it with confirmed true. Afterwards read back with get_assets to confirm it is gone.',
     mcpDescription:
       'Delete a Library asset by assetId. First call deletes nothing; after the person agrees in this conversation, repeat with confirmed true, then read back with get_assets.',
     name: 'delete_asset',

@@ -291,6 +291,50 @@ describe('TurboProjectSchedulingService', () => {
       expect(secondItems[0].ingredientIds).toEqual(['swapped-1']);
     });
 
+    it('schedules media deleted from the Library after the review draft used it', async () => {
+      const links = [{ ingredient: { id: 'trashed-1', isDeleted: true } }];
+      prisma.post.findMany.mockImplementation(
+        async (args: {
+          select?: {
+            description?: boolean;
+            ingredientLinks?: {
+              where: { ingredient: { isDeleted?: boolean } };
+            };
+          };
+        }) => {
+          if (!args.select?.description) return [];
+          const wanted =
+            args.select.ingredientLinks?.where.ingredient.isDeleted;
+          return [
+            {
+              ...reviewPost,
+              ingredientLinks: links.filter(
+                ({ ingredient }) =>
+                  wanted === undefined || ingredient.isDeleted === wanted,
+              ),
+            },
+          ];
+        },
+      );
+
+      await service.schedule(
+        'project-1',
+        {
+          targets: [
+            { credentialId: 'credential-tiktok', platform: 'tiktok' },
+            { credentialId: 'credential-instagram', platform: 'instagram' },
+          ],
+        },
+        scope,
+      );
+
+      const [items] = postsService.batchSchedule.mock.calls[0];
+      expect(items[0].ingredientIds).toEqual(['trashed-1']);
+      expect(postsService.create).toHaveBeenCalledWith(
+        expect.objectContaining({ ingredients: ['trashed-1'] }),
+      );
+    });
+
     it('never retargets a draft review post already aimed at another account', async () => {
       prisma.post.findMany.mockImplementation(
         postsReading({

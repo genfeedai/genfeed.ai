@@ -5,6 +5,7 @@ import type {
   McpCardFact,
   McpCardMetric,
   McpCardScheduleReview,
+  McpCardView,
   McpOrganizationSwitcher,
 } from '@mcp/shared/interfaces/mcp-app.interface';
 import type { ImgHTMLAttributes, ReactNode } from 'react';
@@ -40,11 +41,30 @@ export interface OrganizationSwitcherProps {
   onSwitch(organizationId: string): void;
   switcher: McpOrganizationSwitcher;
 }
+export interface CardPagesOptions {
+  view: McpCardView | undefined;
+  /** Every card picks a brand; the list is shown whole. */
+  isBrandList: boolean;
+  onTurn(): void;
+}
+interface CardPager {
+  hasNext: boolean;
+  hasPrevious: boolean;
+  nextLabel: string;
+  onNext(): void;
+  onPrevious(): void;
+  previousLabel: string;
+  status: string;
+}
+export interface CardPages {
+  cards: readonly McpCard[];
+  pager?: CardPager;
+}
 export interface CardPreviewProps {
   item: McpCard;
   bridge: PreviewBridge;
   openImage(src: string, title: string, trigger: HTMLElement): void;
-  /** Opens an article's full text in the reader. */
+  /** Opens an article's or a post's full text in the reader. */
   openArticle(title: string, content: string, trigger: HTMLElement): void;
   /** The brand the user picked in this view, if any. */
   selectedId?: string;
@@ -80,7 +100,7 @@ export interface ScheduleReviewDetailsProps {
   isResolved: boolean;
   onToggleLeaveOut?(approvalId: string, index: number): void;
 }
-/** What the lightbox shows: an image, or an article's full text. */
+/** What the lightbox shows: an image, or an article's or a post's full text. */
 export interface ImagePreview {
   src?: string;
   content?: string;

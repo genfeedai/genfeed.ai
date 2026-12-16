@@ -2,9 +2,14 @@ import { ReleaseAttachmentKind } from '@genfeedai/contracts';
 import type {
   IChannelTarget,
   IReleaseAttachment,
+  IReleaseMediaReference,
 } from '@genfeedai/contracts/interfaces';
 import { stripHtmlToPlainText } from '@genfeedai/helpers/security/strip-html.helper';
-import type { PlatformPreviewTarget } from '@genfeedai/props/components/platform-preview.props';
+import type {
+  PlatformPreviewLinkCard,
+  PlatformPreviewTarget,
+} from '@genfeedai/props/components/platform-preview.props';
+import { extractFirstUrl } from '@ui/posts/platform-preview/platform-preview.helpers';
 import type {
   TargetPreviewCredential,
   TargetPreviewProps,
@@ -128,39 +133,70 @@ export function getAuthorHandle(credential: TargetPreviewCredential): string {
   return handle.startsWith('@') ? handle : `@${handle}`;
 }
 
+function toPreviewMedia(
+  media: IReleaseMediaReference[] | undefined,
+): PlatformPreviewTarget['media'] {
+  return [...(media ?? [])]
+    .sort((left, right) => (left.order ?? 0) - (right.order ?? 0))
+    .map((item) => ({
+      height: item.height ?? undefined,
+      id: item.assetId,
+      isAnimated: item.kind === 'gif',
+      kind:
+        item.kind === 'video' || item.kind === 'short_video'
+          ? item.kind
+          : 'image',
+      url: item.url || undefined,
+      width: item.width ?? undefined,
+    }));
+}
+
+function resolveLinkPreview(
+  text: string,
+  linkPreviews: TargetPreviewProps['linkPreviews'],
+): PlatformPreviewLinkCard | undefined {
+  const url = extractFirstUrl(text);
+  return url ? linkPreviews?.[url] : undefined;
+}
+
 export function buildTargetPreview({
   release,
   target,
   credential,
+  linkPreviews,
+  replies = [],
 }: TargetPreviewProps): PlatformPreviewTarget {
   const caption = resolveTargetCaption(release, target);
   const signature = resolveSignature(release, target);
   const { caption: _captionOverride, ...channelSettings } =
     target.settings ?? {};
+  const text = signature ? `${caption}\n\n${signature}` : caption;
+  const media = toPreviewMedia(release.media);
   return {
     author: {
       avatarUrl: credential.externalAvatar || undefined,
       handle: getAuthorHandle(credential),
       name: getAuthorName(credential),
     },
-    caption: signature ? `${caption}\n\n${signature}` : caption,
+    caption: text,
     firstComment: resolveFirstComment(release, target),
     id: target.id,
-    media: [...(release.media ?? [])]
-      .sort((left, right) => (left.order ?? 0) - (right.order ?? 0))
-      .map((item) => ({
-        height: item.height ?? undefined,
-        id: item.assetId,
-        isAnimated: item.kind === 'gif',
-        kind:
-          item.kind === 'video' || item.kind === 'short_video'
-            ? item.kind
-            : 'image',
-        url: item.url || undefined,
-        width: item.width ?? undefined,
-      })),
+    linkPreview: resolveLinkPreview(text, linkPreviews),
+    media,
     platform: target.platform,
     settings: channelSettings,
+    threadSegments:
+      replies.length > 0
+        ? [
+            { caption: text, id: target.id, media },
+            ...replies.map((reply) => ({
+              caption: reply.caption,
+              id: reply.id,
+              linkPreview: resolveLinkPreview(reply.caption, linkPreviews),
+              media: toPreviewMedia(reply.media),
+            })),
+          ]
+        : undefined,
     title: release.title,
   };
 }

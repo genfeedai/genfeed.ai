@@ -678,6 +678,34 @@ describe('MediaPromptEnhancementService', () => {
       );
     });
 
+    it('appends brand constraints, never brand direction, to kept wording', async () => {
+      const { service, harness } = setup();
+      harness.resolveBrief.mockResolvedValue({
+        appliedPacks: ['public-pack'],
+        systemDirectives: [],
+        styleDirectives: ['One action arc and one camera move.'],
+        visualDirections: ['Moody film grain.'],
+        guardrails: ['Never show competitor logos.'],
+        sources: [],
+        metadata: { contentType: 'video' },
+      });
+      const request = {
+        ...input,
+        contentType: 'video' as const,
+        prompt: 'Twelve cuts, one man, one storm.',
+      };
+
+      const kept = await service.enhance({ ...request, keepWording: true });
+      expect(kept.enhancedPrompt).toBe(
+        'Twelve cuts, one man, one storm.\n\nBrand constraints: Never show competitor logos.',
+      );
+
+      const rewritten = await service.enhance(request);
+      expect(rewritten.enhancedPrompt).toContain(
+        'Moody film grain. One action arc and one camera move.',
+      );
+    });
+
     it('turns brand enhancement on for a keep-wording request but not over an explicit harness:false', async () => {
       const off = setup(false);
       const kept = await off.service.enhance({ ...input, keepWording: true });

@@ -41,6 +41,29 @@ const source: MediaDeliverySource = {
   version: 1,
 };
 
+type FakeRow = Record<string, unknown>;
+
+/** Evaluates the subset of a Prisma `where` the media reads use. */
+function matchesWhere(row: FakeRow, where: FakeRow): boolean {
+  return Object.entries(where).every(([key, expected]) => {
+    if (key === 'OR') {
+      return (expected as FakeRow[]).some((arm) => matchesWhere(row, arm));
+    }
+    if (expected === null || typeof expected !== 'object') {
+      return (row[key] ?? null) === expected;
+    }
+    if ('in' in expected) {
+      return (expected.in as unknown[]).includes(row[key]);
+    }
+    if ('some' in expected) {
+      return ((row[key] ?? []) as FakeRow[]).some((item) =>
+        matchesWhere(item, expected.some as FakeRow),
+      );
+    }
+    return matchesWhere((row[key] ?? {}) as FakeRow, expected as FakeRow);
+  });
+}
+
 async function setup() {
   const prisma = {
     asset: { findMany: vi.fn().mockResolvedValue([]) },
@@ -332,6 +355,90 @@ describe('AuthorizedMediaUrlService', () => {
       ingredientId,
     ]);
     expect(urls.get(ingredientId)).toContain('signed=1');
+  });
+
+  describe('a Library asset deleted while posts use it', () => {
+    const usedByLivePost = {
+      ...source,
+      isDeleted: true,
+      postLinks: [{ organizationId, post: { isDeleted: false } }],
+      storagePurgedAt: null,
+    };
+
+    async function setupWith(row: FakeRow) {
+      const context = await setup();
+      context.prisma.ingredient.findMany.mockImplementation((async ({
+        where,
+      }: {
+        where: FakeRow;
+      }) => (matchesWhere(row, where) ? [row] : [])) as never);
+      return context;
+    }
+
+    it('still issues the file for publishing', async () => {
+      const { service } = await setupWith(usedByLivePost);
+      const urls = await service.issuePostPublish(organizationId, [
+        ingredientId,
+      ]);
+      expect(urls.get(ingredientId)).toContain('signed=1');
+    });
+
+    it('still previews it on the post', async () => {
+      const { service } = await setupWith(usedByLivePost);
+      const [projection] = await service.projectIngredients(scope, [
+        ingredientId,
+      ]);
+      expect(projection?.grant.state).toBe('READY');
+    });
+
+    it('refuses it for generation, execution and original download', async () => {
+      const { service } = await setupWith(usedByLivePost);
+      await expect(
+        service.issueExecutionUrls(scope, [ingredientId]),
+      ).rejects.toThrow('Media is unavailable');
+      await expect(
+        service.issueServerPublish(organizationId, [ingredientId]),
+      ).rejects.toThrow('Publication media is unavailable');
+      await expect(service.issueOriginal(scope, ingredientId)).rejects.toThrow(
+        'unavailable',
+      );
+      expect(await service.readSources(organizationId, [ingredientId])).toEqual(
+        [],
+      );
+    });
+
+    it.each([
+      ['no post uses it', { postLinks: [] }],
+      [
+        'its only post is deleted',
+        { postLinks: [{ organizationId, post: { isDeleted: true } }] },
+      ],
+      ['its file was purged', { storagePurgedAt: new Date() }],
+      [
+        'it belongs to another organization',
+        { organizationId: testId('org', 2) },
+      ],
+    ])('refuses to publish or preview it when %s', async (_name, override) => {
+      const { service } = await setupWith({ ...usedByLivePost, ...override });
+      await expect(
+        service.issuePostPublish(organizationId, [ingredientId]),
+      ).rejects.toThrow('Publication media is unavailable');
+      expect(await service.projectIngredients(scope, [ingredientId])).toEqual(
+        [],
+      );
+    });
+
+    it('issues a deleted cover image only while a live post names it', async () => {
+      const { prisma, service } = await setupWith({
+        ...usedByLivePost,
+        postLinks: [],
+      });
+      prisma.post.findFirst.mockResolvedValueOnce({ id: 'post-1' } as never);
+      const urls = await service.issuePostPublish(organizationId, [
+        ingredientId,
+      ]);
+      expect(urls.get(ingredientId)).toContain('signed=1');
+    });
   });
 
   it('mints execution URLs for the organization own media from the exact stored key', async () => {

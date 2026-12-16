@@ -1,3 +1,4 @@
+import type { LinkPreview } from '@genfeedai/contracts/interfaces';
 import { safeFetch } from '@libs/security/destination-guard';
 import { traced } from '@libs/tracing/traced';
 import * as cheerio from 'cheerio';
@@ -9,16 +10,8 @@ const URL_PATTERN = /https?:\/\/[^\s<>"']+/i;
 const TRAILING_PUNCTUATION_PATTERN = /[.,;:!?)\]}]+$/;
 const HTTP_PROTOCOL_PATTERN = /^https?:$/;
 
-export interface LinkedInLinkPreview {
-  description: string | null;
-  /** Absolute URL of the page's Open Graph image, when it has one. */
-  imageUrl: string | null;
-  title: string;
-  url: string;
-}
-
 /** The first http(s) link in a caption, without the punctuation after it. */
-export function extractLinkedInArticleUrl(caption: string): string | null {
+export function extractFirstLink(caption: string): string | null {
   const match = URL_PATTERN.exec(caption);
   if (!match) {
     return null;
@@ -69,13 +62,13 @@ async function readHead(url: string): Promise<string | null> {
 
 /**
  * Reads the title, description and image a link shares through Open Graph.
- * LinkedIn's Posts API does not scrape links, so the card has to be built from
- * this. Resolves null when the page cannot be read or has no title: the caller
- * then posts the text alone.
+ * The post preview shows it, and LinkedIn's Posts API needs it because it does
+ * not scrape links. Resolves null when the page cannot be read or has no title:
+ * the caller then shows or posts the text alone.
  */
-export const resolveLinkedInLinkPreview = traced(
-  'resolveLinkedInLinkPreview',
-  async (pageUrl: string): Promise<LinkedInLinkPreview | null> => {
+export const resolveLinkPreview = traced(
+  'resolveLinkPreview',
+  async (pageUrl: string): Promise<LinkPreview | null> => {
     let html: string | null;
     try {
       html = await readHead(pageUrl);

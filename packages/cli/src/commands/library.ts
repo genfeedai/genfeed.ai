@@ -208,7 +208,7 @@ libraryCommand.addCommand(
 
 libraryCommand.addCommand(
   new Command('delete')
-    .description('Delete a Library asset; posts that use it lose that media')
+    .description('Delete a Library asset; posts that already use it keep it')
     .argument('<id>', 'Asset ID')
     .option('-f, --force', 'Skip confirmation')
     .option('--json', 'Output as JSON')
@@ -218,7 +218,7 @@ libraryCommand.addCommand(
         if (!options.force) {
           const confirmed = await confirm({
             default: false,
-            message: `Delete Library asset ${id}? Posts that use it lose that media.`,
+            message: `Delete Library asset ${id}? Posts that already use it keep it.`,
           });
           if (!confirmed) {
             print(formatWarning('Delete cancelled'));

@@ -81,11 +81,13 @@ import {
   readFreshCard,
   useMediaFailure,
 } from '@mcp/ui/use-card-media';
+import { useCardPages } from '@mcp/ui/use-card-pages';
 import uiMessages from '@preview-messages/ui';
 import Card from '@ui/card/Card';
 import PlatformBadge from '@ui/display/platform-badge/PlatformBadge';
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import MediaPlayer from '@ui/media-player/MediaPlayer';
+import PaginationStepper from '@ui/navigation/pagination/PaginationStepper';
 import PlatformPreview from '@ui/posts/platform-preview/PlatformPreview';
 import { Badge } from '@ui/primitives/badge';
 import { BrandAvatar } from '@ui/primitives/brand-avatar';
@@ -665,6 +667,21 @@ function CardPreview({
             ) : undefined
           }
           showValidation={false}
+          // A person approving a post must see all of it, so a review never
+          // cuts the caption.
+          onReadMore={
+            current.scheduleReview
+              ? undefined
+              : (trigger) =>
+                  openArticle(
+                    title ??
+                      (current.platform
+                        ? `${platformName(current.platform)} post`
+                        : 'Post'),
+                    current.description,
+                    trigger,
+                  )
+          }
           renderMedia={(mediaItem) =>
             mediaUrl(mediaItem.url, bridge.origins) ||
             (mediaItem.kind === 'image' &&
@@ -1275,6 +1292,11 @@ function Preview({ result, notice, bridge }: PreviewProps) {
     view.cards.every((item) =>
       item.actions?.some((action) => action.kind === 'select_brand'),
     );
+  const { cards, pager } = useCardPages({
+    view,
+    isBrandList,
+    onTurn: () => bridge.resize(),
+  });
   return (
     <>
       <div className="p-3 sm:p-4">
@@ -1453,7 +1475,7 @@ function Preview({ result, notice, bridge }: PreviewProps) {
               </section>
             ))
           ) : (
-            view?.cards.map((item) => (
+            cards.map((item) => (
               <CardBoundary
                 key={
                   item.id ||
@@ -1478,6 +1500,7 @@ function Preview({ result, notice, bridge }: PreviewProps) {
             ))
           )}
         </div>
+        {pager && <PaginationStepper className="mt-3" {...pager} />}
         <Text as="footer" size="xs" color="muted" id="footer" className="mt-3">
           {view && view.layout !== 'calendar' && view.total > view.cards.length
             ? `Showing ${view.cards.length} of ${view.total}. Ask for more or narrow your search.`

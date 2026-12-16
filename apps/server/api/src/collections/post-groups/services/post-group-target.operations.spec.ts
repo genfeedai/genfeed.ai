@@ -265,7 +265,21 @@ describe('applyReleaseTargetUpdates', () => {
       select: { category: true, id: true },
       where: {
         id: { in: ['asset-1', 'asset-2'] },
-        isDeleted: false,
+        OR: [
+          { isDeleted: false },
+          {
+            postLinks: {
+              some: {
+                organizationId: 'org-1',
+                post: {
+                  groupId: 'group-1',
+                  isDeleted: false,
+                  organizationId: 'org-1',
+                },
+              },
+            },
+          },
+        ],
         organizationId: 'org-1',
       },
     });

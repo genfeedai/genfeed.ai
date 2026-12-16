@@ -1,7 +1,8 @@
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import { hasOrganizationBilling } from '@genfeedai/config';
-import { categoryToPlural, TargetExecutionState } from '@genfeedai/contracts';
+import { categoryToPlural } from '@genfeedai/contracts';
+import { INSTAGRAM_COVER_IMAGE_SETTING_KEY } from '@genfeedai/contracts/api-types/contracts/instagram-publishing.contract';
 import { LoggerService } from '@libs/logger/logger.service';
 import { PrismaService } from '@libs/prisma/prisma.service';
 import { Traced } from '@libs/tracing/traced';
@@ -21,18 +22,6 @@ const MAX_ATTEMPTS_PER_RUN = MAX_PURGES_PER_RUN * 2;
 const MAX_CONSECUTIVE_FAILURES = 25;
 /** Only keys under this folder are ever deleted here. */
 const INGREDIENT_KEY_PREFIX = 'ingredients/';
-
-/**
- * A post in any of these states still needs the file: it is queued, running or
- * failed and can be retried. A published post already has its copy on the
- * network, so it does not keep a trashed file.
- */
-const PENDING_POST_STATES = [
-  TargetExecutionState.SCHEDULED,
-  TargetExecutionState.PAUSED,
-  TargetExecutionState.PUBLISHING,
-  TargetExecutionState.FAILED,
-];
 
 export type TrashPurgeTotals = {
   failed: number;
@@ -58,9 +47,9 @@ type PurgeOutcome = 'failed' | 'purged' | 'skipped';
  *
  * Applies to every organization and category, including organizations exempt
  * from the 7-day video expiry: that exemption keeps live media, not what a
- * member deleted. An item attached to a scheduled, paused, publishing or failed
- * post is kept until that post is done. Deployments without organization
- * billing (self-hosted) keep every file.
+ * member deleted. An item a post uses, as media or as cover image, is kept until
+ * that post is deleted: deleting it from the Library does not take it out of the
+ * post. Deployments without organization billing (self-hosted) keep every file.
  */
 @Traced()
 @Injectable()
@@ -137,8 +126,8 @@ export class TrashPurgeService {
   }
 
   /**
-   * Trashed rows past the cutoff whose files are still stored and that no
-   * pending post needs. Used for the listing and repeated in the claim.
+   * Trashed rows past the cutoff whose files are still stored and that are not
+   * attached to a live post. Used for the listing and repeated in the claim.
    */
   static purgeableWhere(cutoff: Date) {
     return {
@@ -146,18 +135,10 @@ export class TrashPurgeService {
       isDeleted: true,
       organizationId: { not: null },
       postEntities: {
-        none: {
-          isDeleted: false,
-          targetExecutionState: { in: PENDING_POST_STATES },
-        },
+        none: { isDeleted: false },
       },
       postLinks: {
-        none: {
-          post: {
-            isDeleted: false,
-            targetExecutionState: { in: PENDING_POST_STATES },
-          },
-        },
+        none: { post: { isDeleted: false } },
       },
       storagePurgedAt: null,
     };
@@ -188,7 +169,7 @@ export class TrashPurgeService {
 
   /**
    * Claims the row with one conditional update that repeats every keep rule,
-   * so an item that left the Trash or got a pending post since the batch was
+   * so an item that left the Trash or got a post since the batch was
    * listed is not claimed and nothing is deleted for it. A failed delete gives
    * the claim back so the next run retries.
    */
@@ -201,6 +182,17 @@ export class TrashPurgeService {
     if (!organizationId) return 'skipped';
 
     try {
+      const coveredPost = await this.prisma.post.findFirst({
+        select: { id: true },
+        where: scopedWhere(organizationId, {
+          targetSettings: {
+            equals: row.id,
+            path: [INSTAGRAM_COVER_IMAGE_SETTING_KEY],
+          },
+        }),
+      });
+      if (coveredPost) return 'skipped';
+
       const claim = await this.prisma.ingredient.updateMany({
         data: { storagePurgedAt: now },
         where: scopedWhere(organizationId, {
