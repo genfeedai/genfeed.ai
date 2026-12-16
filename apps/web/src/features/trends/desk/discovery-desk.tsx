@@ -620,6 +620,7 @@ function SignalDesk() {
                 setSearch('');
                 handleClearPlatforms();
                 handleOriginChange('all');
+                handleProvenOnlyChange(false);
                 handleSourceChange('all');
                 handleContentTypeChange('all');
               }}
@@ -641,6 +642,7 @@ function SignalDesk() {
                 setSearch('');
                 handleClearPlatforms();
                 handleOriginChange('all');
+                handleProvenOnlyChange(false);
                 handleSourceChange('all');
                 handleContentTypeChange('all');
               }}

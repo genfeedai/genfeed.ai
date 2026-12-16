@@ -170,10 +170,12 @@ vi.mock('@/features/research/scans/ResearchScanLimitAlert', () => ({
 
 vi.mock('@/features/trends/desk/desk-empty-states', () => ({
   DeskEmptyState: ({
+    onClearSearch,
     onFollowCreators,
     publishingHref,
     sourceHealthHref,
   }: {
+    onClearSearch: () => void;
     onFollowCreators: () => void;
     publishingHref: string;
     sourceHealthHref: string;
@@ -185,6 +187,9 @@ vi.mock('@/features/trends/desk/desk-empty-states', () => ({
     >
       <button onClick={onFollowCreators} type="button">
         follow-creators
+      </button>
+      <button onClick={onClearSearch} type="button">
+        clear-filters
       </button>
     </div>
   ),
@@ -700,6 +705,27 @@ describe('DiscoveryDesk', () => {
     expect(mocks.setParamState).toHaveBeenCalledWith('origin', 'organic');
     expect(screen.getByText('Organic creator trend')).toBeInTheDocument();
     expect(screen.queryByText('Competitor spring ad')).not.toBeInTheDocument();
+  });
+
+  it('brings posts back when filters are cleared after Proven hid them all', () => {
+    mocks.paramState.proven = 'proven';
+    mocks.useDiscoveryDeskItems.mockReturnValue({
+      ...mocks.useDiscoveryDeskItems(),
+      items: [
+        buildItem({
+          key: 'trend:organic',
+          source: 'trends',
+          title: 'Organic creator trend',
+        }),
+      ],
+    });
+
+    render(<DiscoveryDesk />);
+    expect(screen.queryByText('Organic creator trend')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'clear-filters' }));
+
+    expect(screen.getByText('Organic creator trend')).toBeInTheDocument();
   });
 
   it('keeps observed findings visible when another query fails', () => {
