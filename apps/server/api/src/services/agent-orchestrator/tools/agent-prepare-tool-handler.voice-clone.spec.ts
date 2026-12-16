@@ -33,6 +33,7 @@ function createHandler(params: {
     brandsService as unknown as PrepareHandlerCtor[0],
     {} as PrepareHandlerCtor[1],
     {} as PrepareHandlerCtor[2],
+    { isAvailable: async () => true } as never,
     undefined,
     voicesService as unknown as VoicesService,
     catalogService as unknown as ExternalVoiceCatalogService,

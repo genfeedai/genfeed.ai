@@ -1,3 +1,4 @@
+import { AgentCodedMotionAvailabilityService } from '@api/services/agent-orchestrator/agent-coded-motion-availability.service';
 import { codeRenderedMotionVideoError } from '@api/services/agent-orchestrator/tools/agent-code-rendered-motion-guard.util';
 import { AgentMediaAssetGenerationService } from '@api/services/agent-orchestrator/tools/agent-media-asset-generation.service';
 import { AgentMediaTextGenerationService } from '@api/services/agent-orchestrator/tools/agent-media-text-generation.service';
@@ -47,6 +48,7 @@ export class AgentMediaGenerationToolHandler {
     private readonly turboRun: AgentMediaTurboRunService,
     private readonly transform: AgentMediaTransformService,
     private readonly videoPiece: AgentVideoPieceGateService,
+    private readonly codedMotionAvailability: AgentCodedMotionAvailabilityService,
   ) {}
 
   async aiAction(
@@ -111,7 +113,13 @@ export class AgentMediaGenerationToolHandler {
     }
 
     const motionError =
-      type === 'video' ? codeRenderedMotionVideoError(prompt, ctx) : null;
+      type === 'video'
+        ? await codeRenderedMotionVideoError(
+            prompt,
+            ctx,
+            this.codedMotionAvailability,
+          )
+        : null;
     if (motionError) {
       return motionError;
     }

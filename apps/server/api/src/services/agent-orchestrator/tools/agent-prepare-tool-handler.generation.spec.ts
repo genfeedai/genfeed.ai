@@ -16,6 +16,7 @@ const ctx = {
 
 function createHandler(
   getRecentMessages?: ReturnType<typeof vi.fn>,
+  isCodedMotionAvailable = true,
 ): AgentPrepareToolHandler {
   const messagesService = {
     getRecentMessages: getRecentMessages ?? vi.fn().mockResolvedValue([]),
@@ -25,6 +26,7 @@ function createHandler(
     {} as PrepareHandlerCtor[0],
     {} as PrepareHandlerCtor[1],
     {} as PrepareHandlerCtor[2],
+    { isAvailable: async () => isCodedMotionAvailable } as never,
     undefined,
     undefined,
     undefined,
@@ -178,6 +180,18 @@ describe('AgentPrepareToolHandler.prepareGeneration', () => {
 
     expect(result).toMatchObject({ creditsUsed: 0, success: false });
     expect(result.error).toContain('quote_visual_code_generation');
+    expect(result.nextActions).toBeUndefined();
+  });
+
+  it('says coded motion is unavailable, and prepares no video card, while the renderer is down', async () => {
+    const result = await createHandler(undefined, false).prepareGeneration(
+      { generationType: 'video', prompt: 'A kinetic typography title card' },
+      ctx,
+    );
+
+    expect(result).toMatchObject({ creditsUsed: 0, success: false });
+    expect(result.error).toContain('not available here right now');
+    expect(result.error).not.toContain('quote_visual_code_generation');
     expect(result.nextActions).toBeUndefined();
   });
 
