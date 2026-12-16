@@ -58,7 +58,9 @@ const UNAUTHORIZED_SCOPE_ERROR = 'unauthorized_scope_error';
 
 /**
  * LinkedIn Ads connect/verify. Organic LinkedIn is a separate platform with its
- * own credential; connecting one never touches the other.
+ * own credential row. LinkedIn itself ends a member's earlier tokens when the
+ * same app asks for other scopes, so both can only stay connected for one
+ * member when Ads has its own LinkedIn app.
  */
 @AutoSwagger()
 @Controller('services/linkedin-ads')
@@ -84,14 +86,13 @@ export class LinkedInAdsController {
   ) {
     const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
-    const brand =
-      user.allowedBrandIds && !user.allowedBrandIds.includes(body.brandId)
-        ? null
-        : await this.brandsService.findOne({
-            id: body.brandId,
-            isDeleted: false,
-            organizationId: user.organizationId,
-          });
+    const brand = this.canReachBrand(user, body.brandId)
+      ? await this.brandsService.findOne({
+          id: body.brandId,
+          isDeleted: false,
+          organizationId: user.organizationId,
+        })
+      : null;
     if (!brand) {
       return returnBadRequest({
         detail: 'You do not have access to this brand',
@@ -138,6 +139,22 @@ export class LinkedInAdsController {
     this.loggerService.log(caller, oauthLogFlags(body));
 
     try {
+      // The callback names its brand only through the state, so the key guard
+      // cannot check it. This runs before anything writes to the row.
+      const pending = body.state
+        ? await this.credentialsService.findPendingOAuthCredential(
+            body.state,
+            CredentialPlatform.LINKEDIN_ADS,
+            {
+              organizationId: user.organizationId,
+              userId: user.userId ?? user.id,
+            },
+          )
+        : null;
+      if (pending && !this.canReachBrand(user, pending.brandId)) {
+        return this.refuseUnknownCredential();
+      }
+
       await this.throwIfAuthorizationFailed(body);
 
       if (!body.code || !body.state) {
@@ -156,14 +173,11 @@ export class LinkedInAdsController {
           userId: user.userId ?? user.id,
         },
       );
-      if (claim?.alreadyConnected) {
-        return serializeSingle(request, CredentialSerializer, claim.credential);
+      if (!claim || !this.canReachBrand(user, claim.credential.brandId)) {
+        return this.refuseUnknownCredential();
       }
-      if (!claim) {
-        return returnBadRequest({
-          detail: 'LinkedIn Ads credential not found',
-          title: 'OAuth Error',
-        });
+      if (claim.alreadyConnected) {
+        return serializeSingle(request, CredentialSerializer, claim.credential);
       }
 
       const tokens =
@@ -207,6 +221,24 @@ export class LinkedInAdsController {
         'Failed to verify LinkedIn Ads OAuth',
       );
     }
+  }
+
+  /** A brand-restricted API key reaches its own brands only. */
+  private canReachBrand(
+    user: User,
+    brandId: string | null | undefined,
+  ): boolean {
+    return (
+      !user.allowedBrandIds ||
+      (Boolean(brandId) && user.allowedBrandIds.includes(String(brandId)))
+    );
+  }
+
+  private refuseUnknownCredential(): never {
+    return returnBadRequest({
+      detail: 'LinkedIn Ads credential not found',
+      title: 'OAuth Error',
+    });
   }
 
   /** Record a refusal on the pending row, and name a missing permission. */
