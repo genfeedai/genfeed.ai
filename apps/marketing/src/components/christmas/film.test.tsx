@@ -501,23 +501,24 @@ describe('Christmas film', () => {
   });
 
   it.each([
-    ['en', 'film starring your grandparents', null],
-    ['de', 'Weihnachtsfilm mit deinen Großeltern', 'Beispielfilm auf Englisch'],
-    ['fr', 'film de Noël dont vos grands-parents', 'Film d’exemple en anglais'],
-    [
-      'es',
-      'película de Navidad protagonizada',
-      'Película de ejemplo en inglés',
-    ],
+    ['en', 'film starring your grandparents'],
+    ['de', 'Weihnachtsfilm mit deinen Großeltern'],
+    ['fr', 'film de Noël dont vos grands-parents'],
+    ['es', 'película de Navidad protagonizada'],
   ] as const)(
-    'says it sells a film, and which language the sample speaks, in %s',
-    (locale, headline, sample) => {
-      render(<FilmHero locale={locale} recipient="grandparents" />);
+    'says it sells a film, and plays the sample told in %s',
+    (locale, headline) => {
+      const { container } = render(
+        <FilmHero locale={locale} recipient="grandparents" />,
+      );
       expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
         headline,
       );
+      expect(container.querySelector('video')?.getAttribute('src')).toBe(
+        `https://cdn.genfeed.ai/assets/events/christmas/film/sample/christmas-film-sample-${locale}.mp4`,
+      );
       expect(
-        screen.getByText(sample ?? 'From an example film', { exact: false }),
+        screen.getByText(filmCopy(locale).t('fromExample'), { exact: false }),
       ).toBeTruthy();
     },
   );
