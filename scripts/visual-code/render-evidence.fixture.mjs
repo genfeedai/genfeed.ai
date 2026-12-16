@@ -105,8 +105,8 @@ export function assertEvidenceObservations(assert, evidence, expected) {
   assert.equal(logo.opacity, 0.5);
   assert.match(logo.transform, /^matrix\(/);
   assert.deepEqual(evidence.assets.map((a) => a.id).sort(), [
-    'logo-png',
     'fraunces-regular',
+    'logo-png',
   ]);
   assert.ok(evidence.browser.product);
   assert.deepEqual(evidence.diagnostics, []);
