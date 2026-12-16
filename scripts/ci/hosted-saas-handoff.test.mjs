@@ -1,9 +1,15 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 
@@ -408,6 +414,16 @@ test('a rollback reader gets only its verified gift digest', (t) => {
 test('display configuration skips absent pins and rejects incomplete or untrusted input', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'display-config-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const source = join(dir, 'source');
+  const envFile = join(source, '.vercel/.env.production.local');
+  for (const file of [
+    'apps/marketing/scripts/import-gift-content.ts',
+    'apps/marketing/src/data/gift-manifest.ts',
+  ]) {
+    mkdirSync(dirname(join(source, file)), { recursive: true });
+    writeFileSync(join(source, file), '');
+  }
+  mkdirSync(dirname(envFile), { recursive: true });
   const output = join(dir, 'result');
   const script = parseYaml(publicDeployVercel).jobs.deploy.steps.find(
     (step) => step.id === 'display',
@@ -417,10 +433,7 @@ test('display configuration skips absent pins and rejects incomplete or untruste
     CONTENT_COMMIT: 'a'.repeat(40),
     CONTENT_DIGEST: 'b'.repeat(64),
   };
-  function check(
-    overrides,
-    cwd = fileURLToPath(new URL('../..', import.meta.url)),
-  ) {
+  function check(overrides, cwd = source) {
     writeFileSync(output, '');
     const result = spawnSync('bash', ['-c', script], {
       cwd,
@@ -467,6 +480,40 @@ test('display configuration skips absent pins and rejects incomplete or untruste
     0,
     'enabled=true\nTURBO_CACHE=local:rw\nTURBO_TOKEN=\n',
   ]);
+
+  // The pulled env file turns TURBO_REMOTE_ONLY on, and turbo refuses to start
+  // when that meets TURBO_CACHE (v0.3.22, run 49737697797).
+  writeFileSync(
+    envFile,
+    'KEPT="yes"\nTURBO_REMOTE_ONLY="true"\nTURBO_TOKEN="pulled"\n',
+  );
+  const toEnv = (text) =>
+    Object.fromEntries(
+      text
+        .trim()
+        .split('\n')
+        .map((line) => line.replaceAll('"', '').split('=')),
+    );
+  const stepEnv = toEnv(check({})[1]);
+  const pulledEnv = toEnv(readFileSync(envFile, 'utf8'));
+  assert.deepEqual(pulledEnv, { KEPT: 'yes' });
+
+  // `vercel build` keeps a job variable over the file only when it is not empty.
+  const buildEnv = { ...stepEnv, ...pulledEnv };
+  for (const [key, value] of Object.entries(stepEnv))
+    if (value) buildEnv[key] = value;
+  const root = fileURLToPath(new URL('../..', import.meta.url));
+  const plan = spawnSync(
+    join(root, 'node_modules/.bin/turbo'),
+    ['run', 'build', '--filter=@genfeedai/marketing', '--dry=json'],
+    {
+      cwd: root,
+      encoding: 'utf8',
+      env: { PATH: process.env.PATH, ...buildEnv },
+      maxBuffer: 64 * 1024 * 1024,
+    },
+  );
+  assert.equal(plan.status, 0, plan.stderr);
 });
 
 test('rollback redeploy maps the same secrets as the release deploy', () => {
