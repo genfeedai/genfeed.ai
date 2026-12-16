@@ -71,7 +71,7 @@ describe('buildMediaPromptFromHarness', () => {
       [
         'product on marble table',
         '',
-        'Brand palette: black. Brand look: Prefer distinctive brand-native visuals over generic stock or template looks. Never show competitor logos. This brand is software. Depict the person.',
+        'Brand palette: black. Brand look: Never show competitor logos. This brand is software. Depict the person.',
       ].join('\n'),
     );
     expect(result).not.toMatch(/BAM|Write as|harness|Voice tone|wrapper/);
@@ -211,6 +211,25 @@ describe('media prompt Knowledge', () => {
     );
     expect(result.match(/teal heron/g)).toHaveLength(1);
     expect(result).not.toContain('Ship the OS');
+  });
+
+  it('ends a long cited fact on its last complete sentence', () => {
+    const first = 'Genfeed makes video, images and posts from one brand.';
+    const [selected] = selectMediaKnowledgeSources(
+      brief({
+        metadata: { contentType: 'image', objective: 'awareness' },
+        sources: [
+          {
+            content: `${first} Customers work from the agent ${'they use '.repeat(40)}.`,
+            id: 'knowledge-long',
+            kind: 'brand_voice',
+            metadata: { citation },
+          },
+        ],
+      }),
+    );
+
+    expect(selected?.content).toBe(first);
   });
 
   it('selects only cited sources, bounded and trimmed as prompted', () => {
