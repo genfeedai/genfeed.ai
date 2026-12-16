@@ -741,8 +741,90 @@ it('reads a long article in full and shows truncated list counts', async () => {
     'get_assets',
     Array.from({ length: 30 }, (_, id) => ({ id: String(id) })),
   );
-  expect(document.querySelectorAll('article')).toHaveLength(24);
   expect(document.querySelector('footer')?.textContent).toContain('24 of 30');
+});
+
+describe('a result longer than one page', () => {
+  const posts = (count: number, prefix = 'Post') =>
+    Array.from({ length: count }, (_, index) => ({
+      description: `${prefix} text ${index + 1}.`,
+      id: `${prefix}-${index + 1}`,
+      platform: 'twitter',
+      status: 'DRAFT',
+    }));
+  const shown = () =>
+    [...(document.querySelector('#cards')?.children ?? [])].map(
+      (item) => item.textContent?.match(/(Post|Fresh) text \d+\./)?.[0],
+    );
+  const pager = (label: string) =>
+    document.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
+  async function press(label: string) {
+    pager(label)?.click();
+    await vi.advanceTimersByTimeAsync(0);
+  }
+
+  it('shows six posts a page and turns to the rest and back', async () => {
+    result('get_posts', { posts: posts(8) });
+    const first = [1, 2, 3, 4, 5, 6].map((id) => `Post text ${id}.`);
+    expect(shown()).toEqual(first);
+    expect(document.body.textContent).toContain('Page 1 of 2');
+    expect(pager('Previous page')?.disabled).toBe(true);
+
+    await press('Next page');
+    expect(shown()).toEqual(['Post text 7.', 'Post text 8.']);
+    expect(document.body.textContent).toContain('Page 2 of 2');
+    expect(pager('Next page')?.disabled).toBe(true);
+
+    await press('Previous page');
+    expect(shown()).toEqual(first);
+  });
+
+  it('shows six Library assets a page', () => {
+    result(
+      'get_assets',
+      Array.from({ length: 7 }, (_, id) => ({ id: String(id) })),
+    );
+    expect(document.querySelectorAll('article')).toHaveLength(6);
+  });
+
+  it('starts a new result at its first page', async () => {
+    result('get_posts', { posts: posts(8) });
+    await press('Next page');
+    result('get_posts', { posts: posts(7, 'Fresh') });
+    expect(shown()[0]).toBe('Fresh text 1.');
+    expect(document.body.textContent).toContain('Page 1 of 2');
+  });
+
+  it('shows no pager for a single page', () => {
+    result('get_posts', { posts: posts(6) });
+    expect(shown()).toHaveLength(6);
+    expect(pager('Next page')).toBeNull();
+  });
+});
+
+/** jsdom lays nothing out, so every text reads as taller than its box. */
+function overflowText() {
+  vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(900);
+  vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(190);
+}
+function readMoreButton() {
+  return [...document.querySelectorAll('button')].find(
+    (button) => button.textContent?.trim() === 'Read more',
+  );
+}
+
+it('cuts a long post in its card and opens all of it from "Read more"', async () => {
+  overflowText();
+  const description = `${'A long line of the post. '.repeat(60)}The very end.`;
+  result('get_posts', {
+    posts: [{ description, id: 'long', platform: 'linkedin' }],
+  });
+  expect(document.querySelector('#cards .line-clamp-8')).not.toBeNull();
+  readMoreButton()?.click();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
+    'The very end.',
+  );
 });
 
 it('loads a channel avatar in a card fact only from a trusted origin', () => {
@@ -2898,7 +2980,16 @@ describe('the scheduling review card (#13003)', () => {
     message('ui/notifications/tool-result', reviewResult(50));
 
     expect(document.body.textContent).toContain('Post 50');
+    expect(document.body.textContent).not.toContain('Page 1 of');
     expect(document.body.textContent).toContain('Approve & schedule 50');
+  });
+
+  it('never cuts a caption the person is about to approve', () => {
+    overflowText();
+    message('ui/notifications/tool-result', reviewResult(1));
+    expect(document.body.textContent).toContain('Caption 1');
+    expect(document.querySelector('#cards .line-clamp-8')).toBeNull();
+    expect(readMoreButton()).toBeUndefined();
   });
 
   it('shows each channel with its own account and caption', () => {

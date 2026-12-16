@@ -103,6 +103,11 @@ export type PlatformPreviewProps = {
    * shown whole, narrower, instead of filling the width and growing tall.
    */
   mediaMaxHeight?: string;
+  /**
+   * Opens the whole caption. When set, a long caption is cut to a few lines
+   * with a "Read more" button that calls this with itself.
+   */
+  onReadMore?: (trigger: HTMLElement) => void;
 };
 
 export type CaptionPreviewState = {
@@ -142,10 +147,20 @@ export type PlatformPreviewPresentation = Pick<
   | 'accountLinks'
   | 'showValidation'
   | 'mediaMaxHeight'
+  | 'onReadMore'
   | 'presentation'
   | 'isPublished'
 >;
 export type PlatformPreviewStatus = { messageKey: string; className: string };
+export type PlatformPreviewCaptionBodyProps = {
+  text: string;
+  /** What leads the caption on its first line, such as the author's name. */
+  lead?: ReactNode;
+  className?: string;
+  /** The line limit's class; "Read more" shows once the caption passes it. */
+  clampClassName?: string;
+  readMoreClassName?: string;
+};
 export type PlatformPreviewCharacterCounterProps = {
   state: CaptionPreviewState;
 };

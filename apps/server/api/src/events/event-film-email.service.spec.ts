@@ -41,6 +41,27 @@ describe('EventFilmEmailService', () => {
     },
   );
 
+  it.each([
+    ['en', /48 hours, or by 27 December/, /14 days/],
+    ['de', /48 Stunden .*27\. Dezember/, /14 Tagen/],
+    ['fr', /48 heures, ou jusqu’au 27 décembre/, /14 jours/],
+    ['es', /48 horas, o hasta el 27 de diciembre/, /14 días/],
+  ])(
+    'gives Christmas buyers 48 hours or until 27 December, and others 14 days (%s)',
+    async (locale, christmas, others) => {
+      for (const [slug, own, foreign] of [
+        ['christmas', christmas, others],
+        ['birthday', others, christmas],
+        ['valentines-day', others, christmas],
+      ] as const) {
+        const { messages, order, service } = setup(locale, slug);
+        await service.send(order, 'ready');
+        expect(messages[0].text).toMatch(own);
+        expect(messages[0].text).not.toMatch(foreign);
+      }
+    },
+  );
+
   it.each(['preview', 'review', 'failed'] as const)(
     'keeps the guarantee out of the %s email',
     async (phase) => {

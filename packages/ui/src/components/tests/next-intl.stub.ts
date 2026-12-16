@@ -647,6 +647,7 @@ const UI_TEST_MESSAGES = {
       valid: 'Valid',
       emptyCaption: 'Draft preview appears here.',
       truncated: 'Truncated after {count} characters.',
+      readMore: 'Read more',
       videoAlt: 'Video {count}',
       mediaAlt: 'Media {count}',
       animated: 'Animated',
