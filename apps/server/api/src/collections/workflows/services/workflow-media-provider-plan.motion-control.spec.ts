@@ -52,7 +52,13 @@ const VIDEO: Asset = {
 function fixture(
   options: {
     assets?: Record<string, Asset>;
-    probe?: { durationSeconds: number | null; sizeBytes: number };
+    probe?: {
+      container?: string;
+      durationSeconds: number | null;
+      height?: number | null;
+      sizeBytes: number;
+      width?: number | null;
+    };
     fingerprints?: Array<{ assetHash: string; sizeBytes: number }>;
   } = {},
 ) {
@@ -317,5 +323,87 @@ describe('motion control provider preparation', () => {
 
     await expect(prepare(f.service)).rejects.toThrow('Reference image');
     expect(f.files.fingerprintMedia).not.toHaveBeenCalled();
+  });
+});
+
+describe('motion control on Kling 4, which edits the reference video', () => {
+  const KLING_4 = MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4;
+  const FLASH = MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH;
+  const CLIP = {
+    container: 'mov,mp4,m4a,3gp,3g2,mj2',
+    durationSeconds: 7.2,
+    height: 1920,
+    sizeBytes: 5_000_000,
+    width: 1080,
+  };
+
+  it('edits the source clip with the character as a reference, and bills both lengths', async () => {
+    const { service } = fixture({ probe: CLIP });
+
+    const plan = await prepare(service, { model: KLING_4 });
+
+    expect(plan.input).toEqual({
+      base_video: 'https://api.test/videos/video-1',
+      prompt: expect.stringMatching(/@video_1.*@image_1/),
+      reference_images: ['https://api.test/images/image-1'],
+      resolution: '1080p',
+    });
+    expect(plan).toMatchObject({
+      actionId: 'motionControl',
+      model: KLING_4,
+      output: { references: ['image-1', 'video-1'] },
+      referenceQuoteEvidence: { duration: 8, inputDuration: 8 },
+    });
+  });
+
+  it('adds a prompt to the replacement instruction instead of losing it', async () => {
+    const { service } = fixture({ probe: CLIP });
+
+    const plan = await prepare(service, {
+      model: KLING_4,
+      prompt: 'Keep the kitchen.',
+      qualityMode: 'std',
+    });
+
+    expect(plan.input).toMatchObject({
+      prompt: expect.stringMatching(/@video_1.*@image_1.*Keep the kitchen/),
+      resolution: '720p',
+    });
+  });
+
+  it('runs Flash at its only size and refuses 1080p before any asset is read', async () => {
+    const f = fixture({ probe: CLIP });
+
+    const plan = await prepare(f.service, { model: FLASH });
+
+    expect(plan.input).toEqual({
+      base_video: 'https://api.test/videos/video-1',
+      prompt: expect.stringContaining('@video_1'),
+      reference_images: ['https://api.test/images/image-1'],
+    });
+    f.requireMediaAsset.mockClear();
+    await expect(
+      prepare(f.service, { model: FLASH, qualityMode: 'pro' }),
+    ).rejects.toMatchObject({
+      response: { source: { pointer: '/data/attributes/qualityMode' } },
+    });
+    expect(f.requireMediaAsset).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['too small', { width: 576, height: 1024 }, 'at least 700 px'],
+    ['too long', { durationSeconds: 31 }, '3 to 30 seconds'],
+    ['too short', { durationSeconds: 2 }, '3 to 30 seconds'],
+    ['an unsupported file', { container: 'matroska,webm' }, '.mp4 or .mov'],
+    ['of unknown size', { width: null }, 'no readable size'],
+  ])('refuses a source that is %s', async (_label, patch, detail) => {
+    const { service } = fixture({ probe: { ...CLIP, ...patch } });
+
+    await expect(prepare(service, { model: KLING_4 })).rejects.toMatchObject({
+      response: {
+        detail: expect.stringContaining(detail),
+        source: { pointer: '/data/attributes/video' },
+      },
+    });
   });
 });

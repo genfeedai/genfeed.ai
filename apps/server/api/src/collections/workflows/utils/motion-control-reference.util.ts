@@ -1,6 +1,10 @@
 import { createHash } from 'node:crypto';
 import { ValidationException } from '@api/exceptions/validation.exception';
 import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
+import {
+  describeReferenceVideoViolation,
+  type ProviderVideoInputLimits,
+} from '@api/services/generation-brief/provider-video-input-limits';
 import { traced } from '@libs/tracing/traced';
 
 const MOTION_CONTROL_MIN_REFERENCE_SECONDS = 3;
@@ -19,17 +23,22 @@ const SHA256_HEX_PATTERN = /^[a-f0-9]{64}$/;
 /** Measured from the stored bytes of a tenant-scoped asset; no caller value is evidence. */
 export interface MotionControlReferenceEvidence {
   assetId: string;
+  container: string | null;
   durationSeconds: number;
+  height: number | null;
   organizationId: string;
   sizeBytes: number;
   sourceKey: string;
   sourceVersion: string;
+  width: number | null;
 }
 
 /** The billable quantities a quote may take from the measured reference. */
 export interface MotionControlQuoteEvidence {
   /** Whole seconds, rounded up so the hold never falls below the output. */
   duration: number;
+  /** Set when the provider also bills the source, as a video edit does. */
+  inputDuration?: number;
   referenceEvidenceHash: string;
 }
 
@@ -39,6 +48,17 @@ type MotionControlReferenceFiles = Pick<
   | 'getPresignedDownloadUrlForObjectKey'
   | 'probeMediaFromUrl'
 >;
+
+/** What an edit needs to know about the clip it rewrites. */
+export interface VideoEditSourceEvidence {
+  quoteEvidence: MotionControlQuoteEvidence;
+  source: {
+    assetId: string;
+    durationSeconds: number;
+    height: number;
+    width: number;
+  };
+}
 
 function changed(): never {
   throw new ValidationException(
@@ -77,14 +97,55 @@ export const measureMotionControlReference = traced(
       );
     return {
       assetId: input.assetId,
+      container: probe.container,
       durationSeconds: probe.durationSeconds,
+      height: probe.height,
       organizationId: input.organizationId,
       sizeBytes: after.sizeBytes,
       sourceKey: input.sourceKey,
       sourceVersion: after.assetHash,
+      width: probe.width,
     };
   },
 );
+
+function assertMeasuredInOrganization(
+  evidence: MotionControlReferenceEvidence,
+  organizationId: string,
+): void {
+  if (
+    !evidence.assetId ||
+    !evidence.sourceKey ||
+    evidence.organizationId !== organizationId ||
+    !SHA256_HEX_PATTERN.test(evidence.sourceVersion) ||
+    !Number.isSafeInteger(evidence.sizeBytes) ||
+    evidence.sizeBytes <= 0
+  )
+    changed();
+}
+
+/**
+ * Signed transport URLs and probe timestamps change without changing asset
+ * identity, bytes or measured usage, so none of them is part of the hash.
+ */
+function hashEvidence(
+  evidence: MotionControlReferenceEvidence,
+  binding: Record<string, unknown>,
+): string {
+  return createHash('sha256')
+    .update(
+      JSON.stringify({
+        assetId: evidence.assetId,
+        durationSeconds: evidence.durationSeconds,
+        organizationId: evidence.organizationId,
+        sizeBytes: evidence.sizeBytes,
+        sourceKey: evidence.sourceKey,
+        sourceVersion: evidence.sourceVersion,
+        ...binding,
+      }),
+    )
+    .digest('hex');
+}
 
 /** Pure validation against the provider's limits, then the evidence a quote is bound to. */
 export function bindMotionControlReference(input: {
@@ -94,15 +155,7 @@ export function bindMotionControlReference(input: {
   organizationId: string;
 }): MotionControlQuoteEvidence {
   const { evidence, orientation } = input;
-  if (
-    !evidence.assetId ||
-    !evidence.sourceKey ||
-    evidence.organizationId !== input.organizationId ||
-    !SHA256_HEX_PATTERN.test(evidence.sourceVersion) ||
-    !Number.isSafeInteger(evidence.sizeBytes) ||
-    evidence.sizeBytes <= 0
-  )
-    return changed();
+  assertMeasuredInOrganization(evidence, input.organizationId);
   if (evidence.sizeBytes > MOTION_CONTROL_MAX_REFERENCE_BYTES)
     throw new ValidationException(
       'The motion reference video is larger than 100 MB. Choose a smaller video.',
@@ -120,23 +173,57 @@ export function bindMotionControlReference(input: {
       'video',
       evidence.durationSeconds,
     );
-  // Signed transport URLs and probe timestamps change without changing asset
-  // identity, bytes or measured usage, so none of them is part of the hash.
   return {
     duration: Math.ceil(evidence.durationSeconds),
-    referenceEvidenceHash: createHash('sha256')
-      .update(
-        JSON.stringify({
-          assetId: evidence.assetId,
-          durationSeconds: evidence.durationSeconds,
-          modelKey: input.modelKey,
-          organizationId: evidence.organizationId,
-          orientation,
-          sizeBytes: evidence.sizeBytes,
-          sourceKey: evidence.sourceKey,
-          sourceVersion: evidence.sourceVersion,
-        }),
-      )
-      .digest('hex'),
+    referenceEvidenceHash: hashEvidence(evidence, {
+      modelKey: input.modelKey,
+      orientation,
+    }),
+  };
+}
+
+/**
+ * The same binding for a model that edits the clip itself. The provider bills
+ * the source as well as the output, so both are quoted from one measurement.
+ */
+export function bindVideoEditSource(input: {
+  evidence: MotionControlReferenceEvidence;
+  limits: ProviderVideoInputLimits;
+  modelKey: string;
+  organizationId: string;
+}): VideoEditSourceEvidence {
+  const { evidence, limits } = input;
+  assertMeasuredInOrganization(evidence, input.organizationId);
+  const { assetId, container, durationSeconds, height, width } = evidence;
+  const formats = container?.split(',') ?? [];
+  if (!formats.includes('mp4') && !formats.includes('mov'))
+    throw new ValidationException(
+      'The motion reference video must be an .mp4 or .mov file.',
+      'video',
+    );
+  if (!width || !height)
+    throw new ValidationException(
+      'The motion reference video has no readable size. Choose a finished .mp4 or .mov video.',
+      'video',
+    );
+  const violation = describeReferenceVideoViolation(limits, {
+    bytes: evidence.sizeBytes,
+    height,
+    seconds: durationSeconds,
+    width,
+  });
+  if (violation) throw new ValidationException(violation, 'video');
+  const billedSeconds = Math.ceil(durationSeconds);
+  return {
+    quoteEvidence: {
+      duration: billedSeconds,
+      inputDuration: billedSeconds,
+      referenceEvidenceHash: hashEvidence(evidence, {
+        height,
+        modelKey: input.modelKey,
+        width,
+      }),
+    },
+    source: { assetId, durationSeconds, height, width },
   };
 }

@@ -5,7 +5,10 @@ import type {
 } from '@api/collections/workflows/services/workflow-media-provider-plan.interface';
 import {
   bindMotionControlReference,
+  bindVideoEditSource,
   type MotionControlOrientation,
+  type MotionControlQuoteEvidence,
+  type MotionControlReferenceEvidence,
   measureMotionControlReference,
 } from '@api/collections/workflows/utils/motion-control-reference.util';
 import {
@@ -18,6 +21,10 @@ import {
   runVideoGenerationBrief,
   toRedactedVideoGenerationBriefProviderData,
 } from '@api/services/generation-brief';
+import {
+  getProviderVideoInputLimits,
+  type ProviderVideoInputLimits,
+} from '@api/services/generation-brief/provider-video-input-limits';
 import { resolvePredictionTarget } from '@api/services/integrations/replicate/helpers/replicate-prediction-target.util';
 import { IngredientCategory, MetadataExtension } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
@@ -25,16 +32,30 @@ import { traced } from '@libs/tracing/traced';
 
 const DEFAULT_OBJECTIVE =
   'Animate the character from the reference image with the movement of the reference video.';
+/** The tags Kling 4 gives the source clip and the first reference image. */
+const EDIT_OBJECTIVE =
+  'Replace the person in @video_1 with the person in @image_1, including the outfit and anything they hold. Keep the movement, gestures, timing, framing and camera of @video_1.';
 const IMAGE_CATEGORIES: readonly IngredientCategory[] = [
   IngredientCategory.IMAGE,
   IngredientCategory.AVATAR,
 ];
 
-interface MotionControlOptions {
+/** Kling v3 motion control: the image performs the movement of the video. */
+interface TransferOptions {
+  kind: 'transfer';
   characterOrientation: MotionControlOrientation;
   keepOriginalSound: boolean;
   qualityMode: 'pro' | 'std';
 }
+
+/** Kling 4: the video itself is edited, so its sound and orientation are not inputs. */
+interface EditOptions {
+  kind: 'edit';
+  limits: ProviderVideoInputLimits;
+  resolution?: '720p' | '1080p';
+}
+
+type MotionControlOptions = EditOptions | TransferOptions;
 
 export interface MotionControlPlanDependencies {
   admitCharacters(args: {
@@ -56,19 +77,34 @@ function readOptions(
   model: string,
   params: Record<string, unknown>,
 ): MotionControlOptions {
-  if (model !== MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V3_MOTION_CONTROL)
+  const limits = getProviderVideoInputLimits(model);
+  if (!limits && model !== MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V3_MOTION_CONTROL)
     throw new ValidationException(
-      `Motion control runs on ${MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V3_MOTION_CONTROL}. Choose that model.`,
+      `Motion control runs on ${MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4}, ${MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH} or ${MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V3_MOTION_CONTROL}. Choose one of those models.`,
       'model',
       model,
     );
-  const quality = params.qualityMode ?? 'pro';
+  const isFlash = model === MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH;
+  const quality = params.qualityMode ?? (isFlash ? 'std' : 'pro');
   if (quality !== 'std' && quality !== 'pro')
     throw new ValidationException(
       'Quality must be std (720p) or pro (1080p).',
       'qualityMode',
       quality,
     );
+  if (isFlash && quality === 'pro')
+    throw new ValidationException(
+      'Kling 4.0 Flash only makes 720p video. Set the quality to std, or choose Kling 4.0 for 1080p.',
+      'qualityMode',
+      quality,
+    );
+  if (limits)
+    return {
+      kind: 'edit',
+      limits,
+      // Flash has one size and no resolution input.
+      ...(isFlash ? {} : { resolution: quality === 'pro' ? '1080p' : '720p' }),
+    };
   const orientation = params.characterOrientation ?? 'image';
   if (orientation !== 'image' && orientation !== 'video')
     throw new ValidationException(
@@ -86,6 +122,7 @@ function readOptions(
   return {
     characterOrientation: orientation,
     keepOriginalSound,
+    kind: 'transfer',
     qualityMode: quality,
   };
 }
@@ -128,8 +165,69 @@ async function requireAsset(
   return asset;
 }
 
+/** The provider request for one measured reference, and the quantities it is billed on. */
+function compileRun(input: {
+  evidence: MotionControlReferenceEvidence;
+  imageId: string;
+  model: string;
+  options: MotionControlOptions;
+  organizationId: string;
+  prompt: string;
+}): {
+  compiled: ReturnType<typeof runVideoGenerationBrief>;
+  providerOptions: Record<string, unknown>;
+  referenceQuoteEvidence: MotionControlQuoteEvidence;
+} {
+  const { evidence, imageId, model, options, organizationId } = input;
+  const prompt = input.prompt.trim();
+  // No canvas: the output follows the reference, so no aspect ratio is sent.
+  const shared = { height: 0, model, surface: 'workflow', width: 0 } as const;
+  if (options.kind === 'edit') {
+    const { quoteEvidence, source } = bindVideoEditSource({
+      evidence,
+      limits: options.limits,
+      modelKey: model,
+      organizationId,
+    });
+    return {
+      compiled: runVideoGenerationBrief({
+        ...shared,
+        // The tags say what to replace; a prompt only adds direction.
+        objective: prompt ? `${EDIT_OBJECTIVE} ${prompt}` : EDIT_OBJECTIVE,
+        references: [{ assetId: imageId, role: 'character' }],
+        resolution: options.resolution,
+        sourceVideo: source,
+      }),
+      providerOptions: {},
+      referenceQuoteEvidence: quoteEvidence,
+    };
+  }
+  return {
+    compiled: runVideoGenerationBrief({
+      ...shared,
+      actionVerb: 'reference_video',
+      objective: prompt || DEFAULT_OBJECTIVE,
+      referenceIds: [],
+      references: [{ assetId: imageId, role: 'first_frame' }],
+      resolution: options.qualityMode,
+      videoReferenceIds: [evidence.assetId],
+    }),
+    providerOptions: {
+      character_orientation: options.characterOrientation,
+      keep_original_sound: options.keepOriginalSound,
+    },
+    referenceQuoteEvidence: bindMotionControlReference({
+      evidence,
+      modelKey: model,
+      orientation: options.characterOrientation,
+      organizationId,
+    }),
+  };
+}
+
 /**
- * Image plus reference video on Kling v3 motion control. Options and both
+ * Character image plus reference video, as a Kling 4 edit of the video or a
+ * Kling v3 motion transfer. Options and both
  * sources are admitted, and the reference is measured, before any output or
  * provider dispatch exists, so a bad run fails without consuming credits.
  */
@@ -169,29 +267,18 @@ export const planMotionControl = traced(
       organizationId: context.organizationId,
       values: [imageValue],
     });
-    const referenceQuoteEvidence = bindMotionControlReference({
+    const prompt = typeof params.prompt === 'string' ? params.prompt : '';
+    const { compiled, providerOptions, referenceQuoteEvidence } = compileRun({
       evidence: await measureMotionControlReference(deps.files(), {
         assetId: video.id,
         organizationId: context.organizationId,
         sourceKey: video.objectKey,
       }),
-      modelKey: model,
-      orientation: options.characterOrientation,
-      organizationId: context.organizationId,
-    });
-    const prompt = typeof params.prompt === 'string' ? params.prompt : '';
-    const compiled = runVideoGenerationBrief({
-      actionVerb: 'reference_video',
-      // No canvas: the output follows the reference, so no aspect ratio is sent.
-      height: 0,
+      imageId: image.id,
       model,
-      objective: prompt.trim() || DEFAULT_OBJECTIVE,
-      referenceIds: [],
-      references: [{ assetId: image.id, role: 'first_frame' }],
-      resolution: options.qualityMode,
-      surface: 'workflow',
-      videoReferenceIds: [video.id],
-      width: 0,
+      options,
+      organizationId: context.organizationId,
+      prompt,
     });
     if (!compiled.dispatch || compiled.evidence.status !== 'compiled')
       throw new Error(
@@ -208,11 +295,7 @@ export const planMotionControl = traced(
       actionId: 'motionControl',
       generationBriefEvidence: compiled.evidence,
       generationSource: compiled.generationSource,
-      input: {
-        ...dispatch,
-        character_orientation: options.characterOrientation,
-        keep_original_sound: options.keepOriginalSound,
-      },
+      input: { ...dispatch, ...providerOptions },
       model,
       output: {
         brandId,
