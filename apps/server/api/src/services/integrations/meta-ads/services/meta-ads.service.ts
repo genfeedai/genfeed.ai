@@ -38,7 +38,11 @@ import {
   hasMetaBudget,
   readMetaBudget,
 } from '@api/services/integrations/meta-ads/utils/meta-budget.util';
-import { buildMetaCampaign } from '@api/services/integrations/meta-ads/utils/meta-campaign.util';
+import {
+  buildMetaCampaign,
+  type MetaGraphCampaign,
+  readMetaCampaign,
+} from '@api/services/integrations/meta-ads/utils/meta-campaign.util';
 import {
   deliveredMetaResults,
   extractMetaMetricValue,
@@ -234,6 +238,26 @@ export class MetaAdsService {
     return items;
   }
 
+  async draftDefaults(accessToken: string, adAccountId: string) {
+    const account = await this.makeRequest<{
+      id: string;
+      currency: string;
+      min_daily_budget?: number;
+      business_country_code?: string;
+    }>(accessToken, adAccountId, {
+      fields: 'id,currency,min_daily_budget,business_country_code',
+    });
+    if (account.id !== adAccountId || !account.currency)
+      throw new Error('Meta account unavailable.');
+    return {
+      country: account.business_country_code,
+      dailyBudget: readMetaBudget(
+        String(account.min_daily_budget),
+        getMetaBudgetOffset(account.currency),
+      ),
+    };
+  }
+
   async getAdAccounts(accessToken: string): Promise<MetaAdAccount[]> {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
@@ -335,16 +359,7 @@ export class MetaAdsService {
           ? [{ field: 'name', operator: 'EQUAL', value: params.name }]
           : []),
       ];
-      const campaigns = await this.listGraphPages<{
-        id: string;
-        name: string;
-        objective: string;
-        status: string;
-        daily_budget?: string;
-        lifetime_budget?: string;
-        start_time?: string;
-        stop_time?: string;
-      }>(
+      const campaigns = await this.listGraphPages<MetaGraphCampaign>(
         accessToken,
         `${adAccountId}/campaigns`,
         {
@@ -361,16 +376,7 @@ export class MetaAdsService {
         ? await this.getBudgetOffset(accessToken, adAccountId)
         : 1;
 
-      return campaigns.map((campaign) => ({
-        dailyBudget: readMetaBudget(campaign.daily_budget, offset),
-        id: campaign.id,
-        lifetimeBudget: readMetaBudget(campaign.lifetime_budget, offset),
-        name: campaign.name,
-        objective: campaign.objective,
-        startTime: campaign.start_time,
-        status: campaign.status,
-        stopTime: campaign.stop_time,
-      }));
+      return campaigns.map((campaign) => readMetaCampaign(campaign, offset));
     } catch (error: unknown) {
       this.loggerService.error(`${url} failed`, error);
       throw error;
@@ -685,7 +691,9 @@ export class MetaAdsService {
   ): Promise<T> {
     const url = this.getApiUrl(path);
     return await this.integrationHttpClient.request<T>({
+      // A lost response can still mean Graph created the object. Never replay a POST.
       method: 'POST',
+      retry: { maxAttempts: 1 },
       provider: this.provider,
       query: this.buildIntegrationQuery(accessToken, data),
       timeoutMs: 30000,
@@ -779,18 +787,7 @@ export class MetaAdsService {
   }
 
   async pauseCampaign(accessToken: string, campaignId: string): Promise<void> {
-    const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
-
-    try {
-      await this.makePostRequest(accessToken, campaignId, {
-        status: 'PAUSED',
-      });
-
-      this.loggerService.log(`${caller} paused campaign ${campaignId}`);
-    } catch (error: unknown) {
-      this.loggerService.error(`${caller} failed`, error);
-      throw error;
-    }
+    return this.saveEdit(accessToken, campaignId, { status: 'PAUSED' });
   }
 
   async updateCampaignBudget(
@@ -866,7 +863,7 @@ export class MetaAdsService {
   }
 
   async pauseAdSet(accessToken: string, adSetId: string): Promise<void> {
-    await this.makePostRequest(accessToken, adSetId, { status: 'PAUSED' });
+    await this.saveEdit(accessToken, adSetId, { status: 'PAUSED' });
   }
 
   async createAd(
@@ -902,16 +899,7 @@ export class MetaAdsService {
   }
 
   async pauseAd(accessToken: string, adId: string): Promise<void> {
-    const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
-
-    try {
-      await this.makePostRequest(accessToken, adId, { status: 'PAUSED' });
-
-      this.loggerService.log(`${caller} paused ad ${adId}`);
-    } catch (error: unknown) {
-      this.loggerService.error(`${caller} failed`, error);
-      throw error;
-    }
+    return this.saveEdit(accessToken, adId, { status: 'PAUSED' });
   }
 
   async deleteAd(accessToken: string, adId: string): Promise<void> {
@@ -944,6 +932,7 @@ export class MetaAdsService {
         }),
         headers: { 'content-type': 'application/x-www-form-urlencoded' },
         method: 'POST',
+        retry: { maxAttempts: 1 },
         provider: this.provider,
         query: this.buildIntegrationQuery(accessToken),
         timeoutMs: 30_000,

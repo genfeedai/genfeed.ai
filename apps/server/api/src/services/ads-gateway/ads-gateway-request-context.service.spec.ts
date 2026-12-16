@@ -92,6 +92,27 @@ describe('AdsGatewayRequestContextService', () => {
     },
   );
 
+  it('uses the connected Page and brand for Library drafts', async () => {
+    const row = {
+      accessToken: EncryptionUtil.encrypt('token'),
+      grantedScopes: ['ads_management'],
+      grantedScopesCapturedAt: new Date(),
+    };
+    credentialsService.findOne.mockResolvedValue(row);
+    await expect(service.metaDraftContext(user, credentialId)).rejects.toThrow(
+      'Facebook Page',
+    );
+    credentialsService.findOne.mockResolvedValue({
+      ...row,
+      brandId: 'brand',
+      externalId: 'page',
+    });
+    expect(await service.metaDraftContext(user, credentialId)).toMatchObject({
+      accessToken: 'token',
+      brandId: 'brand',
+      pageId: 'page',
+    });
+  });
   it('requires a captured ads_management grant only for Meta writes', async () => {
     const scope = { adAccountId: 'act_1', credentialId };
     const row = {

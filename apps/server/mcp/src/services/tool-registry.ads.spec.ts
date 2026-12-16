@@ -10,6 +10,14 @@ function setup() {
   let approved = false;
   const save = async (path: string, body: unknown) => {
     writes.push({ path, body });
+    if (path.endsWith('/library-drafts'))
+      return {
+        outcome: 'partial',
+        campaignId: '1',
+        adSetId: '2',
+        adIds: ['3'],
+        adsManagerUrl: 'https://example.com/review',
+      };
     return { id: '1', status: 'PAUSED' };
   };
   const http = { put: save, post: save };
@@ -54,6 +62,38 @@ function setup() {
 }
 
 describe('Meta MCP changes', () => {
+  it('queues the entire paused campaign as one approved Library request', async () => {
+    const { call, requests, writes, approve } = setup();
+    const input = {
+      requestId: '00000000-0000-4000-8000-000000000001',
+      credentialId: 'credential',
+      adAccountId: 'act_1',
+      name: 'Draft',
+      assetIds: ['one', 'two'],
+      headline: 'Headline',
+      body: 'Copy',
+      linkUrl: 'https://example.com',
+    };
+    await call('meta_create_draft', input);
+    expect(requests).toEqual([
+      { toolName: 'create_ads_meta_draft', args: input },
+    ]);
+    expect(writes).toEqual([]);
+    approve();
+    const result = await call('meta_create_draft', input);
+    expect(result).toMatchObject({
+      structuredContent: {
+        data: {
+          outcome: 'partial',
+          campaignId: '1',
+          adSetId: '2',
+          adIds: ['3'],
+          adsManagerUrl: 'https://example.com/review',
+        },
+      },
+    });
+    expect(writes).toEqual([{ path: '/ads/meta/library-drafts', body: input }]);
+  });
   it.each([
     ['campaign', 'campaignId', 'campaigns', { dailyBudget: 1.25 }],
     [

@@ -10,6 +10,7 @@ import {
 } from '@api/services/ads-gateway/dto/ads-gateway-write.dto';
 import { type ArgumentMetadata, BadRequestException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
+import { MetaLibraryDraftDto } from './meta-library-draft.dto';
 
 const ID = '0b1f1f77-bcf8-4cd7-9943-9011a2b3c4d5';
 const context = { adAccountId: 'act_1', credentialId: ID };
@@ -30,6 +31,7 @@ const refuses = (metatype: new () => object, body: unknown) =>
 describe('ads gateway write bodies', () => {
   it('binds each handler body to its DTO class', () => {
     const wired: Array<[string, unknown]> = [
+      ['createMetaDraft', MetaLibraryDraftDto],
       ['createCampaign', AdsGatewayCreateCampaignDto],
       ['updateCampaign', AdsGatewayUpdateCampaignDto],
       ['updateAdSet', AdsGatewayUpdateAdSetDto],
@@ -49,6 +51,29 @@ describe('ads gateway write bodies', () => {
     }
   });
 
+  it('accepts Library IDs only and leaves delivery settings out of drafts', async () => {
+    const draft = {
+      ...context,
+      requestId: ID,
+      assetIds: [ID],
+      name: 'Draft',
+      headline: 'Headline',
+      body: 'Copy',
+      linkUrl: 'https://example.com',
+    };
+    expect(await run(MetaLibraryDraftDto, draft)).toMatchObject(draft);
+    for (const patch of [
+      { status: 'ACTIVE' },
+      { dailyBudget: 1 },
+      { targeting: {} },
+      { assetIds: ['https://example.com/file'] },
+      { assetIds: [ID, ID] },
+      { assetIds: [] },
+      { requestId: 'invalid' },
+      { headline: ' ' },
+    ])
+      await refuses(MetaLibraryDraftDto, { ...draft, ...patch });
+  });
   it('refuses ad budgets and invalid end dates', async () => {
     await refuses(AdsGatewayUpdateAdDto, {
       ...context,

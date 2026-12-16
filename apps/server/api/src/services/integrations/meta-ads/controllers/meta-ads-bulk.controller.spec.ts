@@ -47,7 +47,16 @@ describe('MetaAdsBulkController workflow dispatch', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         MetaAdsBulkController,
-        { provide: AdBulkUploadJobsService, useValue: {} },
+        {
+          provide: AdBulkUploadJobsService,
+          useValue: {
+            findByOrganization: async () => [
+              { data: { receipt: 'private' } },
+              { data: { status: 'completed' } },
+            ],
+            findById: async () => ({ data: { receipt: 'private' } }),
+          },
+        },
         { provide: AdBulkUploadService, useValue: adBulkUploadService },
         { provide: LoggerService, useValue: { error: vi.fn(), log: vi.fn() } },
       ],
@@ -59,6 +68,17 @@ describe('MetaAdsBulkController workflow dispatch', () => {
     controller = module.get(MetaAdsBulkController);
   });
 
+  it('keeps draft receipts out of bulk reads and status updates', async () => {
+    expect(await controller.listJobs(mockUser)).toEqual([
+      { data: { status: 'completed' } },
+    ]);
+    await expect(controller.getJobStatus(mockUser, 'id')).rejects.toThrow(
+      'Bulk upload job',
+    );
+    await expect(
+      controller.updateJob(mockUser, 'id', { status: 'cancelled' }),
+    ).rejects.toThrow('Bulk upload job');
+  });
   it('dispatches a credential reference to the workflow boundary', async () => {
     await expect(controller.createBulkUpload(mockUser, body)).resolves.toEqual({
       jobId: 'bulk-job-1',

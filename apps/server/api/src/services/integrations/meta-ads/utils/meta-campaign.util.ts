@@ -2,6 +2,7 @@ import type { CreateCampaignParams } from '@api/services/integrations/meta-ads/i
 import type { buildMetaBudget } from '@api/services/integrations/meta-ads/utils/meta-budget.util';
 import { META_CAMPAIGN_OBJECTIVES } from '@genfeedai/integrations';
 import { BadRequestException } from '@nestjs/common';
+import { readMetaBudget } from './meta-budget.util';
 
 export function buildMetaCampaign(
   params: CreateCampaignParams,
@@ -30,4 +31,27 @@ export function buildMetaCampaign(
   }
 
   return data;
+}
+
+export type MetaGraphCampaign = {
+  id: string;
+  name: string;
+  objective: string;
+  status: string;
+  daily_budget?: string;
+  lifetime_budget?: string;
+  start_time?: string;
+  stop_time?: string;
+};
+export function readMetaCampaign(campaign: MetaGraphCampaign, offset: number) {
+  return {
+    dailyBudget: readMetaBudget(campaign.daily_budget, offset),
+    id: campaign.id,
+    lifetimeBudget: readMetaBudget(campaign.lifetime_budget, offset),
+    name: campaign.name,
+    objective: campaign.objective,
+    startTime: campaign.start_time,
+    status: campaign.status,
+    stopTime: campaign.stop_time,
+  };
 }

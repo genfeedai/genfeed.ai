@@ -1,0 +1,254 @@
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
+import type { HttpService } from '@nestjs/axios';
+import { of, throwError } from 'rxjs';
+import { MetaAdsService } from './meta-ads.service';
+import { MetaLibraryDraftService } from './meta-library-draft.service';
+
+// Use the real error classifier with the fake transport. The suite-wide stub
+// returns false for every error, including explicit Graph rejections.
+vi.mock('axios', async () => ({
+  isAxiosError: (await vi.importActual<typeof import('axios')>('axios'))
+    .isAxiosError,
+}));
+vi.mock('../utils/meta-ad-image.util', () => ({
+  readMetaAdImageBytes: async () => 'bytes',
+}));
+
+const ctx = {
+  organizationId: 'org',
+  brandId: 'brand',
+  userId: 'owner',
+  pageId: 'page',
+  accessToken: 'token',
+};
+const input = {
+  adAccountId: 'act_1',
+  credentialId: 'credential',
+  requestId: '00000000-0000-4000-8000-000000000001',
+  name: 'Draft',
+  headline: 'Headline',
+  body: 'Copy',
+  linkUrl: 'https://example.com',
+  assetIds: ['image', 'video'],
+};
+function setup(failure?: 'reject' | 'lost' | 'thumbnail' | 'missing') {
+  const created: string[] = [];
+  const payloads: Record<string, string>[] = [];
+  let stored: { receipt: string } | undefined;
+  let shouldFail = Boolean(failure);
+  const db = {
+    ingredient: {
+      findMany: async ({ where }: { where: Record<string, unknown> }) => {
+        expect(where).toMatchObject({
+          organizationId: ctx.organizationId,
+          brandId: ctx.brandId,
+          isDeleted: false,
+          trainingId: null,
+          OR: [{ scope: { not: 'USER' } }, { userId: ctx.userId }],
+        });
+        return [
+          {
+            id: 'video',
+            category: 'VIDEO',
+            cdnUrl: 'https://example.com/video',
+          },
+          {
+            id: 'image',
+            category: 'IMAGE',
+            cdnUrl: 'https://example.com/image',
+          },
+        ];
+      },
+    },
+    adBulkUploadJob: {
+      createMany: async ({
+        data,
+      }: {
+        data: { data: { receipt: string } }[];
+      }) => {
+        stored ??= data[0].data;
+      },
+      findFirst: async () => ({ data: stored }),
+      updateMany: async ({
+        where,
+        data,
+      }: {
+        where: { data: { equals: string } };
+        data: { data: { receipt: string } };
+      }) => {
+        if (stored?.receipt !== where.data.equals) return { count: 0 };
+        stored = data.data;
+        return { count: 1 };
+      },
+    },
+  };
+  const http = {
+    get(url: string) {
+      if (url.endsWith('/thumbnails'))
+        return of({ data: { data: [{ uri: 'https://example.com/poster' }] } });
+      return of({
+        data: {
+          id: 'act_1',
+          business_country_code: failure === 'missing' ? undefined : 'MT',
+          min_daily_budget: 125,
+          currency: 'USD',
+        },
+      });
+    },
+    post(
+      url: string,
+      _body: unknown,
+      { params }: { params: Record<string, string> },
+    ) {
+      const edge = url.split('/').at(-1) ?? '';
+      if (edge === 'ads' && created.includes('ads') && shouldFail) {
+        shouldFail = false;
+        if (failure === 'reject')
+          return throwError(() => ({
+            isAxiosError: true,
+            response: { status: 400 },
+          }));
+        if (failure === 'lost') {
+          created.push(edge);
+          return throwError(() => new Error('lost response'));
+        }
+      }
+      created.push(edge);
+      payloads.push(params);
+      if (edge === 'adimages')
+        return of({
+          data: {
+            images: {
+              asset: { hash: 'image-hash', url: 'https://example.com/image' },
+            },
+          },
+        });
+      return of({ data: { id: String(created.length) } });
+    },
+  };
+  function run(body = input) {
+    const meta = new MetaAdsService(
+      http as unknown as HttpService,
+      createMockLogger(),
+    );
+    if (failure === 'thumbnail' && shouldFail)
+      meta.getAdVideoThumbnailUrl = async () => {
+        shouldFail = false;
+        throw new Error('processing');
+      };
+    return new MetaLibraryDraftService(asPrismaService(db), meta).create(
+      ctx,
+      body,
+    );
+  }
+  return { run, created, payloads };
+}
+
+describe('Meta Library drafts', () => {
+  it('creates only paused objects with the connected Page, supplied copy and reviewed media', async () => {
+    const { run, created, payloads } = setup();
+    const result = await run();
+    expect(result).toMatchObject({
+      outcome: 'complete',
+      campaignId: '1',
+      adSetId: '2',
+      adIds: ['4', '6'],
+      adsManagerUrl: expect.stringContaining('selected_campaign_ids=1'),
+    });
+    expect(payloads.filter((p) => p.status).map((p) => p.status)).toEqual([
+      'PAUSED',
+      'PAUSED',
+      'PAUSED',
+      'PAUSED',
+    ]);
+    expect(payloads[1]).toMatchObject({ campaign_id: '1', daily_budget: 125 });
+    expect(JSON.parse(payloads[1].targeting)).toMatchObject({
+      geo_locations: { countries: ['MT'] },
+    });
+    expect(JSON.parse(payloads[3].creative).object_story_spec).toMatchObject({
+      page_id: 'page',
+      link_data: {
+        name: 'Headline',
+        message: 'Copy',
+        image_hash: 'image-hash',
+      },
+    });
+    expect(
+      JSON.parse(payloads[5].creative).object_story_spec.video_data,
+    ).toMatchObject({ video_id: '5', image_url: 'https://example.com/poster' });
+    expect(await run()).toEqual(result);
+    expect(created).toEqual([
+      'campaigns',
+      'adsets',
+      'adimages',
+      'ads',
+      'advideos',
+      'ads',
+    ]);
+    await expect(run({ ...input, body: 'changed' })).rejects.toThrow(
+      'original approved input',
+    );
+  });
+  it.each(['reject', 'thumbnail'] as const)(
+    'resumes after %s without duplicate creates or uploads',
+    async (failure) => {
+      const { run, created } = setup(failure);
+      expect(await run()).toMatchObject({
+        outcome: 'partial',
+        campaignId: '1',
+        adSetId: '2',
+        adIds: ['4'],
+      });
+      expect(await run()).toMatchObject({
+        outcome: 'complete',
+        adIds: ['4', '6'],
+      });
+      expect(created).toEqual([
+        'campaigns',
+        'adsets',
+        'adimages',
+        'ads',
+        'advideos',
+        'ads',
+      ]);
+    },
+  );
+  it('does not reissue an ambiguous POST after a lost response', async () => {
+    const { run, created } = setup('lost');
+    for (let i = 0; i < 2; i++)
+      expect(await run()).toMatchObject({
+        outcome: 'review_required',
+        step: 'ad-1',
+        adIds: ['4'],
+      });
+    expect(created.filter((edge) => edge === 'ads')).toHaveLength(2);
+  });
+  it('allows only one concurrent run to create each object', async () => {
+    const { run, created } = setup();
+    await Promise.all([run(), run()]);
+    expect(created).toEqual([
+      'campaigns',
+      'adsets',
+      'adimages',
+      'ads',
+      'advideos',
+      'ads',
+    ]);
+  });
+  it('stops before the first write if Meta lacks the draft settings', async () => {
+    const { run, created } = setup('missing');
+    await expect(run()).rejects.toThrow('business country');
+    expect(created).toEqual([]);
+  });
+  it('refuses missing assets and private links before creating anything', async () => {
+    const { run, created } = setup();
+    await expect(run({ ...input, assetIds: ['unavailable'] })).rejects.toThrow(
+      'Library',
+    );
+    await expect(
+      run({ ...input, linkUrl: 'https://127.0.0.1/' }),
+    ).rejects.toThrow();
+    expect(created).toEqual([]);
+  });
+});

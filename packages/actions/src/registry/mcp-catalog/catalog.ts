@@ -208,10 +208,11 @@ export const MCP_CATALOG_TOOLS = [
   {
     name: 'get_ads',
     description:
-      'Read campaigns, creatives, insights, public discovery and live Ad Library search. Connected reads require ads:read. Owners and admins with admin scope can request meta_update_campaign, meta_update_adset or meta_update_ad. Each edit waits for approval. Supply only changes. Budgets use account currency and can change live spend. Only PAUSED is accepted. Omit status to preserve delivery.',
+      'Read campaigns, creatives, insights, public discovery and live Ad Library search. Connected reads require ads:read. Owners and admins with admin scope can request meta_update_campaign, meta_update_adset or meta_update_ad. Each edit waits for approval. Supply only changes. Budgets use account currency and can change live spend. Only PAUSED is accepted. Omit status to preserve delivery. meta_create_draft needs approval and creates only paused items from Library images or videos. Review the account minimum budget and business country in Ads Manager.',
     operations: [
       { action: 'ads_ad_insights', executes: 'get_ads_ad_insights' },
       { action: 'ads_adset_insights', executes: 'get_ads_adset_insights' },
+      { action: 'meta_create_draft', executes: 'create_ads_meta_draft' },
       { action: 'meta_update_campaign', executes: 'update_ads_campaign' },
       { action: 'meta_update_adset', executes: 'update_ads_adset' },
       { action: 'meta_update_ad', executes: 'update_ads_ad' },
