@@ -3,22 +3,34 @@ import type {
   CreateAdParams,
   CreateAdSetParams,
   CreateCampaignParams,
+  MetaAd,
   MetaAdAccount,
   MetaAdCreative,
+  MetaAdSet,
   MetaAdVideo,
   MetaCampaign,
   MetaCampaignComparison,
+  MetaGraphAdCreative,
+  MetaGraphAdSet,
   MetaImageUploadResponse,
   MetaInsightsData,
   MetaInsightsParams,
-  MetaNamedAdObject,
   MetaTopPerformer,
   MetaVideoUploadResponse,
   UpdateAdSetParams,
   UpdateCampaignParams,
 } from '@api/services/integrations/meta-ads/interfaces/meta-ads.interface';
 import { buildMetaAdCreative } from '@api/services/integrations/meta-ads/utils/meta-ad-creative.util';
+import {
+  META_AD_CREATIVE_EXPANSION,
+  META_AD_CREATIVE_FIELDS,
+  readMetaAdCreative,
+} from '@api/services/integrations/meta-ads/utils/meta-ad-creative-read.util';
 import { readMetaAdImageBytes } from '@api/services/integrations/meta-ads/utils/meta-ad-image.util';
+import {
+  META_AD_SET_FIELDS,
+  readMetaAdSet,
+} from '@api/services/integrations/meta-ads/utils/meta-ad-set.util';
 import { buildMetaAdSetTargeting } from '@api/services/integrations/meta-ads/utils/meta-ads-targeting.util';
 import {
   buildMetaBudget,
@@ -356,22 +368,20 @@ export class MetaAdsService {
     }
   }
 
+  /** A name lookup only finds one object again, so it skips the details. */
   async listAdSets(
     accessToken: string,
     adAccountId: string,
     campaignId?: string,
     options?: { allPages?: boolean; name?: string },
-  ): Promise<MetaNamedAdObject[]> {
-    const items = await this.listGraphPages<{
-      campaign_id?: string;
-      id: string;
-      name: string;
-      status: string;
-    }>(
+  ): Promise<MetaAdSet[]> {
+    const items = await this.listGraphPages<MetaGraphAdSet>(
       accessToken,
       campaignId ? `${campaignId}/adsets` : `${adAccountId}/adsets`,
       {
-        fields: 'id,name,status,campaign_id',
+        fields: options?.name
+          ? 'id,name,status,campaign_id'
+          : META_AD_SET_FIELDS,
         limit: options?.name ? 1 : 200,
         ...(options?.name && {
           filtering: JSON.stringify([
@@ -381,24 +391,32 @@ export class MetaAdsService {
       },
       Boolean(options?.allPages),
     );
+    const offset = items.some(
+      (item) => item.daily_budget || item.lifetime_budget,
+    )
+      ? await this.getBudgetOffset(accessToken, adAccountId)
+      : 1;
+
     return items
       .filter((item) => !campaignId || item.campaign_id === campaignId)
-      .map(({ campaign_id, id, name, status }) => ({
-        campaignId: campaign_id,
-        id,
-        name,
-        status,
-      }));
+      .map((item) => readMetaAdSet(item, offset));
   }
 
+  /**
+   * Creatives come only with the ads of one ad set: they make each row much
+   * larger, and Meta refuses a page that holds too much data.
+   */
   async listAds(
     accessToken: string,
     adAccountId: string,
     adSetId?: string,
     options?: { allPages?: boolean; name?: string },
-  ): Promise<MetaNamedAdObject[]> {
+  ): Promise<MetaAd[]> {
+    const hasCreatives = Boolean(adSetId) && !options?.name;
+    const pageSize = hasCreatives ? 50 : 200;
     const items = await this.listGraphPages<{
       adset_id?: string;
+      creative?: MetaGraphAdCreative;
       id: string;
       name: string;
       status: string;
@@ -406,8 +424,10 @@ export class MetaAdsService {
       accessToken,
       adSetId ? `${adSetId}/ads` : `${adAccountId}/ads`,
       {
-        fields: 'id,name,status,adset_id',
-        limit: options?.name ? 1 : 200,
+        fields: hasCreatives
+          ? `id,name,status,adset_id,${META_AD_CREATIVE_EXPANSION}`
+          : 'id,name,status,adset_id',
+        limit: options?.name ? 1 : pageSize,
         ...(options?.name && {
           filtering: JSON.stringify([
             { field: 'name', operator: 'EQUAL', value: options.name },
@@ -418,8 +438,9 @@ export class MetaAdsService {
     );
     return items
       .filter((item) => !adSetId || item.adset_id === adSetId)
-      .map(({ adset_id, id, name, status }) => ({
+      .map(({ adset_id, creative, id, name, status }) => ({
         adSetId: adset_id,
+        creative: creative && readMetaAdCreative(creative),
         id,
         name,
         status,
@@ -538,35 +559,13 @@ export class MetaAdsService {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
     try {
-      const response = await this.makeRequest<{
-        data: Array<{
-          id: string;
-          name?: string;
-          title?: string;
-          body?: string;
-          call_to_action_type?: string;
-          image_url?: string;
-          video_id?: string;
-          link_url?: string;
-          thumbnail_url?: string;
-        }>;
-      }>(accessToken, `${adAccountId}/adcreatives`, {
-        fields:
-          'id,name,title,body,call_to_action_type,image_url,video_id,link_url,thumbnail_url',
-        limit: params?.limit || 50,
-      });
+      const response = await this.makeRequest<{ data: MetaGraphAdCreative[] }>(
+        accessToken,
+        `${adAccountId}/adcreatives`,
+        { fields: META_AD_CREATIVE_FIELDS, limit: params?.limit || 50 },
+      );
 
-      return response.data.map((creative) => ({
-        body: creative.body,
-        callToActionType: creative.call_to_action_type,
-        id: creative.id,
-        imageUrl: creative.image_url,
-        linkUrl: creative.link_url,
-        name: creative.name,
-        thumbnailUrl: creative.thumbnail_url,
-        title: creative.title,
-        videoId: creative.video_id,
-      }));
+      return response.data.map(readMetaAdCreative);
     } catch (error: unknown) {
       this.loggerService.error(`${url} failed`, error);
       throw error;
