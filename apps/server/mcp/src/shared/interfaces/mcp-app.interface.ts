@@ -266,6 +266,11 @@ export interface McpCardView {
   isCountHidden?: boolean;
   /** A queued approval: the result is an error, the card is how to resolve it. */
   isApproval?: boolean;
+  /**
+   * A check on a job that is still running. The card that started the job
+   * follows it in place, so this one takes a line instead of a second preview.
+   */
+  isStatusCheck?: boolean;
   cards: McpCard[];
   total: number;
   layout: McpCardLayout;

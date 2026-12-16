@@ -31,7 +31,7 @@ export const MCP_SERVER_INSTRUCTIONS = [
   WHAT_WORKED_AGENT_INSTRUCTION,
   BRIEF_AGENT_INSTRUCTION,
   'For a named deliverable (a YouTube thumbnail, a reel), call find_workflows(action=templates) with a query first and run the match with manage_workflow(action=execute) and its key as workflowId: it installs and runs in one call (variations: 1 for a single version), and check_job(action=workflow_run) lists each variation with its Library asset id. No match: generate_media.',
-  'Use get_assets to find Library media or generate_media(action=media) for images, video and audio. Media generation is asynchronous, so poll check_job(action=job) until the job finishes.',
+  'Use get_assets to find Library media or generate_media(action=media) for images, video and audio. Generation cards update themselves; poll check_job(action=job) only if you need the file.',
   'Before setting model on generate_media (actions media and transform), call get_generation_catalog(action=options) and pass a returned models key. Omit model to let the router choose. Do not invent model aliases.',
   'Use save_post(action=post) without postId to save a new draft from supplied text or media. Never publish or schedule a post unless the user explicitly asks for it.',
   'Call find_tools when a request needs a capability that is not in the current tool list.',
