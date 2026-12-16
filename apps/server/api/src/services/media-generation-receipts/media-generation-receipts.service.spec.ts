@@ -1109,6 +1109,12 @@ describe('MediaGenerationReceiptsService', () => {
           id: 'ingredient-1',
           organizationId: 'org-1',
           isDeleted: false,
+          generationHarness: {
+            equals: {
+              brandMode: 'provisional_brand',
+              enhancedPrompt: 'A lighthouse at dawn',
+            },
+          },
         },
         data: {
           generationHarness: {
@@ -1128,6 +1134,72 @@ describe('MediaGenerationReceiptsService', () => {
             },
           },
         },
+      });
+    });
+
+    it('keeps what another step wrote while the colours were saved', async () => {
+      const f = fixture();
+      const checking = checkingReceipt(await solid('#123456'));
+      const row = {
+        brandId: 'brand-1',
+        category: IngredientCategory.IMAGE,
+        status: IngredientStatus.GENERATED,
+        generationHarness: {
+          brandMode: 'provisional_brand',
+        } as Record<string, unknown>,
+        metadata: null,
+      };
+      f.prisma.ingredient.findFirst.mockImplementation(async () => ({
+        ...row,
+      }));
+      // A real compare-and-set: the first write loses to another step.
+      f.prisma.ingredient.updateMany.mockImplementation(
+        async ({ data, where }) => {
+          if (f.prisma.ingredient.updateMany.mock.calls.length === 1)
+            row.generationHarness = {
+              ...row.generationHarness,
+              brandLayer: { status: 'applied', version: 1 },
+            };
+          const expected = where.generationHarness?.equals;
+          if (
+            expected &&
+            JSON.stringify(expected) !== JSON.stringify(row.generationHarness)
+          )
+            return { count: 0 };
+          row.generationHarness = data.generationHarness;
+          return { count: 1 };
+        },
+      );
+      f.prisma.brandedGenerationReceipt.findFirst.mockResolvedValue({
+        projection: checking,
+      });
+      f.material.acquire.mockResolvedValue({
+        receipt: checking,
+        material: {
+          artifactKind: 'ingredient',
+          artifactId: 'ingredient-1',
+          artifactVersion: 's3:v:1',
+          textBytes: null,
+          parts: [
+            {
+              partId: PARTS_ID,
+              partVersion: 's3:v:1',
+              bytes: await solid('#123456'),
+            },
+          ],
+          references: [],
+        },
+      });
+      f.receipts.recordValidation.mockResolvedValue({
+        receipt: outcome('needs_review', 4),
+        replayed: false,
+      });
+
+      await f.service.syncTerminal('org-1', 'ingredient-1', 'settled');
+
+      expect(row.generationHarness).toMatchObject({
+        brandLayer: { status: 'applied' },
+        brandPalette: { status: 'measured' },
       });
     });
 

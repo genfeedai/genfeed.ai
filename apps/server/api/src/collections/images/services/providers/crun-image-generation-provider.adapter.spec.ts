@@ -283,6 +283,20 @@ describe('Crun image admission batch', () => {
       expect(f.shared.createMediaDocuments).not.toHaveBeenCalled();
     },
   );
+  it('rejects a brand layer before consuming the quote', async () => {
+    const f = fixture();
+    await expect(
+      f.adapter.generateQuoted(
+        user as never,
+        { ...dto, brandLayer: { logo: true } } as never,
+        f.request as never,
+      ),
+    ).rejects.toMatchObject({
+      response: { code: 'CRUN_BRAND_LAYER_UNSUPPORTED' },
+    });
+    expect(f.preview.consume).not.toHaveBeenCalled();
+    expect(f.tasks.submit).not.toHaveBeenCalled();
+  });
   it('requires persisted provenance when original differs, before consuming quote', async () => {
     const f = fixture();
     await expect(

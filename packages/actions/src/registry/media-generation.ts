@@ -67,6 +67,7 @@ export const MEDIA_GENERATION_TYPE_PARAMETERS: Readonly<
   image: new Set([
     ...SHARED_PARAMETERS,
     ...VISUAL_PARAMETERS,
+    'brandLayer',
     'outputs',
     'transparentBackground',
   ]),
