@@ -126,12 +126,13 @@ describe('OrganizationModulesCard', () => {
 
   it('shows every module on the Apps shelves with the settled defaults', () => {
     render(<OrganizationModulesCard />);
-    expect(switchNames()).toHaveLength(11);
+    expect(switchNames()).toHaveLength(12);
     for (const name of [
       'Playground',
       'Storyboard',
       'Publishing',
       'Analytics',
+      'Ads',
       'Discovery',
     ])
       expect(toggle(name)).toBeChecked();
