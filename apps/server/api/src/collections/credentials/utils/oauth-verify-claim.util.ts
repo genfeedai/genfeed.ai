@@ -1,3 +1,4 @@
+import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import { OAUTH_STATE_TTL_MS } from '@api/collections/credentials/constants/oauth.constants';
 import type { CredentialDocument } from '@api/collections/credentials/credential.types';
 import type {
@@ -6,6 +7,7 @@ import type {
   PendingOAuthCredential,
 } from '@api/collections/credentials/services/credentials.service';
 import { requireCredentialRelationId } from '@api/collections/credentials/utils/credential-persistence.util';
+import { brandRestrictionWhere } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   type CredentialPlatform,
@@ -13,7 +15,6 @@ import {
 } from '@genfeedai/contracts';
 import { isReservedExternalConnectionOAuthState } from '@genfeedai/helpers/integrations/external-connection-request.helper';
 import type { Prisma } from '@genfeedai/prisma';
-import { getTenantContext } from '@libs/prisma/tenant-context';
 import { traced } from '@libs/tracing/traced';
 
 /** How long a second verify waits for the request that claimed the state. */
@@ -23,13 +24,29 @@ const CLAIMED_OAUTH_STATE_PREFIX = 'claimed:';
 const VERIFIED_OAUTH_STATE_PREFIX = 'verified:';
 
 export type PendingOAuthFilter = {
+  brandId?: { in: string[] };
   isConnected: false;
   oauthState: string;
-  organizationId?: string;
+  organizationId: string;
   platform: CredentialPlatform;
   updatedAt: { gte: Date };
-  userId?: string;
+  userId: string;
 };
+
+/** The authenticated user a provider callback arrives for. */
+export type OAuthCallbackCaller = Pick<
+  AuthenticatedUser,
+  'allowedBrandIds' | 'id' | 'organizationId' | 'userId'
+>;
+
+/** Only the user who started a connection, on a brand they may reach, may finish it. */
+export const oauthCallerScope = (
+  caller: OAuthCallbackCaller,
+): OAuthCredentialScope => ({
+  allowedBrandIds: caller.allowedBrandIds,
+  organizationId: caller.organizationId,
+  userId: caller.userId ?? caller.id,
+});
 
 export type OAuthVerifyClaim =
   | { alreadyConnected: false; credential: PendingOAuthCredential }
@@ -73,7 +90,7 @@ export const carriedOAuthState = (
 export function buildPendingOAuthFilter(
   state: string,
   platform: CredentialPlatform,
-  scope?: Partial<OAuthCredentialScope>,
+  scope: OAuthCredentialScope,
 ): PendingOAuthFilter | null {
   if (
     typeof state !== 'string' ||
@@ -83,27 +100,17 @@ export function buildPendingOAuthFilter(
     return null;
   }
 
-  // Callers that omit `scope` (the provider-error callback util) still run
-  // inside the authenticated request, so default to its tenant.
-  const organizationId =
-    scope?.organizationId ?? getTenantContext()?.organizationId;
-
   return {
+    ...brandRestrictionWhere(scope),
     isConnected: false,
     oauthState: state,
+    organizationId: requireCredentialRelationId(
+      scope.organizationId,
+      'organizationId',
+    ),
     platform,
     updatedAt: { gte: new Date(Date.now() - OAUTH_STATE_TTL_MS) },
-    ...(organizationId
-      ? {
-          organizationId: requireCredentialRelationId(
-            organizationId,
-            'organizationId',
-          ),
-        }
-      : {}),
-    ...(scope?.userId
-      ? { userId: requireCredentialRelationId(scope.userId, 'userId') }
-      : {}),
+    userId: requireCredentialRelationId(scope.userId, 'userId'),
   };
 }
 
@@ -120,6 +127,7 @@ export const claimedPendingOAuthFilter = (
  * while the provider exchange runs, and the settled marker after it finished.
  */
 const claimTraceFilter = (filter: PendingOAuthFilter) => ({
+  ...(filter.brandId ? { brandId: filter.brandId } : {}),
   oauthState: {
     in: [
       claimedOAuthState(filter.oauthState),
@@ -163,17 +171,17 @@ export const claimPendingOAuthRow = traced(
     }
 
     const where: Prisma.CredentialWhereInput = {
-      brandId: { not: null },
+      brandId: filter.brandId ?? { not: null },
       isConnected: false,
       isDeleted: false,
       oauthState: filter.oauthState,
-      organizationId: filter.organizationId ?? { not: null },
+      organizationId: filter.organizationId,
       platform,
       updatedAt: filter.updatedAt,
-      userId: filter.userId ?? { not: null },
+      userId: filter.userId,
     };
 
-    // sql-risk-audit: ignore bulk-write-tenant-review -- A compare-and-set on one pending row: the single-use oauthState (and the row's updatedAt) pick the row, isDeleted is false, and the caller's organization and user narrow it whenever the verify request names them. count === 1 is the claim.
+    // sql-risk-audit: ignore bulk-write-tenant-review -- A compare-and-set on one pending row: the single-use oauthState (and the row's updatedAt) pick the row, isDeleted is false, and the caller's organization, user and allowed brands narrow it. count === 1 is the claim.
     const { count } = await prisma.credential.updateMany({
       data: { oauthState: claimedOAuthState(filter.oauthState) },
       where,
@@ -228,12 +236,13 @@ export const claimOAuthVerifyCredential = traced(
     store: OAuthVerifyClaimStore,
     state: string,
     platform: CredentialPlatform,
-    scope?: Partial<OAuthCredentialScope>,
+    caller: OAuthCallbackCaller,
   ): Promise<OAuthVerifyClaim | null> => {
+    const scope = oauthCallerScope(caller);
     const claimed = await store.claimPendingOAuthCredential(
       state,
       platform,
-      ...(scope ? [scope] : []),
+      scope,
     );
     if (claimed) {
       return { alreadyConnected: false, credential: claimed };
@@ -271,16 +280,16 @@ export const claimOAuth1VerifyCredential = traced(
     store: OAuth1VerifyClaimStore,
     oauthToken: string,
     platform: CredentialPlatform,
-    scope: OAuthCredentialScope,
+    caller: OAuthCallbackCaller,
   ): Promise<OAuthVerifyClaim | null> => {
     const row = await store.findOAuth1VerifyCredential(
       oauthToken,
       platform,
-      scope,
+      oauthCallerScope(caller),
     );
     const state = rawOAuthState(row?.oauthState);
     return state
-      ? claimOAuthVerifyCredential(store, state, platform, scope)
+      ? claimOAuthVerifyCredential(store, state, platform, caller)
       : null;
   },
 );

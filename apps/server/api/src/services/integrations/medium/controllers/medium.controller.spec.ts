@@ -129,7 +129,7 @@ describe('MediumController', () => {
       credentialsService.claimPendingOAuthCredential.mockResolvedValue(null);
 
       await controller
-        .verify(request, { code: 'code-abc', state: 'state-abc' })
+        .verify(request, user, { code: 'code-abc', state: 'state-abc' })
         .catch(() => undefined);
 
       const logged = JSON.stringify([
@@ -162,14 +162,21 @@ describe('MediumController', () => {
       });
 
       const beforeExchange = Date.now();
-      const result = await controller.verify(request, {
+      const result = await controller.verify(request, user, {
         code: 'authorization-code',
         state: 'opaque-oauth-state',
       });
 
       expect(
         credentialsService.claimPendingOAuthCredential,
-      ).toHaveBeenCalledWith('opaque-oauth-state', CredentialPlatform.MEDIUM);
+      ).toHaveBeenCalledWith(
+        'opaque-oauth-state',
+        CredentialPlatform.MEDIUM,
+        expect.objectContaining({
+          organizationId: user.organizationId,
+          userId: user.userId,
+        }),
+      );
       expect(credentialsService.connectAccount).toHaveBeenCalledWith(
         'credential-id',
         organizationId,
@@ -194,7 +201,7 @@ describe('MediumController', () => {
     });
 
     it('rejects missing callback parameters before querying credentials', async () => {
-      const result = await controller.verify(request, {});
+      const result = await controller.verify(request, user, {});
 
       expect(result).toHaveProperty('errors');
       expect(
@@ -205,7 +212,7 @@ describe('MediumController', () => {
     it('rejects an unknown or expired OAuth state', async () => {
       credentialsService.claimPendingOAuthCredential.mockResolvedValue(null);
 
-      const result = await controller.verify(request, {
+      const result = await controller.verify(request, user, {
         code: 'authorization-code',
         state: 'expired-state',
       });
@@ -222,7 +229,7 @@ describe('MediumController', () => {
       );
 
       await expect(
-        controller.verify(request, {
+        controller.verify(request, user, {
           code: 'authorization-code',
           state: 'opaque-oauth-state',
         }),

@@ -115,14 +115,19 @@ describe('DiscordController', () => {
       claimPendingOAuthCredential: async (
         state: string,
         platform: CredentialPlatform,
-        scope: { organizationId: string; userId: string },
+        scope: {
+          allowedBrandIds?: readonly string[];
+          organizationId: string;
+          userId: string;
+        },
       ) =>
         pending.find(
           (credential) =>
             credential.state === state &&
             credential.platform === platform &&
             credential.organizationId === scope.organizationId &&
-            credential.userId === scope.userId,
+            credential.userId === scope.userId &&
+            (scope.allowedBrandIds?.includes(brandId) ?? true),
         ) ?? null,
     };
 
@@ -223,6 +228,11 @@ describe('DiscordController', () => {
       [
         'another member’s state',
         { organizationId: orgId, userId: 'user-2' } as unknown as User,
+        'state-1',
+      ],
+      [
+        'a caller limited to another brand',
+        { ...user, allowedBrandIds: ['brand-2'] } as unknown as User,
         'state-1',
       ],
     ])('refuses %s without calling Discord', async (_case, caller, state) => {

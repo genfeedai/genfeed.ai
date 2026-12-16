@@ -246,7 +246,7 @@ describe('ShopifyController', () => {
         shop: 'myshop.myshopify.com',
       });
 
-      const result = await controller.verify(request, {
+      const result = await controller.verify(request, user, {
         code: 'auth-code',
         state: 'state-1',
       });
@@ -277,8 +277,14 @@ describe('ShopifyController', () => {
         });
 
         const both = Promise.all([
-          controller.verify(request, { code: 'auth-code', state: 'state-1' }),
-          controller.verify(request, { code: 'auth-code', state: 'state-1' }),
+          controller.verify(request, user, {
+            code: 'auth-code',
+            state: 'state-1',
+          }),
+          controller.verify(request, user, {
+            code: 'auth-code',
+            state: 'state-1',
+          }),
         ]);
         await vi.advanceTimersByTimeAsync(1000);
         const [first, second] = await both;
@@ -301,10 +307,16 @@ describe('ShopifyController', () => {
         brandId: 'brand-id',
         shop: 'myshop.myshopify.com',
       });
-      await controller.verify(request, { code: 'auth-code', state: 'state-1' });
+      await controller.verify(request, user, {
+        code: 'auth-code',
+        state: 'state-1',
+      });
 
       await expect(
-        controller.verify(request, { code: 'auth-code', state: 'state-1' }),
+        controller.verify(request, user, {
+          code: 'auth-code',
+          state: 'state-1',
+        }),
       ).resolves.toMatchObject({ id: 'credential-1', isConnected: true });
 
       expect(exchanges.length).toBe(1);
@@ -315,7 +327,10 @@ describe('ShopifyController', () => {
       const { controller } = setup();
 
       await expect(
-        controller.verify(request, { code: 'auth-code', state: 'forged' }),
+        controller.verify(request, user, {
+          code: 'auth-code',
+          state: 'forged',
+        }),
       ).rejects.toMatchObject({ status: 404 });
     });
 
@@ -327,7 +342,7 @@ describe('ShopifyController', () => {
       });
 
       await expect(
-        controller.verify(request, {
+        controller.verify(request, user, {
           code: 'code-without-token',
           state: 'state-1',
         }),

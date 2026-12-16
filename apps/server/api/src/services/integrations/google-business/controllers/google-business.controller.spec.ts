@@ -91,7 +91,7 @@ describe('GoogleBusinessController', () => {
   });
 
   const verify = () =>
-    controller.verify(request, { code: 'code', state: 'state' });
+    controller.verify(request, user, { code: 'code', state: 'state' });
 
   it('connects the only location at once', async () => {
     const result = (await verify()) as unknown as {

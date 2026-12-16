@@ -83,6 +83,7 @@ export class PinterestController {
   @RequiredScopes(ApiKeyScope.ADMIN)
   async verify(
     @Req() request: Request,
+    @CurrentUser() user: User,
     @Body() body: CreateCredentialVerifyDto,
   ) {
     if (!body.code || !body.state) {
@@ -99,6 +100,7 @@ export class PinterestController {
       this.credentialsService,
       body.state,
       CredentialPlatform.PINTEREST,
+      user,
     );
     if (claim?.alreadyConnected) {
       return serializeSingle(request, CredentialSerializer, claim.credential);

@@ -101,7 +101,7 @@ export class SlackController {
       this.credentialsService,
       state,
       CredentialPlatform.SLACK,
-      { organizationId: user.organizationId, userId: user.userId ?? user.id },
+      user,
     );
     if (claim?.alreadyConnected) {
       return serializeSingle(request, CredentialSerializer, claim.credential);

@@ -42,6 +42,7 @@ import { retryTransactionStart } from '@api/collections/workflows/utils/serializ
 import { AccessBootstrapCacheService } from '@api/common/services/access-bootstrap-cache.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { ValidationException } from '@api/exceptions/validation.exception';
+import { brandRestrictionWhere } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
 import { assertUrlNotPrivate } from '@api/helpers/utils/ssrf/ssrf.util';
 import { scopedWhere } from '@api/index';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
@@ -107,8 +108,10 @@ type CredentialUpsertFields = Partial<
 >;
 
 export interface OAuthCredentialScope {
+  /** Set for an API key limited to some brands; only those rows match. */
+  allowedBrandIds?: readonly string[];
   organizationId: string;
-  userId?: string;
+  userId: string;
 }
 
 export type PendingOAuthCredential = CredentialDocument & {
@@ -711,7 +714,7 @@ export class CredentialsService
   async findPendingOAuthCredential(
     state: string,
     platform: CredentialPlatform,
-    scope?: Partial<OAuthCredentialScope>,
+    scope: OAuthCredentialScope,
   ): Promise<PendingOAuthCredential | null> {
     const filter = buildPendingOAuthFilter(state, platform, scope);
 
@@ -726,7 +729,7 @@ export class CredentialsService
   async claimPendingOAuthCredential(
     state: string,
     platform: CredentialPlatform,
-    scope?: Partial<OAuthCredentialScope>,
+    scope: OAuthCredentialScope,
   ): Promise<PendingOAuthCredential | null> {
     const filter = buildPendingOAuthFilter(state, platform, scope);
 
@@ -756,6 +759,7 @@ export class CredentialsService
     }
 
     return this.findOne({
+      ...brandRestrictionWhere(scope),
       oauthTokenHash: hashOAuthRequestToken(oauthToken),
       organizationId: requireCredentialRelationId(
         scope.organizationId,

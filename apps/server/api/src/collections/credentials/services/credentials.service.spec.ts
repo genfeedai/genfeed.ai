@@ -1741,6 +1741,7 @@ describe('CredentialsService', () => {
       await expect(
         service.findPendingOAuthCredential('  ', 'twitter' as never, {
           organizationId: orgId,
+          userId: 'u1',
         }),
       ).resolves.toBeNull();
 
@@ -1751,6 +1752,7 @@ describe('CredentialsService', () => {
       await expect(
         service.findPendingOAuthCredential('denied', 'twitter' as never, {
           organizationId: orgId,
+          userId: 'u1',
         }),
       ).resolves.toBeNull();
       await expect(
@@ -1759,6 +1761,7 @@ describe('CredentialsService', () => {
           CredentialPlatform.FACEBOOK,
           {
             organizationId: orgId,
+            userId: 'u1',
           },
         ),
       ).resolves.toBeNull();
@@ -1794,6 +1797,20 @@ describe('CredentialsService', () => {
       expect(credential).toEqual(
         expect.objectContaining({ id: 'credential-1' }),
       );
+    });
+
+    it('resolves an OAuth 1.0a request token only on the brands a limited caller may reach', async () => {
+      prisma.credential.findFirst.mockResolvedValueOnce(null);
+
+      await service.findOAuth1VerifyCredential(
+        'request-token',
+        'x-ads' as never,
+        { allowedBrandIds: [brandId], organizationId: orgId, userId: 'u1' },
+      );
+
+      expect(prisma.credential.findFirst).toHaveBeenCalledWith({
+        where: expect.objectContaining({ brandId: { in: [brandId] } }),
+      });
     });
 
     it('stores the OAuth 1.0a request token encrypted with a lookup hash', async () => {
