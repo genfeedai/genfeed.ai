@@ -5,7 +5,7 @@ description: "Create model-authored or supplied-code visuals in Motion, review c
 
 # Motion: create visuals with code
 
-Open **Studio → Motion** in a brand. Describe the animation you want, or supply React source that exports a named `VisualComposition`. Motion generates preview frames in an isolated renderer, asks your selected model to inspect them, then saves accepted media to the brand Library.
+Open **Studio → Motion** in a brand. Describe the animation you want, or supply React source that exports a named `VisualComposition`. Motion renders a preview in an isolated renderer, measures whether it moves, asks your selected model to inspect up to 8 frames, then saves accepted media to the brand Library.
 
 The model selector uses your organization's available text models and default. Models with unverified vision support are identified before you approve a quote. If a provider refuses image inspection, the revision fails with `visual_check_unavailable`; it never substitutes a textual claim of visual success.
 
@@ -17,6 +17,14 @@ The model selector uses your organization's available text models and default. M
 4. Watch status, preview frames and diagnostics. Completed outputs appear in Library; video outputs can open in Editor as media.
 
 Limits are 256–1920 even dimensions, at most 1920×1080 pixels, 24 or 30 fps, 900 frames and 30 seconds, 12 source assets and 8 outputs. One MP4 per request is supported. Prompts are bounded to 8 KiB, source to 256 KiB and props JSON to 16 KiB. Use frame-driven Remotion animation rather than wall-clock or CSS timing. The isolated renderer includes React, Remotion, Three.js and `three/addons/renderers/SVGRenderer.js`.
+
+## Movement check
+
+Every MP4 preview is checked for movement before export. Motion samples the whole piece, finds where nothing but a looping background or grain changes, and finds hard cuts. The preview frames are then the first frame, the last frame, the frames on both sides of the strongest cuts, and the rest spread over the timeline, so a broken or empty frame at a cut is visible to the inspecting model.
+
+These rests pass: up to 2 seconds at the start, up to 3 seconds in the middle so text can be read, and a final hold of up to half the piece, between 2.5 and 4 seconds. A piece that holds still for longer, or for more than 75% of its length in total, is sent back for repair with the time range, for example "Nothing moves from 2.0s to 6.5s".
+
+If your prompt asks for a calm or static piece, say so: the check then accepts the stillness. Supplied source is never blocked by this check; the findings are shown as diagnostics. Requests for PNG or JPEG only are not checked for movement. Very heavy grain or detailed looping particles over frozen content can hide stillness, and a flash of a single frame can be missed, so look at the result before you publish.
 
 ## Compose a 3D shot
 
