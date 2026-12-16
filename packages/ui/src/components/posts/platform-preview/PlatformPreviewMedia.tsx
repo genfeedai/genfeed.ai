@@ -55,7 +55,7 @@ export function MediaTile({
     <div
       className={cn(
         'relative flex items-center justify-center overflow-hidden rounded-lg bg-muted text-xs text-muted-foreground',
-        !intrinsic ? 'min-h-24' : !tileAspect && 'aspect-square',
+        intrinsic && !tileAspect && 'aspect-square',
         consequence ? 'ring-1 ring-warning/50' : undefined,
         className,
       )}
@@ -446,7 +446,7 @@ export default function MediaGrid({
           item={visibleMedia[0]}
           index={0}
           animatedConsequence={animatedConsequence}
-          className="aspect-video min-h-40"
+          className="aspect-video"
         />
       </div>
     );
@@ -500,7 +500,8 @@ export default function MediaGrid({
               ? undefined
               : variant === 'square'
                 ? 'aspect-square'
-                : 'aspect-video'
+                : // No minimum height: it would widen the tile past its column.
+                  'aspect-video'
           }
         />
       ))}

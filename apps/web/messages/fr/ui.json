@@ -712,6 +712,7 @@
     "valid": "Valide",
     "emptyCaption": "L’aperçu du brouillon apparaît ici.",
     "truncated": "Tronqué après {count} caractères.",
+    "readMore": "Lire la suite",
     "videoAlt": "Vidéo {count}",
     "mediaAlt": "Média {count}",
     "animated": "Animé",

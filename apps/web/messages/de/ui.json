@@ -712,6 +712,7 @@
     "valid": "Gültig",
     "emptyCaption": "Die Entwurfsvorschau erscheint hier.",
     "truncated": "Nach {count} Zeichen gekürzt.",
+    "readMore": "Mehr lesen",
     "videoAlt": "Video {count}",
     "mediaAlt": "Medium {count}",
     "animated": "Animiert",

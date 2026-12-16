@@ -1,7 +1,10 @@
 'use client';
 
+import { ButtonVariant } from '@genfeedai/contracts';
 import type { ChannelValidationIssue } from '@genfeedai/contracts/api-types/contracts';
+import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import type {
+  PlatformPreviewCaptionBodyProps,
   PlatformPreviewCaptionProps,
   PlatformPreviewCharacterCounterProps,
   PlatformPreviewRendererProps,
@@ -11,10 +14,17 @@ import {
   extractFirstUrl,
   getUrlDomain,
 } from '@ui/posts/platform-preview/platform-preview.helpers';
+import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
-import { type ReactNode, useContext } from 'react';
+import {
+  type ReactNode,
+  useContext,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 
 const ENTITY_PATTERN = /(https?:\/\/[^\s]+|[@#][A-Za-z0-9_]+)/g;
 
@@ -78,6 +88,62 @@ export function CharacterCounter({
   );
 }
 
+/**
+ * A caption's text. Where the preview can open the whole caption, a long one is
+ * cut to a few lines and offers "Read more"; elsewhere it shows in full.
+ */
+export function CaptionBody({
+  text,
+  lead,
+  className = 'text-sm leading-6 text-foreground/90',
+  clampClassName = 'line-clamp-8',
+  readMoreClassName,
+}: PlatformPreviewCaptionBodyProps) {
+  const translate = useTranslations('ui.platformPreview');
+  const { onReadMore } = useContext(PreviewPresentation);
+  const paragraph = useRef<HTMLParagraphElement>(null);
+  const [isCut, setIsCut] = useState(false);
+  const isClamped = Boolean(onReadMore);
+
+  // How many lines a caption takes depends on the card's width.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: New text can overflow a box whose size did not change.
+  useLayoutEffect(() => {
+    const node = paragraph.current;
+    if (!isClamped || !node) return;
+    const measure = () => setIsCut(node.scrollHeight > node.clientHeight + 1);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [isClamped, text]);
+
+  return (
+    <div className="min-w-0">
+      <p
+        ref={paragraph}
+        className={cn(
+          'description whitespace-pre-wrap break-words',
+          className,
+          isClamped && clampClassName,
+        )}
+      >
+        {lead}
+        {renderCaptionEntities(text)}
+      </p>
+      {onReadMore && isCut ? (
+        <Button
+          variant={ButtonVariant.LINK}
+          withWrapper={false}
+          className={cn('mt-1 h-auto p-0 text-sm', readMoreClassName)}
+          onClick={(event) => onReadMore(event.currentTarget)}
+        >
+          {translate('readMore')}
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
 export default function CaptionText({
   target,
   emptyMessage,
@@ -93,11 +159,7 @@ export default function CaptionText({
     );
   }
 
-  return (
-    <p className="description whitespace-pre-wrap break-words text-sm leading-6 text-foreground/90">
-      {renderCaptionEntities(text)}
-    </p>
-  );
+  return <CaptionBody text={text} />;
 }
 
 export function ValidationIssues({ target }: PlatformPreviewRendererProps) {

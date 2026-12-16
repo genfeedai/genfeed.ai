@@ -5,10 +5,10 @@ import type { PlatformPreviewRendererProps } from '@genfeedai/props/components/p
 import Card from '@ui/card/Card';
 import { PreviewPresentation } from '@ui/posts/platform-preview/PlatformPreview.context';
 import CaptionText, {
+  CaptionBody,
   CharacterCounter,
   LinkPreviewCard,
   PreviewEngagementRow,
-  renderCaptionEntities,
   ValidationIssues,
 } from '@ui/posts/platform-preview/PlatformPreviewCaption';
 import MediaGrid from '@ui/posts/platform-preview/PlatformPreviewMedia';
@@ -35,12 +35,20 @@ export default function InstagramPreviewRenderer({
         <Bookmark className="ml-auto size-5" />
       </PreviewEngagementRow>
       <div className="mt-3 flex items-start justify-between gap-3">
-        <p className="description min-w-0 whitespace-pre-wrap break-words text-sm leading-6 text-foreground/90">
-          <span className="font-semibold">{getAuthorName(target)}</span>{' '}
-          {target.captionState.previewText.trim()
-            ? renderCaptionEntities(target.captionState.previewText)
-            : translate('emptyCaption')}
-        </p>
+        <CaptionBody
+          lead={
+            <>
+              <span className="font-semibold">
+                {getAuthorName(target)}
+              </span>{' '}
+            </>
+          }
+          text={
+            target.captionState.previewText.trim()
+              ? target.captionState.previewText
+              : translate('emptyCaption')
+          }
+        />
         <CharacterCounter state={target.captionState} />
       </div>
       <ValidationIssues target={target} />
@@ -69,11 +77,16 @@ export function TikTokPreviewRenderer({
           <p className="text-sm font-semibold">
             {formatHandle(target.author?.handle) ?? getAuthorName(target)}
           </p>
-          <p className="mt-2 line-clamp-4 whitespace-pre-wrap text-sm leading-5">
-            {target.captionState.previewText.trim()
-              ? renderCaptionEntities(target.captionState.previewText)
-              : translate('emptyCaption')}
-          </p>
+          <CaptionBody
+            className="mt-2 line-clamp-4 text-sm leading-5"
+            clampClassName="line-clamp-4"
+            readMoreClassName="pointer-events-auto text-inherit"
+            text={
+              target.captionState.previewText.trim()
+                ? target.captionState.previewText
+                : translate('emptyCaption')
+            }
+          />
           <div
             className={
               'mt-3 flex items-center justify-between text-xs text-white/70' /* design-system-allow-content-color -- platform preview */

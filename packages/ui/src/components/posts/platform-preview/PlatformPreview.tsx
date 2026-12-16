@@ -105,6 +105,7 @@ export default function PlatformPreview({
   accountLinks,
   showValidation,
   mediaMaxHeight,
+  onReadMore,
   presentation = 'full',
   isPublished = false,
 }: PlatformPreviewProps) {
@@ -205,6 +206,7 @@ export default function PlatformPreview({
           accountLinks,
           showValidation,
           mediaMaxHeight,
+          onReadMore,
           presentation,
           isPublished,
         }}
