@@ -127,7 +127,7 @@ export function LegacyStoryboardRunPage({
         <StoryboardRunPanel
           error={error}
           isWorking={isWorking}
-          onPreparePaidDraft={() => {
+          onPreparePaidDraft={(specialAdCategories) => {
             const { selector } = run.sourceSnapshot;
             if (
               selector.kind !== 'connected_ad' ||
@@ -140,6 +140,7 @@ export function LegacyStoryboardRunPage({
                 adAccountId: selector.adAccountId,
                 credentialId: selector.credentialId,
               },
+              specialAdCategories,
             });
           }}
           onReview={(variantIds) => {

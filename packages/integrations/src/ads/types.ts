@@ -111,6 +111,7 @@ export interface MetaCampaignInput {
   lifetimeBudget?: number;
   name: string;
   objective: string;
+  specialAdCategories?: string[];
   startTime?: string;
   status: string;
   stopTime?: string;

@@ -18,6 +18,7 @@ import {
   ReferenceImageCategory,
 } from '@genfeedai/contracts';
 import { brandRemixRunConfigSchema } from '@genfeedai/contracts/api-types/contracts/brand-remix-run.contract';
+import type { MetaSpecialAdCategory } from '@genfeedai/contracts/constants/meta-special-ad-category.constant';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -3113,6 +3114,7 @@ describe('BrandRemixRunsService', () => {
             adAccountId: 'act-1',
             credentialId: 'credential-1',
           },
+          specialAdCategories: ['NONE'],
           variantId: 'variant-1',
         },
       );
@@ -3134,6 +3136,7 @@ describe('BrandRemixRunsService', () => {
             adAccountId: 'act-other',
             credentialId: 'credential-1',
           },
+          specialAdCategories: ['NONE'],
           variantId: 'variant-1',
         }),
       ).rejects.toThrow('already exists for another destination');
@@ -3531,6 +3534,7 @@ describe('BrandRemixRunsService', () => {
             adAccountId: 'act-1',
             credentialId: 'credential-1',
           },
+          specialAdCategories: ['NONE'],
           variantId: 'variant-1',
         },
       );
@@ -3666,6 +3670,7 @@ describe('BrandRemixRunsService', () => {
           adAccountId: 'act-1',
           credentialId: 'credential-1',
         },
+        specialAdCategories: ['NONE'] as MetaSpecialAdCategory[],
         variantId: 'variant-1',
       };
 
@@ -3753,6 +3758,7 @@ describe('BrandRemixRunsService', () => {
             adAccountId: 'act-1',
             credentialId: 'credential-1',
           },
+          specialAdCategories: ['NONE'],
           variantId: 'variant-1',
         }),
       ).rejects.toThrow('stale Meta provider failure');
@@ -3867,6 +3873,7 @@ describe('BrandRemixRunsService', () => {
             adAccountId: 'act-new',
             credentialId: 'credential-new',
           },
+          specialAdCategories: ['NONE'],
           variantId: 'variant-1',
         },
       );
@@ -4016,6 +4023,7 @@ describe('BrandRemixRunsService', () => {
             adAccountId: 'act-1',
             credentialId: 'credential-1',
           },
+          specialAdCategories: ['NONE'],
           variantId: 'variant-1',
         },
       );
@@ -4054,6 +4062,7 @@ describe('BrandRemixRunsService', () => {
             adAccountId: 'act-1',
             credentialId: 'credential-1',
           },
+          specialAdCategories: ['NONE'],
           variantId: 'variant-1',
         }),
       ).rejects.toThrow('concurrent Meta draft action');
@@ -4143,6 +4152,7 @@ describe('BrandRemixRunsService', () => {
             adAccountId: 'act-1',
             credentialId: 'credential-1',
           },
+          specialAdCategories: ['NONE'],
           variantId: 'variant-missing',
         }),
       ).rejects.toThrow('does not exist');
@@ -4231,6 +4241,7 @@ describe('BrandRemixRunsService', () => {
             adAccountId: 'act-1',
             credentialId: 'credential-1',
           },
+          specialAdCategories: ['NONE'],
           variantId: 'variant-1',
         },
       );

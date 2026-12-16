@@ -17,6 +17,7 @@ import {
   Injectable,
 } from '@nestjs/common';
 import { isAxiosError } from 'axios';
+import { declaredSpecialAdCategories } from '../utils/meta-campaign.util';
 import { MetaAdsService } from './meta-ads.service';
 
 type Context = Awaited<
@@ -43,15 +44,6 @@ function checkUrl(url: string) {
   const parsed = new URL(url);
   if (parsed.protocol !== 'https:' || parsed.username || parsed.password)
     throw new BadRequestException('Expected a public HTTPS URL.');
-}
-
-function declaredCategories({ specialAdCategories }: MetaLibraryDraftDto) {
-  if (!specialAdCategories.includes('NONE')) return specialAdCategories;
-  if (specialAdCategories.length > 1)
-    throw new BadRequestException(
-      'NONE cannot be combined with a special ad category.',
-    );
-  return [];
 }
 
 function draftResult(progress: Progress, requestId: string, account: string) {
@@ -87,7 +79,9 @@ export class MetaLibraryDraftService {
       headline,
       body,
     } = input;
-    const specialAdCategories = declaredCategories(input);
+    const specialAdCategories = declaredSpecialAdCategories(
+      input.specialAdCategories,
+    );
     checkUrl(linkUrl);
     const assets = await this.readAssets(ctx, assetIds);
     const { progress, save } = await this.open(ctx, input);
