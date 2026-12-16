@@ -20,7 +20,17 @@ import type {
 import { buildMetaAdCreative } from '@api/services/integrations/meta-ads/utils/meta-ad-creative.util';
 import { readMetaAdImageBytes } from '@api/services/integrations/meta-ads/utils/meta-ad-image.util';
 import { buildMetaAdSetTargeting } from '@api/services/integrations/meta-ads/utils/meta-ads-targeting.util';
+import {
+  buildMetaBudget,
+  getMetaBudgetOffset,
+  hasMetaBudget,
+  readMetaBudget,
+} from '@api/services/integrations/meta-ads/utils/meta-budget.util';
 import { buildMetaCampaign } from '@api/services/integrations/meta-ads/utils/meta-campaign.util';
+import {
+  extractMetaMetricValue,
+  normalizeMetaInsights,
+} from '@api/services/integrations/meta-ads/utils/meta-insights.util';
 import {
   getIntegrationProviderDefinition,
   IntegrationHttpClient,
@@ -234,6 +244,48 @@ export class MetaAdsService {
     }
   }
 
+  private async getBudgetOffset(
+    accessToken: string,
+    adAccountId: string,
+  ): Promise<number> {
+    const { currency } = await this.makeRequest<{ currency?: string }>(
+      accessToken,
+      adAccountId,
+      { fields: 'currency' },
+    );
+    if (!currency) {
+      throw new Error('Meta did not return the currency of the ad account.');
+    }
+    return getMetaBudgetOffset(currency);
+  }
+
+  private async buildAccountBudget(
+    accessToken: string,
+    adAccountId: string,
+    params: { dailyBudget?: number; lifetimeBudget?: number },
+  ): Promise<ReturnType<typeof buildMetaBudget>> {
+    if (!hasMetaBudget(params)) return {};
+    return buildMetaBudget(
+      params,
+      await this.getBudgetOffset(accessToken, adAccountId),
+    );
+  }
+
+  /** For updates, which know the campaign or ad set but not its account. */
+  private async buildObjectBudget(
+    accessToken: string,
+    objectId: string,
+    params: { dailyBudget?: number; lifetimeBudget?: number },
+  ): Promise<ReturnType<typeof buildMetaBudget>> {
+    if (!hasMetaBudget(params)) return {};
+    const { account_id } = await this.makeRequest<{ account_id: string }>(
+      accessToken,
+      objectId,
+      { fields: 'account_id' },
+    );
+    return this.buildAccountBudget(accessToken, `act_${account_id}`, params);
+  }
+
   async listCampaigns(
     accessToken: string,
     adAccountId: string,
@@ -284,14 +336,14 @@ export class MetaAdsService {
         Boolean(params?.allPages),
       );
 
+      const offset = campaigns.some((c) => c.daily_budget || c.lifetime_budget)
+        ? await this.getBudgetOffset(accessToken, adAccountId)
+        : 1;
+
       return campaigns.map((campaign) => ({
-        dailyBudget: campaign.daily_budget
-          ? Number(campaign.daily_budget) / 100
-          : undefined,
+        dailyBudget: readMetaBudget(campaign.daily_budget, offset),
         id: campaign.id,
-        lifetimeBudget: campaign.lifetime_budget
-          ? Number(campaign.lifetime_budget) / 100
-          : undefined,
+        lifetimeBudget: readMetaBudget(campaign.lifetime_budget, offset),
         name: campaign.name,
         objective: campaign.objective,
         startTime: campaign.start_time,
@@ -471,7 +523,7 @@ export class MetaAdsService {
         data: Array<Record<string, unknown>>;
       }>(accessToken, path, queryParams);
 
-      return response.data.map((row) => this.normalizeInsights(row));
+      return response.data.map((row) => normalizeMetaInsights(row));
     } catch (error: unknown) {
       this.loggerService.error(`${url} failed for ${path}`, error);
       throw error;
@@ -580,8 +632,8 @@ export class MetaAdsService {
         .flatMap((ad) => {
           const insightData = ad.insights?.data[0];
           if (!insightData) return [];
-          const insights = this.normalizeInsights(insightData);
-          const value = this.extractMetricValue(insights, metric);
+          const insights = normalizeMetaInsights(insightData);
+          const value = extractMetaMetricValue(insights, metric);
           return [
             {
               id: ad.id,
@@ -641,7 +693,10 @@ export class MetaAdsService {
     const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
     try {
-      const data = buildMetaCampaign(params);
+      const data = buildMetaCampaign(
+        params,
+        await this.buildAccountBudget(accessToken, adAccountId, params),
+      );
       const response = await this.makePostRequest<{ id: string }>(
         accessToken,
         `${adAccountId}/campaigns`,
@@ -670,12 +725,10 @@ export class MetaAdsService {
 
       if (params.name !== undefined) data.name = params.name;
       if (params.status !== undefined) data.status = params.status;
-      if (params.dailyBudget !== undefined) {
-        data.daily_budget = Math.round(params.dailyBudget * 100);
-      }
-      if (params.lifetimeBudget !== undefined) {
-        data.lifetime_budget = Math.round(params.lifetimeBudget * 100);
-      }
+      Object.assign(
+        data,
+        await this.buildObjectBudget(accessToken, campaignId, params),
+      );
 
       await this.makePostRequest(accessToken, campaignId, data);
 
@@ -707,27 +760,10 @@ export class MetaAdsService {
     dailyBudget?: number,
     lifetimeBudget?: number,
   ): Promise<void> {
-    const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
-
-    try {
-      const data: Record<string, unknown> = {};
-
-      if (dailyBudget !== undefined) {
-        data.daily_budget = Math.round(dailyBudget * 100);
-      }
-      if (lifetimeBudget !== undefined) {
-        data.lifetime_budget = Math.round(lifetimeBudget * 100);
-      }
-
-      await this.makePostRequest(accessToken, campaignId, data);
-
-      this.loggerService.log(
-        `${caller} updated budget for campaign ${campaignId}`,
-      );
-    } catch (error: unknown) {
-      this.loggerService.error(`${caller} failed`, error);
-      throw error;
-    }
+    await this.updateCampaign(accessToken, campaignId, {
+      dailyBudget,
+      lifetimeBudget,
+    });
   }
 
   async createAdSet(
@@ -747,12 +783,10 @@ export class MetaAdsService {
         targeting: buildMetaAdSetTargeting(params.targeting, true),
       };
 
-      if (params.dailyBudget !== undefined) {
-        data.daily_budget = Math.round(params.dailyBudget * 100);
-      }
-      if (params.lifetimeBudget !== undefined) {
-        data.lifetime_budget = Math.round(params.lifetimeBudget * 100);
-      }
+      Object.assign(
+        data,
+        await this.buildAccountBudget(accessToken, adAccountId, params),
+      );
       if (params.startTime) {
         data.start_time = params.startTime;
       }
@@ -788,9 +822,10 @@ export class MetaAdsService {
 
       if (params.name !== undefined) data.name = params.name;
       if (params.status !== undefined) data.status = params.status;
-      if (params.dailyBudget !== undefined) {
-        data.daily_budget = Math.round(params.dailyBudget * 100);
-      }
+      Object.assign(
+        data,
+        await this.buildObjectBudget(accessToken, adSetId, params),
+      );
       if (params.targeting !== undefined) {
         data.targeting = buildMetaAdSetTargeting(params.targeting);
       }
@@ -933,58 +968,5 @@ export class MetaAdsService {
       this.loggerService.error(`${caller} failed`, error);
       throw error;
     }
-  }
-
-  // Private Helpers
-
-  private normalizeInsights(row: Record<string, unknown>): MetaInsightsData {
-    return {
-      actions: row.actions as MetaInsightsData['actions'],
-      actionValues: row.action_values as MetaInsightsData['actionValues'],
-      clicks: Number(row.clicks || 0),
-      conversions: this.extractConversions(row),
-      costPerResult: Number(
-        (row.cost_per_action_type as Array<{ value: string }>)?.[0]?.value || 0,
-      ),
-      cpc: Number(row.cpc || 0),
-      cpm: Number(row.cpm || 0),
-      ctr: Number(row.ctr || 0),
-      dateStart: String(row.date_start || ''),
-      dateStop: String(row.date_stop || ''),
-      frequency: Number(row.frequency || 0),
-      impressions: Number(row.impressions || 0),
-      reach: Number(row.reach || 0),
-      spend: Number(row.spend || 0),
-    };
-  }
-
-  private extractConversions(row: Record<string, unknown>): number {
-    const actions = row.actions as
-      | Array<{ action_type: string; value: string }>
-      | undefined;
-    if (!actions) return 0;
-    const conversion = actions.find(
-      (a) =>
-        a.action_type === 'offsite_conversion' ||
-        a.action_type.startsWith('offsite_conversion.'),
-    );
-    return conversion ? Number(conversion.value) : 0;
-  }
-
-  private extractMetricValue(
-    insights: MetaInsightsData,
-    metric: string,
-  ): number {
-    const metricMap: Record<string, number> = {
-      clicks: insights.clicks,
-      conversions: insights.conversions || 0,
-      cpc: insights.cpc,
-      cpm: insights.cpm,
-      ctr: insights.ctr,
-      impressions: insights.impressions,
-      reach: insights.reach || 0,
-      spend: insights.spend,
-    };
-    return metricMap[metric] || 0;
   }
 }
