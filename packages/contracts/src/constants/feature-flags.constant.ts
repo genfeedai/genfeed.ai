@@ -23,6 +23,7 @@ export const PLATFORM_MODULE_FLAG_KEYS = [
   'reply_bot',
   'discovery',
   'analytics',
+  'ads',
   'automation',
 ] as const;
 
@@ -182,6 +183,7 @@ export const APP_RAIL_FEATURE_FLAGS = {
   library: 'library',
   publishing: 'publishing',
   analytics: 'analytics',
+  ads: 'ads',
   /** Merged workflows + automation surface. */
   automation: 'automation',
 } as const satisfies Record<string, PlatformModuleFlagKey>;

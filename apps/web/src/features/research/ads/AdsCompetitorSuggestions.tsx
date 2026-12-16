@@ -12,7 +12,7 @@ export interface AdsCompetitorSuggestionsProps {
   /** Competitors the brand's strategy names that are not watched yet. */
   suggestions: string[];
   /**
-   * Scans left in the ads library. Watching a competitor spends one, so "Watch
+   * Scans left in the ads library. Polling a competitor spends one, so "Watch
    * all" is offered only when every suggestion can be scanned. Null: no limit.
    */
   scansLeft?: number | null;

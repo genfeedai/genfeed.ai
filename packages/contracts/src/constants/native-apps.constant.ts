@@ -26,7 +26,7 @@ export type { NativeAppContextualEntry, NativeSecondaryAppId };
  */
 /**
  * The web app's dashboard (#9901): Workspace, Trends (Discovery), Library,
- * Publishing and Analytics. The rail always offers them first and in this
+ * Publishing, Analytics and Ads. The rail always offers them first and in this
  * order; every other app is an app beyond the dashboard.
  */
 export const DASHBOARD_APP_IDS = [
@@ -35,6 +35,7 @@ export const DASHBOARD_APP_IDS = [
   'library',
   'publishing',
   'analytics',
+  'ads',
 ] as const;
 
 export type DashboardAppId = (typeof DASHBOARD_APP_IDS)[number];

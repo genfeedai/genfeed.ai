@@ -25,6 +25,7 @@ import type {
   AvatarTwinVoiceChoice,
 } from '@/features/avatar-twins/props/avatar-twin.props';
 import { openInNewTab } from '@/lib/navigation/open-in-new-tab';
+import AvatarTwinConsentShare from './avatar-twin-consent-share';
 
 /**
  * Everything after the take is submitted: training, the consent step on the
@@ -56,10 +57,17 @@ export default function AvatarTwinProgress({
   const isConsentExpired =
     !!twin.consentLinkExpiresAt &&
     new Date(twin.consentLinkExpiresAt).getTime() <= Date.now();
-  const canGiveConsent = canUseAvatarTwinPanelAction(
-    twin.status,
-    AvatarTwinPanelAction.OPEN_CONSENT,
-  );
+  const accepted = twin.providerConsent === 'accepted';
+  const canGiveConsent =
+    !accepted &&
+    canUseAvatarTwinPanelAction(
+      twin.status,
+      AvatarTwinPanelAction.OPEN_CONSENT,
+    );
+  const canInvite =
+    twin.externalPermissionAt &&
+    !accepted &&
+    (canGiveConsent || twin.status === AvatarTwinStatus.TRAINING);
   const canRetake = canUseAvatarTwinPanelAction(
     twin.status,
     AvatarTwinPanelAction.RETAKE,
@@ -69,7 +77,7 @@ export default function AvatarTwinProgress({
     setConsentError(null);
     setIsOpeningConsent(true);
     try {
-      await openInNewTab(onOpenConsent);
+      await openInNewTab(async () => (await onOpenConsent()).consentUrl);
       setHasOpenedConsent(true);
     } catch (error: unknown) {
       logger.error('Avatar twin consent link failed', error);
@@ -135,7 +143,12 @@ export default function AvatarTwinProgress({
         <div className="flex min-w-0 flex-col gap-1">
           <p className="font-medium">{twin.name}</p>
           <InlineMessage tone="muted">
-            {translate(`status.${twin.status}`)}
+            {accepted && twin.status === AvatarTwinStatus.AWAITING_CONSENT
+              ? translate('status.TRAINING')
+              : twin.externalPermissionAt &&
+                  twin.status === AvatarTwinStatus.AWAITING_CONSENT
+                ? translate('invite.waiting', { name: twin.name })
+                : translate(`status.${twin.status}`)}
           </InlineMessage>
           {twin.failureMessage &&
           (twin.status === AvatarTwinStatus.FAILED ||
@@ -152,7 +165,9 @@ export default function AvatarTwinProgress({
         <Progress isIndeterminate />
       ) : null}
 
-      {canGiveConsent ? (
+      {canInvite ? (
+        <AvatarTwinConsentShare twin={twin} onOpenConsent={onOpenConsent} />
+      ) : canGiveConsent ? (
         <div className="flex flex-col gap-3">
           <p className="text-sm">{translate('consent.body')}</p>
           {consentError ? (
@@ -277,7 +292,11 @@ export default function AvatarTwinProgress({
         ) : null}
         {canRetake ? (
           <Button
-            label={translate('newTake')}
+            label={
+              twin.externalPermissionAt
+                ? translate('invite.retry')
+                : translate('newTake')
+            }
             onClick={onRetake}
             variant={ButtonVariant.SECONDARY}
           />

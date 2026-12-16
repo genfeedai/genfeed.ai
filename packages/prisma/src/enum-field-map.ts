@@ -1128,6 +1128,7 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
     allFields: [
       'consentLinkExpiresAt',
       'createdAt',
+      'externalPermissionAt',
       'failureCode',
       'failureMessage',
       'id',

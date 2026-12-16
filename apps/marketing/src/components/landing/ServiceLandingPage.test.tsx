@@ -150,6 +150,27 @@ describe('ServiceLandingPage', () => {
     expect(screen.queryByText('Smaller scopes')).not.toBeInTheDocument();
   });
 
+  it('shows on /launch how one real release becomes content, and the price to start', () => {
+    render(<ServiceLandingPage slug="launch" />);
+
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+      'You shipped it. Now show it.',
+    );
+    expect(
+      screen.getByRole('link', { name: 'Release v0.3.22' }),
+    ).toHaveAttribute(
+      'href',
+      'https://github.com/genfeedai/genfeed.ai/pull/13334',
+    );
+    for (const format of ['Post', 'Short video', 'Article']) {
+      expect(screen.getByRole('heading', { name: format })).toBeInTheDocument();
+    }
+    expect(screen.getByText('Start with $5')).toBeInTheDocument();
+    expect(
+      screen.queryByText(/scoped on a call|sprint/i),
+    ).not.toBeInTheDocument();
+  });
+
   it.each(AGENT_LANDING_SLUGS)(
     'gives /%s one CTA: agent connection in the header, hero and closing',
     (slug) => {

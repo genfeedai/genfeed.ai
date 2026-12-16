@@ -66,7 +66,13 @@ class FakeHeyGenTwins {
     return this.group();
   }
 
-  async requestConsentLink(): Promise<HeyGenConsentLink> {
+  redirect?: string;
+  async requestConsentLink(
+    _org: string,
+    _group: string,
+    input: { rerouteUrl?: string },
+  ): Promise<HeyGenConsentLink> {
+    this.redirect = input.rerouteUrl;
     this.consent = 'pending';
     return {
       consentUrl: 'https://app.heygen.com/consent/abc',
@@ -282,6 +288,35 @@ describe('Avatar twin enrollment (real Postgres)', () => {
     await sql?.end();
   });
 
+  it('requires permission before sending a guest recording and keeps guest consent outside the workspace', async () => {
+    const input = {
+      ...startInput('guest-000001'),
+      subject: 'external' as const,
+      name: 'Guest',
+    };
+    await expect(service.start(alice, input)).rejects.toThrow(/permission/);
+    expect(await service.list(alice)).toEqual([]);
+    const twin = await service.start(alice, {
+      ...input,
+      hasSubjectPermission: true,
+    });
+    expect(twin.externalPermissionAt).toBeInstanceOf(Date);
+    await expect(service.requestConsentLink(carol, twin.id)).rejects.toThrow();
+    await service.requestConsentLink(alice, twin.id, '/private');
+    expect(provider.redirect).toBeUndefined();
+    provider.lookStatus = 'completed';
+    expect((await service.refresh(alice, twin.id)).status).toBe(
+      AvatarTwinStatus.AWAITING_CONSENT,
+    );
+    provider.consent = 'accepted';
+    expect((await service.refresh(alice, twin.id)).status).toBe(
+      AvatarTwinStatus.READY,
+    );
+    await expect(service.requestConsentLink(alice, twin.id)).rejects.toThrow(
+      /already accepted/,
+    );
+  });
+
   it('starts training once per idempotency key', async () => {
     const first = await service.start(alice, startInput('key-00000001'));
     const second = await service.start(alice, startInput('key-00000001'));
@@ -313,6 +348,7 @@ describe('Avatar twin enrollment (real Postgres)', () => {
     });
 
     const link = await service.requestConsentLink(alice, twin.id, '/a/b');
+    expect(provider.redirect).toBe('https://app.example.com/a/b');
     expect(link.consentUrl).toBe('https://app.heygen.com/consent/abc');
     expect(await service.get(alice, twin.id)).toMatchObject({
       consentLinkExpiresAt: new Date('2026-11-09T12:00:00.000Z'),
