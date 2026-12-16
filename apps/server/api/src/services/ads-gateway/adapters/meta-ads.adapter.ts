@@ -12,6 +12,7 @@ import type {
 import { MetaAdsService } from '@api/services/integrations/meta-ads/services/meta-ads.service';
 import {
   type AdsAdapterContext,
+  type AdsEntityResultsParams,
   type AdsInsightsParams,
   AdsPlatform,
   type CreateAdInput,
@@ -22,11 +23,15 @@ import {
   type UnifiedAdAccount,
   type UnifiedAdSet,
   type UnifiedCampaign,
+  type UnifiedEntityResults,
   type UnifiedInsights,
   type UpdateCampaignInput,
 } from '@genfeedai/contracts/interfaces';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable } from '@nestjs/common';
+
+const META_ACCOUNT_ID = /^act_\d+$/;
+const META_OBJECT_ID = /^\d+$/;
 
 @Traced()
 @Injectable()
@@ -52,6 +57,7 @@ export class MetaAdsAdapter implements IAdsAdapter {
     const campaigns = await this.metaAdsService.listCampaigns(
       ctx.accessToken,
       ctx.adAccountId,
+      { allPages: true },
     );
 
     return campaigns.map((c) => ({
@@ -64,6 +70,30 @@ export class MetaAdsAdapter implements IAdsAdapter {
       platform: this.platform,
       startDate: c.startTime,
       status: c.status,
+    }));
+  }
+
+  async listEntityResults(
+    ctx: AdsAdapterContext,
+    params: AdsEntityResultsParams,
+  ): Promise<UnifiedEntityResults[]> {
+    if (
+      !META_ACCOUNT_ID.test(ctx.adAccountId) ||
+      (params.parentId !== undefined && !META_OBJECT_ID.test(params.parentId))
+    )
+      throw new BadRequestException('Invalid Meta account or parent ID.');
+    const rows = await this.metaAdsService.listEntityResults(
+      ctx.accessToken,
+      ctx.adAccountId,
+      {
+        ...this.toMetaInsightsParams(params),
+        level: params.level,
+        parentId: params.parentId,
+      },
+    );
+    return rows.map(({ entityId, insights }) => ({
+      entityId,
+      insights: this.toUnifiedInsights([insights]),
     }));
   }
 

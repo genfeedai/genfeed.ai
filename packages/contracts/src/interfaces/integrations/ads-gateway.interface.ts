@@ -71,6 +71,16 @@ export interface UnifiedAd {
   };
 }
 
+export interface UnifiedEntityResults {
+  entityId: string;
+  insights: UnifiedInsights;
+}
+
+export interface AdsEntityResultsParams extends AdsInsightsParams {
+  level: 'campaign' | 'adset' | 'ad';
+  parentId?: string;
+}
+
 export interface UnifiedInsights {
   platform: AdsPlatform;
   spend: number;
@@ -149,6 +159,10 @@ export interface IAdsAdapter {
   platform: AdsPlatform;
   getAdAccounts(ctx: AdsAdapterContext): Promise<UnifiedAdAccount[]>;
   listCampaigns(ctx: AdsAdapterContext): Promise<UnifiedCampaign[]>;
+  listEntityResults?(
+    ctx: AdsAdapterContext,
+    params: AdsEntityResultsParams,
+  ): Promise<UnifiedEntityResults[]>;
   getCampaignInsights(
     ctx: AdsAdapterContext,
     campaignId: string,

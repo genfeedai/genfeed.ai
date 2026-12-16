@@ -64,6 +64,25 @@ describe('AdsGatewayController', () => {
     updateCampaign: ReturnType<typeof vi.fn>;
   };
 
+  it.each([
+    ['campaign', ''],
+    ['campaign', '1'],
+    ['ad', undefined],
+    ['adset', ' '],
+    ['account', undefined],
+  ])('rejects invalid results scope %s / %s', async (level, parentId) => {
+    await expect(
+      controller.listEntityResults(
+        mockUser,
+        'meta',
+        validCredentialId,
+        validAdAccountId,
+        level ?? '',
+        parentId,
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
   const mockUser = {
     id: 'user_authProvider_123',
     organizationId: testId('org'),
