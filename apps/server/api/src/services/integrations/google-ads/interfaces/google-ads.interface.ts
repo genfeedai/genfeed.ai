@@ -18,29 +18,115 @@ export interface GoogleAdsSelectableAccount {
   name: string;
 }
 
-export interface GoogleAdsAdGroupInsights {
+/** Counts and rates of one report row; `ctr` is clicks over impressions (0-1). */
+export interface GoogleAdsMetrics {
+  averageCpc: number;
+  clicks: number;
+  conversions: number;
+  conversionsValue: number;
+  costMicros: number;
+  ctr: number;
+  impressions: number;
+}
+
+/** `metrics` as Google returns it: whole numbers are strings. */
+export interface GoogleAdsMetricsRow {
+  averageCpc?: number;
+  averageCpm?: number;
+  clicks?: string;
+  conversions?: number;
+  conversionsValue?: number;
+  costMicros?: string;
+  ctr?: number;
+  impressions?: string;
+}
+
+export interface GoogleAdsCampaignRow {
+  campaign: {
+    advertisingChannelType: string;
+    endDateTime?: string;
+    id: string;
+    name: string;
+    startDateTime?: string;
+    status: string;
+  };
+  campaignBudget?: { amountMicros?: string; totalAmountMicros?: string };
+  customer?: { timeZone?: string };
+}
+
+export interface GoogleAdsTextAsset {
+  text?: string;
+}
+
+/** A picture or video inside an ad, as the asset's resource name. */
+export interface GoogleAdsMediaAsset {
+  asset?: string;
+}
+
+export interface GoogleAdsAdRow {
+  adGroup: { id: string };
+  adGroupAd: {
+    ad: {
+      demandGenMultiAssetAd?: {
+        callToActionText?: string;
+        descriptions?: GoogleAdsTextAsset[];
+        headlines?: GoogleAdsTextAsset[];
+        marketingImages?: GoogleAdsMediaAsset[];
+        squareMarketingImages?: GoogleAdsMediaAsset[];
+      };
+      demandGenVideoResponsiveAd?: {
+        descriptions?: GoogleAdsTextAsset[];
+        headlines?: GoogleAdsTextAsset[];
+        longHeadlines?: GoogleAdsTextAsset[];
+        videos?: GoogleAdsMediaAsset[];
+      };
+      finalUrls?: string[];
+      id: string;
+      imageAd?: { imageUrl?: string };
+      name: string;
+      responsiveDisplayAd?: {
+        callToActionText?: string;
+        descriptions?: GoogleAdsTextAsset[];
+        headlines?: GoogleAdsTextAsset[];
+        longHeadline?: GoogleAdsTextAsset;
+        marketingImages?: GoogleAdsMediaAsset[];
+      };
+      responsiveSearchAd?: {
+        descriptions?: GoogleAdsTextAsset[];
+        headlines?: GoogleAdsTextAsset[];
+      };
+      videoAd?: { video?: GoogleAdsMediaAsset };
+      videoResponsiveAd?: {
+        descriptions?: GoogleAdsTextAsset[];
+        headlines?: GoogleAdsTextAsset[];
+        longHeadlines?: GoogleAdsTextAsset[];
+        videos?: GoogleAdsMediaAsset[];
+      };
+    };
+    status: string;
+  };
+  campaign?: { advertisingChannelType?: string };
+}
+
+export interface GoogleAdsAssetRow {
+  asset: {
+    imageAsset?: { fullSize?: { url?: string } };
+    resourceName?: string;
+    youtubeVideoAsset?: { youtubeVideoId?: string };
+  };
+}
+
+export interface GoogleAdsAdGroupInsights extends GoogleAdsMetrics {
   adGroupId: string;
   adGroupName: string;
   campaignName: string;
-  impressions: number;
-  clicks: number;
-  costMicros: number;
-  conversions: number;
-  ctr: number;
-  averageCpc: number;
 }
 
-export interface GoogleAdsAdInsights {
+export interface GoogleAdsAdInsights extends GoogleAdsMetrics {
   adId: string;
   adName: string;
   adGroupName: string;
   campaignName: string;
-  impressions: number;
-  clicks: number;
-  costMicros: number;
-  conversions: number;
-  ctr: number;
-  averageCpc: number;
 }
 
 export interface GoogleAdsAdGroup {
@@ -60,6 +146,8 @@ export interface GoogleAdsAd {
   finalUrls?: string[];
   headlines?: string[];
   descriptions?: string[];
+  callToAction?: string;
+  imageUrl?: string;
   youtubeVideoId?: string;
 }
 

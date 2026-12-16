@@ -268,6 +268,7 @@ describe('GoogleAdsAdapter', () => {
       body: undefined,
       imageUrl: 'https://img.youtube.com/vi/vid-1/hqdefault.jpg',
       linkUrl: undefined,
+      thumbnailUrl: 'https://img.youtube.com/vi/vid-1/hqdefault.jpg',
       title: 'Launch cut',
       videoId: 'vid-1',
     });
@@ -329,8 +330,9 @@ describe('GoogleAdsAdapter', () => {
         campaignName: 'Campaign One',
         clicks: 20,
         conversions: 4,
+        conversionsValue: 30,
         costMicros: 10000000,
-        ctr: 2,
+        ctr: 0.02,
         impressions: 1000,
       },
     ]);
@@ -358,6 +360,8 @@ describe('GoogleAdsAdapter', () => {
       dateStop: '2026-03-07',
       impressions: 1000,
       platform: AdsPlatform.GOOGLE,
+      revenue: 30,
+      roas: 3,
       spend: 10,
     });
   });
@@ -372,8 +376,9 @@ describe('GoogleAdsAdapter', () => {
         campaignName: 'Campaign One',
         clicks: 8,
         conversions: 0,
+        conversionsValue: 0,
         costMicros: 2000000,
-        ctr: 1.6,
+        ctr: 0.016,
         impressions: 500,
       },
     ]);
@@ -436,7 +441,7 @@ describe('GoogleAdsAdapter', () => {
           conversions: 2,
           conversionsValue: 50,
           costMicros: 5000000,
-          ctr: 2,
+          ctr: 0.02,
           impressions: 500,
         },
       ])
@@ -450,7 +455,7 @@ describe('GoogleAdsAdapter', () => {
           conversions: 3,
           conversionsValue: 75,
           costMicros: 4500000,
-          ctr: 3,
+          ctr: 0.03,
           impressions: 600,
         },
       ]);

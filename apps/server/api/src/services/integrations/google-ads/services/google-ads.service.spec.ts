@@ -357,6 +357,7 @@ describe('GoogleAdsService', () => {
         status: 'ENABLED',
       },
       campaignBudget: { amountMicros: '5000000' },
+      customer: { timeZone: 'America/New_York' },
     };
 
     it('should return mapped campaigns', async () => {
@@ -369,10 +370,10 @@ describe('GoogleAdsService', () => {
       expect(result).toHaveLength(1);
       expect(result[0]).toMatchObject({
         budgetAmountMicros: '5000000',
-        endDate: '2026-12-31 23:59:59',
+        endDate: '2027-01-01T04:59:59.000Z',
         id: 'camp-1',
         name: 'My Campaign',
-        startDate: '2026-01-01 00:00:00',
+        startDate: '2026-01-01T05:00:00.000Z',
         status: 'ENABLED',
       });
 
@@ -435,6 +436,7 @@ describe('GoogleAdsService', () => {
                   startDateTime: '2026-01-01 00:00:00',
                   status: 'ENABLED',
                 },
+                customer: { timeZone: 'America/New_York' },
               },
             ],
           },
@@ -448,10 +450,10 @@ describe('GoogleAdsService', () => {
       );
 
       expect(result).toMatchObject({
-        endDate: '2026-12-31 23:59:59',
+        endDate: '2027-01-01T04:59:59.000Z',
         id: 'camp-1',
         name: 'Test',
-        startDate: '2026-01-01 00:00:00',
+        startDate: '2026-01-01T05:00:00.000Z',
       });
 
       const queryArg = (httpService.post.mock.calls[0][1] as { query: string })

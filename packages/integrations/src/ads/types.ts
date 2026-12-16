@@ -150,6 +150,7 @@ export interface GoogleAdsCampaignInput {
   name: string;
   startDate?: string;
   status: string;
+  totalBudgetAmountMicros?: string;
 }
 
 export interface GoogleAdsCampaignMetricsInput {
