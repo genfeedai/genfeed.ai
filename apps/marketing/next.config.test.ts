@@ -134,6 +134,16 @@ describe('website next.config', () => {
     });
   });
 
+  it('sends the old launch page address to /launch', async () => {
+    const redirects = await config.redirects?.();
+
+    expect(redirects).toContainEqual({
+      destination: '/launch',
+      permanent: true,
+      source: '/launch-content',
+    });
+  });
+
   it('sends the internal language folder to the public address', async () => {
     const redirects = await config.redirects?.();
 

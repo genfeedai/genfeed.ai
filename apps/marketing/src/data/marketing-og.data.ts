@@ -92,6 +92,8 @@ export const MARKETING_OG_CARDS: Record<string, MarketingOgDefinition> = {
     ...SOCIAL_OG_CARDS.default,
     headline: ['Connect any', 'AI agent'],
   },
+  // The artwork keeps the name it was uploaded under, before the page moved.
+  launch: editorialCard('launch-content', ['You shipped it', 'Now show it']),
   ...Object.fromEntries(
     Object.entries(EDITORIAL_OG_ARTWORKS).map(([id, card]) => [
       id,
@@ -107,6 +109,7 @@ export const MARKETING_OG_PATHS: Record<string, string> = Object.fromEntries(
 );
 
 MARKETING_OG_PATHS['/tools/ai-model-selector'] = 'ai-model-selector';
+MARKETING_OG_PATHS['/launch'] = 'launch';
 MARKETING_OG_PATHS['/grow-your-audience'] = 'grow-your-audience';
 MARKETING_OG_PATHS['/show-up-every-day'] = 'show-up-every-day';
 

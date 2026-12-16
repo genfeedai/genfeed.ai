@@ -123,7 +123,7 @@ describe('related links reach every page of a family from its siblings', () => {
     ];
     const doneWithYou = [
       'founder-content',
-      'launch-content',
+      'launch',
       'podcast-to-content',
       'custom-models',
       'done-with-you',
