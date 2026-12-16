@@ -217,6 +217,37 @@ describe('MetaAdsService', () => {
       });
     });
 
+    it('reads the special ad categories Meta holds for a campaign', async () => {
+      // Graph answers only with the fields a request names.
+      const stored: Record<string, unknown> = {
+        id: '120001',
+        name: 'Summer Campaign',
+        special_ad_categories: ['HOUSING'],
+      };
+      httpService.get.mockImplementation(
+        (_url: string, config: { params: { fields: string } }) =>
+          of(
+            axiosResponse({
+              data: [
+                Object.fromEntries(
+                  config.params.fields
+                    .split(',')
+                    .filter((field) => field in stored)
+                    .map((field) => [field, stored[field]]),
+                ),
+              ],
+            }),
+          ),
+      );
+
+      const [campaign] = await service.listCampaigns(
+        mockAccessToken,
+        'act_123',
+      );
+
+      expect(campaign?.specialAdCategories).toEqual(['HOUSING']);
+    });
+
     it('should convert lifetime_budget to number divided by 100', async () => {
       const apiResponse = {
         data: [
