@@ -45,7 +45,7 @@ export interface LinkedInAdsCreativePreview {
   landingPage?: string;
 }
 
-export type LinkedInAdsReportPivot = 'CAMPAIGN_GROUP' | 'CAMPAIGN' | 'CREATIVE';
+type LinkedInAdsReportPivot = 'CAMPAIGN_GROUP' | 'CAMPAIGN' | 'CREATIVE';
 
 export interface LinkedInAdsReportQuery {
   accountId: string;
@@ -122,7 +122,7 @@ interface LinkedInAdsTextAd {
 }
 
 /** Only on a single-creative read; fields a format lacks are left out. */
-export interface LinkedInAdsCreativeMetadata {
+interface LinkedInAdsCreativeMetadata {
   adFormat?: string;
   adHeadline?: string;
   adIntroductionText?: string;

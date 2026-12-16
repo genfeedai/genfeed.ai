@@ -111,7 +111,7 @@ describe('AdPerformanceService', () => {
     const query = {
       organizationId: 'org-1',
       brandId: 'brand-1',
-      platform: AdsPlatform.META,
+      platform: AdsPlatform.META as const,
       keyword: 'coffee',
       normalizedCountries: ['FR'],
       mediaType: 'visual' as const,

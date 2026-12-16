@@ -179,7 +179,7 @@ describe('mapConnectedResearchItem', () => {
     },
   );
 
-  it.each([AdsPlatform.GOOGLE, AdsPlatform.TIKTOK])(
+  it.each([AdsPlatform.GOOGLE, AdsPlatform.TIKTOK] as const)(
     'prefers the image preview on %s and limits YouTube URLs to Google',
     (platform) => {
       const item = mapConnectedResearchItem({
