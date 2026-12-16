@@ -48,6 +48,8 @@ export interface UnifiedAdSet {
   status: string;
   dailyBudget?: number;
   lifetimeBudget?: number;
+  /** Highest price for one click, in account currency. A bid, not a budget. */
+  maxCpcBid?: number;
   startDate?: string;
   endDate?: string;
   targeting?: Record<string, unknown>;
@@ -109,6 +111,8 @@ export interface CreateAdSetInput {
   targeting: Record<string, unknown>;
   dailyBudget?: number;
   lifetimeBudget?: number;
+  /** Highest price for one click, in account currency. A bid, not a budget. */
+  maxCpcBid?: number;
   billingEvent?: string;
   optimizationGoal?: string;
   startTime?: string;
