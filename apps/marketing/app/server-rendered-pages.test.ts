@@ -167,11 +167,7 @@ describe('server-rendered marketing pages', () => {
       '../../packages/hooks/ui/use-gsap-entrance/use-gsap-entrance.ts',
     );
     expect(entranceSource).not.toContain('gsap/ScrollTrigger');
-    const entranceBody = entranceSource.slice(
-      entranceSource.indexOf('export function useGsapEntrance'),
-      entranceSource.indexOf('export function useGsapTimeline'),
-    );
-    expect(entranceBody).not.toMatch(/import\(['"]gsap/);
+    expect(entranceSource).not.toMatch(/import\(['"]gsap/);
   });
 
   it('scopes Tailwind @source directives in app/styles.css to packages marketing actually renders', () => {
