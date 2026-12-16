@@ -2,7 +2,7 @@ import type { PromptTextareaSchema } from '@genfeedai/client/schemas';
 import { ModelCategory } from '@genfeedai/contracts';
 import type { IPreset } from '@genfeedai/contracts/interfaces';
 import '@testing-library/jest-dom/vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
@@ -168,7 +168,15 @@ describe('PromptBarMetadataSelectors', () => {
     expect(textarea).toHaveFocus();
 
     await user.click(screen.getByRole('combobox', { name: 'Preset' }));
+    // The open list takes focus a moment after the click; keys sent before that
+    // go to the trigger and pick nothing.
+    await waitFor(() =>
+      expect(document.activeElement).toHaveProperty('tagName', 'INPUT'),
+    );
     await user.keyboard('{ArrowDown}{Enter}');
+    expect(screen.getByRole('combobox', { name: 'Preset' })).toHaveTextContent(
+      'Preset 1',
+    );
     expect(textarea).toHaveFocus();
   });
 });
