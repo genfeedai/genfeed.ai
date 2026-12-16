@@ -157,7 +157,6 @@ const releaseUpdateProperties = {
 };
 
 const targetUpdateProperties = {
-  attachments: { items: attachmentSchema, type: 'array' },
   order: { minimum: 0, type: 'number' },
   scheduledDate: { type: 'string' },
   settings: { ...JSON_OBJECT_SCHEMA },
