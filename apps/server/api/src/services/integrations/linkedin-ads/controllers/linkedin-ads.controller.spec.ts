@@ -131,7 +131,12 @@ function createHarness() {
         isConnected: true,
       });
     },
-    findOne: async () => null,
+    findOne: async (filter: { oauthState: { in: string[] } }) =>
+      rows.find(
+        (row) =>
+          row.oauthState !== null &&
+          filter.oauthState.in.includes(row.oauthState),
+      ) ?? null,
     findPendingOAuthCredential: async (state: string) =>
       rows.find((row) => row.oauthState === state) ?? null,
     patchAll: async (_filter: object, patch: Partial<StoredCredential>) => {
@@ -301,6 +306,60 @@ describe('LinkedInAdsController', () => {
       expect(failure.status).toBe(HttpStatus.BAD_REQUEST);
       expect(linkedIn.redeemedCodes).toEqual([]);
       expect(row.isConnected).toBe(false);
+    });
+
+    it.each([
+      ['an approval', { code: 'code', state: 'state-1' }],
+      ['a refusal', { error: 'user_cancelled_login', state: 'state-1' }],
+    ])(
+      'leaves the row alone when a key limited to another brand sends %s',
+      async (_label, body) => {
+        const { controller, linkedIn, row } = await createPending();
+        const before = { ...row };
+
+        const failure = await failureOf(
+          controller.verify(
+            request,
+            { ...owner, allowedBrandIds: ['brand-c'] } as AuthenticatedUser,
+            body,
+          ),
+        );
+
+        expect(failure.status).toBe(HttpStatus.BAD_REQUEST);
+        expect(failure.response.detail).toBe(
+          'LinkedIn Ads credential not found',
+        );
+        expect(linkedIn.redeemedCodes).toEqual([]);
+        expect(row).toEqual(before);
+      },
+    );
+
+    it('hides a settled connection from a key limited to another brand', async () => {
+      const { controller } = await createPending();
+      const callback = { code: 'code', state: 'state-1' };
+      await controller.verify(request, owner, callback);
+
+      const failure = await failureOf(
+        controller.verify(
+          request,
+          { ...owner, allowedBrandIds: ['brand-c'] } as AuthenticatedUser,
+          callback,
+        ),
+      );
+
+      expect(failure.response.detail).toBe('LinkedIn Ads credential not found');
+    });
+
+    it('connects for a key limited to the brand of the connection', async () => {
+      const { controller, row } = await createPending();
+
+      await controller.verify(
+        request,
+        { ...owner, allowedBrandIds: ['brand-a'] } as AuthenticatedUser,
+        { code: 'code', state: 'state-1' },
+      );
+
+      expect(row.isConnected).toBe(true);
     });
 
     it('refuses a token without the ads permissions', async () => {
