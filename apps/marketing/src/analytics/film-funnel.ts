@@ -1,6 +1,5 @@
 import { GIFT_ROUTES } from '@data/gift-paths';
 import { readConsentChoice } from '@ui/shell/consent';
-import { parseJsonResponse } from '@website-src/api/parse-json-response';
 import type { MarketingLocale } from '@website-src/i18n/locale-codes';
 
 const actions = [
@@ -75,9 +74,7 @@ export function withFilmConsent(send: () => void) {
     })
       .then(
         async (response) =>
-          response.ok &&
-          (await parseJsonResponse<{ isConsentRequired?: unknown }>(response))
-            ?.isConsentRequired === false,
+          response.ok && (await response.json()).isConsentRequired === false,
       )
       .catch(() => false);
     void regionAllowed

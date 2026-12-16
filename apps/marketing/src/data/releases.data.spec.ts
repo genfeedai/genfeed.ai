@@ -117,4 +117,23 @@ describe('published releases', () => {
     );
     await expect(getPublishedReleases()).rejects.toThrow('503');
   });
+  it('surfaces a clean error instead of SyntaxError when a 200 body is empty or truncated', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(new Response('', { status: 200 })),
+    );
+    await expect(getPublishedReleases()).rejects.toThrow(
+      'Invalid GitHub releases response',
+    );
+
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValue(new Response('[{"tag_name":"v1', { status: 200 })),
+    );
+    await expect(getPublishedReleases()).rejects.toThrow(
+      'Invalid GitHub releases response',
+    );
+  });
 });
