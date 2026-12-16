@@ -173,6 +173,9 @@ export interface ICreateEditorProjectDto {
    * back on a single video track.
    */
   sourceVideoIds?: string[];
+  /** A ready-made timeline. Needs `totalDurationFrames`. */
+  tracks?: IEditorTrack[];
+  totalDurationFrames?: number;
 }
 
 export interface IUpdateEditorProjectDto {

@@ -3779,6 +3779,7 @@
       "upscale": "Ampliar",
       "extend": "Extender vídeo",
       "editor": "Abrir Editor",
+      "finishVideo": "Termina este vídeo",
       "availability": {
         "sourceUnavailable": "Este origen no está disponible en el espacio de trabajo y la marca actuales.",
         "modelUnavailable": "Un modelo compatible no está disponible. Actualiza los modelos antes de continuar.",
