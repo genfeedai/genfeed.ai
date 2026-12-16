@@ -2,7 +2,7 @@ import { MetaAdsService } from '@api/services/integrations/meta-ads/services/met
 import { createMockLogger } from '@libs/logger/logger.mock';
 import type { HttpService } from '@nestjs/axios';
 import { BadRequestException } from '@nestjs/common';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { MetaAdsAdapter } from './meta-ads.adapter';
 
 const ctx = {
@@ -11,7 +11,8 @@ const ctx = {
   credentialId: 'credential',
   organizationId: 'org',
 };
-function fixture(currency = 'USD') {
+function fixture(currency = 'USD', fail?: 'refresh' | 'write' | 'currency') {
+  const warnings: string[] = [];
   const rows: Record<string, Record<string, unknown>> = {
     '1': {
       objective: 'OUTCOME_TRAFFIC',
@@ -29,6 +30,11 @@ function fixture(currency = 'USD') {
   const http = {
     get(url: string) {
       const id = url.split('/').at(-1) ?? '';
+      if (
+        writes.length &&
+        (fail === 'refresh' || (fail === 'currency' && id.startsWith('act_')))
+      )
+        return throwError(() => new Error('read failed'));
       return of({
         data: id.startsWith('act_')
           ? { currency }
@@ -46,6 +52,8 @@ function fixture(currency = 'USD') {
       _body: unknown,
       { params }: { params: Record<string, unknown> },
     ) {
+      if (fail === 'write')
+        return throwError(() => new Error('write rejected'));
       writes.push(params);
       Object.assign(rows[url.split('/').at(-1) ?? ''], params);
       return of({ data: { success: true } });
@@ -53,12 +61,40 @@ function fixture(currency = 'USD') {
   };
   return {
     writes,
+    warnings,
     adapter: new MetaAdsAdapter(
-      new MetaAdsService(http as unknown as HttpService, createMockLogger()),
+      new MetaAdsService(
+        http as unknown as HttpService,
+        createMockLogger({ warn: (message: string) => warnings.push(message) }),
+      ),
     ),
   };
 }
 describe('Meta edits', () => {
+  it.each([
+    ['updateCampaign', '1'],
+    ['updateAdSet', '2'],
+    ['updateAd', '3'],
+  ] as const)(
+    'reports an accepted %s even when refresh fails',
+    async (method, id) => {
+      const { adapter, writes, warnings } = fixture('USD', 'refresh');
+      expect(await adapter[method](ctx, id, { status: 'PAUSED' })).toBeNull();
+      expect(writes).toMatchObject([{ status: 'PAUSED' }]);
+      expect(warnings.join(' ')).toContain('refresh');
+    },
+  );
+  it('also treats post-write currency lookup failures as saved', async () => {
+    const { adapter } = fixture('USD', 'currency');
+    expect(await adapter.updateCampaign(ctx, '1', { name: 'New' })).toBeNull();
+  });
+  it('preserves write failures', async () => {
+    const { adapter, writes } = fixture('USD', 'write');
+    await expect(
+      adapter.updateCampaign(ctx, '1', { name: 'New' }),
+    ).rejects.toThrow('write rejected');
+    expect(writes).toEqual([]);
+  });
   it('returns the saved campaign including unchanged fields', async () => {
     const { adapter, writes } = fixture();
     expect(
