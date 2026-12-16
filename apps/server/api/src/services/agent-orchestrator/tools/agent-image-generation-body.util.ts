@@ -55,6 +55,7 @@ export function buildImageGenerationBody(input: {
   if (typeof aspectRatio === 'string') body.aspectRatio = aspectRatio;
   if (input.params.transparentBackground === true)
     body.transparentBackground = true;
+  if (input.params.brandLayer) body.brandLayer = input.params.brandLayer;
   if (input.model) {
     body.model = input.model;
   } else {

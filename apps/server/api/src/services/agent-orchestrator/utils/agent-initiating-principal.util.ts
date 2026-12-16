@@ -1,5 +1,6 @@
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import type { WorkflowSchedulePrincipal } from '@api/collections/workflows/utils/workflow-schedule-actor.util';
+import type { ApiKeyPublishingContext } from '@api/helpers/utils/auth/api-key-publishing-scope.util';
 import { readRecord } from '@genfeedai/utils/data/extract.util';
 
 /**
@@ -39,6 +40,24 @@ export function buildAgentInitiatingPrincipal(input: {
     organizationId,
     scopes: [...(auth.scopes ?? [])],
     userId,
+  };
+}
+
+/**
+ * Projects the API-key identity carried by a durable initiating principal back
+ * into `ApiKeyPublishingContext` so queued, resumed, and UI-action turns
+ * enforce live key restrictions (brand limits, scopes, revocation).
+ */
+export function apiKeyContextFromPrincipal(
+  principal: AgentInitiatingPrincipal | undefined,
+): ApiKeyPublishingContext | undefined {
+  if (!principal?.isApiKey) {
+    return undefined;
+  }
+  return {
+    ...(principal.apiKeyId ? { apiKeyId: principal.apiKeyId } : {}),
+    isApiKey: true,
+    scopes: [...(principal.scopes ?? [])],
   };
 }
 

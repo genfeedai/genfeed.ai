@@ -7,6 +7,12 @@ export const promptTextareaSchema = z.object({
   avatarId: z.string().optional(),
   blacklist: z.array(z.string()),
   brand: z.string(),
+  brandLayer: z
+    .object({
+      headline: z.string().optional(),
+      logo: z.boolean().optional(),
+    })
+    .optional(),
   brandingMode: z.enum(['off', 'brand']).optional(),
   camera: z.string().optional(),
   cameraMovement: z.string().optional(),

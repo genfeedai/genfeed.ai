@@ -182,6 +182,16 @@ describe('inapplicable media generation parameters', () => {
     ).toEqual(['outputs']);
   });
 
+  it('takes a brand layer on an image only', () => {
+    const brandLayer = { logo: true };
+    expect(
+      findInapplicableMediaGenerationParameters('image', { brandLayer }),
+    ).toEqual([]);
+    expect(
+      findInapplicableMediaGenerationParameters('video', { brandLayer }),
+    ).toEqual(['brandLayer']);
+  });
+
   it('returns every offender sorted', () => {
     expect(
       findInapplicableMediaGenerationParameters('voice', {

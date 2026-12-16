@@ -292,6 +292,7 @@ describe('content mandatory selected-data regressions', () => {
     expect(service.listAds).toHaveBeenLastCalledWith(
       selectedOrg,
       expect.objectContaining({ brandId: selectedBrand }),
+      actor,
     );
     const noBrand = {
       organizationId: selectedOrg,
@@ -301,6 +302,7 @@ describe('content mandatory selected-data regressions', () => {
     expect(service.listAds).toHaveBeenLastCalledWith(
       selectedOrg,
       expect.objectContaining({ brandId: undefined }),
+      actor,
     );
     await expect(
       selectedRead(() => c.listAds(actor, 'invalid')),

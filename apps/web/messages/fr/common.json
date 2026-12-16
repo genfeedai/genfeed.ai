@@ -301,6 +301,7 @@
           "write": "Écriture"
         },
         "resources": {
+          "ads": "Comptes publicitaires",
           "analytics": "Analytique",
           "articles": "Articles",
           "brands": "Marques et contexte de marque",
@@ -1905,6 +1906,7 @@
         "mediaInvite": "Besoin d'images, de vidéo ou d'audio ?",
         "mediaInviteAction": "Connecter tous les outils",
         "tiles": {
+          "ads": "Publicités",
           "analytics": "Analytique",
           "articles": "Articles",
           "brands": "Marques",

@@ -36,6 +36,7 @@ export const API_KEY_SCOPE_PRESETS = {
     'posts:approve',
     'posts:publish',
     'analytics:read',
+    'ads:read',
   ],
   mcp: [
     'videos:read',
@@ -63,6 +64,7 @@ export const API_KEY_SCOPE_PRESETS = {
     'posts:read',
     'credentials:read',
     'analytics:read',
+    'ads:read',
   ],
 } as const satisfies Record<string, readonly string[]>;
 

@@ -121,6 +121,12 @@ export class CrunImageGenerationProviderAdapter
         undefined
     )
       throw new BadRequestException({ code: 'CRUN_BILLING_UNSUPPORTED' });
+    if (dto.brandLayer?.logo || dto.brandLayer?.headline?.trim())
+      throw new BadRequestException({
+        code: 'CRUN_BRAND_LAYER_UNSUPPORTED',
+        message:
+          'This model cannot add a logo or headline. Choose another model or leave brandLayer out.',
+      });
     const raw = this.intentFromDto(dto);
     if (
       request.generationOriginalPrompt !== undefined &&

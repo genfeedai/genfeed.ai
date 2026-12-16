@@ -725,6 +725,7 @@ describe('AgentToolExecutorService mutation policy', () => {
       'an API key',
       {
         apiKeyContext: {
+          apiKeyId: testId('key'),
           isApiKey: true,
           scopes: ['posts:draft', 'posts:publish', 'posts:schedule'],
         },
@@ -735,6 +736,7 @@ describe('AgentToolExecutorService mutation policy', () => {
       'a stored turn an API key started',
       {
         initiatingPrincipal: {
+          apiKeyId: testId('key'),
           isApiKey: true,
           organizationId: testId('org'),
           scopes: ['posts:draft', 'posts:publish', 'posts:schedule'],
@@ -746,6 +748,27 @@ describe('AgentToolExecutorService mutation policy', () => {
   ])(
     'records a confirmed card from %s as a person approval only when it is one',
     async (_name, caller, isMemberConfirmedInThread) => {
+      Object.assign(service, {
+        brandAccessService: new BrandAccessService({
+          apiKey: {
+            findFirst: vi.fn().mockResolvedValue({
+              id: testId('key'),
+              isRevoked: false,
+              metadata: {},
+              scopes: ['posts:draft', 'posts:publish', 'posts:schedule'],
+            }),
+          },
+          brand: {
+            findFirst: vi.fn().mockResolvedValue({ id: testId('brand') }),
+          },
+          member: {
+            findFirst: vi.fn().mockResolvedValue({
+              brands: [],
+              role: { key: 'admin' },
+            }),
+          },
+        } as never),
+      });
       let seen: ReturnType<typeof getActionOriginContext> | undefined;
       publishHandler.createPost.mockImplementation(async () => {
         seen = getActionOriginContext();

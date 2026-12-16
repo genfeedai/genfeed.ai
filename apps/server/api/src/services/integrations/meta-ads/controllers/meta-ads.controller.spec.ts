@@ -141,6 +141,21 @@ describe('MetaAdsController', () => {
     });
   });
 
+  it('looks for an ad account only in the brands a limited key may reach', async () => {
+    const limitedUser = { ...mockUser, allowedBrandIds: [testId('brand')] };
+    credentialsService.findOne.mockImplementation(
+      async (where: { brandId?: { in: string[] } }) =>
+        where.brandId && !where.brandId.in.includes(testId('brand', 2))
+          ? null
+          : mockCredential,
+    );
+
+    await expect(
+      controller.getAdAccounts(limitedUser as unknown as User),
+    ).rejects.toThrow(NotFoundException);
+    expect(metaAdsService.getAdAccounts).not.toHaveBeenCalled();
+  });
+
   describe('listCampaigns', () => {
     it('lists campaigns with optional filters', async () => {
       const campaigns = [{ id: 'camp_1', name: 'Summer Sale' }];

@@ -84,6 +84,7 @@ describe('registerWellKnownRoutes', () => {
         'brand-kit:write',
         'organization-settings:write',
         'brand-settings:write',
+        'ads:read',
       ],
     });
   });

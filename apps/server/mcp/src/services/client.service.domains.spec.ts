@@ -1240,6 +1240,30 @@ describe('ClientService (MCP) domain clients', () => {
       expect(isMcpToolRefusal(failure)).toBe(true);
     });
 
+    it.each([
+      'Required roles: owner, admin, analytics. Your role: user',
+      'This API key needs the ads:read scope',
+      'Insufficient permissions',
+    ])(
+      'names the access problem, not the ad account, for "%s"',
+      async (detail) => {
+        (mockAxiosInstance.get as Mock).mockRejectedValue({
+          response: { data: { errors: [{ detail }] }, status: 403 },
+        });
+
+        for (const read of [
+          () => service.listMetaAdAccounts(),
+          () => service.listGoogleAdsCustomers(),
+          () => service.listTikTokAdAccounts('credential-1'),
+        ]) {
+          const failure = await read().catch((e) => e);
+          expect(failure.message).toContain('needs the ads:read scope');
+          expect(failure.message).not.toContain('not connected');
+          expect(isMcpToolRefusal(failure)).toBe(true);
+        }
+      },
+    );
+
     it('keeps a Google Ads server failure a fault', async () => {
       (mockAxiosInstance.get as Mock).mockRejectedValue({
         response: { data: {}, status: 500 },

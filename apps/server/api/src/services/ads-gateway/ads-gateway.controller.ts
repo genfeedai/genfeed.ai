@@ -1,6 +1,9 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
-import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
+import {
+  ApiKeyRoleGrant,
+  RolesDecorator,
+} from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -35,9 +38,11 @@ const ADS_READ_ROLES = [
 /**
  * API-key scopes are cumulative with the role check above — `RolesGuard` still
  * demands an active membership with an allowed role, so a scope can never
- * substitute for one.
+ * substitute for one. `ads:read` only lets an owner's or admin's key be checked
+ * on that live role instead of the capped one.
  */
 const ADS_READ_SCOPES = [
+  ApiKeyScope.ADS_READ,
   ApiKeyScope.ANALYTICS_READ,
   ApiKeyScope.ADMIN,
 ] as const;
@@ -58,6 +63,7 @@ export class AdsGatewayController {
   @TenantReadPolicy('owner')
   @Get('compare')
   @RolesDecorator(...ADS_READ_ROLES)
+  @ApiKeyRoleGrant(ApiKeyScope.ADS_READ)
   @RequiredScopes(...ADS_READ_SCOPES)
   async comparePlatforms(
     @CurrentUser() user: User,
@@ -116,6 +122,7 @@ export class AdsGatewayController {
   @TenantReadPolicy('owner')
   @Get(':platform/accounts')
   @RolesDecorator(...ADS_READ_ROLES)
+  @ApiKeyRoleGrant(ApiKeyScope.ADS_READ)
   @RequiredScopes(...ADS_READ_SCOPES)
   async getAdAccounts(
     @CurrentUser() user: User,
@@ -144,6 +151,7 @@ export class AdsGatewayController {
   @TenantReadPolicy('owner')
   @Get(':platform/campaigns')
   @RolesDecorator(...ADS_READ_ROLES)
+  @ApiKeyRoleGrant(ApiKeyScope.ADS_READ)
   @RequiredScopes(...ADS_READ_SCOPES)
   async listCampaigns(
     @CurrentUser() user: User,
@@ -169,6 +177,7 @@ export class AdsGatewayController {
   @TenantReadPolicy('owner')
   @Get(':platform/campaigns/:campaignId/insights')
   @RolesDecorator(...ADS_READ_ROLES)
+  @ApiKeyRoleGrant(ApiKeyScope.ADS_READ)
   @RequiredScopes(...ADS_READ_SCOPES)
   async getCampaignInsights(
     @CurrentUser() user: User,
@@ -203,6 +212,7 @@ export class AdsGatewayController {
   @TenantReadPolicy('owner')
   @Get(':platform/adsets/:adSetId/insights')
   @RolesDecorator(...ADS_READ_ROLES)
+  @ApiKeyRoleGrant(ApiKeyScope.ADS_READ)
   @RequiredScopes(...ADS_READ_SCOPES)
   async getAdSetInsights(
     @CurrentUser() user: User,
@@ -237,6 +247,7 @@ export class AdsGatewayController {
   @TenantReadPolicy('owner')
   @Get(':platform/ads/:adId/insights')
   @RolesDecorator(...ADS_READ_ROLES)
+  @ApiKeyRoleGrant(ApiKeyScope.ADS_READ)
   @RequiredScopes(...ADS_READ_SCOPES)
   async getAdInsights(
     @CurrentUser() user: User,
@@ -271,6 +282,7 @@ export class AdsGatewayController {
   @TenantReadPolicy('owner')
   @Get(':platform/top-performers')
   @RolesDecorator(...ADS_READ_ROLES)
+  @ApiKeyRoleGrant(ApiKeyScope.ADS_READ)
   @RequiredScopes(...ADS_READ_SCOPES)
   async getTopPerformers(
     @CurrentUser() user: User,
@@ -303,6 +315,7 @@ export class AdsGatewayController {
   @TenantReadPolicy('owner')
   @Get(':platform/adsets')
   @RolesDecorator(...ADS_READ_ROLES)
+  @ApiKeyRoleGrant(ApiKeyScope.ADS_READ)
   @RequiredScopes(...ADS_READ_SCOPES)
   async listAdSets(
     @CurrentUser() user: User,
@@ -329,6 +342,7 @@ export class AdsGatewayController {
   @TenantReadPolicy('owner')
   @Get(':platform/ads')
   @RolesDecorator(...ADS_READ_ROLES)
+  @ApiKeyRoleGrant(ApiKeyScope.ADS_READ)
   @RequiredScopes(...ADS_READ_SCOPES)
   async listAds(
     @CurrentUser() user: User,

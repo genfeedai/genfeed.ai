@@ -1302,6 +1302,7 @@ describe('StudioPlaygroundWorkspace', () => {
     expect(mocks.gallery).toHaveBeenCalledWith({
       brandId: 'brand-1',
       filter: 'all',
+      onRead: expect.any(Function),
     });
     // The suggestion cards belong to the empty state only; they never dock
     // over the gallery once the brand has generations.
