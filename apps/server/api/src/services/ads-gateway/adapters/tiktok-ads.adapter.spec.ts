@@ -66,7 +66,6 @@ describe('TikTokAdsAdapter', () => {
       expect(result.id).toBe('new-cmp-id');
       expect(result.name).toBe('New Campaign');
       expect(result.platform).toBe('tiktok');
-      // TikTok's paused operation status is DISABLE, sent explicitly.
       expect(result.status).toBe('DISABLE');
       expect(tiktokAdsService.createCampaign).toHaveBeenCalledWith(
         'tk-token',
@@ -74,23 +73,7 @@ describe('TikTokAdsAdapter', () => {
         expect.objectContaining({
           budget: 50,
           budgetMode: 'BUDGET_MODE_DAY',
-          status: 'DISABLE',
         }),
-      );
-    });
-
-    it('should send the paused status even when the caller omits one', async () => {
-      tiktokAdsService.createCampaign.mockResolvedValue('new-cmp-id');
-
-      await adapter.createCampaign(mockCtx, {
-        name: 'New Campaign',
-        objective: 'TRAFFIC',
-      });
-
-      expect(tiktokAdsService.createCampaign).toHaveBeenCalledWith(
-        'tk-token',
-        'acct-123',
-        expect.objectContaining({ status: 'DISABLE' }),
       );
     });
 
@@ -111,19 +94,6 @@ describe('TikTokAdsAdapter', () => {
   });
 
   describe('updateCampaign', () => {
-    it('should leave an omitted status omitted', async () => {
-      tiktokAdsService.updateCampaign.mockResolvedValue(undefined);
-
-      await adapter.updateCampaign(mockCtx, 'cmp-1', { name: 'Renamed' });
-
-      expect(tiktokAdsService.updateCampaign).toHaveBeenCalledWith(
-        'tk-token',
-        'acct-123',
-        'cmp-1',
-        expect.objectContaining({ status: undefined }),
-      );
-    });
-
     it.each(['ENABLE', 'ACTIVE', 'paused'])(
       'should reject an update with status "%s" without calling the provider',
       async (status) => {
@@ -132,6 +102,7 @@ describe('TikTokAdsAdapter', () => {
         ).rejects.toBeInstanceOf(BadRequestException);
 
         expect(tiktokAdsService.updateCampaign).not.toHaveBeenCalled();
+        expect(tiktokAdsService.pauseCampaign).not.toHaveBeenCalled();
       },
     );
   });

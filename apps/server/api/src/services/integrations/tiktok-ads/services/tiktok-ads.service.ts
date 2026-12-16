@@ -18,6 +18,7 @@ import type {
   TikTokMediaRow,
   TikTokReportLevel,
   TikTokReportRow,
+  TikTokUpdateCampaignParams,
   TikTokVideoUploadResponse,
 } from '@api/services/integrations/tiktok-ads/interfaces/tiktok-ads.interface';
 import {
@@ -33,7 +34,8 @@ import { HttpService } from '@nestjs/axios';
 import { Injectable } from '@nestjs/common';
 import { firstValueFrom } from 'rxjs';
 
-const MICROS_MULTIPLIER = 1_000_000;
+/** TikTok starts a new item running unless this is sent. */
+const PAUSED_STATUS = 'DISABLE';
 const RATE_LIMIT_DELAY_MS = 2000;
 const PAGE_SIZE = 1000;
 const ACCOUNT_ADS_PAGE_SIZE = 100;
@@ -101,6 +103,7 @@ export class TikTokAdsService {
   async listCampaigns(
     accessToken: string,
     advertiserId: string,
+    campaignId?: string,
   ): Promise<TikTokCampaign[]> {
     const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
@@ -108,7 +111,12 @@ export class TikTokAdsService {
       const campaigns = await this.getAllPages<TikTokCampaignRow>(
         accessToken,
         'campaign/get',
-        { advertiser_id: advertiserId },
+        {
+          advertiser_id: advertiserId,
+          ...(campaignId && {
+            filtering: JSON.stringify({ campaign_ids: [campaignId] }),
+          }),
+        },
       );
 
       return campaigns.map((campaign) => ({
@@ -259,14 +267,10 @@ export class TikTokAdsService {
         budget_mode: params.budgetMode,
         campaign_name: params.campaignName,
         objective_type: params.objectiveType,
+        operation_status: PAUSED_STATUS,
       };
 
-      if (params.budget !== undefined) {
-        data.budget = Math.round(params.budget * MICROS_MULTIPLIER);
-      }
-      if (params.status) {
-        data.operation_status = params.status;
-      }
+      if (params.budget !== undefined) data.budget = params.budget;
 
       const response = await this.makePostRequest<{
         campaign_id: string;
@@ -286,7 +290,7 @@ export class TikTokAdsService {
     accessToken: string,
     advertiserId: string,
     campaignId: string,
-    params: Partial<TikTokCreateCampaignParams>,
+    params: TikTokUpdateCampaignParams,
   ): Promise<void> {
     const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
@@ -297,10 +301,7 @@ export class TikTokAdsService {
       };
 
       if (params.campaignName) data.campaign_name = params.campaignName;
-      if (params.budget !== undefined) {
-        data.budget = Math.round(params.budget * MICROS_MULTIPLIER);
-      }
-      if (params.status) data.operation_status = params.status;
+      if (params.budget !== undefined) data.budget = params.budget;
 
       await this.makePostRequest(accessToken, 'campaign/update', data);
 
@@ -322,7 +323,7 @@ export class TikTokAdsService {
       await this.makePostRequest(accessToken, 'campaign/status/update', {
         advertiser_id: advertiserId,
         campaign_ids: [campaignId],
-        opt_status: 'DISABLE',
+        operation_status: PAUSED_STATUS,
       });
 
       this.logger.log(`${caller} paused campaign ${campaignId}`);
@@ -340,25 +341,24 @@ export class TikTokAdsService {
     const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
     try {
+      // Targeting comes first, so it cannot replace the status or the budget.
       const data: Record<string, unknown> = {
+        ...params.targeting,
         adgroup_name: params.adgroupName,
         advertiser_id: advertiserId,
         billing_event: params.billingEvent,
-        budget: Math.round(params.budget * MICROS_MULTIPLIER),
+        budget: params.budget,
         budget_mode: params.budgetMode,
         campaign_id: params.campaignId,
+        operation_status: PAUSED_STATUS,
         optimization_goal: params.optimizationGoal,
+        pacing: 'PACING_MODE_SMOOTH',
+        schedule_end_time: params.scheduleEndTime,
+        schedule_start_time: params.scheduleStartTime,
+        schedule_type: params.scheduleEndTime
+          ? 'SCHEDULE_START_END'
+          : 'SCHEDULE_FROM_NOW',
       };
-
-      if (params.scheduleStartTime) {
-        data.schedule_start_time = params.scheduleStartTime;
-      }
-      if (params.scheduleEndTime) {
-        data.schedule_end_time = params.scheduleEndTime;
-      }
-      if (params.targeting) {
-        data.targeting = params.targeting;
-      }
 
       const response = await this.makePostRequest<{
         adgroup_id: string;
@@ -382,26 +382,28 @@ export class TikTokAdsService {
     const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
     try {
-      const data: Record<string, unknown> = {
+      const creative: Record<string, unknown> = {
+        ad_format: params.videoId ? 'SINGLE_VIDEO' : 'SINGLE_IMAGE',
         ad_name: params.adName,
-        adgroup_id: params.adgroupId,
-        advertiser_id: advertiserId,
         landing_page_url: params.landingPageUrl,
+        operation_status: PAUSED_STATUS,
       };
 
-      if (params.adText) data.ad_text = params.adText;
-      if (params.imageIds) data.image_ids = params.imageIds;
-      if (params.videoId) data.video_id = params.videoId;
-      if (params.callToAction) data.call_to_action = params.callToAction;
+      if (params.adText) creative.ad_text = params.adText;
+      if (params.imageIds) creative.image_ids = params.imageIds;
+      if (params.videoId) creative.video_id = params.videoId;
+      if (params.callToAction) creative.call_to_action = params.callToAction;
 
-      const response = await this.makePostRequest<{
-        ad_id: string;
-      }>(accessToken, 'ad/create', data);
+      const { ad_ids: adIds } = await this.makePostRequest<{
+        ad_ids: string[];
+      }>(accessToken, 'ad/create', {
+        adgroup_id: params.adgroupId,
+        advertiser_id: advertiserId,
+        creatives: [creative],
+      });
 
-      this.logger.log(
-        `${caller} created ad ${response.ad_id} for ${advertiserId}`,
-      );
-      return response.ad_id;
+      this.logger.log(`${caller} created ad ${adIds[0]} for ${advertiserId}`);
+      return adIds[0];
     } catch (error: unknown) {
       this.logFailure(caller, error);
       throw error;
