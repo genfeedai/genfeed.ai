@@ -44,9 +44,11 @@ export function buildMetaBudget(
   };
 }
 
+/** Meta reports the budget type that is not in use as "0", not as missing. */
 export function readMetaBudget(
   value: string | undefined,
   offset: number,
 ): number | undefined {
-  return value ? Number(value) / offset : undefined;
+  const amount = Number(value ?? 0);
+  return amount > 0 ? amount / offset : undefined;
 }

@@ -364,6 +364,7 @@ describe('MetaAdsAdapter', () => {
         mockCtx.accessToken,
         mockCtx.adAccountId,
         'c1',
+        { allPages: true },
       );
       expect(result).toEqual([
         {
@@ -393,6 +394,7 @@ describe('MetaAdsAdapter', () => {
         mockCtx.accessToken,
         mockCtx.adAccountId,
         'c1',
+        { allPages: true },
       );
       expect(result).toEqual([]);
     });
@@ -436,6 +438,7 @@ describe('MetaAdsAdapter', () => {
         mockCtx.accessToken,
         mockCtx.adAccountId,
         'as1',
+        { allPages: true },
       );
       expect(result).toEqual([
         {
@@ -478,6 +481,7 @@ describe('MetaAdsAdapter', () => {
         mockCtx.accessToken,
         mockCtx.adAccountId,
         undefined,
+        { allPages: false },
       );
       expect(result).toEqual([
         {

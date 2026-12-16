@@ -120,12 +120,84 @@ export interface CreateAdCreativeInput {
   thumbnailUrl?: string;
 }
 
-export interface MetaNamedAdObject {
+interface MetaNamedAdObject {
   id: string;
   name: string;
   status: string;
   campaignId?: string;
   adSetId?: string;
+}
+
+export interface MetaAdSet extends MetaNamedAdObject {
+  dailyBudget?: number;
+  lifetimeBudget?: number;
+  startTime?: string;
+  endTime?: string;
+  optimizationGoal?: string;
+  /** Meta's own targeting spec, unchanged so no restriction is hidden. */
+  targeting?: Record<string, unknown>;
+}
+
+export interface MetaAd extends MetaNamedAdObject {
+  creative?: MetaAdCreative;
+}
+
+export interface MetaGraphAdSet {
+  id: string;
+  name: string;
+  status: string;
+  campaign_id?: string;
+  daily_budget?: string;
+  lifetime_budget?: string;
+  start_time?: string;
+  end_time?: string;
+  optimization_goal?: string;
+  targeting?: Record<string, unknown>;
+}
+
+interface MetaGraphCallToAction {
+  type?: string;
+  value?: { link?: string };
+}
+
+interface MetaGraphLinkData {
+  call_to_action?: MetaGraphCallToAction;
+  link?: string;
+  message?: string;
+  name?: string;
+  picture?: string;
+}
+
+/** Meta keeps ad text in one of three places, depending on how it was made. */
+export interface MetaGraphAdCreative {
+  id: string;
+  name?: string;
+  title?: string;
+  body?: string;
+  call_to_action_type?: string;
+  image_url?: string;
+  video_id?: string;
+  link_url?: string;
+  thumbnail_url?: string;
+  object_story_spec?: {
+    link_data?: MetaGraphLinkData;
+    template_data?: MetaGraphLinkData;
+    video_data?: {
+      call_to_action?: MetaGraphCallToAction;
+      image_url?: string;
+      message?: string;
+      title?: string;
+      video_id?: string;
+    };
+  };
+  asset_feed_spec?: {
+    bodies?: Array<{ text?: string }>;
+    call_to_action_types?: string[];
+    images?: Array<{ url?: string }>;
+    link_urls?: Array<{ website_url?: string }>;
+    titles?: Array<{ text?: string }>;
+    videos?: Array<{ thumbnail_url?: string; video_id?: string }>;
+  };
 }
 
 export interface MetaAdVideo {

@@ -47,6 +47,9 @@ export interface UnifiedAdSet {
   campaignId: string;
   status: string;
   dailyBudget?: number;
+  lifetimeBudget?: number;
+  startDate?: string;
+  endDate?: string;
   targeting?: Record<string, unknown>;
   optimizationGoal?: string;
 }
@@ -61,10 +64,21 @@ export interface UnifiedAd {
     title?: string;
     body?: string;
     imageUrl?: string;
+    thumbnailUrl?: string;
     videoId?: string;
     linkUrl?: string;
     callToAction?: string;
   };
+}
+
+export interface UnifiedEntityResults {
+  entityId: string;
+  insights: UnifiedInsights;
+}
+
+export interface AdsEntityResultsParams extends AdsInsightsParams {
+  level: 'campaign' | 'adset' | 'ad';
+  parentId?: string;
 }
 
 export interface UnifiedInsights {
@@ -145,6 +159,10 @@ export interface IAdsAdapter {
   platform: AdsPlatform;
   getAdAccounts(ctx: AdsAdapterContext): Promise<UnifiedAdAccount[]>;
   listCampaigns(ctx: AdsAdapterContext): Promise<UnifiedCampaign[]>;
+  listEntityResults?(
+    ctx: AdsAdapterContext,
+    params: AdsEntityResultsParams,
+  ): Promise<UnifiedEntityResults[]>;
   getCampaignInsights(
     ctx: AdsAdapterContext,
     campaignId: string,
