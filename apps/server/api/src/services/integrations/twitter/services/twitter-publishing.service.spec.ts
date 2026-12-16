@@ -213,4 +213,69 @@ describe('TwitterPublishingService (X Articles)', () => {
       expect(mockPost).not.toHaveBeenCalled();
     });
   });
+
+  describe('403 policy and spend-cap classification', () => {
+    it('logs a warning instead of error on X 403 reply/quote restriction', async () => {
+      mockTweet.mockRejectedValue(
+        Object.assign(
+          new Error(
+            'Request failed with code 403 - Authorization Error: You can only reply to or quote posts where you are mentioned or are the author.',
+          ),
+          {
+            code: 403,
+            data: {
+              detail:
+                'You can only reply to or quote posts where you are mentioned or are the author.',
+              status: 403,
+              title: 'Authorization Error',
+              type: 'https://api.x.com/2/problems/not-authorized-for-resource',
+            },
+          },
+        ),
+      );
+
+      await expect(
+        service.postTweet('org-1', 'brand-1', 'reply text', '12345'),
+      ).rejects.toMatchObject({
+        isRetryable: false,
+        name: 'TwitterProviderError',
+        reason: 'reply_restricted',
+        statusCode: 403,
+      });
+      expect(logger.warn).toHaveBeenCalledTimes(1);
+      expect(logger.error).not.toHaveBeenCalled();
+    });
+
+    it('attaches providerBalance on X 403 spend-cap errors', async () => {
+      mockTweet.mockRejectedValue(
+        Object.assign(
+          new Error(
+            'Request failed with code 403 - Forbidden: Your monthly spend cap has been reached.',
+          ),
+          {
+            code: 403,
+            data: {
+              detail: 'Your monthly spend cap has been reached.',
+              status: 403,
+              title: 'Forbidden',
+              type: 'https://api.x.com/2/problems/spend-cap-reached',
+            },
+          },
+        ),
+      );
+
+      await expect(
+        service.postTweet('org-1', 'brand-1', 'hello'),
+      ).rejects.toMatchObject({
+        isRetryable: false,
+        name: 'TwitterProviderError',
+        providerBalance: {
+          failure: 'insufficient-credit',
+          provider: 'twitter',
+        },
+        reason: 'spend_cap_reached',
+        statusCode: 403,
+      });
+    });
+  });
 });

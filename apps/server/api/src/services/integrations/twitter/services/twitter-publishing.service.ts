@@ -4,6 +4,10 @@ import {
   type TwitterMediaSource,
 } from '@api/services/integrations/twitter/services/twitter-media-download.util';
 import {
+  TwitterProviderError,
+  toTwitterProviderError,
+} from '@api/services/integrations/twitter/utils/twitter-api-error.util';
+import {
   type ArticleCreateDraftRequest,
   validateXArticleDraftRequest,
 } from '@api/services/integrations/twitter/utils/x-article-content-state.util';
@@ -118,6 +122,23 @@ export class TwitterPublishingService {
     private readonly resolveCredential: ResolveTwitterCredential,
   ) {}
 
+  private logAndNormalizeError(url: string, error: unknown): Error {
+    const providerError = toTwitterProviderError(error);
+    if (
+      providerError instanceof TwitterProviderError &&
+      providerError.reason === 'reply_restricted'
+    ) {
+      this.loggerService.warn(`${url} rejected by X reply/quote policy`, {
+        message: providerError.message,
+        reason: providerError.reason,
+        statusCode: providerError.statusCode,
+      });
+      return providerError;
+    }
+    this.loggerService.error(`${url} failed`, providerError);
+    return providerError;
+  }
+
   @Traced()
   async uploadMedia(
     organizationId: string,
@@ -185,8 +206,7 @@ export class TwitterPublishingService {
       });
       return tweetId;
     } catch (error: unknown) {
-      this.loggerService.error(`${url} failed`, error);
-      throw error;
+      throw this.logAndNormalizeError(url, error);
     }
   }
 
@@ -230,8 +250,7 @@ export class TwitterPublishingService {
       this.loggerService.log(`${url} success`, { tweetId });
       return tweetId;
     } catch (error: unknown) {
-      this.loggerService.error(`${url} failed`, error);
-      throw error;
+      throw this.logAndNormalizeError(url, error);
     }
   }
 
@@ -276,8 +295,7 @@ export class TwitterPublishingService {
       this.loggerService.log(`${url} success`, { quoteTweetId, tweetId });
       return tweetId;
     } catch (error: unknown) {
-      this.loggerService.error(`${url} failed`, error);
-      throw error;
+      throw this.logAndNormalizeError(url, error);
     }
   }
 
@@ -305,8 +323,7 @@ export class TwitterPublishingService {
       this.loggerService.log(`${url} success`, { tweetId, userId });
       return { reposted: true, tweetId };
     } catch (error: unknown) {
-      this.loggerService.error(`${url} failed`, error);
-      throw error;
+      throw this.logAndNormalizeError(url, error);
     }
   }
 
@@ -340,8 +357,7 @@ export class TwitterPublishingService {
       });
       return { deleted: result.data.deleted === true, tweetId };
     } catch (error: unknown) {
-      this.loggerService.error(`${url} failed`, error);
-      throw error;
+      throw this.logAndNormalizeError(url, error);
     }
   }
 
@@ -382,8 +398,7 @@ export class TwitterPublishingService {
       this.loggerService.log(`${url} success`, { mediaId, mediaType });
       return mediaId;
     } catch (error: unknown) {
-      this.loggerService.error(`${url} failed`, error);
-      throw error;
+      throw this.logAndNormalizeError(url, error);
     }
   }
 
@@ -423,8 +438,7 @@ export class TwitterPublishingService {
       this.loggerService.log(`${url} success`, { articleId: id });
       return { id, title };
     } catch (error: unknown) {
-      this.loggerService.error(`${url} failed`, error);
-      throw error;
+      throw this.logAndNormalizeError(url, error);
     }
   }
 
@@ -468,8 +482,7 @@ export class TwitterPublishingService {
       });
       return { postId };
     } catch (error: unknown) {
-      this.loggerService.error(`${url} failed`, error);
-      throw error;
+      throw this.logAndNormalizeError(url, error);
     }
   }
 }

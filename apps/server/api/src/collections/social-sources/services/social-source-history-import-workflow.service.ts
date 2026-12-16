@@ -6,6 +6,7 @@ import {
 import { SocialSourcesService } from '@api/collections/social-sources/services/social-sources.service';
 import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
 import { scopedWhere } from '@api/index';
+import { isHandledSourceSyncRejection } from '@api/services/source-collector/source-collection-failed.exception';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { SocialSourceHistoryImportWorkflowInput } from '@genfeedai/contracts/interfaces';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -13,6 +14,7 @@ import { Traced } from '@libs/tracing/traced';
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 
 interface HistoryImportRunResult {
+  failure?: string;
   importedCount: number;
   provider: string | null;
   rejectedCount: number;
@@ -90,6 +92,23 @@ export class SocialSourceHistoryImportWorkflowService implements OnModuleInit {
       const message =
         (error as Error)?.message ?? 'Social account history import failed';
       await this.historyImport.markFailed(source, message);
+      // Every collector rejecting the read (403 spend cap / forbidden, 401
+      // disconnected, 402 quota, 429 rate-limit) is an expected upstream state.
+      // `markFailed` already recorded the reason on the source, so degrade
+      // gracefully instead of failing the workflow node into Sentry.
+      if (isHandledSourceSyncRejection(error)) {
+        this.logger.warn('Social account history import skipped', {
+          error: message,
+          sourceId: source.id,
+        });
+        return {
+          failure: message,
+          importedCount: 0,
+          provider: null,
+          rejectedCount: 0,
+          sourceId: source.id,
+        };
+      }
       throw error;
     }
   }

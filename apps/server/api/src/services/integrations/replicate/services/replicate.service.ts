@@ -10,6 +10,7 @@ import { isOpenRouterTextModel } from '@api/services/integrations/openrouter/ope
 import { OpenRouterService } from '@api/services/integrations/openrouter/services/openrouter.service';
 import { toReplicateProviderError } from '@api/services/integrations/replicate/errors/replicate-provider.error';
 import { resolvePredictionTarget } from '@api/services/integrations/replicate/helpers/replicate-prediction-target.util';
+import { ReplicateQuotaCircuitBreaker } from '@api/services/integrations/replicate/helpers/replicate-quota-circuit-breaker';
 import { createPredictionRetryingThrottle } from '@api/services/integrations/replicate/helpers/replicate-throttle-retry.util';
 import {
   canReceiveProviderWebhooks,
@@ -152,6 +153,7 @@ function withMediaContent(
 @Injectable()
 export class ReplicateService {
   private readonly constructorName: string = String(this.constructor.name);
+  private readonly quotaCircuitBreaker = new ReplicateQuotaCircuitBreaker();
   // Eager initialization - create client in constructor to avoid race conditions
   // NestJS creates singleton services, so this runs once at startup
   public client: Replicate;
@@ -253,6 +255,9 @@ export class ReplicateService {
       });
 
       const client = this.getClientForRequest(apiKeyOverride);
+      if (!apiKeyOverride) {
+        this.quotaCircuitBreaker.assertClosed(this.loggerService, url);
+      }
       // A BYOK prediction lives in the customer's Replicate account, whose
       // deliveries are signed with that account's secret. The platform
       // callback can only authenticate platform-account deliveries, so BYOK
@@ -276,11 +281,15 @@ export class ReplicateService {
         },
       );
 
+      if (!apiKeyOverride) this.quotaCircuitBreaker.recordSuccess();
       return res.id;
     } catch (error: unknown) {
-      const providerError = toReplicateProviderError(error);
-      this.loggerService.error(`${url} failed`, providerError);
-      throw providerError;
+      throw this.quotaCircuitBreaker.handleError(
+        toReplicateProviderError(error),
+        !apiKeyOverride,
+        this.loggerService,
+        url,
+      );
     }
   }
 

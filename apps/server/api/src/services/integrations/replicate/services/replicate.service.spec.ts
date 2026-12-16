@@ -1244,4 +1244,50 @@ describe('ReplicateService', () => {
       expect(loggerService.error).toHaveBeenCalled();
     });
   });
+
+  describe('quota circuit breaker', () => {
+    it('trips on platform 402 insufficient credit, short-circuits subsequent platform calls, and still allows BYOK calls', async () => {
+      const { loggerService, service } = createHarness();
+      predictionsCreate.mockReset();
+      predictionsCreate.mockRejectedValueOnce({
+        message: 'Insufficient credit',
+        response: { status: 402 },
+      });
+
+      await expect(
+        service.runModel('black-forest-labs/flux-schnell', { prompt: 'one' }),
+      ).rejects.toMatchObject({
+        circuitBroken: false,
+        isRetryable: false,
+        name: 'ReplicateProviderError',
+        reason: AgentFailureReason.INSUFFICIENT_CREDITS,
+        statusCode: 402,
+      });
+      expect(predictionsCreate).toHaveBeenCalledTimes(1);
+      expect(loggerService.error).toHaveBeenCalledTimes(1);
+
+      await expect(
+        service.runModel('black-forest-labs/flux-schnell', { prompt: 'two' }),
+      ).rejects.toMatchObject({
+        circuitBroken: true,
+        isRetryable: false,
+        name: 'ReplicateProviderError',
+        reason: AgentFailureReason.INSUFFICIENT_CREDITS,
+        statusCode: 402,
+      });
+      expect(predictionsCreate).toHaveBeenCalledTimes(1);
+      expect(loggerService.error).toHaveBeenCalledTimes(1);
+      expect(loggerService.warn).toHaveBeenCalledTimes(1);
+
+      predictionsCreate.mockResolvedValueOnce({ id: 'byok-pred-1' });
+      await expect(
+        service.runModel(
+          'black-forest-labs/flux-schnell',
+          { prompt: 'three' },
+          'customer-byok-key',
+        ),
+      ).resolves.toBe('byok-pred-1');
+      expect(predictionsCreate).toHaveBeenCalledTimes(2);
+    });
+  });
 });

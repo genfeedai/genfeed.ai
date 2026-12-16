@@ -5,9 +5,13 @@ import {
 import {
   describeTwitterPublishError,
   isTwitterCreditsDepletedError,
+  isTwitterReplyRestrictionError,
 } from '@api/services/integrations/twitter/utils/twitter-api-error.util';
 import { PublishErrorKind } from '@genfeedai/contracts';
-import { DUPLICATE_CONTENT_PROVIDER_CODE } from '@genfeedai/contracts/interfaces';
+import {
+  DUPLICATE_CONTENT_PROVIDER_CODE,
+  REPLY_RESTRICTED_PROVIDER_CODE,
+} from '@genfeedai/contracts/interfaces';
 import { isRecord } from '@genfeedai/utils/data/extract.util';
 
 /**
@@ -282,6 +286,13 @@ export function mapXFailure(
         kind: PublishErrorKind.CONTENT_REJECTED,
         message,
         providerCode: DUPLICATE_CONTENT_PROVIDER_CODE,
+      };
+    }
+    if (isTwitterReplyRestrictionError(cause)) {
+      return {
+        kind: PublishErrorKind.CONTENT_REJECTED,
+        message,
+        providerCode: REPLY_RESTRICTED_PROVIDER_CODE,
       };
     }
     return {
