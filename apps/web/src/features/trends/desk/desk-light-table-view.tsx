@@ -89,7 +89,27 @@ function DeskPaidAdCard({
   const safeSourceUrl = getSafeExternalUrl(ad.landingPageUrl);
   const previewUrl = ad.previewUrl || ad.imageUrls?.[0];
   const longevityLabel = formatLongevity(ad.longevity);
+  const versionLabel =
+    typeof ad.versionCount === 'number' && ad.versionCount > 1
+      ? translateCard('versions', { count: ad.versionCount })
+      : null;
+  const observedLabel = ad.observedAt ? (
+    <span key="observed">
+      {translateCard('readOn')}{' '}
+      <DateText hasTime={false} value={ad.observedAt} />
+    </span>
+  ) : null;
   const paidBadgeLabel = translateCard('paidBadge');
+  const provenBadgeLabel = item.isProven
+    ? translateCard('provenBadge')
+    : undefined;
+  const statItems = [
+    previewUrl ? paidBadgeLabel : null,
+    previewUrl ? provenBadgeLabel : null,
+    longevityLabel,
+    versionLabel,
+    observedLabel,
+  ].filter(Boolean);
   const overflow: CollectionOverflowAction[] = [];
 
   if (onToggleSaveAd && !isDisclosureOnly) {
@@ -175,14 +195,15 @@ function DeskPaidAdCard({
         )
       }
       stat={
-        previewUrl || longevityLabel ? (
-          <MetaLine
-            isInline
-            items={[previewUrl ? paidBadgeLabel : null, longevityLabel]}
-          />
+        statItems.length > 0 ? (
+          <MetaLine isInline items={statItems} />
         ) : undefined
       }
-      tags={[paidBadgeLabel, ...(ad.sourceLabel ? [ad.sourceLabel] : [])]}
+      tags={[
+        paidBadgeLabel,
+        ...(provenBadgeLabel ? [provenBadgeLabel] : []),
+        ...(ad.sourceLabel ? [ad.sourceLabel] : []),
+      ]}
       testId={`desk-light-card-${item.key}`}
       title={ad.title}
       topRight={

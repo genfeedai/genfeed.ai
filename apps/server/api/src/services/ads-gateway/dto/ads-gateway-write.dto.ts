@@ -1,9 +1,11 @@
+import { FORBID_NON_WHITELISTED } from '@api/helpers/pipes/validation.pipe';
 import { IsEntityId } from '@api/helpers/validation/entity-id.validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
+  IsISO8601,
   IsNotEmpty,
   IsNumber,
   IsObject,
@@ -86,7 +88,9 @@ export class AdsGatewayCreateCampaignDto extends AdsGatewayContextBodyDto {
   readonly specialAdCategories?: string[];
 }
 
-export class AdsGatewayUpdateCampaignDto extends AdsGatewayContextBodyDto {
+export class AdsGatewayUpdateAdDto extends AdsGatewayContextBodyDto {
+  static readonly [FORBID_NON_WHITELISTED] = true;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()
@@ -99,7 +103,9 @@ export class AdsGatewayUpdateCampaignDto extends AdsGatewayContextBodyDto {
   @IsString()
   @MaxLength(50)
   readonly status?: string;
+}
 
+export class AdsGatewayUpdateCampaignDto extends AdsGatewayUpdateAdDto {
   @ApiPropertyOptional()
   @IsOptional()
   @IsNumber()
@@ -113,6 +119,14 @@ export class AdsGatewayUpdateCampaignDto extends AdsGatewayContextBodyDto {
   @Min(0)
   @Max(BUDGET_MAX)
   readonly lifetimeBudget?: number;
+}
+
+export class AdsGatewayUpdateAdSetDto extends AdsGatewayUpdateCampaignDto {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsISO8601({ strict: true })
+  @MaxLength(64)
+  readonly endTime?: string;
 }
 
 export class AdsGatewayCreateAdSetDto extends AdsGatewayContextBodyDto {

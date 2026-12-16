@@ -8,7 +8,7 @@ import type { FirstDraftsDesktopPreviewProps } from '@/features/onboarding/props
  * computer, the composer), filled with the member's brand and campaign images
  * so they recognise what they are about to open.
  */
-const FONT = 'Satoshi, ui-sans-serif, system-ui, sans-serif';
+const FONT = '"DM Sans", ui-sans-serif, system-ui, sans-serif';
 
 function Label({
   anchor,

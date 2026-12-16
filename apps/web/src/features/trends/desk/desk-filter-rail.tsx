@@ -1,5 +1,9 @@
 'use client';
 
+import {
+  PROVEN_AD_MIN_DAYS_RUNNING,
+  PROVEN_AD_MIN_VERSIONS,
+} from '@genfeedai/contracts/interfaces';
 import type { FilterMenuFacet } from '@genfeedai/props/ui/forms/filter-menu.props';
 import { getPlatformIcon } from '@helpers/ui/platform-icon/platform-icon.helper';
 import type { TrendsSummary } from '@props/trends/trends-page.props';
@@ -35,6 +39,7 @@ const SORT_OPTIONS: DiscoveryDeskSort[] = [
   'virality',
   'recency',
   'engagement',
+  'days_running',
 ];
 
 export default function DeskFilterRail({
@@ -47,9 +52,11 @@ export default function DeskFilterRail({
   summary,
   onContentTypeChange,
   onOriginChange,
+  onProvenOnlyChange,
   onSort,
   onSourceChange,
   origin = 'all',
+  provenOnly = false,
   sort,
   source,
 }: {
@@ -63,9 +70,11 @@ export default function DeskFilterRail({
   contentType: DiscoveryDeskContentTypeFilter;
   onContentTypeChange: (value: DiscoveryDeskContentTypeFilter) => void;
   onOriginChange?: (value: DiscoveryDeskOriginFilter) => void;
+  onProvenOnlyChange?: (value: boolean) => void;
   onSort: (value: DiscoveryDeskSort) => void;
   onSourceChange: (value: string) => void;
   origin?: DiscoveryDeskOriginFilter;
+  provenOnly?: boolean;
   sort: DiscoveryDeskSort;
   source: string;
 }) {
@@ -79,6 +88,9 @@ export default function DeskFilterRail({
   ).sort();
   const organicCount = items.filter((item) => item.kind !== 'ad').length;
   const paidCount = items.length - organicCount;
+  const provenCount = items.filter(
+    (item) => item.kind === 'ad' && item.isProven,
+  ).length;
   const facets: FilterMenuFacet[] = [
     ...(onOriginChange
       ? [
@@ -100,6 +112,33 @@ export default function DeskFilterRail({
             })),
             selection: 'single' as const,
             value: origin,
+          },
+        ]
+      : []),
+    ...(onProvenOnlyChange
+      ? [
+          {
+            defaultValue: 'all',
+            key: 'proven',
+            label: translate('filters.proven'),
+            onChange: (value: string) => onProvenOnlyChange(value === 'proven'),
+            options: [
+              {
+                count: items.length,
+                label: translate('filters.provenOptions.all'),
+                value: 'all',
+              },
+              {
+                count: provenCount,
+                label: translate('filters.provenOptions.proven', {
+                  days: PROVEN_AD_MIN_DAYS_RUNNING,
+                  versions: PROVEN_AD_MIN_VERSIONS,
+                }),
+                value: 'proven',
+              },
+            ],
+            selection: 'single' as const,
+            value: provenOnly ? 'proven' : 'all',
           },
         ]
       : []),
@@ -191,6 +230,7 @@ export default function DeskFilterRail({
         onClearPlatforms();
         onContentTypeChange('all');
         onOriginChange?.('all');
+        onProvenOnlyChange?.(false);
         onSourceChange('all');
       }}
     />

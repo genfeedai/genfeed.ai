@@ -34,7 +34,7 @@ describe('MetaAdsAdapter', () => {
             listAds: vi.fn(),
             listCampaigns: vi.fn(),
             pauseCampaign: vi.fn(),
-            updateCampaign: vi.fn(),
+            editEntity: vi.fn(),
           },
         },
       ],
@@ -312,18 +312,6 @@ describe('MetaAdsAdapter', () => {
   // updateCampaign
 
   describe('updateCampaign', () => {
-    it('leaves an omitted status omitted', async () => {
-      metaAdsService.updateCampaign.mockResolvedValue(undefined as never);
-
-      await adapter.updateCampaign(mockCtx, 'c1', { name: 'Renamed' } as never);
-
-      expect(metaAdsService.updateCampaign).toHaveBeenCalledWith(
-        expect.anything(),
-        'c1',
-        expect.objectContaining({ status: undefined }),
-      );
-    });
-
     it.each(['ACTIVE', 'active', 'paused'])(
       'rejects an update with status "%s" without calling the provider',
       async (status) => {
@@ -331,7 +319,7 @@ describe('MetaAdsAdapter', () => {
           adapter.updateCampaign(mockCtx, 'c1', { status } as never),
         ).rejects.toBeInstanceOf(BadRequestException);
 
-        expect(metaAdsService.updateCampaign).not.toHaveBeenCalled();
+        expect(metaAdsService.editEntity).not.toHaveBeenCalled();
       },
     );
   });

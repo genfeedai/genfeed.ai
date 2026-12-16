@@ -306,6 +306,16 @@ describe('TikTokAdsAdapter', () => {
   });
 
   describe('updateCampaign', () => {
+    it('refuses a daily and a lifetime budget together', async () => {
+      await expect(
+        adapter.updateCampaign(mockCtx, 'cmp-1', {
+          dailyBudget: 20,
+          lifetimeBudget: 300,
+        }),
+      ).rejects.toThrow('either a daily or a lifetime budget');
+      expect(tiktokAdsService.updateCampaign).not.toHaveBeenCalled();
+    });
+
     it('should leave an omitted status omitted', async () => {
       tiktokAdsService.updateCampaign.mockResolvedValue(undefined);
 

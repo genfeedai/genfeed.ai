@@ -39,6 +39,7 @@ describe('discoveryDeskReducer', () => {
       contentType: 'all',
       origin: 'all',
       platforms: new Set(),
+      provenOnly: false,
       search: '',
       source: 'all',
     });
@@ -377,5 +378,92 @@ describe('selectVisibleItems', () => {
     });
 
     expect(items).toEqual(original);
+  });
+
+  it('filters to proven ads only and excludes organic items and undated/unproven ads (#12361)', () => {
+    const mixed = [
+      ...items,
+      makeItem({
+        daysRunning: 21,
+        isProven: true,
+        key: 'ad:public:proven-days',
+        kind: 'ad',
+        platform: 'meta',
+        source: 'ads',
+      }),
+      makeItem({
+        daysRunning: 5,
+        isProven: true,
+        key: 'ad:public:proven-versions',
+        kind: 'ad',
+        platform: 'google',
+        source: 'ads',
+        versionCount: 3,
+      }),
+      makeItem({
+        daysRunning: 4,
+        isProven: false,
+        key: 'ad:public:short',
+        kind: 'ad',
+        platform: 'meta',
+        source: 'ads',
+      }),
+      makeItem({
+        isProven: false,
+        key: 'ad:public:undated',
+        kind: 'ad',
+        platform: 'tiktok',
+        source: 'ads',
+      }),
+    ];
+
+    const proven = selectVisibleItems(mixed, {
+      ...createInitialDeskState(),
+      filters: { ...createInitialDeskState().filters, provenOnly: true },
+    });
+
+    expect(proven.map((item) => item.key)).toEqual([
+      'ad:public:proven-days',
+      'ad:public:proven-versions',
+    ]);
+  });
+
+  it('sorts by days_running descending and places items without daysRunning last (#12361)', () => {
+    const mixed = [
+      ...items,
+      makeItem({
+        daysRunning: 5,
+        key: 'ad:public:5d',
+        kind: 'ad',
+        platform: 'meta',
+        source: 'ads',
+      }),
+      makeItem({
+        daysRunning: 30,
+        key: 'ad:public:30d',
+        kind: 'ad',
+        platform: 'meta',
+        source: 'ads',
+      }),
+      makeItem({
+        key: 'ad:public:unknown',
+        kind: 'ad',
+        platform: 'tiktok',
+        source: 'ads',
+      }),
+    ];
+
+    const sorted = selectVisibleItems(mixed, {
+      ...createInitialDeskState(),
+      sort: 'days_running',
+    });
+
+    expect(sorted.slice(0, 2).map((item) => item.key)).toEqual([
+      'ad:public:30d',
+      'ad:public:5d',
+    ]);
+    expect(
+      sorted.slice(2).every((item) => item.daysRunning === undefined),
+    ).toBe(true);
   });
 });

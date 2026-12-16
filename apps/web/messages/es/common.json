@@ -3435,6 +3435,9 @@
       "rank": "Puesto n.º {rank}",
       "velocityPerHour": "{value}/h",
       "paidBadge": "De pago",
+      "provenBadge": "Probado",
+      "readOn": "Leído",
+      "versions": "{count} versiones",
       "videoBadge": "Vídeo",
       "followingReason": "De una fuente que sigues",
       "savedReason": "Referencia guardada",
@@ -3454,6 +3457,11 @@
           "organic": "Orgánico",
           "paid": "De pago"
         },
+        "proven": "Probado",
+        "provenOptions": {
+          "all": "Todos",
+          "proven": "Probado ({days}d+ o {versions}+ versiones)"
+        },
         "source": "Origen",
         "menu": "Filtros",
         "clear": "Borrar filtros",
@@ -3472,7 +3480,8 @@
           "velocity": "Velocidad",
           "virality": "Viralidad",
           "recency": "Actualidad",
-          "engagement": "Interacción"
+          "engagement": "Interacción",
+          "days_running": "Días activo"
         }
       },
       "title": "Descubrir",
@@ -3524,6 +3533,7 @@
         "followSource": "Seguir fuente",
         "manageSources": "Gestionar fuentes",
         "syncAll": "Sincronizar todo",
+        "watchCompetitors": "Seguir competidores",
         "manageSourcesDescription": "{count, plural, one {# fuente seguida para esta marca.} other {# fuentes seguidas para esta marca.}}",
         "noSourcesFollowed": "Aún no hay fuentes seguidas.",
         "list": "Lista",

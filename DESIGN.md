@@ -101,61 +101,61 @@ typography:
   # component guess — inconsistent leading makes a dense dark UI feel
   # unreadable long before contrast does.
   caption:
-    fontFamily: 'Satoshi, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
+    fontFamily: '"DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
     fontSize: 11px
     fontWeight: 500
     lineHeight: 14px
     letterSpacing: "0.18em"
   label:
-    fontFamily: 'Satoshi, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
+    fontFamily: '"DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
     fontSize: 12px
     fontWeight: 500
     lineHeight: 16px
     letterSpacing: "-0.011em"
   body-md:
-    fontFamily: 'Satoshi, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
+    fontFamily: '"DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
     fontSize: 14px
     fontWeight: 400
     lineHeight: 20px
     letterSpacing: "-0.011em"
   body-lg:
-    fontFamily: 'Satoshi, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
+    fontFamily: '"DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
     fontSize: 15px
     fontWeight: 400
     lineHeight: 24px
     letterSpacing: "-0.011em"
   lede:
-    fontFamily: 'Satoshi, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
+    fontFamily: '"DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
     fontSize: 16px
     fontWeight: 400
     lineHeight: 24px
     letterSpacing: "-0.011em"
   heading-sm:
-    fontFamily: 'Satoshi, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
+    fontFamily: '"DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
     fontSize: 18px
     fontWeight: 600
     lineHeight: 28px
     letterSpacing: "-0.02em"
   heading-md:
-    fontFamily: 'Satoshi, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
+    fontFamily: '"DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
     fontSize: 20px
     fontWeight: 600
     lineHeight: 28px
     letterSpacing: "-0.02em"
   heading-lg:
-    fontFamily: 'Satoshi, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
+    fontFamily: '"DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
     fontSize: 24px
     fontWeight: 600
     lineHeight: 32px
     letterSpacing: "-0.02em"
   headline-display:
-    fontFamily: 'Satoshi, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
+    fontFamily: '"DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
     fontSize: 30px
     fontWeight: 600
     lineHeight: 40px
     letterSpacing: "-0.02em"
   editorial:
-    fontFamily: 'Zodiak, Georgia, "Times New Roman", serif'
+    fontFamily: 'Fraunces, Georgia, "Times New Roman", serif'
     fontSize: 36px
     fontWeight: 400
     lineHeight: 40px
@@ -620,7 +620,7 @@ before contrast does.
 | `heading-md`       | 20px | 28px    | 600    | subsection headings                   |
 | `heading-lg`       | 24px | 32px    | 600    | section headings                      |
 | `headline-display` | 30px | 40px    | 600    | page titles                           |
-| `editorial`        | 36px | 40px    | 400    | Zodiak serif, editorial covers and long-form article bodies |
+| `editorial`        | 36px | 40px    | 400    | Fraunces serif, editorial covers and long-form article bodies |
 | `section`          | 30 / 36 / 48px | 1.08 | 600 | marketing section H2, `-0.02em` (`Heading size="section"`) |
 | `display`          | 36 / 60 / 72px | 1.02 | 600 | marketing hero H1, `-0.02em` (`Heading size="display"`) |
 
@@ -672,11 +672,14 @@ fail the design-system check (`heavy-weight`); use `font-semibold`.
 
 ### Fonts
 
-Satoshi is the product sans and Zodiak the editorial serif, both loaded as
-`--font-satoshi` / `--font-zodiak` with a system stack behind them. Satoshi has a
-low x-height for its point size, which is the second reason the 11px floor exists.
+DM Sans is the product sans and Fraunces the editorial serif, both loaded as
+`--font-dm-sans` / `--font-fraunces` with a system stack behind them. Both
+are SIL Open Font License files from Google Fonts. DM Sans is pinned at its 14pt
+optical size; Fraunces changes shape with size, so large headlines get finer strokes.
+Finished pictures and captions can use the same pair: `FRAUNCES`, `DM_SANS` and
+`DM_SANS_BOLD` are brand fonts in the renderer.
 
-Zodiak is for editorial covers and the body text of long-form articles (`.gen-article-prose`): no prices, headings, or product chrome. Italic
+Fraunces is for editorial covers and the body text of long-form articles (`.gen-article-prose`): no prices, headings, or product chrome. Italic
 is not a heading style either — no half-italic accent word in a headline, and no
 italic blockquotes. Emphasis comes from weight and colour.
 
@@ -786,7 +789,7 @@ apply it, so a call site never hand-rolls `focus:ring-*` or an outline offset.
 
 Standalone MCP previews bundle the existing shared React components and shared
 Tailwind styles. They use the same `Card`, controls, typography, media players,
-and dialog as the product, with Satoshi served from an allowed origin for sandboxed hosts. Consumer
+and dialog as the product, with DM Sans served from an allowed origin for sandboxed hosts. Consumer
 styles describe layout; visual components remain owned by `packages/ui`.
 
 ### Button

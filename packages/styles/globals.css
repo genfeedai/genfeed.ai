@@ -159,7 +159,7 @@
   --color-accent-hover: hsl(var(--accent-hover));
   --color-agent: hsl(var(--agent));
 
-  /* 11px is the hard floor for product type: below it Satoshi's low x-height
+  /* 11px is the hard floor for product type: below it DM Sans
      stops resolving at 1x. `text-2xs` replaces every text-[10px] / text-[11px]
      one-off and carries its own leading, which the arbitrary values did not. */
   --text-2xs: var(--font-size-xs);
@@ -275,13 +275,13 @@ body.gf-studio-app {
 }
 
 /**
- * Neural Noir Typography - Satoshi + Zodiak
+ * Neural Noir Typography - DM Sans + Fraunces
  */
 :root {
   --font-sans:
-    var(--font-satoshi), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    var(--font-dm-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
     sans-serif;
-  --font-serif: var(--font-zodiak), Georgia, "Times New Roman", serif;
+  --font-serif: var(--font-fraunces), Georgia, "Times New Roman", serif;
 }
 
 html,
@@ -303,7 +303,7 @@ body {
   font-family: var(--font-serif);
 }
 
-/* Zodiak for editorial headlines */
+/* Fraunces for editorial headlines */
 .font-serif-italic {
   font-family: var(--font-serif);
   font-style: italic;
