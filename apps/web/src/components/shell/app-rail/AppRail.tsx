@@ -6,10 +6,12 @@ import type {
   AppRailNavigationVia,
 } from '@genfeedai/contracts/interfaces/ui/app-rail.interface';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
+import { useHoverAnimatedIcon } from '@ui/primitives/animated-icons/use-hover-animated-icon';
 import { Badge } from '@ui/primitives/badge';
 import { Kbd } from '@ui/primitives/kbd';
 import { Separator } from '@ui/primitives/separator';
 import {
+  SidebarHighlightGroup,
   SidebarRowHighlight,
   sidebarRowStateClassName,
 } from '@ui/primitives/sidebar-active-highlight';
@@ -77,6 +79,9 @@ function AppRailItem({
 }: AppRailItemProps) {
   const t = useTranslations('common.appRail');
   const Icon = app.icon;
+  const { hoverProps, icon: hoverIcon } = useHoverAnimatedIcon(
+    <Icon aria-hidden="true" className="size-4" />,
+  );
   const shortcutLabel = formatRailShortcut(shortcut);
   const hasBadge = !isLocked && badge !== undefined && badge.count > 0;
   const accessibleLabel = isLocked
@@ -87,6 +92,7 @@ function AppRailItem({
   const itemClassName = cn(
     'relative inline-flex size-8 shrink-0 items-center justify-center rounded-lg',
     SHELL_CHROME_FOCUS_CLASS,
+    // Same fills as the sidebar menu rows (one shared primitive).
     sidebarRowStateClassName(isActive, 'text-foreground/50'),
     isLocked && 'opacity-60',
     // Onboarding: the app is a preview only until the member finishes.
@@ -96,7 +102,7 @@ function AppRailItem({
     <>
       <SidebarRowHighlight isActive={isActive} />
       <span className="relative flex items-center justify-center">
-        <Icon aria-hidden="true" className="size-4" />
+        {hoverIcon}
       </span>
       {isLocked ? (
         <Badge
@@ -147,7 +153,19 @@ function AppRailItem({
       aria-label={accessibleLabel}
       data-app-rail-app={app.id}
       data-testid={`app-rail-item-${app.id}`}
+      onBlur={(event) => {
+        hoverProps.onBlur(event);
+      }}
       onClick={onNavigateStart}
+      onFocus={(event) => {
+        hoverProps.onFocus(event);
+      }}
+      onMouseEnter={(event) => {
+        hoverProps.onMouseEnter(event);
+      }}
+      onMouseLeave={(event) => {
+        hoverProps.onMouseLeave(event);
+      }}
       className={itemClassName}
     >
       {itemBody}
@@ -617,69 +635,71 @@ export function AppRail({
   const isAppsActive = APPS_PATH_PATTERN.test(currentPath ?? '');
   return (
     <TooltipProvider delayDuration={300} skipDelayDuration={200}>
-      <nav
-        ref={navRef}
-        aria-label={t('apps')}
-        className="flex min-h-0 w-full flex-1 flex-col items-center"
-        data-testid="app-rail"
-        {...preview.navProps}
-      >
-        {header ? (
-          <div
-            className="flex shrink-0 flex-col items-center gap-1 px-2 pt-2"
-            data-testid="app-rail-header"
-          >
-            {header}
-            <Separator className="mt-1 w-5" />
-          </div>
-        ) : null}
-        <div
-          className="flex min-h-0 w-full flex-1 flex-col items-center gap-1 overflow-y-auto p-2 pb-1 [scrollbar-width:none]! [&::-webkit-scrollbar]:hidden"
-          data-testid="app-rail-apps"
-          ref={appAreaRef}
+      <SidebarHighlightGroup>
+        <nav
+          ref={navRef}
+          aria-label={t('apps')}
+          className="flex min-h-0 w-full flex-1 flex-col items-center"
+          data-testid="app-rail"
+          {...preview.navProps}
         >
-          {visibleRailItems.length > 0 || showMore ? (
-            <div className="flex flex-col items-center gap-1">
-              {visibleRailItems.map(renderRailItem)}
-              {showMore ? (
-                <AppRailMore
-                  activeAppId={activeAppId}
-                  appsHref={appsHref}
-                  badges={badges}
-                  isAppsActive={isAppsActive}
-                  isPinned={(appId) => railItemIds.some((id) => id === appId)}
-                  items={overflowItems}
-                  onOpen={(item) => handleNavigate(item, 'click')}
-                  onTogglePin={onTogglePin}
-                />
-              ) : null}
-            </div>
-          ) : null}
-          {adminCategoryItems.length > 0 ? (
+          {header ? (
             <div
-              className="flex flex-col items-center gap-1"
-              data-testid="app-rail-admin-categories"
+              className="flex shrink-0 flex-col items-center gap-1 px-2 pt-2"
+              data-testid="app-rail-header"
             >
-              {adminCategoryItems.map(renderItem)}
+              {header}
+              <Separator className="mt-1 w-5" />
             </div>
           ) : null}
-        </div>
-        {admin || adminExitItem || footer ? (
           <div
-            className="flex shrink-0 flex-col items-center gap-1 pb-2"
-            data-testid="app-rail-bottom"
+            className="flex min-h-0 w-full flex-1 flex-col items-center gap-1 overflow-y-auto p-2 pb-1 [scrollbar-width:none]! [&::-webkit-scrollbar]:hidden"
+            data-testid="app-rail-apps"
+            ref={appAreaRef}
           >
-            <Separator className="mb-1 w-5" />
-            {admin ? renderItem(admin) : null}
-            {adminExitItem ? (
-              <div data-testid="app-rail-admin-exit">
-                {renderItem(adminExitItem)}
+            {visibleRailItems.length > 0 || showMore ? (
+              <div className="flex flex-col items-center gap-1">
+                {visibleRailItems.map(renderRailItem)}
+                {showMore ? (
+                  <AppRailMore
+                    activeAppId={activeAppId}
+                    appsHref={appsHref}
+                    badges={badges}
+                    isAppsActive={isAppsActive}
+                    isPinned={(appId) => railItemIds.some((id) => id === appId)}
+                    items={overflowItems}
+                    onOpen={(item) => handleNavigate(item, 'click')}
+                    onTogglePin={onTogglePin}
+                  />
+                ) : null}
               </div>
             ) : null}
-            {footer ? <div>{footer}</div> : null}
+            {adminCategoryItems.length > 0 ? (
+              <div
+                className="flex flex-col items-center gap-1"
+                data-testid="app-rail-admin-categories"
+              >
+                {adminCategoryItems.map(renderItem)}
+              </div>
+            ) : null}
           </div>
-        ) : null}
-      </nav>
+          {admin || adminExitItem || footer ? (
+            <div
+              className="flex shrink-0 flex-col items-center gap-1 pb-2"
+              data-testid="app-rail-bottom"
+            >
+              <Separator className="mb-1 w-5" />
+              {admin ? renderItem(admin) : null}
+              {adminExitItem ? (
+                <div data-testid="app-rail-admin-exit">
+                  {renderItem(adminExitItem)}
+                </div>
+              ) : null}
+              {footer ? <div>{footer}</div> : null}
+            </div>
+          ) : null}
+        </nav>
+      </SidebarHighlightGroup>
       <AppRailItemMenu
         index={menuTarget ? railItemIds.indexOf(menuTarget.item.app.id) : -1}
         isReorderable={isReorderable}
