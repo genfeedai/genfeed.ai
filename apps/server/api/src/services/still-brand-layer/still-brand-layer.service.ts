@@ -29,7 +29,6 @@ import type {
   GenerationBrandLayerRequest,
   GenerationHarnessReceipt,
   IWatermarkLayer,
-  WatermarkPosition,
 } from '@genfeedai/contracts/interfaces';
 import {
   createStorageProvider,
@@ -40,14 +39,6 @@ import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
 const STORAGE_READ_TIMEOUT_MS = 15_000;
-
-/** The headline sits along the bottom edge, so a logo there moves to the top. */
-const POSITION_ABOVE_HEADLINE: Record<WatermarkPosition, WatermarkPosition> = {
-  'bottom-left': 'top-left',
-  'bottom-right': 'top-right',
-  'top-left': 'top-left',
-  'top-right': 'top-right',
-};
 
 /**
  * Lays the brand's own logo file and the exact headline over a finished still
@@ -159,18 +150,14 @@ export class StillBrandLayerService {
       this.coverStyles.resolveCoverStyle(brandId, organizationId, 'light'),
     ]);
     const mark = logo
-      ? this.logoLayer(
-          style?.signature,
-          lightStyle?.signature?.logoStorageKey,
-          Boolean(headline),
-        )
+      ? this.logoLayer(style?.signature, lightStyle?.signature?.logoStorageKey)
       : undefined;
     return {
       layers: mark ? [mark] : [],
       ...(headline
         ? {
             title: {
-              style: { ...style?.title, placement: 'bottom' },
+              style: { ...style?.title, placement: 'calm' },
               text: headline,
             },
           }
@@ -182,7 +169,6 @@ export class StillBrandLayerService {
   private logoLayer(
     signature: IWatermarkLayer | undefined,
     lightLogoStorageKey: string | undefined,
-    hasHeadline: boolean,
   ): IWatermarkLayer | undefined {
     const logoStorageKey = signature?.logoStorageKey ?? lightLogoStorageKey;
     if (!signature || !logoStorageKey) return undefined;
@@ -193,9 +179,6 @@ export class StillBrandLayerService {
         ? { lightLogoStorageKey }
         : {}),
       logoStorageKey,
-      position: hasHeadline
-        ? POSITION_ABOVE_HEADLINE[placement.position]
-        : placement.position,
     };
   }
 

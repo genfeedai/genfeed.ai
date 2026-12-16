@@ -634,6 +634,46 @@ describe('WatermarkExportService', () => {
       expect(await renderLogo('bottom-right')).toEqual([255, 0, 0]);
     });
 
+    it.each([
+      ['calm', 24],
+      ['bottom', 276],
+    ] as const)(
+      'moves a mark off the edge a %s title sits on',
+      async (placement, titleEdgeY) => {
+        const { getExported, service, storage } = setup();
+        vi.mocked(storage.download).mockImplementation(async (key, target) => {
+          await writeFile(
+            target,
+            key === 'logos/mark'
+              ? await solid('#00ff00', 40, 40)
+              : await solid('#202020', 400, 300),
+          );
+        });
+        await service.render({
+          category: 'images',
+          layers: [
+            {
+              logoStorageKey: 'logos/mark',
+              opacity: 1,
+              position: placement === 'calm' ? 'top-right' : 'bottom-right',
+              sizeRatio: 0.1,
+            },
+          ],
+          storageKey: request.storageKey,
+          title: { style: { placement }, text: 'Ship it' },
+        });
+        const { data, info } = await sharp(getExported())
+          .raw()
+          .toBuffer({ resolveWithObject: true });
+        const isMarkAt = (y: number) => {
+          const offset = (y * info.width + 372) * info.channels;
+          return (data[offset + 1] ?? 0) > 240 && (data[offset] ?? 255) < 10;
+        };
+        expect(isMarkAt(titleEdgeY)).toBe(false);
+        expect(isMarkAt(300 - titleEdgeY)).toBe(true);
+      },
+    );
+
     it('lays an exact title over a still with no other layer', async () => {
       const { getExported, service } = setup();
       const plain = await original();
