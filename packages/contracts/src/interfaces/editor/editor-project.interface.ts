@@ -30,8 +30,37 @@ export interface IEditorRenderStyle {
   transform?: string;
 }
 
+/** CSS of a text overlay box, identical in the preview and the export. */
+export interface IEditorTextOverlayStyle {
+  backgroundColor?: string;
+  borderRadius?: number;
+  color: string;
+  fontFamily: string;
+  fontSize: number;
+  fontWeight: number;
+  left: string;
+  lineHeight?: number;
+  maxWidth?: string;
+  overflowWrap?: 'anywhere';
+  padding: number | string;
+  position: 'absolute';
+  textAlign?: 'center';
+  textShadow?: string;
+  top: string;
+  transform: string;
+  whiteSpace: 'normal' | 'pre-wrap';
+  width?: string;
+}
+
+/** A run of overlay text, highlighted while its word is spoken. */
+export interface IEditorTextOverlaySegment {
+  color?: string;
+  text: string;
+}
+
 export interface IEditorTextOverlay {
-  layout?: 'card';
+  /** `card` is a wide text card; `caption` hugs its lines like a subtitle. */
+  layout?: 'caption' | 'card';
   text: string;
   position: { x: number; y: number }; // percentage-based positioning
   fontSize: number;
@@ -40,6 +69,15 @@ export interface IEditorTextOverlay {
   fontWeight?: number;
   backgroundColor?: string;
   padding?: number;
+  borderRadius?: number;
+  /** Colour of the word being spoken. Needs `wordStartFrames`. */
+  highlightColor?: string;
+  /**
+   * Frame each whitespace-separated word of `text` is first spoken on, from the
+   * start of the clip. Ignored when the counts differ, so adding or removing a
+   * word by hand turns the highlight off instead of lighting the wrong one.
+   */
+  wordStartFrames?: number[];
 }
 
 export interface IEditorClip {
@@ -63,6 +101,9 @@ export interface IEditorClip {
 
   // For text tracks
   textOverlay?: IEditorTextOverlay;
+
+  /** Constant zoom on the clip: 1 is the full frame. */
+  zoom?: number;
 
   // Volume for audio/video
   volume?: number; // 0-100

@@ -1,10 +1,15 @@
 'use client';
 
 import { EditorTrackType } from '@genfeedai/contracts';
-import type { IEditorClip } from '@genfeedai/contracts/interfaces';
+import type {
+  IEditorClip,
+  IEditorTextOverlay,
+} from '@genfeedai/contracts/interfaces';
 import {
   buildEditorRenderStyle,
+  buildEditorTextOverlayStyle,
   editorStillScale,
+  editorTextOverlaySegments,
 } from '@genfeedai/utils/media/editor-render-style.util';
 import { Player, type PlayerRef } from '@remotion/player';
 import { useTranslations } from 'next-intl';
@@ -80,11 +85,30 @@ function StillLayer({ clip }: { clip: IEditorClip }) {
       src={clip.ingredientUrl}
       style={{
         height: '100%',
-        objectFit: 'cover',
-        transform: `scale(${editorStillScale(frame, clip.durationFrames)})`,
+        objectFit: clip.stillMotion ?? 'cover',
+        transform: `scale(${editorStillScale(frame, clip.durationFrames)}) translateY(${clip.stillMotion ? (-2 * frame) / clip.durationFrames : 0}%)`,
         width: '100%',
       }}
     />
+  );
+}
+
+/** Text on a text track, lighting each word as it is spoken. */
+function TextLayer({ overlay }: { overlay: IEditorTextOverlay }) {
+  const frame = useCurrentFrame();
+
+  return (
+    <div style={buildEditorTextOverlayStyle(overlay)}>
+      {editorTextOverlaySegments(overlay, frame).map((segment) =>
+        segment.color ? (
+          <span key="spoken" style={{ color: segment.color }}>
+            {segment.text}
+          </span>
+        ) : (
+          segment.text
+        ),
+      )}
+    </div>
   );
 }
 
@@ -170,24 +194,7 @@ function EditorComposition({
               durationInFrames={clip.durationFrames}
             >
               <VisualLayer clip={clip}>
-                <div
-                  style={{
-                    backgroundColor: clip.textOverlay.backgroundColor,
-                    color: clip.textOverlay.color,
-                    fontFamily: clip.textOverlay.fontFamily ?? 'Arial',
-                    fontSize: clip.textOverlay.fontSize,
-                    fontWeight: clip.textOverlay.fontWeight ?? 700,
-                    left: `${clip.textOverlay.position.x}%`,
-                    padding: clip.textOverlay.padding ?? 8,
-                    position: 'absolute',
-                    textShadow: '2px 2px 4px rgba(0,0,0,0.5)',
-                    top: `${clip.textOverlay.position.y}%`,
-                    transform: 'translate(-50%, -50%)',
-                    whiteSpace: 'pre-wrap',
-                  }}
-                >
-                  {clip.textOverlay.text}
-                </div>
+                <TextLayer overlay={clip.textOverlay} />
               </VisualLayer>
             </Sequence>
           );
