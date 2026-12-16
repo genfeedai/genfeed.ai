@@ -1,5 +1,5 @@
+import type { PostCreateInput } from '@api/collections/posts/services/post-create.types';
 import { orderedPostIngredientLinks } from '@api/collections/posts/services/post-ingredient-links.util';
-import type { PostCreateInput } from '@api/collections/posts/services/posts.service';
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import type {
   ScheduleTurboProjectDto,

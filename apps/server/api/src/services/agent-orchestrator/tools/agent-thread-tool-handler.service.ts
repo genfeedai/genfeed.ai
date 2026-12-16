@@ -6,11 +6,9 @@ import {
   threadExpansionBlockReason,
 } from '@api/collections/posts/controllers/operations/posts-generation.helpers';
 import type { PostDocument } from '@api/collections/posts/post.schema';
+import type { PostCreateInput } from '@api/collections/posts/services/post-create.types';
 import { FIRST_COMMENT_LABEL } from '@api/collections/posts/services/post-first-comment.util';
-import {
-  type PostCreateInput,
-  PostsService,
-} from '@api/collections/posts/services/posts.service';
+import { PostsService } from '@api/collections/posts/services/posts.service';
 import { BrandedContentActionsService } from '@api/endpoints/ai-actions/branded-content-actions.service';
 import type { BrandedPostsOutcomeV1 } from '@api/endpoints/ai-actions/branded-text-actions.types';
 import { interactiveUserId } from '@api/services/agent-orchestrator/tools/agent-media-model.util';

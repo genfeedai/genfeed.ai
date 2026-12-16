@@ -3,6 +3,7 @@ import { PostsAccountGenerationRetryController } from '@api/collections/posts/co
 import { PostsGenerationController } from '@api/collections/posts/controllers/operations/posts-generation.controller';
 import { PostsOperationsController } from '@api/collections/posts/controllers/operations/posts-operations.controller';
 import { PostsThreadDraftController } from '@api/collections/posts/controllers/operations/posts-thread-draft.controller';
+import { PostsTranslationController } from '@api/collections/posts/controllers/operations/posts-translation.controller';
 import {
   buildGuard,
   type ControllerClass,
@@ -37,8 +38,8 @@ const DRAFTING_ROUTES: readonly PostsRoute[] = [
   ],
   [
     'POST /posts/:postId/translations',
-    PostsGenerationController,
-    PostsGenerationController.prototype.translatePost,
+    PostsTranslationController,
+    PostsTranslationController.prototype.translatePost,
   ],
   [
     'POST /posts/draft-generations',

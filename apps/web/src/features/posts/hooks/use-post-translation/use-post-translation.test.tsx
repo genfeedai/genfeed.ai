@@ -4,13 +4,15 @@ import { renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { usePostTranslation } from '@/features/posts/hooks/use-post-translation/use-post-translation';
 
-const mocks = vi.hoisted(() => ({
-  error: vi.fn(),
-  open: vi.fn(),
-  push: vi.fn(),
-  success: vi.fn(),
-  translate: vi.fn(),
-  warning: vi.fn(),
+type Submit = (languages: ContentLanguage[]) => Promise<void>;
+
+const mocks = vi.hoisted(() => ({ translate: vi.fn() }));
+
+/** What the user ends up with: notices shown, pages opened, the open dialog. */
+const screen = vi.hoisted(() => ({
+  notices: [] as { kind: string; text: string }[],
+  pages: [] as string[],
+  submit: undefined as unknown,
 }));
 
 vi.mock('next-intl', async () => {
@@ -20,7 +22,11 @@ vi.mock('next-intl', async () => {
   return { useLocale: () => 'en', useTranslations: translateFromCatalog };
 });
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ push: mocks.push }),
+  useRouter: () => ({
+    push: (path: string) => {
+      screen.pages.push(path);
+    },
+  }),
 }));
 vi.mock('@hooks/navigation/use-org-url', () => ({
   useOrgUrl: () => ({ href: (path: string) => `/acme${path}` }),
@@ -31,16 +37,25 @@ vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
 vi.mock(
   '@genfeedai/contexts/providers/global-modals/global-modals.hooks',
   () => ({
-    usePostTranslateModal: () => ({ openPostTranslateModal: mocks.open }),
+    usePostTranslateModal: () => ({
+      openPostTranslateModal: (_post: unknown, onSubmit: unknown) => {
+        screen.submit = onSubmit;
+      },
+    }),
   }),
 );
 vi.mock('@services/core/notifications.service', () => ({
   NotificationsService: {
-    getInstance: () => ({
-      error: mocks.error,
-      success: mocks.success,
-      warning: mocks.warning,
-    }),
+    getInstance: () => {
+      const show = (kind: string) => (text: string) => {
+        screen.notices.push({ kind, text });
+      };
+      return {
+        error: show('error'),
+        success: show('success'),
+        warning: show('warning'),
+      };
+    },
   },
 }));
 
@@ -52,12 +67,15 @@ function submit(
 ): Promise<void> {
   const { result } = renderHook(() => usePostTranslation({ onTranslated }));
   result.current.openPostTranslation(post);
-  return mocks.open.mock.calls[0][1](languages);
+  return (screen.submit as Submit)(languages);
 }
 
 describe('usePostTranslation', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    screen.notices = [];
+    screen.pages = [];
+    screen.submit = undefined;
   });
 
   it('opens the draft when one language was translated', async () => {
@@ -69,8 +87,10 @@ describe('usePostTranslation', () => {
 
     await submit(['fr']);
 
-    expect(mocks.push.mock.calls[0][0]).toContain('post-fr');
-    expect(mocks.success).toHaveBeenCalledWith('Translated draft created');
+    expect(screen.pages).toEqual([expect.stringContaining('post-fr')]);
+    expect(screen.notices).toEqual([
+      { kind: 'success', text: 'Translated draft created' },
+    ]);
   });
 
   it('rereads the list and opens unpublished posts for several drafts', async () => {
@@ -84,7 +104,7 @@ describe('usePostTranslation', () => {
     await submit(['fr', 'de'], onTranslated);
 
     expect(onTranslated).toHaveBeenCalled();
-    expect(mocks.push.mock.calls[0][0]).toContain('not-posted');
+    expect(screen.pages).toEqual([expect.stringContaining('not-posted')]);
   });
 
   it('names the languages that were not translated', async () => {
@@ -96,8 +116,12 @@ describe('usePostTranslation', () => {
 
     await submit(['fr', 'de', 'ja']);
 
-    expect(mocks.warning.mock.calls[0][0]).toContain('German and Japanese');
-    expect(mocks.success).not.toHaveBeenCalled();
+    expect(screen.notices).toEqual([
+      {
+        kind: 'warning',
+        text: expect.stringContaining('German and Japanese'),
+      },
+    ]);
   });
 
   it("shows the server's reason and keeps the dialog open on failure", async () => {
@@ -110,9 +134,9 @@ describe('usePostTranslation', () => {
 
     await expect(submit(['fr'])).rejects.toBe(failure);
 
-    expect(mocks.error).toHaveBeenCalledWith(
-      'This post has no text to translate.',
-    );
-    expect(mocks.push).not.toHaveBeenCalled();
+    expect(screen.notices).toEqual([
+      { kind: 'error', text: 'This post has no text to translate.' },
+    ]);
+    expect(screen.pages).toEqual([]);
   });
 });

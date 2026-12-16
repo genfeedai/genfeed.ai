@@ -16,6 +16,7 @@ import {
   type PostBatchScheduleTarget,
 } from '@api/collections/posts/services/post-batch-schedule.util';
 import { listPostContentMentions } from '@api/collections/posts/services/post-content-mentions.read';
+import type { PostCreateInput } from '@api/collections/posts/services/post-create.types';
 import { normalizePostDocument } from '@api/collections/posts/services/post-document-projection.util';
 import {
   createPostIngredientLinks,
@@ -68,7 +69,6 @@ import {
   PostVisibility,
   parsePlatform,
   TargetExecutionState,
-  type TargetValidationState,
 } from '@genfeedai/contracts';
 import {
   resolveDefaultTargetExecutionState,
@@ -76,7 +76,6 @@ import {
 } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import type {
   AgentContentMentionItem,
-  KnowledgeReceipt,
   PopulateOption,
 } from '@genfeedai/contracts/interfaces';
 import type {
@@ -95,36 +94,6 @@ import { Prisma } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable, Optional } from '@nestjs/common';
-
-export type PostCreateInput = Omit<CreatePostDto, 'credentialId'> & {
-  agentContextSource?: string;
-  agentContextVersion?: number;
-  workflowExecutionId?: string;
-  agentStrategyId?: string;
-  agentThreadId?: string;
-  brandId?: string;
-  brandedReceiptState?: string;
-  credentialId?: string | null;
-  language?: string;
-  organizationId?: string;
-  originalPostId?: string;
-  platform?: CredentialPlatform;
-  knowledgeReceipts?: KnowledgeReceipt[];
-  promptUsed?: string;
-  publishIntent?: string;
-  reviewEvents?: Record<string, unknown>[];
-  reviewFeedback?: string;
-  sourceActionId?: string;
-  sourceWorkflowId?: string;
-  sourceWorkflowName?: string;
-  targetAttachments?: Prisma.InputJsonValue;
-  targetExecutionState?: TargetExecutionState;
-  targetIdempotencyKey?: string;
-  targetSettings?: Prisma.InputJsonValue;
-  targetValidationIssues?: string[];
-  targetValidationState?: TargetValidationState;
-  userId?: string;
-};
 
 export type PostUpdateInput = Partial<UpdatePostDto> &
   PostGenerationUpdateFields & {

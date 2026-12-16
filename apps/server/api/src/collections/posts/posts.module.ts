@@ -33,6 +33,7 @@ import { PostsPlatformEditController } from '@api/collections/posts/controllers/
 import { PostsRemovalController } from '@api/collections/posts/controllers/operations/posts-removal.controller';
 import { PostsRetryController } from '@api/collections/posts/controllers/operations/posts-retry.controller';
 import { PostsThreadDraftController } from '@api/collections/posts/controllers/operations/posts-thread-draft.controller';
+import { PostsTranslationController } from '@api/collections/posts/controllers/operations/posts-translation.controller';
 import { PostsController } from '@api/collections/posts/controllers/posts.controller';
 import { PostVariationSourceGuard } from '@api/collections/posts/guards/post-variation-source.guard';
 import { PostAccountFanoutModule } from '@api/collections/posts/post-account-fanout.module';
@@ -90,6 +91,7 @@ import { Module } from '@nestjs/common';
     PostsAccountGenerationRetryController,
     PostsLinkPreviewController,
     PostsThreadDraftController,
+    PostsTranslationController,
     PostsOperationsController,
     PostsPlatformEditController,
     PostsRemovalController,
