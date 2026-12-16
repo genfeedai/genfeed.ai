@@ -20,6 +20,7 @@ export const ANALYTICS_APP_PATH_ROOTS: readonly AppRailPathRoots[] = [
   { activePathRoots: [APP_ROUTES.LIBRARY.ROOT], id: 'library' },
   { activePathRoots: [APP_ROUTES.PUBLISHING.ROOT], id: 'publishing' },
   { activePathRoots: [APP_ROUTES.ANALYTICS.ROOT], id: 'analytics' },
+  { activePathRoots: [APP_ROUTES.ADS.ROOT], id: 'ads' },
   { activePathRoots: [APP_ROUTES.STUDIO.PLAYGROUND], id: 'playground' },
   { activePathRoots: [APP_ROUTES.NEWSLETTER.ROOT], id: 'newsletter' },
   { activePathRoots: [APP_ROUTES.STUDIO.STORYBOARD], id: 'storyboard' },

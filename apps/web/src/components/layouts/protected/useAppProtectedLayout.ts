@@ -96,6 +96,9 @@ export function useAppProtectedLayout(
   const isAdminRoute =
     pathname === APP_ROUTES.ADMIN.ROOT ||
     pathname.startsWith(`${APP_ROUTE_PREFIXES.ADMIN}/`);
+  const isAdsRoute =
+    pathname === APP_ROUTES.ADS.ROOT ||
+    pathname.startsWith(`${APP_ROUTES.ADS.ROOT}/`);
   const isDiscoveryRoute =
     pathname === APP_ROUTES.DISCOVERY.ROOT ||
     pathname.startsWith(`${APP_ROUTES.DISCOVERY.ROOT}/`);
@@ -123,6 +126,7 @@ export function useAppProtectedLayout(
       !isConversationRoute &&
       !isPublishingRoute &&
       !isAnalyticsRoute &&
+      !isAdsRoute &&
       !isStudioRoute &&
       !isLibraryRoute &&
       !isDiscoveryRoute &&
@@ -141,7 +145,7 @@ export function useAppProtectedLayout(
     APP_ROUTES.NEWSLETTER.ROOT,
   )
     ? 'newsletter'
-    : studioApp
+    : isAdsRoute ? 'ads' : studioApp
       ? studioApp
       : isLibraryRoute
         ? 'library'

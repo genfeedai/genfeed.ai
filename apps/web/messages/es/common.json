@@ -942,6 +942,10 @@
           "label": "Analíticas",
           "description": "Sigue el rendimiento y la información."
         },
+        "ads": {
+          "label": "Anuncios",
+          "description": "Consulta y gestiona los anuncios que publicas."
+        },
         "motion": {
           "label": "Motion",
           "description": "Crea y renderiza proyectos de animación."
@@ -1174,6 +1178,10 @@
     "analytics": {
       "label": "Analíticas",
       "description": "Mide los resultados."
+    },
+    "ads": {
+      "label": "Anuncios",
+      "description": "Gestiona tus anuncios."
     },
     "automation": {
       "label": "Automatización",

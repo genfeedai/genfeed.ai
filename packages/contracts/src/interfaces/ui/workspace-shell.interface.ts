@@ -67,6 +67,7 @@ export type WorkspaceShellSurfaceKey =
   | 'automation-management'
   | 'automation-workflows-editor'
   | 'brand-settings'
+  | 'ads'
   | 'connect-social'
   | 'creator-support'
   | 'creator-support-resolver'
