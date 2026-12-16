@@ -67,6 +67,7 @@ describe('tool credit pricing', () => {
       'generate_content',
       'repurpose_post',
       'start_brand_interview',
+      'translate_post',
     ]);
     expect(spenders.map((tool) => tool.name)).toContain('generate');
     expect(getToolByName('generate')?.mutationPolicy).toBe('direct');
@@ -111,6 +112,7 @@ describe('tool credit pricing', () => {
     'fetch_x_account_activity',
     'generate_content',
     'repurpose_post',
+    'translate_post',
     'import_source_post',
     'import_research_ad',
     'start_brand_interview',

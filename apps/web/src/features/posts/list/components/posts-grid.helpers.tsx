@@ -3,6 +3,7 @@ import {
   Copy,
   ExternalLink,
   Eye,
+  Languages,
   Pencil,
   RefreshCw,
   Repeat2,
@@ -18,6 +19,7 @@ export const postCardIcons = {
   rewriteWithAgent: <Sparkles className="size-4" />,
   retry: <RefreshCw className="size-4" />,
   suggestScheduleWithAgent: <CalendarClock className="size-4" />,
+  translate: <Languages className="size-4" />,
   viewIngredient: <Eye className="size-4" />,
   viewPlatform: <ExternalLink className="size-4" />,
 };

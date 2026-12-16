@@ -28,7 +28,7 @@ vi.mock('@/features/posts/detail/components/PublishedPostPerformance', () => ({
 
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
-  return { useTranslations: translateFromCatalog };
+  return { useLocale: () => 'en', useTranslations: translateFromCatalog };
 });
 
 const mockUsePostDetail = vi.fn();
@@ -64,6 +64,7 @@ vi.mock(
   () => ({
     usePostRemixModal: () => ({ openPostRemixModal: vi.fn() }),
     usePostRepurposeModal: () => ({ openPostRepurposeModal: vi.fn() }),
+    usePostTranslateModal: () => ({ openPostTranslateModal: vi.fn() }),
   }),
 );
 

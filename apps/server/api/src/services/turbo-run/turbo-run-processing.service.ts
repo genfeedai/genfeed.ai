@@ -1,6 +1,6 @@
 import { ContentGeneratorService } from '@api/collections/content-intelligence/services/content-generator.service';
 import { HarnessProfilesService } from '@api/collections/harness-profiles/services/harness-profiles.service';
-import type { PostCreateInput } from '@api/collections/posts/services/posts.service';
+import type { PostCreateInput } from '@api/collections/posts/services/post-create.types';
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { scopedWhere } from '@api/index';

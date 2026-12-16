@@ -172,6 +172,8 @@ function dispatchWorkspaceFamily(
       return handlers.publishHandler.schedulePost(params, ctx);
     case 'repurpose_post':
       return handlers.publishHandler.repurposePost(params, ctx);
+    case 'translate_post':
+      return handlers.publishHandler.translatePost(params, ctx);
     case 'star_asset':
       return handlers.workspaceHandler.starAsset(params, ctx);
     default:

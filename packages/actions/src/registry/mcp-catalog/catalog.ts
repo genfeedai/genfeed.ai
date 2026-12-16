@@ -414,11 +414,12 @@ export const MCP_CATALOG_TOOLS = [
   {
     name: 'generate_text',
     description:
-      'Write copy for a brand. content writes a post or article draft and saves it (to reword that post later, edit it with save_post(action=post, postId), do not generate again); turbo runs a batch and needs approval; repurpose turns an existing post, or a post imported from a connected brand account (sourcePostId), into new ones; enhance rewrites a prompt before media generation. Pass brandId. Saved drafts are never published.',
+      'Write copy for a brand. content writes a post or article draft and saves it (to reword that post later, edit it with save_post(action=post, postId), do not generate again); turbo runs a batch and needs approval; repurpose turns an existing post, or a post imported from a connected brand account (sourcePostId), into new ones; translate saves an existing post (postId) as one draft per language; enhance rewrites a prompt before media generation. Pass brandId. Saved drafts are never published.',
     operations: [
       { action: 'content', executes: 'generate_content' },
       { action: 'turbo', executes: 'generate_turbo_content' },
       { action: 'repurpose', executes: 'repurpose_post' },
+      { action: 'translate', executes: 'translate_post' },
       { action: 'enhance', executes: 'enhance_prompt' },
     ],
   },

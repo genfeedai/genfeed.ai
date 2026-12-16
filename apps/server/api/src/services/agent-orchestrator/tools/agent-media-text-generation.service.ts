@@ -87,7 +87,7 @@ const AI_ACTIONS: Readonly<Record<string, AiActionType>> = {
   shorten: AiActionType.SHORTEN,
   'suggest-keywords': AiActionType.SUGGEST_KEYWORDS,
   'tone-adjust': AiActionType.TONE_ADJUST,
-  translate: AiActionType.ADAPT_PLATFORM,
+  translate: AiActionType.TRANSLATE,
 };
 
 /**
@@ -349,15 +349,22 @@ export class AgentMediaTextGenerationService {
     const requestedAction = String(params.action || '')
       .trim()
       .toLowerCase();
+    const action = AI_ACTIONS[requestedAction] ?? AiActionType.ENHANCE_PROMPT;
+    const language = readOptionalString(params.language);
+    if (action === AiActionType.TRANSLATE && !language) {
+      return {
+        creditsUsed: 0,
+        error: 'language is required to translate text.',
+        success: false,
+      };
+    }
     const dto: ExecuteAiActionDto = {
-      action: AI_ACTIONS[requestedAction] ?? AiActionType.ENHANCE_PROMPT,
+      action,
       content:
         (params.text as string | undefined) ??
         (params.content as string | undefined) ??
         '',
-      context: params.language
-        ? { platform: params.language as string }
-        : undefined,
+      context: language ? { language } : undefined,
     };
     const result: AiActionResult = await this.aiActionsService.execute(
       ctx.organizationId,

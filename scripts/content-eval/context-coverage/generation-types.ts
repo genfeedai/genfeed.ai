@@ -320,6 +320,14 @@ export const GENERATION_TYPES: readonly GenerationTypeEntry[] = [
     smoke: null,
   },
   {
+    enumRefs: {},
+    id: 'post-translation',
+    note: 'A faithful transform of an existing post into another language; it keeps the approved words, so brand context is not applied again. The result is saved as a draft for review.',
+    path: 'exempt',
+    smoke: null,
+    source: `${API}/collections/posts/services/post-translation.service.ts`,
+  },
+  {
     enumRefs: { IngredientCategory: ['MODEL_3D'] },
     id: 'model-3d',
     note: 'A textured GLB stored and previewed in the library. The API-key render pipeline (POST /v1/models3d, MCP render_3d) reconstructs a supplied photo: a fixed angle-sheet instruction produces nine consistent views, then a GLB is built from them. It is a faithful transform of the source image, not creative generation, so brand context is deliberately not applied; it is not a prompt-bar feature.',

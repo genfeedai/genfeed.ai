@@ -6,6 +6,7 @@ import {
   type Platform,
   type PostRepurposeMode,
 } from '@genfeedai/contracts';
+import type { ContentLanguage } from '@genfeedai/contracts/api-types/contracts/content-language.contract';
 import type { IIngredient, IPost } from '@genfeedai/contracts/interfaces';
 import { closeModal } from '@genfeedai/helpers/ui/modal/modal.helper';
 import { useAuthUser } from '@genfeedai/hooks/auth/use-auth-user/use-auth-user';
@@ -21,6 +22,7 @@ import type {
   ModalPromptProps,
 } from '@genfeedai/props/modals/modal.props';
 import type { PostRepurposeSource } from '@genfeedai/props/modals/modal-post-repurpose.props';
+import type { PostTranslateSource } from '@genfeedai/props/modals/modal-post-translate.props';
 import { logger } from '@genfeedai/services/core/logger.service';
 import { UsersService } from '@genfeedai/services/organization/users.service';
 import { type ReactNode, useCallback, useState } from 'react';
@@ -94,6 +96,12 @@ export function useGlobalModalsState() {
   } | null>(null);
   const [postRepurposeTrigger, setPostRepurposeTrigger] = useState(0);
 
+  const [postTranslateData, setPostTranslateData] = useState<{
+    source: PostTranslateSource;
+    onSubmit: (languages: ContentLanguage[]) => Promise<void>;
+  } | null>(null);
+  const [postTranslateTrigger, setPostTranslateTrigger] = useState(0);
+
   const publishIngredient = publishIngredients[0] ?? null;
   const hasOpenGlobalModal =
     publishIngredients.length > 0 ||
@@ -105,7 +113,8 @@ export function useGlobalModalsState() {
     brandCreateData != null ||
     generateIllustrationConfig != null ||
     postRemixData != null ||
-    postRepurposeData != null;
+    postRepurposeData != null ||
+    postTranslateData != null;
 
   const openPostBatchModal = useCallback(
     (ingredient: IIngredient | IIngredient[]) => {
@@ -243,6 +252,22 @@ export function useGlobalModalsState() {
     closeModal(ModalEnum.POST_REPURPOSE);
   }, []);
 
+  const openPostTranslateModal = useCallback(
+    (
+      source: PostTranslateSource,
+      onSubmit: (languages: ContentLanguage[]) => Promise<void>,
+    ) => {
+      setPostTranslateData({ onSubmit, source });
+      setPostTranslateTrigger((prev) => prev + 1);
+    },
+    [],
+  );
+
+  const closePostTranslateModal = useCallback(() => {
+    setPostTranslateData(null);
+    closeModal(ModalEnum.POST_TRANSLATE);
+  }, []);
+
   const handleBrandCreateConfirm = useCallback(
     async (createdBrandId?: string) => {
       if (createdBrandId) {
@@ -278,6 +303,7 @@ export function useGlobalModalsState() {
     closeGenerateIllustration,
     closePostRemixModal,
     closePostRepurposeModal,
+    closePostTranslateModal,
     closePromptModal,
     closeUpload,
     handlePostClose: closePublishModal,
@@ -289,6 +315,7 @@ export function useGlobalModalsState() {
     openPostBatchModal,
     openPostRemixModal,
     openPostRepurposeModal,
+    openPostTranslateModal,
     openPromptModal,
     openUpload,
     publishIngredient,
@@ -308,7 +335,9 @@ export function useGlobalModalsState() {
     postRemixData,
     postRemixTrigger,
     postRepurposeData,
+    postTranslateData,
     postRepurposeTrigger,
+    postTranslateTrigger,
     promptConfig,
     publishIngredients,
     settings,
