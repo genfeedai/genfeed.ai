@@ -4,6 +4,12 @@ import {
 } from '@api/collections/personas/utils/persona-references.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import {
+  BRAND_IDENTITY_CATEGORIES,
+  BRAND_IDENTITY_FOLDERS,
+  resolveAssetStorageKey,
+  trustedAssetKey,
+} from '@api/services/media-urls/asset-storage-key.util';
+import {
   hasMediaRecordAccess,
   isMediaScopeMember,
   isPendingMediaSource,
@@ -14,6 +20,11 @@ import {
   requireStoredMediaKey,
 } from '@api/services/media-urls/media-delivery-policy.util';
 import { createTenantTtlCache } from '@api/services/media-urls/media-signing-cache.util';
+import {
+  readDeletedCoverSources,
+  readLiveSources,
+  readPostMediaSources,
+} from '@api/services/media-urls/media-source-read.util';
 import { MediaUrlService } from '@api/services/media-urls/media-url.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { isCloudDeployment } from '@genfeedai/config';
@@ -26,7 +37,7 @@ import type {
   MediaDeliverySource,
   MediaResourceProjection,
 } from '@genfeedai/contracts/interfaces';
-import { AssetCategory, AssetParent } from '@genfeedai/prisma';
+import { AssetParent } from '@genfeedai/prisma';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import {
@@ -42,7 +53,6 @@ import {
 } from '@nestjs/common';
 import * as Sentry from '@sentry/nestjs';
 
-const HTTP_PROTOCOL_PREFIX_PATTERN = /^https?:\/\//i;
 const MAX_LOGGED_GRANT_SKIPS = 10_000;
 
 /** Only record identities cross this boundary; raw URLs/keys are never inputs. */
@@ -125,7 +135,42 @@ export class AuthorizedMediaUrlService implements OnModuleInit {
     organizationId: string,
     ingredientIds: readonly string[],
   ): Promise<Map<string, string>> {
-    const sources = await this.readSources(organizationId, ingredientIds);
+    return this.grantAll(
+      ingredientIds,
+      await this.readSources(organizationId, ingredientIds),
+    );
+  }
+
+  /**
+   * Same capability for publishing a post: deleting an asset from the Library
+   * does not take it out of the posts that already use it.
+   */
+  async issuePostPublish(
+    organizationId: string,
+    ingredientIds: readonly string[],
+  ): Promise<Map<string, string>> {
+    const sources = await this.readPostMediaSources(
+      organizationId,
+      ingredientIds,
+    );
+    const found = new Set(sources.map((source) => source.id));
+    const missing = [...new Set(ingredientIds)].filter((id) => !found.has(id));
+    if (missing.length > 0) {
+      sources.push(
+        ...(await readDeletedCoverSources(
+          this.prisma,
+          organizationId,
+          missing,
+        )),
+      );
+    }
+    return this.grantAll(ingredientIds, sources);
+  }
+
+  private grantAll(
+    ingredientIds: readonly string[],
+    sources: readonly MediaDeliverySource[],
+  ): Map<string, string> {
     if (sources.length !== new Set(ingredientIds).size) {
       throw new NotFoundException('Publication media is unavailable');
     }
@@ -558,32 +603,20 @@ export class AuthorizedMediaUrlService implements OnModuleInit {
     return [...visible.values()];
   }
 
-  async readSources(
+  /** Live assets only: what generation, execution and new posts may use. */
+  readSources(
     organizationId: string,
     ingredientIds: readonly string[],
   ): Promise<MediaDeliverySource[]> {
-    if (!organizationId)
-      throw new ForbiddenException('An organization is required');
-    if (ingredientIds.length > 500) {
-      const sources: MediaDeliverySource[] = [];
-      for (let index = 0; index < ingredientIds.length; index += 500) {
-        sources.push(
-          ...(await this.readSources(
-            organizationId,
-            ingredientIds.slice(index, index + 500),
-          )),
-        );
-      }
-      return sources;
-    }
-    return this.prisma.ingredient.findMany({
-      select: MEDIA_DELIVERY_SOURCE_SELECT,
-      where: {
-        id: { in: [...new Set(ingredientIds)] },
-        isDeleted: false,
-        organizationId,
-      },
-    });
+    return readLiveSources(this.prisma, organizationId, ingredientIds);
+  }
+
+  /** Also deleted media a live post still uses: showing and publishing posts. */
+  readPostMediaSources(
+    organizationId: string,
+    ingredientIds: readonly string[],
+  ): Promise<MediaDeliverySource[]> {
+    return readPostMediaSources(this.prisma, organizationId, ingredientIds);
   }
 
   /**
@@ -911,7 +944,7 @@ export class AuthorizedMediaUrlService implements OnModuleInit {
     const cache = this.signingCache.sources;
     const { hits, missing } = cache.partition(orgId, unique, now);
     if (missing.length === 0) return hits;
-    const fetched = await this.readSources(orgId, missing);
+    const fetched = await this.readPostMediaSources(orgId, missing);
     for (const row of fetched) {
       if (row.organizationId === orgId && row.s3Key && !row.storageExpiredAt)
         cache.set(orgId, row.id, row, now);
@@ -962,33 +995,3 @@ const createSigningCache = () => ({
   assets: createTenantTtlCache<CachedAsset>(),
   sources: createTenantTtlCache<MediaDeliverySource>(),
 });
-
-function resolveAssetStorageKey(asset: CachedAsset): string | null {
-  const folder =
-    asset.parentType === AssetParent.BRAND
-      ? BRAND_IDENTITY_FOLDERS[asset.category]
-      : undefined;
-  return trustedAssetKey(
-    asset.cloudObjectKey || (folder ? `${folder}/${asset.id}` : null),
-  );
-}
-
-const BRAND_IDENTITY_FOLDERS: Partial<Record<AssetCategory, string>> = {
-  [AssetCategory.BANNER]: 'banners',
-  [AssetCategory.LOGO]: 'logos',
-};
-const BRAND_IDENTITY_CATEGORIES = Object.keys(
-  BRAND_IDENTITY_FOLDERS,
-) as AssetCategory[];
-
-function trustedAssetKey(key: string | null): string | null {
-  if (
-    !key ||
-    HTTP_PROTOCOL_PREFIX_PATTERN.test(key) ||
-    key.startsWith('/') ||
-    key.includes('\\') ||
-    key.split('/').some((seg) => !seg || seg === '.' || seg === '..')
-  )
-    return null;
-  return key;
-}

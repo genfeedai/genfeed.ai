@@ -151,6 +151,7 @@ describe('PostsService batchSchedule', () => {
       cacheService,
       campaign,
       credential,
+      ingredient,
       post,
       postPublishQueueService,
       publishApprovalsService,
@@ -847,6 +848,47 @@ describe('PostsService batchSchedule', () => {
     );
     expect(post.update).not.toHaveBeenCalled();
     expect(post.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('keeps deleted media on the post that uses it and refuses it elsewhere', async () => {
+    const { ingredient, post, service } = makeService();
+    // 'trashed-1' is deleted from the Library and linked to post-1 only.
+    ingredient.findMany.mockImplementation(
+      ({
+        where,
+      }: {
+        where: {
+          OR?: Array<{ postLinks?: { some: { post: { id?: string } } } }>;
+          id: { in: string[] };
+        };
+      }) =>
+        where.OR?.some((rule) => rule.postLinks?.some.post.id === 'post-1')
+          ? where.id.in.map((id) => ({ id }))
+          : [],
+    );
+    post.findFirst.mockImplementation(
+      ({ where }: { where: { id: string } }) => ({
+        _count: { children: 0, ingredientLinks: 0 },
+        brandId: null,
+        credentialId: null,
+        id: where.id,
+        ingredientLinks: [],
+        isDeleted: false,
+        organizationId: 'org-1',
+        parentId: null,
+        publishApprovalId: null,
+        targetExecutionState: TargetExecutionState.DRAFT,
+        visibility: PostVisibility.PUBLIC,
+      }),
+    );
+
+    await service.patch('post-1', { ingredients: ['trashed-1'] }, []);
+    expect(post.update).toHaveBeenCalledTimes(1);
+
+    await expect(
+      service.patch('post-2', { ingredients: ['trashed-1'] }, []),
+    ).rejects.toThrow('Ingredient trashed-1 not found');
+    expect(post.update).toHaveBeenCalledTimes(1);
   });
 
   it('keeps thread children on the root publishing target when scheduling', async () => {

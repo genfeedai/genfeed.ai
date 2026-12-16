@@ -1,3 +1,4 @@
+import { attachableMediaWhere } from '@api/collections/posts/services/post-ingredient-links.util';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import type { Prisma } from '@genfeedai/prisma';
 import { traced } from '@libs/tracing/traced';
@@ -41,12 +42,21 @@ async function assertMediaInOrganization(
   client: PostReferenceClient,
   organizationId: string,
   ingredients: readonly string[],
+  editedPostId?: string,
 ): Promise<void> {
   const wanted = distinct(ingredients);
   if (wanted.length === 0) return;
+  // tenant-scope-ignore: filtered by organizationId below; only the edited post may keep media deleted from the Library since
   const found = await client.ingredient.findMany({
     select: { id: true },
-    where: scopedWhere(organizationId, { id: { in: wanted } }),
+    where: {
+      ...attachableMediaWhere(
+        organizationId,
+        editedPostId ? { id: editedPostId } : undefined,
+      ),
+      id: { in: wanted },
+      organizationId,
+    },
   });
   const owned = new Set(found.map((row) => row.id));
   const missing = wanted.find((id) => !owned.has(id));
@@ -107,7 +117,8 @@ function notInOrganization(label: string, id: string): BadRequestException {
 /**
  * Rejects any media, tag, persona, brand, credential or content run id that is not usable by `organizationId`.
  * An omitted field is not checked, so a patch that leaves it alone costs no
- * query.
+ * query. `editedPostId` names the post a patch edits, which may keep media that
+ * was deleted from the Library after it was attached.
  */
 export const assertPostReferencesInOrganization = traced(
   'assertPostReferencesInOrganization',
@@ -115,12 +126,14 @@ export const assertPostReferencesInOrganization = traced(
     client: PostReferenceClient,
     organizationId: string,
     references: PostReferenceIds,
+    editedPostId?: string,
   ): Promise<void> => {
     if (references.ingredients?.length) {
       await assertMediaInOrganization(
         client,
         organizationId,
         references.ingredients,
+        editedPostId,
       );
     }
     if (references.tags?.length) {

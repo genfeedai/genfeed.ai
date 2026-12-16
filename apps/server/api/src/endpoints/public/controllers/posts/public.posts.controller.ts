@@ -68,8 +68,8 @@ const PUBLIC_POST_INCLUDE = {
     },
   },
   // A deleted media item stays linked to the post, but the public copy
-  // lookup skips it, so it would render as a blank slide. Leave it out, as
-  // the owner's own reads do.
+  // lookup skips it, so it would render as a blank slide. Leave it out here;
+  // the owner's own reads keep it.
   ingredientLinks: orderedPostIngredientLinks(
     {
       select: {

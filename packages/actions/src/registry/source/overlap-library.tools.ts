@@ -117,7 +117,7 @@ export const OVERLAP_LIBRARY_TOOLS: SourceTool[] = [
   {
     creditCost: 0,
     description:
-      'Move Library assets to the trash. They leave the Library and the posts that use them, and can be restored for 30 days. Waits for approval before anything moves. Returns the trashed and failed ids.',
+      'Move Library assets to the trash. They leave the Library, stay on the posts that already use them, and can be restored for 30 days. Waits for approval before anything moves. Returns the trashed and failed ids.',
     name: 'trash_assets',
     parameters: {
       properties: { assetIds: ASSET_IDS_PROPERTY },

@@ -138,7 +138,7 @@ export const SHORT_LIVED_MEDIA_GRANT_ALLOWANCES: ShortLivedMediaGrantAllowance[]
   ];
 
 const MATCH =
-  /\.(?:issueServerPublish|issueExecutionUrls|issueServerAssetUrls)\(|\bauthorizeProcessingUrl\(/gu;
+  /\.(?:issueServerPublish|issuePostPublish|issueExecutionUrls|issueServerAssetUrls)\(|\bauthorizeProcessingUrl\(/gu;
 
 function normalizePath(file: string): string {
   return file.replaceAll('\\', '/');

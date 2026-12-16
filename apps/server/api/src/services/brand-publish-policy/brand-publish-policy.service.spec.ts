@@ -461,6 +461,37 @@ describe('BrandPublishPolicyService', () => {
     );
   });
 
+  it('describes a saved post by media deleted from the Library since', async () => {
+    const links = [{ ingredient: { category: 'VIDEO', isDeleted: true } }];
+    db.post.findFirst.mockImplementation(
+      async ({
+        select,
+      }: {
+        select: {
+          ingredientLinks: { where: { ingredient: { isDeleted?: boolean } } };
+        };
+      }) => {
+        const wanted = select.ingredientLinks.where.ingredient.isDeleted;
+        return {
+          brandId: 'brand-1',
+          brandedReceiptState: 'ready',
+          category: PostCategory.TEXT,
+          description: 'Caption',
+          ingredientLinks: links.filter(
+            ({ ingredient }) =>
+              wanted === undefined || ingredient.isDeleted === wanted,
+          ),
+          platform: 'twitter',
+          scheduledDate: FACTS.publishAt,
+        };
+      },
+    );
+
+    await expect(
+      makeService(db).describePost('org-1', 'post-1'),
+    ).resolves.toMatchObject({ format: 'video' });
+  });
+
   it('reads ingredient categories within the tenant', async () => {
     await expect(
       makeService(db).readIngredientCategories('org-1', ['a-1']),

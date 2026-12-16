@@ -681,22 +681,22 @@ describe('YoutubeUploadService', () => {
 
   it('streams the authorized original without persisting a signed URL in a job', async () => {
     const key = 'ingredients/videos/random%2Fsource?.mp4';
-    const readSources = vi
+    const readPostMediaSources = vi
       .fn()
       .mockResolvedValue([{ id: videoId, category: 'VIDEO', s3Key: key }]);
     Object.defineProperty(service, 'configService', {
       value: { isAuthorizedMediaDeliveryEnabled: true },
     });
     const sourceUrl = 'https://api.test.com/media/original?grant=opaque';
-    const issueServerPublish = vi
+    const issuePostPublish = vi
       .fn()
       .mockResolvedValue(new Map([[videoId, sourceUrl]]));
     Object.defineProperty(service, 'authorizedMediaUrls', {
-      value: { readSources, issueServerPublish },
+      value: { readPostMediaSources, issuePostPublish },
     });
     await service.uploadVideo(orgId, brandId, videoId, createPost());
-    expect(readSources).toHaveBeenCalledWith(orgId, [videoId]);
-    expect(issueServerPublish).toHaveBeenCalledWith(orgId, [videoId]);
+    expect(readPostMediaSources).toHaveBeenCalledWith(orgId, [videoId]);
+    expect(issuePostPublish).toHaveBeenCalledWith(orgId, [videoId]);
     expect(httpService.get).toHaveBeenCalledWith(sourceUrl, {
       responseType: 'stream',
       signal: expect.any(AbortSignal),
@@ -710,7 +710,7 @@ describe('YoutubeUploadService', () => {
       value: { isAuthorizedMediaDeliveryEnabled: true },
     });
     Object.defineProperty(service, 'authorizedMediaUrls', {
-      value: { readSources: vi.fn().mockResolvedValue([]) },
+      value: { readPostMediaSources: vi.fn().mockResolvedValue([]) },
     });
     await expect(
       service.uploadVideo(orgId, brandId, videoId, createPost()),

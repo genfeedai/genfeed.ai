@@ -68,7 +68,6 @@ export function serializeAgentPost(
         const assetId = publicText(item.id);
         if (
           !assetId ||
-          item.isDeleted === true ||
           (item.organizationId && item.organizationId !== post.organizationId)
         )
           return [];
