@@ -218,7 +218,6 @@ vi.mock('@/features/trends/desk/use-desk-ad-detail', () => ({
     closeDetail: vi.fn(),
     detail: null,
     detailLoading: false,
-    launchPrepResult: null,
     openRemix: vi.fn(),
     runAction: vi.fn(),
     savedMutating: false,
