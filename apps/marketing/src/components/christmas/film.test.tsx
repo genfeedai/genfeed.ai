@@ -523,6 +523,21 @@ describe('Christmas film', () => {
     },
   );
 
+  it.each([
+    ['en', 'One payment, no subscription'],
+    ['de', 'Einmal zahlen, kein Abo'],
+    ['fr', 'Un seul paiement, sans abonnement'],
+    ['es', 'Un solo pago, sin suscripción'],
+  ] as const)(
+    'says beside the first button that nothing renews (%s)',
+    (locale, line) => {
+      render(<FilmHero locale={locale} />);
+      expect(
+        screen.getAllByRole('listitem').map((item) => item.textContent),
+      ).toContain(line);
+    },
+  );
+
   it('opens with the photo proof and keeps the questionnaire one tap away', () => {
     const { container } = render(
       <FilmOffer locale="en" recipient="grandparents" />,

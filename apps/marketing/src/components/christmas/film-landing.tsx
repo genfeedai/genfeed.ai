@@ -244,6 +244,7 @@ export function FilmHero({
   const trust = [
     landing('quick'),
     `${t('from')} ${fromPrice}`,
+    landing('once'),
     t(isBeforeCutoff() ? 'deadline' : 'late'),
     t('guaranteeTitle'),
   ];
