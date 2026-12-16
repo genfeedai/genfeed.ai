@@ -6,6 +6,7 @@ import {
 } from '@genfeedai/contracts/constants';
 
 const BRAND_SCOPED_PREFIXES = [
+  APP_ROUTE_PREFIXES.ADS.slice(1),
   APP_ROUTE_PREFIXES.ANALYTICS.slice(1),
   APP_ROUTE_PREFIXES.AGENT.slice(1),
   APP_ROUTE_PREFIXES.LIBRARY.slice(1),

@@ -37,7 +37,7 @@ export function toGoogleAdsBudgetUpdate(
   }
   if (!budget) {
     throw new BadRequestException(
-      'This Google Ads campaign has no budget to change.',
+      'Google Ads returned no budget for this campaign. Nothing was changed.',
     );
   }
   if (Number(budget.referenceCount ?? 0) > 1) {

@@ -832,6 +832,20 @@ describe('YouTubePublisherService', () => {
       );
     });
 
+    it('settles a video whose media has no signed URL', async () => {
+      listing(landed);
+
+      expect(
+        await service.verifyPublished(
+          createPublishContext({
+            ...mockVideoPost,
+            ingredients: [mockIngredientId],
+          } as unknown as PostEntity),
+          startedAt,
+        ),
+      ).toMatchObject({ externalId: 'yt-video-1' });
+    });
+
     it('counts a video still processing as landed', async () => {
       listing({ ...landed, status: 'uploaded' });
 

@@ -16,14 +16,13 @@ export interface XAdsAccount {
   id: string;
   name: string;
   timezone: string;
-  currency: string;
   approvalStatus: string;
 }
 
 export interface XAdsFundingInstrument {
   id: string;
   type: string;
-  entityStatus: XAdsEntityStatus;
+  isAbleToFund: boolean;
   currency: string;
 }
 
@@ -50,7 +49,6 @@ export interface XAdsLineItem {
   bidAmountLocalMicro?: number;
   dailyBudgetAmountLocalMicro?: number;
   totalBudgetAmountLocalMicro?: number;
-  targeting?: Record<string, unknown>;
   placements?: string[];
   startTime?: string;
   endTime?: string;
@@ -66,6 +64,31 @@ export interface XAdsPromotedTweet {
 
 export interface XAdsTweet {
   id: string;
+  name?: string;
+  text?: string;
+  linkUrl?: string;
+  imageUrl?: string;
+  thumbnailUrl?: string;
+  videoId?: string;
+}
+
+export interface XAdsTweetMediaWireShape {
+  id_str: string;
+  media_url_https?: string | null;
+  type?: string;
+}
+
+interface XAdsTweetEntitiesWireShape {
+  media?: XAdsTweetMediaWireShape[];
+  urls?: Array<{ expanded_url?: string | null }>;
+}
+
+export interface XAdsTweetWireShape {
+  id_str: string;
+  name?: string | null;
+  full_text?: string | null;
+  entities?: XAdsTweetEntitiesWireShape;
+  extended_entities?: { media?: XAdsTweetMediaWireShape[] };
 }
 
 interface XAdsInsightsMetrics {
@@ -84,11 +107,24 @@ export interface XAdsInsightsRow {
   metrics: XAdsInsightsMetrics;
 }
 
+export type XAdsReportingEntity = 'CAMPAIGN' | 'LINE_ITEM' | 'PROMOTED_TWEET';
+
 export interface XAdsReportingParams {
   startDate: string;
   endDate: string;
   granularity?: 'DAY' | 'HOUR' | 'TOTAL';
-  entity?: 'CAMPAIGN' | 'LINE_ITEM' | 'PROMOTED_TWEET';
+}
+
+export interface XAdsActiveEntitiesParams {
+  startDate: string;
+  endDate: string;
+  entity: XAdsReportingEntity;
+  campaignId?: string;
+  lineItemId?: string;
+}
+
+export interface XAdsActiveEntityWireShape {
+  entity_id: string;
 }
 
 /**

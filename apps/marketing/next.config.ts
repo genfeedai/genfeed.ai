@@ -133,6 +133,8 @@ const config = createAppNextConfig({
   redirects: async () => [
     ...gifts.redirects,
     ...LOCALE_REDIRECTS,
+    // The launch page moved to the shorter address.
+    { destination: '/launch', permanent: true, source: '/launch-content' },
     // Agents cannot publish to these channels, so their pages were removed.
     {
       destination: '/:client',
@@ -170,8 +172,8 @@ config.outputFileTracingIncludes = {
   ...config.outputFileTracingIncludes,
   '/og/gifts/**': [
     './src/components/og/fonts/*.ttf',
-    '../../packages/fonts/files/Zodiak-Regular.otf',
-    '../../packages/fonts/files/Satoshi-Bold.otf',
+    '../../packages/fonts/files/Fraunces-Regular.ttf',
+    '../../packages/fonts/files/DMSans-Bold.ttf',
     ...(gifts.rewrites.length ? ['./content/gifts.json'] : []),
   ],
   ...(gifts.rewrites.length && {

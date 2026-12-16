@@ -218,19 +218,13 @@ describe('MetaAdsService - Write Operations', () => {
       );
     });
 
-    it('should use custom status when provided', async () => {
-      httpService.post.mockReturnValue(mockAxiosResponse({ id: '120005' }));
-
-      await service.createCampaign(mockAccessToken, mockAdAccountId, {
-        ...defaultParams,
-        status: 'ACTIVE',
-      });
-
-      const params = httpService.post.mock.calls[0][2]?.params as Record<
-        string,
-        unknown
-      >;
-      expect(params.status).toBe('ACTIVE');
+    it('refuses active creation', async () => {
+      await expect(
+        service.createCampaign(mockAccessToken, mockAdAccountId, {
+          ...defaultParams,
+          status: 'ACTIVE',
+        }),
+      ).rejects.toThrow('PAUSED');
     });
 
     it('should default to empty special ad categories', async () => {
@@ -278,18 +272,13 @@ describe('MetaAdsService - Write Operations', () => {
       expect(params.name).toBe('New Name');
     });
 
-    it('should update campaign status', async () => {
-      httpService.post.mockReturnValue(mockAxiosResponse({ success: true }));
-
-      await service.updateCampaign(mockAccessToken, '120001', {
-        status: 'ACTIVE',
-      });
-
-      const params = httpService.post.mock.calls[0][2]?.params as Record<
-        string,
-        unknown
-      >;
-      expect(params.status).toBe('ACTIVE');
+    it('rejects activation on both update paths', async () => {
+      await expect(
+        service.updateCampaign(mockAccessToken, '1', { status: 'ACTIVE' }),
+      ).rejects.toThrow('PAUSED');
+      await expect(
+        service.updateAdSet(mockAccessToken, '2', { status: 'ACTIVE' }),
+      ).rejects.toThrow('PAUSED');
     });
 
     it('should convert budget to cents on update', async () => {

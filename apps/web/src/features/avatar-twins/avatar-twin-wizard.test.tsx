@@ -10,12 +10,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AvatarTwinWizard from '@/features/avatar-twins/avatar-twin-wizard';
 
 const api = vi.hoisted(() => ({
+  query: '',
   connection: { state: 'connected' as string },
   twins: [] as Partial<IAvatarTwin>[],
   refreshed: null as Partial<IAvatarTwin> | null,
   consentUrl: 'https://app.heygen.com/consent/abc',
   brandConfig: {} as Record<string, unknown>,
   brandUpdates: [] as unknown[],
+  uploaded: null as Record<string, unknown> | null,
 }));
 
 vi.mock('@/features/connectors/modal/use-connectors-modal', () => ({
@@ -48,6 +50,7 @@ vi.mock('next-intl', async () => {
     '../../../tests/next-intl.stub'
   );
   return {
+    useLocale: () => 'en',
     useTranslations: (namespace: string) => translateFromCatalog(namespace),
   };
 });
@@ -72,9 +75,22 @@ vi.mock('@hooks/navigation/use-org-url', () => ({
   }),
 }));
 
-vi.mock('next/navigation', () => ({
-  usePathname: () => '/acme/main/library/avatars/twin',
-}));
+vi.mock('next/navigation', async () => {
+  const { useState } = await import('react');
+  return {
+    usePathname: () => '/acme/main/library/avatars/twin',
+    useSearchParams: () => new URLSearchParams(api.query),
+    useRouter: () => {
+      const [, renderAgain] = useState(0);
+      return {
+        replace: (url: string) => {
+          api.query = url.split('?')[1] ?? '';
+          renderAgain((n) => n + 1);
+        },
+      };
+    },
+  };
+});
 
 vi.mock('@ui/layout/container/Container', () => ({
   default: ({ children, label }: { children: ReactNode; label: string }) => (
@@ -118,20 +134,41 @@ vi.mock('@services/ingredients/avatar-twins.service', () => ({
       get: async (id: string) =>
         api.refreshed ?? api.twins.find((twin) => twin.id === id),
       list: async () => api.twins,
+      start: async (input: Record<string, unknown>) => {
+        api.uploaded = input;
+        const created = twin({
+          id: 'guest',
+          name: String(input.name),
+          externalPermissionAt: new Date().toISOString(),
+          status: AvatarTwinStatus.AWAITING_CONSENT,
+        });
+        api.twins = [created, ...api.twins];
+        return created;
+      },
       remove: async (id: string) => {
         api.twins = api.twins.filter((twin) => twin.id !== id);
         return {};
       },
       requestConsentLink: async () => ({
         consentUrl: api.consentUrl,
-        expiresAt: '2026-11-09T12:00:00.000Z',
+        expiresAt: new Date(Date.now() + 86400000).toISOString(),
       }),
     }),
   },
 }));
 
 vi.mock('@services/ingredients/videos.service', () => ({
-  VideosService: { getInstance: () => ({}) },
+  VideosService: {
+    getInstance: () => ({
+      getPresignedUploadUrl: async () => ({
+        id: 'take',
+        uploadUrl: 'https://upload.example.com',
+        s3Key: 'take',
+      }),
+      uploadDirectToS3: async () => undefined,
+      confirmUpload: async () => ({ id: 'take' }),
+    }),
+  },
 }));
 
 function twin(overrides: Partial<IAvatarTwin>): Partial<IAvatarTwin> {
@@ -162,11 +199,13 @@ vi.mock('@/components/shell/use-available-rail-apps', () => ({
 
 describe('AvatarTwinWizard', () => {
   beforeEach(() => {
+    api.query = '';
     api.connection.state = 'connected';
     api.twins = [];
     api.refreshed = null;
     api.brandConfig = {};
     api.brandUpdates = [];
+    api.uploaded = null;
   });
 
   it('asks for the person’s own HeyGen account before anything else', async () => {
@@ -204,6 +243,140 @@ describe('AvatarTwinWizard', () => {
     expect(screen.getByRole('region', { name: 'Read this' })).toHaveTextContent(
       /digital twin can speak just like me/,
     );
+  });
+
+  it('checks the clip and permission before training, then shares only the selected guest’s link', async () => {
+    api.twins = [twin({ status: AvatarTwinStatus.READY })];
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+    const url = URL.createObjectURL;
+    URL.createObjectURL = () => 'blob:preview';
+    const revoke = URL.revokeObjectURL;
+    URL.revokeObjectURL = vi.fn();
+    try {
+      renderWizard();
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Add a twin' }),
+      );
+      fireEvent.change(screen.getByLabelText('Person’s name'), {
+        target: { value: ' Guest ' },
+      });
+      const file = screen.getByLabelText('Video recording');
+      fireEvent.change(file, {
+        target: {
+          files: [new File(['bad'], 'bad.txt', { type: 'text/plain' })],
+        },
+      });
+      expect(await screen.findByText(/Choose a playable/)).toBeInTheDocument();
+      fireEvent.change(file, {
+        target: {
+          files: [new File(['clip'], 'guest.mp4', { type: 'video/mp4' })],
+        },
+      });
+      const video = await screen.findByLabelText('Video recording', {
+        selector: 'video',
+      });
+      Object.defineProperties(video, {
+        duration: { value: 60 },
+        videoWidth: { value: 1080 },
+      });
+      fireEvent.loadedMetadata(video);
+      const start = screen.getByRole('button', { name: 'Start training' });
+      expect(start).toBeDisabled();
+      fireEvent.click(screen.getByRole('checkbox'));
+      fireEvent.click(start);
+      const issue = await screen.findByRole('button', {
+        name: 'Create consent link',
+      });
+      expect(api.uploaded).toMatchObject({
+        name: 'Guest',
+        subject: 'external',
+        hasSubjectPermission: true,
+        isRecordingKept: false,
+        sourceIngredientId: 'take',
+      });
+      expect(screen.queryByText('Record consent on HeyGen')).toBeNull();
+      fireEvent.click(issue);
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Copy consent link' }),
+      );
+      await waitFor(() =>
+        expect(writeText).toHaveBeenCalledWith(api.consentUrl),
+      );
+      expect(
+        screen.getByTitle('Consent QR code for Guest'),
+      ).toBeInTheDocument();
+      fireEvent.change(screen.getByRole('combobox'), {
+        target: { value: 'twin-1' },
+      });
+      expect(
+        await screen.findByText('Your twin is ready.'),
+      ).toBeInTheDocument();
+      expect(screen.queryByDisplayValue(api.consentUrl)).toBeNull();
+    } finally {
+      URL.createObjectURL = url;
+      URL.revokeObjectURL = revoke;
+      Reflect.deleteProperty(navigator, 'clipboard');
+    }
+  });
+
+  it('can invite a guest during training but never reissues consent after approval', async () => {
+    const guest = twin({
+      name: 'Guest',
+      externalPermissionAt: new Date().toISOString(),
+      providerConsent: 'pending',
+    });
+    api.twins = [guest];
+    const view = renderWizard();
+    expect(
+      await screen.findByRole('button', { name: 'Create consent link' }),
+    ).toBeInTheDocument();
+    view.unmount();
+    api.twins = [{ ...guest, providerConsent: 'accepted' }];
+    renderWizard();
+    expect(await screen.findByText(/Training your twin/)).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Create consent link' }),
+    ).toBeNull();
+  });
+
+  it('offers a new guest link after rejection and never opens self-consent', async () => {
+    api.twins = [
+      twin({
+        name: 'Guest',
+        externalPermissionAt: new Date().toISOString(),
+        status: AvatarTwinStatus.CONSENT_REJECTED,
+        consentLinkExpiresAt: new Date(0).toISOString(),
+      }),
+    ];
+    renderWizard();
+    expect(
+      await screen.findByRole('button', { name: 'Get a new consent link' }),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Upload another take' }),
+    );
+    expect(screen.getByLabelText('Person’s name')).toBeInTheDocument();
+    expect(screen.queryByText('Turn on camera')).toBeNull();
+  });
+
+  it('opens the specific twin from a notification even when a newer twin exists', async () => {
+    api.query = 'twinId=older';
+    api.twins = [
+      twin({ status: AvatarTwinStatus.READY }),
+      twin({
+        id: 'older',
+        name: 'Guest',
+        externalPermissionAt: new Date().toISOString(),
+        status: AvatarTwinStatus.AWAITING_CONSENT,
+      }),
+    ];
+    renderWizard();
+    expect(await screen.findByText(/Waiting for Guest/)).toBeInTheDocument();
+    expect(screen.getByRole('combobox')).toHaveValue('older');
   });
 
   it('shows the provider’s current state, not the stored one', async () => {

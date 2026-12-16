@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import type { DiscoveryDeskItem } from '@/features/trends/props/discovery-desk.props';
 import '@testing-library/jest-dom/vitest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -14,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   setParamState: vi.fn((key: string, value: string) => {
     mocks.paramState[key] = value;
   }),
+  useAdsResearchWatchlist: vi.fn(),
   useDiscoveryDeskItems: vi.fn(),
 }));
 
@@ -169,10 +171,12 @@ vi.mock('@/features/research/scans/ResearchScanLimitAlert', () => ({
 
 vi.mock('@/features/trends/desk/desk-empty-states', () => ({
   DeskEmptyState: ({
+    onClearSearch,
     onFollowCreators,
     publishingHref,
     sourceHealthHref,
   }: {
+    onClearSearch: () => void;
     onFollowCreators: () => void;
     publishingHref: string;
     sourceHealthHref: string;
@@ -185,6 +189,9 @@ vi.mock('@/features/trends/desk/desk-empty-states', () => ({
       <button onClick={onFollowCreators} type="button">
         follow-creators
       </button>
+      <button onClick={onClearSearch} type="button">
+        clear-filters
+      </button>
     </div>
   ),
   DiscoveryReadinessCards: () => (
@@ -192,16 +199,75 @@ vi.mock('@/features/trends/desk/desk-empty-states', () => ({
   ),
 }));
 
+vi.mock('@contexts/ui/context-sidebar-context', () => ({
+  ContextSidebarPanel: ({
+    children,
+    selection,
+  }: {
+    children?: ReactNode;
+    selection: unknown;
+  }) =>
+    selection ? <div data-testid="context-sidebar">{children}</div> : null,
+}));
+
+vi.mock('@/features/research/ads/AdsResearchDetailSidebar', () => ({
+  DetailSidebar: () => <div data-testid="ads-detail-sidebar" />,
+}));
+
+vi.mock('@/features/research/ads/useAdsResearchWatchlist', () => ({
+  useAdsResearchWatchlist: () => mocks.useAdsResearchWatchlist(),
+}));
+
+vi.mock('@/features/trends/desk/use-desk-ad-detail', () => ({
+  useDeskAdDetail: () => ({
+    actionError: null,
+    adPackResult: null,
+    annotateSavedAd: <T,>(ad: T) => ad,
+    brandLabel: 'Brand',
+    busyAction: null,
+    closeDetail: vi.fn(),
+    detail: null,
+    detailLoading: false,
+    openRemix: vi.fn(),
+    runAdAction: vi.fn(),
+    savedMutating: false,
+    selectAd: vi.fn(),
+    selectedAd: null,
+    selectedAdOrigin: 'automatic',
+    selectedKey: '',
+    toggleSaved: vi.fn(),
+    updateSavedNote: vi.fn(),
+    workflowResult: null,
+  }),
+}));
+
 vi.mock('@/features/trends/desk/desk-filter-rail', () => ({
   default: ({
+    onOriginChange,
     onSourceChange,
+    origin,
     source,
   }: {
+    onOriginChange?: (value: 'all' | 'organic' | 'paid') => void;
     onSourceChange: (value: string) => void;
+    origin?: string;
     source: string;
   }) => (
-    <div data-source={source} data-testid="desk-filter-rail">
-      {['all', 'trends', 'imported'].map((value) => (
+    <div
+      data-origin={origin}
+      data-source={source}
+      data-testid="desk-filter-rail"
+    >
+      {(['all', 'organic', 'paid'] as const).map((value) => (
+        <button
+          key={`origin-${value}`}
+          onClick={() => onOriginChange?.(value)}
+          type="button"
+        >
+          {`origin ${value}`}
+        </button>
+      ))}
+      {['all', 'trends', 'imported', 'ads'].map((value) => (
         <button key={value} onClick={() => onSourceChange(value)} type="button">
           {`source ${value}`}
         </button>
@@ -277,6 +343,17 @@ describe('DiscoveryDesk', () => {
     mocks.scanNiche.mockResolvedValue(undefined);
     mocks.scanStatus = undefined;
     mocks.paramState = {};
+    mocks.useAdsResearchWatchlist.mockReturnValue({
+      addAdvertiser: vi.fn().mockResolvedValue(true),
+      advertisers: [],
+      isAdding: false,
+      isLoading: false,
+      pollAdvertiser: vi.fn().mockResolvedValue(undefined),
+      readiness: [],
+      removeAdvertiser: vi.fn().mockResolvedValue(undefined),
+      scanStatus: undefined,
+      suggestions: [],
+    });
     mocks.brandSlug = 'brand-1';
     mocks.openRemix.mockResolvedValue(undefined);
 
@@ -597,6 +674,76 @@ describe('DiscoveryDesk', () => {
     expect(screen.getByText(/^@nasa, @spacex\./)).toBeInTheDocument();
   });
 
+  it('mixes paid competitor ads with organic posts and filters them via Organic / Paid', () => {
+    const organicItem = buildItem({
+      key: 'trend:organic',
+      source: 'trends',
+      title: 'Organic creator trend',
+    });
+    const paidItem = buildItem({
+      authorName: 'Acme Running',
+      key: 'ad:public:1',
+      kind: 'ad',
+      platform: 'meta',
+      raw: {
+        ad: {
+          channel: 'all',
+          explanation: 'Meta Ad Library creative',
+          id: '1',
+          metrics: {},
+          platform: 'meta',
+          source: 'public',
+          sourceId: 'meta-1',
+          title: 'Competitor spring ad',
+          usagePolicy: 'remix_allowed',
+        },
+        kind: 'ad',
+      } as never,
+      source: 'ads',
+      title: 'Competitor spring ad',
+    });
+    mocks.useDiscoveryDeskItems.mockReturnValue({
+      ...mocks.useDiscoveryDeskItems(),
+      items: [organicItem, paidItem],
+    });
+
+    render(<DiscoveryDesk />);
+
+    expect(screen.getByText('Organic creator trend')).toBeInTheDocument();
+    expect(screen.getByText('Competitor spring ad')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'origin paid' }));
+    expect(mocks.setParamState).toHaveBeenCalledWith('origin', 'paid');
+    expect(screen.getByText('Competitor spring ad')).toBeInTheDocument();
+    expect(screen.queryByText('Organic creator trend')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'origin organic' }));
+    expect(mocks.setParamState).toHaveBeenCalledWith('origin', 'organic');
+    expect(screen.getByText('Organic creator trend')).toBeInTheDocument();
+    expect(screen.queryByText('Competitor spring ad')).not.toBeInTheDocument();
+  });
+
+  it('brings posts back when filters are cleared after Proven hid them all', () => {
+    mocks.paramState.proven = 'proven';
+    mocks.useDiscoveryDeskItems.mockReturnValue({
+      ...mocks.useDiscoveryDeskItems(),
+      items: [
+        buildItem({
+          key: 'trend:organic',
+          source: 'trends',
+          title: 'Organic creator trend',
+        }),
+      ],
+    });
+
+    render(<DiscoveryDesk />);
+    expect(screen.queryByText('Organic creator trend')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'clear-filters' }));
+
+    expect(screen.getByText('Organic creator trend')).toBeInTheDocument();
+  });
+
   it('keeps observed findings visible when another query fails', () => {
     mocks.useDiscoveryDeskItems.mockReturnValue({
       ...mocks.useDiscoveryDeskItems(),
@@ -605,5 +752,44 @@ describe('DiscoveryDesk', () => {
     render(<DiscoveryDesk />);
     expect(screen.queryByTestId('desk-empty-state')).not.toBeInTheDocument();
     expect(screen.getByTestId('desk-light-table-view')).toBeInTheDocument();
+  });
+
+  it('offers suggested competitors on Paid view without auto-scanning when none are watched (#11560)', () => {
+    const added: string[] = [];
+    const polled: string[] = [];
+    mocks.paramState = { origin: 'paid' };
+    mocks.useAdsResearchWatchlist.mockReturnValue({
+      addAdvertiser: async (input: { advertiserHandle: string }) => {
+        added.push(input.advertiserHandle);
+        return true;
+      },
+      advertisers: [],
+      isAdding: false,
+      isLoading: false,
+      pollAdvertiser: async (id: string) => {
+        polled.push(id);
+      },
+      readiness: [],
+      removeAdvertiser: async () => undefined,
+      scanStatus: {
+        hasPlan: false,
+        library: 'ads',
+        limit: { maxScans: 1, windowMs: 604_800_000 },
+        nextAvailableAt: null,
+        remaining: 1,
+        used: 0,
+      },
+      suggestions: ['Argil', 'Arcads'],
+    });
+
+    render(<DiscoveryDesk />);
+
+    expect(screen.getByTestId('ads-first-visit')).toBeInTheDocument();
+    expect(added).toEqual([]);
+    expect(polled).toEqual([]);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Watch Argil' }));
+    expect(added).toEqual(['Argil']);
+    expect(polled).toEqual([]);
   });
 });

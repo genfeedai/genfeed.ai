@@ -1,5 +1,7 @@
 import type {
   XAdsAccount,
+  XAdsActiveEntitiesParams,
+  XAdsActiveEntityWireShape,
   XAdsApiResponse,
   XAdsCampaign,
   XAdsCreateCampaignParams,
@@ -10,9 +12,11 @@ import type {
   XAdsInsightsRow,
   XAdsLineItem,
   XAdsPromotedTweet,
+  XAdsReportingEntity,
   XAdsReportingParams,
   XAdsRequestCredentials,
   XAdsTweet,
+  XAdsTweetWireShape,
 } from '@api/services/integrations/x-ads/interfaces/x-ads.interface';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
@@ -24,12 +28,14 @@ import {
   Injectable,
 } from '@nestjs/common';
 import { XAdsOAuthService } from './x-ads-oauth.service';
+import { mapWireTweet } from './x-ads-tweet.util';
 
 const LEADING_SLASHES_PATTERN = /^\/+/;
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
-type XAdsReportingEntity = 'CAMPAIGN' | 'LINE_ITEM' | 'PROMOTED_TWEET';
-const X_ADS_STATS_MAX_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const X_ADS_STATS_MAX_WINDOW_MS = 7 * DAY_MS;
+const X_ADS_ACTIVE_ENTITIES_MAX_WINDOW_MS = 90 * DAY_MS;
 
 function safeXAdsErrorMetadata(error: unknown): {
   name: string;
@@ -82,13 +88,11 @@ export class XAdsService {
         id: string;
         name: string;
         timezone: string;
-        currency: string;
         approval_status: string;
       }>(credentials, '/accounts');
 
       return response.map((account) => ({
         approvalStatus: account.approval_status,
-        currency: account.currency,
         id: account.id,
         name: account.name,
         timezone: account.timezone,
@@ -112,14 +116,14 @@ export class XAdsService {
       const response = await this.makePaginatedRequest<{
         id: string;
         type: string;
-        entity_status: XAdsEntityStatus;
+        able_to_fund: boolean;
         currency: string;
       }>(credentials, `/accounts/${accountId}/funding_instruments`);
 
       return response.map((instrument) => ({
         currency: instrument.currency,
-        entityStatus: instrument.entity_status,
         id: instrument.id,
+        isAbleToFund: instrument.able_to_fund,
         type: instrument.type,
       }));
     } catch (error: unknown) {
@@ -363,7 +367,7 @@ export class XAdsService {
           index,
           index + XAdsService.PUBLISHED_TWEET_ID_LIMIT,
         );
-        const response = await this.makePaginatedRequest<{ id_str: string }>(
+        const response = await this.makePaginatedRequest<XAdsTweetWireShape>(
           credentials,
           `/accounts/${accountId}/tweets`,
           {
@@ -373,7 +377,7 @@ export class XAdsService {
             tweet_type: 'PUBLISHED',
           },
         );
-        tweets.push(...response.map((tweet) => ({ id: tweet.id_str })));
+        tweets.push(...response.map(mapWireTweet));
       }
 
       return tweets;
@@ -431,6 +435,52 @@ export class XAdsService {
     );
   }
 
+  /**
+   * X names the entities whose metrics changed in a period, so statistics are
+   * requested for those only and not for every campaign the account ever had.
+   */
+  async listActiveEntityIds(
+    credentials: XAdsRequestCredentials,
+    accountId: string,
+    params: XAdsActiveEntitiesParams,
+  ): Promise<string[]> {
+    const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
+
+    try {
+      const windows = buildReportingWindows(
+        normalizeReportingBoundary(params.startDate, 'startDate'),
+        normalizeReportingBoundary(params.endDate, 'endDate'),
+        X_ADS_ACTIVE_ENTITIES_MAX_WINDOW_MS,
+      );
+      const ids = new Set<string>();
+
+      for (const window of windows) {
+        const rows = await this.makeRequest<XAdsActiveEntityWireShape[]>(
+          credentials,
+          `/stats/accounts/${accountId}/active_entities`,
+          {
+            campaign_ids: params.campaignId,
+            end_time: window.endTime,
+            entity: params.entity,
+            line_item_ids: params.lineItemId,
+            start_time: window.startTime,
+          },
+        );
+        for (const row of rows) {
+          ids.add(row.entity_id);
+        }
+      }
+
+      return [...ids];
+    } catch (error: unknown) {
+      this.loggerService.error(
+        `${caller} failed`,
+        safeXAdsErrorMetadata(error),
+      );
+      throw error;
+    }
+  }
+
   private async getStats(
     credentials: XAdsRequestCredentials,
     accountId: string,
@@ -450,7 +500,11 @@ export class XAdsService {
         'startDate',
       );
       const endTime = normalizeReportingBoundary(params.endDate, 'endDate');
-      const reportingWindows = buildReportingWindows(startTime, endTime);
+      const reportingWindows = buildReportingWindows(
+        startTime,
+        endTime,
+        X_ADS_STATS_MAX_WINDOW_MS,
+      );
       const totalsById = new Map<string, XAdsStatsAccumulator>();
 
       for (
@@ -765,6 +819,7 @@ function normalizeReportingBoundary(value: string, field: string): string {
 function buildReportingWindows(
   startTime: string,
   endTime: string,
+  maxWindowMs: number,
 ): Array<{ endTime: string; startTime: string }> {
   const startMs = new Date(startTime).getTime();
   const endMs = new Date(endTime).getTime();
@@ -778,12 +833,9 @@ function buildReportingWindows(
   for (
     let windowStartMs = startMs;
     windowStartMs < endMs;
-    windowStartMs += X_ADS_STATS_MAX_WINDOW_MS
+    windowStartMs += maxWindowMs
   ) {
-    const windowEndMs = Math.min(
-      windowStartMs + X_ADS_STATS_MAX_WINDOW_MS,
-      endMs,
-    );
+    const windowEndMs = Math.min(windowStartMs + maxWindowMs, endMs);
     windows.push({
       endTime: new Date(windowEndMs).toISOString().replace('.000Z', 'Z'),
       startTime: new Date(windowStartMs).toISOString().replace('.000Z', 'Z'),
@@ -826,15 +878,16 @@ function sumPurchaseSaleAmount(
   return isConversionMetric(value) ? sumNumericMetric(value.sale_amount) : 0;
 }
 
+// X sends null, not a missing field, for a budget, date or name that is unset.
 interface XAdsCampaignWireShape {
   id: string;
-  name: string;
+  name: string | null;
   funding_instrument_id: string;
   entity_status: XAdsEntityStatus;
-  daily_budget_amount_local_micro?: number;
-  total_budget_amount_local_micro?: number;
-  start_time?: string;
-  end_time?: string;
+  daily_budget_amount_local_micro?: number | null;
+  total_budget_amount_local_micro?: number | null;
+  start_time?: string | null;
+  end_time?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -842,14 +895,16 @@ interface XAdsCampaignWireShape {
 function mapWireCampaign(wire: XAdsCampaignWireShape): XAdsCampaign {
   return {
     createdAt: wire.created_at,
-    dailyBudgetAmountLocalMicro: wire.daily_budget_amount_local_micro,
-    endTime: wire.end_time,
+    dailyBudgetAmountLocalMicro:
+      wire.daily_budget_amount_local_micro ?? undefined,
+    endTime: wire.end_time ?? undefined,
     entityStatus: wire.entity_status,
     fundingInstrumentId: wire.funding_instrument_id,
     id: wire.id,
-    name: wire.name,
-    startTime: wire.start_time,
-    totalBudgetAmountLocalMicro: wire.total_budget_amount_local_micro,
+    name: wire.name ?? wire.id,
+    startTime: wire.start_time ?? undefined,
+    totalBudgetAmountLocalMicro:
+      wire.total_budget_amount_local_micro ?? undefined,
     updatedAt: wire.updated_at,
   };
 }
@@ -857,34 +912,34 @@ function mapWireCampaign(wire: XAdsCampaignWireShape): XAdsCampaign {
 interface XAdsLineItemWireShape {
   id: string;
   campaign_id: string;
-  name: string;
+  name: string | null;
   entity_status: XAdsEntityStatus;
   product_type: string;
   objective: string;
-  bid_amount_local_micro?: number;
-  daily_budget_amount_local_micro?: number;
-  total_budget_amount_local_micro?: number;
-  targeting_criteria?: Record<string, unknown>;
+  bid_amount_local_micro?: number | null;
+  daily_budget_amount_local_micro?: number | null;
+  total_budget_amount_local_micro?: number | null;
   placements?: string[];
-  start_time?: string;
-  end_time?: string;
+  start_time?: string | null;
+  end_time?: string | null;
 }
 
 function mapWireLineItem(wire: XAdsLineItemWireShape): XAdsLineItem {
   return {
-    bidAmountLocalMicro: wire.bid_amount_local_micro,
+    bidAmountLocalMicro: wire.bid_amount_local_micro ?? undefined,
     campaignId: wire.campaign_id,
-    dailyBudgetAmountLocalMicro: wire.daily_budget_amount_local_micro,
-    endTime: wire.end_time,
+    dailyBudgetAmountLocalMicro:
+      wire.daily_budget_amount_local_micro ?? undefined,
+    endTime: wire.end_time ?? undefined,
     entityStatus: wire.entity_status,
     id: wire.id,
-    name: wire.name,
+    name: wire.name ?? wire.id,
     objective: wire.objective,
     placements: wire.placements,
     productType: wire.product_type,
-    startTime: wire.start_time,
-    targeting: wire.targeting_criteria,
-    totalBudgetAmountLocalMicro: wire.total_budget_amount_local_micro,
+    startTime: wire.start_time ?? undefined,
+    totalBudgetAmountLocalMicro:
+      wire.total_budget_amount_local_micro ?? undefined,
   };
 }
 

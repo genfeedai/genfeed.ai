@@ -34,6 +34,12 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 
 const MICROS_DIVISOR = 1_000_000;
 
+/** An absent or zero bid means the ad group has none of its own. */
+function readBid(cpcBidMicros?: string): number | undefined {
+  const bid = Number(cpcBidMicros ?? 0) / MICROS_DIVISOR;
+  return bid > 0 ? bid : undefined;
+}
+
 @Traced()
 @Injectable()
 export class GoogleAdsAdapter implements IAdsAdapter {
@@ -143,6 +149,11 @@ export class GoogleAdsAdapter implements IAdsAdapter {
     input: UpdateCampaignInput,
   ): Promise<UnifiedCampaign> {
     this.assertPausedOnlyStatus(input.status);
+    if (input.lifetimeBudget !== undefined) {
+      throw new BadRequestException(
+        'Google Ads campaigns take a daily budget here, not a lifetime budget. Nothing was changed.',
+      );
+    }
 
     // Omitted stays omitted — a budget rename must not flip a Google campaign's
     // serving state as a side effect.
@@ -207,10 +218,8 @@ export class GoogleAdsAdapter implements IAdsAdapter {
 
     return adGroups.map((group) => ({
       campaignId: group.campaignId,
-      dailyBudget: group.cpcBidMicros
-        ? Number(group.cpcBidMicros) / MICROS_DIVISOR
-        : undefined,
       id: group.id,
+      maxCpcBid: readBid(group.cpcBidMicros),
       name: group.name,
       platform: this.platform,
       status: group.status,
@@ -221,13 +230,22 @@ export class GoogleAdsAdapter implements IAdsAdapter {
     ctx: AdsAdapterContext,
     input: CreateAdSetInput,
   ): Promise<UnifiedAdSet> {
+    const hasBudget = [input.dailyBudget, input.lifetimeBudget].some(
+      (budget) => typeof budget === 'number',
+    );
+    if (hasBudget) {
+      throw new BadRequestException(
+        'Google ad groups have no budget. Set the budget on the campaign.',
+      );
+    }
+
     const adGroup = await this.googleAdsService.createAdGroup(
       ctx.accessToken,
       ctx.adAccountId,
       {
         campaignId: input.campaignId,
-        cpcBidMicros: input.dailyBudget
-          ? Math.round(input.dailyBudget * MICROS_DIVISOR)
+        cpcBidMicros: input.maxCpcBid
+          ? Math.round(input.maxCpcBid * MICROS_DIVISOR)
           : undefined,
         name: input.name,
       },
@@ -236,10 +254,8 @@ export class GoogleAdsAdapter implements IAdsAdapter {
 
     return {
       campaignId: input.campaignId,
-      dailyBudget: adGroup.cpcBidMicros
-        ? Number(adGroup.cpcBidMicros) / MICROS_DIVISOR
-        : input.dailyBudget,
       id: adGroup.id,
+      maxCpcBid: readBid(adGroup.cpcBidMicros),
       name: adGroup.name,
       optimizationGoal: input.optimizationGoal,
       platform: this.platform,

@@ -36,6 +36,12 @@ function number(value: unknown): number | undefined {
   const result = Number(value);
   return Number.isFinite(result) && result >= 0 ? result : undefined;
 }
+function positiveInteger(value: unknown): number | undefined {
+  const result = number(value);
+  return result !== undefined && Number.isInteger(result) && result >= 1
+    ? result
+    : undefined;
+}
 function date(value: unknown, scale = 1): string | undefined {
   if (value === undefined || value === null || value === '') return undefined;
   const numeric = Number(value);
@@ -158,6 +164,9 @@ export function normalizeMetaArchiveRecord(
   normalized.archiveUrl = `https://www.facebook.com/ads/library/?id=${encodeURIComponent(id)}`;
   normalized.advertiserHandle = normalized.externalAccountId || undefined;
   normalized.fundingEntity = text(row.fundingEntity, row.funding_entity);
+  normalized.versionCount = positiveInteger(
+    row.collationCount ?? row.collation_count,
+  );
   return normalized;
 }
 
@@ -304,6 +313,7 @@ export function normalizeGoogleAdsTransparencyRecord(
       ),
     ],
     usagePolicy: 'remix_allowed',
+    versionCount: variants.length > 0 ? variants.length : undefined,
   };
 }
 

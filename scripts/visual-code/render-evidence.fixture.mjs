@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url));
 export const EVIDENCE_FONT_PATH = resolve(
   here,
-  '../../packages/fonts/files/Zodiak-Regular.woff2',
+  '../../apps/web/public/assets/fonts/brand/fraunces.woff2',
 );
 // 1x1 opaque PNG.
 export const EVIDENCE_PNG = Buffer.from(
@@ -21,8 +21,8 @@ import React from 'react';
 import {AbsoluteFill, Img, staticFile} from 'remotion';
 export const VisualComposition = () => (
   <AbsoluteFill style={{background: '#102030'}}>
-    <style>{"@font-face{font-family:'ZodiakBrand';src:url('" + staticFile('assets/zodiak-regular') + "') format('woff2');font-weight:400;}"}</style>
-    <div style={{position: 'absolute', left: 20, top: 20, fontFamily: 'ZodiakBrand, serif', fontSize: 44, color: '#FFCC00'}}>Brand headline</div>
+    <style>{"@font-face{font-family:'FrauncesBrand';src:url('" + staticFile('assets/fraunces-regular') + "') format('woff2');font-weight:400;}"}</style>
+    <div style={{position: 'absolute', left: 20, top: 20, fontFamily: 'FrauncesBrand, serif', fontSize: 44, color: '#FFCC00'}}>Brand headline</div>
     <div style={{position: 'absolute', left: 20, top: 120, fontFamily: 'NoSuchBrandFontXyz, sans-serif', fontSize: 30, color: 'rgba(255, 255, 255, 0.5)'}}>Fallback line</div>
     <div style={{position: 'absolute', left: 20, top: 200, opacity: 0, fontSize: 30}}>Never visible</div>
     <Img src={staticFile('assets/logo-png')} style={{position: 'absolute', left: 150, top: 170, width: 60, height: 40, transform: 'rotate(10deg)', opacity: 0.5}} />
@@ -43,7 +43,7 @@ export async function evidenceInput(outputs, id = 'evidence-fixture') {
     props: {},
     assets: [
       {
-        id: 'zodiak-regular',
+        id: 'fraunces-regular',
         mime: 'font/woff2',
         bytes: (await readFile(EVIDENCE_FONT_PATH)).toString('base64'),
       },
@@ -70,18 +70,18 @@ export function assertEvidenceObservations(assert, evidence, expected) {
   const headline = capture.textLayers.find((l) => l.text === 'Brand headline');
   assert.ok(headline, `headline layer: ${JSON.stringify(evidence)}`);
   assert.equal(headline.color.hex, '#FFCC00FF');
-  assert.equal(headline.fontFamily, 'ZodiakBrand, serif');
+  assert.equal(headline.fontFamily, 'FrauncesBrand, serif');
   assert.equal(headline.platformFonts.length, 1);
-  assert.equal(headline.platformFonts[0].familyName, 'Zodiak');
+  assert.equal(headline.platformFonts[0].familyName, 'Fraunces');
   assert.equal(headline.platformFonts[0].isCustomFont, true);
 
-  const face = evidence.fontFaces.find((f) => f.family === 'ZodiakBrand');
+  const face = evidence.fontFaces.find((f) => f.family === 'FrauncesBrand');
   assert.deepEqual(face.source, {
     kind: 'asset',
-    assetId: 'zodiak-regular',
+    assetId: 'fraunces-regular',
     contentHash: expected.fontHash,
   });
-  assert.equal(face.platformFamily, 'Zodiak');
+  assert.equal(face.platformFamily, 'Fraunces');
 
   const fallback = capture.textLayers.find((l) => l.text === 'Fallback line');
   assert.ok(fallback, 'fallback layer is recorded');
@@ -105,8 +105,8 @@ export function assertEvidenceObservations(assert, evidence, expected) {
   assert.equal(logo.opacity, 0.5);
   assert.match(logo.transform, /^matrix\(/);
   assert.deepEqual(evidence.assets.map((a) => a.id).sort(), [
+    'fraunces-regular',
     'logo-png',
-    'zodiak-regular',
   ]);
   assert.ok(evidence.browser.product);
   assert.deepEqual(evidence.diagnostics, []);
@@ -117,7 +117,7 @@ export function assertEvidenceObservations(assert, evidence, expected) {
 // The default family is the file's own name (what a brand that extracted its font
 // from a website records); a different name is the brand's alias for the file.
 export const BRAND_FONT_ASSET_ID = 'cbrandfont000000000000001';
-export const BRAND_FONT_FAMILY = 'Zodiak';
+export const BRAND_FONT_FAMILY = 'Fraunces';
 export const brandFontComposition = (family) => `
 import React from 'react';
 import {AbsoluteFill} from 'remotion';

@@ -68,7 +68,11 @@ describe('AdsGatewayWriteController paused-only campaign writes', () => {
     const credentialsService = {
       findOne: async () => {
         touched.push('credential');
-        return { accessToken: 'token-abc' };
+        return {
+          accessToken: 'token-abc',
+          grantedScopes: ['ads_management'],
+          grantedScopesCapturedAt: new Date(),
+        };
       },
       async findOneSelect() {
         return this.findOne();

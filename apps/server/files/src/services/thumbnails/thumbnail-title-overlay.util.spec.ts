@@ -89,20 +89,23 @@ describe('overlayTitle', () => {
     expect(await pixel(result, 4, 1915)).toEqual([40, 40, 40]);
   });
 
-  it('sets the title in the brand font, not the default one', async () => {
-    const frame = await solidFrame(1080, 1920);
+  it.each(['ANTON', 'FRAUNCES', 'DM_SANS_BOLD'])(
+    'sets the title in %s, not the default font',
+    async (fontFamily) => {
+      const frame = await solidFrame(1080, 1920);
 
-    const { image: inter } = await overlayTitle(frame, 'Same words here', {
-      fontFamily: 'INTER_BOLD',
-    });
-    const { image: anton } = await overlayTitle(frame, 'Same words here', {
-      fontFamily: 'ANTON',
-    });
+      const { image: inter } = await overlayTitle(frame, 'Same words here', {
+        fontFamily: 'INTER_BOLD',
+      });
+      const { image: branded } = await overlayTitle(frame, 'Same words here', {
+        fontFamily,
+      });
 
-    expect(await countNear(inter, [255, 255, 255])).not.toBe(
-      await countNear(anton, [255, 255, 255]),
-    );
-  });
+      expect(await countNear(inter, [255, 255, 255])).not.toBe(
+        await countNear(branded, [255, 255, 255]),
+      );
+    },
+  );
 
   it('falls back to the default colour when a colour is not a hex value', async () => {
     const frame = await solidFrame(1080, 1920);

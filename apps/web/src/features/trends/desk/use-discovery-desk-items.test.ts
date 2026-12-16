@@ -6,8 +6,11 @@ const mockRefreshTrends = vi.fn();
 const mockGetTrendContent = vi.fn();
 const mockGetFollowingFeed = vi.fn();
 const mockGetViralVideos = vi.fn();
+const mockListAdsResearch = vi.fn();
+const mockPollWatchedAdvertiser = vi.fn();
 const mockGetTrendsService = vi.fn();
 const mockGetSocialSourcesService = vi.fn();
+const mockGetAdsResearchService = vi.fn();
 const mockUseCollectionScope = vi.fn();
 
 vi.mock('@hooks/navigation/use-collection-scope/use-collection-scope', () => ({
@@ -20,9 +23,10 @@ let authedServiceCallCount = 0;
 vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
   useAuthedService: (_factory: (token: string) => unknown) => {
     authedServiceCallCount += 1;
-    return authedServiceCallCount % 2 === 1
-      ? mockGetTrendsService
-      : mockGetSocialSourcesService;
+    const slot = (authedServiceCallCount - 1) % 3;
+    if (slot === 0) return mockGetTrendsService;
+    if (slot === 1) return mockGetSocialSourcesService;
+    return mockGetAdsResearchService;
   },
 }));
 
@@ -34,22 +38,35 @@ vi.mock('@genfeedai/services/social/social-sources.service', () => ({
   SocialSourcesService: { getInstance: vi.fn() },
 }));
 
+vi.mock('@genfeedai/services/ads/ads-research.service', () => ({
+  AdsResearchService: { getInstance: vi.fn() },
+}));
+
 vi.mock('./desk-items', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./desk-items')>()),
+  toDeskItemFromAd: (ad: { id: string }) => ({
+    key: `ad:public:${ad.id}`,
+    kind: 'ad',
+    raw: { ad, kind: 'ad' },
+    source: 'ads',
+  }),
   toDeskItemFromSourcePost: (post: { id: string }) => ({
     key: `source_post:${post.id}`,
     raw: { kind: 'source_post', post },
     kind: 'source_post',
+    source: 'following',
   }),
   toDeskItemFromTrend: (item: { id: string }) => ({
     key: `trend:${item.id}`,
     raw: { kind: 'trend', item },
     kind: 'trend',
+    source: 'trends',
   }),
   toDeskItemFromViralVideo: (video: { id: string }) => ({
     key: `viral_video:${video.id}`,
     raw: { kind: 'viral_video', video },
     kind: 'viral_video',
+    source: 'trends',
   }),
 }));
 
@@ -65,6 +82,7 @@ const SUMMARY = {
 const SOURCE_POST = { id: 'post-1' };
 const SOCIAL_SOURCE = { id: 'source-1' };
 const VIRAL_VIDEO = { id: 'video-1' };
+const PAID_AD = { id: 'ad-1', platform: 'meta', source: 'public', title: 'Ad' };
 
 describe('useDiscoveryDeskItems', () => {
   beforeEach(() => {
@@ -88,6 +106,18 @@ describe('useDiscoveryDeskItems', () => {
       summary: { activeSources: 1, totalPosts: 1, totalSources: 1 },
     });
     mockGetViralVideos.mockResolvedValue([VIRAL_VIDEO]);
+    mockListAdsResearch.mockResolvedValue({
+      connectedAds: [],
+      filters: {},
+      publicAds: [PAID_AD],
+      summary: {
+        connectedCount: 0,
+        publicCount: 1,
+        reviewPolicy: '',
+        selectedPlatform: 'all',
+        selectedSource: 'public',
+      },
+    });
 
     mockGetTrendsService.mockResolvedValue({
       refreshTrends: mockRefreshTrends,
@@ -96,6 +126,10 @@ describe('useDiscoveryDeskItems', () => {
     });
     mockGetSocialSourcesService.mockResolvedValue({
       getFollowingFeed: mockGetFollowingFeed,
+    });
+    mockGetAdsResearchService.mockResolvedValue({
+      list: mockListAdsResearch,
+      pollWatchedAdvertiser: mockPollWatchedAdvertiser,
     });
   });
 
@@ -113,24 +147,26 @@ describe('useDiscoveryDeskItems', () => {
     });
     await waitFor(() => expect(result.current.isLoading).toBe(false));
     expect(result.current.items.map((item) => item.key)).toEqual([
-      'trend:trend-1',
       'source_post:post-1',
+      'ad:public:ad-1',
+      'trend:trend-1',
       'viral_video:video-1',
     ]);
   });
 
-  it('combines trend content, the following feed, and viral videos into one item list', async () => {
+  it('combines trend content, the following feed, viral videos, and saved ads into one item list', async () => {
     const { result } = renderHook(() => useDiscoveryDeskItems(), {
       wrapper: createQueryWrapper(),
     });
 
     await waitFor(() => {
-      expect(result.current.items).toHaveLength(3);
+      expect(result.current.items).toHaveLength(4);
     });
 
     expect(result.current.items.map((item) => item.key)).toEqual([
-      'trend:trend-1',
       'source_post:post-1',
+      'ad:public:ad-1',
+      'trend:trend-1',
       'viral_video:video-1',
     ]);
     expect(result.current.summary).toEqual(SUMMARY);
@@ -145,6 +181,12 @@ describe('useDiscoveryDeskItems', () => {
       limit: 12,
       relevance: 'brand',
     });
+    expect(mockListAdsResearch).toHaveBeenCalledWith({
+      brandId: 'brand-1',
+      limit: 50,
+      source: 'public',
+    });
+    expect(mockPollWatchedAdvertiser).not.toHaveBeenCalled();
   });
 
   it('does not fetch when the brand is not ready', () => {
@@ -162,6 +204,7 @@ describe('useDiscoveryDeskItems', () => {
     expect(mockGetTrendContent).not.toHaveBeenCalled();
     expect(mockGetFollowingFeed).not.toHaveBeenCalled();
     expect(mockGetViralVideos).not.toHaveBeenCalled();
+    expect(mockListAdsResearch).not.toHaveBeenCalled();
   });
 
   it('starts with an empty item list before data resolves', () => {
@@ -178,6 +221,7 @@ describe('useDiscoveryDeskItems', () => {
     mockGetTrendContent.mockImplementation(() => new Promise(() => {}));
     mockGetFollowingFeed.mockImplementation(() => new Promise(() => {}));
     mockGetViralVideos.mockImplementation(() => new Promise(() => {}));
+    mockListAdsResearch.mockImplementation(() => new Promise(() => {}));
 
     const { result } = renderHook(() => useDiscoveryDeskItems(), {
       wrapper: createQueryWrapper(),
@@ -189,18 +233,19 @@ describe('useDiscoveryDeskItems', () => {
     expect(result.current.items).toEqual([]);
   });
 
-  it('refresh invalidates and refetches all three sources', async () => {
+  it('refresh invalidates and refetches all four cached GET sources without starting a scan', async () => {
     const { result } = renderHook(() => useDiscoveryDeskItems(), {
       wrapper: createQueryWrapper(),
     });
 
     await waitFor(() => {
-      expect(result.current.items).toHaveLength(3);
+      expect(result.current.items).toHaveLength(4);
     });
 
     mockGetTrendContent.mockClear();
     mockGetFollowingFeed.mockClear();
     mockGetViralVideos.mockClear();
+    mockListAdsResearch.mockClear();
 
     await act(async () => {
       await result.current.refresh();
@@ -209,6 +254,12 @@ describe('useDiscoveryDeskItems', () => {
     expect(mockGetTrendContent).toHaveBeenCalled();
     expect(mockGetFollowingFeed).toHaveBeenCalled();
     expect(mockGetViralVideos).toHaveBeenCalled();
+    expect(mockListAdsResearch).toHaveBeenCalledWith({
+      brandId: 'brand-1',
+      limit: 50,
+      source: 'public',
+    });
+    expect(mockPollWatchedAdvertiser).not.toHaveBeenCalled();
   });
 
   it('surfaces an error from any of the three queries', async () => {
@@ -225,11 +276,11 @@ describe('useDiscoveryDeskItems', () => {
     expect(result.current.error?.message).toBe('trend content failed');
   });
 
-  it('refresh only reads cached GET endpoints and never mutates the trend corpus', async () => {
+  it('refresh only reads cached GET endpoints and never mutates the trend corpus or polls ads', async () => {
     const { result } = renderHook(() => useDiscoveryDeskItems(), {
       wrapper: createQueryWrapper(),
     });
-    await waitFor(() => expect(result.current.items).toHaveLength(3));
+    await waitFor(() => expect(result.current.items).toHaveLength(4));
     await act(async () => {
       await result.current.refresh();
     });
@@ -244,5 +295,6 @@ describe('useDiscoveryDeskItems', () => {
       ),
     ).toBe(true);
     expect(mockRefreshTrends).not.toHaveBeenCalled();
+    expect(mockPollWatchedAdvertiser).not.toHaveBeenCalled();
   });
 });

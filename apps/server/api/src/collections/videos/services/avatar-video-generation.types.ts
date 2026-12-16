@@ -130,7 +130,7 @@ export type ResolvableVoiceDocument = Pick<
   VoiceDocument,
   'externalVoiceId' | 'sampleAudioUrl'
 > & {
-  provider?: VoiceProvider | string | null;
+  voiceProvider?: VoiceProvider | string | null;
 };
 
 export interface ResolvedAudioSource {

@@ -1,12 +1,14 @@
+import type { AdPerformanceDocument } from '@api/collections/ad-performance/schemas/ad-performance.schema';
 import {
   buildAdsResearchAdPack,
   buildAdsResearchExplanation,
   mapConnectedResearchItem,
   normalizeAdsResearchPlatform,
+  resolveAdsItemLongevity,
 } from '@api/endpoints/ads-research/ads-research-presentation.util';
 import { AdsChannel, AdsPlatform } from '@genfeedai/contracts/interfaces';
 import type { AdsResearchDetail } from '@genfeedai/contracts/interfaces/integrations/ads-research.interface';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 const connectedInput: Parameters<typeof mapConnectedResearchItem>[0] = {
   adAccountId: 'account-1',
@@ -333,4 +335,89 @@ describe('buildAdsResearchExplanation', () => {
       ).toBe('This X Ads ad is outperforming peers.');
     },
   );
+});
+
+describe('resolveAdsItemLongevity (#12361)', () => {
+  function snapshotRow(
+    overrides: Partial<AdPerformanceDocument>,
+  ): AdPerformanceDocument {
+    return {
+      adPlatform: 'meta',
+      conversionRate: null,
+      cpc: null,
+      ctaText: null,
+      ctr: null,
+      date: null,
+      externalAccountId: 'acct-1',
+      externalAdId: 'ad-1',
+      externalAdSetId: null,
+      externalCampaignId: null,
+      granularity: 'ad',
+      headlineText: null,
+      id: 'perf-1',
+      identityKey: 'meta:ad-1',
+      industry: null,
+      organizationId: 'org-1',
+      performanceScore: null,
+      roas: null,
+      scope: 'organization',
+      spend: null,
+      ...overrides,
+    } as AdPerformanceDocument;
+  }
+
+  it('measures days running from presentationStartDate to researchObservedAt, not wall-clock today', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-09-01T12:00:00.000Z'));
+
+    try {
+      const longevity = resolveAdsItemLongevity(
+        snapshotRow({
+          presentationStartDate: '2026-06-01T00:00:00.000Z',
+          researchObservedAt: new Date('2026-06-11T00:00:00.000Z'),
+        }),
+      );
+
+      expect(longevity?.daysLive).toBe(10);
+      expect(longevity?.isStillRunning).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('returns undefined when researchObservedAt and a past presentationEndDate are both absent', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-09-01T12:00:00.000Z'));
+
+    try {
+      const longevity = resolveAdsItemLongevity(
+        snapshotRow({
+          presentationStartDate: '2026-06-01T00:00:00.000Z',
+        }),
+      );
+
+      expect(longevity).toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('measures up to presentationEndDate when the ad ended without researchObservedAt', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-09-01T12:00:00.000Z'));
+
+    try {
+      const longevity = resolveAdsItemLongevity(
+        snapshotRow({
+          presentationEndDate: '2026-06-21T00:00:00.000Z',
+          presentationStartDate: '2026-06-01T00:00:00.000Z',
+        }),
+      );
+
+      expect(longevity?.daysLive).toBe(20);
+      expect(longevity?.isStillRunning).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
