@@ -959,7 +959,7 @@ async function generateReplyWithMedia(
       return;
     }
 
-    const { headers, reply, token } = replyResult;
+    const { headers, reply } = replyResult;
 
     const imagePrompt =
       request.imagePrompt ||
@@ -989,14 +989,9 @@ async function generateReplyWithMedia(
     }
 
     const imageUrl = `${ingredientsEndpoint}/images/${imageData.data.id}`;
-    // The image belongs to the workspace that requested it: a workspace change
-    // ends the wait instead of counting as "not ready yet".
-    const imageDataUrl = await waitForGeneratedImage(async () => {
-      assertWorkspace(workspace);
-      const dataUrl = await fetchBlobAsDataUrl(imageUrl, token);
-      assertWorkspace(workspace);
-      return dataUrl;
-    }).catch(() => null);
+    const imageDataUrl = await waitForGeneratedImage(workspace, () =>
+      fetchBlobAsDataUrl(imageUrl),
+    );
 
     if (!imageDataUrl) {
       sendResponse({
@@ -1030,15 +1025,9 @@ async function generateReplyWithMedia(
  */
 async function fetchBlobAsDataUrl(
   url: string,
-  token?: string,
   maxSizeBytes?: number,
 ): Promise<string | null> {
   try {
-    const headers: HeadersInit = {};
-    if (token) {
-      headers.Authorization = `Bearer ${token}`;
-    }
-
     const workspace = await requireWorkspace();
     const response =
       new URL(url).origin === API_ORIGIN
@@ -1077,11 +1066,8 @@ async function fetchBlobAsDataUrl(
 
 const MAX_VIDEO_SIZE_BYTES = 50 * 1024 * 1024; // 50MB
 
-function fetchVideoBlobAsDataUrl(
-  url: string,
-  token?: string,
-): Promise<string | null> {
-  return fetchBlobAsDataUrl(url, token, MAX_VIDEO_SIZE_BYTES);
+function fetchVideoBlobAsDataUrl(url: string): Promise<string | null> {
+  return fetchBlobAsDataUrl(url, MAX_VIDEO_SIZE_BYTES);
 }
 
 async function fetchImageAsDataUrl(
@@ -1093,8 +1079,7 @@ async function fetchImageAsDataUrl(
   }) => void,
 ): Promise<void> {
   try {
-    const token = await authService.getToken();
-    const dataUrl = await fetchBlobAsDataUrl(imageUrl, token || undefined);
+    const dataUrl = await fetchBlobAsDataUrl(imageUrl);
 
     if (dataUrl) {
       sendResponse({ dataUrl, success: true });
@@ -1187,7 +1172,7 @@ async function generateReplyWithVideo(
       return;
     }
 
-    const videoDataUrl = await fetchVideoBlobAsDataUrl(videoUrl, token);
+    const videoDataUrl = await fetchVideoBlobAsDataUrl(videoUrl);
 
     if (!videoDataUrl) {
       sendResponse({
