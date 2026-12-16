@@ -193,6 +193,180 @@ test.describe('Discovery — deep interactions', () => {
     );
   });
 
+  test('For you mixes saved competitor ads with organic posts and filters Paid vs Organic without scanning', async ({
+    authenticatedPage,
+  }, testInfo) => {
+    const startedScanUrls: string[] = [];
+    await authenticatedPage.route(
+      /\/ads\/research\/(?:watchlist\/[^/]+\/poll|search)/,
+      async (route) => {
+        startedScanUrls.push(route.request().url());
+        await route.fulfill({ status: 500, body: 'unexpected scan' });
+      },
+    );
+    await mockDiscoveryDeskFollowingFeed(authenticatedPage);
+    await mockAdsResearchResults(authenticatedPage);
+
+    await assertRouteRenders(authenticatedPage, `${BASE}/feed`);
+
+    await expect(
+      authenticatedPage.getByText('Workflow demo clip'),
+    ).toBeVisible();
+    await expect(
+      authenticatedPage.getByText('Meta Winter Sale Carousel'),
+    ).toBeVisible();
+    await expect(
+      authenticatedPage.getByText('Google Search Bundle Deal'),
+    ).toBeVisible();
+
+    await captureEvidence(authenticatedPage, testInfo, 'discovery-mixed-feed');
+
+    await chooseFilterOption(authenticatedPage, 'Paid / Organic', /^Paid/);
+    await expect(authenticatedPage).toHaveURL(/origin=paid/);
+    await expect(
+      authenticatedPage.getByText('Meta Winter Sale Carousel'),
+    ).toBeVisible();
+    await expect(
+      authenticatedPage.getByText('Workflow demo clip'),
+    ).toBeHidden();
+
+    await captureEvidence(authenticatedPage, testInfo, 'discovery-paid-filter');
+
+    await chooseFilterOption(authenticatedPage, 'Paid / Organic', /^Organic/);
+    await expect(authenticatedPage).toHaveURL(/origin=organic/);
+    await expect(
+      authenticatedPage.getByText('Workflow demo clip'),
+    ).toBeVisible();
+    await expect(
+      authenticatedPage.getByText('Meta Winter Sale Carousel'),
+    ).toBeHidden();
+
+    await chooseFilterOption(authenticatedPage, 'Paid / Organic', /^All/);
+    await expect(
+      authenticatedPage.getByText('Meta Winter Sale Carousel'),
+    ).toBeVisible();
+
+    await authenticatedPage.getByRole('button', { name: 'Refresh' }).click();
+    await expect(
+      authenticatedPage.getByText('Meta Winter Sale Carousel'),
+    ).toBeVisible();
+    expect(startedScanUrls).toEqual([]);
+  });
+
+  test('For you filters Proven ads, sorts by days running, and shows the read date (#12361)', async ({
+    authenticatedPage,
+  }, testInfo) => {
+    await mockDiscoveryDeskFollowingFeed(authenticatedPage);
+    await authenticatedPage.route(/\/ads\/research\/?(?:\?.*)?$/, (route) =>
+      route.fulfill({
+        body: JSON.stringify({
+          connectedAds: [],
+          filters: { source: 'public' },
+          publicAds: [
+            {
+              accountName: 'Acme Running',
+              channel: 'all',
+              explanation: 'Multi-version ad.',
+              id: 'ad-versions',
+              longevity: { daysLive: 6, isStillRunning: true, score: 42 },
+              metrics: {},
+              observedAt: '2026-12-12T00:00:00.000Z',
+              platform: 'google',
+              source: 'public',
+              sourceId: 'google-versions',
+              sourceLabel: 'Google Ads Transparency',
+              title: 'Three-Variant Search Ad',
+              usagePolicy: 'remix_allowed',
+              versionCount: 3,
+            },
+            {
+              accountName: 'Acme Running',
+              channel: 'all',
+              explanation: 'Long-running winner.',
+              id: 'ad-long',
+              longevity: { daysLive: 21, isStillRunning: true, score: 70 },
+              metrics: {},
+              observedAt: '2026-12-10T00:00:00.000Z',
+              platform: 'meta',
+              source: 'public',
+              sourceId: 'meta-long',
+              sourceLabel: 'Meta Ad Library',
+              title: 'Twenty-One Day Winner',
+              usagePolicy: 'remix_allowed',
+            },
+            {
+              accountName: 'Acme Running',
+              channel: 'all',
+              explanation: 'No dates or version count.',
+              id: 'ad-undated',
+              metrics: {},
+              platform: 'tiktok',
+              source: 'public',
+              sourceId: 'tiktok-undated',
+              sourceLabel: 'TikTok Ads Library',
+              title: 'Undated Unproven Ad',
+              usagePolicy: 'remix_allowed',
+            },
+          ],
+          summary: {
+            connectedCount: 0,
+            publicCount: 3,
+            reviewPolicy: 'Review required.',
+            selectedPlatform: 'all',
+            selectedSource: 'public',
+          },
+        }),
+        contentType: 'application/json',
+        status: 200,
+      }),
+    );
+
+    await assertRouteRenders(authenticatedPage, `${BASE}/feed`);
+    await expect(
+      authenticatedPage.getByText('Twenty-One Day Winner'),
+    ).toBeVisible();
+    await expect(
+      authenticatedPage.getByText('Undated Unproven Ad'),
+    ).toBeVisible();
+
+    const longCard = authenticatedPage.getByTestId(
+      'desk-light-card-ad:public:ad-long',
+    );
+    await expect(longCard.getByText(/21d live/)).toBeVisible();
+    await expect(longCard.getByText(/Read/)).toBeVisible();
+
+    await chooseFilterOption(authenticatedPage, 'Proven', /^Proven/);
+    await expect(authenticatedPage).toHaveURL(/proven=proven/);
+    await expect(
+      authenticatedPage.getByText('Twenty-One Day Winner'),
+    ).toBeVisible();
+    await expect(
+      authenticatedPage.getByText('Three-Variant Search Ad'),
+    ).toBeVisible();
+    await expect(
+      authenticatedPage.getByText('Undated Unproven Ad'),
+    ).toBeHidden();
+    await expect(
+      authenticatedPage.getByText('Workflow demo clip'),
+    ).toBeHidden();
+
+    await chooseFilterOption(authenticatedPage, 'Sort', 'Days running');
+    await expect(authenticatedPage).toHaveURL(/sort=days_running/);
+    const cards = authenticatedPage.locator(
+      '[data-testid^="desk-light-card-"]',
+    );
+    await expect(cards.first()).toHaveAttribute(
+      'data-testid',
+      'desk-light-card-ad:public:ad-long',
+    );
+
+    await captureEvidence(
+      authenticatedPage,
+      testInfo,
+      'discovery-proven-filter',
+    );
+  });
+
   test('Source Outliers lists videos that beat their creator and plays one on its platform', async ({
     authenticatedPage,
   }) => {

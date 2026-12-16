@@ -12,6 +12,14 @@ describe('readFontDisplayName', () => {
     );
   });
 
+  it.each([
+    ['FRAUNCES', 'Fraunces'],
+    ['DM_SANS', 'DM Sans'],
+    ['DM_SANS_BOLD', 'DM Sans Bold'],
+  ])('reads the name the renderer asks for from %s', (font, name) => {
+    expect(readFontDisplayName(resolveFontFile(font))).toBe(name);
+  });
+
   it('leaves a regular style off the name', () => {
     expect(readFontDisplayName(resolveFontFile('ANTON'))).toBe('Anton');
   });

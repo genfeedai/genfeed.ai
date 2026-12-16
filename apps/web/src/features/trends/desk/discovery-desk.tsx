@@ -1,5 +1,6 @@
 'use client';
 
+import { ContextSidebarPanel } from '@contexts/ui/context-sidebar-context';
 import { useBrandId } from '@contexts/user/brand-context/brand-context';
 import { ButtonVariant, ViewType } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
@@ -24,6 +25,7 @@ import { LayoutGrid, TableProperties, TrendingUp } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useReducer, useState } from 'react';
 import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
+import { DetailSidebar } from '@/features/research/ads/AdsResearchDetailSidebar';
 import { useOptionalDiscoveryRemix } from '@/features/research/remix/DiscoveryRemixProvider';
 import ResearchScanBadge from '@/features/research/scans/ResearchScanBadge';
 import ResearchScanButton from '@/features/research/scans/ResearchScanButton';
@@ -36,6 +38,7 @@ import {
 } from '@/features/research/work-surface/ResearchWorkSurfaceProvider';
 import {
   type AuthorizedResearchFinding,
+  toAdsResearchFinding,
   toSourcePostFinding,
   toTrendContentFinding,
   toTrendVideoFinding,
@@ -55,6 +58,7 @@ import {
   selectVisibleItems,
 } from '@/features/trends/desk/desk-state';
 import DeskTableView from '@/features/trends/desk/desk-table-view';
+import { useDeskAdDetail } from '@/features/trends/desk/use-desk-ad-detail';
 import { useDeskKeyboard } from '@/features/trends/desk/use-desk-keyboard';
 import { useDiscoveryDeskItems } from '@/features/trends/desk/use-discovery-desk-items';
 import { useNicheScan } from '@/features/trends/desk/use-niche-scan';
@@ -62,6 +66,7 @@ import FollowSourceModal from '@/features/trends/following/FollowSourceModal';
 import TrendsOutliers from '@/features/trends/outliers/trends-outliers';
 import type {
   DiscoveryDeskItem,
+  DiscoveryDeskOriginFilter,
   DiscoveryDeskSort,
   DiscoveryDeskSource,
 } from '@/features/trends/props/discovery-desk.props';
@@ -74,6 +79,8 @@ function buildFinding(item: DiscoveryDeskItem): AuthorizedResearchFinding {
       return toSourcePostFinding(item.raw.post);
     case 'viral_video':
       return toTrendVideoFinding(item.raw.video);
+    case 'ad':
+      return toAdsResearchFinding(item.raw.ad);
     default:
       return item.raw satisfies never;
   }
@@ -85,6 +92,13 @@ const SOURCE_VALUES: readonly DiscoveryDeskSource[] = [
   'trends',
   'following',
   'imported',
+  'ads',
+];
+
+const ORIGIN_VALUES: readonly DiscoveryDeskOriginFilter[] = [
+  'all',
+  'organic',
+  'paid',
 ];
 
 /** `outliers` swaps the signal desk for the outlier library view. */
@@ -93,6 +107,7 @@ const DESK_SOURCE_TABS = [
   'trends',
   'imported',
   'following',
+  'ads',
   'outliers',
 ] as const;
 
@@ -109,7 +124,11 @@ const SORT_VALUES: readonly DiscoveryDeskSort[] = [
   'virality',
   'recency',
   'engagement',
+  'days_running',
 ];
+
+type DeskProvenParam = 'all' | 'proven';
+const PROVEN_VALUES: readonly DeskProvenParam[] = ['all', 'proven'];
 /**
  * Discovery "Signal Desk" — the composed replacement for the retired
  * `trends-list.tsx` (public trends) and `following-page.tsx` (creators the
@@ -119,6 +138,7 @@ const SORT_VALUES: readonly DiscoveryDeskSort[] = [
  */
 function SignalDesk() {
   const translateDesk = useTranslations('common.trends.desk');
+  const translateAds = useTranslations('pages.adsResearch');
   const brandId = useBrandId();
   const [isFollowOpen, setIsFollowOpen] = useState(false);
   const { brandSlug, href, orgHref } = useOrgUrl();
@@ -140,6 +160,18 @@ function SignalDesk() {
     });
   // `outliers` unmounts this desk, so its filters keep reading as "all".
   const deskSource = sourceParam === 'outliers' ? 'all' : sourceParam;
+  const [originParam, setOriginParam] =
+    useResearchSearchParamState<DiscoveryDeskOriginFilter>({
+      allowedValues: ORIGIN_VALUES,
+      defaultValue: 'all',
+      key: 'origin',
+    });
+  const [provenParam, setProvenParam] =
+    useResearchSearchParamState<DeskProvenParam>({
+      allowedValues: PROVEN_VALUES,
+      defaultValue: 'all',
+      key: 'proven',
+    });
   const [sortParam, setSortParam] =
     useResearchSearchParamState<DiscoveryDeskSort>({
       allowedValues: SORT_VALUES,
@@ -163,6 +195,15 @@ function SignalDesk() {
   // URL params are the source of truth for filters/sort/view; reconcile the
   // reducer state on every param change (back/forward nav, shared links,
   // the source filter).
+  if (state.filters.origin !== originParam) {
+    dispatch({ origin: originParam, type: 'SET_ORIGIN' });
+  }
+
+  const provenOnly = provenParam === 'proven';
+  if (state.filters.provenOnly !== provenOnly) {
+    dispatch({ provenOnly, type: 'SET_PROVEN_ONLY' });
+  }
+
   if (state.filters.source !== deskSource) {
     dispatch({ source: deskSource, type: 'SET_SOURCE' });
   }
@@ -184,8 +225,28 @@ function SignalDesk() {
     dispatch({ platforms: nextPlatforms, type: 'SET_PLATFORMS' });
   }
 
-  const { error, isLoading, isRefreshing, items, refresh, sources, summary } =
-    useDiscoveryDeskItems();
+  const {
+    error,
+    isLoading,
+    isRefreshing,
+    items: rawItems,
+    refresh,
+    sources,
+    summary,
+  } = useDiscoveryDeskItems();
+  const adDetail = useDeskAdDetail();
+  const { annotateSavedAd } = adDetail;
+  const items = useMemo<DiscoveryDeskItem[]>(
+    () =>
+      rawItems.map((item) => {
+        if (item.raw.kind !== 'ad') return item;
+        const ad = annotateSavedAd(item.raw.ad);
+        return ad === item.raw.ad
+          ? item
+          : { ...item, raw: { ad, kind: 'ad' as const } };
+      }),
+    [annotateSavedAd, rawItems],
+  );
   const {
     isScanning,
     scan: scanNiche,
@@ -206,6 +267,7 @@ function SignalDesk() {
     return visibleItems.filter((item) =>
       [
         item.authorHandle,
+        item.authorName,
         item.platform,
         item.text,
         item.title,
@@ -247,6 +309,22 @@ function SignalDesk() {
     dispatch({ platforms: new Set(), type: 'SET_PLATFORMS' });
     setPlatformParam('');
   }, [setPlatformParam]);
+
+  const handleOriginChange = useCallback(
+    (value: DiscoveryDeskOriginFilter) => {
+      dispatch({ origin: value, type: 'SET_ORIGIN' });
+      setOriginParam(value);
+    },
+    [setOriginParam],
+  );
+
+  const handleProvenOnlyChange = useCallback(
+    (value: boolean) => {
+      dispatch({ provenOnly: value, type: 'SET_PROVEN_ONLY' });
+      setProvenParam(value ? 'proven' : 'all');
+    },
+    [setProvenParam],
+  );
 
   const handleSourceChange = useCallback(
     (value: DeskSourceParam) => {
@@ -394,10 +472,14 @@ function SignalDesk() {
                 isAttached
                 items={items}
                 onContentTypeChange={handleContentTypeChange}
+                onOriginChange={handleOriginChange}
+                onProvenOnlyChange={handleProvenOnlyChange}
                 onSort={handleSort}
                 onSourceChange={handleSourceTabChange}
                 onTogglePlatform={handleTogglePlatform}
                 onClearPlatforms={handleClearPlatforms}
+                origin={originParam}
+                provenOnly={provenOnly}
                 sort={state.sort}
                 source={sourceParam}
                 summary={summary}
@@ -537,6 +619,8 @@ function SignalDesk() {
               onClearSearch={() => {
                 setSearch('');
                 handleClearPlatforms();
+                handleOriginChange('all');
+                handleProvenOnlyChange(false);
                 handleSourceChange('all');
                 handleContentTypeChange('all');
               }}
@@ -557,6 +641,8 @@ function SignalDesk() {
               onClearSearch={() => {
                 setSearch('');
                 handleClearPlatforms();
+                handleOriginChange('all');
+                handleProvenOnlyChange(false);
                 handleSourceChange('all');
                 handleContentTypeChange('all');
               }}
@@ -570,10 +656,13 @@ function SignalDesk() {
               href={href}
               items={filteredBySearch}
               onCursor={handleCursor}
+              onSelectAd={adDetail.selectAd}
               onSelectFinding={
                 surface?.isEmbedded ? handleSelectFinding : undefined
               }
+              onToggleSaveAd={adDetail.toggleSaved}
               onToggleSelect={handleToggleSelect}
+              savedMutating={adDetail.savedMutating}
               selection={state.selection}
             />
           ) : (
@@ -582,6 +671,7 @@ function SignalDesk() {
               href={href}
               items={filteredBySearch}
               onCursor={handleCursor}
+              onSelectAd={adDetail.selectAd}
               onSelectFinding={
                 surface?.isEmbedded ? handleSelectFinding : undefined
               }
@@ -601,6 +691,44 @@ function SignalDesk() {
         onFollowed={refresh}
         onOpenChange={setIsFollowOpen}
       />
+
+      <ContextSidebarPanel
+        onClose={adDetail.closeDetail}
+        selection={
+          adDetail.selectedAd && adDetail.selectedKey
+            ? {
+                id: adDetail.selectedKey,
+                kind: 'finding',
+                origin: adDetail.selectedAdOrigin,
+                subtitle: adDetail.detail?.title,
+                title: translateAds('detail.title'),
+              }
+            : null
+        }
+      >
+        {adDetail.selectedAd ? (
+          <DetailSidebar
+            actionError={adDetail.actionError}
+            adPackResult={adDetail.adPackResult}
+            brandLabel={adDetail.brandLabel}
+            busyAction={adDetail.busyAction}
+            detail={adDetail.detail}
+            detailLoading={adDetail.detailLoading}
+            href={href}
+            isLaunchPlanAvailable={false}
+            launchPrepResult={null}
+            onOpenRemix={adDetail.openRemix}
+            onRunAction={(action) => {
+              if (action !== 'launch_prep') void adDetail.runAdAction(action);
+            }}
+            onToggleSaved={adDetail.toggleSaved}
+            onUpdateSavedNote={adDetail.updateSavedNote}
+            savedMutating={adDetail.savedMutating}
+            selectedAd={adDetail.selectedAd}
+            workflowResult={adDetail.workflowResult}
+          />
+        ) : null}
+      </ContextSidebarPanel>
     </>
   );
 }

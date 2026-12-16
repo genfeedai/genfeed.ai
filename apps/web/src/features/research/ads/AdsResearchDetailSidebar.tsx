@@ -243,6 +243,8 @@ type DetailSidebarProps = {
   detail: AdsResearchDetail | null;
   detailLoading: boolean;
   href: (path: string) => string;
+  /** False where the host has no ad account picker to prepare a launch with. */
+  isLaunchPlanAvailable?: boolean;
   selectedAd: SelectedAdRef;
   onOpenRemix: () => void;
   onRunAction: (action: 'ad_pack' | 'workflow' | 'launch_prep') => void;
@@ -265,6 +267,7 @@ export function DetailSidebar({
   detail,
   detailLoading,
   href,
+  isLaunchPlanAvailable = true,
   onOpenRemix,
   onRunAction,
   busyAction,
@@ -470,6 +473,7 @@ export function DetailSidebar({
             <Button
               variant={ButtonVariant.SECONDARY}
               size={ButtonSize.SM}
+              disabled={detail.usagePolicy === 'disclosure_only'}
               onClick={onOpenRemix}
               icon={<Sparkles className="size-4" />}
             >
@@ -479,6 +483,7 @@ export function DetailSidebar({
               <Button
                 variant={ButtonVariant.DEFAULT}
                 size={ButtonSize.SM}
+                disabled={detail.usagePolicy === 'disclosure_only'}
                 isLoading={busyAction === 'workflow'}
                 onClick={() => onRunAction('workflow')}
                 icon={<Wrench className="size-4" />}
@@ -486,10 +491,11 @@ export function DetailSidebar({
                 {translateText('createWorkflow')}
               </Button>
             ) : null}
-            {!detail.isSavedSnapshot ? (
+            {isLaunchPlanAvailable && !detail.isSavedSnapshot ? (
               <Button
                 variant={ButtonVariant.SECONDARY}
                 size={ButtonSize.SM}
+                disabled={detail.usagePolicy === 'disclosure_only'}
                 isLoading={busyAction === 'launch_prep'}
                 onClick={() => onRunAction('launch_prep')}
                 icon={<Rocket className="size-4" />}
