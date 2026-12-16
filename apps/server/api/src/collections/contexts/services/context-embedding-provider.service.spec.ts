@@ -44,7 +44,10 @@ describe('stored and query embedding provider boundaries', () => {
   });
   it('propagates MissingProviderKeyException unchanged on query embeddings', async () => {
     const f = fixture();
-    const missingKey = new MissingProviderKeyException('openrouter');
+    const missingKey = new MissingProviderKeyException(
+      'OpenRouter',
+      'OPENROUTER_API_KEY',
+    );
     f.openRouter.embeddings.mockRejectedValue(missingKey);
     await expect(f.service.query('query')).rejects.toBe(missingKey);
   });
