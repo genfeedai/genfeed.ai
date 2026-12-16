@@ -191,11 +191,16 @@ describe('AvatarVideoModelService', () => {
   });
 
   it.each([MODEL_KEYS.HEYGEN_AVATAR_6, MODEL_KEYS.HEYGEN_AVATAR_6_TURBO])(
-    'refuses %s for a photo animation',
+    'prices an explicit %s photo render on the selected engine',
     async (model) => {
       await expect(
         service.resolve({ model, text: 'Hi' }, undefined, 'org'),
-      ).rejects.toBeInstanceOf(BadRequestException);
+      ).resolves.toEqual({
+        modelKey: model,
+        engine: model.split('/')[1],
+        resolution: '1080p',
+      });
+      expect(validated).toEqual([[model, 'org']]);
       expect(routed).toEqual([]);
     },
   );
