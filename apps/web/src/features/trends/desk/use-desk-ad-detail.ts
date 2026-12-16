@@ -249,7 +249,7 @@ export function useDeskAdDetail() {
     [brandId, saved, translateAds],
   );
 
-  const runAction = useCallback(
+  const runAdAction = useCallback(
     async (action: DeskAdAction) => {
       if (!selectedAd || selectedAd.usagePolicy === 'disclosure_only') return;
       setBusyAction(action);
@@ -304,7 +304,7 @@ export function useDeskAdDetail() {
     detail,
     detailLoading,
     openRemix,
-    runAction,
+    runAdAction,
     savedMutating: saved.isMutating,
     selectAd,
     selectedAd,

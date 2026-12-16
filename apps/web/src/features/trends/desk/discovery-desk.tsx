@@ -692,7 +692,7 @@ function SignalDesk() {
             launchPrepResult={null}
             onOpenRemix={adDetail.openRemix}
             onRunAction={(action) => {
-              if (action !== 'launch_prep') void adDetail.runAction(action);
+              if (action !== 'launch_prep') void adDetail.runAdAction(action);
             }}
             onToggleSaved={adDetail.toggleSaved}
             onUpdateSavedNote={adDetail.updateSavedNote}
