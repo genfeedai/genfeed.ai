@@ -150,6 +150,7 @@ function build() {
       if (key === 'remix') return { importResearchAd: async () => fixture };
       if (key === 'ads')
         return {
+          createMetaDraft: async () => fixture,
           discoverAds: async () => fixture,
           searchAds: async () => fixture,
           updateMetaEntity: async () => ({
