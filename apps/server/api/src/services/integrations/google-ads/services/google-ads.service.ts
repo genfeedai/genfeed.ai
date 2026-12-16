@@ -19,6 +19,7 @@ import type {
   GoogleAdsCreateResponsiveSearchAdInput,
   GoogleAdsCustomer,
   GoogleAdsKeywordPerformance,
+  GoogleAdsListCampaignsParams,
   GoogleAdsMetricsParams,
   GoogleAdsMetricsRow,
   GoogleAdsSearchTerm,
@@ -310,16 +311,18 @@ export class GoogleAdsService {
   async listCampaigns(
     accessToken: string,
     customerId: string,
-    params?: { status?: string; limit?: number },
+    params?: GoogleAdsListCampaignsParams,
     loginCustomerId?: string,
   ): Promise<GoogleAdsCampaign[]> {
     const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
     try {
       let query = `SELECT ${GOOGLE_ADS_CAMPAIGN_FIELDS} FROM campaign`;
-      query += params?.status
-        ? ` WHERE campaign.status = '${params.status}'`
-        : ` WHERE campaign.status != 'REMOVED'`;
+      if (params?.status) {
+        query += ` WHERE campaign.status = '${params.status}'`;
+      } else if (!params?.isRemovedIncluded) {
+        query += ` WHERE campaign.status != 'REMOVED'`;
+      }
       query += ` ORDER BY campaign.name`;
       if (params?.limit) {
         query += ` LIMIT ${params.limit}`;
@@ -633,8 +636,8 @@ export class GoogleAdsService {
   ): Promise<Map<string, GoogleAdsAssetRow['asset']>> {
     const assets = new Map<string, GoogleAdsAssetRow['asset']>();
 
-    try {
-      for (const query of buildGoogleAdsAssetQueries(ads)) {
+    for (const query of buildGoogleAdsAssetQueries(ads)) {
+      try {
         const rows = await this.executeGaql<GoogleAdsAssetRow>(
           accessToken,
           customerId,
@@ -646,12 +649,12 @@ export class GoogleAdsService {
             assets.set(asset.resourceName, asset);
           }
         }
+      } catch (error: unknown) {
+        this.loggerService.warn(
+          `${this.constructorName}: Could not read ad previews`,
+          { error },
+        );
       }
-    } catch (error: unknown) {
-      this.loggerService.warn(
-        `${this.constructorName}: Could not read ad previews`,
-        { error },
-      );
     }
 
     return assets;
