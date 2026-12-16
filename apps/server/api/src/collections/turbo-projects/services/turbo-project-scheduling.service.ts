@@ -264,7 +264,7 @@ export class TurboProjectSchedulingService {
           id: true,
           ingredientLinks: orderedPostIngredientLinks(
             { select: { id: true } },
-            { isDeleted: false, organizationId: scope.organizationId },
+            { organizationId: scope.organizationId },
           ),
           targetExecutionState: true,
         },

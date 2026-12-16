@@ -161,7 +161,7 @@ export function buildAssetRemovalView(
     title,
     summaryCard(title, [], {
       description: isGone
-        ? 'It is gone from your Library and from every post that used it.'
+        ? 'It is gone from your Library. Posts that already use it keep it.'
         : 'Genfeed still finds this file. Check your Library before you rely on it being gone.',
       id: text(data, 'assetId'),
       status: isGone ? 'completed' : 'needs_attention',

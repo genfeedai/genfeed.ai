@@ -18,6 +18,7 @@ import { MediaUrlService } from '@api/services/media-urls/media-url.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { isCloudDeployment } from '@genfeedai/config';
 import { PersonaAvailabilityMode, PostVisibility } from '@genfeedai/contracts';
+import { INSTAGRAM_COVER_IMAGE_SETTING_KEY } from '@genfeedai/contracts/api-types/contracts/instagram-publishing.contract';
 import type {
   MediaAssetProjection,
   MediaDeliveryGrant,
@@ -26,7 +27,7 @@ import type {
   MediaDeliverySource,
   MediaResourceProjection,
 } from '@genfeedai/contracts/interfaces';
-import { AssetCategory, AssetParent } from '@genfeedai/prisma';
+import { AssetCategory, AssetParent, type Prisma } from '@genfeedai/prisma';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import {
@@ -125,7 +126,36 @@ export class AuthorizedMediaUrlService implements OnModuleInit {
     organizationId: string,
     ingredientIds: readonly string[],
   ): Promise<Map<string, string>> {
-    const sources = await this.readSources(organizationId, ingredientIds);
+    return this.grantAll(
+      ingredientIds,
+      await this.readSources(organizationId, ingredientIds),
+    );
+  }
+
+  /**
+   * Same capability for publishing a post: deleting an asset from the Library
+   * does not take it out of the posts that already use it.
+   */
+  async issuePostPublish(
+    organizationId: string,
+    ingredientIds: readonly string[],
+  ): Promise<Map<string, string>> {
+    const sources = await this.readPostMediaSources(
+      organizationId,
+      ingredientIds,
+    );
+    const found = new Set(sources.map((source) => source.id));
+    const missing = [...new Set(ingredientIds)].filter((id) => !found.has(id));
+    if (missing.length > 0) {
+      sources.push(...(await this.readDeletedCovers(organizationId, missing)));
+    }
+    return this.grantAll(ingredientIds, sources);
+  }
+
+  private grantAll(
+    ingredientIds: readonly string[],
+    sources: readonly MediaDeliverySource[],
+  ): Map<string, string> {
     if (sources.length !== new Set(ingredientIds).size) {
       throw new NotFoundException('Publication media is unavailable');
     }
@@ -558,9 +588,68 @@ export class AuthorizedMediaUrlService implements OnModuleInit {
     return [...visible.values()];
   }
 
-  async readSources(
+  /** Live assets only: what generation, execution and new posts may use. */
+  readSources(
     organizationId: string,
     ingredientIds: readonly string[],
+  ): Promise<MediaDeliverySource[]> {
+    return this.findSources(organizationId, ingredientIds, {
+      isDeleted: false,
+    });
+  }
+
+  /**
+   * Live assets, plus deleted ones that a live post of the organization still
+   * uses and whose file is still stored. Only for showing and publishing posts.
+   */
+  readPostMediaSources(
+    organizationId: string,
+    ingredientIds: readonly string[],
+  ): Promise<MediaDeliverySource[]> {
+    return this.findSources(organizationId, ingredientIds, {
+      OR: [
+        { isDeleted: false },
+        {
+          postLinks: {
+            some: { organizationId, post: { isDeleted: false } },
+          },
+          storagePurgedAt: null,
+        },
+      ],
+    });
+  }
+
+  /** A cover image is named in the post's settings, not linked to the post. */
+  private async readDeletedCovers(
+    organizationId: string,
+    ingredientIds: readonly string[],
+  ): Promise<MediaDeliverySource[]> {
+    const named = await Promise.all(
+      ingredientIds.map((id) =>
+        this.prisma.post.findFirst({
+          select: { id: true },
+          where: {
+            isDeleted: false,
+            organizationId,
+            targetSettings: {
+              equals: id,
+              path: [INSTAGRAM_COVER_IMAGE_SETTING_KEY],
+            },
+          },
+        }),
+      ),
+    );
+    return this.findSources(
+      organizationId,
+      ingredientIds.filter((_id, index) => named[index]),
+      { storagePurgedAt: null },
+    );
+  }
+
+  private async findSources(
+    organizationId: string,
+    ingredientIds: readonly string[],
+    where: Prisma.IngredientWhereInput,
   ): Promise<MediaDeliverySource[]> {
     if (!organizationId)
       throw new ForbiddenException('An organization is required');
@@ -568,19 +657,21 @@ export class AuthorizedMediaUrlService implements OnModuleInit {
       const sources: MediaDeliverySource[] = [];
       for (let index = 0; index < ingredientIds.length; index += 500) {
         sources.push(
-          ...(await this.readSources(
+          ...(await this.findSources(
             organizationId,
             ingredientIds.slice(index, index + 500),
+            where,
           )),
         );
       }
       return sources;
     }
+    // tenant-scope-ignore: filtered by organizationId below; each caller states which deleted assets it may read
     return this.prisma.ingredient.findMany({
       select: MEDIA_DELIVERY_SOURCE_SELECT,
       where: {
+        ...where,
         id: { in: [...new Set(ingredientIds)] },
-        isDeleted: false,
         organizationId,
       },
     });
@@ -911,7 +1002,7 @@ export class AuthorizedMediaUrlService implements OnModuleInit {
     const cache = this.signingCache.sources;
     const { hits, missing } = cache.partition(orgId, unique, now);
     if (missing.length === 0) return hits;
-    const fetched = await this.readSources(orgId, missing);
+    const fetched = await this.readPostMediaSources(orgId, missing);
     for (const row of fetched) {
       if (row.organizationId === orgId && row.s3Key && !row.storageExpiredAt)
         cache.set(orgId, row.id, row, now);

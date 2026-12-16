@@ -339,7 +339,7 @@ export class BrandPublishPolicyService {
         description: true,
         ingredientLinks: {
           select: { ingredient: { select: { category: true } } },
-          where: { ingredient: { isDeleted: false, organizationId } },
+          where: { ingredient: { organizationId } },
         },
         platform: true,
         scheduledDate: true,

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { PostGroupPersistenceService } from '@api/collections/post-groups/services/post-group-persistence.service';
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import { PostCategory } from '@genfeedai/contracts';
 import { PrismaClient } from '@genfeedai/prisma';
@@ -171,6 +172,84 @@ describe.skipIf(!connectionString)(
       await service.patch(postA, { ingredients: [ids.mediaA] });
 
       expect(await linkedMedia(postA)).toEqual([ids.mediaA]);
+    });
+
+    describe('media deleted from the Library after a post used it', () => {
+      const media = `ing-deleted-${suffix}`;
+      const group = `group-${suffix}`;
+      let owner = '';
+      const draft = (ingredients: string[]) =>
+        service.create({
+          brandId: ids.brandA,
+          category: PostCategory.IMAGE,
+          description: 'Uses deleted media',
+          ingredients,
+          label: 'Deleted media',
+          organizationId: ids.orgA,
+          userId: ids.userA,
+        });
+      const releases = Object.create(
+        PostGroupPersistenceService.prototype,
+      ) as PostGroupPersistenceService;
+      const releaseCategory = (organizationId: string, groupId?: string) =>
+        releases.resolveTargetCategory(
+          prisma as never,
+          organizationId,
+          [{ assetId: media }] as never,
+          groupId,
+        );
+
+      beforeAll(async () => {
+        await prisma.ingredient.create({
+          data: {
+            brandId: ids.brandA,
+            category: 'IMAGE',
+            id: media,
+            organizationId: ids.orgA,
+            userId: ids.userA,
+          },
+        });
+        owner = (await draft([media])).id;
+        await prisma.post.update({
+          data: { groupId: group },
+          where: { id: owner },
+        });
+        await prisma.ingredient.update({
+          data: { isDeleted: true },
+          where: { id: media },
+        });
+      });
+
+      it('can be saved again on the post that uses it', async () => {
+        await service.patch(owner, { ingredients: [media, ids.mediaA] });
+
+        expect((await linkedMedia(owner)).sort()).toEqual(
+          [media, ids.mediaA].sort(),
+        );
+      });
+
+      it('cannot be attached to a new post or to another post', async () => {
+        await expect(draft([media])).rejects.toThrow(
+          /does not belong to your organization/,
+        );
+        await expect(
+          service.patch(postA, { ingredients: [media] }),
+        ).rejects.toThrow(/does not belong to your organization/);
+        await expect(
+          service.patch(postB, { ingredients: [media] }),
+        ).rejects.toThrow(/does not belong to your organization/);
+      });
+
+      it('stays on an edit of its own release and is refused everywhere else', async () => {
+        await expect(releaseCategory(ids.orgA, group)).resolves.toBe(
+          PostCategory.IMAGE,
+        );
+        await expect(releaseCategory(ids.orgA)).rejects.toThrow();
+        await expect(
+          releaseCategory(ids.orgA, `other-${suffix}`),
+        ).rejects.toThrow();
+        await expect(releaseCategory(ids.orgB, group)).rejects.toThrow();
+      });
     });
 
     it('refuses a tag of another organization, and accepts its own and the global tags', async () => {

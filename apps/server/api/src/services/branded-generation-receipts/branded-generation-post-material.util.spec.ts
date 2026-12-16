@@ -43,7 +43,6 @@ function image(
     id,
     organizationId: actor.organizationId,
     brandId: actor.brandId,
-    isDeleted: false,
     category: IngredientCategory.IMAGE,
     s3Key: `images/${id}`,
     version: 1,
@@ -166,23 +165,19 @@ describe('complete canonical post material', () => {
     expect(() => binding(record)).toThrow('receipt_artifact_unsupported');
   });
 
-  it.each([
-    'organization',
-    'brand',
-    'deleted',
-    'unsupported',
-    'missing_key',
-  ] as const)('rejects an invalid attached ingredient (%s)', (reason) => {
-    const record = post();
-    record.ingredients = [image()];
-    const item = record.ingredients[0];
-    if (reason === 'organization') item.organizationId = 'foreign';
-    if (reason === 'brand') item.brandId = 'foreign';
-    if (reason === 'deleted') item.isDeleted = true;
-    if (reason === 'unsupported') item.category = IngredientCategory.AUDIO;
-    if (reason === 'missing_key') item.s3Key = null;
-    expect(() => binding(record)).toThrow('receipt_artifact_unsupported');
-  });
+  it.each(['organization', 'brand', 'unsupported', 'missing_key'] as const)(
+    'rejects an invalid attached ingredient (%s)',
+    (reason) => {
+      const record = post();
+      record.ingredients = [image()];
+      const item = record.ingredients[0];
+      if (reason === 'organization') item.organizationId = 'foreign';
+      if (reason === 'brand') item.brandId = 'foreign';
+      if (reason === 'unsupported') item.category = IngredientCategory.AUDIO;
+      if (reason === 'missing_key') item.s3Key = null;
+      expect(() => binding(record)).toThrow('receipt_artifact_unsupported');
+    },
+  );
 
   it.each([
     'foreign',

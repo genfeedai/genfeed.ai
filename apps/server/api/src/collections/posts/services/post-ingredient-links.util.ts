@@ -46,6 +46,33 @@ export function orderedPostIngredientLinks<
   };
 }
 
+/**
+ * Media an edit may name: live assets, plus deleted ones that the edited posts
+ * already use. Deleting a Library asset leaves it on those posts, so saving one
+ * again keeps it, and no other post can pick it up.
+ */
+export function editablePostMediaWhere(
+  organizationId: string,
+  ids: readonly string[],
+  editedPosts: Prisma.PostWhereInput,
+): Prisma.IngredientWhereInput {
+  return {
+    id: { in: [...ids] },
+    OR: [
+      { isDeleted: false },
+      {
+        postLinks: {
+          some: {
+            organizationId,
+            post: { ...editedPosts, isDeleted: false, organizationId },
+          },
+        },
+      },
+    ],
+    organizationId,
+  };
+}
+
 /** Distinct ids in the order first given: a media item appears once per post. */
 export function distinctIngredientIds(ids: readonly string[]): string[] {
   return [...new Set(ids.map((id) => String(id)))];

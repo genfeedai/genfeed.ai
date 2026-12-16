@@ -11,7 +11,6 @@ const INGREDIENT_FIELDS = [
   'cdnUrl',
   's3Key',
   'organizationId',
-  'isDeleted',
 ] as const;
 const ACCOUNT_FIELDS = [
   'id',
@@ -31,7 +30,7 @@ export function agentPostPreviewInclude(organizationId: string) {
   return {
     ingredientLinks: orderedPostIngredientLinks(
       { select: selectFields(INGREDIENT_FIELDS) },
-      { organizationId, isDeleted: false },
+      { organizationId },
     ),
     credential: {
       where: { organizationId, isDeleted: false },
@@ -46,7 +45,7 @@ export function agentPostPreviewPopulate(
   return [
     {
       path: 'ingredients',
-      where: { organizationId, isDeleted: false },
+      where: { organizationId },
       select: INGREDIENT_FIELDS,
     },
     {

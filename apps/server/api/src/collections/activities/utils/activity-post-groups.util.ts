@@ -328,7 +328,7 @@ function loadPosts(
       ingredientLinks: {
         ...orderedPostIngredientLinks(
           { select: POST_MEDIA_SELECT },
-          { isDeleted: false, organizationId },
+          { organizationId },
         ),
         take: 1,
       },
