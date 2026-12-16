@@ -1,10 +1,7 @@
 /**
- * Judge wrapper. The prompts and choice-score semantics are autoevals'
- * LLMClassifierFromTemplate and Battle (chain-of-thought on, a closed set of
- * choices mapped to scores), but execution goes through the harness
- * dispatcher port — autoevals' own OpenAI client would call a provider URL
- * directly and skip retention policy and the vendor cost ledger. The
- * classifier's tool call becomes a structured `{ reasons, choice }` answer,
+ * Judge wrapper. A closed set of choices maps to scores, and every call goes
+ * through the harness dispatcher port, so retention policy and the vendor cost
+ * ledger apply. A classification is a structured `{ reasons, choice }` answer,
  * `reasons` first so the evidence is written before the choice. `reasons` asks
  * for evidence, not step-by-step reasoning: Claude Sonnet 5.5 declines a
  * request to write out its reasoning (`reasoning_extraction`) and thinks
@@ -29,6 +26,7 @@ import {
   type RubricRecord,
 } from '../contracts';
 import { requireModelFamily } from '../families';
+import { guidanceRules } from '../guidance';
 import { MeteredCallError, meteredCall } from '../provenance';
 import { SpendCapExceededError } from '../spend';
 import {
@@ -293,9 +291,10 @@ export function createEvalJudge({
           rowId: row.id,
           spec: BATTLE_RUBRIC,
           variables: {
-            expected: second,
-            instructions: row.input.prompt,
-            output: first,
+            first,
+            guidance: guidanceRules(row).join('\n') || 'none',
+            input: row.input.prompt,
+            second,
           },
         });
         const isFirstPreferred =

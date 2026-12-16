@@ -1,4 +1,7 @@
-import { AGENT_CHAT_MODEL_KEYS } from '@genfeedai/contracts/constants';
+import {
+  AGENT_CHAT_MODEL_KEYS,
+  LLM_DEFAULTS,
+} from '@genfeedai/contracts/constants';
 import { describe, expect, it } from 'vitest';
 import type { CallProvenance } from './contracts';
 import {
@@ -86,6 +89,22 @@ describe('pricing', () => {
     expect(catalogueCostUsd('unknown/model', 1000, 1000)).toBeNull();
     // A router settles from the provider's reported cost, never the catalogue.
     expect(catalogueCostUsd('openrouter/auto', 1000, 1000)).toBeNull();
+  });
+
+  it('prices a product text model the agent picker leaves out', () => {
+    const writer: string = LLM_DEFAULTS.productTextFallback;
+    const million = 1_000_000;
+
+    // List price: $1.50 prompt, $7.50 completion per 1M tokens.
+    expect(catalogueCostUsd(writer, million, 0)).toBeCloseTo(1.5);
+    expect(catalogueCostUsd(writer, 0, million)).toBeCloseTo(7.5);
+    expect(reservationCostUsd(writer, 3000, 4096)).toBeLessThan(
+      reservationCostUsd('unknown/model', 3000, 4096),
+    );
+  });
+
+  it('never prices a media model by tokens', () => {
+    expect(catalogueCostUsd('prunaai/p-video', 1000, 1000)).toBeNull();
   });
 
   it('reserves the repair retry as well as the first attempt', () => {
