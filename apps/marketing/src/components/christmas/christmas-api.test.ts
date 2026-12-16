@@ -95,4 +95,25 @@ describe('Christmas events API client', () => {
     });
     await expect(getEventOrder('t')).rejects.toBeInstanceOf(EventApiError);
   });
+
+  it('surfaces EventApiError instead of SyntaxError when a 200 body is empty or truncated', async () => {
+    vi.stubGlobal('fetch', respond(200));
+    await expect(getEventOrder('t')).rejects.toBeInstanceOf(EventApiError);
+
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValue(new Response('{"status":"paid', { status: 200 })),
+    );
+    await expect(getEventOrder('t')).rejects.toMatchObject({
+      name: 'EventApiError',
+      status: 200,
+    });
+  });
+
+  it('falls back to the shared config when the config response body is empty', async () => {
+    vi.stubGlobal('fetch', respond(200));
+    expect(await fetchEventConfig('christmas')).toEqual(EVENT_PAGES.christmas);
+  });
 });
