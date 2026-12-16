@@ -2,11 +2,20 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { bundle } from '@remotion/bundler';
 import {
   openBrowser,
+  renderFrames,
   renderMedia,
   renderStill,
   selectComposition,
 } from '@remotion/renderer';
 import { collectBrandFontFaces, rootSource } from './brand-fonts.mjs';
+import {
+  analyzeMotion,
+  fitPreview,
+  measureFrame,
+  refinementFrames,
+  sampleFrames,
+  sampleScale,
+} from './motion-analysis.mjs';
 import { validateEvidence } from './protocol.mjs';
 import { attachRenderEvidence, sha256Prefixed } from './render-evidence.mjs';
 
@@ -126,14 +135,13 @@ export async function renderVisualComposition(
     log('visual-stage:browser-select-start\n');
     const composition = await selectComposition(common);
     log('visual-stage:browser-selected\n');
-    const requests =
+    const preview =
       input.mode === 'preview'
-        ? [
-            0,
-            Math.floor((input.settings.durationFrames - 1) / 2),
-            input.settings.durationFrames - 1,
-          ].map((frame) => ({ format: 'png', frame }))
-        : input.outputs;
+        ? await planPreview(input, { ...common, composition }, log)
+        : null;
+    const requests =
+      preview?.frames.map((frame) => ({ format: 'png', frame })) ??
+      input.outputs;
     const media = [];
     for (const [index, request] of requests.entries()) {
       log(`visual-stage:render-${index}-${request.format}\n`);
@@ -165,10 +173,47 @@ export async function renderVisualComposition(
         ...(observed ? { evidence: validEvidence(observed) } : {}),
       });
     }
-    return media;
+    return preview
+      ? {
+          media: fitPreview(media, preview.motion.cuts),
+          motion: preview.motion,
+        }
+      : { media };
   } finally {
     await browser?.close({ silent: true });
   }
+}
+
+// Small renders show where the piece stops or cuts, so the few full-size frames
+// land where it can break. A request without a video has no movement to judge.
+async function planPreview(input, common, log) {
+  const { settings } = input;
+  const samples = [];
+  const sample = (frames) =>
+    renderFrames({
+      ...common,
+      frames,
+      outputDir: null,
+      imageFormat: 'png',
+      scale: sampleScale(settings),
+      concurrency: 1,
+      muted: true,
+      onStart: () => {},
+      onFrameUpdate: () => {},
+      onFrameBuffer: (bytes, frame) => {
+        samples.push(measureFrame(frame, bytes));
+      },
+    });
+  const inTimeOrder = () =>
+    samples.sort((left, right) => left.frame - right.frame);
+  if (input.outputs.some((output) => output.format === 'mp4')) {
+    log('visual-stage:motion-start\n');
+    await sample(sampleFrames(settings.durationFrames));
+    const refined = refinementFrames(inTimeOrder(), settings.fps);
+    if (refined.length > 0) await sample(refined);
+    log(`visual-stage:motion-measured-${samples.length}\n`);
+  }
+  return analyzeMotion(inTimeOrder(), settings);
 }
 
 // Evidence must never fail a render that otherwise succeeded: an observation the

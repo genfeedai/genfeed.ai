@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Local Motion exports record the toolchain as `genfeed-visual-code@<renderer version>`, because the renderer now has its own version next to Remotion.
 - **Breaking:** `gf batch` is now `gf turbo` and calls the renamed `/turbo-runs` API (#5936). The old
   command and the `/batches` paths are removed with no alias.
 - The canonical concise namespaces are `gf gen`, `gf brand`, and `gf asset`; `generate`, `brands`,

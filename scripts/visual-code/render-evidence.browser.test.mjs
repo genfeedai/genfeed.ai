@@ -42,7 +42,9 @@ test('a still records the fonts the engine actually rendered', {
   skip: !browser,
   timeout: 240_000,
 }, async () => {
-  const [media] = await render([{ format: 'png', frame: 2 }]);
+  const {
+    media: [media],
+  } = await render([{ format: 'png', frame: 2 }]);
   assertEvidenceObservations(assert, media.evidence, {
     frame: 2,
     fontHash: sha256Prefixed(await readFile(EVIDENCE_FONT_PATH)),
@@ -54,7 +56,9 @@ test('a video samples frames and keeps them identified', {
   skip: !browser,
   timeout: 240_000,
 }, async () => {
-  const [media] = await render([{ format: 'mp4' }]);
+  const {
+    media: [media],
+  } = await render([{ format: 'mp4' }]);
   assert.deepEqual(
     media.evidence.captures.map((capture) => capture.frame),
     [0, 2, 5],
@@ -75,7 +79,9 @@ test('an OffthreadVideo frame is placed but never attributed to a file it cannot
     await createFixtureMedia(media);
     const clip = await readFile(join(media, 'clip.mp4'));
     const image = await readFile(join(media, 'image.png'));
-    const [out] = await renderVisualComposition(
+    const {
+      media: [out],
+    } = await renderVisualComposition(
       {
         id: 'evidence-media',
         sourceCode: `import React from 'react';
@@ -126,7 +132,9 @@ test('a staged brand font is declared by the renderer and attributed to its asse
   skip: !browser,
   timeout: 240_000,
 }, async () => {
-  const [media] = await render(
+  const {
+    media: [media],
+  } = await render(
     [{ format: 'png', frame: 2 }],
     brandFontInput([{ format: 'png', frame: 2 }]),
   );
@@ -147,7 +155,9 @@ test('a staged TrueType brand font under a brand alias is used the same way', {
       import.meta.url,
     ),
   );
-  const [media] = await render(
+  const {
+    media: [media],
+  } = await render(
     [{ format: 'png', frame: 1 }],
     brandFontInput([{ format: 'png', frame: 1 }], 'brand-font-ttf', {
       mime: 'font/ttf',
@@ -172,7 +182,9 @@ test('a brand font whose file is unusable shows the fallback the engine used', {
   const broken = Buffer.alloc(256, 1);
   broken.write('wOF2', 0, 'ascii');
   input.assets[0].bytes = broken.toString('base64');
-  const [media] = await render([{ format: 'png', frame: 0 }], input);
+  const {
+    media: [media],
+  } = await render([{ format: 'png', frame: 0 }], input);
   const [capture] = media.evidence.captures;
   assert.ok(capture.textLayers.length > 0);
   for (const layer of capture.textLayers)
@@ -217,6 +229,8 @@ export function VisualComposition() {
   },[frame]);
   return <div ref={mount}/>;
 }`;
-  const [first, last] = await render(input.outputs, input);
+  const {
+    media: [first, last],
+  } = await render(input.outputs, input);
   assert.notEqual(first.bytes, last.bytes);
 });
