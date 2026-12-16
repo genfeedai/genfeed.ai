@@ -19,6 +19,7 @@ describe('XAdsAdapter', () => {
     listCampaigns: ReturnType<typeof vi.fn>;
     listLineItems: ReturnType<typeof vi.fn>;
     listPromotedTweets: ReturnType<typeof vi.fn>;
+    listPublishedTweets: ReturnType<typeof vi.fn>;
     updateCampaign: ReturnType<typeof vi.fn>;
   };
   let loggerService: {
@@ -51,6 +52,7 @@ describe('XAdsAdapter', () => {
       listCampaigns: vi.fn(),
       listLineItems: vi.fn(),
       listPromotedTweets: vi.fn(),
+      listPublishedTweets: vi.fn().mockResolvedValue([]),
       updateCampaign: vi.fn(),
     };
     loggerService = { error: vi.fn(), log: vi.fn(), warn: vi.fn() };
@@ -84,7 +86,6 @@ describe('XAdsAdapter', () => {
       xAdsService.getAdAccounts.mockResolvedValue([
         {
           approvalStatus: 'ACCEPTED',
-          currency: 'USD',
           id: 'act-1',
           name: 'Test Account',
           timezone: 'UTC',

@@ -13,6 +13,7 @@ import type {
   XAdsReportingParams,
   XAdsRequestCredentials,
   XAdsTweet,
+  XAdsTweetWireShape,
 } from '@api/services/integrations/x-ads/interfaces/x-ads.interface';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
@@ -24,6 +25,7 @@ import {
   Injectable,
 } from '@nestjs/common';
 import { XAdsOAuthService } from './x-ads-oauth.service';
+import { mapWireTweet } from './x-ads-tweet.util';
 
 const LEADING_SLASHES_PATTERN = /^\/+/;
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -82,13 +84,11 @@ export class XAdsService {
         id: string;
         name: string;
         timezone: string;
-        currency: string;
         approval_status: string;
       }>(credentials, '/accounts');
 
       return response.map((account) => ({
         approvalStatus: account.approval_status,
-        currency: account.currency,
         id: account.id,
         name: account.name,
         timezone: account.timezone,
@@ -363,7 +363,7 @@ export class XAdsService {
           index,
           index + XAdsService.PUBLISHED_TWEET_ID_LIMIT,
         );
-        const response = await this.makePaginatedRequest<{ id_str: string }>(
+        const response = await this.makePaginatedRequest<XAdsTweetWireShape>(
           credentials,
           `/accounts/${accountId}/tweets`,
           {
@@ -373,7 +373,7 @@ export class XAdsService {
             tweet_type: 'PUBLISHED',
           },
         );
-        tweets.push(...response.map((tweet) => ({ id: tweet.id_str })));
+        tweets.push(...response.map(mapWireTweet));
       }
 
       return tweets;
@@ -826,15 +826,16 @@ function sumPurchaseSaleAmount(
   return isConversionMetric(value) ? sumNumericMetric(value.sale_amount) : 0;
 }
 
+// X sends null, not a missing field, for a budget, date or name that is unset.
 interface XAdsCampaignWireShape {
   id: string;
-  name: string;
+  name: string | null;
   funding_instrument_id: string;
   entity_status: XAdsEntityStatus;
-  daily_budget_amount_local_micro?: number;
-  total_budget_amount_local_micro?: number;
-  start_time?: string;
-  end_time?: string;
+  daily_budget_amount_local_micro?: number | null;
+  total_budget_amount_local_micro?: number | null;
+  start_time?: string | null;
+  end_time?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -842,14 +843,16 @@ interface XAdsCampaignWireShape {
 function mapWireCampaign(wire: XAdsCampaignWireShape): XAdsCampaign {
   return {
     createdAt: wire.created_at,
-    dailyBudgetAmountLocalMicro: wire.daily_budget_amount_local_micro,
-    endTime: wire.end_time,
+    dailyBudgetAmountLocalMicro:
+      wire.daily_budget_amount_local_micro ?? undefined,
+    endTime: wire.end_time ?? undefined,
     entityStatus: wire.entity_status,
     fundingInstrumentId: wire.funding_instrument_id,
     id: wire.id,
-    name: wire.name,
-    startTime: wire.start_time,
-    totalBudgetAmountLocalMicro: wire.total_budget_amount_local_micro,
+    name: wire.name ?? wire.id,
+    startTime: wire.start_time ?? undefined,
+    totalBudgetAmountLocalMicro:
+      wire.total_budget_amount_local_micro ?? undefined,
     updatedAt: wire.updated_at,
   };
 }
@@ -857,34 +860,34 @@ function mapWireCampaign(wire: XAdsCampaignWireShape): XAdsCampaign {
 interface XAdsLineItemWireShape {
   id: string;
   campaign_id: string;
-  name: string;
+  name: string | null;
   entity_status: XAdsEntityStatus;
   product_type: string;
   objective: string;
-  bid_amount_local_micro?: number;
-  daily_budget_amount_local_micro?: number;
-  total_budget_amount_local_micro?: number;
-  targeting_criteria?: Record<string, unknown>;
+  bid_amount_local_micro?: number | null;
+  daily_budget_amount_local_micro?: number | null;
+  total_budget_amount_local_micro?: number | null;
   placements?: string[];
-  start_time?: string;
-  end_time?: string;
+  start_time?: string | null;
+  end_time?: string | null;
 }
 
 function mapWireLineItem(wire: XAdsLineItemWireShape): XAdsLineItem {
   return {
-    bidAmountLocalMicro: wire.bid_amount_local_micro,
+    bidAmountLocalMicro: wire.bid_amount_local_micro ?? undefined,
     campaignId: wire.campaign_id,
-    dailyBudgetAmountLocalMicro: wire.daily_budget_amount_local_micro,
-    endTime: wire.end_time,
+    dailyBudgetAmountLocalMicro:
+      wire.daily_budget_amount_local_micro ?? undefined,
+    endTime: wire.end_time ?? undefined,
     entityStatus: wire.entity_status,
     id: wire.id,
-    name: wire.name,
+    name: wire.name ?? wire.id,
     objective: wire.objective,
     placements: wire.placements,
     productType: wire.product_type,
-    startTime: wire.start_time,
-    targeting: wire.targeting_criteria,
-    totalBudgetAmountLocalMicro: wire.total_budget_amount_local_micro,
+    startTime: wire.start_time ?? undefined,
+    totalBudgetAmountLocalMicro:
+      wire.total_budget_amount_local_micro ?? undefined,
   };
 }
 
