@@ -295,6 +295,12 @@ const VIDEO_ROUTES = [
     AvatarVideoController.prototype.createAvatarVideo,
     'videos:create',
   ],
+  [
+    'POST /videos/:videoId/speech',
+    AvatarVideoController,
+    AvatarVideoController.prototype.readAvatarSpeech,
+    'videos:create',
+  ],
 ] as const;
 
 const VIDEO_CONTROLLERS: readonly ControllerClass[] = [

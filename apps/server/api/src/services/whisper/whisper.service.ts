@@ -5,6 +5,7 @@ import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-m
 import { MediaUrlService } from '@api/services/media-urls/media-url.service';
 import { FileInputType } from '@genfeedai/contracts';
 import { MAX_FILE_SIZE } from '@genfeedai/contracts/constants';
+import type { SpeechWord } from '@genfeedai/contracts/interfaces';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import {
@@ -200,6 +201,19 @@ export class WhisperService {
       }
       throw error;
     }
+  }
+
+  /** Every word a stored video says, timed from the start of the video. */
+  public async transcribeVideoWords(
+    id: string,
+    source: IngredientMediaSource,
+    organizationId: string,
+  ): Promise<SpeechWord[]> {
+    const input = await this.resolveVideoInput(id, source, organizationId);
+    return this.replicateService.transcribeWords({
+      data: await this.extractAudio(input),
+      filename: `${id}.mp3`,
+    });
   }
 
   public async transcribeAudio(file: UploadedAudioFile): Promise<string> {

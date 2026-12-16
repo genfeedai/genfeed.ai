@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { CreateAvatarVideoDto } from '@api/collections/videos/dto/create-avatar-video.dto';
+import { AvatarSpeechService } from '@api/collections/videos/services/avatar-speech.service';
 import { AvatarVideoGenerationService } from '@api/collections/videos/services/avatar-video-generation.service';
 import type { AvatarVideoGenerationParams } from '@api/collections/videos/services/avatar-video-generation.types';
 import { VideosService } from '@api/collections/videos/services/videos.service';
@@ -16,6 +17,7 @@ import { ApiKeyScope } from '@genfeedai/contracts';
 import type { JsonApiSingleResponse } from '@genfeedai/contracts/interfaces';
 import {
   AvatarGenerationQuoteSerializer,
+  AvatarSpeechSerializer,
   IngredientSerializer,
 } from '@genfeedai/serializers';
 import {
@@ -24,6 +26,7 @@ import {
   HttpCode,
   HttpException,
   HttpStatus,
+  Param,
   Post,
   Req,
 } from '@nestjs/common';
@@ -63,6 +66,7 @@ export class AvatarVideoController {
   constructor(
     private readonly avatarVideoGenerationService: AvatarVideoGenerationService,
     private readonly videosService: VideosService,
+    private readonly avatarSpeechService: AvatarSpeechService,
   ) {}
 
   /**
@@ -91,6 +95,30 @@ export class AvatarVideoController {
     return serializeSingle(request, AvatarGenerationQuoteSerializer, {
       id: randomUUID(),
       ...quote,
+    });
+  }
+
+  /**
+   * The words a finished avatar video says, each timed from its start. Never
+   * charged: a video without stored word times is transcribed once and kept.
+   */
+  @Post(':videoId/speech')
+  @HttpCode(HttpStatus.OK)
+  @RateLimit({ limit: 60, scope: 'organization', windowMs: 60_000 })
+  @LogMethod({ logEnd: false, logError: true, logStart: false })
+  @RequiredScopes(ApiKeyScope.VIDEOS_CREATE)
+  async readAvatarSpeech(
+    @Req() request: Request,
+    @CurrentUser() user: User,
+    @Param('videoId') videoId: string,
+  ): Promise<JsonApiSingleResponse> {
+    const words = await this.avatarSpeechService.getWords(
+      user.organizationId,
+      videoId,
+    );
+    return serializeSingle(request, AvatarSpeechSerializer, {
+      id: videoId,
+      words,
     });
   }
 

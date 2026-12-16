@@ -12,10 +12,12 @@ import { toReplicateProviderError } from '@api/services/integrations/replicate/e
 import { resolvePredictionTarget } from '@api/services/integrations/replicate/helpers/replicate-prediction-target.util';
 import { ReplicateQuotaCircuitBreaker } from '@api/services/integrations/replicate/helpers/replicate-quota-circuit-breaker';
 import { createPredictionRetryingThrottle } from '@api/services/integrations/replicate/helpers/replicate-throttle-retry.util';
+import { readAlignedWords } from '@api/services/whisper/speech-words.util';
 import {
   canReceiveProviderWebhooks,
   isCloudDeployment,
 } from '@genfeedai/config';
+import type { SpeechWord } from '@genfeedai/contracts/interfaces';
 import { unwrapFencedJson } from '@genfeedai/helpers';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -845,6 +847,42 @@ export class ReplicateService {
         'Dialogue separation returned an insecure background URL',
       );
     return { backgroundUrl: parsed.href };
+  }
+
+  /**
+   * Transcribe audio with a start and end for every word. The Whisper version
+   * `transcribeAudio` pins returns segments only, so this one uses WhisperX.
+   */
+  public async transcribeWords(
+    audio: { data: Buffer; filename: string },
+    apiKeyOverride?: string,
+  ): Promise<SpeechWord[]> {
+    const client = this.getClientForRequest(apiKeyOverride);
+    const prediction = await client.predictions.create({
+      input: {
+        align_output: true,
+        audio_file: `data:${this.getMimeType(audio.filename)};base64,${audio.data.toString('base64')}`,
+      },
+      version:
+        '655845d6190ef70573c669245f245892cd039df4b880a1e3a65852c09252f5cc',
+    });
+    const result = await client.wait(prediction);
+    if (result.status !== 'succeeded') {
+      throw new Error(
+        `Word transcription did not finish (status ${result.status})`,
+      );
+    }
+    const output = result.output as {
+      detected_language?: unknown;
+      segments?: unknown;
+    } | null;
+    const words = readAlignedWords(output?.segments);
+    if (!words) {
+      throw new Error(
+        `Word transcription returned no word times (language ${String(output?.detected_language ?? 'unknown')})`,
+      );
+    }
+    return words;
   }
 
   /**

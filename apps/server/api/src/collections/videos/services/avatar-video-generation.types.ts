@@ -2,6 +2,7 @@ import type { resolveEffectiveBrandAgentConfig } from '@api/collections/brands/u
 import type { GenerationBillingRequest } from '@api/collections/credits/services/generation-billing.service';
 import type { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
 import type { VoiceDocument } from '@api/collections/voices/schemas/voice.schema';
+import type { SpeechWordTiming } from '@api/services/integrations/elevenlabs/elevenlabs-word-timings.util';
 import type {
   HeyGenAvatarCandidate,
   ResolvedHeyGenConnection,
@@ -137,6 +138,8 @@ export interface ResolvedAudioSource {
   audioDuration: number;
   audioUrl?: string;
   heygenVoiceId?: string;
+  /** Known only for speech ElevenLabs generated for this video. */
+  wordTimings?: SpeechWordTiming[];
 }
 
 export type AvatarIdentityDefaults = ReturnType<

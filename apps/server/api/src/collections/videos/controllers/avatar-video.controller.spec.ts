@@ -3,6 +3,7 @@ vi.mock('@api/helpers/utils/response/response.util', () => ({
 }));
 
 import { AvatarVideoController } from '@api/collections/videos/controllers/avatar-video.controller';
+import type { AvatarSpeechService } from '@api/collections/videos/services/avatar-speech.service';
 import { AvatarVideoGenerationService } from '@api/collections/videos/services/avatar-video-generation.service';
 import { VideosService } from '@api/collections/videos/services/videos.service';
 import { testId } from '@helpers/testing/test-id.helper';
@@ -24,6 +25,7 @@ describe('AvatarVideoController', () => {
   const mockAvatarVideoGenerationService = {
     generateAvatarVideo: vi.fn(),
   };
+  const mockAvatarSpeechService = { getWords: vi.fn() };
   const mockVideosService = {
     findOne: vi.fn(),
   };
@@ -32,6 +34,7 @@ describe('AvatarVideoController', () => {
     controller = new AvatarVideoController(
       mockAvatarVideoGenerationService as unknown as AvatarVideoGenerationService,
       mockVideosService as unknown as VideosService,
+      mockAvatarSpeechService as unknown as AvatarSpeechService,
     );
   });
 
@@ -134,5 +137,18 @@ describe('AvatarVideoController', () => {
         );
       }
     });
+  });
+
+  it("answers with the words of the caller's own video", async () => {
+    const words = [{ endSeconds: 0.5, startSeconds: 0, text: 'Hello' }];
+    mockAvatarSpeechService.getWords.mockResolvedValue(words);
+
+    await expect(
+      controller.readAvatarSpeech(mockRequest, mockUser, 'video-1'),
+    ).resolves.toEqual({ id: 'video-1', words });
+    expect(mockAvatarSpeechService.getWords).toHaveBeenCalledWith(
+      organizationId,
+      'video-1',
+    );
   });
 });
