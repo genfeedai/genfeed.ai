@@ -4,7 +4,10 @@ import {
   ConnectCredentialDto,
   CreateCredentialVerifyDto,
 } from '@api/collections/credentials/dto/create-credential.dto';
-import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
+import {
+  CredentialsService,
+  type PendingOAuthCredential,
+} from '@api/collections/credentials/services/credentials.service';
 import {
   oauthLogFlags,
   throwIfOAuthCallbackError,
@@ -141,9 +144,10 @@ export class LinkedInAdsController {
     try {
       // The callback names its brand only through the state, so the key guard
       // cannot check it. This runs before anything writes to the row.
-      const pending = body.state
+      const state = body.state?.trim();
+      const pending = state
         ? await this.credentialsService.findPendingOAuthCredential(
-            body.state,
+            state,
             CredentialPlatform.LINKEDIN_ADS,
             {
               organizationId: user.organizationId,
@@ -155,9 +159,9 @@ export class LinkedInAdsController {
         return this.refuseUnknownCredential();
       }
 
-      await this.throwIfAuthorizationFailed(body);
+      await this.throwIfAuthorizationFailed({ ...body, state }, pending);
 
-      if (!body.code || !body.state) {
+      if (!body.code || !state) {
         return returnBadRequest({
           detail: 'Missing required OAuth parameters',
           title: 'Invalid payload',
@@ -166,7 +170,7 @@ export class LinkedInAdsController {
 
       const claim = await claimOAuthVerifyCredential(
         this.credentialsService,
-        body.state,
+        state,
         CredentialPlatform.LINKEDIN_ADS,
         {
           organizationId: user.organizationId,
@@ -241,13 +245,22 @@ export class LinkedInAdsController {
     });
   }
 
-  /** Record a refusal on the pending row, and name a missing permission. */
+  /**
+   * Record a refusal on the pending row, and name a missing permission. The
+   * shared helper looks rows up by state alone, so it only gets the row this
+   * caller was already matched to.
+   */
   private async throwIfAuthorizationFailed(
     body: CreateCredentialVerifyDto,
+    pending: PendingOAuthCredential | null,
   ): Promise<void> {
     try {
       await throwIfOAuthCallbackError(
-        this.credentialsService,
+        {
+          findPendingOAuthCredential: async () => pending,
+          patchAll: (filter, patch) =>
+            this.credentialsService.patchAll(filter, patch),
+        },
         body,
         CredentialPlatform.LINKEDIN_ADS,
       );
