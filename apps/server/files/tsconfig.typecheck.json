@@ -60,5 +60,5 @@
     }
   },
   "extends": "../tsconfig.typecheck.base.json",
-  "include": ["src/**/*"]
+  "include": ["remotion-fonts.d.ts", "src/**/*"]
 }
