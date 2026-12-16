@@ -260,6 +260,11 @@ export const APP_ROUTES = {
     SUCCESS: '/onboarding/success',
     SUMMARY: '/onboarding/summary',
   },
+  /** Ads a brand already runs: campaigns, ad sets, ads and results (#13403). */
+  ADS: {
+    ROOT: '/ads',
+    CAMPAIGNS: '/ads/campaigns',
+  },
   NEWSLETTER: {
     ROOT: '/newsletter',
     ISSUES: '/newsletter/issues',
@@ -423,6 +428,7 @@ export const APP_ROUTES = {
 
 export const APP_ROUTE_PREFIXES = {
   ADMIN: APP_ROUTES.ADMIN.ROOT,
+  ADS: APP_ROUTES.ADS.ROOT,
   ANALYTICS: APP_ROUTES.ANALYTICS.ROOT,
   AGENT: APP_ROUTES.AGENT.ROOT,
   AUTOMATION: APP_ROUTES.AUTOMATION.ROOT,

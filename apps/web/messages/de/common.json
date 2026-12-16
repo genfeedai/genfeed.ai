@@ -942,6 +942,10 @@
           "label": "Analysen",
           "description": "Performance und Erkenntnisse verfolgen."
         },
+        "ads": {
+          "label": "Anzeigen",
+          "description": "Deine laufenden Anzeigen ansehen und verwalten."
+        },
         "motion": {
           "label": "Motion",
           "description": "Motion-Projekte erstellen und rendern."
@@ -1174,6 +1178,10 @@
     "analytics": {
       "label": "Analysen",
       "description": "Ergebnisse messen."
+    },
+    "ads": {
+      "label": "Anzeigen",
+      "description": "Anzeigen verwalten."
     },
     "automation": {
       "label": "Automatisierung",

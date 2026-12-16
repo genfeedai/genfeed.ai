@@ -84,6 +84,7 @@ export * from './organization-context.constant';
 export * from './organization-create.constant';
 export * from './organization-modules.constant';
 export * from './pagination.constant';
+export * from './platform-ads-scopes.constant';
 export * from './platform-colors';
 export * from './platform-direct-message-scopes.constant';
 export * from './platform-feature-settings.constant';

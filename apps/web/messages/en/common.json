@@ -1599,6 +1599,10 @@
           "label": "Analytics",
           "description": "Track performance and insights."
         },
+        "ads": {
+          "label": "Ads",
+          "description": "See and manage the ads you run."
+        },
         "motion": {
           "label": "Motion",
           "description": "Create and render motion projects."
@@ -3644,6 +3648,10 @@
     "analytics": {
       "label": "Analytics",
       "description": "Measure results."
+    },
+    "ads": {
+      "label": "Ads",
+      "description": "Run your ads."
     },
     "automation": {
       "label": "Automation",
