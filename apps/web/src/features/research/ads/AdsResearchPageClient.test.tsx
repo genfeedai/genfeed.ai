@@ -1018,6 +1018,50 @@ describe('AdsResearchPageClient', () => {
     expect(screen.getByLabelText('Brand note')).toHaveValue('');
   });
 
+  it('hides the launch plan action where no ad account can be chosen', () => {
+    const props = {
+      actionError: null,
+      adPackResult: null,
+      brandLabel: 'Moonrise',
+      busyAction: null,
+      detail: {
+        channel: AdsChannel.ALL,
+        creative: {},
+        explanation: 'Live evidence',
+        id: 'source-1',
+        metrics: {},
+        platform: AdsPlatform.META,
+        source: 'public' as const,
+        sourceId: 'source-1',
+        title: 'Live ad',
+        usagePolicy: 'remix_allowed' as const,
+      },
+      detailLoading: false,
+      href: (path: string) => path,
+      launchPrepResult: null,
+      onOpenRemix: vi.fn(),
+      onRunAction: vi.fn(),
+      onToggleSaved: vi.fn(),
+      onUpdateSavedNote: updateSavedNotesMock,
+      savedMutating: false,
+      selectedAd: {
+        id: 'source-1',
+        platform: AdsPlatform.META,
+        source: 'public' as const,
+      },
+      workflowResult: null,
+    };
+    const { rerender } = render(<DetailSidebar {...props} />);
+    expect(
+      screen.getByRole('button', { name: 'Build launch plan' }),
+    ).toBeInTheDocument();
+
+    rerender(<DetailSidebar {...props} isLaunchPlanAvailable={false} />);
+    expect(
+      screen.queryByRole('button', { name: 'Build launch plan' }),
+    ).not.toBeInTheDocument();
+  });
+
   it('keeps the note being typed when the saved note is read again', () => {
     const detail: AdsResearchDetail = {
       channel: AdsChannel.ALL,

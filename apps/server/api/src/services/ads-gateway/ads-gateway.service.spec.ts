@@ -146,6 +146,27 @@ describe('AdsGatewayService', () => {
       );
     });
 
+    it('totals delivered campaigns in bulk while counting the whole list', async () => {
+      metaAdapter.listCampaigns.mockResolvedValue([
+        { id: 'first' },
+        { id: 'second' },
+      ]);
+      Object.assign(metaAdapter, {
+        listEntityResults: async () => [
+          { entityId: 'second', insights: buildInsights(1, 8, 2) },
+          { entityId: 'removed', insights: buildInsights(1, 4, 1) },
+        ],
+      });
+      const result = await service.comparePlatforms([
+        { ctx: mockCtx, platform: AdsPlatform.META },
+      ]);
+      expect(result.platforms[0]).toMatchObject({
+        campaignCount: 2,
+        totalImpressions: 8,
+        totalClicks: 2,
+      });
+    });
+
     it('aggregates metrics across platforms', async () => {
       metaAdapter.listCampaigns.mockResolvedValue([{ id: 'c1' }] as never);
       metaAdapter.getCampaignInsights.mockResolvedValue(

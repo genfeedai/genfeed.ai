@@ -14,7 +14,7 @@ import {
   type McpAccessMode,
   type McpRole,
 } from '@genfeedai/mcp-kit';
-import { SATOSHI_FONT_RESOURCE_PATH } from '@genfeedai/ui/static/font';
+import { DM_SANS_FONT_RESOURCE_PATH } from '@genfeedai/ui/static/font';
 import { readKnowledgeSearchReceipts } from '@genfeedai/utils/knowledge/knowledge-receipt.util';
 import { LoggerService } from '@libs/logger/logger.service';
 import { ConfigService } from '@mcp/config/config.service';
@@ -776,7 +776,7 @@ export class ToolRegistryService implements OnModuleInit {
                     'GENFEEDAI_MICROSERVICES_FILES_URL',
                   ) || '',
                 ],
-                `${new URL(SATOSHI_FONT_RESOURCE_PATH, getPublicMcpUrl()).href}?v=${MCP_CARD_RESOURCE_HASH}`,
+                `${new URL(DM_SANS_FONT_RESOURCE_PATH, getPublicMcpUrl()).href}?v=${MCP_CARD_RESOURCE_HASH}`,
                 // The card POSTs its answer to this server (#13248).
                 isCardDirectAnswerEnabled(this.configService)
                   ? [new URL(getPublicMcpUrl()).origin]

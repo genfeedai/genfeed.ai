@@ -183,6 +183,11 @@ export class GoogleAdsAdapter implements IAdsAdapter {
     input: UpdateCampaignInput,
   ): Promise<UnifiedCampaign> {
     this.assertPausedOnlyStatus(input.status);
+    if (input.lifetimeBudget !== undefined) {
+      throw new BadRequestException(
+        'Google Ads campaigns take a daily budget here, not a lifetime budget. Nothing was changed.',
+      );
+    }
 
     // Omitted stays omitted — a budget rename must not flip a Google campaign's
     // serving state as a side effect.

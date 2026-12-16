@@ -136,6 +136,7 @@ function enforceMinimumDesktopVersion(req: NextRequest): NextResponse | null {
 
 const FLAT_PATH_REDIRECTS = new Map<string, string>([
   [APP_ROUTES.ANALYTICS.ROOT, APP_ROUTES.ANALYTICS.OVERVIEW],
+  [APP_ROUTES.ADS.ROOT, APP_ROUTES.ADS.CAMPAIGNS],
   [APP_ROUTES.AUTOMATION.ROOT, APP_ROUTES.AUTOMATION.OVERVIEW],
   [APP_ROUTES.LIBRARY.ROOT, APP_ROUTES.LIBRARY.OVERVIEW],
   [APP_ROUTES.DISCOVERY.ROOT, APP_ROUTES.DISCOVERY.FEED],
@@ -727,6 +728,7 @@ type CanonicalResolution = {
 };
 
 const ORG_ROOT_APP_PREFIXES = [
+  'ads',
   'analytics',
   'agent',
   'discovery',
@@ -1459,7 +1461,7 @@ export const config = {
     },
     {
       source:
-        '/(analytics|agent|library|automation|overview|publishing|discovery|playground|storyboard|turbo|motion|clipper|editor|workspace|settings)(.*)',
+        '/(ads|analytics|agent|library|automation|overview|publishing|discovery|playground|storyboard|turbo|motion|clipper|editor|workspace|settings)(.*)',
       has: [{ type: 'header', key: 'next-router-prefetch' }],
     },
     '/(api|trpc)(.*)',

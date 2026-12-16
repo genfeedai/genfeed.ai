@@ -19,6 +19,18 @@ import {
 
 const WRITE_ROUTES = [
   [
+    'updateAd',
+    ':platform/ads/:adId',
+    RequestMethod.PUT,
+    'AdsGatewayController.updateAd',
+  ],
+  [
+    'updateAdSet',
+    ':platform/adsets/:adSetId',
+    RequestMethod.PUT,
+    'AdsGatewayController.updateAdSet',
+  ],
+  [
     'createCampaign',
     ':platform/campaigns',
     RequestMethod.POST,
@@ -102,7 +114,7 @@ describe('Ads Gateway split controllers', () => {
         ),
     );
 
-    expect(routeSignatures).toHaveLength(13);
+    expect(routeSignatures).toHaveLength(16);
     expect(new Set(routeSignatures).size).toBe(routeSignatures.length);
   });
 

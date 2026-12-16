@@ -60,7 +60,7 @@
     "title": "Watched competitors",
     "watchCompetitor": "Watch competitor",
     "suggestions": {
-      "description": "Named in your brand strategy. Watch them to start collecting their live ads.",
+      "description": "Named in your brand strategy. Watch them, then poll them to collect their live ads.",
       "title": "Suggested from your brand",
       "watch": "Watch {name}",
       "watchAll": "Watch all"
@@ -154,8 +154,8 @@
   "scans": {
     "ads": {
       "firstVisit": {
-        "description": "Pick one competitor and we collect the ads they are running now. Save and remix what we find as often as you like.",
-        "title": "Spend your scan on a competitor"
+        "description": "Pick a competitor to watch. Then choose “Poll now” in your competitor list to collect the ads they are running, which uses one scan.",
+        "title": "Watch your first competitor"
       }
     },
     "badge": {
