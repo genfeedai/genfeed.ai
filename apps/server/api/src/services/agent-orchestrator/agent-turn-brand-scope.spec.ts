@@ -1,9 +1,11 @@
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import { AGENT_RUNTIME_ACTION_IDS } from '@api/collections/workflows/services/agent-runtime-workflow-definitions';
 import type { SystemWorkflowActionExecutor } from '@api/collections/workflows/system-workflow-runner.service';
+import { AdsResearchService } from '@api/endpoints/ads-research/ads-research.service';
 import { AgentOrchestratorRecurringTaskService } from '@api/services/agent-orchestrator/agent-orchestrator-recurring-task.service';
 import { AgentTurnWorkflowExecutionService } from '@api/services/agent-orchestrator/agent-turn-workflow-execution.service';
 import type { AgentChatContext } from '@api/services/agent-orchestrator/interfaces/agent-chat.interface';
+import { AgentAdsResearchToolHandler } from '@api/services/agent-orchestrator/tools/agent-ads-research-tool-handler.service';
 import {
   AgentToolExecutorService,
   type ToolExecutionContext,
@@ -15,7 +17,14 @@ import {
   AgentMessageRole,
   MemberRole,
 } from '@genfeedai/contracts';
+import { testId } from '@helpers/testing/test-id.helper';
 import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('@libs/utils/encryption/encryption.util', () => ({
+  EncryptionUtil: {
+    decrypt: vi.fn((value: string) => value),
+  },
+}));
 
 interface KeyState {
   allowedBrandIds?: string[];
@@ -221,6 +230,73 @@ function buildQueuedTurnHarness(keyState: KeyState) {
     toolName: string;
   }> = [];
 
+  const adsCredentialId = testId('cred-brand-b');
+  const getAdapter = vi.fn(() => ({
+    getTopPerformers: vi.fn(async () => [
+      {
+        adId: 'ad-brand-b',
+        clicks: 40,
+        conversions: 5,
+        cpa: 12,
+        cpc: 1.5,
+        ctr: 0.04,
+        impressions: 1000,
+        roas: 3.1,
+        spend: 60,
+      },
+    ]),
+    listAds: vi.fn(async () => [
+      {
+        bodyText: 'Brand B ad copy',
+        campaignName: 'Brand B campaign',
+        headlineText: 'Brand B headline',
+        id: 'ad-brand-b',
+        name: 'Brand B ad',
+        status: 'ACTIVE',
+      },
+    ]),
+  }));
+  const adsResearchService = new AdsResearchService(
+    {
+      findById: vi.fn(),
+      findPublicById: vi.fn(),
+      findTopPerformers: vi.fn(),
+    } as never,
+    { findRanked: vi.fn() } as never,
+    {
+      findConnectedAccounts: vi.fn(),
+      findOne: vi.fn(),
+      findOneSelect: async (where: {
+        brandId?: { in?: string[] } | string;
+        id?: string;
+        organizationId?: string;
+      }) => {
+        if (where.id !== adsCredentialId || where.organizationId !== 'org-1') {
+          return null;
+        }
+        if (where.brandId !== undefined) {
+          const allowed =
+            typeof where.brandId === 'string'
+              ? [where.brandId]
+              : (where.brandId.in ?? []);
+          if (!allowed.includes('brand-b')) {
+            return null;
+          }
+        }
+        return { accessToken: 'encrypted-token', accessTokenSecret: null };
+      },
+      patch: vi.fn(),
+    } as never,
+    { getAdapter } as never,
+    { createWorkflow: vi.fn() } as never,
+    { formatBrief: vi.fn(), resolveTextBrief: vi.fn() } as never,
+  );
+  const adsResearchHandler = new AgentAdsResearchToolHandler(
+    adsResearchService,
+    { findOne: vi.fn().mockResolvedValue(null) } as never,
+    { findOne: vi.fn().mockResolvedValue(null) } as never,
+  );
+
   const toolExecutor = Object.create(
     AgentToolExecutorService.prototype,
   ) as AgentToolExecutorService;
@@ -236,6 +312,9 @@ function buildQueuedTurnHarness(keyState: KeyState) {
       ctx: ToolExecutionContext,
     ) => {
       dispatched.push({ context: ctx, params, toolName });
+      if (toolName === 'get_ad_research_detail') {
+        return adsResearchHandler.getAdResearchDetail(params, ctx);
+      }
       return { creditsUsed: 0, data: { ok: true }, success: true };
     },
     loggerService: { error: vi.fn(), log: vi.fn(), warn: vi.fn() },
@@ -269,8 +348,10 @@ function buildQueuedTurnHarness(keyState: KeyState) {
 
   return {
     actions,
+    adsCredentialId,
     dispatched,
     executeDirect,
+    getAdapter,
     getCapturedTurnContext: () => capturedTurnContext,
     getCapturedUiActionContext: () => capturedUiActionContext,
     scope,
@@ -539,5 +620,83 @@ describe('queued and resumed agent turns preserve API key brand limits', () => {
     expect(userResult.error).toBeUndefined();
     expect(userResult).toMatchObject({ success: true });
     expect(harness.dispatched).toHaveLength(2);
+  });
+
+  it('enforces live allowedBrandIds on queued ads tool credential lookups', async () => {
+    const keyState: KeyState = {
+      allowedBrandIds: ['brand-a'],
+      exists: true,
+      isRevoked: false,
+      scopes: ['*'],
+    };
+    const harness = buildQueuedTurnHarness(keyState);
+    await harness.turnService.execute({
+      executionId: 'exec-ads-1',
+      organizationId: 'org-1',
+      request: {
+        content: 'Inspect ad detail',
+        initiatingPrincipal: {
+          apiKeyId: 'key-1',
+          isApiKey: true,
+          organizationId: 'org-1',
+          scopes: ['*'],
+          userId: 'user-1',
+        },
+        threadId: 'thread-1',
+      },
+      threadId: 'thread-1',
+      userId: 'user-1',
+    });
+
+    const turnContext = harness.getCapturedTurnContext();
+    expect(turnContext).toBeDefined();
+    if (!turnContext) throw new Error('expected captured turn context');
+
+    // Run without an explicit brandId parameter, targeting another brand's ad credential.
+    const toolContext: ToolExecutionContext = {
+      apiKeyContext: turnContext.apiKeyContext,
+      initiatingPrincipal: turnContext.initiatingPrincipal,
+      organizationId: 'org-1',
+      userId: 'user-1',
+    };
+    const adsParams = {
+      adAccountId: 'act_123',
+      adId: 'ad-brand-b',
+      credentialId: harness.adsCredentialId,
+      platform: 'meta',
+      source: 'my_accounts',
+    };
+
+    // 1. Key limited to ['brand-a'] cannot reach brand-b's ad credential.
+    const limitedResult = await harness.executeDirect(
+      'get_ad_research_detail',
+      adsParams,
+      toolContext,
+    );
+    expect(limitedResult.success).toBe(false);
+    expect(limitedResult.error).toContain('was not found or is disconnected');
+    expect(harness.getAdapter).not.toHaveBeenCalled();
+
+    // 2. Narrowing the live key to [] (no brands) blocks all brands without changing the turn record.
+    keyState.allowedBrandIds = [];
+    const emptyResult = await harness.executeDirect(
+      'get_ad_research_detail',
+      adsParams,
+      toolContext,
+    );
+    expect(emptyResult.success).toBe(false);
+    expect(emptyResult.error).toContain('was not found or is disconnected');
+    expect(harness.getAdapter).not.toHaveBeenCalled();
+
+    // 3. An unlimited key (allowedBrandIds: undefined) can still reach the credential.
+    keyState.allowedBrandIds = undefined;
+    const unlimitedResult = await harness.executeDirect(
+      'get_ad_research_detail',
+      adsParams,
+      toolContext,
+    );
+    expect(unlimitedResult.error).toBeUndefined();
+    expect(unlimitedResult.success).toBe(true);
+    expect(harness.getAdapter).toHaveBeenCalledTimes(1);
   });
 });

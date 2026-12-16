@@ -1,5 +1,5 @@
 import type { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
-import type { ApiKeyPublishingContext } from '@api/helpers/utils/auth/api-key-publishing-scope.util';
+import type { AgentApiKeyContext } from '@api/helpers/utils/auth/api-key-publishing-scope.util';
 import { readOptionalString } from '@api/services/agent-orchestrator/tools/agent-tool-parameter-readers';
 import {
   type AgentInitiatingPrincipal,
@@ -8,11 +8,17 @@ import {
 import { traced } from '@libs/tracing/traced';
 
 export interface ToolBrandAccessContext {
-  apiKeyContext?: ApiKeyPublishingContext;
+  apiKeyContext?: AgentApiKeyContext;
   brandId?: string;
   initiatingPrincipal?: AgentInitiatingPrincipal;
   organizationId: string;
   userId: string;
+}
+
+export interface ToolBrandAccessResult {
+  allowedBrandIds?: string[];
+  isApiKey: boolean;
+  parameterBrandId?: string;
 }
 
 /**
@@ -27,7 +33,7 @@ export const assertToolBrandAccess = traced(
     brandAccessService: BrandAccessService,
     parameters: Record<string, unknown>,
     context: ToolBrandAccessContext,
-  ): Promise<string | undefined> => {
+  ): Promise<ToolBrandAccessResult> => {
     const effectiveApiKeyContext =
       context.apiKeyContext ??
       apiKeyContextFromPrincipal(context.initiatingPrincipal);
@@ -51,13 +57,18 @@ export const assertToolBrandAccess = traced(
         ...parameterBrandIds,
       ].filter((id): id is string => Boolean(id)),
     );
-    if (targetBrandIds.size > 0) {
-      for (const brandId of targetBrandIds) {
-        await brandAccessService.assert(actor, brandId);
-      }
-    } else if (actor.isApiKey) {
-      await brandAccessService.resolve(actor);
+    let allowedBrandIds: string[] | undefined;
+    if (actor.isApiKey) {
+      const resolved = await brandAccessService.resolve(actor);
+      allowedBrandIds = resolved.brandIds;
     }
-    return parameterBrandId;
+    for (const brandId of targetBrandIds) {
+      await brandAccessService.assert(actor, brandId);
+    }
+    return {
+      allowedBrandIds,
+      isApiKey: Boolean(actor.isApiKey),
+      parameterBrandId,
+    };
   },
 );

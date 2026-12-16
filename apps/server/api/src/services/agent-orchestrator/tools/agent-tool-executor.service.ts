@@ -682,7 +682,7 @@ export class AgentToolExecutorService implements OnModuleInit {
         );
       }
 
-      await this.assertToolBrandScope(toolName, parameters, context);
+      await this.assertToolBrandScope(toolName, parameters, context, true);
       await this.workObjects.assertReady(context, toolName);
       await this.assertBriefAsked(toolName, parameters, context);
       const policyResult = await this.mutationAuthorizationService.authorize(
@@ -859,12 +859,13 @@ export class AgentToolExecutorService implements OnModuleInit {
     toolName: CuratedActionName,
     parameters: Record<string, unknown>,
     context: ToolExecutionContext,
+    hydrateAllowedBrandIds = false,
   ): Promise<void> {
-    const parameterBrandId = await assertToolBrandAccess(
-      this.brandAccessService,
-      parameters,
-      context,
-    );
+    const { allowedBrandIds, isApiKey, parameterBrandId } =
+      await assertToolBrandAccess(this.brandAccessService, parameters, context);
+    if (hydrateAllowedBrandIds && isApiKey && context.apiKeyContext) {
+      context.apiKeyContext = { ...context.apiKeyContext, allowedBrandIds };
+    }
     const scope = context.validatedScope;
     if (!scope) return;
 
