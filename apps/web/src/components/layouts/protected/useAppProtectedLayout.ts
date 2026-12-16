@@ -145,23 +145,25 @@ export function useAppProtectedLayout(
     APP_ROUTES.NEWSLETTER.ROOT,
   )
     ? 'newsletter'
-    : isAdsRoute ? 'ads' : studioApp
-      ? studioApp
-      : isLibraryRoute
-        ? 'library'
-        : isDiscoveryRoute
-          ? 'discovery'
-          : isPublishingRoute
-            ? 'publishing'
-            : isAutomationRoute
-              ? 'automation'
-              : isAnalyticsRoute
-                ? 'analytics'
-                : isMessagesRoute
-                  ? 'messages'
-                  : isAgentRoute
-                    ? 'agent'
-                    : 'workspace';
+    : isAdsRoute
+      ? 'ads'
+      : studioApp
+        ? studioApp
+        : isLibraryRoute
+          ? 'library'
+          : isDiscoveryRoute
+            ? 'discovery'
+            : isPublishingRoute
+              ? 'publishing'
+              : isAutomationRoute
+                ? 'automation'
+                : isAnalyticsRoute
+                  ? 'analytics'
+                  : isMessagesRoute
+                    ? 'messages'
+                    : isAgentRoute
+                      ? 'agent'
+                      : 'workspace';
 
   const shouldInitAgentApiService =
     isConversationRoute || isUniversalWorkspaceShell;
