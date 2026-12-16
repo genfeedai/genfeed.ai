@@ -35,6 +35,9 @@ export const createServiceLandingMetadata = (
       type: 'website',
       url,
     },
+    ...(config.isHeadlineTest
+      ? { robots: { follow: true, index: false } }
+      : {}),
     title: config.metaTitle,
     twitter: {
       card: 'summary_large_image',

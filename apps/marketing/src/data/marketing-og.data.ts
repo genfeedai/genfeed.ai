@@ -80,6 +80,14 @@ export const MARKETING_OG_CARDS: Record<string, MarketingOgDefinition> = {
     ...SOCIAL_OG_CARDS.default,
     headline: ['Choose your', 'AI model'],
   },
+  'grow-your-audience': {
+    ...SOCIAL_OG_CARDS.default,
+    headline: ['Grow your', 'audience'],
+  },
+  'show-up-every-day': {
+    ...SOCIAL_OG_CARDS.default,
+    headline: ['Show up', 'every day'],
+  },
   mcp: {
     ...SOCIAL_OG_CARDS.default,
     headline: ['Connect any', 'AI agent'],
@@ -99,6 +107,8 @@ export const MARKETING_OG_PATHS: Record<string, string> = Object.fromEntries(
 );
 
 MARKETING_OG_PATHS['/tools/ai-model-selector'] = 'ai-model-selector';
+MARKETING_OG_PATHS['/grow-your-audience'] = 'grow-your-audience';
+MARKETING_OG_PATHS['/show-up-every-day'] = 'show-up-every-day';
 
 for (const id of Object.keys(SOCIAL_OG_CARDS).filter(
   (id) => id !== 'default',

@@ -45,6 +45,8 @@ const AGENT_LANDING_SLUGS = [
   'threads',
   'facebook',
   'pinterest',
+  'grow-your-audience',
+  'show-up-every-day',
 ];
 const LANDING_SLUGS = [...serviceLandingSlugs, 'custom-models'];
 
@@ -189,6 +191,30 @@ describe('ServiceLandingPage', () => {
     },
   );
 
+  it('changes only the headline between the two headline test pages', () => {
+    const readPage = (slug: string) => {
+      const { unmount } = render(<ServiceLandingPage slug={slug} />);
+      const main = screen.getByRole('main');
+      const heading = within(main).getByRole('heading', { level: 1 });
+      const headline = heading.textContent;
+      heading.remove();
+      const rest = main.textContent;
+      unmount();
+      return { headline, rest };
+    };
+
+    const growth = readPage('grow-your-audience');
+    const consistency = readPage('show-up-every-day');
+
+    expect(growth.headline).toBe(
+      'Grow your audience without living on social media',
+    );
+    expect(consistency.headline).toBe(
+      "Show up every day, even when you're busy",
+    );
+    expect(growth.rest).toBe(consistency.rest);
+  });
+
   it('tracks agent connection with the landing page identity', () => {
     const listener = vi.fn();
     window.addEventListener('genfeed:marketing:button-click', listener);
@@ -207,13 +233,13 @@ describe('ServiceLandingPage', () => {
   });
 
   it.each([
-    ['linkedin', 'Grow your LinkedIn audience.'],
-    ['instagram', 'Grow your Instagram.'],
-    ['tiktok', 'Grow your TikTok.'],
-    ['youtube', 'Grow your YouTube channel.'],
-    ['threads', 'Grow on Threads.'],
-    ['facebook', 'Grow your Facebook Page.'],
-    ['pinterest', 'Grow your Pinterest traffic.'],
+    ['linkedin', 'Grow your LinkedIn audience'],
+    ['instagram', 'Grow your Instagram'],
+    ['tiktok', 'Grow your TikTok'],
+    ['youtube', 'Grow your YouTube channel'],
+    ['threads', 'Grow on Threads'],
+    ['facebook', 'Grow your Facebook Page'],
+    ['pinterest', 'Grow your Pinterest traffic'],
   ])('renders the %s bio-link page headline', (slug, headline) => {
     render(<ServiceLandingPage slug={slug} />);
 
