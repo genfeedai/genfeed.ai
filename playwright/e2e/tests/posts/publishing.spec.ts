@@ -334,7 +334,10 @@ test.describe('Posts — Publishing', () => {
     ).toBeDisabled();
     await expect(
       whenDock.getByRole('link', { name: 'Connect a channel', exact: true }),
-    ).toHaveAttribute('href', /\?connectors=socials$/);
+    ).toHaveAttribute(
+      'href',
+      /\/publishing\/posts\/pub-nochannel-001\?connectors=socials$/,
+    );
 
     await whenDock
       .getByRole('radio', { name: 'Schedule', exact: true })
