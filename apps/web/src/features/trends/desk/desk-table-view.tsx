@@ -28,6 +28,7 @@ import { NotificationsService } from '@services/core/notifications.service';
 import { SourcePostsService } from '@services/social/source-posts.service';
 import ConnectedAccountAvatar from '@ui/display/connected-account/ConnectedAccountAvatar';
 import AppTable from '@ui/display/table/Table';
+import TableDateCell from '@ui/display/table/TableDateCell';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import {
@@ -42,7 +43,6 @@ import {
   HoverCardTrigger,
 } from '@ui/primitives/hover-card';
 import { SimpleTooltip } from '@ui/primitives/tooltip';
-import DateText from '@ui/time/DateText';
 import { MetaLine } from '@ui/typography/meta-line';
 import {
   buildSourcePostVariationsHref,
@@ -743,7 +743,7 @@ export default function DeskTableView({
             const observedNode = item.raw.ad.observedAt ? (
               <span key="observed">
                 {translateCard('readOn')}{' '}
-                <DateText hasTime={false} value={item.raw.ad.observedAt} />
+                <TableDateCell hasTime={false} value={item.raw.ad.observedAt} />
               </span>
             ) : null;
             if (!longevityLabel && !observedNode) {
