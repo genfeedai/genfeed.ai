@@ -1008,7 +1008,7 @@ describe('AdsResearchPageClient', () => {
         }}
         selectedAd={{
           id: 'source-2',
-          platform: AdsPlatform.META,
+          platform: AdsPlatform.META as const,
           savedAdId: 'saved-2',
           source: 'public',
         }}
@@ -1030,7 +1030,7 @@ describe('AdsResearchPageClient', () => {
         explanation: 'Live evidence',
         id: 'source-1',
         metrics: {},
-        platform: AdsPlatform.META,
+        platform: AdsPlatform.META as const,
         source: 'public' as const,
         sourceId: 'source-1',
         title: 'Live ad',
@@ -1046,7 +1046,7 @@ describe('AdsResearchPageClient', () => {
       savedMutating: false,
       selectedAd: {
         id: 'source-1',
-        platform: AdsPlatform.META,
+        platform: AdsPlatform.META as const,
         source: 'public' as const,
       },
       workflowResult: null,
@@ -1069,7 +1069,7 @@ describe('AdsResearchPageClient', () => {
       explanation: 'Saved evidence',
       id: 'source-1',
       metrics: {},
-      platform: AdsPlatform.META,
+      platform: AdsPlatform.META as const,
       savedAdId: 'saved-1',
       savedNote: 'Old note',
       source: 'public',
@@ -1092,7 +1092,7 @@ describe('AdsResearchPageClient', () => {
       savedMutating: false,
       selectedAd: {
         id: 'source-1',
-        platform: AdsPlatform.META,
+        platform: AdsPlatform.META as const,
         savedAdId: 'saved-1',
         source: 'public' as const,
       },
