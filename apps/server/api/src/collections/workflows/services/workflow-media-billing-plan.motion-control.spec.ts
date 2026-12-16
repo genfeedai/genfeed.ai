@@ -36,13 +36,11 @@ vi.mock('@api/services/files-microservice/client/files-client.service', () => ({
 vi.mock('@libs/logger/logger.service', () => ({ LoggerService: class {} }));
 
 const MODEL = MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V3_MOTION_CONTROL;
-function reviewedSheet() {
-  const entry = findReviewedRateSheetEntry('replicate', MODEL);
-  if (!entry)
-    throw new Error('The reviewed rate sheet has no motion control row');
+function reviewedSheet(model: string) {
+  const entry = findReviewedRateSheetEntry('replicate', model);
+  if (!entry) throw new Error(`The reviewed rate sheet has no ${model} row`);
   return entry;
 }
-const sheet = reviewedSheet();
 
 const context = {
   executionId: 'execution-1',
@@ -90,7 +88,11 @@ function dispatchInput(
   };
 }
 
-function fixture(options: { byok?: boolean; seconds?: number } = {}) {
+function fixture(
+  options: { byok?: boolean; model?: string; seconds?: number } = {},
+) {
+  const model = options.model ?? MODEL;
+  const sheet = reviewedSheet(model);
   const reference = { seconds: options.seconds ?? 8, hash: 'a'.repeat(64) };
   const helper = {
     buildMediaIngredientUrl: (id: string) => `https://api.test/images/${id}`,
@@ -116,8 +118,11 @@ function fixture(options: { byok?: boolean; seconds?: number } = {}) {
       .fn()
       .mockResolvedValue('https://storage.test/video-1.mp4'),
     probeMediaFromUrl: vi.fn(async () => ({
+      container: 'mov,mp4,m4a,3gp,3g2,mj2',
       durationSeconds: reference.seconds,
+      height: 1920,
       sizeBytes: 5_000_000,
+      width: 1080,
     })),
   };
   const preparation = new WorkflowMediaProviderPlanService(
@@ -143,7 +148,7 @@ function fixture(options: { byok?: boolean; seconds?: number } = {}) {
     findBillablePricingProfile: vi.fn(async () =>
       billableProfile({
         costPerUnit: 1,
-        key: MODEL,
+        key: model,
         pricingType: 'per-second',
         rateVersion: 'v1',
         requiredSelectorKeys: ['model_variant'],
@@ -161,15 +166,15 @@ function fixture(options: { byok?: boolean; seconds?: number } = {}) {
     ),
   } as unknown as ModelsService);
   const findFirst = vi.fn().mockResolvedValue({
-    endpoint: MODEL,
+    endpoint: model,
     id: 'model-1',
     isActive: true,
     isDeleted: false,
-    key: MODEL,
+    key: model,
     provider: 'replicate',
     providerContracts: [
       {
-        endpoint: MODEL,
+        endpoint: model,
         inputSchema: { properties: {}, type: 'object' },
         mappingStatus: 'supported',
         modelId: 'model-1',
@@ -284,4 +289,32 @@ describe('motion control funding is priced from the measured reference', () => {
       credential: { apiKey: 'byok-secret', credentialId: 'key-1' },
     });
   });
+});
+
+describe('a Kling 4 edit is priced on the source and the output', () => {
+  it.each([
+    [MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4, 'std', 0.094],
+    [MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4, 'pro', 0.141],
+    [MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH, 'std', 0.063],
+  ])(
+    'charges %s %s for twice the length of the clip, then dispatches it',
+    async (model, qualityMode, usdPerSecond) => {
+      const f = fixture({ model, seconds: 5 });
+      const args = motionArgs({ model, qualityMode });
+
+      const planned = await f.service.prepareAllocation(args);
+
+      expect(planned.allocation.quote?.quantities).toMatchObject({
+        duration: 5,
+        inputDuration: 5,
+      });
+      expect(planned.allocation.quote?.providerCostUsd).toBeCloseTo(
+        usdPerSecond * 10,
+        6,
+      );
+      await expect(
+        f.service.validateDispatch(dispatchInput(planned.allocation, args)),
+      ).resolves.toMatchObject({ prepared: { model } });
+    },
+  );
 });

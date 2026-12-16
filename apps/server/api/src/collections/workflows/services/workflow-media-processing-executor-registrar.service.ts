@@ -37,7 +37,10 @@ import {
   MusicSourceType,
   TransformationCategory,
 } from '@genfeedai/contracts';
-import type { CoverTitlePlacement } from '@genfeedai/contracts/interfaces';
+import type {
+  CoverTitlePlacement,
+  UploadSource,
+} from '@genfeedai/contracts/interfaces';
 import {
   createVideoQaExecutor,
   createVideoStitchExecutor,
@@ -176,9 +179,13 @@ export class WorkflowMediaProcessingExecutorRegistrarService {
         files,
         context,
         source,
-        rendered,
+        {
+          contentType: 'image/png',
+          data: rendered.data,
+          type: FileInputType.BUFFER,
+        },
         MetadataExtension.PNG,
-        'image/png',
+        rendered,
       );
     });
   }
@@ -204,9 +211,13 @@ export class WorkflowMediaProcessingExecutorRegistrarService {
           files,
           context,
           source,
-          cell.output,
+          {
+            contentType: cell.contentType,
+            data: cell.output.data,
+            type: FileInputType.BUFFER,
+          },
           cell.extension,
-          cell.contentType,
+          cell.output,
         );
         images.push(saved.image);
       }
@@ -221,9 +232,9 @@ export class WorkflowMediaProcessingExecutorRegistrarService {
     files: FilesClientService,
     context: { organizationId: string; userId: string },
     source: { id: string; brandId: string },
-    rendered: { data: Buffer; height: number; width: number },
+    upload: UploadSource,
     extension: MetadataExtension,
-    contentType: string,
+    dimensions?: { height: number; width: number },
   ) {
     const brandId = source.brandId;
     const pending = await this.helper.createWorkflowOutputIngredient({
@@ -236,21 +247,21 @@ export class WorkflowMediaProcessingExecutorRegistrarService {
       userId: context.userId,
     });
     try {
-      const uploaded = await files.uploadToS3(pending.ingredientId, 'images', {
-        contentType,
-        data: rendered.data,
-        type: FileInputType.BUFFER,
-      });
+      const uploaded = await files.uploadToS3(
+        pending.ingredientId,
+        'images',
+        upload,
+      );
       if (typeof uploaded.s3Key !== 'string' || !uploaded.s3Key) {
         throw new Error('Workflow image upload returned no object key');
       }
       await this.helper.patchMetadata(
         pending.metadataId,
         new MetadataEntity({
-          height: rendered.height,
+          height: dimensions?.height ?? uploaded.height,
           publicUrl: uploaded.publicUrl,
           s3Key: uploaded.s3Key,
-          width: rendered.width,
+          width: dimensions?.width ?? uploaded.width,
         }),
       );
       await this.helper.completeOutput(
@@ -855,27 +866,24 @@ export class WorkflowMediaProcessingExecutorRegistrarService {
     engine.registerExecutor(
       'videoFrameExtract',
       async (_node, inputs, context) => {
-        const source = inputs.get('video');
-        const videoUrl = this.helper.extractMediaUrl(source);
-        const ingredientId = this.helper.extractIngredientId(source);
-        if (!videoUrl || !ingredientId) {
+        const video = inputs.get('video');
+        const videoUrl = this.helper.extractMediaUrl(video);
+        if (!videoUrl) {
           throw new Error(
             'videoFrameExtract requires a source video ingredient URL',
           );
         }
+        const source = await this.helper.requireMediaAsset(
+          video,
+          context.organizationId,
+          [IngredientCategory.VIDEO],
+        );
 
         const providerVideoUrl = this.configService
           .isAuthorizedMediaDeliveryEnabled
-          ? await this.processingMediaUrl(
-              context.organizationId,
-              await this.helper.requireMediaAsset(
-                ingredientId,
-                context.organizationId,
-                [IngredientCategory.VIDEO],
-              ),
-            )
+          ? await this.processingMediaUrl(context.organizationId, source)
           : await filesClientService.getPresignedDownloadUrl(
-              ingredientId,
+              source.id,
               'videos',
             );
 
@@ -903,17 +911,25 @@ export class WorkflowMediaProcessingExecutorRegistrarService {
           selectionMode === 'last'
             ? Math.max(0, metadata.duration - 0.05)
             : requestedTimestamp;
-        const frameUrl = await filesClientService.generateThumbnail(
+        // `isCover` keeps the still off the video's own thumbnail key.
+        const still = await filesClientService.generateThumbnail(
           providerVideoUrl,
-          ingredientId,
+          source.id,
           timestamp,
+          metadata.width,
+          undefined,
+          true,
+        );
+        // Providers refuse thumbnail URLs, so the frame becomes a Library image.
+        const { image } = await this.saveWorkflowImage(
+          filesClientService,
+          context,
+          source,
+          { type: FileInputType.URL, url: still.thumbnailUrl },
+          MetadataExtension.JPG,
         );
 
-        return {
-          image: frameUrl,
-          last_frame: frameUrl,
-          sourceVideo: videoUrl,
-        };
+        return { image, last_frame: image, sourceVideo: videoUrl };
       },
     );
   }

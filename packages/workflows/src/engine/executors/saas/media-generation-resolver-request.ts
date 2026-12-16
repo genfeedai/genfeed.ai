@@ -19,13 +19,26 @@ function request(
   };
 }
 
+/** The main image first, then extra references, wired as one value or a list. */
+function imageReferences(
+  config: Record<string, unknown>,
+  inputs: ReadonlyMap<string, unknown>,
+): unknown[] | undefined {
+  const references = [
+    inputs.get('image') ?? config.image,
+    inputs.get('references') ?? config.references,
+  ]
+    .flat()
+    .filter(Boolean);
+  return references.length > 0 ? references : undefined;
+}
+
 /** Pure input precedence shared by executor dispatch and financial preparation. */
 export function buildImageGenerationResolverRequest(
   node: ExecutableNode,
   inputs: ReadonlyMap<string, unknown>,
 ): MediaGenerationResolverRequest {
   const config = node.config;
-  const image = inputs.get('image') ?? config.image ?? undefined;
   return request(config, {
     brandId: config.brandId ?? undefined,
     cfg: config.cfg ?? undefined,
@@ -33,7 +46,7 @@ export function buildImageGenerationResolverRequest(
     height: config.height ?? 1024,
     negativePrompt: config.negativePrompt ?? undefined,
     prompt: inputs.get('prompt') ?? config.prompt ?? '',
-    references: image ? [image] : undefined,
+    references: imageReferences(config, inputs),
     resolution: config.resolution ?? undefined,
     seed: config.seed ?? undefined,
     steps: config.steps ?? undefined,
