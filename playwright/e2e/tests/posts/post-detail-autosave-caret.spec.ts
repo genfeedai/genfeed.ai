@@ -132,18 +132,27 @@ test.describe('Post detail auto-save caret', () => {
     await expect(title).toHaveValue('LaunchABCDEF day titleZ ');
 
     // Body: the same in the editor.
-    await editor.locator('p').first().click();
-    // Caret after "First" in the first paragraph.
-    await page.evaluate(() => {
-      const text = document.querySelector('.ProseMirror p')?.firstChild;
-      if (!text) throw new Error('editor paragraph missing');
-      const range = document.createRange();
-      range.setStart(text, 'First'.length);
-      range.collapse(true);
-      const selection = window.getSelection();
-      selection?.removeAllRanges();
-      selection?.addRange(range);
-    });
+    // Click right after "First", as a person would. Moving the selection by
+    // script after a click elsewhere races the editor, which puts its own
+    // selection back 20 ms after it gets focus.
+    const spot = await editor
+      .locator('p')
+      .first()
+      .evaluate((paragraph) => {
+        const text = paragraph.firstChild;
+        if (!text) throw new Error('editor paragraph missing');
+        paragraph.scrollIntoView({ block: 'center' });
+        const range = document.createRange();
+        range.setStart(text, 'First'.length);
+        range.collapse(true);
+        const caretBox = range.getBoundingClientRect();
+        const box = paragraph.getBoundingClientRect();
+        return {
+          x: caretBox.left - box.left,
+          y: caretBox.top + caretBox.height / 2 - box.top,
+        };
+      });
+    await editor.locator('p').first().click({ position: spot });
     await page.keyboard.type('12');
     await expect.poll(() => gates.length, { timeout: 15_000 }).toBe(4);
     await page.keyboard.type('34');
