@@ -781,6 +781,20 @@ describe('OpenRouterService', () => {
         expect.any(Object),
       );
     });
+
+    it('logs a warning instead of an error when OpenRouter rejects embeddings with HTTP 400', async () => {
+      const error = { response: { status: 400 }, message: 'Bad Request' };
+      httpService.post.mockReturnValue(throwError(() => error));
+
+      await expect(
+        service.embeddings({ input: 'hello', model: 'baai/bge-large-en-v1.5' }),
+      ).rejects.toBe(error);
+      expect(loggerService.warn).toHaveBeenCalledWith(
+        'OpenRouterService.embeddings rejected',
+        { status: 400 },
+      );
+      expect(loggerService.error).not.toHaveBeenCalled();
+    });
   });
 
   describe('streamChatCompletion', () => {

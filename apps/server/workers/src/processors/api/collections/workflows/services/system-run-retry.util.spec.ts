@@ -19,6 +19,7 @@ describe('isRetryableSystemRunError', () => {
     'Invalid `prisma.workflowExecution.update()` invocation: P2034 write conflict',
     "Can't reach database server (P1001)",
     'deadlock detected',
+    'Nodes failed: process-drafts: Nodes failed: revise-draft: Failed to generate text with model: google/gemini-4-hydrogen',
   ])('retries a transient failure: %s', (message) => {
     expect(isRetryableSystemRunError(new Error(message))).toBe(true);
   });

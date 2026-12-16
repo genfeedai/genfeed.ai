@@ -33,6 +33,35 @@ describe('stored and query embedding provider boundaries', () => {
       model: 'existing-model',
     });
   });
+  it('rejects blank query text before calling OpenRouter', async () => {
+    const f = fixture();
+    await expect(f.service.query('   ')).rejects.toMatchObject({
+      safeFailureCode: 'PROVIDER_REJECTED',
+      isRetryable: false,
+    });
+    expect(f.openRouter.embeddings).not.toHaveBeenCalled();
+  });
+  it('bounds oversized query text to avoid OpenRouter 400 token-limit rejections', async () => {
+    const f = fixture();
+    const oversized = 'a'.repeat(3_000);
+    await expect(f.service.query(oversized)).resolves.toBe(f.embedding);
+    expect(f.openRouter.embeddings).toHaveBeenCalledExactlyOnceWith({
+      input: 'a'.repeat(1_500),
+      model: 'existing-model',
+    });
+  });
+  it('classifies OpenRouter 400 responses on query embeddings as PROVIDER_REJECTED', async () => {
+    const f = fixture();
+    f.openRouter.embeddings.mockRejectedValue({
+      isAxiosError: true,
+      message: 'Bad Request',
+      response: { status: 400 },
+    });
+    await expect(f.service.query('query')).rejects.toMatchObject({
+      safeFailureCode: 'PROVIDER_REJECTED',
+      isRetryable: false,
+    });
+  });
   it('bounds a stored request with both cancellation and a 60-second timeout', async () => {
     const f = fixture();
     await expect(f.service.stored('stored', 'pinned-model')).resolves.toBe(

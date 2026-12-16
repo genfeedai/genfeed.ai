@@ -126,12 +126,20 @@ export class ArticleTextGenerationService {
       organizationId,
     )) || { input: {} };
 
-    const completion =
+    const apiKey = textDispatchApiKey(byok, model);
+    let completion =
       await this.replicateService?.generateTextCompletionWithUsage(
         model,
         input,
-        textDispatchApiKey(byok, model),
+        apiKey,
       );
+    if (!completion?.text) {
+      completion = await this.replicateService?.generateTextCompletionWithUsage(
+        model,
+        input,
+        apiKey,
+      );
+    }
     const output = completion?.text;
 
     if (!output) {
