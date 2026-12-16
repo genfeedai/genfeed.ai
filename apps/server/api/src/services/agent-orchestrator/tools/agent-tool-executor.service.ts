@@ -98,6 +98,7 @@ import {
 } from '@api/services/agent-orchestrator/utils/agent-generation-brief.util';
 import {
   type AgentInitiatingPrincipal,
+  apiKeyContextFromPrincipal,
   projectAgentInitiatingPrincipal,
 } from '@api/services/agent-orchestrator/utils/agent-initiating-principal.util';
 import { motionProjectCard } from '@api/services/agent-orchestrator/utils/motion-project-card.util';
@@ -655,6 +656,11 @@ export class AgentToolExecutorService implements OnModuleInit {
     context: ToolExecutionContext,
   ): Promise<AgentToolResult> {
     context = { ...context };
+    if (!context.apiKeyContext && context.initiatingPrincipal?.isApiKey) {
+      context.apiKeyContext = apiKeyContextFromPrincipal(
+        context.initiatingPrincipal,
+      );
+    }
     delete context.proactiveTextDraftOnly;
     delete context.approvedGenerationQuote;
     delete context.scheduleAuthorityPrincipal;
@@ -854,18 +860,35 @@ export class AgentToolExecutorService implements OnModuleInit {
     parameters: Record<string, unknown>,
     context: ToolExecutionContext,
   ): Promise<void> {
+    const effectiveApiKeyContext =
+      context.apiKeyContext ??
+      apiKeyContextFromPrincipal(context.initiatingPrincipal);
     const actor = {
       userId: context.userId,
       organizationId: context.organizationId,
-      ...context.apiKeyContext,
+      ...effectiveApiKeyContext,
     };
     const parameterBrandId = readOptionalString(parameters.brandId);
-    for (const brandId of new Set(
-      [context.brandId, parameterBrandId].filter((id): id is string =>
-        Boolean(id),
-      ),
-    )) {
-      await this.brandAccessService.assert(actor, brandId);
+    const parameterBrandIds = Array.isArray(parameters.brandIds)
+      ? parameters.brandIds.filter(
+          (id): id is string => typeof id === 'string' && id.trim().length > 0,
+        )
+      : [];
+    const targetBrandIds = new Set(
+      [
+        context.brandId,
+        parameterBrandId,
+        readOptionalString(parameters.sourceBrandId),
+        readOptionalString(parameters.targetBrandId),
+        ...parameterBrandIds,
+      ].filter((id): id is string => Boolean(id)),
+    );
+    if (targetBrandIds.size > 0) {
+      for (const brandId of targetBrandIds) {
+        await this.brandAccessService.assert(actor, brandId);
+      }
+    } else if (actor.isApiKey) {
+      await this.brandAccessService.resolve(actor);
     }
     const scope = context.validatedScope;
     if (!scope) return;

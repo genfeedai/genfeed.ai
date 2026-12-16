@@ -29,6 +29,7 @@ import { persistComposerGenerationSource } from '@api/services/agent-orchestrato
 import { toActionJsonOutput } from '@api/services/agent-orchestrator/utils/agent-action-output.util';
 import {
   type AgentInitiatingPrincipal,
+  apiKeyContextFromPrincipal,
   projectAgentInitiatingPrincipal,
 } from '@api/services/agent-orchestrator/utils/agent-initiating-principal.util';
 import { buildAgentRoutingMetadata } from '@api/services/agent-orchestrator/utils/agent-routing-policy.util';
@@ -160,11 +161,13 @@ export class AgentTurnWorkflowExecutionService implements OnModuleInit {
           request.initiatingPrincipal,
           context,
         );
+        const apiKeyContext = apiKeyContextFromPrincipal(initiatingPrincipal);
         return runWithGenerationEntry(generationEntry, async () =>
           toActionJsonOutput(
             await this.executeUiAction(
               request as unknown as AgentThreadUiActionRequest,
               {
+                ...(apiKeyContext ? { apiKeyContext } : {}),
                 executionId: provenance.executionId,
                 generationEntry,
                 ...(initiatingPrincipal ? { initiatingPrincipal } : {}),
@@ -654,7 +657,9 @@ export class AgentTurnWorkflowExecutionService implements OnModuleInit {
 
   private buildBaseContext(state: PreparedAgentTurnState): AgentChatContext {
     const initiatingPrincipal = this.resolveTurnPrincipal(state);
+    const apiKeyContext = apiKeyContextFromPrincipal(initiatingPrincipal);
     return {
+      ...(apiKeyContext ? { apiKeyContext } : {}),
       ...(initiatingPrincipal ? { initiatingPrincipal } : {}),
       ...(state.request.requestedSkillSlugs?.length
         ? { requestedSkillSlugs: state.request.requestedSkillSlugs }
