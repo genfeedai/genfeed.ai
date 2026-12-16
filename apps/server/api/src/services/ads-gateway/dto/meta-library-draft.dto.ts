@@ -1,10 +1,15 @@
 import { FORBID_NON_WHITELISTED } from '@api/helpers/pipes/validation.pipe';
 import { IsEntityId } from '@api/helpers/validation/entity-id.validator';
 import {
+  META_SPECIAL_AD_CATEGORIES,
+  type MetaSpecialAdCategory,
+} from '@genfeedai/contracts/constants/meta-special-ad-category.constant';
+import {
   ArrayMaxSize,
   ArrayMinSize,
   ArrayUnique,
   IsArray,
+  IsIn,
   IsString,
   IsUrl,
   IsUUID,
@@ -26,6 +31,13 @@ export class MetaLibraryDraftDto {
   @Matches(ACCOUNT)
   @MaxLength(64)
   readonly adAccountId!: string;
+
+  /** Stated by a person. `['NONE']` says no category applies; leaving it out is refused. */
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayUnique()
+  @IsIn(META_SPECIAL_AD_CATEGORIES, { each: true })
+  readonly specialAdCategories!: MetaSpecialAdCategory[];
 
   @IsArray()
   @ArrayMinSize(1)

@@ -45,6 +45,15 @@ function checkUrl(url: string) {
     throw new BadRequestException('Expected a public HTTPS URL.');
 }
 
+function declaredCategories({ specialAdCategories }: MetaLibraryDraftDto) {
+  if (!specialAdCategories.includes('NONE')) return specialAdCategories;
+  if (specialAdCategories.length > 1)
+    throw new BadRequestException(
+      'NONE cannot be combined with a special ad category.',
+    );
+  return [];
+}
+
 function draftResult(progress: Progress, requestId: string, account: string) {
   return (
     outcome: 'complete' | 'partial' | 'review_required',
@@ -78,6 +87,7 @@ export class MetaLibraryDraftService {
       headline,
       body,
     } = input;
+    const specialAdCategories = declaredCategories(input);
     checkUrl(linkUrl);
     const assets = await this.readAssets(ctx, assetIds);
     const { progress, save } = await this.open(ctx, input);
@@ -132,7 +142,8 @@ export class MetaLibraryDraftService {
             this.meta.createCampaign(token, account, {
               name,
               objective: 'OUTCOME_TRAFFIC',
-              specialAdCategories: [],
+              specialAdCategories,
+              specialAdCategoryCountries: [country],
               status: 'PAUSED',
             }),
           (id) => {
@@ -263,6 +274,7 @@ export class MetaLibraryDraftService {
       headline,
       body,
       linkUrl,
+      specialAdCategories,
     } = input;
     const id = digest([
       'meta-library-draft',
@@ -279,6 +291,7 @@ export class MetaLibraryDraftService {
       headline,
       body,
       linkUrl,
+      [...specialAdCategories].sort(),
     ]);
     const where = scopedWhere(organizationId, { id, brandId, credentialId });
     const jobs = this.prisma.adBulkUploadJob;

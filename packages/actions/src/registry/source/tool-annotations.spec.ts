@@ -255,6 +255,7 @@ const AUDITED_READ_PRESENTATIONS = [
 const MERGED_READ_PRESENTATIONS = [
   ['check_job', 'Check Job', true, false, true, false],
   ['find_workflows', 'Find Workflows', true, false, true, false],
+  ['get_ads', 'Get Ads', true, false, true, true],
   ['get_content', 'Get Content', true, false, true, true],
   ['get_context', 'Get Context', true, false, true, true],
   [
@@ -267,18 +268,17 @@ const MERGED_READ_PRESENTATIONS = [
   ],
   ['get_insights', 'Get Insights', true, false, true, false],
   ['get_knowledge', 'Get Knowledge', true, false, true, true],
-  ['get_video_projects', 'Get Video Projects', true, false, true, true],
   ['get_workspace', 'Get Workspace', true, false, true, true],
 ];
 
 const MERGED_WRITE_PRESENTATIONS = [
-  ['get_ads', 'Get Ads', false, true, false, true],
   ['control_release', 'Control Release', false, true, false, true],
   ['find_inspiration', 'Find Inspiration', false, false, false, true],
   ['generate_media', 'Generate Media', false, true, false, true],
   ['generate_text', 'Generate Text', false, true, false, true],
   ['manage_knowledge', 'Manage Knowledge', false, true, false, true],
   ['manage_operator', 'Manage Operator', false, true, false, false],
+  ['manage_ads', 'Manage Ads', false, true, false, true],
   ['manage_skill', 'Manage Skill', false, true, false, true],
   ['manage_social', 'Manage Social', false, true, false, true],
   ['manage_workflow', 'Manage Workflow', false, true, false, true],
@@ -1191,6 +1191,7 @@ describe('MCP tool annotations', () => {
       name === 'transform_media' ||
       name === 'import_source_post' ||
       name === 'import_research_ad' ||
+      name === 'create_ads_meta_draft' ||
       name === 'capture_knowledge' ||
       name === 'request_media_upload' ||
       name === 'complete_media_upload' ||
@@ -1204,6 +1205,9 @@ describe('MCP tool annotations', () => {
       name === 'start_storyboard_long_form' ||
       name === 'start_storyboard_slideshow' ||
       name === 'start_storyboard_video' ||
+      name === 'update_ads_ad' ||
+      name === 'update_ads_adset' ||
+      name === 'update_ads_campaign' ||
       // Approving runs the queued write, which can publish.
       name === 'answer_approval' ||
       name === 'resolve_approval' ||

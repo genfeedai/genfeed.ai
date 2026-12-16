@@ -86,7 +86,7 @@ export const MCP_CATALOG_TOOLS = [
   {
     name: 'get_content',
     description:
-      'Read posts, scheduled releases, articles, article previews and newsletter issues. Read-only.',
+      'Read posts, scheduled releases, articles, article previews, newsletter issues, and clip and editor video projects (lists, one project, highlights and clip context). Read-only.',
     claudeActions: ['posts', 'release', 'articles', 'article_preview'],
     operations: [
       {
@@ -109,6 +109,17 @@ export const MCP_CATALOG_TOOLS = [
           'Get an expiring signed preview URL for an owned article; treat it as a bearer credential and never send it to analytics or logs.',
       },
       { action: 'newsletters', executes: 'get_newsletters' },
+      { action: 'clip_projects', executes: 'get_clipper_projects' },
+      { action: 'clip_project', executes: 'get_clipper_project' },
+      { action: 'highlights', executes: 'get_clipper_highlights' },
+      {
+        action: 'clip_context',
+        executes: 'get_clip_context',
+        summary:
+          "Read a clip before editing it: pass clipperResultId for the clip and the transcript lines around it, or projectId to list that project's clips (exactly one).",
+      },
+      { action: 'editor_projects', executes: 'get_editor_projects' },
+      { action: 'editor_project', executes: 'get_editor_project' },
     ],
   },
   {
@@ -188,34 +199,12 @@ export const MCP_CATALOG_TOOLS = [
     ],
   },
   {
-    name: 'get_video_projects',
-    description:
-      'Read clip and editor projects: lists, one project, highlights and clip context. Read-only.',
-    operations: [
-      { action: 'clip_projects', executes: 'get_clipper_projects' },
-      { action: 'clip_project', executes: 'get_clipper_project' },
-      { action: 'highlights', executes: 'get_clipper_highlights' },
-      {
-        action: 'clip_context',
-        executes: 'get_clip_context',
-        summary:
-          "Read a clip before editing it: pass clipperResultId for the clip and the transcript lines around it, or projectId to list that project's clips (exactly one).",
-      },
-      { action: 'editor_projects', executes: 'get_editor_projects' },
-      { action: 'editor_project', executes: 'get_editor_project' },
-    ],
-  },
-  {
     name: 'get_ads',
     description:
-      'Read campaigns, creatives, insights, public discovery and live Ad Library search. Connected reads require ads:read. Owners and admins with admin scope can request meta_update_campaign, meta_update_adset or meta_update_ad. Each edit waits for approval. Supply only changes. Budgets use account currency and can change live spend. Only PAUSED is accepted. Omit status to preserve delivery. meta_create_draft needs approval and creates only paused items from Library images or videos. Review the account minimum budget and business country in Ads Manager.',
+      'Read ad accounts, campaigns, ad groups, creatives, insights and top performers for Meta, Google and TikTok, plus saved public ad discovery and live Meta/TikTok Ad Library keyword search. Read-only. Connected ad accounts need the ads:read scope and an owner, admin or analytics role.',
     operations: [
       { action: 'ads_ad_insights', executes: 'get_ads_ad_insights' },
       { action: 'ads_adset_insights', executes: 'get_ads_adset_insights' },
-      { action: 'meta_create_draft', executes: 'create_ads_meta_draft' },
-      { action: 'meta_update_campaign', executes: 'update_ads_campaign' },
-      { action: 'meta_update_adset', executes: 'update_ads_adset' },
-      { action: 'meta_update_ad', executes: 'update_ads_ad' },
       { action: 'meta_accounts', executes: 'get_meta_ad_accounts' },
       { action: 'meta_campaigns', executes: 'get_meta_campaigns' },
       { action: 'meta_creatives', executes: 'get_meta_ad_creatives' },
@@ -382,6 +371,17 @@ export const MCP_CATALOG_TOOLS = [
     ],
   },
   {
+    name: 'manage_ads',
+    description:
+      'Change ads in a connected Meta ad account. Needs the admin scope and an owner or admin. meta_update_campaign, meta_update_adset and meta_update_ad rename, pause or change a budget. Every change waits for approval. Supply only what changes. Budgets use the account currency and can change live spend. Only PAUSED is accepted as a status; omit it to keep the current delivery. Read the current values first with get_ads. meta_create_draft creates a paused campaign from Library images or videos; ask the user which special ad category applies before calling it.',
+    operations: [
+      { action: 'meta_create_draft', executes: 'create_ads_meta_draft' },
+      { action: 'meta_update_campaign', executes: 'update_ads_campaign' },
+      { action: 'meta_update_adset', executes: 'update_ads_adset' },
+      { action: 'meta_update_ad', executes: 'update_ads_ad' },
+    ],
+  },
+  {
     name: 'manage_social',
     description:
       'Work the social inbox. draft_reply saves a reply or DM draft without sending; approve_draft and reject_draft decide a draft; reply and dm publish externally and need approval; assign, tag and resolve organize a conversation.',
@@ -519,7 +519,7 @@ export const MCP_CATALOG_TOOLS = [
   {
     name: 'run_video_project',
     description:
-      'Start and change clip and editor projects. create starts a clip project from a YouTube link; analyze finds highlights for free; run cuts the chosen highlights into clips (avatar clips are held per second and settle to the rendered length); recut moves a finished clip to a new start and end; editor_draft opens clips in the video editor; render exports an editor project. Read projects with get_video_projects.',
+      'Start and change clip and editor projects. create starts a clip project from a YouTube link; analyze finds highlights for free; run cuts the chosen highlights into clips (avatar clips are held per second and settle to the rendered length); recut moves a finished clip to a new start and end; editor_draft opens clips in the video editor; render exports an editor project. Read projects with get_content.',
     operations: [
       { action: 'create', executes: 'create_clipper_project_from_youtube' },
       { action: 'analyze', executes: 'analyze_clipper_project' },

@@ -2,6 +2,7 @@ import {
   assertApiKeyAgentToolBaselineAccess,
   resolveApiKeyRouteAccess,
 } from '@api/helpers/utils/auth/api-key-baseline-scope.util';
+import { getMcpCatalogOperations } from '@genfeedai/actions';
 import { ApiKeyScope } from '@genfeedai/contracts';
 import { API_KEY_SCOPE_PRESETS } from '@genfeedai/contracts/constants';
 import { ForbiddenException } from '@nestjs/common';
@@ -52,6 +53,33 @@ describe('assertApiKeyAgentToolBaselineAccess', () => {
     expect(() =>
       assertApiKeyAgentToolBaselineAccess({ isApiKey: true, scopes }, tool),
     ).not.toThrow();
+  });
+
+  // Changing ads lives in `manage_ads`, so it never costs a read key its reads.
+  it.each([
+    'get_ads',
+    ...getMcpCatalogOperations('get_ads').map((entry) => entry.executionName),
+  ])('lets a read-preset key run the ad read %s', (tool) => {
+    expect(() =>
+      assertApiKeyAgentToolBaselineAccess(
+        { isApiKey: true, scopes: READ },
+        tool,
+      ),
+    ).not.toThrow();
+  });
+
+  it.each([
+    'manage_ads',
+    ...getMcpCatalogOperations('manage_ads').map(
+      (entry) => entry.executionName,
+    ),
+  ])('refuses a read-preset key running the ad change %s', (tool) => {
+    expect(() =>
+      assertApiKeyAgentToolBaselineAccess(
+        { isApiKey: true, scopes: READ },
+        tool,
+      ),
+    ).toThrow(ForbiddenException);
   });
 
   it('leaves session callers to their role checks', () => {

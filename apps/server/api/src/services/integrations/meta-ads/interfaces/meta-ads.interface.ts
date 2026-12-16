@@ -65,6 +65,8 @@ export interface CreateCampaignParams {
   name: string;
   objective: string;
   specialAdCategories?: string[];
+  /** ISO country codes Meta needs beside a declared category. */
+  specialAdCategoryCountries?: string[];
   dailyBudget?: number;
   lifetimeBudget?: number;
   status?: string;

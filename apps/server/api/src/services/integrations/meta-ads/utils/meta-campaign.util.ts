@@ -26,6 +26,12 @@ export function buildMetaCampaign(
     ...budget,
   };
 
+  if (params.specialAdCategories?.length && params.specialAdCategoryCountries) {
+    data.special_ad_category_country = JSON.stringify(
+      params.specialAdCategoryCountries,
+    );
+  }
+
   if (Object.keys(budget).length === 0) {
     data.is_adset_budget_sharing_enabled = false;
   }

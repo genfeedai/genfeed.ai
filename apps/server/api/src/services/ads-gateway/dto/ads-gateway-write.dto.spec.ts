@@ -55,6 +55,7 @@ describe('ads gateway write bodies', () => {
     const draft = {
       ...context,
       requestId: ID,
+      specialAdCategories: ['NONE'],
       assetIds: [ID],
       name: 'Draft',
       headline: 'Headline',
@@ -69,6 +70,9 @@ describe('ads gateway write bodies', () => {
       { assetIds: ['https://example.com/file'] },
       { assetIds: [ID, ID] },
       { assetIds: [] },
+      { specialAdCategories: undefined },
+      { specialAdCategories: [] },
+      { specialAdCategories: ['CREDIT'] },
       { requestId: 'invalid' },
       { headline: ' ' },
     ])

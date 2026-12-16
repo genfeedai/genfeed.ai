@@ -1,10 +1,15 @@
+import { getMcpCatalogOperations } from '@genfeedai/actions';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { AdsClient } from './client/ads.client';
 import type { BaseApiClient } from './client/base-api-client';
 import type { ClientService } from './client.service';
 import { ToolRegistryService } from './tool-registry.service';
 
-function setup(refreshFailed = false) {
+function setup(
+  refreshFailed = false,
+  role: 'admin' | 'user' = 'admin',
+  isApprovalRequired = false,
+) {
   const writes: unknown[] = [];
   const requests: unknown[] = [];
   let approved = false;
@@ -28,15 +33,23 @@ function setup(refreshFailed = false) {
       record: refreshFailed ? null : { id: '1', ...applied },
     };
   };
-  const http = { put: save, post: save };
+  const reads: string[] = [];
+  const get = async (path: string) => {
+    reads.push(path);
+    return [{ id: 'campaign-1', name: 'Launch' }];
+  };
+  const http = { get, put: save, post: save };
   const base = {
     request: (_label: string, run: (client: typeof http) => Promise<unknown>) =>
       run(http),
     unwrapData: (data: unknown) => data,
+    unwrapList: (data: unknown) => data,
   };
+  const ads = new AdsClient(base as unknown as BaseApiClient);
   const client = {
-    ads: new AdsClient(base as unknown as BaseApiClient),
-    isApprovalRequired: async () => false,
+    ads,
+    listMetaCampaigns: ads.listMetaCampaigns.bind(ads),
+    isApprovalRequired: async () => isApprovalRequired,
     createApproval: async (toolName: string, args: Record<string, unknown>) => {
       requests.push({ toolName, args });
       return {
@@ -55,12 +68,16 @@ function setup(refreshFailed = false) {
   const registry = new ToolRegistryService(
     client as unknown as ClientService,
     createMockLogger(),
-    'admin',
+    role,
   );
-  const call = (action: string, input: Record<string, unknown>) =>
-    registry.handleToolCall({ name: 'get_ads', arguments: { action, input } });
+  const call = (
+    action: string,
+    input: Record<string, unknown>,
+    name = 'manage_ads',
+  ) => registry.handleToolCall({ name, arguments: { action, input } });
   return {
     call,
+    reads,
     requests,
     writes,
     approve: () => {
@@ -77,6 +94,7 @@ describe('Meta MCP changes', () => {
       credentialId: 'credential',
       adAccountId: 'act_1',
       name: 'Draft',
+      specialAdCategories: ['HOUSING'],
       assetIds: ['one', 'two'],
       headline: 'Headline',
       body: 'Copy',
@@ -188,4 +206,38 @@ describe('Meta MCP changes', () => {
     expect(result).toMatchObject({ isError: true });
     expect(writes).toEqual([]);
   });
+});
+
+describe('ad reads beside the Meta changes', () => {
+  it('runs a read for a read caller at once, with approvals required', async () => {
+    const { call, reads, requests, writes } = setup(false, 'user', true);
+    const result = await call(
+      'meta_campaigns',
+      { adAccountId: 'act_1' },
+      'get_ads',
+    );
+
+    expect(result).not.toMatchObject({ isError: true });
+    expect(JSON.stringify(result)).toContain('Launch');
+    expect(reads).toEqual(['/services/meta-ads/campaigns']);
+    expect(requests).toEqual([]);
+    expect(writes).toEqual([]);
+  });
+
+  it.each(getMcpCatalogOperations('manage_ads').map(({ action }) => action))(
+    'does not offer %s through get_ads',
+    async (action) => {
+      const { call, requests, writes, approve } = setup();
+      approve();
+      const result = await call(
+        action,
+        { adAccountId: 'act_1', credentialId: 'credential', status: 'PAUSED' },
+        'get_ads',
+      );
+
+      expect(result).toMatchObject({ isError: true });
+      expect(requests).toEqual([]);
+      expect(writes).toEqual([]);
+    },
+  );
 });

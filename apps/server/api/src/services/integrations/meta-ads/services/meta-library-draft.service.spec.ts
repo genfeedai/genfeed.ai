@@ -1,3 +1,4 @@
+import type { MetaLibraryDraftDto } from '@api/services/ads-gateway/dto/meta-library-draft.dto';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import type { HttpService } from '@nestjs/axios';
@@ -22,7 +23,7 @@ const ctx = {
   pageId: 'page',
   accessToken: 'token',
 };
-const input = {
+const input: MetaLibraryDraftDto = {
   adAccountId: 'act_1',
   credentialId: 'credential',
   requestId: '00000000-0000-4000-8000-000000000001',
@@ -31,6 +32,7 @@ const input = {
   body: 'Copy',
   linkUrl: 'https://example.com',
   assetIds: ['image', 'video'],
+  specialAdCategories: ['NONE'],
 };
 function setup(failure?: 'reject' | 'lost' | 'thumbnail' | 'missing') {
   const created: string[] = [];
@@ -239,6 +241,41 @@ describe('Meta Library drafts', () => {
   it('stops before the first write if Meta lacks the draft settings', async () => {
     const { run, created } = setup('missing');
     await expect(run()).rejects.toThrow('business country');
+    expect(created).toEqual([]);
+  });
+  it('declares the stated special ad category and its country to Meta', async () => {
+    const stated = setup();
+    await stated.run({
+      ...input,
+      specialAdCategories: ['HOUSING', 'EMPLOYMENT'],
+    });
+    expect(JSON.parse(stated.payloads[0].special_ad_categories)).toEqual([
+      'HOUSING',
+      'EMPLOYMENT',
+    ]);
+    expect(JSON.parse(stated.payloads[0].special_ad_category_country)).toEqual([
+      'MT',
+    ]);
+
+    const none = setup();
+    await none.run();
+    expect(JSON.parse(none.payloads[0].special_ad_categories)).toEqual([]);
+    expect(none.payloads[0]).not.toHaveProperty('special_ad_category_country');
+  });
+  it('refuses a retry that changes the approved special ad category', async () => {
+    const { run, created } = setup('reject');
+    await run();
+    const before = [...created];
+    await expect(
+      run({ ...input, specialAdCategories: ['HOUSING'] }),
+    ).rejects.toThrow('original approved input');
+    expect(created).toEqual(before);
+  });
+  it('refuses NONE beside a category before creating anything', async () => {
+    const { run, created } = setup();
+    await expect(
+      run({ ...input, specialAdCategories: ['NONE', 'HOUSING'] }),
+    ).rejects.toThrow('NONE cannot be combined');
     expect(created).toEqual([]);
   });
   it('refuses missing assets and private links before creating anything', async () => {
