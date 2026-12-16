@@ -123,11 +123,10 @@ describe('StillBrandLayerService', () => {
 
     expect(f.files.watermarkExport).toHaveBeenCalledWith({
       category: 'images',
-      // The headline takes the bottom edge, so the logo moves up.
-      layers: [{ ...SIGNATURE, position: 'top-right' }],
+      layers: [SIGNATURE],
       storageKey: 'images/image-1.png',
       title: {
-        style: { fontFamily: 'Zodiak', placement: 'bottom' },
+        style: { fontFamily: 'Zodiak', placement: 'calm' },
         text: 'Open on Sunday',
       },
     });
