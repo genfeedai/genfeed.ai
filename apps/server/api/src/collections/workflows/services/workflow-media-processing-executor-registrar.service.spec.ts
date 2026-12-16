@@ -252,6 +252,128 @@ describe('WorkflowMediaProcessingExecutorRegistrarService brandCover', () => {
   });
 });
 
+describe('WorkflowMediaProcessingExecutorRegistrarService videoFrameExtract', () => {
+  const context = {
+    organizationId: 'org-1',
+    runId: 'run-1',
+    userId: 'user-1',
+    workflowId: 'workflow-1',
+    workflowVersionId: 'version-1',
+  };
+  const sourceUrl = 'https://media.example/videos/video-1';
+
+  function setup(upload: () => Promise<Record<string, unknown>>) {
+    const statuses = new Map<string, string>();
+    const helper = {
+      buildImageIngredientUrl: (id: string) =>
+        `https://media.example/images/${id}`,
+      completeOutput: async (id: string) => {
+        statuses.set(id, 'GENERATED');
+      },
+      createWorkflowOutputIngredient: async (args: {
+        brandId: string;
+        parentIngredientId: string;
+      }) => {
+        const ingredientId = `frame-of-${args.parentIngredientId}-${args.brandId}`;
+        statuses.set(ingredientId, 'PROCESSING');
+        return { ingredientId, metadataId: 'metadata-1' };
+      },
+      extractIngredientId: () => 'video-1',
+      extractMediaUrl: (value: unknown) => value,
+      failOutput: async (id: string) => {
+        statuses.set(id, 'FAILED');
+      },
+      getOptionalNumberConfig: (
+        source: Record<string, unknown>,
+        key: string,
+        fallback: number,
+      ) => (typeof source[key] === 'number' ? source[key] : fallback),
+      patchMetadata: async () => undefined,
+      readConfigString: (source: Record<string, unknown>, key: string) =>
+        typeof source[key] === 'string' ? source[key] : undefined,
+      requireMediaAsset: async (_value: unknown, organizationId: string) => {
+        if (organizationId !== 'org-1') {
+          throw new Error('Library media asset not found');
+        }
+        return { brandId: 'brand-1', id: 'video-1', storageKey: 'video-1' };
+      },
+      wrapEngineExecutor,
+    } as unknown as WorkflowEngineExecutorHelperService;
+    const files = {
+      extractMetadataFromUrl: async () => ({ duration: 8, width: 1080 }),
+      generateThumbnail: async (_url: string, id: string, seconds: number) => ({
+        ingredientId: id,
+        thumbnailUrl: `https://media.example/thumbnails/${id}-${seconds}`,
+      }),
+      getPresignedDownloadUrl: async () => 'https://signed.example/video-1',
+      uploadToS3: vi.fn(upload),
+    };
+    const engine = new WorkflowEngine();
+    new WorkflowMediaProcessingExecutorRegistrarService(
+      helper,
+      { isAuthorizedMediaDeliveryEnabled: false } as never,
+      undefined,
+      undefined,
+      undefined,
+      files as never,
+    ).register(engine);
+    const run = (config: Record<string, unknown>, organizationId = 'org-1') =>
+      getActionExecutor(engine, 'videoFrameExtract')?.(
+        {
+          config,
+          id: 'frame',
+          inputs: [],
+          label: 'Frame',
+          type: 'videoFrameExtract',
+        },
+        new Map<string, unknown>([['video', sourceUrl]]),
+        { ...context, organizationId },
+      );
+    return { files, run, statuses };
+  }
+  const stored = async () => ({
+    height: 1920,
+    publicUrl: 'https://media.example/stored',
+    s3Key: 'ingredients/images/stored',
+    width: 1080,
+  });
+
+  it.each([
+    [{ timestampSeconds: 0 }, 0],
+    [{ selectionMode: 'last' }, 7.95],
+  ])('saves the frame picked by %o as a Library image', async (config, at) => {
+    const { files, run, statuses } = setup(stored);
+    const image = 'https://media.example/images/frame-of-video-1-brand-1';
+    await expect(run(config)).resolves.toEqual({
+      image,
+      last_frame: image,
+      sourceVideo: sourceUrl,
+    });
+    expect(files.uploadToS3).toHaveBeenCalledWith(
+      'frame-of-video-1-brand-1',
+      'images',
+      { type: 'url', url: `https://media.example/thumbnails/video-1-${at}` },
+    );
+    expect(statuses.get('frame-of-video-1-brand-1')).toBe('GENERATED');
+  });
+
+  it('marks the frame failed when it cannot be stored', async () => {
+    const { run, statuses } = setup(async () => {
+      throw new Error('storage down');
+    });
+    await expect(run({})).rejects.toThrow('storage down');
+    expect(statuses.get('frame-of-video-1-brand-1')).toBe('FAILED');
+  });
+
+  it('rejects a source video of another organization', async () => {
+    const { files, run } = setup(stored);
+    await expect(run({}, 'org-2')).rejects.toThrow(
+      'Library media asset not found',
+    );
+    expect(files.uploadToS3).not.toHaveBeenCalled();
+  });
+});
+
 describe('WorkflowMediaProcessingExecutorRegistrarService', () => {
   it('rejects an activated overlay issuer denial before fetching media or invoking files processing', async () => {
     const helper = {
