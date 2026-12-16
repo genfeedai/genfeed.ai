@@ -2,6 +2,7 @@ import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import type { GenerationHarnessReceipt } from '@genfeedai/contracts/interfaces';
 import { toPrismaJson } from '@genfeedai/prisma';
+import { traced } from '@libs/tracing/traced';
 
 const MAX_ATTEMPTS = 5;
 
@@ -25,28 +26,31 @@ export function readGenerationHarness(
  * Returns the receipt as written, or null when there is none or `change`
  * declines.
  */
-export async function updateGenerationHarness(
-  prisma: Pick<PrismaService, 'ingredient'>,
-  organizationId: string,
-  ingredientId: string,
-  change: (harness: GenerationHarnessJson) => GenerationHarnessJson | null,
-): Promise<GenerationHarnessJson | null> {
-  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
-    const row = await prisma.ingredient.findFirst({
-      where: scopedWhere(organizationId, { id: ingredientId }),
-      select: { generationHarness: true },
-    });
-    const harness = readGenerationHarness(row?.generationHarness);
-    const changed = harness && change(harness);
-    if (!changed) return null;
-    const { count } = await prisma.ingredient.updateMany({
-      data: { generationHarness: toPrismaJson(changed) },
-      where: scopedWhere(organizationId, {
-        generationHarness: { equals: toPrismaJson(harness) },
-        id: ingredientId,
-      }),
-    });
-    if (count > 0) return changed;
-  }
-  throw new Error('generation_harness_update_contended');
-}
+export const updateGenerationHarness = traced(
+  'updateGenerationHarness',
+  async (
+    prisma: Pick<PrismaService, 'ingredient'>,
+    organizationId: string,
+    ingredientId: string,
+    change: (harness: GenerationHarnessJson) => GenerationHarnessJson | null,
+  ): Promise<GenerationHarnessJson | null> => {
+    for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
+      const row = await prisma.ingredient.findFirst({
+        where: scopedWhere(organizationId, { id: ingredientId }),
+        select: { generationHarness: true },
+      });
+      const harness = readGenerationHarness(row?.generationHarness);
+      const changed = harness && change(harness);
+      if (!changed) return null;
+      const { count } = await prisma.ingredient.updateMany({
+        data: { generationHarness: toPrismaJson(changed) },
+        where: scopedWhere(organizationId, {
+          generationHarness: { equals: toPrismaJson(harness) },
+          id: ingredientId,
+        }),
+      });
+      if (count > 0) return changed;
+    }
+    throw new Error('generation_harness_update_contended');
+  },
+);

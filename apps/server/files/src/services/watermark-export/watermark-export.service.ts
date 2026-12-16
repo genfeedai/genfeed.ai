@@ -228,7 +228,7 @@ export class WatermarkExportService {
       if (await this.storage.exists(storageKey))
         return { storageKey, url: this.storage.getUrl(storageKey) };
       const output = path.join(directory, `output.${extension}`);
-      if (request.category === 'images') {
+      if (still !== undefined) {
         await safeSharp(still, { limitInputPixels: MAX_PIXELS })
           .rotate()
           .composite(overlays)
