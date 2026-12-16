@@ -68,12 +68,12 @@ describe('buildAvatarFinishProject', () => {
 
     expect(first?.textOverlay).toMatchObject({
       layout: 'caption',
-      text: 'Building the product was the',
-      wordStartFrames: [0, 12, 24, 36, 48],
+      text: 'Building the product was',
+      wordStartFrames: [0, 12, 24, 36],
     });
-    expect(first).toMatchObject({ durationFrames: 60, startFrame: 0 });
-    expect(second?.textOverlay?.text).toBe('easy part.');
-    expect(second).toMatchObject({ durationFrames: 24, startFrame: 60 });
+    expect(first).toMatchObject({ durationFrames: 48, startFrame: 0 });
+    expect(second?.textOverlay?.text).toBe('the easy part.');
+    expect(second).toMatchObject({ durationFrames: 36, startFrame: 48 });
   });
 
   it('starts a new caption after a sentence and after a pause', () => {

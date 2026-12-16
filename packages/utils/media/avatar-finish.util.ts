@@ -23,7 +23,8 @@ const GRAY = '#737373';
 const WHITE = '#FFFFFF';
 
 const MAX_CAPTION_WORDS = 5;
-const MAX_CAPTION_CHARACTERS = 28;
+/** The most that fits one line of a portrait video, so no word is left alone. */
+const MAX_CAPTION_CHARACTERS = 24;
 /** A pause this long ends the caption. */
 const CAPTION_BREAK_SECONDS = 0.6;
 /** A shorter pause keeps the words on screen, so they do not blink. */
@@ -31,9 +32,9 @@ const HOLD_SECONDS = 0.5;
 
 const HOOK_SECONDS = 4;
 const HOOK_FONT_SIZE = 52;
-const HOOK_PADDING = 32;
+const HOOK_PADDING = 24;
 /** The card starts here, in percent of the height, to stay above the face. */
-const HOOK_TOP = 4;
+const HOOK_TOP = 3;
 const HOOK_WIDTH_SHARE = 0.82;
 const HOOK_LINE_HEIGHT = 1.28;
 
@@ -51,7 +52,7 @@ const EDGE_PUNCTUATION = /^[^\p{L}\p{N}$€£#@]+|[^\p{L}\p{N}%$€£]+$/gu;
 
 const HEX_COLOR = /^#[0-9a-f]{6}$/iu;
 
-const ZOOM = { clean: 1, hook: 1.12, original: 1, punch: 1.25 } as const;
+const ZOOM = { clean: 1, hook: 1.04, original: 1, punch: 1.25 } as const;
 
 interface TimedWord {
   endFrame: number;
