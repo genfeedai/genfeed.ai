@@ -5,13 +5,6 @@ import { getErrorMessage } from '@libs/utils/error/get-error-message.util';
 import { UnrecoverableError } from 'bullmq';
 
 /**
- * A `system-run` job is retried only when its failure looks transient. This is
- * an allowlist on purpose: node errors reach the processor flattened into a
- * string, so an unrecognised failure is safer to surface once than to repeat
- * three times on a shared, rate-limited queue (#5633).
- */
-
-/**
  * A Nest `HttpException` carries its status separately from a message that is
  * only the class name ("Http Exception") when the body is an object, so the
  * text patterns below never see a transient 503 such as an unverifiable
@@ -24,6 +17,12 @@ function readHttpStatus(error: unknown): number | undefined {
   return typeof status === 'number' ? status : undefined;
 }
 
+/**
+ * A `system-run` job is retried only when its failure looks transient. This is
+ * an allowlist on purpose: node errors reach the processor flattened into a
+ * string, so an unrecognised failure is safer to surface once than to repeat
+ * three times on a shared, rate-limited queue (#5633).
+ */
 export function isRetryableSystemRunError(error: unknown): boolean {
   if (error instanceof UnrecoverableError) {
     return false;

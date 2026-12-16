@@ -8,6 +8,40 @@ import {
 } from '@genfeedai/workflows/engine';
 import { traced } from '@libs/tracing/traced';
 
+/**
+ * Explicit fail-closed allowlist of synchronous workflow actions known to be
+ * safe to repeat on a retried continuation (#13404).
+ *
+ * Excluded by default (fail closed):
+ * - Anything acting outside Genfeed or creating paid media (publishing,
+ *   messaging/email, ad writes, TTS, image/video/music generation) — even on
+ *   429 or 503.
+ * - Database-writing steps that can create duplicate rows on repeat (such as
+ *   `article.generation.persist-draft`).
+ * - Any unknown or unclassified action.
+ *
+ * Included text-model steps (`article.generation.generate-drafts`,
+ * `article.generation.review-draft`, `article.generation.revise-draft`,
+ * `article.review`) do not write to the database and do not reserve/deduct
+ * credits on their own; they return `billedCredits` for single settlement once
+ * the workflow completes. A timeout may incur a second upstream model call,
+ * while the customer is charged at most once.
+ */
+export const SAFE_RETRYABLE_SYNCHRONOUS_ACTION_IDS: ReadonlySet<string> =
+  new Set([
+    // Pure read / context load
+    'article.generation.load-context',
+    'article.review.load-context',
+    // Pure compute / idempotent cache invalidation
+    'article.generation.finalize',
+    'article.generation.invalidate-cache',
+    // Stateless text-model steps (settled once on workflow completion)
+    'article.generation.generate-drafts',
+    'article.generation.review-draft',
+    'article.generation.revise-draft',
+    'article.review',
+  ]);
+
 export interface WorkflowNodeContinuationLookup {
   hasContinuationForNode(input: {
     executionId: string;
@@ -28,6 +62,8 @@ export interface WorkflowNodeContinuationLookup {
  * - Provider-callback nodes stay terminal if any `WorkflowNodeContinuation` row
  *   exists for `(executionId, nodeId)` (provider already accepted or received
  *   an ambiguous submission), or if continuation lookup is unavailable.
+ * - Synchronous and unknown/unclassified actions fail closed unless explicitly
+ *   listed in `SAFE_RETRYABLE_SYNCHRONOUS_ACTION_IDS`.
  */
 export const reopenRetryableFailedNodes = traced(
   'reopenRetryableFailedNodes',
@@ -58,7 +94,13 @@ export const reopenRetryableFailedNodes = traced(
       const node = input.nodes.find((candidate) => candidate.id === nodeId);
       if (!node) continue;
 
-      const actionId = getExecutableNodeOperationId(node);
+      let actionId: string;
+      try {
+        actionId = getExecutableNodeOperationId(node);
+      } catch {
+        // Fail closed when a persisted node references an unknown/retired action.
+        continue;
+      }
       const action = getActionDefinition(actionId);
       if (action?.completionMode === 'provider-callback') {
         // Fail closed when continuation state cannot be checked, or when any
@@ -71,6 +113,10 @@ export const reopenRetryableFailedNodes = traced(
             organizationId: input.organizationId,
           });
         if (hasContinuation) continue;
+      } else if (!SAFE_RETRYABLE_SYNCHRONOUS_ACTION_IDS.has(actionId)) {
+        // Fail closed for all synchronous actions not explicitly proven safe
+        // to repeat (including publish, TTS, messaging, DB inserts, unknown).
+        continue;
       }
 
       input.nodeResults.delete(nodeId);

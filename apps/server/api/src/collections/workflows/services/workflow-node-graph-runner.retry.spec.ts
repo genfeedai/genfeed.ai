@@ -388,4 +388,91 @@ describe('WorkflowNodeGraphRunnerService — retryable failed-node continuation 
     expect(result.status).toBe('failed');
     expect(executedNodeIds).toEqual([]);
   });
+
+  it.each([
+    [
+      'publish',
+      createExecutableActionNode({
+        actionId: 'publish',
+        id: 'guarded-node',
+        label: 'Publish',
+      }),
+      'request timed out',
+    ],
+    [
+      'textToSpeech',
+      createExecutableActionNode({
+        actionId: 'textToSpeech',
+        id: 'guarded-node',
+        label: 'TTS',
+      }),
+      'timeout of 30000ms exceeded',
+    ],
+    [
+      'DB insert (persist-draft)',
+      createExecutableActionNode({
+        actionId: 'article.generation.persist-draft',
+        id: 'guarded-node',
+        label: 'Persist Draft',
+      }),
+      'upstream 503',
+    ],
+    [
+      'unclassified synchronous action',
+      {
+        config: { actionId: 'custom.unclassified.action', parameters: {} },
+        id: 'guarded-node',
+        inputs: [],
+        label: 'Unclassified Action',
+        type: 'genfeedAction',
+      } satisfies ExecutableNode,
+      'HTTP 429 Too Many Requests',
+    ],
+  ])(
+    'fails closed and keeps %s terminal even on retryable errors',
+    async (_label, guardedNode, errorMessage) => {
+      const guardedWorkflow: ExecutableWorkflow = {
+        ...linearWorkflow,
+        edges: [
+          {
+            id: 'e1',
+            source: 'step-1',
+            target: 'guarded-node',
+            targetHandle: 'input',
+          },
+        ],
+        nodes: [linearWorkflow.nodes[0], guardedNode],
+      };
+
+      const { chargedByNode, executedNodeIds, runner } = buildRunner({
+        priorNodeResults: [
+          {
+            creditsUsed: 3,
+            nodeId: 'step-1',
+            output: { draft: 'v1' },
+            status: WorkflowExecutionStatus.COMPLETED,
+          },
+          {
+            creditsUsed: 0,
+            error: errorMessage,
+            nodeId: 'guarded-node',
+            status: WorkflowExecutionStatus.FAILED,
+          },
+        ],
+      });
+
+      const result = await runner.executeNodeGraph(
+        guardedWorkflow,
+        triggerEvent,
+        'exec-1',
+        { startedAt: new Date(), workflowLabel: 'Fail Closed Sync' },
+      );
+
+      expect(result.status).toBe('failed');
+      expect(result.error).toContain(errorMessage);
+      expect(executedNodeIds).toEqual([]);
+      expect(result.totalCreditsUsed).toBe(3);
+      expect(Object.fromEntries(chargedByNode)).toEqual({ 'step-1': 3 });
+    },
+  );
 });
