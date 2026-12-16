@@ -1699,6 +1699,29 @@ describe('AvatarVideoGenerationService', () => {
     expect(resolved.elevenlabsVoiceId).toBe('catalog-elevenlabs-voice');
   });
 
+  it('uses the requested voice provider when the saved voice has none', async () => {
+    const { service, voicesService } = createService();
+    voicesService.findOne.mockResolvedValue({
+      externalVoiceId: 'imported-voice',
+      id: 'voice-imported-1',
+      organizationId: context.organizationId,
+      sampleAudioUrl: null,
+      voiceProvider: null,
+    });
+
+    const resolved = await resolveIdentityInputs(
+      service,
+      {
+        clonedVoiceId: 'voice-imported-1',
+        text: 'Create the founder update',
+        voiceProvider: VoiceProvider.ELEVENLABS,
+      },
+      { agentConfig: {} } as unknown as BrandDocument,
+    );
+
+    expect(resolved.elevenlabsVoiceId).toBe('imported-voice');
+  });
+
   it('admits an authorized provider-backed saved voice', async () => {
     const {
       brandsService,
