@@ -6,6 +6,7 @@ const PAGE_LOADERS = {
   about: () => import('./pages/about.json'),
   accountHistoryImport: () => import('./pages/accountHistoryImport.json'),
   activities: () => import('./pages/activities.json'),
+  adsManager: () => import('./pages/adsManager.json'),
   adsResearch: () => import('./pages/adsResearch.json'),
   agentCampaigns: () => import('./pages/agentCampaigns.json'),
   analytics: () => import('./pages/analytics.json'),

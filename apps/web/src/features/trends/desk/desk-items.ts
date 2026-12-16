@@ -1,4 +1,9 @@
-import type { ISourcePost, ITrendVideo } from '@genfeedai/contracts/interfaces';
+import {
+  type AdsResearchItem,
+  type ISourcePost,
+  type ITrendVideo,
+  isProvenAd,
+} from '@genfeedai/contracts/interfaces';
 import type { TrendContentItem } from '@props/trends/trends-page.props';
 import type {
   DiscoveryDeskItem,
@@ -213,13 +218,60 @@ export function toDeskItemFromViralVideo(
   };
 }
 
+export function toDeskItemFromAd(ad: AdsResearchItem): DiscoveryDeskItem {
+  const isDisclosureOnly = ad.usagePolicy === 'disclosure_only';
+  const hasVideo = Boolean(ad.videoUrls?.length);
+  const previewUrl = ad.previewUrl || ad.imageUrls?.[0];
+  const hasImage = Boolean(previewUrl || ad.imageUrls?.length);
+  const copy = [ad.headline, ad.body, ad.explanation].find(
+    (value) => Boolean(value) && value !== ad.title,
+  );
+  const metrics: DiscoveryDeskItemMetrics =
+    ad.metrics.impressions !== undefined
+      ? { views: ad.metrics.impressions }
+      : {};
+
+  return {
+    authorName: ad.accountName || ad.sourceLabel || ad.platform,
+    contentType: hasVideo ? 'video' : hasImage ? 'image' : 'post',
+    daysRunning: ad.longevity?.daysLive,
+    engagement: ad.metrics.impressions ?? ad.metrics.clicks ?? 0,
+    id: ad.id,
+    isProven: isProvenAd(ad),
+    key: `ad:${ad.source}:${ad.id}`,
+    kind: 'ad',
+    matchedTrends: ad.industry ? [ad.industry] : [],
+    mediaUrl: ad.videoUrls?.[0] || ad.imageUrls?.[0] || ad.previewUrl,
+    metrics,
+    observedAt: ad.observedAt,
+    platform: ad.platform,
+    publishedAt: ad.firstSeenAt,
+    raw: { ad, kind: 'ad' },
+    remixSelector: isDisclosureOnly
+      ? null
+      : ad.savedAdId
+        ? { kind: 'saved_ad', savedAdId: ad.savedAdId }
+        : ad.source === 'public'
+          ? { adPerformanceId: ad.id, kind: 'public_ad' }
+          : null,
+    source: 'ads',
+    sourceUrl: ad.landingPageUrl,
+    text: copy,
+    thumbnailUrl: previewUrl,
+    title: ad.title,
+    velocity: 0,
+    versionCount: ad.versionCount,
+    virality: 0,
+  };
+}
+
 /** Collapse exact durable references only; similar titles or artwork are not identity. */
 export function deduplicateDeskItems(
   items: DiscoveryDeskItem[],
 ): DiscoveryDeskItem[] {
   const seen = new Set<string>();
   // Keep the saved/followed version so source facets and remix references survive.
-  const priority = { following: 1, imported: 2, trends: 0 };
+  const priority = { ads: 1, following: 1, imported: 2, trends: 0 };
   return [...items]
     .sort(
       (left, right) =>

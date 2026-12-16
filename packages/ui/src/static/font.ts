@@ -1,13 +1,13 @@
-import { SATOSHI_VARIABLE_WOFF2_BASE64 } from './satoshi-font';
+import { DM_SANS_VARIABLE_WOFF2_BASE64 } from './dm-sans-font';
 
-export const SATOSHI_FONT_RESOURCE_PATH =
-  '/assets/fonts/satoshi-variable.woff2';
+export const DM_SANS_FONT_RESOURCE_PATH =
+  '/assets/fonts/dm-sans-variable.woff2';
 
 function fontCss(source: string): string {
   return `
-:root { --font-satoshi: "Satoshi"; }
+:root { --font-dm-sans: "DM Sans"; }
 @font-face {
-  font-family: "Satoshi";
+  font-family: "DM Sans";
   font-style: normal;
   font-weight: 300 900;
   font-display: swap;
@@ -31,5 +31,5 @@ export function staticSurfaceFontCssForUrl(source: string): string {
 
 /** Product font for standalone surfaces that cannot inherit the app stylesheet. */
 export const staticSurfaceFontCss: string = fontCss(
-  `data:font/woff2;base64,${SATOSHI_VARIABLE_WOFF2_BASE64}`,
+  `data:font/woff2;base64,${DM_SANS_VARIABLE_WOFF2_BASE64}`,
 );

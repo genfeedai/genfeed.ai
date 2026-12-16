@@ -123,6 +123,7 @@ const LAUNCH_TARGET_BY_MODE = Object.freeze({
 const BREADCRUMB_ROOT_LABELS = Object.freeze({
   admin: APP_DISPLAY_LABELS.admin,
   agent: APP_DISPLAY_LABELS.agent,
+  ads: APP_DISPLAY_LABELS.ads,
   analytics: APP_DISPLAY_LABELS.analytics,
   automation: APP_DISPLAY_LABELS.automation,
   clipper: APP_DISPLAY_LABELS.clipper,

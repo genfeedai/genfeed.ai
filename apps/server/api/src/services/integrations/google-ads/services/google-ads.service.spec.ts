@@ -461,6 +461,22 @@ describe('GoogleAdsService', () => {
     });
   });
 
+  describe('updateCampaign', () => {
+    it('changes nothing when the campaign has no budget to update', async () => {
+      httpService.post.mockReturnValue(makeHttpResponse([{ results: [] }]));
+
+      await expect(
+        service.updateCampaign(accessToken, customerId, 'camp-42', {
+          dailyBudget: 20,
+          name: 'Renamed',
+        }),
+      ).rejects.toThrow('returned no budget for this campaign');
+
+      const urls = httpService.post.mock.calls.map(([url]) => String(url));
+      expect(urls.filter((url) => url.includes('mutate'))).toEqual([]);
+    });
+  });
+
   describe('pauseCampaign', () => {
     it('should call updateCampaign with PAUSED status', async () => {
       const updateSpy = vi.spyOn(service, 'updateCampaign').mockResolvedValue();

@@ -6,7 +6,7 @@
 // biome-ignore assist/source/organizeImports: External packages precede project aliases.
 import { describe, expect, it } from 'vitest';
 
-import { loadSatoshiSatoriFonts } from '@genfeedai/fonts/og';
+import { loadDmSansSatoriFonts } from '@genfeedai/fonts/og';
 
 /**
  * Lives with the card rather than with the font package because this guards the
@@ -15,30 +15,30 @@ import { loadSatoshiSatoriFonts } from '@genfeedai/fonts/og';
  * face and every article ships in the wrong typeface. The website suite is the
  * one that runs on a route change, so the guard sits where it will fire.
  */
-describe('loadSatoshiSatoriFonts', () => {
+describe('loadDmSansSatoriFonts', () => {
   it('loads the three weights the card renders', async () => {
-    const fonts = await loadSatoshiSatoriFonts();
+    const fonts = await loadDmSansSatoriFonts();
 
     expect(fonts.map((font) => font.weight)).toEqual([400, 500, 700]);
-    expect(fonts.every((font) => font.name === 'Satoshi')).toBe(true);
+    expect(fonts.every((font) => font.name === 'DM Sans')).toBe(true);
   });
 
   it('reads real sfnt bytes rather than woff2 satori cannot parse', async () => {
-    const fonts = await loadSatoshiSatoriFonts();
+    const fonts = await loadDmSansSatoriFonts();
 
     for (const font of fonts) {
-      // Satoshi is CFF-flavoured, so a decompressed file is stamped "OTTO".
+      // DM Sans has TrueType outlines, so a static file starts with 00010000.
       // The tag that must never appear is "wOF2" — satori cannot parse woff2,
       // and would quietly fall back to a system face if one slipped in.
-      expect(font.data.subarray(0, 4).toString('latin1')).toBe('OTTO');
+      expect(font.data.subarray(0, 4).toString('hex')).toBe('00010000');
       expect(font.data.byteLength).toBeGreaterThan(10_000);
     }
   });
 
   it('reads the files once and reuses them across renders', async () => {
     const [first, second] = await Promise.all([
-      loadSatoshiSatoriFonts(),
-      loadSatoshiSatoriFonts(),
+      loadDmSansSatoriFonts(),
+      loadDmSansSatoriFonts(),
     ]);
 
     expect(second).toBe(first);

@@ -1,7 +1,7 @@
 // biome-ignore assist/source/organizeImports: External packages precede project aliases.
 import { ImageResponse } from 'next/og';
 
-import { loadSatoshiSatoriFonts } from '@genfeedai/fonts/og';
+import { loadDmSansSatoriFonts } from '@genfeedai/fonts/og';
 
 import {
   type BenchmarkData,
@@ -64,7 +64,7 @@ function buildLines(data: BenchmarkData | null): CardLine[] {
 export async function GET(): Promise<ImageResponse> {
   const [data, fonts] = await Promise.all([
     getBenchmarkData().catch(() => null),
-    loadSatoshiSatoriFonts(),
+    loadDmSansSatoriFonts(),
   ]);
 
   const lines = buildLines(data);
@@ -80,7 +80,7 @@ export async function GET(): Promise<ImageResponse> {
         color: PAPER,
         display: 'flex',
         flexDirection: 'column',
-        fontFamily: 'Satoshi',
+        fontFamily: 'DM Sans',
         height: '100%',
         justifyContent: 'space-between',
         padding: 72,
@@ -108,7 +108,7 @@ export async function GET(): Promise<ImageResponse> {
             display: 'flex',
             fontSize: 76,
             fontWeight: 700,
-            letterSpacing: '-0.035em',
+            letterSpacing: '-0.015em',
             lineHeight: 1.05,
           }}
         >
