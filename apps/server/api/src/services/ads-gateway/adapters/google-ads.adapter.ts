@@ -157,6 +157,7 @@ export class GoogleAdsAdapter implements IAdsAdapter {
       campaignId,
       {
         dailyBudget: input.dailyBudget,
+        lifetimeBudget: input.lifetimeBudget,
         name: input.name,
         status: providerStatus,
       },
@@ -175,6 +176,7 @@ export class GoogleAdsAdapter implements IAdsAdapter {
       : {
           dailyBudget: input.dailyBudget,
           id: campaignId,
+          lifetimeBudget: input.lifetimeBudget,
           name: input.name || '',
           objective: '',
           platform: this.platform,
