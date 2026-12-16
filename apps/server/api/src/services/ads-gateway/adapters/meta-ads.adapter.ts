@@ -192,14 +192,21 @@ export class MetaAdsAdapter implements IAdsAdapter {
       ctx.accessToken,
       ctx.adAccountId,
       campaignId,
+      { allPages: true },
     );
 
     return adSets.map((adSet) => ({
       campaignId: adSet.campaignId ?? campaignId,
+      dailyBudget: adSet.dailyBudget,
+      endDate: adSet.endTime,
       id: adSet.id,
+      lifetimeBudget: adSet.lifetimeBudget,
       name: adSet.name,
+      optimizationGoal: adSet.optimizationGoal,
       platform: this.platform,
+      startDate: adSet.startTime,
       status: adSet.status,
+      targeting: adSet.targeting,
     }));
   }
 
@@ -257,10 +264,20 @@ export class MetaAdsAdapter implements IAdsAdapter {
       ctx.accessToken,
       ctx.adAccountId,
       adSetId,
+      { allPages: Boolean(adSetId) },
     );
 
     return ads.map((ad) => ({
       adSetId: ad.adSetId ?? adSetId ?? '',
+      creative: ad.creative && {
+        body: ad.creative.body,
+        callToAction: ad.creative.callToActionType,
+        imageUrl: ad.creative.imageUrl,
+        linkUrl: ad.creative.linkUrl,
+        thumbnailUrl: ad.creative.thumbnailUrl,
+        title: ad.creative.title,
+        videoId: ad.creative.videoId,
+      },
       id: ad.id,
       name: ad.name,
       platform: this.platform,
