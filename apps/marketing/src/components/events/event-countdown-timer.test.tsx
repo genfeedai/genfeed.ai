@@ -1,4 +1,5 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
+import { renderToString } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CHRISTMAS_EVENT, type DatedEvent } from './event-countdown';
 import { EventCountdownTimer } from './event-countdown-timer';
@@ -37,6 +38,15 @@ describe('EventCountdownTimer', () => {
     expect(
       screen.getByText('Order in time for Christmas Eve'),
     ).toBeInTheDocument();
+  });
+
+  it('holds the space of the badge before the clock starts', () => {
+    const page = document.createElement('div');
+    page.innerHTML = renderToString(
+      <EventCountdownTimer event={EVENT} labels={labels} />,
+    );
+    const reserved = within(page).getByText('Only -- days left');
+    expect(reserved.closest('[aria-hidden="true"]')).toHaveClass('invisible');
   });
 
   it('turns to last call in the final 48 hours', () => {
