@@ -193,6 +193,7 @@ async function resolveCompiledDispatchReferenceUrls(
     'input_reference',
     'last_frame',
     'end_image',
+    'end_image_url',
     'last_image',
   ] as const;
   const videoStringFields = ['base_video', 'reference_video'] as const;
