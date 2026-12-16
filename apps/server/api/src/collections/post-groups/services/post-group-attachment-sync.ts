@@ -171,56 +171,64 @@ type SyncAttachmentPostsAfterUpdateParams = {
  * an edit that adds a first comment, or moves the post to SCHEDULED, has to
  * reach the child posts too.
  */
-export async function syncAttachmentPostsAfterUpdate(
-  tx: SchedulerTx,
-  params: SyncAttachmentPostsAfterUpdateParams,
-): Promise<void> {
-  const { editableStates, groupId, input, organizationId, persistenceService } =
-    params;
-  if (
-    input.attachments === undefined &&
-    input.scheduledDate === undefined &&
-    input.status === undefined &&
-    input.timezone === undefined
-  ) {
-    return;
-  }
-
-  const group = await persistenceService.getGroupOrThrow(
-    tx,
-    organizationId,
-    groupId,
-  );
-  const targets = params.targetId
-    ? [
-        await persistenceService.getTargetOrThrow(
-          tx,
-          organizationId,
-          groupId,
-          params.targetId,
-        ),
-      ]
-    : await persistenceService.getTargets(tx, organizationId, groupId);
-
-  if (input.attachments !== undefined) {
-    const releaseAttachments = readStoredAttachments(group.attachments);
-    for (const target of targets) {
-      if (!editableStates.has(target.targetExecutionState)) {
-        continue;
-      }
-      assertNoRepeatedLinks({
-        platform: target.platform,
-        releaseAttachments,
-        targetAttachments: readStoredAttachments(target.targetAttachments),
-      });
+export const syncAttachmentPostsAfterUpdate = traced(
+  'syncAttachmentPostsAfterUpdate',
+  async (
+    tx: SchedulerTx,
+    params: SyncAttachmentPostsAfterUpdateParams,
+  ): Promise<void> => {
+    const {
+      editableStates,
+      groupId,
+      input,
+      organizationId,
+      persistenceService,
+    } = params;
+    if (
+      input.attachments === undefined &&
+      input.scheduledDate === undefined &&
+      input.status === undefined &&
+      input.timezone === undefined
+    ) {
+      return;
     }
-  }
 
-  await syncReleaseAttachmentPosts(tx, {
-    editableStates,
-    group,
-    organizationId,
-    targets,
-    userId: params.userId,
-  });
-}
+    const group = await persistenceService.getGroupOrThrow(
+      tx,
+      organizationId,
+      groupId,
+    );
+    const targets = params.targetId
+      ? [
+          await persistenceService.getTargetOrThrow(
+            tx,
+            organizationId,
+            groupId,
+            params.targetId,
+          ),
+        ]
+      : await persistenceService.getTargets(tx, organizationId, groupId);
+
+    if (input.attachments !== undefined) {
+      const releaseAttachments = readStoredAttachments(group.attachments);
+      for (const target of targets) {
+        if (!editableStates.has(target.targetExecutionState)) {
+          continue;
+        }
+        assertNoRepeatedLinks({
+          platform: target.platform,
+          releaseAttachments,
+          targetAttachments: readStoredAttachments(target.targetAttachments),
+        });
+      }
+    }
+
+    await syncReleaseAttachmentPosts(tx, {
+      editableStates,
+      group,
+      organizationId,
+      targets,
+      userId: params.userId,
+    });
+  },
+);
