@@ -12,11 +12,16 @@ const MAX_DELTA_E = 25;
 const NEUTRAL_CHROMA = 12;
 const BUCKET_SHIFT = 5;
 const MAX_ISSUES = 3;
-const FRAME_NAMES = ['first', 'middle', 'last'] as const;
 
 interface IVisualPaletteColor {
   role: string;
   color: string;
+}
+
+interface IVisualPaletteFrame {
+  bytes: Buffer;
+  /** When the frame is shown, as an issue names it: `4.97s`. */
+  time: string;
 }
 
 type VisualPaletteCheckStatus = 'passed' | 'failed' | 'not_checked';
@@ -142,7 +147,7 @@ async function dominantColors(
 export const checkFramePalette = traced(
   'checkFramePalette',
   async (
-    frames: readonly Buffer[],
+    frames: readonly IVisualPaletteFrame[],
     palette: readonly IVisualPaletteColor[],
     files: PaletteCheckFiles,
   ): Promise<IVisualPaletteCheck> => {
@@ -154,11 +159,11 @@ export const checkFramePalette = traced(
       return { status: 'not_checked', issues: [] };
     const offenders = new Map<
       string,
-      { frame: number; share: number; hex: string; nearest: string }
+      { time: string; share: number; hex: string; nearest: string }
     >();
     try {
-      for (const [index, frame] of frames.entries())
-        for (const color of await dominantColors(frame, files)) {
+      for (const frame of frames)
+        for (const color of await dominantColors(frame.bytes, files)) {
           if (Math.hypot(color.lab[1], color.lab[2]) <= NEUTRAL_CHROMA)
             continue;
           const nearest = approved.reduce((best, entry) =>
@@ -170,7 +175,7 @@ export const checkFramePalette = traced(
           const known = offenders.get(color.hex);
           if (!known || color.share > known.share)
             offenders.set(color.hex, {
-              frame: index,
+              time: frame.time,
               share: color.share,
               hex: color.hex,
               nearest: `${nearest.role} ${nearest.color.toUpperCase()}`,
@@ -187,7 +192,7 @@ export const checkFramePalette = traced(
       .slice(0, MAX_ISSUES)
       .map(
         (entry) =>
-          `Colour ${entry.hex} covers ${Math.round(entry.share * 100)}% of the ${FRAME_NAMES[entry.frame] ?? `#${entry.frame + 1}`} frame and is outside the approved palette (closest: ${entry.nearest}).`,
+          `Colour ${entry.hex} covers ${Math.round(entry.share * 100)}% of the frame at ${entry.time} and is outside the approved palette (closest: ${entry.nearest}).`,
       );
     return { status: issues.length > 0 ? 'failed' : 'passed', issues };
   },
