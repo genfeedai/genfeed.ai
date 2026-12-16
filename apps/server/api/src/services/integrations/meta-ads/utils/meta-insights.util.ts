@@ -1,0 +1,54 @@
+import type { MetaInsightsData } from '@api/services/integrations/meta-ads/interfaces/meta-ads.interface';
+
+export function normalizeMetaInsights(
+  row: Record<string, unknown>,
+): MetaInsightsData {
+  return {
+    actions: row.actions as MetaInsightsData['actions'],
+    actionValues: row.action_values as MetaInsightsData['actionValues'],
+    clicks: Number(row.clicks || 0),
+    conversions: extractConversions(row),
+    costPerResult: Number(
+      (row.cost_per_action_type as Array<{ value: string }>)?.[0]?.value || 0,
+    ),
+    cpc: Number(row.cpc || 0),
+    cpm: Number(row.cpm || 0),
+    ctr: Number(row.ctr || 0),
+    dateStart: String(row.date_start || ''),
+    dateStop: String(row.date_stop || ''),
+    frequency: Number(row.frequency || 0),
+    impressions: Number(row.impressions || 0),
+    reach: Number(row.reach || 0),
+    spend: Number(row.spend || 0),
+  };
+}
+
+function extractConversions(row: Record<string, unknown>): number {
+  const actions = row.actions as
+    | Array<{ action_type: string; value: string }>
+    | undefined;
+  if (!actions) return 0;
+  const conversion = actions.find(
+    (a) =>
+      a.action_type === 'offsite_conversion' ||
+      a.action_type.startsWith('offsite_conversion.'),
+  );
+  return conversion ? Number(conversion.value) : 0;
+}
+
+export function extractMetaMetricValue(
+  insights: MetaInsightsData,
+  metric: string,
+): number {
+  const metricMap: Record<string, number> = {
+    clicks: insights.clicks,
+    conversions: insights.conversions || 0,
+    cpc: insights.cpc,
+    cpm: insights.cpm,
+    ctr: insights.ctr,
+    impressions: insights.impressions,
+    reach: insights.reach || 0,
+    spend: insights.spend,
+  };
+  return metricMap[metric] || 0;
+}
