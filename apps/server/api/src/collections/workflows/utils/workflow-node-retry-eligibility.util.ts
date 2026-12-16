@@ -149,8 +149,8 @@ export function restorePersistedGraphBranches(
     nodeResults: Map<string, NodeExecutionResult>;
     skippedNodes: Set<string>;
     workflow: {
-      edges: readonly ExecutableEdge[];
-      nodes: readonly ExecutableNode[];
+      edges: ExecutableEdge[];
+      nodes: ExecutableNode[];
     };
   },
 ): void {
