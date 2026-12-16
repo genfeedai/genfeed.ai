@@ -1,4 +1,11 @@
-import { AdsPlatform } from '@genfeedai/contracts/interfaces';
+import {
+  AdsPlatform,
+  type AdsUpdateResult,
+  type UnifiedAd,
+  type UnifiedAdSet,
+  type UnifiedCampaign,
+  type UpdateAdSetInput,
+} from '@genfeedai/contracts/interfaces';
 import { redactTokenShapes } from '@genfeedai/helpers/security/redact-sensitive-value.helper';
 import { McpUpstreamError } from '@mcp/tools/mcp-tool-error';
 import { type BaseApiClient, readRetryAfterSeconds } from './base-api-client';
@@ -224,7 +231,12 @@ export class AdsClient {
     return this.base.request(
       'editing Meta ads',
       async (http) =>
-        this.base.unwrapData(
+        this.base.unwrapData<
+          AdsUpdateResult<
+            UnifiedCampaign | UnifiedAdSet | UnifiedAd,
+            UpdateAdSetInput
+          >
+        >(
           await http.put(
             `/ads/meta/${collection}/${encodeURIComponent(id)}`,
             changes,

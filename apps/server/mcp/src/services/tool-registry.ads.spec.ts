@@ -4,13 +4,21 @@ import type { BaseApiClient } from './client/base-api-client';
 import type { ClientService } from './client.service';
 import { ToolRegistryService } from './tool-registry.service';
 
-function setup() {
+function setup(refreshFailed = false) {
   const writes: unknown[] = [];
   const requests: unknown[] = [];
   let approved = false;
   const save = async (path: string, body: unknown) => {
     writes.push({ path, body });
-    return { id: '1', status: 'PAUSED' };
+    const { adAccountId, credentialId, ...applied } = body as Record<
+      string,
+      unknown
+    >;
+    return {
+      id: '1',
+      applied,
+      record: refreshFailed ? null : { id: '1', ...applied },
+    };
   };
   const http = { put: save, post: save };
   const base = {
@@ -83,8 +91,49 @@ describe('Meta MCP changes', () => {
       const result = await call(action, input);
       expect(writes).toEqual([{ path: `/ads/meta/${collection}/1`, body }]);
       expect(result).toMatchObject({
-        structuredContent: { data: { id: '1', status: 'PAUSED' } },
+        structuredContent: {
+          data: { id: '1', applied: changes, record: { id: '1', ...changes } },
+        },
       });
+    },
+  );
+  it.each([
+    ['campaign', 'campaignId'],
+    ['adset', 'adSetId'],
+    ['ad', 'adId'],
+  ])(
+    'reports %s saved and warns against retrying a failed refresh',
+    async (entity, key) => {
+      const { call, approve, writes } = setup(true);
+      approve();
+      const body = {
+        credentialId: 'credential',
+        adAccountId: 'act_1',
+        name: 'Renamed',
+        status: 'PAUSED',
+      };
+      const result = await call(`meta_update_${entity}`, {
+        ...body,
+        [key]: '1',
+      });
+      expect(result).toMatchObject({
+        structuredContent: {
+          data: {
+            id: '1',
+            applied: { name: 'Renamed', status: 'PAUSED' },
+            record: null,
+          },
+        },
+        content: [
+          {
+            type: 'text',
+            text: expect.stringContaining(
+              'Saved. The refreshed values could not be loaded. Do not send this change again.',
+            ),
+          },
+        ],
+      });
+      expect(writes).toMatchObject([{ body }]);
     },
   );
   it('never sends an activation request to the API even if approval was recorded', async () => {
