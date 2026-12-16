@@ -287,7 +287,7 @@ describe('PostDetailSidebar', () => {
     expect(screen.queryByText('Delivered')).not.toBeInTheDocument();
   });
 
-  it('pins the preview above the section tabs and switches sections', async () => {
+  it('shows the preview with Publish and switches sections from the header icons', async () => {
     const user = userEvent.setup();
     const post = {
       id: 'post-1',
@@ -308,20 +308,30 @@ describe('PostDetailSidebar', () => {
       />,
     );
 
-    // The preview shows whichever section is open.
+    const views = within(
+      screen.getByRole('toolbar', { name: 'Post sections' }),
+    );
+    for (const view of views.getAllByRole('button')) {
+      // Icon only: the name comes from the label, not from visible text.
+      expect(view).toHaveTextContent('');
+    }
     expect(screen.getByText('Preview body')).toBeVisible();
-    expect(screen.getByRole('radio', { name: 'Publish' })).toBeChecked();
+    expect(screen.getByRole('button', { name: 'Publish' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     expect(screen.getByTestId('post-when-dock')).toBeVisible();
     expect(screen.queryByTestId('evaluation-row')).toBeNull();
 
-    await user.click(screen.getByRole('radio', { name: 'Checks' }));
+    await user.click(screen.getByRole('button', { name: 'Checks' }));
 
-    expect(screen.getByText('Preview body')).toBeVisible();
+    // The section starts right under the header, not below a tall preview.
+    expect(screen.getByText('Preview body')).not.toBeVisible();
     expect(screen.getByTestId('evaluation-row')).toBeVisible();
     // Publish stays mounted so TikTok readiness survives the tab switch.
     expect(screen.getByTestId('post-when-dock')).not.toBeVisible();
 
-    await user.click(screen.getByRole('radio', { name: 'Engagement' }));
+    await user.click(screen.getByRole('button', { name: 'Engagement' }));
 
     expect(screen.getByText('Estimated Engagement')).toBeVisible();
   });
@@ -345,14 +355,17 @@ describe('PostDetailSidebar', () => {
       />,
     );
 
-    expect(screen.getByRole('radio', { name: 'Published' })).toBeChecked();
+    expect(screen.getByRole('button', { name: 'Published' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     expect(screen.getByRole('link', { name: /View/ })).toHaveAttribute(
       'href',
       'https://example.com/post',
     );
-    expect(screen.queryByRole('radio', { name: 'Engagement' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Engagement' })).toBeNull();
 
-    await user.click(screen.getByRole('radio', { name: 'Performance' }));
+    await user.click(screen.getByRole('button', { name: 'Performance' }));
 
     expect(screen.getByText('Measured post-1')).toBeVisible();
     expect(screen.getByRole('region', { name: 'Performance' })).toBeVisible();
@@ -394,7 +407,7 @@ describe('PostDetailSidebar', () => {
     );
 
     // Lineage sits in the Details tab, collapsed; its summary shows the decision.
-    fireEvent.click(screen.getByRole('radio', { name: 'Details' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Details' }));
     expect(screen.queryByText('Clip Workflow')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /^Lineage/ }));
@@ -427,7 +440,7 @@ describe('PostDetailSidebar', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('radio', { name: 'Checks' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Checks' }));
 
     expect(screen.getByText('SEO score')).toBeInTheDocument();
     expect(screen.getByText('76')).toBeInTheDocument();
@@ -459,11 +472,11 @@ describe('PostDetailSidebar', () => {
 
     expect(screen.queryByTestId('evaluation-row')).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('radio', { name: 'Checks' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Checks' }));
 
     expect(screen.getByTestId('evaluation-row')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('radio', { name: 'Publish' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
 
     expect(screen.queryByTestId('evaluation-row')).not.toBeInTheDocument();
   });
@@ -691,7 +704,7 @@ describe('PostDetailSidebar', () => {
       expect(details.getByText(PostCategory.IMAGE)).toBeVisible();
       expect(details.getAllByText('Provider card').length).toBeGreaterThan(0);
       expect(
-        screen.queryByTestId('post-inspector-tabs'),
+        screen.queryByTestId('post-inspector-views'),
       ).not.toBeInTheDocument();
       // The page body already shows the numbers, so the inspector does not.
       expect(screen.queryByText('Views')).not.toBeInTheDocument();
@@ -791,7 +804,7 @@ describe('PostDetailSidebar', () => {
         />,
       );
 
-      expect(screen.getByTestId('post-inspector-tabs')).toBeVisible();
+      expect(screen.getByTestId('post-inspector-views')).toBeVisible();
       expect(
         screen.queryByTestId('post-published-details'),
       ).not.toBeInTheDocument();
@@ -868,7 +881,7 @@ describe('PostDetailSidebar', () => {
 
     expect(screen.queryByTestId('lightbox')).not.toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole('radio', { name: 'Details' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Details' }));
     await userEvent.click(screen.getByRole('button', { name: /Ingredients/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Tile image-2' }));
 

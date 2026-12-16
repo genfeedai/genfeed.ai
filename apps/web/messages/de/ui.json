@@ -713,8 +713,6 @@
     "emptyCaption": "Die Entwurfsvorschau erscheint hier.",
     "truncated": "Nach {count} Zeichen gekürzt.",
     "readMore": "Mehr lesen",
-    "noLinkPreview": "Keine Linkvorschau verfügbar",
-    "linkPending": "Link-Karte ausstehend",
     "videoAlt": "Video {count}",
     "mediaAlt": "Medium {count}",
     "animated": "Animiert",

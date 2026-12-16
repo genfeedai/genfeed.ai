@@ -41,6 +41,9 @@ export type PlatformPreviewThreadSegment = {
   id: string;
   caption: string;
   label?: string;
+  /** The reply's own media. Left out, it is validated with the thread's media. */
+  media?: PlatformPreviewMedia[];
+  linkPreview?: PlatformPreviewLinkCard | null;
 };
 
 export type PlatformPreviewTarget = {
@@ -184,4 +187,12 @@ export type PlatformPreviewShellProps = PlatformPreviewRendererProps & {
 };
 export type PlatformPreviewAuthorRowProps = PlatformPreviewRendererProps & {
   meta?: ReactNode;
+  size?: 'md' | 'lg';
+};
+export type PlatformPreviewReplyProps = PlatformPreviewRendererProps & {
+  children: ReactNode;
+  /** Names the reply, for example "Post 2" or "First comment". */
+  label: ReactNode;
+  isLast: boolean;
+  testId?: string;
 };

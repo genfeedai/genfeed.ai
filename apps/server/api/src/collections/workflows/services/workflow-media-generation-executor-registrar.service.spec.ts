@@ -1020,6 +1020,92 @@ describe('WorkflowMediaGenerationExecutorRegistrarService', () => {
     });
   });
 
+  it('stores speech storage keys on the ingredient and only media fields on metadata', async () => {
+    const failOutput = vi.fn();
+    const createWorkflowOutputIngredient = vi.fn().mockResolvedValue({
+      ingredientId: 'ingredient-1',
+      metadataId: 'metadata-1',
+    });
+    const patchMetadata = vi.fn();
+    const completeOutput = vi.fn();
+    const helper = {
+      patchMetadata,
+      completeOutput,
+      buildMusicIngredientUrl: () => 'https://cdn/audio.mp3',
+      createWorkflowOutputIngredient,
+      failOutput,
+      readConfigString: () => undefined,
+      requireBrandId: (brandId: unknown) => String(brandId),
+      wrapEngineExecutor,
+    } as unknown as WorkflowEngineExecutorHelperService;
+    const elevenLabsService = {
+      generateAndUploadAudio: vi.fn().mockResolvedValue({
+        audioUrl: 'https://cdn/audio.mp3',
+        duration: 5,
+        uploadResult: {
+          s3Key: 'ingredients/musics/clip',
+          contentType: 'audio/mpeg',
+          size: 81,
+          publicUrl: 'https://cdn/audio.mp3',
+        },
+      }),
+    };
+    const byokService = {
+      resolveApiKey: vi.fn().mockResolvedValue(undefined),
+    };
+    const engine = new WorkflowEngine();
+
+    new WorkflowMediaGenerationExecutorRegistrarService(
+      helper,
+      { log: vi.fn() } as never,
+      new WorkflowMediaProviderPlanService(
+        helper,
+        { log: vi.fn() } as unknown as ConstructorParameters<
+          typeof WorkflowMediaProviderPlanService
+        >[1],
+        personasServiceStub(),
+        undefined,
+        undefined,
+      ),
+      elevenLabsService as never,
+      undefined,
+      byokService as never,
+    ).register(engine);
+
+    await expect(
+      getActionExecutor(engine, 'textToSpeech')?.(
+        {
+          config: { brandId: 'brand-1', voiceId: 'voice-1' },
+          id: 'tts-1',
+          inputs: [],
+          label: 'Text to speech',
+          type: 'textToSpeech',
+        },
+        new Map([['text', 'Hello there']]),
+        {
+          organizationId: 'org-1',
+          runId: 'run-1',
+          userId: 'user-1',
+          workflowId: 'workflow-1',
+          workflowVersionId: 'version-1',
+        },
+      ),
+    ).resolves.toBeDefined();
+
+    const metadata = patchMetadata.mock.calls[0][1];
+    expect(metadata).toMatchObject({
+      duration: 5,
+      size: 81,
+      hasAudio: true,
+      result: 'https://cdn/audio.mp3',
+    });
+    expect(metadata).not.toHaveProperty('s3Key');
+    expect(metadata).not.toHaveProperty('publicUrl');
+    expect(completeOutput.mock.calls[0][2]).toEqual({
+      s3Key: 'ingredients/musics/clip',
+    });
+  });
+
   it('marks the pending text-to-speech ingredient failed when BYOK key resolution rejects', async () => {
     const failOutput = vi.fn();
     const createWorkflowOutputIngredient = vi.fn().mockResolvedValue({

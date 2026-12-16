@@ -483,6 +483,36 @@ describe('PlatformPreview', () => {
     expect(screen.queryByText('@youraccount')).not.toBeInTheDocument();
   });
 
+  it('shows the page a link shares, and the bare domain until it is known', () => {
+    const target = {
+      author: { handle: 'genfeed', name: 'Genfeed' },
+      caption: 'Read it here: https://example.com/post.',
+      platform: CredentialPlatform.TWITTER,
+    };
+    const { rerender } = render(<PlatformPreview target={target} />);
+
+    expect(screen.getByTestId('preview-link-card')).toHaveTextContent(
+      /^example\.com$/,
+    );
+
+    rerender(
+      <PlatformPreview
+        target={{
+          ...target,
+          linkPreview: {
+            description: 'What the page says',
+            title: 'Page title',
+            url: 'https://example.com/post',
+          },
+        }}
+      />,
+    );
+
+    const card = within(screen.getByTestId('preview-link-card'));
+    expect(card.getByText('Page title')).toBeInTheDocument();
+    expect(card.getByText('What the page says')).toBeInTheDocument();
+  });
+
   it('renders thread segments with per-post counters', () => {
     const capability = requireCapability(CredentialPlatform.TWITTER);
 
@@ -501,8 +531,11 @@ describe('PlatformPreview', () => {
       />,
     );
 
-    expect(screen.getByText('Post 1')).toBeInTheDocument();
-    expect(screen.getByText('Post 2')).toBeInTheDocument();
+    expect(screen.getAllByTestId('preview-card')).toHaveLength(1);
+    expect(screen.queryByText(/Post 1$/)).not.toBeInTheDocument();
+    const reply = within(screen.getByTestId('preview-reply'));
+    expect(reply.getByText(/Post 2$/)).toBeInTheDocument();
+    expect(reply.getByText('@team')).toBeInTheDocument();
     expect(screen.getByText('#launch')).toBeInTheDocument();
     expect(screen.getByText('@team')).toBeInTheDocument();
   });

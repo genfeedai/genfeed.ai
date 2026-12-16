@@ -648,8 +648,6 @@ const UI_TEST_MESSAGES = {
       emptyCaption: 'Draft preview appears here.',
       truncated: 'Truncated after {count} characters.',
       readMore: 'Read more',
-      noLinkPreview: 'No link preview available',
-      linkPending: 'Link card pending',
       videoAlt: 'Video {count}',
       mediaAlt: 'Media {count}',
       animated: 'Animated',

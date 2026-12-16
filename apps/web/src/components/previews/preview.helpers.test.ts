@@ -233,6 +233,47 @@ describe('author resolution', () => {
   });
 });
 
+describe('buildTargetPreview thread', () => {
+  const linkPreviews = {
+    'https://example.com/a': { title: 'A', url: 'https://example.com/a' },
+    'https://example.com/b': { title: 'B', url: 'https://example.com/b' },
+  };
+
+  it('puts the replies after the post, each with its own link card', () => {
+    const preview = buildTargetPreview({
+      credential: makeCredential(),
+      linkPreviews,
+      release: makeRelease({ baseContent: 'First https://example.com/a' }),
+      replies: [
+        { caption: 'Second https://example.com/b.', id: 'reply-1', media: [] },
+      ],
+      target: makeTarget(),
+    });
+
+    expect(preview.linkPreview?.title).toBe('A');
+    expect(preview.threadSegments).toMatchObject([
+      { caption: 'First https://example.com/a' },
+      {
+        caption: 'Second https://example.com/b.',
+        id: 'reply-1',
+        linkPreview: { title: 'B' },
+      },
+    ]);
+  });
+
+  it('is not a thread without replies', () => {
+    const preview = buildTargetPreview({
+      credential: makeCredential(),
+      linkPreviews,
+      release: makeRelease({ baseContent: 'No link here' }),
+      target: makeTarget(),
+    });
+
+    expect(preview.threadSegments).toBeUndefined();
+    expect(preview.linkPreview).toBeUndefined();
+  });
+});
+
 describe('buildTargetPreview media', () => {
   it('carries the stored pixel size so the preview can size media before it loads', () => {
     const preview = buildTargetPreview({
