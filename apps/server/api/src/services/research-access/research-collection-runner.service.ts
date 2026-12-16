@@ -14,7 +14,11 @@ import {
   type ResearchCollectionJobRecord,
   ResearchCollectionJobService,
 } from '@api/services/research-access/research-collection-job.service';
-import { noteResearchRunStarted } from '@api/services/research-access/research-scan.context';
+import {
+  noteResearchRunStarted,
+  type ResearchRunToken,
+  releaseZeroCostFailedResearchRun,
+} from '@api/services/research-access/research-scan.context';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { HttpService } from '@nestjs/axios';
@@ -212,7 +216,7 @@ export class ResearchCollectionRunner {
       scope,
       submissionAt,
     );
-    noteResearchRunStarted(job.organizationId);
+    const runToken = noteResearchRunStarted(job.organizationId);
     this.baseService.logRunStarted({
       actorId,
       runId: run.id,
@@ -227,12 +231,16 @@ export class ResearchCollectionRunner {
         'research_collection_recovery_pending',
       );
     }
-    return this.finishRecordedRun({
-      ...job,
-      datasetId: run.defaultDatasetId,
-      scope,
-      upstreamRunId: run.id,
-    });
+    return this.finishRecordedRun(
+      {
+        ...job,
+        datasetId: run.defaultDatasetId,
+        scope,
+        upstreamRunId: run.id,
+      },
+      false,
+      runToken,
+    );
   }
 
   private async startActorOrStop(
@@ -279,6 +287,7 @@ export class ResearchCollectionRunner {
   private async finishRecordedRun<T>(
     job: ResearchCollectionJobRecord,
     recoveryOnly = false,
+    startedRunToken?: ResearchRunToken,
   ): Promise<T[]> {
     if (!job.upstreamRunId) {
       throw new ServiceUnavailableException(
@@ -333,6 +342,9 @@ export class ResearchCollectionRunner {
         throw new ServiceUnavailableException(
           'research_collection_recovery_pending',
         );
+      if (usage === 0) {
+        releaseZeroCostFailedResearchRun(job.organizationId, startedRunToken);
+      }
       if (recoveryOnly || !currentAccess.isAllowed)
         throw new ServiceUnavailableException(
           currentAccess.isAllowed
