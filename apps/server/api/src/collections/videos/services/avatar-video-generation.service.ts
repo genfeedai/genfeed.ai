@@ -349,9 +349,9 @@ export class AvatarVideoGenerationService {
           context.userId,
           apiKey,
           params.aspectRatio ?? '9:16',
-          ...(funding.engine
-            ? ([funding.engine, funding.resolution, params.motion] as const)
-            : []),
+          funding.engine ?? 'avatar_iv',
+          funding.resolution,
+          params.motion,
         );
   }
 

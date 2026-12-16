@@ -1128,6 +1128,9 @@ describe('AvatarVideoGenerationService', () => {
         context.userId,
         isByok ? 'byok-test-key' : 'platform-key',
         '9:16',
+        'avatar_iv',
+        undefined,
+        undefined,
       );
       expect(creditsUtilsService.bindReservationOutput).toHaveBeenCalledTimes(
         isByok ? 0 : 1,
@@ -1253,6 +1256,9 @@ describe('AvatarVideoGenerationService', () => {
         context.userId,
         'platform-key',
         '9:16',
+        'avatar_iv',
+        undefined,
+        undefined,
       );
       expect(h.creditsUtilsService.bindReservationOutput).toHaveBeenCalledTimes(
         1,
@@ -1368,6 +1374,9 @@ describe('AvatarVideoGenerationService', () => {
       context.userId,
       'heygen-byok-key',
       '9:16',
+      'avatar_iv',
+      undefined,
+      undefined,
     );
   });
 
