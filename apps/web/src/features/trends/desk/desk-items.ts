@@ -1,7 +1,8 @@
-import type {
-  AdsResearchItem,
-  ISourcePost,
-  ITrendVideo,
+import {
+  type AdsResearchItem,
+  type ISourcePost,
+  type ITrendVideo,
+  isProvenAd,
 } from '@genfeedai/contracts/interfaces';
 import type { TrendContentItem } from '@props/trends/trends-page.props';
 import type {
@@ -233,14 +234,16 @@ export function toDeskItemFromAd(ad: AdsResearchItem): DiscoveryDeskItem {
   return {
     authorName: ad.accountName || ad.sourceLabel || ad.platform,
     contentType: hasVideo ? 'video' : hasImage ? 'image' : 'post',
+    daysRunning: ad.longevity?.daysLive,
     engagement: ad.metrics.impressions ?? ad.metrics.clicks ?? 0,
     id: ad.id,
+    isProven: isProvenAd(ad),
     key: `ad:${ad.source}:${ad.id}`,
     kind: 'ad',
     matchedTrends: ad.industry ? [ad.industry] : [],
     mediaUrl: ad.videoUrls?.[0] || ad.imageUrls?.[0] || ad.previewUrl,
     metrics,
-    observedAt: ad.lastSeenAt,
+    observedAt: ad.observedAt,
     platform: ad.platform,
     publishedAt: ad.firstSeenAt,
     raw: { ad, kind: 'ad' },
@@ -257,6 +260,7 @@ export function toDeskItemFromAd(ad: AdsResearchItem): DiscoveryDeskItem {
     thumbnailUrl: previewUrl,
     title: ad.title,
     velocity: 0,
+    versionCount: ad.versionCount,
     virality: 0,
   };
 }

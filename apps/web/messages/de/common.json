@@ -942,6 +942,10 @@
           "label": "Analysen",
           "description": "Performance und Erkenntnisse verfolgen."
         },
+        "ads": {
+          "label": "Anzeigen",
+          "description": "Deine laufenden Anzeigen ansehen und verwalten."
+        },
         "motion": {
           "label": "Motion",
           "description": "Motion-Projekte erstellen und rendern."
@@ -1174,6 +1178,10 @@
     "analytics": {
       "label": "Analysen",
       "description": "Ergebnisse messen."
+    },
+    "ads": {
+      "label": "Anzeigen",
+      "description": "Anzeigen verwalten."
     },
     "automation": {
       "label": "Automatisierung",
@@ -3427,6 +3435,9 @@
       "rank": "Rang {rank}",
       "velocityPerHour": "{value}/Std.",
       "paidBadge": "Bezahlt",
+      "provenBadge": "Bewährt",
+      "readOn": "Gelesen",
+      "versions": "{count} Versionen",
       "videoBadge": "Video",
       "followingReason": "Aus einer gefolgten Quelle",
       "savedReason": "Gespeicherte Referenz",
@@ -3446,6 +3457,11 @@
           "organic": "Organisch",
           "paid": "Bezahlt"
         },
+        "proven": "Bewährt",
+        "provenOptions": {
+          "all": "Alle",
+          "proven": "Bewährt ({days} T.+ oder {versions}+ Versionen)"
+        },
         "source": "Quelle",
         "menu": "Filter",
         "clear": "Filter zurücksetzen",
@@ -3464,7 +3480,8 @@
           "velocity": "Geschwindigkeit",
           "virality": "Viralität",
           "recency": "Aktualität",
-          "engagement": "Engagement"
+          "engagement": "Engagement",
+          "days_running": "Laufzeit (Tage)"
         }
       },
       "title": "Entdecken",
@@ -3516,6 +3533,7 @@
         "followSource": "Quelle folgen",
         "manageSources": "Quellen verwalten",
         "syncAll": "Alle synchronisieren",
+        "watchCompetitors": "Wettbewerber beobachten",
         "manageSourcesDescription": "{count, plural, one {# Quelle für diese Marke gefolgt.} other {# Quellen für diese Marke gefolgt.}}",
         "noSourcesFollowed": "Noch keine Quellen gefolgt.",
         "list": "Liste",

@@ -27,6 +27,7 @@ function createModalCatalog(load: () => Promise<{ default: IntlMessageTree }>) {
 
 const CATALOGS = {
   admin: createModalCatalog(() => import('./page-scopes/admin')),
+  ads: createModalCatalog(() => import('./page-scopes/ads')),
   agent: createModalCatalog(() => import('./page-scopes/agent')),
   analytics: createModalCatalog(() => import('./page-scopes/analytics')),
   'asset-modal': createModalCatalog(() => import('./page-scopes/asset-modal')),

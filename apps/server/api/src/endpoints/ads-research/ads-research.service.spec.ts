@@ -308,17 +308,19 @@ describe('AdsResearchService', () => {
     expect(result.sourceLabel).not.toBe('Public niche winner');
   });
 
-  it('scores how long an archive creative has been running (#3537)', async () => {
+  it('scores how long an archive creative ran up to researchObservedAt and exposes observedAt and versionCount (#3537, #12361)', async () => {
     vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-08-25T12:00:00.000Z'));
+    vi.setSystemTime(new Date('2026-10-01T12:00:00.000Z'));
     adPerformanceService.findPublicById.mockResolvedValue(
       buildPublicAd({
         adPlatform: 'meta',
         advertiserName: 'Nike',
         id: 'meta-longevity-ad',
         presentationStartDate: '2026-05-27T12:00:00.000Z',
+        researchObservedAt: new Date('2026-08-25T12:00:00.000Z'),
         researchSource: 'meta_ads_library',
         scope: 'organization',
+        versionCount: 4,
       }),
     );
 
@@ -334,6 +336,8 @@ describe('AdsResearchService', () => {
       isStillRunning: true,
       score: 100,
     });
+    expect(result.observedAt).toBe('2026-08-25T12:00:00.000Z');
+    expect(result.versionCount).toBe(4);
     // Longevity is a run-duration fact, not a delivery metric: it must never
     // put an invented number into `metrics`.
     expect(result.metrics).toEqual({});

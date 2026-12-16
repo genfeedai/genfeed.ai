@@ -1,5 +1,8 @@
 import { fromPrismaCredentialPlatform } from '@genfeedai/contracts';
-import { resolveDirectMessageCapability } from '@genfeedai/helpers';
+import {
+  resolveAdsCapability,
+  resolveDirectMessageCapability,
+} from '@genfeedai/helpers';
 import { Prisma } from '@genfeedai/prisma';
 
 /**
@@ -67,18 +70,16 @@ type BootstrapCredentialRow = Prisma.CredentialGetPayload<{
 function toBootstrapCredential(
   credential: BootstrapCredentialRow,
 ): Record<string, unknown> {
-  // The scope list is read only to derive the DM verdict; it is not embedded.
+  // The scope list is read only to derive the verdicts; it is not embedded.
   const { grantedScopes, grantedScopesCapturedAt, ...embedded } = credential;
   const platform = fromPrismaCredentialPlatform(credential.platform);
+  const grant = platform
+    ? { grantedScopes, grantedScopesCapturedAt, platform }
+    : undefined;
   return {
     ...embedded,
-    directMessageCapability: platform
-      ? resolveDirectMessageCapability({
-          grantedScopes,
-          grantedScopesCapturedAt,
-          platform,
-        })
-      : undefined,
+    adsCapability: grant && resolveAdsCapability(grant),
+    directMessageCapability: grant && resolveDirectMessageCapability(grant),
     platform,
   };
 }

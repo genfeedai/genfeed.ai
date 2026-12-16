@@ -69,6 +69,7 @@ function stripOrgPrefix(path: string): string {
       'agent',
       'agents',
       'posts',
+      'ads',
       'analytics',
       'workflows',
       'library',

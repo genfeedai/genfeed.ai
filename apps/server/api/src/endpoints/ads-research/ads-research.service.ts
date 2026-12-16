@@ -15,6 +15,8 @@ import {
   mapConnectedResearchItem,
   normalizeAdsResearchPlatform,
   resolveAdsItemLongevity,
+  resolveAdsItemObservedAt,
+  resolveAdsItemVersionCount,
 } from '@api/endpoints/ads-research/ads-research-presentation.util';
 import {
   normalizeAdsResearchFilters,
@@ -742,6 +744,7 @@ export class AdsResearchService {
       industry: item.industry as string | undefined,
       landingPageUrl: item.landingPageUrl as string | undefined,
       lastSeenAt: item.presentationEndDate as string | undefined,
+      longevity: resolveAdsItemLongevity(item),
       metricLabel: 'Performance score',
       metrics: {
         clicks: parseAdsResearchNumber(item.clicks),
@@ -757,6 +760,7 @@ export class AdsResearchService {
         spend: parseAdsResearchNumber(item.spend),
       },
       metricValue: parseAdsResearchNumber(item.performanceScore),
+      observedAt: resolveAdsItemObservedAt(item),
       patternSummary: patterns,
       platform,
       previewUrl: imageUrls[0] || videoUrls[0],
@@ -771,6 +775,7 @@ export class AdsResearchService {
         (item.headlineText as string | undefined) ||
         'Top performing ad',
       usagePolicy: 'remix_allowed',
+      versionCount: resolveAdsItemVersionCount(item),
       videoUrls,
     };
   }
@@ -850,6 +855,7 @@ export class AdsResearchService {
       metricLabel: 'Estimated reach',
       metricValue: parseAdsResearchNumber(item.estimatedReach),
       metrics: {},
+      observedAt: resolveAdsItemObservedAt(item),
       patternSummary,
       platform,
       previewUrl: imageUrls[0] || videoUrls[0],
@@ -863,6 +869,7 @@ export class AdsResearchService {
           `${advertiserLabel} ad`
         : `${advertiserLabel} disclosure`,
       usagePolicy,
+      versionCount: resolveAdsItemVersionCount(item),
       videoUrls,
     };
   }

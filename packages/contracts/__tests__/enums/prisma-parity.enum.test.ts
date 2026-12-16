@@ -233,6 +233,9 @@ const PRISMA_REQUIRED: Record<string, readonly string[]> = {
     'ARCHIVO_BLACK',
     'BANGERS',
     'SPACE_GROTESK_BOLD',
+    'FRAUNCES',
+    'DM_SANS',
+    'DM_SANS_BOLD',
   ],
   GenerationPriority: ['QUALITY', 'SPEED', 'COST', 'BALANCED'],
   IngredientCategory: [

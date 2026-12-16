@@ -311,7 +311,7 @@ assert.deepEqual(brandFontResult.diagnostics, []);
 assertBrandFontObservations(assert, brandFontResult.media[0].evidence, {
   frame: 2,
   fontHash: sha256Prefixed(await readFile(EVIDENCE_FONT_PATH)),
-  platformFamily: 'Zodiak',
+  platformFamily: 'Fraunces',
 });
 await writeFile(
   resolve(artifacts, 'render-evidence-brand-font.json'),

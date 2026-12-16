@@ -60,7 +60,7 @@
     "title": "Competidores seguidos",
     "watchCompetitor": "Seguir al competidor",
     "suggestions": {
-      "description": "Mencionados en la estrategia de tu marca. Síguelos para empezar a recopilar sus anuncios en emisión.",
+      "description": "Mencionados en la estrategia de tu marca. Síguelos y pulsa «Poll now» para recopilar sus anuncios en emisión.",
       "title": "Sugeridos a partir de tu marca",
       "watch": "Seguir a {name}",
       "watchAll": "Seguir a todos"
@@ -154,8 +154,8 @@
   "scans": {
     "ads": {
       "firstVisit": {
-        "description": "Elige un competidor y recopilamos los anuncios que está emitiendo ahora. Guarda y remezcla lo que encontremos tantas veces como quieras.",
-        "title": "Gasta tu análisis en un competidor"
+        "description": "Elige un competidor para seguir. Después pulsa «Poll now» en tu lista de competidores para recopilar los anuncios que está emitiendo, lo que usa un análisis.",
+        "title": "Sigue a tu primer competidor"
       }
     },
     "badge": {

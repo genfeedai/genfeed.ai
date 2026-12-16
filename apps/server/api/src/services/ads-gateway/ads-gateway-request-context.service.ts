@@ -14,6 +14,7 @@ import { Traced } from '@libs/tracing/traced';
 import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -51,6 +52,7 @@ export class AdsGatewayRequestContextService {
     user: User,
     platform: AdsPlatform,
     input: AdsGatewayAdapterContextInput,
+    mode: 'read' | 'write' = 'read',
   ): Promise<AdsAdapterContext> {
     const { organizationId } = extractRequestContext(user);
     const credentialAuth = await this.resolveCredentialAuth(
@@ -58,6 +60,7 @@ export class AdsGatewayRequestContextService {
       input.credentialId,
       organizationId,
       platform,
+      mode,
     );
 
     return {
@@ -77,6 +80,7 @@ export class AdsGatewayRequestContextService {
     credentialId: string,
     organizationId: string,
     platform: AdsPlatform,
+    mode: 'read' | 'write',
   ): Promise<AdsCredentialAuth> {
     const credential = await this.credentialsService.findOneSelect(
       {
@@ -94,6 +98,8 @@ export class AdsGatewayRequestContextService {
         accessTokenSecret: true,
         externalId: true,
         externalParentId: true,
+        grantedScopes: true,
+        grantedScopesCapturedAt: true,
       },
     );
 
@@ -101,6 +107,18 @@ export class AdsGatewayRequestContextService {
       throw new UnauthorizedException(
         `Credential ${credentialId} not found or missing access token`,
       );
+    }
+
+    if (
+      mode === 'write' &&
+      platform === AdsPlatform.META &&
+      (!credential.grantedScopesCapturedAt ||
+        !credential.grantedScopes?.includes('ads_management'))
+    ) {
+      throw new ForbiddenException({
+        code: 'META_ADS_MANAGEMENT_REQUIRED',
+        message: 'Reconnect Meta and grant ads_management to change ads.',
+      });
     }
 
     if (platform === AdsPlatform.X && !credential.accessTokenSecret) {
