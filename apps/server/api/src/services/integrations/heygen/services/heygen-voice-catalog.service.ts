@@ -3,6 +3,7 @@ import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { VoiceProvider } from '@genfeedai/contracts';
 import type {
   HeyGenCatalogVoice,
+  HeyGenConnectionRef,
   HeyGenGender,
 } from '@genfeedai/contracts/interfaces';
 import { Traced } from '@libs/tracing/traced';
@@ -28,8 +29,15 @@ export class HeyGenVoiceCatalogService {
   ) {}
 
   async getVoices(organizationId: string): Promise<HeyGenCatalogVoice[]> {
+    // A voice no connection can speak is not listed.
+    const connection =
+      await this.heygenService.lookupPublicConnection(organizationId);
     const [stored, personal] = await Promise.all([
-      this.readStoredPublicVoices(organizationId),
+      connection
+        ? this.readStoredPublicVoices(
+            this.heygenService.savedConnection(connection.binding),
+          )
+        : [],
       this.heygenService.getPersonalVoices(organizationId),
     ]);
     // Before the first sync the table is empty; read the live catalogue once.
@@ -44,7 +52,7 @@ export class HeyGenVoiceCatalogService {
   }
 
   private async readStoredPublicVoices(
-    organizationId: string,
+    connection: HeyGenConnectionRef,
   ): Promise<HeyGenCatalogVoice[]> {
     const rows = await this.prisma.externalVoice.findMany({
       orderBy: [{ isFeatured: 'desc' }, { name: 'asc' }],
@@ -62,11 +70,7 @@ export class HeyGenVoiceCatalogService {
     });
     return rows.map(
       (row, index): HeyGenCatalogVoice => ({
-        connection: {
-          kind: 'platform',
-          organizationId,
-          provider: 'heygen',
-        },
+        connection,
         gender: readStoredGender(row.providerData),
         index,
         name: row.name,
