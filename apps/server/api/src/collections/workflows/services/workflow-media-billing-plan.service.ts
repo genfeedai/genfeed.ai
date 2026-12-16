@@ -42,6 +42,8 @@ export interface WorkflowMediaAllocationInput {
   inputs: ReadonlyMap<string, unknown>;
   context: ExecutionContext;
   executionId: string;
+  /** An earlier step of this run still has to make the motion control image. */
+  isImagePending?: boolean;
 }
 /** Funding and graph context must come from the authoritative tenant-scoped execution row. */
 export interface WorkflowMediaDispatchInput
@@ -134,6 +136,7 @@ export class WorkflowMediaBillingPlanService {
       args.node,
       args.inputs,
       args.context,
+      { isImagePending: args.isImagePending },
     );
     if (
       prepared.generationBriefEvidence.modelKey !== prepared.model ||
@@ -163,6 +166,12 @@ export class WorkflowMediaBillingPlanService {
       args.context.organizationId,
       prepared.provider === 'fal' ? ByokProvider.FAL : ByokProvider.REPLICATE,
     );
+    // A customer key is pinned to the exact provider input, which does not exist
+    // yet. Refuse now, not after the earlier step has been paid for.
+    if (args.isImagePending && route.kind !== 'platform')
+      unavailable(
+        'Motion control cannot use an image made earlier in the same run with your own Replicate key. Choose a finished image from the Library, or run it on credits',
+      );
     const quote =
       route.kind === 'platform'
         ? await this.quotes.quoteSnapshotByKey(
