@@ -55,7 +55,7 @@ function buildB2bMediaCraftContribution(
 
   return {
     guardrails: [
-      'Do not invent logos, brand marks, screens or interface elements. Use only what the reference shows.',
+      'Do not invent logos, brand marks, screens or interface elements. Show one only when an attached reference shows it.',
       'Render no text, numbers, labels or watermarks in the frame. On-screen text is added after generation.',
     ],
     styleDirectives,
