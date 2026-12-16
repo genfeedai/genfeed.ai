@@ -155,7 +155,7 @@ describe('Google Ads writes', () => {
 
     await expect(
       adapter.updateCampaign(ctx, '1', { dailyBudget: 5 }),
-    ).rejects.toThrow('no budget to change');
+    ).rejects.toThrow('returned no budget for this campaign');
   });
 
   it('returns the id that reads use for a new ad', async () => {
