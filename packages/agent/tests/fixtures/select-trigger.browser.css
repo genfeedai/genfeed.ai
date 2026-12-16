@@ -1,0 +1,3 @@
+@import "../../../styles/globals.css";
+@source "../../../ui/src/primitives";
+@source "../../src/components/SelectTriggerLayout.browser.test.tsx";
