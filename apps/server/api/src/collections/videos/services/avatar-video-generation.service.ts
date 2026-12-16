@@ -779,21 +779,21 @@ export class AvatarVideoGenerationService {
     organizationId: string,
   ): Promise<ResolvedIdentity> {
     if (
-      voiceDoc.provider === VoiceProvider.ELEVENLABS &&
+      voiceDoc.voiceProvider === VoiceProvider.ELEVENLABS &&
       voiceDoc.externalVoiceId
     ) {
       return { elevenlabsVoiceId: voiceDoc.externalVoiceId };
     }
 
     if (
-      voiceDoc.provider === VoiceProvider.HEYGEN &&
+      voiceDoc.voiceProvider === VoiceProvider.HEYGEN &&
       voiceDoc.externalVoiceId
     ) {
       return { heygenVoiceId: voiceDoc.externalVoiceId };
     }
 
     if (
-      voiceDoc.provider === VoiceProvider.GENFEED_AI &&
+      voiceDoc.voiceProvider === VoiceProvider.GENFEED_AI &&
       voiceDoc.sampleAudioUrl
     ) {
       const runtimeResult =
@@ -840,14 +840,14 @@ export class AvatarVideoGenerationService {
     voiceDoc: ResolvableVoiceDocument,
   ): ResolvedIdentity {
     if (
-      voiceDoc.provider === VoiceProvider.ELEVENLABS &&
+      voiceDoc.voiceProvider === VoiceProvider.ELEVENLABS &&
       voiceDoc.externalVoiceId
     ) {
       return { elevenlabsVoiceId: voiceDoc.externalVoiceId };
     }
 
     if (
-      voiceDoc.provider === VoiceProvider.HEYGEN &&
+      voiceDoc.voiceProvider === VoiceProvider.HEYGEN &&
       voiceDoc.externalVoiceId
     ) {
       return { heygenVoiceId: voiceDoc.externalVoiceId };

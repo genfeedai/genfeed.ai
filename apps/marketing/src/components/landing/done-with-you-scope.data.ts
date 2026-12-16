@@ -38,7 +38,7 @@ export const DONE_WITH_YOU_SCOPE_OPTIONS: readonly DoneWithYouScopeOption[] = [
 export const DONE_WITH_YOU_FOCUS_LINKS: readonly DoneWithYouFocusLink[] = [
   { href: '/founder-content', label: 'Founder content' },
   { href: '/podcast-to-content', label: 'Podcast to content' },
-  { href: '/launch-content', label: 'Launch content' },
+  { href: '/launch', label: 'Launch content' },
   { href: '/custom-models', label: 'Custom models and AI influencers' },
   { href: '/x', label: 'X growth' },
   { href: '/linkedin', label: 'LinkedIn growth' },

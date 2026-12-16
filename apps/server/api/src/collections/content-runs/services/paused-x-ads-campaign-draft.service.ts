@@ -221,9 +221,7 @@ export class PausedXAdsCampaignDraftService implements OnModuleInit {
       await this.loadCredentials(state.input),
       this.required(state.adAccountId, 'X Ads account'),
     );
-    const selected =
-      instruments.find((instrument) => instrument.entityStatus === 'ACTIVE') ??
-      instruments[0];
+    const selected = instruments.find((instrument) => instrument.isAbleToFund);
     if (!selected) {
       throw new BadRequestException(
         'The selected X Ads account has no available funding instrument.',

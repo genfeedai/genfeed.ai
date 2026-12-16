@@ -327,7 +327,7 @@ export class AgentPrepareToolHandler {
             (v.metadataLabel as string | undefined) ??
             (v.label as string | undefined) ??
             'Voice',
-          provider: (v.provider as string | undefined) ?? undefined,
+          provider: (v.voiceProvider as string | undefined) ?? undefined,
         };
       }) ?? [];
 

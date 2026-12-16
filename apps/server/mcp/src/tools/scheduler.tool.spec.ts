@@ -557,6 +557,24 @@ describe('handleSchedulerTool', () => {
     expect(client.updateScheduledRelease).not.toHaveBeenCalled();
   });
 
+  it("forwards a channel's replies, an empty list included", async () => {
+    const client = buildClient();
+
+    for (const attachments of [[{ body: 'genfeed.ai', kind: 'comment' }], []]) {
+      await call(client, 'update_scheduled_release', {
+        changes: { attachments },
+        releaseId: 'release-1',
+        scope: 'target',
+        targetId: 'target-1',
+      });
+      expect(client.updateScheduledRelease).toHaveBeenLastCalledWith(
+        'release-1',
+        { attachments },
+        'target-1',
+      );
+    }
+  });
+
   it('maps lifecycle controls to the canonical action', async () => {
     const client = buildClient();
 

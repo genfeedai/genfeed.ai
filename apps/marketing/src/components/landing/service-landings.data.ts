@@ -1,4 +1,4 @@
-import { SIGN_UP_OFFER } from '@data/app-links';
+import { SIGN_UP_OFFER, STARTER_PRICE } from '@data/app-links';
 import { headlineTestLandingConfigs } from '@web-components/landing/headline-test-landings.data';
 import { serviceOffering } from '@web-components/landing/service-offering.data';
 import {
@@ -10,7 +10,6 @@ import {
   CalendarRange,
   Clapperboard,
   FileText,
-  Megaphone,
   Mic,
   Radio,
   Rocket,
@@ -37,6 +36,14 @@ export interface ServiceLandingCard {
 export interface ServiceLandingBucket {
   title: string;
   items: string[];
+}
+
+/** One real source, such as a release note, and the drafts it could become. */
+export interface ServiceLandingExample {
+  title: string;
+  description: string;
+  source: { href: string; label: string; text: string };
+  drafts: { format: string; body: string[] }[];
 }
 
 export interface ServiceLandingConfig {
@@ -77,6 +84,8 @@ export interface ServiceLandingConfig {
   priceNote?: string;
   /** Hero pill CTA hint. Defaults to "Book a call to scope it". */
   priceCtaHint?: string;
+  /** Shown under the intro when a page has something concrete to show. */
+  example?: ServiceLandingExample;
 }
 
 const COMMON_SERVICE_PROCESS = serviceOffering.process;
@@ -456,129 +465,166 @@ export const serviceLandingConfigs: ServiceLandingConfig[] = [
     title: 'Podcast to content service',
   },
   {
-    closingDescription:
-      'If you have a specific launch window, try Genfeed on your brand or book a call and we will scope the sprint.',
-    closingTitle: 'Launch Content Without Last-Minute Chaos',
+    closingDescription: `Pick the last thing you shipped and start there. ${SIGN_UP_OFFER}`,
+    closingTitle: 'Show people what you shipped',
     deliverableBuckets: [
       {
         items: [
-          'Launch narrative and message hierarchy',
-          'Channel-by-channel content map',
-          'Content calendar for the launch window',
-          'Approval and publishing plan',
+          'Short videos for TikTok, Reels and Shorts',
+          'Product demos with voiceover and captions',
+          'Images and covers in your brand style',
         ],
-        title: 'Launch planning',
+        title: 'Videos and images',
       },
       {
         items: [
-          'Announcement assets',
-          'Promo clips and supporting visuals',
-          'Social posts and email copy',
-          'Follow-up content sequences',
+          'Announcement posts for X and LinkedIn',
+          'Threads that explain what changed and why',
+          'Follow-up posts for the days after',
         ],
-        title: 'Launch production',
+        title: 'Posts',
       },
       {
         items: [
-          'Execution support during launch',
-          'Iteration on market response',
-          'Post-launch follow-up content',
-          'Retrospective and next-wave recommendations',
+          'The story behind the release',
+          'How-to guides for a new feature',
+          'Newsletter issues for your readers',
         ],
-        title: 'Launch operations',
+        title: 'Articles and newsletters',
       },
     ],
     deliverablesDescription:
-      'A focused launch-content sprint for businesses that need coordinated output around a release, campaign, or go-to-market push.',
-    deliverablesTitle: 'What the sprint covers',
-    faqDescription: 'Structured for time-sensitive launch windows.',
+      'Choose the formats that suit the release. You pay for what you make.',
+    deliverablesTitle: 'What you can make',
+    example: {
+      description:
+        'This line is from our own release notes. We wrote the drafts below for this page, to show how one change can become a post, a video and an article.',
+      drafts: [
+        {
+          body: [
+            'Genfeed can now require a person to approve every post.',
+            'Turn it on for a brand and nothing goes out until someone on your team says yes. Even when an AI agent asks to publish.',
+          ],
+          format: 'Post',
+        },
+        {
+          body: [
+            'Hook: “Your AI agent wants to post. Should it ask first?”',
+            'Show: the agent tries to publish, and the post waits for approval.',
+            'Close: “Nothing goes out until you say yes.”',
+          ],
+          format: 'Short video',
+        },
+        {
+          body: [
+            'How to let AI write your posts and still have the last word',
+            'What can go wrong, who should approve, and how to set it up for your brand.',
+          ],
+          format: 'Article',
+        },
+      ],
+      source: {
+        href: 'https://github.com/genfeedai/genfeed.ai/pull/13334',
+        label: 'Release v0.3.22',
+        text: 'Let a brand require a person to approve every post',
+      },
+      title: 'One release, three pieces of content',
+    },
+    faqDescription: 'What to know before your next release.',
     faqs: [
       {
         answer:
-          'Product launches, new offers, campaign pushes, feature releases, partnership announcements, and timed go-to-market moments.',
-        question: 'What kinds of launches fit this service?',
+          'No. A new feature, a fix people asked for or a product demo is enough to start. You can come back every time you ship.',
+        question: 'Do I need a big launch?',
       },
       {
         answer:
-          'No. This is a focused sprint model designed around a defined launch moment, though it can turn into a retainer if there is a longer-term fit.',
-        question: 'Is this a retainer or a sprint?',
+          'Your website, so Genfeed can set up your brand, and a few lines about what you shipped. Release notes, screenshots and demo recordings help.',
+        question: 'What do I need to get started?',
       },
       {
         answer:
-          'Yes. The point is to centralize the launch-content workload so your internal team is not forced into last-minute production chaos.',
-        question: 'Can this reduce launch stress for the internal team?',
+          'By default, drafts wait for your review. You can also turn on “A person must approve every post” for your brand, so every channel needs a yes in Genfeed.',
+        question: 'Will anything publish without my approval?',
       },
       {
-        answer:
-          'It depends on the timeline and scope, but the whole point is speed and coordination around a near-term launch window.',
-        question: 'How quickly can we start?',
+        answer: `${SIGN_UP_OFFER} After that, you pay for what you make. Video costs more than text or images, and you see the cost before you generate.`,
+        question: 'How much does it cost?',
       },
       {
-        answer:
-          'Sprint pricing depends on launch intensity, deliverable count, channels, and turnaround speed.',
-        question: 'How is launch pricing structured?',
-      },
-      {
-        answer:
-          'We review the launch date, core narrative, content requirements, stakeholders, and whether the sprint model is the right fit.',
-        question: 'What happens on the call?',
+        answer: `Yes. With Done with you, we run your content with you inside Genfeed, ${serviceOffering.priceLabel.toLowerCase()} with a 3-month minimum. Book a call to see if it fits.`,
+        question: 'Can you do it for me?',
       },
     ],
     faqTitle: 'Common questions',
-    fitLabel: 'Best fit',
+    fitLabel: 'Made for you if',
     fitSignals: [
-      'You have a real launch date or campaign window, not an abstract “sometime soon.”',
-      'The internal team cannot absorb all launch-content execution without becoming the bottleneck.',
-      'You need a concentrated burst of coordinated output, not a generic content retainer from day one.',
+      'You built an app and few people know it exists.',
+      'You ship every week but only post on launch day.',
+      'You would rather build than write posts and edit videos.',
     ],
-    heroAccent: 'launch content',
+    heroAccent: 'Now show it.',
     heroDescription:
-      'We plan and produce the launch-content layer around your release, campaign, or announcement so the team is not forced into reactive execution.',
-    heroTitle: 'We run your',
+      'Turn your app into videos, posts and articles that look like your brand. Approve them, and Genfeed publishes.',
+    heroTitle: 'You shipped it.',
     includes: [
-      'Launch-message planning',
-      'Content calendar for the launch window',
-      'Multi-format launch assets',
-      'Promo copy and support materials',
-      'Publishing coordination',
-      'Revision rounds',
-      'Post-launch follow-up assets',
-      'Execution support during the window',
+      'Your voice and visual style',
+      'Edit every draft',
+      'Schedule to your channels',
+      'See how each post did',
     ],
     intro:
-      'Launches usually fail at the content layer because nobody owns the coordination burden end-to-end. This service fixes that.',
+      'Every release gives you something to say. Tell Genfeed what changed, and it prepares the content while you build the next thing.',
     metaDescription:
-      'Launch content service for campaigns, releases, and announcements. Plan and produce launch content without internal chaos.',
-    metaTitle: 'Launch Content Service | Genfeed.ai',
+      'Turn your app launch or latest release into videos, posts and articles that look like your brand. Approve the drafts, and Genfeed publishes them.',
+    metaTitle: 'Launch Content for What You Ship | Genfeed.ai',
     outcomes: [
       {
         description:
-          'Move from vague launch ambition to a clear message-and-content system before the window opens.',
+          'Start from the feature, fix or demo you already have. No blank page.',
         icon: Rocket,
-        title: 'Clear launch narrative',
+        title: 'Start with what you shipped',
       },
       {
         description:
-          'Produce the assets required to support the release across channels without scrambling at the last minute.',
-        icon: Megaphone,
-        title: 'Coordinated execution',
-      },
-      {
-        description:
-          'Keep internal stakeholders focused on launch-critical work instead of becoming the content production team.',
+          'Your voice, colors and product stay the same in every video, post and article.',
         icon: BadgeCheck,
-        title: 'Less internal drag',
+        title: 'Keep it on brand',
+      },
+      {
+        description:
+          'Schedule posts for launch day and the weeks after, so the account does not go quiet.',
+        icon: CalendarRange,
+        title: 'Keep going after launch day',
       },
     ],
     outcomesDescription:
-      'This is a sprint-shaped landing page for a sprint-shaped offer: concentrated execution around a defined launch moment.',
-    outcomesTitle: 'What this solves',
-    process: COMMON_SERVICE_PROCESS,
-    processDescription:
-      'The same service framework, adapted for a high-tempo launch window instead of an open-ended retainer.',
+      'Building the app was the hard part. Telling people about it should not take another week.',
+    outcomesTitle: 'From release to content',
+    priceCtaHint: 'Approve before publishing',
+    priceLabel: `Start with ${STARTER_PRICE}`,
+    process: [
+      {
+        description: 'Add your website. Genfeed reads your style and voice.',
+        step: 'Set up your brand',
+      },
+      {
+        description: 'Paste your release notes or describe the change.',
+        step: 'Say what shipped',
+      },
+      {
+        description: 'Edit the drafts and keep the ones you like.',
+        step: 'Review',
+      },
+      {
+        description: 'Post now or schedule to your connected channels.',
+        step: 'Publish',
+      },
+    ],
+    processDescription: 'Four steps, and you decide what goes out.',
     processTitle: 'How it works',
-    slug: 'launch-content',
-    title: 'Launch content service',
+    slug: 'launch',
+    title: 'Launch',
   },
   ...socialGrowthLandingConfigs,
   ...headlineTestLandingConfigs,

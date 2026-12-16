@@ -590,11 +590,34 @@
     "loading": "Untergeordnete Assets werden geladen"
   },
   "avatarTwin": {
-    "title": "Erstellen Sie Ihren digitalen Zwilling",
-    "subtitle": "Nehmen Sie sich einmal auf. Genfeed trainiert in Ihrem eigenen HeyGen-Konto einen Avatar und eine Stimme von Ihnen, damit jedes Video Sie in der Hauptrolle zeigen kann.",
+    "title": "Digitale Zwillinge",
+    "subtitle": "Nimm dich selbst auf oder lade jemanden ein, einen Avatar und eine Stimme in deinem verbundenen HeyGen-Konto zu erstellen.",
+    "invite": {
+      "retention": "Genfeed löscht die Kopie in der Bibliothek nach erfolgreicher Übermittlung. HeyGen behält die Aufnahme, bis du den Zwilling löschst.",
+      "self": "Mich klonen",
+      "other": "Andere Person einladen",
+      "select": "Zwilling auswählen",
+      "add": "Zwilling hinzufügen",
+      "name": "Name der Person",
+      "file": "Videoaufnahme",
+      "guide": "Wähle ein ungeschnittenes MP4-, MOV- oder WebM-Video mit einer deutlich sprechenden Person. 15 Sekunden bis 10 Minuten, maximal 200 MB. Zwei Minuten sind ideal.",
+      "invalid": "Wähle ein abspielbares MP4-, MOV- oder WebM-Video von 15 Sekunden bis 10 Minuten.",
+      "permission": "Ich habe die Erlaubnis, diese Aufnahme hochzuladen und Gesicht und Stimme dieser Person in HeyGen zu klonen.",
+      "start": "Training starten",
+      "waiting": "Warten auf die Einwilligung von {name} bei HeyGen.",
+      "share": "Teile diesen privaten Link oder QR-Code nur mit {name}. Die Person hat 24 Stunden, um ihre Einwilligung bei HeyGen ohne Konto aufzunehmen.",
+      "qr": "QR-Code zur Einwilligung für {name}",
+      "link": "Privater Einwilligungslink",
+      "expires": "Gültig bis {time}",
+      "copy": "Link kopieren",
+      "copied": "Kopiert",
+      "copyError": "Markiere und kopiere den Link manuell.",
+      "create": "Einwilligungslink erstellen",
+      "retry": "Andere Aufnahme hochladen"
+    },
     "steps": {
       "connect": "Verbinden",
-      "record": "Aufnehmen",
+      "record": "Aufnahme",
       "consent": "Einwilligung",
       "done": "Bereit"
     },
@@ -662,7 +685,7 @@
     "loadError": "Ihr digitaler Zwilling konnte nicht geladen werden. Laden Sie die Seite neu, um es erneut zu versuchen.",
     "entry": {
       "title": "Erstellen Sie Ihren digitalen Zwilling",
-      "body": "Nehmen Sie sich einmal auf und verwenden Sie Ihr eigenes Gesicht und Ihre eigene Stimme in Avatar-Videos.",
+      "body": "Nimm dich selbst auf oder lade jemanden ein, einen Avatar und eine Stimme in deinem verbundenen HeyGen-Konto zu erstellen.",
       "action": "Zwilling erstellen"
     },
     "remove": {

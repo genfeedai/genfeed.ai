@@ -8,5 +8,8 @@ import {
 export const voiceSerializerConfig = {
   ...simpleConfig('voice', voiceAttributes),
   attributeTransforms: { providerData: sanitizeGenerationEntryProviderData },
-  attributeDerivations: { generationEntry: serializeGenerationEntry },
+  attributeDerivations: {
+    generationEntry: serializeGenerationEntry,
+    provider: (record: Record<string, unknown>) => record.voiceProvider,
+  },
 };
