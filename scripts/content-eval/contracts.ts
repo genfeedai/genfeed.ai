@@ -469,7 +469,7 @@ export interface EvalRubricClaim {
 }
 
 /**
- * Versioned rubric in autoevals' ModelGradedSpec shape. A claim rubric
+ * Versioned rubric: a prompt template and choice scores. A claim rubric
  * (#5604) has no choices: it lists checkable claims, the judge returns a
  * verdict per claim, and the score is the share of applicable claims passed.
  */
@@ -484,7 +484,7 @@ export interface EvalRubricSpec {
   claims?: readonly EvalRubricClaim[];
   id: string;
   promptTemplate: string;
-  /** Where the prompt text comes from, e.g. `autoevals@0.3.0:battle`. */
+  /** Where the prompt text comes from, e.g. `genfeed:content-eval`. */
   source: string;
   version: string;
 }

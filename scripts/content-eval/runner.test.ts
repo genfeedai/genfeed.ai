@@ -79,7 +79,7 @@ describe('runContentEval with the stub dispatcher', () => {
       }
     }
     expect(report.rubrics.map((rubric) => rubric.version).sort()).toEqual([
-      'autoevals-battle@0.3.0',
+      'content-battle-v1',
       'content-quality-v1',
     ]);
 

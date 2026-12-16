@@ -116,8 +116,8 @@ function stubJudgement(
     throw new Error('Stub judge could not find the choice list');
   }
 
-  const first = between(prompt, '[Response 1]', '[Instruction 2]');
-  const second = between(prompt, '[Response 2]', 'Is the first response');
+  const first = between(prompt, '[Response 1]', '***');
+  const second = between(prompt, '[Response 2]', '***');
   if (first !== null && second !== null) {
     const isFirstBetter =
       isFirstAlwaysPreferred || qualityOf(first) >= qualityOf(second);

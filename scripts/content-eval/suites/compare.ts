@@ -29,6 +29,7 @@ import type {
 } from '../contracts';
 import { CONTENT_EVAL_THRESHOLDS } from '../contracts';
 import { requireModelFamily, resolveModelFamily } from '../families';
+import { guidanceRules } from '../guidance';
 import {
   CUT_OFF_VOID_PREFIX,
   GRADE_TWICE_SAMPLE_SIZE,
@@ -83,22 +84,6 @@ export function generationMaxTokens(contestant: Contestant): number {
   return contestant.guidanceArm === 'skill'
     ? SKILL_GENERATION_MAX_TOKENS
     : GENERATION_MAX_TOKENS;
-}
-
-/** The fixture's own rules, as every guided arm receives them. */
-function guidanceRules(row: FixtureRow): string[] {
-  const { brief, platform } = row.input;
-  return [
-    brief.guidance,
-    platform ? `Platform: ${platform}.` : null,
-    brief.maxCharacters
-      ? `Stay under ${brief.maxCharacters} characters.`
-      : null,
-    brief.bannedPhrases.length > 0
-      ? `Never use: ${brief.bannedPhrases.join('; ')}.`
-      : null,
-    brief.isCtaRequired ? 'End with a clear call to action.' : null,
-  ].filter((rule): rule is string => Boolean(rule));
 }
 
 /**

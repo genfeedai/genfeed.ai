@@ -14,7 +14,7 @@ export const EXPECTED_COMPLETION_TOKENS: ReadonlyArray<
   ['content-quality-v1', 300],
   // Reasons and a verdict for each of eight claims.
   ['content-claims-v1', 900],
-  ['autoevals-battle', 300],
+  ['content-battle', 300],
 ];
 
 export function expectedCompletionTokens(rubricVersion: string | null): number {
