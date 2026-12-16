@@ -239,16 +239,17 @@ function SignalDesk() {
     summary,
   } = useDiscoveryDeskItems();
   const adDetail = useDeskAdDetail();
+  const { annotateSavedAd } = adDetail;
   const items = useMemo<DiscoveryDeskItem[]>(
     () =>
       rawItems.map((item) => {
         if (item.raw.kind !== 'ad') return item;
-        const ad = adDetail.annotateSavedAd(item.raw.ad);
+        const ad = annotateSavedAd(item.raw.ad);
         return ad === item.raw.ad
           ? item
           : { ...item, raw: { ad, kind: 'ad' as const } };
       }),
-    [adDetail, rawItems],
+    [annotateSavedAd, rawItems],
   );
   const {
     isScanning,
@@ -657,6 +658,7 @@ function SignalDesk() {
                 setSearch('');
                 handleClearPlatforms();
                 handleOriginChange('all');
+                handleProvenOnlyChange(false);
                 handleSourceChange('all');
                 handleContentTypeChange('all');
               }}
@@ -678,6 +680,7 @@ function SignalDesk() {
                 setSearch('');
                 handleClearPlatforms();
                 handleOriginChange('all');
+                handleProvenOnlyChange(false);
                 handleSourceChange('all');
                 handleContentTypeChange('all');
               }}
@@ -750,9 +753,12 @@ function SignalDesk() {
             detail={adDetail.detail}
             detailLoading={adDetail.detailLoading}
             href={href}
-            launchPrepResult={adDetail.launchPrepResult}
+            isLaunchPlanAvailable={false}
+            launchPrepResult={null}
             onOpenRemix={adDetail.openRemix}
-            onRunAction={adDetail.runAction}
+            onRunAction={(action) => {
+              if (action !== 'launch_prep') void adDetail.runAdAction(action);
+            }}
             onToggleSaved={adDetail.toggleSaved}
             onUpdateSavedNote={adDetail.updateSavedNote}
             savedMutating={adDetail.savedMutating}
