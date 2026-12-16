@@ -10,8 +10,17 @@ import { asPrismaService } from '@libs/prisma/prisma.mock';
 import type { HttpService } from '@nestjs/axios';
 import { of } from 'rxjs';
 
-/** The shipped state: every organization renders on its own HeyGen key. */
-describe('HeyGen with the platform key switched off', () => {
+const { isSelfHostedDeployment } = vi.hoisted(() => ({
+  isSelfHostedDeployment: vi.fn(),
+}));
+
+vi.mock('@genfeedai/config', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  isSelfHostedDeployment,
+}));
+
+/** On cloud every organization renders on its own HeyGen key. */
+describe('HeyGen platform key access', () => {
   const http = { get: vi.fn(), post: vi.fn() };
   const byok = { lookupApiKeyWithIdentity: vi.fn() };
   const keys = { getApiKey: vi.fn() };
@@ -25,6 +34,7 @@ describe('HeyGen with the platform key switched off', () => {
 
   beforeEach(() => {
     vi.resetAllMocks();
+    isSelfHostedDeployment.mockReturnValue(false);
     keys.getApiKey.mockReturnValue('platform-key');
     byok.lookupApiKeyWithIdentity.mockResolvedValue(undefined);
     http.get.mockReturnValue(
@@ -128,5 +138,57 @@ describe('HeyGen with the platform key switched off', () => {
       catalog.syncFromProviders([VoiceProvider.HEYGEN]),
     ).resolves.toEqual({ created: 0, total: 0, updated: 0 });
     expect(http.get).not.toHaveBeenCalled();
+  });
+
+  describe('on a self-hosted install', () => {
+    beforeEach(() => isSelfHostedDeployment.mockReturnValue(true));
+
+    it.each([undefined, 'platform'] as const)(
+      'serves an organization without its own key on HEYGEN_KEY (kind: %s)',
+      async (kind) => {
+        await expect(
+          service.resolveOrganizationConnection('org-a', kind),
+        ).resolves.toMatchObject({
+          apiKey: 'platform-key',
+          binding: { kind: 'platform', organizationId: 'org-a' },
+        });
+      },
+    );
+
+    it('prefers the organization key once one is connected', async () => {
+      byok.lookupApiKeyWithIdentity.mockResolvedValue(ownKey);
+
+      await expect(
+        service.resolveOrganizationConnection('org-a'),
+      ).resolves.toMatchObject({
+        apiKey: 'own-key',
+        binding: { kind: 'byok' },
+      });
+    });
+
+    it('lists the public catalogues on HEYGEN_KEY', async () => {
+      await service.getAvatars('org-a');
+      await service.getVoices('org-a');
+      await service.getPublicVoices('org-a');
+      await service.getAvatarPage('org-a');
+
+      expect(http.get).toHaveBeenCalledTimes(4);
+      expect(new Set(sentKeys())).toEqual(new Set(['platform-key']));
+    });
+
+    it('syncs the stored voices on HEYGEN_KEY', async () => {
+      const catalog = new ExternalVoiceCatalogService(
+        asPrismaService({
+          externalVoice: { findMany: vi.fn().mockResolvedValue([]) },
+        }),
+        createMockLogger(),
+        {} as ElevenLabsService,
+        service,
+      );
+
+      await catalog.syncFromProviders([VoiceProvider.HEYGEN]);
+
+      expect(sentKeys()).toEqual(['platform-key']);
+    });
   });
 });

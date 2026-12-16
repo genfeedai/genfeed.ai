@@ -51,7 +51,7 @@ import type {
 } from '@api/services/integrations/heygen/heygen-identity.types';
 import {
   HEYGEN_NOT_CONNECTED_MESSAGE,
-  HEYGEN_PLATFORM_KEY_ENABLED,
+  isHeyGenPlatformKeyEnabled,
 } from '@api/services/integrations/heygen/heygen-platform-access';
 import type {
   HeyGenSpeechInput as HeyGenSpeechRequest,
@@ -115,14 +115,14 @@ export class HeyGenService {
     organizationId: string,
     kind?: 'byok' | 'platform',
   ): Promise<ResolvedHeyGenConnection> {
-    if (kind !== 'platform' || !HEYGEN_PLATFORM_KEY_ENABLED) {
+    if (kind !== 'platform' || !isHeyGenPlatformKeyEnabled()) {
       const own = await this.lookupOwnConnection(organizationId);
       if (own) return own;
       if (kind === 'byok')
         throw new BadRequestException(
           'Reconnect your personal HeyGen account to use this identity.',
         );
-      if (!HEYGEN_PLATFORM_KEY_ENABLED)
+      if (!isHeyGenPlatformKeyEnabled())
         throw new BadRequestException(HEYGEN_NOT_CONNECTED_MESSAGE);
     }
     const connection = this.platformConnection(organizationId);
@@ -172,7 +172,7 @@ export class HeyGenService {
   public async lookupPublicConnection(
     organizationId: string,
   ): Promise<ResolvedHeyGenConnection | undefined> {
-    return HEYGEN_PLATFORM_KEY_ENABLED
+    return isHeyGenPlatformKeyEnabled()
       ? this.platformConnection(organizationId)
       : this.lookupOwnConnection(organizationId);
   }
@@ -526,10 +526,10 @@ export class HeyGenService {
   ): Promise<HeyGenAvatarCatalogPage> {
     // Check binding storage even for public pages; lookup failure is not absence.
     const own = await this.lookupOwnConnection(organizationId);
-    if (!own && (ownership === 'private' || !HEYGEN_PLATFORM_KEY_ENABLED))
+    if (!own && (ownership === 'private' || !isHeyGenPlatformKeyEnabled()))
       return { avatars: [], ownership, nextCursor: null };
     const connection =
-      own && (ownership === 'private' || !HEYGEN_PLATFORM_KEY_ENABLED)
+      own && (ownership === 'private' || !isHeyGenPlatformKeyEnabled())
         ? own
         : await this.resolveOrganizationConnection(organizationId, 'platform');
     const page = await this.readCatalogPage(
@@ -564,7 +564,7 @@ export class HeyGenService {
     const own = organizationId
       ? await this.lookupOwnConnection(orgId)
       : undefined;
-    const publicConnection = HEYGEN_PLATFORM_KEY_ENABLED
+    const publicConnection = isHeyGenPlatformKeyEnabled()
       ? this.platformConnection(orgId)
       : own;
     if (!organizationId && !publicConnection)

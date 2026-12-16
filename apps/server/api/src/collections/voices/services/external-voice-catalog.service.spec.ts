@@ -5,12 +5,12 @@ import { VoiceProvider } from '@genfeedai/prisma';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 
-// These cases cover the retained platform-key sync, which is switched off.
+// These cases cover the retained platform-key sync, which is off on cloud.
 vi.mock(
   '@api/services/integrations/heygen/heygen-platform-access',
   async (importOriginal) => ({
     ...(await importOriginal<object>()),
-    HEYGEN_PLATFORM_KEY_ENABLED: true,
+    isHeyGenPlatformKeyEnabled: () => true,
   }),
 );
 
