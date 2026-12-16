@@ -9,7 +9,10 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import PostsList from '@/features/posts/list/posts-list';
 
-vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
+vi.mock('next-intl', () => ({
+  useLocale: () => 'en',
+  useTranslations: () => (key: string) => key,
+}));
 
 const replaceMock = vi.fn();
 const pushMock = vi.fn();
@@ -160,6 +163,7 @@ vi.mock(
     usePostRepurposeModal: () => ({
       openPostRepurposeModal: vi.fn(),
     }),
+    usePostTranslateModal: () => ({ openPostTranslateModal: vi.fn() }),
   }),
 );
 

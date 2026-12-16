@@ -7066,6 +7066,7 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'isShareToFeedSelected',
       'knowledgeReceipts',
       'label',
+      'language',
       'lastAttemptAt',
       'learningDecision',
       'learningDecisionId',

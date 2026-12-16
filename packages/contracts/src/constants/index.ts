@@ -95,6 +95,7 @@ export * from './platform-publish-scopes.constant';
 export * from './platform-settings.constant';
 export * from './platforms.constant';
 export * from './post-quick-actions.constant';
+export * from './post-translation.constant';
 export * from './public-articles.constant';
 export * from './public-media-sort.constant';
 export * from './public-media-views.constant';

@@ -2409,6 +2409,14 @@ export const CURATED_ACTION_CATALOG = [
     uiActionType: 'image_transform_card',
   },
   {
+    category: 'content',
+    mcpCardKind: 'summary',
+    mutationPolicy: 'direct',
+    name: 'translate_post',
+    surfaces: ['agent', 'mcp'],
+    toolset: 'content',
+  },
+  {
     annotationHint: 'destructive',
     category: 'content',
     mcpApproval: 'removal',

@@ -45,6 +45,7 @@ import { PostPlatformEditService } from '@api/collections/posts/services/post-pl
 import { PostRemovalService } from '@api/collections/posts/services/post-removal.service';
 import { PostRepurposeService } from '@api/collections/posts/services/post-repurpose.service';
 import { PostRetryService } from '@api/collections/posts/services/post-retry.service';
+import { PostTranslationService } from '@api/collections/posts/services/post-translation.service';
 import { PostVariationService } from '@api/collections/posts/services/post-variation.service';
 import { ReviewablePostsService } from '@api/collections/posts/services/reviewable-posts.service';
 import { PublishApprovalsModule } from '@api/collections/publish-approvals/publish-approvals.module';
@@ -63,6 +64,7 @@ import { GhostModule } from '@api/services/integrations/ghost/ghost.module';
 import { GoogleBusinessModule } from '@api/services/integrations/google-business/google-business.module';
 import { LinkedInModule } from '@api/services/integrations/linkedin/linkedin.module';
 import { MastodonModule } from '@api/services/integrations/mastodon/mastodon.module';
+import { OpenRouterModule } from '@api/services/integrations/openrouter/openrouter.module';
 import { RedditModule } from '@api/services/integrations/reddit/reddit.module';
 import { ReplicateModule } from '@api/services/integrations/replicate/replicate.module';
 import { ShopifyModule } from '@api/services/integrations/shopify/shopify.module';
@@ -100,6 +102,7 @@ import { Module } from '@nestjs/common';
     PostAccountFanoutModule,
     PostLifecycleModule,
     PostRepurposeService,
+    PostTranslationService,
     PostsCoreModule,
     ReviewablePostsService,
   ],
@@ -139,6 +142,7 @@ import { Module } from '@nestjs/common';
     MembersModule,
     ModelsModule,
     NotificationsPublisherModule,
+    OpenRouterModule,
     OrganizationSettingsModule,
     PostAccountFanoutModule,
     PostGroupsModule,
@@ -161,6 +165,7 @@ import { Module } from '@nestjs/common';
     PostRemovalService,
     PostRetryService,
     PostRepurposeService,
+    PostTranslationService,
     PostVariationService,
     PostVariationSourceGuard,
     TextTaskModelGuard,

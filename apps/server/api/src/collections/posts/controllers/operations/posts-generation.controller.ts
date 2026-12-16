@@ -19,10 +19,12 @@ import { GenerateHooksDto } from '@api/collections/posts/dto/generate-hooks.dto'
 import { GeneratePostDraftDto } from '@api/collections/posts/dto/generate-post-draft.dto';
 import { GenerateSourcePostVariationsDto } from '@api/collections/posts/dto/generate-source-post-variations.dto';
 import { RepurposePostDto } from '@api/collections/posts/dto/repurpose-post.dto';
+import { TranslatePostDto } from '@api/collections/posts/dto/translate-post.dto';
 import { PostVariationSourceGuard } from '@api/collections/posts/guards/post-variation-source.guard';
 import type { PostDocument } from '@api/collections/posts/post.schema';
 import { PostGenerationService } from '@api/collections/posts/services/post-generation.service';
 import { PostRepurposeService } from '@api/collections/posts/services/post-repurpose.service';
+import { PostTranslationService } from '@api/collections/posts/services/post-translation.service';
 import { PostVariationService } from '@api/collections/posts/services/post-variation.service';
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import type { SourcePostVariationRequest } from '@api/collections/posts/services/source-post-variation.types';
@@ -99,6 +101,7 @@ export class PostsGenerationController {
     private readonly modelsService: ModelsService,
     private readonly postGenerationService: PostGenerationService,
     private readonly postRepurposeService: PostRepurposeService,
+    private readonly postTranslationService: PostTranslationService,
     private readonly postVariationService: PostVariationService,
     private readonly postsService: PostsService,
     private readonly seoScorerService: SeoScorerService,
@@ -187,6 +190,41 @@ export class PostsGenerationController {
       ...result.draft,
       repurposeAdjustments: result.adjustments,
     });
+  }
+
+  /**
+   * Translate a post, or the whole thread it belongs to, into other languages.
+   * Each language becomes its own linked draft. The service checks the balance
+   * once it knows the length; only saved languages are charged.
+   */
+  @Post(':postId/translations')
+  @Credits({
+    description: 'Post translation',
+    source: ActivitySource.POST_ENHANCEMENT,
+  })
+  @DeferCreditsUntilModelResolution()
+  @UseGuards(CreditsGuard)
+  @UseInterceptors(CreditsInterceptor)
+  @LogMethod({ logEnd: false, logError: true, logStart: true })
+  async translatePost(
+    @Req() request: Request,
+    @CurrentUser() user: User,
+    @Param('postId') postId: string,
+    @Body() dto: TranslatePostDto,
+  ): Promise<JsonApiCollectionResponse> {
+    const { creditCost, drafts, failedLanguages } =
+      await this.postTranslationService.translate({
+        languages: dto.languages,
+        organizationId: user.organizationId,
+        postId,
+        userId: user.userId ?? user.id,
+      });
+    finalizeDeferredTextCredits(request, creditCost);
+
+    return {
+      ...serializeCollection(request, PostListSerializer, { docs: drafts }),
+      meta: { creditCost, failedLanguages },
+    };
   }
 
   @Post('draft-generations')

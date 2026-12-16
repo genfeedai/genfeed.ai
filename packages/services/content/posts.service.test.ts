@@ -496,6 +496,28 @@ describe('PostsService', () => {
     });
   });
 
+  describe('translate', () => {
+    it('returns the drafts with the languages that failed', async () => {
+      mockInstance.post.mockResolvedValue({
+        data: {
+          data: [{ id: 'post-fr', language: 'fr' }],
+          meta: { creditCost: 1, failedLanguages: ['de'] },
+        },
+      });
+
+      const result = await service.translate('post-1', {
+        languages: ['fr', 'de'],
+      });
+
+      expect(mockInstance.post).toHaveBeenCalledWith('/post-1/translations', {
+        languages: ['fr', 'de'],
+      });
+      expect(result.drafts.map((draft) => draft.id)).toEqual(['post-fr']);
+      expect(result.creditCost).toBe(1);
+      expect(result.failedLanguages).toEqual(['de']);
+    });
+  });
+
   describe('generateSourceVariations', () => {
     it('posts the source/count contract and returns grouped response metadata', async () => {
       mockInstance.post.mockResolvedValue({

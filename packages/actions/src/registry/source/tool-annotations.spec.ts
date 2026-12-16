@@ -906,6 +906,7 @@ const FROZEN_MCP_PRESENTATIONS = [
   ],
   ['track_post_link', 'Track Post Link', false, true, false, false],
   ['transform_media', 'Transform Media', false, false, false, true],
+  ['translate_post', 'Translate Post', false, true, false, false],
   ['update_remix_concept', 'Update Remix Concept', false, true, false, false],
   [
     'update_scheduled_release',

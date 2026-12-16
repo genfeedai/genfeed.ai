@@ -4,6 +4,7 @@ import type {
 } from '@genfeedai/contracts/api-types/contracts/brand-remix-run.contract';
 import type { BrandRemixRunSummary } from '@genfeedai/contracts/api-types/contracts/brand-remix-run-summary.contract';
 import type { QuoteBrandRemixScenes } from '@genfeedai/contracts/api-types/contracts/brand-remix-scene.contract';
+import type { ContentLanguage } from '@genfeedai/contracts/api-types/contracts/content-language.contract';
 import type {
   StoryboardARollQuote,
   StoryboardLongFormAssembly,
@@ -24,10 +25,7 @@ import type {
   StoryboardSegment,
   StoryboardShot,
 } from '@genfeedai/contracts/api-types/contracts/storyboard-plan.contract';
-import type {
-  StoryboardRun,
-  StoryboardTranslationLanguage,
-} from '@genfeedai/contracts/api-types/contracts/storyboard-run.contract';
+import type { StoryboardRun } from '@genfeedai/contracts/api-types/contracts/storyboard-run.contract';
 import type {
   StoryboardRunCapabilities,
   StoryboardVideoModelCapability,
@@ -356,7 +354,7 @@ export interface StoryboardLongFormActions {
   /** Copies the storyboard with its script in another language; returns the copy. */
   readonly translateLongForm: (
     revision: number,
-    language: StoryboardTranslationLanguage,
+    language: ContentLanguage,
   ) => Promise<StoryboardRun>;
   /** Opens the animatic or the finished edit as an Editor project. */
   readonly assembleLongForm: (

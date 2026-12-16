@@ -42,6 +42,7 @@ import { PostVariationSourceGuard } from '@api/collections/posts/guards/post-var
 import { PostGenerationService } from '@api/collections/posts/services/post-generation.service';
 import { PostRepurposeService } from '@api/collections/posts/services/post-repurpose.service';
 import { PostThreadGenerationService } from '@api/collections/posts/services/post-thread-generation.service';
+import { PostTranslationService } from '@api/collections/posts/services/post-translation.service';
 import { PostVariationService } from '@api/collections/posts/services/post-variation.service';
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import type { SourcePostVariationRequest } from '@api/collections/posts/services/source-post-variation.types';
@@ -406,6 +407,10 @@ Tweet 3: Tech innovation is changing the world.`,
           useValue: mockAccountGeneration,
         },
         {
+          provide: PostTranslationService,
+          useValue: { translate: vi.fn() },
+        },
+        {
           provide: PostRepurposeService,
           useValue: { repurpose: vi.fn() },
         },
@@ -469,6 +474,7 @@ Tweet 3: Tech innovation is changing the world.`,
     ['expandToThread', ':postId/thread-expansions'],
     ['enhancePost', ':postId/enhancements'],
     ['repurposePost', ':postId/repurpose'],
+    ['translatePost', ':postId/translations'],
     ['scoreSeo', ':postId/seo-scores'],
     ['generateHookVariations', 'hook-generations'],
   ] as const)(
@@ -507,6 +513,7 @@ Tweet 3: Tech innovation is changing the world.`,
     ['expandToThread', [TextTaskModelGuard, CreditsGuard]],
     ['enhancePost', [TextTaskModelGuard, CreditsGuard]],
     ['repurposePost', [CreditsGuard]],
+    ['translatePost', [CreditsGuard]],
     ['scoreSeo', [CreditsGuard]],
     ['generateHookVariations', [CreditsGuard]],
   ] as const)(

@@ -1,8 +1,8 @@
+import { CONTENT_LANGUAGES } from '@genfeedai/contracts/api-types/contracts/content-language.contract';
 import type {
   StoryboardPlan,
   StoryboardPlanSettings,
 } from '@genfeedai/contracts/api-types/contracts/storyboard-plan.contract';
-import { STORYBOARD_TRANSLATION_LANGUAGES } from '@genfeedai/contracts/api-types/contracts/storyboard-run.contract';
 import type { StoryboardSourceSelector } from '@genfeedai/contracts/api-types/contracts/storyboard-source.contract';
 import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
@@ -232,9 +232,9 @@ export class TranslateStoryboardRunDto extends ControlStoryboardRunDto {
   @IsUUID()
   clientRequestId!: string;
 
-  @ApiProperty({ enum: STORYBOARD_TRANSLATION_LANGUAGES })
-  @IsIn(STORYBOARD_TRANSLATION_LANGUAGES)
-  language!: (typeof STORYBOARD_TRANSLATION_LANGUAGES)[number];
+  @ApiProperty({ enum: CONTENT_LANGUAGES })
+  @IsIn(CONTENT_LANGUAGES)
+  language!: (typeof CONTENT_LANGUAGES)[number];
 }
 export class RenderStoryboardARollDto extends ControlStoryboardRunDto {
   @ApiProperty()

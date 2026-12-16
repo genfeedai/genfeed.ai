@@ -36,6 +36,11 @@ const DRAFTING_ROUTES: readonly PostsRoute[] = [
     PostsGenerationController.prototype.repurposePost,
   ],
   [
+    'POST /posts/:postId/translations',
+    PostsGenerationController,
+    PostsGenerationController.prototype.translatePost,
+  ],
+  [
     'POST /posts/draft-generations',
     PostsGenerationController,
     PostsGenerationController.prototype.generateDraftText,
