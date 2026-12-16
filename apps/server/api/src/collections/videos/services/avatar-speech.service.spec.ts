@@ -2,9 +2,9 @@ import { AvatarSpeechService } from '@api/collections/videos/services/avatar-spe
 import { withAvatarSpeech } from '@api/collections/videos/utils/avatar-speech-data.util';
 import type { MediaVendorCostLedgerService } from '@api/services/media-vendor-cost/media-vendor-cost-ledger.service';
 import type { WhisperService } from '@api/services/whisper/whisper.service';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { IngredientCategory, IngredientStatus } from '@genfeedai/contracts';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { describe, expect, it, vi } from 'vitest';
 
 const heard = [
@@ -45,7 +45,7 @@ function setup(overrides: Record<string, unknown> = {}) {
   const transcribeVideoWords = vi.fn(async () => heard);
   const record = vi.fn(async () => undefined);
   const service = new AvatarSpeechService(
-    prisma as unknown as PrismaService,
+    asPrismaService(prisma),
     { transcribeVideoWords } as unknown as WhisperService,
     { record } as unknown as MediaVendorCostLedgerService,
     createMockLogger(),

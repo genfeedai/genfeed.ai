@@ -10,11 +10,9 @@ import type {
   ResolvedIdentity,
 } from '@api/collections/videos/services/avatar-video-generation.types';
 import { resolveAvatarIdentityInputs } from '@api/collections/videos/services/avatar-video-identity.util';
+import { buildHeyGenReceipt } from '@api/collections/videos/utils/avatar-generation-receipt.util';
 import { withAvatarSpeech } from '@api/collections/videos/utils/avatar-speech-data.util';
-import type {
-  AvatarGenerationQuote,
-  HeyGenGenerationProvider,
-} from '@genfeedai/contracts/interfaces';
+import type { AvatarGenerationQuote } from '@genfeedai/contracts/interfaces';
 import { toPrismaJson } from '@genfeedai/prisma';
 
 export type { AvatarGenerationPrice } from '@api/collections/videos/services/avatar-video-generation.types';
@@ -364,30 +362,13 @@ export class AvatarVideoGenerationService {
       'audioUrl' | 'heygenVoiceId' | 'wordTimings'
     > & { text: string },
   ): Promise<void> {
-    const { audioUrl, heygenVoiceId, text, wordTimings } = speech;
-    const connection = resolvedIdentity.heygenConnection;
-    if (!connection)
-      throw new Error('HeyGen admission did not resolve a connection');
-    const receipt: HeyGenGenerationProvider = {
-      version: 1,
-      provider: 'heygen',
-      organizationId: context.organizationId,
-      connection: connection.binding,
-      avatar: resolvedIdentity.avatarRef ?? {
-        source: 'photo',
-        ingredientId: resolvedIdentity.photoIngredientId,
-      },
-      speech: {
-        provider: audioUrl
-          ? resolvedIdentity.elevenlabsVoiceId
-            ? 'elevenlabs'
-            : 'audio'
-          : 'heygen',
-        externalVoiceId: heygenVoiceId ?? resolvedIdentity.elevenlabsVoiceId,
-        audioIngredientId: resolvedIdentity.audioIngredientId,
-      },
-      submissionId: ingredientId,
-    };
+    const { text, wordTimings } = speech;
+    const receipt = buildHeyGenReceipt(
+      resolvedIdentity,
+      context.organizationId,
+      ingredientId,
+      speech,
+    );
     const where = {
       id: ingredientId,
       organizationId: context.organizationId,
