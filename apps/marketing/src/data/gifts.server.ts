@@ -5,5 +5,5 @@ import { giftPages, giftPreview } from './gift-pages';
 export const publicGifts = giftPages(readGiftContent(process.cwd()));
 export function resolvePublicGift(path: string) {
   const page = publicGifts.get(path);
-  return page ? giftPreview(page) : null;
+  return page ? giftPreview(page, publicGifts) : null;
 }

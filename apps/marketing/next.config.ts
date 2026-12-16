@@ -166,18 +166,19 @@ if (christmas) {
   };
 }
 
-if (gifts.rewrites.length)
-  config.outputFileTracingIncludes = {
-    ...config.outputFileTracingIncludes,
+config.outputFileTracingIncludes = {
+  ...config.outputFileTracingIncludes,
+  '/og/gifts/**': [
+    './src/components/og/fonts/*.ttf',
+    '../../packages/fonts/files/Zodiak-Regular.otf',
+    '../../packages/fonts/files/Satoshi-Bold.otf',
+    ...(gifts.rewrites.length ? ['./content/gifts.json'] : []),
+  ],
+  ...(gifts.rewrites.length && {
     '/gift-pages/**': ['./content/gifts.json'],
-    '/og/gifts/**': [
-      './content/gifts.json',
-      './src/components/og/fonts/*.ttf',
-      '../../packages/fonts/files/Zodiak-Regular.otf',
-      '../../packages/fonts/files/Satoshi-Bold.otf',
-    ],
     '/sitemap.xml': ['./content/gifts.json'],
-  };
+  }),
+};
 config.logging = {
   fetches: {
     fullUrl: false,
