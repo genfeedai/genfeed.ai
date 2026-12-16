@@ -24,20 +24,32 @@ describe('MetaAdsOptimizationController executeRecommendation', () => {
   const user = { organizationId: testId('org'), userId: testId('user') };
 
   let controller: MetaAdsOptimizationController;
-  const metaAdsService = { pauseCampaign: vi.fn() };
+  // What Meta and the database hold; the stand-ins below read and change these.
+  let campaigns: Record<string, string>;
+  let recommendation: Record<string, string>;
+  const metaAdsService = {
+    pauseCampaign: async (accessToken: string, campaignId: string) => {
+      if (accessToken !== 'decrypted:encrypted_fb_token') {
+        throw new Error('Meta refused the access token');
+      }
+      campaigns[campaignId] = 'PAUSED';
+    },
+  };
   const recommendationsService = {
-    findById: vi.fn(),
-    markExecuted: vi.fn(),
+    findById: async () => recommendation,
+    markExecuted: async () => {
+      recommendation.status = 'executed';
+    },
   };
 
   beforeEach(async () => {
-    vi.clearAllMocks();
-    recommendationsService.findById.mockResolvedValue({
+    campaigns = { campaign_1: 'ACTIVE', campaign_2: 'ACTIVE' };
+    recommendation = {
       entityId: 'campaign_1',
       entityType: 'campaign',
       recommendationType: 'pause',
       status: 'approved',
-    });
+    };
 
     const module = await Test.createTestingModule({
       providers: [
@@ -82,10 +94,8 @@ describe('MetaAdsOptimizationController executeRecommendation', () => {
       ),
     ).resolves.toEqual({ success: true });
 
-    expect(metaAdsService.pauseCampaign).toHaveBeenCalledWith(
-      'decrypted:encrypted_fb_token',
-      'campaign_1',
-    );
+    expect(campaigns).toEqual({ campaign_1: 'PAUSED', campaign_2: 'ACTIVE' });
+    expect(recommendation.status).toBe('executed');
   });
 
   it('changes nothing for a caller limited to another brand', async () => {
@@ -96,7 +106,7 @@ describe('MetaAdsOptimizationController executeRecommendation', () => {
       ),
     ).rejects.toThrow(NotFoundException);
 
-    expect(metaAdsService.pauseCampaign).not.toHaveBeenCalled();
-    expect(recommendationsService.markExecuted).not.toHaveBeenCalled();
+    expect(campaigns).toEqual({ campaign_1: 'ACTIVE', campaign_2: 'ACTIVE' });
+    expect(recommendation.status).toBe('approved');
   });
 });
