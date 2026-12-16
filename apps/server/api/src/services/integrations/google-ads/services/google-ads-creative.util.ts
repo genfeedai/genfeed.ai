@@ -7,6 +7,9 @@ import type {
 
 const ASSETS_PER_QUERY = 1000;
 
+/** What Google answers when it cannot name an enum value. */
+const UNNAMED_ACTIONS = new Set(['UNKNOWN', 'UNSPECIFIED']);
+
 export const GOOGLE_ADS_AD_FIELDS = [
   'ad_group.id',
   'campaign.advertising_channel_type',
@@ -31,11 +34,16 @@ export const GOOGLE_ADS_AD_FIELDS = [
   'ad_group_ad.ad.demand_gen_video_responsive_ad.long_headlines',
   'ad_group_ad.ad.demand_gen_video_responsive_ad.descriptions',
   'ad_group_ad.ad.demand_gen_video_responsive_ad.videos',
+  'ad_group_ad.ad.demand_gen_video_responsive_ad.call_to_actions',
   'ad_group_ad.ad.video_responsive_ad.headlines',
   'ad_group_ad.ad.video_responsive_ad.long_headlines',
   'ad_group_ad.ad.video_responsive_ad.descriptions',
   'ad_group_ad.ad.video_responsive_ad.videos',
+  'ad_group_ad.ad.video_responsive_ad.call_to_actions',
   'ad_group_ad.ad.video_ad.video.asset',
+  'ad_group_ad.ad.video_ad.in_stream.action_button_label',
+  'ad_group_ad.ad.video_ad.non_skippable.action_button_label',
+  'ad_group_ad.ad.video_ad.bumper.action_button_label',
 ].join(', ');
 
 /** The ad's first picture; landscape before square. */
@@ -55,6 +63,28 @@ function readVideoAsset({ ad }: GoogleAdsAdRow['adGroupAd']) {
   );
 }
 
+function readButtonAsset({ ad }: GoogleAdsAdRow['adGroupAd']) {
+  return ad.demandGenVideoResponsiveAd?.callToActions?.[0]?.asset;
+}
+
+/** The ad's own button text, or the action its button asset names. */
+function readCallToAction(
+  { ad }: GoogleAdsAdRow['adGroupAd'],
+  button?: GoogleAdsAssetRow['asset'],
+): string | undefined {
+  const action = button?.callToActionAsset?.callToAction;
+
+  return (
+    ad.responsiveDisplayAd?.callToActionText ||
+    ad.demandGenMultiAssetAd?.callToActionText ||
+    ad.videoResponsiveAd?.callToActions?.[0]?.text ||
+    ad.videoAd?.inStream?.actionButtonLabel ||
+    ad.videoAd?.nonSkippable?.actionButtonLabel ||
+    ad.videoAd?.bumper?.actionButtonLabel ||
+    (action && !UNNAMED_ACTIONS.has(action) ? action : undefined)
+  );
+}
+
 /** The first group that holds any text, as plain strings. */
 function readTexts(
   ...groups: Array<GoogleAdsTextAsset[] | undefined>
@@ -69,8 +99,9 @@ function readTexts(
 }
 
 /**
- * Ads only hold the resource names of their pictures and videos. These queries
- * look up the ones shown in the list and nothing else in the asset library.
+ * Ads only hold the resource names of their pictures, videos and some buttons.
+ * These queries look up the ones shown in the list and nothing else in the
+ * asset library.
  */
 export function buildGoogleAdsAssetQueries(rows: GoogleAdsAdRow[]): string[] {
   const names = [
@@ -79,6 +110,7 @@ export function buildGoogleAdsAssetQueries(rows: GoogleAdsAdRow[]): string[] {
         .flatMap((row) => [
           readImageAsset(row.adGroupAd),
           readVideoAsset(row.adGroupAd),
+          readButtonAsset(row.adGroupAd),
         ])
         .filter((name): name is string => Boolean(name)),
     ),
@@ -91,7 +123,7 @@ export function buildGoogleAdsAssetQueries(rows: GoogleAdsAdRow[]): string[] {
       .map((name) => `'${name}'`)
       .join(', ');
     queries.push(
-      `SELECT asset.resource_name, asset.youtube_video_asset.youtube_video_id, asset.image_asset.full_size.url FROM asset WHERE asset.resource_name IN (${list})`,
+      `SELECT asset.resource_name, asset.youtube_video_asset.youtube_video_id, asset.image_asset.full_size.url, asset.call_to_action_asset.call_to_action FROM asset WHERE asset.resource_name IN (${list})`,
     );
   }
 
@@ -105,15 +137,16 @@ export function toGoogleAdsAd(
   const { ad, status } = row.adGroupAd;
   const imageAsset = readImageAsset(row.adGroupAd);
   const videoAsset = readVideoAsset(row.adGroupAd);
+  const buttonAsset = readButtonAsset(row.adGroupAd);
   const longHeadline = ad.responsiveDisplayAd?.longHeadline;
 
   return {
     adGroupId: row.adGroup.id,
     advertisingChannelType: row.campaign?.advertisingChannelType,
-    callToAction:
-      ad.responsiveDisplayAd?.callToActionText ||
-      ad.demandGenMultiAssetAd?.callToActionText ||
-      undefined,
+    callToAction: readCallToAction(
+      row.adGroupAd,
+      buttonAsset ? assets.get(buttonAsset) : undefined,
+    ),
     descriptions: readTexts(
       ad.responsiveSearchAd?.descriptions,
       ad.responsiveDisplayAd?.descriptions,

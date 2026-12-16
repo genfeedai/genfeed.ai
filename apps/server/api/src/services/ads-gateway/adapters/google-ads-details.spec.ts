@@ -87,6 +87,7 @@ const runQuery = (tables: Tables, query: string): Row[] => {
 
 describe('GoogleAdsAdapter details', () => {
   let adapter: GoogleAdsAdapter;
+  let failingAsset: string | undefined;
   let failingTable: string | undefined;
   let queries: string[];
   let tables: Tables;
@@ -128,6 +129,7 @@ describe('GoogleAdsAdapter details', () => {
   });
 
   beforeEach(() => {
+    failingAsset = undefined;
     failingTable = undefined;
     queries = [];
     tables = {};
@@ -135,7 +137,10 @@ describe('GoogleAdsAdapter details', () => {
     const httpService = {
       post: (_url: string, body: { query: string }) => {
         queries.push(body.query);
-        if (failingTable && body.query.includes(` FROM ${failingTable} `)) {
+        if (
+          (failingTable && body.query.includes(` FROM ${failingTable} `)) ||
+          (failingAsset && body.query.includes(`/${failingAsset}'`))
+        ) {
           return throwError(() =>
             Object.assign(new Error('denied'), { response: { status: 401 } }),
           );
@@ -311,6 +316,74 @@ describe('GoogleAdsAdapter details', () => {
       expect(result?.creative?.thumbnailUrl).toBe(
         'https://img.youtube.com/vi/yt-clip/hqdefault.jpg',
       );
+    });
+
+    it.each([
+      ['skippable', { inStream: { actionButtonLabel: 'Shop now' } }],
+      ['bumper', { bumper: { actionButtonLabel: 'Shop now' } }],
+      ['non-skippable', { nonSkippable: { actionButtonLabel: 'Shop now' } }],
+    ])('reads the button of a %s video ad', async (_label, videoAd) => {
+      tables.ad_group_ad = [ad({ videoAd })];
+
+      const [result] = await adapter.listAds(context, '10');
+
+      expect(result?.creative?.callToAction).toBe('Shop now');
+    });
+
+    it('reads the button of a responsive video ad', async () => {
+      tables.ad_group_ad = [
+        ad({ videoResponsiveAd: { callToActions: [{ text: 'Shop now' }] } }),
+      ];
+
+      const [result] = await adapter.listAds(context, '10');
+
+      expect(result?.creative?.callToAction).toBe('Shop now');
+    });
+
+    it.each([
+      ['SHOP_NOW', 'SHOP_NOW'],
+      ['UNKNOWN', undefined],
+    ])(
+      'reads the %s button of a Demand Gen video ad from its asset',
+      async (callToAction, expectedButton) => {
+        tables.ad_group_ad = [
+          ad({
+            demandGenVideoResponsiveAd: {
+              callToActions: [asset('button')],
+              videos: [asset('clip')],
+            },
+          }),
+        ];
+        tables.asset = [
+          video('clip'),
+          {
+            asset: {
+              callToActionAsset: { callToAction },
+              resourceName: 'customers/1234567890/assets/button',
+            },
+          },
+        ];
+
+        const [result] = await adapter.listAds(context, '10');
+
+        expect(result?.creative?.callToAction).toBe(expectedButton);
+        expect(result?.creative?.videoId).toBe('yt-clip');
+      },
+    );
+
+    it('keeps the previews it can read when one lookup fails', async () => {
+      const names = Array.from({ length: 1001 }, (_, index) => `clip-${index}`);
+      tables.ad_group_ad = names.map((name, index) =>
+        ad({ id: String(index), videoAd: { video: asset(name) } }),
+      );
+      tables.asset = names.map(video);
+      failingAsset = 'clip-0';
+
+      const results = await adapter.listAds(context, '10');
+
+      expect(results).toHaveLength(1001);
+      expect(results[0]?.creative?.videoId).toBeUndefined();
+      expect(results[1000]?.creative?.videoId).toBe('yt-clip-1000');
     });
 
     it('returns no preview for a text ad', async () => {

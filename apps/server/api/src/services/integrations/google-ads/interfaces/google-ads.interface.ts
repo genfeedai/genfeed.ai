@@ -60,7 +60,7 @@ export interface GoogleAdsTextAsset {
   text?: string;
 }
 
-/** A picture or video inside an ad, as the asset's resource name. */
+/** A picture, video or button inside an ad, as the asset's resource name. */
 interface GoogleAdsMediaAsset {
   asset?: string;
 }
@@ -82,22 +82,42 @@ interface GoogleAdsMultiAssetAd extends GoogleAdsSearchAd {
   squareMarketingImages?: GoogleAdsMediaAsset[];
 }
 
-interface GoogleAdsVideoAd extends GoogleAdsSearchAd {
+interface GoogleAdsResponsiveVideoAd extends GoogleAdsSearchAd {
+  /** Holds one text: Google supports a single button. */
+  callToActions?: GoogleAdsTextAsset[];
   longHeadlines?: GoogleAdsTextAsset[];
   videos?: GoogleAdsMediaAsset[];
 }
 
+/** Unlike the other video ads, its buttons are assets of their own. */
+interface GoogleAdsDemandGenVideoAd extends GoogleAdsSearchAd {
+  callToActions?: GoogleAdsMediaAsset[];
+  longHeadlines?: GoogleAdsTextAsset[];
+  videos?: GoogleAdsMediaAsset[];
+}
+
+interface GoogleAdsVideoButton {
+  actionButtonLabel?: string;
+}
+
+interface GoogleAdsVideoAd {
+  bumper?: GoogleAdsVideoButton;
+  inStream?: GoogleAdsVideoButton;
+  nonSkippable?: GoogleAdsVideoButton;
+  video?: GoogleAdsMediaAsset;
+}
+
 interface GoogleAdsAdFields {
   demandGenMultiAssetAd?: GoogleAdsMultiAssetAd;
-  demandGenVideoResponsiveAd?: GoogleAdsVideoAd;
+  demandGenVideoResponsiveAd?: GoogleAdsDemandGenVideoAd;
   finalUrls?: string[];
   id: string;
   imageAd?: { imageUrl?: string };
   name: string;
   responsiveDisplayAd?: GoogleAdsDisplayAd;
   responsiveSearchAd?: GoogleAdsSearchAd;
-  videoAd?: { video?: GoogleAdsMediaAsset };
-  videoResponsiveAd?: GoogleAdsVideoAd;
+  videoAd?: GoogleAdsVideoAd;
+  videoResponsiveAd?: GoogleAdsResponsiveVideoAd;
 }
 
 export interface GoogleAdsAdRow {
@@ -107,6 +127,7 @@ export interface GoogleAdsAdRow {
 }
 
 interface GoogleAdsAssetFields {
+  callToActionAsset?: { callToAction?: string };
   imageAsset?: { fullSize?: { url?: string } };
   resourceName?: string;
   youtubeVideoAsset?: { youtubeVideoId?: string };
@@ -168,6 +189,13 @@ export interface GoogleAdsAd {
   callToAction?: string;
   imageUrl?: string;
   youtubeVideoId?: string;
+}
+
+export interface GoogleAdsListCampaignsParams {
+  /** Removed campaigns are left out unless asked for; they still hold spend. */
+  isRemovedIncluded?: boolean;
+  limit?: number;
+  status?: string;
 }
 
 export interface GoogleAdsUpdateCampaignInput {
