@@ -22,6 +22,7 @@ import type {
 import { XAdsService } from '@api/services/integrations/x-ads/services/x-ads.service';
 import {
   type AdsAdapterContext,
+  type AdsEntityResultsParams,
   type AdsInsightsParams,
   AdsPlatform,
   type CreateAdInput,
@@ -32,6 +33,7 @@ import {
   type UnifiedAdAccount,
   type UnifiedAdSet,
   type UnifiedCampaign,
+  type UnifiedEntityResults,
   type UnifiedInsights,
   type UpdateCampaignInput,
 } from '@genfeedai/contracts/interfaces';
@@ -132,6 +134,32 @@ export class XAdsAdapter implements IAdsAdapter {
     );
 
     return campaigns.map((c) => this.toUnifiedCampaign(c));
+  }
+
+  async listEntityResults(
+    ctx: AdsAdapterContext,
+    { level, parentId, ...params }: AdsEntityResultsParams,
+  ): Promise<UnifiedEntityResults[]> {
+    const dateRanges = resolveXAdsInsightsRanges(
+      resolveAdsInsightsDateRange(params, {
+        defaultPreset: 'last_30d',
+      }),
+    );
+    const rows = await this.readActiveEntityStats(
+      ctx,
+      level,
+      parentId,
+      dateRanges.reporting,
+    );
+
+    return rows
+      .filter(
+        ({ metrics }) => metrics.impressions > 0 || metrics.billedCharge > 0,
+      )
+      .map((row) => ({
+        entityId: row.id,
+        insights: this.toUnifiedInsights(row, dateRanges.inclusive),
+      }));
   }
 
   async getCampaignInsights(
@@ -570,6 +598,58 @@ export class XAdsAdapter implements IAdsAdapter {
    * unlike TikTok's per-day rows this is already a window aggregate — no
    * summing across rows is needed, only ratio derivation from the totals.
    */
+  private async readActiveEntityStats(
+    ctx: AdsAdapterContext,
+    level: AdsEntityResultsParams['level'],
+    parentId: string | undefined,
+    range: AdsInsightsDateRange,
+  ): Promise<XAdsInsightsRow[]> {
+    const credentials = this.getCredentials(ctx);
+    const { adAccountId } = ctx;
+
+    switch (level) {
+      case 'campaign': {
+        const ids = await this.xAdsService.listActiveEntityIds(
+          credentials,
+          adAccountId,
+          { ...range, entity: 'CAMPAIGN' },
+        );
+        return this.xAdsService.getCampaignStats(
+          credentials,
+          adAccountId,
+          ids,
+          range,
+        );
+      }
+      case 'adset': {
+        const ids = await this.xAdsService.listActiveEntityIds(
+          credentials,
+          adAccountId,
+          { ...range, campaignId: parentId, entity: 'LINE_ITEM' },
+        );
+        return this.xAdsService.getLineItemStats(
+          credentials,
+          adAccountId,
+          ids,
+          range,
+        );
+      }
+      case 'ad': {
+        const ids = await this.xAdsService.listActiveEntityIds(
+          credentials,
+          adAccountId,
+          { ...range, entity: 'PROMOTED_TWEET', lineItemId: parentId },
+        );
+        return this.xAdsService.getPromotedTweetStats(
+          credentials,
+          adAccountId,
+          ids,
+          range,
+        );
+      }
+    }
+  }
+
   private toUnifiedInsights(
     row: XAdsInsightsRow | undefined,
     dateRange: AdsInsightsDateRange,

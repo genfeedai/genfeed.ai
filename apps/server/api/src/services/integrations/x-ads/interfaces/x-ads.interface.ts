@@ -105,11 +105,24 @@ export interface XAdsInsightsRow {
   metrics: XAdsInsightsMetrics;
 }
 
+export type XAdsReportingEntity = 'CAMPAIGN' | 'LINE_ITEM' | 'PROMOTED_TWEET';
+
 export interface XAdsReportingParams {
   startDate: string;
   endDate: string;
   granularity?: 'DAY' | 'HOUR' | 'TOTAL';
-  entity?: 'CAMPAIGN' | 'LINE_ITEM' | 'PROMOTED_TWEET';
+}
+
+export interface XAdsActiveEntitiesParams {
+  startDate: string;
+  endDate: string;
+  entity: XAdsReportingEntity;
+  campaignId?: string;
+  lineItemId?: string;
+}
+
+export interface XAdsActiveEntityWireShape {
+  entity_id: string;
 }
 
 /**

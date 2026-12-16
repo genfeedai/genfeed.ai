@@ -1,5 +1,7 @@
 import type {
   XAdsAccount,
+  XAdsActiveEntitiesParams,
+  XAdsActiveEntityWireShape,
   XAdsApiResponse,
   XAdsCampaign,
   XAdsCreateCampaignParams,
@@ -10,6 +12,7 @@ import type {
   XAdsInsightsRow,
   XAdsLineItem,
   XAdsPromotedTweet,
+  XAdsReportingEntity,
   XAdsReportingParams,
   XAdsRequestCredentials,
   XAdsTweet,
@@ -30,8 +33,9 @@ import { mapWireTweet } from './x-ads-tweet.util';
 const LEADING_SLASHES_PATTERN = /^\/+/;
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
-type XAdsReportingEntity = 'CAMPAIGN' | 'LINE_ITEM' | 'PROMOTED_TWEET';
-const X_ADS_STATS_MAX_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const X_ADS_STATS_MAX_WINDOW_MS = 7 * DAY_MS;
+const X_ADS_ACTIVE_ENTITIES_MAX_WINDOW_MS = 90 * DAY_MS;
 
 function safeXAdsErrorMetadata(error: unknown): {
   name: string;
@@ -431,6 +435,52 @@ export class XAdsService {
     );
   }
 
+  /**
+   * X names the entities whose metrics changed in a period, so statistics are
+   * requested for those only and not for every campaign the account ever had.
+   */
+  async listActiveEntityIds(
+    credentials: XAdsRequestCredentials,
+    accountId: string,
+    params: XAdsActiveEntitiesParams,
+  ): Promise<string[]> {
+    const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
+
+    try {
+      const windows = buildReportingWindows(
+        normalizeReportingBoundary(params.startDate, 'startDate'),
+        normalizeReportingBoundary(params.endDate, 'endDate'),
+        X_ADS_ACTIVE_ENTITIES_MAX_WINDOW_MS,
+      );
+      const ids = new Set<string>();
+
+      for (const window of windows) {
+        const rows = await this.makeRequest<XAdsActiveEntityWireShape[]>(
+          credentials,
+          `/stats/accounts/${accountId}/active_entities`,
+          {
+            campaign_ids: params.campaignId,
+            end_time: window.endTime,
+            entity: params.entity,
+            line_item_ids: params.lineItemId,
+            start_time: window.startTime,
+          },
+        );
+        for (const row of rows) {
+          ids.add(row.entity_id);
+        }
+      }
+
+      return [...ids];
+    } catch (error: unknown) {
+      this.loggerService.error(
+        `${caller} failed`,
+        safeXAdsErrorMetadata(error),
+      );
+      throw error;
+    }
+  }
+
   private async getStats(
     credentials: XAdsRequestCredentials,
     accountId: string,
@@ -450,7 +500,11 @@ export class XAdsService {
         'startDate',
       );
       const endTime = normalizeReportingBoundary(params.endDate, 'endDate');
-      const reportingWindows = buildReportingWindows(startTime, endTime);
+      const reportingWindows = buildReportingWindows(
+        startTime,
+        endTime,
+        X_ADS_STATS_MAX_WINDOW_MS,
+      );
       const totalsById = new Map<string, XAdsStatsAccumulator>();
 
       for (
@@ -765,6 +819,7 @@ function normalizeReportingBoundary(value: string, field: string): string {
 function buildReportingWindows(
   startTime: string,
   endTime: string,
+  maxWindowMs: number,
 ): Array<{ endTime: string; startTime: string }> {
   const startMs = new Date(startTime).getTime();
   const endMs = new Date(endTime).getTime();
@@ -778,12 +833,9 @@ function buildReportingWindows(
   for (
     let windowStartMs = startMs;
     windowStartMs < endMs;
-    windowStartMs += X_ADS_STATS_MAX_WINDOW_MS
+    windowStartMs += maxWindowMs
   ) {
-    const windowEndMs = Math.min(
-      windowStartMs + X_ADS_STATS_MAX_WINDOW_MS,
-      endMs,
-    );
+    const windowEndMs = Math.min(windowStartMs + maxWindowMs, endMs);
     windows.push({
       endTime: new Date(windowEndMs).toISOString().replace('.000Z', 'Z'),
       startTime: new Date(windowStartMs).toISOString().replace('.000Z', 'Z'),
