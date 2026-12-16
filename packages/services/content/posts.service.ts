@@ -13,6 +13,8 @@ import type {
   GenerateSourcePostVariationsInput,
   IPostVariationMeta,
   IPostVariationResult,
+  LinkPreview,
+  LinkPreviewResponse,
   PostDraftGenerationInput,
   PostDraftGenerationResult,
   PostPlatformEditResult,
@@ -107,6 +109,15 @@ export class PostsService extends BaseService<
       { isDraft: options.isDraft, prompt, tone },
     );
     return this.mapOne(response.data);
+  }
+
+  /** The card a link shares; null when the page cannot be read. */
+  public async getLinkPreview(url: string): Promise<LinkPreview | null> {
+    const response = await this.instance.get<LinkPreviewResponse>(
+      '/link-preview',
+      { params: { url } },
+    );
+    return response.data.preview;
   }
 
   /** Proposed replies for an X post; nothing is saved until the user adds them. */

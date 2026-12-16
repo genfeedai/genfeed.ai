@@ -1,12 +1,12 @@
 import { UPLOAD_HTTP_TIMEOUT_MS } from '@api/constants/http-timeout.constant';
 import {
-  extractLinkedInArticleUrl,
-  resolveLinkedInLinkPreview,
-} from '@api/services/integrations/linkedin/services/linkedin-link-preview.util';
-import {
   downloadLinkedInMedia,
   type LinkedInMediaSource,
 } from '@api/services/integrations/linkedin/services/linkedin-media-download.util';
+import {
+  extractFirstLink,
+  resolveLinkPreview,
+} from '@api/shared/utils/link-preview/link-preview.util';
 import { traced } from '@libs/tracing/traced';
 import type { HttpService } from '@nestjs/axios';
 import { firstValueFrom } from 'rxjs';
@@ -421,10 +421,8 @@ export const createLinkedInLinkCardPost = traced(
       visibility: string;
     },
   ): Promise<string | null> => {
-    const articleUrl = extractLinkedInArticleUrl(params.caption);
-    const preview = articleUrl
-      ? await resolveLinkedInLinkPreview(articleUrl)
-      : null;
+    const articleUrl = extractFirstLink(params.caption);
+    const preview = articleUrl ? await resolveLinkPreview(articleUrl) : null;
     if (!preview) {
       return null;
     }

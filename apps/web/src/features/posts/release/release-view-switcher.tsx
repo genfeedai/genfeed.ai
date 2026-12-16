@@ -23,6 +23,7 @@ import {
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
+import SidebarViewSwitcher from '@/features/posts/components/sidebar-view-switcher/SidebarViewSwitcher';
 import type {
   ReleaseDrawerView,
   ReleaseViewSwitcherProps,
@@ -35,9 +36,7 @@ const PRIMARY_VIEWS = [
 ] as const satisfies readonly { icon: typeof Eye; id: ReleaseDrawerView }[];
 
 /**
- * Icon-only view switcher for the sidebar header, the same pattern as the
- * topbar panel toggles: 32px ghost buttons on a 36px pitch, the open view
- * pressed. Rarer views and actions sit behind the "..." menu. There is no tab
+ * The release panel's views in the sidebar header. Rarer views and actions sit behind the "..." menu. There is no tab
  * strip; the panel header's toggle closes the panel.
  */
 export default function ReleaseViewSwitcher({
@@ -58,32 +57,17 @@ export default function ReleaseViewSwitcher({
   }
 
   return (
-    <div
-      aria-label={translate('views.label')}
-      className="flex shrink-0 items-center gap-1"
-      data-testid="release-view-switcher"
-      role="toolbar"
+    <SidebarViewSwitcher
+      activeView={activeView}
+      ariaLabel={translate('views.label')}
+      onViewChange={onViewChange}
+      testId="release-view-switcher"
+      views={PRIMARY_VIEWS.map(({ icon, id }) => ({
+        icon,
+        id,
+        label: translate(`views.${id}`),
+      }))}
     >
-      {PRIMARY_VIEWS.map(({ icon: Icon, id }) => {
-        const isActive = id === activeView;
-        const label = translate(`views.${id}`);
-        return (
-          // ui-guard-allow:selection-button -- icon-only view switcher in the sidebar header, the same borderless pattern as the topbar panel toggles; a SegmentedControl draws the grouped border this replaces
-          <Button
-            ariaLabel={label}
-            aria-pressed={isActive}
-            className={cn('size-8', SHELL_CHROME_FOCUS_CLASS)}
-            key={id}
-            onClick={() => onViewChange(id)}
-            size={ButtonSize.ICON}
-            tooltip={label}
-            variant={isActive ? ButtonVariant.SECONDARY : ButtonVariant.GHOST}
-            withWrapper={false}
-          >
-            <Icon className="size-4" />
-          </Button>
-        );
-      })}
       {editorHref ? (
         <Button
           asChild
@@ -133,6 +117,6 @@ export default function ReleaseViewSwitcher({
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-    </div>
+    </SidebarViewSwitcher>
   );
 }

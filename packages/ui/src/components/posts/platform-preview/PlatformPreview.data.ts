@@ -22,6 +22,7 @@ import type {
   CaptionPreviewState,
   PlatformPreviewMedia,
   PlatformPreviewTarget,
+  PlatformPreviewThreadSegment,
   ResolvedPlatformPreviewTarget,
 } from '@genfeedai/props/components/platform-preview.props';
 
@@ -124,11 +125,15 @@ export function resolvePlatformPreviewTarget(
       ? target.threadSegments
       : [{ caption: target.caption, id: 'post-1', label: 'Post' }];
 
+  // The card shows the first post; the rest of the thread replies under it.
+  const caption = threadSegments[0]?.caption ?? target.caption;
+
   return {
     ...target,
     capability,
+    caption,
     captionState: getCaptionPreviewState(
-      target.caption,
+      caption,
       resolvedPlatform ?? target.platform,
       capability?.caption.maxLength,
       capability ? getCaptionCeiling(capability.caption) : undefined,
@@ -140,6 +145,29 @@ export function resolvePlatformPreviewTarget(
       String(target.platform),
     threadSegments,
     validation,
+  };
+}
+
+/** One reply of the thread as a target of its own, for the shared post parts. */
+export function resolveThreadReply(
+  target: ResolvedPlatformPreviewTarget,
+  segment: PlatformPreviewThreadSegment,
+): ResolvedPlatformPreviewTarget {
+  return {
+    ...target,
+    caption: segment.caption,
+    captionState: getCaptionPreviewState(
+      segment.caption,
+      resolvePreviewPlatform(target.platform) ?? target.platform,
+      target.capability?.caption.maxLength,
+      target.capability
+        ? getCaptionCeiling(target.capability.caption)
+        : undefined,
+    ),
+    firstComment: undefined,
+    linkPreview: segment.linkPreview,
+    media: segment.media ?? [],
+    threadSegments: [segment],
   };
 }
 
@@ -162,17 +190,18 @@ function validatePreviewTarget(
 ): ChannelTargetValidationResult {
   // `isAnimated` travels with the payload so the shared catalog — not the
   // preview — decides which channels flatten animation.
-  const mediaPayload = media.map((item) => ({
-    id: item.id,
-    isAnimated: item.isAnimated,
-    kind: item.kind,
-  }));
+  const toMediaPayload = (items: PlatformPreviewMedia[]) =>
+    items.map((item) => ({
+      id: item.id,
+      isAnimated: item.isAnimated,
+      kind: item.kind,
+    }));
   const platform = resolvePreviewPlatform(target.platform) ?? target.platform;
 
   if (!target.threadSegments || target.threadSegments.length <= 1) {
     return validateChannelTargetSettings({
       caption: target.caption,
-      media: mediaPayload,
+      media: toMediaPayload(media),
       platform,
       publishMode: target.publishMode,
       settings: target.settings,
@@ -182,7 +211,7 @@ function validatePreviewTarget(
   const segmentResults = target.threadSegments.map((segment) =>
     validateChannelTargetSettings({
       caption: segment.caption,
-      media: mediaPayload,
+      media: toMediaPayload(segment.media ?? media),
       platform,
       publishMode: target.publishMode,
       settings: target.settings,

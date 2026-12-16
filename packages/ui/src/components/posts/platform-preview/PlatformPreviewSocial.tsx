@@ -5,7 +5,6 @@ import CaptionText, {
   CharacterCounter,
   LinkPreviewCard,
   PreviewEngagementRow,
-  ThreadSegments,
   ValidationIssues,
 } from '@ui/posts/platform-preview/PlatformPreviewCaption';
 import MediaGrid from '@ui/posts/platform-preview/PlatformPreviewMedia';
@@ -28,7 +27,7 @@ export default function XPreviewRenderer({
       <div className="mb-2 flex justify-end empty:hidden">
         <CharacterCounter state={target.captionState} />
       </div>
-      <ThreadSegments target={target} />
+      <CaptionText target={target} />
       <div className={target.media.length ? 'mt-3' : undefined}>
         <MediaGrid target={target} />
       </div>
@@ -50,7 +49,7 @@ export function ThreadsPreviewRenderer({
   return (
     <PreviewShell target={target}>
       <div className="mt-3">
-        <ThreadSegments target={target} />
+        <CaptionText target={target} />
       </div>
       <MediaGrid target={target} />
       <LinkPreviewCard target={target} />
@@ -84,7 +83,7 @@ export function LinkedInPreviewRenderer({
         <CharacterCounter state={target.captionState} />
       </div>
       <div className="mt-2">
-        <ThreadSegments target={target} />
+        <CaptionText target={target} />
       </div>
       <MediaGrid target={target} />
       <LinkPreviewCard target={target} />

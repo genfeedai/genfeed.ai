@@ -4,6 +4,7 @@ import {
   Platform,
   PostCategory,
   PostVisibility,
+  ReleaseAttachmentKind,
   TargetExecutionState,
 } from '@genfeedai/contracts';
 import type {
@@ -236,5 +237,20 @@ describe('buildPostTargetPreview', () => {
     );
 
     expect(preview?.target.executionState).toBe(TargetExecutionState.PUBLISHED);
+  });
+
+  it('carries a first comment as an attachment, and none when it is empty', () => {
+    const withComment = buildPostTargetPreview(
+      makePost(),
+      undefined,
+      null,
+      '#closeup',
+    );
+    expect(withComment.release.attachments).toMatchObject([
+      { body: '#closeup', kind: ReleaseAttachmentKind.COMMENT },
+    ]);
+
+    const without = buildPostTargetPreview(makePost(), undefined, null);
+    expect(without.release.attachments ?? []).toHaveLength(0);
   });
 });

@@ -712,8 +712,6 @@
     "valid": "Valide",
     "emptyCaption": "L’aperçu du brouillon apparaît ici.",
     "truncated": "Tronqué après {count} caractères.",
-    "noLinkPreview": "Aucun aperçu de lien disponible",
-    "linkPending": "Carte de lien en attente",
     "videoAlt": "Vidéo {count}",
     "mediaAlt": "Média {count}",
     "animated": "Animé",

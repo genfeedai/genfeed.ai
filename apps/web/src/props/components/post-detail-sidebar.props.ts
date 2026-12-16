@@ -2,6 +2,7 @@ import type { ReviewDecision } from '@genfeedai/contracts';
 import type { ICredential, IPost } from '@genfeedai/contracts/interfaces';
 import type { AnalyticsStat } from '@genfeedai/contracts/interfaces/analytics/analytics-ui.interface';
 import type { ReactNode } from 'react';
+import type { SidebarView } from '@/features/posts/props/sidebar-view-switcher.props';
 
 export interface PostReviewSummary {
   generationId?: string;
@@ -44,6 +45,16 @@ export interface PostSidebarPublishedPage {
   platformEdit?: PostDetailPlatformEditProps;
 }
 
+/** One section of the inspector, opened from its icon in the sidebar header. */
+export interface PostInspectorView
+  extends SidebarView<'publish' | 'checks' | 'engagement' | 'details'> {
+  content: ReactNode;
+  /** Keep the section mounted (hidden) while another one is open. */
+  isKeptMounted?: boolean;
+  isOpen: boolean;
+  testId: string;
+}
+
 export interface PostDetailSidebarProps {
   post: IPost | null;
   credential: ICredential | undefined;
@@ -69,8 +80,8 @@ export interface PostDetailSidebarProps {
   onSettingsSaved?: () => Promise<void>;
   onTikTokReadinessChange?: (isReady: boolean) => void;
   /**
-   * The post as the platform shows it. Pinned above the section tabs so the
-   * selected piece is always in view; leave it out once a post is published.
+   * The post as the platform shows it. It opens the Publish section; leave it
+   * out once a post is published.
    */
   preview?: ReactNode;
   /** A control beside the post's account, such as the Open editor icon. */
@@ -78,7 +89,7 @@ export interface PostDetailSidebarProps {
   /**
    * Set on the published post's own page. The page body already shows the
    * Performance cards, so the inspector becomes the post's details: facts,
-   * profile visibility and the edit on the network, without the section tabs.
+   * profile visibility and the edit on the network, without the section icons.
    */
   publishedPage?: PostSidebarPublishedPage;
   className?: string;

@@ -712,8 +712,6 @@
     "valid": "Válido",
     "emptyCaption": "La vista previa del borrador aparece aquí.",
     "truncated": "Truncado tras {count} caracteres.",
-    "noLinkPreview": "No hay vista previa del enlace disponible",
-    "linkPending": "Tarjeta de enlace pendiente",
     "videoAlt": "Vídeo {count}",
     "mediaAlt": "Medio {count}",
     "animated": "Animado",

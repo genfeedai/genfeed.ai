@@ -1,7 +1,7 @@
 import {
-  extractLinkedInArticleUrl,
-  resolveLinkedInLinkPreview,
-} from '@api/services/integrations/linkedin/services/linkedin-link-preview.util';
+  extractFirstLink,
+  resolveLinkPreview,
+} from '@api/shared/utils/link-preview/link-preview.util';
 import { safeFetch } from '@libs/security/destination-guard';
 
 vi.mock('@libs/security/destination-guard', () => ({ safeFetch: vi.fn() }));
@@ -9,7 +9,7 @@ vi.mock('@libs/security/destination-guard', () => ({ safeFetch: vi.fn() }));
 const html = (body: string, contentType = 'text/html; charset=utf-8') =>
   new Response(body, { headers: { 'content-type': contentType } });
 
-describe('extractLinkedInArticleUrl', () => {
+describe('extractFirstLink', () => {
   it.each([
     ['Watch https://youtu.be/abc123XYZ_- now', 'https://youtu.be/abc123XYZ_-'],
     ['See (https://example.com/a?b=1).', 'https://example.com/a?b=1'],
@@ -18,15 +18,15 @@ describe('extractLinkedInArticleUrl', () => {
       'https://a.example/x',
     ],
   ])('finds the link in %s', (caption, expected) => {
-    expect(extractLinkedInArticleUrl(caption)).toBe(expected);
+    expect(extractFirstLink(caption)).toBe(expected);
   });
 
   it('returns null without a link', () => {
-    expect(extractLinkedInArticleUrl('No link, just text')).toBeNull();
+    expect(extractFirstLink('No link, just text')).toBeNull();
   });
 });
 
-describe('resolveLinkedInLinkPreview', () => {
+describe('resolveLinkPreview', () => {
   beforeEach(() => {
     vi.mocked(safeFetch).mockReset();
   });
@@ -40,7 +40,7 @@ describe('resolveLinkedInLinkPreview', () => {
     );
 
     await expect(
-      resolveLinkedInLinkPreview('https://example.com/post'),
+      resolveLinkPreview('https://example.com/post'),
     ).resolves.toEqual({
       description: 'Desc',
       imageUrl: 'https://example.com/cover.png',
@@ -57,7 +57,7 @@ describe('resolveLinkedInLinkPreview', () => {
     );
 
     await expect(
-      resolveLinkedInLinkPreview('https://example.com/'),
+      resolveLinkPreview('https://example.com/'),
     ).resolves.toMatchObject({
       description: 'Plain',
       imageUrl: null,
@@ -68,19 +68,19 @@ describe('resolveLinkedInLinkPreview', () => {
   it('gives no preview for a page without a title, a non-HTML page or a failed fetch', async () => {
     vi.mocked(safeFetch).mockResolvedValueOnce(html('<head></head>'));
     await expect(
-      resolveLinkedInLinkPreview('https://example.com/a'),
+      resolveLinkPreview('https://example.com/a'),
     ).resolves.toBeNull();
 
     vi.mocked(safeFetch).mockResolvedValueOnce(
       html('{"a":1}', 'application/json'),
     );
     await expect(
-      resolveLinkedInLinkPreview('https://example.com/b'),
+      resolveLinkPreview('https://example.com/b'),
     ).resolves.toBeNull();
 
     vi.mocked(safeFetch).mockRejectedValueOnce(new Error('blocked'));
     await expect(
-      resolveLinkedInLinkPreview('https://example.com/c'),
+      resolveLinkPreview('https://example.com/c'),
     ).resolves.toBeNull();
   });
 });
