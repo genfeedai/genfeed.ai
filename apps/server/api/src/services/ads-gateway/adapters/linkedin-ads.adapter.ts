@@ -1,21 +1,34 @@
+import { NotFoundException } from '@api/exceptions/not-found.exception';
+import {
+  INVALID_CAMPAIGN_STATUS_MESSAGE,
+  isAcceptedCampaignStatus,
+  UNIFIED_PAUSED_CAMPAIGN_STATUS,
+} from '@api/services/ads-gateway/ads-campaign-status.util';
 import {
   type AdsInsightsDateRange,
   emptyUnifiedInsights,
   resolveAdsInsightsDateRange,
 } from '@api/services/ads-gateway/ads-insights-range.util';
 import type {
+  LinkedInAdsBudget,
   LinkedInAdsCampaign,
+  LinkedInAdsCampaignDraft,
   LinkedInAdsCampaignGroup,
+  LinkedInAdsCampaignGroupChanges,
   LinkedInAdsCreative,
   LinkedInAdsReportQuery,
   LinkedInAdsReportRow,
 } from '@api/services/integrations/linkedin-ads/interfaces/linkedin-ads.interface';
 import { LinkedInAdsService } from '@api/services/integrations/linkedin-ads/services/linkedin-ads.service';
+import { readLinkedInAdsTargetingLocale } from '@api/services/integrations/linkedin-ads/services/linkedin-ads-targeting.util';
 import {
   type AdsAdapterContext,
   type AdsEntityResultsParams,
   type AdsInsightsParams,
   AdsPlatform,
+  type CreateAdInput,
+  type CreateAdSetInput,
+  type CreateCampaignInput,
   type IAdsAdapter,
   type UnifiedAd,
   type UnifiedAdAccount,
@@ -23,6 +36,7 @@ import {
   type UnifiedCampaign,
   type UnifiedEntityResults,
   type UnifiedInsights,
+  type UpdateCampaignInput,
 } from '@genfeedai/contracts/interfaces';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
@@ -31,6 +45,9 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 /** LinkedIn serves previews one creative at a time, so both are bounded. */
 const PREVIEW_BATCH_SIZE = 5;
 const MAX_PREVIEWS = 100;
+
+const ACTIVE_STATUS = 'ACTIVE';
+const DRAFT_STATUS = 'DRAFT';
 
 /**
  * LinkedIn's three levels are named one step off the unified ones: a campaign
@@ -188,27 +205,273 @@ export class LinkedInAdsAdapter implements IAdsAdapter {
     }));
   }
 
-  async createCampaign(): Promise<UnifiedCampaign> {
-    return this.refuseWrite();
+  async createCampaign(
+    ctx: AdsAdapterContext,
+    input: CreateCampaignInput,
+  ): Promise<UnifiedCampaign> {
+    this.assertPausedOnlyStatus(input.status);
+    if (input.dailyBudget !== undefined || input.lifetimeBudget !== undefined) {
+      throw this.unsupported(
+        'Set the budget on the LinkedIn ad set, not on the campaign.',
+      );
+    }
+
+    const startAt = Date.now();
+    const id = await this.linkedInAdsService.createCampaignGroupDraft(
+      ctx.accessToken,
+      ctx.adAccountId,
+      { name: input.name, objective: input.objective, startAt },
+    );
+
+    return this.toUnifiedCampaign({
+      id,
+      name: input.name,
+      objective: input.objective,
+      startDate: new Date(startAt).toISOString(),
+      status: DRAFT_STATUS,
+    });
   }
 
-  async updateCampaign(): Promise<UnifiedCampaign> {
-    return this.refuseWrite();
+  /**
+   * A draft stays a draft: LinkedIn only lets a live campaign group be paused,
+   * and nothing here can turn one on.
+   */
+  async updateCampaign(
+    ctx: AdsAdapterContext,
+    campaignId: string,
+    input: UpdateCampaignInput,
+  ): Promise<UnifiedCampaign> {
+    this.assertPausedOnlyStatus(input.status);
+    const group = await this.getCampaignGroup(ctx, campaignId);
+    const status =
+      input.status !== undefined && group.status === ACTIVE_STATUS
+        ? UNIFIED_PAUSED_CAMPAIGN_STATUS
+        : undefined;
+    const changes: LinkedInAdsCampaignGroupChanges = {
+      budget: await this.resolveGroupBudget(ctx, group, input, status),
+      name: input.name,
+      status,
+    };
+
+    if (Object.values(changes).some((value) => value !== undefined)) {
+      await this.linkedInAdsService.updateCampaignGroup(
+        ctx.accessToken,
+        ctx.adAccountId,
+        campaignId,
+        changes,
+      );
+    }
+
+    return this.toUnifiedCampaign({
+      ...group,
+      ...(changes.budget
+        ? { [changes.budget.type]: changes.budget.amount }
+        : {}),
+      name: changes.name ?? group.name,
+      status: changes.status ?? group.status,
+    });
   }
 
-  async createAdSet(): Promise<UnifiedAdSet> {
-    return this.refuseWrite();
+  async createAdSet(
+    ctx: AdsAdapterContext,
+    input: CreateAdSetInput,
+  ): Promise<UnifiedAdSet> {
+    if (input.optimizationGoal || input.billingEvent) {
+      throw this.unsupported(
+        'Set bidding and optimization for LinkedIn in Campaign Manager.',
+      );
+    }
+    const budget = this.readBudget(input);
+    if (!budget) {
+      throw this.unsupported(
+        'A LinkedIn ad set needs a daily or a lifetime budget.',
+      );
+    }
+    const schedule = this.readSchedule(input);
+    if (budget.type === 'totalBudget' && schedule.endAt === undefined) {
+      throw this.unsupported(
+        'A LinkedIn ad set with a lifetime budget needs an end time.',
+      );
+    }
+    const locale = readLinkedInAdsTargetingLocale(input.targeting);
+    const group = await this.getCampaignGroup(ctx, input.campaignId);
+    if (!group.objective) {
+      throw this.unsupported(
+        'This LinkedIn campaign has no objective. Create the ad set in Campaign Manager.',
+      );
+    }
+
+    const currency = await this.getAccountCurrency(ctx);
+    const id = await this.linkedInAdsService.createCampaignDraft(
+      ctx.accessToken,
+      ctx.adAccountId,
+      {
+        ...schedule,
+        budget: { ...budget, currency },
+        campaignGroupId: group.id,
+        locale,
+        name: input.name,
+        objective: group.objective,
+        targeting: input.targeting,
+      },
+    );
+
+    return this.toUnifiedAdSet({
+      [budget.type]: budget.amount,
+      campaignGroupId: group.id,
+      endDate:
+        schedule.endAt === undefined
+          ? undefined
+          : new Date(schedule.endAt).toISOString(),
+      id,
+      name: input.name,
+      startDate: new Date(schedule.startAt).toISOString(),
+      status: DRAFT_STATUS,
+      targeting: input.targeting,
+    });
   }
 
-  async createAd(): Promise<UnifiedAd> {
-    return this.refuseWrite();
+  /** Text ads only: LinkedIn's other formats promote a Company Page post. */
+  async createAd(
+    ctx: AdsAdapterContext,
+    input: CreateAdInput,
+  ): Promise<UnifiedAd> {
+    const { body, callToAction, imageHash, linkUrl, title, videoId } =
+      input.creative;
+    if (callToAction || imageHash || videoId) {
+      throw this.unsupported(
+        'LinkedIn ads made here are text ads, without an image, a video or a button.',
+      );
+    }
+    if (!title || !body || !linkUrl) {
+      throw this.unsupported(
+        'A LinkedIn text ad needs a title, a body and a link.',
+      );
+    }
+
+    const id = await this.linkedInAdsService.createTextAdDraft(
+      ctx.accessToken,
+      ctx.adAccountId,
+      {
+        campaignId: input.adSetId,
+        description: body,
+        headline: title,
+        landingPage: linkUrl,
+        name: input.name,
+      },
+    );
+
+    return {
+      adSetId: input.adSetId,
+      creative: { body, linkUrl, title },
+      id,
+      name: input.name,
+      platform: this.platform,
+      status: DRAFT_STATUS,
+    };
   }
 
-  private refuseWrite(): never {
-    throw new BadRequestException({
-      detail: 'LinkedIn Ads accounts are read-only in Genfeed.',
+  private assertPausedOnlyStatus(status: unknown): void {
+    if (!isAcceptedCampaignStatus(status)) {
+      throw new BadRequestException(INVALID_CAMPAIGN_STATUS_MESSAGE);
+    }
+  }
+
+  private unsupported(detail: string): BadRequestException {
+    return new BadRequestException({
+      detail,
       title: 'Unsupported LinkedIn Ads operation',
     });
+  }
+
+  private async getCampaignGroup(
+    ctx: AdsAdapterContext,
+    campaignId: string,
+  ): Promise<LinkedInAdsCampaignGroup> {
+    const groups = await this.linkedInAdsService.listCampaignGroups(
+      ctx.accessToken,
+      ctx.adAccountId,
+    );
+    const group = groups.find(({ id }) => id === campaignId);
+    if (!group) {
+      throw new NotFoundException('LinkedIn campaign', campaignId);
+    }
+    return group;
+  }
+
+  private async getAccountCurrency(ctx: AdsAdapterContext): Promise<string> {
+    const accounts = await this.linkedInAdsService.getAdAccounts(
+      ctx.accessToken,
+    );
+    const account = accounts.find(({ id }) => id === ctx.adAccountId);
+    if (!account?.currency) {
+      throw new NotFoundException('LinkedIn ad account', ctx.adAccountId);
+    }
+    return account.currency;
+  }
+
+  private readBudget({
+    dailyBudget,
+    lifetimeBudget,
+  }: Pick<CreateAdSetInput, 'dailyBudget' | 'lifetimeBudget'>):
+    | Omit<LinkedInAdsBudget, 'currency'>
+    | undefined {
+    if (dailyBudget !== undefined && lifetimeBudget !== undefined) {
+      throw this.unsupported(
+        'Choose a daily or a lifetime budget for LinkedIn, not both.',
+      );
+    }
+    const amount = dailyBudget ?? lifetimeBudget;
+    if (amount === undefined) {
+      return undefined;
+    }
+    if (!(amount > 0)) {
+      throw this.unsupported('A LinkedIn budget must be more than zero.');
+    }
+    return {
+      amount,
+      type: dailyBudget === undefined ? 'totalBudget' : 'dailyBudget',
+    };
+  }
+
+  private async resolveGroupBudget(
+    ctx: AdsAdapterContext,
+    group: LinkedInAdsCampaignGroup,
+    input: UpdateCampaignInput,
+    nextStatus: string | undefined,
+  ): Promise<LinkedInAdsBudget | undefined> {
+    const budget = this.readBudget(input);
+    if (!budget) {
+      return undefined;
+    }
+    if (group[budget.type] === undefined) {
+      throw this.unsupported(
+        'This LinkedIn campaign has no budget of that type to change.',
+      );
+    }
+    if (group.status === ACTIVE_STATUS && nextStatus === undefined) {
+      throw this.unsupported(
+        'Pause this LinkedIn campaign before changing its budget.',
+      );
+    }
+    return { ...budget, currency: await this.getAccountCurrency(ctx) };
+  }
+
+  private readSchedule({
+    endTime,
+    startTime,
+  }: Pick<CreateAdSetInput, 'endTime' | 'startTime'>): Pick<
+    LinkedInAdsCampaignDraft,
+    'endAt' | 'startAt'
+  > {
+    const startAt = startTime ? Date.parse(startTime) : Date.now();
+    const endAt = endTime ? Date.parse(endTime) : undefined;
+    if (Number.isNaN(startAt) || (endAt !== undefined && !(endAt > startAt))) {
+      throw this.unsupported(
+        'A LinkedIn ad set needs valid times, with the end after the start.',
+      );
+    }
+    return { endAt, startAt };
   }
 
   private toReportScope(
