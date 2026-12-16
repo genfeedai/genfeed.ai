@@ -391,6 +391,88 @@ describe('WorkflowMediaProcessingExecutorRegistrarService', () => {
     expect(files.audioOverlay).not.toHaveBeenCalled();
   });
 
+  const context = {
+    organizationId: 'org-1',
+    runId: 'run-1',
+    userId: 'user-1',
+    workflowId: 'workflow-1',
+    workflowVersionId: 'version-1',
+  };
+  it.each(['9:16', '16:9'])(
+    'passes the chosen engine and shared speech to the %s avatar',
+    async (aspectRatio) => {
+      const helper = {
+        createProviderContinuation: async () => ({
+          continuationId: 'continuation',
+        }),
+        markProviderContinuationSubmitted: vi.fn(),
+        extractIngredientId: (value: string) => value.split('/').at(-1),
+        buildMusicIngredientUrl: (id: string) => `https://cdn/musics/${id}`,
+        getAspectRatioConfig: (value: string) => value,
+        getOptionalStringInput: (values: Map<string, string>, key: string) =>
+          values.get(key),
+        getRequiredStringInput: (values: Map<string, string>, key: string) =>
+          values.get(key),
+        readConfigString: (config: Record<string, string>, key: string) =>
+          config[key],
+        wrapEngineExecutor,
+      };
+      const avatar = {
+        generateAvatarVideo: vi.fn(
+          async (
+            _params: unknown,
+            _context: unknown,
+            ready: (id: string) => Promise<void>,
+          ) => {
+            await ready('output');
+            return {
+              ingredientId: 'output',
+              externalId: 'provider-job',
+              status: 'processing',
+            };
+          },
+        ),
+      };
+      const engine = new WorkflowEngine();
+      new WorkflowMediaProcessingExecutorRegistrarService(
+        helper as unknown as WorkflowEngineExecutorHelperService,
+        asConfigService({
+          ingredientsEndpoint: 'https://cdn',
+          isAuthorizedMediaDeliveryEnabled: false,
+        }),
+        avatar as unknown as AvatarVideoGenerationService,
+      ).register(engine);
+      await getActionExecutor(engine, 'aiAvatarVideo')?.(
+        {
+          id: 'presenter',
+          inputs: [],
+          label: 'Presenter',
+          type: 'aiAvatarVideo',
+          config: { aspectRatio, model: 'auto', brandId: 'brand-1' },
+        },
+        new Map([
+          ['script', 'Hello'],
+          ['audioUrl', 'https://cdn/musics/speech-1'],
+          [
+            'photoUrl',
+            aspectRatio === '16:9' ? 'wide-photo' : 'https://cdn/image.png',
+          ],
+          ['model', 'heygen/heygen-avatar-6-turbo'],
+        ]),
+        context,
+      );
+      expect(avatar.generateAvatarVideo.mock.calls[0]?.[0]).toMatchObject({
+        aspectRatio,
+        model: 'heygen/heygen-avatar-6-turbo',
+        audioIngredientId: 'speech-1',
+        photoUrl:
+          aspectRatio === '16:9'
+            ? 'https://cdn/images/wide-photo'
+            : 'https://cdn/image.png',
+      });
+    },
+  );
+
   describe('avatar submission intent', () => {
     it.each(['submission transport lost', 'accepted identity write failed'])(
       'does not convert %s into confirmed provider failure',

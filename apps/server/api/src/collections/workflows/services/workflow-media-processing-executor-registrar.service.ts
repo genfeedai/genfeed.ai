@@ -51,6 +51,7 @@ import { Traced } from '@libs/tracing/traced';
 import { getUserRoomName } from '@libs/websockets/room-name.util';
 import { Injectable, Optional } from '@nestjs/common';
 
+const LIBRARY_IMAGE_ID_PATTERN = /^[a-zA-Z0-9_-]+$/;
 const HTTP_PROTOCOL_PREFIX_PATTERN = /^https?:\/\//i;
 
 /** Maps a workflow videoStitch step onto the stitch service. */
@@ -329,6 +330,27 @@ export class WorkflowMediaProcessingExecutorRegistrarService {
 
     engine.registerExecutor('aiAvatarVideo', async (node, inputs, context) => {
       const script = this.helper.getRequiredStringInput(inputs, 'script');
+      const photo = this.helper.getOptionalStringInput(inputs, 'photoUrl');
+      const photoUrl =
+        photo && LIBRARY_IMAGE_ID_PATTERN.test(photo)
+          ? await resolveIngredientProcessingUrl(
+              {
+                authorizedMediaUrls: this.authorizedMediaUrls,
+                configService: this.configService,
+              },
+              context.organizationId,
+              photo,
+              'images',
+            )
+          : photo;
+      // Speech nodes emit a Library URL. Resolve the saved narration in the
+      // caller's organization so billing and HeyGen use the same audio.
+      const audioUrl = this.helper.getOptionalStringInput(inputs, 'audioUrl');
+      const audioId = audioUrl && this.helper.extractIngredientId(audioUrl);
+      const narration =
+        audioId && this.helper.buildMusicIngredientUrl(audioId) === audioUrl
+          ? { audioIngredientId: audioId }
+          : { audioUrl };
       let continuationId: string | undefined;
       let result: Awaited<
         ReturnType<AvatarVideoGenerationService['generateAvatarVideo']>
@@ -339,12 +361,15 @@ export class WorkflowMediaProcessingExecutorRegistrarService {
             aspectRatio: this.helper.getAspectRatioConfig(
               node.config.aspectRatio,
             ),
-            audioUrl: this.helper.getOptionalStringInput(inputs, 'audioUrl'),
+            ...narration,
             clonedVoiceId: this.helper.getOptionalStringInput(
               inputs,
               'clonedVoiceId',
             ),
-            photoUrl: this.helper.getOptionalStringInput(inputs, 'photoUrl'),
+            model:
+              this.helper.getOptionalStringInput(inputs, 'model') ??
+              this.helper.readConfigString(node.config, 'model'),
+            photoUrl,
             text: script,
             useIdentity:
               node.config.useIdentityDefaults === undefined
