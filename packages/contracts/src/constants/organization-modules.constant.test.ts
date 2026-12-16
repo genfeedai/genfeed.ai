@@ -209,6 +209,7 @@ describe('organization module preference display', () => {
       storyboard: false,
       publishing: true,
       analytics: true,
+      ads: false,
       motion: false,
       clipper: false,
       turbo: false,
@@ -259,6 +260,7 @@ describe('organization module admission', () => {
     'storyboard',
     'publishing',
     'analytics',
+    'ads',
     'turbo',
   ] as const)('admits released %s without a subscription', (moduleId) => {
     expect(
