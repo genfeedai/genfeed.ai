@@ -1,5 +1,6 @@
 import type {
   DiscoveryDeskItem,
+  DiscoveryDeskOriginFilter,
   DiscoveryDeskSort,
   DiscoveryDeskSource,
 } from '@/features/trends/props/discovery-desk.props';
@@ -8,6 +9,7 @@ export type DiscoveryDeskContentTypeFilter = 'all' | 'video' | 'image' | 'post';
 
 interface DiscoveryDeskFilters {
   platforms: Set<string>;
+  origin: DiscoveryDeskOriginFilter;
   source: DiscoveryDeskSource | 'all';
   contentType: DiscoveryDeskContentTypeFilter;
   search: string;
@@ -25,6 +27,7 @@ export interface DiscoveryDeskState {
 export type DiscoveryDeskAction =
   | { type: 'TOGGLE_PLATFORM'; platform: string }
   | { type: 'SET_PLATFORMS'; platforms: Set<string> }
+  | { type: 'SET_ORIGIN'; origin: DiscoveryDeskOriginFilter }
   | { type: 'SET_SOURCE'; source: DiscoveryDeskSource | 'all' }
   | {
       type: 'SET_CONTENT_TYPE';
@@ -43,6 +46,7 @@ export function createInitialDeskState(): DiscoveryDeskState {
     cursorKey: null,
     filters: {
       contentType: 'all',
+      origin: 'all',
       platforms: new Set(),
       search: '',
       source: 'all',
@@ -103,6 +107,11 @@ export function discoveryDeskReducer(
         ...state,
         filters: { ...state.filters, platforms: action.platforms },
       };
+    case 'SET_ORIGIN':
+      return {
+        ...state,
+        filters: { ...state.filters, origin: action.origin },
+      };
     case 'SET_SOURCE':
       return {
         ...state,
@@ -151,9 +160,13 @@ function matchesSearch(item: DiscoveryDeskItem, search: string): boolean {
   }
 
   const needle = search.toLowerCase();
-  return [item.title, item.text, item.authorHandle, item.trendTopic].some(
-    (value) => value?.toLowerCase().includes(needle),
-  );
+  return [
+    item.title,
+    item.text,
+    item.authorHandle,
+    item.authorName,
+    item.trendTopic,
+  ].some((value) => value?.toLowerCase().includes(needle));
 }
 
 function compareBySort(
@@ -180,9 +193,15 @@ export function selectVisibleItems(
   items: DiscoveryDeskItem[],
   state: DiscoveryDeskState,
 ): DiscoveryDeskItem[] {
-  const { contentType, platforms, search, source } = state.filters;
+  const { contentType, origin, platforms, search, source } = state.filters;
 
   const filtered = items.filter((item) => {
+    if (origin === 'organic' && item.kind === 'ad') {
+      return false;
+    }
+    if (origin === 'paid' && item.kind !== 'ad') {
+      return false;
+    }
     if (platforms.size > 0 && !platforms.has(item.platform)) {
       return false;
     }

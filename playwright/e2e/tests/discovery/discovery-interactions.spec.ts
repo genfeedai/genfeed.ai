@@ -193,6 +193,66 @@ test.describe('Discovery — deep interactions', () => {
     );
   });
 
+  test('For you mixes saved competitor ads with organic posts and filters Paid vs Organic without scanning', async ({
+    authenticatedPage,
+  }, testInfo) => {
+    const startedScanUrls: string[] = [];
+    await authenticatedPage.route(
+      /\/ads\/research\/(?:watchlist\/[^/]+\/poll|search)/,
+      async (route) => {
+        startedScanUrls.push(route.request().url());
+        await route.fulfill({ status: 500, body: 'unexpected scan' });
+      },
+    );
+    await mockDiscoveryDeskFollowingFeed(authenticatedPage);
+    await mockAdsResearchResults(authenticatedPage);
+
+    await assertRouteRenders(authenticatedPage, `${BASE}/feed`);
+
+    await expect(
+      authenticatedPage.getByText('Workflow demo clip'),
+    ).toBeVisible();
+    await expect(
+      authenticatedPage.getByText('Meta Winter Sale Carousel'),
+    ).toBeVisible();
+    await expect(
+      authenticatedPage.getByText('Google Search Bundle Deal'),
+    ).toBeVisible();
+
+    await captureEvidence(authenticatedPage, testInfo, 'discovery-mixed-feed');
+
+    await chooseFilterOption(authenticatedPage, 'Paid / Organic', /^Paid/);
+    await expect(authenticatedPage).toHaveURL(/origin=paid/);
+    await expect(
+      authenticatedPage.getByText('Meta Winter Sale Carousel'),
+    ).toBeVisible();
+    await expect(
+      authenticatedPage.getByText('Workflow demo clip'),
+    ).toBeHidden();
+
+    await captureEvidence(authenticatedPage, testInfo, 'discovery-paid-filter');
+
+    await chooseFilterOption(authenticatedPage, 'Paid / Organic', /^Organic/);
+    await expect(authenticatedPage).toHaveURL(/origin=organic/);
+    await expect(
+      authenticatedPage.getByText('Workflow demo clip'),
+    ).toBeVisible();
+    await expect(
+      authenticatedPage.getByText('Meta Winter Sale Carousel'),
+    ).toBeHidden();
+
+    await chooseFilterOption(authenticatedPage, 'Paid / Organic', /^All/);
+    await expect(
+      authenticatedPage.getByText('Meta Winter Sale Carousel'),
+    ).toBeVisible();
+
+    await authenticatedPage.getByRole('button', { name: 'Refresh' }).click();
+    await expect(
+      authenticatedPage.getByText('Meta Winter Sale Carousel'),
+    ).toBeVisible();
+    expect(startedScanUrls).toEqual([]);
+  });
+
   test('Source Outliers lists videos that beat their creator and plays one on its platform', async ({
     authenticatedPage,
   }) => {

@@ -3399,13 +3399,17 @@
     "card": {
       "actions": {
         "copyPrompt": "Prompt kopieren",
+        "disclosureOnly": "Nur Offenlegungsanzeige – kann nicht geremixt werden",
+        "inspectAd": "{title} ansehen",
         "openSource": "Quelle öffnen",
         "remix": "Remixen",
         "remixUnavailable": "Remix nicht verfügbar",
+        "saveAd": "Anzeige speichern",
         "saveBrief": "Briefing speichern",
         "savingBrief": "Briefing wird gespeichert…",
         "selectedAsContext": "Als Kontext ausgewählt",
         "sendToAgent": "Agent fragen",
+        "unsaveAd": "Gespeicherte Anzeige entfernen",
         "useAsContext": "Als Kontext verwenden"
       },
       "notifications": {
@@ -3430,6 +3434,7 @@
       },
       "rank": "Rang {rank}",
       "velocityPerHour": "{value}/Std.",
+      "paidBadge": "Bezahlt",
       "videoBadge": "Video",
       "followingReason": "Aus einer gefolgten Quelle",
       "savedReason": "Gespeicherte Referenz",
@@ -3443,6 +3448,12 @@
     },
     "desk": {
       "filters": {
+        "origin": "Bezahlt / Organisch",
+        "origins": {
+          "all": "Alle",
+          "organic": "Organisch",
+          "paid": "Bezahlt"
+        },
         "source": "Quelle",
         "menu": "Filter",
         "clear": "Filter zurücksetzen",
@@ -3544,6 +3555,7 @@
         "all": "Alle",
         "trends": "Öffentliche Trends",
         "imported": "Importiert",
+        "ads": "Wettbewerber-Anzeigen",
         "outliers": "Ausreißer"
       },
       "forYou": "Für dich",

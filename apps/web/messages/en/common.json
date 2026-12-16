@@ -2927,13 +2927,17 @@
     "card": {
       "actions": {
         "copyPrompt": "Copy prompt",
+        "disclosureOnly": "Disclosure-only ad — cannot be remixed",
+        "inspectAd": "Inspect {title}",
         "openSource": "Open source",
         "remix": "Remix",
         "remixUnavailable": "Remix unavailable",
+        "saveAd": "Save ad",
         "saveBrief": "Save brief",
         "savingBrief": "Saving brief…",
         "selectedAsContext": "Selected for context",
         "sendToAgent": "Ask Agent",
+        "unsaveAd": "Remove saved ad",
         "useAsContext": "Use as context"
       },
       "notifications": {
@@ -2958,6 +2962,7 @@
       },
       "rank": "Rank #{rank}",
       "velocityPerHour": "{value}/h",
+      "paidBadge": "Paid",
       "videoBadge": "Video",
       "followingReason": "From a source you follow",
       "savedReason": "Saved reference",
@@ -2971,6 +2976,12 @@
     },
     "desk": {
       "filters": {
+        "origin": "Paid / Organic",
+        "origins": {
+          "all": "All",
+          "organic": "Organic",
+          "paid": "Paid"
+        },
         "source": "Source",
         "menu": "Filters",
         "clear": "Clear filters",
@@ -3072,6 +3083,7 @@
         "all": "All",
         "trends": "Public trends",
         "imported": "Imported",
+        "ads": "Competitor ads",
         "outliers": "Outliers"
       },
       "forYou": "For you",
