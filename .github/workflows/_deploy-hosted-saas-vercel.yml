@@ -239,6 +239,8 @@ jobs:
           [[ "$CONTENT_COMMIT" =~ ^[a-f0-9]{40}$ && "$CONTENT_DIGEST" =~ ^(v1:[a-f0-9]{64}:)?[a-f0-9]{64}$ ]] || exit 1
           echo 'enabled=true' >> "$GITHUB_OUTPUT"
           echo 'TURBO_CACHE=local:rw' >> "$GITHUB_ENV"
+          # The Vercel build env turns this on, and turbo refuses it next to TURBO_CACHE.
+          echo 'TURBO_REMOTE_ONLY=' >> "$GITHUB_ENV"
           echo 'TURBO_TOKEN=' >> "$GITHUB_ENV"
 
       - name: Mint scoped display reader
