@@ -32,6 +32,7 @@ import {
   completeNodeClaim,
   type NodeClaimRecord,
 } from '@api/collections/workflows/utils/workflow-node-idempotency.util';
+import { reopenRetryableFailedNodes } from '@api/collections/workflows/utils/workflow-node-retry-eligibility.util';
 import { workflowGenerationOperationId } from '@api/helpers/utils/credits/workflow-generation-evidence.util';
 import { readHttpExceptionDetail } from '@api/helpers/utils/error-response/http-exception-detail.util';
 import { getActionDefinition } from '@genfeedai/actions';
@@ -292,6 +293,15 @@ export class WorkflowNodeGraphRunnerService {
         state.completedNodes,
       );
     await this.recordSkippedVariations(skippedNodes, state);
+    await reopenRetryableFailedNodes({
+      completedNodes: state.completedNodes,
+      edges: state.workflow.edges,
+      executionId,
+      nodeContinuationService: this.nodeContinuationService,
+      nodeResults: state.nodeResults,
+      nodes: state.workflow.nodes,
+      organizationId: state.workflow.organizationId,
+    });
     this.restorePersistedGraphBranches(state);
     await this.nodeProgressTracker.injectTriggerNode({
       completedNodes: state.completedNodes,
