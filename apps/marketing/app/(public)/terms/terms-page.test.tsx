@@ -35,4 +35,14 @@ describe('TermsPage opening section', () => {
       ),
     ).toBeInTheDocument();
   });
+
+  it('gives Christmas films the refund window their page promises', () => {
+    render(<TermsPage />);
+
+    expect(
+      screen.getByText(
+        /within 48 hours of delivery, or by 27 December if that is later/,
+      ),
+    ).toBeInTheDocument();
+  });
 });
