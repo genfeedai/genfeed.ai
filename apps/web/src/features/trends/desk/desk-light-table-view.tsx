@@ -34,10 +34,12 @@ import { SELECTED_CARD_CLASS } from '@ui/styles/selected-card';
 import DateText from '@ui/time/DateText';
 import { MetaLine } from '@ui/typography/meta-line';
 import { Text } from '@ui/typography/text';
-import { ExternalLink, Sparkles } from 'lucide-react';
+import { Bookmark, ExternalLink, Sparkles } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
 import SocialMediaPlayer from '@/components/analytics/trends/social-media-player';
+import AdsMediaTile from '@/features/research/ads/AdsMediaTile';
+import { formatLongevity } from '@/features/research/ads/ads-metric.helpers';
 import { useOptionalDiscoveryRemix } from '@/features/research/remix/DiscoveryRemixProvider';
 import DeskMediaPreview from '@/features/trends/desk/desk-media-preview';
 import { hasDeskMedia } from '@/features/trends/desk/desk-media-source';
@@ -47,6 +49,165 @@ import type {
   DiscoveryDeskItem,
 } from '@/features/trends/props/discovery-desk.props';
 import { getSafeExternalUrl } from '@/features/trends/shared/safe-external-url';
+
+function DeskPaidAdCard({
+  isCursored,
+  isSelected,
+  isSelectionActive,
+  item,
+  onCursor,
+  onSelectAd,
+  onSelectFinding,
+  onToggleSaveAd,
+  onToggleSelect,
+  savedMutating = false,
+}: Pick<
+  DeskLightCardProps,
+  | 'isCursored'
+  | 'isSelected'
+  | 'isSelectionActive'
+  | 'item'
+  | 'onCursor'
+  | 'onSelectAd'
+  | 'onSelectFinding'
+  | 'onToggleSaveAd'
+  | 'onToggleSelect'
+  | 'savedMutating'
+>) {
+  const remixSurface = useOptionalDiscoveryRemix();
+  const translateCard = useTranslations('common.trends.card');
+  const ad = item.raw.kind === 'ad' ? item.raw.ad : null;
+
+  const handleRemix = useCallback(() => {
+    if (!item.remixSelector || !remixSurface) return;
+    void remixSurface.openRemix(item.remixSelector);
+  }, [item.remixSelector, remixSurface]);
+
+  if (!ad) return null;
+
+  const isDisclosureOnly = ad.usagePolicy === 'disclosure_only';
+  const safeSourceUrl = getSafeExternalUrl(ad.landingPageUrl);
+  const previewUrl = ad.previewUrl || ad.imageUrls?.[0];
+  const longevityLabel = formatLongevity(ad.longevity);
+  const paidBadgeLabel = translateCard('paidBadge');
+  const overflow: CollectionOverflowAction[] = [];
+
+  if (onToggleSaveAd && !isDisclosureOnly) {
+    overflow.push({
+      icon: (
+        <Bookmark className={cn('size-4', ad.savedAdId && 'fill-current')} />
+      ),
+      id: 'toggle-save-ad',
+      isDisabled: savedMutating,
+      label: translateCard(
+        ad.savedAdId ? 'actions.unsaveAd' : 'actions.saveAd',
+      ),
+      onSelect: () => onToggleSaveAd([ad]),
+    });
+  }
+  if (onSelectFinding) {
+    overflow.push({
+      id: 'use-as-context',
+      label: translateCard('actions.useAsContext'),
+      onSelect: () => onSelectFinding(item),
+    });
+  }
+  if (safeSourceUrl) {
+    overflow.push({
+      href: safeSourceUrl,
+      icon: <ExternalLink className="size-4" />,
+      id: 'open-source',
+      isExternal: true,
+      label: translateCard('actions.openSource'),
+    });
+  }
+
+  return (
+    <AdsMediaTile
+      body={item.text}
+      eyebrow={ad.accountName || ad.sourceLabel || ad.platform}
+      isSelected={isCursored || isSelected}
+      media={
+        previewUrl
+          ? {
+              alt: ad.title,
+              isVideo: Boolean(ad.videoUrls?.length),
+              src: previewUrl,
+            }
+          : null
+      }
+      onOpen={() => {
+        onCursor(item.key);
+        onSelectAd?.(ad);
+      }}
+      openLabel={translateCard('actions.inspectAd', { title: ad.title })}
+      overflow={overflow}
+      platform={ad.platform}
+      primaryAction={
+        item.remixSelector ? (
+          <Button
+            className="w-full"
+            icon={<Sparkles className="size-3.5" />}
+            label={translateCard('actions.remix')}
+            onClick={handleRemix}
+            size={ButtonSize.SM}
+            variant={ButtonVariant.DEFAULT}
+            wrapperClassName="flex-1"
+          />
+        ) : (
+          <SimpleTooltip
+            label={translateCard(
+              isDisclosureOnly
+                ? 'actions.disclosureOnly'
+                : 'actions.remixUnavailable',
+            )}
+          >
+            <Button
+              className="w-full"
+              icon={<Sparkles className="size-3.5" />}
+              isDisabled
+              label={translateCard('actions.remix')}
+              size={ButtonSize.SM}
+              variant={ButtonVariant.SECONDARY}
+              wrapperClassName="flex-1"
+            />
+          </SimpleTooltip>
+        )
+      }
+      stat={
+        previewUrl || longevityLabel ? (
+          <MetaLine
+            isInline
+            items={[previewUrl ? paidBadgeLabel : null, longevityLabel]}
+          />
+        ) : undefined
+      }
+      tags={[paidBadgeLabel, ...(ad.sourceLabel ? [ad.sourceLabel] : [])]}
+      testId={`desk-light-card-${item.key}`}
+      title={ad.title}
+      topRight={
+        <div
+          className={cn(
+            'absolute top-2 right-2 z-20 transition-opacity duration-200',
+            isSelected || isSelectionActive
+              ? 'opacity-100'
+              : hoverRevealClassName({ focus: 'within' }),
+          )}
+        >
+          <Checkbox
+            aria-label={translateCard('select', {
+              title: ad.title || item.key,
+            })}
+            isChecked={isSelected}
+            name={`select-${item.key}`}
+            onChange={() => onToggleSelect(item.key)}
+          />
+        </div>
+      }
+      videoLabel={translateCard('videoBadge')}
+    />
+  );
+}
 
 function DeskLightCard({
   isCursored,
@@ -330,8 +491,11 @@ export default function DeskLightTableView({
   cursorKey,
   items,
   onCursor,
+  onSelectAd,
   onSelectFinding,
+  onToggleSaveAd,
   onToggleSelect,
+  savedMutating,
   selection,
 }: DeskLightTableViewProps) {
   const [previewKey, setPreviewKey] = useState<string | null>(null);
@@ -341,21 +505,37 @@ export default function DeskLightTableView({
   return (
     <div data-testid="desk-light-table-grid">
       <Masonry>
-        {items.map((item) => (
-          <DeskLightCard
-            key={item.key}
-            isCursored={cursorKey === item.key}
-            isPreviewActive={previewKey === item.key}
-            onPreviewChange={setPreviewKey}
-            isSelected={selection.has(item.key)}
-            isSelectionActive={selection.size > 0}
-            item={item}
-            onCursor={onCursor}
-            onOpenVideo={setOpenedVideo}
-            onSelectFinding={onSelectFinding}
-            onToggleSelect={onToggleSelect}
-          />
-        ))}
+        {items.map((item) =>
+          item.raw.kind === 'ad' ? (
+            <DeskPaidAdCard
+              key={item.key}
+              isCursored={cursorKey === item.key}
+              isSelected={selection.has(item.key)}
+              isSelectionActive={selection.size > 0}
+              item={item}
+              onCursor={onCursor}
+              onSelectAd={onSelectAd}
+              onSelectFinding={onSelectFinding}
+              onToggleSaveAd={onToggleSaveAd}
+              onToggleSelect={onToggleSelect}
+              savedMutating={savedMutating}
+            />
+          ) : (
+            <DeskLightCard
+              key={item.key}
+              isCursored={cursorKey === item.key}
+              isPreviewActive={previewKey === item.key}
+              onPreviewChange={setPreviewKey}
+              isSelected={selection.has(item.key)}
+              isSelectionActive={selection.size > 0}
+              item={item}
+              onCursor={onCursor}
+              onOpenVideo={setOpenedVideo}
+              onSelectFinding={onSelectFinding}
+              onToggleSelect={onToggleSelect}
+            />
+          ),
+        )}
       </Masonry>
       <Dialog
         open={openedVideo !== null}

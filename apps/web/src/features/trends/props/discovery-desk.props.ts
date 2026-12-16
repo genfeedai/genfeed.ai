@@ -1,17 +1,25 @@
 import type { BrandRemixSourceSelector } from '@genfeedai/contracts/api-types/contracts/brand-remix-run.contract';
-import type { ISourcePost, ITrendVideo } from '@genfeedai/contracts/interfaces';
+import type {
+  AdsResearchItem,
+  ISourcePost,
+  ITrendVideo,
+} from '@genfeedai/contracts/interfaces';
 
 import type { TrendContentItem } from '@props/trends/trends-page.props';
 
-type DiscoveryDeskItemKind = 'trend' | 'source_post' | 'viral_video';
+type DiscoveryDeskItemKind = 'trend' | 'source_post' | 'viral_video' | 'ad';
 
 /**
  * `trends` = public platform trend surface, `following` = creators the brand
  * follows via Social Sources, `imported` = a single post saved by URL or the
- * extension for remix. Imported is not brand Knowledge. The brand's own posts
- * are never signals; they live in Analytics and Library.
+ * extension for remix, `ads` = saved competitor ads from public archives.
+ * Imported is not brand Knowledge. The brand's own posts are never signals;
+ * they live in Analytics and Library.
  */
-export type DiscoveryDeskSource = 'trends' | 'following' | 'imported';
+export type DiscoveryDeskSource = 'trends' | 'following' | 'imported' | 'ads';
+
+/** Organic posts vs paid competitor ads in the mixed For you feed. */
+export type DiscoveryDeskOriginFilter = 'all' | 'organic' | 'paid';
 
 export type DiscoveryDeskSort =
   | 'velocity'
@@ -62,7 +70,8 @@ export interface DiscoveryDeskItem {
   raw:
     | { kind: 'trend'; item: TrendContentItem }
     | { kind: 'source_post'; post: ISourcePost }
-    | { kind: 'viral_video'; video: ITrendVideo };
+    | { kind: 'viral_video'; video: ITrendVideo }
+    | { kind: 'ad'; ad: AdsResearchItem };
 }
 
 export interface DeskLightTableViewProps {
@@ -70,8 +79,11 @@ export interface DeskLightTableViewProps {
   href: (path: string) => string;
   items: DiscoveryDeskItem[];
   onCursor: (key: string) => void;
+  onSelectAd?: (ad: AdsResearchItem) => void;
   onSelectFinding?: (item: DiscoveryDeskItem) => void;
+  onToggleSaveAd?: (items: AdsResearchItem[]) => void;
   onToggleSelect: (key: string) => void;
+  savedMutating?: boolean;
   selection: Set<string>;
 }
 
@@ -85,8 +97,11 @@ export interface DeskLightCardProps {
   item: DiscoveryDeskItem;
   onCursor: (key: string) => void;
   onOpenVideo: (item: DiscoveryDeskItem) => void;
+  onSelectAd?: (ad: AdsResearchItem) => void;
   onSelectFinding?: (item: DiscoveryDeskItem) => void;
+  onToggleSaveAd?: (items: AdsResearchItem[]) => void;
   onToggleSelect: (key: string) => void;
+  savedMutating?: boolean;
 }
 
 export interface DeskSelectionBarProps {
