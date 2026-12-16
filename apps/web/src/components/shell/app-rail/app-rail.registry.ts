@@ -29,6 +29,7 @@ import {
   LayoutGrid,
   LibraryBig,
   MailCheck,
+  Megaphone,
   MessageSquare,
   Newspaper,
   Radar,
@@ -61,6 +62,7 @@ function createScopedAppRoute({
 const APP_RAIL_ICONS: Readonly<Record<RouteManifestAppId, IconComponent>> = {
   agent: BotMessageSquare,
   analytics: ChartPie,
+  ads: Megaphone,
   automation: Workflow,
   clipper: GalleryHorizontalStart,
   discovery: Radar,

@@ -6,6 +6,7 @@ import type { ILabeledItem } from '../index';
 
 export type AppContext =
   | 'admin'
+  | 'ads'
   | 'workspace'
   | 'agent'
   | 'discovery'
