@@ -1,16 +1,22 @@
 import type {
+  TikTokAd,
   TikTokAdAccount,
-  TikTokAdGroupListResponse,
-  TikTokAdListResponse,
+  TikTokAdGroupRow,
+  TikTokAdRow,
+  TikTokAdvertiserRow,
   TikTokApiResponse,
   TikTokCampaign,
-  TikTokCampaignListResponse,
+  TikTokCampaignRow,
   TikTokCreateAdGroupParams,
   TikTokCreateAdParams,
   TikTokCreateCampaignParams,
+  TikTokDateRange,
+  TikTokEntityReportParams,
   TikTokImageUploadResponse,
   TikTokInsightsData,
-  TikTokReportingParams,
+  TikTokListResponse,
+  TikTokMediaRow,
+  TikTokReportLevel,
   TikTokReportRow,
   TikTokVideoUploadResponse,
 } from '@api/services/integrations/tiktok-ads/interfaces/tiktok-ads.interface';
@@ -19,6 +25,7 @@ import {
   TIKTOK_ADS_INVALID_ACCESS_TOKEN_CODE,
   TikTokAdsAuthorizationError,
 } from '@api/services/integrations/tiktok-ads/utils/tiktok-ads-authorization.error';
+import { splitDateRange } from '@api/services/integrations/tiktok-ads/utils/tiktok-ads-date-range.util';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
@@ -27,8 +34,13 @@ import { Injectable } from '@nestjs/common';
 import { firstValueFrom } from 'rxjs';
 
 const MICROS_MULTIPLIER = 1_000_000;
-const MICROS_DIVISOR = 1_000_000;
 const RATE_LIMIT_DELAY_MS = 2000;
+const PAGE_SIZE = 1000;
+const ACCOUNT_ADS_PAGE_SIZE = 100;
+const ADVERTISER_INFO_BATCH_SIZE = 100;
+const PREVIEW_BATCH_SIZE = { image: 100, video: 60 } as const;
+const DAILY_REPORT_MAX_DAYS = 30;
+const TOTAL_REPORT_MAX_DAYS = 365;
 const REPORT_METRICS = [
   'spend',
   'impressions',
@@ -38,10 +50,12 @@ const REPORT_METRICS = [
   'cpm',
   'conversion',
   'cost_per_conversion',
-  'conversion_rate',
-  'reach',
-  'frequency',
 ];
+const REPORT_DATA_LEVELS = {
+  ad: 'AUCTION_AD',
+  adgroup: 'AUCTION_ADGROUP',
+  campaign: 'AUCTION_CAMPAIGN',
+} as const;
 
 @Traced()
 @Injectable()
@@ -58,24 +72,25 @@ export class TikTokAdsService {
     const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
     try {
-      const response = await this.makeRequest<{
-        list: Array<{
-          advertiser_id: string;
-          advertiser_name: string;
-          currency: string;
-          timezone: string;
-          status: string;
-          role: string;
-        }>;
+      const { list } = await this.makeRequest<{
+        list: Array<{ advertiser_id: string }> | null;
       }>(accessToken, 'oauth2/advertiser/get', {});
 
-      return (response.list || []).map((a) => ({
-        advertiserId: a.advertiser_id,
-        advertiserName: a.advertiser_name,
-        currency: a.currency,
-        role: a.role,
-        status: a.status,
-        timezone: a.timezone,
+      // That list only holds IDs and names; the rest is on advertiser/info.
+      const accounts = await this.getByIds<TikTokAdvertiserRow>(
+        accessToken,
+        'advertiser/info',
+        'advertiser_ids',
+        (list ?? []).map((advertiser) => advertiser.advertiser_id),
+        ADVERTISER_INFO_BATCH_SIZE,
+      );
+
+      return accounts.map((account) => ({
+        advertiserId: account.advertiser_id,
+        advertiserName: account.name,
+        currency: account.currency,
+        status: account.status,
+        timezone: account.timezone,
       }));
     } catch (error: unknown) {
       this.logFailure(caller, error);
@@ -86,137 +101,24 @@ export class TikTokAdsService {
   async listCampaigns(
     accessToken: string,
     advertiserId: string,
-    params?: { status?: string; pageSize?: number },
   ): Promise<TikTokCampaign[]> {
     const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
     try {
-      const queryParams: Record<string, unknown> = {
-        advertiser_id: advertiserId,
-        page_size: params?.pageSize || 50,
-      };
-
-      if (params?.status) {
-        queryParams.filtering = JSON.stringify({
-          campaign_status: params.status,
-        });
-      }
-
-      const response = await this.makeRequest<TikTokCampaignListResponse>(
+      const campaigns = await this.getAllPages<TikTokCampaignRow>(
         accessToken,
         'campaign/get',
-        queryParams,
+        { advertiser_id: advertiserId },
       );
 
-      return (response.list || []).map((c) => ({
-        budget: c.budget / MICROS_DIVISOR,
-        budgetMode: c.budget_mode,
-        campaignId: c.campaign_id,
-        campaignName: c.campaign_name,
-        createTime: c.create_time,
-        modifyTime: c.modify_time,
-        objective: c.objective_type,
-        status: c.status,
+      return campaigns.map((campaign) => ({
+        budget: campaign.budget,
+        budgetMode: campaign.budget_mode,
+        campaignId: campaign.campaign_id,
+        campaignName: campaign.campaign_name,
+        objective: campaign.objective_type,
+        status: campaign.operation_status,
       }));
-    } catch (error: unknown) {
-      this.logFailure(caller, error);
-      throw error;
-    }
-  }
-
-  async getCampaignInsights(
-    accessToken: string,
-    advertiserId: string,
-    campaignId: string,
-    params: TikTokReportingParams,
-  ): Promise<TikTokInsightsData[]> {
-    const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
-
-    try {
-      const response = await this.makePostRequest<{
-        list: TikTokReportRow[];
-      }>(accessToken, 'report/integrated/get', {
-        advertiser_id: advertiserId,
-        data_level: 'AUCTION_CAMPAIGN',
-        dimensions: ['campaign_id', 'stat_time_day'],
-        end_date: params.endDate,
-        filtering: {
-          campaign_ids: [campaignId],
-        },
-        metrics: REPORT_METRICS,
-        page: params.page || 1,
-        page_size: params.pageSize || 100,
-        report_type: 'BASIC',
-        start_date: params.startDate,
-      });
-
-      return (response.list || []).map((row) => this.normalizeReportRow(row));
-    } catch (error: unknown) {
-      this.logFailure(caller, error);
-      throw error;
-    }
-  }
-
-  async getAdGroupInsights(
-    accessToken: string,
-    advertiserId: string,
-    adGroupId: string,
-    params: TikTokReportingParams,
-  ): Promise<TikTokInsightsData[]> {
-    const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
-
-    try {
-      const response = await this.makePostRequest<{
-        list: TikTokReportRow[];
-      }>(accessToken, 'report/integrated/get', {
-        advertiser_id: advertiserId,
-        data_level: 'AUCTION_ADGROUP',
-        dimensions: ['adgroup_id', 'stat_time_day'],
-        end_date: params.endDate,
-        filtering: {
-          adgroup_ids: [adGroupId],
-        },
-        metrics: REPORT_METRICS,
-        page: params.page || 1,
-        page_size: params.pageSize || 100,
-        report_type: 'BASIC',
-        start_date: params.startDate,
-      });
-
-      return (response.list || []).map((row) => this.normalizeReportRow(row));
-    } catch (error: unknown) {
-      this.logFailure(caller, error);
-      throw error;
-    }
-  }
-
-  async getAdInsights(
-    accessToken: string,
-    advertiserId: string,
-    adId: string,
-    params: TikTokReportingParams,
-  ): Promise<TikTokInsightsData[]> {
-    const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
-
-    try {
-      const response = await this.makePostRequest<{
-        list: TikTokReportRow[];
-      }>(accessToken, 'report/integrated/get', {
-        advertiser_id: advertiserId,
-        data_level: 'AUCTION_AD',
-        dimensions: ['ad_id', 'stat_time_day'],
-        end_date: params.endDate,
-        filtering: {
-          ad_ids: [adId],
-        },
-        metrics: REPORT_METRICS,
-        page: params.page || 1,
-        page_size: params.pageSize || 100,
-        report_type: 'BASIC',
-        start_date: params.startDate,
-      });
-
-      return (response.list || []).map((row) => this.normalizeReportRow(row));
     } catch (error: unknown) {
       this.logFailure(caller, error);
       throw error;
@@ -226,27 +128,18 @@ export class TikTokAdsService {
   async listAdGroups(
     accessToken: string,
     advertiserId: string,
-    campaignId?: string,
-    params?: { pageSize?: number },
-  ): Promise<TikTokAdGroupListResponse> {
+    campaignId: string,
+  ): Promise<TikTokAdGroupRow[]> {
     const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
     try {
-      const queryParams: Record<string, unknown> = {
-        advertiser_id: advertiserId,
-        page_size: params?.pageSize || 50,
-      };
-
-      if (campaignId) {
-        queryParams.filtering = JSON.stringify({
-          campaign_ids: [campaignId],
-        });
-      }
-
-      return this.makeRequest<TikTokAdGroupListResponse>(
+      return await this.getAllPages<TikTokAdGroupRow>(
         accessToken,
         'adgroup/get',
-        queryParams,
+        {
+          advertiser_id: advertiserId,
+          filtering: JSON.stringify({ campaign_ids: [campaignId] }),
+        },
       );
     } catch (error: unknown) {
       this.logFailure(caller, error);
@@ -254,69 +147,97 @@ export class TikTokAdsService {
     }
   }
 
+  /** Every ad of one ad group, or one page of ads for the whole account. */
   async listAds(
     accessToken: string,
     advertiserId: string,
     adGroupId?: string,
-    params?: { pageSize?: number },
-  ): Promise<TikTokAdListResponse> {
+  ): Promise<TikTokAd[]> {
     const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
     try {
-      const queryParams: Record<string, unknown> = {
-        advertiser_id: advertiserId,
-        page_size: params?.pageSize || 50,
-      };
+      const ads = adGroupId
+        ? await this.getAllPages<TikTokAdRow>(accessToken, 'ad/get', {
+            advertiser_id: advertiserId,
+            filtering: JSON.stringify({ adgroup_ids: [adGroupId] }),
+          })
+        : ((
+            await this.makeRequest<TikTokListResponse<TikTokAdRow>>(
+              accessToken,
+              'ad/get',
+              {
+                advertiser_id: advertiserId,
+                page_size: ACCOUNT_ADS_PAGE_SIZE,
+              },
+            )
+          ).list ?? []);
 
-      if (adGroupId) {
-        queryParams.filtering = JSON.stringify({
-          adgroup_ids: [adGroupId],
-        });
-      }
-
-      return this.makeRequest<TikTokAdListResponse>(
+      const videoCovers = await this.getPreviewUrls(
         accessToken,
-        'ad/get',
-        queryParams,
+        advertiserId,
+        'video',
+        ads.flatMap((ad) => ad.video_id || []),
       );
+      const images = await this.getPreviewUrls(
+        accessToken,
+        advertiserId,
+        'image',
+        ads.flatMap((ad) => ad.image_ids?.[0] || []),
+      );
+
+      return ads.map((ad) => ({
+        adGroupId: ad.adgroup_id,
+        adId: ad.ad_id,
+        adName: ad.ad_name,
+        callToAction: ad.call_to_action || undefined,
+        imageUrl: images.get(ad.image_ids?.[0] ?? ''),
+        landingPageUrl: ad.landing_page_url || undefined,
+        status: ad.operation_status,
+        text: ad.ad_text || undefined,
+        thumbnailUrl: videoCovers.get(ad.video_id ?? ''),
+        videoId: ad.video_id || undefined,
+      }));
     } catch (error: unknown) {
       this.logFailure(caller, error);
       throw error;
     }
   }
 
-  async getReporting(
+  /** One row per day for one campaign. */
+  async getCampaignInsights(
     accessToken: string,
     advertiserId: string,
-    params: TikTokReportingParams,
+    campaignId: string,
+    params: TikTokDateRange,
   ): Promise<TikTokInsightsData[]> {
     const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
     try {
-      const response = await this.makePostRequest<{
-        list: TikTokReportRow[];
-      }>(accessToken, 'report/integrated/get', {
-        advertiser_id: advertiserId,
-        data_level: 'AUCTION_CAMPAIGN',
-        dimensions: params.dimensions || ['stat_time_day'],
-        end_date: params.endDate,
-        metrics: params.metrics || [
-          'spend',
-          'impressions',
-          'clicks',
-          'ctr',
-          'cpc',
-          'cpm',
-          'conversion',
-          'cost_per_conversion',
-        ],
-        page: params.page || 1,
-        page_size: params.pageSize || 100,
-        report_type: 'BASIC',
-        start_date: params.startDate,
+      return await this.getReport(accessToken, advertiserId, {
+        ...params,
+        filter: { field: 'campaign_ids', id: campaignId },
+        isDaily: true,
+        level: 'campaign',
       });
+    } catch (error: unknown) {
+      this.logFailure(caller, error);
+      throw error;
+    }
+  }
 
-      return (response.list || []).map((row) => this.normalizeReportRow(row));
+  /**
+   * Results per campaign, ad group or ad, from one report. A range of more than
+   * a year takes several reports, and then an entity can have several rows.
+   */
+  async getEntityReport(
+    accessToken: string,
+    advertiserId: string,
+    params: TikTokEntityReportParams,
+  ): Promise<TikTokInsightsData[]> {
+    const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
+
+    try {
+      return await this.getReport(accessToken, advertiserId, params);
     } catch (error: unknown) {
       this.logFailure(caller, error);
       throw error;
@@ -542,6 +463,136 @@ export class TikTokAdsService {
 
   // Private Helpers
 
+  private async getAllPages<T>(
+    accessToken: string,
+    path: string,
+    params: Record<string, unknown>,
+  ): Promise<T[]> {
+    const rows: T[] = [];
+    let totalPages = 1;
+
+    for (let page = 1; page <= totalPages; page++) {
+      const response = await this.makeRequest<TikTokListResponse<T>>(
+        accessToken,
+        path,
+        { ...params, page, page_size: PAGE_SIZE },
+      );
+      rows.push(...(response.list ?? []));
+      totalPages = response.page_info?.total_page ?? 1;
+    }
+
+    return rows;
+  }
+
+  private async getByIds<T>(
+    accessToken: string,
+    path: string,
+    idsParam: string,
+    ids: string[],
+    batchSize: number,
+    params: Record<string, unknown> = {},
+  ): Promise<T[]> {
+    const uniqueIds = [...new Set(ids)];
+    const rows: T[] = [];
+
+    for (let index = 0; index < uniqueIds.length; index += batchSize) {
+      const { list } = await this.makeRequest<{ list: T[] | null }>(
+        accessToken,
+        path,
+        {
+          ...params,
+          [idsParam]: JSON.stringify(uniqueIds.slice(index, index + batchSize)),
+        },
+      );
+      rows.push(...(list ?? []));
+    }
+
+    return rows;
+  }
+
+  /**
+   * Reading the media library is a separate permission, so a token that can
+   * read ads may not be able to read their previews.
+   */
+  private async getPreviewUrls(
+    accessToken: string,
+    advertiserId: string,
+    media: 'image' | 'video',
+    ids: string[],
+  ): Promise<Map<string, string>> {
+    const urls = new Map<string, string>();
+
+    try {
+      const files = await this.getByIds<TikTokMediaRow>(
+        accessToken,
+        `file/${media}/ad/info`,
+        `${media}_ids`,
+        ids,
+        PREVIEW_BATCH_SIZE[media],
+        { advertiser_id: advertiserId },
+      );
+
+      for (const file of files) {
+        const id = media === 'video' ? file.video_id : file.image_id;
+        const url = media === 'video' ? file.video_cover_url : file.image_url;
+        if (id && url) urls.set(id, url);
+      }
+    } catch (error: unknown) {
+      this.logger.warn(
+        `${this.constructorName} could not read ${media} previews`,
+        { error: error instanceof Error ? error.message : String(error) },
+      );
+    }
+
+    return urls;
+  }
+
+  private async getReport(
+    accessToken: string,
+    advertiserId: string,
+    params: TikTokEntityReportParams & { isDaily?: boolean },
+  ): Promise<TikTokInsightsData[]> {
+    const { filter, isDaily, level } = params;
+    const idDimension = `${level}_id` as const;
+    const rows: TikTokInsightsData[] = [];
+
+    for (const range of splitDateRange(
+      params,
+      isDaily ? DAILY_REPORT_MAX_DAYS : TOTAL_REPORT_MAX_DAYS,
+    )) {
+      const reportRows = await this.getAllPages<TikTokReportRow>(
+        accessToken,
+        'report/integrated/get',
+        {
+          advertiser_id: advertiserId,
+          data_level: REPORT_DATA_LEVELS[level],
+          dimensions: JSON.stringify(
+            isDaily ? [idDimension, 'stat_time_day'] : [idDimension],
+          ),
+          end_date: range.endDate,
+          metrics: JSON.stringify([...REPORT_METRICS, `${level}_name`]),
+          report_type: 'BASIC',
+          start_date: range.startDate,
+          ...(filter && {
+            filtering: JSON.stringify([
+              {
+                field_name: filter.field,
+                filter_type: 'IN',
+                filter_value: JSON.stringify([filter.id]),
+              },
+            ]),
+          }),
+        },
+      );
+
+      rows.push(
+        ...reportRows.map((row) => this.normalizeReportRow(row, level)),
+      );
+    }
+
+    return rows;
+  }
+
   private async makeRequest<T>(
     accessToken: string,
     path: string,
@@ -616,18 +667,20 @@ export class TikTokAdsService {
     }
   }
 
-  private normalizeReportRow(row: TikTokReportRow): TikTokInsightsData {
+  private normalizeReportRow(
+    row: TikTokReportRow,
+    level: TikTokReportLevel,
+  ): TikTokInsightsData {
     return {
       clicks: Number(row.metrics.clicks || 0),
-      conversionRate: Number(row.metrics.conversion_rate || 0),
       conversions: Number(row.metrics.conversion || 0),
       costPerConversion: Number(row.metrics.cost_per_conversion || 0),
       cpc: Number(row.metrics.cpc || 0),
       cpm: Number(row.metrics.cpm || 0),
       ctr: Number(row.metrics.ctr || 0),
-      frequency: Number(row.metrics.frequency || 0),
+      entityId: row.dimensions[`${level}_id`] || '',
+      entityName: row.metrics[`${level}_name`] || '',
       impressions: Number(row.metrics.impressions || 0),
-      reach: Number(row.metrics.reach || 0),
       spend: Number(row.metrics.spend || 0),
       statTimeDay: row.dimensions.stat_time_day || '',
     };

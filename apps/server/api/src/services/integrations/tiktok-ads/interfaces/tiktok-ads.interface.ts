@@ -4,7 +4,6 @@ export interface TikTokAdAccount {
   currency: string;
   timezone: string;
   status: string;
-  role: string;
 }
 
 export interface TikTokCampaign {
@@ -13,35 +12,48 @@ export interface TikTokCampaign {
   objective: string;
   status: string;
   budgetMode: string;
+  /** In the account's currency, not in micros. */
   budget: number;
-  createTime: string;
-  modifyTime: string;
+}
+
+export interface TikTokAd {
+  adId: string;
+  adName: string;
+  adGroupId: string;
+  status: string;
+  text?: string;
+  callToAction?: string;
+  landingPageUrl?: string;
+  videoId?: string;
+  thumbnailUrl?: string;
+  imageUrl?: string;
 }
 
 export interface TikTokInsightsData {
+  entityId: string;
+  entityName: string;
   spend: number;
   impressions: number;
   clicks: number;
   ctr: number;
   cpc: number;
   cpm: number;
-  conversions?: number;
-  conversionRate?: number;
-  costPerConversion?: number;
-  reach?: number;
-  frequency?: number;
-  videoViews?: number;
-  videoViewRate?: number;
+  conversions: number;
+  costPerConversion: number;
+  /** Empty when the report was not split by day. */
   statTimeDay: string;
 }
 
-export interface TikTokReportingParams {
+export interface TikTokDateRange {
   startDate: string;
   endDate: string;
-  dimensions?: string[];
-  metrics?: string[];
-  pageSize?: number;
-  page?: number;
+}
+
+export type TikTokReportLevel = 'campaign' | 'adgroup' | 'ad';
+
+export interface TikTokEntityReportParams extends TikTokDateRange {
+  level: TikTokReportLevel;
+  filter?: { field: 'campaign_ids' | 'adgroup_ids' | 'ad_ids'; id: string };
 }
 
 export interface TikTokApiResponse<T> {
@@ -51,57 +63,64 @@ export interface TikTokApiResponse<T> {
   request_id: string;
 }
 
-interface TikTokPageInfo {
-  page: number;
-  page_size: number;
-  total_number: number;
-  total_page: number;
+export interface TikTokListResponse<T> {
+  list: T[] | null;
+  page_info?: {
+    page: number;
+    page_size: number;
+    total_number: number;
+    total_page: number;
+  };
 }
 
-export interface TikTokCampaignListResponse {
-  list: Array<{
-    campaign_id: string;
-    campaign_name: string;
-    objective_type: string;
-    campaign_type: string;
-    status: string;
-    budget_mode: string;
-    budget: number;
-    create_time: string;
-    modify_time: string;
-  }>;
-  page_info: TikTokPageInfo;
+export interface TikTokAdvertiserRow {
+  advertiser_id: string;
+  name: string;
+  currency: string;
+  timezone: string;
+  status: string;
 }
 
-export interface TikTokAdGroupListResponse {
-  list: Array<{
-    adgroup_id: string;
-    adgroup_name: string;
-    campaign_id: string;
-    status: string;
-    budget: number;
-    budget_mode: string;
-    optimization_goal: string;
-    billing_event: string;
-    schedule_start_time?: string;
-    schedule_end_time?: string;
-  }>;
-  page_info: TikTokPageInfo;
+export interface TikTokCampaignRow {
+  campaign_id: string;
+  campaign_name: string;
+  objective_type: string;
+  operation_status: string;
+  budget_mode: string;
+  budget: number;
 }
 
-export interface TikTokAdListResponse {
-  list: Array<{
-    ad_id: string;
-    ad_name: string;
-    adgroup_id: string;
-    status: string;
-    ad_text?: string;
-    image_ids?: string[];
-    video_id?: string;
-    call_to_action?: string;
-    landing_page_url?: string;
-  }>;
-  page_info: TikTokPageInfo;
+export interface TikTokAdGroupRow {
+  adgroup_id: string;
+  adgroup_name: string;
+  campaign_id: string;
+  operation_status: string;
+  budget: number;
+  budget_mode: string;
+  optimization_goal: string;
+  schedule_type: string;
+  /** UTC, as `YYYY-MM-DD HH:MM:SS`. */
+  schedule_start_time?: string;
+  schedule_end_time?: string;
+}
+
+export interface TikTokAdRow {
+  ad_id: string;
+  ad_name: string;
+  adgroup_id: string;
+  operation_status: string;
+  ad_text?: string;
+  image_ids?: string[];
+  video_id?: string;
+  call_to_action?: string;
+  landing_page_url?: string;
+}
+
+export interface TikTokMediaRow {
+  image_id?: string;
+  image_url?: string;
+  video_id?: string;
+  video_cover_url?: string;
 }
 
 export interface TikTokReportRow {
@@ -112,6 +131,9 @@ export interface TikTokReportRow {
     ad_id?: string;
   };
   metrics: {
+    campaign_name?: string;
+    adgroup_name?: string;
+    ad_name?: string;
     spend: string;
     impressions: string;
     clicks: string;
@@ -120,13 +142,6 @@ export interface TikTokReportRow {
     cpm: string;
     conversion: string;
     cost_per_conversion: string;
-    conversion_rate: string;
-    reach: string;
-    frequency: string;
-    video_views_p25?: string;
-    video_views_p50?: string;
-    video_views_p75?: string;
-    video_views_p100?: string;
   };
 }
 
