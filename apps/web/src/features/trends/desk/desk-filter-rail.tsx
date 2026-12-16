@@ -8,6 +8,7 @@ import { useTranslations } from 'next-intl';
 import type { DiscoveryDeskContentTypeFilter } from '@/features/trends/desk/desk-state';
 import type {
   DiscoveryDeskItem,
+  DiscoveryDeskOriginFilter,
   DiscoveryDeskSort,
 } from '@/features/trends/props/discovery-desk.props';
 
@@ -18,8 +19,16 @@ const CONTENT_TYPE_OPTIONS: DiscoveryDeskContentTypeFilter[] = [
   'post',
 ];
 
+const ORIGIN_OPTIONS: DiscoveryDeskOriginFilter[] = ['all', 'organic', 'paid'];
+
 /** Where a signal comes from. `following` opens the Following deck. */
-const SOURCE_OPTIONS = ['trends', 'imported', 'following', 'outliers'] as const;
+const SOURCE_OPTIONS = [
+  'trends',
+  'imported',
+  'following',
+  'ads',
+  'outliers',
+] as const;
 
 const SORT_OPTIONS: DiscoveryDeskSort[] = [
   'velocity',
@@ -37,8 +46,10 @@ export default function DeskFilterRail({
   items,
   summary,
   onContentTypeChange,
+  onOriginChange,
   onSort,
   onSourceChange,
+  origin = 'all',
   sort,
   source,
 }: {
@@ -51,8 +62,10 @@ export default function DeskFilterRail({
   summary: TrendsSummary;
   contentType: DiscoveryDeskContentTypeFilter;
   onContentTypeChange: (value: DiscoveryDeskContentTypeFilter) => void;
+  onOriginChange?: (value: DiscoveryDeskOriginFilter) => void;
   onSort: (value: DiscoveryDeskSort) => void;
   onSourceChange: (value: string) => void;
+  origin?: DiscoveryDeskOriginFilter;
   sort: DiscoveryDeskSort;
   source: string;
 }) {
@@ -64,7 +77,32 @@ export default function DeskFilterRail({
       ...items.map((item) => item.platform),
     ]),
   ).sort();
+  const organicCount = items.filter((item) => item.kind !== 'ad').length;
+  const paidCount = items.length - organicCount;
   const facets: FilterMenuFacet[] = [
+    ...(onOriginChange
+      ? [
+          {
+            defaultValue: 'all',
+            key: 'origin',
+            label: translate('filters.origin'),
+            onChange: (value: string) =>
+              onOriginChange(value as DiscoveryDeskOriginFilter),
+            options: ORIGIN_OPTIONS.map((option) => ({
+              count:
+                option === 'all'
+                  ? items.length
+                  : option === 'organic'
+                    ? organicCount
+                    : paidCount,
+              label: translate(`filters.origins.${option}`),
+              value: option,
+            })),
+            selection: 'single' as const,
+            value: origin,
+          },
+        ]
+      : []),
     {
       defaultValue: 'all',
       key: 'source',
@@ -152,6 +190,7 @@ export default function DeskFilterRail({
       onClear={() => {
         onClearPlatforms();
         onContentTypeChange('all');
+        onOriginChange?.('all');
         onSourceChange('all');
       }}
     />

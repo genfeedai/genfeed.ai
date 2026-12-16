@@ -1,5 +1,11 @@
 import { SocialSourcePlatform } from '@genfeedai/contracts';
-import type { ISourcePost, ITrendVideo } from '@genfeedai/contracts/interfaces';
+import {
+  AdsChannel,
+  AdsPlatform,
+  type AdsResearchItem,
+  type ISourcePost,
+  type ITrendVideo,
+} from '@genfeedai/contracts/interfaces';
 import type {
   TrendContentItem,
   TrendSourceClassification,
@@ -7,6 +13,7 @@ import type {
 import { describe, expect, it } from 'vitest';
 import {
   isObservedTrendContent,
+  toDeskItemFromAd,
   toDeskItemFromSourcePost,
   toDeskItemFromTrend,
   toDeskItemFromViralVideo,
@@ -261,6 +268,69 @@ describe('toDeskItemFromViralVideo', () => {
     );
 
     expect(result.observedAt).toBe('2026-12-12T08:00:00.000Z');
+  });
+});
+
+describe('toDeskItemFromAd', () => {
+  function makeAd(overrides: Partial<AdsResearchItem> = {}): AdsResearchItem {
+    return {
+      accountName: 'Acme Running',
+      body: 'Zero-drop trainers built for marathon season.',
+      channel: AdsChannel.ALL,
+      explanation: 'Meta Ad Library creative currently served by Acme Running.',
+      firstSeenAt: '2026-11-10T00:00:00.000Z',
+      headline: 'Run lighter',
+      id: 'ad-perf-1',
+      imageUrls: ['https://cdn.example.com/ad.jpg'],
+      landingPageUrl: 'https://acme.example.com/shoes',
+      longevity: { daysLive: 21, isStillRunning: true, score: 69 },
+      metrics: {},
+      platform: AdsPlatform.META,
+      previewUrl: 'https://cdn.example.com/ad.jpg',
+      source: 'public',
+      sourceId: 'meta-archive-1',
+      sourceLabel: 'Meta Ad Library',
+      title: 'Run lighter',
+      usagePolicy: 'remix_allowed',
+      videoUrls: [],
+      ...overrides,
+    };
+  }
+
+  it('maps a public competitor ad with a public_ad remix selector', () => {
+    const result = toDeskItemFromAd(makeAd());
+
+    expect(result.key).toBe('ad:public:ad-perf-1');
+    expect(result.kind).toBe('ad');
+    expect(result.source).toBe('ads');
+    expect(result.platform).toBe(AdsPlatform.META);
+    expect(result.authorName).toBe('Acme Running');
+    expect(result.contentType).toBe('image');
+    expect(result.remixSelector).toEqual({
+      adPerformanceId: 'ad-perf-1',
+      kind: 'public_ad',
+    });
+  });
+
+  it('uses the saved_ad remix selector when the ad is already saved', () => {
+    const result = toDeskItemFromAd(makeAd({ savedAdId: 'saved-42' }));
+
+    expect(result.remixSelector).toEqual({
+      kind: 'saved_ad',
+      savedAdId: 'saved-42',
+    });
+  });
+
+  it('never exposes a remix selector for disclosure-only X ads', () => {
+    const result = toDeskItemFromAd(
+      makeAd({
+        platform: AdsPlatform.X,
+        sourceLabel: 'X Ads Repository disclosure',
+        usagePolicy: 'disclosure_only',
+      }),
+    );
+
+    expect(result.remixSelector).toBeNull();
   });
 });
 

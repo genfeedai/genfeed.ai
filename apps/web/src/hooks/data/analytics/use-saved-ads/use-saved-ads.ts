@@ -10,6 +10,8 @@ import { useCollectionScope } from '@hooks/navigation/use-collection-scope/use-c
 import { SavedAdsService } from '@services/ads/saved-ads.service';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+const NO_SAVED_ADS: ISavedAd[] = [];
+
 export function useSavedAds() {
   const { brandId, isReady, organizationId } = useCollectionScope();
   const queryClient = useQueryClient();
@@ -52,7 +54,7 @@ export function useSavedAds() {
       unsaveMutation.isPending,
     refetch: query.refetch,
     save: saveMutation.mutateAsync,
-    savedAds: query.data ?? [],
+    savedAds: query.data ?? NO_SAVED_ADS,
     unsave: unsaveMutation.mutateAsync,
     updateNotes: noteMutation.mutateAsync,
   };

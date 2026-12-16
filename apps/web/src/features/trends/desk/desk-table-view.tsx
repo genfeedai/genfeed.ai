@@ -8,7 +8,10 @@ import {
   SourcePostActionType,
 } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
-import type { ISourcePost } from '@genfeedai/contracts/interfaces';
+import type {
+  AdsResearchItem,
+  ISourcePost,
+} from '@genfeedai/contracts/interfaces';
 import { getRelativeTime } from '@helpers/formatting/date/date.helper';
 import { formatCompactNumber } from '@helpers/formatting/format/format.helper';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
@@ -206,6 +209,12 @@ function DeskRowActions({ href, item, onSelectFinding }: DeskRowActionsProps) {
   const remixHref = useMemo(() => {
     const selector = item.remixSelector;
     if (!selector || remixSurface) return null;
+    if (
+      selector.kind !== 'source_post' &&
+      selector.kind !== 'trend_reference'
+    ) {
+      return null;
+    }
     return href(
       buildSourcePostVariationsHref({
         platform: item.platform,
@@ -330,7 +339,14 @@ function DeskRowActions({ href, item, onSelectFinding }: DeskRowActionsProps) {
           withWrapper={false}
         />
       ) : (
-        <SimpleTooltip label={translateCard('actions.remixUnavailable')}>
+        <SimpleTooltip
+          label={translateCard(
+            item.raw.kind === 'ad' &&
+              item.raw.ad.usagePolicy === 'disclosure_only'
+              ? 'actions.disclosureOnly'
+              : 'actions.remixUnavailable',
+          )}
+        >
           <Button
             ariaLabel={translateCard('actions.remix')}
             icon={<Sparkles className="size-3.5" />}
@@ -559,6 +575,7 @@ export default function DeskTableView({
   href,
   items,
   onCursor,
+  onSelectAd,
   onSelectFinding,
   onToggleSelect,
   selection,
@@ -567,6 +584,7 @@ export default function DeskTableView({
   href: (path: string) => string;
   items: DiscoveryDeskItem[];
   onCursor: (key: string) => void;
+  onSelectAd?: (ad: AdsResearchItem) => void;
   onSelectFinding?: (item: DiscoveryDeskItem) => void;
   onToggleSelect: (key: string) => void;
   selection: Set<string>;
@@ -612,13 +630,17 @@ export default function DeskTableView({
   const handleRowClick = useCallback(
     (item: DiscoveryDeskItem) => {
       onCursor(item.key);
+      if (item.raw.kind === 'ad' && onSelectAd) {
+        onSelectAd(item.raw.ad);
+        return;
+      }
       if (onSelectFinding) {
         onSelectFinding(item);
         return;
       }
       handleToggleExpanded(item.key);
     },
-    [handleToggleExpanded, onCursor, onSelectFinding],
+    [handleToggleExpanded, onCursor, onSelectAd, onSelectFinding],
   );
 
   const columns = useMemo<TableColumn<DiscoveryDeskItem>[]>(
@@ -639,7 +661,9 @@ export default function DeskTableView({
               size="sm"
             />
             <span className="truncate text-sm text-foreground/80">
-              {item.authorHandle ? `@${item.authorHandle}` : item.platform}
+              {item.authorHandle
+                ? `@${item.authorHandle}`
+                : item.authorName || item.platform}
             </span>
           </div>
         ),
@@ -661,33 +685,45 @@ export default function DeskTableView({
       {
         header: translateDesk('tableHeaders.source'),
         key: 'source',
-        render: (item) => <Badge variant="secondary">{item.source}</Badge>,
+        render: (item) => (
+          <Badge variant={item.kind === 'ad' ? 'info' : 'secondary'}>
+            {item.kind === 'ad' ? translateCard('paidBadge') : item.source}
+          </Badge>
+        ),
       },
       {
         className: 'text-xs text-foreground/70',
         header: translateDesk('tableHeaders.velocity'),
         key: 'velocity',
         render: (item) =>
-          translateCard('velocityPerHour', {
-            value: formatCompactNumber(item.velocity),
-          }),
+          item.kind === 'ad'
+            ? '—'
+            : translateCard('velocityPerHour', {
+                value: formatCompactNumber(item.velocity),
+              }),
       },
       {
         className: 'text-xs text-foreground/70',
         header: translateDesk('tableHeaders.virality'),
         key: 'virality',
-        render: (item) => (
-          <span className="inline-flex items-center gap-1">
-            <Zap className="size-3.5" />
-            {Math.round(item.virality)}
-          </span>
-        ),
+        render: (item) =>
+          item.kind === 'ad' ? (
+            '—'
+          ) : (
+            <span className="inline-flex items-center gap-1">
+              <Zap className="size-3.5" />
+              {Math.round(item.virality)}
+            </span>
+          ),
       },
       {
         className: 'text-xs text-foreground/70',
         header: translateDesk('tableHeaders.engagement'),
         key: 'engagement',
-        render: (item) => formatCompactNumber(item.engagement),
+        render: (item) =>
+          item.kind === 'ad' && item.engagement === 0
+            ? '—'
+            : formatCompactNumber(item.engagement),
       },
       {
         className: 'text-xs text-foreground/60',
