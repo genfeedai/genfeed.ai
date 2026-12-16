@@ -1,5 +1,6 @@
 import { WorkflowExecutionGraphService } from '@api/collections/workflows/services/workflow-execution-graph.service';
 import type { TriggerEvent } from '@api/collections/workflows/services/workflow-executor.types';
+import { WorkflowNodeContinuationService } from '@api/collections/workflows/services/workflow-node-continuation.service';
 import { WorkflowNodeGraphRunnerService } from '@api/collections/workflows/services/workflow-node-graph-runner.service';
 import { WorkflowExecutionStatus } from '@genfeedai/contracts';
 import {
@@ -103,10 +104,20 @@ function buildRunner(args: {
   const continuationService =
     args.includeContinuationService === false
       ? undefined
-      : {
-          attachInitialOutput: async () => ({ kind: 'waiting' as const }),
-          hasContinuationForNode: async () => args.hasContinuation === true,
-        };
+      : Object.assign(
+          new WorkflowNodeContinuationService(
+            {
+              workflowNodeContinuation: {
+                findFirst: async () =>
+                  args.hasContinuation === true ? { id: 'cont-1' } : null,
+              },
+            } as never,
+            {} as never,
+          ),
+          {
+            attachInitialOutput: async () => ({ kind: 'waiting' as const }),
+          },
+        );
 
   const runner = new WorkflowNodeGraphRunnerService(
     engineAdapter as never,

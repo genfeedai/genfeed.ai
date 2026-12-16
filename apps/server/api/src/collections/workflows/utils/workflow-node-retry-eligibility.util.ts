@@ -1,3 +1,5 @@
+import type { WorkflowExecutionGraphService } from '@api/collections/workflows/services/workflow-execution-graph.service';
+import { resolveFailedGraphNode } from '@api/collections/workflows/utils/workflow-graph-run-result.util';
 import { isRetryableWorkflowErrorMessage } from '@api/collections/workflows/utils/workflow-retryable-error.util';
 import { getActionDefinition } from '@genfeedai/actions';
 import {
@@ -27,20 +29,19 @@ import { traced } from '@libs/tracing/traced';
  * the workflow completes. A timeout may incur a second upstream model call,
  * while the customer is charged at most once.
  */
-export const SAFE_RETRYABLE_SYNCHRONOUS_ACTION_IDS: ReadonlySet<string> =
-  new Set([
-    // Pure read / context load
-    'article.generation.load-context',
-    'article.review.load-context',
-    // Pure compute / idempotent cache invalidation
-    'article.generation.finalize',
-    'article.generation.invalidate-cache',
-    // Stateless text-model steps (settled once on workflow completion)
-    'article.generation.generate-drafts',
-    'article.generation.review-draft',
-    'article.generation.revise-draft',
-    'article.review',
-  ]);
+const SAFE_RETRYABLE_SYNCHRONOUS_ACTION_IDS: ReadonlySet<string> = new Set([
+  // Pure read / context load
+  'article.generation.load-context',
+  'article.review.load-context',
+  // Pure compute / idempotent cache invalidation
+  'article.generation.finalize',
+  'article.generation.invalidate-cache',
+  // Stateless text-model steps (settled once on workflow completion)
+  'article.generation.generate-drafts',
+  'article.generation.review-draft',
+  'article.generation.revise-draft',
+  'article.review',
+]);
 
 export interface WorkflowNodeContinuationLookup {
   hasContinuationForNode(input: {
@@ -138,4 +139,50 @@ function hasCompletedFailureBranchTarget(
       edge.sourceHandle === 'failure' &&
       completedNodes.has(edge.target),
   );
+}
+
+export function restorePersistedGraphBranches(
+  graphService: WorkflowExecutionGraphService,
+  state: {
+    completedNodes: Set<string>;
+    nodeCache: Map<string, unknown>;
+    nodeResults: Map<string, NodeExecutionResult>;
+    skippedNodes: Set<string>;
+    workflow: {
+      edges: readonly ExecutableEdge[];
+      nodes: readonly ExecutableNode[];
+    };
+  },
+): void {
+  for (const completedNodeId of state.completedNodes) {
+    graphService.pruneFailurePathAfterSuccess(
+      completedNodeId,
+      state.workflow.edges,
+      state.skippedNodes,
+      state.completedNodes,
+    );
+    const completedNode = state.workflow.nodes.find(
+      (node) => node.id === completedNodeId,
+    );
+    if (completedNode?.type === 'condition') {
+      graphService.pruneUnreachablePaths(
+        completedNodeId,
+        graphService.extractBranch(state.nodeCache.get(completedNodeId)),
+        state.workflow.edges,
+        state.skippedNodes,
+        state.completedNodes,
+      );
+    }
+  }
+  for (const [failedNodeId, failedResult] of state.nodeResults) {
+    if (failedResult.status !== 'failed') continue;
+    resolveFailedGraphNode(graphService, {
+      completedNodes: state.completedNodes,
+      edges: state.workflow.edges,
+      error: failedResult.error ?? `Node ${failedNodeId} failed`,
+      nodeCache: state.nodeCache,
+      nodeId: failedNodeId,
+      skippedNodes: state.skippedNodes,
+    });
+  }
 }
