@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import type { ApiKeyHelperService } from '@api/services/api-key/api-key-helper.service';
 import type { AvatarVideoJobResult } from '@api/services/avatar-video/avatar-video-provider.interface';
 import type { ByokService } from '@api/services/byok/byok.service';
+import { heyGenTranslationStatusUrl } from '@api/services/integrations/heygen/helpers/heygen-video-translation';
 import { heyGenGenerationProviderSchema } from '@api/services/integrations/heygen/heygen-identity.schema';
 import { ApiKeyCategory, ByokProvider } from '@genfeedai/contracts';
 import type { LoggerService } from '@libs/logger/logger.service';
@@ -103,7 +104,8 @@ export async function readHeygenVideoStatus(
 
     const response = await firstValueFrom(
       httpService.get(
-        `https://api.heygen.com/v3/videos/${encodeURIComponent(jobId)}`,
+        heyGenTranslationStatusUrl(jobId) ??
+          `https://api.heygen.com/v3/videos/${encodeURIComponent(jobId)}`,
         {
           headers: { 'X-Api-Key': apiKey },
           timeout: timeoutMs,

@@ -1,81 +1,61 @@
+import { CONTENT_LANGUAGES } from '@genfeedai/contracts/api-types/contracts/content-language.contract';
 import { describe, expect, it } from 'vitest';
 
 import {
   buildHeyGenVideoTranslationBody,
-  heyGenVideoTranslationStatusUrl,
-  isHeyGenVideoTranslationTerminal,
+  encodeHeyGenTranslationRef,
+  heyGenTranslationStatusUrl,
   readHeyGenVideoTranslationId,
-  readHeyGenVideoTranslationStatus,
 } from './heygen-video-translation';
 
 describe('HeyGen Video Translation helper', () => {
-  it('builds the body with unique languages and an https source', () => {
+  it('names the language the way HeyGen does', () => {
     expect(
       buildHeyGenVideoTranslationBody({
-        languages: ['es', ' fr ', 'es', ''],
-        videoUrl: 'https://cdn.test/source.mp4',
+        language: 'es',
+        videoUrl: ' https://cdn.test/source.mp4 ',
       }),
     ).toEqual({
-      output_languages: ['es', 'fr'],
+      output_languages: ['Spanish'],
       video: { type: 'url', url: 'https://cdn.test/source.mp4' },
     });
   });
 
-  it.each([
-    [
-      { languages: ['es'], videoUrl: 'http://cdn.test/a.mp4' },
-      'https video URL',
-    ],
-    [
-      { languages: [' '], videoUrl: 'https://cdn.test/a.mp4' },
-      'at least one language',
-    ],
-  ])('refuses an invalid request: %j', (input, message) => {
-    expect(() => buildHeyGenVideoTranslationBody(input)).toThrow(message);
+  it('has a distinct name for every content language', () => {
+    const names = CONTENT_LANGUAGES.map(
+      (language) =>
+        buildHeyGenVideoTranslationBody({
+          language,
+          videoUrl: 'https://cdn.test/source.mp4',
+        }).output_languages[0],
+    );
+    expect(names.every(Boolean)).toBe(true);
+    expect(new Set(names).size).toBe(CONTENT_LANGUAGES.length);
   });
 
-  it('builds the poll URL', () => {
-    expect(heyGenVideoTranslationStatusUrl('t 1')).toBe(
+  it('refuses a source that is not https', () => {
+    expect(() =>
+      buildHeyGenVideoTranslationBody({
+        language: 'es',
+        videoUrl: 'http://cdn.test/a.mp4',
+      }),
+    ).toThrow('https video URL');
+  });
+
+  it('reads only a translation from the translation endpoint', () => {
+    expect(heyGenTranslationStatusUrl(encodeHeyGenTranslationRef('t 1'))).toBe(
       'https://api.heygen.com/v3/video-translations/t%201',
     );
+    expect(heyGenTranslationStatusUrl('vid_1')).toBeUndefined();
   });
 
   it.each([
-    [{ data: { video_translation_id: 't1' } }, 't1'],
-    [{ data: { id: 't2' } }, 't2'],
+    [{ data: { video_translation_ids: ['t1'] } }, 't1'],
+    [{ data: { video_translation_ids: [] } }, undefined],
+    [{ data: { video_translation_ids: [' '] } }, undefined],
     [{ data: {} }, undefined],
+    [null, undefined],
   ])('reads the id from %j', (payload, expected) => {
     expect(readHeyGenVideoTranslationId(payload)).toBe(expected);
-  });
-
-  it('keeps only outputs that have a language and an https URL', () => {
-    expect(
-      readHeyGenVideoTranslationStatus({
-        data: {
-          outputs: [
-            { language: 'es', video_url: 'https://cdn.test/es.mp4' },
-            { language: 'fr', video_url: 'http://cdn.test/fr.mp4' },
-            { video_url: 'https://cdn.test/none.mp4' },
-          ],
-          status: 'completed',
-        },
-      }),
-    ).toEqual({
-      outputs: [{ language: 'es', videoUrl: 'https://cdn.test/es.mp4' }],
-      status: 'completed',
-    });
-    expect(readHeyGenVideoTranslationStatus(undefined)).toEqual({
-      outputs: [],
-      status: 'pending',
-    });
-  });
-
-  it.each([
-    ['completed', true],
-    ['failed', true],
-    ['pending', false],
-    ['running', false],
-  ])('treats %s as terminal: %s', (status, expected) => {
-    expect(isHeyGenVideoTranslationTerminal(status)).toBe(expected);
   });
 });

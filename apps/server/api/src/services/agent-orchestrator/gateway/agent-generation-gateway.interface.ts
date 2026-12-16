@@ -2,6 +2,7 @@ import type { GenerationPlaceholderCreatedCallback } from '@api/common/interface
 import type { ApprovedGenerationQuoteConstraint } from '@api/helpers/utils/credits/generation-credit-cost.util';
 import type { ActivitySource } from '@genfeedai/contracts';
 import type {
+  JsonApiCollectionResponse,
   JsonApiResult,
   JsonApiSingleResponse,
 } from '@genfeedai/contracts/interfaces';
@@ -128,4 +129,16 @@ export interface IAgentVideoUpscaleGateway {
   upscaleVideo(
     input: AgentGenerationResourceInput,
   ): Promise<JsonApiSingleResponse>;
+}
+
+/** DI token for the in-process video translation gateway. */
+export const AGENT_VIDEO_TRANSLATION_GATEWAY = Symbol(
+  'AGENT_VIDEO_TRANSLATION_GATEWAY',
+);
+
+export interface IAgentVideoTranslationGateway {
+  /** Returns the dubbed videos that started, one per accepted language. */
+  translateVideo(
+    input: AgentGenerationResourceInput,
+  ): Promise<JsonApiCollectionResponse>;
 }

@@ -20,6 +20,7 @@ import { VideosGifController } from '@api/collections/videos/controllers/transfo
 import { VideosLipSyncController } from '@api/collections/videos/controllers/transformations/lip-sync/videos-lip-sync.controller';
 import { VideosReframeController } from '@api/collections/videos/controllers/transformations/reframe/videos-reframe.controller';
 import { VideosResizeController } from '@api/collections/videos/controllers/transformations/resize/videos-resize.controller';
+import { VideosTranslateController } from '@api/collections/videos/controllers/transformations/translate/videos-translate.controller';
 import { VideosUpscaleController } from '@api/collections/videos/controllers/transformations/upscale/videos-upscale.controller';
 import { VideosUpscaleQuoteController } from '@api/collections/videos/controllers/transformations/upscale/videos-upscale-quote.controller';
 import { AvatarVideoBillingService } from '@api/collections/videos/services/avatar-video-billing.service';
@@ -52,6 +53,7 @@ import { Module } from '@nestjs/common';
     VideosLipSyncController,
     VideosReframeController,
     VideosResizeController,
+    VideosTranslateController,
     VideosUpscaleController,
     VideosUpscaleQuoteController,
   ],
@@ -77,7 +79,7 @@ import { Module } from '@nestjs/common';
     PromptsModule,
     ReplicateModule,
     RouterModule,
-    // Provides VideoUpscaleService and VideoUpscaleQuoteService
+    // Provides VideoTranslationService, VideoUpscaleService and VideoUpscaleQuoteService
     VideoGenerationModule,
     // Core video module for VideosService
     VideosModule,

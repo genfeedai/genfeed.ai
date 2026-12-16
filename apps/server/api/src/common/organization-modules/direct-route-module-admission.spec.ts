@@ -33,6 +33,7 @@ import { VideosGifController } from '@api/collections/videos/controllers/transfo
 import { VideosLipSyncController } from '@api/collections/videos/controllers/transformations/lip-sync/videos-lip-sync.controller';
 import { VideosReframeController } from '@api/collections/videos/controllers/transformations/reframe/videos-reframe.controller';
 import { VideosResizeController } from '@api/collections/videos/controllers/transformations/resize/videos-resize.controller';
+import { VideosTranslateController } from '@api/collections/videos/controllers/transformations/translate/videos-translate.controller';
 import { VideosUpscaleController } from '@api/collections/videos/controllers/transformations/upscale/videos-upscale.controller';
 import { WorkflowExecutionsController } from '@api/collections/workflow-executions/controllers/workflow-executions.controller';
 import {
@@ -64,6 +65,7 @@ vi.mock('@genfeedai/config', async (original) => ({
 
 const creditVideoSurfaces = [
   { controller: VideosExtendController, moduleId: 'playground' },
+  { controller: VideosTranslateController, moduleId: 'playground' },
   { controller: VideosUpscaleController, moduleId: 'playground' },
   { controller: VideosReframeController, moduleId: 'playground' },
   { controller: VideosLipSyncController, moduleId: 'playground' },
