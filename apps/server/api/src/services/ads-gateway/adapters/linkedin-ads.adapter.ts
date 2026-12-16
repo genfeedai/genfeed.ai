@@ -40,7 +40,8 @@ import {
 } from '@genfeedai/contracts/interfaces';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, HttpStatus, Injectable } from '@nestjs/common';
+import { isAxiosError } from 'axios';
 
 /** LinkedIn serves previews one creative at a time, so both are bounded. */
 const PREVIEW_BATCH_SIZE = 5;
@@ -48,6 +49,10 @@ const MAX_PREVIEWS = 100;
 
 const ACTIVE_STATUS = 'ACTIVE';
 const DRAFT_STATUS = 'DRAFT';
+const REFUSED_EDIT_STATUSES: readonly number[] = [
+  HttpStatus.BAD_REQUEST,
+  HttpStatus.UNPROCESSABLE_ENTITY,
+];
 
 /**
  * LinkedIn's three levels are named one step off the unified ones: a campaign
@@ -248,18 +253,22 @@ export class LinkedInAdsAdapter implements IAdsAdapter {
         ? UNIFIED_PAUSED_CAMPAIGN_STATUS
         : undefined;
     const changes: LinkedInAdsCampaignGroupChanges = {
-      budget: await this.resolveGroupBudget(ctx, group, input, status),
+      budget: await this.resolveGroupBudget(ctx, group, input),
       name: input.name,
       status,
     };
 
     if (Object.values(changes).some((value) => value !== undefined)) {
-      await this.linkedInAdsService.updateCampaignGroup(
-        ctx.accessToken,
-        ctx.adAccountId,
-        campaignId,
-        changes,
-      );
+      try {
+        await this.linkedInAdsService.updateCampaignGroup(
+          ctx.accessToken,
+          ctx.adAccountId,
+          campaignId,
+          changes,
+        );
+      } catch (error: unknown) {
+        throw this.toRefusal(error);
+      }
     }
 
     return this.toUnifiedCampaign({
@@ -377,6 +386,24 @@ export class LinkedInAdsAdapter implements IAdsAdapter {
     }
   }
 
+  /** LinkedIn decides which edits a campaign allows, so its reason is shown. */
+  private toRefusal(error: unknown): unknown {
+    if (
+      !isAxiosError<{ message?: unknown }>(error) ||
+      !REFUSED_EDIT_STATUSES.includes(error.response?.status ?? 0)
+    ) {
+      return error;
+    }
+    const reason = error.response?.data?.message;
+    return new BadRequestException({
+      detail:
+        typeof reason === 'string' && reason
+          ? `LinkedIn refused this change: ${reason}`
+          : 'LinkedIn refused this change.',
+      title: 'LinkedIn Ads refused the change',
+    });
+  }
+
   private unsupported(detail: string): BadRequestException {
     return new BadRequestException({
       detail,
@@ -438,7 +465,6 @@ export class LinkedInAdsAdapter implements IAdsAdapter {
     ctx: AdsAdapterContext,
     group: LinkedInAdsCampaignGroup,
     input: UpdateCampaignInput,
-    nextStatus: string | undefined,
   ): Promise<LinkedInAdsBudget | undefined> {
     const budget = this.readBudget(input);
     if (!budget) {
@@ -447,11 +473,6 @@ export class LinkedInAdsAdapter implements IAdsAdapter {
     if (group[budget.type] === undefined) {
       throw this.unsupported(
         'This LinkedIn campaign has no budget of that type to change.',
-      );
-    }
-    if (group.status === ACTIVE_STATUS && nextStatus === undefined) {
-      throw this.unsupported(
-        'Pause this LinkedIn campaign before changing its budget.',
       );
     }
     return { ...budget, currency: await this.getAccountCurrency(ctx) };

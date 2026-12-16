@@ -16,6 +16,8 @@ import type {
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { BadRequestException } from '@nestjs/common';
 
+vi.unmock('axios');
+
 const ctx: AdsAdapterContext = {
   accessToken: 'token-a',
   adAccountId: '7',
@@ -50,7 +52,10 @@ const adInput: CreateAdInput = {
 };
 
 /** A LinkedIn that keeps what was written; each token opens one account. */
-function createAdapter(group: Partial<LinkedInAdsCampaignGroup> = {}) {
+function createAdapter(
+  group: Partial<LinkedInAdsCampaignGroup> = {},
+  refuseEdit: () => void = () => undefined,
+) {
   const groups: LinkedInAdsCampaignGroup[] = [
     {
       id: '1',
@@ -111,6 +116,7 @@ function createAdapter(group: Partial<LinkedInAdsCampaignGroup> = {}) {
       changes: LinkedInAdsCampaignGroupChanges,
     ) => {
       open(token, accountId);
+      refuseEdit();
       patches.push(changes);
     },
   } as unknown as LinkedInAdsService;
@@ -199,23 +205,42 @@ describe('LinkedInAdsAdapter writes', () => {
     ]);
   });
 
-  it('changes the budget of a live campaign only while pausing it', async () => {
+  it('changes the budget of a live campaign and leaves it running', async () => {
     const { adapter, patches } = createAdapter({
       status: 'ACTIVE',
       totalBudget: 500,
     });
 
-    await expect(
-      adapter.updateCampaign(ctx, '1', { lifetimeBudget: 750 }),
-    ).rejects.toBeInstanceOf(BadRequestException);
-    expect(patches).toEqual([]);
-
-    await adapter.updateCampaign(ctx, '1', {
+    const campaign = await adapter.updateCampaign(ctx, '1', {
       lifetimeBudget: 750,
-      status: 'PAUSED',
     });
-    expect(patches).toHaveLength(1);
-    expect(patches[0]?.status).toBe('PAUSED');
+
+    expect(campaign).toMatchObject({ lifetimeBudget: 750, status: 'ACTIVE' });
+    expect(patches).toEqual([
+      { budget: { amount: 750, currency: 'EUR', type: 'totalBudget' } },
+    ]);
+  });
+
+  it('passes on the reason when LinkedIn refuses an edit', async () => {
+    const { adapter } = createAdapter({ totalBudget: 500 }, () => {
+      throw Object.assign(new Error('Request failed'), {
+        isAxiosError: true,
+        response: {
+          data: { message: 'totalBudget is below the amount spent' },
+          status: 422,
+        },
+      });
+    });
+
+    await expect(
+      adapter.updateCampaign(ctx, '1', { lifetimeBudget: 10 }),
+    ).rejects.toMatchObject({
+      response: {
+        detail:
+          'LinkedIn refused this change: totalBudget is below the amount spent',
+      },
+      status: 400,
+    });
   });
 
   it.each([
