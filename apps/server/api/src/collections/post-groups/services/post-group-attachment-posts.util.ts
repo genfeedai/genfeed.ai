@@ -54,21 +54,27 @@ export function readStoredAttachments(
   });
 }
 
-/**
- * Work out the comment and thread posts one target publishes.
- *
- * A release-level attachment applies to every target of its platform (or of
- * all platforms when it names none). A target attachment with the same kind and
- * text as a release-level one is the same comment and is planned once. A channel with no comment surface skips
- * the release-wide ones, which were never aimed at it, and refuses one that
- * was: storing a comment that can never publish would only show a comment
- * that is not queued.
- */
-export function planAttachmentPosts(params: {
+export type ScopeFollowUpsParams = {
   platform: CredentialPlatform | string;
   releaseAttachments: readonly ReleaseAttachmentInput[];
   targetAttachments: readonly ReleaseAttachmentInput[];
-}): AttachmentPostPlan[] {
+};
+
+/**
+ * Pick the comments and thread posts that reach one target, by where they were
+ * written.
+ *
+ * A release-level attachment applies to every target of its platform (or of
+ * all platforms when it names none). A target attachment with the same kind and
+ * text as a release-level one is the same comment and is kept once.
+ */
+export function scopeFollowUps(params: ScopeFollowUpsParams): {
+  releaseScoped: ReleaseAttachmentInput[];
+  /** The target's own follow-ups as written, repeats included. */
+  targetFollowUps: ReleaseAttachmentInput[];
+  /** The target's own follow-ups that add to the release-wide ones. */
+  targetScoped: ReleaseAttachmentInput[];
+} {
   const isFollowUp = (attachment: ReleaseAttachmentInput): boolean =>
     attachment.kind === ReleaseAttachmentKind.COMMENT ||
     attachment.kind === ReleaseAttachmentKind.THREAD;
@@ -88,6 +94,21 @@ export function planAttachmentPosts(params: {
   const targetScoped = targetFollowUps.filter(
     (attachment) => !releaseKeys.has(followUpKey(attachment)),
   );
+  return { releaseScoped, targetFollowUps, targetScoped };
+}
+
+/**
+ * Work out the comment and thread posts one target publishes.
+ *
+ * A channel with no comment surface skips the release-wide ones, which were
+ * never aimed at it, and refuses one that was: storing a comment that can never
+ * publish would only show a comment that is not queued.
+ */
+export function planAttachmentPosts(
+  params: ScopeFollowUpsParams,
+): AttachmentPostPlan[] {
+  const { releaseScoped, targetFollowUps, targetScoped } =
+    scopeFollowUps(params);
 
   if (getChannelThreadChildCapability(params.platform).kind === 'unsupported') {
     // Judge the target's own comments as written: a repeat of a release-wide

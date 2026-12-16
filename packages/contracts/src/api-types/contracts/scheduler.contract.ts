@@ -342,6 +342,8 @@ export const updateRecurrenceSeriesSchema = z
  * guessing post semantics" user story from #1124.
  */
 const updateChannelTargetObjectSchema = z.object({
+  /** The channel's own replies, replaced as a whole; `[]` clears them. */
+  attachments: z.array(releaseAttachmentInputSchema).optional(),
   error: channelTargetErrorSchema.nullable().optional(),
   executionState: z.nativeEnum(TargetExecutionState).optional(),
   externalProviderId: optionalStringSchema,

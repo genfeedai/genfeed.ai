@@ -157,6 +157,7 @@ const releaseUpdateProperties = {
 };
 
 const targetUpdateProperties = {
+  attachments: { items: attachmentSchema, type: 'array' },
   order: { minimum: 0, type: 'number' },
   scheduledDate: { type: 'string' },
   settings: { ...JSON_OBJECT_SCHEMA },
@@ -358,9 +359,9 @@ export const MCP_SCHEDULER_TOOLS: SourceTool[] = [
   {
     creditCost: 0,
     description:
-      'Change content, media, recurrence or timing on an existing release, or scheduling/settings on one target. Use get_scheduled_release to inspect its current content and state, then check_channel(action=validate) before changing publishing settings. Changes to already-live content may update public posts. The first call changes nothing and returns what to confirm; after the person agrees in this conversation, repeat it with confirmed true.',
+      'Change content, media, recurrence or timing on an existing release, or replies, scheduling or settings on one target. Attachments replace the replies at that scope and [] clears them: scope=release for every channel, scope=target for one. Use get_scheduled_release to inspect its current content, queued replies and state, then check_channel(action=validate) before changing publishing settings. Changes to already-live content may update public posts. The first call changes nothing and returns what to confirm; after the person agrees in this conversation, repeat it with confirmed true.',
     mcpDescription:
-      "Update release content/media/recurrence/timing or one target's scheduling/settings. Inspect get_scheduled_release first; check_channel(action=validate) before publishing-setting changes. Live-content changes may update public posts. First call changes nothing; after the person agrees in this conversation, repeat with confirmed true.",
+      "Update release content/media/recurrence/timing or one target's replies/scheduling/settings. Attachments replace replies at that scope; [] clears. Inspect get_scheduled_release first (it lists queued replies); check_channel(action=validate) before publishing-setting changes. Live-content changes may update public posts. First call changes nothing; after the person agrees in this conversation, repeat with confirmed true.",
     name: 'update_scheduled_release',
     parameters: {
       properties: {
