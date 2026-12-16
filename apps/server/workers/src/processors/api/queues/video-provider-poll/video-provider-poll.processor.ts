@@ -7,6 +7,7 @@ import { ByokService } from '@api/services/byok/byok.service';
 import { BeatApiService } from '@api/services/integrations/beatapi/beatapi.service';
 import { FalService } from '@api/services/integrations/fal/services/fal.service';
 import { FliqService } from '@api/services/integrations/fliq/fliq.service';
+import { fliqPollingKey } from '@api/services/integrations/fliq/fliq-video-credential';
 import { HeyGenService } from '@api/services/integrations/heygen/services/heygen.service';
 import { KlingAIService } from '@api/services/integrations/klingai/services/klingai.service';
 import {
@@ -55,7 +56,12 @@ export class VideoProviderPollProcessor extends WorkerHost {
         organizationId: data.organizationId,
         isDeleted: false,
       },
-      { status: true, generationError: true, modelUsed: true },
+      {
+        status: true,
+        generationError: true,
+        modelUsed: true,
+        generationProvider: true,
+      },
     );
     if (
       !ingredient ||
@@ -68,7 +74,7 @@ export class VideoProviderPollProcessor extends WorkerHost {
       return;
     let result: VideoProviderRequestState;
     try {
-      result = await this.read(data);
+      result = await this.read(data, ingredient.generationProvider);
     } catch (error: unknown) {
       this.logger.warn('Accepted video status read failed; retain funding', {
         error,
@@ -120,22 +126,25 @@ export class VideoProviderPollProcessor extends WorkerHost {
 
   private async read(
     data: VideoProviderPollJobData,
+    binding: unknown,
   ): Promise<VideoProviderRequestState> {
     let apiKey: string | undefined;
-    if (data.isByok) {
-      if (
-        data.provider !== 'fal' &&
-        data.provider !== 'heygen' &&
-        data.provider !== 'fliq'
-      )
+    if (data.isByok && data.provider === 'fliq') {
+      const credential = await this.byok.lookupApiKeyWithIdentity(
+        data.organizationId,
+        ByokProvider.FLIQ,
+      );
+      apiKey = fliqPollingKey(binding, credential);
+      if (!apiKey) return { state: 'pending' };
+    } else if (data.isByok) {
+      if (data.provider !== 'fal' && data.provider !== 'heygen')
         throw new Error('Unsupported BYOK video provider');
-      const provider = {
-        fal: ByokProvider.FAL,
-        fliq: ByokProvider.FLIQ,
-        heygen: ByokProvider.HEYGEN,
-      }[data.provider];
-      apiKey = (await this.byok.lookupApiKey(data.organizationId, provider))
-        ?.apiKey;
+      apiKey = (
+        await this.byok.lookupApiKey(
+          data.organizationId,
+          data.provider === 'fal' ? ByokProvider.FAL : ByokProvider.HEYGEN,
+        )
+      )?.apiKey;
       if (!apiKey) return { state: 'pending' };
     }
     switch (data.provider) {

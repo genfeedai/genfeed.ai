@@ -321,7 +321,11 @@ async function seedEntry(
       if (
         !refreshFliq ||
         reviewed?.reviewedBy !== RATE_SHEET_REVIEWER ||
-        !isDeepStrictEqual(reviewed.inputSchema, model.providerInputSchema)
+        (!isDeepStrictEqual(reviewed.inputSchema, model.providerInputSchema) &&
+          !isDeepStrictEqual(
+            reviewed.inputSchema,
+            fliqSchema?.openapi.components.schemas.Input,
+          ))
       )
         return false;
     }

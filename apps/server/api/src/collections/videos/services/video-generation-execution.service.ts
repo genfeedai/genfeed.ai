@@ -42,6 +42,7 @@ import { VideoGenerationPollSchedulerService } from '@api/queues/video-provider-
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { toRedactedVideoGenerationBriefProviderData } from '@api/services/generation-brief';
 import { BeatApiSubmissionUncertainError } from '@api/services/integrations/beatapi/beatapi.service';
+import { bindFliqVideoCredential } from '@api/services/integrations/fliq/fliq-video-credential';
 import { isCinemaStudioModel } from '@api/services/integrations/higgsfield/helpers/higgsfield.catalog';
 import {
   resolveMediaGenerationReceiptBrand,
@@ -522,6 +523,21 @@ export class VideoGenerationExecutionService {
     ingredientIds: readonly string[],
     attempt: SubmissionAttemptOutcome,
   ): Promise<void> {
+    const config = (context.request as unknown as DeferredCreditsRequest)
+      ?.creditsConfig;
+    const key = config?.byokApiKeyOverride;
+    if (config?.provider === 'fliq' && key) {
+      await this.metadataService.prisma.$transaction(
+        (tx) =>
+          bindFliqVideoCredential(
+            tx,
+            context.user.organizationId,
+            ingredientIds,
+            key,
+          ),
+        { isolationLevel: 'Serializable' },
+      );
+    }
     await this.dispatchClaims.markSubmissionStarted(context);
     attempt.started = true;
     this.submissions.beginSubmission(context, ingredientIds);

@@ -52,6 +52,9 @@ Genfeed checks the key by looking up an expired task ID. This creates no media.
 The usual BYOK plan requirements apply. When a quote selects Fliq, an enabled
 organization key pays for the generation on Fliq. Check the quoted provider
 before starting a job. Saving the key leaves provider selection unchanged.
+Wait for your organization's Fliq videos to finish before replacing or removing
+its key. A timed-out video can still complete during Fliq's seven-day task
+retention period. Genfeed keeps the key in place while recovery is possible.
 
 Operators can run `bun run seed:reference-data` from `apps/server/api` and enable
 Fliq in admin. Existing provider switches and model pins stay in effect. Set

@@ -255,6 +255,27 @@ describe.skipIf(!connectionString)(
         expect(
           await db.model.findUnique({ where: { key: 'fliq/seedance-2-0' } }),
         ).toMatchObject({ providerInputSchema: schema, isActive: false });
+
+        // 合约已更新，模型仍保留旧字段。
+        const where = { provider: 'fliq', endpoint };
+        await db.model.update({
+          where: { key: 'fliq/seedance-2-0' },
+          data: { providerInputSchema: textInput },
+        });
+        await db.modelProviderContract.updateMany({
+          where,
+          data: { reviewedBy: 'operator' },
+        });
+        expect(await seedReviewedProviderRates(seed, rates)).toBe(0);
+        await db.modelProviderContract.updateMany({
+          where,
+          data: { reviewedBy: 'rate-sheet' },
+        });
+        expect(await seedReviewedProviderRates(seed, rates)).toBe(1);
+        expect(await seedReviewedProviderRates(seed, rates)).toBe(0);
+        expect(
+          await db.model.findUnique({ where: { key: 'fliq/seedance-2-0' } }),
+        ).toMatchObject({ providerInputSchema: schema, isActive: false });
       });
     });
 

@@ -26,6 +26,8 @@ export class FliqVideoGenerationProviderAdapter
   ): Promise<VideoGenerationProviderResult> {
     if (!hasFliqCredentialBinding(params))
       throw new Error('Fliq video generation requires a Fliq credential');
+    if (params.apiKeyOverride && !params.onProviderSubmissionStarted)
+      throw new Error('Fliq BYOK requires a submission binding');
     const externalId = await this.fliq.submitVideo(
       params.modelEndpoint ?? params.model,
       params.promptParams,
