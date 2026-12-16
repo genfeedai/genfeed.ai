@@ -14,6 +14,7 @@ import {
 } from '@api/collections/workflows/utils/annotation-image-render.util';
 import { buildCaptionBurnStyleFromConfig } from '@api/collections/workflows/utils/caption-burn-style.util';
 import { renderGridCells } from '@api/collections/workflows/utils/grid-image-render.util';
+import { toWorkflowStitchRequest } from '@api/collections/workflows/utils/workflow-stitch-request.util';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { FileQueueService } from '@api/services/files-microservice/queue/file-queue.service';
 import { HeyGenSubmissionRejectedError } from '@api/services/integrations/heygen/errors/heygen-submission-rejected.error';
@@ -23,7 +24,6 @@ import {
   resolveIngredientProcessingUrl,
 } from '@api/services/media-urls/processing-media-url.util';
 import { VideoStitchService } from '@api/services/video-stitch/video-stitch.service';
-import type { VideoStitchRequest } from '@api/services/video-stitch/video-stitch.types';
 import { WhisperService } from '@api/services/whisper/whisper.service';
 import { SharedService } from '@api/shared/services/shared/shared.service';
 import {
@@ -46,7 +46,6 @@ import {
   createVideoStitchExecutor,
   type ExecutableNode,
   prepareAnnotationShapes,
-  type VideoStitchProcessorParams,
   type WorkflowEngine,
 } from '@genfeedai/workflows/engine';
 import { ConfigService } from '@libs/config/config.service';
@@ -54,36 +53,8 @@ import { Traced } from '@libs/tracing/traced';
 import { getUserRoomName } from '@libs/websockets/room-name.util';
 import { Injectable, Optional } from '@nestjs/common';
 
+const LIBRARY_IMAGE_ID_PATTERN = /^[a-zA-Z0-9_-]+$/;
 const HTTP_PROTOCOL_PREFIX_PATTERN = /^https?:\/\//i;
-
-/** Maps a workflow videoStitch step onto the stitch service. */
-export function toWorkflowStitchRequest(
-  params: VideoStitchProcessorParams,
-  brandId: string,
-  clipIds: string[],
-): VideoStitchRequest {
-  return {
-    brandId,
-    callerKind: 'workflow',
-    clipIds,
-    idempotencyKey: `workflow:${params.runId}:${params.nodeId}`,
-    organizationId: params.organizationId,
-    ...(params.parentId ? { parentId: params.parentId } : {}),
-    ...(params.providerData ? { providerData: params.providerData } : {}),
-    ...(params.executionId ? { workflowExecutionId: params.executionId } : {}),
-    settings: {
-      ...(params.easeToHold
-        ? { easeToHold: true, isMuteVideoAudio: true }
-        : {}),
-      ...(params.isEndCardEnabled === false ? { isEndCardEnabled: false } : {}),
-      transition: params.transition,
-      ...(params.transitionDuration !== undefined
-        ? { transitionDuration: params.transitionDuration }
-        : {}),
-    },
-    userId: params.userId,
-  };
-}
 
 @Traced()
 @Injectable()
@@ -340,6 +311,27 @@ export class WorkflowMediaProcessingExecutorRegistrarService {
 
     engine.registerExecutor('aiAvatarVideo', async (node, inputs, context) => {
       const script = this.helper.getRequiredStringInput(inputs, 'script');
+      const photo = this.helper.getOptionalStringInput(inputs, 'photoUrl');
+      const photoUrl =
+        photo && LIBRARY_IMAGE_ID_PATTERN.test(photo)
+          ? await resolveIngredientProcessingUrl(
+              {
+                authorizedMediaUrls: this.authorizedMediaUrls,
+                configService: this.configService,
+              },
+              context.organizationId,
+              photo,
+              'images',
+            )
+          : photo;
+      // Speech nodes emit a Library URL. Resolve the saved narration in the
+      // caller's organization so billing and HeyGen use the same audio.
+      const audioUrl = this.helper.getOptionalStringInput(inputs, 'audioUrl');
+      const audioId = audioUrl && this.helper.extractIngredientId(audioUrl);
+      const narration =
+        audioId && this.helper.buildMusicIngredientUrl(audioId) === audioUrl
+          ? { audioIngredientId: audioId }
+          : { audioUrl };
       let continuationId: string | undefined;
       let result: Awaited<
         ReturnType<AvatarVideoGenerationService['generateAvatarVideo']>
@@ -350,12 +342,15 @@ export class WorkflowMediaProcessingExecutorRegistrarService {
             aspectRatio: this.helper.getAspectRatioConfig(
               node.config.aspectRatio,
             ),
-            audioUrl: this.helper.getOptionalStringInput(inputs, 'audioUrl'),
+            ...narration,
             clonedVoiceId: this.helper.getOptionalStringInput(
               inputs,
               'clonedVoiceId',
             ),
-            photoUrl: this.helper.getOptionalStringInput(inputs, 'photoUrl'),
+            model:
+              this.helper.getOptionalStringInput(inputs, 'model') ??
+              this.helper.readConfigString(node.config, 'model'),
+            photoUrl,
             text: script,
             useIdentity:
               node.config.useIdentityDefaults === undefined

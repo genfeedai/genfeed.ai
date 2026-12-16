@@ -239,6 +239,26 @@ describe('HeyGen v3 contracts', () => {
     expect(http.post.mock.calls[0][1]).not.toHaveProperty('callback_url');
   });
 
+  it('submits landscape photo speech to the selected Turbo engine', async () => {
+    await service.generatePhotoAvatarVideo(
+      'meta',
+      'https://cdn/photo.png',
+      { audioUrl: 'https://cdn/audio.mp3' },
+      undefined,
+      undefined,
+      'key',
+      '16:9',
+      'heygen-avatar-6-turbo',
+    );
+    expect(http.post.mock.calls[0][1]).toMatchObject({
+      type: 'image',
+      engine: { type: 'heygen-avatar-6-turbo' },
+      resolution: '1080p',
+      aspect_ratio: '16:9',
+      audio_url: 'https://cdn/audio.mp3',
+    });
+  });
+
   it('animates an image with external audio and preserves framing', async () => {
     await expect(
       service.generatePhotoAvatarVideo(
@@ -260,6 +280,7 @@ describe('HeyGen v3 contracts', () => {
       {
         type: 'image',
         image: { type: 'url', url: 'https://cdn/photo.png' },
+        engine: { type: 'avatar_iv' },
         audio_url: 'https://cdn/audio.mp3',
         aspect_ratio: '1:1',
         resolution: '1080p',
@@ -280,6 +301,7 @@ describe('HeyGen v3 contracts', () => {
     expect(http.post.mock.calls[0][1]).toEqual({
       type: 'image',
       image: { type: 'url', url: 'https://cdn/photo.png' },
+      engine: { type: 'avatar_iv' },
       script: 'Hello',
       voice_id: 'voice',
       aspect_ratio: '9:16',

@@ -457,7 +457,11 @@ export class WorkflowMediaGenerationExecutorRegistrarService {
         await this.helper.patchMetadata(
           pendingOutput.metadataId,
           new MetadataEntity({
-            ...result.uploadResult,
+            hasAudio: true,
+            size:
+              typeof result.uploadResult.size === 'number'
+                ? result.uploadResult.size
+                : 0,
             duration: result.duration,
             result: result.audioUrl,
           }),
@@ -465,6 +469,9 @@ export class WorkflowMediaGenerationExecutorRegistrarService {
         await this.helper.completeOutput(
           pendingOutput.ingredientId,
           context.organizationId,
+          typeof result.uploadResult.s3Key === 'string'
+            ? { s3Key: result.uploadResult.s3Key }
+            : {},
         );
 
         return {

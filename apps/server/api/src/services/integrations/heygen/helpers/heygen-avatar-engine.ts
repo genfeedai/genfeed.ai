@@ -61,6 +61,17 @@ export function buildHeyGenAvatarEngineFields(
       );
     return engine === 'avatar_iv' ? {} : { engine: { type: engine } };
   }
+  return buildAvatar6Fields(engine, resolution, motion);
+}
+
+export function buildAvatar6Fields(
+  engine: Extract<
+    HeyGenAvatarEngine,
+    'heygen-avatar-6' | 'heygen-avatar-6-turbo'
+  >,
+  resolution: HeyGenAvatar6Resolution,
+  motion?: HeyGenAvatarMotion,
+): HeyGenAvatarEngineFields {
   return {
     engine: {
       type: engine,
