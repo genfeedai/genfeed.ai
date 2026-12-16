@@ -1,5 +1,6 @@
 import { VideosTranslateController } from '@api/collections/videos/controllers/transformations/translate/videos-translate.controller';
 import { CREDITS_KEY } from '@api/helpers/decorators/credits/credits.decorator';
+import { ROLES_KEY } from '@api/helpers/decorators/roles/roles.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { SubscriptionGuard } from '@api/helpers/guards/subscription/subscription.guard';
 import { CreditsInterceptor } from '@api/helpers/interceptors/credits/credits.interceptor';
@@ -51,7 +52,7 @@ describe('AgentVideoTranslationGatewayService', () => {
     return { ...invoked[0], translated };
   }
 
-  it("mirrors the controller's guards, credits and DTO", async () => {
+  it("mirrors the controller's guards, roles, credits and DTO", async () => {
     const { descriptor } = await capture();
     const guards: unknown[] = [
       ...(Reflect.getMetadata(GUARDS_METADATA, VideosTranslateController) ??
@@ -73,6 +74,9 @@ describe('AgentVideoTranslationGatewayService', () => {
       ),
     );
     expect(descriptor.hasRolesGuard).toBe(guards.includes(RolesGuard));
+    expect(descriptor.requiredRoles).toEqual(
+      Reflect.getMetadata(ROLES_KEY, handler),
+    );
     expect(descriptor.isSubscriptionCheckSkipped).toBe(
       !guards.includes(SubscriptionGuard),
     );

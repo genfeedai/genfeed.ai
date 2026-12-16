@@ -6,6 +6,7 @@ import type {
   AgentGenerationResourceInput,
   IAgentVideoTranslationGateway,
 } from '@api/services/agent-orchestrator/gateway/agent-generation-gateway.interface';
+import { MemberRole } from '@genfeedai/contracts';
 import type { JsonApiCollectionResponse } from '@genfeedai/contracts/interfaces';
 import { VideoSerializer } from '@genfeedai/serializers';
 import { Traced } from '@libs/tracing/traced';
@@ -42,11 +43,12 @@ export class AgentVideoTranslationGatewayService
           return serializeCollection(request, VideoSerializer, { docs });
         },
         hasCreditsInterceptor: false,
-        hasRolesGuard: false,
+        hasRolesGuard: true,
         isSubscriptionCheckSkipped: true,
         organizationModule: { moduleId: 'playground' },
         originalUrl: `/v1/videos/${input.resourceId}/translate`,
         params: { videoId: input.resourceId },
+        requiredRoles: [MemberRole.OWNER, MemberRole.ADMIN, MemberRole.CREATOR],
       },
       input,
     );

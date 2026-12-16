@@ -6,7 +6,9 @@ import type { HttpService } from '@nestjs/axios';
 import { BadRequestException } from '@nestjs/common';
 import { AxiosError, type AxiosResponse } from 'axios';
 import { type Observable, of, throwError } from 'rxjs';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+vi.unmock('axios');
 
 interface Reply {
   data: unknown;
