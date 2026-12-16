@@ -240,7 +240,7 @@ export const PUBLIC_ROUTE_CLASSIFICATION_REGISTRY = Object.freeze([
     '/instagram',
     '/integrations',
     '/integrations/:slug',
-    '/launch-content',
+    '/launch',
     '/linkedin',
     '/locales/:locale',
     '/locales/:locale/:client',

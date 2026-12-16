@@ -590,11 +590,34 @@
     "loading": "Cargando recursos secundarios"
   },
   "avatarTwin": {
-    "title": "Crea tu gemelo digital",
-    "subtitle": "Grábate una sola vez. Genfeed entrena un avatar y una voz tuyos en tu propia cuenta de HeyGen, para que puedas protagonizar cada vídeo.",
+    "title": "Gemelos digitales",
+    "subtitle": "Grábate o invita a alguien a crear un avatar y una voz en tu cuenta de HeyGen conectada.",
+    "invite": {
+      "retention": "Genfeed elimina la copia de la biblioteca tras el envío correcto. HeyGen conserva la grabación hasta que elimines el gemelo.",
+      "self": "Clonarme",
+      "other": "Invitar a otra persona",
+      "select": "Elegir un gemelo",
+      "add": "Añadir un gemelo",
+      "name": "Nombre de la persona",
+      "file": "Grabación de vídeo",
+      "guide": "Elige un MP4, MOV o WebM sin cortes con una sola persona hablando con claridad. De 15 segundos a 10 minutos y hasta 200 MB. Lo ideal son dos minutos.",
+      "invalid": "Elige un vídeo MP4, MOV o WebM reproducible de entre 15 segundos y 10 minutos.",
+      "permission": "Tengo permiso para subir esta grabación y clonar la cara y la voz de esta persona en HeyGen.",
+      "start": "Iniciar entrenamiento",
+      "waiting": "Esperando a que {name} grabe su consentimiento en HeyGen.",
+      "share": "Comparte este enlace privado o código QR solo con {name}. Tiene 24 horas para grabar su consentimiento en HeyGen sin crear una cuenta.",
+      "qr": "Código QR de consentimiento para {name}",
+      "link": "Enlace privado de consentimiento",
+      "expires": "Caduca el {time}",
+      "copy": "Copiar enlace",
+      "copied": "Copiado",
+      "copyError": "Selecciona y copia el enlace manualmente.",
+      "create": "Crear enlace de consentimiento",
+      "retry": "Subir otra toma"
+    },
     "steps": {
       "connect": "Conectar",
-      "record": "Grabar",
+      "record": "Vídeo",
       "consent": "Consentimiento",
       "done": "Listo"
     },
@@ -662,7 +685,7 @@
     "loadError": "No se pudo cargar tu gemelo digital. Actualiza la página para intentarlo de nuevo.",
     "entry": {
       "title": "Crea tu gemelo digital",
-      "body": "Grábate una sola vez y usa tu propio rostro y tu propia voz en vídeos con avatar.",
+      "body": "Grábate o invita a alguien a crear un avatar y una voz en tu cuenta de HeyGen conectada.",
       "action": "Crear gemelo"
     },
     "remove": {

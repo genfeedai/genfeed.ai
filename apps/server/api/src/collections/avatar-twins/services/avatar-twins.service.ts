@@ -67,7 +67,7 @@ const FOOTAGE_CONTENT_TYPES: Readonly<Record<string, string>> = {
 };
 
 /**
- * Enrollment of a digital twin the person records of themselves (#9683).
+ * Enrollment from the caller’s own or authorized guest footage.
  * The twin is created in the workspace's own provider account; this row
  * tracks it from upload until it is ready, across reloads and closed tabs.
  */
@@ -139,6 +139,10 @@ export class AvatarTwinsService {
     actor: AvatarTwinActor,
     dto: StartAvatarTwinDto,
   ): Promise<AvatarTwin> {
+    if (dto.subject === 'external' && dto.hasSubjectPermission !== true)
+      throw new BadRequestException(
+        'Confirm permission to clone this person’s face and voice before uploading to HeyGen.',
+      );
     const existing = await this.prisma.avatarTwin.findFirst({
       where: {
         idempotencyKey: dto.idempotencyKey,
@@ -156,6 +160,7 @@ export class AvatarTwinsService {
       twin = await this.prisma.avatarTwin.create({
         data: {
           idempotencyKey: dto.idempotencyKey,
+          externalPermissionAt: dto.subject === 'external' ? new Date() : null,
           name: dto.name,
           organizationId: actor.organizationId,
           sourceIngredientId: dto.sourceIngredientId,
@@ -356,7 +361,10 @@ export class AvatarTwinsService {
       throw new ConflictException(
         'The recording is still uploading. Try again in a moment.',
       );
-    if (twin.status === AvatarTwinStatus.READY)
+    if (
+      twin.status === AvatarTwinStatus.READY ||
+      twin.providerConsent === 'accepted'
+    )
       throw new ConflictException('Consent was already accepted.');
     if (twin.status === AvatarTwinStatus.FAILED)
       throw new ConflictException(
@@ -365,7 +373,9 @@ export class AvatarTwinsService {
     const link = await this.heyGenTwinService.requestConsentLink(
       actor.organizationId,
       twin.providerGroupId,
-      { rerouteUrl: this.rerouteUrl(returnPath) },
+      twin.externalPermissionAt
+        ? {}
+        : { rerouteUrl: this.rerouteUrl(returnPath) },
     );
     await this.update(actor, twin.id, {
       consentLinkExpiresAt: link.expiresAt,
@@ -647,7 +657,7 @@ export class AvatarTwinsService {
     }
   }
 
-  /** Only the caller's own take: a twin is the person who recorded it. */
+  /** Both enrollment paths require a video owned by the caller. */
   private async readFootage(actor: AvatarTwinActor, ingredientId: string) {
     const ingredient = await this.prisma.ingredient.findFirst({
       include: { metadata: true },

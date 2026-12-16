@@ -236,6 +236,10 @@ const API_CONTROLLERS: Record<string, { file: string; prefix: string }> = {
     file: 'auth/controllers/auth-switch-organization.controller.ts',
     prefix: 'auth',
   },
+  adsGatewayWrite: {
+    file: 'services/ads-gateway/ads-gateway-write.controller.ts',
+    prefix: 'ads',
+  },
   adsGateway: {
     file: 'services/ads-gateway/ads-gateway.controller.ts',
     prefix: 'ads',
@@ -1162,6 +1166,24 @@ const ROUTE_CONTRACT: ContractRoute[] = [
     tools: ['get_tiktok_ads'],
   },
 
+  {
+    method: 'Put',
+    sub: ':platform/campaigns/:campaignId',
+    controller: 'adsGatewayWrite',
+    tools: ['update_ads_campaign'],
+  },
+  {
+    method: 'Put',
+    sub: ':platform/adsets/:adSetId',
+    controller: 'adsGatewayWrite',
+    tools: ['update_ads_adset'],
+  },
+  {
+    method: 'Put',
+    sub: ':platform/ads/:adId',
+    controller: 'adsGatewayWrite',
+    tools: ['update_ads_ad'],
+  },
   // ── Ads gateway (platform-generic, backed by IAdsAdapter) ──
   {
     method: 'Get',

@@ -67,7 +67,7 @@ export async function resolveAvatarIdentityInputs(
 
     const resolvedSavedVoice = deps.resolveVoiceLookup({
       ...savedVoice,
-      provider: params.voiceProvider ?? savedVoice.provider,
+      voiceProvider: params.voiceProvider ?? savedVoice.voiceProvider,
     });
     if (!deps.hasUsableVoiceSource(resolvedSavedVoice)) {
       throw deps.invalidSavedVoiceException();

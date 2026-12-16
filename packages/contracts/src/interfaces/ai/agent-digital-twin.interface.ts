@@ -1,7 +1,7 @@
 import type { AvatarTwinStatus } from '../../enums/avatar-twin.enum';
 
 /**
- * A digital twin the caller recorded of themselves, as the Agent and the MCP
+ * A digital twin created by the caller, as the Agent and the MCP
  * see it (`get_assets type=digital_twin`, `transform_media digital_twin`).
  * Status comes from what HeyGen last reported, never from a guess.
  */

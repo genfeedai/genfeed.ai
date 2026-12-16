@@ -12,6 +12,15 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { isAxiosError } from 'axios';
 import { of, throwError } from 'rxjs';
 
+// These cases cover the retained platform-key path, which is off on cloud.
+vi.mock(
+  '@api/services/integrations/heygen/heygen-platform-access',
+  async (importOriginal) => ({
+    ...(await importOriginal<object>()),
+    isHeyGenPlatformKeyEnabled: () => true,
+  }),
+);
+
 describe('HeyGenService', () => {
   let service: HeyGenService;
 

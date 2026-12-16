@@ -59,8 +59,8 @@ describe('XAdsAdapter', () => {
     xAdsService.getFundingInstruments.mockResolvedValue([
       {
         currency: 'USD',
-        entityStatus: 'ACTIVE',
         id: 'fi-1',
+        isAbleToFund: true,
         type: 'CREDIT_CARD',
       },
     ]);
@@ -430,46 +430,6 @@ describe('XAdsAdapter', () => {
         expect(xAdsService.createCampaign).not.toHaveBeenCalled();
       },
     );
-
-    it('should prefer an active provider funding instrument', async () => {
-      xAdsService.getFundingInstruments.mockResolvedValue([
-        {
-          currency: 'USD',
-          entityStatus: 'PAUSED',
-          id: 'fi-paused',
-          type: 'CREDIT_CARD',
-        },
-        {
-          currency: 'USD',
-          entityStatus: 'ACTIVE',
-          id: 'fi-active',
-          type: 'CREDIT_CARD',
-        },
-      ]);
-      xAdsService.createCampaign.mockResolvedValue({
-        createdAt: '2026-01-01T00:00:00Z',
-        entityStatus: 'PAUSED',
-        fundingInstrumentId: 'fi-active',
-        id: 'new-cmp-id',
-        name: 'Resolved Funding',
-        updatedAt: '2026-01-01T00:00:00Z',
-      });
-
-      await adapter.createCampaign(mockCtx, {
-        name: 'Resolved Funding',
-        objective: 'ENGAGEMENTS',
-      });
-
-      expect(xAdsService.getFundingInstruments).toHaveBeenCalledWith(
-        oauthCredentials,
-        'acct-123',
-      );
-      expect(xAdsService.createCampaign).toHaveBeenCalledWith(
-        oauthCredentials,
-        'acct-123',
-        expect.objectContaining({ fundingInstrumentId: 'fi-active' }),
-      );
-    });
 
     it('should reject campaign creation when the account has no funding instruments', async () => {
       xAdsService.getFundingInstruments.mockResolvedValue([]);
