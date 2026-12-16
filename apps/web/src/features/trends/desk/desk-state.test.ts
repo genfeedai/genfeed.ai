@@ -37,6 +37,7 @@ describe('discoveryDeskReducer', () => {
 
     expect(state.filters).toEqual({
       contentType: 'all',
+      origin: 'all',
       platforms: new Set(),
       search: '',
       source: 'all',
@@ -277,6 +278,56 @@ describe('selectVisibleItems', () => {
     expect(selectVisibleItems(items, state).map((item) => item.key)).toEqual([
       'trend:3',
     ]);
+  });
+
+  it('filters by organic vs paid origin', () => {
+    const mixed = [
+      ...items,
+      makeItem({
+        authorName: 'Acme Athletics',
+        key: 'ad:public:1',
+        kind: 'ad',
+        platform: 'meta',
+        source: 'ads',
+        title: 'Spring launch ad',
+      }),
+    ];
+
+    const paidOnly = selectVisibleItems(mixed, {
+      ...createInitialDeskState(),
+      filters: { ...createInitialDeskState().filters, origin: 'paid' },
+    });
+    expect(paidOnly.map((item) => item.key)).toEqual(['ad:public:1']);
+
+    const organicOnly = selectVisibleItems(mixed, {
+      ...createInitialDeskState(),
+      filters: { ...createInitialDeskState().filters, origin: 'organic' },
+    });
+    expect(organicOnly.map((item) => item.key)).toEqual([
+      'source_post:2',
+      'trend:1',
+      'trend:3',
+    ]);
+  });
+
+  it('matches search against advertiser authorName for paid ads', () => {
+    const mixed = [
+      ...items,
+      makeItem({
+        authorName: 'Acme Athletics',
+        key: 'ad:public:1',
+        kind: 'ad',
+        platform: 'meta',
+        source: 'ads',
+        title: 'Spring launch ad',
+      }),
+    ];
+    const result = selectVisibleItems(mixed, {
+      ...createInitialDeskState(),
+      filters: { ...createInitialDeskState().filters, search: 'athletics' },
+    });
+
+    expect(result.map((item) => item.key)).toEqual(['ad:public:1']);
   });
 
   it('sorts by virality', () => {
