@@ -224,20 +224,19 @@ describe('MetaAdsService', () => {
         name: 'Summer Campaign',
         special_ad_categories: ['HOUSING'],
       };
-      httpService.get.mockImplementation(
-        (_url: string, config: { params: { fields: string } }) =>
-          of(
-            axiosResponse({
-              data: [
-                Object.fromEntries(
-                  config.params.fields
-                    .split(',')
-                    .filter((field) => field in stored)
-                    .map((field) => [field, stored[field]]),
-                ),
-              ],
-            }),
-          ),
+      httpService.get.mockImplementation((_url, config) =>
+        of(
+          axiosResponse({
+            data: [
+              Object.fromEntries(
+                String(config?.params?.fields)
+                  .split(',')
+                  .filter((field) => field in stored)
+                  .map((field) => [field, stored[field]]),
+              ),
+            ],
+          }),
+        ),
       );
 
       const [campaign] = await service.listCampaigns(
