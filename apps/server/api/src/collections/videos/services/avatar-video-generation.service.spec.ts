@@ -34,7 +34,7 @@ interface ResolvedIdentityInputs {
   photoUrl?: string;
   savedVoice?: {
     externalVoiceId?: string | null;
-    provider?: string | null;
+    voiceProvider?: string | null;
     sampleAudioUrl?: string | null;
   };
 }
@@ -377,7 +377,7 @@ describe('AvatarVideoGenerationService', () => {
         id: 'brand-1',
       });
       voicesService.findOne.mockResolvedValue({
-        provider: VoiceProvider.GENFEED_AI,
+        voiceProvider: VoiceProvider.GENFEED_AI,
         sampleAudioUrl: 'https://cdn.example.com/reference.wav',
       });
       byokService.resolveApiKey.mockImplementation(
@@ -427,7 +427,7 @@ describe('AvatarVideoGenerationService', () => {
         id: 'brand-1',
       });
       voicesService.findOne.mockResolvedValue({
-        provider: VoiceProvider.GENFEED_AI,
+        voiceProvider: VoiceProvider.GENFEED_AI,
         sampleAudioUrl: 'https://cdn.example.com/reference.wav',
       });
       byokService.resolveApiKey.mockImplementation(
@@ -1180,7 +1180,7 @@ describe('AvatarVideoGenerationService', () => {
       id: 'voice-fleet-1',
       isCloned: true,
       organizationId: context.organizationId,
-      provider: VoiceProvider.GENFEED_AI,
+      voiceProvider: VoiceProvider.GENFEED_AI,
       sampleAudioUrl: 'https://cdn.example.com/reference.wav',
     });
     byokService.resolveApiKey.mockImplementation(
@@ -1449,7 +1449,7 @@ describe('AvatarVideoGenerationService', () => {
       id: 'voice-fleet-1',
       isCloned: true,
       organizationId: context.organizationId,
-      provider: VoiceProvider.GENFEED_AI,
+      voiceProvider: VoiceProvider.GENFEED_AI,
       sampleAudioUrl: 'https://cdn.example.com/reference.wav',
     });
     sharedService.createMediaDocumentsInternal.mockImplementation(async () => {
@@ -1522,7 +1522,7 @@ describe('AvatarVideoGenerationService', () => {
       id: 'voice-elevenlabs-1',
       isCloned: false,
       organizationId: context.organizationId,
-      provider: VoiceProvider.ELEVENLABS,
+      voiceProvider: VoiceProvider.ELEVENLABS,
       sampleAudioUrl: null,
     });
     sharedService.createMediaDocumentsInternal.mockImplementation(async () => {
@@ -1678,7 +1678,7 @@ describe('AvatarVideoGenerationService', () => {
       id: 'voice-catalog-1',
       isCloned: false,
       organizationId: context.organizationId,
-      provider: VoiceProvider.ELEVENLABS,
+      voiceProvider: VoiceProvider.ELEVENLABS,
       sampleAudioUrl: null,
     });
 
@@ -1716,7 +1716,7 @@ describe('AvatarVideoGenerationService', () => {
       id: 'voice-elevenlabs-1',
       isCloned: false,
       organizationId: context.organizationId,
-      provider: VoiceProvider.ELEVENLABS,
+      voiceProvider: VoiceProvider.ELEVENLABS,
       sampleAudioUrl: null,
     });
 
@@ -1762,7 +1762,7 @@ describe('AvatarVideoGenerationService', () => {
       id: 'voice-fleet-1',
       isCloned: true,
       organizationId: context.organizationId,
-      provider: VoiceProvider.GENFEED_AI,
+      voiceProvider: VoiceProvider.GENFEED_AI,
       sampleAudioUrl: 'https://cdn.example.com/reference.wav',
     });
 
@@ -1807,7 +1807,7 @@ describe('AvatarVideoGenerationService', () => {
       id: 'voice-clone-only',
       isCloned: true,
       organizationId: context.organizationId,
-      provider: VoiceProvider.GENFEED_AI,
+      voiceProvider: VoiceProvider.GENFEED_AI,
       sampleAudioUrl: null,
     });
 
@@ -1910,7 +1910,7 @@ describe('AvatarVideoGenerationService', () => {
           id: 'voice-clone-only',
           isCloned: true,
           organizationId: context.organizationId,
-          provider: VoiceProvider.GENFEED_AI,
+          voiceProvider: VoiceProvider.GENFEED_AI,
           sampleAudioUrl: null,
         });
       }
@@ -1968,7 +1968,7 @@ describe('AvatarVideoGenerationService', () => {
       id: 'voice-clone-only',
       isCloned: true,
       organizationId: context.organizationId,
-      provider: VoiceProvider.GENFEED_AI,
+      voiceProvider: VoiceProvider.GENFEED_AI,
       sampleAudioUrl: null,
     });
     orgSettingsService.findOne.mockResolvedValue({
