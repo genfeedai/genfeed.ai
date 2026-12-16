@@ -38,6 +38,7 @@ export const PLATFORM_DISPLAY_LABELS: Readonly<
   [Platform.WHATSAPP]: 'WhatsApp',
   [Platform.WORDPRESS]: 'WordPress',
   [Platform.X_ADS]: 'X Ads',
+  [Platform.LINKEDIN_ADS]: 'LinkedIn Ads',
   [Platform.YOUTUBE]: 'YouTube',
 };
 
@@ -75,6 +76,7 @@ const PLATFORM_COMPACT_LABELS: Readonly<Record<Platform, string>> = {
   [Platform.WHATSAPP]: 'WA',
   [Platform.WORDPRESS]: 'WP',
   [Platform.X_ADS]: 'XA',
+  [Platform.LINKEDIN_ADS]: 'LIA',
   [Platform.YOUTUBE]: 'YT',
 };
 
@@ -87,6 +89,7 @@ const NON_ORGANIC_PLATFORMS: ReadonlySet<Platform> = new Set([
   Platform.GOOGLE_SEARCH_CONSOLE,
   Platform.RESTREAM,
   Platform.X_ADS,
+  Platform.LINKEDIN_ADS,
 ]);
 
 /** True when an account on this platform can be an organic posting destination. */

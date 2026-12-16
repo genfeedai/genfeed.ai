@@ -1,0 +1,252 @@
+import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
+import { BrandsService } from '@api/collections/brands/services/brands.service';
+import {
+  ConnectCredentialDto,
+  CreateCredentialVerifyDto,
+} from '@api/collections/credentials/dto/create-credential.dto';
+import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
+import {
+  oauthLogFlags,
+  throwIfOAuthCallbackError,
+} from '@api/collections/credentials/utils/oauth-callback-error.util';
+import { claimOAuthVerifyCredential } from '@api/collections/credentials/utils/oauth-verify-claim.util';
+import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
+import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
+import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
+import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
+import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
+import {
+  returnBadRequest,
+  serializeSingle,
+} from '@api/helpers/utils/response/response.util';
+import {
+  getSafeLinkedInOAuthErrorLog,
+  throwMappedLinkedInOAuthError,
+} from '@api/services/integrations/linkedin/utils/linkedin-oauth-error.util';
+import type { LinkedInAdsAccount } from '@api/services/integrations/linkedin-ads/interfaces/linkedin-ads.interface';
+import { LinkedInAdsService } from '@api/services/integrations/linkedin-ads/services/linkedin-ads.service';
+import { LinkedInAdsOAuthService } from '@api/services/integrations/linkedin-ads/services/linkedin-ads-oauth.service';
+import {
+  createLinkedInAdsScopeException,
+  requireLinkedInAdsScopes,
+} from '@api/services/integrations/linkedin-ads/services/linkedin-ads-scopes.util';
+import {
+  ApiKeyScope,
+  CredentialPlatform,
+  MemberRole,
+} from '@genfeedai/contracts';
+import { buildGrantedScopesCredentialPatch } from '@genfeedai/helpers';
+import {
+  CredentialOAuthSerializer,
+  CredentialSerializer,
+} from '@genfeedai/serializers';
+import { LoggerService } from '@libs/logger/logger.service';
+import { CallerUtil } from '@libs/utils/caller/caller.util';
+import {
+  Body,
+  Controller,
+  HttpStatus,
+  Post,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
+import { isAxiosError } from 'axios';
+import type { Request } from 'express';
+
+/** What LinkedIn answers when the app lacks the Advertising API product. */
+const UNAUTHORIZED_SCOPE_ERROR = 'unauthorized_scope_error';
+
+/**
+ * LinkedIn Ads connect/verify. Organic LinkedIn is a separate platform with its
+ * own credential; connecting one never touches the other.
+ */
+@AutoSwagger()
+@Controller('services/linkedin-ads')
+@UseGuards(RolesGuard)
+export class LinkedInAdsController {
+  private readonly constructorName: string = String(this.constructor.name);
+
+  constructor(
+    private readonly brandsService: BrandsService,
+    private readonly credentialsService: CredentialsService,
+    private readonly linkedInAdsOAuthService: LinkedInAdsOAuthService,
+    private readonly linkedInAdsService: LinkedInAdsService,
+    private readonly loggerService: LoggerService,
+  ) {}
+
+  @Post('connect')
+  @RequiredScopes(ApiKeyScope.ADMIN)
+  @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN)
+  async connect(
+    @Req() request: Request,
+    @CurrentUser() user: User,
+    @Body() body: ConnectCredentialDto,
+  ) {
+    const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
+
+    const brand =
+      user.allowedBrandIds && !user.allowedBrandIds.includes(body.brandId)
+        ? null
+        : await this.brandsService.findOne({
+            id: body.brandId,
+            isDeleted: false,
+            organizationId: user.organizationId,
+          });
+    if (!brand) {
+      return returnBadRequest({
+        detail: 'You do not have access to this brand',
+        title: 'Invalid payload',
+      });
+    }
+
+    try {
+      // A deployment without LinkedIn credentials fails before a pending row
+      // is written.
+      this.linkedInAdsOAuthService.requireConfigured();
+
+      const { state } = await this.credentialsService.beginOAuthForBrand(
+        brand,
+        user.userId ?? user.id,
+        CredentialPlatform.LINKEDIN_ADS,
+        { isConnected: false },
+      );
+
+      return serializeSingle(request, CredentialOAuthSerializer, {
+        url: this.linkedInAdsOAuthService.generateAuthUrl(state),
+      });
+    } catch (error: unknown) {
+      this.loggerService.error(
+        `${caller} failed`,
+        getSafeLinkedInOAuthErrorLog(error),
+      );
+      return throwMappedLinkedInOAuthError(
+        error,
+        'Failed to initiate LinkedIn Ads OAuth',
+      );
+    }
+  }
+
+  @Post('verify')
+  @RequiredScopes(ApiKeyScope.ADMIN)
+  @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN)
+  async verify(
+    @Req() request: Request,
+    @CurrentUser() user: User,
+    @Body() body: CreateCredentialVerifyDto,
+  ) {
+    const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
+    this.loggerService.log(caller, oauthLogFlags(body));
+
+    try {
+      await this.throwIfAuthorizationFailed(body);
+
+      if (!body.code || !body.state) {
+        return returnBadRequest({
+          detail: 'Missing required OAuth parameters',
+          title: 'Invalid payload',
+        });
+      }
+
+      const claim = await claimOAuthVerifyCredential(
+        this.credentialsService,
+        body.state,
+        CredentialPlatform.LINKEDIN_ADS,
+        {
+          organizationId: user.organizationId,
+          userId: user.userId ?? user.id,
+        },
+      );
+      if (claim?.alreadyConnected) {
+        return serializeSingle(request, CredentialSerializer, claim.credential);
+      }
+      if (!claim) {
+        return returnBadRequest({
+          detail: 'LinkedIn Ads credential not found',
+          title: 'OAuth Error',
+        });
+      }
+
+      const tokens =
+        await this.linkedInAdsOAuthService.exchangeAuthCodeForAccessToken(
+          body.code,
+        );
+      requireLinkedInAdsScopes(tokens.scope);
+
+      const account = await this.findIdentityAccount(tokens.accessToken);
+      if (!account) {
+        return returnBadRequest({
+          detail:
+            'This LinkedIn member has no ad account. Ask an account admin for a role in Campaign Manager, then connect again.',
+          title: 'No LinkedIn ad account to connect',
+        });
+      }
+
+      const connected = await this.credentialsService.connectAccount(
+        claim.credential.id,
+        claim.credential.organizationId,
+        {
+          // An ad account has a display name, not a public @handle.
+          id: account.id,
+          name: account.name || 'LinkedIn Ads',
+        },
+        {
+          accessToken: tokens.accessToken,
+          accessTokenExpiry: new Date(Date.now() + tokens.expiresIn * 1000),
+          ...buildGrantedScopesCredentialPatch(tokens.scope),
+        },
+      );
+
+      return serializeSingle(request, CredentialSerializer, connected);
+    } catch (error: unknown) {
+      this.loggerService.error(
+        `${caller} failed`,
+        getSafeLinkedInOAuthErrorLog(error),
+      );
+      return throwMappedLinkedInOAuthError(
+        error,
+        'Failed to verify LinkedIn Ads OAuth',
+      );
+    }
+  }
+
+  /** Record a refusal on the pending row, and name a missing permission. */
+  private async throwIfAuthorizationFailed(
+    body: CreateCredentialVerifyDto,
+  ): Promise<void> {
+    try {
+      await throwIfOAuthCallbackError(
+        this.credentialsService,
+        body,
+        CredentialPlatform.LINKEDIN_ADS,
+      );
+    } catch (error: unknown) {
+      throw body.error === UNAUTHORIZED_SCOPE_ERROR
+        ? createLinkedInAdsScopeException()
+        : error;
+    }
+  }
+
+  /**
+   * One token can reach several ad accounts, while a credential shows one.
+   * Every ads operation names its own account, so this is only the stable
+   * identity: the lowest account id, whatever order LinkedIn answers in.
+   */
+  private async findIdentityAccount(
+    accessToken: string,
+  ): Promise<LinkedInAdsAccount | undefined> {
+    try {
+      const accounts = await this.linkedInAdsService.getAdAccounts(accessToken);
+      return accounts.sort(
+        (left, right) => Number(left.id) - Number(right.id),
+      )[0];
+    } catch (error: unknown) {
+      if (
+        isAxiosError(error) &&
+        error.response?.status === HttpStatus.FORBIDDEN
+      ) {
+        throw createLinkedInAdsScopeException();
+      }
+      throw error;
+    }
+  }
+}

@@ -9,6 +9,7 @@ export enum Platform {
   GOOGLE_BUSINESS = 'google_business',
   TWITTER = 'twitter',
   X_ADS = 'x_ads',
+  LINKEDIN_ADS = 'linkedin_ads',
   LINKEDIN = 'linkedin',
   PINTEREST = 'pinterest',
   REDDIT = 'reddit',

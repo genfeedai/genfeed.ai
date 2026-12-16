@@ -32,6 +32,7 @@ import { GoogleBusinessController } from '@api/services/integrations/google-busi
 import { GoogleSearchConsoleController } from '@api/services/integrations/google-search-console/controllers/google-search-console.controller';
 import { InstagramController } from '@api/services/integrations/instagram/controllers/instagram.controller';
 import { LinkedInController } from '@api/services/integrations/linkedin/controllers/linkedin.controller';
+import { LinkedInAdsController } from '@api/services/integrations/linkedin-ads/controllers/linkedin-ads.controller';
 import { MastodonController } from '@api/services/integrations/mastodon/controllers/mastodon.controller';
 import { MediumController } from '@api/services/integrations/medium/controllers/medium.controller';
 import { PinterestController } from '@api/services/integrations/pinterest/controllers/pinterest.controller';
@@ -229,6 +230,12 @@ const BODY_BINDINGS: ReadonlyArray<
   [
     'WordpressController.verify',
     WordpressController,
+    'verify',
+    CreateCredentialVerifyDto,
+  ],
+  [
+    'LinkedInAdsController.verify',
+    LinkedInAdsController,
     'verify',
     CreateCredentialVerifyDto,
   ],
