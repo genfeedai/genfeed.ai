@@ -46,18 +46,17 @@ const runReport = (days: Day[], query: string) => {
   const [, adGroup] = where.match(/ad_group\.id = (\S+)/) ?? [];
   const [, since = '', until = '9999'] =
     where.match(/segments\.date BETWEEN '(\S+)' AND '(\S+)'/) ?? [];
-  const groups = Map.groupBy(
-    days.filter(
-      (day) =>
-        (!campaign || day.campaign === campaign) &&
-        (!adGroup || day.adGroup === adGroup) &&
-        day.date >= since &&
-        day.date <= until,
-    ),
-    (day) => day[entity.key],
+  const matching = days.filter(
+    (day) =>
+      (!campaign || day.campaign === campaign) &&
+      (!adGroup || day.adGroup === adGroup) &&
+      day.date >= since &&
+      day.date <= until,
   );
+  const entityIds = new Set(matching.map((day) => day[entity.key]));
 
-  return [...groups].map(([entityId, rows]) => {
+  return [...entityIds].map((entityId) => {
+    const rows = matching.filter((day) => day[entity.key] === entityId);
     const sum = (
       key: 'clicks' | 'conversions' | 'costMicros' | 'impressions' | 'value',
     ) => rows.reduce((total, row) => total + (row[key] ?? 0), 0);
