@@ -537,6 +537,20 @@ describe('generation-setup.store', () => {
       expect(stored.values.aspectRatio).toBe('9:16');
     });
 
+    it('keeps the headline out of storage but remembers the logo switch', () => {
+      setGenerationSetupField(SCOPE, 'brandLayerHeadline', 'Hi', DEFAULTS);
+      setGenerationSetupField(SCOPE, 'brandLayerLogo', true, DEFAULTS);
+
+      const persistedScopes = readPersisted()?.state?.setupByScope as Record<
+        string,
+        GenerationSetup
+      >;
+      const stored = persistedScopes[SCOPE];
+      expect(stored.values).not.toHaveProperty('brandLayerHeadline');
+      expect(stored.sources).not.toHaveProperty('brandLayerHeadline');
+      expect(stored.values.brandLayerLogo).toBe(true);
+    });
+
     it('persists setupByScope only, never the runtime-only reasons', () => {
       applyGenerationSetupRecommendation(
         SCOPE,

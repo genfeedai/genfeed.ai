@@ -107,6 +107,20 @@ describe('resolveStudioSavedModel', () => {
     ).toBe('brand/image');
   });
 
+  it.each([{ brandLayerHeadline: 'Back to work' }, { brandLayerLogo: true }])(
+    'runs %o only where its control is visible',
+    (layer) => {
+      const settings = {
+        ...getDefaultStudioPlaygroundSettings('image'),
+        ...layer,
+      };
+      expect(resolve('image', { settings }).settings).toMatchObject(layer);
+      expect(
+        resolve('image', { isAdvancedMode: false, settings }).settings,
+      ).toMatchObject({ brandLayerHeadline: '', brandLayerLogo: false });
+    },
+  );
+
   it('skips a default that is no longer offered, but not while loading', () => {
     expect(resolve('image', { models: [] }).appliedModel).toBeUndefined();
     expect(

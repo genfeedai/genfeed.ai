@@ -433,6 +433,11 @@ const UI_TEST_MESSAGES = {
       setupModeSwitch: 'Setup mode: {mode}',
       moreSetup: 'More setup',
       brand: 'Brand',
+      addLogo: 'Add logo',
+      headline: 'Headline',
+      headlinePlaceholder: 'Exact words on the picture',
+      brandLayerNote:
+        'Placed on a copy. The clean picture stays in your Library.',
       brandVoice: 'Brand voice',
       configureSection: 'Configure {section}',
       current: 'Current',

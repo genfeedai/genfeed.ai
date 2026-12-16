@@ -26,6 +26,8 @@ import { getDefaultStudioPlaygroundSettings } from '@/features/studio/playground
 export const STUDIO_BRIDGED_SETTINGS_KEYS = [
   'action',
   'aspectRatio',
+  'brandLayerHeadline',
+  'brandLayerLogo',
   'brandingMode',
   'camera',
   'cameraMovement',
@@ -52,6 +54,8 @@ export const STUDIO_BRIDGED_SETTINGS_KEYS = [
  */
 export const STUDIO_CLEARABLE_SETUP_KEYS = [
   'action',
+  'brandLayerHeadline',
+  'brandLayerLogo',
   'camera',
   'cameraMovement',
   'duration',
@@ -93,6 +97,8 @@ export function getDefaultGenerationSetupValues(
   return {
     action: defaults.action,
     aspectRatio: defaults.aspectRatio,
+    brandLayerHeadline: defaults.brandLayerHeadline,
+    brandLayerLogo: defaults.brandLayerLogo,
     brandingMode: defaults.brandingMode,
     camera: defaults.camera,
     cameraMovement: defaults.cameraMovement,

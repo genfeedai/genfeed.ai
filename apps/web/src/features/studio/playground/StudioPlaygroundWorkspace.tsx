@@ -33,6 +33,7 @@ import { useStudioAssetActions } from '@/features/studio/playground/hooks/useStu
 import { useStudioAttachedAssets } from '@/features/studio/playground/hooks/useStudioAttachedAssets';
 import { useStudioAttachmentUploads } from '@/features/studio/playground/hooks/useStudioAttachmentUploads';
 import { useStudioBrandDefaultReferences } from '@/features/studio/playground/hooks/useStudioBrandDefaultReferences';
+import { useStudioBrandLayerNotice } from '@/features/studio/playground/hooks/useStudioBrandLayerNotice';
 import { useStudioComposerContextGroups } from '@/features/studio/playground/hooks/useStudioComposerContextGroups';
 import { useStudioComposerState } from '@/features/studio/playground/hooks/useStudioComposerState';
 import { useStudioContentReferenceActions } from '@/features/studio/playground/hooks/useStudioContentReferenceActions';
@@ -259,10 +260,13 @@ export default function StudioPlaygroundWorkspace(): ReactElement {
     models.find((model) => model.key === settings.modelKey)?.key ??
       models.find((model) => model.isDefault)?.key,
   );
+  const reportBrandLayerProblems =
+    useStudioBrandLayerNotice(notificationsService);
   const { galleryError, isLoadingGallery, refresh, storedJobs, updateAsset } =
     useStudioPlaygroundGallery({
       brandId,
       filter: 'all',
+      onRead: reportBrandLayerProblems,
     });
   const isMountedRef = useMountedRef();
 

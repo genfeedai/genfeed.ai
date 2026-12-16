@@ -135,6 +135,10 @@
     "costContextLoading": "Kostenkontext wird geladen…",
     "costContextUnavailable": "Kostenkontext nicht verfügbar"
   },
+  "brandLayer": {
+    "noBrandLogo": "Diese Marke hat noch kein Logo, daher wurde das Bild ohne Logo erstellt. Fügen Sie dem Marken-Kit ein Logo hinzu und generieren Sie erneut.",
+    "renderFailed": "Logo oder Überschrift konnten nicht hinzugefügt werden. Das Originalbild liegt in Ihrer Bibliothek."
+  },
   "brandReference": {
     "chip": "Marke · {name}",
     "role": {

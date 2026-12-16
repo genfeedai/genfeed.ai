@@ -24,6 +24,8 @@ import {
   Shapes,
   Smile,
   Sparkles,
+  Stamp,
+  Type,
   UserRound,
   WandSparkles,
 } from 'lucide-react';
@@ -39,6 +41,8 @@ const SOURCE_LABEL: Record<GenerationSetupFieldIconProps['source'], string> = {
 const FIELD_ICON: Record<GenerationSetupFieldKey, LucideIcon> = {
   action: Activity,
   aspectRatio: Ratio,
+  brandLayerHeadline: Type,
+  brandLayerLogo: Stamp,
   brandingMode: Megaphone,
   camera: Camera,
   cameraMovement: Move3d,
@@ -63,6 +67,8 @@ const FIELD_ICON: Record<GenerationSetupFieldKey, LucideIcon> = {
 const FIELD_LABEL: Record<GenerationSetupFieldKey, string> = {
   action: 'Action',
   aspectRatio: 'Aspect ratio',
+  brandLayerHeadline: 'Headline',
+  brandLayerLogo: 'Add logo',
   brandingMode: 'Brand voice',
   camera: 'Camera',
   cameraMovement: 'Camera movement',
@@ -84,6 +90,19 @@ const FIELD_LABEL: Record<GenerationSetupFieldKey, string> = {
   type: 'Type',
 };
 
+const TRANSLATED_FIELD_LABEL: Partial<
+  Record<
+    GenerationSetupFieldKey,
+    'addLogo' | 'headline' | 'instrumental' | 'lyrics' | 'style'
+  >
+> = {
+  brandLayerHeadline: 'headline',
+  brandLayerLogo: 'addLogo',
+  instrumental: 'instrumental',
+  lyrics: 'lyrics',
+  style: 'style',
+};
+
 export default function GenerationSetupFieldIcon({
   fieldKey,
   reason,
@@ -92,10 +111,8 @@ export default function GenerationSetupFieldIcon({
   const translate = useTranslations('agent.generationSetup');
   const Icon = FIELD_ICON[fieldKey];
   const sourceLabel = reason ?? SOURCE_LABEL[source];
-  const fieldLabel =
-    fieldKey === 'instrumental' || fieldKey === 'lyrics' || fieldKey === 'style'
-      ? translate(fieldKey)
-      : FIELD_LABEL[fieldKey];
+  const messageKey = TRANSLATED_FIELD_LABEL[fieldKey];
+  const fieldLabel = messageKey ? translate(messageKey) : FIELD_LABEL[fieldKey];
   const label = `${fieldLabel}: ${sourceLabel}`;
 
   return (

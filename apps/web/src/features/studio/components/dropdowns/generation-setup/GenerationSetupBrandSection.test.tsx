@@ -32,6 +32,7 @@ const CAPABILITIES: StudioPlaygroundCapabilities = {
 function buildSetup(
   brandingMode: GenerationSetupValues['brandingMode'],
   sources: GenerationSetup['sources'] = {},
+  values: Partial<GenerationSetupValues> = {},
 ): GenerationSetup {
   return {
     sources,
@@ -47,6 +48,7 @@ function buildSetup(
       prioritize: RouterPriority.BALANCED,
       style: '',
       type: 'image',
+      ...values,
     },
   };
 }
@@ -88,6 +90,46 @@ describe('GenerationSetupBrandSection', () => {
     expect(brandVoice).not.toBeChecked();
     fireEvent.click(brandVoice);
     expect(onSetField).toHaveBeenCalledWith('brandingMode', 'brand');
+  });
+
+  it('adds the logo and sets the headline for an image, both off by default', () => {
+    const { onSetField } = renderSection(buildSetup('brand'));
+    const logo = screen.getByRole('switch', { name: 'Add logo' });
+    const headline = screen.getByRole('textbox', { name: 'Headline' });
+
+    expect(logo).not.toBeChecked();
+    expect(headline).toHaveValue('');
+    expect(headline).toHaveAttribute('maxlength', '120');
+
+    fireEvent.click(logo);
+    expect(onSetField).toHaveBeenCalledWith('brandLayerLogo', true);
+    fireEvent.change(headline, { target: { value: 'Back to work' } });
+    expect(onSetField).toHaveBeenCalledWith(
+      'brandLayerHeadline',
+      'Back to work',
+    );
+  });
+
+  it('shows the stored headline with its length', () => {
+    renderSection(
+      buildSetup('brand', {}, { brandLayerHeadline: 'Back to work' }),
+    );
+
+    expect(screen.getByRole('textbox', { name: 'Headline' })).toHaveValue(
+      'Back to work',
+    );
+    expect(screen.getByText('12/120')).toBeInTheDocument();
+  });
+
+  it.each([
+    { label: 'a video', values: { type: 'video' } },
+    { label: 'an image edit', values: { type: 'image-edit' } },
+    { label: 'a Crun model', values: { modelKey: 'crun/flux' } },
+  ] as const)('offers no logo or headline for $label', ({ values }) => {
+    renderSection(buildSetup('brand', {}, values));
+
+    expect(screen.queryByRole('switch', { name: 'Add logo' })).toBeNull();
+    expect(screen.queryByRole('textbox', { name: 'Headline' })).toBeNull();
   });
 
   it('renders nothing when the output type has no brand enrichment', () => {

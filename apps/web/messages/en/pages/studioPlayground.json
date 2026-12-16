@@ -135,6 +135,10 @@
     "costContextLoading": "Loading cost context…",
     "costContextUnavailable": "Cost context unavailable"
   },
+  "brandLayer": {
+    "noBrandLogo": "This brand has no logo yet, so the picture was made without one. Add a logo to the brand kit and generate again.",
+    "renderFailed": "The logo or headline could not be added. The clean picture is in your Library."
+  },
   "brandReference": {
     "chip": "Brand · {name}",
     "role": {

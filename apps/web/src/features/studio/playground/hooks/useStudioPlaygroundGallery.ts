@@ -15,6 +15,10 @@ import { logger } from '@services/core/logger.service';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useRef, useState } from 'react';
 import type { StudioPlaygroundJob } from '@/features/studio/playground/types';
+import {
+  isAwaitingBrandedCopy,
+  STUDIO_BRAND_LAYER_POLL_MS,
+} from '@/features/studio/playground/utils/studio-brand-layer';
 import { toStudioPlaygroundJob } from '@/features/studio/playground/utils/studio-playground-asset';
 import type { StudioPlaygroundFilter } from '@/features/studio/playground/utils/studio-playground-gallery';
 import { loadStudioGalleryIngredients } from '@/features/studio/playground/utils/studio-playground-gallery';
@@ -24,6 +28,8 @@ const EMPTY_JOBS: readonly StudioPlaygroundJob[] = [];
 export interface UseStudioPlaygroundGalleryParams {
   brandId: string;
   filter: StudioPlaygroundFilter;
+  /** Receives the jobs of every completed read, never of a superseded one. */
+  onRead?: (brandId: string, jobs: readonly StudioPlaygroundJob[]) => void;
 }
 
 export interface UseStudioPlaygroundGalleryReturn {
@@ -48,6 +54,7 @@ export interface UseStudioPlaygroundGalleryReturn {
 export function useStudioPlaygroundGallery({
   brandId,
   filter,
+  onRead,
 }: UseStudioPlaygroundGalleryParams): UseStudioPlaygroundGalleryReturn {
   const { organizationId } = useBrand();
   const { sessionId, userId, orgId } = useAuthIdentity();
@@ -79,10 +86,12 @@ export function useStudioPlaygroundGallery({
           filter,
           signal,
         );
-        return ingredients
+        const readJobs = ingredients
           .map(toStudioPlaygroundJob)
           .filter((job): job is StudioPlaygroundJob => job !== null)
           .toSorted((left, right) => right.createdAt - left.createdAt);
+        if (!signal.aborted) onRead?.(brandId, readJobs);
+        return readJobs;
       } catch (error) {
         if (!signal.aborted) {
           logger.error('Failed to load Studio generation history', error);
@@ -98,6 +107,11 @@ export function useStudioPlaygroundGallery({
       sessionId ?? null,
       apiEndpoint,
     ],
+    // The copy with the logo or headline lands seconds after its clean picture.
+    refetchInterval: ({ state }) =>
+      state.data?.some((job) => isAwaitingBrandedCopy(job, Date.now()))
+        ? STUDIO_BRAND_LAYER_POLL_MS
+        : false,
     // A failed read shows the "couldn't load" alert with its own Retry at
     // once; a silent automatic retry would hold the history on loading.
     retry: false,
