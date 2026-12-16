@@ -12,6 +12,7 @@ import type {
   PendingPreviewProps,
   ReloadPreviewButtonProps,
   StatusBadgeProps,
+  StatusCheckLineProps,
 } from '@mcp/shared/interfaces/mcp-preview.interface';
 import ConnectedAccount from '@ui/display/connected-account/ConnectedAccount';
 import GenerationPlaceholder from '@ui/feedback/generation-placeholder/GenerationPlaceholder';
@@ -102,6 +103,39 @@ export function PendingPreview({
         />
       )}
       {notice}
+    </div>
+  );
+}
+
+const STATUS_CHECK_LABELS: Partial<Record<McpCard['kind'], string>> = {
+  audio: 'Audio',
+  image: 'Image',
+  video: 'Video',
+};
+
+/**
+ * What a check on a running job found, in one line. It is a moment in time,
+ * so it neither polls nor holds a preview frame: the job's own card does.
+ */
+export function StatusCheckLine({
+  current,
+  onShowPreview,
+}: StatusCheckLineProps) {
+  const progress =
+    current.progress === undefined ? '' : ` · ${current.progress}%`;
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <Text as="p" role="status" size="xs" color="muted">
+        {`${STATUS_CHECK_LABELS[current.kind] ?? 'Media'} still generating when checked${progress}`}
+      </Text>
+      <Button
+        size={ButtonSize.SM}
+        variant={ButtonVariant.LINK}
+        withWrapper={false}
+        onClick={onShowPreview}
+      >
+        Show preview
+      </Button>
     </div>
   );
 }

@@ -37,10 +37,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     rm -rf /var/lib/apt/lists/*
 
 # yt-dlp at the version pinned in docker/yt-dlp.requirements.txt, not whatever
-# the distribution ships.
+# the distribution ships. Its Shahid extractor embeds that site's AWS key and
+# nothing in Genfeed refers to the site, so it is removed before the layer is saved.
 COPY docker/yt-dlp.requirements.txt /tmp/yt-dlp.requirements.txt
 RUN python3 -m venv /opt/yt-dlp \
     && /opt/yt-dlp/bin/pip install --no-cache-dir --require-hashes --only-binary=:all: -r /tmp/yt-dlp.requirements.txt \
+    && rm /opt/yt-dlp/lib/python3*/site-packages/yt_dlp/extractor/shahid.py \
+        /opt/yt-dlp/lib/python3*/site-packages/yt_dlp/extractor/__pycache__/shahid.*.pyc \
     && ln -s /opt/yt-dlp/bin/yt-dlp /usr/local/bin/yt-dlp \
     && rm /tmp/yt-dlp.requirements.txt
 

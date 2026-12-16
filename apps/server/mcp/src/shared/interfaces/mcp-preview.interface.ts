@@ -190,6 +190,11 @@ export interface PendingPreviewProps {
   /** What happens next when the job can be followed. */
   waitingNotice: string;
 }
+export interface StatusCheckLineProps {
+  current: McpCard;
+  /** Opens the full preview, for a job whose own card is not in this chat. */
+  onShowPreview: VoidFunction;
+}
 export interface ReloadPreviewButtonProps {
   isReloading: boolean;
   /** Absent when there is no asset id to read again. */

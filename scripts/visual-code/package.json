@@ -9,5 +9,8 @@
     "react-dom": "19.3.0",
     "remotion": "4.0.530",
     "three": "0.187.0"
+  },
+  "overrides": {
+    "cross-spawn": "7.1.2"
   }
 }
