@@ -163,6 +163,27 @@ describe('buildVideoPayload', () => {
 });
 
 describe('buildImagePayload', () => {
+  it('sends the brand layer to every model but Crun', () => {
+    const brandLayer = { headline: 'Back to work', logo: true };
+    const data = makePromptData({ brandLayer });
+    const build = (model: string) =>
+      buildImagePayload(buildBaseGenerationPayload(data, model, 'b'), data);
+
+    expect(build('model-key').brandLayer).toEqual(brandLayer);
+    expect(build('crun/flux')).not.toHaveProperty('brandLayer');
+  });
+
+  it('leaves the brand layer out when none was asked for', () => {
+    const data = makePromptData();
+
+    expect(
+      buildImagePayload(
+        buildBaseGenerationPayload(data, 'model-key', 'b'),
+        data,
+      ),
+    ).not.toHaveProperty('brandLayer');
+  });
+
   it('uses the provided format or falls back to portrait', () => {
     const base = buildBaseGenerationPayload(
       makePromptData(),
