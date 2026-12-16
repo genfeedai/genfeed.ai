@@ -292,7 +292,7 @@ describe('PlatformPreview', () => {
       },
     );
     fireEvent.click(within(thumbnails).getAllByRole('button')[2]);
-    expect(scrollTo).toHaveBeenCalledWith({ behavior: 'smooth', left: 600 });
+    expect(scrollTo).toHaveBeenCalledWith({ behavior: 'auto', left: 600 });
   });
 
   it('leaves the thumbnail strip out of a compact hover preview', () => {

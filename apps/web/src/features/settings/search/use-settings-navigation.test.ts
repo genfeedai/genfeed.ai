@@ -53,7 +53,7 @@ describe('useSettingsNavigation', () => {
       const target = mountAnchor(anchor);
       await act(async () => {});
       expect(target.scrollIntoView).toHaveBeenCalledExactlyOnceWith({
-        behavior: 'smooth',
+        behavior: 'auto',
         block: 'start',
       });
       mountAnchor('other');

@@ -321,6 +321,13 @@ vi.mock(
           <textarea data-testid="textarea" ref={ctx?.textareaRef} />
           <button
             type="button"
+            ref={ctx?.modelDropdownRef}
+            data-testid="model-dropdown"
+          >
+            Select model
+          </button>
+          <button
+            type="button"
             onClick={() => ctx?.handleSubmitForm()}
             data-testid="submit-button"
           >
@@ -904,18 +911,51 @@ describe('PromptBar', () => {
       });
     });
 
-    it('auto-expands once data is ready', () => {
-      vi.useFakeTimers();
-      render(<PromptBar {...defaultProps} />);
+    it('auto-expands immediately once data is ready', () => {
+      const { rerender } = render(<PromptBar {...defaultProps} models={[]} />);
 
       expect(screen.getByTestId('collapsed-view')).toBeInTheDocument();
 
-      act(() => {
-        vi.advanceTimersByTime(120);
-      });
+      rerender(<PromptBar {...defaultProps} />);
 
       expect(screen.getByTestId('expanded-view')).toBeInTheDocument();
-      vi.useRealTimers();
+    });
+
+    it('focuses the model picker immediately when expanded without a selected model', () => {
+      mockUseWatch.mockImplementation(({ name }) => {
+        if (name === 'models') return [];
+        if (name === 'autoSelectModel') return false;
+        return undefined;
+      });
+
+      render(
+        <PromptBar
+          {...defaultProps}
+          features={{ collapsible: false, dragDrop: false }}
+        />,
+      );
+
+      expect(screen.getByTestId('model-dropdown')).toHaveFocus();
+    });
+
+    it('refocuses the textarea immediately when refocusTextarea is called', () => {
+      render(
+        <PromptBar
+          {...defaultProps}
+          features={{ collapsible: false, dragDrop: false }}
+        />,
+      );
+
+      const refocus = expandedViewProps?.refocusTextarea as
+        | (() => void)
+        | undefined;
+      expect(refocus).toBeDefined();
+
+      act(() => {
+        refocus?.();
+      });
+
+      expect(screen.getByTestId('textarea')).toHaveFocus();
     });
 
     it('applies format changes in place instead of navigating', () => {

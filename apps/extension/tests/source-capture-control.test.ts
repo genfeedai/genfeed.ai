@@ -129,6 +129,63 @@ describe('visible Save source action', () => {
     );
   });
 
+  it('re-enables the button immediately after an error so the user can retry while keeping the error message', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    stubLocation('https://x.com/author/status/123');
+    mocks.sendMessage
+      .mockResolvedValueOnce({ error: 'Offline', success: false })
+      .mockResolvedValueOnce({
+        data: { deduplicated: false, source: { id: 'csource00000001' } },
+        success: true,
+      });
+
+    attachSourceButton(platform('twitter'));
+    const button = document
+      .querySelector('[data-genfeed-source]')
+      ?.shadowRoot?.querySelector('button') as HTMLButtonElement;
+
+    button.click();
+    await vi.waitFor(() => expect(button.title).toBe('Offline'));
+    expect(button.disabled).toBe(false);
+
+    // Retry immediately before the 3000ms reset window expires.
+    button.click();
+    await vi.waitFor(() => expect(mocks.sendMessage).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() =>
+      expect(button.title).toBe('Saved for later. Nothing was generated.'),
+    );
+    expect(button.disabled).toBe(true);
+
+    // Success display holds for 3000ms, then resets.
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(button.disabled).toBe(false);
+    expect(button.title).toBe('Save source for later');
+  });
+
+  it('never starts two concurrent captures while a save is already in flight', async () => {
+    let resolveSave: ((value: unknown) => void) | undefined;
+    stubLocation('https://x.com/author/status/123');
+    mocks.sendMessage.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveSave = resolve;
+        }),
+    );
+
+    attachSourceButton(platform('twitter'));
+    const button = document
+      .querySelector('[data-genfeed-source]')
+      ?.shadowRoot?.querySelector('button') as HTMLButtonElement;
+
+    button.click();
+    expect(button.disabled).toBe(true);
+    button.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(mocks.sendMessage).toHaveBeenCalledTimes(1);
+
+    resolveSave?.({ error: 'Temporary failure', success: false });
+    await vi.waitFor(() => expect(button.disabled).toBe(false));
+  });
+
   it('does not appear on unsupported networks or pages', () => {
     stubLocation('https://x.com/home');
     attachSourceButton(platform('twitter'));

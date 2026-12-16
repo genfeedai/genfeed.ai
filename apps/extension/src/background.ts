@@ -947,6 +947,35 @@ interface MediaReplyResponse {
   error?: string;
 }
 
+const GENERATED_IMAGE_POLL_INTERVAL_MS = 250;
+const GENERATED_IMAGE_MAX_WAIT_MS = 3000;
+
+async function fetchGeneratedImageDataUrl(
+  imageUrl: string,
+  token: string,
+): Promise<string | null> {
+  const deadline = Date.now() + GENERATED_IMAGE_MAX_WAIT_MS;
+
+  while (true) {
+    const dataUrl = await fetchBlobAsDataUrl(imageUrl, token);
+    if (dataUrl) {
+      return dataUrl;
+    }
+
+    const remainingMs = deadline - Date.now();
+    if (remainingMs <= 0) {
+      return null;
+    }
+
+    await new Promise((resolve) =>
+      setTimeout(
+        resolve,
+        Math.min(GENERATED_IMAGE_POLL_INTERVAL_MS, remainingMs),
+      ),
+    );
+  }
+}
+
 async function generateReplyWithMedia(
   request: MediaReplyRequest,
   sendResponse: (response: MediaReplyResponse) => void,
@@ -987,9 +1016,7 @@ async function generateReplyWithMedia(
     }
 
     const imageUrl = `${ingredientsEndpoint}/images/${imageData.data.id}`;
-    await new Promise((resolve) => setTimeout(resolve, 2000));
-
-    const imageDataUrl = await fetchBlobAsDataUrl(imageUrl, token);
+    const imageDataUrl = await fetchGeneratedImageDataUrl(imageUrl, token);
 
     if (!imageDataUrl) {
       sendResponse({

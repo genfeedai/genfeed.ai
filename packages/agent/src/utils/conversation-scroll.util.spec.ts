@@ -2,7 +2,7 @@ import {
   conversationMessagesBelongToThread,
   pinConversationScrollToBottom,
 } from '@genfeedai/agent/utils/conversation-scroll.util';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 describe('pinConversationScrollToBottom', () => {
   it('pins scrollTop to the full scrollHeight so padding below the sentinel is included', () => {
@@ -15,20 +15,6 @@ describe('pinConversationScrollToBottom', () => {
     pinConversationScrollToBottom(container);
 
     expect(container.scrollTop).toBe(2400);
-  });
-
-  it('uses smooth scrollTo when requested', () => {
-    const container = document.createElement('div');
-    const scrollTo = vi.fn();
-    Object.defineProperty(container, 'scrollHeight', {
-      configurable: true,
-      value: 1800,
-    });
-    container.scrollTo = scrollTo;
-
-    pinConversationScrollToBottom(container, 'smooth');
-
-    expect(scrollTo).toHaveBeenCalledWith({ behavior: 'smooth', top: 1800 });
   });
 
   it('is a no-op without a container', () => {
