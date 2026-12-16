@@ -3427,6 +3427,9 @@
       "rank": "Rang n° {rank}",
       "velocityPerHour": "{value}/h",
       "paidBadge": "Payant",
+      "provenBadge": "Éprouvé",
+      "readOn": "Lu le",
+      "versions": "{count} versions",
       "videoBadge": "Vidéo",
       "followingReason": "Source que vous suivez",
       "savedReason": "Référence enregistrée",
@@ -3446,6 +3449,11 @@
           "organic": "Organique",
           "paid": "Payant"
         },
+        "proven": "Éprouvé",
+        "provenOptions": {
+          "all": "Tous",
+          "proven": "Éprouvé ({days}j+ ou {versions}+ versions)"
+        },
         "source": "Source",
         "menu": "Filtres",
         "clear": "Effacer les filtres",
@@ -3464,7 +3472,8 @@
           "velocity": "Vélocité",
           "virality": "Viralité",
           "recency": "Récence",
-          "engagement": "Engagement"
+          "engagement": "Engagement",
+          "days_running": "Jours de diffusion"
         }
       },
       "title": "Découverte",

@@ -25,7 +25,8 @@ export type DiscoveryDeskSort =
   | 'velocity'
   | 'virality'
   | 'recency'
-  | 'engagement';
+  | 'engagement'
+  | 'days_running';
 
 export interface DiscoveryDeskItemMetrics {
   comments?: number;
@@ -56,6 +57,12 @@ export interface DiscoveryDeskItem {
   contentType: 'image' | 'post' | 'tweet' | 'video';
   publishedAt?: string;
   observedAt?: string;
+  /** Whole days an ad ran from start date to the day it was read (#12361). */
+  daysRunning?: number;
+  /** Number of creative versions reported by the archive, when disclosed. */
+  versionCount?: number;
+  /** Meets the proven ad bar (days running or version count threshold). */
+  isProven?: boolean;
   metrics: DiscoveryDeskItemMetrics;
   /** Sum of the available metrics. */
   engagement: number;

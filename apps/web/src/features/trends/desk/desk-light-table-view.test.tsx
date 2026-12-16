@@ -540,6 +540,7 @@ describe('DeskLightTableView', () => {
       imageUrls: ['https://cdn.example.com/ad.jpg'],
       longevity: { daysLive: 18, isStillRunning: true, score: 65 },
       metrics: {},
+      observedAt: '2026-12-10T00:00:00.000Z',
       platform: 'meta' as const,
       previewUrl: 'https://cdn.example.com/ad.jpg',
       source: 'public' as const,
@@ -547,11 +548,14 @@ describe('DeskLightTableView', () => {
       sourceLabel: 'Meta Ad Library',
       title: 'Run lighter',
       usagePolicy: 'remix_allowed' as const,
+      versionCount: 3,
       videoUrls: [],
     };
     const xAd = {
       ...metaAd,
       id: 'ad-2',
+      longevity: undefined,
+      observedAt: undefined,
       platform: 'x' as const,
       previewUrl: undefined,
       imageUrls: [],
@@ -559,6 +563,7 @@ describe('DeskLightTableView', () => {
       sourceLabel: 'X Ads Repository disclosure',
       title: 'X disclosure ad',
       usagePolicy: 'disclosure_only' as const,
+      versionCount: undefined,
     };
     const onSelectAd = vi.fn();
     renderView({
@@ -566,20 +571,25 @@ describe('DeskLightTableView', () => {
         buildItem({
           authorName: 'Acme Running',
           contentType: 'image',
+          daysRunning: 18,
           id: 'ad-1',
+          isProven: true,
           key: 'ad:public:ad-1',
           kind: 'ad',
+          observedAt: '2026-12-10T00:00:00.000Z',
           platform: 'meta',
           raw: { ad: metaAd, kind: 'ad' },
           remixSelector: { adPerformanceId: 'ad-1', kind: 'public_ad' },
           source: 'ads',
           thumbnailUrl: 'https://cdn.example.com/ad.jpg',
           title: 'Run lighter',
+          versionCount: 3,
         }),
         buildItem({
           authorName: 'Acme Running',
           contentType: 'post',
           id: 'ad-2',
+          isProven: false,
           key: 'ad:public:ad-2',
           kind: 'ad',
           platform: 'x',
@@ -596,7 +606,10 @@ describe('DeskLightTableView', () => {
       screen.getByTestId('desk-light-card-ad:public:ad-1'),
     );
     expect(metaTile.getAllByText(/Paid/).length).toBeGreaterThan(0);
+    expect(metaTile.getAllByText(/Proven/).length).toBeGreaterThan(0);
     expect(metaTile.getAllByText(/18d live/).length).toBeGreaterThan(0);
+    expect(metaTile.getAllByText(/3 versions/).length).toBeGreaterThan(0);
+    expect(metaTile.getAllByText(/Read/).length).toBeGreaterThan(0);
     fireEvent.click(
       metaTile.getByRole('button', { name: 'Inspect Run lighter' }),
     );

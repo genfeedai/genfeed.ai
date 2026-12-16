@@ -124,7 +124,11 @@ const SORT_VALUES: readonly DiscoveryDeskSort[] = [
   'virality',
   'recency',
   'engagement',
+  'days_running',
 ];
+
+type DeskProvenParam = 'all' | 'proven';
+const PROVEN_VALUES: readonly DeskProvenParam[] = ['all', 'proven'];
 /**
  * Discovery "Signal Desk" — the composed replacement for the retired
  * `trends-list.tsx` (public trends) and `following-page.tsx` (creators the
@@ -162,6 +166,12 @@ function SignalDesk() {
       defaultValue: 'all',
       key: 'origin',
     });
+  const [provenParam, setProvenParam] =
+    useResearchSearchParamState<DeskProvenParam>({
+      allowedValues: PROVEN_VALUES,
+      defaultValue: 'all',
+      key: 'proven',
+    });
   const [sortParam, setSortParam] =
     useResearchSearchParamState<DiscoveryDeskSort>({
       allowedValues: SORT_VALUES,
@@ -187,6 +197,11 @@ function SignalDesk() {
   // the source filter).
   if (state.filters.origin !== originParam) {
     dispatch({ origin: originParam, type: 'SET_ORIGIN' });
+  }
+
+  const provenOnly = provenParam === 'proven';
+  if (state.filters.provenOnly !== provenOnly) {
+    dispatch({ provenOnly, type: 'SET_PROVEN_ONLY' });
   }
 
   if (state.filters.source !== deskSource) {
@@ -300,6 +315,14 @@ function SignalDesk() {
       setOriginParam(value);
     },
     [setOriginParam],
+  );
+
+  const handleProvenOnlyChange = useCallback(
+    (value: boolean) => {
+      dispatch({ provenOnly: value, type: 'SET_PROVEN_ONLY' });
+      setProvenParam(value ? 'proven' : 'all');
+    },
+    [setProvenParam],
   );
 
   const handleSourceChange = useCallback(
@@ -449,11 +472,13 @@ function SignalDesk() {
                 items={items}
                 onContentTypeChange={handleContentTypeChange}
                 onOriginChange={handleOriginChange}
+                onProvenOnlyChange={handleProvenOnlyChange}
                 onSort={handleSort}
                 onSourceChange={handleSourceTabChange}
                 onTogglePlatform={handleTogglePlatform}
                 onClearPlatforms={handleClearPlatforms}
                 origin={originParam}
+                provenOnly={provenOnly}
                 sort={state.sort}
                 source={sourceParam}
                 summary={summary}

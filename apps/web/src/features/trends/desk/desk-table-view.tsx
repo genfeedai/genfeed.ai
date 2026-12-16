@@ -42,6 +42,8 @@ import {
   HoverCardTrigger,
 } from '@ui/primitives/hover-card';
 import { SimpleTooltip } from '@ui/primitives/tooltip';
+import DateText from '@ui/time/DateText';
+import { MetaLine } from '@ui/typography/meta-line';
 import {
   buildSourcePostVariationsHref,
   buildTrendSourceAgentHref,
@@ -62,6 +64,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
+import { formatLongevity } from '@/features/research/ads/ads-metric.helpers';
 import { useOptionalDiscoveryRemix } from '@/features/research/remix/DiscoveryRemixProvider';
 import DeskMediaPreview from '@/features/trends/desk/desk-media-preview';
 import type { DiscoveryDeskItem } from '@/features/trends/props/discovery-desk.props';
@@ -686,9 +689,14 @@ export default function DeskTableView({
         header: translateDesk('tableHeaders.source'),
         key: 'source',
         render: (item) => (
-          <Badge variant={item.kind === 'ad' ? 'info' : 'secondary'}>
-            {item.kind === 'ad' ? translateCard('paidBadge') : item.source}
-          </Badge>
+          <div className="flex flex-wrap items-center gap-1">
+            <Badge variant={item.kind === 'ad' ? 'info' : 'secondary'}>
+              {item.kind === 'ad' ? translateCard('paidBadge') : item.source}
+            </Badge>
+            {item.kind === 'ad' && item.isProven ? (
+              <Badge variant="success">{translateCard('provenBadge')}</Badge>
+            ) : null}
+          </div>
         ),
       },
       {
@@ -729,8 +737,22 @@ export default function DeskTableView({
         className: 'text-xs text-foreground/60',
         header: translateDesk('tableHeaders.published'),
         key: 'published',
-        render: (item) =>
-          item.publishedAt ? getRelativeTime(item.publishedAt) : '—',
+        render: (item) => {
+          if (item.raw.kind === 'ad') {
+            const longevityLabel = formatLongevity(item.raw.ad.longevity);
+            const observedNode = item.raw.ad.observedAt ? (
+              <span key="observed">
+                {translateCard('readOn')}{' '}
+                <DateText hasTime={false} value={item.raw.ad.observedAt} />
+              </span>
+            ) : null;
+            if (!longevityLabel && !observedNode) {
+              return '—';
+            }
+            return <MetaLine isInline items={[longevityLabel, observedNode]} />;
+          }
+          return item.publishedAt ? getRelativeTime(item.publishedAt) : '—';
+        },
       },
     ],
     [

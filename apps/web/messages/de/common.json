@@ -3427,6 +3427,9 @@
       "rank": "Rang {rank}",
       "velocityPerHour": "{value}/Std.",
       "paidBadge": "Bezahlt",
+      "provenBadge": "Bewährt",
+      "readOn": "Gelesen",
+      "versions": "{count} Versionen",
       "videoBadge": "Video",
       "followingReason": "Aus einer gefolgten Quelle",
       "savedReason": "Gespeicherte Referenz",
@@ -3446,6 +3449,11 @@
           "organic": "Organisch",
           "paid": "Bezahlt"
         },
+        "proven": "Bewährt",
+        "provenOptions": {
+          "all": "Alle",
+          "proven": "Bewährt ({days} T.+ oder {versions}+ Versionen)"
+        },
         "source": "Quelle",
         "menu": "Filter",
         "clear": "Filter zurücksetzen",
@@ -3464,7 +3472,8 @@
           "velocity": "Geschwindigkeit",
           "virality": "Viralität",
           "recency": "Aktualität",
-          "engagement": "Engagement"
+          "engagement": "Engagement",
+          "days_running": "Laufzeit (Tage)"
         }
       },
       "title": "Entdecken",
