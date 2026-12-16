@@ -115,6 +115,7 @@ describe('X Ads writes', () => {
       campaignId: 'campaign-1',
       lifetimeBudget: 37.5,
       name: 'Readers',
+      targeting: {},
     });
 
     expect(api.lineItems).toEqual([
