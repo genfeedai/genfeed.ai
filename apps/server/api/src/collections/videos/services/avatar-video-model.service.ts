@@ -9,6 +9,7 @@ import {
   getEligibleHeyGenAvatarModelKeys,
   getHeyGenAvatarEngine,
   HEYGEN_AVATAR_6_DEFAULT_RESOLUTION,
+  HEYGEN_PHOTO_MODEL_KEYS,
   isHeyGenAvatar6Engine,
   MODEL_KEYS,
 } from '@genfeedai/contracts/constants';
@@ -19,9 +20,7 @@ import { BadRequestException, Injectable } from '@nestjs/common';
 
 /**
  * Chooses the avatar engine row for a render. A trained look routes among the
- * engines it can render (Auto) or takes an explicit engine it supports. Photo
- * animation has no engine field on HeyGen's image request, so it is priced on
- * its own per-second `heygen/avatar` row.
+ * engines it can render (Auto) or takes an explicit engine it supports. Photos default to the flat Avatar IV rate unless an Avatar 6 engine is selected.
  */
 @Traced()
 @Injectable()
@@ -61,27 +60,18 @@ export class AvatarVideoModelService {
           ? 'motion controls'
           : undefined;
 
-    if (!avatarRef) {
+    if (!avatarRef && (!explicit || explicit === MODEL_KEYS.HEYGEN_AVATAR_IV)) {
       if (avatar6Feature)
         throw new BadRequestException(
-          `Avatar 6 is required for ${avatar6Feature}, and it needs a trained avatar look, not a photo.`,
-        );
-      if (explicit === MODEL_KEYS.HEYGEN_AVATAR_V)
-        throw new BadRequestException(
-          'Avatar V needs a trained digital-twin look, not a photo.',
-        );
-      if (
-        explicit === MODEL_KEYS.HEYGEN_AVATAR_6 ||
-        explicit === MODEL_KEYS.HEYGEN_AVATAR_6_TURBO
-      )
-        throw new BadRequestException(
-          'Avatar 6 needs a trained avatar look, not a photo.',
+          `Select Avatar 6 or Avatar 6 Turbo for ${avatar6Feature} on a photo.`,
         );
       return { modelKey: MODEL_KEYS.HEYGEN_AVATAR };
     }
 
-    const eligibleModelKeys = getEligibleHeyGenAvatarModelKeys(
-      avatarRef,
+    const eligibleModelKeys = (
+      avatarRef
+        ? getEligibleHeyGenAvatarModelKeys(avatarRef)
+        : HEYGEN_PHOTO_MODEL_KEYS
     ).filter(
       (key) =>
         !avatar6Feature || isHeyGenAvatar6Engine(getHeyGenAvatarEngine(key)),
@@ -131,7 +121,7 @@ export class AvatarVideoModelService {
         'The selected avatar engine is unavailable for this look.',
       );
     return {
-      avatarType: avatarRef.avatarType ?? undefined,
+      avatarType: avatarRef?.avatarType ?? undefined,
       engine,
       modelKey,
       ...(isHeyGenAvatar6Engine(engine) ? { resolution } : {}),

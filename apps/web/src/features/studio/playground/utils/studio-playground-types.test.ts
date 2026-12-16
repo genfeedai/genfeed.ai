@@ -252,10 +252,14 @@ describe('getStudioPlaygroundTypeConfig', () => {
       ]);
     });
 
-    it('offers photo animation Avatar IV alone', () => {
+    it('offers the three engines that accept photos', () => {
       expect(
         keys(filterStudioPlaygroundModels('avatar', engines, undefined)),
-      ).toEqual([MODEL_KEYS.HEYGEN_AVATAR_IV]);
+      ).toEqual([
+        MODEL_KEYS.HEYGEN_AVATAR_IV,
+        MODEL_KEYS.HEYGEN_AVATAR_6,
+        MODEL_KEYS.HEYGEN_AVATAR_6_TURBO,
+      ]);
     });
 
     it('leaves other types untouched', () => {

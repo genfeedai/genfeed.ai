@@ -554,6 +554,7 @@ const WORKFLOW_NODE_CONTRACTS: Readonly<Record<string, ActionContractSchemas>> =
         'audioUrl',
         'brandId',
         'clonedVoiceId',
+        'model',
         'photoUrl',
         'provider',
         'script',

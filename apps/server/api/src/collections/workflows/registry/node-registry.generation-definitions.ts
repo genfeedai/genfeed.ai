@@ -2,6 +2,7 @@ import type { NodeDefinition } from '@api/collections/workflows/registry/node-re
 import {
   AGENT_CHAT_MODELS,
   DEFAULT_AGENT_CHAT_MODEL_KEY,
+  HEYGEN_AVATAR_ENGINE_MODEL_KEYS,
 } from '@genfeedai/contracts/constants';
 
 export const SOURCE_CORPUS_CONFIG_LIMITS = {
@@ -33,6 +34,12 @@ export const GENERATION_NODE_DEFINITIONS: Record<string, NodeDefinition> = {
         options: ['9:16', '16:9', '1:1'],
         type: 'select',
       },
+      model: {
+        default: 'auto',
+        label: 'HeyGen engine',
+        options: ['auto', ...Object.values(HEYGEN_AVATAR_ENGINE_MODEL_KEYS)],
+        type: 'select',
+      },
       provider: {
         default: 'heygen',
         label: 'Provider',
@@ -55,6 +62,7 @@ export const GENERATION_NODE_DEFINITIONS: Record<string, NodeDefinition> = {
         required: false,
         type: 'text',
       },
+      model: { label: 'HeyGen engine', required: false, type: 'text' },
       photoUrl: { label: 'Photo URL', required: false, type: 'image' },
       script: { label: 'Script', required: true, type: 'text' },
     },

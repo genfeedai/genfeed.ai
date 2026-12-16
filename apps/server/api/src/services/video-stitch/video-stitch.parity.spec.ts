@@ -53,7 +53,7 @@ import { toStoryboardRunStitchRequest } from '@api/collections/content-runs/serv
 import type { IngredientDocument } from '@api/collections/ingredients/schemas/ingredient.schema';
 import type { CreateMergedVideoDto } from '@api/collections/videos/dto/create-video.dto';
 import { toManualStitchRequest } from '@api/collections/videos/services/video-merge-orchestration.service';
-import { toWorkflowStitchRequest } from '@api/collections/workflows/services/workflow-media-processing-executor-registrar.service';
+import { toWorkflowStitchRequest } from '@api/collections/workflows/utils/workflow-stitch-request.util';
 import { toAutoMergeStitchRequest } from '@api/endpoints/webhooks/services/auto-merge.service';
 import { VideoStitchFixture } from '@api/services/video-stitch/video-stitch.fixture';
 import type { VideoStitchRequest } from '@api/services/video-stitch/video-stitch.types';

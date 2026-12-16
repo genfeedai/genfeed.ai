@@ -1,9 +1,9 @@
 import { IngredientCategory, ModelCategory } from '@genfeedai/contracts';
 import {
   getEligibleHeyGenAvatarModelKeys,
+  HEYGEN_PHOTO_MODEL_KEYS,
   isFlux3ImageModel,
   isMaiImageEditModel,
-  MODEL_KEYS,
   resolveMusicSettings,
 } from '@genfeedai/contracts/constants';
 import type { HeyGenAvatarRef } from '@genfeedai/contracts/interfaces';
@@ -213,8 +213,7 @@ export function resolveStudioPlaygroundCapabilities(
 /**
  * The Advanced model list for a type. Avatar offers only the engines the
  * selected look can render: a digital twin that lists `avatar_v` gets Avatar V
- * too, every other look (and photo animation, which HeyGen renders with its
- * default engine) gets Avatar IV alone.
+ * too. Uploaded photos use HeyGen’s image engine list.
  */
 export function filterStudioPlaygroundModels<T extends { key?: string }>(
   type: StudioPlaygroundType,
@@ -224,7 +223,7 @@ export function filterStudioPlaygroundModels<T extends { key?: string }>(
   if (type !== 'avatar') return models;
   const eligible: readonly string[] = avatarRef
     ? getEligibleHeyGenAvatarModelKeys(avatarRef)
-    : [MODEL_KEYS.HEYGEN_AVATAR_IV];
+    : HEYGEN_PHOTO_MODEL_KEYS;
   return models.filter((model) => eligible.includes(model.key ?? ''));
 }
 
