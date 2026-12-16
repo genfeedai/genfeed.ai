@@ -47,7 +47,7 @@ export class ReplicateProviderError extends Error {
 }
 
 /** Replicate's `Retry-After` (seconds) on a 429, from a Response or a plain headers object. */
-export function readReplicateRetryAfterMs(error: unknown): number | undefined {
+function readReplicateRetryAfterMs(error: unknown): number | undefined {
   const headers = (error as { response?: { headers?: unknown } })?.response
     ?.headers;
   let raw: unknown;
