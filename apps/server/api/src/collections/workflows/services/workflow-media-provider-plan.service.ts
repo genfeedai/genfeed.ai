@@ -21,6 +21,10 @@ import { assertWorkflowExtensionSourceEvidence } from '@api/collections/workflow
 import {
   readStrings,
   replaceReferenceTokens,
+  resolveWorkflowImageReferences,
+  resolveWorkflowMediaReference,
+  type WorkflowReferenceScope,
+  workflowImageReferenceFields,
 } from '@api/collections/workflows/utils/workflow-media-plan-values.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { quoteSnapshotHash } from '@api/helpers/utils/credits/quote-snapshot.util';
@@ -48,7 +52,6 @@ import {
   ModelCategory,
 } from '@genfeedai/contracts';
 import type { GenerationBriefReference } from '@genfeedai/contracts/api-types/contracts/generation-brief.contract';
-import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import type {
   ClipChainIdentityReference,
   VideoGenerationIdentityLock,
@@ -65,20 +68,6 @@ import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable, Optional } from '@nestjs/common';
-
-/**
- * Nano Banana models take source and reference images as an `image_input`
- * array; every other image model keeps the single `image` field.
- */
-const IMAGE_INPUT_ARRAY_MODELS: ReadonlySet<string> = new Set([
-  MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA,
-  MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_PRO,
-  MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_2,
-  MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_2_1,
-  MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_2_LITE,
-  MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_3,
-]);
-const IMAGE_INPUT_ARRAY_MAX = 14;
 
 const IDENTITY_REFERENCE_ROLES = new Set<ClipChainIdentityReference['role']>([
   'character',
@@ -271,11 +260,6 @@ export class WorkflowMediaProviderPlanService {
   }: WorkflowMediaProviderPlanInput): Promise<WorkflowImageProviderPlan> {
     if (!this.promptBuilderService)
       throw new Error('Workflow image prompt preparation is unavailable');
-    const references = Array.isArray(params.references)
-      ? params.references.filter(
-          (reference): reference is string => typeof reference === 'string',
-        )
-      : undefined;
     const prompt =
       typeof params.prompt === 'string' ? params.prompt.trim() : '';
     if (!prompt) {
@@ -283,6 +267,23 @@ export class WorkflowMediaProviderPlanService {
         'Image generation requires a non-empty prompt.',
       );
     }
+    const brandId = this.helper.requireBrandId(params.brandId, 'imageGen');
+    const raw = readStrings(params.references);
+    const { personaId, availableAvatarIds } = await this.admitCharacters({
+      brandId,
+      organizationId: context.organizationId,
+      values: raw,
+    });
+    const scope = {
+      brandId,
+      organizationId: context.organizationId,
+      availableAvatarIds,
+    };
+    const references = await resolveWorkflowImageReferences(
+      this.helper,
+      scope,
+      params.references,
+    );
     const height = typeof params.height === 'number' ? params.height : 1080;
     const width = typeof params.width === 'number' ? params.width : 1920;
     const negativePrompt =
@@ -306,11 +307,7 @@ export class WorkflowMediaProviderPlanService {
     const compiledInput = compiled.dispatch
       ? {
           ...compiled.dispatch,
-          ...(references?.[0]
-            ? IMAGE_INPUT_ARRAY_MODELS.has(model as string)
-              ? { image_input: references.slice(0, IMAGE_INPUT_ARRAY_MAX) }
-              : { image: references[0] }
-            : {}),
+          ...workflowImageReferenceFields(model as string, references),
           ...(typeof params.strength === 'number'
             ? { strength: params.strength }
             : {}),
@@ -334,12 +331,6 @@ export class WorkflowMediaProviderPlanService {
           },
           undefined,
         );
-    const brandId = this.helper.requireBrandId(params.brandId, 'imageGen');
-    const { personaId } = await this.admitCharacters({
-      brandId,
-      organizationId: context.organizationId,
-      values: references ?? [],
-    });
     return {
       actionId: 'imageGen',
       preparationVersion: 1,
@@ -498,7 +489,11 @@ export class WorkflowMediaProviderPlanService {
       referenceAssetIds,
       referenceReplacements,
       videoReferenceAssetIds,
-    } = await this.resolveVideoReferenceInputs(params, context.organizationId);
+    } = await this.resolveVideoReferenceInputs(params, {
+      brandId,
+      organizationId: context.organizationId,
+      availableAvatarIds,
+    });
     await this.resolveExtensionAssetUrls(
       params,
       context,
@@ -823,25 +818,29 @@ export class WorkflowMediaProviderPlanService {
    */
   private async resolveVideoReferenceInputs(
     params: Record<string, unknown>,
-    organizationId: string,
+    scope: WorkflowReferenceScope,
   ): Promise<{
     endFrameId?: string;
     referenceAssetIds?: string[];
     referenceReplacements: Map<string, string>;
     videoReferenceAssetIds: string[];
   }> {
-    const references = Array.isArray(params.references)
-      ? params.references.filter(
-          (reference): reference is string => typeof reference === 'string',
-        )
-      : undefined;
-    const videoReferences = Array.isArray(params.videoReferences)
-      ? params.videoReferences.filter(
-          (reference): reference is string => typeof reference === 'string',
-        )
-      : undefined;
+    const { organizationId } = scope;
+    const references = await resolveWorkflowImageReferences(
+      this.helper,
+      scope,
+      params.references,
+    );
+    const videoReferences = readStrings(params.videoReferences);
     const lastFrame =
-      typeof params.lastFrame === 'string' ? params.lastFrame : undefined;
+      typeof params.lastFrame === 'string' && params.lastFrame
+        ? await resolveWorkflowMediaReference(
+            this.helper,
+            scope,
+            params.lastFrame,
+            IngredientCategory.IMAGE,
+          )
+        : undefined;
     const referenceReplacements = new Map<string, string>();
     const referenceAssetIds = references?.map((reference, index) => {
       const assetId =
@@ -858,7 +857,13 @@ export class WorkflowMediaProviderPlanService {
       referenceReplacements.set(endFrameId, lastFrame);
     }
     const videoReferenceAssetIds = await Promise.all(
-      (videoReferences ?? []).map(async (reference, index) => {
+      videoReferences.map(async (value, index) => {
+        const reference = await resolveWorkflowMediaReference(
+          this.helper,
+          scope,
+          value,
+          IngredientCategory.VIDEO,
+        );
         const ingredientId = this.helper.extractIngredientId(reference);
         const assetId = ingredientId ?? `workflow-video-reference-${index + 1}`;
         let providerUrl = reference;
