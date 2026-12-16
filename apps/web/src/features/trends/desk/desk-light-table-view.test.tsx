@@ -1,3 +1,4 @@
+import { AdsChannel, AdsPlatform } from '@genfeedai/contracts/interfaces';
 import {
   fireEvent,
   render,
@@ -534,13 +535,13 @@ describe('DeskLightTableView', () => {
     const metaAd = {
       accountName: 'Acme Running',
       body: 'Zero-drop trainers.',
-      channel: 'all' as const,
+      channel: AdsChannel.ALL,
       explanation: 'Meta Ad Library creative.',
       id: 'ad-1',
       imageUrls: ['https://cdn.example.com/ad.jpg'],
       longevity: { daysLive: 18, isStillRunning: true, score: 65 },
       metrics: {},
-      platform: 'meta' as const,
+      platform: AdsPlatform.META,
       previewUrl: 'https://cdn.example.com/ad.jpg',
       source: 'public' as const,
       sourceId: 'meta-1',
@@ -552,7 +553,7 @@ describe('DeskLightTableView', () => {
     const xAd = {
       ...metaAd,
       id: 'ad-2',
-      platform: 'x' as const,
+      platform: AdsPlatform.X,
       previewUrl: undefined,
       imageUrls: [],
       sourceId: 'x-1',
