@@ -1,5 +1,4 @@
-import type { BrandRestrictedCaller } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
-import type { ApiKeyPublishingContext } from '@api/helpers/utils/auth/api-key-publishing-scope.util';
+import type { AgentApiKeyContext } from '@api/helpers/utils/auth/api-key-publishing-scope.util';
 import type { AgentInitiatingPrincipal } from '@api/services/agent-orchestrator/utils/agent-initiating-principal.util';
 import type {
   AgentAutonomyMode,
@@ -133,7 +132,7 @@ export interface AgentChatContext {
   creditBudget?: number;
   autonomyMode?: AgentAutonomyMode;
   requestedSkillSlugs?: string[];
-  apiKeyContext?: ApiKeyPublishingContext & BrandRestrictedCaller;
+  apiKeyContext?: AgentApiKeyContext;
   /**
    * The authenticated principal this turn acts for. Set only where a request is
    * authenticated and restored from the durable turn record; absent for system
