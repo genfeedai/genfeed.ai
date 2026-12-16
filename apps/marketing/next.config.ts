@@ -133,6 +133,8 @@ const config = createAppNextConfig({
   redirects: async () => [
     ...gifts.redirects,
     ...LOCALE_REDIRECTS,
+    // The launch page moved to the shorter address.
+    { destination: '/launch', permanent: true, source: '/launch-content' },
     // Agents cannot publish to these channels, so their pages were removed.
     {
       destination: '/:client',

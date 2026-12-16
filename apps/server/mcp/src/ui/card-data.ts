@@ -19,6 +19,7 @@ import type {
   McpAppResult,
   McpCalendarDay,
   McpCard,
+  McpCardFact,
   McpCardKind,
   McpCardLayout,
   McpCardView,
@@ -478,10 +479,51 @@ function buildBatchReceiptView(data: Record<string, unknown>): McpCardView {
   };
 }
 
+/**
+ * Every reply queued behind the release's posts: the release-wide ones once,
+ * then what each channel adds. A channel reply that repeats a release-wide one
+ * is published once, so it is listed once.
+ */
+function replyFacts(
+  release: Record<string, unknown>,
+  targets: Record<string, unknown>[],
+): McpCardFact[] {
+  const repliesOf = (owner: Record<string, unknown>) =>
+    (Array.isArray(owner.attachments) ? owner.attachments : [])
+      .map(record)
+      .filter((reply) => ['comment', 'thread'].includes(text(reply, 'kind')));
+  const reply = (entry: Record<string, unknown>, channel: string) =>
+    fact(
+      `${text(entry, 'kind') === 'thread' ? 'Thread post' : 'Comment'} (${channel})`,
+      text(entry, 'body'),
+    );
+
+  const shared = repliesOf(release);
+  return [
+    ...shared.flatMap((entry) =>
+      reply(entry, text(entry, 'platform') || 'all channels'),
+    ),
+    ...targets.flatMap((target) => {
+      const platform = text(target, 'platform');
+      return repliesOf(target)
+        .filter(
+          (entry) =>
+            !shared.some(
+              (other) =>
+                text(other, 'kind') === text(entry, 'kind') &&
+                text(other, 'body') === text(entry, 'body') &&
+                (!text(other, 'platform') ||
+                  text(other, 'platform') === platform),
+            ),
+        )
+        .flatMap((entry) => reply(entry, platform));
+    }),
+  ];
+}
+
 function buildReleaseView(resource: Record<string, unknown>): McpCardView {
   if (Array.isArray(resource.created)) return buildBatchReceiptView(resource);
-  // The release arrives as a JSON:API resource: its fields sit under
-  // `attributes`, beside the top-level `id`.
+  // Some release answers still carry their fields under `attributes`.
   const data = { ...resource, ...record(resource.attributes) };
   const targets = (Array.isArray(data.targets) ? data.targets : []).map(record);
   const channels = targets.flatMap((target) => {
@@ -514,6 +556,7 @@ function buildReleaseView(resource: Record<string, unknown>): McpCardView {
         : []),
       ...fact('Brand', text(data, 'brandName')),
       ...fact('Timezone', text(data, 'timezone')),
+      ...replyFacts(data, targets),
     ],
     {
       date: text(data, 'scheduledAt', 'publishedAt'),

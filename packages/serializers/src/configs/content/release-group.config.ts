@@ -18,6 +18,7 @@ export const releaseGroupSerializerConfig = {
   owner: USER_REL,
   recurrence: rel('recurrence-rule', recurrenceRuleAttributes),
   targets: nestedRel('channel-target', channelTargetAttributes, {
+    attachments: rel('release-attachment', releaseAttachmentAttributes),
     credential: rel('credential', credentialAttributes),
   }),
   type: 'release-group',

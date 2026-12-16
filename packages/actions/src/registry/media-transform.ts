@@ -172,6 +172,8 @@ export const MEDIA_TRANSFORM_OPERATION_PARAMETERS: Readonly<
   ]),
   digital_twin: new Set([
     ...SHARED_PARAMETERS,
+    'subject',
+    'hasSubjectPermission',
     'isRecordingKept',
     'name',
     'videoId',

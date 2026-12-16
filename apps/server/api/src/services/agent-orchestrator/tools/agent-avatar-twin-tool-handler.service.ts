@@ -123,6 +123,19 @@ export class AgentAvatarTwinToolHandler {
     if (!videoId) {
       return failure('videoId is required for operation digital_twin.');
     }
+    if (
+      params.subject !== undefined &&
+      params.subject !== 'self' &&
+      params.subject !== 'external'
+    )
+      return failure('subject must be self or external.');
+    if (
+      params.subject === 'external' &&
+      (!readString(params.name)?.trim() || params.hasSubjectPermission !== true)
+    )
+      return failure(
+        'Provide the guest’s name and confirm permission to clone their face and voice.',
+      );
     const name = (readString(params.name)?.trim() || DEFAULT_TWIN_NAME).slice(
       0,
       MAX_NAME_LENGTH,
@@ -147,6 +160,9 @@ export class AgentAvatarTwinToolHandler {
         isExisting = true;
       } else {
         twin = await this.avatarTwins.start(actor, {
+          ...(params.subject === 'external'
+            ? { subject: 'external' as const, hasSubjectPermission: true }
+            : {}),
           idempotencyKey: idempotencyKeyFor(videoId),
           isRecordingKept: params.isRecordingKept === true,
           name,
