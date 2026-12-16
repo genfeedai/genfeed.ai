@@ -193,7 +193,7 @@ export interface PendingPreviewProps {
 export interface StatusCheckLineProps {
   current: McpCard;
   /** Opens the full preview, for a job whose own card is not in this chat. */
-  onShowPreview(): void;
+  onShowPreview: VoidFunction;
 }
 export interface ReloadPreviewButtonProps {
   isReloading: boolean;
