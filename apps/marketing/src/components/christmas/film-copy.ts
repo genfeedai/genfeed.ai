@@ -680,6 +680,17 @@ export function fallbackFilmText(locale: MarketingLocale): FilmText {
   };
 }
 
+/**
+ * Christmas films are often delivered days before they are opened, so the short
+ * window runs to 27 December. The other events keep the 14 days in `phrases`.
+ */
+const CHRISTMAS_GUARANTEE = [
+  'Don’t love it? Write to support@genfeed.ai within 48 hours of delivery, or by 27 December if that is later, and we remake your film once, free. Still not happy? Full refund.',
+  'Nicht begeistert? Schreib innerhalb von 48 Stunden nach Lieferung an support@genfeed.ai, oder bis zum 27. Dezember, falls das später ist. Dann erstellen wir deinen Film einmal kostenlos neu. Immer noch nicht zufrieden? Volle Erstattung.',
+  'Pas convaincu ? Écrivez à support@genfeed.ai dans les 48 heures suivant la livraison, ou jusqu’au 27 décembre si cette date est plus tardive, et nous refaisons votre film une fois, gratuitement. Toujours pas convaincu ? Remboursement intégral.',
+  '¿No te encanta? Escribe a support@genfeed.ai en las 48 horas posteriores a la entrega, o hasta el 27 de diciembre si esa fecha es posterior, y rehacemos tu película una vez, gratis. ¿Sigues sin estar contento? Reembolso completo.',
+] as const;
+
 const VALENTINES_TITLE = [
   'Your own Valentine’s film, starring you',
   'Euer eigener Valentinsfilm mit euch in den Hauptrollen',
@@ -800,7 +811,7 @@ export function filmCopy(
     ? gifts
     : recipientLabels;
   const own: Partial<Record<keyof typeof phrases, string>> = isChristmas
-    ? {}
+    ? { guarantee: CHRISTMAS_GUARANTEE[i] }
     : slug === 'valentines-day'
       ? { title: VALENTINES_TITLE[i] }
       : { title: OCCASION_TITLE[i], notice: UNDATED_NOTICE[i] };

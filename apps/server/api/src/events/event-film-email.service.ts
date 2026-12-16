@@ -47,7 +47,10 @@ const COPY = {
 type EventFilmCopy = Record<
   'reminder' | 'deadline' | 'unsubscribe' | 'preview' | 'review' | 'ready',
   string
->;
+> & {
+  /** Replaces the 14 days in `COPY` for an event with its own window. */
+  guarantee?: string;
+};
 type LocalizedFilmCopy = Record<keyof typeof COPY, EventFilmCopy>;
 
 /** Every event without copy of its own: no date to order by, and no season named. */
@@ -105,6 +108,8 @@ const EVENT_COPY: Partial<Record<EventSlug, LocalizedFilmCopy>> = {
       review:
         'Your Christmas story is ready to review. Make any changes within 12 hours before filming begins; late orders get a shorter edit window.',
       ready: 'Your Christmas film is ready to watch and download',
+      guarantee:
+        'Not quite right? Reply or write to support@genfeed.ai within 48 hours, or by 27 December if that is later, and we remake your film once, free. Still not happy? Full refund.',
     },
     de: {
       reminder:
@@ -116,6 +121,8 @@ const EVENT_COPY: Partial<Record<EventSlug, LocalizedFilmCopy>> = {
       review:
         'Deine Geschichte ist fertig. Du hast 12 Stunden für Änderungen, bevor wir den Film erstellen; bei späten Bestellungen ist die Frist kürzer.',
       ready: 'Dein Weihnachtsfilm ist fertig zum Anschauen und Herunterladen',
+      guarantee:
+        'Nicht ganz richtig? Schreib innerhalb von 48 Stunden an support@genfeed.ai, oder bis zum 27. Dezember, falls das später ist. Dann erstellen wir deinen Film einmal kostenlos neu. Immer noch nicht zufrieden? Volle Erstattung.',
     },
     fr: {
       reminder:
@@ -127,6 +134,8 @@ const EVENT_COPY: Partial<Record<EventSlug, LocalizedFilmCopy>> = {
       review:
         'Votre histoire est prête. Vous avez 12 heures pour la modifier avant la création du film ; les commandes tardives ont un délai plus court.',
       ready: 'Votre film de Noël est prêt à regarder et à télécharger',
+      guarantee:
+        'Pas tout à fait ça ? Écrivez à support@genfeed.ai dans les 48 heures, ou jusqu’au 27 décembre si cette date est plus tardive, et nous refaisons votre film une fois, gratuitement. Toujours pas convaincu ? Remboursement intégral.',
     },
     es: {
       reminder:
@@ -138,6 +147,8 @@ const EVENT_COPY: Partial<Record<EventSlug, LocalizedFilmCopy>> = {
       review:
         'Tu historia está lista. Tienes 12 horas para hacer cambios antes de que creemos la película; los pedidos de última hora tienen un plazo más corto.',
       ready: 'Ya puedes ver y descargar tu película de Navidad',
+      guarantee:
+        '¿No es lo que esperabas? Escribe a support@genfeed.ai en 48 horas, o hasta el 27 de diciembre si esa fecha es posterior, y rehacemos tu película una vez, gratis. ¿Sigues sin estar contento? Reembolso completo.',
     },
   },
   'valentines-day': {
