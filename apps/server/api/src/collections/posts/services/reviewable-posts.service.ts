@@ -1,8 +1,6 @@
 import type { PostDocument } from '@api/collections/posts/post.schema';
-import {
-  type PostCreateInput,
-  PostsService,
-} from '@api/collections/posts/services/posts.service';
+import type { PostCreateInput } from '@api/collections/posts/services/post-create.types';
+import { PostsService } from '@api/collections/posts/services/posts.service';
 import { TrendReferenceCorpusService } from '@api/collections/trends/services/trend-reference-corpus.service';
 import { scopedWhere } from '@api/index';
 import type { GeneratedContentInput } from '@api/services/skill-executor/interfaces/skill-executor.interfaces';

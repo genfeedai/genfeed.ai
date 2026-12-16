@@ -4,16 +4,14 @@ import {
   channelValidationIssues,
   toChannelMedia,
 } from '@api/collections/posts/services/post-channel-media.util';
+import type { PostCreateInput } from '@api/collections/posts/services/post-create.types';
 import {
   buildPostTranslationMessages,
   buildPostTranslationSchema,
   countTranslationCharacters,
   type PostTranslationText,
 } from '@api/collections/posts/services/post-translation';
-import {
-  type PostCreateInput,
-  PostsService,
-} from '@api/collections/posts/services/posts.service';
+import { PostsService } from '@api/collections/posts/services/posts.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { assertOrganizationCreditsAvailable } from '@api/helpers/utils/credits/organization-credits-gate.util';
 import {
