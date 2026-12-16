@@ -2,6 +2,7 @@ import type { WorkflowEngineExecutorHelperService } from '@api/collections/workf
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { IngredientCategory } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
+import { traced } from '@libs/tracing/traced';
 
 const HTTP_REFERENCE = /^https?:\/\//i;
 const LIBRARY_ID = /^[a-zA-Z0-9_-]+$/;
@@ -14,49 +15,55 @@ export interface WorkflowReferenceScope {
 
 /** Resolve only Library ids. Stable URLs participate in the quote hash,
  * and authorized delivery replaces internal URLs at dispatch. */
-export async function resolveWorkflowMediaReference(
-  helper: WorkflowEngineExecutorHelperService,
-  scope: WorkflowReferenceScope,
-  value: string,
-  category: IngredientCategory.IMAGE | IngredientCategory.VIDEO,
-): Promise<string> {
-  const reference = value.trim();
-  if (HTTP_REFERENCE.test(reference) && URL.canParse(reference))
-    return reference;
-  if (!LIBRARY_ID.test(reference))
-    throw new NotFoundException('Reference media');
-  const asset = await helper.requireMediaAsset(
-    reference,
-    scope.organizationId,
-    category === IngredientCategory.IMAGE
-      ? [IngredientCategory.IMAGE, IngredientCategory.AVATAR]
-      : [IngredientCategory.VIDEO],
-  );
-  if (
-    asset.brandId !== scope.brandId &&
-    !scope.availableAvatarIds.has(asset.id)
-  )
-    throw new NotFoundException('Reference media');
-  return helper.buildMediaIngredientUrl(asset.id, asset.category);
-}
+export const resolveWorkflowMediaReference = traced(
+  'resolveWorkflowMediaReference',
+  async (
+    helper: WorkflowEngineExecutorHelperService,
+    scope: WorkflowReferenceScope,
+    value: string,
+    category: IngredientCategory.IMAGE | IngredientCategory.VIDEO,
+  ): Promise<string> => {
+    const reference = value.trim();
+    if (HTTP_REFERENCE.test(reference) && URL.canParse(reference))
+      return reference;
+    if (!LIBRARY_ID.test(reference))
+      throw new NotFoundException('Reference media');
+    const asset = await helper.requireMediaAsset(
+      reference,
+      scope.organizationId,
+      category === IngredientCategory.IMAGE
+        ? [IngredientCategory.IMAGE, IngredientCategory.AVATAR]
+        : [IngredientCategory.VIDEO],
+    );
+    if (
+      asset.brandId !== scope.brandId &&
+      !scope.availableAvatarIds.has(asset.id)
+    )
+      throw new NotFoundException('Reference media');
+    return helper.buildMediaIngredientUrl(asset.id, asset.category);
+  },
+);
 
-export async function resolveWorkflowImageReferences(
-  helper: WorkflowEngineExecutorHelperService,
-  scope: WorkflowReferenceScope,
-  references: unknown,
-) {
-  if (!Array.isArray(references)) return undefined;
-  return Promise.all(
-    readStrings(references).map((value) =>
-      resolveWorkflowMediaReference(
-        helper,
-        scope,
-        value,
-        IngredientCategory.IMAGE,
+export const resolveWorkflowImageReferences = traced(
+  'resolveWorkflowImageReferences',
+  async (
+    helper: WorkflowEngineExecutorHelperService,
+    scope: WorkflowReferenceScope,
+    references: unknown,
+  ) => {
+    if (!Array.isArray(references)) return undefined;
+    return Promise.all(
+      readStrings(references).map((value) =>
+        resolveWorkflowMediaReference(
+          helper,
+          scope,
+          value,
+          IngredientCategory.IMAGE,
+        ),
       ),
-    ),
-  );
-}
+    );
+  },
+);
 
 export function readStrings(value: unknown): string[] {
   return Array.isArray(value)
