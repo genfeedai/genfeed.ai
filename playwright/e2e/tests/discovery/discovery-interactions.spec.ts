@@ -253,6 +253,294 @@ test.describe('Discovery — deep interactions', () => {
     expect(startedScanUrls).toEqual([]);
   });
 
+  test('For you filters Proven ads, sorts by days running, and shows the read date (#12361)', async ({
+    authenticatedPage,
+  }, testInfo) => {
+    await mockDiscoveryDeskFollowingFeed(authenticatedPage);
+    await authenticatedPage.route(/\/ads\/research\/?(?:\?.*)?$/, (route) =>
+      route.fulfill({
+        body: JSON.stringify({
+          connectedAds: [],
+          filters: { source: 'public' },
+          publicAds: [
+            {
+              accountName: 'Acme Running',
+              channel: 'all',
+              explanation: 'Multi-version ad.',
+              id: 'ad-versions',
+              longevity: { daysLive: 6, isStillRunning: true, score: 42 },
+              metrics: {},
+              observedAt: '2026-12-12T00:00:00.000Z',
+              platform: 'google',
+              source: 'public',
+              sourceId: 'google-versions',
+              sourceLabel: 'Google Ads Transparency',
+              title: 'Three-Variant Search Ad',
+              usagePolicy: 'remix_allowed',
+              versionCount: 3,
+            },
+            {
+              accountName: 'Acme Running',
+              channel: 'all',
+              explanation: 'Long-running winner.',
+              id: 'ad-long',
+              longevity: { daysLive: 21, isStillRunning: true, score: 70 },
+              metrics: {},
+              observedAt: '2026-12-10T00:00:00.000Z',
+              platform: 'meta',
+              source: 'public',
+              sourceId: 'meta-long',
+              sourceLabel: 'Meta Ad Library',
+              title: 'Twenty-One Day Winner',
+              usagePolicy: 'remix_allowed',
+            },
+            {
+              accountName: 'Acme Running',
+              channel: 'all',
+              explanation: 'No dates or version count.',
+              id: 'ad-undated',
+              metrics: {},
+              platform: 'tiktok',
+              source: 'public',
+              sourceId: 'tiktok-undated',
+              sourceLabel: 'TikTok Ads Library',
+              title: 'Undated Unproven Ad',
+              usagePolicy: 'remix_allowed',
+            },
+          ],
+          summary: {
+            connectedCount: 0,
+            publicCount: 3,
+            reviewPolicy: 'Review required.',
+            selectedPlatform: 'all',
+            selectedSource: 'public',
+          },
+        }),
+        contentType: 'application/json',
+        status: 200,
+      }),
+    );
+
+    await assertRouteRenders(authenticatedPage, `${BASE}/feed`);
+    await expect(
+      authenticatedPage.getByText('Twenty-One Day Winner'),
+    ).toBeVisible();
+    await expect(
+      authenticatedPage.getByText('Undated Unproven Ad'),
+    ).toBeVisible();
+
+    const longCard = authenticatedPage.getByTestId(
+      'desk-light-card-ad:public:ad-long',
+    );
+    await expect(longCard.getByText(/21d live/)).toBeVisible();
+    await expect(longCard.getByText(/Read/)).toBeVisible();
+
+    await chooseFilterOption(authenticatedPage, 'Proven', /^Proven/);
+    await expect(authenticatedPage).toHaveURL(/proven=proven/);
+    await expect(
+      authenticatedPage.getByText('Twenty-One Day Winner'),
+    ).toBeVisible();
+    await expect(
+      authenticatedPage.getByText('Three-Variant Search Ad'),
+    ).toBeVisible();
+    await expect(
+      authenticatedPage.getByText('Undated Unproven Ad'),
+    ).toBeHidden();
+    await expect(
+      authenticatedPage.getByText('Workflow demo clip'),
+    ).toBeHidden();
+
+    await chooseFilterOption(authenticatedPage, 'Sort', 'Days running');
+    await expect(authenticatedPage).toHaveURL(/sort=days_running/);
+    const cards = authenticatedPage.locator(
+      '[data-testid^="desk-light-card-"]',
+    );
+    await expect(cards.first()).toHaveAttribute(
+      'data-testid',
+      'desk-light-card-ad:public:ad-long',
+    );
+
+    await captureEvidence(
+      authenticatedPage,
+      testInfo,
+      'discovery-proven-filter',
+    );
+  });
+
+  test('For you lets people choose and watch competitors from the Sources menu without auto-scanning (#11560, #7372)', async ({
+    authenticatedPage,
+  }, testInfo) => {
+    await mockDiscoveryDeskFollowingFeed(authenticatedPage);
+    await mockAdsResearchResults(authenticatedPage);
+
+    const watched: Array<{
+      advertiserHandle: string;
+      advertiserName: string;
+      freshnessState: string;
+      id: string;
+      lastSnapshotRecordCount?: number;
+      platform: string;
+    }> = [
+      {
+        advertiserHandle: 'nike',
+        advertiserName: 'Nike',
+        freshnessState: 'fresh',
+        id: 'watched-1',
+        lastSnapshotRecordCount: 8,
+        platform: 'meta',
+      },
+    ];
+    const polledUrls: string[] = [];
+
+    await authenticatedPage.route(
+      /\/research\/scans\/?(?:\?.*)?$/,
+      async (route) => {
+        await route.fulfill({
+          body: JSON.stringify({
+            data: [
+              {
+                hasPlan: false,
+                library: 'ads',
+                limit: { maxScans: 1, windowMs: 604_800_000 },
+                nextAvailableAt: null,
+                remaining: 1,
+                used: 0,
+              },
+              {
+                hasPlan: true,
+                library: 'trends',
+                limit: { maxScans: 5, windowMs: 86_400_000 },
+                nextAvailableAt: null,
+                remaining: 5,
+                used: 0,
+              },
+            ],
+          }),
+          contentType: 'application/json',
+          status: 200,
+        });
+      },
+    );
+
+    await authenticatedPage.route(
+      /\/ads\/research\/watchlist-readiness\/?(?:\?.*)?$/,
+      async (route) => {
+        await route.fulfill({
+          body: JSON.stringify([
+            {
+              available: true,
+              blockers: [],
+              documentationUrl: 'https://www.facebook.com/ads/library/',
+              platform: 'meta',
+              provider: 'meta_ad_library',
+              status: 'available',
+            },
+          ]),
+          contentType: 'application/json',
+          status: 200,
+        });
+      },
+    );
+
+    await authenticatedPage.route(
+      /\/ad-watched-advertisers(?:\/[^/?]+)?(?:\?.*)?$/,
+      async (route) => {
+        const method = route.request().method();
+        if (method === 'POST') {
+          const payload = route.request().postDataJSON() as {
+            advertiserHandle?: string;
+            platform?: string;
+          };
+          const handle = (payload.advertiserHandle || 'competitor').replace(
+            /^@/,
+            '',
+          );
+          const created = {
+            advertiserHandle: handle,
+            advertiserName: handle,
+            freshnessState: 'unavailable',
+            id: `watched-${watched.length + 1}`,
+            platform: payload.platform || 'meta',
+          };
+          watched.push(created);
+          await route.fulfill({
+            body: JSON.stringify({
+              data: {
+                attributes: created,
+                id: created.id,
+                type: 'ad-watched-advertisers',
+              },
+            }),
+            contentType: 'application/json',
+            status: 201,
+          });
+          return;
+        }
+        await route.fulfill({
+          body: JSON.stringify({
+            data: watched.map((entry) => ({
+              attributes: entry,
+              id: entry.id,
+              type: 'ad-watched-advertisers',
+            })),
+          }),
+          contentType: 'application/json',
+          status: 200,
+        });
+      },
+    );
+
+    await authenticatedPage.route(
+      /\/ads\/research\/watchlist\/[^/]+\/poll(?:\?.*)?$/,
+      async (route) => {
+        polledUrls.push(route.request().url());
+        await route.fulfill({
+          body: JSON.stringify({
+            advertiserId: 'watched-1',
+            recordCount: 2,
+            status: 'success',
+          }),
+          contentType: 'application/json',
+          status: 200,
+        });
+      },
+    );
+
+    await assertRouteRenders(authenticatedPage, `${BASE}/feed`);
+    expect(polledUrls).toEqual([]);
+
+    await authenticatedPage.getByRole('button', { name: 'Sources' }).click();
+    const watchItem = authenticatedPage.getByRole('menuitem', {
+      name: /Watch competitors/,
+    });
+    await expect(watchItem).toBeVisible();
+    await captureEvidence(
+      authenticatedPage,
+      testInfo,
+      'discovery-sources-menu',
+    );
+
+    await watchItem.click();
+    const dialog = authenticatedPage.getByRole('dialog');
+    await expect(dialog.getByText('Watched competitors')).toBeVisible();
+    await expect(dialog.getByText('1 of 1 scan left this week')).toBeVisible();
+    await expect(dialog.getByText('Nike')).toBeVisible();
+
+    await dialog.getByLabel('Advertiser handle').fill('@allbirds');
+    await dialog.getByRole('button', { name: 'Watch competitor' }).click();
+    await expect(dialog.getByText('allbirds')).toBeVisible();
+    expect(polledUrls).toEqual([]);
+
+    await captureEvidence(
+      authenticatedPage,
+      testInfo,
+      'discovery-sources-watchlist-modal',
+    );
+
+    await dialog.getByRole('button', { name: 'Poll nike now' }).click();
+    await expect.poll(() => polledUrls.length).toBe(1);
+  });
+
   test('Source Outliers lists videos that beat their creator and plays one on its platform', async ({
     authenticatedPage,
   }) => {

@@ -1,0 +1,99 @@
+{
+  "loading": "Cargando anuncios…",
+  "title": "Campañas de anuncios",
+  "search": "Buscar por nombre",
+  "gate": {
+    "title": "Elige una marca",
+    "description": "Las cuentas publicitarias pertenecen a una marca. Elige una para ver sus anuncios."
+  },
+  "filters": {
+    "login": "Acceso de Facebook",
+    "account": "Cuenta publicitaria",
+    "range": "Resultados de",
+    "status": "Estado"
+  },
+  "ranges": {
+    "today": "Hoy",
+    "yesterday": "Ayer",
+    "last_7d": "Últimos 7 días",
+    "last_14d": "Últimos 14 días",
+    "last_30d": "Últimos 30 días",
+    "last_90d": "Últimos 90 días"
+  },
+  "statuses": {
+    "all": "Todos",
+    "active": "Activos",
+    "paused": "En pausa"
+  },
+  "levels": {
+    "campaign": "Campañas",
+    "adset": "Conjuntos de anuncios",
+    "ad": "Anuncios"
+  },
+  "columns": {
+    "name": "Nombre",
+    "status": "Estado",
+    "budget": "Presupuesto",
+    "spend": "Gasto",
+    "impressions": "Impresiones",
+    "clicks": "Clics",
+    "ctr": "CTR",
+    "conversions": "Conversiones",
+    "roas": "ROAS"
+  },
+  "budget": {
+    "daily": "{amount} al día",
+    "lifetime": "{amount} en total",
+    "onAdSets": "Definido en los conjuntos",
+    "onCampaign": "Definido en la campaña"
+  },
+  "facts": {
+    "objective": "Objetivo",
+    "optimization": "Optimizado para",
+    "starts": "Empieza",
+    "ends": "Termina",
+    "costPerClick": "Coste por clic",
+    "costPerConversion": "Coste por conversión",
+    "headline": "Título",
+    "text": "Texto",
+    "link": "Enlace"
+  },
+  "openAdSets": "Abrir los conjuntos de {name}",
+  "openAds": "Abrir los anuncios de {name}",
+  "viewAdSets": "Ver conjuntos",
+  "viewAds": "Ver anuncios",
+  "openInMeta": "Abrir en el administrador de anuncios de Meta",
+  "creativeAlt": "Creatividad de {name}",
+  "connect": {
+    "title": "Conecta Facebook para ver tus anuncios",
+    "description": "Tus campañas, presupuestos y resultados aparecerán aquí cuando conectes Facebook.",
+    "action": "Conectar Facebook"
+  },
+  "permission": {
+    "title": "Facebook está conectado, pero sin acceso a los anuncios",
+    "description": "Vuelve a conectar y permite el acceso a los anuncios para ver aquí tus campañas.",
+    "action": "Volver a conectar Facebook"
+  },
+  "editNotice": {
+    "title": "Vuelve a conectar Facebook para editar",
+    "description": "Puedes ver tus anuncios, pero esta conexión es demasiado antigua para confirmar que puedes cambiarlos."
+  },
+  "noAccounts": {
+    "title": "No hay cuentas publicitarias en este acceso de Facebook",
+    "description": "Pide acceso a la cuenta publicitaria en Meta y actualiza esta página."
+  },
+  "empty": {
+    "campaign": "Aún no hay campañas en esta cuenta publicitaria",
+    "adset": "Aún no hay conjuntos en esta campaña",
+    "ad": "Aún no hay anuncios en este conjunto",
+    "filtered": "Nada coincide con tu búsqueda o tus filtros"
+  },
+  "errors": {
+    "credentials": "No se pudieron cargar tus cuentas conectadas",
+    "accounts": "No se pudieron cargar tus cuentas publicitarias",
+    "accountsHelp": "Inténtalo de nuevo. Si sigue fallando, vuelve a conectar Facebook.",
+    "list": "No se pudo cargar esta lista",
+    "results": "No se pudieron cargar los resultados. Tus anuncios siguen en la lista.",
+    "retry": "Reintentar"
+  }
+}

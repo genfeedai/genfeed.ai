@@ -29,6 +29,7 @@ const TOPBAR_BREADCRUMB_ROOT_LABELS: Record<
   string
 > = {
   admin: APP_DISPLAY_LABELS.admin,
+  ads: APP_DISPLAY_LABELS.ads,
   agent: APP_DISPLAY_LABELS.agent,
   analytics: APP_DISPLAY_LABELS.analytics,
   automation: APP_DISPLAY_LABELS.automation,

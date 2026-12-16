@@ -23,6 +23,7 @@ function StatefulDeskFilters({ items = [] }: { items?: DiscoveryDeskItem[] }) {
   const [contentType, setContentType] =
     useState<DiscoveryDeskContentTypeFilter>('all');
   const [origin, setOrigin] = useState<DiscoveryDeskOriginFilter>('all');
+  const [provenOnly, setProvenOnly] = useState(false);
   const [sort, setSort] = useState<DiscoveryDeskSort>('velocity');
   const [source, setSource] = useState('all');
 
@@ -42,6 +43,7 @@ function StatefulDeskFilters({ items = [] }: { items?: DiscoveryDeskItem[] }) {
           contentType,
           origin,
           platforms: Array.from(activePlatforms).sort(),
+          provenOnly,
           sort,
           source,
         })}
@@ -53,10 +55,12 @@ function StatefulDeskFilters({ items = [] }: { items?: DiscoveryDeskItem[] }) {
         onClearPlatforms={() => setActivePlatforms(new Set())}
         onContentTypeChange={setContentType}
         onOriginChange={setOrigin}
+        onProvenOnlyChange={setProvenOnly}
         onSort={setSort}
         onSourceChange={setSource}
         onTogglePlatform={handleTogglePlatform}
         origin={origin}
+        provenOnly={provenOnly}
         sort={sort}
         source={source}
         summary={{
@@ -144,12 +148,36 @@ describe('Discovery filter menu', () => {
       contentType: 'all',
       origin: 'all',
       platforms: [],
+      provenOnly: false,
       sort: 'velocity',
       source: 'all',
     });
     expect(
       screen.queryByRole('menuitem', { name: 'Clear filters' }),
     ).not.toBeInTheDocument();
+  });
+
+  it('exposes Proven filter and Days running sort inside the shared Filters menu (#12361)', async () => {
+    render(<StatefulDeskFilters />);
+    const user = await openFacet(/^Proven/);
+    await user.click(
+      await screen.findByRole('menuitemradio', {
+        name: /Proven \(14d\+ or 3\+ versions\)/,
+      }),
+    );
+    expect(readState().provenOnly).toBe(true);
+
+    const sortUser = await openFacet(/^Sort/);
+    await sortUser.click(
+      await screen.findByRole('menuitemradio', { name: 'Days running' }),
+    );
+    expect(readState().sort).toBe('days_running');
+
+    await sortUser.click(screen.getByRole('button', { name: /^Filters/ }));
+    await sortUser.click(
+      screen.getByRole('menuitem', { name: 'Clear filters' }),
+    );
+    expect(readState().provenOnly).toBe(false);
   });
 
   it('exposes content type and sorting as nested single choices', async () => {

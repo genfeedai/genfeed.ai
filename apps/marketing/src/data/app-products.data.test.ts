@@ -18,15 +18,28 @@ import {
   MARKETING_OG_CARDS,
   MARKETING_OG_PATHS,
 } from '@data/marketing-og.data';
-import { ORGANIZATION_MODULE_IDS } from '@genfeedai/contracts/constants';
+import {
+  ORGANIZATION_MODULE_IDS,
+  type OrganizationModuleId,
+} from '@genfeedai/contracts/constants';
 import { describe, expect, it } from 'vitest';
 
+/**
+ * Modules that are built but not released to customers, so the site does not
+ * announce them yet. Releasing one means removing it here and adding its page.
+ */
+const UNANNOUNCED_MODULE_IDS: ReadonlySet<OrganizationModuleId> = new Set([
+  'ads',
+]);
+
 describe('app products', () => {
-  it('has a product page for every organization module plus Agent and Library', () => {
+  it('has a product page for every announced module plus Agent and Library', () => {
     const slugs = new Set(getAllAppProductSlugs());
 
     for (const moduleId of ORGANIZATION_MODULE_IDS) {
-      expect(slugs, moduleId).toContain(moduleId);
+      expect(slugs.has(moduleId), moduleId).toBe(
+        !UNANNOUNCED_MODULE_IDS.has(moduleId),
+      );
     }
     expect(slugs).toContain('agent');
     expect(slugs).toContain('library');

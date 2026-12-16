@@ -31,6 +31,7 @@ const ORIGINAL_NAMES = [
   'adminUsers',
   'adminVoices',
   'adminWorkflows',
+  'adsManager',
   'adsResearch',
   'agentCampaigns',
   'agentFailures',
