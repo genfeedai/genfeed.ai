@@ -15,4 +15,6 @@ export const isTikTokAdsTool = (name: string): boolean =>
  * use their own platform prefix (`get_meta_`, `get_google_ads_`, `get_tiktok_`).
  */
 export const isAdsGatewayTool = (name: string): boolean =>
-  name.startsWith('get_ads_') || name.startsWith('update_ads_');
+  name.startsWith('get_ads_') ||
+  name.startsWith('update_ads_') ||
+  name === 'create_ads_meta_draft';

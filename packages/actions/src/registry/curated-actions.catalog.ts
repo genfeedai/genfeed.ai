@@ -329,6 +329,15 @@ export const CURATED_ACTION_CATALOG = [
     toolset: 'workflows',
   },
   {
+    actionClass: 'outbound',
+    category: 'ads',
+    isOpenWorld: true,
+    mutationPolicy: 'approval-required',
+    name: 'create_ads_meta_draft',
+    surfaces: ['mcp'],
+    toolset: 'ads',
+  },
+  {
     category: 'content',
     claudeAccess: 'agent',
     mcpBrandRequiredWhenMultiple: true,

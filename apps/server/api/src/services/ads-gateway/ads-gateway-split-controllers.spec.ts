@@ -19,6 +19,12 @@ import {
 
 const WRITE_ROUTES = [
   [
+    'createMetaDraft',
+    'meta/library-drafts',
+    RequestMethod.POST,
+    'AdsGatewayController.createMetaDraft',
+  ],
+  [
     'updateAd',
     ':platform/ads/:adId',
     RequestMethod.PUT,
@@ -114,7 +120,7 @@ describe('Ads Gateway split controllers', () => {
         ),
     );
 
-    expect(routeSignatures).toHaveLength(16);
+    expect(routeSignatures).toHaveLength(17);
     expect(new Set(routeSignatures).size).toBe(routeSignatures.length);
   });
 

@@ -96,11 +96,15 @@ export class MetaAdsBulkController {
       brandId: readScope.brandId ?? '',
     };
 
-    return this.adBulkUploadJobsService.findByOrganization(ctx.organizationId, {
-      limit: limit ? Number(limit) : undefined,
-      offset: offset ? Number(offset) : undefined,
-      status,
-    });
+    const jobs = await this.adBulkUploadJobsService.findByOrganization(
+      ctx.organizationId,
+      {
+        limit: limit ? Number(limit) : undefined,
+        offset: offset ? Number(offset) : undefined,
+        status,
+      },
+    );
+    return jobs.filter((job) => !job.data.receipt);
   }
 
   @TenantReadPolicy('selected')
@@ -122,7 +126,7 @@ export class MetaAdsBulkController {
       ctx.organizationId,
     );
 
-    if (!job) {
+    if (!job || job.data.receipt) {
       throw new NotFoundException('Bulk upload job', id);
     }
 
@@ -146,7 +150,7 @@ export class MetaAdsBulkController {
       ctx.organizationId,
     );
 
-    if (!job) {
+    if (!job || job.data.receipt) {
       throw new NotFoundException('Bulk upload job', id);
     }
 
