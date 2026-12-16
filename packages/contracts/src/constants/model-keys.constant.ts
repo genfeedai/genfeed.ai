@@ -111,6 +111,7 @@ export const MODEL_KEYS = {
   HEYGEN_AVATAR_6: 'heygen/heygen-avatar-6',
   HEYGEN_AVATAR_6_TURBO: 'heygen/heygen-avatar-6-turbo',
   HEYGEN_VIDEO: 'heygen/heygen-video-1',
+  HEYGEN_VIDEO_TRANSLATION: 'heygen/video-translation',
   HEYGEN_VOICE: 'heygen/heygen-voice-1',
   ELEVENLABS_V4: 'elevenlabs/eleven_v4',
   ELEVENLABS_V4_TURBO: 'elevenlabs/eleven_v4_turbo',

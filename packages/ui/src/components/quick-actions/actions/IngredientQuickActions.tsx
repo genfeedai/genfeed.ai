@@ -88,6 +88,7 @@ function pickActionHandlers(
     onShare: props.onShare,
     onSquare: props.onSquare,
     onToggleFavorite: props.onToggleFavorite,
+    onTranslate: props.onTranslate,
     onTrim: props.onTrim,
     onUpscale: props.onUpscale,
     onUseAsVideoReference:
@@ -225,6 +226,10 @@ function IngredientQuickActionsContent(
         [IngredientFormat.LANDSCAPE]: resizeTo(IngredientFormat.LANDSCAPE),
         [IngredientFormat.PORTRAIT]: resizeTo(IngredientFormat.PORTRAIT),
         [IngredientFormat.SQUARE]: resizeTo(IngredientFormat.SQUARE),
+      },
+      translate: {
+        label: translate('translate'),
+        tooltip: translate('translateTooltip'),
       },
     };
   }, [translate]);

@@ -38,6 +38,7 @@ import {
   readHeyGenVideoId,
   readHeyGenVideoStatus,
 } from '@api/services/integrations/heygen/helpers/heygen-video';
+import { heyGenTranslationStatusUrl } from '@api/services/integrations/heygen/helpers/heygen-video-translation';
 import {
   type HeyGenVoiceListing,
   listPersonalHeyGenVoices,
@@ -968,9 +969,12 @@ export class HeyGenService {
   private async readModelVideo(videoId: string, apiKey: string) {
     try {
       const response = await firstValueFrom(
-        this.httpService.get(heyGenVideoStatusUrl(videoId), {
-          headers: this.getHeaders(apiKey),
-        }),
+        this.httpService.get(
+          heyGenTranslationStatusUrl(videoId) ?? heyGenVideoStatusUrl(videoId),
+          {
+            headers: this.getHeaders(apiKey),
+          },
+        ),
       );
       return readHeyGenVideoStatus(response.data);
     } catch (error: unknown) {

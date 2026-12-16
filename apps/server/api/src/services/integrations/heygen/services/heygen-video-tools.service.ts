@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { HeyGenSubmissionRejectedError } from '@api/services/integrations/heygen/errors/heygen-submission-rejected.error';
+import { readHeyGenErrorEnvelope } from '@api/services/integrations/heygen/helpers/heygen-speech';
 import {
   HEYGEN_API_ORIGIN,
   readHeyGenVideoStatus,
@@ -17,23 +18,23 @@ import {
 } from '@api/services/integrations/heygen/helpers/heygen-video-agent';
 import {
   buildHeyGenVideoTranslationBody,
+  encodeHeyGenTranslationRef,
   HEYGEN_VIDEO_TRANSLATION_PATH,
-  HEYGEN_VIDEO_TRANSLATION_POLL_INTERVAL_MS,
-  HEYGEN_VIDEO_TRANSLATION_POLL_TIMEOUT_MS,
-  type HeyGenTranslatedVideo,
-  heyGenVideoTranslationStatusUrl,
-  isHeyGenVideoTranslationTerminal,
   readHeyGenVideoTranslationId,
-  readHeyGenVideoTranslationStatus,
 } from '@api/services/integrations/heygen/helpers/heygen-video-translation';
 import { HeyGenService } from '@api/services/integrations/heygen/services/heygen.service';
 import { PollTimeoutException } from '@api/shared/services/poll-until/poll-until.exception';
 import { PollUntilService } from '@api/shared/services/poll-until/poll-until.service';
+import type { ContentLanguage } from '@genfeedai/contracts/api-types/contracts/content-language.contract';
 import { Traced } from '@libs/tracing/traced';
 import { HttpService } from '@nestjs/axios';
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { isAxiosError } from 'axios';
 import { firstValueFrom } from 'rxjs';
+
+const FINAL_REJECTION_STATUSES: ReadonlySet<number> = new Set([
+  400, 401, 403, 404, 413, 415, 422, 429,
+]);
 
 /**
  * HeyGen Video Agent (one prompt, one finished video) and Video Translation
@@ -94,41 +95,23 @@ export class HeyGenVideoToolsService {
     return { videoUrl: video.videoUrl };
   }
 
-  public async translateVideo(params: {
-    apiKeyOverride?: string;
-    languages: readonly string[];
-    onProviderSubmissionStarted?: () => unknown;
+  /**
+   * Starts a translation and returns the external id to store. The provider
+   * poll queue reads the result back.
+   */
+  public async submitVideoTranslation(params: {
+    apiKey: string;
+    language: ContentLanguage;
     videoUrl: string;
-  }): Promise<{ outputs: HeyGenTranslatedVideo[] }> {
-    const apiKey = await this.resolveApiKey(params.apiKeyOverride);
+  }): Promise<string> {
     const body = this.build(() => buildHeyGenVideoTranslationBody(params));
-    await params.onProviderSubmissionStarted?.();
-    const response = await this.post(
-      apiKey,
-      HEYGEN_VIDEO_TRANSLATION_PATH,
-      body,
+    const translationId = readHeyGenVideoTranslationId(
+      await this.post(params.apiKey, HEYGEN_VIDEO_TRANSLATION_PATH, body),
     );
-    const translationId = readHeyGenVideoTranslationId(response);
     if (!translationId) {
       throw new Error('HeyGen Video Translation returned no translation id.');
     }
-    const status = await this.poll(
-      () =>
-        this.get(apiKey, heyGenVideoTranslationStatusUrl(translationId)).then(
-          readHeyGenVideoTranslationStatus,
-        ),
-      (value) => isHeyGenVideoTranslationTerminal(value.status),
-      HEYGEN_VIDEO_TRANSLATION_POLL_INTERVAL_MS,
-      HEYGEN_VIDEO_TRANSLATION_POLL_TIMEOUT_MS,
-      `HeyGen Video Translation ${translationId}`,
-    );
-    if (status.status !== 'completed' || status.outputs.length === 0) {
-      throw new Error(
-        status.failureMessage ||
-          `HeyGen Video Translation ${translationId} ended as ${status.status}.`,
-      );
-    }
-    return { outputs: status.outputs };
+    return encodeHeyGenTranslationRef(translationId);
   }
 
   private async resolveApiKey(apiKeyOverride?: string): Promise<string> {
@@ -168,8 +151,18 @@ export class HeyGenVideoToolsService {
       );
       return response.data;
     } catch (error: unknown) {
-      if (isAxiosError(error) && error.response?.status === 402) {
+      if (!isAxiosError(error)) throw error;
+      const status = error.response?.status;
+      if (status === 402) {
         throw new HeyGenSubmissionRejectedError();
+      }
+      // A client error means no job was created, so it is safe to refund. A
+      // timeout, a conflict or a server error is not proof of that.
+      if (status !== undefined && FINAL_REJECTION_STATUSES.has(status)) {
+        const { code, param } = readHeyGenErrorEnvelope(error.response?.data);
+        throw new BadRequestException(
+          `HeyGen refused the request (${code ?? status}${param ? `: ${param}` : ''}).`,
+        );
       }
       throw error;
     }

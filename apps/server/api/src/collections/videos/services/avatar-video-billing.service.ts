@@ -158,28 +158,46 @@ export class AvatarVideoBillingService {
       throw new BadRequestException(
         'Select a saved narration asset so the priced audio is the audio rendered.',
       );
-    const audio = await this.prisma.ingredient.findFirst({
+    return this.measureIngredientSeconds({
+      ingredientId: input.audioIngredientId,
+      mediaType: 'audio',
+      mediaUrl: input.audioUrl,
+      organizationId: input.organizationId,
+    });
+  }
+
+  private async measureIngredientSeconds(input: {
+    ingredientId: string;
+    mediaType: 'audio' | 'video';
+    mediaUrl?: string;
+    organizationId: string;
+  }): Promise<number | undefined> {
+    const ingredient = await this.prisma.ingredient.findFirst({
       select: { metadata: { select: { duration: true } } },
       where: {
-        id: input.audioIngredientId,
+        id: input.ingredientId,
         isDeleted: false,
         organizationId: input.organizationId,
       },
     });
-    if (!audio) return undefined;
-    const measured = readAvatarDurationSeconds(audio?.metadata?.duration);
+    if (!ingredient) return undefined;
+    const measured = readAvatarDurationSeconds(ingredient.metadata?.duration);
     if (measured !== undefined) return measured;
-    if (!input.audioUrl) return undefined;
-    return this.probeAudioSeconds(input.audioUrl);
+    if (!input.mediaUrl) return undefined;
+    return this.probeSeconds(input.mediaUrl, input.mediaType);
   }
 
-  private async probeAudioSeconds(url: string): Promise<number | undefined> {
+  private async probeSeconds(
+    url: string,
+    mediaType: 'audio' | 'video',
+  ): Promise<number | undefined> {
     try {
-      const probe = await this.filesClient.probeMediaFromUrl(url, 'audio');
+      const probe = await this.filesClient.probeMediaFromUrl(url, mediaType);
       return readAvatarDurationSeconds(probe.durationSeconds);
     } catch (error: unknown) {
-      this.loggerService.warn('Avatar narration length could not be probed', {
+      this.loggerService.warn('Source media length could not be probed', {
         errorType: error instanceof Error ? error.name : 'Unknown',
+        mediaType,
       });
       return undefined;
     }
@@ -253,7 +271,7 @@ export class AvatarVideoBillingService {
         'Add a script or a saved narration with a known length to price this avatar.',
       );
     if (!engine || !selectors)
-      return this.quotePhotoAnimation(estimatedSeconds);
+      return this.quotePerSecond(MODEL_KEYS.HEYGEN_AVATAR, estimatedSeconds);
     const snapshot = await this.modelCreditQuote.quoteSnapshotByKey(
       selection.modelKey,
       { duration: estimatedSeconds, selectors },
@@ -274,18 +292,19 @@ export class AvatarVideoBillingService {
   }
 
   /**
-   * HeyGen bills photo animation at one per-second rate with no selector, so
+   * HeyGen bills photo animation and video translation at one per-second rate
+   * each, with no selector, so
    * the configured provider cost and the reviewed rate agree and either may
    * price it. It must still be metered per second: a flat reading would bill
    * one second as the whole clip, and zero would be a free render.
    */
-  private async quotePhotoAnimation(
+  private async quotePerSecond(
+    modelKey: string,
     estimatedSeconds: number,
   ): Promise<AvatarRenderQuote> {
-    const snapshot = await this.modelCreditQuote.quoteSnapshotByKey(
-      MODEL_KEYS.HEYGEN_AVATAR,
-      { duration: estimatedSeconds },
-    );
+    const snapshot = await this.modelCreditQuote.quoteSnapshotByKey(modelKey, {
+      duration: estimatedSeconds,
+    });
     if (
       snapshot.pricingProfile.pricingType !== PricingType.PER_SECOND ||
       !Number.isFinite(snapshot.credits) ||
@@ -293,7 +312,7 @@ export class AvatarVideoBillingService {
     )
       throw new BusinessLogicException(
         'Avatar video pricing is not configured',
-        { modelKey: MODEL_KEYS.HEYGEN_AVATAR },
+        { modelKey },
         'PRICING_NOT_CONFIGURED',
       );
     return {
@@ -409,11 +428,89 @@ export class AvatarVideoBillingService {
         'Add a saved narration with a known length to price this avatar.',
       );
     }
-    const quote = await this.quotePhotoAnimation(Math.ceil(measured));
+    return this.holdPerSecondRender({
+      ...input,
+      description: 'Lip-sync photo avatar video generation',
+      modelKey: MODEL_KEYS.HEYGEN_AVATAR,
+      seconds: measured,
+    });
+  }
+
+  /**
+   * Funds one dubbed video. The source video's measured length is the meter,
+   * and a source that cannot be measured is refused. On the organization's own
+   * HeyGen key nothing is charged: the request only records who paid, which the
+   * recovery sweep needs to finish the job if polling never started.
+   */
+  async fundVideoTranslation(input: {
+    brandId?: string | null;
+    organizationId: string;
+    useCustomerKey: boolean;
+    userId: string;
+    videoId: string;
+    videoUrl: string;
+  }): Promise<{
+    funding: AvatarGenerationFunding;
+    request: GenerationBillingRequest;
+  }> {
+    const description = 'Video translation';
+    const modelKey = MODEL_KEYS.HEYGEN_VIDEO_TRANSLATION;
+    if (input.useCustomerKey)
+      return {
+        funding: { billingMode: 'byok', credits: 0, modelKey },
+        request: {
+          creditsConfig: {
+            amount: 0,
+            description,
+            isByokBypass: true,
+            settlement: 'completion',
+            source: ActivitySource.VIDEO_GENERATION,
+          },
+          user: {
+            brandId: input.brandId ?? '',
+            id: input.userId,
+            organizationId: input.organizationId,
+            userId: input.userId,
+          },
+        },
+      };
+    const measured = await this.measureIngredientSeconds({
+      ingredientId: input.videoId,
+      mediaType: 'video',
+      mediaUrl: input.videoUrl,
+      organizationId: input.organizationId,
+    });
+    if (measured === undefined)
+      throw new BadRequestException(
+        'The video length could not be measured, so this translation cannot be priced.',
+      );
+    return this.holdPerSecondRender({
+      ...input,
+      description,
+      modelKey,
+      seconds: measured,
+    });
+  }
+
+  private async holdPerSecondRender(input: {
+    brandId?: string | null;
+    description: string;
+    modelKey: string;
+    organizationId: string;
+    seconds: number;
+    userId: string;
+  }): Promise<{
+    funding: AvatarGenerationFunding;
+    request: GenerationBillingRequest;
+  }> {
+    const quote = await this.quotePerSecond(
+      input.modelKey,
+      Math.ceil(input.seconds),
+    );
     const request = await this.generationBilling.holdForService({
       brandId: input.brandId,
       credits: quote.credits,
-      description: 'Lip-sync photo avatar video generation',
+      description: input.description,
       organizationId: input.organizationId,
       source: ActivitySource.VIDEO_GENERATION,
       userId: input.userId,
@@ -423,7 +520,7 @@ export class AvatarVideoBillingService {
         billingMode: 'platform',
         credits: quote.credits,
         ...(quote.durationQuote ? { durationQuote: quote.durationQuote } : {}),
-        modelKey: MODEL_KEYS.HEYGEN_AVATAR,
+        modelKey: input.modelKey,
       },
       request,
     };

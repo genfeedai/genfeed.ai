@@ -54,3 +54,14 @@ Organization model access still applies. Existing organizations with an explicit
 model allowlist must enable the desired editing and generation models. Add a Replicate key (see
 [Provider API Keys](/self-host/provider-api-keys)); your provider account
 determines whether an edit can run.
+
+## Translate a video
+
+Open a finished video in Library and choose **Translate**, then pick one or more
+languages. HeyGen dubs the speech and matches the lips to it. Each language
+becomes its own video linked to the original, which stays unchanged.
+
+Connect your HeyGen account in **Settings → Integrations** first. Translation
+runs on that account and HeyGen bills it; Genfeed charges no credits. Each
+language is a separate HeyGen job. If one is refused, the others still run and
+the app names the language that did not start.

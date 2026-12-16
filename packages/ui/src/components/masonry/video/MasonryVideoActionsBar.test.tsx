@@ -41,6 +41,7 @@ function buildHandlers() {
     handleReverse: vi.fn(),
     handleShare: vi.fn(),
     handleSquare: vi.fn(),
+    handleTranslate: vi.fn(),
     handleUpscale: vi.fn(),
   };
 }

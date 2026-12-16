@@ -491,6 +491,8 @@
     "rename": "Renommer",
     "repostVariant": "Republier une variante",
     "repostVariantTooltip": "Créer une nouvelle version à republier",
+    "translate": "Traduire",
+    "translateTooltip": "Doubler cette vidéo dans d’autres langues",
     "resizeFormats": {
       "landscape": "Paysage",
       "portrait": "Portrait",

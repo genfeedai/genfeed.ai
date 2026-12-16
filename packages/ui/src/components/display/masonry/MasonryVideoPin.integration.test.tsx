@@ -88,6 +88,17 @@ vi.mock(
     }),
   }),
 );
+vi.mock(
+  '@genfeedai/hooks/ui/ingredient/use-video-translation/use-video-translation',
+  () => ({
+    useVideoTranslation: () => ({
+      clearTranslate: vi.fn(),
+      executeTranslate: vi.fn(),
+      handleTranslate: vi.fn(),
+      translateIngredient: null,
+    }),
+  }),
+);
 vi.mock('@genfeedai/hooks/media/video-utils/video.utils', () => ({
   stopAndResetVideo: vi.fn(),
 }));

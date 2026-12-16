@@ -50,6 +50,24 @@ describe('useVideoVersionRefresh', () => {
     expect(listeners.get(path('version-1'))?.size).toBe(0);
   });
 
+  it('refreshes once for several versions, then as each one finishes', () => {
+    const refreshes: string[] = [];
+    const onRefresh = () => {
+      refreshes.push('refresh');
+    };
+    const { result } = renderHook(() => useVideoVersionRefresh({ onRefresh }));
+
+    result.current(version, { id: 'version-2' } as IIngredient);
+    expect(refreshes).toHaveLength(1);
+
+    emit(path('version-1'), WebSocketEventStatus.COMPLETED);
+    expect(refreshes).toHaveLength(2);
+    expect(listeners.get(path('version-2'))?.size).toBe(1);
+
+    emit(path('version-2'), WebSocketEventStatus.COMPLETED);
+    expect(refreshes).toHaveLength(3);
+  });
+
   it('refreshes when the version fails, so the card stops showing it as processing', () => {
     const refreshes: string[] = [];
     const onRefresh = () => {

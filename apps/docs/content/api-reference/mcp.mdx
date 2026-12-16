@@ -331,6 +331,15 @@ Topaz takes 720p, 1080p or 4k at 15 to 60 fps. ByteDance also takes 2k and 120 f
 is 1080p at 30 fps. `operation: "upscale"` with `imageUrl` upscales an image and takes none of
 these options.
 
+## Video translation
+
+`generate_media(action=transform)` with `operation: "translate"`, `videoId` and `languages`
+(ISO 639-1 codes such as `["es", "de"]`) dubs a finished Library video through HeyGen, the same
+way `POST /videos/:videoId/translate` does. Each language starts its own video, linked to the
+original. It runs on the organization's own connected HeyGen account, which HeyGen bills;
+Genfeed charges no credits. Poll the returned ids with `check_job`. A refused language does
+not stop the others, so compare the returned videos with the languages you asked for.
+
 ## Digital twin
 
 A person can train a digital twin of themselves (an avatar plus a voice cloned

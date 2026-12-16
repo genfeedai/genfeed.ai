@@ -24,6 +24,7 @@ import { AvatarVideoModelService } from '@api/collections/videos/services/avatar
 import { AvatarVideoReferenceService } from '@api/collections/videos/services/avatar-video-reference.service';
 import { BatchInterpolationBillingService } from '@api/collections/videos/services/batch-interpolation-billing.service';
 import { BatchInterpolationReferenceService } from '@api/collections/videos/services/batch-interpolation-reference.service';
+import { VideoTranslationService } from '@api/collections/videos/services/video-translation.service';
 import { VideoUpscaleService } from '@api/collections/videos/services/video-upscale.service';
 import { VideoUpscaleQuoteService } from '@api/collections/videos/services/video-upscale-quote.service';
 import { VideosCoreModule } from '@api/collections/videos/videos-core.module';
@@ -31,6 +32,7 @@ import { VoicesModule } from '@api/collections/voices/voices.module';
 import { CreditsGuard } from '@api/helpers/guards/credits/credits.guard';
 import { ModelsGuard } from '@api/helpers/guards/models/models.guard';
 import { CreditsInterceptor } from '@api/helpers/interceptors/credits/credits.interceptor';
+import { QueuesModule } from '@api/queues/core/queues.module';
 import { ByokModule } from '@api/services/byok/byok.module';
 import { FilesClientModule } from '@api/services/files-microservice/client/files-client.module';
 import { FileQueueModule } from '@api/services/files-microservice/queue/file-queue.module';
@@ -54,6 +56,7 @@ import { Module } from '@nestjs/common';
     AvatarVideoBillingService,
     AvatarVideoGenerationService,
     AvatarVideoModelService,
+    VideoTranslationService,
     VideoUpscaleQuoteService,
     VideoUpscaleService,
   ],
@@ -85,6 +88,7 @@ import { Module } from '@nestjs/common';
     NotificationsPublisherModule,
     OrganizationSettingsModule,
     PromptBuilderModule,
+    QueuesModule,
     ReplicateModule,
     RouterModule,
     VoicesModule,
@@ -106,6 +110,7 @@ import { Module } from '@nestjs/common';
     CreditsGuard,
     CreditsInterceptor,
     ModelsGuard,
+    VideoTranslationService,
     VideoUpscaleQuoteService,
     VideoUpscaleService,
   ],

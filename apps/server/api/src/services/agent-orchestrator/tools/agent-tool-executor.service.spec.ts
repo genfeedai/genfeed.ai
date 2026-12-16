@@ -1197,6 +1197,7 @@ describe('AgentToolExecutorService', () => {
         {} as never,
         {} as never,
         {} as never,
+        {} as never,
       ),
       {
         refusal: vi.fn().mockResolvedValue(null),

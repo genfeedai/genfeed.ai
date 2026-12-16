@@ -236,6 +236,8 @@ export function estimateToolCreditCost(
     // resolution and frame rate, so only upscale_quote can name the amount.
     if (operation === 'upscale' && typeof args.videoId === 'string')
       return null;
+    // A translation is billed per second of the stored source, per language.
+    if (operation === 'translate') return null;
     return MEDIA_GENERATION_CREDIT_FLOORS.image;
   }
   if (name === 'repurpose_post') {

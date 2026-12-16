@@ -1,4 +1,5 @@
 'use client';
+import type { ContentLanguage } from '@genfeedai/contracts/api-types/contracts/content-language.contract';
 import type { IIngredient } from '@genfeedai/contracts/interfaces';
 import type { IVideoRepostVariantParams } from '@genfeedai/contracts/interfaces/components/video-operations.interface';
 import type {
@@ -10,6 +11,7 @@ import type {
   VideoExtendSelection,
 } from '@genfeedai/hooks/ui/ingredient/use-ingredient-actions/use-ingredient-actions';
 import VideoTransformPopover from '@ui/masonry/shared/VideoTransformPopover';
+import VideoTranslatePopover from '@ui/masonry/shared/VideoTranslatePopover';
 import RepostVariantControls, {
   getDefaultRepostVariantSelection,
   hasRepostVariantChange,
@@ -34,6 +36,9 @@ export interface MasonryConfirmBridgeProps {
   repostVariantIngredient?: IIngredient | null;
   executeRepostVariant?: (params: IVideoRepostVariantParams) => Promise<void>;
   clearRepostVariant?: () => void;
+  translateIngredient?: IIngredient | null;
+  executeTranslate?: (languages: ContentLanguage[]) => Promise<void>;
+  clearTranslate?: () => void;
 }
 
 const confirmationKeys = new WeakMap<object, number>();
@@ -166,9 +171,9 @@ function RepostVariantPopover({
 }
 
 /**
- * Opens the video upscale, extend and repost variant pickers inline, next to the tile they
- * act on. The price sits on the action button and the toast confirms it once
- * the job starts. Image upscale and enhance start without any picker.
+ * Opens the video upscale, extend, repost variant and translate pickers inline,
+ * next to the tile they act on. The price sits on the action button and the toast
+ * confirms it once the job starts. Image upscale and enhance start without any picker.
  * Used by both MasonryImage and MasonryVideo
  */
 export default function MasonryConfirmBridge({
@@ -181,6 +186,9 @@ export default function MasonryConfirmBridge({
   repostVariantIngredient,
   executeRepostVariant,
   clearRepostVariant,
+  translateIngredient,
+  executeTranslate,
+  clearTranslate,
 }: MasonryConfirmBridgeProps) {
   if (upscaleConfirmData) {
     return (
@@ -211,6 +219,17 @@ export default function MasonryConfirmBridge({
         ingredient={repostVariantIngredient}
         execute={executeRepostVariant}
         clear={clearRepostVariant}
+      />
+    );
+  }
+
+  if (translateIngredient && executeTranslate && clearTranslate) {
+    return (
+      <VideoTranslatePopover
+        key={translateIngredient.id}
+        ingredient={translateIngredient}
+        execute={executeTranslate}
+        clear={clearTranslate}
       />
     );
   }
