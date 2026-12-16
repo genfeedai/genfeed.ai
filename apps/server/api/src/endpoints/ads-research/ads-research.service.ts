@@ -14,7 +14,14 @@ import {
   buildAdsResearchExplanation,
   mapConnectedResearchItem,
   normalizeAdsResearchPlatform,
+  resolveAdsItemLongevity,
 } from '@api/endpoints/ads-research/ads-research-presentation.util';
+import {
+  normalizeAdsResearchFilters,
+  toAdsDatePreset,
+  toAdsGatewayMetric,
+  toAdsPatternPlatform,
+} from '@api/endpoints/ads-research/ads-research-query.util';
 import { reconnectOnAuthorizationFailure } from '@api/endpoints/ads-research/ads-research-reconnect.util';
 import {
   type BrandRestrictedCaller,
@@ -41,7 +48,6 @@ import type {
   AdsResearchDetail,
   AdsResearchFilters,
   AdsResearchItem,
-  AdsResearchLongevity,
   AdsResearchMetric,
   AdsResearchPlatform,
   AdsResearchResponse,
@@ -52,7 +58,6 @@ import type {
 import type { PaidCreativeProvider } from '@genfeedai/integrations/ads';
 import {
   isPaidCreativeResearchSource,
-  resolvePaidCreativeLongevity,
   resolvePaidCreativeSourceLabel,
   resolvePaidCreativeUsagePolicy,
 } from '@genfeedai/integrations/ads';
@@ -114,7 +119,7 @@ export class AdsResearchService {
     filters: AdsResearchFilters,
     caller?: BrandRestrictedCaller,
   ): Promise<AdsResearchResponse> {
-    const normalized = this.normalizeFilters(filters);
+    const normalized = normalizeAdsResearchFilters(filters);
     const publicAds =
       normalized.source === 'my_accounts'
         ? []
@@ -395,7 +400,7 @@ export class AdsResearchService {
       brandId: filters.brandId,
       industry: filters.industry,
       limit: filters.limit,
-      metric: this.mapMetric(filters.metric),
+      metric: toAdsGatewayMetric(filters.metric),
       organizationId,
       scope: 'public',
     });
@@ -583,9 +588,9 @@ export class AdsResearchService {
     const [ads, topPerformers] = await Promise.all([
       adapter.listAds(context),
       adapter.getTopPerformers(context, {
-        datePreset: this.mapDatePreset(filters.timeframe),
+        datePreset: toAdsDatePreset(filters.timeframe),
         limit: filters.limit,
-        metric: this.mapMetric(filters.metric),
+        metric: toAdsGatewayMetric(filters.metric),
       }),
     ]);
 
@@ -771,29 +776,6 @@ export class AdsResearchService {
   }
 
   /**
-   * Turn the run dates an archive published into a persistence score. This is
-   * the only performance-shaped number a competitor row ever carries: archives
-   * disclose how long an advertiser kept paying for a creative, never how it
-   * performed, and a long-lived ad is the honest proxy for a winning one.
-   */
-  private resolveItemLongevity(
-    item: AdPerformanceDocument,
-  ): AdsResearchLongevity | undefined {
-    return (
-      resolvePaidCreativeLongevity(
-        {
-          isHalted: item.isHalted === true,
-          presentationEndDate: item.presentationEndDate as string | undefined,
-          presentationStartDate: item.presentationStartDate as
-            | string
-            | undefined,
-        },
-        new Date(),
-      ) ?? undefined
-    );
-  }
-
-  /**
    * Present a tenant-owned competitor snapshot from a transparency archive.
    *
    * Archives publish creative, not delivery: none of them disclose spend,
@@ -835,7 +817,7 @@ export class AdsResearchService {
           platform,
         })
       : [];
-    const longevity = this.resolveItemLongevity(item);
+    const longevity = resolveAdsItemLongevity(item);
     const longevityNote = longevity
       ? ` It has been running for ${longevity.daysLive} day${
           longevity.daysLive === 1 ? '' : 's'
@@ -892,7 +874,7 @@ export class AdsResearchService {
   }) {
     const patterns = await this.creativePatternsService.findRanked({
       organizationId: params.organizationId,
-      platform: this.toPatternPlatform(params.platform),
+      platform: toAdsPatternPlatform(params.platform),
       scope: 'public',
     });
 
@@ -957,51 +939,6 @@ export class AdsResearchService {
       return this.harnessGenerationService;
     }
     return resolveOptionalProvider(this.moduleRef, HarnessGenerationService);
-  }
-
-  private normalizeFilters(filters: AdsResearchFilters): AdsResearchFilters {
-    return {
-      ...filters,
-      channel: filters.channel || AdsChannel.ALL,
-      limit: filters.limit ? Math.min(filters.limit, 24) : 12,
-      metric: filters.metric || 'performanceScore',
-      source: filters.source || 'all',
-      timeframe: filters.timeframe || 'last_30_days',
-    };
-  }
-
-  private toPatternPlatform(platform: AdsResearchPlatform): string {
-    switch (platform) {
-      case AdsPlatform.META:
-        return 'facebook';
-      case AdsPlatform.TIKTOK:
-        return 'tiktok';
-      case AdsPlatform.X:
-        return 'x_ads';
-      case AdsPlatform.GOOGLE:
-        return 'google_ads';
-    }
-  }
-
-  private mapMetric(metric?: AdsResearchMetric): string {
-    if (!metric || metric === 'spendEfficiency') {
-      return 'performanceScore';
-    }
-
-    return metric;
-  }
-
-  private mapDatePreset(timeframe?: AdsResearchFilters['timeframe']): string {
-    switch (timeframe) {
-      case 'last_7_days':
-        return 'last_7d';
-      case 'last_90_days':
-        return 'last_90d';
-      case 'all_time':
-        return 'maximum';
-      default:
-        return 'last_30d';
-    }
   }
 
   private async buildContext(
