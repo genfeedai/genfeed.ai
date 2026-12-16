@@ -1,3 +1,4 @@
+import { AdsPlatform } from '@genfeedai/contracts/interfaces';
 import { describe, expect, it } from 'vitest';
 import {
   buildAdsManagerQuery,
@@ -22,6 +23,7 @@ const insights = (spend: number, impressions: number, clicks: number) => ({
   dateStart: '2026-01-01',
   dateStop: '2026-01-31',
   impressions,
+  platform: AdsPlatform.META,
   spend,
 });
 

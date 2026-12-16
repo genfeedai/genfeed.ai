@@ -62,6 +62,7 @@ export default function AdsEntityTable({
 
   const columns: TableColumn<AdsEntityRow>[] = [
     {
+      className: 'min-w-48',
       header: translate('columns.name'),
       key: 'name',
       render: ({ creative, name }) => {
@@ -95,7 +96,7 @@ export default function AdsEntityTable({
       ? []
       : [
           {
-            className: 'text-right tabular-nums',
+            className: 'whitespace-nowrap text-right tabular-nums',
             header: translate('columns.budget'),
             key: 'budget',
             render: (row: AdsEntityRow) => (
