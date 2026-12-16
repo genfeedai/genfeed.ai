@@ -1,4 +1,5 @@
 import type { PublishedRelease } from '@genfeedai/contracts/interfaces/system/app-build.interface';
+import { parseJsonResponse } from '@website-src/api/parse-json-response';
 
 const RELEASES_API =
   'https://api.github.com/repos/genfeedai/genfeed.ai/releases';
@@ -28,7 +29,7 @@ export async function getPublishedReleases(): Promise<PublishedRelease[]> {
     }
     if (!response.ok)
       throw new Error(`GitHub releases fetch failed: ${response.status}`);
-    const values: unknown = await response.json();
+    const values = await parseJsonResponse<unknown>(response);
     if (!Array.isArray(values))
       throw new Error('Invalid GitHub releases response');
     const entries: unknown[] = values;

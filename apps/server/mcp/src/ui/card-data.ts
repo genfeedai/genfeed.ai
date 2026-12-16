@@ -772,6 +772,9 @@ export function buildOwnCardView(
       : rows.length;
   return {
     cards,
+    ...(name === 'get_job_status' && cards[0]?.isPending
+      ? { isStatusCheck: true }
+      : {}),
     layout: layoutFor(kind),
     title: VIEW_TITLES[name] ?? words(name),
     total: Math.max(count, rows.length),

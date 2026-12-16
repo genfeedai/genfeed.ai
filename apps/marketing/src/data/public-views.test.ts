@@ -28,6 +28,20 @@ describe('trackPublicView', () => {
     await expect(trackPublicView('profile', 'brand-1')).resolves.toBeNull();
   });
 
+  it('answers null instead of throwing when the response body is empty or truncated', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('', { status: 201 })),
+    );
+    await expect(trackPublicView('profile', 'brand-1')).resolves.toBeNull();
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('{"data":', { status: 201 })),
+    );
+    await expect(trackPublicView('profile', 'brand-1')).resolves.toBeNull();
+  });
+
   it.each([
     ['profile', '/public/brands/brand%201/views'],
     ['article', '/public/articles/brand%201/views'],

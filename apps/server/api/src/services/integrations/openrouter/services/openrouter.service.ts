@@ -426,9 +426,16 @@ export class OpenRouterService {
 
       return response.data;
     } catch (error: unknown) {
-      this.loggerService.error(`${this.constructorName}.embeddings failed`, {
-        status: this.getSafeErrorDetails(error).status,
-      });
+      const { status } = this.getSafeErrorDetails(error);
+      if (status === 400) {
+        this.loggerService.warn(`${this.constructorName}.embeddings rejected`, {
+          status,
+        });
+      } else {
+        this.loggerService.error(`${this.constructorName}.embeddings failed`, {
+          status,
+        });
+      }
       throw error;
     }
   }

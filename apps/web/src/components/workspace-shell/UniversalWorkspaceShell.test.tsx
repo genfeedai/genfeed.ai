@@ -27,10 +27,6 @@ import {
   useAgentDock,
 } from '@contexts/ui/agent-dock-context';
 import AgentOutputShell from '@ui/layout/agent-output-layout/AgentOutputShell';
-import {
-  SIDEBAR_TRANSITION_DURATION_MS,
-  SIDEBAR_TRANSITION_EASING,
-} from '@/components/layouts/app/app-layout.utils';
 import { useRegisterWorkspaceSurfaceAdapter } from './WorkspaceSurfaceAdapterContext';
 
 vi.mock('next-intl', async () => {
@@ -881,28 +877,22 @@ describe('UniversalWorkspaceShell', () => {
       top: 'calc(var(--desktop-titlebar-height) + var(--shell-panel-top, 0px))',
       width: '400px',
     });
-    expect(aside).toHaveAttribute('data-motion', 'layout');
-    expect((aside as HTMLElement).style.transition).toBe(
-      `width ${SIDEBAR_TRANSITION_DURATION_MS}ms ${SIDEBAR_TRANSITION_EASING}, min-width ${SIDEBAR_TRANSITION_DURATION_MS}ms ${SIDEBAR_TRANSITION_EASING}`,
-    );
+    const content = screen.getByTestId('workspace-inspector-content');
+    expect(aside).not.toHaveAttribute('data-motion');
+    expect((aside as HTMLElement).style.transition).toBe('');
+    expect(content.style.transition).toBe('');
+    expect(content).toHaveStyle({ opacity: '1' });
 
     fireEvent.mouseDown(
       screen.getByRole('separator', { name: 'Resize details' }),
       { clientX: 500 },
     );
     fireEvent.mouseMove(window, { clientX: 460 });
-    expect(aside).toHaveStyle({ width: '440px', transition: 'none' });
+    expect(aside).toHaveStyle({ width: '440px', minWidth: '440px' });
     expect(
-      layoutRoot.style.getPropertyValue(
-        '--workspace-inspector-transition-duration',
-      ),
-    ).toBe('0ms');
+      layoutRoot.style.getPropertyValue('--workspace-inspector-width'),
+    ).toBe('440px');
     fireEvent.mouseUp(window);
-    expect(
-      layoutRoot.style.getPropertyValue(
-        '--workspace-inspector-transition-duration',
-      ),
-    ).toBe('300ms');
 
     act(() => contextHandle.current?.close());
 
@@ -915,8 +905,11 @@ describe('UniversalWorkspaceShell', () => {
       width: '0px',
     });
     expect(aside).toHaveAttribute('inert');
+    expect(aside).toHaveAttribute('aria-hidden', 'true');
+    expect((aside as HTMLElement).style.transition).toBe('');
     expect((aside as HTMLElement).style.transform).toBe('');
-    expect(screen.getByTestId('workspace-inspector-content')).toHaveStyle({
+    expect(content.style.transition).toBe('');
+    expect(content).toHaveStyle({
       width: '440px',
       opacity: '0',
     });

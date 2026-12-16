@@ -30,7 +30,7 @@ export function createPageMetadataWithCanonical(
 const publicAsset =
   /^(?:https:\/\/cdn\.genfeed\.ai)?\/assets\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*\.(?:png|jpe?g)$/;
 
-/** Only public gift routes opt in. Keep search metadata and replace both social objects in full. */
+/** Only public Christmas and gift routes opt in. Keep search metadata and replace both social objects in full. */
 export function createGiftPageMetadataWithCanonical(
   title: string,
   description: string,
@@ -45,8 +45,7 @@ export function createGiftPageMetadataWithCanonical(
   const image = {
     ...MARKETING_OG_SIZE,
     alt: title,
-    type:
-      asset && !asset.pathname.endsWith('.png') ? 'image/jpeg' : 'image/png',
+    type: asset?.pathname.endsWith('.png') ? 'image/png' : 'image/jpeg',
     url: asset?.href ?? `${metadata.url}/og/gifts${publicPath}`,
   };
   const social = { title, description, images: [image] };

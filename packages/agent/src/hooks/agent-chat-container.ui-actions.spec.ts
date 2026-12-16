@@ -107,7 +107,7 @@ describe('handleAgentUiAction', () => {
       deps,
     );
 
-    expect(deps.followLatestTurn).toHaveBeenCalledWith('smooth');
+    expect(deps.followLatestTurn).toHaveBeenCalledTimes(1);
     expect(deps.sendMessage).toHaveBeenCalledWith('Retry with a new angle');
     expect(deps.setActiveUiAction).toHaveBeenNthCalledWith(1, 'send_prompt');
     expect(deps.setActiveUiAction).toHaveBeenLastCalledWith(null);

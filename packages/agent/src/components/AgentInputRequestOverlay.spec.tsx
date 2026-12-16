@@ -420,64 +420,105 @@ describe('AgentInputRequestOverlay docked above the prompt bar', () => {
     expect(screen.queryByText('Submit answers')).not.toBeInTheDocument();
   });
 
-  it('steps through multi-question prompts with counter, auto-advance, back navigation, and combined submission', () => {
-    vi.useFakeTimers();
+  it('steps through multi-question prompts with counter, immediate advance, and combined submission', () => {
     const onSubmit = vi.fn();
-    try {
-      render(
-        <AgentInputRequestOverlay
-          onSubmit={onSubmit}
-          request={makeRequest({
-            questions: [
-              {
-                header: 'Question 1',
-                id: 'q1',
-                options: [
-                  { id: 'workflow', label: 'Creator workflow' },
-                  { id: 'stack', label: 'Stack consolidation' },
-                ],
-                prompt: 'Which launch angle should lead?',
-              },
-              {
-                header: 'Question 2',
-                id: 'q2',
-                isMultiSelect: true,
-                options: [
-                  { id: 'x', label: 'X' },
-                  { id: 'li', label: 'LinkedIn' },
-                ],
-                prompt: 'Which channels should receive drafts?',
-              },
-            ],
-          })}
-          variant="composer"
-        />,
-      );
+    render(
+      <AgentInputRequestOverlay
+        onSubmit={onSubmit}
+        request={makeRequest({
+          questions: [
+            {
+              header: 'Question 1',
+              id: 'q1',
+              options: [
+                { id: 'workflow', label: 'Creator workflow' },
+                { id: 'stack', label: 'Stack consolidation' },
+              ],
+              prompt: 'Which launch angle should lead?',
+            },
+            {
+              header: 'Question 2',
+              id: 'q2',
+              isMultiSelect: true,
+              options: [
+                { id: 'x', label: 'X' },
+                { id: 'li', label: 'LinkedIn' },
+              ],
+              prompt: 'Which channels should receive drafts?',
+            },
+          ],
+        })}
+        variant="composer"
+      />,
+    );
 
-      expect(
-        screen.getByTestId('agent-input-request-counter'),
-      ).toHaveTextContent('1/2');
-      fireEvent.click(screen.getByRole('button', { name: /Creator workflow/ }));
-      expect(onSubmit).not.toHaveBeenCalled();
+    expect(screen.getByTestId('agent-input-request-counter')).toHaveTextContent(
+      '1/2',
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Creator workflow/ }));
+    expect(onSubmit).not.toHaveBeenCalled();
 
-      act(() => {
-        vi.advanceTimersByTime(220);
-      });
+    expect(screen.getByTestId('agent-input-request-counter')).toHaveTextContent(
+      '2/2',
+    );
+    fireEvent.click(screen.getByRole('button', { name: /^X$/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^LinkedIn$/ }));
+    fireEvent.click(screen.getByText('Submit answers'));
 
-      expect(
-        screen.getByTestId('agent-input-request-counter'),
-      ).toHaveTextContent('2/2');
-      fireEvent.click(screen.getByRole('button', { name: /^X$/ }));
-      fireEvent.click(screen.getByRole('button', { name: /^LinkedIn$/ }));
-      fireEvent.click(screen.getByText('Submit answers'));
+    expect(onSubmit).toHaveBeenCalledWith(
+      'Question 1: Creator workflow\nQuestion 2: X, LinkedIn',
+      ['workflow', 'x', 'li'],
+    );
+  });
 
-      expect(onSubmit).toHaveBeenCalledWith(
-        'Question 1: Creator workflow\nQuestion 2: X, LinkedIn',
-        ['workflow', 'x', 'li'],
-      );
-    } finally {
-      vi.useRealTimers();
-    }
+  it('answers two sequential single-select questions on two immediate digit key presses', () => {
+    const onSubmit = vi.fn();
+    render(
+      <AgentInputRequestOverlay
+        onSubmit={onSubmit}
+        request={makeRequest({
+          questions: [
+            {
+              header: 'Question 1',
+              id: 'q1',
+              options: [
+                { id: 'workflow', label: 'Creator workflow' },
+                { id: 'stack', label: 'Stack consolidation' },
+              ],
+              prompt: 'Which launch angle should lead?',
+            },
+            {
+              header: 'Question 2',
+              id: 'q2',
+              options: [
+                { id: 'x', label: 'X' },
+                { id: 'li', label: 'LinkedIn' },
+              ],
+              prompt: 'Which primary channel should receive drafts?',
+            },
+          ],
+        })}
+        variant="composer"
+      />,
+    );
+
+    expect(screen.getByTestId('agent-input-request-counter')).toHaveTextContent(
+      '1/2',
+    );
+
+    fireEvent.keyDown(document.body, { key: '1' });
+    fireEvent.keyDown(document.body, { key: '2' });
+
+    expect(screen.getByTestId('agent-input-request-counter')).toHaveTextContent(
+      '2/2',
+    );
+
+    fireEvent.click(screen.getByText('Submit answers'));
+
+    expect(onSubmit).toHaveBeenCalledWith(
+      'Question 1: Creator workflow\nQuestion 2: LinkedIn',
+      ['workflow', 'li'],
+    );
   });
 
   it('calls onDismiss when a dismissible prompt is closed', () => {

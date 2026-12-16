@@ -26,11 +26,55 @@ describe('dropNonBrowserRuntimeEvent', () => {
     expect(dropNonBrowserRuntimeEvent(event)).toBeNull();
   });
 
+  it('drops an error raised inside Facebook in-app browser declutter script', () => {
+    const event = eventWithFrames(['app://browser_declutter']);
+
+    expect(dropNonBrowserRuntimeEvent(event)).toBeNull();
+  });
+
+  it('drops third-party doubleclick fetch noise and ad-wrapper frames', () => {
+    const doubleclickEvent = {
+      exception: {
+        values: [
+          {
+            type: 'TypeError',
+            value: 'Failed to fetch (ad.doubleclick.net)',
+          },
+        ],
+      },
+    };
+    expect(dropNonBrowserRuntimeEvent(doubleclickEvent)).toBeNull();
+
+    const frameAntEvent = eventWithFrames([
+      'app:///gtm.js?id=GTM-NZDVP7H8',
+      'app:///frame_ant/frame_ant.js',
+    ]);
+    expect(dropNonBrowserRuntimeEvent(frameAntEvent)).toBeNull();
+  });
+
   it('keeps an error from the site bundle', () => {
     const event = eventWithFrames([
       'app:///_next/static/chunks/main.js',
       'app:///_next/static/chunks/page.js',
     ]);
+
+    expect(dropNonBrowserRuntimeEvent(event)).toBe(event);
+  });
+
+  it('keeps first-party fetch errors', () => {
+    const event = {
+      exception: {
+        values: [
+          {
+            stacktrace: {
+              frames: [{ filename: 'app:///_next/static/chunks/page.js' }],
+            },
+            type: 'TypeError',
+            value: 'Failed to fetch',
+          },
+        ],
+      },
+    };
 
     expect(dropNonBrowserRuntimeEvent(event)).toBe(event);
   });

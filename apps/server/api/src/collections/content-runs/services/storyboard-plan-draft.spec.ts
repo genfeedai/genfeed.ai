@@ -463,6 +463,28 @@ describe('StoryboardPlanDraftService', () => {
     );
   });
 
+  it('retries once when the model returns fewer than two shots and succeeds on a valid retry', async () => {
+    const { service, chatCompletion, error } = build(JSON.stringify(output));
+    chatCompletion
+      .mockResolvedValueOnce({
+        choices: [
+          {
+            message: {
+              content: JSON.stringify({ ...output, shots: [drafted()] }),
+            },
+          },
+        ],
+      })
+      .mockResolvedValueOnce({
+        choices: [{ message: { content: JSON.stringify(output) } }],
+      });
+
+    const { plan } = await service.draft(request());
+
+    expect(plan.shots).toHaveLength(2);
+    expect(error).not.toHaveBeenCalled();
+  });
+
   it.each([
     ['provider failure', new Error('upstream 500')],
     ['non-JSON output', 'not json'],

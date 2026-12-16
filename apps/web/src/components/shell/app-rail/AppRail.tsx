@@ -90,9 +90,9 @@ function AppRailItem({
       ? `${label}, ${badge.label}`
       : label;
   const itemClassName = cn(
-    'relative inline-flex size-8 shrink-0 items-center justify-center rounded-lg transition-[background-color,color] duration-150',
+    'relative inline-flex size-8 shrink-0 items-center justify-center rounded-lg',
     SHELL_CHROME_FOCUS_CLASS,
-    // Same motion and fills as the sidebar menu rows (one shared primitive).
+    // Same fills as the sidebar menu rows (one shared primitive).
     sidebarRowStateClassName(isActive, 'text-foreground/50'),
     isLocked && 'opacity-60',
     // Onboarding: the app is a preview only until the member finishes.
@@ -640,8 +640,6 @@ export function AppRail({
           ref={navRef}
           aria-label={t('apps')}
           className="flex min-h-0 w-full flex-1 flex-col items-center"
-          // Page menu: the one surface exempt from the product motion policy.
-          data-motion="allow"
           data-testid="app-rail"
           {...preview.navProps}
         >

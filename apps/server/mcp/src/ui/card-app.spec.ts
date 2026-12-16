@@ -1072,6 +1072,62 @@ it('polls a pending job through the host and swaps in the finished video', async
   expect(document.querySelector('[role="progressbar"]')).toBeNull();
 });
 
+describe('a check on a job that is still running', () => {
+  const running = {
+    category: 'VIDEO',
+    id: 'job-1',
+    progress: 98,
+    status: 'PROCESSING',
+  };
+
+  it('takes one line instead of a second loading preview, and does not poll', async () => {
+    result('get_job_status', running);
+    expect(document.body.textContent).toContain(
+      'Video still generating when checked · 98%',
+    );
+    expect(
+      document.querySelector('[data-slot="generation-placeholder"]'),
+    ).toBeNull();
+    expect(document.querySelector('[role="progressbar"]')).toBeNull();
+    await vi.advanceTimersByTimeAsync(15000);
+    expect(hostCalls('tools/call')).toHaveLength(0);
+  });
+
+  it('opens the live preview on request, for a job started elsewhere', async () => {
+    result('get_job_status', running);
+    [...document.querySelectorAll('button')]
+      .find((button) => button.textContent === 'Show preview')
+      ?.click();
+    expect(
+      document.querySelector('[data-slot="generation-placeholder"]'),
+    ).not.toBeNull();
+    await vi.advanceTimersByTimeAsync(5000);
+    reply(hostCalls('tools/call').at(-1)?.id, {
+      structuredContent: {
+        genfeedCards: buildCardView('get_job_status', {
+          ...running,
+          status: 'COMPLETED',
+          url: 'https://cdn.genfeed.ai/video.mp4',
+        }),
+      },
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(document.querySelector('video')?.getAttribute('src')).toBe(
+      'https://cdn.genfeed.ai/video.mp4',
+    );
+  });
+
+  it('shows the finished file in full', () => {
+    result('get_job_status', {
+      ...running,
+      status: 'COMPLETED',
+      url: 'https://cdn.genfeed.ai/video.mp4',
+    });
+    expect(document.querySelector('video')).not.toBeNull();
+    expect(document.body.textContent).not.toContain('when checked');
+  });
+});
+
 it('polls a pending job in the organization its card was created in', async () => {
   const view = buildCardView('generate', {
     category: 'VIDEO',

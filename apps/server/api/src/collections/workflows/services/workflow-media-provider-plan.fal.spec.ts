@@ -10,6 +10,7 @@ import {
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { hashProviderContract } from '@libs/utils/provider-contract.util';
+import { BadRequestException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock(
@@ -253,14 +254,39 @@ describe('reviewed Fal workflow provider preparation', () => {
     for (const effect of Object.values(f.effects))
       expect(effect).not.toHaveBeenCalled();
   });
-  it('rejects an unreviewed model instead of substituting a provider', async () => {
+  it('rejects an unreviewed model with a 4xx BadRequestException instead of substituting a provider', async () => {
     const f = fixture();
     f.model.isActive = false;
-    await expect(f.prepare()).rejects.toThrow(
-      'exact_provider_model_unavailable',
-    );
+    const rejection = f.prepare();
+    await expect(rejection).rejects.toBeInstanceOf(BadRequestException);
+    await expect(rejection).rejects.toThrow('exact_provider_model_unavailable');
     for (const effect of Object.values(f.effects))
       expect(effect).not.toHaveBeenCalled();
+  });
+  it('rejects an empty image prompt with a 4xx BadRequestException instead of a raw ZodError', async () => {
+    const f = fixture();
+    const serviceWithPromptBuilder = new WorkflowMediaProviderPlanService(
+      {
+        requireBrandId: (value: unknown) => String(value),
+      } as unknown as WorkflowEngineExecutorHelperService,
+      createMockLogger(),
+      f.personas,
+      {} as never,
+    );
+    const rejection = serviceWithPromptBuilder.prepareImage({
+      model: 'google/nano-banana-2',
+      params: { brandId: 'brand-1', prompt: '   ' },
+      context,
+      node: createExecutableActionNode({
+        id: 'image-1',
+        actionId: 'imageGen',
+        parameters: {},
+      }),
+    });
+    await expect(rejection).rejects.toBeInstanceOf(BadRequestException);
+    await expect(rejection).rejects.toThrow(
+      'Image generation requires a non-empty prompt.',
+    );
   });
   it('rejects changed schema bytes even when the approval pointer is retained', async () => {
     const f = fixture();

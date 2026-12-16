@@ -1,3 +1,7 @@
+import {
+  isSerializationFailure,
+  isTransactionStartFailure,
+} from '@api/collections/workflows/utils/serializable-retry.util';
 import type { LoggerService } from '@libs/logger/logger.service';
 
 interface WithLogger {
@@ -36,13 +40,24 @@ export function HandleErrors(operation: string, context?: string) {
         // Log error with context
         // Note: Services using this decorator should always have a logger injected
         if (logger) {
-          logger.error(`${serviceName}.${propertyKey} failed`, {
+          const payload = {
             args: args.length > 0 ? 'provided' : 'none',
             context: context || propertyKey,
             error: (error as Error)?.message,
             operation,
             stack: (error as Error)?.stack,
-          });
+          };
+          if (
+            isSerializationFailure(error) ||
+            isTransactionStartFailure(error)
+          ) {
+            logger.warn(
+              `${serviceName}.${propertyKey} transient transaction failure`,
+              payload,
+            );
+          } else {
+            logger.error(`${serviceName}.${propertyKey} failed`, payload);
+          }
         }
 
         throw error;

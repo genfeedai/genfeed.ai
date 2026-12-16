@@ -2,7 +2,16 @@
 
 import '@testing-library/jest-dom/vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ReactElement } from 'react';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest';
 import { ONBOARDING_STORAGE_KEYS } from '@/lib/onboarding/onboarding-access.util';
 import SuccessContent from './success-content';
 
@@ -67,10 +76,6 @@ vi.mock('@helpers/auth/auth.helper', () => ({
   resolveAuthToken: (...args: unknown[]) => resolveAuthTokenMock(...args),
 }));
 
-vi.mock('@hooks/ui/use-gsap-entrance', () => ({
-  useGsapTimeline: () => vi.fn(),
-}));
-
 vi.mock('@services/organization/users.service', () => ({
   UsersService: {
     getInstance: vi.fn(() => ({
@@ -113,6 +118,31 @@ const localStorageMock = (() => {
   };
 })();
 
+/**
+ * jsdom loads no stylesheet, so give the hidden utility its real effect, and
+ * ask for reduced motion so that no animation can reveal hidden content later.
+ */
+function renderWithoutMotion(ui: ReactElement) {
+  const style = document.createElement('style');
+  style.textContent = '.opacity-0 { opacity: 0; }';
+  document.head.append(style);
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn((query: string) => ({
+      addEventListener: vi.fn(),
+      matches: query.includes('prefers-reduced-motion'),
+      media: query,
+      removeEventListener: vi.fn(),
+    })),
+  );
+  onTestFinished(() => {
+    style.remove();
+    vi.unstubAllGlobals();
+  });
+
+  return render(ui);
+}
+
 describe('SuccessContent behavior', () => {
   beforeEach(() => {
     getTokenMock.mockReset();
@@ -153,6 +183,19 @@ describe('SuccessContent behavior', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it('shows the whole page on first render with no animation running', () => {
+    renderWithoutMotion(<SuccessContent />);
+
+    expect(screen.getByRole('heading', { level: 1 })).toBeVisible();
+    expect(screen.getByText('Your brand preview')).toBeVisible();
+    for (const button of screen.getAllByRole('button')) {
+      expect(button).toBeVisible();
+    }
+    expect(
+      screen.getByRole('button', { name: 'Enter Workspace' }),
+    ).toBeVisible();
   });
 
   it('cleans onboarding storage keys and routes into the Agent homepage after completion', async () => {

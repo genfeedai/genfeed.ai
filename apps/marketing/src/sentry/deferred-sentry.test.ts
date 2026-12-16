@@ -75,6 +75,21 @@ describe('initDeferredSentry', () => {
     expect(sentry.captureException).not.toHaveBeenCalled();
   });
 
+  it('ignores early errors injected by in-app browser scripts such as browser_declutter', async () => {
+    initDeferredSentry({});
+
+    window.dispatchEvent(
+      new ErrorEvent('error', {
+        error: new SyntaxError('Unexpected end of input'),
+        filename: 'app://browser_declutter',
+      }),
+    );
+
+    runIdle();
+    await vi.waitFor(() => expect(sentry.init).toHaveBeenCalled());
+    expect(sentry.captureException).not.toHaveBeenCalled();
+  });
+
   // A render error caught by a boundary never reaches the window listeners; the
   // logger holds it until the SDK has a client.
   it('replays reports the logger held before the SDK started', async () => {

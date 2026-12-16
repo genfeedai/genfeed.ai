@@ -453,7 +453,7 @@
     "packages/hooks/ui/use-animated-counter/use-animated-counter.ts": 1,
     "packages/hooks/ui/use-attachments/use-attachments.ts": 2,
     "packages/hooks/ui/use-dominant-color/use-dominant-color.ts": 1,
-    "packages/hooks/ui/use-gsap-entrance/use-gsap-entrance.ts": 2,
+    "packages/hooks/ui/use-gsap-entrance/use-gsap-entrance.ts": 1,
     "packages/hooks/ui/use-intersection-observer/use-intersection-observer.tsx": 1,
     "packages/hooks/ui/use-masonry-grid/use-masonry-grid.ts": 5,
     "packages/hooks/ui/use-visible-polling/use-visible-polling.ts": 2,

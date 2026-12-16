@@ -105,6 +105,28 @@ describe('app Sentry instrumentation', () => {
     expect(recorded.hydrationRecords).toBe(1);
   });
 
+  it('filters third-party doubleclick fetch noise via ignoreErrors and denyUrls', async () => {
+    await import('./instrumentation-client');
+    const [options] = recorded.sentryInitOptions;
+    const ignoreErrors = options?.ignoreErrors ?? [];
+    const denyUrls = options?.denyUrls ?? [];
+
+    expect(
+      ignoreErrors.some(
+        (pattern) =>
+          pattern instanceof RegExp &&
+          pattern.test('TypeError: Failed to fetch (ad.doubleclick.net)'),
+      ),
+    ).toBe(true);
+    expect(
+      denyUrls.some(
+        (pattern) =>
+          pattern instanceof RegExp &&
+          pattern.test('https://ad.doubleclick.net/ddm/activity'),
+      ),
+    ).toBe(true);
+  });
+
   it('tags the original production hydration event with only its React error code', async () => {
     await import('./instrumentation-client');
 

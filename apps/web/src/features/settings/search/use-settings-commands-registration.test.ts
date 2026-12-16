@@ -317,7 +317,7 @@ describe('useSettingsCommandsRegistration', () => {
       scroll: false,
     });
     expect(scrollIntoView).toHaveBeenCalledWith({
-      behavior: 'smooth',
+      behavior: 'auto',
       block: 'start',
     });
 

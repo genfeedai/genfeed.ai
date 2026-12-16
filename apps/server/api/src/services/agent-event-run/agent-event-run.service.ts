@@ -1,5 +1,6 @@
 import { AgentStrategiesService } from '@api/collections/agent-strategies/services/agent-strategies.service';
 import { isStrategyEnabled } from '@api/collections/agent-strategies/services/agent-strategy-schedule-actor.util';
+import { isPrismaUniqueConstraintError } from '@api/collections/shared/slug-allocation.util';
 import { runSerializableWithRetry } from '@api/collections/workflows/utils/serializable-retry.util';
 import { requireAgentType } from '@api/services/agent-campaign/content-engine-parsing.util';
 import { AgentRuntimeService } from '@api/services/agent-runtime/agent-runtime.service';
@@ -144,8 +145,26 @@ export class AgentEventRunService {
    * One transaction decides whether this delivery owns the event: not already
    * started, not held by a live claim, and the agent still under its cap. A
    * failed claim, or one whose lease ran out, is taken over in place.
+   *
+   * Two deliveries at once can both find no row. Postgres then reports the
+   * loser's insert as a unique violation, not always as a serialization
+   * failure, so the loser claims again and reads the row the winner committed.
    */
   async claim(
+    request: AgentEventRunRequest,
+    eventKey: string,
+  ): Promise<AgentEventClaim> {
+    try {
+      return await this.claimOnce(request, eventKey);
+    } catch (error: unknown) {
+      if (!isPrismaUniqueConstraintError(error)) {
+        throw error;
+      }
+      return this.claimOnce(request, eventKey);
+    }
+  }
+
+  private claimOnce(
     request: AgentEventRunRequest,
     eventKey: string,
   ): Promise<AgentEventClaim> {

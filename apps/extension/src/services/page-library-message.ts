@@ -11,7 +11,6 @@ import { logger } from '~utils/logger.util';
 type SendResponse = (response?: Record<string, unknown>) => void;
 type FetchDataUrl = (
   url: string,
-  token?: string,
   maxSizeBytes?: number,
 ) => Promise<string | null>;
 
@@ -67,11 +66,8 @@ async function listMedia(
       kind: item.kind as PageLibraryItem['kind'],
       reference: item.reference,
       thumbnail: item.thumbnailUrl
-        ? ((await fetchDataUrl(
-            item.thumbnailUrl,
-            undefined,
-            THUMBNAIL_MAX_BYTES,
-          )) ?? undefined)
+        ? ((await fetchDataUrl(item.thumbnailUrl, THUMBNAIL_MAX_BYTES)) ??
+          undefined)
         : undefined,
       title: item.contentTitle,
     })),
@@ -83,7 +79,7 @@ async function loadFile(
   fetchDataUrl: FetchDataUrl,
 ): Promise<{ dataUrl: string; filename: string }> {
   const { url } = await resolveLibraryAssetDelivery(reference);
-  const dataUrl = await fetchDataUrl(url, undefined, FILE_MAX_BYTES);
+  const dataUrl = await fetchDataUrl(url, FILE_MAX_BYTES);
   if (!dataUrl) {
     throw new Error('Could not download this asset. Open it instead.');
   }

@@ -1,5 +1,5 @@
 import type { ChristmasRecipient } from '@genfeedai/contracts/constants';
-import { createPageMetadataWithCanonical } from '@web-components/og/marketing-metadata';
+import { createGiftPageMetadataWithCanonical } from '@web-components/og/marketing-metadata';
 import { getChristmasCopy } from '@website-src/i18n/copy/christmas';
 import type { MarketingLocale } from '@website-src/i18n/locale-codes';
 import {
@@ -53,7 +53,7 @@ function buildLocalizedMetadata(
   title: string,
   description: string,
 ) {
-  const generate = createPageMetadataWithCanonical(
+  const generate = createGiftPageMetadataWithCanonical(
     title,
     description,
     localizedPath(path, locale),

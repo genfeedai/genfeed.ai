@@ -5,6 +5,7 @@ import type { RecordActivityInput } from '@api/services/activity-recording/activ
 import { TargetExecutionState } from '@genfeedai/contracts';
 import { isManualPostErrorCode } from '@genfeedai/contracts/api-types/contracts/x-quote-post.contract';
 import { LoggerService } from '@libs/logger/logger.service';
+import { SentryReportThrottle } from '@libs/logger/sentry-error-reporter';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
 import { getErrorMessage } from '@libs/utils/error/get-error-message.util';
 import { Injectable } from '@nestjs/common';
@@ -32,6 +33,7 @@ import { SchedulerPublishStateService } from '@workers/services/scheduler-publis
 @Injectable()
 export class ScheduledPostFailureService {
   private readonly constructorName: string = String(this.constructor.name);
+  private readonly sentryThrottle = new SentryReportThrottle();
 
   constructor(
     private readonly logger: LoggerService,
@@ -108,13 +110,17 @@ export class ScheduledPostFailureService {
     ) {
       return;
     }
+    const fingerprint = ['scheduled-post-publish-failed', errorCode];
+    if (!this.sentryThrottle.shouldReport(fingerprint, Date.now())) {
+      return;
+    }
     Sentry.captureException(new Error(errorMessage), {
       extra: {
         organizationId: readPostString(post, ['organizationId']),
         postId: post.id.toString(),
         retryCount: post.retryCount || 0,
       },
-      fingerprint: ['scheduled-post-publish-failed', errorCode],
+      fingerprint,
       level: 'error',
       tags: {
         'publish.error_code': errorCode,

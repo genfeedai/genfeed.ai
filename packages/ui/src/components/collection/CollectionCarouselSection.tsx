@@ -85,7 +85,7 @@ export default function CollectionCarouselSection({
         ? card.getBoundingClientRect().width + GAP_PIXELS[gap]
         : FALLBACK_STEP;
 
-      rail.scrollBy({ behavior: 'smooth', left: step * direction });
+      rail.scrollBy({ behavior: 'auto', left: step * direction });
     },
     [gap, rail],
   );
@@ -129,7 +129,7 @@ export default function CollectionCarouselSection({
     >
       <div
         className={cn(
-          'flex overflow-x-auto scrollbar-hide scroll-smooth',
+          'flex overflow-x-auto scrollbar-hide',
           'px-1 py-1', // Small padding to show focus outlines
           GAP_CLASSES[gap],
         )}

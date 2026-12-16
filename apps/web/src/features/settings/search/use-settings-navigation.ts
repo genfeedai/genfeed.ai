@@ -82,7 +82,7 @@ export function useSettingsNavigation() {
         decodeURIComponent(destination.hash.slice(1)),
       );
       if (!element) return;
-      element.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      element.scrollIntoView({ behavior: 'auto', block: 'start' });
       cancel();
     };
     observer = new MutationObserver(reveal);

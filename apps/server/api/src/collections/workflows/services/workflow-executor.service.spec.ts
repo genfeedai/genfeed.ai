@@ -81,7 +81,7 @@ describe('WorkflowExecutorService', () => {
       findFirst: vi.fn(),
     },
     workflowNodeClaim: {
-      create: vi.fn(),
+      createMany: vi.fn(),
       findFirst: vi.fn(),
       updateMany: vi.fn(),
     },
@@ -128,7 +128,7 @@ describe('WorkflowExecutorService', () => {
     );
     prisma.workflowExecution.count.mockResolvedValue(0);
     prisma.member.findFirst.mockResolvedValue({ id: 'member-1' });
-    prisma.workflowNodeClaim.create.mockResolvedValue({ id: 'claim-1' });
+    prisma.workflowNodeClaim.createMany.mockResolvedValue({ count: 1 });
     prisma.workflowNodeClaim.findFirst.mockResolvedValue(null);
     prisma.workflowNodeClaim.updateMany.mockResolvedValue({ count: 1 });
 

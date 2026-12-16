@@ -673,11 +673,8 @@ export function usePromptBarState({
     }
     const isDataReady = models.length > 0 && currentConfig.defaultModel;
     if (isDataReady && isCollapsed) {
-      const timeoutId = setTimeout(() => {
-        setIsCollapsed(false);
-        hasExpandedRef.current = true;
-      }, 100);
-      return () => clearTimeout(timeoutId);
+      hasExpandedRef.current = true;
+      setIsCollapsed(false);
     }
   }, [currentConfig.defaultModel, isCollapsed, isCollapsible, models.length]);
 
@@ -696,20 +693,15 @@ export function usePromptBarState({
         !crunQuote.getCurrentQuote() ||
         crunConsumedRef.current === crunQuote.getCurrentQuote()?.quoteId));
 
-  // use-effect-audit: ignore moves focus to the model picker after a short delay
+  // use-effect-audit: ignore moves focus to the model picker when expanded without a selected model
   useEffect(() => {
     if (isModelNotSet && !isCollapsed) {
-      const timeoutId = setTimeout(() => {
-        modelDropdownRef.current?.focus();
-      }, 150);
-      return () => clearTimeout(timeoutId);
+      modelDropdownRef.current?.focus();
     }
   }, [isModelNotSet, isCollapsed]);
 
   const refocusTextarea = useCallback(() => {
-    setTimeout(() => {
-      textareaRef.current?.focus();
-    }, 100);
+    textareaRef.current?.focus();
   }, []);
 
   const openAttachedAssetsBrowser = useCallback(() => {

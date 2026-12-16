@@ -503,7 +503,7 @@ describe('persisted storyboard plan editor', () => {
         screen.getByRole('button', { name: 'Go to shot 2: Shot 2' }),
       );
       expect(Element.prototype.scrollIntoView).toHaveBeenCalledWith({
-        behavior: 'smooth',
+        behavior: 'auto',
         block: 'start',
       });
       expect(screen.getByRole('region', { name: 'Shot 2' })).toHaveAttribute(

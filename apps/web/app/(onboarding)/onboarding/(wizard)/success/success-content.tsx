@@ -5,7 +5,6 @@ import { useCurrentUser } from '@contexts/user/user-context/user-context';
 import { ButtonVariant } from '@genfeedai/contracts';
 import { resolveAuthToken } from '@helpers/auth/auth.helper';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
-import { useGsapTimeline } from '@hooks/ui/use-gsap-entrance';
 import { logger } from '@services/core/logger.service';
 import { UsersService } from '@services/organization/users.service';
 import CardIcon from '@ui/card/icon/CardIcon';
@@ -31,44 +30,11 @@ const CONTENT_TYPES = [
   { icon: Music, id: 'music' },
 ] as const;
 
-const TIMELINE_STEPS = [
-  {
-    duration: 1,
-    from: { opacity: 0, scale: 0.9 },
-    selector: '.success-icon',
-  },
-  {
-    duration: 0.8,
-    from: { opacity: 0, y: 20 },
-    offset: '-=0.4',
-    selector: '.success-headline',
-  },
-  {
-    duration: 0.8,
-    from: { opacity: 0, y: 20 },
-    offset: '-=0.4',
-    selector: '.success-preview',
-  },
-  {
-    duration: 0.8,
-    from: { opacity: 0, y: 20 },
-    offset: '-=0.4',
-    selector: '.success-preferences',
-  },
-  {
-    duration: 0.8,
-    from: { opacity: 0, y: 20 },
-    offset: '-=0.3',
-    selector: '.success-cta',
-  },
-];
-
 export default function SuccessContent() {
   const { getToken } = useAuthIdentity();
   const { currentUser } = useCurrentUser();
   const translate = useTranslations('pages.onboarding.success');
   const completeOnboarding = useCompleteOnboarding();
-  const sectionRef = useGsapTimeline<HTMLDivElement>({ steps: TIMELINE_STEPS });
   const [previewUrl] = useState<string | null>(() => {
     if (typeof window === 'undefined') return null;
     return localStorage.getItem(ONBOARDING_STORAGE_KEYS.previewUrl);
@@ -107,8 +73,8 @@ export default function SuccessContent() {
   };
 
   return (
-    <div ref={sectionRef} className="max-w-lg mx-auto text-center pt-24">
-      <div className="success-icon opacity-0 flex justify-center mb-8">
+    <div className="max-w-lg mx-auto text-center pt-24">
+      <div className="flex justify-center mb-8">
         <CardIcon
           tone="muted"
           size="2xl"
@@ -118,12 +84,12 @@ export default function SuccessContent() {
         />
       </div>
 
-      <h1 className="success-headline opacity-0 mb-4 text-4xl font-semibold leading-none tracking-tight text-foreground md:text-5xl text-balance">
+      <h1 className="mb-4 text-4xl font-semibold leading-none tracking-tight text-foreground md:text-5xl text-balance">
         {translate('welcome')}
       </h1>
 
       {previewUrl && (
-        <div className="success-preview opacity-0 flex justify-center mb-10">
+        <div className="flex justify-center mb-10">
           <Image
             src={previewUrl}
             alt={translate('brandPreview')}
@@ -134,7 +100,7 @@ export default function SuccessContent() {
         </div>
       )}
 
-      <div className="success-preferences opacity-0 mb-10">
+      <div className="mb-10">
         <p className="text-sm text-muted-foreground mb-4">
           {translate('whatToCreate')}
         </p>
@@ -174,7 +140,7 @@ export default function SuccessContent() {
       </div>
 
       {/* CTA */}
-      <div className="success-cta opacity-0">
+      <div>
         <Button
           variant={ButtonVariant.DEFAULT}
           onClick={handleEnterWorkspace}

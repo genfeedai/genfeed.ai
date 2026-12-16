@@ -238,8 +238,18 @@ jobs:
           [[ "$CONTENT_REPOSITORY" =~ ^[A-Za-z0-9_-][A-Za-z0-9_.-]*$ ]] || exit 1
           [[ "$CONTENT_COMMIT" =~ ^[a-f0-9]{40}$ && "$CONTENT_DIGEST" =~ ^(v1:[a-f0-9]{64}:)?[a-f0-9]{64}$ ]] || exit 1
           echo 'enabled=true' >> "$GITHUB_OUTPUT"
-          echo 'TURBO_CACHE=local:rw' >> "$GITHUB_ENV"
-          echo 'TURBO_TOKEN=' >> "$GITHUB_ENV"
+          {
+            echo 'TURBO_CACHE=local:rw'
+            echo 'TURBO_TOKEN='
+          } >> "$GITHUB_ENV"
+          # `vercel build` lets this file win over a variable that is set but empty,
+          # so cache settings have to leave the file: turbo refuses its
+          # TURBO_REMOTE_ONLY next to TURBO_CACHE.
+          env_file=".vercel/.env.production.local"
+          if [ -f "$env_file" ]; then
+            awk '!/^TURBO_/' "$env_file" > "${env_file}.tmp"
+            mv "${env_file}.tmp" "$env_file"
+          fi
 
       - name: Mint scoped display reader
         if: ${{ steps.display.outputs.enabled == 'true' }}

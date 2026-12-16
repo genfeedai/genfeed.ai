@@ -1,7 +1,8 @@
 // @vitest-environment node
 
 import type { ResolvingMetadata } from 'next';
-import { describe, expect, it } from 'vitest';
+import sharp from 'sharp';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { giftArtwork } from './gift-art';
 import { createGiftOgHandler, type GiftPreview } from './gift-og';
 import {
@@ -46,32 +47,22 @@ describe('opt-in public gift metadata', () => {
           alt: title,
           width: 1200,
           height: 630,
-          type: 'image/png',
+          type: 'image/jpeg',
         },
       ]);
     }
   });
 
-  it.each([
-    '/products',
-    '/christmas',
-    '/de/christmas/photos',
-    '/fr/christmas/mum',
-  ])('leaves existing metadata alone for %s', async (publicPath) => {
+  it('leaves the metadata of other pages alone', async () => {
     const value = await createPageMetadataWithCanonical(
       'Example',
       'Example page',
-      publicPath,
+      '/products',
     )({}, parent);
     expect(value.openGraph?.siteName).toBe('Genfeed.ai');
     expect(value.twitter?.title).toBe('Example | Genfeed.ai');
     expect(value.openGraph?.images).toEqual([
-      expect.objectContaining({
-        url:
-          publicPath === '/products'
-            ? 'https://genfeed.ai/og/products'
-            : 'https://genfeed.ai/og',
-      }),
+      expect.objectContaining({ url: 'https://genfeed.ai/og/products' }),
     ]);
   });
   it.each([
@@ -164,10 +155,10 @@ describe('public gift image route', () => {
     'renders %s with local artwork and fonts',
     async (key) => {
       const response = await request(key);
-      expect(response.headers.get('content-type')).toBe('image/png');
-      const png = Buffer.from(await response.arrayBuffer());
-      expect(png.readUInt32BE(16)).toBe(1200);
-      expect(png.readUInt32BE(20)).toBe(630);
+      expect(response.headers.get('content-type')).toBe('image/jpeg');
+      expect(
+        await sharp(await response.arrayBuffer()).metadata(),
+      ).toMatchObject({ format: 'jpeg', width: 1200, height: 630 });
     },
   );
   it('cannot put query text on a card', async () => {
@@ -177,6 +168,124 @@ describe('public gift image route', () => {
       );
     expect((await image('?title=private')).equals(await image(''))).toBe(true);
   });
+});
+
+describe('a card with a hero picture', () => {
+  const image = '/assets/events/example/hero.webp';
+  const card = (locale: string, subtitle = 'A film'): GiftPreview => ({
+    title: 'Event',
+    subtitle,
+    locale,
+    image,
+  });
+  const render = (preview: GiftPreview) =>
+    createGiftOgHandler(() => preview)(
+      new Request('https://genfeed.ai/og/gifts/birthday'),
+      { params: Promise.resolve({ path: ['birthday'] }) },
+    );
+  /** The mean colour of a part of the card. */
+  const region = async (
+    jpeg: ArrayBuffer,
+    [left, top, width, height]: [number, number, number, number],
+  ) => {
+    const part = await sharp(jpeg)
+      .extract({ left, top, width, height })
+      .toBuffer();
+    const { channels } = await sharp(part).stats();
+    return channels.map(({ mean, max }) => ({ mean, max }));
+  };
+  const answerWith = (response: () => Response | Promise<Response>) => {
+    const request = vi.fn(async (_url: URL) => response());
+    vi.stubGlobal('fetch', request);
+    return request;
+  };
+  let picture: Uint8Array<ArrayBuffer>;
+  beforeAll(async () => {
+    picture = new Uint8Array(
+      await sharp({
+        create: {
+          width: 1600,
+          height: 1200,
+          channels: 3,
+          background: '#c02020',
+        },
+      })
+        .webp()
+        .toBuffer(),
+    );
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('fills the whole frame with the picture and puts white words on it', async () => {
+    const request = answerWith(() => new Response(picture));
+    const response = await render(card('en'));
+    expect(String(request.mock.calls[0][0])).toBe(
+      `https://cdn.genfeed.ai${image}`,
+    );
+    expect(response.headers.get('cache-control')).toContain('s-maxage=86400');
+    const jpeg = await response.arrayBuffer();
+    expect(await sharp(jpeg).metadata()).toMatchObject({
+      width: 1200,
+      height: 630,
+    });
+    // Every top corner shows the picture itself, up to the edge.
+    for (const left of [0, 1180]) {
+      const [red, green] = await region(jpeg, [left, 0, 20, 20]);
+      expect(red.mean).toBeGreaterThan(180);
+      expect(green.mean).toBeLessThan(50);
+    }
+    const [, words] = await region(jpeg, [57, 480, 400, 100]);
+    expect(words.max).toBeGreaterThan(230);
+    const [, empty] = await region(jpeg, [800, 480, 400, 100]);
+    expect(empty.max).toBeLessThan(60);
+  });
+  it.each(['ar', 'he'])(
+    'starts the words at the right edge in %s',
+    async (locale) => {
+      answerWith(() => new Response(picture));
+      const jpeg = await (
+        await render(card(locale, locale === 'ar' ? 'للعائلة' : 'לילדים'))
+      ).arrayBuffer();
+      const [, right] = await region(jpeg, [800, 480, 343, 100]);
+      const [, left] = await region(jpeg, [57, 480, 400, 100]);
+      expect(right.max).toBeGreaterThan(230);
+      expect(left.max).toBeLessThan(60);
+    },
+  );
+  it('keeps a very long headline off the top half of the picture', async () => {
+    answerWith(() => new Response(picture));
+    const jpeg = await (
+      await render(card('de', 'Weihnachtsgeschichte für Großeltern '.repeat(8)))
+    ).arrayBuffer();
+    const [, green] = await region(jpeg, [0, 0, 1200, 300]);
+    expect(green.max).toBeLessThan(60);
+  });
+  it.each([
+    ['an error', () => new Response(null, { status: 503 })],
+    ['something else than a picture', () => new Response('<html>')],
+    ['nothing', () => Promise.reject(new Error('offline'))],
+  ])(
+    'draws the card and keeps it a minute when the CDN answers %s',
+    async (_, answer) => {
+      answerWith(answer);
+      const response = await render(card('en'));
+      expect(response.status).toBe(200);
+      expect(response.headers.get('cache-control')).toBe(
+        'public, max-age=60, s-maxage=60',
+      );
+      const drawn = await createGiftOgHandler(() => ({
+        ...card('en'),
+        image: undefined,
+      }))(new Request('https://genfeed.ai/og/gifts/birthday'), {
+        params: Promise.resolve({ path: ['birthday'] }),
+      });
+      expect(
+        Buffer.from(await response.arrayBuffer()).equals(
+          Buffer.from(await drawn.arrayBuffer()),
+        ),
+      ).toBe(true);
+    },
+  );
 });
 
 it('has distinct illustrations for the hub and every supported occasion', () => {

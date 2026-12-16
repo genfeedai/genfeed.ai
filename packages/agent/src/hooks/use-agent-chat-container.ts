@@ -416,23 +416,20 @@ export function useAgentChatContainer({
     ],
   );
 
-  const followLatestTurn = useCallback(
-    (behavior: ScrollBehavior = 'smooth') => {
-      setIsAtBottom(true);
+  const followLatestTurn = useCallback(() => {
+    setIsAtBottom(true);
 
-      const pinLatest = (): void => {
-        pinConversationScrollToBottom(scrollContainerRef.current, behavior);
-      };
+    const pinLatest = (): void => {
+      pinConversationScrollToBottom(scrollContainerRef.current);
+    };
 
-      if (typeof window === 'undefined') {
-        pinLatest();
-        return;
-      }
+    if (typeof window === 'undefined') {
+      pinLatest();
+      return;
+    }
 
-      window.requestAnimationFrame(pinLatest);
-    },
-    [],
-  );
+    window.requestAnimationFrame(pinLatest);
+  }, []);
 
   const cancelSettleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
     null,
@@ -526,7 +523,7 @@ export function useAgentChatContainer({
       }
 
       try {
-        followLatestTurn('smooth');
+        followLatestTurn();
         await sendMessage(item.content, {
           artifactReferences: item.options?.artifactReferences,
           attachments: item.attachments,
@@ -587,7 +584,7 @@ export function useAgentChatContainer({
       if (pendingAsk && !shouldQueueFollowUp) {
         const answer = content.trim();
         if (answer) {
-          followLatestTurn('smooth');
+          followLatestTurn();
           void Promise.resolve(submitInputRequestRef.current(answer)).catch(
             () => undefined,
           );
@@ -611,7 +608,7 @@ export function useAgentChatContainer({
         });
         return enqueued.accepted;
       }
-      followLatestTurn('smooth');
+      followLatestTurn();
       void sendMessage(content, {
         artifactReferences: options?.artifactReferences,
         attachments,
@@ -675,7 +672,7 @@ export function useAgentChatContainer({
           if (isBusy) {
             return;
           }
-          followLatestTurn('smooth');
+          followLatestTurn();
           await onRegenerate(message);
           return;
         }
@@ -752,7 +749,7 @@ export function useAgentChatContainer({
     if (!lastUserPrompt) {
       return;
     }
-    followLatestTurn('smooth');
+    followLatestTurn();
     if (!handleSend(lastUserPrompt)) {
       useAgentChatStore.getState().seedComposer(lastUserPrompt, threadId);
     }
@@ -939,7 +936,7 @@ export function useAgentChatContainer({
   }, [onCreateFollowUpTasks, setError, workspacePlanningTaskId]);
 
   const scrollToBottom = useCallback(() => {
-    followLatestTurn('smooth');
+    followLatestTurn();
   }, [followLatestTurn]);
 
   const loadOlderMessages = useCallback(async () => {

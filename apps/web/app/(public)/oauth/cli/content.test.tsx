@@ -425,6 +425,57 @@ describe('CliAuthPage', () => {
     });
   });
 
+  it('opens the desktop app as soon as the code arrives', async () => {
+    vi.useFakeTimers();
+    globalThis.fetch = vi.fn(
+      async () =>
+        new Response(JSON.stringify({ code: 'gf_desktop_code' }), {
+          status: 200,
+        }),
+    ) as typeof fetch;
+
+    render(<CliAuthPage />);
+    // Settles promises only: the clock does not move.
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    expect(redirectToCallbackMock).toHaveBeenCalledOnce();
+    expect(redirectToCallbackMock.mock.calls[0][0]).toContain(
+      'gf_desktop_code',
+    );
+  });
+
+  it('never opens the desktop app when the user signs out before the code arrives', async () => {
+    let resolveBody: (body: { code: string }) => void = () => undefined;
+    const body = new Promise<{ code: string }>((resolve) => {
+      resolveBody = resolve;
+    });
+    const readBody = vi.fn(() => body);
+    globalThis.fetch = vi.fn(async () => ({
+      json: readBody,
+      ok: true,
+      status: 200,
+    })) as unknown as typeof fetch;
+
+    const { rerender } = render(<CliAuthPage />);
+    await waitFor(() => expect(readBody).toHaveBeenCalled());
+
+    useAuthMock.mockReturnValue({
+      getToken: vi.fn(),
+      isLoaded: true,
+      isSignedIn: false,
+    });
+    rerender(<CliAuthPage />);
+    await act(async () => {
+      resolveBody({ code: 'gf_desktop_code' });
+      await vi.advanceTimersByTimeAsync(1_000);
+    });
+
+    expect(redirectToCallbackMock).not.toHaveBeenCalled();
+    expect(screen.getByRole('link', { name: 'Sign In' })).toBeInTheDocument();
+  });
+
   it('completes once the desktop app has exchanged the code', async () => {
     globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
       if (String(input).endsWith('/auth/desktop/status')) {

@@ -176,4 +176,75 @@ describe('TwitterReadService', () => {
       await expect(hidden.service.getListName('42')).resolves.toBeNull();
     });
   });
+
+  describe('403 spend-cap classification', () => {
+    const spendCapError = () =>
+      Object.assign(
+        new Error(
+          'Request failed with code 403 - Forbidden: Your monthly spend cap has been reached. (see https://api.x.com/2/problems/spend-cap-reached)',
+        ),
+        {
+          code: 403,
+          data: {
+            detail: 'Your monthly spend cap has been reached.',
+            status: 403,
+            title: 'Forbidden',
+            type: 'https://api.x.com/2/problems/spend-cap-reached',
+          },
+        },
+      );
+
+    it('tags getTrends 403 spend-cap failures with providerBalance and returns empty trends', async () => {
+      const mockLogger = createMockLogger();
+      const service = new TwitterReadService(
+        mockLogger,
+        new TwitterResponseMapper(),
+        () =>
+          ({
+            v2: { get: vi.fn().mockRejectedValue(spendCapError()) },
+          }) as unknown as TwitterApi,
+      );
+
+      await expect(service.getTrends()).resolves.toEqual([]);
+      expect(mockLogger.error).toHaveBeenCalledWith(
+        expect.stringContaining('requires X API credits'),
+        expect.objectContaining({
+          isRetryable: false,
+          name: 'TwitterProviderError',
+          providerBalance: {
+            failure: 'insufficient-credit',
+            provider: 'twitter',
+          },
+          reason: 'spend_cap_reached',
+          statusCode: 403,
+        }),
+        expect.objectContaining({ code: 403 }),
+      );
+    });
+
+    it('throws typed TwitterProviderError with providerBalance on getUserTimelineByUsername 403 spend-cap', async () => {
+      const mockLogger = createMockLogger();
+      const service = new TwitterReadService(
+        mockLogger,
+        new TwitterResponseMapper(),
+        () =>
+          ({
+            v2: { get: vi.fn().mockRejectedValue(spendCapError()) },
+          }) as unknown as TwitterApi,
+      );
+
+      await expect(
+        service.getUserTimelineByUsername('@creator'),
+      ).rejects.toMatchObject({
+        isRetryable: false,
+        name: 'TwitterProviderError',
+        providerBalance: {
+          failure: 'insufficient-credit',
+          provider: 'twitter',
+        },
+        reason: 'spend_cap_reached',
+        statusCode: 403,
+      });
+    });
+  });
 });

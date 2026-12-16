@@ -72,7 +72,7 @@ export function ChatContainer({
   useEffect(() => {
     void messages.length;
     void isGenerating;
-    endRef.current?.scrollIntoView({ behavior: 'smooth' });
+    endRef.current?.scrollIntoView({ behavior: 'auto' });
   }, [messages.length, isGenerating]);
   function handleSend(content: string, references?: AgentArtifactReference[]) {
     const source = initialContent || pageContext?.postContent;

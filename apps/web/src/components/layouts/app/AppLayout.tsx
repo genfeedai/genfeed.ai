@@ -24,10 +24,6 @@ import NavigationProgress from '@/components/shell/NavigationProgress';
 import { ShellPanelToggleProvider } from '@/components/shell/topbar-leading/shell-panel-toggle.context';
 import TopbarLeadingControls from '@/components/shell/topbar-leading/TopbarLeadingControls';
 import type { AppLayoutProps } from '@/props/layout/app-layout.props';
-import {
-  SIDEBAR_TRANSITION_DURATION_MS,
-  SIDEBAR_TRANSITION_EASING,
-} from './app-layout.utils';
 import CollapsedSidebarToggle from './CollapsedSidebarToggle';
 import DesktopRail from './DesktopRail';
 import DesktopSidebar from './DesktopSidebar';
@@ -64,7 +60,6 @@ export default function AppLayout({
     isDesktopCollapsed,
     isDesktopNavigation,
     isSidebarOpen,
-    isSidebarResizing,
     isTopbarTitlebar,
     layoutRootRef,
     layoutStyle,
@@ -72,7 +67,6 @@ export default function AppLayout({
     mobileMenuContent,
     mobileRailContent,
     mobileSidebarWidth,
-    sidebarOffsetTransition,
     topbarProps,
   } = useAppLayout({
     brandSlug,
@@ -158,7 +152,6 @@ export default function AppLayout({
       collapsedWidth={desktopSidebarCollapsedWidth}
       embedded={hasChrome}
       isCollapsed={isDesktopCollapsed}
-      isResizing={isSidebarResizing}
       onResizeKeyDown={handleSidebarResizeKeyDown}
       onResizeStart={handleSidebarResizeStart}
       width={desktopSidebarExpandedWidth}
@@ -281,7 +274,6 @@ export default function AppLayout({
                       : 'min-h-screen',
                   ),
             )}
-            style={{ transition: sidebarOffsetTransition }}
           >
             {topbarContent ? (
               <div
@@ -317,7 +309,6 @@ export default function AppLayout({
             >
               <div
                 data-testid="app-content-panel"
-                data-motion="layout"
                 className={cn(
                   'flex flex-1 flex-col bg-background',
                   // Menu, page and side panel share one rounded panel; 1px
@@ -347,9 +338,7 @@ export default function AppLayout({
                   data-scroll-container={hasChrome ? 'shell' : undefined}
                   style={
                     hasChrome
-                      ? {
-                          transition: `margin-right var(--workspace-inspector-transition-duration, ${SIDEBAR_TRANSITION_DURATION_MS}ms) ${SIDEBAR_TRANSITION_EASING}`,
-                        }
+                      ? undefined
                       : {
                           paddingTop: topbarContent
                             ? 'calc(var(--desktop-titlebar-height) + var(--shell-topbar-height))'

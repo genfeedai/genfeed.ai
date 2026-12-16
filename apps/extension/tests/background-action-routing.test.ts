@@ -953,6 +953,152 @@ describe('Library references in agent turns', () => {
       content: 'Use this artwork',
     });
   });
+
+  describe('generateReplyWithMedia image readiness polling', () => {
+    const mediaRequest = {
+      event: 'generateReplyWithMedia',
+      mediaType: 'image',
+      platform: 'twitter',
+      postAuthor: '@ada',
+      postContent: 'We just launched.',
+      postId: '1',
+      url: 'https://x.com/ada/status/1',
+    };
+
+    function pngResponse() {
+      return {
+        blob: async () => new Blob(['png-bytes'], { type: 'image/png' }),
+        ok: true,
+      };
+    }
+
+    it('returns an immediately ready generated image without waiting', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'Date'] });
+      try {
+        mocks.generateReplyVariants.mockResolvedValue({
+          hasBrandVoice: true,
+          variants: ['Reply with image'],
+        });
+        mocks.fetch
+          .mockResolvedValueOnce({
+            json: async () => ({ data: { id: 'img-ready' } }),
+            ok: true,
+          })
+          .mockResolvedValueOnce(pngResponse());
+
+        const respond = vi.fn();
+        expect(backgroundListener(mediaRequest, {}, respond)).toBe(true);
+
+        await vi.waitFor(() => expect(respond).toHaveBeenCalled());
+        expect(respond).toHaveBeenCalledWith({
+          mediaDataUrl: expect.stringMatching(/^data:image\/png;base64,/),
+          mediaType: 'image/png',
+          reply: 'Reply with image',
+          success: true,
+        });
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('polls briefly and succeeds when the generated image becomes ready after a few tries', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'Date'] });
+      try {
+        mocks.generateReplyVariants.mockResolvedValue({
+          hasBrandVoice: true,
+          variants: ['Reply after retries'],
+        });
+        mocks.fetch
+          .mockResolvedValueOnce({
+            json: async () => ({ data: { id: 'img-retry' } }),
+            ok: true,
+          })
+          .mockResolvedValueOnce({ ok: false, status: 404 })
+          .mockResolvedValueOnce({ ok: false, status: 404 })
+          .mockResolvedValueOnce(pngResponse());
+
+        const respond = vi.fn();
+        expect(backgroundListener(mediaRequest, {}, respond)).toBe(true);
+
+        await vi.advanceTimersByTimeAsync(1000);
+        await vi.waitFor(() => expect(respond).toHaveBeenCalled());
+
+        expect(respond).toHaveBeenCalledWith({
+          mediaDataUrl: expect.stringMatching(/^data:image\/png;base64,/),
+          mediaType: 'image/png',
+          reply: 'Reply after retries',
+          success: true,
+        });
+        expect(mocks.fetch).toHaveBeenCalledTimes(4);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('stops without media when the workspace changes while the image is being fetched', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'Date'] });
+      try {
+        mocks.generateReplyVariants.mockResolvedValue({
+          hasBrandVoice: true,
+          variants: ['Reply from the first workspace'],
+        });
+        mocks.fetch
+          .mockResolvedValueOnce({
+            json: async () => ({ data: { id: 'img-switched' } }),
+            ok: true,
+          })
+          .mockImplementationOnce(async () => {
+            mocks.workspaceBrand = 'brand-2';
+            return pngResponse();
+          })
+          .mockResolvedValue(pngResponse());
+
+        const respond = vi.fn();
+        expect(backgroundListener(mediaRequest, {}, respond)).toBe(true);
+
+        await vi.advanceTimersByTimeAsync(5000);
+        await vi.waitFor(() => expect(respond).toHaveBeenCalled());
+
+        expect(respond).toHaveBeenCalledWith({
+          error: 'Could not fetch image, reply generated without media',
+          reply: 'Reply from the first workspace',
+          success: true,
+        });
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('falls back to the existing error path when the image is never ready', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'Date'] });
+      try {
+        mocks.generateReplyVariants.mockResolvedValue({
+          hasBrandVoice: true,
+          variants: ['Reply without media'],
+        });
+        mocks.fetch
+          .mockResolvedValueOnce({
+            json: async () => ({ data: { id: 'img-missing' } }),
+            ok: true,
+          })
+          .mockResolvedValue({ ok: false, status: 404 });
+
+        const respond = vi.fn();
+        expect(backgroundListener(mediaRequest, {}, respond)).toBe(true);
+
+        await vi.advanceTimersByTimeAsync(5000);
+        await vi.waitFor(() => expect(respond).toHaveBeenCalled());
+
+        expect(respond).toHaveBeenCalledWith({
+          error: 'Could not fetch image, reply generated without media',
+          reply: 'Reply without media',
+          success: true,
+        });
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
 });
 
 // Unit boundary: identity/bootstrap reconciliation is covered by workspace.service.test.ts.
@@ -974,7 +1120,11 @@ vi.mock('~services/workspace.service', async () => {
   };
   return {
     requireWorkspace: snapshot,
-    assertWorkspace: vi.fn(),
+    assertWorkspace: (expected: { brandId: string | null }) => {
+      if (expected.brandId !== mocks.workspaceBrand) {
+        throw new Error('Your workspace changed.');
+      }
+    },
     loadWorkspace: snapshot,
     scopedWorkspaceRequest: async (
       path: string,

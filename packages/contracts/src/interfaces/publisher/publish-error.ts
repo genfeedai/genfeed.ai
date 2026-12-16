@@ -7,6 +7,13 @@ import { PublishErrorKind } from '../../enums/publish-error-kind.enum';
  */
 export const DUPLICATE_CONTENT_PROVIDER_CODE = 'duplicate_content';
 
+/**
+ * The `providerCode` of a `CONTENT_REJECTED` failure whose reason is that the
+ * upstream platform forbids replying to or quoting the target post (e.g. X's
+ * 403 reply/quote restriction). Non-retryable and owner-actionable.
+ */
+export const REPLY_RESTRICTED_PROVIDER_CODE = 'reply_restricted';
+
 export interface PublishErrorOptions {
   /** The provider's own error code, read from its response. */
   providerCode?: string;
