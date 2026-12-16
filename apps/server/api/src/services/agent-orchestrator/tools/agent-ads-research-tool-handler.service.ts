@@ -105,6 +105,7 @@ export class AgentAdsResearchToolHandler {
     const result = await adsResearchService.listAds(
       ctx.organizationId,
       filters,
+      ctx.apiKeyContext,
     );
     const surfacedItems = [...result.publicAds, ...result.connectedAds].slice(
       0,
@@ -174,16 +175,20 @@ export class AgentAdsResearchToolHandler {
 
     const brandContext = await this.resolveAdsBrandContext(params, ctx);
 
-    const detail = await adsResearchService.getAdDetail(ctx.organizationId, {
-      adAccountId: readOptionalString(params.adAccountId),
-      brandId: brandContext.brandId,
-      channel: readAdsChannel(params.channel),
-      credentialId: readOptionalString(params.credentialId),
-      id: adId,
-      loginCustomerId: readOptionalString(params.loginCustomerId),
-      platform: readAdsPlatform(params.platform),
-      source,
-    });
+    const detail = await adsResearchService.getAdDetail(
+      ctx.organizationId,
+      {
+        adAccountId: readOptionalString(params.adAccountId),
+        brandId: brandContext.brandId,
+        channel: readAdsChannel(params.channel),
+        credentialId: readOptionalString(params.credentialId),
+        id: adId,
+        loginCustomerId: readOptionalString(params.loginCustomerId),
+        platform: readAdsPlatform(params.platform),
+        source,
+      },
+      ctx.apiKeyContext,
+    );
 
     return {
       creditsUsed: 0,
@@ -238,7 +243,10 @@ export class AgentAdsResearchToolHandler {
       };
     }
 
-    const workflow = await adsResearchService.createRemixWorkflow(baseInput);
+    const workflow = await adsResearchService.createRemixWorkflow(
+      baseInput,
+      ctx.apiKeyContext,
+    );
 
     return {
       creditsUsed: 0,
@@ -293,10 +301,14 @@ export class AgentAdsResearchToolHandler {
       };
     }
 
-    const adPack = await adsResearchService.generateAdPack(ctx.organizationId, {
-      ...baseInput,
-      userId: ctx.userId,
-    });
+    const adPack = await adsResearchService.generateAdPack(
+      ctx.organizationId,
+      {
+        ...baseInput,
+        userId: ctx.userId,
+      },
+      ctx.apiKeyContext,
+    );
 
     return {
       creditsUsed: 0,
@@ -339,12 +351,15 @@ export class AgentAdsResearchToolHandler {
       };
     }
 
-    const launchPrep = await adsResearchService.prepareCampaignForReview({
-      ...baseInput,
-      campaignName: readOptionalString(params.campaignName),
-      createWorkflow: params.createWorkflow === true,
-      dailyBudget: readOptionalNumber(params.dailyBudget),
-    });
+    const launchPrep = await adsResearchService.prepareCampaignForReview(
+      {
+        ...baseInput,
+        campaignName: readOptionalString(params.campaignName),
+        createWorkflow: params.createWorkflow === true,
+        dailyBudget: readOptionalNumber(params.dailyBudget),
+      },
+      ctx.apiKeyContext,
+    );
 
     return {
       creditsUsed: 0,
