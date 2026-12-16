@@ -78,14 +78,16 @@ export interface XAdsTweetMediaWireShape {
   type?: string;
 }
 
+interface XAdsTweetEntitiesWireShape {
+  media?: XAdsTweetMediaWireShape[];
+  urls?: Array<{ expanded_url?: string | null }>;
+}
+
 export interface XAdsTweetWireShape {
   id_str: string;
   name?: string | null;
   full_text?: string | null;
-  entities?: {
-    media?: XAdsTweetMediaWireShape[];
-    urls?: Array<{ expanded_url?: string | null }>;
-  };
+  entities?: XAdsTweetEntitiesWireShape;
   extended_entities?: { media?: XAdsTweetMediaWireShape[] };
 }
 
