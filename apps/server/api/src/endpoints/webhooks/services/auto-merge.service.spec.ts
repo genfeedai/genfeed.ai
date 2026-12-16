@@ -175,7 +175,9 @@ describe('AutoMergeService', () => {
     await vi.waitFor(() =>
       expect(fixture.row(output.id).status).toBe(IngredientStatus.GENERATED),
     );
-    expect(fixture.eventsNamed('whisper')).toEqual([[output.id]]);
+    expect(fixture.eventsNamed('whisper')).toEqual([
+      [output.id, { s3Key: `ingredients/videos/${output.id}` }],
+    ]);
   });
 
   it('waits until every clip in the group has finished', async () => {
