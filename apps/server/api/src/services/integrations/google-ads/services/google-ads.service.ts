@@ -17,6 +17,9 @@ import type {
   GoogleAdsCreateAdGroupInput,
   GoogleAdsCreateResponsiveSearchAdInput,
   GoogleAdsCustomer,
+  GoogleAdsEntityMetrics,
+  GoogleAdsEntityMetricsParams,
+  GoogleAdsEntityMetricsRow,
   GoogleAdsKeywordPerformance,
   GoogleAdsMetricsParams,
   GoogleAdsMetricsRow,
@@ -44,7 +47,9 @@ import {
 } from './google-ads-creative.util';
 import { normalizeGoogleAdsCustomerId } from './google-ads-customer-id.util';
 import {
+  buildGoogleAdsEntityMetricsQuery,
   GOOGLE_ADS_METRIC_FIELDS,
+  toGoogleAdsEntityMetrics,
   toGoogleAdsMetrics,
 } from './google-ads-metrics.util';
 import { isGoogleRefreshTokenRejectedError } from './google-ads-refresh-error.util';
@@ -777,6 +782,30 @@ export class GoogleAdsService {
         adName: r.adGroupAd.ad.name,
         campaignName: r.campaign.name,
       }));
+    } catch (error: unknown) {
+      this.loggerService.error(`${caller} failed`, error);
+      throw error;
+    }
+  }
+
+  /** Results of every campaign, ad group or ad of one parent, in one report. */
+  async listEntityMetrics(
+    accessToken: string,
+    customerId: string,
+    params: GoogleAdsEntityMetricsParams,
+    loginCustomerId?: string,
+  ): Promise<GoogleAdsEntityMetrics[]> {
+    const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
+
+    try {
+      const results = await this.executeGaql<GoogleAdsEntityMetricsRow>(
+        accessToken,
+        customerId,
+        buildGoogleAdsEntityMetricsQuery(params),
+        loginCustomerId,
+      );
+
+      return results.flatMap(toGoogleAdsEntityMetrics);
     } catch (error: unknown) {
       this.loggerService.error(`${caller} failed`, error);
       throw error;

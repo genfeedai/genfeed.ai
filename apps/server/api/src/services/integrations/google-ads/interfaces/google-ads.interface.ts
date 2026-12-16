@@ -129,6 +129,25 @@ export interface GoogleAdsAdInsights extends GoogleAdsMetrics {
   campaignName: string;
 }
 
+export interface GoogleAdsEntityMetrics extends GoogleAdsMetrics {
+  id: string;
+}
+
+export interface GoogleAdsEntityMetricsParams {
+  dateRange?: GoogleAdsMetricsParams['dateRange'];
+  level: 'campaign' | 'adset' | 'ad';
+  /** The campaign of the ad groups, or the ad group of the ads. */
+  parentId?: string;
+}
+
+/** One report row; only the resource the report is about is present. */
+export interface GoogleAdsEntityMetricsRow {
+  adGroup?: { id: string };
+  adGroupAd?: { ad: { id: string } };
+  campaign?: { id: string };
+  metrics: GoogleAdsMetricsRow;
+}
+
 export interface GoogleAdsAdGroup {
   id: string;
   name: string;

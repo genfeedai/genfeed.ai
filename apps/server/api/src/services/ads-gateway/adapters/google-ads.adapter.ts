@@ -15,6 +15,7 @@ import type {
 import { GoogleAdsService } from '@api/services/integrations/google-ads/services/google-ads.service';
 import {
   type AdsAdapterContext,
+  type AdsEntityResultsParams,
   type AdsInsightsParams,
   AdsPlatform,
   type CreateAdInput,
@@ -25,6 +26,7 @@ import {
   type UnifiedAdAccount,
   type UnifiedAdSet,
   type UnifiedCampaign,
+  type UnifiedEntityResults,
   type UnifiedInsights,
   type UpdateCampaignInput,
 } from '@genfeedai/contracts/interfaces';
@@ -32,6 +34,7 @@ import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable } from '@nestjs/common';
 
+const GOOGLE_ADS_ID = /^\d+$/;
 const MICROS_DIVISOR = 1_000_000;
 
 @Traced()
@@ -68,6 +71,30 @@ export class GoogleAdsAdapter implements IAdsAdapter {
     );
 
     return campaigns.map((campaign) => this.toUnifiedCampaign(campaign));
+  }
+
+  async listEntityResults(
+    ctx: AdsAdapterContext,
+    { level, parentId, ...params }: AdsEntityResultsParams,
+  ): Promise<UnifiedEntityResults[]> {
+    // The parent goes into a GAQL query, so it must be a plain Google id.
+    if (level !== 'campaign' && !GOOGLE_ADS_ID.test(parentId ?? '')) {
+      throw new BadRequestException('Invalid Google Ads parent ID.');
+    }
+    const dateRange = resolveAdsInsightsDateRange(params);
+    const rows = await this.googleAdsService.listEntityMetrics(
+      ctx.accessToken,
+      ctx.adAccountId,
+      { dateRange, level, parentId },
+      ctx.loginCustomerId,
+    );
+
+    return rows
+      .filter((row) => row.impressions > 0 || row.costMicros > 0)
+      .map((row) => ({
+        entityId: row.id,
+        insights: this.toUnifiedInsights(row, dateRange),
+      }));
   }
 
   async getCampaignInsights(
