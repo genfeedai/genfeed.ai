@@ -139,7 +139,7 @@ export default function MenuShared({
     </>
   );
 
-  /* ── Single DOM tree: the parent rail clips and fades it on collapse ──
+  /* ── Single DOM tree: the parent rail clips it on collapse ──
      Fill the DesktopSidebar rail (CSS-var width). Do not pin a React pixel
      width here — drag updates `--desktop-sidebar-width` without re-cloning
      this tree. `sidebarWidth` remains for mobile drawer / story hosts. */

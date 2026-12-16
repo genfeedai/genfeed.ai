@@ -2,7 +2,10 @@ import { createHash, randomUUID } from 'node:crypto';
 import { ApiKeyHelperService } from '@api/services/api-key/api-key-helper.service';
 import { ByokService } from '@api/services/byok/byok.service';
 import { HeyGenSubmissionRejectedError } from '@api/services/integrations/heygen/errors/heygen-submission-rejected.error';
-import { buildHeyGenAvatarEngineFields } from '@api/services/integrations/heygen/helpers/heygen-avatar-engine';
+import {
+  buildAvatar6Fields,
+  buildHeyGenAvatarEngineFields,
+} from '@api/services/integrations/heygen/helpers/heygen-avatar-engine';
 import {
   catalogPageSchema,
   groupSchema,
@@ -55,6 +58,7 @@ import {
   type AvatarVideoAspectRatio,
   type HeyGenAvatar6Resolution,
   type HeyGenAvatarEngine,
+  isHeyGenAvatar6Engine,
 } from '@genfeedai/contracts/constants';
 import type {
   HeyGenAvatarCatalogPage,
@@ -226,10 +230,15 @@ export class HeyGenService {
     _userId?: string,
     apiKeyOverride?: string,
     aspectRatio: AvatarVideoAspectRatio = '9:16',
+    engine: HeyGenAvatarEngine = 'avatar_iv',
+    resolution: HeyGenAvatar6Resolution = '1080p',
+    motion?: HeyGenAvatarMotion,
   ): Promise<string> {
     const speech =
       typeof voiceInput === 'string' ? { audioUrl: voiceInput } : voiceInput;
     const audioUrl = speech.audioUrl?.trim();
+    if (engine === 'avatar_v')
+      throw new BadRequestException('Avatar V requires a digital twin.');
     if (!photoUrl.trim())
       throw new BadRequestException('A photo URL is required');
     if (!audioUrl && (!speech.voiceId?.trim() || !speech.inputText?.trim())) {
@@ -245,7 +254,12 @@ export class HeyGenService {
         ? { audio_url: audioUrl }
         : { script: speech.inputText, voice_id: speech.voiceId }),
       aspect_ratio: aspectRatio,
-      resolution: aspectRatio === '1:1' ? '1080p' : '720p',
+      ...(isHeyGenAvatar6Engine(engine)
+        ? buildAvatar6Fields(engine, resolution, motion)
+        : {
+            engine: { type: 'avatar_iv' },
+            resolution: aspectRatio === '1:1' ? '1080p' : '720p',
+          }),
       callback_id: metadataId,
     });
   }

@@ -2,9 +2,9 @@ import type { PromptTextareaSchema } from '@genfeedai/client/schemas';
 import { ModelCategory } from '@genfeedai/contracts';
 import type { IPreset } from '@genfeedai/contracts/interfaces';
 import '@testing-library/jest-dom/vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { describe, expect, it, vi } from 'vitest';
 import PromptBarMetadataSelectors from '@/components/prompt-bars/components/metadata-selectors/PromptBarMetadataSelectors';
@@ -65,6 +65,25 @@ function Harness(overrides: Partial<PromptBarMetadataSelectorsProps>) {
       />
       <output aria-label="Prompt text">{form.watch('text')}</output>
       <output aria-label="Brand voice">{selectedProfile}</output>
+    </>
+  );
+}
+
+function FocusHarness() {
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  return (
+    <>
+      <textarea aria-label="Prompt input" ref={textareaRef} />
+      <Harness
+        currentConfig={{ buttons: { camera: true, presets: true } }}
+        filteredCameras={
+          [{ description: 'Wide angle', key: 'wide', label: 'Wide' }] as never
+        }
+        filteredPresets={[preset]}
+        refocusTextarea={() => {
+          textareaRef.current?.focus();
+        }}
+      />
     </>
   );
 }
@@ -136,5 +155,28 @@ describe('PromptBarMetadataSelectors', () => {
     expect(
       screen.getByRole('status', { name: 'Brand voice' }),
     ).toHaveTextContent('voice-1');
+  });
+
+  it('keeps focus on the prompt textarea after picking an option that closes the select', async () => {
+    const user = userEvent.setup();
+
+    render(<FocusHarness />);
+    const textarea = screen.getByRole('textbox', { name: 'Prompt input' });
+
+    await user.click(screen.getByRole('combobox', { name: 'Camera' }));
+    await user.click(screen.getByRole('option', { name: 'Wide' }));
+    expect(textarea).toHaveFocus();
+
+    await user.click(screen.getByRole('combobox', { name: 'Preset' }));
+    // The open list takes focus a moment after the click; keys sent before that
+    // go to the trigger and pick nothing.
+    await waitFor(() =>
+      expect(document.activeElement).toHaveProperty('tagName', 'INPUT'),
+    );
+    await user.keyboard('{ArrowDown}{Enter}');
+    expect(screen.getByRole('combobox', { name: 'Preset' })).toHaveTextContent(
+      'Preset 1',
+    );
+    expect(textarea).toHaveFocus();
   });
 });

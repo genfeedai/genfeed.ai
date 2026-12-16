@@ -58,6 +58,7 @@ export const AUTH_UNAVAILABLE_RETRY_AFTER_SECONDS = 5;
 /** Short-lived identity cache to avoid a /auth/whoami hop on every MCP call. */
 const WHOAMI_CACHE_TTL_MS = 60_000;
 const WHOAMI_CACHE_MAX = 5_000;
+const TIMEOUT_ERROR_PATTERN = /timeout/i;
 
 @Injectable()
 export class AuthService {
@@ -226,6 +227,7 @@ export class AuthService {
       return { error: 'Invalid token', valid: false };
     } catch (error: unknown) {
       const errorObj = error as {
+        code?: string;
         response?: { headers?: Record<string, unknown>; status?: number };
         message?: string;
       };
@@ -256,7 +258,18 @@ export class AuthService {
         return result;
       }
 
-      this.logger.error('Authentication check error:', errorObj.message);
+      const isTimeout =
+        errorObj?.code === 'ECONNABORTED' ||
+        errorObj?.code === 'ETIMEDOUT' ||
+        (typeof errorObj?.message === 'string' &&
+          TIMEOUT_ERROR_PATTERN.test(errorObj.message));
+      if (isTimeout) {
+        this.logger.warn('Authentication check timed out', {
+          message: errorObj.message,
+        });
+      } else {
+        this.logger.error('Authentication check error:', errorObj.message);
+      }
       return {
         error: 'Auth service temporarily unavailable',
         isUnavailable: true,

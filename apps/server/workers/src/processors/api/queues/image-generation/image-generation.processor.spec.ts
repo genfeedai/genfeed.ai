@@ -1,4 +1,5 @@
 import type { ImageGenerationProviderDispatchService } from '@api/collections/images/services/image-generation-provider-dispatch.service';
+import { toReplicateProviderError } from '@api/services/integrations/replicate/errors/replicate-provider.error';
 import type { ImageGenerationJobData } from '@genfeedai/contracts/queue';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { ImageGenerationProcessor } from '@workers/processors/api/queues/image-generation/image-generation.processor';
@@ -89,4 +90,31 @@ describe('ImageGenerationProcessor', () => {
     expect(executedPayloads).toEqual([]);
     expect(warnings).toHaveLength(1);
   });
+
+  it.each([
+    [402, 'insufficient credit'],
+    [429, 'rate limit'],
+  ])(
+    'swallows Replicate %i (%s) quota errors after dispatch finalized the failure',
+    async (status) => {
+      nextError = toReplicateProviderError({
+        message: `status ${status}`,
+        response: { status },
+      });
+
+      await expect(
+        processor.process({
+          data: {
+            ingredientId: 'img-quota',
+            metadataId: 'meta-quota',
+            model: 'black-forest-labs/flux-schnell',
+            user: { id: 'auth-1', organizationId: 'org-1', userId: 'user-1' },
+          } as ImageGenerationJobData,
+          id: 'image-gen-quota',
+        } as unknown as Job<ImageGenerationJobData>),
+      ).resolves.toBeUndefined();
+
+      expect(warnings).toHaveLength(1);
+    },
+  );
 });

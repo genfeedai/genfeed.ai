@@ -34,7 +34,7 @@ const daysAgo = (days: number) => new Date(NOW.getTime() - days * DAY);
  * Real Postgres: proves the `trashedAt` trigger stamps every way a row reaches
  * the Trash, and that the purge deletes the files of items trashed 30+ days ago
  * (every category, exempt organizations too), keeps newer and live items and
- * items a pending post needs, and retries after a failed delete.
+ * items a post still uses, and retries after a failed delete.
  */
 describe.skipIf(!connectionString)(
   'TrashPurgeService PostgreSQL end-to-end',
@@ -111,6 +111,7 @@ describe.skipIf(!connectionString)(
       name: string,
       state: TargetExecutionState,
       ingredientId: string,
+      extra: Record<string, unknown> = {},
     ) =>
       database().post.create({
         data: {
@@ -121,6 +122,7 @@ describe.skipIf(!connectionString)(
           organizationId: orgId,
           targetExecutionState: state,
           userId,
+          ...extra,
         },
       });
 
@@ -276,14 +278,8 @@ describe.skipIf(!connectionString)(
         expect((await row('exempt-live')).storagePurgedAt).toBeNull();
       });
 
-      it('keeps an item a scheduled, paused, publishing or failed post still needs', async () => {
-        const states = [
-          TargetExecutionState.SCHEDULED,
-          TargetExecutionState.PAUSED,
-          TargetExecutionState.PUBLISHING,
-          TargetExecutionState.FAILED,
-        ];
-        for (const state of states) {
+      it('keeps an item any post still uses, whatever state the post is in', async () => {
+        for (const state of Object.values(TargetExecutionState)) {
           await item(`needed-${state}`, 60);
           await post(`needed-${state}`, state, id(`needed-${state}`));
         }
@@ -294,17 +290,32 @@ describe.skipIf(!connectionString)(
         expect(totals.purged).toBe(0);
       });
 
-      it('purges an item whose only post is published', async () => {
-        await item('published', 60);
-        await post(
-          'published',
-          TargetExecutionState.PUBLISHED,
-          id('published'),
-        );
+      it('purges an item once its only post is deleted', async () => {
+        await item('orphaned', 60);
+        await post('orphaned', TargetExecutionState.PUBLISHED, id('orphaned'), {
+          isDeleted: true,
+        });
 
         const totals = await service.sweep(NOW);
 
         expect(totals.purged).toBe(1);
+      });
+
+      it('keeps a cover image until the post that names it is deleted', async () => {
+        await item('cover', 60);
+        await item('body', null);
+        await post('cover', TargetExecutionState.SCHEDULED, id('body'), {
+          targetSettings: { coverImageId: id('cover') },
+        });
+
+        expect((await service.sweep(NOW)).purged).toBe(0);
+        expect((await row('cover')).storagePurgedAt).toBeNull();
+
+        await database().post.update({
+          data: { isDeleted: true },
+          where: { id: id('post-cover') },
+        });
+        expect((await service.sweep(NOW)).purged).toBe(1);
       });
 
       it('never deletes a key outside the ingredients folder', async () => {

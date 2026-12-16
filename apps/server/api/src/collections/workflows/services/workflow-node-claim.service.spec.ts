@@ -17,7 +17,7 @@ describe('WorkflowNodeClaimService (#2359)', () => {
     },
   });
   const workflowNodeClaim = {
-    create: vi.fn(),
+    createMany: vi.fn(),
     findFirst: vi.fn(),
     updateMany: vi.fn(),
   };
@@ -56,8 +56,13 @@ describe('WorkflowNodeClaimService (#2359)', () => {
               }) => evidence.push(data.generationBilling),
             },
             workflowNodeClaim: {
-              create: async ({ data }: { data: { leaseOwnerId: string } }) => {
+              createMany: async ({
+                data,
+              }: {
+                data: { leaseOwnerId: string };
+              }) => {
                 pending.push(data.leaseOwnerId);
+                return { count: 1 };
               },
             },
           });
@@ -115,7 +120,7 @@ describe('WorkflowNodeClaimService (#2359)', () => {
         } as never,
         logger as never,
       );
-      workflowNodeClaim.create.mockResolvedValue({ id: 'claim-1' });
+      workflowNodeClaim.createMany.mockResolvedValue({ count: 1 });
       await expect(
         claims.tryClaim(
           { executionId: 'exec-1', nodeId: 'publish', organizationId: 'org-1' },
@@ -129,7 +134,7 @@ describe('WorkflowNodeClaimService (#2359)', () => {
   );
 
   it('claims a first insert for (executionId, nodeId)', async () => {
-    workflowNodeClaim.create.mockResolvedValue({ id: 'claim-1' });
+    workflowNodeClaim.createMany.mockResolvedValue({ count: 1 });
 
     await expect(
       service.tryClaim({
@@ -139,7 +144,8 @@ describe('WorkflowNodeClaimService (#2359)', () => {
       }),
     ).resolves.toEqual(expectedClaim());
 
-    expect(workflowNodeClaim.create).toHaveBeenCalledWith({
+    expect(workflowNodeClaim.createMany).toHaveBeenCalledWith({
+      skipDuplicates: true,
       data: {
         executionId: 'exec-1',
         leaseExpiresAt: expect.any(Date),
@@ -152,11 +158,7 @@ describe('WorkflowNodeClaimService (#2359)', () => {
   });
 
   it('duplicate insert loses cleanly and returns the stored completed row', async () => {
-    const conflict = new Prisma.PrismaClientKnownRequestError('Unique', {
-      clientVersion: 'test',
-      code: 'P2002',
-    });
-    workflowNodeClaim.create.mockRejectedValue(conflict);
+    workflowNodeClaim.createMany.mockResolvedValue({ count: 0 });
     workflowNodeClaim.findFirst.mockResolvedValue({
       error: null,
       output: { postId: 'p1' },
@@ -186,11 +188,7 @@ describe('WorkflowNodeClaimService (#2359)', () => {
   });
 
   it('scopes the P2002 re-read to organizationId (tenant guard)', async () => {
-    const conflict = new Prisma.PrismaClientKnownRequestError('Unique', {
-      clientVersion: 'test',
-      code: 'P2002',
-    });
-    workflowNodeClaim.create.mockRejectedValue(conflict);
+    workflowNodeClaim.createMany.mockResolvedValue({ count: 0 });
     workflowNodeClaim.findFirst.mockResolvedValue({
       error: null,
       output: null,
@@ -214,11 +212,7 @@ describe('WorkflowNodeClaimService (#2359)', () => {
   });
 
   it('skips with running when another worker still owns the node', async () => {
-    const conflict = new Prisma.PrismaClientKnownRequestError('Unique', {
-      clientVersion: 'test',
-      code: 'P2002',
-    });
-    workflowNodeClaim.create.mockRejectedValue(conflict);
+    workflowNodeClaim.createMany.mockResolvedValue({ count: 0 });
     workflowNodeClaim.findFirst.mockResolvedValue({
       error: null,
       output: null,
@@ -241,11 +235,7 @@ describe('WorkflowNodeClaimService (#2359)', () => {
   });
 
   it('atomically reclaims a failed node for execution retry', async () => {
-    const conflict = new Prisma.PrismaClientKnownRequestError('Unique', {
-      clientVersion: 'test',
-      code: 'P2002',
-    });
-    workflowNodeClaim.create.mockRejectedValue(conflict);
+    workflowNodeClaim.createMany.mockResolvedValue({ count: 0 });
     workflowNodeClaim.findFirst.mockResolvedValue({
       error: 'publish timed out',
       output: null,
@@ -279,12 +269,8 @@ describe('WorkflowNodeClaimService (#2359)', () => {
   });
 
   it('atomically reclaims a running node whose lease is stale', async () => {
-    const conflict = new Prisma.PrismaClientKnownRequestError('Unique', {
-      clientVersion: 'test',
-      code: 'P2002',
-    });
     const expiredAt = new Date(Date.now() - 1);
-    workflowNodeClaim.create.mockRejectedValue(conflict);
+    workflowNodeClaim.createMany.mockResolvedValue({ count: 0 });
     workflowNodeClaim.findFirst.mockResolvedValue({
       error: 'worker terminated',
       leaseExpiresAt: expiredAt,
@@ -321,11 +307,7 @@ describe('WorkflowNodeClaimService (#2359)', () => {
   });
 
   it('reclaims legacy running claims by updatedAt when no lease expiry exists', async () => {
-    const conflict = new Prisma.PrismaClientKnownRequestError('Unique', {
-      clientVersion: 'test',
-      code: 'P2002',
-    });
-    workflowNodeClaim.create.mockRejectedValue(conflict);
+    workflowNodeClaim.createMany.mockResolvedValue({ count: 0 });
     workflowNodeClaim.findFirst.mockResolvedValue({
       error: null,
       leaseExpiresAt: null,
@@ -354,11 +336,7 @@ describe('WorkflowNodeClaimService (#2359)', () => {
   });
 
   it('returns the winning worker state when a stale reclaim loses its race', async () => {
-    const conflict = new Prisma.PrismaClientKnownRequestError('Unique', {
-      clientVersion: 'test',
-      code: 'P2002',
-    });
-    workflowNodeClaim.create.mockRejectedValue(conflict);
+    workflowNodeClaim.createMany.mockResolvedValue({ count: 0 });
     workflowNodeClaim.findFirst
       .mockResolvedValueOnce({
         error: 'worker terminated',
@@ -390,11 +368,7 @@ describe('WorkflowNodeClaimService (#2359)', () => {
   });
 
   it('leaves stale provider-callback claims to continuation recovery', async () => {
-    const conflict = new Prisma.PrismaClientKnownRequestError('Unique', {
-      clientVersion: 'test',
-      code: 'P2002',
-    });
-    workflowNodeClaim.create.mockRejectedValue(conflict);
+    workflowNodeClaim.createMany.mockResolvedValue({ count: 0 });
     workflowNodeClaim.findFirst.mockResolvedValue({
       error: null,
       output: null,
@@ -420,11 +394,7 @@ describe('WorkflowNodeClaimService (#2359)', () => {
   });
 
   it('returns the winning worker state when a failed reclaim loses its race', async () => {
-    const conflict = new Prisma.PrismaClientKnownRequestError('Unique', {
-      clientVersion: 'test',
-      code: 'P2002',
-    });
-    workflowNodeClaim.create.mockRejectedValue(conflict);
+    workflowNodeClaim.createMany.mockResolvedValue({ count: 0 });
     workflowNodeClaim.findFirst
       .mockResolvedValueOnce({
         error: 'publish timed out',
@@ -453,11 +423,7 @@ describe('WorkflowNodeClaimService (#2359)', () => {
   });
 
   it('fails closed when the unique conflict row is missing', async () => {
-    const conflict = new Prisma.PrismaClientKnownRequestError('Unique', {
-      clientVersion: 'test',
-      code: 'P2002',
-    });
-    workflowNodeClaim.create.mockRejectedValue(conflict);
+    workflowNodeClaim.createMany.mockResolvedValue({ count: 0 });
     workflowNodeClaim.findFirst.mockResolvedValue(null);
 
     await expect(
@@ -483,7 +449,7 @@ describe('WorkflowNodeClaimService (#2359)', () => {
       clientVersion: 'test',
       code: 'P2003',
     });
-    workflowNodeClaim.create.mockRejectedValue(other);
+    workflowNodeClaim.createMany.mockRejectedValue(other);
 
     await expect(
       service.tryClaim({

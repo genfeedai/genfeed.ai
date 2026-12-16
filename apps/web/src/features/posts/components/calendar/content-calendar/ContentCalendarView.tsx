@@ -752,6 +752,9 @@ export default function ContentCalendarView<T extends CalendarItem>({
       dayCellClass: pastDayClass,
       dayLaneClass: pastDayClass,
       defaultTimedEventDuration: '00:15:00',
+      // The app has no transitions, so FullCalendar would wait 1.5s for the end
+      // of one before it clears the ghost of a refused drop.
+      dragRevertDuration: 0,
       editable: isDragEnabled,
       eventAllow: allowEventDrop,
       eventClick: handleEventClick,

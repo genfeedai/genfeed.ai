@@ -108,6 +108,19 @@ describe('ScheduledPostFailureService', () => {
       expect(Sentry.captureException).not.toHaveBeenCalled();
     });
 
+    it('tells the owner a reply-restricted X post failed, without reporting it as a fault', async () => {
+      const { service, state } = createHarness();
+
+      await service.notifyTerminalFailure(
+        post(),
+        'reply_restricted',
+        'Request failed with code 403 - Authorization Error: You can only reply to or quote posts where you are mentioned or are the author.',
+      );
+
+      expect(state.activities).toHaveLength(1);
+      expect(Sentry.captureException).not.toHaveBeenCalled();
+    });
+
     it('reports an exhausted provider balance once, under one fingerprint', async () => {
       const { service, state } = createHarness();
 
@@ -116,8 +129,13 @@ describe('ScheduledPostFailureService', () => {
         'provider_credits_depleted',
         'X API credits depleted or monthly spend cap reached. Add credits or raise the spend cap in the X developer account, then retry.',
       );
+      await service.notifyTerminalFailure(
+        post(),
+        'provider_credits_depleted',
+        'X API credits depleted or monthly spend cap reached. Add credits or raise the spend cap in the X developer account, then retry.',
+      );
 
-      expect(state.activities).toHaveLength(1);
+      expect(state.activities).toHaveLength(2);
       expect(Sentry.captureException).toHaveBeenCalledTimes(1);
       expect(Sentry.captureException).toHaveBeenCalledWith(
         expect.any(Error),

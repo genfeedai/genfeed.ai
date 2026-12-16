@@ -322,6 +322,29 @@ describe('AuthService (MCP)', () => {
       expect(result.isUnavailable).toBe(true);
     });
 
+    it('logs a warning instead of an error when the whoami check times out', async () => {
+      mockHttpService.get.mockReturnValue(
+        throwError(() =>
+          Object.assign(new Error('timeout of 5000ms exceeded'), {
+            code: 'ECONNABORTED',
+          }),
+        ),
+      );
+
+      const result = await service.authenticateRequest(jwtToken);
+      expect(result).toMatchObject({
+        error: 'Auth service temporarily unavailable',
+        isUnavailable: true,
+        retryAfterSeconds: 5,
+        valid: false,
+      });
+      expect(mockLoggerService.warn).toHaveBeenCalledWith(
+        'Authentication check timed out',
+        { message: 'timeout of 5000ms exceeded' },
+      );
+      expect(mockLoggerService.error).not.toHaveBeenCalled();
+    });
+
     it('treats an upstream 5xx as unavailable, not as a bad token', async () => {
       mockHttpService.get.mockReturnValue(
         throwError(() => ({ response: { status: 503 } })),

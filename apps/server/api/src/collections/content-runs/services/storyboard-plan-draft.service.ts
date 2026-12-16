@@ -142,25 +142,46 @@ export class StoryboardPlanDraftService {
       );
     const { notice, text: harnessBrief } =
       await this.resolveHarnessBrief(request);
+    const messages = buildStoryboardDraftMessages(request, harnessBrief);
+    const responseFormat = buildStructuredResponseFormat(
+      'storyboard_plan_draft',
+      toStructuredJsonSchema(storyboardDraftOutputSchema),
+    );
     try {
-      const response = await this.openrouter.chatCompletion({
-        // First-party OpenRouter calls send `zdr: true`, so only a model with
-        // a zero-data-retention endpoint can serve them.
-        // This model reasons by default, so leave headroom in max_tokens.
-        model: LLM_DEFAULTS.productTextFallback,
-        max_tokens: 8192,
-        messages: buildStoryboardDraftMessages(request, harnessBrief),
-        response_format: buildStructuredResponseFormat(
-          'storyboard_plan_draft',
-          toStructuredJsonSchema(storyboardDraftOutputSchema),
-        ),
-      });
-      const output = storyboardDraftOutputSchema.parse(
-        fitStoryboardSectionLabels(
-          JSON.parse(response.choices[0]?.message.content ?? ''),
-        ),
-      );
-      return withNotice(assembleStoryboardDraft(request, output), notice);
+      const parseDraft = async (
+        attemptMessages: typeof messages,
+      ): Promise<StoryboardDraftResult> => {
+        const response = await this.openrouter.chatCompletion({
+          // First-party OpenRouter calls send `zdr: true`, so only a model with
+          // a zero-data-retention endpoint can serve them.
+          // This model reasons by default, so leave headroom in max_tokens.
+          model: LLM_DEFAULTS.productTextFallback,
+          max_tokens: 8192,
+          messages: attemptMessages,
+          response_format: responseFormat,
+        });
+        const output = storyboardDraftOutputSchema.parse(
+          fitStoryboardSectionLabels(
+            JSON.parse(response.choices[0]?.message.content ?? ''),
+          ),
+        );
+        return withNotice(assembleStoryboardDraft(request, output), notice);
+      };
+
+      try {
+        return await parseDraft(messages);
+      } catch (firstError: unknown) {
+        if (!this.isInvalidOutputError(firstError)) {
+          throw firstError;
+        }
+        return await parseDraft([
+          ...messages,
+          {
+            content: `Your previous response did not match the required JSON schema (ensure shots has at least ${STORYBOARD_MIN_SHOTS} items and all required fields are valid). Return a complete, valid JSON object.`,
+            role: 'user',
+          },
+        ]);
+      }
     } catch (error: unknown) {
       return this.fail(error);
     }
@@ -265,14 +286,20 @@ export class StoryboardPlanDraftService {
     }
   }
 
+  private isInvalidOutputError(error: unknown): boolean {
+    return (
+      error instanceof StoryboardDraftOutputError ||
+      error instanceof SyntaxError ||
+      error instanceof z.ZodError
+    );
+  }
+
   private fail(error: unknown): never {
     if (error instanceof ConflictException) throw error;
     this.logger.error(
       'Storyboard plan draft failed',
       error,
-      error instanceof StoryboardDraftOutputError ||
-        error instanceof SyntaxError ||
-        error instanceof z.ZodError
+      this.isInvalidOutputError(error)
         ? { reason: 'invalid_output' }
         : { reason: 'provider_error' },
     );

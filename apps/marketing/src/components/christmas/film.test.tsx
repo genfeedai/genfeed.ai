@@ -523,6 +523,38 @@ describe('Christmas film', () => {
     },
   );
 
+  it.each([
+    ['en', 'One payment, no subscription'],
+    ['de', 'Einmal zahlen, kein Abo'],
+    ['fr', 'Un seul paiement, sans abonnement'],
+    ['es', 'Un solo pago, sin suscripción'],
+  ] as const)(
+    'says beside the first button that nothing renews (%s)',
+    (locale, line) => {
+      render(<FilmHero locale={locale} />);
+      expect(
+        screen.getAllByRole('listitem').map((item) => item.textContent),
+      ).toContain(line);
+    },
+  );
+
+  it.each([
+    ['en', /48 hours .*27 December/, /14 days/],
+    ['de', /48 Stunden .*27\. Dezember/, /14 Tagen/],
+    ['fr', /48 heures .*27 décembre/, /14 jours/],
+    ['es', /48 horas .*27 de diciembre/, /14 días/],
+  ] as const)(
+    'states each event’s own refund window (%s)',
+    (locale, christmas, others) => {
+      expect(filmCopy(locale).t('guarantee')).toMatch(christmas);
+      expect(filmCopy(locale).t('guarantee')).not.toMatch(others);
+      for (const slug of ['valentines-day', 'birthday'] as const) {
+        expect(filmCopy(locale, slug).t('guarantee')).toMatch(others);
+        expect(filmCopy(locale, slug).t('guarantee')).not.toMatch(christmas);
+      }
+    },
+  );
+
   it('opens with the photo proof and keeps the questionnaire one tap away', () => {
     const { container } = render(
       <FilmOffer locale="en" recipient="grandparents" />,

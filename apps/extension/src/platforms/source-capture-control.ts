@@ -114,15 +114,35 @@ function createSourceButton(): HTMLElement {
     icon: icons.bookmark,
     label: SOURCE_BUTTON_LABEL,
   });
+  let isSaving = false;
+  let resetTimerId: number | null = null;
+
   button.addEventListener('click', async (event) => {
     event.stopPropagation();
+    if (isSaving) {
+      return;
+    }
+    if (resetTimerId !== null) {
+      window.clearTimeout(resetTimerId);
+      resetTimerId = null;
+    }
+    isSaving = true;
     setIcon(icons.spinner, true);
     button.disabled = true;
-    const outcome = await savePageSource();
+    let outcome: { isError: boolean; message: string };
+    try {
+      outcome = await savePageSource();
+    } finally {
+      isSaving = false;
+    }
     setIcon(outcome.isError ? icons.x : icons.check);
     button.title = outcome.message;
     showToast(outcome.message, outcome.isError);
-    window.setTimeout(() => {
+    if (outcome.isError) {
+      button.disabled = false;
+    }
+    resetTimerId = window.setTimeout(() => {
+      resetTimerId = null;
       setIcon(icons.bookmark);
       button.title = SOURCE_BUTTON_LABEL;
       button.disabled = false;

@@ -71,7 +71,6 @@ function materialIngredient(
     id,
     organizationId: actor.organizationId,
     brandId: actor.brandId,
-    isDeleted: false,
     category,
     s3Key: `ingredients/${id}`,
     version: 1,

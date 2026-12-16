@@ -8,7 +8,6 @@ import {
   formatPlatformLabel,
 } from '@genfeedai/contracts';
 import type {
-  McpApprovalDecision,
   McpCard,
   McpCardAction,
   McpCardMedia,
@@ -55,6 +54,7 @@ import {
   PendingPreview,
   presentStatus,
   ReloadPreviewButton,
+  StatusCheckLine,
   StatusText,
 } from '@mcp/ui/card-parts';
 import { cards } from '@mcp/ui/card-preview-data';
@@ -75,17 +75,25 @@ import {
 } from '@mcp/ui/card-urls';
 import { VersionSplit, VersionsReview } from '@mcp/ui/card-versions';
 import {
+  persistFollowUps,
+  persistResolvedApprovals,
+  restoreFollowUps,
+  restoreResolvedApprovals,
+} from '@mcp/ui/card-widget-state';
+import {
   hasShowableMedia,
   jobStatusCall,
   mergeFresh,
   readFreshCard,
   useMediaFailure,
 } from '@mcp/ui/use-card-media';
+import { useCardPages } from '@mcp/ui/use-card-pages';
 import uiMessages from '@preview-messages/ui';
 import Card from '@ui/card/Card';
 import PlatformBadge from '@ui/display/platform-badge/PlatformBadge';
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import MediaPlayer from '@ui/media-player/MediaPlayer';
+import PaginationStepper from '@ui/navigation/pagination/PaginationStepper';
 import PlatformPreview from '@ui/posts/platform-preview/PlatformPreview';
 import { Badge } from '@ui/primitives/badge';
 import { BrandAvatar } from '@ui/primitives/brand-avatar';
@@ -114,84 +122,6 @@ import { NextIntlClientProvider } from 'next-intl';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
-import { z } from 'zod';
-
-const persistedFollowUps = z
-  .array(
-    z.object({
-      cardId: z.string().max(200),
-      prompt: z.string().max(600),
-      label: z.string().max(40),
-      status: z.enum(['pending', 'accepted', 'unknown']),
-    }),
-  )
-  .max(24);
-
-function restoreFollowUps(): Map<string, FollowUpState> {
-  const parsed = persistedFollowUps.safeParse(
-    record(record(Reflect.get(window, 'openai')).widgetState).genfeedFollowUps,
-  );
-  return new Map(
-    parsed.success
-      ? parsed.data.map(({ cardId, ...state }) => [
-          cardId,
-          {
-            ...state,
-            status: state.status === 'pending' ? 'unknown' : state.status,
-          },
-        ])
-      : [],
-  );
-}
-
-/** Merges into the host's saved widget state, where the host keeps one. */
-function writeWidgetState(patch: Record<string, unknown>) {
-  const host = record(Reflect.get(window, 'openai'));
-  if (typeof host.setWidgetState !== 'function') return;
-  try {
-    host.setWidgetState({ ...record(host.widgetState), ...patch });
-  } catch {
-    // Widget persistence is optional; the live card still keeps its lock.
-  }
-}
-
-function persistFollowUps(states: Map<string, FollowUpState>) {
-  writeWidgetState({
-    genfeedFollowUps: [...states]
-      .filter(([, state]) => state.status !== 'failed')
-      .slice(-24)
-      .map(([cardId, state]) => ({ cardId, ...state })),
-  });
-}
-
-const persistedApprovals = z
-  .record(
-    z.string().max(200),
-    z.enum(['approve', 'decline', 'request_changes']),
-  )
-  .refine((answers) => Object.keys(answers).length <= 24);
-
-/**
- * Approvals this card already answered, so a reopened conversation shows the
- * outcome instead of live buttons. Only hosts that keep widget state remember.
- */
-function restoreResolvedApprovals(): Record<string, McpApprovalDecision> {
-  const parsed = persistedApprovals.safeParse(
-    record(record(Reflect.get(window, 'openai')).widgetState)
-      .genfeedResolvedApprovals,
-  );
-  return parsed.success ? parsed.data : {};
-}
-
-function persistResolvedApprovals(
-  answers: Record<string, McpApprovalDecision>,
-) {
-  writeWidgetState({
-    genfeedResolvedApprovals: Object.fromEntries(
-      Object.entries(answers).slice(-24),
-    ),
-  });
-}
 
 /** How long the card waits on an answer before it says the outcome is unknown. */
 const APPROVAL_ANSWER_TIMEOUT_MS = 10 * 60 * 1000;
@@ -230,6 +160,7 @@ function readView(result: unknown): McpCardView | undefined {
     title: text(view.title) || 'Genfeed content',
     isCountHidden: view.isCountHidden === true,
     isApproval: view.isApproval === true,
+    isStatusCheck: view.isStatusCheck === true,
     total:
       typeof view.total === 'number' && Number.isFinite(view.total)
         ? Math.max(0, view.total)
@@ -665,6 +596,21 @@ function CardPreview({
             ) : undefined
           }
           showValidation={false}
+          // A person approving a post must see all of it, so a review never
+          // cuts the caption.
+          onReadMore={
+            current.scheduleReview
+              ? undefined
+              : (trigger) =>
+                  openArticle(
+                    title ??
+                      (current.platform
+                        ? `${platformName(current.platform)} post`
+                        : 'Post'),
+                    current.description,
+                    trigger,
+                  )
+          }
           renderMedia={(mediaItem) =>
             mediaUrl(mediaItem.url, bridge.origins) ||
             (mediaItem.kind === 'image' &&
@@ -979,6 +925,7 @@ function Preview({ result, notice, bridge }: PreviewProps) {
   const [leftOutPosts, setLeftOutPosts] = useState<Record<string, number[]>>(
     {},
   );
+  const [isCheckOpen, setIsCheckOpen] = useState(false);
   const isSelectingRef = useRef(false);
   const resultView = useMemo(() => readView(result), [result]);
   const view = switched ?? resultView;
@@ -995,6 +942,7 @@ function Preview({ result, notice, bridge }: PreviewProps) {
     setSwitched(undefined);
     setSwitchError('');
     setSelectedBrandId('');
+    setIsCheckOpen(false);
     setResolvedApprovals(restoreResolvedApprovals());
     setLeftOutPosts({});
     bridge.resize();
@@ -1275,6 +1223,25 @@ function Preview({ result, notice, bridge }: PreviewProps) {
     view.cards.every((item) =>
       item.actions?.some((action) => action.kind === 'select_brand'),
     );
+  const { cards, pager } = useCardPages({
+    view,
+    isBrandList,
+    onTurn: () => bridge.resize(),
+  });
+  const checkedCard =
+    view?.isStatusCheck && !isCheckOpen ? view.cards[0] : undefined;
+  if (checkedCard)
+    return (
+      <div className="px-3 py-2">
+        <StatusCheckLine
+          current={checkedCard}
+          onShowPreview={() => {
+            flushSync(() => setIsCheckOpen(true));
+            bridge.resize();
+          }}
+        />
+      </div>
+    );
   return (
     <>
       <div className="p-3 sm:p-4">
@@ -1453,7 +1420,7 @@ function Preview({ result, notice, bridge }: PreviewProps) {
               </section>
             ))
           ) : (
-            view?.cards.map((item) => (
+            cards.map((item) => (
               <CardBoundary
                 key={
                   item.id ||
@@ -1478,6 +1445,7 @@ function Preview({ result, notice, bridge }: PreviewProps) {
             ))
           )}
         </div>
+        {pager && <PaginationStepper className="mt-3" {...pager} />}
         <Text as="footer" size="xs" color="muted" id="footer" className="mt-3">
           {view && view.layout !== 'calendar' && view.total > view.cards.length
             ? `Showing ${view.cards.length} of ${view.total}. Ask for more or narrow your search.`

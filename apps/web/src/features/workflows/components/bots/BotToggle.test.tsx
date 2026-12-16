@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ComponentProps, ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -38,6 +38,30 @@ function wrapper({ children }: { children: ReactNode }) {
 }
 
 describe('BotToggle', () => {
+  it('switches on and off at once, without a disabled pause', () => {
+    render(
+      <BotToggle
+        title="Twitter/X Reply Bot"
+        description="Automatically reply to mentions"
+        icon={<span />}
+        iconBgColor="bg-foreground/10"
+        editorPath="/automation/workflows/twitter-reply"
+        configItems={[]}
+      />,
+      { wrapper },
+    );
+    const toggle = screen.getByRole('switch');
+
+    fireEvent.click(toggle);
+    expect(toggle).toBeChecked();
+    expect(toggle).toBeEnabled();
+    expect(screen.getByText('Online')).toBeVisible();
+
+    fireEvent.click(toggle);
+    expect(toggle).not.toBeChecked();
+    expect(screen.getByText('Offline')).toBeVisible();
+  });
+
   it('links back to the automation overview', () => {
     render(
       <BotToggle

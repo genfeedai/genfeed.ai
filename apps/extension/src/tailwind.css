@@ -62,7 +62,6 @@
 
 html,
 body {
-  scroll-behavior: smooth;
   transition-property: color, background-color;
   transition-duration: 500ms;
   height: 100%;

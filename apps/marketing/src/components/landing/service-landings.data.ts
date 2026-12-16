@@ -1,4 +1,5 @@
 import { SIGN_UP_OFFER } from '@data/app-links';
+import { headlineTestLandingConfigs } from '@web-components/landing/headline-test-landings.data';
 import { serviceOffering } from '@web-components/landing/service-offering.data';
 import {
   agentLandingProcess,
@@ -41,6 +42,8 @@ export interface ServiceLandingBucket {
 export interface ServiceLandingConfig {
   /** Product acquisition pages connect an existing agent; service offers book calls. */
   isAgentFirst?: boolean;
+  /** One of the near-identical headline test pages: reachable, never indexed. */
+  isHeadlineTest?: boolean;
   slug: string;
   title: string;
   metaTitle: string;
@@ -578,6 +581,7 @@ export const serviceLandingConfigs: ServiceLandingConfig[] = [
     title: 'Launch content service',
   },
   ...socialGrowthLandingConfigs,
+  ...headlineTestLandingConfigs,
 ];
 
 export const serviceLandingConfigBySlug = Object.fromEntries(

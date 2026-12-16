@@ -6,10 +6,6 @@ import { Drawer, DrawerContent } from '@ui/primitives/drawer';
 import { useTranslations } from 'next-intl';
 import { useLayoutEffect, useRef } from 'react';
 import {
-  SIDEBAR_TRANSITION_DURATION_MS,
-  SIDEBAR_TRANSITION_EASING,
-} from '@/components/layouts/app/app-layout.utils';
-import {
   WorkspaceContextSidebarDrawerBody,
   WorkspaceContextSidebarRail,
 } from './WorkspaceContextSidebar';
@@ -43,16 +39,9 @@ export default function AdminContextSidebar() {
       '--workspace-inspector-width',
       `${isOpen ? ADMIN_SIDEBAR_WIDTH : 0}px`,
     );
-    layoutRoot.style.setProperty(
-      '--workspace-inspector-transition-duration',
-      `${SIDEBAR_TRANSITION_DURATION_MS}ms`,
-    );
 
     return () => {
       layoutRoot.style.removeProperty('--workspace-inspector-width');
-      layoutRoot.style.removeProperty(
-        '--workspace-inspector-transition-duration',
-      );
     };
   }, [isOpen]);
 
@@ -69,7 +58,6 @@ export default function AdminContextSidebar() {
           'fixed z-30 hidden min-h-0 flex-col overflow-hidden bg-background md:flex',
           isOpen && 'border-l border-border',
         )}
-        data-motion="layout"
         inert={!isOpen}
         ref={railRef}
         // Inside the shell's panel, under the top bar (insets set from `md`).
@@ -79,7 +67,6 @@ export default function AdminContextSidebar() {
           bottom: 'var(--shell-panel-bottom, 0px)',
           right: 'var(--shell-panel-right, 0px)',
           top: 'calc(var(--desktop-titlebar-height) + var(--shell-panel-top, 0px))',
-          transition: `width ${SIDEBAR_TRANSITION_DURATION_MS}ms ${SIDEBAR_TRANSITION_EASING}`,
           width: isOpen ? ADMIN_SIDEBAR_WIDTH : 0,
         }}
       >

@@ -1,6 +1,7 @@
 import type { BrowserOptions } from '@sentry/nextjs';
 import { takeHeldSentryReports } from '@services/core/sentry-held-reports';
 import { runWhenIdle } from '../analytics/run-when-idle';
+import { isNonBrowserRuntimeFilename } from './drop-non-browser-runtime-event';
 
 /** Enough to see what broke during boot without flooding a crash loop. */
 const MAX_EARLY_ERRORS = 10;
@@ -31,6 +32,9 @@ export function initDeferredSentry(options: BrowserOptions): void {
       // Resource load failures (an <img> 404) are plain Events, not script
       // errors; Sentry's own handler ignores them too.
       if (event instanceof ErrorEvent) {
+        if (isNonBrowserRuntimeFilename(event.filename)) {
+          return;
+        }
         hold(event.error ?? new Error(event.message));
       }
     },

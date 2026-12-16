@@ -134,7 +134,7 @@ export function RailPreviewLinkRow({
   return (
     <li>
       <Link
-        className="flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 outline-none transition-colors hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex items-center gap-2.5 rounded-lg px-2.5 py-1.5 outline-none hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring"
         href={href}
       >
         {leading}

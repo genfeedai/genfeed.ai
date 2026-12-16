@@ -19,6 +19,55 @@ import { encodeFalRequestRef, parseFalRequestRef } from './fal-request-ref';
 
 const HTTPS_PROTOCOL = /^https$/;
 
+const FAL_FAILURE_TEXT = 'fal could not render this video';
+const FAL_FAILURE_MAX_LENGTH = 500;
+/** Shorter input values ("auto", "9:16") are options, and appear in ordinary error text. */
+const MIN_ECHOED_INPUT_LENGTH = 8;
+const LINK_PATTERN = /(?:https?:\/\/|data:)\S+/gi;
+
+const falFailureDetailSchema = z.preprocess(
+  (detail) => (typeof detail === 'string' ? [{ msg: detail }] : detail),
+  z.array(
+    z.object({
+      input: z.unknown().optional(),
+      loc: z.array(z.union([z.string(), z.number()])).optional(),
+      msg: z.string(),
+      type: z.string().optional(),
+    }),
+  ),
+);
+
+function collectStrings(value: unknown): string[] {
+  if (typeof value === 'string') return [value];
+  if (value && typeof value === 'object')
+    return Object.values(value).flatMap(collectStrings);
+  return [];
+}
+
+/** fal's own reason for a failed render, without the prompt or media links it echoes back. */
+function describeFalFailure(detail: unknown): string {
+  const parsed = falFailureDetailSchema.safeParse(detail);
+  if (!parsed.success) return FAL_FAILURE_TEXT;
+  const reasons = parsed.data
+    .map(({ input, loc, msg, type }) => {
+      const message = collectStrings(input)
+        .filter((value) => value.length >= MIN_ECHOED_INPUT_LENGTH)
+        .sort((a, b) => b.length - a.length)
+        .reduce((text, value) => text.replaceAll(value, '[input]'), msg)
+        .replace(LINK_PATTERN, '[link]')
+        .trim();
+      const field = loc?.filter((part) => part !== 'body').join('.');
+      const label = [type, field && `(${field})`].filter(Boolean).join(' ');
+      return [label, message].filter(Boolean).join(': ');
+    })
+    .filter(Boolean);
+  if (reasons.length === 0) return FAL_FAILURE_TEXT;
+  return `${FAL_FAILURE_TEXT}: ${reasons.join('; ')}`.slice(
+    0,
+    FAL_FAILURE_MAX_LENGTH,
+  );
+}
+
 /** Our wait for a fal request ran out; the request itself may still be running. */
 class FalWaitTimeoutError extends Error {}
 
@@ -540,7 +589,7 @@ export class FalService {
             ([500, 504].includes(error.response?.status ?? 0) &&
               failure.data.error_type === 'request_timeout'))
         )
-          return { data: { error: 'fal could not render this video' } };
+          return { data: { error: describeFalFailure(failure.data.detail) } };
       }
       throw error;
     });

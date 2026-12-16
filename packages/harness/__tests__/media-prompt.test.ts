@@ -158,6 +158,61 @@ describe('video brand look', () => {
     );
   });
 
+  it('keeps only constraints when the wording is kept', () => {
+    expect(
+      buildMediaPromptFromHarness('Founder at a desk', videoBrief, {
+        isWordingKept: true,
+        subjectLock: 'This brand is software. Depict the person.',
+      }),
+    ).toBe(
+      'Founder at a desk\n\nBrand constraints: Never show competitor logos.',
+    );
+  });
+
+  it('keeps the subject lock and cited facts on a still whose wording is kept', () => {
+    expect(
+      buildMediaPromptFromHarness(
+        'Founder at a desk',
+        brief({
+          metadata: { contentType: 'image', objective: 'awareness' },
+          sources: [
+            {
+              content: 'The mascot is a teal heron',
+              id: 'fact-1',
+              kind: 'brand_voice',
+              metadata: { citation: { sourceId: 'source-1' } },
+            },
+          ],
+          visualDirections: ['Moody film grain.'],
+        }),
+        { isWordingKept: true, subjectLock: 'This brand is software.' },
+      ),
+    ).toBe(
+      'Founder at a desk\n\nBrand facts: The mascot is a teal heron. This brand is software.',
+    );
+  });
+
+  it.each([false, true])(
+    'drops copy rules a video model cannot use (wording kept: %s)',
+    (isWordingKept) => {
+      expect(
+        buildMediaPromptFromHarness(
+          'Founder at a desk',
+          brief({
+            guardrails: [
+              'Less swearing',
+              'No F-bombs',
+              'Line break after each sentence',
+              'No emojis or hashtags',
+            ],
+            metadata: { contentType: 'video', objective: 'awareness' },
+          }),
+          { isWordingKept },
+        ),
+      ).toBe('Founder at a desk');
+    },
+  );
+
   it('returns the prompt alone when the brand has no usable look', () => {
     expect(
       buildMediaPromptFromHarness(

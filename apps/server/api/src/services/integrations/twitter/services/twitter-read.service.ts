@@ -9,6 +9,10 @@ import type {
   TwitterTimelineResponse,
 } from '@api/services/integrations/twitter/services/twitter-native-timeline.types';
 import { mapTwitterTimeline } from '@api/services/integrations/twitter/services/twitter-native-timeline.util';
+import {
+  TwitterProviderError,
+  toTwitterProviderError,
+} from '@api/services/integrations/twitter/utils/twitter-api-error.util';
 import type { ITwitterSearchResult } from '@genfeedai/contracts/interfaces';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
@@ -66,6 +70,22 @@ export class TwitterReadService {
     private readonly resolveClient: () => TwitterApi,
   ) {}
 
+  private logAndNormalizeError(message: string, error: unknown): Error {
+    const providerError = toTwitterProviderError(error);
+    if (
+      providerError instanceof TwitterProviderError &&
+      providerError.reason === 'reply_restricted'
+    ) {
+      this.loggerService.warn(message, {
+        reason: providerError.reason,
+        statusCode: providerError.statusCode,
+      });
+      return providerError;
+    }
+    this.loggerService.error(message, providerError);
+    return providerError;
+  }
+
   @Traced()
   async searchRecentTweets(
     query: string,
@@ -105,8 +125,7 @@ export class TwitterReadService {
       );
       return tweets;
     } catch (error: unknown) {
-      this.loggerService.error(`${url} failed`, error);
-      throw error;
+      throw this.logAndNormalizeError(`${url} failed`, error);
     }
   }
 
@@ -123,8 +142,7 @@ export class TwitterReadService {
       )) as TwitterUserResponse;
       return this.responseMapper.mapUser(result);
     } catch (error: unknown) {
-      this.loggerService.error(`${caller} failed`, error);
-      throw error;
+      throw this.logAndNormalizeError(`${caller} failed`, error);
     }
   }
 
@@ -184,8 +202,10 @@ export class TwitterReadService {
         Boolean(options.captureBreakoutEvidence),
       );
     } catch (error: unknown) {
-      this.loggerService.error(`${caller} failed for @${cleanUsername}`, error);
-      throw error;
+      throw this.logAndNormalizeError(
+        `${caller} failed for @${cleanUsername}`,
+        error,
+      );
     }
   }
 
@@ -200,8 +220,10 @@ export class TwitterReadService {
       )) as TwitterListResponse;
       return result.data?.name ?? null;
     } catch (error: unknown) {
-      this.loggerService.error(`${caller} failed for list ${listId}`, error);
-      throw error;
+      throw this.logAndNormalizeError(
+        `${caller} failed for list ${listId}`,
+        error,
+      );
     }
   }
 
@@ -237,8 +259,10 @@ export class TwitterReadService {
           (sinceId === null || BigInt(post.id) > sinceId),
       );
     } catch (error: unknown) {
-      this.loggerService.error(`${caller} failed for list ${listId}`, error);
-      throw error;
+      throw this.logAndNormalizeError(
+        `${caller} failed for list ${listId}`,
+        error,
+      );
     }
   }
 
@@ -256,8 +280,7 @@ export class TwitterReadService {
       })) as TwitterUsersResponse;
       return this.responseMapper.mapUsers(result);
     } catch (error: unknown) {
-      this.loggerService.error(`${caller} failed`, error);
-      throw error;
+      throw this.logAndNormalizeError(`${caller} failed`, error);
     }
   }
 
@@ -280,9 +303,12 @@ export class TwitterReadService {
         'native_failed',
         classifyTrendProviderError(error),
       );
+      const providerError = toTwitterProviderError(error);
       const errorObject = error as TwitterApiErrorShape;
       const isAccessLevelError =
+        providerError instanceof TwitterProviderError ||
         errorObject?.code === 453 ||
+        errorObject?.code === 403 ||
         errorObject?.status === 403 ||
         Boolean(
           errorObject?.message &&
@@ -294,9 +320,11 @@ export class TwitterReadService {
       if (isAccessLevelError) {
         // An empty result here makes trends look healthy, so the failure is
         // logged as an error (and reaches Sentry) rather than a warning.
+        // Passing the typed providerError ensures spend-cap 403s group and
+        // throttle under the single `provider-balance: twitter` issue.
         this.loggerService.error(
           `${url} requires X API credits (PAYG). Returning empty results.`,
-          error,
+          providerError,
           {
             code: errorObject?.code,
             solution:
@@ -305,7 +333,7 @@ export class TwitterReadService {
           },
         );
       } else {
-        this.loggerService.error(`${url} failed`, error);
+        this.loggerService.error(`${url} failed`, providerError);
       }
       return [];
     }

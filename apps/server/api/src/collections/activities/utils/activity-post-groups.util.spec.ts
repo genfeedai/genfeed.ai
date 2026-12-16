@@ -113,7 +113,11 @@ const POSTS = [
   },
 ];
 
-function prismaWith(events: ActivityDocument[]) {
+type PostRow = Omit<(typeof POSTS)[number], 'ingredientLinks'> & {
+  ingredientLinks: Array<{ ingredient: typeof ingredient }>;
+};
+
+function prismaWith(events: ActivityDocument[], posts: PostRow[] = POSTS) {
   const matches = (
     where: Where & { userId?: string },
     row: Record<string, unknown>,
@@ -135,8 +139,27 @@ function prismaWith(events: ActivityDocument[]) {
         events.filter((row) => matches(where, row)).slice(0, take),
     },
     post: {
-      findMany: async ({ where }: { where: Where }) =>
-        POSTS.filter((row) => matches({ ...where, isDeleted: false }, row)),
+      findMany: async ({
+        select,
+        where,
+      }: {
+        select: {
+          ingredientLinks: { where: { ingredient: { isDeleted?: boolean } } };
+        };
+        where: Where;
+      }) => {
+        const media = select.ingredientLinks.where.ingredient;
+        return posts
+          .filter((row) => matches({ ...where, isDeleted: false }, row))
+          .map((row) => ({
+            ...row,
+            ingredientLinks: row.ingredientLinks.filter(
+              (link) =>
+                media.isDeleted === undefined ||
+                link.ingredient.isDeleted === media.isDeleted,
+            ),
+          }));
+      },
     },
   });
 }
@@ -366,6 +389,20 @@ describe('collapsePostActivities', () => {
 
     expect(row.preview?.text).toBe('Another organization’s post.');
     expect(row.ingredient).toBeUndefined();
+  });
+
+  it('previews media that was deleted from the Library after the post used it', async () => {
+    const [row] = await collapsePostActivities(
+      prismaWith(POST_ONE_EVENTS, [
+        {
+          ...POSTS[0],
+          ingredientLinks: [{ ingredient: { ...ingredient, isDeleted: true } }],
+        },
+      ]),
+      [POST_ONE_EVENTS[0]],
+    );
+
+    expect(row).toMatchObject({ ingredient: { id: 'media-1' } });
   });
 
   it('leaves a post event whose post is gone as it is, without a preview', async () => {

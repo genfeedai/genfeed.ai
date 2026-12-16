@@ -214,7 +214,7 @@ export class PublisherFactoryService
       ]),
     ];
     const urls = ids.length
-      ? await this.authorizedMediaUrlService.issueServerPublish(
+      ? await this.authorizedMediaUrlService.issuePostPublish(
           context.organizationId,
           ids,
         )

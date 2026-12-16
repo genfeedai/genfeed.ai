@@ -40,16 +40,18 @@ initDeferredSentry({
     userInfo: false,
   },
   debug: false,
+  denyUrls: [/doubleclick\.net/i, /frame_ant\/frame_ant\.js/i],
   dsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
   enabled: process.env.NODE_ENV !== 'development',
   environment: process.env.NEXT_PUBLIC_SENTRY_ENVIRONMENT,
 
-  // Browser-extension noise injected into the page (content scripts calling
-  // chrome.runtime APIs against stale tab/worker contexts) — not our code.
+  // Browser-extension and third-party ad/tracker noise injected into the page
+  // (stale extension contexts, blocked doubleclick requests) — not our code.
   ignoreErrors: [
     /runtime\.sendMessage/i,
     /Extension context invalidated/i,
     /Could not establish connection\. Receiving end does not exist/i,
+    /(?:Failed to fetch|Load failed|NetworkError).*doubleclick\.net/i,
   ],
 
   // No Session Replay on the marketing site. `replayIntegration` is referenced

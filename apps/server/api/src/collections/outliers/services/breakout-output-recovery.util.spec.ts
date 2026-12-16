@@ -234,7 +234,6 @@ function materialIngredient(
     id,
     organizationId: input.organizationId,
     brandId: input.brandId,
-    isDeleted: false,
     category,
     s3Key: `media/${id}`,
     version: 1,

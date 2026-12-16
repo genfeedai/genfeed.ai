@@ -76,7 +76,7 @@ describe('operator media hold panel', () => {
       show();
       await screen.findByRole('button', { name: 'Release hold' });
       expect(scrollIntoView).toHaveBeenCalledExactlyOnceWith({
-        behavior: 'smooth',
+        behavior: 'auto',
         block: 'start',
       });
     } finally {

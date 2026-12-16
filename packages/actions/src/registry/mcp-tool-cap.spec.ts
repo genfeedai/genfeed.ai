@@ -41,6 +41,20 @@ describe('MCP tool cap', () => {
     );
   });
 
+  it('asks for polling only from a client that shows no cards', () => {
+    const descriptionOf = (name: string) =>
+      listed().find((tool) => tool.name === name)?.description;
+    expect(descriptionOf('check_job')).toContain(
+      'A media generation card updates itself',
+    );
+    expect(descriptionOf('check_job')).toContain(
+      'without cards, poll until it finishes',
+    );
+    expect(descriptionOf('generate_media')).toContain(
+      'without cards, poll check_job until the job ends',
+    );
+  });
+
   it('keeps the Claude connector inside the cap and free of generation', () => {
     const claude = listed().filter((tool) =>
       CLAUDE_MCP_TOOL_NAMES.has(tool.name),

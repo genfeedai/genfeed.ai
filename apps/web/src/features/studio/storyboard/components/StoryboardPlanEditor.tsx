@@ -588,7 +588,7 @@ export default function StoryboardPlanEditor({
     setSelectedShotId(id);
     document
       .getElementById(`shot-${id}`)
-      ?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+      ?.scrollIntoView?.({ behavior: 'auto', block: 'start' });
   }
 
   const references = [

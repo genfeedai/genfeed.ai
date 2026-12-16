@@ -43,7 +43,6 @@ const MIN_PORT = 1024;
 const MAX_PORT = 65535;
 const DESKTOP_CALLBACK_TARGET = 'genfeedai-desktop://auth';
 const DESKTOP_CALLBACK_PROTOCOL = 'genfeedai-desktop:';
-const DESKTOP_REDIRECT_DELAY_MS = 500;
 const DESKTOP_HANDOFF_SETTLE_MS = 1500;
 const DESKTOP_STATUS_POLL_INTERVAL_MS = 2000;
 // Matches the server-side desktop auth code TTL; polling past it is pointless.
@@ -379,6 +378,10 @@ function CliAuthPageContent() {
 
           const data = (await response.json()) as DesktopAuthorizeResponse;
 
+          if (signal.aborted) {
+            return;
+          }
+
           if (!data.code) {
             setFlowState({
               error:
@@ -396,12 +399,6 @@ function CliAuthPageContent() {
             desktopReturnTo,
             desktopState,
           );
-
-          await sleep(DESKTOP_REDIRECT_DELAY_MS, signal);
-
-          if (signal.aborted) {
-            return;
-          }
 
           try {
             redirectToCallback(callbackUrl);

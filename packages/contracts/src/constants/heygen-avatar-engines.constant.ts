@@ -50,6 +50,12 @@ export const HEYGEN_AVATAR_ENGINE_MODEL_KEYS: Readonly<
   'heygen-avatar-6-turbo': MODEL_KEYS.HEYGEN_AVATAR_6_TURBO,
 };
 
+export const HEYGEN_PHOTO_MODEL_KEYS: readonly string[] = [
+  MODEL_KEYS.HEYGEN_AVATAR_IV,
+  MODEL_KEYS.HEYGEN_AVATAR_6,
+  MODEL_KEYS.HEYGEN_AVATAR_6_TURBO,
+];
+
 /** The engine a catalog model key selects, or undefined for a non-engine key. */
 export function getHeyGenAvatarEngine(
   modelKey: string | null | undefined,

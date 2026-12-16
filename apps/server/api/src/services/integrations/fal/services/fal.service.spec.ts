@@ -793,6 +793,75 @@ describe('fal completed result failure proof', () => {
       ).resolves.toMatchObject({ state: 'failed' });
     },
   );
+  it.each([
+    [
+      'validation errors',
+      [
+        {
+          loc: ['body', 'end_image_url'],
+          msg: 'Value error, Input must be a valid HTTPS URL or a Data URI',
+          type: 'value_error',
+          input: 'asset-1',
+        },
+        { loc: ['body', 'duration'], msg: 'Too long', type: 'too_long' },
+      ],
+      'fal could not render this video: value_error (end_image_url): Value error, Input must be a valid HTTPS URL or a Data URI; too_long (duration): Too long',
+    ],
+    [
+      'a plain message',
+      'render failed',
+      'fal could not render this video: render failed',
+    ],
+    [
+      'request input echoed in the message',
+      [
+        {
+          msg: 'Cannot load https://cdn.example/a.png?sig=secret for a private prompt',
+          type: 'image_load_error',
+          input: {
+            prompt: 'a private prompt',
+            image_url: 'https://cdn.example/a.png?sig=secret',
+          },
+        },
+      ],
+      'fal could not render this video: image_load_error: Cannot load [input] for [input]',
+    ],
+    [
+      'a link that is not in the echoed input',
+      'Cannot load HTTPS://cdn.example/a.png?sig=secret or data:image/png;base64,AAAA',
+      'fal could not render this video: Cannot load [link] or [link]',
+    ],
+    ['no readable reason', { code: 7 }, 'fal could not render this video'],
+    ['an empty reason', [], 'fal could not render this video'],
+  ])('reports %s', async (_name, detail, reason) => {
+    const { service, get } = createHarness();
+    get
+      .mockReturnValueOnce(of({ data: { status: 'COMPLETED' } }))
+      .mockReturnValueOnce(
+        throwError(() => ({
+          isAxiosError: true,
+          response: { status: 422, data: { detail } },
+        })),
+      );
+    await expect(
+      service.readVideoRequest('fal-request:fal-ai/wan:req-1'),
+    ).resolves.toEqual({ state: 'failed', reason });
+  });
+  it('caps a long provider reason', async () => {
+    const { service, get } = createHarness();
+    get
+      .mockReturnValueOnce(of({ data: { status: 'COMPLETED' } }))
+      .mockReturnValueOnce(
+        throwError(() => ({
+          isAxiosError: true,
+          response: { status: 422, data: { detail: 'x'.repeat(5000) } },
+        })),
+      );
+    const result = await service.readVideoRequest(
+      'fal-request:fal-ai/wan:req-1',
+    );
+    expect(result.state === 'failed' && result.reason.length).toBe(500);
+  });
   it('does not turn a transient result fetch error into provider failure', async () => {
     const { service, get } = createHarness();
     get

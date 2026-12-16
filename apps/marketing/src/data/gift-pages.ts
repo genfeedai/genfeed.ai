@@ -172,11 +172,37 @@ export function giftPages({ occasions, home }: GiftManifest) {
   }
   return pages;
 }
-export function giftPreview(page: GiftPage) {
-  const { title, subtitle, locale } = page;
-  return page.kind === 'recipient' && page.parent
-    ? { title: page.parent.title, subtitle: title, locale }
-    : { title, subtitle, locale };
+/** What a page's social card shows: its event, its headline and its picture. */
+export function giftPreview(
+  page: GiftPage,
+  pages: ReadonlyMap<string, GiftPage>,
+) {
+  const { title, subtitle, locale, sections } = page;
+  if (page.kind === 'recipient' && page.parent) {
+    const event = pages.get(page.parent.path);
+    return {
+      title: page.parent.title,
+      subtitle: title,
+      locale,
+      image: page.image ?? event?.sections.hero?.image,
+    };
+  }
+  if (page.kind === 'hub') {
+    const event = page.links.find((link) => link.image);
+    const offer = event && pages.get(event.path)?.sections.hero?.title;
+    return {
+      title,
+      subtitle: page.intro?.title ?? offer ?? subtitle,
+      locale,
+      image: event?.image,
+    };
+  }
+  return {
+    title,
+    subtitle: sections.hero?.title ?? subtitle,
+    locale,
+    image: sections.hero?.image,
+  };
 }
 
 export function giftSitemap(pages: Map<string, GiftPage>) {
