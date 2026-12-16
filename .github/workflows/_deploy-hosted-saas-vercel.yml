@@ -240,10 +240,16 @@ jobs:
           echo 'enabled=true' >> "$GITHUB_OUTPUT"
           {
             echo 'TURBO_CACHE=local:rw'
-            # The Vercel build env turns this on, and turbo refuses it next to TURBO_CACHE.
-            echo 'TURBO_REMOTE_ONLY='
             echo 'TURBO_TOKEN='
           } >> "$GITHUB_ENV"
+          # `vercel build` lets this file win over a variable that is set but empty,
+          # so cache settings have to leave the file: turbo refuses its
+          # TURBO_REMOTE_ONLY next to TURBO_CACHE.
+          env_file=".vercel/.env.production.local"
+          if [ -f "$env_file" ]; then
+            awk '!/^TURBO_/' "$env_file" > "${env_file}.tmp"
+            mv "${env_file}.tmp" "$env_file"
+          fi
 
       - name: Mint scoped display reader
         if: ${{ steps.display.outputs.enabled == 'true' }}
