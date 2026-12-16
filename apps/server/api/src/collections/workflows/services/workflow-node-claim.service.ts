@@ -69,7 +69,7 @@ export class WorkflowNodeClaimLeaseLostError extends Error {
 /**
  * Durable (executionId, nodeId) claims for workflow side-effect nodes (#2359).
  *
- * Insert-before-dispatch: first writer wins. A Prisma P2002 on the unique
+ * Insert-before-dispatch: first writer wins. A skipped insert on the unique
  * pair means another worker or a BullMQ retry already owns the node — load
  * the stored row and re-emit instead of re-executing publish/DM/credits.
  */
@@ -107,105 +107,100 @@ export class WorkflowNodeClaimService {
   ): Promise<DurableNodeClaimOutcome> {
     const lease = this.createLease(params);
     const leaseExpiresAt = this.getLeaseExpiration();
-    try {
-      await client.workflowNodeClaim.create({
+    // A unique violation aborts PostgreSQL admission transactions before the
+    // stored result can be read. Let the database skip an existing claim.
+    const inserted = await client.workflowNodeClaim.createMany({
+      data: {
+        executionId: params.executionId,
+        leaseExpiresAt,
+        leaseOwnerId: lease.leaseOwnerId,
+        nodeId: params.nodeId,
+        organizationId: params.organizationId,
+        status: 'running',
+      },
+      skipDuplicates: true,
+    });
+    if (inserted.count === 1) return { action: 'claimed', lease };
+
+    let existing = await client.workflowNodeClaim.findFirst({
+      where: {
+        executionId: params.executionId,
+        nodeId: params.nodeId,
+        organizationId: params.organizationId,
+      },
+    });
+    if (!existing) {
+      this.logger.warn(
+        'Workflow node claim unique conflict but row missing',
+        params,
+      );
+      throw new Error(
+        `Workflow node claim ${params.executionId}/${params.nodeId} disappeared after a unique conflict`,
+      );
+    }
+    // Older rows have no explicit lease expiry, so `updatedAt` remains the
+    // compatibility fallback until every in-flight legacy claim settles.
+    const now = new Date();
+    const staleBefore = new Date(Date.now() - WORKFLOW_NODE_CLAIM_LEASE_MS);
+    const isFailed = existing.status === 'failed';
+    const isStaleRunning =
+      params.isStaleRunningReclaimEnabled !== false &&
+      existing.status === 'running' &&
+      (existing.leaseExpiresAt
+        ? existing.leaseExpiresAt <= now
+        : existing.updatedAt < staleBefore);
+    if (isFailed || isStaleRunning) {
+      // tenant-scope-ignore: organizationId is a literal key of this where; the conditional spread only narrows the lease state
+      const reclaimed = await client.workflowNodeClaim.updateMany({
         data: {
-          executionId: params.executionId,
+          error: null,
           leaseExpiresAt,
           leaseOwnerId: lease.leaseOwnerId,
-          nodeId: params.nodeId,
-          organizationId: params.organizationId,
+          output: Prisma.DbNull,
           status: 'running',
         },
+        where: {
+          executionId: params.executionId,
+          nodeId: params.nodeId,
+          organizationId: params.organizationId,
+          status: isFailed ? 'failed' : 'running',
+          ...(isStaleRunning
+            ? existing.leaseExpiresAt
+              ? { leaseExpiresAt: { lte: now } }
+              : {
+                  leaseExpiresAt: null,
+                  updatedAt: { lt: staleBefore },
+                }
+            : {}),
+        },
       });
-      return { action: 'claimed', lease };
-    } catch (error: unknown) {
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === 'P2002'
-      ) {
-        let existing = await client.workflowNodeClaim.findFirst({
-          where: {
-            executionId: params.executionId,
-            nodeId: params.nodeId,
-            organizationId: params.organizationId,
-          },
-        });
-        if (!existing) {
-          this.logger.warn(
-            'Workflow node claim unique conflict but row missing',
-            params,
-          );
-          throw new Error(
-            `Workflow node claim ${params.executionId}/${params.nodeId} disappeared after a unique conflict`,
-          );
-        }
-        // Older rows have no explicit lease expiry, so `updatedAt` remains the
-        // compatibility fallback until every in-flight legacy claim settles.
-        const now = new Date();
-        const staleBefore = new Date(Date.now() - WORKFLOW_NODE_CLAIM_LEASE_MS);
-        const isFailed = existing.status === 'failed';
-        const isStaleRunning =
-          params.isStaleRunningReclaimEnabled !== false &&
-          existing.status === 'running' &&
-          (existing.leaseExpiresAt
-            ? existing.leaseExpiresAt <= now
-            : existing.updatedAt < staleBefore);
-        if (isFailed || isStaleRunning) {
-          // tenant-scope-ignore: organizationId is a literal key of this where; the conditional spread only narrows the lease state
-          const reclaimed = await client.workflowNodeClaim.updateMany({
-            data: {
-              error: null,
-              leaseExpiresAt,
-              leaseOwnerId: lease.leaseOwnerId,
-              output: Prisma.DbNull,
-              status: 'running',
-            },
-            where: {
-              executionId: params.executionId,
-              nodeId: params.nodeId,
-              organizationId: params.organizationId,
-              status: isFailed ? 'failed' : 'running',
-              ...(isStaleRunning
-                ? existing.leaseExpiresAt
-                  ? { leaseExpiresAt: { lte: now } }
-                  : {
-                      leaseExpiresAt: null,
-                      updatedAt: { lt: staleBefore },
-                    }
-                : {}),
-            },
-          });
-          if (reclaimed.count === 1) {
-            return { action: 'claimed', lease };
-          }
-          existing = await client.workflowNodeClaim.findFirst({
-            where: {
-              executionId: params.executionId,
-              nodeId: params.nodeId,
-              organizationId: params.organizationId,
-            },
-          });
-          if (!existing) {
-            throw new Error(
-              `Workflow node claim ${params.executionId}/${params.nodeId} disappeared during reclaim`,
-            );
-          }
-        }
-        return {
-          action: 'skip',
-          error: existing.error ?? undefined,
-          output: existing.output ?? undefined,
-          status:
-            existing.status === 'failed'
-              ? 'failed'
-              : existing.status === 'running'
-                ? 'running'
-                : 'completed',
-        };
+      if (reclaimed.count === 1) {
+        return { action: 'claimed', lease };
       }
-      throw error;
+      existing = await client.workflowNodeClaim.findFirst({
+        where: {
+          executionId: params.executionId,
+          nodeId: params.nodeId,
+          organizationId: params.organizationId,
+        },
+      });
+      if (!existing) {
+        throw new Error(
+          `Workflow node claim ${params.executionId}/${params.nodeId} disappeared during reclaim`,
+        );
+      }
     }
+    return {
+      action: 'skip',
+      error: existing.error ?? undefined,
+      output: existing.output ?? undefined,
+      status:
+        existing.status === 'failed'
+          ? 'failed'
+          : existing.status === 'running'
+            ? 'running'
+            : 'completed',
+    };
   }
 
   async complete(params: {
