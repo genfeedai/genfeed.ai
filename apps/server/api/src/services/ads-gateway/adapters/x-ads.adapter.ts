@@ -209,7 +209,7 @@ export class XAdsAdapter implements IAdsAdapter {
 
     if (!fundingInstrumentId) {
       throw new BadRequestException(
-        'X Ads account has no funding instrument available for campaign creation.',
+        'X Ads account has no funding instrument able to pay for a campaign.',
       );
     }
 
@@ -350,6 +350,10 @@ export class XAdsAdapter implements IAdsAdapter {
         placements: ['ALL_ON_TWITTER'],
         productType: 'PROMOTED_TWEETS',
         startTime: input.startTime,
+        totalBudgetAmountLocalMicro:
+          input.lifetimeBudget !== undefined
+            ? Math.round(input.lifetimeBudget * 1_000_000)
+            : undefined,
       },
     );
 
@@ -609,10 +613,7 @@ export class XAdsAdapter implements IAdsAdapter {
       ctx.adAccountId,
     );
 
-    return (
-      instruments.find((instrument) => instrument.entityStatus === 'ACTIVE') ??
-      instruments[0]
-    )?.id;
+    return instruments.find((instrument) => instrument.isAbleToFund)?.id;
   }
 
   private getCredentials(ctx: AdsAdapterContext): XAdsRequestCredentials {

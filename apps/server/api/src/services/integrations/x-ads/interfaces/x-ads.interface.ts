@@ -22,7 +22,7 @@ export interface XAdsAccount {
 export interface XAdsFundingInstrument {
   id: string;
   type: string;
-  entityStatus: XAdsEntityStatus;
+  isAbleToFund: boolean;
   currency: string;
 }
 
