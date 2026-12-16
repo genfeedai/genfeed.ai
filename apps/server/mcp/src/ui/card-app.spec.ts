@@ -608,10 +608,10 @@ it('uses shared cards, badges, typography and a CSP-compatible product font', ()
   ).toBe(true);
   expect(cardResource().text).toContain('@font-face');
   expect(cardResource().text).toContain(
-    '/assets/fonts/satoshi-variable.woff2?v=',
+    '/assets/fonts/dm-sans-variable.woff2?v=',
   );
   expect(cardResource().text).not.toContain('data:font/woff2');
-  expect(cardResource().text).toContain('--font-satoshi: "Satoshi"');
+  expect(cardResource().text).toContain('--font-dm-sans: "DM Sans"');
 });
 
 it('presents completed images without tool headings or opaque metadata', async () => {

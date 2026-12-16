@@ -25,8 +25,8 @@ const config: Config = {
         },
       },
       fontFamily: {
-        sans: ['Satoshi', 'sans-serif'],
-        serif: ['Zodiak', 'serif'],
+        sans: ['DM Sans', 'sans-serif'],
+        serif: ['Fraunces', 'serif'],
       },
       keyframes: {
         'accordion-down': {
