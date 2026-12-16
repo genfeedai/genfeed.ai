@@ -37,6 +37,7 @@ const RELEASE_UPDATE_FIELDS = new Set([
 ]);
 
 const TARGET_UPDATE_FIELDS = new Set([
+  'attachments',
   'order',
   'scheduledDate',
   'settings',

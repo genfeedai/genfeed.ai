@@ -19,6 +19,7 @@ import {
   AdsGatewayUpdateAdSetDto,
   AdsGatewayUpdateCampaignDto,
 } from '@api/services/ads-gateway/dto/ads-gateway-write.dto';
+import { MetaLibraryDraftService } from '@api/services/integrations/meta-ads/services/meta-library-draft.service';
 import { ApiKeyScope, MemberRole } from '@genfeedai/contracts';
 import type { AdsUpdateResult } from '@genfeedai/contracts/interfaces';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -34,6 +35,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiOperation } from '@nestjs/swagger';
+import { MetaLibraryDraftDto } from './dto/meta-library-draft.dto';
 
 const ADS_WRITE_ROLES = [MemberRole.OWNER, MemberRole.ADMIN] as const;
 const ADS_WRITE_SCOPES = [ApiKeyScope.ADMIN] as const;
@@ -47,7 +49,7 @@ function savedUpdate<TEntity, TChanges>(
 }
 
 @AutoSwagger()
-@OrganizationModule('discovery')
+@OrganizationModule('ads')
 @Controller('ads')
 @UseGuards(RolesGuard)
 export class AdsGatewayWriteController {
@@ -57,6 +59,7 @@ export class AdsGatewayWriteController {
     private readonly adsGatewayService: AdsGatewayService,
     private readonly requestContextService: AdsGatewayRequestContextService,
     private readonly logger: LoggerService,
+    private readonly drafts: MetaLibraryDraftService,
   ) {}
 
   @Post(':platform/campaigns')
@@ -235,6 +238,24 @@ export class AdsGatewayWriteController {
     );
     const record = await adapter.updateAd(ctx, adId, input);
     return savedUpdate(adId, input, record);
+  }
+
+  @Post('meta/library-drafts')
+  @RolesDecorator(...ADS_WRITE_ROLES)
+  @RequiredScopes(...ADS_WRITE_SCOPES)
+  @ApiOperation({
+    operationId: 'AdsGatewayController.createMetaDraft',
+    summary: 'createMetaDraft',
+  })
+  async createMetaDraft(
+    @CurrentUser() user: User,
+    @Body() body: MetaLibraryDraftDto,
+  ) {
+    const ctx = await this.requestContextService.metaDraftContext(
+      user,
+      body.credentialId,
+    );
+    return this.drafts.create(ctx, body);
   }
 
   private assertPausedOnlyStatus(status: unknown): void {

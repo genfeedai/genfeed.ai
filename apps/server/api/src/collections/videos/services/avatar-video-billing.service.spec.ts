@@ -671,7 +671,7 @@ describe('AvatarVideoBillingService.resolveFunding', () => {
   describe('saved Genfeed voice', () => {
     const savedVoice = {
       externalVoiceId: null,
-      provider: VoiceProvider.GENFEED_AI,
+      voiceProvider: VoiceProvider.GENFEED_AI,
       sampleAudioUrl: 'https://cdn.example/reference.wav',
     };
 

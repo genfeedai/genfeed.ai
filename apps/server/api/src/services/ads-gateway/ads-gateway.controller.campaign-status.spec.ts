@@ -2,6 +2,7 @@ vi.mock('@api/helpers/decorators/swagger/auto-swagger.decorator', () => ({
   AutoSwagger: () => () => undefined,
 }));
 
+import { MetaLibraryDraftService } from '@api/services/integrations/meta-ads/services/meta-library-draft.service';
 import { testId } from '@helpers/testing/test-id.helper';
 
 vi.mock('@api/helpers/utils/auth/auth.util', () => ({
@@ -82,6 +83,7 @@ describe('AdsGatewayWriteController paused-only campaign writes', () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [AdsGatewayWriteController],
       providers: [
+        { provide: MetaLibraryDraftService, useValue: {} },
         {
           provide: AdsGatewayService,
           useValue: {

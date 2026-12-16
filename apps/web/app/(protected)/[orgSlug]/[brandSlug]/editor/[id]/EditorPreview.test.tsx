@@ -147,6 +147,52 @@ describe('EditorPreview', () => {
     );
   });
 
+  it('lights the spoken word of a caption', () => {
+    render(
+      <EditorPreview
+        tracks={[
+          {
+            clips: [
+              {
+                durationFrames: 60,
+                effects: [],
+                id: 'caption',
+                ingredientId: '',
+                ingredientUrl: '',
+                sourceEndFrame: 60,
+                sourceStartFrame: 0,
+                startFrame: 0,
+                textOverlay: {
+                  color: '#111111',
+                  fontSize: 64,
+                  highlightColor: 'rgb(124, 58, 237)',
+                  layout: 'caption',
+                  position: { x: 50, y: 83 },
+                  text: 'People care',
+                  wordStartFrames: [0, 40],
+                },
+              },
+            ],
+            id: 'captions',
+            isLocked: false,
+            isMuted: false,
+            name: 'Captions',
+            type: EditorTrackType.TEXT,
+            volume: 100,
+          },
+        ]}
+        width={1080}
+        height={1920}
+        fps={30}
+        totalFrames={60}
+      />,
+    );
+
+    expect(screen.getByText('care')).toHaveStyle({
+      color: 'rgb(124, 58, 237)',
+    });
+  });
+
   it('renders video, text, and audio tracks with filters and volumes', () => {
     render(
       <EditorPreview

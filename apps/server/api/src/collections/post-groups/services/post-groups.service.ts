@@ -5,6 +5,7 @@ import {
   invalidateReleaseApprovals,
   scheduleFailedTargets,
 } from '@api/collections/post-groups/services/post-group-approvals.util';
+import { assertReleaseLinksNotRepeated } from '@api/collections/post-groups/services/post-group-attachment-links.util';
 import {
   changesReleaseDelivery,
   classifyReleaseEdit,
@@ -123,6 +124,10 @@ export class PostGroupsService {
       organizationId,
       input.idempotencyKey,
       async (idempotencyKey) => {
+        // Publishing a past post again copies it as it went out.
+        if (provenance?.source !== 'calendar-republish') {
+          assertReleaseLinksNotRepeated(input);
+        }
         const status = this.contractService.resolveCreateStatus(input);
         assertApiKeyPublishingScope(
           apiKeyContext ?? {},

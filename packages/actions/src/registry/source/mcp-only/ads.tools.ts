@@ -1,6 +1,8 @@
 import type { SourceTool } from '../../../interfaces/source-tool.interface';
 
+import { MCP_ADS_WRITE_TOOLS } from './ads-write.tools';
 export const MCP_ADS_TOOLS: SourceTool[] = [
+  ...MCP_ADS_WRITE_TOOLS,
   {
     creditCost: 0,
     description:

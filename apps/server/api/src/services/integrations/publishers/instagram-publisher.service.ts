@@ -6,6 +6,7 @@ import type { ProviderMediaVerificationMatch } from '@api/services/integrations/
 import type {
   FollowUpPublishContext,
   MediaInfo,
+  MediaShape,
   PostValidationResult,
   PreparedProviderUpload,
   PublishContext,
@@ -124,7 +125,7 @@ export class InstagramPublisherService extends BasePublisherService {
     if (readChannelSettingString(context.settings, 'placement') === 'story') {
       return null;
     }
-    const mediaInfo = this.extractMediaInfo(context.post);
+    const mediaShape = this.extractMediaShape(context.post);
     const found = await verifyMediaPublish(
       attemptStartedAt,
       (cursor) =>
@@ -137,8 +138,8 @@ export class InstagramPublisherService extends BasePublisherService {
           cursor,
         ),
       {
-        mediaCount: mediaInfo.ingredientIds.length,
-        mediaKind: this.resolveVerificationMediaKind(mediaInfo),
+        mediaCount: mediaShape.ingredientIds.length,
+        mediaKind: this.resolveVerificationMediaKind(mediaShape),
         text: this.sanitizeDescription(context.post.description),
       },
     );
@@ -155,10 +156,10 @@ export class InstagramPublisherService extends BasePublisherService {
   }
 
   private resolveVerificationMediaKind(
-    mediaInfo: MediaInfo,
+    mediaShape: MediaShape,
   ): ProviderMediaVerificationMatch['mediaKind'] {
-    if (!mediaInfo.isImagePost) return 'video';
-    return mediaInfo.isCarousel ? 'carousel' : 'image';
+    if (!mediaShape.isImagePost) return 'video';
+    return mediaShape.isCarousel ? 'carousel' : 'image';
   }
 
   /**

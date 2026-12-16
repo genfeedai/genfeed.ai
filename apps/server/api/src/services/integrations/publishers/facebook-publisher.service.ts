@@ -50,9 +50,9 @@ export class FacebookPublisherService extends BasePublisherService {
     context: PublishContext,
     attemptStartedAt: Date,
   ): Promise<PublishResult | null> {
-    const mediaInfo = this.extractMediaInfo(context.post);
+    const mediaShape = this.extractMediaShape(context.post);
     const pageId = context.credential.externalId;
-    if (!pageId || mediaInfo.isCarousel) {
+    if (!pageId || mediaShape.isCarousel) {
       throw new Error(
         'Provider verification lacks exact Facebook page/media proof',
       );
@@ -70,7 +70,7 @@ export class FacebookPublisherService extends BasePublisherService {
         ),
       {
         mediaCount: 1,
-        mediaKind: mediaInfo.isImagePost ? 'image' : 'video',
+        mediaKind: mediaShape.isImagePost ? 'image' : 'video',
         text: this.sanitizeDescription(context.post.description),
       },
     );

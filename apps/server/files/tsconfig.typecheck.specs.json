@@ -5,5 +5,5 @@
   },
   "exclude": ["node_modules", "dist"],
   "extends": "../tsconfig.typecheck.base.json",
-  "include": ["src/**/*", "test/**/*"]
+  "include": ["remotion-fonts.d.ts", "src/**/*", "test/**/*"]
 }

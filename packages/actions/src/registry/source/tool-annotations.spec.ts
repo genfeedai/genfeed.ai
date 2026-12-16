@@ -268,7 +268,6 @@ const MERGED_READ_PRESENTATIONS = [
   ],
   ['get_insights', 'Get Insights', true, false, true, false],
   ['get_knowledge', 'Get Knowledge', true, false, true, true],
-  ['get_video_projects', 'Get Video Projects', true, false, true, true],
   ['get_workspace', 'Get Workspace', true, false, true, true],
 ];
 
@@ -279,6 +278,7 @@ const MERGED_WRITE_PRESENTATIONS = [
   ['generate_text', 'Generate Text', false, true, false, true],
   ['manage_knowledge', 'Manage Knowledge', false, true, false, true],
   ['manage_operator', 'Manage Operator', false, true, false, false],
+  ['manage_ads', 'Manage Ads', false, true, false, true],
   ['manage_skill', 'Manage Skill', false, true, false, true],
   ['manage_social', 'Manage Social', false, true, false, true],
   ['manage_workflow', 'Manage Workflow', false, true, false, true],
@@ -384,6 +384,9 @@ const FROZEN_MCP_PRESENTATIONS = [
     false,
   ],
   ['create_article_draft', 'Create Article Draft', false, true, false, false],
+  ['update_ads_ad', 'Update Ads Ad', false, true, false, true],
+  ['update_ads_adset', 'Update Ads Adset', false, true, false, true],
+  ['update_ads_campaign', 'Update Ads Campaign', false, true, false, true],
   ['update_article_draft', 'Update Article Draft', false, true, false, false],
   ['create_brand_from_url', 'Create Brand From Url', false, true, false, false],
   ['create_chat', 'Create Chat', false, true, false, false],
@@ -1189,6 +1192,7 @@ describe('MCP tool annotations', () => {
       name === 'transform_media' ||
       name === 'import_source_post' ||
       name === 'import_research_ad' ||
+      name === 'create_ads_meta_draft' ||
       name === 'capture_knowledge' ||
       name === 'request_media_upload' ||
       name === 'complete_media_upload' ||
@@ -1202,6 +1206,9 @@ describe('MCP tool annotations', () => {
       name === 'start_storyboard_long_form' ||
       name === 'start_storyboard_slideshow' ||
       name === 'start_storyboard_video' ||
+      name === 'update_ads_ad' ||
+      name === 'update_ads_adset' ||
+      name === 'update_ads_campaign' ||
       // Approving runs the queued write, which can publish.
       name === 'answer_approval' ||
       name === 'resolve_approval' ||

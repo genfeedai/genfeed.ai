@@ -291,6 +291,7 @@ test.describe('Settings Connections & Sub-Pages', () => {
         'credentials:read',
         'brands:read',
         'analytics:read',
+        'ads:read',
         'credits:read',
       ]);
 
