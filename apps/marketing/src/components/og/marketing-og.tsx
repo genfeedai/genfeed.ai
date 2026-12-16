@@ -92,7 +92,7 @@ export async function renderMarketingOg(
           style={{
             alignItems: 'center',
             display: 'flex',
-            fontFamily: 'Satoshi',
+            fontFamily: 'DM Sans',
             fontSize: 32,
             gap: 16,
             left: 54,
@@ -108,14 +108,15 @@ export async function renderMarketingOg(
         style={{
           display: 'flex',
           flexDirection: 'column',
-          fontFamily: 'Zodiak',
+          fontFamily: 'Fraunces',
           fontSize: card.headlineFontSize,
           fontWeight: 400,
           left: isRightPlacement ? 54 : 40,
-          letterSpacing: '-0.04em',
+          letterSpacing: '-0.015em',
           lineHeight: 1.05,
           position: 'absolute',
           top: artwork ? card.headlineTop : Math.max(card.headlineTop, 144),
+          whiteSpace: 'nowrap',
           width: card.headlineWidth,
         }}
       >

@@ -1,4 +1,4 @@
-import { loadSatoshiSatoriFonts } from '@genfeedai/fonts/og';
+import { loadDmSansSatoriFonts } from '@genfeedai/fonts/og';
 import { BrandMark } from '@web-components/og/brand-mark';
 import { ImageResponse } from 'next/og';
 import { getDrawableArtwork } from '../articles/[slug]/og/artwork';
@@ -35,7 +35,7 @@ export async function GET(
         backgroundColor: '#000000',
         display: 'flex',
         flexDirection: 'column',
-        fontFamily: 'Satoshi',
+        fontFamily: 'DM Sans',
         height: '100%',
         position: 'relative',
         width: '100%',
@@ -125,7 +125,7 @@ export async function GET(
     </div>,
     {
       ...SIZE,
-      fonts: await loadSatoshiSatoriFonts(),
+      fonts: await loadDmSansSatoriFonts(),
       headers: {
         'Cache-Control': 'public, max-age=3600, stale-while-revalidate=86400',
       },

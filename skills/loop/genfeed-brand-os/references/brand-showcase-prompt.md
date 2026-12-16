@@ -18,8 +18,8 @@ The label is metadata, not image text. It is never rendered inside the picture. 
 | Card and nested surfaces | exact | `DESIGN.md` colors, bg-secondary and bg-tertiary | `#161616` card, `#1F1F1F` nested |
 | Text tiers | exact | `DESIGN.md` colors, text-primary to text-muted | `#EDEDED`, `#A1A1A1`, `#949494` |
 | Status hues | exact | `DESIGN.md` colors, semantic status and domain | success `#10B981`, warning `#F59E0B`, danger `#FF6166`, info `#52A8FF`, agent `#38BDF8`, done `#C084FC` |
-| Product typeface | exact | `DESIGN.md` typography | Satoshi, weights 400 to 600, tight tracking |
-| Editorial typeface | exact | `DESIGN.md` typography, editorial role | Zodiak serif, 400 |
+| Product typeface | exact | `DESIGN.md` typography | DM Sans, weights 400 to 600, tight tracking |
+| Editorial typeface | exact | `DESIGN.md` typography, editorial role | Fraunces serif, 400 |
 | Rim light pair | derived | article-card editorial system | blue on one side, restrained coral on the other |
 | Mark | exact | authentic Genfeed G reference image | exact silhouette, never redrawn |
 | Founder or mascot presence | derived, or candidate when exploring the mascot question | article-card editorial system | default: Vincent, naturally coloured, optional per card; a mascot render is a `candidate` |
@@ -40,17 +40,17 @@ Input images: Image 1 is the authentic Genfeed G mark; Image 2 is the approved d
 
 Cards:
 1. Key visual (largest, top-left, 2x2): one monumental fabricated Genfeed G in slate and brushed steel on a matte charcoal studio floor, blue rim light left, restrained coral rim light right.
-2. Logo lockup: the exact G mark beside the wordmark "Genfeed" in Satoshi 600, shown once on #0A0A0A and once inverted on #EDEDED.
+2. Logo lockup: the exact G mark beside the wordmark "Genfeed" in DM Sans 600, shown once on #0A0A0A and once inverted on #EDEDED.
 3. Palette: physical enamel chips on a slate tray, labelled in small mono, exactly these and no others: canvas #0A0A0A; the ten neutral steps #161616, #1F1F1F, #2A2A2A, #333333, #4A4A4A, #666666, #808080, #949494, #A1A1A1, #EDEDED; then success #10B981, warning #F59E0B, danger #FF6166, info #52A8FF, agent #38BDF8, done #C084FC.
-4. Typography: the line "Build your Brand OS" set large in Satoshi 600 above one editorial line in Zodiak serif, warm ivory on charcoal; nothing else on the card.
+4. Typography: the line "Build your Brand OS" set large in DM Sans 600 above one editorial line in Fraunces serif, warm ivory on charcoal; nothing else on the card.
 5. Editorial photo: an operator at a studio workbench arranging solid material tiles, natural skin tones, warm key light, cool blue fill.
 6. Product artifact: a flat #161616 slab with an empty centred 16:10 recess. Leave it empty. A real product screenshot is composited after generation.
 7. Social story (9:16 card): six small painted timber tiles in a row reading draft, review, accepted, scheduled, published, learning, each with a matching status-coloured edge.
-8. Typographic poster: "<HEADLINE>" in enormous warm-ivory Zodiak serif, exactly once, on near-black.
+8. Typographic poster: "<HEADLINE>" in enormous warm-ivory Fraunces serif, exactly once, on near-black.
 
 Style/medium: real high-end editorial studio photography of fabricated physical objects; grayscale chrome; colour only from status chips, rim light, and media.
 Text (verbatim, and only this text): "Genfeed", "Build your Brand OS", "<HEADLINE>", the six state words, the hex labels.
-Constraints: exact G silhouette; no fake UI, dashboards, browser frames, charts, platform logos, mascots, robots, brains, neon gradients, glass morphism, paper, ribbons, or watermark; no typeface other than Satoshi, Zodiak, and a small mono for labels; no punctuation after headlines; no duplicate person.
+Constraints: exact G silhouette; no fake UI, dashboards, browser frames, charts, platform logos, mascots, robots, brains, neon gradients, glass morphism, paper, ribbons, or watermark; no typeface other than DM Sans, Fraunces, and a small mono for labels; no punctuation after headlines; no duplicate person.
 ```
 
 ## Reject the result when
