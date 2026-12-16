@@ -218,6 +218,23 @@ export class RolesGuard implements CanActivate {
       );
     }
 
+    this.assertOrganizationRole(user, memberRole, orgLevelRoles, options);
+
+    this.recordVerifiedTargetScope(req, scopeKey);
+    return true;
+  }
+
+  /**
+   * Refuse unless the member's role is one of the required ones. An API key is
+   * checked on its capped role, or on the live role when it holds the scope the
+   * handler grants.
+   */
+  private assertOrganizationRole(
+    user: User,
+    memberRole: MemberRole,
+    orgLevelRoles: readonly MemberRole[],
+    options?: AssertRolesOptions,
+  ): void {
     const grantScope = options?.apiKeyRoleGrant;
     const hasRoleGrant =
       grantScope !== undefined && user.scopes?.includes(grantScope) === true;
@@ -246,9 +263,6 @@ export class RolesGuard implements CanActivate {
         HttpStatus.FORBIDDEN,
       );
     }
-
-    this.recordVerifiedTargetScope(req, scopeKey);
-    return true;
   }
 
   /**

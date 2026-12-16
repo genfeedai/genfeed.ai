@@ -301,6 +301,7 @@
           "write": "Escritura"
         },
         "resources": {
+          "ads": "Cuentas publicitarias",
           "analytics": "Analíticas",
           "articles": "Artículos",
           "brands": "Marcas y contexto de marca",

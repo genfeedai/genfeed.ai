@@ -861,6 +861,7 @@
           "write": "Write"
         },
         "resources": {
+          "ads": "Ad accounts",
           "analytics": "Analytics",
           "articles": "Articles",
           "brands": "Brands and brand context",

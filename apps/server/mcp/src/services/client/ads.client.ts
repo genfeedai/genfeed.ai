@@ -26,7 +26,7 @@ const GATEWAY_PROVIDERS: Record<AdsPlatform, AdsProvider> = {
   [AdsPlatform.X]: 'X',
 };
 
-export const ADS_READ_REFUSED_MESSAGE =
+const ADS_READ_REFUSED_MESSAGE =
   'This connection cannot read ad accounts. Reading them needs the ads:read scope and an owner, admin or analytics role in the organization. Reconnect the Genfeed connector through the standard /mcp endpoint to grant ads:read, or ask an owner to change your role.';
 
 /** The API's own role and scope checks, which no ad account connection fixes. */

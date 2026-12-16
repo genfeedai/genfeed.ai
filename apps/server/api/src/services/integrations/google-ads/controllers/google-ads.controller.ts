@@ -55,6 +55,13 @@ import {
 } from '@nestjs/common';
 import type { Request } from 'express';
 
+/** Any one of these opens a Google Ads read to an API key. */
+const ADS_READ_SCOPES = [
+  ApiKeyScope.ADS_READ,
+  ApiKeyScope.ANALYTICS_READ,
+  ApiKeyScope.ADMIN,
+];
+
 @AutoSwagger()
 @Controller('services/google-ads')
 @UseGuards(RolesGuard)
@@ -266,11 +273,7 @@ export class GoogleAdsController {
   @Get('customers')
   @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN, MemberRole.ANALYTICS)
   @ApiKeyRoleGrant(ApiKeyScope.ADS_READ)
-  @RequiredScopes(
-    ApiKeyScope.ADS_READ,
-    ApiKeyScope.ANALYTICS_READ,
-    ApiKeyScope.ADMIN,
-  )
+  @RequiredScopes(...ADS_READ_SCOPES)
   async listCustomers(@CurrentUser() user: User) {
     const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     this.loggerService.log(`${caller} started`);
@@ -283,11 +286,7 @@ export class GoogleAdsController {
   @Get('campaigns')
   @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN, MemberRole.ANALYTICS)
   @ApiKeyRoleGrant(ApiKeyScope.ADS_READ)
-  @RequiredScopes(
-    ApiKeyScope.ADS_READ,
-    ApiKeyScope.ANALYTICS_READ,
-    ApiKeyScope.ADMIN,
-  )
+  @RequiredScopes(...ADS_READ_SCOPES)
   async listCampaigns(
     @CurrentUser() user: User,
     @Query('customerId') customerId: string,
@@ -311,11 +310,7 @@ export class GoogleAdsController {
   @Get('campaigns/:id/metrics')
   @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN, MemberRole.ANALYTICS)
   @ApiKeyRoleGrant(ApiKeyScope.ADS_READ)
-  @RequiredScopes(
-    ApiKeyScope.ADS_READ,
-    ApiKeyScope.ANALYTICS_READ,
-    ApiKeyScope.ADMIN,
-  )
+  @RequiredScopes(...ADS_READ_SCOPES)
   async getCampaignMetrics(
     @CurrentUser() user: User,
     @Param('id') campaignId: string,
@@ -349,11 +344,7 @@ export class GoogleAdsController {
   @Get('ad-groups/:id/insights')
   @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN, MemberRole.ANALYTICS)
   @ApiKeyRoleGrant(ApiKeyScope.ADS_READ)
-  @RequiredScopes(
-    ApiKeyScope.ADS_READ,
-    ApiKeyScope.ANALYTICS_READ,
-    ApiKeyScope.ADMIN,
-  )
+  @RequiredScopes(...ADS_READ_SCOPES)
   async getAdGroupInsights(
     @CurrentUser() user: User,
     @Param('id') adGroupId: string,
@@ -383,11 +374,7 @@ export class GoogleAdsController {
   @Get('keywords')
   @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN, MemberRole.ANALYTICS)
   @ApiKeyRoleGrant(ApiKeyScope.ADS_READ)
-  @RequiredScopes(
-    ApiKeyScope.ADS_READ,
-    ApiKeyScope.ANALYTICS_READ,
-    ApiKeyScope.ADMIN,
-  )
+  @RequiredScopes(...ADS_READ_SCOPES)
   async getKeywordPerformance(
     @CurrentUser() user: User,
     @Query('customerId') customerId: string,
@@ -419,11 +406,7 @@ export class GoogleAdsController {
   @Get('search-terms/:campaignId')
   @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN, MemberRole.ANALYTICS)
   @ApiKeyRoleGrant(ApiKeyScope.ADS_READ)
-  @RequiredScopes(
-    ApiKeyScope.ADS_READ,
-    ApiKeyScope.ANALYTICS_READ,
-    ApiKeyScope.ADMIN,
-  )
+  @RequiredScopes(...ADS_READ_SCOPES)
   async getSearchTerms(
     @CurrentUser() user: User,
     @Param('campaignId') campaignId: string,
@@ -455,10 +438,6 @@ export class GoogleAdsController {
 
   // Private Helpers
 
-  /**
-   * Extract the Google Ads access token from the user's credentials.
-   * Token is encrypted at rest in the database and decrypted when retrieved.
-   */
   /**
    * The token and `login-customer-id` for a read. A client reached through a
    * manager was stored with that manager's id; an explicit caller value wins.

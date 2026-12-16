@@ -301,6 +301,7 @@
           "write": "Schreiben"
         },
         "resources": {
+          "ads": "Werbekonten",
           "analytics": "Analysen",
           "articles": "Artikel",
           "brands": "Marken und Markenkontext",
