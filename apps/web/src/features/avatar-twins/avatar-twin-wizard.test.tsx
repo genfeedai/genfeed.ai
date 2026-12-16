@@ -50,6 +50,7 @@ vi.mock('next-intl', async () => {
     '../../../tests/next-intl.stub'
   );
   return {
+    useLocale: () => 'en',
     useTranslations: (namespace: string) => translateFromCatalog(namespace),
   };
 });

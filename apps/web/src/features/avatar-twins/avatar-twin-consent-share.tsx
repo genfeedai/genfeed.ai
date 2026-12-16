@@ -5,7 +5,7 @@ import type { IAvatarTwinConsentLink } from '@genfeedai/contracts/interfaces';
 import { ClipboardService } from '@services/core/clipboard.service';
 import { Button } from '@ui/primitives/button';
 import { Input } from '@ui/primitives/input';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { QRCodeSVG } from 'qrcode.react';
 import { useState } from 'react';
 import type { AvatarTwinProgressProps } from './props/avatar-twin.props';
@@ -14,6 +14,7 @@ export default function AvatarTwinConsentShare({
   twin,
   onOpenConsent,
 }: Pick<AvatarTwinProgressProps, 'twin' | 'onOpenConsent'>) {
+  const locale = useLocale();
   const t = useTranslations('pages.library.avatarTwin');
   const [link, setLink] = useState<IAvatarTwinConsentLink>();
   const [busy, setBusy] = useState(false);
@@ -80,7 +81,7 @@ export default function AvatarTwinConsentShare({
           />
           <p className="text-sm text-muted-foreground">
             {t('invite.expires', {
-              time: new Date(link.expiresAt).toLocaleString(),
+              time: new Date(link.expiresAt).toLocaleString(locale),
             })}
           </p>
           <Button
