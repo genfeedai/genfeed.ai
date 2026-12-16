@@ -24,7 +24,7 @@ describe('Tailwind theme selector contract', () => {
     expect(appEntry).not.toContain('apps/server');
   });
 
-  it('stills every element except the page menu and progress indicators', () => {
+  it('keeps the page menu still while preserving deliberate motion and progress indicators', () => {
     const appEntry = readFileSync(
       join(process.cwd(), 'app/styles.css'),
       'utf8',
@@ -45,12 +45,13 @@ describe('Tailwind theme selector contract', () => {
     expect(appEntry).toContain(
       '@import "../../../packages/styles/motion-policy.css";',
     );
+    expect(policy).not.toContain('[data-motion="layout"]');
     expect(policy).toContain('[data-motion="allow"] *');
     expect(policy).toContain('[class*="genfeed-loader"]');
     expect(policy).toContain('transition-duration: 0.01ms !important;');
     expect(policy).toContain('animation-duration: 0.01ms !important;');
-    expect(rail).toContain('data-motion="allow"');
-    expect(sidebar).toContain('data-motion="allow"');
+    expect(rail).not.toContain('data-motion="allow"');
+    expect(sidebar).not.toContain('data-motion="allow"');
   });
 
   it('switches theme colors by data-theme, never by color-scheme', () => {

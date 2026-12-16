@@ -1,6 +1,5 @@
 'use client';
 
-import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { Kbd } from '@ui/primitives/kbd';
 import { ArrowUpRight, Lock } from 'lucide-react';
 import Link from 'next/link';
@@ -97,15 +96,7 @@ function AppRailPreviewFlyout({
   return createPortal(
     <div
       aria-label={app.label}
-      className={cn(
-        'app-region-no-drag fixed z-50 w-80 overflow-hidden rounded-xl bg-muted text-foreground shadow-dropdown',
-        // Moving to the next icon slides the preview there instead of
-        // closing and reopening it.
-        'transition-[top] duration-150 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none',
-        'animate-in fade-in-0 slide-in-from-left-1 duration-150 motion-reduce:animate-none',
-      )}
-      // Page menu: exempt from the product motion policy, like the rail.
-      data-motion="allow"
+      className="app-region-no-drag fixed z-50 w-80 overflow-hidden rounded-xl bg-muted text-foreground shadow-dropdown"
       data-testid="app-rail-preview"
       onBlurCapture={onFocusLeave}
       onFocusCapture={onFocusEnter}

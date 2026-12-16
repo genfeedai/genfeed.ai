@@ -25,8 +25,6 @@ import {
   SIDEBAR_DEFAULT_WIDTH,
   SIDEBAR_MAX_WIDTH,
   SIDEBAR_MIN_WIDTH,
-  SIDEBAR_TRANSITION_DURATION_MS,
-  SIDEBAR_TRANSITION_EASING,
 } from './app-layout.utils';
 
 const SIDEBAR_COLLAPSED_WIDTH = 0;
@@ -82,7 +80,6 @@ export function useAppLayout({
   const [isDesktopCollapsed, setIsDesktopCollapsed] = useState(false);
   const [isSidebarPreferenceLoaded, setIsSidebarPreferenceLoaded] =
     useState(false);
-  const [isSidebarResizing, setIsSidebarResizing] = useState(false);
   const initialMenuSidebarWidthRef = useRef(
     (menuComponent as ReactElement<{ sidebarWidth?: number }> | null)?.props
       ?.sidebarWidth,
@@ -384,7 +381,6 @@ export function useAppLayout({
 
       event.preventDefault();
       event.currentTarget.setPointerCapture(event.pointerId);
-      setIsSidebarResizing(true);
       const startX = event.clientX;
       const startWidth = sidebarDragWidthRef.current;
 
@@ -397,7 +393,6 @@ export function useAppLayout({
       };
 
       const handlePointerUp = (): void => {
-        setIsSidebarResizing(false);
         setSidebarExpandedWidth(sidebarDragWidthRef.current);
         window.removeEventListener('pointermove', handlePointerMove);
         window.removeEventListener('pointerup', handlePointerUp);
@@ -450,14 +445,6 @@ export function useAppLayout({
       })
     : null;
 
-  // `--desktop-sidebar-width` flips instantly when the rail is toggled, so any
-  // consumer that offsets itself by that var must ease over the exact same
-  // duration/easing as DesktopSidebar's own width animation. Otherwise the
-  // content jumps to its final position a frame before the rail starts moving.
-  // While dragging the rail, offsets track live without transition lag.
-  const sidebarOffsetTransition = isSidebarResizing
-    ? 'none'
-    : `padding-left ${SIDEBAR_TRANSITION_DURATION_MS}ms ${SIDEBAR_TRANSITION_EASING}, padding-right ${SIDEBAR_TRANSITION_DURATION_MS}ms ${SIDEBAR_TRANSITION_EASING}, left ${SIDEBAR_TRANSITION_DURATION_MS}ms ${SIDEBAR_TRANSITION_EASING}, right ${SIDEBAR_TRANSITION_DURATION_MS}ms ${SIDEBAR_TRANSITION_EASING}`;
   return {
     desktopMenuContent,
     desktopSidebarCollapsedWidth,
@@ -472,7 +459,6 @@ export function useAppLayout({
     isDesktopCollapsed,
     isDesktopNavigation,
     isSidebarOpen,
-    isSidebarResizing,
     isTopbarTitlebar,
     layoutRootRef: layoutRootRef as RefObject<HTMLDivElement | null>,
     mainScrollRef: mainScrollRef as RefObject<HTMLElement | null>,
@@ -480,7 +466,6 @@ export function useAppLayout({
     mobileMenuContent,
     mobileRailContent,
     mobileSidebarWidth,
-    sidebarOffsetTransition,
     topbarProps,
   };
 }
