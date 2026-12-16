@@ -3307,6 +3307,7 @@
       "upscale": "Upscale",
       "extend": "Extend video",
       "editor": "Open Editor",
+      "finishVideo": "Finish this video",
       "availability": {
         "sourceUnavailable": "This source is unavailable in the current workspace and brand.",
         "modelUnavailable": "A supported model is unavailable. Refresh models before continuing.",

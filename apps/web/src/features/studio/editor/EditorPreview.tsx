@@ -11,7 +11,7 @@ import {
   editorStillScale,
   editorTextOverlaySegments,
 } from '@genfeedai/utils/media/editor-render-style.util';
-import { Player, type PlayerRef } from '@remotion/player';
+import { Player, type PlayerRef, Thumbnail } from '@remotion/player';
 import { useTranslations } from 'next-intl';
 import {
   type ComponentType,
@@ -36,6 +36,8 @@ import type {
   EditorPreviewPlayerProps,
   EditorPreviewProps,
   EditorPreviewRef,
+  EditorStillProps,
+  EditorStillThumbnailProps,
 } from '@/props/studio/editor-preview.props';
 
 export type { EditorPreviewRef } from '@/props/studio/editor-preview.props';
@@ -43,6 +45,9 @@ export type { EditorPreviewRef } from '@/props/studio/editor-preview.props';
 const EditorPreviewPlayer = Player as unknown as ComponentType<
   EditorPreviewPlayerProps & { ref?: Ref<PlayerRef> }
 >;
+
+const EditorStillThumbnail =
+  Thumbnail as unknown as ComponentType<EditorStillThumbnailProps>;
 
 function RemotionPlayer({
   component,
@@ -219,6 +224,30 @@ function EditorComposition({
         )),
       )}
     </AbsoluteFill>
+  );
+}
+
+/** One frame of a timeline, drawn by the same composition as the preview. */
+export function EditorStill({
+  backgroundColor = '#0a0a0f',
+  fps,
+  frame,
+  height,
+  totalFrames,
+  tracks,
+  width,
+}: EditorStillProps) {
+  return (
+    <EditorStillThumbnail
+      component={EditorComposition}
+      compositionHeight={height}
+      compositionWidth={width}
+      durationInFrames={Math.max(1, totalFrames)}
+      fps={fps}
+      frameToDisplay={frame}
+      inputProps={{ backgroundColor, tracks }}
+      style={{ aspectRatio: `${width} / ${height}`, width: '100%' }}
+    />
   );
 }
 

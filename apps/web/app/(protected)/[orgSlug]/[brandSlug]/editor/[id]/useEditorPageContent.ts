@@ -36,7 +36,7 @@ import type {
   EditorProjectContent,
   EditorSaveWrite,
 } from '@/props/studio/editor-save.props';
-import type { EditorPreviewRef } from './EditorPreview';
+import type { EditorPreviewRef } from '@/features/studio/editor/EditorPreview';
 import {
   createEditorKeyDownHandler,
   useEditorClipOperations,

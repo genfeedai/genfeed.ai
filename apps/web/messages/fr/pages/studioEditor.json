@@ -56,5 +56,46 @@
     "unsaved": "Modifications non enregistrées"
   },
   "untitled": "Projet sans titre",
-  "videoEdit": "Montage vidéo"
+  "videoEdit": "Montage vidéo",
+  "finish": {
+    "title": "Finaliser cette vidéo",
+    "description": "Chaque aperçu utilise votre vidéo, votre script et votre marque.",
+    "preview": "Aperçu",
+    "play": "Lire l’aperçu",
+    "pause": "Mettre l’aperçu en pause",
+    "styles": "Style",
+    "loadingWords": "Récupération des mots de votre vidéo",
+    "noWords": "Nécessite de la parole dans la vidéo",
+    "hookLabel": "Texte de l’accroche",
+    "hookHelp": "Tiré de votre script. Modifiez-le ou essayez-en un autre.",
+    "tryAnother": "En essayer un autre",
+    "export": "Exporter la vidéo",
+    "open": "Ouvrir dans l’éditeur",
+    "exportStarted": "Export lancé. La vidéo terminée apparaîtra dans votre Bibliothèque.",
+    "exportFailed": "Impossible d’exporter la vidéo. Réessayez.",
+    "openFailed": "Impossible d’ouvrir l’éditeur. Réessayez.",
+    "wordsFailed": "Impossible de lire les mots de cette vidéo : les sous-titres ne sont pas disponibles.",
+    "wordsEmpty": "Aucune parole trouvée dans cette vidéo : les sous-titres ne sont pas disponibles.",
+    "retry": "Réessayer",
+    "loadFailed": "Impossible de charger cette vidéo d’avatar.",
+    "projectName": "Vidéo d’avatar",
+    "styleOptions": {
+      "original": {
+        "title": "Original",
+        "description": "Votre vidéo telle quelle"
+      },
+      "clean": {
+        "title": "Épuré",
+        "description": "Des sous-titres au rythme de vos mots"
+      },
+      "hook": {
+        "title": "Accroche",
+        "description": "Un titre et des sous-titres"
+      },
+      "punch": {
+        "title": "Impact",
+        "description": "Un grand mot à la fois"
+      }
+    }
+  }
 }
