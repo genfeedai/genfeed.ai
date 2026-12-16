@@ -624,6 +624,35 @@ describe('MCP Apps card contract', () => {
     ]);
   });
 
+  it('lists every queued reply of a release once, with the channel it is for', () => {
+    const view = buildCardView('get_scheduled_release', {
+      attachments: [
+        { body: 'Make yours', kind: 'thread', platform: null },
+        { body: 'Only here', kind: 'comment', platform: 'linkedin' },
+        { body: 'Footer', kind: 'signature' },
+      ],
+      id: 'release-1',
+      targets: [
+        {
+          attachments: [
+            { body: 'genfeed.ai', kind: 'comment' },
+            { body: 'Make yours', kind: 'thread' },
+            { body: 'Only here', kind: 'comment' },
+          ],
+          platform: 'twitter',
+        },
+      ],
+      title: 'Launch',
+    });
+
+    expect(view?.cards[0].facts?.slice(1)).toEqual([
+      { label: 'Thread post (all channels)', value: 'Make yours' },
+      { label: 'Comment (linkedin)', value: 'Only here' },
+      { label: 'Comment (twitter)', value: 'genfeed.ai' },
+      { label: 'Comment (twitter)', value: 'Only here' },
+    ]);
+  });
+
   it('shows a partly scheduled batch with what was scheduled, left out and refused (#13003)', () => {
     const view = buildCardView('create_scheduled_release', {
       created: [

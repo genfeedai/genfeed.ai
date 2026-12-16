@@ -19,6 +19,19 @@ describe('MCP_SCHEDULER_TOOLS', () => {
     }
   });
 
+  it("tells an agent how to change one channel's replies, and takes them as input", () => {
+    const update = toolsByName.get('update_scheduled_release');
+    for (const description of [update?.description, update?.mcpDescription]) {
+      expect(description).toMatch(/one target.*replies/i);
+      expect(description).toMatch(/attachments replace.*at that scope/i);
+      expect(description).toMatch(/\[\] clears/);
+      expect(description).toMatch(/get_scheduled_release.*queued replies/);
+    }
+    expect(update?.parameters.properties.changes).toMatchObject({
+      properties: { attachments: { type: 'array' } },
+    });
+  });
+
   it('exposes lifecycle tools plus read-only capability discovery', () => {
     expect(MCP_SCHEDULER_TOOLS.map((tool) => tool.name).sort()).toEqual([
       'control_scheduled_release',

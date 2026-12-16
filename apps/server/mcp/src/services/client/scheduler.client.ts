@@ -54,7 +54,7 @@ export class SchedulerClient {
             ? { headers: { 'idempotency-key': idempotencyKey } }
             : {}),
         });
-        return this.base.unwrapObject<IReleaseGroup>(response);
+        return this.base.unwrapResource<IReleaseGroup>(response);
       },
       this.base.failWithDetail('Failed to create scheduled release'),
     );
@@ -228,7 +228,7 @@ export class SchedulerClient {
         const response = await http.get(
           `/post-groups/${encodeURIComponent(releaseId)}`,
         );
-        return this.base.unwrapObject<IReleaseGroup>(response);
+        return this.base.unwrapResource<IReleaseGroup>(response);
       },
       this.base.failWithDetail('Failed to get scheduled release'),
     );
@@ -252,7 +252,7 @@ export class SchedulerClient {
           ? `${releasePath}/targets/${encodeURIComponent(targetId)}`
           : releasePath;
         const response = await http.patch(endpoint, changes);
-        return this.base.unwrapObject<IReleaseGroup>(response);
+        return this.base.unwrapResource<IReleaseGroup>(response);
       },
       this.base.failWithDetail('Failed to update scheduled release'),
     );
@@ -276,7 +276,7 @@ export class SchedulerClient {
           `/post-groups/${encodeURIComponent(releaseId)}`,
           scheduledDate ? { action, scheduledDate } : { action },
         );
-        return this.base.unwrapObject<IReleaseGroup>(response);
+        return this.base.unwrapResource<IReleaseGroup>(response);
       },
       this.base.failWithDetail('Failed to control scheduled release'),
     );

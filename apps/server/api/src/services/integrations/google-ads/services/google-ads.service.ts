@@ -9,13 +9,18 @@ import type {
   GoogleAdsAdGroup,
   GoogleAdsAdGroupInsights,
   GoogleAdsAdInsights,
+  GoogleAdsAdRow,
+  GoogleAdsAssetRow,
   GoogleAdsCampaign,
   GoogleAdsCampaignMetrics,
+  GoogleAdsCampaignRow,
   GoogleAdsCreateAdGroupInput,
   GoogleAdsCreateResponsiveSearchAdInput,
   GoogleAdsCustomer,
   GoogleAdsKeywordPerformance,
+  GoogleAdsListCampaignsParams,
   GoogleAdsMetricsParams,
+  GoogleAdsMetricsRow,
   GoogleAdsSearchTerm,
   GoogleAdsUpdateCampaignInput,
 } from '@api/services/integrations/google-ads/interfaces/google-ads.interface';
@@ -29,7 +34,20 @@ import { HttpService } from '@nestjs/axios';
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { firstValueFrom } from 'rxjs';
 import { logTokenRefreshFailure } from '../../_shared/token-refresh-failure.util';
+import {
+  GOOGLE_ADS_CAMPAIGN_FIELDS,
+  toGoogleAdsCampaign,
+} from './google-ads-campaign.util';
+import {
+  buildGoogleAdsAssetQueries,
+  GOOGLE_ADS_AD_FIELDS,
+  toGoogleAdsAd,
+} from './google-ads-creative.util';
 import { normalizeGoogleAdsCustomerId } from './google-ads-customer-id.util';
+import {
+  GOOGLE_ADS_METRIC_FIELDS,
+  toGoogleAdsMetrics,
+} from './google-ads-metrics.util';
 import { isGoogleRefreshTokenRejectedError } from './google-ads-refresh-error.util';
 
 @Traced()
@@ -285,42 +303,31 @@ export class GoogleAdsService {
   async listCampaigns(
     accessToken: string,
     customerId: string,
-    params?: { status?: string; limit?: number },
+    params?: GoogleAdsListCampaignsParams,
     loginCustomerId?: string,
   ): Promise<GoogleAdsCampaign[]> {
     const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
     try {
-      let query = `SELECT campaign.id, campaign.name, campaign.status, campaign.advertising_channel_type, campaign_budget.amount_micros, campaign.start_date_time, campaign.end_date_time FROM campaign`;
+      let query = `SELECT ${GOOGLE_ADS_CAMPAIGN_FIELDS} FROM campaign`;
       if (params?.status) {
         query += ` WHERE campaign.status = '${params.status}'`;
+      } else if (!params?.isRemovedIncluded) {
+        query += ` WHERE campaign.status != 'REMOVED'`;
       }
       query += ` ORDER BY campaign.name`;
       if (params?.limit) {
         query += ` LIMIT ${params.limit}`;
       }
 
-      const results = await this.executeGaql<{
-        campaign: {
-          id: string;
-          name: string;
-          status: string;
-          advertisingChannelType: string;
-          startDateTime?: string;
-          endDateTime?: string;
-        };
-        campaignBudget?: { amountMicros?: string };
-      }>(accessToken, customerId, query, loginCustomerId);
+      const results = await this.executeGaql<GoogleAdsCampaignRow>(
+        accessToken,
+        customerId,
+        query,
+        loginCustomerId,
+      );
 
-      return results.map((r) => ({
-        advertisingChannelType: r.campaign.advertisingChannelType,
-        budgetAmountMicros: r.campaignBudget?.amountMicros,
-        endDate: r.campaign.endDateTime,
-        id: r.campaign.id,
-        name: r.campaign.name,
-        startDate: r.campaign.startDateTime,
-        status: r.campaign.status,
-      }));
+      return results.map(toGoogleAdsCampaign);
     } catch (error: unknown) {
       this.loggerService.error(`${caller} failed`, error);
       throw error;
@@ -336,34 +343,16 @@ export class GoogleAdsService {
     const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
     try {
-      const query = `SELECT campaign.id, campaign.name, campaign.status, campaign.advertising_channel_type, campaign.start_date_time, campaign.end_date_time, campaign_budget.amount_micros FROM campaign WHERE campaign.id = ${campaignId} LIMIT 1`;
+      const query = `SELECT ${GOOGLE_ADS_CAMPAIGN_FIELDS} FROM campaign WHERE campaign.id = ${campaignId} LIMIT 1`;
 
-      const results = await this.executeGaql<{
-        campaign: {
-          id: string;
-          name: string;
-          status: string;
-          advertisingChannelType: string;
-          startDateTime?: string;
-          endDateTime?: string;
-        };
-        campaignBudget?: { amountMicros?: string };
-      }>(accessToken, customerId, query, loginCustomerId);
+      const results = await this.executeGaql<GoogleAdsCampaignRow>(
+        accessToken,
+        customerId,
+        query,
+        loginCustomerId,
+      );
 
-      const row = results[0];
-      if (!row) {
-        return null;
-      }
-
-      return {
-        advertisingChannelType: row.campaign.advertisingChannelType,
-        budgetAmountMicros: row.campaignBudget?.amountMicros,
-        endDate: row.campaign.endDateTime,
-        id: row.campaign.id,
-        name: row.campaign.name,
-        startDate: row.campaign.startDateTime,
-        status: row.campaign.status,
-      };
+      return results[0] ? toGoogleAdsCampaign(results[0]) : null;
     } catch (error: unknown) {
       this.loggerService.error(`${caller} failed`, error);
       throw error;
@@ -473,7 +462,7 @@ export class GoogleAdsService {
     const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
     try {
-      let query = `SELECT campaign.id, campaign.name, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.conversions_value, metrics.ctr, metrics.average_cpc, metrics.average_cpm`;
+      let query = `SELECT campaign.id, campaign.name, ${GOOGLE_ADS_METRIC_FIELDS}, metrics.average_cpm`;
       if (params?.segmentByDate) {
         query += `, segments.date`;
       }
@@ -490,31 +479,16 @@ export class GoogleAdsService {
 
       const results = await this.executeGaql<{
         campaign: { id: string; name: string };
-        metrics: {
-          impressions: string;
-          clicks: string;
-          costMicros: string;
-          conversions: number;
-          conversionsValue: number;
-          ctr: number;
-          averageCpc: number;
-          averageCpm: number;
-        };
+        metrics: GoogleAdsMetricsRow;
         segments?: { date: string };
       }>(accessToken, customerId, query, loginCustomerId);
 
       return results.map((r) => ({
-        averageCpc: r.metrics.averageCpc,
-        averageCpm: r.metrics.averageCpm,
+        ...toGoogleAdsMetrics(r.metrics),
+        averageCpm: r.metrics.averageCpm ?? 0,
         campaignId: r.campaign.id,
         campaignName: r.campaign.name,
-        clicks: Number(r.metrics.clicks),
-        conversions: r.metrics.conversions,
-        conversionsValue: r.metrics.conversionsValue,
-        costMicros: Number(r.metrics.costMicros),
-        ctr: r.metrics.ctr,
         date: r.segments?.date,
-        impressions: Number(r.metrics.impressions),
       }));
     } catch (error: unknown) {
       this.loggerService.error(`${caller} failed`, error);
@@ -531,9 +505,9 @@ export class GoogleAdsService {
     const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
     try {
-      let query = `SELECT ad_group.id, ad_group.name, ad_group.status, ad_group.campaign, ad_group.cpc_bid_micros FROM ad_group`;
+      let query = `SELECT ad_group.id, ad_group.name, ad_group.status, ad_group.campaign, ad_group.cpc_bid_micros FROM ad_group WHERE ad_group.status != 'REMOVED'`;
       if (campaignId) {
-        query += ` WHERE campaign.id = ${campaignId}`;
+        query += ` AND campaign.id = ${campaignId}`;
       }
       query += ` ORDER BY ad_group.name`;
 
@@ -625,115 +599,63 @@ export class GoogleAdsService {
     const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
     try {
-      let query = `SELECT ad_group.id, campaign.advertising_channel_type, ad_group_ad.ad.id, ad_group_ad.ad.name, ad_group_ad.status, ad_group_ad.ad.final_urls, ad_group_ad.ad.responsive_search_ad.headlines, ad_group_ad.ad.responsive_search_ad.descriptions, ad_group_ad.ad.video_responsive_ad.headlines, ad_group_ad.ad.video_responsive_ad.long_headlines, ad_group_ad.ad.video_ad.video.asset FROM ad_group_ad`;
+      let query = `SELECT ${GOOGLE_ADS_AD_FIELDS} FROM ad_group_ad WHERE ad_group_ad.status != 'REMOVED'`;
       if (adGroupId) {
-        query += ` WHERE ad_group.id = ${adGroupId}`;
+        query += ` AND ad_group.id = ${adGroupId}`;
       }
       query += ` ORDER BY ad_group_ad.ad.id DESC`;
 
-      const results = await this.executeGaql<{
-        adGroup: { id: string };
-        campaign?: { advertisingChannelType?: string };
-        adGroupAd: {
-          status: string;
-          ad: {
-            id: string;
-            name: string;
-            finalUrls?: string[];
-            responsiveSearchAd?: {
-              headlines?: Array<{ text?: string }>;
-              descriptions?: Array<{ text?: string }>;
-            };
-            videoResponsiveAd?: {
-              headlines?: Array<{ text?: string }>;
-              longHeadlines?: Array<{ text?: string }>;
-            };
-            videoAd?: { video?: { asset?: string } };
-          };
-        };
-      }>(accessToken, customerId, query, loginCustomerId);
-
-      const youtubeVideoIds = await this.listYoutubeVideoIdsByAsset(
+      const rows = await this.executeGaql<GoogleAdsAdRow>(
         accessToken,
         customerId,
+        query,
+        loginCustomerId,
+      );
+      const assets = await this.readAdAssets(
+        accessToken,
+        customerId,
+        rows,
         loginCustomerId,
       );
 
-      return results.map((row) => {
-        const videoHeadlines = (
-          row.adGroupAd.ad.videoResponsiveAd?.headlines || []
-        )
-          .map((headline) => headline.text || '')
-          .filter(Boolean);
-        const videoLongHeadlines = (
-          row.adGroupAd.ad.videoResponsiveAd?.longHeadlines || []
-        )
-          .map((headline) => headline.text || '')
-          .filter(Boolean);
-        const searchHeadlines = (
-          row.adGroupAd.ad.responsiveSearchAd?.headlines || []
-        )
-          .map((headline) => headline.text || '')
-          .filter(Boolean);
-        const assetName = row.adGroupAd.ad.videoAd?.video?.asset;
-        return {
-          adGroupId: row.adGroup.id,
-          advertisingChannelType: row.campaign?.advertisingChannelType,
-          descriptions: (
-            row.adGroupAd.ad.responsiveSearchAd?.descriptions || []
-          )
-            .map((description) => description.text || '')
-            .filter(Boolean),
-          finalUrls: row.adGroupAd.ad.finalUrls,
-          headlines:
-            searchHeadlines.length > 0
-              ? searchHeadlines
-              : videoHeadlines.length > 0
-                ? videoHeadlines
-                : videoLongHeadlines,
-          id: row.adGroupAd.ad.id,
-          name: row.adGroupAd.ad.name,
-          status: row.adGroupAd.status,
-          youtubeVideoId: assetName
-            ? youtubeVideoIds.get(assetName)
-            : undefined,
-        };
-      });
+      return rows.map((row) => toGoogleAdsAd(row, assets));
     } catch (error: unknown) {
       this.loggerService.error(`${caller} failed`, error);
       throw error;
     }
   }
 
-  private async listYoutubeVideoIdsByAsset(
+  /** An ad is still worth listing without its preview, so a failure is logged. */
+  private async readAdAssets(
     accessToken: string,
     customerId: string,
+    ads: GoogleAdsAdRow[],
     loginCustomerId?: string,
-  ): Promise<Map<string, string>> {
-    try {
-      const assets = await this.executeGaql<{
-        asset: {
-          resourceName?: string;
-          youtubeVideoAsset?: { youtubeVideoId?: string };
-        };
-      }>(
-        accessToken,
-        customerId,
-        `SELECT asset.resource_name, asset.youtube_video_asset.youtube_video_id FROM asset WHERE asset.type = 'YOUTUBE_VIDEO'`,
-        loginCustomerId,
-      );
-      const ids = new Map<string, string>();
-      for (const row of assets) {
-        const resourceName = row.asset.resourceName;
-        const youtubeVideoId = row.asset.youtubeVideoAsset?.youtubeVideoId;
-        if (resourceName && youtubeVideoId) {
-          ids.set(resourceName, youtubeVideoId);
+  ): Promise<Map<string, GoogleAdsAssetRow['asset']>> {
+    const assets = new Map<string, GoogleAdsAssetRow['asset']>();
+
+    for (const query of buildGoogleAdsAssetQueries(ads)) {
+      try {
+        const rows = await this.executeGaql<GoogleAdsAssetRow>(
+          accessToken,
+          customerId,
+          query,
+          loginCustomerId,
+        );
+        for (const { asset } of rows) {
+          if (asset.resourceName) {
+            assets.set(asset.resourceName, asset);
+          }
         }
+      } catch (error: unknown) {
+        this.loggerService.warn(
+          `${this.constructorName}: Could not read ad previews`,
+          { error },
+        );
       }
-      return ids;
-    } catch {
-      return new Map();
     }
+
+    return assets;
   }
 
   async createResponsiveSearchAd(
@@ -810,7 +732,7 @@ export class GoogleAdsService {
     const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
     try {
-      let query = `SELECT ad_group.id, ad_group.name, campaign.name, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.ctr, metrics.average_cpc FROM ad_group WHERE ad_group.id = ${adGroupId}`;
+      let query = `SELECT ad_group.id, ad_group.name, campaign.name, ${GOOGLE_ADS_METRIC_FIELDS} FROM ad_group WHERE ad_group.id = ${adGroupId}`;
       if (params?.dateRange) {
         query += ` AND segments.date BETWEEN '${params.dateRange.startDate}' AND '${params.dateRange.endDate}'`;
       }
@@ -818,26 +740,14 @@ export class GoogleAdsService {
       const results = await this.executeGaql<{
         adGroup: { id: string; name: string };
         campaign: { name: string };
-        metrics: {
-          impressions: string;
-          clicks: string;
-          costMicros: string;
-          conversions: number;
-          ctr: number;
-          averageCpc: number;
-        };
+        metrics: GoogleAdsMetricsRow;
       }>(accessToken, customerId, query, loginCustomerId);
 
       return results.map((r) => ({
+        ...toGoogleAdsMetrics(r.metrics),
         adGroupId: r.adGroup.id,
         adGroupName: r.adGroup.name,
-        averageCpc: r.metrics.averageCpc,
         campaignName: r.campaign.name,
-        clicks: Number(r.metrics.clicks),
-        conversions: r.metrics.conversions,
-        costMicros: Number(r.metrics.costMicros),
-        ctr: r.metrics.ctr,
-        impressions: Number(r.metrics.impressions),
       }));
     } catch (error: unknown) {
       this.loggerService.error(`${caller} failed`, error);
@@ -855,7 +765,7 @@ export class GoogleAdsService {
     const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
     try {
-      let query = `SELECT ad_group_ad.ad.id, ad_group_ad.ad.name, ad_group.name, campaign.name, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.ctr, metrics.average_cpc FROM ad_group_ad WHERE ad_group_ad.ad.id = ${adId}`;
+      let query = `SELECT ad_group_ad.ad.id, ad_group_ad.ad.name, ad_group.name, campaign.name, ${GOOGLE_ADS_METRIC_FIELDS} FROM ad_group_ad WHERE ad_group_ad.ad.id = ${adId}`;
       if (params?.dateRange) {
         query += ` AND segments.date BETWEEN '${params.dateRange.startDate}' AND '${params.dateRange.endDate}'`;
       }
@@ -864,27 +774,15 @@ export class GoogleAdsService {
         adGroup: { name: string };
         adGroupAd: { ad: { id: string; name: string } };
         campaign: { name: string };
-        metrics: {
-          impressions: string;
-          clicks: string;
-          costMicros: string;
-          conversions: number;
-          ctr: number;
-          averageCpc: number;
-        };
+        metrics: GoogleAdsMetricsRow;
       }>(accessToken, customerId, query, loginCustomerId);
 
       return results.map((r) => ({
+        ...toGoogleAdsMetrics(r.metrics),
         adGroupName: r.adGroup.name,
         adId: r.adGroupAd.ad.id,
         adName: r.adGroupAd.ad.name,
-        averageCpc: r.metrics.averageCpc,
         campaignName: r.campaign.name,
-        clicks: Number(r.metrics.clicks),
-        conversions: r.metrics.conversions,
-        costMicros: Number(r.metrics.costMicros),
-        ctr: r.metrics.ctr,
-        impressions: Number(r.metrics.impressions),
       }));
     } catch (error: unknown) {
       this.loggerService.error(`${caller} failed`, error);

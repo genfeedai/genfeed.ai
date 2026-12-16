@@ -45,3 +45,25 @@ export function assertTargetScheduleUnlocked(
     throw new ConflictException(PUBLISHED_SCHEDULE_LOCKED_MESSAGE);
   }
 }
+
+/**
+ * A channel's replies are queued behind its post, so they can change only while
+ * the post can: before this edit and after it.
+ */
+export function assertTargetAttachmentsEditable(
+  target: Pick<SchedulerPostTarget, 'targetExecutionState'>,
+  input: UpdateChannelTargetInput,
+  editableStates: ReadonlySet<string>,
+): void {
+  if (
+    input.attachments !== undefined &&
+    !(
+      editableStates.has(target.targetExecutionState) &&
+      editableStates.has(input.executionState ?? target.targetExecutionState)
+    )
+  ) {
+    throw new ConflictException(
+      'The replies of a post that is publishing, published or cancelled cannot be changed.',
+    );
+  }
+}

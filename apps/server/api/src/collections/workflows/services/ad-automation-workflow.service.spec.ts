@@ -3,8 +3,48 @@ import {
   AD_AUTOMATION_WORKFLOW_TEMPLATES,
   AD_SYNC_CHILD_WORKFLOWS,
 } from '@api/collections/workflows/templates/ad-automation-workflows.template';
+import { GoogleAdsService } from '@api/services/integrations/google-ads/services/google-ads.service';
+import { axiosResponse } from '@api-test/helpers/axios-response';
 import { CredentialPlatform } from '@genfeedai/contracts';
-import { describe, expect, it, vi } from 'vitest';
+import { createMockLogger } from '@libs/logger/logger.mock';
+import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
+import type { HttpService } from '@nestjs/axios';
+import { of } from 'rxjs';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+/** A Google account whose only campaign was removed after it had spent. */
+function createGoogleAdsService(): GoogleAdsService {
+  const answer = (query: string) => {
+    if (query.includes(' FROM customer')) {
+      return [{ customer: { currencyCode: 'USD', id: '1', manager: false } }];
+    }
+    if (query.includes("campaign.status != 'REMOVED'")) {
+      return [];
+    }
+    const campaign = { id: '7', name: 'Ended', status: 'REMOVED' };
+    return query.includes('metrics.')
+      ? [
+          {
+            campaign,
+            metrics: { costMicros: '5000000', impressions: '100' },
+            segments: { date: '2026-03-01' },
+          },
+        ]
+      : [{ campaign }];
+  };
+  const httpService = {
+    get: () => of(axiosResponse({ resourceNames: ['customers/1'] })),
+    post: (_url: string, body: { query: string }) =>
+      of(axiosResponse([{ results: answer(body.query) }])),
+  } as unknown as HttpService;
+
+  return new GoogleAdsService(
+    { get: () => 'developer-token' } as never,
+    {} as never,
+    httpService,
+    createMockLogger(),
+  );
+}
 
 function createService() {
   const credentials = {
@@ -28,13 +68,36 @@ function createService() {
     } as never,
     { create: vi.fn() } as never,
     {} as never,
-    {} as never,
+    createGoogleAdsService(),
     {} as never,
   );
   return { credentials, optimizationConfigs, service };
 }
 
 describe('AdAutomationWorkflowService', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('syncs the spend of a Google campaign that has since been removed', async () => {
+    const { credentials, service } = createService();
+    vi.spyOn(EncryptionUtil, 'decrypt').mockImplementation((value) => value);
+    credentials.findOne.mockResolvedValue({ accessToken: 'token' });
+
+    const { rows } = await service.fetchGoogle('org-1', {
+      brandId: 'brand-1',
+      credentialId: 'credential-1',
+    });
+
+    expect(rows).toMatchObject([
+      {
+        accountId: '1',
+        currency: 'USD',
+        metrics: [{ campaignId: '7', costMicros: 5000000, impressions: 100 }],
+      },
+    ]);
+  });
+
   it('discovers credential references without exposing encrypted tokens', async () => {
     const { credentials, service } = createService();
     credentials.findAll.mockResolvedValue({

@@ -123,13 +123,13 @@ describe('MCP catalog bindings', () => {
     [
       'get_content',
       { action: 'post' },
-      '"post" is not an action of get_content. Use one of: posts, release, articles, article_preview, newsletters.',
+      '"post" is not an action of get_content. Use one of: posts, release, articles, article_preview, newsletters, clip_projects, clip_project, highlights, clip_context, editor_projects, editor_project.',
       'action',
     ],
     [
       'get_content',
       {},
-      'get_content needs an action. Use one of: posts, release, articles, article_preview, newsletters.',
+      'get_content needs an action. Use one of: posts, release, articles, article_preview, newsletters, clip_projects, clip_project, highlights, clip_context, editor_projects, editor_project.',
       'action',
     ],
   ])('tells the caller how to repair %s %j', (name, args, message, field) => {

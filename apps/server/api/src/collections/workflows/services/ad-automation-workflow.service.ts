@@ -221,7 +221,7 @@ export class AdAutomationWorkflowService {
         const campaigns = await this.googleAdsService.listCampaigns(
           accessToken,
           customer.id,
-          undefined,
+          { isRemovedIncluded: true },
           reference.externalHandle,
         );
         for (const campaign of campaigns) {

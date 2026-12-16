@@ -86,7 +86,7 @@ describe('AgentPrepareToolHandler.prepareVoiceClone', () => {
             cloneStatus: VoiceCloneStatus.READY,
             id: 'cloned-1',
             label: 'Studio clone',
-            provider: VoiceProvider.ELEVENLABS,
+            voiceProvider: DbVoiceProvider.ELEVENLABS,
           },
         ],
       }),

@@ -1,6 +1,7 @@
 import { Transform } from 'class-transformer';
 import {
   IsBoolean,
+  IsIn,
   IsOptional,
   IsString,
   Matches,
@@ -17,6 +18,14 @@ export class StartAvatarTwinDto {
   @MinLength(1)
   @MaxLength(64)
   name!: string;
+
+  @IsOptional()
+  @IsIn(['self', 'external'])
+  subject?: 'self' | 'external';
+
+  @IsOptional()
+  @IsBoolean()
+  hasSubjectPermission?: boolean;
 
   /** The private Library video holding the training footage. */
   @IsString()

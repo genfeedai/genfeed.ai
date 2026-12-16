@@ -61,6 +61,35 @@ function toResearchSearchParams(
   };
 }
 
+const META_ID = /^[0-9]+$/;
+async function editMeta(
+  client: ClientService,
+  name: string,
+  args: Record<string, unknown>,
+  collection: 'campaigns' | 'adsets' | 'ads',
+  key: string,
+) {
+  const { [key]: id, ...changes } = args;
+  if (typeof id !== 'string' || !META_ID.test(id))
+    throw new Error('Invalid Meta object ID.');
+  if (changes.status !== undefined && changes.status !== 'PAUSED')
+    throw new Error('Only PAUSED is supported.');
+  const data = await client.ads.updateMetaEntity(collection, id, changes);
+  const text = toolDataText(data, name);
+  return {
+    structuredContent: { data },
+    content: [
+      {
+        type: 'text' as const,
+        text:
+          data.record === null
+            ? `Saved. The refreshed values could not be loaded. Do not send this change again. ${text}`
+            : text,
+      },
+    ],
+  };
+}
+
 export function handleAdsGatewayTool(
   client: ClientService,
   name: string,
@@ -73,6 +102,10 @@ export function handleAdsGatewayTool(
       structuredContent?: Record<string, unknown>;
     }>
   > = {
+    update_ads_ad: (a) => editMeta(client, name, a, 'ads', 'adId'),
+    update_ads_adset: (a) => editMeta(client, name, a, 'adsets', 'adSetId'),
+    update_ads_campaign: (a) =>
+      editMeta(client, name, a, 'campaigns', 'campaignId'),
     get_ads_ad_insights: async (a) => {
       const result = await client.getAdsAdInsights(toGatewayParams(a, 'adId'));
       return {
