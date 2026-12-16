@@ -58,21 +58,20 @@ export class AdsGatewayService {
         let totalRoas = 0;
         let roasCount = 0;
 
-        const insightResults = await Promise.allSettled(
-          campaigns.map((c) => adapter.getCampaignInsights(ctx, c.id, params)),
+        const insightsRows = await this.campaignResults(
+          adapter,
+          ctx,
+          campaigns,
+          params,
         );
-
-        for (const result of insightResults) {
-          if (result.status === 'fulfilled') {
-            const insights: UnifiedInsights = result.value;
-            totalSpend += insights.spend;
-            totalImpressions += insights.impressions;
-            totalClicks += insights.clicks;
-            totalConversions += insights.conversions || 0;
-            if (insights.roas !== undefined) {
-              totalRoas += insights.roas;
-              roasCount++;
-            }
+        for (const insights of insightsRows) {
+          totalSpend += insights.spend;
+          totalImpressions += insights.impressions;
+          totalClicks += insights.clicks;
+          totalConversions += insights.conversions || 0;
+          if (insights.roas !== undefined) {
+            totalRoas += insights.roas;
+            roasCount++;
           }
         }
 
@@ -124,6 +123,31 @@ export class AdsGatewayService {
     const bestPerformer = this.determineBestPerformer(platforms);
 
     return { bestPerformer, platforms };
+  }
+
+  private async campaignResults(
+    adapter: IAdsAdapter,
+    ctx: AdsAdapterContext,
+    campaigns: { id: string }[],
+    params?: AdsInsightsParams,
+  ): Promise<UnifiedInsights[]> {
+    if (!campaigns.length) return [];
+    if (adapter.listEntityResults) {
+      const ids = new Set(campaigns.map((c) => c.id));
+      const rows = await adapter.listEntityResults(ctx, {
+        ...params,
+        level: 'campaign',
+      });
+      return rows
+        .filter((row) => ids.has(row.entityId))
+        .map((row) => row.insights);
+    }
+    const results = await Promise.allSettled(
+      campaigns.map((c) => adapter.getCampaignInsights(ctx, c.id, params)),
+    );
+    return results.flatMap((result) =>
+      result.status === 'fulfilled' ? [result.value] : [],
+    );
   }
 
   private determineBestPerformer(

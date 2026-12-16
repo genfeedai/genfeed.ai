@@ -9,6 +9,7 @@ import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decora
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
+import { isEntityId } from '@api/helpers/validation/entity-id.validator';
 import { AdsGatewayService } from '@api/services/ads-gateway/ads-gateway.service';
 import { AdsGatewayRequestContextService } from '@api/services/ads-gateway/ads-gateway-request-context.service';
 import {
@@ -23,6 +24,7 @@ import {
   BadRequestException,
   Controller,
   Get,
+  NotImplementedException,
   Param,
   Query,
   UseGuards,
@@ -172,6 +174,58 @@ export class AdsGatewayController {
     const adapter = this.adsGatewayService.getAdapter(validPlatform);
 
     return adapter.listCampaigns(ctx);
+  }
+
+  @TenantReadPolicy('owner')
+  @Get(':platform/results')
+  @RolesDecorator(...ADS_READ_ROLES)
+  @ApiKeyRoleGrant(ApiKeyScope.ADS_READ)
+  @RequiredScopes(...ADS_READ_SCOPES)
+  async listEntityResults(
+    @CurrentUser() user: User,
+    @Param('platform') platform: string,
+    @Query('credentialId') credentialId: string,
+    @Query('adAccountId') adAccountId: string,
+    @Query('level') level: string,
+    @Query('parentId') parentId?: string,
+    @Query('datePreset') datePreset?: string,
+    @Query('since') since?: string,
+    @Query('until') until?: string,
+    @Query('loginCustomerId') loginCustomerId?: string,
+  ) {
+    const validPlatform = this.requestContextService.validatePlatform(platform);
+    if (
+      !isEntityId(credentialId) ||
+      typeof adAccountId !== 'string' ||
+      !adAccountId.trim()
+    ) {
+      throw new BadRequestException(
+        'A credential and ad account are required.',
+      );
+    }
+    if (level !== 'campaign' && level !== 'adset' && level !== 'ad')
+      throw new BadRequestException('Expected campaign, adset or ad level.');
+    if (
+      level === 'campaign'
+        ? parentId !== undefined
+        : typeof parentId !== 'string' || !parentId.trim()
+    ) {
+      throw new BadRequestException(
+        'Only adset and ad results require a parentId.',
+      );
+    }
+    const params = this.buildInsightsParams({ datePreset, since, until });
+    const adapter = this.adsGatewayService.getAdapter(validPlatform);
+    if (!adapter.listEntityResults)
+      throw new NotImplementedException(
+        'Bulk results are unavailable for this platform.',
+      );
+    const ctx = await this.requestContextService.createAdapterContext(
+      user,
+      validPlatform,
+      { adAccountId, credentialId, loginCustomerId },
+    );
+    return adapter.listEntityResults(ctx, { level, parentId, ...params });
   }
 
   @TenantReadPolicy('owner')

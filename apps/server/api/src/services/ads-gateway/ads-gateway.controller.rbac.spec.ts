@@ -36,6 +36,7 @@ const READ_HANDLERS = [
   'comparePlatforms',
   'getAdAccounts',
   'listCampaigns',
+  'listEntityResults',
   'getCampaignInsights',
   'getAdSetInsights',
   'getAdInsights',
@@ -167,6 +168,23 @@ const readRoutes: {
       controller.listCampaigns(actor, 'meta', credentialId, 'act_1', 'login_1'),
   },
   {
+    handler: 'listEntityResults',
+    path: ':platform/results',
+    invoke: (controller, actor) =>
+      controller.listEntityResults(
+        actor,
+        'meta',
+        credentialId,
+        'act_1',
+        'ad',
+        '3',
+        undefined,
+        undefined,
+        undefined,
+        'login_1',
+      ),
+  },
+  {
     handler: 'getCampaignInsights',
     path: ':platform/campaigns/:campaignId/insights',
     invoke: (controller, actor) =>
@@ -277,6 +295,7 @@ function ownerFixture(query: Record<string, unknown>, actor = user) {
     .mockReturnValue('decrypted-owner-token');
   const adapter = {
     getAdAccounts: vi.fn().mockResolvedValue('accounts'),
+    listEntityResults: vi.fn().mockResolvedValue('results'),
     listCampaigns: vi.fn().mockResolvedValue('campaigns'),
     getCampaignInsights: vi.fn().mockResolvedValue('campaign-insights'),
     getAdSetInsights: vi.fn().mockResolvedValue('adset-insights'),
@@ -337,11 +356,11 @@ function expectNoOwnerWork(fixture: ReturnType<typeof ownerFixture>) {
 describe('AdsGatewayController owner credential boundaries', () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it('covers exactly the existing nine read methods', () => {
+  it('covers exactly the ten read methods', () => {
     expect(readRoutes.map((route) => route.handler)).toEqual([
       ...READ_HANDLERS,
     ]);
-    expect(new Set(readRoutes.map((route) => route.path)).size).toBe(9);
+    expect(new Set(readRoutes.map((route) => route.path)).size).toBe(10);
   });
 
   it.each(readRoutes)(
