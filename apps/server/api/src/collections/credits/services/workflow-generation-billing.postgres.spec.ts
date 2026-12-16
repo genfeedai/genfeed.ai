@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import { WorkflowGenerationBillingService } from '@api/collections/credits/services/workflow-generation-billing.service';
+import { WorkflowNodeClaimService } from '@api/collections/workflows/services/workflow-node-claim.service';
 import { quoteSnapshotHash } from '@api/helpers/utils/credits/quote-snapshot.util';
 import { workflowExecutionGenerationBillingSchema } from '@api/helpers/utils/credits/workflow-generation-billing.schema';
 import {
@@ -143,8 +144,14 @@ describe.skipIf(!connectionString)(
       );
       await pool.query(`CREATE TABLE "${schema}"."workflow_executions" (
       "id" text PRIMARY KEY, "organizationId" text NOT NULL, "isDeleted" boolean NOT NULL DEFAULT false,
-      "userId" text NOT NULL, "workflowVersionId" text NOT NULL, "status" text NOT NULL, "generationBilling" jsonb, "updatedAt" timestamp(3) NOT NULL DEFAULT now()
+      "userId" text NOT NULL, "workflowVersionId" text NOT NULL, "status" text NOT NULL, "generationAdmissionSource" jsonb, "generationBilling" jsonb, "updatedAt" timestamp(3) NOT NULL DEFAULT now()
     )`);
+      await pool.query(`CREATE TABLE "${schema}"."workflow_node_claims" (
+        "id" text PRIMARY KEY, "executionId" text NOT NULL REFERENCES "${schema}"."workflow_executions" ("id") ON DELETE CASCADE,
+        "organizationId" text NOT NULL, "nodeId" text NOT NULL, "status" text NOT NULL,
+        "createdAt" timestamp(3) NOT NULL DEFAULT now(), "output" jsonb, "error" text, "leaseOwnerId" text, "leaseExpiresAt" timestamp(3), "updatedAt" timestamp(3) NOT NULL,
+        UNIQUE ("executionId", "nodeId")
+      )`);
       await pool.query(`CREATE TABLE "${schema}"."credit_reservations" (
       "id" text PRIMARY KEY, "billingAccountId" text NOT NULL, "organizationId" text NOT NULL,
       "actorUserId" text, "brandId" text, "amount" double precision NOT NULL, "settledAmount" double precision,
@@ -191,6 +198,51 @@ describe.skipIf(!connectionString)(
         }
       ).workflowFunding;
     }
+
+    it('admits parallel claims on one funded execution without deadlock retries or lost evidence', async () => {
+      const executionId = 'parallel-claims';
+      const plan = await insertFundedExecution(pool, schema, executionId);
+      const claims = new WorkflowNodeClaimService(
+        asPrismaService(prisma),
+        createMockLogger(),
+      );
+      const billing = billingService();
+      const gate = transactionGate();
+      const leases = new Set<string>();
+      const results = await Promise.all(
+        plan.manifest.allocations.map(({ nodeId }) =>
+          claims.tryClaim(
+            { executionId, nodeId, organizationId: 'org-a' },
+            async (tx, lease) => {
+              // Both FK checks must hold their key-share locks before either admission.
+              leases.add(lease.leaseOwnerId);
+              if (leases.size === plan.manifest.allocations.length) gate.open();
+              await gate.promise;
+              await billing.admitClaimedNode(
+                tx,
+                executionId,
+                'org-a',
+                nodeId,
+                lease.leaseOwnerId,
+              );
+            },
+          ),
+        ),
+      );
+      const saved = await savedFunding(plan);
+      expect(saved.operations).toEqual(
+        results.map((result, index) => {
+          if (result.action !== 'claimed')
+            throw new Error('Expected a new claim');
+          return expect.objectContaining({
+            operationId: plan.manifest.allocations[index].operationId,
+            phase: 'claimed',
+            claimId: result.lease.leaseOwnerId,
+          });
+        }),
+      );
+      expect(leases.size).toBe(plan.manifest.allocations.length);
+    });
 
     it('persists a motion control allocation with its reference evidence and fences it like any media node', async () => {
       const executionId = 'motion-control';
