@@ -35,7 +35,7 @@ const ADS_WRITE_ROLES = [MemberRole.OWNER, MemberRole.ADMIN] as const;
 const ADS_WRITE_SCOPES = [ApiKeyScope.ADMIN] as const;
 
 @AutoSwagger()
-@OrganizationModule('discovery')
+@OrganizationModule('ads')
 @Controller('ads')
 @UseGuards(RolesGuard)
 export class AdsGatewayWriteController {
