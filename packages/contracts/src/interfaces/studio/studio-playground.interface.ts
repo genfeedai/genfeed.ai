@@ -181,6 +181,10 @@ export interface StudioPlaygroundSettings {
   avatarRef?: HeyGenAvatarRef;
   voiceRef?: NonNullable<IBrandAgentConfig['defaultVoiceRef']>;
   blacklist: string[];
+  /** Exact headline laid over a copy of a generated image by code. Images only. */
+  brandLayerHeadline?: string;
+  /** Lay the brand logo over a copy of a generated image. Images only. */
+  brandLayerLogo?: boolean;
   brandingMode: 'brand' | 'off';
   camera?: string;
   cameraMovement?: string;

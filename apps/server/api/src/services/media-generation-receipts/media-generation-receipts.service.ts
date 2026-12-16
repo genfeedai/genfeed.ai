@@ -1,3 +1,4 @@
+import { updateGenerationHarness } from '@api/collections/ingredients/utils/generation-harness-update.util';
 import { BrandValidationService } from '@api/services/brand-validation/brand-validation.service';
 import { BrandIdentitySnapshotService } from '@api/services/branded-generation-receipts/brand-identity-snapshot.service';
 import { BrandedGenerationArtifactMaterialService } from '@api/services/branded-generation-receipts/branded-generation-artifact-material.service';
@@ -17,7 +18,6 @@ import type {
 } from '@api/services/media-generation-receipts/media-generation-receipts.types';
 import { projectMediaPaletteReceipt } from '@api/services/media-generation-receipts/media-palette-receipt.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import { scopedWhere } from '@api/tenancy/scoped-where';
 import {
   CreditReservationStatus,
   IngredientCategory,
@@ -34,7 +34,6 @@ import type {
   BrandIdentitySnapshotV1,
 } from '@genfeedai/contracts/interfaces/content/branded-generation.interface';
 import type { GenerationBrandPaletteReceipt } from '@genfeedai/contracts/interfaces/content/generation-harness.interface';
-import { toPrismaJson } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { ConflictException, HttpException, Injectable } from '@nestjs/common';
@@ -478,22 +477,12 @@ export class MediaGenerationReceiptsService {
   ): Promise<void> {
     const { organizationId } = located.actor;
     try {
-      const row = await this.prisma.ingredient.findFirst({
-        where: scopedWhere(organizationId, { id: ingredientId }),
-        select: { generationHarness: true },
-      });
-      const harness = row?.generationHarness;
-      if (!harness || typeof harness !== 'object' || Array.isArray(harness))
-        return;
-      await this.prisma.ingredient.updateMany({
-        where: scopedWhere(organizationId, { id: ingredientId }),
-        data: {
-          generationHarness: toPrismaJson({
-            ...harness,
-            brandPalette: palette,
-          }),
-        },
-      });
+      await updateGenerationHarness(
+        this.prisma,
+        organizationId,
+        ingredientId,
+        (harness) => ({ ...harness, brandPalette: palette }),
+      );
     } catch (error: unknown) {
       this.logger.warn('Media palette result was not shown', {
         error: receiptErrorCode(error),

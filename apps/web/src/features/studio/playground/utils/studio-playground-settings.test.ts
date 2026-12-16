@@ -184,6 +184,41 @@ describe('buildStudioPromptData', () => {
     });
   });
 
+  it.each([
+    {
+      expected: { headline: 'Back to work', logo: true },
+      layer: { brandLayerHeadline: '  Back to work ', brandLayerLogo: true },
+      type: 'image',
+    },
+    {
+      expected: { logo: true },
+      layer: { brandLayerHeadline: '   ', brandLayerLogo: true },
+      type: 'image',
+    },
+    {
+      expected: undefined,
+      layer: { brandLayerHeadline: '', brandLayerLogo: false },
+      type: 'image',
+    },
+    {
+      expected: undefined,
+      layer: { brandLayerHeadline: 'Back to work', brandLayerLogo: true },
+      type: 'video',
+    },
+  ] as const)(
+    'asks for $expected on $type with $layer',
+    ({ expected, layer, type }) => {
+      const promptData = buildStudioPromptData({
+        brandId: 'brand-1',
+        promptText: 'A product on marble',
+        settings: { ...getDefaultStudioPlaygroundSettings(type), ...layer },
+        type,
+      });
+
+      expect(promptData.brandLayer).toEqual(expected);
+    },
+  );
+
   it('marks auto routing when no explicit model is picked', () => {
     const promptData = buildStudioPromptData({
       brandId: 'brand-1',

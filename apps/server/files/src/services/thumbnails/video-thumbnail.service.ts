@@ -406,7 +406,7 @@ export class VideoThumbnailService {
       .resize(width, null, { withoutEnlargement: true })
       .toBuffer();
     const titled = title
-      ? await overlayTitle(resizedFrame, title, coverStyle?.title)
+      ? (await overlayTitle(resizedFrame, title, coverStyle?.title)).image
       : resizedFrame;
     const signed = coverStyle?.signature
       ? await this.watermarkExport.applyToImage(titled, [coverStyle.signature])

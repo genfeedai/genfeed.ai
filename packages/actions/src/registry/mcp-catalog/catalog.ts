@@ -208,7 +208,7 @@ export const MCP_CATALOG_TOOLS = [
   {
     name: 'get_ads',
     description:
-      'Read ad accounts, campaigns, ad groups, creatives, insights and top performers for Meta, Google and TikTok, plus saved public ad discovery and live Meta/TikTok Ad Library keyword search. Read-only.',
+      'Read ad accounts, campaigns, ad groups, creatives, insights and top performers for Meta, Google and TikTok, plus saved public ad discovery and live Meta/TikTok Ad Library keyword search. Read-only. Connected ad accounts need the ads:read scope and an owner, admin or analytics role.',
     operations: [
       { action: 'ads_ad_insights', executes: 'get_ads_ad_insights' },
       { action: 'ads_adset_insights', executes: 'get_ads_adset_insights' },

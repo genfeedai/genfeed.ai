@@ -5,7 +5,10 @@ import type {
 } from '../billing/crun-generation-quote.interface';
 import type { IIngredient } from '../index';
 import type { KnowledgeSelection } from '../knowledge-base/knowledge-retrieval.interface';
-import type { GenerationPromptAuthor } from './generation-harness.interface';
+import type {
+  GenerationBrandLayerRequest,
+  GenerationPromptAuthor,
+} from './generation-harness.interface';
 
 export interface BaseGenerationPayload {
   requestedSkillSlugs?: string[];
@@ -68,6 +71,7 @@ export interface VideoGenerationPayload extends BaseGenerationPayload {
 }
 
 export interface ImageGenerationPayload extends BaseGenerationPayload {
+  brandLayer?: GenerationBrandLayerRequest;
   crunQuoteId?: string;
   crunControls?: CrunImageQuoteControls;
   resolution?: string;

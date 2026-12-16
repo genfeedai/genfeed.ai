@@ -135,6 +135,10 @@
     "costContextLoading": "Chargement du contexte de coût…",
     "costContextUnavailable": "Contexte de coût indisponible"
   },
+  "brandLayer": {
+    "noBrandLogo": "Cette marque n’a pas encore de logo, l’image a donc été créée sans logo. Ajoutez un logo au kit de marque, puis relancez la génération.",
+    "renderFailed": "Impossible d’ajouter le logo ou le titre. L’image d’origine est dans votre bibliothèque."
+  },
   "brandReference": {
     "chip": "Marque · {name}",
     "role": {

@@ -160,6 +160,7 @@ describe('MCP setup page', () => {
         'brand-kit:write',
         'organization-settings:write',
         'brand-settings:write',
+        'ads:read',
       ]),
     );
   });
@@ -170,6 +171,7 @@ describe('MCP setup page', () => {
         /scope="([^"]*)"/.exec(getMcpWwwAuthenticateHeader(mode))?.[1] ?? '';
       expect(scope).not.toContain('brand-kit:write');
       expect(scope).not.toContain('settings:write');
+      expect(scope).not.toContain('ads:read');
     }
     expect(getMcpWwwAuthenticateHeader('claude')).toContain(
       `scope="${MCP_CLAUDE_SCOPE_CEILING.join(' ')}"`,

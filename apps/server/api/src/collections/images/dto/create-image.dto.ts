@@ -1,4 +1,5 @@
 import { CrunImageQuoteControlsDto } from '@api/collections/images/dto/create-crun-image-quote.dto';
+import { ImageBrandLayerDto } from '@api/collections/images/dto/image-brand-layer.dto';
 import { CreateMediaGenerationDto } from '@api/collections/ingredients/dto/create-media-generation.dto';
 import { CreateMetadataDto } from '@api/collections/metadata/dto/create-metadata.dto';
 import { toCommaSeparatedStrings } from '@api/helpers/dto/comma-separated-strings.transform';
@@ -45,6 +46,15 @@ export class CreateImageDto extends CreateMediaGenerationDto {
   @IsOptional()
   @IsBoolean()
   readonly transparentBackground?: boolean;
+
+  /**
+   * The real logo and exact headline to lay over a copy of the finished still.
+   * The generated picture itself stays clean.
+   */
+  @ValidateIf((_object, value: unknown) => value !== undefined)
+  @ValidateNested()
+  @Type(() => ImageBrandLayerDto)
+  readonly brandLayer?: ImageBrandLayerDto;
 
   @IsOptional()
   @IsString()

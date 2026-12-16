@@ -26,6 +26,10 @@ export interface GenerationSetupValues {
   /** What the subject does; stored as a structured prompt slot. Free text. */
   action?: string;
   aspectRatio: string;
+  /** Exact headline laid over a copy of a generated image by code. Images only. */
+  brandLayerHeadline?: string;
+  /** Lay the brand logo over a copy of a generated image. Images only. */
+  brandLayerLogo?: boolean;
   brandingMode: 'brand' | 'off';
   camera?: string;
   cameraMovement?: string;

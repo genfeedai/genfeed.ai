@@ -32,6 +32,10 @@ import {
   completeNodeClaim,
   type NodeClaimRecord,
 } from '@api/collections/workflows/utils/workflow-node-idempotency.util';
+import {
+  reopenRetryableFailedNodes,
+  restorePersistedGraphBranches,
+} from '@api/collections/workflows/utils/workflow-node-retry-eligibility.util';
 import { workflowGenerationOperationId } from '@api/helpers/utils/credits/workflow-generation-evidence.util';
 import { readHttpExceptionDetail } from '@api/helpers/utils/error-response/http-exception-detail.util';
 import { getActionDefinition } from '@genfeedai/actions';
@@ -202,7 +206,8 @@ export class WorkflowNodeGraphRunnerService {
             ),
           nodeResults: state.nodeResults,
           pending,
-          restoreBranches: () => this.restorePersistedGraphBranches(state),
+          restoreBranches: () =>
+            restorePersistedGraphBranches(this.graphService, state),
           suspendedNodes: state.suspendedNodes,
         },
       );
@@ -292,7 +297,16 @@ export class WorkflowNodeGraphRunnerService {
         state.completedNodes,
       );
     await this.recordSkippedVariations(skippedNodes, state);
-    this.restorePersistedGraphBranches(state);
+    await reopenRetryableFailedNodes({
+      completedNodes: state.completedNodes,
+      edges: state.workflow.edges,
+      executionId,
+      nodeContinuationService: this.nodeContinuationService,
+      nodeResults: state.nodeResults,
+      nodes: state.workflow.nodes,
+      organizationId: state.workflow.organizationId,
+    });
+    restorePersistedGraphBranches(this.graphService, state);
     await this.nodeProgressTracker.injectTriggerNode({
       completedNodes: state.completedNodes,
       executionId,
@@ -359,40 +373,6 @@ export class WorkflowNodeGraphRunnerService {
           status: WORKFLOW_NODE_RESULT_SKIPPED,
         },
       );
-    }
-  }
-
-  private restorePersistedGraphBranches(state: GraphExecutionState): void {
-    for (const completedNodeId of state.completedNodes) {
-      this.graphService.pruneFailurePathAfterSuccess(
-        completedNodeId,
-        state.workflow.edges,
-        state.skippedNodes,
-        state.completedNodes,
-      );
-      const completedNode = state.workflow.nodes.find(
-        (node) => node.id === completedNodeId,
-      );
-      if (completedNode?.type === 'condition') {
-        this.graphService.pruneUnreachablePaths(
-          completedNodeId,
-          this.graphService.extractBranch(state.nodeCache.get(completedNodeId)),
-          state.workflow.edges,
-          state.skippedNodes,
-          state.completedNodes,
-        );
-      }
-    }
-    for (const [failedNodeId, failedResult] of state.nodeResults) {
-      if (failedResult.status !== 'failed') continue;
-      resolveFailedGraphNode(this.graphService, {
-        completedNodes: state.completedNodes,
-        edges: state.workflow.edges,
-        error: failedResult.error ?? `Node ${failedNodeId} failed`,
-        nodeCache: state.nodeCache,
-        nodeId: failedNodeId,
-        skippedNodes: state.skippedNodes,
-      });
     }
   }
 

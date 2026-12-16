@@ -35,12 +35,27 @@ function findStudioSavedModel({
 }
 
 /**
+ * The logo and headline controls show in Advanced only. Left set, they would
+ * keep being laid over every picture with nothing on screen to turn them off.
+ */
+function withoutBrandLayer(
+  settings: StudioPlaygroundSettings,
+): StudioPlaygroundSettings {
+  return settings.brandLayerHeadline || settings.brandLayerLogo
+    ? { ...settings, brandLayerHeadline: '', brandLayerLogo: false }
+    : settings;
+}
+
+/**
  * The settings Studio quotes and runs. A model the user picked stands; with no
  * pick, the saved default takes the place of the stored value. Nothing is
  * written back, so a later change to the default still applies.
  */
 export function resolveStudioSavedModel(params: StudioSavedModelParams) {
-  const { isAdvancedMode, models, settings, sources, type } = params;
+  const { isAdvancedMode, models, sources, type } = params;
+  const settings = isAdvancedMode
+    ? params.settings
+    : withoutBrandLayer(params.settings);
   const savedModel = findStudioSavedModel(params);
   const isAuto = isAutoStudioModelKey(settings.modelKey);
   // Simple mode hides the model choice, so an Auto picked earlier in Advanced

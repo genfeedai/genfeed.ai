@@ -22,7 +22,7 @@ export async function lockWorkflowFundingRecoveryExecution(
 ): Promise<WorkflowFundingRecoveryExecution | null> {
   for (const isDeleted of [false, true]) {
     await tx.$queryRaw(
-      Prisma.sql`SELECT "id" FROM "workflow_executions" WHERE "id" = ${executionId} AND "organizationId" = ${organizationId} AND "isDeleted" = ${isDeleted} FOR UPDATE`,
+      Prisma.sql`SELECT "id" FROM "workflow_executions" WHERE "id" = ${executionId} AND "organizationId" = ${organizationId} AND "isDeleted" = ${isDeleted} FOR NO KEY UPDATE`,
     );
     const execution = await tx.workflowExecution.findFirst({
       where: { id: executionId, organizationId, isDeleted },
