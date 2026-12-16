@@ -21,6 +21,8 @@ describe('platform-prisma.mapper', () => {
       expect(toPrismaCredentialPlatform('x_ads')).toBe('X_ADS');
       expect(toPrismaCredentialPlatform('x-ads')).toBe('X_ADS');
       expect(toPrismaCredentialPlatform('X_ADS')).toBe('X_ADS');
+      expect(toPrismaCredentialPlatform('tiktok_ads')).toBe('TIKTOK_ADS');
+      expect(toPrismaCredentialPlatform('tiktok-ads')).toBe('TIKTOK_ADS');
     });
 
     it('maps DEV_TO / devto aliases onto Prisma DEVTO', () => {
@@ -58,6 +60,9 @@ describe('platform-prisma.mapper', () => {
         Platform.GOOGLE_ADS,
       );
       expect(fromPrismaCredentialPlatform('X_ADS')).toBe(Platform.X_ADS);
+      expect(fromPrismaCredentialPlatform('TIKTOK_ADS')).toBe(
+        Platform.TIKTOK_ADS,
+      );
       expect(fromPrismaCredentialPlatform('DEVTO')).toBe(Platform.DEV_TO);
       expect(fromPrismaCredentialPlatform('devto')).toBe(Platform.DEV_TO);
     });

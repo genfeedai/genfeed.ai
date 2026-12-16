@@ -39,6 +39,17 @@ function label(platform: Platform | string): string {
   return formatPlatformLabel(platform) ?? platform;
 }
 
+const TIKTOK_BRAND: IPlatformBadgeConfig = {
+  bgColor: 'bg-foreground/10',
+  icon: TiktokIcon,
+  // TikTok's mark is monochrome like X's; #fe2c55 is only its accent and
+  // reads as an error next to the other platform marks.
+  iconColor: 'text-foreground',
+  label: label(Platform.TIKTOK),
+  solidBgColor: 'bg-black', // design-system-allow-content-color -- platform brand fill
+  textColor: 'text-foreground',
+};
+
 const X_BRAND: IPlatformBadgeConfig = {
   bgColor: 'bg-platform-twitter/10',
   icon: XTwitterIcon,
@@ -268,15 +279,10 @@ const PLATFORM_BRANDS: Record<string, IPlatformBadgeConfig> = {
     solidBgColor: 'bg-platform-threads',
     textColor: 'text-foreground',
   },
-  [Platform.TIKTOK]: {
-    bgColor: 'bg-foreground/10',
-    icon: TiktokIcon,
-    // TikTok's mark is monochrome like X's; #fe2c55 is only its accent and
-    // reads as an error next to the other platform marks.
-    iconColor: 'text-foreground',
-    label: label(Platform.TIKTOK),
-    solidBgColor: 'bg-black', // design-system-allow-content-color -- platform brand fill
-    textColor: 'text-foreground',
+  [Platform.TIKTOK]: TIKTOK_BRAND,
+  [Platform.TIKTOK_ADS]: {
+    ...TIKTOK_BRAND,
+    label: label(Platform.TIKTOK_ADS),
   },
   [Platform.TWITCH]: {
     bgColor: 'bg-platform-twitch/10',

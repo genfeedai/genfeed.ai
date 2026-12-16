@@ -2,6 +2,7 @@ export enum Platform {
   YOUTUBE = 'youtube',
   INSTAGRAM = 'instagram',
   TIKTOK = 'tiktok',
+  TIKTOK_ADS = 'tiktok_ads',
   FACEBOOK = 'facebook',
   GOOGLE_ADS = 'google_ads',
   GOOGLE_SEARCH_CONSOLE = 'google_search_console',

@@ -529,6 +529,10 @@ export const SOCIAL_WARMUP_CAPABILITY_MATRIX = {
     CredentialPlatform.SHOPIFY,
     'Shopify store / commerce destination.',
   ),
+  [CredentialPlatform.TIKTOK_ADS]: outOfSocialWarmupCatalog(
+    CredentialPlatform.TIKTOK_ADS,
+    'TikTok Ads account.',
+  ),
   [CredentialPlatform.GOOGLE_ADS]: outOfSocialWarmupCatalog(
     CredentialPlatform.GOOGLE_ADS,
     'Google Ads account.',
