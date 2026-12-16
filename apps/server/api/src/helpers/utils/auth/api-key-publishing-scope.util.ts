@@ -11,7 +11,7 @@ export type PublishingCapability = 'approve' | 'draft' | 'publish' | 'schedule';
 
 export type ApiKeyPublishingContext = Pick<
   AuthenticatedUser,
-  'isApiKey' | 'scopes' | 'apiKeyId'
+  'allowedBrandIds' | 'apiKeyId' | 'isApiKey' | 'scopes'
 >;
 
 export const API_KEY_POSTING_CONFIGURATION_SCOPES = [
