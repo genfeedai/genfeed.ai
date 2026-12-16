@@ -736,6 +736,9 @@ export class AdsLiveSearchService {
       targetingCountries: creative.targetingCountries,
       targetingCriteria: creative.targetingCriteria,
       usagePolicy: creative.usagePolicy,
+      ...(typeof creative.versionCount === 'number'
+        ? { versionCount: creative.versionCount }
+        : {}),
       videoUrls,
     };
   }

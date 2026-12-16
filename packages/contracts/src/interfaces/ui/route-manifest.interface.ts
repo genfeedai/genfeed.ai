@@ -13,6 +13,7 @@ export type RouteManifestScope = 'brand' | 'organization' | 'personal';
 
 /** Apps that open from the app rail: the daily loop and the Apps launcher. */
 export type RouteManifestAppId =
+  | 'ads'
   | 'agent'
   | 'analytics'
   | 'automation'

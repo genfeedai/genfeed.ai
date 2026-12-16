@@ -8,7 +8,10 @@ import {
   SourcePostActionType,
 } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
-import type { ISourcePost } from '@genfeedai/contracts/interfaces';
+import type {
+  AdsResearchItem,
+  ISourcePost,
+} from '@genfeedai/contracts/interfaces';
 import { getRelativeTime } from '@helpers/formatting/date/date.helper';
 import { formatCompactNumber } from '@helpers/formatting/format/format.helper';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
@@ -25,6 +28,7 @@ import { NotificationsService } from '@services/core/notifications.service';
 import { SourcePostsService } from '@services/social/source-posts.service';
 import ConnectedAccountAvatar from '@ui/display/connected-account/ConnectedAccountAvatar';
 import AppTable from '@ui/display/table/Table';
+import TableDateCell from '@ui/display/table/TableDateCell';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import {
@@ -39,6 +43,7 @@ import {
   HoverCardTrigger,
 } from '@ui/primitives/hover-card';
 import { SimpleTooltip } from '@ui/primitives/tooltip';
+import { MetaLine } from '@ui/typography/meta-line';
 import {
   buildSourcePostVariationsHref,
   buildTrendSourceAgentHref,
@@ -59,6 +64,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
+import { formatLongevity } from '@/features/research/ads/ads-metric.helpers';
 import { useOptionalDiscoveryRemix } from '@/features/research/remix/DiscoveryRemixProvider';
 import DeskMediaPreview from '@/features/trends/desk/desk-media-preview';
 import type { DiscoveryDeskItem } from '@/features/trends/props/discovery-desk.props';
@@ -206,6 +212,12 @@ function DeskRowActions({ href, item, onSelectFinding }: DeskRowActionsProps) {
   const remixHref = useMemo(() => {
     const selector = item.remixSelector;
     if (!selector || remixSurface) return null;
+    if (
+      selector.kind !== 'source_post' &&
+      selector.kind !== 'trend_reference'
+    ) {
+      return null;
+    }
     return href(
       buildSourcePostVariationsHref({
         platform: item.platform,
@@ -330,7 +342,14 @@ function DeskRowActions({ href, item, onSelectFinding }: DeskRowActionsProps) {
           withWrapper={false}
         />
       ) : (
-        <SimpleTooltip label={translateCard('actions.remixUnavailable')}>
+        <SimpleTooltip
+          label={translateCard(
+            item.raw.kind === 'ad' &&
+              item.raw.ad.usagePolicy === 'disclosure_only'
+              ? 'actions.disclosureOnly'
+              : 'actions.remixUnavailable',
+          )}
+        >
           <Button
             ariaLabel={translateCard('actions.remix')}
             icon={<Sparkles className="size-3.5" />}
@@ -559,6 +578,7 @@ export default function DeskTableView({
   href,
   items,
   onCursor,
+  onSelectAd,
   onSelectFinding,
   onToggleSelect,
   selection,
@@ -567,6 +587,7 @@ export default function DeskTableView({
   href: (path: string) => string;
   items: DiscoveryDeskItem[];
   onCursor: (key: string) => void;
+  onSelectAd?: (ad: AdsResearchItem) => void;
   onSelectFinding?: (item: DiscoveryDeskItem) => void;
   onToggleSelect: (key: string) => void;
   selection: Set<string>;
@@ -612,13 +633,17 @@ export default function DeskTableView({
   const handleRowClick = useCallback(
     (item: DiscoveryDeskItem) => {
       onCursor(item.key);
+      if (item.raw.kind === 'ad' && onSelectAd) {
+        onSelectAd(item.raw.ad);
+        return;
+      }
       if (onSelectFinding) {
         onSelectFinding(item);
         return;
       }
       handleToggleExpanded(item.key);
     },
-    [handleToggleExpanded, onCursor, onSelectFinding],
+    [handleToggleExpanded, onCursor, onSelectAd, onSelectFinding],
   );
 
   const columns = useMemo<TableColumn<DiscoveryDeskItem>[]>(
@@ -639,7 +664,9 @@ export default function DeskTableView({
               size="sm"
             />
             <span className="truncate text-sm text-foreground/80">
-              {item.authorHandle ? `@${item.authorHandle}` : item.platform}
+              {item.authorHandle
+                ? `@${item.authorHandle}`
+                : item.authorName || item.platform}
             </span>
           </div>
         ),
@@ -661,40 +688,71 @@ export default function DeskTableView({
       {
         header: translateDesk('tableHeaders.source'),
         key: 'source',
-        render: (item) => <Badge variant="secondary">{item.source}</Badge>,
+        render: (item) => (
+          <div className="flex flex-wrap items-center gap-1">
+            <Badge variant={item.kind === 'ad' ? 'info' : 'secondary'}>
+              {item.kind === 'ad' ? translateCard('paidBadge') : item.source}
+            </Badge>
+            {item.kind === 'ad' && item.isProven ? (
+              <Badge variant="success">{translateCard('provenBadge')}</Badge>
+            ) : null}
+          </div>
+        ),
       },
       {
         className: 'text-xs text-foreground/70',
         header: translateDesk('tableHeaders.velocity'),
         key: 'velocity',
         render: (item) =>
-          translateCard('velocityPerHour', {
-            value: formatCompactNumber(item.velocity),
-          }),
+          item.kind === 'ad'
+            ? '—'
+            : translateCard('velocityPerHour', {
+                value: formatCompactNumber(item.velocity),
+              }),
       },
       {
         className: 'text-xs text-foreground/70',
         header: translateDesk('tableHeaders.virality'),
         key: 'virality',
-        render: (item) => (
-          <span className="inline-flex items-center gap-1">
-            <Zap className="size-3.5" />
-            {Math.round(item.virality)}
-          </span>
-        ),
+        render: (item) =>
+          item.kind === 'ad' ? (
+            '—'
+          ) : (
+            <span className="inline-flex items-center gap-1">
+              <Zap className="size-3.5" />
+              {Math.round(item.virality)}
+            </span>
+          ),
       },
       {
         className: 'text-xs text-foreground/70',
         header: translateDesk('tableHeaders.engagement'),
         key: 'engagement',
-        render: (item) => formatCompactNumber(item.engagement),
+        render: (item) =>
+          item.kind === 'ad' && item.engagement === 0
+            ? '—'
+            : formatCompactNumber(item.engagement),
       },
       {
         className: 'text-xs text-foreground/60',
         header: translateDesk('tableHeaders.published'),
         key: 'published',
-        render: (item) =>
-          item.publishedAt ? getRelativeTime(item.publishedAt) : '—',
+        render: (item) => {
+          if (item.raw.kind === 'ad') {
+            const longevityLabel = formatLongevity(item.raw.ad.longevity);
+            const observedNode = item.raw.ad.observedAt ? (
+              <span key="observed">
+                {translateCard('readOn')}{' '}
+                <TableDateCell hasTime={false} value={item.raw.ad.observedAt} />
+              </span>
+            ) : null;
+            if (!longevityLabel && !observedNode) {
+              return '—';
+            }
+            return <MetaLine isInline items={[longevityLabel, observedNode]} />;
+          }
+          return item.publishedAt ? getRelativeTime(item.publishedAt) : '—';
+        },
       },
     ],
     [

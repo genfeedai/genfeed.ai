@@ -13,16 +13,16 @@ describe('Fonts and global stylesheet performance contracts', () => {
     expect(source).not.toMatch(/^\*:hover\s*\{/m);
   });
 
-  it('loads variable woff2 files for satoshi and zodiak fonts', () => {
+  it('loads variable woff2 files for DM Sans and Fraunces', () => {
     const fontsSource = readFileSync(
       join(process.cwd(), '../../packages/fonts/fonts.ts'),
       'utf8',
     );
 
-    expect(fontsSource).toContain('./files/Satoshi-Variable.woff2');
-    expect(fontsSource).toContain('./files/Zodiak-Variable.woff2');
-    expect(fontsSource).toContain('./files/Zodiak-VariableItalic.woff2');
-    expect(fontsSource).not.toContain('./files/Satoshi-Regular.woff2');
-    expect(fontsSource).not.toContain('./files/Zodiak-Regular.woff2');
+    expect(fontsSource).toContain('./files/DMSans-Variable.woff2');
+    expect(fontsSource).toContain('./files/Fraunces-Variable.woff2');
+    expect(fontsSource).toContain('./files/Fraunces-VariableItalic.woff2');
+    expect(fontsSource).not.toContain('./files/DMSans-Regular');
+    expect(fontsSource).not.toContain('./files/Fraunces-Regular');
   });
 });

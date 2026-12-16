@@ -17,7 +17,7 @@ export interface GiftPreview {
 interface Lettering {
   words: string;
   locale: string;
-  family: 'Satoshi Bold' | 'Zodiak';
+  family: 'DM Sans Bold' | 'Fraunces';
   color: string;
   size: number;
   width: number;
@@ -44,8 +44,8 @@ const scripts: Readonly<Record<string, string>> = {
   ta: 'Tamil',
 };
 const latinFonts = {
-  'Satoshi Bold': 'Satoshi-Bold.otf',
-  Zodiak: 'Zodiak-Regular.otf',
+  'DM Sans Bold': 'DMSans-Bold.ttf',
+  Fraunces: 'Fraunces-Regular.ttf',
 };
 const isRtl = (locale: string) => locale === 'he' || locale === 'ar';
 
@@ -120,7 +120,7 @@ async function headline(card: GiftPreview) {
     lettering({
       words: card.subtitle,
       locale: card.locale,
-      family: 'Zodiak',
+      family: 'Fraunces',
       color: '#ffffff',
       size,
       width,
@@ -142,7 +142,7 @@ async function renderPictureCard(card: GiftPreview, picture: Buffer) {
     lettering({
       words: card.title,
       locale: card.locale,
-      family: 'Satoshi Bold',
+      family: 'DM Sans Bold',
       color: '#ffffff',
       size: 30,
       width: WIDTH - 2 * MARGIN,
@@ -188,13 +188,13 @@ async function renderDrawnCard(
   };
   const [title, subtitle] = await Promise.all([
     line(
-      { words: card.title, family: 'Zodiak', color: '#fff2dc', size: 92 },
+      { words: card.title, family: 'Fraunces', color: '#fff2dc', size: 92 },
       188,
     ),
     line(
       {
         words: card.subtitle,
-        family: 'Satoshi Bold',
+        family: 'DM Sans Bold',
         color: '#ffda87',
         size: 39,
       },

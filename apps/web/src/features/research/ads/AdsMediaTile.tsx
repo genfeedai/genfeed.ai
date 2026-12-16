@@ -43,6 +43,8 @@ export interface AdsMediaTileProps {
   /** Small tags under the title of a text tile and beside it on the caption. */
   tags?: string[];
   testId: string;
+  /** Optional overlay anchored top-right (for example, a selection checkbox). */
+  topRight?: ReactNode;
   /** One line above the title: who ran the ad, or where it came from. */
   eyebrow: string;
   title: string;
@@ -70,6 +72,7 @@ export default function AdsMediaTile({
   tags = [],
   testId,
   title,
+  topRight,
   videoLabel,
 }: AdsMediaTileProps) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
@@ -205,6 +208,8 @@ export default function AdsMediaTile({
       ) : (
         surface
       )}
+
+      {topRight}
 
       <CollectionItemActions
         className={cn(

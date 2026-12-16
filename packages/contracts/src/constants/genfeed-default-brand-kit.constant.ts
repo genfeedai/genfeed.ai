@@ -1,5 +1,5 @@
 /**
- * Genfeed default style kit, version 1.
+ * Genfeed default style kit, version 2.
  *
  * Every brand starts with a DRAFT revision built from this definition so
  * branded generation always has an identity to resolve. It supplies style only
@@ -10,7 +10,7 @@
  * Bump the version for any content change; existing copies never mutate.
  */
 export const GENFEED_DEFAULT_KIT_ID = 'genfeed_default' as const;
-export const GENFEED_DEFAULT_KIT_VERSION = 1 as const;
+export const GENFEED_DEFAULT_KIT_VERSION = 2 as const;
 export const GENFEED_DEFAULT_KIT_SOURCE_ID =
   `${GENFEED_DEFAULT_KIT_ID}@${GENFEED_DEFAULT_KIT_VERSION}` as const;
 export const GENFEED_DEFAULT_KIT_LABEL = 'Genfeed default style kit' as const;
@@ -23,8 +23,8 @@ export const GENFEED_DEFAULT_KIT_PALETTE = {
 } as const;
 
 export const GENFEED_DEFAULT_KIT_TYPOGRAPHY = {
-  body: { family: 'Satoshi', weight: 400 },
-  display: { family: 'Zodiak', weight: 700 },
+  body: { family: 'DM Sans', weight: 400 },
+  display: { family: 'Fraunces', weight: 400 },
 } as const;
 
 export const GENFEED_DEFAULT_KIT_VOICE = {

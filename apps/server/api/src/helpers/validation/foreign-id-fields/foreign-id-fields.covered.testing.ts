@@ -82,6 +82,8 @@ export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGrou
         'AdsGatewayCreateAdDto.credentialId',
         'AdsGatewayCreateAdSetDto.credentialId',
         'AdsGatewayCreateCampaignDto.credentialId',
+        'AdsGatewayUpdateAdDto.credentialId',
+        'AdsGatewayUpdateAdSetDto.credentialId',
         'AdsGatewayUpdateCampaignDto.credentialId',
       ],
       spec: 'services/ads-gateway/ads-gateway-request-context.service.spec.ts',

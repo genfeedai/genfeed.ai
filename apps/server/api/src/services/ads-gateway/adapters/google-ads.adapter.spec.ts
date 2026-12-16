@@ -73,6 +73,16 @@ describe('GoogleAdsAdapter', () => {
     expect(logger.warn).toHaveBeenCalled();
   });
 
+  it('refuses a lifetime budget instead of dropping it', async () => {
+    await expect(
+      adapter.updateCampaign(ctx, '987', {
+        lifetimeBudget: 300,
+        name: 'Renamed',
+      }),
+    ).rejects.toThrow('not a lifetime budget');
+    expect(googleAdsService.updateCampaign).not.toHaveBeenCalled();
+  });
+
   it('updates campaign and returns mapped campaign', async () => {
     googleAdsService.getCampaign.mockResolvedValue({
       advertisingChannelType: 'SEARCH',

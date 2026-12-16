@@ -1,6 +1,6 @@
 import { MARKETING_OG_SIZE } from '@data/marketing-og.data';
 import type { PublicModelDetail } from '@genfeedai/contracts/interfaces';
-import { loadSatoshiBlackSatoriFonts } from '@genfeedai/fonts/og';
+import { loadDmSansBlackSatoriFonts } from '@genfeedai/fonts/og';
 import { BrandMark } from '@web-components/og/brand-mark';
 import { ImageResponse } from 'next/og';
 
@@ -353,13 +353,13 @@ function fitHeadlineSize(label: string): number {
 /**
  * Dynamic 1200x630 Open Graph / X `summary_large_image` card for any public
  * Genfeed model (`/og/models/[slug]`), aligned with the G3 integration-card
- * visual system: `#0A0A0A` ink canvas, Satoshi Black uppercase typography,
+ * visual system: `#0A0A0A` ink canvas, DM Sans Black uppercase typography,
  * vibrant layered paper-cut provider panel, and the circular `×` seam badge.
  */
 export async function renderModelOg(
   model: PublicModelDetail,
 ): Promise<ImageResponse> {
-  const fonts = await loadSatoshiBlackSatoriFonts();
+  const fonts = await loadDmSansBlackSatoriFonts();
   const pricing = summarizeModelPricing(model);
   const specsLine = buildCapabilitySummary(model);
 
@@ -418,13 +418,13 @@ export async function renderModelOg(
         backgroundColor: INK,
         color: PAPER,
         display: 'flex',
-        fontFamily: 'Satoshi',
+        fontFamily: 'DM Sans',
         height: '100%',
         position: 'relative',
         width: '100%',
       }}
     >
-      {/* Left column: Genfeed G mark, bold uppercase Satoshi Black headline, CTA */}
+      {/* Left column: Genfeed G mark, bold uppercase DM Sans Black headline, CTA */}
       <div
         style={{
           display: 'flex',
