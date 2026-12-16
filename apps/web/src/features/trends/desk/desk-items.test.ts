@@ -5,6 +5,9 @@ import {
   type AdsResearchItem,
   type ISourcePost,
   type ITrendVideo,
+  isProvenAd,
+  PROVEN_AD_MIN_DAYS_RUNNING,
+  PROVEN_AD_MIN_VERSIONS,
 } from '@genfeedai/contracts/interfaces';
 import type {
   TrendContentItem,
@@ -468,5 +471,61 @@ describe('durable discovery identity', () => {
     );
     expect(deduplicateDeskItems([trend, saved])).toEqual([saved]);
     expect(saved.source).toBe('imported');
+  });
+});
+
+describe('proven ads and read date (#12361)', () => {
+  const baseAd: AdsResearchItem = {
+    accountName: 'Acme Running',
+    channel: AdsChannel.ALL,
+    explanation: 'Meta Ad Library creative.',
+    id: 'ad-1',
+    metrics: {},
+    platform: AdsPlatform.META,
+    source: 'public',
+    sourceId: 'meta-1',
+    title: 'Spring launch',
+  };
+
+  it('marks ads proven at or above PROVEN_AD_MIN_DAYS_RUNNING or PROVEN_AD_MIN_VERSIONS and rejects ads with neither', () => {
+    expect(
+      isProvenAd({
+        longevity: {
+          daysLive: PROVEN_AD_MIN_DAYS_RUNNING,
+          isStillRunning: true,
+          score: 60,
+        },
+      }),
+    ).toBe(true);
+    expect(
+      isProvenAd({
+        longevity: {
+          daysLive: PROVEN_AD_MIN_DAYS_RUNNING - 1,
+          isStillRunning: true,
+          score: 55,
+        },
+        versionCount: PROVEN_AD_MIN_VERSIONS - 1,
+      }),
+    ).toBe(false);
+    expect(isProvenAd({ versionCount: PROVEN_AD_MIN_VERSIONS })).toBe(true);
+    expect(isProvenAd({})).toBe(false);
+  });
+
+  it('maps observedAt, daysRunning, versionCount, and isProven onto Desk items', () => {
+    const proven = toDeskItemFromAd({
+      ...baseAd,
+      longevity: { daysLive: 21, isStillRunning: true, score: 70 },
+      observedAt: '2026-12-10T00:00:00.000Z',
+      versionCount: 4,
+    });
+    const undated = toDeskItemFromAd(baseAd);
+
+    expect(proven.observedAt).toBe('2026-12-10T00:00:00.000Z');
+    expect(proven.daysRunning).toBe(21);
+    expect(proven.versionCount).toBe(4);
+    expect(proven.isProven).toBe(true);
+    expect(undated.observedAt).toBeUndefined();
+    expect(undated.daysRunning).toBeUndefined();
+    expect(undated.isProven).toBe(false);
   });
 });

@@ -2959,6 +2959,9 @@
       "rank": "Rank #{rank}",
       "velocityPerHour": "{value}/h",
       "paidBadge": "Paid",
+      "provenBadge": "Proven",
+      "readOn": "Read",
+      "versions": "{count} versions",
       "videoBadge": "Video",
       "followingReason": "From a source you follow",
       "savedReason": "Saved reference",
@@ -2978,6 +2981,11 @@
           "organic": "Organic",
           "paid": "Paid"
         },
+        "proven": "Proven",
+        "provenOptions": {
+          "all": "All",
+          "proven": "Proven ({days}d+ or {versions}+ versions)"
+        },
         "source": "Source",
         "menu": "Filters",
         "clear": "Clear filters",
@@ -2996,7 +3004,8 @@
           "velocity": "Velocity",
           "virality": "Virality",
           "recency": "Recency",
-          "engagement": "Engagement"
+          "engagement": "Engagement",
+          "days_running": "Days running"
         }
       },
       "title": "Discovery",

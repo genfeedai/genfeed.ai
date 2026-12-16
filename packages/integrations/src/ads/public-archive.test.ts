@@ -75,9 +75,39 @@ describe('published public archive contracts', () => {
       videoUrls: [],
       targetingCriteria: ['YOUTUBE'],
       targetingCountries: ['DE'],
+      versionCount: 1,
     });
     expect(row?.isHalted).toBeUndefined();
     expect(row?.impressions).toBeUndefined();
+  });
+  it('captures Meta collationCount and Google variants length as versionCount without inventing one when absent', () => {
+    const metaCollated = normalizeMetaArchiveRecord({
+      adArchiveID: '123',
+      collationCount: 4,
+      pageID: '456',
+      startDateFormatted: '2026-01-01',
+    });
+    const metaUncollated = normalizeMetaArchiveRecord({
+      adArchiveID: '124',
+      collation_count: 0,
+      pageID: '456',
+    });
+    const googleMultiVariant = normalizeGoogleAdsTransparencyRecord({
+      creativeId: 'CR200',
+      variants: [
+        { textContent: 'V1' },
+        { textContent: 'V2' },
+        { textContent: 'V3' },
+      ],
+    });
+    const googleNoVariants = normalizeGoogleAdsTransparencyRecord({
+      creativeId: 'CR201',
+    });
+
+    expect(metaCollated?.versionCount).toBe(4);
+    expect(metaUncollated?.versionCount).toBeUndefined();
+    expect(googleMultiVariant?.versionCount).toBe(3);
+    expect(googleNoVariants?.versionCount).toBeUndefined();
   });
   it('retains the legacy Meta snake_case archive shape', () => {
     expect(

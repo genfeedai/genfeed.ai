@@ -10,6 +10,7 @@ export type DiscoveryDeskContentTypeFilter = 'all' | 'video' | 'image' | 'post';
 interface DiscoveryDeskFilters {
   platforms: Set<string>;
   origin: DiscoveryDeskOriginFilter;
+  provenOnly: boolean;
   source: DiscoveryDeskSource | 'all';
   contentType: DiscoveryDeskContentTypeFilter;
   search: string;
@@ -28,6 +29,7 @@ export type DiscoveryDeskAction =
   | { type: 'TOGGLE_PLATFORM'; platform: string }
   | { type: 'SET_PLATFORMS'; platforms: Set<string> }
   | { type: 'SET_ORIGIN'; origin: DiscoveryDeskOriginFilter }
+  | { type: 'SET_PROVEN_ONLY'; provenOnly: boolean }
   | { type: 'SET_SOURCE'; source: DiscoveryDeskSource | 'all' }
   | {
       type: 'SET_CONTENT_TYPE';
@@ -48,6 +50,7 @@ export function createInitialDeskState(): DiscoveryDeskState {
       contentType: 'all',
       origin: 'all',
       platforms: new Set(),
+      provenOnly: false,
       search: '',
       source: 'all',
     },
@@ -111,6 +114,11 @@ export function discoveryDeskReducer(
       return {
         ...state,
         filters: { ...state.filters, origin: action.origin },
+      };
+    case 'SET_PROVEN_ONLY':
+      return {
+        ...state,
+        filters: { ...state.filters, provenOnly: action.provenOnly },
       };
     case 'SET_SOURCE':
       return {
@@ -184,6 +192,11 @@ function compareBySort(
       const bTime = b.publishedAt ? new Date(b.publishedAt).getTime() : 0;
       return bTime - aTime;
     }
+    case 'days_running': {
+      const aDays = a.daysRunning ?? -1;
+      const bDays = b.daysRunning ?? -1;
+      return bDays - aDays;
+    }
     default:
       return b.velocity - a.velocity;
   }
@@ -193,13 +206,17 @@ export function selectVisibleItems(
   items: DiscoveryDeskItem[],
   state: DiscoveryDeskState,
 ): DiscoveryDeskItem[] {
-  const { contentType, origin, platforms, search, source } = state.filters;
+  const { contentType, origin, platforms, provenOnly, search, source } =
+    state.filters;
 
   const filtered = items.filter((item) => {
     if (origin === 'organic' && item.kind === 'ad') {
       return false;
     }
     if (origin === 'paid' && item.kind !== 'ad') {
+      return false;
+    }
+    if (provenOnly && (item.kind !== 'ad' || !item.isProven)) {
       return false;
     }
     if (platforms.size > 0 && !platforms.has(item.platform)) {
