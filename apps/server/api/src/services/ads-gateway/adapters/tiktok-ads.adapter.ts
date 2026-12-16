@@ -253,7 +253,7 @@ export class TikTokAdsAdapter implements IAdsAdapter {
     const [campaign] = await this.tiktokAdsService.listCampaigns(
       ctx.accessToken,
       ctx.adAccountId,
-      campaignId,
+      { campaignId },
     );
     if (!campaign) throw new NotFoundException('TikTok campaign', campaignId);
 

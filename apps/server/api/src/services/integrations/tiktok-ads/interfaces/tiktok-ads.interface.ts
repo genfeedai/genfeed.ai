@@ -49,9 +49,13 @@ export interface TikTokDateRange {
   endDate: string;
 }
 
+export interface TikTokReportingParams extends TikTokDateRange {
+  pageSize?: number;
+}
+
 export type TikTokReportLevel = 'campaign' | 'adgroup' | 'ad';
 
-export interface TikTokEntityReportParams extends TikTokDateRange {
+export interface TikTokEntityReportParams extends TikTokReportingParams {
   level: TikTokReportLevel;
   filter?: { field: 'campaign_ids' | 'adgroup_ids' | 'ad_ids'; id: string };
 }
@@ -63,14 +67,65 @@ export interface TikTokApiResponse<T> {
   request_id: string;
 }
 
+interface TikTokPageInfo {
+  page: number;
+  page_size: number;
+  total_number: number;
+  total_page: number;
+}
+
+interface TikTokCampaignListResponse {
+  list: Array<{
+    campaign_id: string;
+    campaign_name: string;
+    objective_type: string;
+    operation_status: string;
+    budget_mode: string;
+    budget: number;
+  }>;
+  page_info: TikTokPageInfo;
+}
+
+interface TikTokAdGroupListResponse {
+  list: Array<{
+    adgroup_id: string;
+    adgroup_name: string;
+    campaign_id: string;
+    operation_status: string;
+    budget: number;
+    budget_mode: string;
+    optimization_goal: string;
+    schedule_type: string;
+    /** UTC, as `YYYY-MM-DD HH:MM:SS`. */
+    schedule_start_time?: string;
+    schedule_end_time?: string;
+  }>;
+  page_info: TikTokPageInfo;
+}
+
+interface TikTokAdListResponse {
+  list: Array<{
+    ad_id: string;
+    ad_name: string;
+    adgroup_id: string;
+    operation_status: string;
+    ad_text?: string;
+    image_ids?: string[];
+    video_id?: string;
+    call_to_action?: string;
+    landing_page_url?: string;
+  }>;
+  page_info: TikTokPageInfo;
+}
+
+export type TikTokCampaignRow = TikTokCampaignListResponse['list'][number];
+export type TikTokAdGroupRow = TikTokAdGroupListResponse['list'][number];
+export type TikTokAdRow = TikTokAdListResponse['list'][number];
+
+/** Any TikTok list. An empty one can come back as null. */
 export interface TikTokListResponse<T> {
   list: T[] | null;
-  page_info?: {
-    page: number;
-    page_size: number;
-    total_number: number;
-    total_page: number;
-  };
+  page_info?: TikTokPageInfo;
 }
 
 export interface TikTokAdvertiserRow {
@@ -79,41 +134,6 @@ export interface TikTokAdvertiserRow {
   currency: string;
   timezone: string;
   status: string;
-}
-
-export interface TikTokCampaignRow {
-  campaign_id: string;
-  campaign_name: string;
-  objective_type: string;
-  operation_status: string;
-  budget_mode: string;
-  budget: number;
-}
-
-export interface TikTokAdGroupRow {
-  adgroup_id: string;
-  adgroup_name: string;
-  campaign_id: string;
-  operation_status: string;
-  budget: number;
-  budget_mode: string;
-  optimization_goal: string;
-  schedule_type: string;
-  /** UTC, as `YYYY-MM-DD HH:MM:SS`. */
-  schedule_start_time?: string;
-  schedule_end_time?: string;
-}
-
-export interface TikTokAdRow {
-  ad_id: string;
-  ad_name: string;
-  adgroup_id: string;
-  operation_status: string;
-  ad_text?: string;
-  image_ids?: string[];
-  video_id?: string;
-  call_to_action?: string;
-  landing_page_url?: string;
 }
 
 export interface TikTokMediaRow {

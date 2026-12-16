@@ -291,13 +291,14 @@ export class AdAutomationWorkflowService {
         const campaigns = await this.tikTokAdsService.listCampaigns(
           accessToken,
           account.advertiserId,
+          { pageSize: 100 },
         );
         for (const campaign of campaigns) {
           const insights = await this.tikTokAdsService.getCampaignInsights(
             accessToken,
             account.advertiserId,
             campaign.campaignId,
-            { endDate, startDate },
+            { endDate, pageSize: 1000, startDate },
           );
           rows.push({
             account,

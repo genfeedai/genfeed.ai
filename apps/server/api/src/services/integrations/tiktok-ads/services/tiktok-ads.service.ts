@@ -10,12 +10,12 @@ import type {
   TikTokCreateAdGroupParams,
   TikTokCreateAdParams,
   TikTokCreateCampaignParams,
-  TikTokDateRange,
   TikTokEntityReportParams,
   TikTokImageUploadResponse,
   TikTokInsightsData,
   TikTokListResponse,
   TikTokMediaRow,
+  TikTokReportingParams,
   TikTokReportLevel,
   TikTokReportRow,
   TikTokUpdateCampaignParams,
@@ -103,7 +103,7 @@ export class TikTokAdsService {
   async listCampaigns(
     accessToken: string,
     advertiserId: string,
-    campaignId?: string,
+    params?: { campaignId?: string; pageSize?: number },
   ): Promise<TikTokCampaign[]> {
     const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
@@ -113,10 +113,11 @@ export class TikTokAdsService {
         'campaign/get',
         {
           advertiser_id: advertiserId,
-          ...(campaignId && {
-            filtering: JSON.stringify({ campaign_ids: [campaignId] }),
+          ...(params?.campaignId && {
+            filtering: JSON.stringify({ campaign_ids: [params.campaignId] }),
           }),
         },
+        params?.pageSize,
       );
 
       return campaigns.map((campaign) => ({
@@ -216,7 +217,7 @@ export class TikTokAdsService {
     accessToken: string,
     advertiserId: string,
     campaignId: string,
-    params: TikTokDateRange,
+    params: TikTokReportingParams,
   ): Promise<TikTokInsightsData[]> {
     const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
@@ -469,6 +470,7 @@ export class TikTokAdsService {
     accessToken: string,
     path: string,
     params: Record<string, unknown>,
+    pageSize = PAGE_SIZE,
   ): Promise<T[]> {
     const rows: T[] = [];
     let totalPages = 1;
@@ -477,7 +479,7 @@ export class TikTokAdsService {
       const response = await this.makeRequest<TikTokListResponse<T>>(
         accessToken,
         path,
-        { ...params, page, page_size: PAGE_SIZE },
+        { ...params, page, page_size: pageSize },
       );
       rows.push(...(response.list ?? []));
       totalPages = response.page_info?.total_page ?? 1;
@@ -554,7 +556,7 @@ export class TikTokAdsService {
     advertiserId: string,
     params: TikTokEntityReportParams & { isDaily?: boolean },
   ): Promise<TikTokInsightsData[]> {
-    const { filter, isDaily, level } = params;
+    const { filter, isDaily, level, pageSize } = params;
     const idDimension = `${level}_id` as const;
     const rows: TikTokInsightsData[] = [];
 
@@ -585,6 +587,7 @@ export class TikTokAdsService {
             ]),
           }),
         },
+        pageSize,
       );
 
       rows.push(
