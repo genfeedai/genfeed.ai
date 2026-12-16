@@ -1,0 +1,407 @@
+{
+  "key": "ugc-creator-swap",
+  "label": "UGC Creator Swap",
+  "category": "generation",
+  "icon": "video",
+  "version": 3,
+  "changeSummary": "Uses Kling 4.0 Flash to edit the reference video instead of Kling 3 motion transfer. The place now always comes from the reference video, so the Setting input is gone.",
+  "description": "Keep the movement of a UGC video and change the creator, the product and the script. It takes the first frame of your reference video, puts your creator and product into that pose, swaps them into the video with the original movement, place and camera, then records a new voice and matches the lips. It stops for your approval twice: the start frame, then the swapped clip. For another script, lock the approved clip and rerun from the voice step, so you do not pay for the swap again. Labels can bend while the product moves, so check the packaging before you approve the clip. Use a reference video you own or have permission to reuse, and label the post as AI-generated where the platform asks.",
+  "inputVariables": [
+    {
+      "key": "referenceVideo",
+      "label": "Reference video",
+      "type": "video",
+      "required": true,
+      "description": "The video to put your creator in. MP4 or MOV, 3 to 20 seconds, one person, one continuous shot, at least 700 pixels on each side. Use a video you own or have permission to reuse."
+    },
+    {
+      "key": "character",
+      "label": "Creator photo",
+      "type": "image",
+      "required": true,
+      "description": "The new person. Use a persona you own or have consent for."
+    },
+    {
+      "key": "productImage",
+      "label": "Product photo",
+      "type": "image",
+      "required": false,
+      "description": "Optional. The product to place in the creator's hands, with a readable label."
+    },
+    {
+      "key": "script",
+      "label": "Script",
+      "type": "text",
+      "required": true,
+      "description": "What the creator says. Keep it about as long as the reference video: 2 to 3 words per second."
+    },
+    {
+      "key": "brandId",
+      "label": "Brand",
+      "type": "text",
+      "required": true
+    },
+    {
+      "key": "voiceId",
+      "label": "Speech voice ID",
+      "type": "text",
+      "required": true,
+      "description": "The voice that reads the script."
+    },
+    {
+      "key": "motionPrompt",
+      "label": "Edit notes",
+      "type": "text",
+      "required": false,
+      "description": "Extra direction for the swap. The movement, place and camera already follow the reference video.",
+      "defaultValue": "Keep the face, clothes, product shape and label steady through the whole shot."
+    }
+  ],
+  "nodes": [
+    {
+      "id": "input-referenceVideo",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "data": {
+        "label": "Reference video",
+        "config": {
+          "inputName": "referenceVideo",
+          "inputType": "video",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "input-character",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 150
+      },
+      "data": {
+        "label": "Creator photo",
+        "config": {
+          "inputName": "character",
+          "inputType": "image",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "input-productImage",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 300
+      },
+      "data": {
+        "label": "Product photo",
+        "config": {
+          "inputName": "productImage",
+          "inputType": "image",
+          "required": false
+        }
+      }
+    },
+    {
+      "id": "input-script",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 450
+      },
+      "data": {
+        "label": "Script",
+        "config": {
+          "inputName": "script",
+          "inputType": "text",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "input-motionPrompt",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 600
+      },
+      "data": {
+        "label": "Edit notes",
+        "config": {
+          "inputName": "motionPrompt",
+          "inputType": "text",
+          "required": false,
+          "defaultValue": "Keep the face, clothes, product shape and label steady through the whole shot."
+        }
+      }
+    },
+    {
+      "id": "opening-frame",
+      "type": "genfeedAction",
+      "position": {
+        "x": 320,
+        "y": 0
+      },
+      "data": {
+        "label": "Opening Frame Of The Reference",
+        "config": {
+          "actionId": "videoFrameExtract",
+          "parameters": {
+            "selectionMode": "timestamp",
+            "timestampSeconds": 0
+          }
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "still",
+      "type": "genfeedAction",
+      "position": {
+        "x": 640,
+        "y": 300
+      },
+      "data": {
+        "label": "Start Frame",
+        "config": {
+          "actionId": "imageGen",
+          "parameters": {
+            "model": "google/nano-banana-3",
+            "prompt": "Edit image 1, the opening frame of a phone video. Replace the person in it with the person in image 2. If there is an image 3, it shows a product: replace whatever the person holds or presents with that product, at its real size, with its exact shape, colors and label.\n\nKeep from image 1: the place, the light, the pose, the hand positions, the head angle, how much of the body is in frame, and the camera distance. The video that follows starts from this exact frame.\nKeep from image 2: the face, hair, skin tone, build and clothes. Carry over nothing of the original person.\n\nA candid phone photo with natural skin texture and everyday light. Remove any captions, stickers, logos or interface elements that sit on top of image 1.",
+            "width": 1152,
+            "height": 2048,
+            "resolution": "2K",
+            "negativePrompt": "retouched or smoothed skin, beauty filter, studio lighting, 3d render, extra fingers, warped label or logo, captions, generated text on screen, watermark"
+          }
+        },
+        "inputVariableKeys": [
+          "brandId"
+        ]
+      }
+    },
+    {
+      "id": "review-still",
+      "type": "reviewGate",
+      "position": {
+        "x": 960,
+        "y": 300
+      },
+      "data": {
+        "label": "Approve Start Frame Before The Clip",
+        "config": {
+          "autoApproveIfNoResponse": false,
+          "notifyChannels": [
+            "task-inbox"
+          ],
+          "requireApproval": true,
+          "reviewState": "pending_approval",
+          "timeoutHours": 24
+        }
+      }
+    },
+    {
+      "id": "motion",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1280,
+        "y": 300
+      },
+      "data": {
+        "label": "Swap The Creator Into The Video",
+        "config": {
+          "actionId": "motionControl",
+          "parameters": {
+            "model": "kwaivgi/kling-v4-flash",
+            "qualityMode": "std"
+          }
+        },
+        "inputVariableKeys": [
+          "brandId"
+        ]
+      }
+    },
+    {
+      "id": "review-clip",
+      "type": "reviewGate",
+      "position": {
+        "x": 1600,
+        "y": 300
+      },
+      "data": {
+        "label": "Approve Clip Before Voice And Lip Sync",
+        "config": {
+          "autoApproveIfNoResponse": false,
+          "notifyChannels": [
+            "task-inbox"
+          ],
+          "requireApproval": true,
+          "reviewState": "pending_approval",
+          "timeoutHours": 24
+        }
+      }
+    },
+    {
+      "id": "voice",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1920,
+        "y": 600
+      },
+      "data": {
+        "label": "Voice",
+        "config": {
+          "actionId": "textToSpeech",
+          "parameters": {}
+        },
+        "inputVariableKeys": [
+          "brandId",
+          "voiceId"
+        ]
+      }
+    },
+    {
+      "id": "lip-sync",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2240,
+        "y": 300
+      },
+      "data": {
+        "label": "Match Lips To The Voice",
+        "config": {
+          "actionId": "lipSync",
+          "parameters": {
+            "mode": "video",
+            "model": "sync/lipsync-2",
+            "syncMode": "silence"
+          }
+        },
+        "inputVariableKeys": [
+          "brandId"
+        ]
+      }
+    },
+    {
+      "id": "output-video",
+      "type": "genfeedAction",
+      "position": {
+        "x": 2560,
+        "y": 300
+      },
+      "data": {
+        "label": "Creator Swap Video",
+        "config": {
+          "actionId": "workflow.collect-output",
+          "parameters": {
+            "outputName": "video"
+          }
+        },
+        "inputVariableKeys": []
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e-input-referenceVideo-opening-frame-video",
+      "source": "input-referenceVideo",
+      "target": "opening-frame",
+      "sourceHandle": "value",
+      "targetHandle": "video"
+    },
+    {
+      "id": "e-opening-frame-still-image",
+      "source": "opening-frame",
+      "target": "still",
+      "sourceHandle": "image",
+      "targetHandle": "image"
+    },
+    {
+      "id": "e-input-character-still-references",
+      "source": "input-character",
+      "target": "still",
+      "sourceHandle": "value",
+      "targetHandle": "references"
+    },
+    {
+      "id": "e-input-productImage-still-references",
+      "source": "input-productImage",
+      "target": "still",
+      "sourceHandle": "value",
+      "targetHandle": "references"
+    },
+    {
+      "id": "e-still-review-still-media",
+      "source": "still",
+      "target": "review-still",
+      "sourceHandle": "imageUrl",
+      "targetHandle": "media"
+    },
+    {
+      "id": "e-review-still-motion-image",
+      "source": "review-still",
+      "target": "motion",
+      "sourceHandle": "media",
+      "targetHandle": "image"
+    },
+    {
+      "id": "e-input-referenceVideo-motion-video",
+      "source": "input-referenceVideo",
+      "target": "motion",
+      "sourceHandle": "value",
+      "targetHandle": "video"
+    },
+    {
+      "id": "e-input-motionPrompt-motion-prompt",
+      "source": "input-motionPrompt",
+      "target": "motion",
+      "sourceHandle": "value",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "e-motion-review-clip-media",
+      "source": "motion",
+      "target": "review-clip",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "media"
+    },
+    {
+      "id": "e-input-script-review-clip-caption",
+      "source": "input-script",
+      "target": "review-clip",
+      "sourceHandle": "value",
+      "targetHandle": "caption"
+    },
+    {
+      "id": "e-review-clip-voice-text",
+      "source": "review-clip",
+      "target": "voice",
+      "sourceHandle": "caption",
+      "targetHandle": "text"
+    },
+    {
+      "id": "e-review-clip-lip-sync-video",
+      "source": "review-clip",
+      "target": "lip-sync",
+      "sourceHandle": "media",
+      "targetHandle": "video"
+    },
+    {
+      "id": "e-voice-lip-sync-audio",
+      "source": "voice",
+      "target": "lip-sync",
+      "sourceHandle": "audioUrl",
+      "targetHandle": "audio"
+    },
+    {
+      "id": "e-lip-sync-output-video-value",
+      "source": "lip-sync",
+      "target": "output-video",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "value"
+    }
+  ]
+}

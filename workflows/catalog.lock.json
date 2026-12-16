@@ -142,7 +142,7 @@
     },
     {
       "path": "story-credits-song/workflow.json",
-      "sha256": "50b016cb73d8afef5acb2d1568519801015bc0bddc986f5c80140cb48d369653"
+      "sha256": "f9ed010d55f09d6f6793b67ed8acbb4eda21f9d3f455908ac53be9257428c370"
     },
     {
       "path": "story-film-illustration/workflow.json",
@@ -166,7 +166,7 @@
     },
     {
       "path": "story-film-script/workflow.json",
-      "sha256": "c819caa3f66cda23ecc1cc8897b92b73f3d1a7e3a5de3f6ccaacdc1e6ecd04f9"
+      "sha256": "cb04f3fe64b052856a2c67169f988228670c05d9a89a1ba8de5882266626471c"
     },
     {
       "path": "story-film-speech/workflow.json",
@@ -178,11 +178,15 @@
     },
     {
       "path": "story-radio-play/workflow.json",
-      "sha256": "070a170f828f65a586b82937b2810ef4b2ac1e2115ed3d64ac5c0b8b190ff0f9"
+      "sha256": "15211a3e0314099aa3eb8c1831989e768f309860cf062fffbdb65007e18838fa"
     },
     {
       "path": "talking-influencer-reel/workflow.json",
       "sha256": "2cb43915d695e29227c4b2df98a5ad8c5163a6fe5fe0ce7281978e4b61695e97"
+    },
+    {
+      "path": "ugc-creator-swap/workflow.json",
+      "sha256": "1fb23e9c1e5873da57a30820507057680bc578ae47c603d5eb8b86a8549b5694"
     },
     {
       "path": "ugc-product-demo/workflow.json",
@@ -222,7 +226,7 @@
     }
   ],
   "schemaVersion": 1,
-  "sourceCommit": "bc396b5ff189de63a2c192ed67d7d94545250d05",
-  "sourceCommittedAt": "2026-12-14T16:05:40.000Z",
+  "sourceCommit": "110fb75764ec76cbd4aa92f570bbf40546eef4ef",
+  "sourceCommittedAt": "2026-12-16T00:52:42.000Z",
   "sourceRepository": "https://github.com/genfeedai/catalog"
 }
