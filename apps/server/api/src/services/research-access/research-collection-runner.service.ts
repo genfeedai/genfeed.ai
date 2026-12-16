@@ -28,6 +28,11 @@ import { firstValueFrom } from 'rxjs';
 const API_URL = 'https://api.apify.com/v2';
 const RUN_POLL_MS = 5_000;
 const RUN_WAIT_MS = 120_000;
+/**
+ * Apify can still show a preliminary cost right after a run ends and asks
+ * callers to wait about 10 seconds for a stable figure.
+ */
+const RUN_COST_SETTLE_MS = 10_000;
 const TERMINAL_RUN_STATUSES = new Set([
   'ABORTED',
   'FAILED',
@@ -540,12 +545,24 @@ export class ResearchCollectionRunner {
     const started = Date.now();
     while (Date.now() - started < RUN_WAIT_MS) {
       const run = await this.readRun(runId, token);
-      if (TERMINAL_RUN_STATUSES.has(run.status)) return run;
+      if (TERMINAL_RUN_STATUSES.has(run.status)) {
+        return this.confirmZeroCostFailure(run, token);
+      }
       await new Promise((resolve) => setTimeout(resolve, RUN_POLL_MS));
     }
     throw new ServiceUnavailableException(
       'research_collection_recovery_pending',
     );
+  }
+
+  /** A failed run gives its scan back only at zero cost, so read that cost twice. */
+  private async confirmZeroCostFailure(
+    run: ApifyActorRun,
+    token: string,
+  ): Promise<ApifyActorRun> {
+    if (run.status === 'SUCCEEDED' || run.usageTotalUsd !== 0) return run;
+    await new Promise((resolve) => setTimeout(resolve, RUN_COST_SETTLE_MS));
+    return this.readRun(run.id, token);
   }
 
   private async readRun(runId: string, token: string): Promise<ApifyActorRun> {

@@ -5,7 +5,7 @@ import { createMockLogger } from '@libs/logger/logger.mock';
 import type { HttpService } from '@nestjs/axios';
 import { ServiceUnavailableException } from '@nestjs/common';
 import { of, throwError } from 'rxjs';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ResearchAccessService } from './research-access.service';
 import { ResearchCollectionJobService } from './research-collection-job.service';
 import { ResearchCollectionRunner } from './research-collection-runner.service';
@@ -226,12 +226,21 @@ function mockTerminalRun(
 }
 
 describe('ResearchCollectionRunner and ResearchScanService (#11752)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout'] });
+    vi.setTimerTickMode('nextTimerAsync');
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it.each(['FAILED', 'ABORTED', 'TIMED-OUT'])(
     'releases the scan when the actor ends %s with confirmed zero cost before any ad is read',
     async (status) => {
       const { activeScans, http, jobRows, runner, scans } = createHarness();
       http.post.mockReturnValueOnce(mockStart('run-1'));
-      http.get.mockReturnValueOnce(mockTerminalRun('run-1', status, 0));
+      http.get.mockReturnValue(mockTerminalRun('run-1', status, 0));
 
       await expect(
         scans.runScan(
@@ -276,6 +285,57 @@ describe('ResearchCollectionRunner and ResearchScanService (#11752)', () => {
     ).rejects.toBeInstanceOf(ResearchScanLimitReachedException);
   });
 
+  it('keeps the scan and records the cost when a failed run reads zero for its first ten seconds', async () => {
+    const { activeScans, http, jobRows, runner, scans } = createHarness();
+    const endedAt = Date.now();
+    http.post.mockReturnValueOnce(mockStart('run-1'));
+    http.get.mockImplementation(() =>
+      mockTerminalRun(
+        'run-1',
+        'FAILED',
+        Date.now() - endedAt < 10_000 ? 0 : 0.004,
+      ),
+    );
+
+    await expect(
+      scans.runScan(
+        { library: 'ads', organizationId: ORG, subjectKey: 'watch-1' },
+        () => runner.run(ORG, ACTOR_ID, { query: 'acme' }),
+        START,
+      ),
+    ).rejects.toThrow('ended with status: FAILED');
+
+    expect(activeScans()).toHaveLength(1);
+    expect(jobRows[0]).toMatchObject({
+      actualCostMicroUsd: 4_000,
+      status: 'failed',
+    });
+  });
+
+  it.each([
+    ['has no cost', () => mockTerminalRun('run-1', 'FAILED', undefined)],
+    ['cannot be read', () => throwError(() => new Error('Upstream error'))],
+  ])(
+    'keeps the scan when the second look at a zero cost %s',
+    async (_case, secondRead) => {
+      const { activeScans, http, runner, scans } = createHarness();
+      http.post.mockReturnValueOnce(mockStart('run-1'));
+      http.get
+        .mockReturnValueOnce(mockTerminalRun('run-1', 'FAILED', 0))
+        .mockImplementation(secondRead);
+
+      await expect(
+        scans.runScan(
+          { library: 'ads', organizationId: ORG, subjectKey: 'watch-1' },
+          () => runner.run(ORG, ACTOR_ID, { query: 'acme' }),
+          START,
+        ),
+      ).rejects.toThrow();
+
+      expect(activeScans()).toHaveLength(1);
+    },
+  );
+
   it('keeps the scan when a failed actor run has unverified cost', async () => {
     const { activeScans, http, runner, scans } = createHarness();
     http.post.mockReturnValueOnce(mockStart('run-1'));
@@ -318,7 +378,7 @@ describe('ResearchCollectionRunner and ResearchScanService (#11752)', () => {
     http.get
       .mockReturnValueOnce(mockTerminalRun('run-us', 'SUCCEEDED', 0.01))
       .mockReturnValueOnce(of({ data: [{ id: 'ad-1' }] }))
-      .mockReturnValueOnce(mockTerminalRun('run-gb', 'FAILED', 0));
+      .mockReturnValue(mockTerminalRun('run-gb', 'FAILED', 0));
 
     await expect(
       scans.runScan(
@@ -340,6 +400,8 @@ describe('ResearchCollectionRunner and ResearchScanService (#11752)', () => {
       .mockReturnValueOnce(mockStart('run-us'))
       .mockReturnValueOnce(mockStart('run-gb'));
     http.get
+      .mockReturnValueOnce(mockTerminalRun('run-us', 'FAILED', 0))
+      .mockReturnValueOnce(mockTerminalRun('run-gb', 'TIMED-OUT', 0))
       .mockReturnValueOnce(mockTerminalRun('run-us', 'FAILED', 0))
       .mockReturnValueOnce(mockTerminalRun('run-gb', 'TIMED-OUT', 0));
 
@@ -364,7 +426,7 @@ describe('ResearchCollectionRunner and ResearchScanService (#11752)', () => {
   it('never clears a grant whose earlier run already marked hasStartedRun', async () => {
     const { http, runner } = createHarness();
     http.post.mockReturnValueOnce(mockStart('run-1'));
-    http.get.mockReturnValueOnce(mockTerminalRun('run-1', 'FAILED', 0));
+    http.get.mockReturnValue(mockTerminalRun('run-1', 'FAILED', 0));
 
     const grant: ResearchScanGrant = {
       hasStartedRun: true,
