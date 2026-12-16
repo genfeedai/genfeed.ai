@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import type { DiscoveryDeskItem } from '@/features/trends/props/discovery-desk.props';
 import '@testing-library/jest-dom/vitest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -14,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   setParamState: vi.fn((key: string, value: string) => {
     mocks.paramState[key] = value;
   }),
+  useAdsResearchWatchlist: vi.fn(),
   useDiscoveryDeskItems: vi.fn(),
 }));
 
@@ -197,7 +199,7 @@ vi.mock('@contexts/ui/context-sidebar-context', () => ({
     children,
     selection,
   }: {
-    children?: unknown;
+    children?: ReactNode;
     selection: unknown;
   }) =>
     selection ? <div data-testid="context-sidebar">{children}</div> : null,
@@ -205,6 +207,10 @@ vi.mock('@contexts/ui/context-sidebar-context', () => ({
 
 vi.mock('@/features/research/ads/AdsResearchDetailSidebar', () => ({
   DetailSidebar: () => <div data-testid="ads-detail-sidebar" />,
+}));
+
+vi.mock('@/features/research/ads/useAdsResearchWatchlist', () => ({
+  useAdsResearchWatchlist: () => mocks.useAdsResearchWatchlist(),
 }));
 
 vi.mock('@/features/trends/desk/use-desk-ad-detail', () => ({
@@ -333,6 +339,17 @@ describe('DiscoveryDesk', () => {
     mocks.scanNiche.mockResolvedValue(undefined);
     mocks.scanStatus = undefined;
     mocks.paramState = {};
+    mocks.useAdsResearchWatchlist.mockReturnValue({
+      addAdvertiser: vi.fn().mockResolvedValue(true),
+      advertisers: [],
+      isAdding: false,
+      isLoading: false,
+      pollAdvertiser: vi.fn().mockResolvedValue(undefined),
+      readiness: [],
+      removeAdvertiser: vi.fn().mockResolvedValue(undefined),
+      scanStatus: undefined,
+      suggestions: [],
+    });
     mocks.brandSlug = 'brand-1';
     mocks.openRemix.mockResolvedValue(undefined);
 
@@ -710,5 +727,44 @@ describe('DiscoveryDesk', () => {
     render(<DiscoveryDesk />);
     expect(screen.queryByTestId('desk-empty-state')).not.toBeInTheDocument();
     expect(screen.getByTestId('desk-light-table-view')).toBeInTheDocument();
+  });
+
+  it('offers suggested competitors on Paid view without auto-scanning when none are watched (#11560)', () => {
+    const added: string[] = [];
+    const polled: string[] = [];
+    mocks.paramState = { origin: 'paid' };
+    mocks.useAdsResearchWatchlist.mockReturnValue({
+      addAdvertiser: async (input: { advertiserHandle: string }) => {
+        added.push(input.advertiserHandle);
+        return true;
+      },
+      advertisers: [],
+      isAdding: false,
+      isLoading: false,
+      pollAdvertiser: async (id: string) => {
+        polled.push(id);
+      },
+      readiness: [],
+      removeAdvertiser: async () => undefined,
+      scanStatus: {
+        hasPlan: false,
+        library: 'ads',
+        limit: { maxScans: 1, windowMs: 604_800_000 },
+        nextAvailableAt: null,
+        remaining: 1,
+        used: 0,
+      },
+      suggestions: ['Argil', 'Arcads'],
+    });
+
+    render(<DiscoveryDesk />);
+
+    expect(screen.getByTestId('ads-first-visit')).toBeInTheDocument();
+    expect(added).toEqual([]);
+    expect(polled).toEqual([]);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Watch Argil' }));
+    expect(added).toEqual(['Argil']);
+    expect(polled).toEqual([]);
   });
 });

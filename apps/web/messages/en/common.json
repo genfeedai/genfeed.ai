@@ -3057,6 +3057,7 @@
         "followSource": "Follow source",
         "manageSources": "Manage sources",
         "syncAll": "Sync all",
+        "watchCompetitors": "Watch competitors",
         "manageSourcesDescription": "{count, plural, one {# source followed for this brand.} other {# sources followed for this brand.}}",
         "noSourcesFollowed": "No sources followed yet.",
         "list": "List",
