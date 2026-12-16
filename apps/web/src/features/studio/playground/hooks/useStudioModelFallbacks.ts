@@ -25,7 +25,7 @@ export interface UseStudioModelFallbacksParams
 /**
  * Keeps the saved model pick honest: Auto when Advanced is off, and a
  * fallback (with a notice) when the saved model left the organization's
- * catalog. Auto also drops the logo and headline, whose controls it hides.
+ * catalog.
  */
 export function useStudioModelFallbacks({
   capabilities,
@@ -70,26 +70,6 @@ export function useStudioModelFallbacks({
     settings.modelKey,
     settings.prioritize,
     type,
-    updateSettings,
-  ]);
-
-  // The logo and headline controls are Advanced only. Left set, they would keep
-  // being laid over every new picture with nothing on screen to turn them off.
-  // use-effect-audit: ignore clears the hidden brand layer through the host settings callback
-  useEffect(() => {
-    if (
-      !isAdvancedModeLoaded ||
-      isAdvancedMode ||
-      !(settings.brandLayerHeadline || settings.brandLayerLogo)
-    ) {
-      return;
-    }
-    updateSettings({ brandLayerHeadline: '', brandLayerLogo: false });
-  }, [
-    isAdvancedMode,
-    isAdvancedModeLoaded,
-    settings.brandLayerHeadline,
-    settings.brandLayerLogo,
     updateSettings,
   ]);
 

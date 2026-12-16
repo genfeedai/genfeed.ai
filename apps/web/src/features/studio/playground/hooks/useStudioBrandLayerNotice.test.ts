@@ -31,49 +31,37 @@ function job(
   } as unknown as StudioPlaygroundJob;
 }
 
-function render(jobs: StudioPlaygroundJob[]) {
-  return renderHook(
-    (props: {
-      brandId: string;
-      isLoaded: boolean;
-      jobs: StudioPlaygroundJob[];
-    }) => useStudioBrandLayerNotice({ ...props, notificationsService }),
-    { initialProps: { brandId: 'brand-a', isLoaded: true, jobs } },
-  );
+function renderNotice() {
+  return renderHook(() => useStudioBrandLayerNotice(notificationsService))
+    .result.current;
 }
 
 describe('useStudioBrandLayerNotice', () => {
   beforeEach(() => warning.mockReset());
 
   it('reports a new failure once and stays quiet about old ones', () => {
+    const report = renderNotice();
     const old = job('old', { status: 'failed' });
-    const { rerender } = render([old, job('new', { status: 'pending' })]);
+    report('brand-a', [old, job('new', { status: 'pending' })]);
     expect(warning).not.toHaveBeenCalled();
     const failed = job('new', { reason: 'render_failed', status: 'failed' });
-    rerender({ brandId: 'brand-a', isLoaded: true, jobs: [old, failed] });
-    rerender({ brandId: 'brand-a', isLoaded: true, jobs: [failed, old] });
+    report('brand-a', [old, failed]);
+    report('brand-a', [failed, old]);
     expect(warning.mock.calls).toEqual([['renderFailed']]);
   });
 
   it('reports a missing logo even when the headline was applied, once per batch', () => {
-    const { rerender } = render([]);
+    const report = renderNotice();
+    report('brand-a', []);
     const layer = { reason: 'no_brand_logo', status: 'applied' } as const;
-    rerender({
-      brandId: 'brand-a',
-      isLoaded: true,
-      jobs: [job('one', layer), job('two', layer)],
-    });
+    report('brand-a', [job('one', layer), job('two', layer)]);
     expect(warning.mock.calls).toEqual([['noBrandLogo']]);
   });
 
-  it('treats another brand’s loaded history as old', () => {
-    const { rerender } = render([]);
-    rerender({ brandId: 'brand-b', isLoaded: false, jobs: [] });
-    rerender({
-      brandId: 'brand-b',
-      isLoaded: true,
-      jobs: [job('b', { status: 'failed' })],
-    });
+  it('treats another brand’s history as old', () => {
+    const report = renderNotice();
+    report('brand-a', []);
+    report('brand-b', [job('b', { status: 'failed' })]);
     expect(warning).not.toHaveBeenCalled();
   });
 });

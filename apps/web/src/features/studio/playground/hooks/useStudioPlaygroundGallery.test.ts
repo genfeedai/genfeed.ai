@@ -454,6 +454,34 @@ describe('Studio history recovery with the real bounded loader', () => {
     },
   );
 
+  it('reports each completed read with its brand, and no superseded one', async () => {
+    const onRead = vi.fn();
+    const old = deferred<ReturnType<typeof page>>();
+    mocks.findAllPage.mockReturnValue(old.promise);
+    const { result, rerender } = renderHook(
+      ({ brandId }) =>
+        useStudioPlaygroundGallery({ ...scope, brandId, onRead }),
+      {
+        initialProps: { brandId: 'brand-a' },
+        wrapper: queryClientWrapper(),
+      },
+    );
+    await waitFor(() =>
+      expect(mocks.findAllPage).toHaveBeenCalledTimes(ALL_CATEGORY_COUNT),
+    );
+    mocks.findAllPage.mockReset();
+    queueCategoryPages(['current']);
+    rerender({ brandId: 'brand-b' });
+    await waitFor(() => expect(result.current.storedJobs).toHaveLength(1));
+    await act(async () => old.resolve(page(['stale'])));
+    expect(
+      onRead.mock.calls.map(([brandId, jobs]) => [
+        brandId,
+        jobs.map((job: { id: string }) => job.id),
+      ]),
+    ).toEqual([['brand-b', ['current']]]);
+  });
+
   it('treats replacement-owner failure as an empty load failure', async () => {
     queueCategoryPages(['old-owner']);
     const { result, rerender } = renderHook(

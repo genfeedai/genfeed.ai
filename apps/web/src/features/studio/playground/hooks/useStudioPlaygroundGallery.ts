@@ -28,6 +28,8 @@ const EMPTY_JOBS: readonly StudioPlaygroundJob[] = [];
 export interface UseStudioPlaygroundGalleryParams {
   brandId: string;
   filter: StudioPlaygroundFilter;
+  /** Receives the jobs of every completed read, never of a superseded one. */
+  onRead?: (brandId: string, jobs: readonly StudioPlaygroundJob[]) => void;
 }
 
 export interface UseStudioPlaygroundGalleryReturn {
@@ -52,6 +54,7 @@ export interface UseStudioPlaygroundGalleryReturn {
 export function useStudioPlaygroundGallery({
   brandId,
   filter,
+  onRead,
 }: UseStudioPlaygroundGalleryParams): UseStudioPlaygroundGalleryReturn {
   const { organizationId } = useBrand();
   const { sessionId, userId, orgId } = useAuthIdentity();
@@ -83,10 +86,12 @@ export function useStudioPlaygroundGallery({
           filter,
           signal,
         );
-        return ingredients
+        const readJobs = ingredients
           .map(toStudioPlaygroundJob)
           .filter((job): job is StudioPlaygroundJob => job !== null)
           .toSorted((left, right) => right.createdAt - left.createdAt);
+        if (!signal.aborted) onRead?.(brandId, readJobs);
+        return readJobs;
       } catch (error) {
         if (!signal.aborted) {
           logger.error('Failed to load Studio generation history', error);

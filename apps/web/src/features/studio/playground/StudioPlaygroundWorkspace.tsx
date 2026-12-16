@@ -260,17 +260,14 @@ export default function StudioPlaygroundWorkspace(): ReactElement {
     models.find((model) => model.key === settings.modelKey)?.key ??
       models.find((model) => model.isDefault)?.key,
   );
+  const reportBrandLayerProblems =
+    useStudioBrandLayerNotice(notificationsService);
   const { galleryError, isLoadingGallery, refresh, storedJobs, updateAsset } =
     useStudioPlaygroundGallery({
       brandId,
       filter: 'all',
+      onRead: reportBrandLayerProblems,
     });
-  useStudioBrandLayerNotice({
-    brandId,
-    isLoaded: !isLoadingGallery && galleryError !== 'load',
-    jobs: storedJobs,
-    notificationsService,
-  });
   const isMountedRef = useMountedRef();
 
   const {
