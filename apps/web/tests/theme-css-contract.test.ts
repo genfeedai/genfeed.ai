@@ -48,7 +48,10 @@ describe('Tailwind theme selector contract', () => {
     expect(policy).not.toContain('[data-motion="layout"]');
     expect(policy).toContain('[data-motion="allow"] *');
     expect(policy).toContain('[class*="genfeed-loader"]');
-    expect(policy).toContain('transition-duration: 0.01ms !important;');
+    // 0.01ms still starts a transition on every element a style change reaches,
+    // which made clicks in an open menu about twice as slow.
+    expect(policy).toContain('transition-duration: 0s !important;');
+    expect(policy).not.toMatch(/transition-duration: 0\.\d+m?s/);
     expect(policy).toContain('animation-duration: 0.01ms !important;');
     expect(rail).not.toContain('data-motion="allow"');
     expect(sidebar).not.toContain('data-motion="allow"');

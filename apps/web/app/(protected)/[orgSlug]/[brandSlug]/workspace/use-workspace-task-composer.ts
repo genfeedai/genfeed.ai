@@ -226,6 +226,7 @@ export function useWorkspaceTaskComposer({
               props,
             });
             popup = tippy('body', {
+              animation: false,
               appendTo: () => document.body,
               content: component.element,
               getReferenceClientRect: props.clientRect as () => DOMRect,
