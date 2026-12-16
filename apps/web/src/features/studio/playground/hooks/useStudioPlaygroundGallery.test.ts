@@ -103,6 +103,47 @@ describe('Studio history recovery with the real bounded loader', () => {
     expect(result.current.storedJobs[0]).toBe(other);
   });
 
+  it('brings in the branded copy without a reload, then stops reading', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const clean = (status: string, updatedAt = new Date().toISOString()) => ({
+        items: [
+          {
+            generationHarness: { brandLayer: { status, version: 1 } },
+            id: 'clean',
+            status: 'GENERATED',
+            updatedAt,
+          },
+          ...(status === 'applied' ? [{ id: 'branded' }] : []),
+        ],
+        totalPages: 1,
+      });
+      const queue = (first: ReturnType<typeof clean>) => {
+        mocks.findAllPage.mockResolvedValueOnce(first);
+        for (let index = 1; index < ALL_CATEGORY_COUNT; index += 1)
+          mocks.findAllPage.mockResolvedValueOnce(page());
+      };
+      queue(clean('pending'));
+      queue(clean('applied'));
+      const { result } = renderHook(() => useStudioPlaygroundGallery(scope), {
+        wrapper: queryClientWrapper(),
+      });
+      await waitFor(() => expect(result.current.storedJobs).toHaveLength(1));
+      await act(() => vi.advanceTimersByTimeAsync(4_000));
+      await waitFor(() =>
+        expect(result.current.storedJobs.map(({ id }) => id)).toEqual([
+          'clean',
+          'branded',
+        ]),
+      );
+      expect(result.current.isLoadingGallery).toBe(false);
+      await act(() => vi.advanceTimersByTimeAsync(20_000));
+      expect(mocks.findAllPage).toHaveBeenCalledTimes(2 * ALL_CATEGORY_COUNT);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('loads a complete snapshot and supports a successful empty result', async () => {
     queueCategoryPages(['saved']);
     queueCategoryPages([]);

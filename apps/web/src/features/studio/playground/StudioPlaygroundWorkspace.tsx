@@ -33,6 +33,7 @@ import { useStudioAssetActions } from '@/features/studio/playground/hooks/useStu
 import { useStudioAttachedAssets } from '@/features/studio/playground/hooks/useStudioAttachedAssets';
 import { useStudioAttachmentUploads } from '@/features/studio/playground/hooks/useStudioAttachmentUploads';
 import { useStudioBrandDefaultReferences } from '@/features/studio/playground/hooks/useStudioBrandDefaultReferences';
+import { useStudioBrandLayerNotice } from '@/features/studio/playground/hooks/useStudioBrandLayerNotice';
 import { useStudioComposerContextGroups } from '@/features/studio/playground/hooks/useStudioComposerContextGroups';
 import { useStudioComposerState } from '@/features/studio/playground/hooks/useStudioComposerState';
 import { useStudioContentReferenceActions } from '@/features/studio/playground/hooks/useStudioContentReferenceActions';
@@ -264,6 +265,12 @@ export default function StudioPlaygroundWorkspace(): ReactElement {
       brandId,
       filter: 'all',
     });
+  useStudioBrandLayerNotice({
+    brandId,
+    isLoaded: !isLoadingGallery && galleryError !== 'load',
+    jobs: storedJobs,
+    notificationsService,
+  });
   const isMountedRef = useMountedRef();
 
   const {

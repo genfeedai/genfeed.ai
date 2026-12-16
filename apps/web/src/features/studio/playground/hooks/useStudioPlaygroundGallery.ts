@@ -15,6 +15,10 @@ import { logger } from '@services/core/logger.service';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useRef, useState } from 'react';
 import type { StudioPlaygroundJob } from '@/features/studio/playground/types';
+import {
+  isAwaitingBrandedCopy,
+  STUDIO_BRAND_LAYER_POLL_MS,
+} from '@/features/studio/playground/utils/studio-brand-layer';
 import { toStudioPlaygroundJob } from '@/features/studio/playground/utils/studio-playground-asset';
 import type { StudioPlaygroundFilter } from '@/features/studio/playground/utils/studio-playground-gallery';
 import { loadStudioGalleryIngredients } from '@/features/studio/playground/utils/studio-playground-gallery';
@@ -98,6 +102,11 @@ export function useStudioPlaygroundGallery({
       sessionId ?? null,
       apiEndpoint,
     ],
+    // The copy with the logo or headline lands seconds after its clean picture.
+    refetchInterval: ({ state }) =>
+      state.data?.some((job) => isAwaitingBrandedCopy(job, Date.now()))
+        ? STUDIO_BRAND_LAYER_POLL_MS
+        : false,
     // A failed read shows the "couldn't load" alert with its own Retry at
     // once; a silent automatic retry would hold the history on loading.
     retry: false,
