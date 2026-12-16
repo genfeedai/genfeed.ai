@@ -1,3 +1,4 @@
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type {
   PWAAppConfig,
   PWAAppNameKey,
@@ -5,7 +6,8 @@ import type {
 
 const PWA_THEME_DEFAULTS = {
   backgroundColor: '#1a1a2e',
-  scope: '/',
+  scope: APP_ROUTES.ROOT,
+  startUrl: APP_ROUTES.ROOT,
   themeColorDark: '#1a1a2e',
   themeColorLight: '#ffffff',
 } as const;
@@ -14,7 +16,6 @@ function createPWAConfig(
   appName: PWAAppNameKey,
   shortName: string,
   description: string,
-  startUrl = '/',
 ): PWAAppConfig {
   return {
     ...PWA_THEME_DEFAULTS,
@@ -22,7 +23,6 @@ function createPWAConfig(
     description,
     displayName: `Genfeed ${shortName}`,
     shortName,
-    startUrl,
   };
 }
 
@@ -36,7 +36,6 @@ export const PWA_APPS: Record<PWAAppNameKey, PWAAppConfig> = {
     'app',
     'Content Hub',
     'AI-powered content management hub for your content lifecycle',
-    '/overview',
   ),
   automation: createPWAConfig(
     'automation',
@@ -52,7 +51,6 @@ export const PWA_APPS: Record<PWAAppNameKey, PWAAppConfig> = {
     'manager',
     'Manager',
     'Manage your AI-generated content library and assets',
-    '/overview',
   ),
   marketplace: createPWAConfig(
     'marketplace',
@@ -73,12 +71,10 @@ export const PWA_APPS: Record<PWAAppNameKey, PWAAppConfig> = {
     'studio',
     'Studio',
     'AI-powered content creation studio for videos and images',
-    '/overview',
   ),
   workflows: createPWAConfig(
     'workflows',
     'Workflows',
     'Visual workflow builder for AI content automation',
-    '/overview',
   ),
 };

@@ -8,7 +8,6 @@ import {
   CREDIT_VALUE_DOLLARS,
   creditPackPrice,
   creditPackTotalCredits,
-  creditsToOutputEstimate,
   DEFAULT_GENERATION_MARGIN_MULTIPLIER,
   flux3ImageCredits,
   formatOutputs,
@@ -26,7 +25,6 @@ import {
   getRuntimeMarginMultiplier,
   getScalePlan,
   IMAGE_CREDIT_COSTS,
-  INTERNAL_CREDIT_COSTS,
   type LaunchPromotionProps,
   MAX_MARGIN_MULTIPLIER,
   ONBOARDING_STARTER_OFFER,
@@ -41,6 +39,7 @@ import {
   setRuntimeMarginMultiplier,
   TIER_INCLUDED_MONTHLY_CREDITS,
   VIDEO_CREDIT_COSTS,
+  VOICE_CREDIT_COSTS,
   WEBSITE_CREDIT_PACKS,
   websitePlans,
 } from '../src/plans-pricing';
@@ -350,24 +349,6 @@ describe('credit packs', () => {
   });
 });
 
-describe('creditsToOutputEstimate', () => {
-  it('estimates rounded output volumes from credits', () => {
-    expect(creditsToOutputEstimate(10_000)).toEqual({
-      images: 200,
-      videoMinutes: 2,
-      voiceMinutes: 600,
-    });
-  });
-
-  it('returns zeroes for zero credits', () => {
-    expect(creditsToOutputEstimate(0)).toEqual({
-      images: 0,
-      videoMinutes: 0,
-      voiceMinutes: 0,
-    });
-  });
-});
-
 describe('pricing constants', () => {
   it('publishes Stripe contracts by tier rather than product display name', () => {
     expect(SUBSCRIPTION_PRICE_CONTRACTS.creator).toEqual({
@@ -396,18 +377,17 @@ describe('pricing constants', () => {
     });
   });
 
-  it('prices every metered unit at its published credit cost', () => {
-    expect(INTERNAL_CREDIT_COSTS.image).toBe(50);
-    expect(INTERNAL_CREDIT_COSTS.image4k).toBe(100);
-    expect(INTERNAL_CREDIT_COSTS.videoPerSecond).toBe(75);
-    expect(INTERNAL_CREDIT_COSTS.voicePerMinute).toBe(17);
-  });
-
-  it('derives duration helpers from the per-second costs', () => {
-    expect(VIDEO_CREDIT_COSTS.video4s).toBe(
-      INTERNAL_CREDIT_COSTS.videoPerSecond * 4,
-    );
-    expect(VIDEO_CREDIT_COSTS.video15s).toBe(1125);
+  it('prices the public video and voiceover from the reviewed rates', () => {
+    // Veo 3: $0.20/s silent and $0.40/s with audio, 8 s at the 1.5 margin.
+    expect(VIDEO_CREDIT_COSTS.video8s).toEqual({
+      maxCredits: 480,
+      minCredits: 240,
+    });
+    // ElevenLabs: $0.00004 and $0.00008 per character, at the 1.5 margin.
+    expect(VOICE_CREDIT_COSTS.voice1kCharacters).toEqual({
+      maxCredits: 12,
+      minCredits: 6,
+    });
   });
 
   it('derives the avatar clip range from the reviewed HeyGen per-second rates', () => {

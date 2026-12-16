@@ -1,3 +1,4 @@
+import { PLAN_COPY } from '@genfeedai/pricing';
 import type { HomeCopy } from './home-types';
 
 export const HOME_COPY_DE: HomeCopy = {
@@ -62,7 +63,7 @@ export const HOME_COPY_DE: HomeCopy = {
   faq: { readAll: 'Alle Antworten lesen', title: 'Fragen' },
   hero: {
     agentsLabel: 'Funktioniert mit Ihrem Agenten',
-    body: 'Agenten erkennen Trends, erstellen Video, Bilder, Beiträge und Artikel im Look Ihrer Marke, veröffentlichen überall und werten aus, was funktioniert.',
+    body: 'Agenten erkennen Trends, erstellen Video, Bilder, Beiträge und Artikel im Look Ihrer Marke, veröffentlichen auf Ihren Kanälen und werten aus, was funktioniert.',
     connectAgent: 'Agent verbinden',
     start: (price) => `Für ${price} starten`,
     signUp: 'Loslegen',
@@ -147,7 +148,7 @@ export const HOME_COPY_DE: HomeCopy = {
       },
       {
         description:
-          'Sehen Sie, welche Beiträge funktioniert haben. Die besten werden zu Beispielen für das nächste Briefing.',
+          'Sehen Sie, welche Beiträge funktioniert haben, und übernehmen Sie die besten in Ihr Markengedächtnis.',
         title: 'Analytics',
       },
     ],
@@ -312,8 +313,8 @@ export const HOME_COPY_DE: HomeCopy = {
   },
   providers: {
     body: (modelCount, providerCount) =>
-      `${modelCount} Modelle von ${providerCount} Anbietern sind hier aufgeführt. Sie müssen keins auswählen: Genfeed wählt das Modell, das zu jedem Briefing passt. Mit einem Abonnement können Sie eigene Anbieter-Schlüssel mitbringen.`,
+      `${modelCount} Modelle von ${providerCount} Anbietern sind hier aufgeführt. Auto wählt ein passendes Modell für jedes Briefing, oder Sie wählen selbst. Ab ${PLAN_COPY.pro.name} können Sie eigene Anbieter-Schlüssel mitbringen.`,
     cta: 'Alle Modelle ansehen',
-    title: 'Jedes Modell, ohne Auswahl',
+    title: 'Jedes Modell, automatisch oder selbst gewählt',
   },
 };

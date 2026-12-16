@@ -121,7 +121,7 @@ export function buildSourcePostVariationsHref(params: {
 }
 
 export function buildPostAnalyticsHref(postId: string): string {
-  return `/analytics/posts${buildQuery({ postId })}`;
+  return `${APP_ROUTES.ANALYTICS.POSTS}${buildQuery({ postId })}`;
 }
 
 export function buildPostAgentHref(postLabel: string): string {

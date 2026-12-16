@@ -1,10 +1,12 @@
 import { agentClients } from '@data/agent-clients.data';
+import { STARTER_PRICE } from '@data/app-links';
 import {
   DEFAULT_GENERATION_MARGIN_MULTIPLIER,
   FREE_API_RATE_LIMIT,
   IMAGE_CREDIT_COSTS,
   multiplierToMarkupPercent,
   PLAN_COPY,
+  TEAM_SEAT_LIMIT,
 } from '@genfeedai/pricing';
 import { metadata } from '@helpers/media/metadata/metadata.helper';
 import type { ReactNode } from 'react';
@@ -49,7 +51,7 @@ const FAQ_ITEMS_GENERAL: FAQItem[] = [
     question: 'Who is Genfeed for?',
   },
   {
-    answer: `Connect the agent you already use, or sign up in the dashboard and try it on your brand. Publishing starts with your first payment: credits for the output you generate, or a plan. Subscribe to ${PLAN_COPY.pro.name} (${PLAN_COPY.pro.priceLabel}, ${PLAN_COPY.pro.includedCredits} included) for every app in one workspace, or ${PLAN_COPY.scale.name} (${PLAN_COPY.scale.priceLabel}, ${PLAN_COPY.scale.includedCredits} included) when you run content for multiple clients and need seats, shared approvals, and multi-organization workflows.`,
+    answer: `Connect the agent you already use, or sign up in the dashboard, and set up your brand free. Generating and publishing start with your first payment: ${STARTER_PRICE} for the starter pack, or a plan. ${PLAN_COPY.creator.name} (${PLAN_COPY.creator.priceLabel}) and ${PLAN_COPY.pro.name} (${PLAN_COPY.pro.priceLabel}, ${PLAN_COPY.pro.includedCredits} included) suit one person. ${PLAN_COPY.team.name} (${PLAN_COPY.team.priceLabel}) adds ${TEAM_SEAT_LIMIT} seats, and ${PLAN_COPY.scale.name} (${PLAN_COPY.scale.priceLabel}, ${PLAN_COPY.scale.includedCredits} included) is for running content for many clients.`,
     question: 'How do I get started?',
   },
 ];
@@ -88,11 +90,11 @@ export const FAQ_CATEGORIES: Omit<FAQCategory, 'icon'>[] = [
     category: 'Pricing',
     questions: [
       {
-        answer: `Credits buy output: 1 credit is one cent at the pay-as-you-go rate. You try Genfeed on your brand during onboarding, and publishing starts with your first payment. Subscriptions include monthly credits at a ${PLAN_COPY.scale.creditRateAdvantage} better rate, higher API limits, and shared team seats.`,
+        answer: `Credits buy output: 1 credit is one cent at the pay-as-you-go rate. Setting up your brand is free, and generating and publishing start with your first payment. Subscriptions include monthly credits and higher API limits. ${PLAN_COPY.scale.name} credits are ${PLAN_COPY.scale.creditRateAdvantage} cheaper, and shared seats start on ${PLAN_COPY.team.name}.`,
         question: 'How does pricing work?',
       },
       {
-        answer: `${PLAN_COPY.payg.name} has no subscription: credit packs from $10. ${PLAN_COPY.pro.name} is ${PLAN_COPY.pro.monthlyPrice} with every app and ${PLAN_COPY.pro.includedCredits} a month. ${PLAN_COPY.scale.name} is ${PLAN_COPY.scale.monthlyPrice} with unlimited seats and a shared pool of ${PLAN_COPY.scale.includedCredits}. ${PLAN_COPY.enterprise.name} is custom.`,
+        answer: `${PLAN_COPY.payg.name} has no subscription: credit packs from $10. ${PLAN_COPY.creator.name} is ${PLAN_COPY.creator.monthlyPrice} with ${PLAN_COPY.creator.includedCredits} a month. ${PLAN_COPY.pro.name} is ${PLAN_COPY.pro.monthlyPrice} with every app and ${PLAN_COPY.pro.includedCredits}. ${PLAN_COPY.team.name} is ${PLAN_COPY.team.monthlyPrice} with ${TEAM_SEAT_LIMIT} seats and ${PLAN_COPY.team.includedCredits}. ${PLAN_COPY.scale.name} is ${PLAN_COPY.scale.monthlyPrice} with unlimited seats and a shared pool of ${PLAN_COPY.scale.includedCredits}. ${PLAN_COPY.enterprise.name} is custom.`,
         question: 'What are the pricing tiers?',
       },
       {
@@ -100,11 +102,11 @@ export const FAQ_CATEGORIES: Omit<FAQCategory, 'icon'>[] = [
         question: 'Is there an API?',
       },
       {
-        answer: `Not on Genfeed Cloud. You try it on your brand during onboarding, and publishing starts with your first payment: a plan, or ${PLAN_COPY.payg.name} credits from $10 with no monthly fee. The free route is self-hosting the open-source core.`,
+        answer: `Not on Genfeed Cloud. Setting up your brand is free, and generating and publishing start with your first payment: the ${STARTER_PRICE} starter pack, ${PLAN_COPY.payg.name} credits from $10 with no monthly fee, or a plan. The free route is self-hosting the open-source core.`,
         question: 'Is there a free option?',
       },
       {
-        answer: `A FLUX.3 image is ${IMAGE_CREDIT_COSTS.image1kTo2k.minCredits} to ${IMAGE_CREDIT_COSTS.image1kTo2k.maxCredits} credits at 1K to 2K, an 8-second reel is 600 credits ($6.00), a voiceover is 17 credits per minute, and an article is 25 credits. Other models are priced per model at the provider's price plus ${multiplierToMarkupPercent(DEFAULT_GENERATION_MARGIN_MULTIPLIER)}%. Every job shows its price before you run it, and you can top up any amount from $10.`,
+        answer: `A FLUX.3 image is ${IMAGE_CREDIT_COSTS.image1kTo2k.minCredits} to ${IMAGE_CREDIT_COSTS.image1kTo2k.maxCredits} credits at 1K to 2K. Video, avatar, voice and article prices depend on the model and length: the provider's price plus ${multiplierToMarkupPercent(DEFAULT_GENERATION_MARGIN_MULTIPLIER)}%. Every job shows its price before you run it, and you can top up any amount from $10.`,
         question: 'What does output cost?',
       },
       {

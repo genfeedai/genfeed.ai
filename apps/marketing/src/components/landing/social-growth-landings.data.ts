@@ -1,3 +1,4 @@
+import { SIGN_UP_OFFER } from '@data/app-links';
 import type {
   ServiceLandingConfig,
   ServiceLandingFaq,
@@ -70,8 +71,7 @@ function socialGrowthFaqs({
       question: 'How much of my time does it take?',
     },
     {
-      answer:
-        'Try it on your brand first. Publishing starts with a Genfeed plan or a credit pack. Connect your agent to the same workspace; no sales call is required.',
+      answer: `${SIGN_UP_OFFER} Generating and publishing run on credits or a plan. Connect your agent to the same workspace; no sales call is required.`,
       question: 'How does pricing work?',
     },
   ];
@@ -239,7 +239,7 @@ export const socialGrowthLandingConfigs: ServiceLandingConfig[] = [
       {
         items: [
           'Scheduling to your profile when your network is at work',
-          'Tracking impressions, reactions, comments, and profile views',
+          'Tracking impressions, reactions, comments, and reshares',
           'Doubling down on the topics that start sales conversations',
           'Monthly review of what is working and what changes next',
         ],
@@ -603,7 +603,7 @@ export const socialGrowthLandingConfigs: ServiceLandingConfig[] = [
       },
       {
         description:
-          'Topics picked from what people already search, so videos keep bringing views long after upload.',
+          'Topics based on questions people search for, drafted and scheduled on a steady cadence.',
         icon: Search,
         title: 'Found in search',
       },
@@ -653,7 +653,7 @@ export const socialGrowthLandingConfigs: ServiceLandingConfig[] = [
         items: [
           'Scheduling around when your audience is online',
           'Tracking views, replies, reposts, and follows',
-          'Doubling down on the topics that grow followers',
+          'Reviewing which topics earned the most replies and saves',
           'Monthly review of what is working and what changes next',
         ],
         title: 'Growth ops',
@@ -712,9 +712,9 @@ export const socialGrowthLandingConfigs: ServiceLandingConfig[] = [
       },
       {
         description:
-          'Reply drafts on the accounts that matter in your space, the fastest way in front of new followers.',
+          'Draft replies to accounts in your space, then review and send each one yourself.',
         icon: MessageCircle,
-        title: 'Replies that build reach',
+        title: 'Reply drafts for active threads',
       },
     ],
     outcomesDescription:
@@ -756,7 +756,7 @@ export const socialGrowthLandingConfigs: ServiceLandingConfig[] = [
         items: [
           'Scheduling to your Page on a steady cadence',
           'Tracking reach, reactions, shares, and clicks',
-          'Doubling down on the posts that bring new followers',
+          'Reviewing which posts earned the most reactions and shares',
           'Monthly review of what is working and what changes next',
         ],
         title: 'Growth ops',
@@ -810,15 +810,15 @@ export const socialGrowthLandingConfigs: ServiceLandingConfig[] = [
       },
       {
         description:
-          'Reels produced every week, the format Facebook pushes furthest beyond your followers.',
+          'Reels drafted and scheduled every week in your brand style.',
         icon: Clapperboard,
-        title: 'Reels without a studio',
+        title: 'Consistent short-form video',
       },
       {
         description:
-          'Posts built to be shared into the groups and feeds where your next customers are.',
+          'Posts written around questions and ideas your audience may want to pass on.',
         icon: Users,
-        title: 'Reach through shares',
+        title: 'Posts worth sharing',
       },
     ],
     outcomesDescription:
@@ -920,7 +920,7 @@ export const socialGrowthLandingConfigs: ServiceLandingConfig[] = [
       },
       {
         description:
-          'Every pin links to your site, shop, or blog, so growth shows up as visits, not just saves.',
+          'Every pin carries a destination link to your site, shop, or blog, with outbound clicks tracked in analytics.',
         icon: Target,
         title: 'Traffic, Not Vanity',
       },

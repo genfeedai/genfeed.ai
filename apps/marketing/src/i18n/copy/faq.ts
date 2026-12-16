@@ -7,8 +7,11 @@ import {
   getPlanByTier,
   IMAGE_CREDIT_COSTS,
   multiplierToMarkupPercent,
+  ONBOARDING_STARTER_PACK,
+  PAYG_CREDITS_PER_USD,
   PAYG_MIN_PURCHASE_USD,
   PLAN_COPY,
+  TEAM_SEAT_LIMIT,
 } from '@genfeedai/pricing';
 import {
   DEFAULT_MARKETING_LOCALE,
@@ -95,6 +98,9 @@ function buildTokens(locale: TranslatedLocale): FaqTokens {
   return {
     agentNames: agentClients.map((client) => client.name).join(', '),
     apiRateLimit: number.format(FREE_API_RATE_LIMIT),
+    creator: PLAN_COPY.creator.name,
+    creatorCredits: credits(getPlanByTier('creator').includedCredits),
+    creatorPrice: dollars(getPlanByTier('creator').price),
     creditAdvantage: formatPlanCreditRateAdvantage('scale'),
     enterprise: PLAN_COPY.enterprise.name,
     generationMarkup: `${multiplierToMarkupPercent(DEFAULT_GENERATION_MARGIN_MULTIPLIER)}`,
@@ -108,6 +114,13 @@ function buildTokens(locale: TranslatedLocale): FaqTokens {
     scale: PLAN_COPY.scale.name,
     scaleCredits: credits(getPlanByTier('scale').includedCredits),
     scalePrice: dollars(getPlanByTier('scale').price),
+    starterPrice: dollars(
+      ONBOARDING_STARTER_PACK.credits / PAYG_CREDITS_PER_USD,
+    ),
+    team: PLAN_COPY.team.name,
+    teamCredits: credits(getPlanByTier('team').includedCredits),
+    teamPrice: dollars(getPlanByTier('team').price),
+    teamSeats: number.format(TEAM_SEAT_LIMIT),
   };
 }
 

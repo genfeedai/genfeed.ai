@@ -146,8 +146,9 @@ Docs index for agents: https://docs.genfeed.ai/llms.txt
 Already on the hosted product? Skip installation and authorize with browser OAuth.
 Every client, Claude included, uses `https://mcp.genfeed.ai/mcp`.
 
-The standard MCP preset is approval-first: an agent can generate, draft, and schedule, but
-publishing waits for a human. What each surface exposes and why is in
+API keys made with the MCP preset can generate, draft, and schedule, but not publish directly.
+An agent you sign in with has to confirm with you in chat before it publishes; a brand can
+require a person to approve every post in Genfeed instead. What each surface exposes and why is in
 [Agent Surface](docs/agent-surface.md).
 
 Captured from the real self-hosted app, v0.2.17, 1440×900 dark theme. The

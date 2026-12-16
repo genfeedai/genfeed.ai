@@ -85,7 +85,7 @@ const RESULTS_SKELETON_SLOTS = [
   'h',
 ] as const;
 
-function ResultsSkeleton(): ReactElement {
+export function StudioPlaygroundResultsSkeleton(): ReactElement {
   return (
     <div data-testid="studio-results-skeleton">
       <Masonry>
@@ -173,7 +173,7 @@ export default function StudioPlaygroundResults({
     >
       {jobs.length === 0 ? (
         isLoading ? (
-          <ResultsSkeleton />
+          <StudioPlaygroundResultsSkeleton />
         ) : (
           <EmptyState
             title={translate('emptyTitle')}

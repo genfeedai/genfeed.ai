@@ -88,7 +88,7 @@ function parseTags(values: string[]): string[] {
 
 /** `/acme/brand` for `/acme/brand/library/assets`: everything before the Library. */
 function libraryScopePrefix(pathname: string): string {
-  const libraryIndex = pathname.indexOf('/library');
+  const libraryIndex = pathname.indexOf(APP_ROUTES.LIBRARY.ROOT);
   return libraryIndex === -1 ? '' : pathname.slice(0, libraryIndex);
 }
 

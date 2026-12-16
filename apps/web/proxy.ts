@@ -183,7 +183,7 @@ function redirectDroppingSearch(req: NextRequest, pathname: string) {
  * was actually heading to as a `callbackUrl` param so the login flow returns
  * them there after auth.
  *
- * Finding #25: the previous `redirectPreservingSearch(req, '/login')` copied the
+ * Finding #25: the previous `redirectPreservingSearch(req, APP_ROUTES.LOGIN)` copied the
  * protected route's *query string* onto `/login` but dropped its *pathname*, so
  * every cold-compile bounce lost the destination and stranded the user on the
  * seeded workspace after sign-in. The destination is the original pathname +
@@ -195,7 +195,7 @@ function redirectDroppingSearch(req: NextRequest, pathname: string) {
  * as data and consumed only after the new session is confirmed.
  */
 function redirectToLoginPreservingDestination(req: NextRequest) {
-  const url = createSafeRedirectUrl(req, '/login');
+  const url = createSafeRedirectUrl(req, APP_ROUTES.LOGIN);
   const { pathname, search } = req.nextUrl;
   const destination = `${pathname}${search}`;
   const continuation = resolveAuthContinuation(
@@ -848,15 +848,15 @@ async function resolveCanonicalProtectedPath(
  */
 function isBetterAuthPublicRoute(pathname: string): boolean {
   return (
-    pathname.startsWith('/login') ||
+    pathname.startsWith(APP_ROUTES.LOGIN) ||
     pathname.startsWith('/sign-in') ||
-    pathname.startsWith('/sign-up') ||
-    pathname.startsWith('/forgot-password') ||
-    pathname.startsWith('/reset-password') ||
-    pathname.startsWith('/logout') ||
-    pathname.startsWith('/onboarding') ||
-    pathname.startsWith('/oauth') ||
-    pathname === '/agent-auth/claim'
+    pathname.startsWith(APP_ROUTES.SIGN_UP) ||
+    pathname.startsWith(APP_ROUTES.FORGOT_PASSWORD) ||
+    pathname.startsWith(APP_ROUTES.RESET_PASSWORD) ||
+    pathname.startsWith(APP_ROUTES.LOGOUT) ||
+    pathname.startsWith(APP_ROUTES.ONBOARDING.ROOT) ||
+    pathname.startsWith(APP_ROUTES.OAUTH) ||
+    pathname === APP_ROUTES.AGENT_AUTH_CLAIM
   );
 }
 
@@ -1054,9 +1054,10 @@ async function routeBetterAuthRequest(
   const sessionCookie = getBetterAuthSessionCookie(req);
   const hasSession = Boolean(sessionCookie);
   const isDesktopOnboardingRoute =
-    options.isDesktopSurface === true && pathname.startsWith('/onboarding');
+    options.isDesktopSurface === true &&
+    pathname.startsWith(APP_ROUTES.ONBOARDING.ROOT);
 
-  if (pathname.startsWith('/logout')) {
+  if (pathname.startsWith(APP_ROUTES.LOGOUT)) {
     const response = NextResponse.next();
     deleteSlugCookie(response);
     return response;
@@ -1076,7 +1077,7 @@ async function routeBetterAuthRequest(
   }
 
   if (isBetterAuthPublicRoute(pathname)) {
-    if (hasSession && pathname.startsWith('/login')) {
+    if (hasSession && pathname.startsWith(APP_ROUTES.LOGIN)) {
       const token =
         options.preferredBearerToken ??
         (await getBetterAuthBearerToken(req)).token;
@@ -1110,7 +1111,7 @@ async function routeBetterAuthRequest(
     // can reach it, but it still needs a session: the web onboarding layout
     // renders nothing behind its auth gate, so a signed-out visitor (an email
     // CTA opened in another browser) would sit on a blank page forever.
-    if (!hasSession && pathname.startsWith('/onboarding')) {
+    if (!hasSession && pathname.startsWith(APP_ROUTES.ONBOARDING.ROOT)) {
       return redirectToLoginPreservingDestination(req);
     }
 

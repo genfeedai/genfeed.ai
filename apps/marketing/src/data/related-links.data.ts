@@ -427,7 +427,7 @@ const STANDALONE: Readonly<Record<string, RelatedLink>> = {
     label: 'Mobile app',
   },
   '/pricing': {
-    description: 'Free to start, pay per output.',
+    description: 'Set up free, pay per output.',
     href: '/pricing',
     label: 'Pricing',
   },

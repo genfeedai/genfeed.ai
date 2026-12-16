@@ -1,3 +1,4 @@
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type {
   AnalyticsQueryDateRange,
   AnalyticsQueryFilterKey,
@@ -62,16 +63,16 @@ function normalizeAnalyticsRoute(pathname: string): string {
   const parts = pathname.split('/').filter(Boolean);
   const analyticsIndex = parts.indexOf('analytics');
   if (analyticsIndex === -1) {
-    return '/analytics';
+    return APP_ROUTES.ANALYTICS.ROOT;
   }
   return `/${parts.slice(analyticsIndex).join('/')}`;
 }
 
 function resolveDescriptor(route: string): AnalyticsSurfaceDescriptor {
-  if (route === '/analytics') {
+  if (route === APP_ROUTES.ANALYTICS.ROOT) {
     return { ...DEFAULT_DESCRIPTOR, exportKind: 'published-posts' };
   }
-  if (route === '/analytics/posts') {
+  if (route === APP_ROUTES.ANALYTICS.POSTS) {
     return {
       cacheMinutes: 15,
       defaultFilters: { metric: 'views' },
@@ -91,7 +92,7 @@ function resolveDescriptor(route: string): AnalyticsSurfaceDescriptor {
       source: 'genfeed-analytics-api',
     };
   }
-  if (route === '/analytics/brands') {
+  if (route === APP_ROUTES.ANALYTICS.BRANDS) {
     return {
       cacheMinutes: 15,
       defaultFilters: { sort: 'engagement' },
@@ -102,7 +103,7 @@ function resolveDescriptor(route: string): AnalyticsSurfaceDescriptor {
       source: 'genfeed-analytics-api',
     };
   }
-  if (route.startsWith('/analytics/brands/')) {
+  if (route.startsWith(`${APP_ROUTES.ANALYTICS.BRANDS}/`)) {
     return {
       cacheMinutes: 15,
       filterKeys: [],
@@ -112,7 +113,7 @@ function resolveDescriptor(route: string): AnalyticsSurfaceDescriptor {
       source: 'genfeed-analytics-api',
     };
   }
-  if (route === '/analytics/hooks') {
+  if (route === APP_ROUTES.ANALYTICS.HOOKS) {
     return {
       cacheMinutes: 15,
       filterKeys: ['postId', 'tier'],
@@ -122,7 +123,7 @@ function resolveDescriptor(route: string): AnalyticsSurfaceDescriptor {
       source: 'genfeed-analytics-api',
     };
   }
-  if (route === '/analytics/outliers') {
+  if (route === APP_ROUTES.ANALYTICS.OUTLIERS) {
     return {
       cacheMinutes: 15,
       defaultFilters: { timeframe: '72h' },
@@ -133,7 +134,7 @@ function resolveDescriptor(route: string): AnalyticsSurfaceDescriptor {
       source: 'genfeed-analytics-api',
     };
   }
-  if (route === '/analytics/performance-lab') {
+  if (route === APP_ROUTES.ANALYTICS.PERFORMANCE_LAB) {
     return {
       cacheMinutes: 15,
       filterKeys: ['patternType', 'platform', 'visibility'],
@@ -143,7 +144,7 @@ function resolveDescriptor(route: string): AnalyticsSurfaceDescriptor {
       source: 'genfeed-analytics-api',
     };
   }
-  if (route === '/analytics/insights') {
+  if (route === APP_ROUTES.ANALYTICS.INSIGHTS) {
     return {
       cacheMinutes: 15,
       filterKeys: [],

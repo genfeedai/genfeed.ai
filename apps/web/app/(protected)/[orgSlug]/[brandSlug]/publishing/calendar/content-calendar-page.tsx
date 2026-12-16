@@ -12,10 +12,7 @@ import {
   ModalEnum,
   ReleaseStatus,
 } from '@genfeedai/contracts';
-import {
-  APP_ROUTES,
-  createArtifactEditorRoute,
-} from '@genfeedai/contracts/constants';
+import { createArtifactEditorRoute } from '@genfeedai/contracts/constants';
 import type { ICalendarSlot } from '@genfeedai/contracts/interfaces';
 import { getPublishingPostHref } from '@helpers/content/posts.helper';
 import { getBrowserTimezone } from '@helpers/formatting/timezone/timezone.helper';
@@ -34,6 +31,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { LazyModalArticle } from '@/components/lazy/modal/LazyModal';
+import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
 import ContentCalendar from '@/features/posts/components/calendar/content-calendar/ContentCalendar';
 import type { ContentCalendarPageProps } from '@/features/posts/props/content-calendar-controller.props';
 import type { ContentCalendarItem } from '@/features/posts/props/content-calendar-page.props';
@@ -73,7 +71,8 @@ export default function ContentCalendarPage({
   const globalFilterQuery = embedded ? searchParams.toString() : '';
   const { brandId, credentials, selectedBrand } = useBrand();
   const { push } = useRouter();
-  const { href, activeHref } = useOrgUrl();
+  const { href } = useOrgUrl();
+  const connectorsHref = useConnectorsModalHref();
   const getIntentProps = usePrefetchOnIntent();
   const translate = useTranslations('pages.publishing.calendar');
   const { openConfirm } = useConfirmModal();
@@ -497,7 +496,7 @@ export default function ContentCalendarPage({
         onResumeRelease={handleResumeRelease}
         onRetryTarget={handleRetryTarget}
         pendingAction={pendingAction}
-        reconnectHref={activeHref(APP_ROUTES.SETTINGS.PROFILE)}
+        reconnectHref={connectorsHref('socials')}
         release={selectedRelease}
         seriesControls={
           selectedRelease?.recurrence ? (

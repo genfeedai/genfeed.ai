@@ -2,6 +2,7 @@
 
 import { signIn, signUp } from '@genfeedai/auth-client';
 import { ButtonVariant } from '@genfeedai/contracts';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { ISignupAttribution } from '@genfeedai/contracts/interfaces';
 import { GoogleColorIcon } from '@genfeedai/helpers/ui/icons/brands';
 import { Button } from '@ui/primitives/button';
@@ -54,11 +55,11 @@ function getSignUpModeHref(
 
 function getLoginHref(callbackURL: string) {
   if (callbackURL === '/') {
-    return '/login';
+    return APP_ROUTES.LOGIN;
   }
 
   const params = new URLSearchParams({ callbackUrl: callbackURL });
-  return `/login?${params.toString()}`;
+  return `${APP_ROUTES.LOGIN}?${params.toString()}`;
 }
 
 function getSignupFunnelIntentProperties(
@@ -93,14 +94,20 @@ export default function SignUpBetterAuth({
     null,
   );
   const callbackURL = getAuthCallbackURL(searchParams, {
-    defaultCallbackURL: '/onboarding/post-signup',
+    defaultCallbackURL: APP_ROUTES.ONBOARDING.POST_SIGNUP,
     includeOnboardingHandoffParams: true,
     signupAttribution,
   });
   const authCallbackURL = toAbsoluteAuthCallbackURL(callbackURL);
-  const chooserHref = getSignUpModeHref('/sign-up', searchParams);
-  const magicLinkHref = getSignUpModeHref('/sign-up/magic-link', searchParams);
-  const passwordHref = getSignUpModeHref('/sign-up/password', searchParams);
+  const chooserHref = getSignUpModeHref(APP_ROUTES.SIGN_UP, searchParams);
+  const magicLinkHref = getSignUpModeHref(
+    APP_ROUTES.SIGN_UP_MAGIC_LINK,
+    searchParams,
+  );
+  const passwordHref = getSignUpModeHref(
+    APP_ROUTES.SIGN_UP_PASSWORD,
+    searchParams,
+  );
   const loginHref = getLoginHref(callbackURL);
 
   // use-effect-audit: ignore writes to browser storage

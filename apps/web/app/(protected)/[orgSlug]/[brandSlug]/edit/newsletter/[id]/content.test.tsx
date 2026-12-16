@@ -67,6 +67,10 @@ vi.mock('@contexts/user/brand-context/brand-context', () => ({
   useBrand: () => ({ brandId: 'brand-1', credentials: mocks.credentials }),
 }));
 
+vi.mock('@/features/connectors/modal/use-connectors-modal', () => ({
+  useConnectorsModalHref: () => (section: string) => `?connectors=${section}`,
+}));
+
 vi.mock('@hooks/navigation/use-org-url', () => ({
   useOrgUrl: () => ({
     href: (path: string) => `/acme/studio${path}`,
@@ -184,7 +188,7 @@ describe('NewsletterEditorContent', () => {
     expect(mocks.copyToClipboard).toHaveBeenCalledWith('Draft body');
     expect(
       screen.getByRole('link', { name: 'Connect Account' }),
-    ).toHaveAttribute('href', '/acme/brand/settings/profile');
+    ).toHaveAttribute('href', '?connectors=socials');
   });
 
   it('sends the issue through the connected Beehiiv publication', async () => {

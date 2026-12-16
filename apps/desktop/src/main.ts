@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { isRecord } from '@genfeedai/contracts/constants/type-guards.constant';
 import type {
   DesktopCreativeDecisionStatus,
@@ -651,7 +652,7 @@ const loadAppIntoMainWindow = async (): Promise<void> => {
   if (!isSmokeTest && !isVisualQa) {
     trayService.destroy();
     trayService.initialize(mainWindow, emitQuickGenerate, (href) => {
-      emitOpenRoute(href ?? '/publishing/approvals');
+      emitOpenRoute(href ?? APP_ROUTES.PUBLISHING.APPROVALS);
     });
     shortcutsService.unregister();
     shortcutsService.register(mainWindow, emitQuickGenerate);
@@ -850,7 +851,7 @@ const captureVisualQa = async (): Promise<void> => {
   }
 
   await sessionService.clearSession();
-  await loadVisualQaRoute('/login');
+  await loadVisualQaRoute(APP_ROUTES.LOGIN);
   await captureVisualQaScreenshot(
     outputDirectory,
     'desktop-login.png',
@@ -881,7 +882,7 @@ const captureVisualQa = async (): Promise<void> => {
 
   await sessionService.clearSession();
   await emitSession();
-  await loadVisualQaRoute('/login');
+  await loadVisualQaRoute(APP_ROUTES.LOGIN);
   await captureVisualQaScreenshot(
     outputDirectory,
     'logout.png',
@@ -921,7 +922,7 @@ const captureVisualQa = async (): Promise<void> => {
   await new Promise((resolve) => setTimeout(resolve, 300));
   await sessionService.validateStoredSession();
   await emitSession();
-  await loadVisualQaRoute('/login');
+  await loadVisualQaRoute(APP_ROUTES.LOGIN);
   await captureVisualQaScreenshot(
     outputDirectory,
     'expired-credential-recovery.png',
@@ -987,7 +988,7 @@ const handleDeepLink = async (rawUrl: string): Promise<void> => {
   await loadCanonicalApp(
     mainWindow,
     new URL(
-      `/agent/${encodeURIComponent(threadId)}`,
+      `${APP_ROUTES.AGENT.ROOT}/${encodeURIComponent(threadId)}`,
       appShellService.appOrigin,
     ).toString(),
   );
@@ -1095,7 +1096,7 @@ const registerIpcHandlers = (): void => {
     if (mainWindow) {
       await loadCanonicalApp(
         mainWindow,
-        new URL('/login', appShellService.appOrigin).toString(),
+        new URL(APP_ROUTES.LOGIN, appShellService.appOrigin).toString(),
       );
     }
   });

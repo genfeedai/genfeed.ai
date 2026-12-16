@@ -83,7 +83,7 @@ describe('HomeHero', () => {
     expect(heading).toBeInTheDocument();
     expect(
       screen.getByText(
-        /agents research trends, create video, images, posts and articles on your brand, publish everywhere and track what works\./i,
+        /agents research trends, create video, images, posts and articles on your brand, publish to your channels and track what works\./i,
       ),
     ).toBeInTheDocument();
     expect(screen.queryByText(/— on brand —/)).not.toBeInTheDocument();

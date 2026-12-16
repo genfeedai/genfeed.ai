@@ -29,6 +29,7 @@ import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import OverviewLayout from '@/components/overview/OverviewLayout';
 import { useIsHrefAvailable } from '@/components/shell/use-available-rail-apps';
+import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
 import type {
   PlatformConnectionHealth,
   PlatformHomeContentProps,
@@ -56,7 +57,8 @@ export default function PlatformHomePage({
   platform,
 }: PlatformHomeContentProps) {
   const translate = useTranslations('pages.platforms.home');
-  const { activeHref, href } = useOrgUrl();
+  const { href } = useOrgUrl();
+  const connectorsHref = useConnectorsModalHref();
   const { brand, brandId, hasBrandId, isLoading, socialConnections } =
     useBrandDetail();
   const connectPlatform = usePlatformOAuthConnect({ brandId });
@@ -129,7 +131,7 @@ export default function PlatformHomePage({
             size={ButtonSize.SM}
             withWrapper={false}
           >
-            <Link href={activeHref(destinations.settingsSocial)}>
+            <Link href={connectorsHref('socials')}>
               {translate('empty.manage')}
             </Link>
           </Button>
@@ -161,7 +163,7 @@ export default function PlatformHomePage({
               account: primaryAccount,
             });
 
-  // A lapsed-but-identified credential still routes to Settings > Social
+  // A lapsed-but-identified credential still opens Connectors > Socials
   // (where Reconnect actually lives, keyed by credentialId) rather than
   // dead-ending — but the CTA itself should say so, not the generic
   // "Manage connection" that a healthy card shows.
@@ -175,7 +177,7 @@ export default function PlatformHomePage({
       color: 'bg-categorical-emerald/10 text-categorical-emerald',
       cta: connectionCta,
       description: connectionDescription,
-      href: activeHref(destinations.settingsSocial),
+      href: connectorsHref('socials'),
       icon: Plug,
       id: 'connection',
       label: translate('connection.label'),

@@ -30,7 +30,7 @@ export const FEATURES_COPY_ES: FeaturesCopy = {
     },
     {
       description:
-        'El rendimiento de tus publicaciones en una sola vista, y tus mejores publicaciones vuelven como ejemplos para el siguiente brief.',
+        'El rendimiento de tus publicaciones en una sola vista. Guarda las mejores en la memoria de tu marca para orientar los próximos briefs.',
       title: 'Mira qué funcionó',
     },
   ],

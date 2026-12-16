@@ -683,12 +683,16 @@ describe('OpenRouterService', () => {
       expect(sentBody().tools).toEqual(toolRound.tools);
     });
 
-    it('returns the cached token details of a streamed round', async () => {
+    it('returns the cached and reasoning token details of a streamed round', async () => {
+      const detailedUsage = {
+        ...cachedUsage,
+        completion_tokens_details: { reasoning_tokens: 3 },
+      };
       httpService.post.mockReturnValue(
         of(
           axiosResponse(
             Readable.from([
-              `data: ${JSON.stringify({ choices: [], id: 'gen-1', usage: cachedUsage })}\n\n`,
+              `data: ${JSON.stringify({ choices: [], id: 'gen-1', usage: detailedUsage })}\n\n`,
               'data: [DONE]\n\n',
             ]),
           ),
@@ -698,8 +702,16 @@ describe('OpenRouterService', () => {
       const result = await service.streamChatCompletionAggregated(toolRound);
 
       expect(result.usage.prompt_tokens_details).toEqual(
-        cachedUsage.prompt_tokens_details,
+        detailedUsage.prompt_tokens_details,
       );
+      expect(result.usage.completion_tokens_details).toEqual(
+        detailedUsage.completion_tokens_details,
+      );
+      const body = httpService.post.mock.calls[0]?.[1] as Record<
+        string,
+        unknown
+      >;
+      expect(body.usage).toEqual({ include: true });
     });
   });
 
@@ -795,13 +807,14 @@ describe('OpenRouterService', () => {
       expect(output).toBe('Hello world');
     });
 
-    it('posts with stream: true forced on', async () => {
+    it('posts with stream: true and usage accounting enabled', async () => {
       httpService.post.mockReturnValue(of(axiosResponse({})));
 
       await service.streamChatCompletion(defaultParams);
 
       const body = httpService.post.mock.calls[0][1] as Record<string, unknown>;
       expect(body.stream).toBe(true);
+      expect(body.usage).toEqual({ include: true });
     });
 
     it('posts OpenRouter zdr and deny data_collection on stream requests', async () => {

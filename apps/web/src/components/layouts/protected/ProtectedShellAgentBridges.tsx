@@ -3,6 +3,7 @@
 import { useRegisterBreadcrumbLeaf } from '@contexts/ui/breadcrumb-leaf-context';
 import { useAgentChatStore, useAgentPageContext } from '@genfeedai/agent';
 import type { MemberRole } from '@genfeedai/contracts';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { useAgentThreadCommands } from '@/hooks/commands/use-agent-thread-commands/use-agent-thread-commands';
 import { normalizeProtectedPathname } from '@/lib/navigation/operator-shell';
 import {
@@ -21,7 +22,7 @@ export function resolveAgentBreadcrumbKey(
   if (conversationId) {
     return `agent:${conversationId}`;
   }
-  if (normalizeProtectedPathname(rawPathname) === '/agent') {
+  if (normalizeProtectedPathname(rawPathname) === APP_ROUTES.AGENT.ROOT) {
     return 'agent:master';
   }
   return null;

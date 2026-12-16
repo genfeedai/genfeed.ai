@@ -55,7 +55,7 @@ export function AgentStartScreen({ onSend }: AgentStartScreenProps) {
         className="mx-auto"
         options={[
           {
-            href: href('/agent'),
+            href: href(APP_ROUTES.AGENT.ROOT),
             label: translate('modeAgent'),
             value: 'agent',
           },

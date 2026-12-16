@@ -30,7 +30,7 @@ export const FEATURES_COPY_FR: FeaturesCopy = {
     },
     {
       description:
-        'Les performances de vos posts dans une seule vue, et vos meilleurs posts reviennent comme exemples pour le prochain brief.',
+        'Les performances de vos posts dans une seule vue. Ajoutez les meilleurs à la mémoire de votre marque pour guider les prochains briefs.',
       title: 'Voyez ce qui a marché',
     },
   ],

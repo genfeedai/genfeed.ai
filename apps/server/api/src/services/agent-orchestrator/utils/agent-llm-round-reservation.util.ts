@@ -1,9 +1,14 @@
 import type { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
+import {
+  hasReliableReportedCost,
+  resolveBillableCompletionTokens,
+} from '@api/helpers/utils/text-pricing/text-pricing.util';
 import type { AgentRoundPricer } from '@api/services/agent-orchestrator/agent-chat-model-registry.service';
 import { normalizeResponseModel } from '@api/services/agent-orchestrator/utils/agent-response-model.util';
 import { toBillablePromptTokens } from '@api/services/integrations/llm/prompt-cache.util';
 import type { OpenRouterChatCompletionResponse } from '@api/services/integrations/openrouter/dto/openrouter.dto';
 import { ActivitySource } from '@genfeedai/contracts';
+import { getAgentChatModel } from '@genfeedai/contracts/constants';
 
 type ReservationCreditsClient = Pick<
   CreditsUtilsService,
@@ -84,15 +89,18 @@ export async function runReservedAgentLlmRound(params: {
   const promptTokens = usage?.prompt_tokens ?? 0;
   const cacheReadTokens = usage?.prompt_tokens_details?.cached_tokens;
   const cacheWriteTokens = usage?.prompt_tokens_details?.cache_write_tokens;
-  const completionTokens = usage?.completion_tokens ?? 0;
+  const completionTokens = resolveBillableCompletionTokens(usage);
   const answeringModel = normalizeResponseModel(
     params.requestedModel,
     response.model,
   );
+  const isFreeAnsweringModel =
+    answeringModel.endsWith(':free') ||
+    Boolean(getAgentChatModel(answeringModel)?.isFree);
   const costSource: AgentRoundCostSource =
     usage?.is_byok === true
       ? 'byok'
-      : typeof usage?.cost === 'number' && Number.isFinite(usage.cost)
+      : hasReliableReportedCost(usage, isFreeAnsweringModel)
         ? 'provider_reported'
         : 'token_price';
   const providerCostUsd =

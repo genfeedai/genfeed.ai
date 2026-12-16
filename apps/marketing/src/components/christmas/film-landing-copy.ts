@@ -50,13 +50,6 @@ const PHRASES = {
     'Répondez en quelques touches, photo facultative',
     'Casi todo con un toque y la foto es opcional',
   ],
-  /** The sample speaks English; every film speaks the buyer's language. */
-  sample: [
-    'From an example film',
-    'Beispielfilm auf Englisch. Euer Film wird auf Deutsch erzählt.',
-    'Film d’exemple en anglais. Le vôtre sera raconté en français.',
-    'Película de ejemplo en inglés. La tuya se narrará en español.',
-  ],
 } as const satisfies Record<string, LocalWords>;
 
 export function filmLandingCopy(locale: MarketingLocale) {

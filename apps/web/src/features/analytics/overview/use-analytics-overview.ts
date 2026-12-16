@@ -47,7 +47,7 @@ export function useAnalyticsOverview({ scope }: UseAnalyticsOverviewParams) {
   const getUsersService = useAuthedService((token: string) =>
     UsersService.getInstance(token),
   );
-  const { brandSlug, href, orgHref, activeHref } = useOrgUrl();
+  const { href } = useOrgUrl();
   const connectorsHref = useConnectorsModalHref();
   const { brandId } = useCollectionScope();
   const { dateRange, refreshTrigger, filters } = useAnalyticsContext();
@@ -312,9 +312,7 @@ export function useAnalyticsOverview({ scope }: UseAnalyticsOverviewParams) {
   const connectAccountsHref =
     scope === PageScope.SUPERADMIN
       ? connectorsHref('providers')
-      : brandSlug
-        ? activeHref(APP_ROUTES.SETTINGS.PROFILE)
-        : orgHref(APP_ROUTES.SETTINGS.BRANDS);
+      : connectorsHref('socials');
 
   const heroContent = useMemo<AnalyticsOverviewHeroContent | null>(() => {
     // Active dashboards need no status strip — metrics and charts carry the page.

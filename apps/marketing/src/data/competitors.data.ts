@@ -1,3 +1,4 @@
+import { STARTER_PRICE } from '@data/app-links';
 export interface Competitor {
   slug: string;
   name: string;
@@ -5,7 +6,6 @@ export interface Competitor {
   logo?: string;
   pricing: string;
   strengths: string[];
-  weaknesses: string[];
   genfeedAdvantages: string[];
   comparisonTable: {
     feature: string;
@@ -17,36 +17,35 @@ export interface Competitor {
   targetAudience: string;
 }
 
+/** For tools whose current price and limits we have not checked ourselves. */
+const PRICING_ON_THEIR_SITE = 'See their pricing page';
+
 export const competitors: Competitor[] = [
   {
     comparisonTable: [
-      { competitor: true, feature: 'AI Video Generation', genfeed: true },
-      { competitor: false, feature: 'AI Image Generation', genfeed: true },
-      { competitor: false, feature: 'AI Voice & Avatars', genfeed: true },
-      { competitor: false, feature: 'Article writing', genfeed: true },
       {
-        competitor: false,
-        feature: 'Multi-Platform Publishing',
-        genfeed: true,
+        competitor: 'AI video generation and editing',
+        feature: 'Main focus',
+        genfeed: 'Brand content, from the draft to the published post',
       },
-      { competitor: false, feature: 'ROI Tracking', genfeed: true },
-      { competitor: false, feature: 'Team collaboration', genfeed: true },
-      { competitor: false, feature: 'Automation workflows', genfeed: true },
+      { competitor: true, feature: 'AI Video Generation', genfeed: true },
+      { competitor: true, feature: 'AI Image Generation', genfeed: true },
+      { competitor: true, feature: 'Team collaboration', genfeed: true },
       {
-        competitor: '$144-912',
+        competitor: PRICING_ON_THEIR_SITE,
         feature: 'Entry price',
-        genfeed: 'Credits from $10, or a monthly plan',
+        genfeed: `${STARTER_PRICE}, then pay as you go or a monthly plan`,
       },
     ],
     genfeedAdvantages: [
       'All content types (video, image, voice, articles)',
-      'Built-in publishing to all platforms',
-      'Revenue tracking & attribution',
-      'Premium output quotas (30 videos/mo for $499)',
+      'Built-in publishing to your connected channels',
+      'Post results linked to the workflow that made them',
+      'One credit balance across video, images, voice, and text',
       'Team collaboration & workflows',
     ],
     name: 'Runway',
-    pricing: '$12-76/month (limited generations)',
+    pricing: PRICING_ON_THEIR_SITE,
     slug: 'runway',
     strengths: [
       'High-quality video generation',
@@ -55,17 +54,10 @@ export const competitors: Competitor[] = [
     ],
     tagline: 'AI-powered video editing and generation',
     targetAudience: 'Video editors, filmmakers, creative professionals',
-    weaknesses: [
-      'Video-only (no images, articles, voice)',
-      'No publishing tools',
-      'No analytics or ROI tracking',
-      'Expensive for high volume',
-      'No team collaboration',
-    ],
     whenToUseCompetitor:
       'You only need video generation and advanced editing features',
     whenToUseGenFeed:
-      'You need full content creation (video + image + voice + articles), publishing, and ROI tracking',
+      'You need full content creation (video + image + voice + articles), publishing, and post analytics',
   },
   {
     comparisonTable: [
@@ -78,19 +70,23 @@ export const competitors: Competitor[] = [
         feature: 'Multi-Platform Publishing',
         genfeed: true,
       },
-      { competitor: false, feature: 'ROI Tracking', genfeed: true },
+      {
+        competitor: false,
+        feature: 'Results linked to the workflow behind each post',
+        genfeed: true,
+      },
       { competitor: true, feature: 'Team collaboration', genfeed: true },
       { competitor: false, feature: 'Automation workflows', genfeed: true },
       {
-        competitor: '$120',
+        competitor: '$120/year',
         feature: 'Entry price',
-        genfeed: 'Credits from $10, or a monthly plan',
+        genfeed: `${STARTER_PRICE}, then pay as you go or a monthly plan`,
       },
     ],
     genfeedAdvantages: [
       'Advanced AI generation (video, voice, avatars)',
       'Built-in publishing & scheduling',
-      'Revenue attribution tracking',
+      'Post results linked to the workflow that made them',
       'Automation workflows',
       'Built for content creators, not designers',
     ],
@@ -104,13 +100,6 @@ export const competitors: Competitor[] = [
     ],
     tagline: 'Design platform for graphics and videos',
     targetAudience: 'Designers, marketers, small businesses',
-    weaknesses: [
-      'Limited AI video generation',
-      'No content publishing',
-      'No analytics or attribution',
-      'Manual workflow (no automation)',
-      'Basic AI features (extra cost)',
-    ],
     whenToUseCompetitor: 'You need design templates and manual editing tools',
     whenToUseGenFeed:
       'You need AI-powered content generation, publishing, and performance tracking',
@@ -122,28 +111,32 @@ export const competitors: Competitor[] = [
       { competitor: false, feature: 'AI Image Generation', genfeed: true },
       { competitor: false, feature: 'AI Voice & Avatars', genfeed: true },
       {
-        competitor: false,
+        competitor: 'Clips',
         feature: 'Multi-Platform Publishing',
         genfeed: true,
       },
-      { competitor: false, feature: 'ROI Tracking', genfeed: true },
-      { competitor: false, feature: 'Team collaboration', genfeed: true },
+      {
+        competitor: false,
+        feature: 'Results linked to the workflow behind each post',
+        genfeed: true,
+      },
+      { competitor: 'Pro plan', feature: 'Team collaboration', genfeed: true },
       { competitor: false, feature: 'Automation workflows', genfeed: true },
       {
-        competitor: '$348-1548',
+        competitor: 'From $15/month',
         feature: 'Entry price',
-        genfeed: 'Credits from $10, or a monthly plan',
+        genfeed: `${STARTER_PRICE}, then pay as you go or a monthly plan`,
       },
     ],
     genfeedAdvantages: [
       'Clip extraction PLUS video generation',
       'All content types (video, image, voice, articles)',
       'Built-in publishing & scheduling',
-      'Revenue tracking & attribution',
+      'Post results linked to the workflow that made them',
       'Team collaboration & automation',
     ],
     name: 'Opus Clip',
-    pricing: '$29-129/month',
+    pricing: 'From $15/month',
     slug: 'opus-clip',
     strengths: [
       'Great at extracting viral clips',
@@ -152,13 +145,6 @@ export const competitors: Competitor[] = [
     ],
     tagline: 'AI-powered clip extraction from long videos',
     targetAudience: 'Podcasters, YouTube creators, video editors',
-    weaknesses: [
-      'Clip extraction only (no generation)',
-      'No publishing tools',
-      'No other content types',
-      'No team features',
-      'No ROI tracking',
-    ],
     whenToUseCompetitor:
       'You only need clip extraction from existing long-form content',
     whenToUseGenFeed:
@@ -166,33 +152,27 @@ export const competitors: Competitor[] = [
   },
   {
     comparisonTable: [
-      { competitor: true, feature: 'AI Article Writing', genfeed: true },
-      { competitor: false, feature: 'AI Video Generation', genfeed: true },
-      { competitor: false, feature: 'AI Image Generation', genfeed: true },
-      { competitor: false, feature: 'AI Voice & Avatars', genfeed: true },
       {
-        competitor: false,
-        feature: 'Multi-Platform Publishing',
-        genfeed: true,
+        competitor: 'AI writing for marketing',
+        feature: 'Main focus',
+        genfeed: 'Brand content, from the draft to the published post',
       },
-      { competitor: false, feature: 'ROI Tracking', genfeed: true },
+      { competitor: true, feature: 'AI Article Writing', genfeed: true },
       { competitor: true, feature: 'Team collaboration', genfeed: true },
-      { competitor: false, feature: 'Automation workflows', genfeed: true },
       {
-        competitor: '$588-1500',
+        competitor: PRICING_ON_THEIR_SITE,
         feature: 'Entry price',
-        genfeed: 'Credits from $10, or a monthly plan',
+        genfeed: `${STARTER_PRICE}, then pay as you go or a monthly plan`,
       },
     ],
     genfeedAdvantages: [
       'Articles PLUS video, image, voice, clips',
       'Built-in publishing & scheduling',
-      'Revenue attribution',
+      'Post results linked to the workflow that made them',
       'All content types in one platform',
-      'Better pricing for volume',
     ],
     name: 'Jasper',
-    pricing: '$49-125/month',
+    pricing: PRICING_ON_THEIR_SITE,
     slug: 'jasper',
     strengths: [
       'Strong AI writing quality',
@@ -201,13 +181,6 @@ export const competitors: Competitor[] = [
     ],
     tagline: 'AI writing assistant for marketing',
     targetAudience: 'Content marketers, copywriters, bloggers',
-    weaknesses: [
-      'Text-only (no video, image, voice)',
-      'No publishing tools',
-      'No analytics',
-      'Expensive for high volume',
-      'No visual content',
-    ],
     whenToUseCompetitor:
       'You only need AI writing for blogs and marketing copy',
     whenToUseGenFeed:
@@ -216,27 +189,35 @@ export const competitors: Competitor[] = [
   {
     comparisonTable: [
       { competitor: true, feature: 'Social media scheduling', genfeed: true },
-      { competitor: false, feature: 'AI Content Generation', genfeed: true },
+      {
+        competitor: 'Post text',
+        feature: 'AI Content Generation',
+        genfeed: true,
+      },
       { competitor: false, feature: 'AI Video Generation', genfeed: true },
       { competitor: false, feature: 'AI Image Generation', genfeed: true },
-      { competitor: 'Basic', feature: 'ROI Tracking', genfeed: true },
+      {
+        competitor: 'Basic',
+        feature: 'Results linked to the workflow behind each post',
+        genfeed: true,
+      },
       { competitor: true, feature: 'Team collaboration', genfeed: true },
       { competitor: false, feature: 'Automation workflows', genfeed: true },
       {
-        competitor: '$72-1440',
+        competitor: 'Free, then from $5 per channel/month',
         feature: 'Entry price',
-        genfeed: 'Credits from $10, or a monthly plan',
+        genfeed: `${STARTER_PRICE}, then pay as you go or a monthly plan`,
       },
     ],
     genfeedAdvantages: [
       'AI content generation built-in',
       'Publishing PLUS creation in one platform',
-      'Revenue tracking & attribution',
+      'Post results linked to the workflow that made them',
       'Automation workflows',
       'All content types (not just scheduling)',
     ],
     name: 'Buffer',
-    pricing: '$6-120/month',
+    pricing: 'Free for 3 channels, then from $5 per channel/month',
     slug: 'buffer',
     strengths: [
       'Great scheduling tool',
@@ -245,13 +226,6 @@ export const competitors: Competitor[] = [
     ],
     tagline: 'Social media scheduling and analytics',
     targetAudience: 'Social media managers, agencies, brands',
-    weaknesses: [
-      'No content generation (BYO content)',
-      'No AI features',
-      'Basic analytics only',
-      'No revenue attribution',
-      'Manual content creation',
-    ],
     whenToUseCompetitor:
       'You already have content and just need a scheduling tool',
     whenToUseGenFeed:
@@ -259,37 +233,28 @@ export const competitors: Competitor[] = [
   },
   {
     comparisonTable: [
+      {
+        competitor: 'Transcript-based video and podcast editing',
+        feature: 'Main focus',
+        genfeed: 'Brand content, from the draft to the published post',
+      },
       { competitor: true, feature: 'Video editing', genfeed: 'Basic' },
-      { competitor: false, feature: 'AI Video Generation', genfeed: true },
-      { competitor: false, feature: 'AI Image Generation', genfeed: true },
-      {
-        competitor: 'Voice only',
-        feature: 'AI Voice & Avatars',
-        genfeed: true,
-      },
-      {
-        competitor: false,
-        feature: 'Multi-Platform Publishing',
-        genfeed: true,
-      },
-      { competitor: false, feature: 'ROI Tracking', genfeed: true },
       { competitor: true, feature: 'Team collaboration', genfeed: true },
-      { competitor: false, feature: 'Automation workflows', genfeed: true },
       {
-        competitor: '$144-288',
+        competitor: PRICING_ON_THEIR_SITE,
         feature: 'Entry price',
-        genfeed: 'Credits from $10, or a monthly plan',
+        genfeed: `${STARTER_PRICE}, then pay as you go or a monthly plan`,
       },
     ],
     genfeedAdvantages: [
       'Generation + editing in one platform',
       'All content types (video, image, voice, articles)',
       'Built-in publishing & scheduling',
-      'Revenue attribution',
+      'Post results linked to the workflow that made them',
       'Automation workflows',
     ],
     name: 'Descript',
-    pricing: '$12-24/month',
+    pricing: PRICING_ON_THEIR_SITE,
     slug: 'descript',
     strengths: [
       'Transcript-based video editing',
@@ -298,62 +263,38 @@ export const competitors: Competitor[] = [
     ],
     tagline: 'AI-powered video and podcast editing',
     targetAudience: 'Podcasters, video editors, content creators',
-    weaknesses: [
-      'Editing-focused (not generation)',
-      'No image or article creation',
-      'No publishing tools',
-      'No analytics',
-      'Manual workflow',
-    ],
     whenToUseCompetitor: 'You need advanced transcript-based video editing',
     whenToUseGenFeed:
       'You need AI content generation, publishing, and performance tracking',
   },
   {
     comparisonTable: [
-      { competitor: true, feature: 'AI Avatar Videos', genfeed: true },
-      { competitor: false, feature: 'AI Video Generation', genfeed: true },
-      { competitor: false, feature: 'AI Image Generation', genfeed: true },
-      { competitor: false, feature: 'Article writing', genfeed: true },
       {
-        competitor: false,
-        feature: 'Multi-Platform Publishing',
-        genfeed: true,
+        competitor: 'AI avatar videos for training and corporate teams',
+        feature: 'Main focus',
+        genfeed: 'Brand content, from the draft to the published post',
       },
-      { competitor: false, feature: 'ROI Tracking', genfeed: true },
+      { competitor: true, feature: 'AI Avatar Videos', genfeed: true },
       { competitor: true, feature: 'Team collaboration', genfeed: true },
-      { competitor: false, feature: 'Automation workflows', genfeed: true },
       {
-        competitor: '$264-708',
+        competitor: PRICING_ON_THEIR_SITE,
         feature: 'Entry price',
-        genfeed: 'Credits from $10, or a monthly plan',
+        genfeed: `${STARTER_PRICE}, then pay as you go or a monthly plan`,
       },
     ],
     genfeedAdvantages: [
       'AI avatar videos PLUS all other content types',
-      'Built-in publishing to all platforms',
-      'Revenue tracking & attribution',
+      'Built-in publishing to your connected channels',
+      'Post results linked to the workflow that made them',
       'Automation workflows',
-      'Not limited to avatar-style videos',
     ],
     name: 'Synthesia',
-    pricing: '$22-59/month',
+    pricing: PRICING_ON_THEIR_SITE,
     slug: 'synthesia',
-    strengths: [
-      'High-quality AI avatar videos',
-      'Multi-language support (120+ languages)',
-      'Enterprise-grade compliance',
-    ],
+    strengths: ['High-quality AI avatar videos', 'Multi-language support'],
     tagline: 'AI avatar video generation for enterprise',
     targetAudience:
       'Enterprise L&D teams, corporate communications, training departments',
-    weaknesses: [
-      'Avatar videos only (no other content types)',
-      'No publishing or scheduling tools',
-      'No analytics or ROI tracking',
-      'Limited creative flexibility',
-      'No image or article creation',
-    ],
     whenToUseCompetitor:
       'You need corporate training videos with AI avatars and multi-language support',
     whenToUseGenFeed:
@@ -361,33 +302,28 @@ export const competitors: Competitor[] = [
   },
   {
     comparisonTable: [
-      { competitor: true, feature: 'AI Avatar Videos', genfeed: true },
-      { competitor: 'Basic', feature: 'AI Video Generation', genfeed: true },
-      { competitor: false, feature: 'AI Image Generation', genfeed: true },
-      { competitor: false, feature: 'Article writing', genfeed: true },
       {
-        competitor: false,
-        feature: 'Multi-Platform Publishing',
-        genfeed: true,
+        competitor: 'AI avatar videos and video translation',
+        feature: 'Main focus',
+        genfeed: 'Brand content, from the draft to the published post',
       },
-      { competitor: false, feature: 'ROI Tracking', genfeed: true },
+      { competitor: true, feature: 'AI Avatar Videos', genfeed: true },
       { competitor: true, feature: 'Team collaboration', genfeed: true },
-      { competitor: false, feature: 'Automation workflows', genfeed: true },
       {
-        competitor: '$288-576',
+        competitor: PRICING_ON_THEIR_SITE,
         feature: 'Entry price',
-        genfeed: 'Credits from $10, or a monthly plan',
+        genfeed: `${STARTER_PRICE}, then pay as you go or a monthly plan`,
       },
     ],
     genfeedAdvantages: [
       'All content types beyond avatar videos',
       'Built-in publishing & scheduling',
-      'Revenue attribution tracking',
+      'Post results linked to the workflow that made them',
       'Automation workflows',
       'Full content creation pipeline',
     ],
     name: 'HeyGen',
-    pricing: '$24-48/month',
+    pricing: PRICING_ON_THEIR_SITE,
     slug: 'heygen',
     strengths: [
       'Realistic AI avatars and lip-sync',
@@ -397,51 +333,38 @@ export const competitors: Competitor[] = [
     tagline: 'AI video generation with realistic avatars',
     targetAudience:
       'Marketers, sales teams, e-learning creators, global businesses',
-    weaknesses: [
-      'Primarily avatar-based videos',
-      'No publishing tools',
-      'No analytics or attribution',
-      'No image or article creation',
-      'Limited creative video styles',
-    ],
     whenToUseCompetitor:
       'You need realistic avatar videos and video translation with lip-sync',
     whenToUseGenFeed:
-      'You need full content creation (video + image + articles), publishing, and ROI tracking',
+      'You need full content creation (video + image + articles), publishing, and post analytics',
   },
   {
     comparisonTable: [
+      {
+        competitor: 'Videos from scripts and articles',
+        feature: 'Main focus',
+        genfeed: 'Brand content, from the draft to the published post',
+      },
       {
         competitor: true,
         feature: 'Script-to-Video',
         genfeed: true,
       },
-      { competitor: 'Basic', feature: 'AI Video Generation', genfeed: true },
-      { competitor: false, feature: 'AI Image Generation', genfeed: true },
-      { competitor: false, feature: 'AI Voice & Avatars', genfeed: true },
       {
-        competitor: false,
-        feature: 'Multi-Platform Publishing',
-        genfeed: true,
-      },
-      { competitor: false, feature: 'ROI Tracking', genfeed: true },
-      { competitor: false, feature: 'Team collaboration', genfeed: true },
-      { competitor: false, feature: 'Automation workflows', genfeed: true },
-      {
-        competitor: '$228-468',
+        competitor: PRICING_ON_THEIR_SITE,
         feature: 'Entry price',
-        genfeed: 'Credits from $10, or a monthly plan',
+        genfeed: `${STARTER_PRICE}, then pay as you go or a monthly plan`,
       },
     ],
     genfeedAdvantages: [
-      'AI-generated videos, not just stock footage assembly',
+      'AI-generated video from a prompt, an image or a script',
       'All content types (video, image, voice, articles)',
       'Built-in publishing & scheduling',
-      'Revenue attribution',
+      'Post results linked to the workflow that made them',
       'Automation workflows',
     ],
     name: 'Pictory',
-    pricing: '$19-39/month',
+    pricing: PRICING_ON_THEIR_SITE,
     slug: 'pictory',
     strengths: [
       'Easy script-to-video conversion',
@@ -450,63 +373,44 @@ export const competitors: Competitor[] = [
     ],
     tagline: 'AI video creation from scripts and articles',
     targetAudience: 'Bloggers, content marketers, small businesses',
-    weaknesses: [
-      'Stock footage based (no AI generation)',
-      'No publishing tools',
-      'No analytics or ROI tracking',
-      'Limited creative control',
-      'No image or article creation',
-    ],
     whenToUseCompetitor:
-      'You need quick stock-footage videos from existing blog posts or scripts',
+      'You need quick videos from existing blog posts or scripts',
     whenToUseGenFeed:
       'You need AI-generated content across all formats with publishing and analytics',
   },
   {
     comparisonTable: [
-      { competitor: true, feature: 'Video editing', genfeed: 'Basic' },
-      { competitor: 'Basic', feature: 'AI Video Generation', genfeed: true },
-      { competitor: false, feature: 'AI Image Generation', genfeed: true },
-      { competitor: false, feature: 'AI Voice & Avatars', genfeed: true },
       {
-        competitor: false,
-        feature: 'Multi-Platform Publishing',
-        genfeed: true,
+        competitor: 'Template and prompt-based video',
+        feature: 'Main focus',
+        genfeed: 'Brand content, from the draft to the published post',
       },
-      { competitor: false, feature: 'ROI Tracking', genfeed: true },
+      { competitor: true, feature: 'Video editing', genfeed: 'Basic' },
       { competitor: true, feature: 'Team collaboration', genfeed: true },
-      { competitor: false, feature: 'Automation workflows', genfeed: true },
       {
-        competitor: '$180-360',
+        competitor: PRICING_ON_THEIR_SITE,
         feature: 'Entry price',
-        genfeed: 'Credits from $10, or a monthly plan',
+        genfeed: `${STARTER_PRICE}, then pay as you go or a monthly plan`,
       },
     ],
     genfeedAdvantages: [
-      'AI content generation, not just template editing',
+      'AI content generation from your brand and a brief',
       'All content types (video, image, voice, articles)',
       'Built-in publishing & scheduling',
-      'Revenue attribution',
+      'Post results linked to the workflow that made them',
       'Automation workflows',
     ],
     name: 'InVideo',
-    pricing: '$15-30/month',
+    pricing: PRICING_ON_THEIR_SITE,
     slug: 'invideo',
     strengths: [
-      'Large template library (5000+)',
+      'Large template library',
       'Easy drag-and-drop editor',
       'Text-to-video with AI',
     ],
     tagline: 'AI-powered video editing and creation platform',
     targetAudience:
       'Small businesses, social media managers, beginner video creators',
-    weaknesses: [
-      'Template-based (limited AI generation)',
-      'No publishing or scheduling',
-      'No analytics or ROI tracking',
-      'No image or article creation',
-      'Watermarks on free plan',
-    ],
     whenToUseCompetitor:
       'You need template-based video editing with a drag-and-drop interface',
     whenToUseGenFeed:
@@ -515,36 +419,31 @@ export const competitors: Competitor[] = [
   {
     comparisonTable: [
       {
+        competitor: 'Videos from blog posts',
+        feature: 'Main focus',
+        genfeed: 'Brand content, from the draft to the published post',
+      },
+      {
         competitor: true,
         feature: 'Blog-to-Video',
         genfeed: true,
       },
-      { competitor: 'Basic', feature: 'AI Video Generation', genfeed: true },
-      { competitor: false, feature: 'AI Image Generation', genfeed: true },
-      { competitor: false, feature: 'AI Voice & Avatars', genfeed: true },
-      {
-        competitor: false,
-        feature: 'Multi-Platform Publishing',
-        genfeed: true,
-      },
-      { competitor: 'Basic', feature: 'ROI Tracking', genfeed: true },
       { competitor: true, feature: 'Team collaboration', genfeed: true },
-      { competitor: false, feature: 'Automation workflows', genfeed: true },
       {
-        competitor: '$348-1788',
+        competitor: PRICING_ON_THEIR_SITE,
         feature: 'Entry price',
-        genfeed: 'Credits from $10, or a monthly plan',
+        genfeed: `${STARTER_PRICE}, then pay as you go or a monthly plan`,
       },
     ],
     genfeedAdvantages: [
-      'AI-generated content, not just stock footage assembly',
+      'AI-generated content from your brand and a brief',
       'All content types (video, image, voice, articles)',
       'Built-in publishing & scheduling',
-      'Revenue attribution tracking',
+      'Post results linked to the workflow that made them',
       'Automation workflows for scale',
     ],
     name: 'Lumen5',
-    pricing: '$29-149/month',
+    pricing: PRICING_ON_THEIR_SITE,
     slug: 'lumen5',
     strengths: [
       'Strong blog-to-video conversion',
@@ -554,13 +453,6 @@ export const competitors: Competitor[] = [
     tagline: 'AI video creation platform for marketers',
     targetAudience:
       'Marketing teams, enterprise content teams, social media managers',
-    weaknesses: [
-      'Stock footage based (no AI generation)',
-      'No publishing tools',
-      'Limited analytics',
-      'No image or article creation',
-      'Expensive at higher tiers',
-    ],
     whenToUseCompetitor:
       'You need blog-to-video conversion with brand management for marketing teams',
     whenToUseGenFeed:
@@ -569,32 +461,36 @@ export const competitors: Competitor[] = [
   {
     comparisonTable: [
       { competitor: true, feature: 'Video editing', genfeed: 'Basic' },
-      { competitor: false, feature: 'AI Video Generation', genfeed: true },
-      { competitor: false, feature: 'AI Image Generation', genfeed: true },
+      { competitor: 'Basic', feature: 'AI Video Generation', genfeed: true },
+      { competitor: 'Basic', feature: 'AI Image Generation', genfeed: true },
       { competitor: false, feature: 'AI Voice & Avatars', genfeed: true },
       {
         competitor: false,
         feature: 'Multi-Platform Publishing',
         genfeed: true,
       },
-      { competitor: false, feature: 'ROI Tracking', genfeed: true },
-      { competitor: false, feature: 'Team collaboration', genfeed: true },
+      {
+        competitor: false,
+        feature: 'Results linked to the workflow behind each post',
+        genfeed: true,
+      },
+      { competitor: 'Team plan', feature: 'Team collaboration', genfeed: true },
       { competitor: false, feature: 'Automation workflows', genfeed: true },
       {
-        competitor: 'Free-$96',
+        competitor: 'Free plan, then paid plans',
         feature: 'Entry price',
-        genfeed: 'Credits from $10, or a monthly plan',
+        genfeed: `${STARTER_PRICE}, then pay as you go or a monthly plan`,
       },
     ],
     genfeedAdvantages: [
       'AI content generation, not just editing',
       'All content types (video, image, voice, articles)',
       'Built-in publishing & scheduling',
-      'Revenue attribution tracking',
+      'Post results linked to the workflow that made them',
       'Automation workflows for scale',
     ],
     name: 'CapCut',
-    pricing: 'Free-$7.99/month',
+    pricing: 'Free plan, then paid plans that vary by region',
     slug: 'capcut',
     strengths: [
       'Free and powerful video editor',
@@ -604,13 +500,6 @@ export const competitors: Competitor[] = [
     tagline: 'Free video editing app by ByteDance',
     targetAudience:
       'TikTok creators, beginner video editors, social media enthusiasts',
-    weaknesses: [
-      'Editing only (no AI generation)',
-      'No publishing or scheduling',
-      'No analytics or ROI tracking',
-      'No image or article creation',
-      'No team collaboration features',
-    ],
     whenToUseCompetitor:
       'You need a free, powerful video editor for TikTok and social media clips',
     whenToUseGenFeed:
@@ -643,7 +532,7 @@ export const competitors: Competitor[] = [
       },
       {
         competitor: 'Channel analytics',
-        feature: 'ROI Tracking',
+        feature: 'Results linked to the workflow behind each post',
         genfeed: true,
       },
       {
@@ -654,9 +543,9 @@ export const competitors: Competitor[] = [
       { competitor: true, feature: 'Automation workflows', genfeed: true },
       { competitor: true, feature: 'Open source and self-host', genfeed: true },
       {
-        competitor: '$348-1188 or self-host',
+        competitor: '$29-99/month or self-host',
         feature: 'Entry price',
-        genfeed: 'Credits from $10, or a monthly plan',
+        genfeed: `${STARTER_PRICE}, then pay as you go or a monthly plan`,
       },
     ],
     genfeedAdvantages: [
@@ -677,12 +566,6 @@ export const competitors: Competitor[] = [
     tagline: 'Open-source social scheduling with an agent copilot',
     targetAudience:
       'Creators, agencies, and teams who already have content to schedule',
-    weaknesses: [
-      'Scheduling comes first; generation is a capped allowance',
-      'Standard includes 3 AI videos a month and no AI images',
-      'No voice, avatar, or long-form article studio',
-      'Analytics are engagement counts, not revenue attribution',
-    ],
     whenToUseCompetitor:
       'You already produce the content and want an open-source scheduler that agents can post through',
     whenToUseGenFeed:
@@ -690,30 +573,17 @@ export const competitors: Competitor[] = [
   },
   {
     comparisonTable: [
+      {
+        competitor: 'Image and video generation for clips and ads',
+        feature: 'Main focus',
+        genfeed: 'Brand content, from the draft to the published post',
+      },
       { competitor: true, feature: 'AI Video Generation', genfeed: true },
       { competitor: true, feature: 'AI Image Generation', genfeed: true },
       {
-        competitor: 'Speak and characters',
-        feature: 'AI Voice & Avatars',
-        genfeed: true,
-      },
-      { competitor: false, feature: 'Article writing', genfeed: true },
-      {
-        competitor: false,
-        feature: 'Multi-Platform Publishing',
-        genfeed: true,
-      },
-      { competitor: false, feature: 'ROI Tracking', genfeed: true },
-      {
-        competitor: 'Paid plans',
-        feature: 'Team collaboration',
-        genfeed: true,
-      },
-      { competitor: 'API', feature: 'Automation workflows', genfeed: true },
-      {
-        competitor: 'Free tier + credit plans',
+        competitor: PRICING_ON_THEIR_SITE,
         feature: 'Entry price',
-        genfeed: 'Credits from $10, or a monthly plan',
+        genfeed: `${STARTER_PRICE}, then pay as you go or a monthly plan`,
       },
     ],
     genfeedAdvantages: [
@@ -723,7 +593,7 @@ export const competitors: Competitor[] = [
       'Workflows that repeat a campaign, not a single clip',
     ],
     name: 'Higgsfield',
-    pricing: 'Free tier, then credit plans',
+    pricing: PRICING_ON_THEIR_SITE,
     slug: 'higgsfield',
     strengths: [
       'Image and video generation across many models',
@@ -732,12 +602,6 @@ export const competitors: Competitor[] = [
     ],
     tagline: 'AI image and video studio for social clips and ads',
     targetAudience: 'Creators and advertisers producing short AI video',
-    weaknesses: [
-      'A generation studio, not a publishing calendar',
-      'No long-form article workflow',
-      'No review queue tied to connected social accounts',
-      'Output stops when credits run out',
-    ],
     whenToUseCompetitor:
       'You want a credit studio for cinematic clips, images, and ad variants',
     whenToUseGenFeed:
@@ -745,40 +609,27 @@ export const competitors: Competitor[] = [
   },
   {
     comparisonTable: [
+      {
+        competitor: 'Presenter and product videos',
+        feature: 'Main focus',
+        genfeed: 'Brand content, from the draft to the published post',
+      },
       { competitor: true, feature: 'AI Avatar Videos', genfeed: true },
       { competitor: true, feature: 'AI Video Generation', genfeed: true },
       {
-        competitor: 'Product stills',
-        feature: 'AI Image Generation',
-        genfeed: true,
-      },
-      { competitor: false, feature: 'Article writing', genfeed: true },
-      {
-        competitor: false,
-        feature: 'Multi-Platform Publishing',
-        genfeed: true,
-      },
-      { competitor: false, feature: 'ROI Tracking', genfeed: true },
-      {
-        competitor: 'Scale plan',
-        feature: 'Team collaboration',
-        genfeed: true,
-      },
-      { competitor: 'API', feature: 'Automation workflows', genfeed: true },
-      {
-        competitor: '$468-5988',
+        competitor: PRICING_ON_THEIR_SITE,
         feature: 'Entry price',
-        genfeed: 'Credits from $10, or a monthly plan',
+        genfeed: `${STARTER_PRICE}, then pay as you go or a monthly plan`,
       },
     ],
     genfeedAdvantages: [
       'Avatar video plus image, voice, and articles',
       'Publishing to connected channels after review',
       'Campaign workflows, not only presenter clips',
-      'Pay-per-output credits instead of a large monthly credit bundle',
+      'Pay per output, with no monthly plan required',
     ],
     name: 'Argil',
-    pricing: '$39-499/month',
+    pricing: PRICING_ON_THEIR_SITE,
     slug: 'argil',
     strengths: [
       'Presenter videos from a photo and a short voice sample',
@@ -787,12 +638,6 @@ export const competitors: Competitor[] = [
     ],
     tagline: 'AI presenter and product videos from credits',
     targetAudience: 'Creators and brands who want a cloned presenter on camera',
-    weaknesses: [
-      'Built around avatar and product video',
-      'No social scheduling or channel analytics',
-      'No article studio',
-      'Credits refresh monthly and do not stack',
-    ],
     whenToUseCompetitor:
       'You need a cloned presenter or product video and will publish it yourself',
     whenToUseGenFeed:
@@ -800,40 +645,27 @@ export const competitors: Competitor[] = [
   },
   {
     comparisonTable: [
+      {
+        competitor: 'Actor-led ad videos',
+        feature: 'Main focus',
+        genfeed: 'Brand content, from the draft to the published post',
+      },
       { competitor: true, feature: 'AI UGC Ad Videos', genfeed: true },
       { competitor: true, feature: 'AI Video Generation', genfeed: true },
-      { competitor: false, feature: 'Article writing', genfeed: true },
-      { competitor: false, feature: 'AI Image Generation', genfeed: true },
       {
-        competitor: false,
-        feature: 'Multi-Platform Publishing',
-        genfeed: true,
-      },
-      { competitor: false, feature: 'ROI Tracking', genfeed: true },
-      {
-        competitor: 'Higher plans',
-        feature: 'Team collaboration',
-        genfeed: true,
-      },
-      {
-        competitor: 'Higher plans',
-        feature: 'Automation workflows',
-        genfeed: true,
-      },
-      {
-        competitor: 'In-app credit plans',
+        competitor: PRICING_ON_THEIR_SITE,
         feature: 'Entry price',
-        genfeed: 'Credits from $10, or a monthly plan',
+        genfeed: `${STARTER_PRICE}, then pay as you go or a monthly plan`,
       },
     ],
     genfeedAdvantages: [
       'Ad variants plus image, voice, articles, and other video',
       'Review before a creative is scheduled',
       'Publishing to connected channels from the same workspace',
-      'A public price: try it on your brand, then pay when you publish',
+      'A public price: free brand setup, then pay per output or by the month',
     ],
     name: 'Arcads',
-    pricing: 'In-app credit plans',
+    pricing: PRICING_ON_THEIR_SITE,
     slug: 'arcads',
     strengths: [
       'AI actors for paid-social UGC ads',
@@ -842,12 +674,6 @@ export const competitors: Competitor[] = [
     ],
     tagline: 'AI actors for UGC ad creatives',
     targetAudience: 'Performance marketers producing actor-led ads',
-    weaknesses: [
-      'An ad-creative tool, not a content operating system',
-      'No publishing calendar',
-      'No article, image, or voice studio beside the ad',
-      'Plan prices are shown after sign-in, not on a public pricing page',
-    ],
     whenToUseCompetitor:
       'You need a batch of actor-led ad videos and already have somewhere to run them',
     whenToUseGenFeed:

@@ -3,6 +3,7 @@ import {
   useAgentChatStore,
   useConversationComposerShell,
 } from '@genfeedai/agent';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { KnowledgeSelection } from '@genfeedai/contracts/interfaces';
 import { useAuthIdentity } from '@genfeedai/hooks/auth/use-auth-identity/use-auth-identity';
 import { resolveAuthToken } from '@helpers/auth/auth.helper';
@@ -82,7 +83,7 @@ export function AgentWorkspacePageShell({
   // reference on every render of this shell, defeating that memoization for
   // the entire conversation history, so stabilize them with `useCallback`.
   const handleNavigateToBilling = useCallback(() => {
-    push(orgHref('/settings/credits'));
+    push(orgHref(APP_ROUTES.SETTINGS.CREDITS));
   }, [push, orgHref]);
 
   // #4670 Open in Studio: the card already built the full, org-scoped Studio
@@ -115,7 +116,7 @@ export function AgentWorkspacePageShell({
           />
         }
         knowledgeSelection={knowledgeSelection}
-        newChatHref={orgHref('/agent/new')}
+        newChatHref={orgHref(APP_ROUTES.AGENT.NEW)}
         onCreateFollowUpTasks={handleCreateFollowUpTasks}
         showThreadSidebar={false}
         threadId={threadId}

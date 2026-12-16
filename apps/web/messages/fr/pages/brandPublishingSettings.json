@@ -1,7 +1,7 @@
 {
   "approvalGate": {
     "title": "Vous avez le dernier mot",
-    "description": "Rien n’est publié sans votre approbation tant que ce garde-fou est actif. Activer la publication automatique le supprime : les contenus approuvés sont publiés automatiquement."
+    "description": "Les workflows et les agents de contenu attendent votre validation dans Genfeed avant de publier. Si vous activez la publication automatique, ils publient sans elle."
   },
   "page": {
     "brandNotFound": "Marque introuvable.",
@@ -16,7 +16,7 @@
     "eGWeekdaysAt9am": "p. ex. en semaine à 9 h → 0 9 * * 1-5",
     "timezone": "Fuseau horaire",
     "selectTimezone": "Choisir un fuseau horaire",
-    "publishApprovedOutputsAutomatically": "Publie automatiquement les contenus approuvés.",
+    "publishApprovedOutputsAutomatically": "Autorise les workflows et les agents de contenu à publier sans votre validation.",
     "autoPublish": "Publication automatique",
     "weekdaysAt9": "En semaine à 9 h 00",
     "everyDayAt9": "Tous les jours à 9 h 00",

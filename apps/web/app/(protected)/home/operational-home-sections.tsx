@@ -51,6 +51,7 @@ import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
 import { WorkspaceSurface } from '@/components/overview/WorkspaceSurface';
 import AccountCell from '@/features/brands/components/integrations/AccountCell';
+import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
 import type {
   NeedsYouItem,
   OperationalHomeSectionsProps,
@@ -203,9 +204,7 @@ function NeedsYouSurface({
           `${APP_ROUTES.AUTOMATION.RUNS}/${encodeURIComponent(executionId)}`,
         )
       : brandSetupHref;
-  const credentialsHref = brandSlug
-    ? createBrandAppRoute(orgSlug, brandSlug, APP_ROUTES.SETTINGS.PROFILE)
-    : brandSetupHref;
+  const credentialsHref = useConnectorsModalHref()('socials');
   const {
     hasBlockingItem,
     items: needsYouItems,
@@ -705,24 +704,16 @@ function CredentialHealthSurface({
   isError,
   isLoading,
   onRetry,
-  orgSlug,
 }: {
   brandSlug?: string;
   credentials: ICredential[];
   isError: boolean;
   isLoading: boolean;
   onRetry: () => Promise<void>;
-  orgSlug: string;
 }) {
   const translate = useTranslations('common');
   const translateSocial = useTranslations('pages.brandSocialMedia');
-  const brandSetupHref = createOrganizationAppRoute(
-    orgSlug,
-    APP_ROUTES.SETTINGS.BRANDS,
-  );
-  const settingsHref = brandSlug
-    ? createBrandAppRoute(orgSlug, brandSlug, APP_ROUTES.SETTINGS.PROFILE)
-    : brandSetupHref;
+  const accountsHref = useConnectorsModalHref()('socials');
 
   return (
     <WorkspaceSurface
@@ -733,7 +724,7 @@ function CredentialHealthSurface({
       density="compact"
       flush
       title={
-        <SurfaceTitleLink href={settingsHref}>
+        <SurfaceTitleLink href={accountsHref}>
           {translate('home.credentials.title')}
         </SurfaceTitleLink>
       }
@@ -752,7 +743,7 @@ function CredentialHealthSurface({
             {translate('home.credentials.empty')}
           </p>
           <Button asChild size={ButtonSize.SM} variant={ButtonVariant.DEFAULT}>
-            <Link href={settingsHref}>
+            <Link href={accountsHref}>
               {brandSlug
                 ? translateSocial('connectAccount')
                 : translate('home.credentials.addBrand')}
@@ -893,7 +884,6 @@ export default function OperationalHomeSections({
           isError={Boolean(credentialsError)}
           isLoading={credentialsLoading}
           onRetry={refreshBrands}
-          orgSlug={orgSlug}
         />
       </div>
 

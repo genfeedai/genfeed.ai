@@ -306,7 +306,7 @@
     "moreSetup": "More setup",
     "searchFieldPlaceholder": "Search {field}",
     "searchFields": "Search fields",
-    "autoHint": "Genfeed picks the best model and settings",
+    "autoHint": "Auto picks a model for your prompt and priority",
     "searchModels": "Search models",
     "searchModelsPlaceholder": "Search models",
     "searchSetupFields": "Search setup fields",

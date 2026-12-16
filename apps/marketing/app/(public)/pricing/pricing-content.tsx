@@ -10,8 +10,8 @@ import {
   getPlanByTier,
   getPlanLabel,
   IMAGE_CREDIT_COSTS,
-  INTERNAL_CREDIT_COSTS,
   VIDEO_CREDIT_COSTS,
+  VOICE_CREDIT_COSTS,
   type websitePlans,
 } from '@genfeedai/pricing';
 import { cn } from '@helpers/formatting/cn/cn.util';
@@ -87,12 +87,12 @@ const PRICING_PLAN_CLICK = 'pricing_plan_click';
 const FEATURED_TIER: PlanTier = 'pro';
 
 interface OutputCostRow {
-  credits: number;
+  /** Absent when the price depends on the length of the output. */
+  credits?: number;
   /** Upper bound when the output's price depends on how it is rendered. */
   maxCredits?: number;
   /** Position of the row's label in `copy.outputs.labels`. */
   labelIndex: 0 | 1 | 2 | 3 | 4 | 5;
-  hasPerMinuteSuffix?: boolean;
 }
 
 const OUTPUT_COSTS: OutputCostRow[] = [
@@ -102,21 +102,22 @@ const OUTPUT_COSTS: OutputCostRow[] = [
     maxCredits: IMAGE_CREDIT_COSTS.image1kTo2k.maxCredits,
   },
   { credits: IMAGE_CREDIT_COSTS.image4k, labelIndex: 1 },
-  { credits: VIDEO_CREDIT_COSTS.video8s, labelIndex: 2 },
+  {
+    credits: VIDEO_CREDIT_COSTS.video8s.minCredits,
+    labelIndex: 2,
+    maxCredits: VIDEO_CREDIT_COSTS.video8s.maxCredits,
+  },
   {
     credits: AVATAR_CREDIT_COSTS.avatar4s.minCredits,
     labelIndex: 3,
     maxCredits: AVATAR_CREDIT_COSTS.avatar4s.maxCredits,
   },
   {
-    credits: INTERNAL_CREDIT_COSTS.voicePerMinute,
-    hasPerMinuteSuffix: true,
+    credits: VOICE_CREDIT_COSTS.voice1kCharacters.minCredits,
     labelIndex: 4,
+    maxCredits: VOICE_CREDIT_COSTS.voice1kCharacters.maxCredits,
   },
-  {
-    credits: INTERNAL_CREDIT_COSTS.articlePerPost,
-    labelIndex: 5,
-  },
+  { labelIndex: 5 },
 ];
 
 /**
@@ -457,12 +458,9 @@ export default function PricingContent({
                     {copy.outputs.labels[row.labelIndex]}
                   </Text>
                   <Text className="tabular-nums" size="sm" weight="semibold">
-                    {copy.outputs.creditsRange(row.credits, row.maxCredits)}
-                    {row.hasPerMinuteSuffix ? (
-                      <Text className="ml-1" color="muted" size="sm">
-                        {copy.outputs.perMinute}
-                      </Text>
-                    ) : null}
+                    {row.credits === undefined
+                      ? copy.outputs.pricedByLength
+                      : copy.outputs.creditsRange(row.credits, row.maxCredits)}
                   </Text>
                 </GridFrameCell>
               ))}
