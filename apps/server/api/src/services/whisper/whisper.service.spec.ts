@@ -19,21 +19,6 @@ type UploadedAudioFile = {
   originalname?: string;
 };
 
-vi.mock('node:fs', () => ({
-  default: {
-    existsSync: vi.fn().mockReturnValue(false),
-    mkdirSync: vi.fn(),
-    readFileSync: vi.fn().mockReturnValue(Buffer.from('audio-data')),
-    unlinkSync: vi.fn(),
-    writeFileSync: vi.fn(),
-  },
-  existsSync: vi.fn().mockReturnValue(false),
-  mkdirSync: vi.fn(),
-  readFileSync: vi.fn().mockReturnValue(Buffer.from('audio-data')),
-  unlinkSync: vi.fn(),
-  writeFileSync: vi.fn(),
-}));
-
 type Download = { guard: unknown; hasDeadline: boolean; url: string };
 
 describe('WhisperService', () => {
@@ -45,7 +30,16 @@ describe('WhisperService', () => {
   let replicateMock: Record<string, ReturnType<typeof vi.fn>>;
   let fileQueueMock: Record<string, ReturnType<typeof vi.fn>>;
   let logger: LoggerService;
-  let mediaUrlMock: { buildUrlFromAbsolute: ReturnType<typeof vi.fn> };
+  let mediaUrlMock: {
+    buildUrl: ReturnType<typeof vi.fn>;
+    buildUrlFromAbsolute: ReturnType<typeof vi.fn>;
+  };
+  let conversions: Record<string, unknown>[];
+  const audioSettings = {
+    audioBitrate: '128k',
+    audioCodec: 'libmp3lame',
+    format: 'mp3',
+  };
   let downloads: Download[];
   let transcriptions: Record<string, unknown>[];
   let loggedErrors: unknown[][];
@@ -61,6 +55,7 @@ describe('WhisperService', () => {
     isIssuerEnabled = false;
     cdnUrl = 'https://cdn.genfeed.ai';
     ingredientsEndpoint = 'https://api.test.com';
+    conversions = [];
     downloads = [];
     transcriptions = [];
     loggedErrors = [];
@@ -81,16 +76,23 @@ describe('WhisperService', () => {
       }),
     };
     fileQueueMock = {
-      processVideo: vi.fn().mockResolvedValue({ jobId: 'job-123' }),
+      processVideo: vi.fn(async (job: { params: Record<string, unknown> }) => {
+        conversions.push(job.params);
+        return { jobId: 'job-123' };
+      }),
       waitForJob: vi.fn().mockResolvedValue({
+        s3Key: 'ingredients/audio/whisper-1',
         success: true,
-        url: 'https://cdn.example.com/audio.mp3',
+        url: 'https://cdn.genfeed.ai/ingredients/audio/whisper-1',
       }),
     };
     logger = createMockLogger({
       error: (...args: unknown[]) => loggedErrors.push(args),
     });
     mediaUrlMock = {
+      buildUrl: vi.fn(
+        (key: string) => `https://cdn.genfeed.ai/${key}?Signature=signed`,
+      ),
       buildUrlFromAbsolute: vi.fn((url: string) => url),
     };
 
@@ -249,7 +251,7 @@ describe('WhisperService', () => {
   });
 
   describe('generateCaptions', () => {
-    it('downloads a fresh organization-bound grant instead of a supplied source when activated', async () => {
+    it('converts a fresh organization-bound grant instead of a supplied source when activated', async () => {
       isIssuerEnabled = true;
       mediaIssuer.issueServerPublish.mockImplementation(
         async (organizationId: string, ids: string[]) =>
@@ -268,13 +270,14 @@ describe('WhisperService', () => {
         { s3Key: 'foreign/caller-key.mp4' },
         'org-1',
       );
-      // The issued grant is downloaded exactly as issued: not re-signed, and
-      // never the caller-supplied key.
-      expect(downloads[0]).toEqual({
-        guard: expect.any(Object),
-        hasDeadline: true,
-        url: 'https://cdn.genfeed.ai/opaque-original?Signature=org-1',
-      });
+      // The issued grant is used exactly as issued: not re-signed, and never
+      // the caller-supplied key.
+      expect(conversions).toEqual([
+        {
+          ...audioSettings,
+          inputPath: 'https://cdn.genfeed.ai/opaque-original?Signature=org-1',
+        },
+      ]);
     });
 
     it('requires organization proof and never falls back to an ID-derived URL when activated', async () => {
@@ -286,6 +289,7 @@ describe('WhisperService', () => {
       await expect(
         service.generateCaptions('ingredient-123', undefined, 'org-1'),
       ).rejects.toThrow('unavailable');
+      expect(conversions).toEqual([]);
       expect(downloads).toEqual([]);
     });
 
@@ -317,42 +321,78 @@ describe('WhisperService', () => {
       },
     );
 
-    it('should throw when video download fails', async () => {
-      safeFetchMock.mockImplementation(() => {
-        throw new Error('Download failed');
-      });
-
-      await expect(service.generateCaptions('ingredient-123')).rejects.toThrow(
-        'Unable to download video',
-      );
-    });
-
-    it('downloads the resolved storage URL instead of the reconstructed path', async () => {
+    it('gives the files service the stored key of the video', async () => {
       await service.generateCaptions('ingredient-123', {
         s3Key: 'ingredients/videos/ingredient-123.mp4',
       });
 
-      expect(downloads[0]).toEqual({
-        guard: expect.any(Object),
-        hasDeadline: true,
-        url: 'https://cdn.genfeed.ai/ingredients/videos/ingredient-123.mp4',
-      });
+      expect(conversions).toEqual([
+        { ...audioSettings, s3Key: 'ingredients/videos/ingredient-123.mp4' },
+      ]);
     });
 
-    it('downloads through a signed URL when the deployment signs media', async () => {
+    it('gives the files service the signed URL of a video without a key', async () => {
       mediaUrlMock.buildUrlFromAbsolute.mockImplementation(
         (url: string) => `${url}?Signature=signed`,
       );
 
       await service.generateCaptions('ingredient-123', {
-        s3Key: 'ingredients/videos/ingredient-123.mp4',
+        metadata: { result: 'https://cdn.genfeed.ai/videos/external.mp4' },
       });
 
-      expect(downloads[0]).toEqual({
-        guard: expect.any(Object),
-        hasDeadline: true,
-        url: 'https://cdn.genfeed.ai/ingredients/videos/ingredient-123.mp4?Signature=signed',
-      });
+      expect(conversions).toEqual([
+        {
+          ...audioSettings,
+          inputPath:
+            'https://cdn.genfeed.ai/videos/external.mp4?Signature=signed',
+        },
+      ]);
+    });
+
+    it('gives the files service the ingredient URL when no source is known', async () => {
+      await service.generateCaptions('ingredient-123');
+
+      expect(conversions).toEqual([
+        {
+          ...audioSettings,
+          inputPath: 'https://api.test.com/videos/ingredient-123',
+        },
+      ]);
+    });
+
+    it('reads the converted audio through a signed URL', async () => {
+      await service.generateCaptions('ingredient-123');
+
+      expect(downloads).toEqual([
+        {
+          guard: {
+            allowPrivateNetwork: true,
+            allowedOrigins: ['https://cdn.genfeed.ai'],
+          },
+          hasDeadline: true,
+          url: 'https://cdn.genfeed.ai/ingredients/audio/whisper-1?Signature=signed',
+        },
+      ]);
+      expect(transcriptions).toEqual([
+        {
+          audio: {
+            data: Buffer.from('video-data'),
+            filename: 'ingredient-123.mp3',
+            type: 'buffer',
+          },
+        },
+      ]);
+    });
+
+    it('does not transcribe when the conversion fails', async () => {
+      fileQueueMock.waitForJob.mockRejectedValue(
+        new Error('Media download failed (404)'),
+      );
+
+      await expect(service.generateCaptions('ingredient-123')).rejects.toThrow(
+        'Caption generation failed: Media download failed (404)',
+      );
+      expect(transcriptions).toEqual([]);
     });
   });
 
@@ -380,20 +420,6 @@ describe('WhisperService', () => {
       ]);
     });
 
-    it('restricts the configured CDN exception and redirects to its exact origin', async () => {
-      await service.generateCaptions('ingredient-123', {
-        s3Key: 'media/video.mp4',
-      });
-      expect(downloads[0]).toEqual({
-        guard: {
-          allowPrivateNetwork: true,
-          allowedOrigins: ['https://cdn.genfeed.ai'],
-        },
-        hasDeadline: true,
-        url: 'https://cdn.genfeed.ai/media/video.mp4',
-      });
-    });
-
     it('preserves configured private CDN delivery without allowing a different port', async () => {
       cdnUrl = 'http://127.0.0.1:9000';
       await service.transcribeUrl(`${cdnUrl}/audio.mp3`);
@@ -412,54 +438,11 @@ describe('WhisperService', () => {
       ]);
     });
 
-    it('allows the ingredients origin only for the internally constructed fallback', async () => {
-      ingredientsEndpoint = 'http://localhost:3010/v1/ingredients';
-      await service.generateCaptions('ingredient-123');
-      await service.transcribeUrl('http://localhost:3010/private.mp3');
-      expect(downloads[0]).toEqual({
-        guard: {
-          allowPrivateNetwork: true,
-          allowedOrigins: ['http://localhost:3010'],
-        },
-        hasDeadline: true,
-        url: `${ingredientsEndpoint}/videos/ingredient-123`,
-      });
-      expect(downloads.at(-1)).toEqual({
-        guard: { allowPrivateNetwork: false },
-        hasDeadline: true,
-        url: 'http://localhost:3010/private.mp3',
-      });
-    });
-
-    it('rejects guarded destinations before conversion or transcription', async () => {
-      safeFetchMock.mockRejectedValue(new Error('Blocked destination'));
-      await expect(
-        service.generateCaptions('ingredient-123', {
-          metadata: { result: 'http://169.254.169.254/metadata' },
-        }),
-      ).rejects.toThrow('Blocked destination');
-      expect(fileQueueMock.processVideo).not.toHaveBeenCalled();
-      expect(transcriptions).toEqual([]);
-    });
-
-    it('guards converted audio and does not transcribe if that download fails', async () => {
-      safeFetchMock
-        .mockImplementationOnce(async (url, init, guard) => {
-          recordDownload(String(url), init, guard);
-          return new Response('video');
-        })
-        .mockImplementationOnce(async (url, init, guard) => {
-          recordDownload(String(url), init, guard);
-          throw new Error('Blocked converted audio');
-        });
+    it('does not transcribe when the converted audio is blocked', async () => {
+      safeFetchMock.mockRejectedValue(new Error('Blocked converted audio'));
       await expect(service.generateCaptions('ingredient-123')).rejects.toThrow(
         'Blocked converted audio',
       );
-      expect(downloads.at(-1)).toEqual({
-        guard: { allowPrivateNetwork: false },
-        hasDeadline: true,
-        url: 'https://cdn.example.com/audio.mp3',
-      });
       expect(transcriptions).toEqual([]);
     });
 
