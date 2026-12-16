@@ -2,6 +2,7 @@ import { BrandAccessService } from '@api/authorization/brand-access/brand-access
 import { mergeRequestedSkillSlugs } from '@api/collections/skills/utils/requested-skill-slugs.util';
 import { VisualProjectsService } from '@api/collections/visual-projects/services/visual-projects.service';
 import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
+import type { BrandRestrictedCaller } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
 import {
   type ApiKeyPublishingContext,
   assertApiKeyAgentPublishingScope as assertScope,
@@ -186,7 +187,7 @@ export interface ToolExecutionContext {
   /** Transient constraint issued by mutation authorization; stripped from incoming contexts. */
   proactiveTextDraftOnly?: true;
   creditBudget?: number;
-  apiKeyContext?: ApiKeyPublishingContext;
+  apiKeyContext?: ApiKeyPublishingContext & BrandRestrictedCaller;
   /**
    * The authenticated principal a schedule saved by this tool call is bound to.
    * Captured where the request is authenticated; never derived from a workflow
