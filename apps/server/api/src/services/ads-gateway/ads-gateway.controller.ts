@@ -50,7 +50,7 @@ const ADS_READ_SCOPES = [
 ] as const;
 
 @AutoSwagger()
-@OrganizationModule('discovery')
+@OrganizationModule('ads')
 @Controller('ads')
 @UseGuards(RolesGuard)
 export class AdsGatewayController {

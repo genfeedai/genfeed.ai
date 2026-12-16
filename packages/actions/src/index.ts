@@ -29,6 +29,7 @@ export type {
   ActionExecutor,
 } from './interfaces/action-execution.interface';
 export { GENFEED_ACTION_NODE_TYPE } from './interfaces/action-execution.interface';
+export type { AdWriteFact } from './interfaces/ad-write-fact.interface';
 export type {
   McpCatalogOperation,
   ResolvedMcpCatalogCall,
@@ -46,6 +47,7 @@ export {
   getActionDefinition,
   KNOWN_ACTION_IDS,
 } from './registry/action-registry';
+export { describeAdWrite } from './registry/ad-write-facts';
 export type {
   AgentActionClass,
   AgentThreadModeValue,

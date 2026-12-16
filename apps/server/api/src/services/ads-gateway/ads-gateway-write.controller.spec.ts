@@ -82,6 +82,7 @@ describe('AdsGatewayWriteController', () => {
       { getAdapter: adapterFor } as unknown as AdsGatewayService,
       requestContext as unknown as AdsGatewayRequestContextService,
       createMockLogger({ log: (message: string) => logs.push(message) }),
+      {} as never,
     );
   });
 

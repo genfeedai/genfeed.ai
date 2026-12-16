@@ -309,8 +309,8 @@ describe('ClientService (MCP)', () => {
       );
 
       expect(created).toMatchObject({
-        attributes: { status: 'scheduled' },
         id: 'release-1',
+        status: 'scheduled',
       });
 
       expect(mockAxiosInstance.post).toHaveBeenCalledWith(
@@ -326,13 +326,57 @@ describe('ClientService (MCP)', () => {
       const found = await service.getScheduledRelease('release/1');
 
       expect(found).toMatchObject({
-        attributes: { title: 'Launch' },
         id: 'release-1',
+        title: 'Launch',
       });
 
       expect(mockAxiosInstance.get).toHaveBeenCalledWith(
         '/post-groups/release%2F1',
       );
+    });
+
+    it("reads the release's and each channel's queued replies", async () => {
+      const ref = (type: string, id: string) => ({ data: [{ id, type }] });
+      (mockAxiosInstance.get as Mock).mockResolvedValue({
+        data: {
+          data: {
+            ...releaseResponse.data.data,
+            relationships: {
+              attachments: ref('attachments', 'a-1'),
+              targets: ref('targets', 'target-1'),
+            },
+          },
+          included: [
+            {
+              attributes: { body: 'Make yours', kind: 'thread' },
+              id: 'a-1',
+              type: 'attachments',
+            },
+            {
+              attributes: { platform: 'twitter' },
+              id: 'target-1',
+              relationships: { attachments: ref('attachments', 'a-2') },
+              type: 'targets',
+            },
+            {
+              attributes: { body: 'genfeed.ai', kind: 'comment' },
+              id: 'a-2',
+              type: 'attachments',
+            },
+          ],
+        },
+      });
+
+      expect(await service.getScheduledRelease('release-1')).toMatchObject({
+        attachments: [{ body: 'Make yours', kind: 'thread' }],
+        targets: [
+          {
+            attachments: [{ body: 'genfeed.ai', kind: 'comment' }],
+            id: 'target-1',
+            platform: 'twitter',
+          },
+        ],
+      });
     });
 
     it('updates release and target routes explicitly', async () => {

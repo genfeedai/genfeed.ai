@@ -150,8 +150,14 @@ function build() {
       if (key === 'remix') return { importResearchAd: async () => fixture };
       if (key === 'ads')
         return {
+          createMetaDraft: async () => fixture,
           discoverAds: async () => fixture,
           searchAds: async () => fixture,
+          updateMetaEntity: async () => ({
+            applied: { status: 'PAUSED' },
+            id: 'input-private',
+            record: fixture,
+          }),
         };
       if (key === 'ownerSettings')
         return {
@@ -209,6 +215,9 @@ function argsFor(tool: CanonicalToolDefinition): Record<string, unknown> {
   if (tool.name === 'update_remix_concept')
     args.edits = { output: { count: 2 } };
   if (tool.name === 'onboard_brand') args.action = 'complete';
+  if (tool.name === 'update_ads_campaign') args.campaignId = '1234';
+  if (tool.name === 'update_ads_adset') args.adSetId = '1234';
+  if (tool.name === 'update_ads_ad') args.adId = '1234';
   if (tool.name === 'get_preset') args.key = 'productLaunch';
   if (tool.name === 'create_clipper_project_from_youtube')
     args.brandId = 'input-private';

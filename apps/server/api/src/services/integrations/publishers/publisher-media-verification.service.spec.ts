@@ -79,6 +79,9 @@ async function createModule() {
         useValue: {
           get: vi.fn().mockReturnValue(''),
           ingredientsEndpoint: 'https://cdn.example',
+          // As in production: an ingredient without a signed URL has no media
+          // URL, and verification is never handed one.
+          isAuthorizedMediaDeliveryEnabled: true,
         },
       },
       {

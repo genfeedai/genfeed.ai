@@ -170,7 +170,11 @@ export interface TikTokCreateCampaignParams {
   objectiveType: string;
   budgetMode: string;
   budget?: number;
-  status?: string;
+}
+
+export interface TikTokUpdateCampaignParams {
+  campaignName?: string;
+  budget?: number;
 }
 
 export interface TikTokCreateAdGroupParams {
@@ -180,8 +184,11 @@ export interface TikTokCreateAdGroupParams {
   budgetMode: string;
   optimizationGoal: string;
   billingEvent: string;
-  scheduleStartTime?: string;
+  /** UTC, as `YYYY-MM-DD HH:MM:SS`. */
+  scheduleStartTime: string;
+  /** UTC, as `YYYY-MM-DD HH:MM:SS`. */
   scheduleEndTime?: string;
+  /** TikTok's own ad group fields, such as `location_ids`. */
   targeting?: Record<string, unknown>;
 }
 
