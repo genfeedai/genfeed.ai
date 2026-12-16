@@ -4,7 +4,7 @@ import { RouterService } from '@api/services/router/router.service';
 import { ModelCategory } from '@genfeedai/contracts';
 import { CONTEXT_EMBEDDING_DIMENSION } from '@genfeedai/contracts/constants';
 import { Traced } from '@libs/tracing/traced';
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { isAxiosError } from 'axios';
 
 export class ContextEmbeddingProviderError extends Error {
@@ -41,7 +41,7 @@ export class ContextEmbeddingProviderService {
   async query(text: string, modelIdentifier?: string): Promise<number[]> {
     const normalized = text.trim().slice(0, MAX_QUERY_EMBEDDING_CHARS);
     if (!normalized) {
-      throw new ContextEmbeddingProviderError('PROVIDER_REJECTED', false);
+      throw new BadRequestException('Embedding query text must not be blank.');
     }
     const model = modelIdentifier ?? (await this.selectModel());
     const response = await this.openRouter.embeddings({

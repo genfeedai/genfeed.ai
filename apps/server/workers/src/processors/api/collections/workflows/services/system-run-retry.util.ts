@@ -31,7 +31,6 @@ const TRANSIENT_ERROR_PATTERNS = [
   'connection terminated',
   'connection closed',
   'connection lost',
-  'failed to generate text with model',
 ] as const;
 
 const TRANSIENT_HTTP_STATUS = /\b(?:429|500|502|503|504)\b/;
