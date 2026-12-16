@@ -1,5 +1,6 @@
 import { getMcpCatalogOperations } from '@genfeedai/actions';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import type { McpCardView } from '@mcp/shared/interfaces/mcp-app.interface';
 import { AdsClient } from './client/ads.client';
 import type { BaseApiClient } from './client/base-api-client';
 import type { ClientService } from './client.service';
@@ -86,6 +87,14 @@ function setup(
   };
 }
 
+/** The lines on the approval card the person reads before they answer. */
+function approvalFacts(result: object) {
+  const { genfeedCards } = (
+    result as { structuredContent: { genfeedCards: McpCardView } }
+  ).structuredContent;
+  return genfeedCards.cards[0].facts ?? [];
+}
+
 describe('Meta MCP changes', () => {
   it('queues the entire paused campaign as one approved Library request', async () => {
     const { call, requests, writes, approve } = setup();
@@ -100,7 +109,14 @@ describe('Meta MCP changes', () => {
       body: 'Copy',
       linkUrl: 'https://example.com',
     };
-    await call('meta_create_draft', input);
+    const pending = await call('meta_create_draft', input);
+    expect(approvalFacts(pending)).toContainEqual({
+      label: 'Special ad category',
+      value: 'Housing',
+    });
+    expect(JSON.stringify(pending.content)).toContain(
+      'Special ad category: Housing',
+    );
     expect(requests).toEqual([
       { toolName: 'create_ads_meta_draft', args: input },
     ]);
@@ -140,7 +156,11 @@ describe('Meta MCP changes', () => {
       };
       const input = { ...body, [id]: '1' };
       const action = `meta_update_${entity}`;
-      await call(action, input);
+      const pending = await call(action, input);
+      const shown = approvalFacts(pending).map((item) => item.value);
+      expect(shown).toEqual(
+        expect.arrayContaining(['1', ...Object.values(changes).map(String)]),
+      );
       expect(requests).toEqual([
         { toolName: `update_ads_${entity}`, args: input },
       ]);
