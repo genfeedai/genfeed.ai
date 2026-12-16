@@ -52,6 +52,39 @@ describe('website Sentry instrumentation', () => {
     expect(beforeBreadcrumb({ data: { from: '/christmas' } })).toBeTruthy();
   });
 
+  it('filters third-party doubleclick fetch noise via ignoreErrors, denyUrls, and beforeSend', async () => {
+    await import('./instrumentation-client');
+    await vi.waitFor(() => expect(mocks.init).toHaveBeenCalled());
+    const { beforeSend, denyUrls, ignoreErrors } = mocks.init.mock.calls[0][0];
+
+    expect(
+      ignoreErrors.some(
+        (pattern: RegExp) =>
+          pattern instanceof RegExp &&
+          pattern.test('TypeError: Failed to fetch (ad.doubleclick.net)'),
+      ),
+    ).toBe(true);
+    expect(
+      denyUrls.some(
+        (pattern: RegExp) =>
+          pattern instanceof RegExp &&
+          pattern.test('https://ad.doubleclick.net/ddm/activity'),
+      ),
+    ).toBe(true);
+    expect(
+      beforeSend({
+        exception: {
+          values: [
+            {
+              type: 'TypeError',
+              value: 'Failed to fetch (ad.doubleclick.net)',
+            },
+          ],
+        },
+      }),
+    ).toBeNull();
+  });
+
   it('keeps error reporting and disables performance tracing', async () => {
     await import('./instrumentation-client');
 

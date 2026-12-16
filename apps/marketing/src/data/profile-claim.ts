@@ -1,4 +1,5 @@
 import { EnvironmentService } from '@services/core/environment.service';
+import { parseJsonResponse } from '@website-src/api/parse-json-response';
 
 function claimUrl(brandId: string): string {
   return `${EnvironmentService.apiEndpoint}/public/brands/${encodeURIComponent(brandId)}/claim`;
@@ -18,10 +19,10 @@ export async function fetchProfileClaimable(brandId: string): Promise<boolean> {
       next: { revalidate: CLAIMABLE_REVALIDATE_SECONDS },
     });
     if (!response.ok) return false;
-    const body = (await response.json()) as {
+    const body = await parseJsonResponse<{
       data?: { isClaimable?: unknown } | null;
-    };
-    return body.data?.isClaimable === true;
+    }>(response);
+    return body?.data?.isClaimable === true;
   } catch {
     return false;
   }
