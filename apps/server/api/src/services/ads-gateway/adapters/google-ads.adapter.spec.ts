@@ -1,4 +1,5 @@
 import { GoogleAdsAdapter } from '@api/services/ads-gateway/adapters/google-ads.adapter';
+import type { GoogleAdsCreateAdGroupInput } from '@api/services/integrations/google-ads/interfaces/google-ads.interface';
 import { GoogleAdsService } from '@api/services/integrations/google-ads/services/google-ads.service';
 import {
   type AdsAdapterContext,
@@ -174,8 +175,8 @@ describe('GoogleAdsAdapter', () => {
     expect(result).toEqual([
       {
         campaignId: '200',
-        dailyBudget: 1.2,
         id: '100',
+        maxCpcBid: 1.2,
         name: 'Ad Group A',
         platform: AdsPlatform.GOOGLE,
         status: 'PAUSED',
@@ -183,41 +184,73 @@ describe('GoogleAdsAdapter', () => {
     ]);
   });
 
-  it('creates ad set via ad group creation', async () => {
-    googleAdsService.createAdGroup.mockResolvedValue({
-      campaignId: '200',
-      cpcBidMicros: '2500000',
-      id: '301',
-      name: 'New Ad Group',
-      status: 'PAUSED',
-    });
-
-    const result = await adapter.createAdSet(ctx, {
+  describe('creating an ad group', () => {
+    const input = {
       campaignId: '200',
       name: 'New Ad Group',
       targeting: { countries: ['US'] },
+    };
+    let createdAdGroups: GoogleAdsCreateAdGroupInput[];
+
+    beforeEach(() => {
+      createdAdGroups = [];
+      googleAdsService.createAdGroup.mockImplementation(
+        async (
+          _accessToken: string,
+          _customerId: string,
+          adGroup: GoogleAdsCreateAdGroupInput,
+        ) => {
+          createdAdGroups.push(adGroup);
+          return {
+            campaignId: adGroup.campaignId,
+            cpcBidMicros: adGroup.cpcBidMicros?.toString(),
+            id: '301',
+            name: adGroup.name,
+            status: 'PAUSED',
+          };
+        },
+      );
     });
 
-    expect(googleAdsService.createAdGroup).toHaveBeenCalledWith(
-      'token',
-      '1234567890',
-      {
-        campaignId: '200',
-        cpcBidMicros: undefined,
-        name: 'New Ad Group',
+    it('sends the bid as a bid and reads it back as one', async () => {
+      const result = await adapter.createAdSet(ctx, {
+        ...input,
+        maxCpcBid: 2.5,
+      });
+
+      expect(createdAdGroups).toEqual([
+        { campaignId: '200', cpcBidMicros: 2_500_000, name: 'New Ad Group' },
+      ]);
+      expect(result).toMatchObject({
+        id: '301',
+        maxCpcBid: 2.5,
+        status: 'PAUSED',
+      });
+      expect(result.dailyBudget).toBeUndefined();
+    });
+
+    it('sets no bid and no budget when none is given', async () => {
+      const result = await adapter.createAdSet(ctx, input);
+
+      expect(createdAdGroups).toEqual([
+        { campaignId: '200', cpcBidMicros: undefined, name: 'New Ad Group' },
+      ]);
+      expect(result.maxCpcBid).toBeUndefined();
+      expect(result.dailyBudget).toBeUndefined();
+    });
+
+    it.each([{ dailyBudget: 50 }, { lifetimeBudget: 50 }, { dailyBudget: 0 }])(
+      'refuses the budget %o and creates nothing',
+      async (budget) => {
+        await expect(
+          adapter.createAdSet(ctx, { ...input, ...budget }),
+        ).rejects.toThrow(
+          'Google ad groups have no budget. Set the budget on the campaign.',
+        );
+
+        expect(createdAdGroups).toEqual([]);
       },
-      '1112223334',
     );
-    expect(result).toEqual({
-      campaignId: '200',
-      dailyBudget: 2.5,
-      id: '301',
-      name: 'New Ad Group',
-      optimizationGoal: undefined,
-      platform: AdsPlatform.GOOGLE,
-      status: 'PAUSED',
-      targeting: { countries: ['US'] },
-    });
   });
 
   it('lists ads from ad groups ads', async () => {
