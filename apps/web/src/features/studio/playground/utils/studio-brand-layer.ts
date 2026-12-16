@@ -5,7 +5,7 @@ import type { StudioPlaygroundJob } from '@/features/studio/playground/types';
 export const STUDIO_BRAND_LAYER_POLL_MS = 4_000;
 
 /** A layer still unfinished after this long is not worth polling for. */
-export const STUDIO_BRAND_LAYER_POLL_WINDOW_MS = 5 * 60_000;
+const STUDIO_BRAND_LAYER_POLL_WINDOW_MS = 5 * 60_000;
 
 export type StudioBrandLayerProblem = NonNullable<
   GenerationBrandLayerReceipt['reason']
