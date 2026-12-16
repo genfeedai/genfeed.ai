@@ -47,6 +47,9 @@ export interface UnifiedAdSet {
   campaignId: string;
   status: string;
   dailyBudget?: number;
+  lifetimeBudget?: number;
+  startDate?: string;
+  endDate?: string;
   targeting?: Record<string, unknown>;
   optimizationGoal?: string;
 }
@@ -61,6 +64,7 @@ export interface UnifiedAd {
     title?: string;
     body?: string;
     imageUrl?: string;
+    thumbnailUrl?: string;
     videoId?: string;
     linkUrl?: string;
     callToAction?: string;
