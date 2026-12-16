@@ -10,6 +10,7 @@ import {
   AGENT_CREDIT_USD,
   type AgentChatModelPricing,
   getAgentChatModel,
+  UNIFIED_MODEL_CATALOG,
 } from '@genfeedai/contracts/constants';
 import type {
   CallProvenance,
@@ -105,6 +106,19 @@ function priceUsd(
   );
 }
 
+/** Per-token list price of a text model the agent chat picker leaves out. */
+function productTextPricing(model: string): AgentChatModelPricing | null {
+  const row = UNIFIED_MODEL_CATALOG.find((entry) => entry.key === model);
+  if (!row?.inputCostPerMillionTokens || !row.outputCostPerMillionTokens) {
+    return null;
+  }
+
+  return {
+    completionPerMillion: row.outputCostPerMillionTokens,
+    promptPerMillion: row.inputCostPerMillionTokens,
+  };
+}
+
 /**
  * Catalogue price for an exact catalogue key. Null for anything the catalogue
  * cannot price honestly: unknown keys, retired aliases (their row prices the
@@ -116,11 +130,12 @@ export function catalogueCostUsd(
   completionTokens: number,
 ): number | null {
   const entry = getAgentChatModel(model);
-  if (!entry || entry.key !== model || entry.usesExactProviderCost) {
+  if (entry && (entry.key !== model || entry.usesExactProviderCost)) {
     return null;
   }
 
-  return priceUsd(entry.pricing, promptTokens, completionTokens);
+  const pricing = entry?.pricing ?? productTextPricing(model);
+  return pricing ? priceUsd(pricing, promptTokens, completionTokens) : null;
 }
 
 /**
