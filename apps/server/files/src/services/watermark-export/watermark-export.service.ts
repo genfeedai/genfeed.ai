@@ -6,6 +6,7 @@ import path from 'node:path';
 import { FILES_TMP_ROOT } from '@files/constants/path.constants';
 import { FFmpegService } from '@files/services/ffmpeg/services/ffmpeg.service';
 import { S3Service } from '@files/services/s3/s3.service';
+import { overlayTitle } from '@files/services/thumbnails/thumbnail-title-overlay.util';
 import { isCloudDeployment } from '@genfeedai/config';
 import type {
   IWatermarkExportRequest,
@@ -43,7 +44,22 @@ const MAX_DOWNLOAD_BYTES = 1024 * 1024 * 1024;
 // and raise these together with the task memory.
 const MAX_VIDEO_BYTES = 512 * 1024 * 1024;
 const MAX_VIDEO_PIXELS = 2560 * 1440;
+const MAX_TITLE_CHARS = 120;
+/** Narrower stills have no room for a readable title. */
+const MIN_TITLE_WIDTH = 64;
+/** Mean brightness (0-255) from which the area under a mark counts as light. */
+const LIGHT_BACKGROUND_BRIGHTNESS = 140;
 const invalid = (message: string) => new BadRequestException(message);
+
+/** Printable on one line: no control characters, something besides spaces. */
+function isPrintableText(value: unknown, maxLength: number): value is string {
+  return (
+    typeof value === 'string' &&
+    value.trim().length > 0 &&
+    value.length <= maxLength &&
+    Array.from(value).every((character) => character.charCodeAt(0) >= 32)
+  );
+}
 
 function escapeXml(value: string): string {
   return value.replace(
@@ -164,14 +180,30 @@ export class WatermarkExportService {
         throw invalid('Unsupported media dimensions');
       if (isVideo && width * height > MAX_VIDEO_PIXELS)
         throw invalid('Video resolution exceeds the export limit');
+      if (request.title && width < MIN_TITLE_WIDTH)
+        throw invalid('The image is too narrow for a title');
       const digest = createHash('sha256').update(
         JSON.stringify({
           version: 1,
           category: request.category,
           layers: request.layers,
+          title: request.title,
         }),
       );
       for await (const chunk of createReadStream(input)) digest.update(chunk);
+      // The title goes under the marks, so a mark is matched to what it covers.
+      const still = isVideo
+        ? undefined
+        : request.title
+          ? await overlayTitle(
+              await safeSharp(input, { limitInputPixels: MAX_PIXELS })
+                .rotate()
+                .png()
+                .toBuffer(),
+              request.title.text,
+              request.title.style,
+            )
+          : input;
       const overlays: OverlayOptions[] = [];
       const overlayPaths: string[] = [];
       for (const [index, layer] of request.layers.entries()) {
@@ -181,6 +213,7 @@ export class WatermarkExportService {
           height,
           directory,
           index,
+          still,
         );
         digest.update(placed.overlay);
         overlays.push(placed.options);
@@ -196,7 +229,7 @@ export class WatermarkExportService {
         return { storageKey, url: this.storage.getUrl(storageKey) };
       const output = path.join(directory, `output.${extension}`);
       if (request.category === 'images') {
-        await safeSharp(input, { limitInputPixels: MAX_PIXELS })
+        await safeSharp(still, { limitInputPixels: MAX_PIXELS })
           .rotate()
           .composite(overlays)
           .png()
@@ -224,8 +257,67 @@ export class WatermarkExportService {
     }
   }
 
-  /** Renders a layer and works out where it sits: corner, then inset. */
+  /**
+   * Places a layer, and on a still swaps in the logo drawn for light
+   * backgrounds when the picture is light where the mark sits.
+   */
   private async placeLayer(
+    layer: IWatermarkLayer,
+    width: number,
+    height: number,
+    directory: string,
+    index: number,
+    still?: Buffer | string,
+  ): Promise<{ options: OverlayOptions; overlay: Buffer }> {
+    const placed = await this.positionLayer(
+      layer,
+      width,
+      height,
+      directory,
+      index,
+    );
+    if (
+      !still ||
+      !layer.lightLogoStorageKey ||
+      !(await this.isLightUnder(still, placed, width, height))
+    )
+      return placed;
+    return this.positionLayer(
+      { ...layer, logoStorageKey: layer.lightLogoStorageKey },
+      width,
+      height,
+      directory,
+      index,
+    );
+  }
+
+  private async isLightUnder(
+    still: Buffer | string,
+    placed: { options: OverlayOptions; overlay: Buffer },
+    width: number,
+    height: number,
+  ): Promise<boolean> {
+    const overlay = await safeSharp(placed.overlay).metadata();
+    const left = Math.min(placed.options.left ?? 0, width - 1);
+    const top = Math.min(placed.options.top ?? 0, height - 1);
+    const region = await safeSharp(still, { limitInputPixels: MAX_PIXELS })
+      .rotate()
+      .extract({
+        height: Math.min(overlay.height ?? 1, height - top),
+        left,
+        top,
+        width: Math.min(overlay.width ?? 1, width - left),
+      })
+      .flatten({ background: '#ffffff' })
+      .toColourspace('b-w')
+      .raw()
+      .toBuffer();
+    const total = region.reduce((sum, value) => sum + value, 0);
+    return total / region.length >= LIGHT_BACKGROUND_BRIGHTNESS;
+  }
+
+  /** Renders a layer and works out where it sits: corner, then inset. */
+  private async positionLayer(
     layer: IWatermarkLayer,
     width: number,
     height: number,
@@ -290,6 +382,7 @@ export class WatermarkExportService {
           height,
           directory,
           index,
+          image,
         );
         overlays.push(placed.options);
       }
@@ -386,7 +479,18 @@ export class WatermarkExportService {
     )
       throw invalid('Invalid export cache key');
     this.validateStoredSource(request.storageKey);
-    this.validateLayers(request.layers);
+    this.validateTitle(request);
+    // A title alone is a complete export; without one there must be a layer.
+    if (!request.title || request.layers?.length !== 0)
+      this.validateLayers(request.layers);
+  }
+
+  private validateTitle({ category, title }: IWatermarkExportRequest): void {
+    if (title === undefined) return;
+    if (category !== 'images')
+      throw invalid('A title can only be laid over an image');
+    if (!isPrintableText(title?.text, MAX_TITLE_CHARS))
+      throw invalid('A title must contain 1–120 printable characters');
   }
 
   private validateLayers(layers: IWatermarkLayer[]): void {
@@ -401,19 +505,13 @@ export class WatermarkExportService {
         layer.opacity > 1
       )
         throw invalid('Invalid watermark position or opacity');
-      if (
-        layer.text !== undefined &&
-        (typeof layer.text !== 'string' ||
-          !layer.text.trim() ||
-          layer.text.length > 120 ||
-          Array.from(layer.text).some(
-            (character) => character.charCodeAt(0) < 32,
-          ))
-      )
+      if (layer.text !== undefined && !isPrintableText(layer.text, 120))
         throw invalid('Watermark text must contain 1–120 printable characters');
       if (!layer.text && !layer.logoStorageKey)
         throw invalid('A watermark needs text or a logo');
       if (layer.logoStorageKey) this.validateStoredSource(layer.logoStorageKey);
+      if (layer.lightLogoStorageKey)
+        this.validateStoredSource(layer.lightLogoStorageKey);
       for (const [name, value, min, max] of [
         ['size', layer.sizeRatio, 0.01, 0.5],
         ['horizontal inset', layer.insetXRatio, 0, 0.5],
