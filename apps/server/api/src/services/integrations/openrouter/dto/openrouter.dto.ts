@@ -144,6 +144,11 @@ export interface OpenRouterPromptTokensDetails {
   cache_write_tokens?: number;
 }
 
+/** Reasoning tokens reported by OpenRouter, already counted in `completion_tokens`. */
+export interface OpenRouterCompletionTokensDetails {
+  reasoning_tokens?: number;
+}
+
 export interface OpenRouterChatCompletionResponse {
   id: string;
   model?: string;
@@ -166,6 +171,7 @@ export interface OpenRouterChatCompletionResponse {
     cost_details?: { upstream_inference_cost?: number };
     is_byok?: boolean;
     prompt_tokens_details?: OpenRouterPromptTokensDetails;
+    completion_tokens_details?: OpenRouterCompletionTokensDetails;
   };
 }
 
@@ -193,6 +199,7 @@ export interface OpenRouterStreamChunk {
     total_tokens: number;
     cost?: number;
     prompt_tokens_details?: OpenRouterPromptTokensDetails;
+    completion_tokens_details?: OpenRouterCompletionTokensDetails;
   };
 }
 
