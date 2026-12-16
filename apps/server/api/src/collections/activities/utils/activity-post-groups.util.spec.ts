@@ -113,10 +113,11 @@ const POSTS = [
   },
 ];
 
-function prismaWith(
-  events: ActivityDocument[],
-  posts: Array<(typeof POSTS)[number]> = POSTS,
-) {
+type PostRow = Omit<(typeof POSTS)[number], 'ingredientLinks'> & {
+  ingredientLinks: Array<{ ingredient: typeof ingredient }>;
+};
+
+function prismaWith(events: ActivityDocument[], posts: PostRow[] = POSTS) {
   const matches = (
     where: Where & { userId?: string },
     row: Record<string, unknown>,
