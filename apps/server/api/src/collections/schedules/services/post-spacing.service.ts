@@ -4,6 +4,7 @@ import { scopedWhere } from '@api/index';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { TargetExecutionState } from '@genfeedai/contracts';
 import type { PostSpacingWarning } from '@genfeedai/contracts/interfaces';
+import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
 type Scope = Pick<AuthenticatedUser, 'organizationId' | 'allowedBrandIds'>;
@@ -41,6 +42,7 @@ function minimumGap(account: {
   );
 }
 
+@Traced()
 @Injectable()
 export class PostSpacingService {
   constructor(private readonly prisma: PrismaService) {}
