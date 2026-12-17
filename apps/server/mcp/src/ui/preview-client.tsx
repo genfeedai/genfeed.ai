@@ -17,7 +17,7 @@ import type {
 import type {
   BrandListProps,
   CardPreviewProps,
-  CardPromptDetails,
+  CardPromptRequest,
   FollowUpState,
   ImagePreview,
   MediaPreviewProps,
@@ -365,14 +365,7 @@ function MediaPreview({
           isFill ? 'zoom absolute inset-0 block size-full' : 'zoom block w-full'
         }
         ariaLabel={`Enlarge ${item.title || 'Generated image'}`}
-        onClick={(event) =>
-          openImage(
-            src,
-            item.title,
-            event.currentTarget,
-            mediaPromptDetails(item),
-          )
-        }
+        onClick={(event) => openImage(src, item.title, event.currentTarget)}
       >
         <Image
           src={src}
@@ -736,11 +729,11 @@ function CardPreview({
                     icon={<FileText aria-hidden="true" />}
                     label={`View prompt for ${current.title || 'Audio'}`}
                     onClick={(trigger) =>
-                      openPrompt(
-                        `${current.title || 'Audio'} prompt`,
+                      openPrompt({
+                        prompt: audioPrompt,
+                        title: `${current.title || 'Audio'} prompt`,
                         trigger,
-                        audioPrompt,
-                      )
+                      })
                     }
                   />
                 )}
@@ -792,11 +785,11 @@ function CardPreview({
           icon={<FileText aria-hidden="true" />}
           label={`View prompt for ${current.title || current.kind}`}
           onClick={(trigger) =>
-            openPrompt(
-              `${current.title || 'Media'} prompt`,
+            openPrompt({
+              prompt: promptDetails,
+              title: `${current.title || 'Media'} prompt`,
               trigger,
-              promptDetails,
-            )
+            })
           }
         />
       ) : null}
@@ -805,9 +798,7 @@ function CardPreview({
           bridge={bridge}
           icon={<Maximize2 aria-hidden="true" />}
           label={`Expand ${current.title || 'image'}`}
-          onClick={(trigger) =>
-            openImage(source, current.title, trigger, promptDetails)
-          }
+          onClick={(trigger) => openImage(source, current.title, trigger)}
         />
       ) : null}
       {link ? (
@@ -1254,12 +1245,13 @@ function Preview({ result, notice, bridge }: PreviewProps) {
         setPendingBrandId('');
       });
   }
-  function openImage(
-    src: string,
-    title: string,
-    trigger: HTMLElement,
-    prompt?: CardPromptDetails,
-  ) {
+  function openImage(src: string, title: string, trigger: HTMLElement) {
+    const matched = view?.cards.find(
+      (entry) =>
+        trustedImageUrl(entry.url, bridge.origins) === src ||
+        trustedImageUrl(entry.thumbnailUrl, bridge.origins) === src,
+    );
+    const prompt = matched ? mediaPromptDetails(matched) : undefined;
     returnFocus.current = trigger;
     setImage({ src, title, trigger, prompt });
     if (bridge.displayModes.includes('fullscreen'))
@@ -1267,11 +1259,7 @@ function Preview({ result, notice, bridge }: PreviewProps) {
         .request('ui/request-display-mode', { mode: 'fullscreen' })
         .catch(() => undefined);
   }
-  function openPrompt(
-    title: string,
-    trigger: HTMLElement,
-    prompt: CardPromptDetails,
-  ) {
+  function openPrompt({ title, trigger, prompt }: CardPromptRequest) {
     returnFocus.current = trigger;
     setImage({ title, trigger, prompt });
   }

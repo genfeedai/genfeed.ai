@@ -64,21 +64,18 @@ export interface CardPromptDetails {
   facts?: readonly McpCardFact[];
   text?: string;
 }
+export interface CardPromptRequest {
+  title: string;
+  trigger: HTMLElement;
+  prompt: CardPromptDetails;
+}
+type OpenPromptHandler = (request: CardPromptRequest) => void;
 export interface CardPreviewProps {
   item: McpCard;
   bridge: PreviewBridge;
-  openImage(
-    src: string,
-    title: string,
-    trigger: HTMLElement,
-    prompt?: CardPromptDetails,
-  ): void;
+  openImage(src: string, title: string, trigger: HTMLElement): void;
   /** Opens a media card's full prompt (structured sections and/or text) in a compact dialog. */
-  openPrompt(
-    title: string,
-    trigger: HTMLElement,
-    prompt: CardPromptDetails,
-  ): void;
+  openPrompt: OpenPromptHandler;
   /** Opens an article's or a post's full text in the reader. */
   openArticle(title: string, content: string, trigger: HTMLElement): void;
   /** The brand the user picked in this view, if any. */
