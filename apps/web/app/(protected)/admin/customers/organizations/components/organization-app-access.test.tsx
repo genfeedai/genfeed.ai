@@ -100,12 +100,14 @@ describe('OrganizationAppAccess', () => {
     );
   });
 
-  it('shows Playground on for every organization and hides it with an override', async () => {
+  it('starts Playground off by default on cloud and enables it with an override', async () => {
     const { onChange } = renderAccess({
       moduleOverrides: { storyboard: false },
     });
 
-    expect(screen.getByRole('switch', { name: 'Playground' })).toBeChecked();
+    expect(
+      screen.getByRole('switch', { name: 'Playground' }),
+    ).not.toBeChecked();
     expect(
       screen.getByRole('switch', { name: 'Storyboard' }),
     ).not.toBeChecked();
@@ -114,7 +116,7 @@ describe('OrganizationAppAccess', () => {
 
     await waitFor(() =>
       expect(onChange).toHaveBeenCalledWith({
-        moduleOverrides: { playground: false, storyboard: false },
+        moduleOverrides: { playground: true, storyboard: false },
       }),
     );
   });

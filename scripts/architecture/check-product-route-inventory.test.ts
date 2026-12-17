@@ -280,11 +280,12 @@ describe('runCheckProductRouteInventory', () => {
     // Gift pages gained their own order pages: start and the private film link.
     // The website gained two landing pages that compare headlines.
     // The Ads module came: its entry and Campaigns, per brand and per organization.
+    // Agent gained its brand-scoped Scheduled Jobs route (/agent/scheduled).
     expect(runCheckProductRouteInventory()).toMatchObject({
       appPublicRouteCount: 25,
       issues: [],
-      protectedPageCount: 252,
-      protectedRouteCount: 281,
+      protectedPageCount: 253,
+      protectedRouteCount: 282,
       publicRouteCount: 159,
       websitePublicRouteCount: 134,
     });

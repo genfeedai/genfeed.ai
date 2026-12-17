@@ -143,8 +143,17 @@ describe('credit-based module creation gate', () => {
     render(view());
     expect(state.created).toHaveBeenCalledTimes(1);
   });
-  it('mounts Playground on cloud without a release', () => {
-    render(view('playground'));
+  it('hides Playground by default on cloud until explicitly enabled', () => {
+    const { rerender } = render(view('playground'));
+    expect(state.created).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole('link', { name: 'Organization modules' }),
+    ).toBeInTheDocument();
+    state.settings = {
+      hasOrganizationBilling: true,
+      moduleOverrides: { playground: true },
+    };
+    rerender(view('playground'));
     expect(state.created).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
@@ -163,12 +172,12 @@ describe('credit-based module creation gate', () => {
     },
   );
   it.each(['playground', 'storyboard', 'agent'] as const)(
-    'mounts %s on release preview and on self-hosted',
+    'mounts %s on release preview when enabled and on self-hosted',
     (moduleId) => {
       state.settings = {
         hasOrganizationBilling: true,
         isReleasePreviewEnabled: true,
-        moduleOverrides: {},
+        moduleOverrides: moduleId === 'agent' ? {} : { [moduleId]: true },
       };
       const { unmount } = render(view(moduleId));
       expect(state.created).toHaveBeenCalledTimes(1);
@@ -284,11 +293,10 @@ describe('credit-based module creation gate', () => {
   });
 });
 
-describe('paid module creation presentation', () => {
+describe('credit-pack module presentation (no subscription paywall)', () => {
   it.each(['automation', 'messages', 'discovery'] as const)(
-    'hides all %s creation UI behind the centered subscription state',
+    'mounts %s creation UI without requiring an active paid subscription',
     (moduleId) => {
-      // Release preview isolates the subscription rule from the release gate.
       state.settings = {
         hasOrganizationBilling: true,
         hasPaidModuleSubscription: false,
@@ -296,38 +304,33 @@ describe('paid module creation presentation', () => {
         moduleOverrides: { [moduleId]: true },
       };
       render(view(moduleId));
-      expect(state.created).not.toHaveBeenCalled();
-      expect(screen.getByRole('status')).toHaveTextContent(
-        'requires an active paid subscription',
-      );
+      expect(screen.getByText('Create a project')).toBeInTheDocument();
       expect(
-        screen.getByRole('link', { name: 'Manage subscription' }),
-      ).toHaveAttribute('href', '/acme/~/settings/subscription');
+        screen.queryByRole('link', { name: 'Manage subscription' }),
+      ).not.toBeInTheDocument();
     },
   );
-  it('does not mount paid work while fresh eligibility is unavailable, even with old subscription/admin hints', () => {
+  it('mounts discovery even when hasPaidModuleSubscription is null under credit-pack access', () => {
     state.settings = {
       hasOrganizationBilling: true,
       hasPaidModuleSubscription: null,
       moduleOverrides: {},
-      isSubscribed: true,
-      isSuperAdmin: true,
     };
     render(view('discovery'));
-    expect(state.created).not.toHaveBeenCalled();
-    expect(
-      screen.getByRole('button', { name: 'Retry loading' }),
-    ).toBeInTheDocument();
+    expect(screen.getByText('Create a project')).toBeInTheDocument();
   });
-  it('unmounts new paid work after grant revocation without changing module preferences', () => {
+  it('unmounts discovery creation work when the organization turns the module off', () => {
     state.settings = {
       hasOrganizationBilling: true,
-      hasPaidModuleSubscription: true,
+      hasPaidModuleSubscription: false,
       moduleOverrides: {},
     };
     const { rerender } = render(view('discovery'));
-    expect(state.created).toHaveBeenCalledTimes(1);
-    state.settings = { ...state.settings, hasPaidModuleSubscription: false };
+    expect(screen.getByText('Create a project')).toBeInTheDocument();
+    state.settings = {
+      ...state.settings,
+      moduleOverrides: { discovery: false },
+    };
     rerender(view('discovery'));
     expect(state.disposed).toHaveBeenCalledTimes(1);
     expect(screen.queryByText('Create a project')).not.toBeInTheDocument();

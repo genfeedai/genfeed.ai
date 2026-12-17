@@ -120,16 +120,22 @@ describe('PricingContent', () => {
       return [...row.querySelectorAll('td')].map((cell) => cell.textContent);
     };
 
-    // The shared trends feed is open to every account; what a plan unlocks is
-    // named by what it does, not by the app that holds it.
-    expect(cells('Market trends feed')).toEqual(['✓', '✓', '✓', '✓', '✓']);
+    // The shared trends feed and credit-pack modules (Discovery, Messages,
+    // Workflows) are open to every account without a subscription paywall.
     for (const name of [
+      'Market trends feed',
       'Play trend videos in Genfeed',
-      'Watched competitors rescanned for you',
       'Inbox and workflows',
     ]) {
-      expect(cells(name)).toEqual(['—', '✓', '✓', '✓', '✓']);
+      expect(cells(name)).toEqual(['✓', '✓', '✓', '✓', '✓']);
     }
+    expect(cells('Watched competitors rescanned for you')).toEqual([
+      '—',
+      '✓',
+      '✓',
+      '✓',
+      '✓',
+    ]);
     // Scans are limited by plan rather than refused; the numbers are the ones
     // the API enforces.
     for (const name of ['Trend scans in your niche', 'Competitor ad scans']) {

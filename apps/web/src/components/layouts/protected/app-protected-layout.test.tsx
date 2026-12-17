@@ -1763,6 +1763,7 @@ describe('AppProtectedLayout', () => {
     mockBrandState.settings.hasOrganizationBilling = true;
     // Release preview isolates the nav from the Storyboard release.
     mockBrandState.settings.isReleasePreviewEnabled = true;
+    mockBrandState.settings.moduleOverrides = { storyboard: true };
     render(
       <AppProtectedLayout>
         <div>Existing storyboard</div>

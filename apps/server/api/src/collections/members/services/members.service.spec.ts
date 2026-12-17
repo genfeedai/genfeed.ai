@@ -332,7 +332,7 @@ describe('MembersService installed apps (#5502)', () => {
 
   it('reads the caller membership in its organization and drops unknown ids', async () => {
     prisma.member.findFirst.mockResolvedValue({
-      installedAppIds: ['turbo', 'retired', 'playground', 'turbo', 'clipper'],
+      installedAppIds: ['turbo', 'retired', 'messages', 'turbo', 'clipper'],
     });
 
     await expect(

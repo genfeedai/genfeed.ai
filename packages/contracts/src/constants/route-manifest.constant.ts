@@ -907,7 +907,6 @@ export const ROUTE_MANIFEST_GROUPS: readonly RouteManifestGroup[] = [
       {
         path: '/agent/scheduled',
         title: 'Scheduled Jobs',
-        help: 'automationScheduled',
       },
     ],
   },

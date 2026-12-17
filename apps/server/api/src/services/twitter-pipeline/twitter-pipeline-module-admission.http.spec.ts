@@ -127,35 +127,35 @@ describe('X pipeline HTTP module admission', () => {
     },
   );
 
-  it('still requires the paid grant for unreleased Discovery', async () => {
+  it('admits unreleased Discovery without a paid subscription under credit-pack access', async () => {
     paid.isSubscriptionGatedFresh.mockResolvedValue(true);
     await request(app.getHttpServer())
       .post(`${ROOT}/search`)
       .send(SEARCH)
-      .expect(403);
-    expect(service.search).not.toHaveBeenCalled();
+      .expect(200);
+    expect(service.search).toHaveBeenCalledOnce();
+    expect(paid.isSubscriptionGatedFresh).not.toHaveBeenCalled();
   });
 
-  it('requires the fresh paid grant for Discovery while released Publishing remains credit-based', async () => {
+  it('keeps both Discovery and Publishing credit-based without a paid subscription gate', async () => {
     releases = { discovery: true, publishing: true };
     paid.isSubscriptionGatedFresh.mockResolvedValue(true);
     await request(app.getHttpServer())
       .post(`${ROOT}/search`)
       .send(SEARCH)
-      .expect(403);
+      .expect(200);
     await request(app.getHttpServer())
       .post(`${ROOT}/draft`)
       .send(DRAFT)
-      .expect(403);
+      .expect(200);
     await request(app.getHttpServer())
       .post(`${ROOT}/publish`)
       .send(PUBLISH)
       .expect(200);
-    expect(service.search).not.toHaveBeenCalled();
-    expect(service.draft).not.toHaveBeenCalled();
+    expect(service.search).toHaveBeenCalledOnce();
+    expect(service.draft).toHaveBeenCalledOnce();
     expect(service.publish).toHaveBeenCalledOnce();
-    expect(paid.isSubscriptionGatedFresh).toHaveBeenCalledTimes(2);
-    expect(paid.isSubscriptionGatedFresh).toHaveBeenCalledWith(ORG);
+    expect(paid.isSubscriptionGatedFresh).not.toHaveBeenCalled();
   });
 
   it('fails closed before any service when module settings are unavailable', async () => {

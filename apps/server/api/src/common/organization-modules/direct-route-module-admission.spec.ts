@@ -147,7 +147,7 @@ describe('direct product route module admission inventory', () => {
   );
 
   it.each(surfaces)(
-    '$controller.name denies new work before route effects for unresolved settings and admits it for unreleased modules, except Discovery without a subscription',
+    '$controller.name denies new work before route effects for unresolved settings and admits it for unreleased modules under credit-pack access',
     async ({ controller }) => {
       const prisma = {
         organization: {
@@ -200,16 +200,7 @@ describe('direct product route module admission inventory', () => {
               id: 'org-1',
               settings: { id: 'settings-1' },
             });
-            if (policy?.moduleId === 'discovery') {
-              await expect(guard.canActivate(request)).rejects.toMatchObject({
-                response: expect.objectContaining({
-                  code: 'ORGANIZATION_MODULE_SUBSCRIPTION_REQUIRED',
-                }),
-                status: 403,
-              });
-            } else {
-              await expect(guard.canActivate(request)).resolves.toBe(true);
-            }
+            await expect(guard.canActivate(request)).resolves.toBe(true);
           } else {
             await expect(guard.canActivate(request)).resolves.toBe(true);
           }

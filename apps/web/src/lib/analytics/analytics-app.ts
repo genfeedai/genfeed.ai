@@ -21,6 +21,7 @@ export const ANALYTICS_APP_PATH_ROOTS: readonly AppRailPathRoots[] = [
   { activePathRoots: [APP_ROUTES.PUBLISHING.ROOT], id: 'publishing' },
   { activePathRoots: [APP_ROUTES.ANALYTICS.ROOT], id: 'analytics' },
   { activePathRoots: [APP_ROUTES.ADS.ROOT], id: 'ads' },
+  { activePathRoots: [APP_ROUTES.MESSAGES.ROOT], id: 'messages' },
   { activePathRoots: [APP_ROUTES.STUDIO.PLAYGROUND], id: 'playground' },
   { activePathRoots: [APP_ROUTES.NEWSLETTER.ROOT], id: 'newsletter' },
   { activePathRoots: [APP_ROUTES.STUDIO.STORYBOARD], id: 'storyboard' },
@@ -29,7 +30,6 @@ export const ANALYTICS_APP_PATH_ROOTS: readonly AppRailPathRoots[] = [
   { activePathRoots: [APP_ROUTES.STUDIO.CLIPPER], id: 'clipper' },
   { activePathRoots: [APP_ROUTES.STUDIO.EDITOR], id: 'editor' },
   { activePathRoots: [APP_ROUTES.AUTOMATION.ROOT], id: 'automation' },
-  { activePathRoots: [APP_ROUTES.MESSAGES.ROOT], id: 'messages' },
   {
     activePathRoots: [APP_ROUTES.ADMIN.ROOT, APP_ROUTES.ADMIN.OVERVIEW.ROOT],
     id: 'admin-overview',

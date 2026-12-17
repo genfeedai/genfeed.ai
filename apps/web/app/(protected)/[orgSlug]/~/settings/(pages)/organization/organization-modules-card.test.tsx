@@ -128,26 +128,26 @@ describe('OrganizationModulesCard', () => {
     render(<OrganizationModulesCard />);
     expect(switchNames()).toHaveLength(12);
     for (const name of [
-      'Playground',
-      'Storyboard',
       'Publishing',
       'Analytics',
       'Ads',
+      'Automation',
+      'Messages',
       'Discovery',
     ])
       expect(toggle(name)).toBeChecked();
     for (const name of [
+      'Playground',
+      'Storyboard',
       'Motion',
       'Clipper',
       'Turbo',
       'Editor',
-      'Automation',
-      'Messages',
     ])
       expect(toggle(name)).not.toBeChecked();
     for (const shelf of ['create', 'publish', 'automate'])
       expect(screen.getByTestId(`modules-category-${shelf}`)).toBeVisible();
-    expect(screen.getAllByText('Paid plan')).toHaveLength(3);
+    expect(screen.queryByText('Paid plan')).not.toBeInTheDocument();
   });
 
   it('does not list modules that are unreleased for the organization', () => {
@@ -207,12 +207,12 @@ describe('OrganizationModulesCard', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('lets an owner hide Playground', async () => {
+  it('lets an owner enable Playground', async () => {
     render(<OrganizationModulesCard />);
     fireEvent.click(toggle('Playground'));
     await waitFor(() =>
       expect(mocks.patchSettings).toHaveBeenCalledWith('org-1', {
-        moduleOverrides: { playground: false },
+        moduleOverrides: { playground: true },
       }),
     );
   });
@@ -291,29 +291,28 @@ describe('OrganizationModulesCard', () => {
       };
     });
 
-    it('swaps the switch of paid modules for a subscription upsell', () => {
+    it('keeps switches available without subscription upsells under credit-pack access', () => {
       render(<OrganizationModulesCard />);
 
       for (const moduleId of ['automation', 'messages', 'discovery']) {
-        expect(screen.getByTestId(`module-upsell-${moduleId}`)).toBeVisible();
+        expect(screen.queryByTestId(`module-upsell-${moduleId}`)).toBeNull();
       }
       for (const name of ['Automation', 'Messages', 'Discovery'])
-        expect(screen.queryByRole('switch', { name })).toBeNull();
-      expect(toggle('Playground')).toBeChecked();
-      expect(
-        screen.getAllByRole('link', { name: 'Subscribe' })[0],
-      ).toHaveAttribute('href', '/default/~/settings/subscription');
-    });
-
-    it('keeps the upsell link away from members who cannot manage billing', () => {
-      mocks.role = MemberRole.USER;
-      render(<OrganizationModulesCard />);
-
-      expect(screen.getByTestId('module-upsell-messages')).toBeVisible();
+        expect(toggle(name)).toBeChecked();
+      expect(toggle('Playground')).not.toBeChecked();
       expect(screen.queryByRole('link', { name: 'Subscribe' })).toBeNull();
     });
 
-    it('shows the switch again once the plan is paid', () => {
+    it('keeps switches read-only for members without a subscription upsell', () => {
+      mocks.role = MemberRole.USER;
+      render(<OrganizationModulesCard />);
+
+      expect(screen.queryByTestId('module-upsell-messages')).toBeNull();
+      expect(toggle('Messages')).toBeDisabled();
+      expect(screen.queryByRole('link', { name: 'Subscribe' })).toBeNull();
+    });
+
+    it('keeps switches enabled once the plan is paid', () => {
       mocks.settings = { ...mocks.settings, hasPaidModuleSubscription: true };
       render(<OrganizationModulesCard />);
 

@@ -100,7 +100,7 @@ describe('OrganizationAppsReportService', () => {
 
     expect(newOrg?.apps.playground).toEqual({
       isReleased: true,
-      isVisible: true,
+      isVisible: false,
     });
     expect(newOrg?.apps.storyboard).toEqual({
       isReleased: true,
@@ -132,10 +132,11 @@ describe('OrganizationAppsReportService', () => {
     const [bare] = (await service.getReport(firstPage)).organizations;
 
     expect(bare?.subscriptionTier).toBeNull();
-    expect(bare?.apps.playground.isVisible).toBe(true);
+    expect(bare?.apps.playground.isVisible).toBe(false);
+    expect(bare?.apps.publishing.isVisible).toBe(true);
   });
 
-  it('shows Playground to every organization and hides Storyboard until it is released', async () => {
+  it('hides Playground and Storyboard by default until enabled or released', async () => {
     findMany.mockResolvedValue([
       { id: 'org_bare', label: 'Bare', settings: null, slug: 'bare' },
     ]);
@@ -145,7 +146,7 @@ describe('OrganizationAppsReportService', () => {
 
     expect(bare?.apps.playground).toEqual({
       isReleased: true,
-      isVisible: true,
+      isVisible: false,
     });
     expect(bare?.apps.storyboard).toEqual({
       isReleased: false,
