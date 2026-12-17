@@ -178,14 +178,12 @@
       "label": "Site web ou profil social",
       "placeholder": "votremarque.com ou un profil social",
       "submit": "Créer ma campagne",
-      "noWebsite": "Parlez-nous de votre marque",
       "connect": {
         "open": "Connecter vos comptes",
         "another": "Connecter un autre compte",
         "connected": "{count, plural, one {# compte connecté.} other {# comptes connectés.}} Genfeed lit vos publications récentes pour apprendre votre ton et construire votre kit de marque."
       },
-      "continue": "Continuer",
-      "noWebsitePrompt": "Pas encore de site ?"
+      "continue": "Continuer"
     },
     "working": {
       "scanning": "Lecture de votre marque…",
@@ -384,31 +382,67 @@
       "description": "Genfeed fonctionne dans votre agent IA. Choisissez le vôtre pour le connecter.",
       "listLabel": "Agents IA",
       "trialTitle": "Commencez avec un essai à {pay}, recevez {value} de crédits",
-      "trialBody": "Genfeed a besoin de crédits pour créer quoi que ce soit. Votre agent vous envoie le lien de paiement une fois connecté.",
-      "hereTitle": "Directement ici dans Genfeed",
-      "hereDescription": "Ajoutez votre site et Genfeed crée vos premières publications."
+      "hereTitle": "Directement ici dans Genfeed"
     },
     "connect": {
       "title": "Connecter Genfeed à {agent}",
       "description": "{agent} demande l'accès à votre compte Genfeed. Une fois que vous l'approuvez, il peut configurer votre marque et créer vos premières publications.",
-      "seePrompt": "Voir le prompt",
       "manual": "Le configurer à la main",
       "promptGuideTitle": "Se connecter avec un prompt",
       "openTitle": "Ouvrir {agent}",
-      "openBody": "Démarrez une nouvelle conversation dans {agent}.",
-      "openBodyGeneric": "Démarrez une nouvelle conversation dans votre agent.",
       "pasteTitle": "Collez ce prompt",
       "copyPrompt": "Copier le prompt",
       "approveTitle": "Approuver l'accès",
-      "approveBody": "{agent} ouvre Genfeed dans votre navigateur. Connectez-vous, approuvez l'accès, puis revenez dans {agent}.",
-      "copyAndOpen": "Copier le prompt et ouvrir {agent}",
       "copied": "Prompt copié. Collez-le dans une nouvelle conversation.",
-      "pasteHint": "Collez le prompt dans une nouvelle conversation {agent}, puis approuvez l'accès.",
-      "pasteHintGeneric": "Collez le prompt dans une nouvelle conversation et suivez les instructions.",
-      "useHere": "Utiliser Genfeed ici à la place"
+      "pasteHint": "Collez le prompt dans une nouvelle conversation {agent}, puis approuvez l'accès."
     },
-    "stepOf": "{current} sur {total}",
     "railLabel": "Applications",
+    "conversation": {
+      "agentTitle": "Agent",
+      "newBrand": "Nouvelle marque",
+      "searchLabel": "Rechercher",
+      "editBrandKit": "Modifier le Brand Kit",
+      "appsLabel": "Applications",
+      "notificationsLabel": "Notifications",
+      "panelLabel": "Panneau",
+      "creditsZero": "0 crédits",
+      "creditsActive": "Crédits actifs",
+      "paymentPending": "Confirmation du paiement…",
+      "rewriteBusy": "Attendez la fin du brouillon en cours avant de demander une autre réécriture.",
+      "rewriteUnavailable": "Il ne reste plus de réécriture pour ce canal.",
+      "threadLabel": "Conversation d'onboarding",
+      "welcome": "Bienvenue sur Genfeed. Déposez l'URL de votre site et j'analyserai votre page pour créer votre Brand Kit — ou décrivez ce que vous construisez.",
+      "quickStartHeader": "Démarrage rapide",
+      "quickStartPrompt": "Choisissez comment commencer, ou collez un lien ci-dessous.",
+      "scanUrlOption": "Analyser {url}",
+      "scanUrlDescription": "Récupérer votre logo, votre palette et votre positionnement depuis ce lien",
+      "noWebsiteOption": "Je n'ai pas encore de site web",
+      "noWebsiteDescription": "Créez votre Brand Kit ici en quelques questions rapides",
+      "discoveredBrand": "Voici ce que j'ai récupéré pour {brand}. Vérifiez les détails ci-dessous ou modifiez un champ directement.",
+      "trialPrompt": "Ajoutez {pay} pour {value} de crédits ({credits} crédits) — ou choisissez un forfait — et je génère immédiatement vos premiers brouillons X, Instagram et LinkedIn avec images.",
+      "composerPlaceholderUrl": "Collez l'URL de votre site ou votre @handle...",
+      "composerPlaceholderInterview": "Choisissez une option ci-dessus ou tapez votre propre réponse...",
+      "composerPlaceholderContext": "Dites-moi ce que vous vendez et à qui...",
+      "composerPlaceholderTrial": "Tapez « rename to ... » pour renommer votre marque, ou choisissez un forfait ci-dessus...",
+      "composerPlaceholderReview": "Tapez « rewrite X », « rewrite Instagram » ou « rewrite LinkedIn »...",
+      "composerPlaceholderDone": "Votre espace de travail est prêt...",
+      "composerSend": "Envoyer",
+      "brandKit": {
+        "audience": "Audience",
+        "voice": "Voix et ton",
+        "offer": "Offre",
+        "goals": "Objectifs",
+        "editInline": "Modifier ici",
+        "closeEdit": "Fermer",
+        "nameLabel": "Nom de la marque",
+        "descriptionLabel": "Description",
+        "save": "Enregistrer",
+        "cancel": "Annuler",
+        "saveError": "Impossible d'enregistrer vos modifications du Brand Kit. Réessayez.",
+        "refreshError": "Nom de marque enregistré en {brand}, mais la barre latérale n'a pas encore pu être actualisée.",
+        "renamed": "Nom de votre Brand Kit mis à jour en {brand}."
+      }
+    },
     "interview": {
       "title": "Construisons votre marque",
       "description": "Choisissez une réponse à chaque question. Ajoutez vos mots en sélectionnant Saisir.",
@@ -420,7 +454,6 @@
       "review": "Voir mon kit de marque",
       "error": "Impossible d’enregistrer votre réponse. Réessayez.",
       "kitTitle": "Votre kit de marque",
-      "kitDescription": "Enregistré à partir de vos réponses. Lancez votre essai pour créer vos premières publications.",
       "fields": {
         "description": {
           "question": "Que fait votre marque ?",

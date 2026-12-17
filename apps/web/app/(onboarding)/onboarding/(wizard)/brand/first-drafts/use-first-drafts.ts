@@ -435,10 +435,12 @@ export function useFirstDrafts(): FirstDraftsState {
   const startGeneration = useCallback(
     async (
       context?: IOnboardingDraftContext,
-      options: { isPaidStart?: boolean } = {},
+      options: { isPaidStart?: boolean; linkOverride?: string } = {},
     ) => {
       if (!brandId || (isRestoring && !options.isPaidStart) || isGenerating)
         return;
+      const targetUrl = (options.linkOverride ?? url).trim();
+      if (options.linkOverride !== undefined) setUrl(targetUrl);
       const epoch = scopeKey;
       const controller = new AbortController();
       controllerRef.current?.abort();
@@ -476,7 +478,7 @@ export function useFirstDrafts(): FirstDraftsState {
         if (!context && !options.isPaidStart) {
           const scanned = await service.scanBrand(
             brandId,
-            toOnboardingLink(url),
+            toOnboardingLink(targetUrl),
             controller.signal,
           );
           if (controller.signal.aborted || liveScope.current !== epoch) return;
@@ -549,51 +551,55 @@ export function useFirstDrafts(): FirstDraftsState {
 
   // An organization that never paid has its link read while it picks how to
   // pay; the posts are written once the payment lands.
-  const beginScan = useCallback(() => {
-    if (!brandId || isRestoring) return;
-    const epoch = scopeKey;
-    const controller = new AbortController();
-    controllerRef.current?.abort();
-    controllerRef.current = controller;
-    const link = url;
-    setError(null);
-    setScan(null);
-    setScannedTone(null);
-    setIsScanning(true);
-    setHasBrandInput(true);
-    setPhase('trial');
-    setIsInterview(false);
-    setInterviewAnswers({});
-    scanPromise.current = (async () => {
-      try {
-        const scanned = await (await getService()).scanBrand(
-          brandId,
-          toOnboardingLink(link),
-          controller.signal,
-        );
-        if (controller.signal.aborted || liveScope.current !== epoch)
+  const beginScan = useCallback(
+    (linkOverride?: string) => {
+      if (!brandId || isRestoring) return;
+      const epoch = scopeKey;
+      const controller = new AbortController();
+      controllerRef.current?.abort();
+      controllerRef.current = controller;
+      const link = (linkOverride ?? url).trim();
+      if (linkOverride !== undefined) setUrl(link);
+      setError(null);
+      setScan(null);
+      setScannedTone(null);
+      setIsScanning(true);
+      setHasBrandInput(true);
+      setPhase('trial');
+      setIsInterview(false);
+      setInterviewAnswers({});
+      scanPromise.current = (async () => {
+        try {
+          const scanned = await (await getService()).scanBrand(
+            brandId,
+            toOnboardingLink(link),
+            controller.signal,
+          );
+          if (controller.signal.aborted || liveScope.current !== epoch)
+            return false;
+          setScan(scanned);
+          setScannedTone(scanned.summary?.tone?.trim() || null);
+          setUnderstood(readScanUnderstood(scanned));
+          if (scanned.status === 'scanned') {
+            scannedUrl.current = link;
+            return true;
+          }
+          setPhase('context');
           return false;
-        setScan(scanned);
-        setScannedTone(scanned.summary?.tone?.trim() || null);
-        setUnderstood(readScanUnderstood(scanned));
-        if (scanned.status === 'scanned') {
-          scannedUrl.current = link;
-          return true;
+        } catch (caught) {
+          if (controller.signal.aborted || liveScope.current !== epoch)
+            return false;
+          logger.error('Failed to read the brand link in onboarding', caught);
+          setScan({ reason: 'scan_failed', status: 'failed' });
+          setPhase('context');
+          return false;
+        } finally {
+          if (liveScope.current === epoch) setIsScanning(false);
         }
-        setPhase('context');
-        return false;
-      } catch (caught) {
-        if (controller.signal.aborted || liveScope.current !== epoch)
-          return false;
-        logger.error('Failed to read the brand link in onboarding', caught);
-        setScan({ reason: 'scan_failed', status: 'failed' });
-        setPhase('context');
-        return false;
-      } finally {
-        if (liveScope.current === epoch) setIsScanning(false);
-      }
-    })();
-  }, [brandId, getService, isRestoring, scopeKey, url]);
+      })();
+    },
+    [brandId, getService, isRestoring, scopeKey, url],
+  );
 
   const waitForScan = useCallback(
     () => scanPromise.current ?? Promise.resolve(true),
@@ -826,15 +832,17 @@ export function useFirstDrafts(): FirstDraftsState {
   const onContinue = useCallback(() => finish(false), [finish]);
   const isFirstPaidRun = isNeverPaid && !isReplay && !result;
 
-  const onStart = () => {
+  const onStart = (linkOverride?: string) => {
+    const candidate = (linkOverride ?? url).trim();
+    if (linkOverride !== undefined) setUrl(candidate);
     if (result) setPhase('review');
     else if (isGenerating) setPhase('working');
-    else if (!isValidOnboardingLink(url)) setError('invalidUrl');
+    else if (!isValidOnboardingLink(candidate)) setError('invalidUrl');
     else if (isFirstPaidRun) {
-      if (scan?.status === 'scanned' && scannedUrl.current === url)
+      if (scan?.status === 'scanned' && scannedUrl.current === candidate)
         setPhase('trial');
-      else beginScan();
-    } else void startGeneration();
+      else beginScan(candidate);
+    } else void startGeneration(undefined, { linkOverride: candidate });
   };
 
   return {

@@ -178,14 +178,12 @@
       "label": "Website or social profile",
       "placeholder": "yourbrand.com or a social profile",
       "submit": "Build my campaign",
-      "noWebsite": "Tell us about your brand",
       "connect": {
         "open": "Connect your accounts",
         "another": "Connect another account",
         "connected": "{count, plural, one {# account connected.} other {# accounts connected.}} Genfeed reads your recent posts to learn your voice and build your brand kit."
       },
-      "continue": "Continue",
-      "noWebsitePrompt": "No website yet?"
+      "continue": "Continue"
     },
     "working": {
       "scanning": "Reading your brand…",
@@ -384,31 +382,67 @@
       "description": "Genfeed runs inside your AI agent. Pick yours to connect it.",
       "listLabel": "AI agents",
       "trialTitle": "Start with a {pay} trial, get {value} of credits",
-      "trialBody": "Genfeed needs credits to make anything. Your agent sends you the payment link once it is connected.",
-      "hereTitle": "Right here in Genfeed",
-      "hereDescription": "Add your website and Genfeed makes your first posts."
+      "hereTitle": "Right here in Genfeed"
     },
     "connect": {
       "title": "Connect Genfeed to {agent}",
       "description": "{agent} asks for access to your Genfeed account. Once you approve, it can set up your brand and make your first posts.",
-      "seePrompt": "See the prompt",
       "manual": "Set it up by hand",
       "promptGuideTitle": "Connect with a prompt",
       "openTitle": "Open {agent}",
-      "openBody": "Start a new conversation in {agent}.",
-      "openBodyGeneric": "Start a new conversation in your agent.",
       "pasteTitle": "Paste this prompt",
       "copyPrompt": "Copy prompt",
       "approveTitle": "Approve access",
-      "approveBody": "{agent} opens Genfeed in your browser. Sign in, approve access, then go back to {agent}.",
-      "copyAndOpen": "Copy prompt and open {agent}",
       "copied": "Prompt copied. Paste it into a new conversation.",
-      "pasteHint": "Paste the prompt into a new {agent} conversation, then approve access.",
-      "pasteHintGeneric": "Paste the prompt into a new conversation and follow the instructions.",
-      "useHere": "Use Genfeed here instead"
+      "pasteHint": "Paste the prompt into a new {agent} conversation, then approve access."
     },
-    "stepOf": "{current} of {total}",
     "railLabel": "Apps",
+    "conversation": {
+      "agentTitle": "Agent",
+      "newBrand": "New brand",
+      "searchLabel": "Search",
+      "editBrandKit": "Edit Brand Kit",
+      "appsLabel": "Apps",
+      "notificationsLabel": "Notifications",
+      "panelLabel": "Panel",
+      "creditsZero": "0 credits",
+      "creditsActive": "Credits active",
+      "paymentPending": "Confirming payment…",
+      "rewriteBusy": "Wait until the current draft finishes before requesting another rewrite.",
+      "rewriteUnavailable": "No rewrites left for that channel.",
+      "threadLabel": "Onboarding conversation",
+      "welcome": "Welcome to Genfeed. Drop your website URL and I'll read your site to build your Brand Kit — or tell me what you're building.",
+      "quickStartHeader": "Quick start",
+      "quickStartPrompt": "Pick how you'd like to start, or paste any website link below.",
+      "scanUrlOption": "Scan {url}",
+      "scanUrlDescription": "Read your logo, palette, and positioning from this link",
+      "noWebsiteOption": "I don't have a website yet",
+      "noWebsiteDescription": "Build your Brand Kit here in a few quick questions",
+      "discoveredBrand": "Here's what I pulled for {brand}. Check the details below or edit any field inline.",
+      "trialPrompt": "Add {pay} for {value} of credits ({credits} credits) — or pick a plan — and I'll generate your first X, Instagram, and LinkedIn posts with images right now.",
+      "composerPlaceholderUrl": "Paste your website URL or @handle...",
+      "composerPlaceholderInterview": "Pick an option above, or type your own answer...",
+      "composerPlaceholderContext": "Tell me what you sell and who it's for...",
+      "composerPlaceholderTrial": "Type \"rename to ...\" to update your brand name, or pick a plan above...",
+      "composerPlaceholderReview": "Type \"rewrite X\", \"rewrite Instagram\", or \"rewrite LinkedIn\"...",
+      "composerPlaceholderDone": "Your workspace is ready...",
+      "composerSend": "Send",
+      "brandKit": {
+        "audience": "Audience",
+        "voice": "Voice & tone",
+        "offer": "Offer",
+        "goals": "Goals",
+        "editInline": "Edit inline",
+        "closeEdit": "Close",
+        "nameLabel": "Brand name",
+        "descriptionLabel": "Description",
+        "save": "Save changes",
+        "cancel": "Cancel",
+        "saveError": "Couldn't save your Brand Kit changes. Try again.",
+        "refreshError": "Saved your Brand Kit name as {brand}, but couldn't refresh the sidebar yet.",
+        "renamed": "Updated your Brand Kit name to {brand}."
+      }
+    },
     "interview": {
       "title": "Build your brand together",
       "description": "Pick an answer for each question. Add your own words only when you choose Input.",
@@ -420,7 +454,6 @@
       "review": "Review my brand kit",
       "error": "Your answer could not be saved. Try again.",
       "kitTitle": "Your brand kit",
-      "kitDescription": "Saved from your answers. Start your trial to create your first posts.",
       "fields": {
         "description": {
           "question": "What does your brand do?",
