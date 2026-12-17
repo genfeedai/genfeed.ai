@@ -1,8 +1,9 @@
 import { GENFEED_MCP_DOCS_URL } from '@data/agent-clients.data';
-import { getAppSignUpUrl } from '@data/app-links';
+import { getAppUrl } from '@data/app-links';
 import type { PresetPage } from '@data/presets.data';
 import type { PresetUseCaseLink } from '@data/use-case-presets.data';
 import { ButtonSize, ButtonVariant, CardPadding } from '@genfeedai/contracts';
+import { APP_ROUTES } from '@genfeedai/contracts/constants/routes.constant';
 import CommandBlock from '@public/agent-clients/agent-client-command-block';
 import PresetExampleMedia from '@public/presets/preset-example-media';
 import Card from '@ui/card/Card';
@@ -25,6 +26,14 @@ import Link from 'next/link';
 
 const SECTION = 'gsap-section mx-auto max-w-6xl px-6 pb-16';
 const LINK = 'font-semibold text-foreground underline-offset-4 hover:underline';
+
+/** Deep link that opens the Playground with this preset key pre-selected. */
+export function getPresetAppHref(presetKey: string): string {
+  return getAppUrl(
+    APP_ROUTES.STUDIO.PLAYGROUND,
+    `?${new URLSearchParams({ preset: presetKey }).toString()}`,
+  );
+}
 
 export default function PresetContent({
   page,
@@ -52,7 +61,7 @@ export default function PresetContent({
               trackingName="preset_hero_click"
             >
               <Link
-                href={getAppSignUpUrl()}
+                href={getPresetAppHref(page.key)}
                 rel="noopener noreferrer"
                 target="_blank"
               >

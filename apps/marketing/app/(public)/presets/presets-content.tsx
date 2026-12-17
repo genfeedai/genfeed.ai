@@ -5,6 +5,7 @@ import {
   type PresetPage,
 } from '@data/presets.data';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import { PRESET_COVER_DATA } from '@genfeedai/contracts/constants/generated/preset-catalog';
 import { PresetCardPicture } from '@public/presets/preset-example-media';
 import { Badge } from '@ui/primitives/badge';
 import { Heading } from '@ui/typography/heading';
@@ -59,7 +60,11 @@ export function PresetCard({ page }: { page: PresetPage }): React.ReactElement {
       >
         <div className="relative">
           {example ? (
-            <PresetCardPicture example={example} label={page.label} />
+            <PresetCardPicture
+              coverUrl={PRESET_COVER_DATA[page.key]}
+              example={example}
+              label={page.label}
+            />
           ) : null}
           {page.aspectRatio ? (
             <span className="absolute right-3 top-3">

@@ -1,5 +1,6 @@
 import type { PromptTextareaSchema } from '@genfeedai/client/schemas';
 import { ModelCategory } from '@genfeedai/contracts';
+import { PRESET_COVER_DATA } from '@genfeedai/contracts/constants/generated/preset-catalog';
 import type { IPreset } from '@genfeedai/contracts/interfaces';
 import '@testing-library/jest-dom/vitest';
 import { render, screen, waitFor } from '@testing-library/react';
@@ -64,6 +65,9 @@ function Harness(overrides: Partial<PromptBarMetadataSelectorsProps>) {
         {...overrides}
       />
       <output aria-label="Prompt text">{form.watch('text')}</output>
+      <output aria-label="Prompt template">
+        {form.watch('prompt_template') ?? ''}
+      </output>
       <output aria-label="Brand voice">{selectedProfile}</output>
     </>
   );
@@ -95,7 +99,7 @@ describe('PromptBarMetadataSelectors', () => {
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
   });
 
-  it('puts the chosen preset prompt into the prompt text', async () => {
+  it('puts the chosen preset prompt into the prompt text and stamps prompt_template attribution', async () => {
     const user = userEvent.setup();
     render(<Harness filteredPresets={[preset]} />);
 
@@ -105,9 +109,31 @@ describe('PromptBarMetadataSelectors', () => {
     expect(
       screen.getByRole('status', { name: 'Prompt text' }),
     ).toHaveTextContent('Preset description');
+    expect(
+      screen.getByRole('status', { name: 'Prompt template' }),
+    ).toHaveTextContent('preset-1');
     expect(screen.getByRole('combobox', { name: 'Preset' })).toHaveTextContent(
       'Preset 1',
     );
+  });
+
+  it('shows the catalog cover art for a catalog preset that has no custom thumbnailUrl', async () => {
+    const catalogPreset: IPreset = {
+      ...preset,
+      id: 'preset-meme',
+      key: 'studio-meme',
+      label: 'Meme',
+      thumbnailUrl: undefined,
+    };
+    render(<Harness filteredPresets={[catalogPreset]} />);
+
+    await userEvent
+      .setup()
+      .click(screen.getByRole('combobox', { name: 'Preset' }));
+
+    const option = screen.getByRole('option', { name: 'Meme' });
+    const img = option.querySelector('img');
+    expect(img).toHaveAttribute('src', PRESET_COVER_DATA['studio-meme']);
   });
 
   it('lists presets under their group heading', async () => {
