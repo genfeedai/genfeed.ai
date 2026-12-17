@@ -139,6 +139,24 @@ describe('CURATED_MEDIA_MODELS', () => {
     expect(photoAvatar?.lifecycle).toBe(ModelLifecycle.AVAILABLE);
   });
 
+  it('prices video translation per second at the verified HeyGen ceiling', () => {
+    const translation = CURATED_MEDIA_MODELS.find(
+      (model) => model.key === MODEL_KEYS.HEYGEN_VIDEO_TRANSLATION,
+    );
+
+    expect(translation).toMatchObject({
+      category: ModelCategory.VIDEO_EDIT,
+      // $0.0167/s: 5 s at 3.33x is 28 credits, 6 per second.
+      cost: 28,
+      costPerUnit: 6,
+      isDefault: false,
+      lifecycle: ModelLifecycle.AVAILABLE,
+      pricingType: PricingType.PER_SECOND,
+      provider: ModelProvider.HEYGEN,
+      providerCostUsd: 0.0167,
+    });
+  });
+
   it.each([
     // $0.08 per 1,000 characters at 3.33x is 26.64, ceiled to 27 credits.
     [MODEL_KEYS.ELEVENLABS_V4, 0.08, 27, true],

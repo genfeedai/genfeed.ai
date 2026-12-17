@@ -3810,6 +3810,17 @@
       "zoom": "Leichter Zoom",
       "zoomHint": "Etwa 5 % von der Mitte aus zuschneiden"
     },
+    "translate": {
+      "confirmAction": "{count, plural, =0 {Übersetzen} one {Übersetzen · # Sprache} other {Übersetzen · # Sprachen}}",
+      "description": "Die Stimme wird synchronisiert und die Lippen werden angepasst. Jede Sprache wird zu einer eigenen Version dieses Videos. Das läuft über Ihr verbundenes HeyGen-Konto und wird von HeyGen abgerechnet.",
+      "dialogLabel": "Video übersetzen",
+      "failed": "Das Video konnte nicht übersetzt werden",
+      "languages": "Sprachen",
+      "notVideo": "Nur Videos können übersetzt werden",
+      "partial": "{count, plural, one {Übersetzung gestartet} other {# Übersetzungen gestartet}}. Nicht übersetzt, nicht berechnet: {languages}",
+      "started": "{count, plural, one {Übersetzung gestartet. Sie erscheint als Version.} other {# Übersetzungen gestartet. Sie erscheinen als Versionen.}}",
+      "unconfirmed": "HeyGen hat noch nicht geantwortet für: {languages}. Das Rendern läuft möglicherweise noch, starten Sie es daher nicht erneut. Fertige Videos erscheinen als Versionen."
+    },
     "upscale": {
       "confirmAction": "{cost, plural, one {Hochskalieren · # Credit} other {Hochskalieren · # Credits}}",
       "confirmActionUnpriced": "Hochskalieren · Preis wird ermittelt…",

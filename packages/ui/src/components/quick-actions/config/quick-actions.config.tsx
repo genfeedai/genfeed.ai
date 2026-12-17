@@ -1,4 +1,5 @@
 import {
+  INGREDIENT_READY_STATUSES,
   IngredientCategory,
   IngredientFormat,
   IngredientStatus,
@@ -22,6 +23,7 @@ import {
   Download,
   ExternalLink,
   Film,
+  Languages,
   LayoutGrid,
   type LucideIcon,
   Maximize2,
@@ -85,6 +87,7 @@ export const ACTION_SECTION_BY_ID: Partial<Record<string, QuickActionSection>> =
     remix: 'Transform',
     'remix-video': 'Transform',
     'repost-variant': 'Transform',
+    translate: 'Transform',
     'resize-landscape': 'Transform',
     'resize-portrait': 'Transform',
     'resize-square': 'Transform',
@@ -703,6 +706,16 @@ export function buildGeneratedQuickActions({
           id: 'repost-variant',
           label: copy.repostVariant.label,
           tooltip: copy.repostVariant.tooltip,
+        })
+      : null,
+    isVideo &&
+      copy?.translate &&
+      INGREDIENT_READY_STATUSES.includes(ingredient.status)
+      ? createStandardAction(ingredient, handlers.onTranslate, {
+          icon: renderIcon(Languages),
+          id: 'translate',
+          label: copy.translate.label,
+          tooltip: copy.translate.tooltip,
         })
       : null,
     isVideo

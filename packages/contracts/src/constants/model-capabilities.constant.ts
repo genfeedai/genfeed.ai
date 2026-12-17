@@ -715,6 +715,14 @@ export const MODEL_OUTPUT_CAPABILITIES: Record<string, ModelOutputCapability> =
       maxOutputs: 1,
       maxReferences: 1,
     },
+    // Video translation dubs and lip-syncs an existing clip; the source length
+    // sets the billed seconds, so it has no duration of its own to choose.
+    [MODEL_KEYS.HEYGEN_VIDEO_TRANSLATION]: {
+      category: ModelCategory.VIDEO_EDIT,
+      isBatchSupported: false,
+      maxOutputs: 1,
+      maxReferences: 1,
+    },
 
     [MODEL_KEYS.REPLICATE_TOPAZ_IMAGE_UPSCALE]: {
       category: ModelCategory.IMAGE_UPSCALE,

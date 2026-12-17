@@ -2,6 +2,8 @@ import { createHash } from 'node:crypto';
 import type { ApiKeyHelperService } from '@api/services/api-key/api-key-helper.service';
 import type { AvatarVideoJobResult } from '@api/services/avatar-video/avatar-video-provider.interface';
 import type { ByokService } from '@api/services/byok/byok.service';
+import { heyGenVideoAgentVideoUrl } from '@api/services/integrations/heygen/helpers/heygen-video-agent';
+import { resolveHeyGenStatusUrl } from '@api/services/integrations/heygen/helpers/heygen-video-translation';
 import { heyGenGenerationProviderSchema } from '@api/services/integrations/heygen/heygen-identity.schema';
 import { ApiKeyCategory, ByokProvider } from '@genfeedai/contracts';
 import type { LoggerService } from '@libs/logger/logger.service';
@@ -101,17 +103,25 @@ export async function readHeygenVideoStatus(
       };
     }
 
-    const response = await firstValueFrom(
-      httpService.get(
-        `https://api.heygen.com/v3/videos/${encodeURIComponent(jobId)}`,
-        {
+    const read = async (url: string): Promise<unknown> => {
+      const response = await firstValueFrom(
+        httpService.get(url, {
           headers: { 'X-Api-Key': apiKey },
           timeout: timeoutMs,
-        },
-      ),
+        }),
+      );
+      return response.data;
+    };
+    const statusUrl = await resolveHeyGenStatusUrl(
+      jobId,
+      heyGenVideoAgentVideoUrl,
+      read,
     );
+    if (!statusUrl) {
+      return { jobId, providerName: 'heygen', status: 'unknown' };
+    }
 
-    const parsed = heygenStatusSchema.safeParse(response.data);
+    const parsed = heygenStatusSchema.safeParse(await read(statusUrl));
     const data = parsed.success ? parsed.data.data : undefined;
 
     if (!data) {

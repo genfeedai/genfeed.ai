@@ -52,6 +52,7 @@ export default function IngredientDetail({ type, id }: IngredientDetailProps) {
           isUpdating={isUpdating}
           handlers={handlers}
           loadingStates={loadingStates}
+          onReload={findIngredient}
           onShareVideo={handleShareVideo}
           onTrimVideo={handleTrimVideo}
           onUpdateSharing={handleUpdateSharing}

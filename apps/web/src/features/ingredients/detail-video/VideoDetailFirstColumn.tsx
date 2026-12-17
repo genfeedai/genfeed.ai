@@ -33,6 +33,7 @@ type VideoDetailFirstColumnProps = {
   onReverseVideo?: (video: IVideo) => void;
   onPortraitVideo?: (video: IVideo) => void;
   onMirrorVideo?: (video: IVideo) => void;
+  onTranslateVideo?: (video: IIngredient) => void;
   onTrimVideo?: (video: IVideo) => void;
   onCloneVideo?: (video: IVideo) => void;
   onUpscaleVideo?: (video: IVideo) => void;
@@ -71,6 +72,7 @@ export default function VideoDetailFirstColumn({
   onReverseVideo,
   onPortraitVideo,
   onMirrorVideo,
+  onTranslateVideo,
   onTrimVideo,
   onCloneVideo,
   onUpscaleVideo,
@@ -262,6 +264,7 @@ export default function VideoDetailFirstColumn({
         onUsePrompt={onUsePrompt}
         onSeeDetails={onSeeDetails}
         onShare={onShareVideo}
+        onTranslate={onTranslateVideo}
         onTrim={onTrimVideo}
         onUpscale={onUpscaleVideo}
         selectedIngredient={currentVideo}

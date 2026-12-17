@@ -31,6 +31,8 @@ export interface AgentEndpointRequest extends RequestWithContext {
  * identity from it.
  */
 export interface AgentEndpointPrincipal {
+  /** Brands the calling API key is limited to; absent when it is not limited. */
+  allowedBrandIds?: string[];
   brandId?: string;
   organizationId: string;
   userId: string;

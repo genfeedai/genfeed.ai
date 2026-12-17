@@ -1596,6 +1596,25 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
     verifiedAt: '2026-10-10T07:18:30.000Z',
   },
   {
+    // Verified against POST /v3/pricing/estimate (1-5s: $0.01667/s; 60s: $0.8167)
+    // and a live 5.24s Spanish translation charged $0.0833 (2026-12-17).
+    // Seeded at the 1-5s ceiling ($0.0167/s) so short clips never under-bill.
+    endpoint: 'heygen/video-translation',
+    provider: 'heygen',
+    rates: [
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.0167,
+        when: {},
+        isPerOutput: true,
+      },
+    ],
+    sourceUrl:
+      'https://developers.heygen.com/reference/create-video-translation',
+    verifiedAt: '2026-12-17T12:43:09.000Z',
+  },
+  {
     endpoint: 'ideogram-ai/ideogram-4-5',
     provider: 'replicate',
     rates: [

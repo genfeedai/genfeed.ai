@@ -5,6 +5,7 @@ import MasonryConfirmBridge from '@ui/masonry/shared/MasonryConfirmBridge';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('next-intl', () => ({
+  useLocale: () => 'en',
   useTranslations: () => (key: string, values?: Record<string, unknown>) =>
     values?.cost !== undefined ? `${key}:${values.cost}` : key,
 }));
@@ -166,5 +167,36 @@ describe('MasonryConfirmBridge', () => {
 
     expect(clearUpscaleConfirm).toHaveBeenCalledTimes(1);
     expect(executeUpscale).not.toHaveBeenCalled();
+  });
+
+  it('translates into the picked languages, never the one already spoken', async () => {
+    const sent: string[][] = [];
+    const clearTranslate = vi.fn();
+    render(
+      <MasonryConfirmBridge
+        {...defaultProps}
+        clearTranslate={clearTranslate}
+        executeTranslate={async (languages) => {
+          sent.push(languages);
+        }}
+        translateIngredient={{ ...sourceVideo, language: 'en' } as IIngredient}
+      />,
+    );
+
+    const confirm = screen.getByRole('button', { name: 'confirmAction' });
+    expect(confirm).toBeDisabled();
+    expect(
+      screen.queryByRole('checkbox', { name: 'English' }),
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'French' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'German' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'French' }));
+    fireEvent.click(confirm);
+
+    await waitFor(() => expect(sent).toEqual([['de']]));
+    // Still open with its picks: only a started translation closes it.
+    expect(clearTranslate).not.toHaveBeenCalled();
+    expect(screen.getByRole('checkbox', { name: 'German' })).toBeChecked();
   });
 });

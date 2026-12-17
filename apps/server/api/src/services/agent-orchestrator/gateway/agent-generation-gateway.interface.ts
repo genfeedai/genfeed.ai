@@ -2,6 +2,7 @@ import type { GenerationPlaceholderCreatedCallback } from '@api/common/interface
 import type { ApprovedGenerationQuoteConstraint } from '@api/helpers/utils/credits/generation-credit-cost.util';
 import type { ActivitySource } from '@genfeedai/contracts';
 import type {
+  JsonApiCollectionResponse,
   JsonApiResult,
   JsonApiSingleResponse,
 } from '@genfeedai/contracts/interfaces';
@@ -21,6 +22,8 @@ export const AGENT_GENERATION_GATEWAY = Symbol('AGENT_GENERATION_GATEWAY');
  * resolves the full authenticated identity from it.
  */
 export interface AgentGenerationPrincipal {
+  /** Brands the calling API key is limited to; absent when it is not limited. */
+  allowedBrandIds?: string[];
   brandId?: string;
   organizationId: string;
   userId: string;
@@ -128,4 +131,22 @@ export interface IAgentVideoUpscaleGateway {
   upscaleVideo(
     input: AgentGenerationResourceInput,
   ): Promise<JsonApiSingleResponse>;
+}
+
+/** DI token for the in-process video translation gateway. */
+export const AGENT_VIDEO_TRANSLATION_GATEWAY = Symbol(
+  'AGENT_VIDEO_TRANSLATION_GATEWAY',
+);
+
+export interface AgentVideoTranslationResponse
+  extends JsonApiCollectionResponse {
+  /** Started videos the provider has not confirmed; never send them again. */
+  unconfirmedIds: string[];
+}
+
+export interface IAgentVideoTranslationGateway {
+  /** Returns the dubbed videos that started, one per accepted language. */
+  translateVideo(
+    input: AgentGenerationResourceInput,
+  ): Promise<AgentVideoTranslationResponse>;
 }

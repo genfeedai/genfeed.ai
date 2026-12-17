@@ -91,7 +91,7 @@ export class AgentToolsController {
     @Req() request: Request,
   ) {
     assertMcpAccessModeAllowsTool(user, name, 'agent');
-    assertApiKeyAgentToolBaselineAccess(user, name);
+    assertApiKeyAgentToolBaselineAccess(user, name, body.parameters ?? {});
     assertApiKeyAgentPublishingScope(user, name, body.parameters ?? {});
 
     try {

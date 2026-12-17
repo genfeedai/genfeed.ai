@@ -4,6 +4,7 @@ import type { IIngredient } from '@genfeedai/contracts/interfaces';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import useIngredientActions from '@genfeedai/hooks/ui/ingredient/use-ingredient-actions/use-ingredient-actions';
 import { useRepostVariant } from '@genfeedai/hooks/ui/ingredient/use-repost-variant/use-repost-variant';
+import { useVideoTranslation } from '@genfeedai/hooks/ui/ingredient/use-video-translation/use-video-translation';
 import type { MasonryVideoProps } from '@genfeedai/props/content/masonry.props';
 import { getIngredientFailureReason } from '@genfeedai/utils/media/ingredient-ledger.util';
 import { MasonryTilePin } from '@ui/display/masonry/MasonryPinContext';
@@ -24,10 +25,13 @@ const MASONRY_TILE_RADIUS_CLASS = 'rounded-card';
 
 type BaseIngredientActions = ReturnType<typeof useIngredientActions>;
 type RepostVariant = ReturnType<typeof useRepostVariant>;
+type VideoTranslation = ReturnType<typeof useVideoTranslation>;
 type IngredientActions = Omit<BaseIngredientActions, 'handlers'> &
-  Omit<RepostVariant, 'handleRepostVariant'> & {
+  Omit<RepostVariant, 'handleRepostVariant' | 'isAwaitingVersions'> &
+  Omit<VideoTranslation, 'handleTranslate' | 'isAwaitingVersions'> & {
     handlers: BaseIngredientActions['handlers'] &
-      Pick<RepostVariant, 'handleRepostVariant'>;
+      Pick<RepostVariant, 'handleRepostVariant'> &
+      Pick<VideoTranslation, 'handleTranslate'>;
   };
 
 // An intersection, not `interface … extends`: a workspace that cannot
@@ -61,14 +65,30 @@ function MasonryVideoWithActions(props: MasonryVideoProps): React.ReactElement {
     onRefresh: props.onRefresh,
   });
 
-  const { handleRepostVariant, ...repostVariant } = useRepostVariant({
+  const {
+    handleRepostVariant,
+    isAwaitingVersions: isAwaitingRepostVariant,
+    ...repostVariant
+  } = useRepostVariant({
     onRefresh: props.onRefresh,
   });
 
+  const {
+    handleTranslate,
+    isAwaitingVersions: isAwaitingTranslations,
+    ...videoTranslation
+  } = useVideoTranslation({
+    onRefresh: props.onRefresh,
+  });
+
+  // An unmounted tile stops listening, so it stays until its versions end.
   const hasPendingAction =
+    isAwaitingRepostVariant ||
+    isAwaitingTranslations ||
     Boolean(actions.upscaleConfirmData) ||
     Boolean(actions.extendConfirmData) ||
     Boolean(repostVariant.repostVariantIngredient) ||
+    Boolean(videoTranslation.translateIngredient) ||
     Object.values(actions.actionStates).some(Boolean);
 
   return (
@@ -79,7 +99,12 @@ function MasonryVideoWithActions(props: MasonryVideoProps): React.ReactElement {
         actions={{
           ...actions,
           ...repostVariant,
-          handlers: { ...actions.handlers, handleRepostVariant },
+          ...videoTranslation,
+          handlers: {
+            ...actions.handlers,
+            handleRepostVariant,
+            handleTranslate,
+          },
         }}
       />
     </>
@@ -310,6 +335,9 @@ function MasonryVideoTile({
         repostVariantIngredient={actions.repostVariantIngredient}
         executeRepostVariant={actions.executeRepostVariant}
         clearRepostVariant={actions.clearRepostVariant}
+        translateIngredient={actions.translateIngredient}
+        executeTranslate={actions.executeTranslate}
+        clearTranslate={actions.clearTranslate}
       />
     ) : null;
 

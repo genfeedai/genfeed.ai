@@ -1,8 +1,10 @@
 import { readHttpExceptionDetail } from '@api/helpers/utils/error-response/http-exception-detail.util';
 import {
   AGENT_VIDEO_MERGE_GATEWAY,
+  AGENT_VIDEO_TRANSLATION_GATEWAY,
   AGENT_VIDEO_UPSCALE_GATEWAY,
   type IAgentVideoMergeGateway,
+  type IAgentVideoTranslationGateway,
   type IAgentVideoUpscaleGateway,
 } from '@api/services/agent-orchestrator/gateway/agent-generation-gateway.interface';
 import { AgentAvatarTwinToolHandler } from '@api/services/agent-orchestrator/tools/agent-avatar-twin-tool-handler.service';
@@ -65,11 +67,18 @@ function isVideoIdList(value: unknown): value is string[] {
   );
 }
 
+function isLanguageList(value: unknown): value is string[] {
+  return (
+    Array.isArray(value) && value.length > 0 && value.every(isNonEmptyString)
+  );
+}
+
 /**
  * Runtime owner of `transform_media`. Edit, reframe and upscale keep their
  * provider-backed implementations in the asset service; merge goes through the
  * generation gateway to the same orchestration the REST endpoint uses, so the
- * organization, user and brand scope and the DTO validation are shared.
+ * organization, user and brand scope and the DTO validation are shared. Video
+ * upscale and translation take the same route.
  * The digital twin operations go to the twin enrollment, the same path as
  * the in-app recorder (#9688).
  */
@@ -84,6 +93,8 @@ export class AgentMediaTransformService {
     @Inject(AGENT_VIDEO_UPSCALE_GATEWAY)
     private readonly upscaleGateway: IAgentVideoUpscaleGateway,
     private readonly falTransforms: AgentFalTransformService,
+    @Inject(AGENT_VIDEO_TRANSLATION_GATEWAY)
+    private readonly translationGateway: IAgentVideoTranslationGateway,
   ) {}
 
   async transformMedia(
@@ -152,6 +163,8 @@ export class AgentMediaTransformService {
         return this.upscale(params, ctx);
       case 'merge':
         return this.merge(params, ctx);
+      case 'translate':
+        return this.translate(params, ctx);
     }
   }
 
@@ -408,6 +421,115 @@ export class AgentMediaTransformService {
       return fail(
         error instanceof Error ? error.message : 'Video merge failed',
       );
+    }
+  }
+
+  /**
+   * Dubs a finished Library video through the same service the API route uses,
+   * which bills each language. A language HeyGen refuses does not stop the
+   * others, so the result names what did not start and what is unconfirmed.
+   */
+  private async translate(
+    params: Record<string, unknown>,
+    ctx: ToolExecutionContext,
+  ): Promise<AgentToolResult> {
+    const { languages, videoId } = params;
+    if (!isNonEmptyString(videoId)) {
+      return fail('videoId is required for operation translate');
+    }
+    if (!isLanguageList(languages)) {
+      return fail('languages must list at least one language code');
+    }
+    const scoped = await this.assetGeneration.resolveMediaBrandContext(
+      params,
+      ctx,
+    );
+    if ('error' in scoped) {
+      return scoped.error;
+    }
+
+    // A thread works in one brand, so it may only dub that brand's videos. A
+    // key's own brand limit still applies on top.
+    const keyBrandIds = ctx.apiKeyContext?.allowedBrandIds;
+    const threadBrandId = ctx.validatedScope?.brandId;
+    const allowedBrandIds = threadBrandId
+      ? [threadBrandId].filter((id) => keyBrandIds?.includes(id) ?? true)
+      : keyBrandIds;
+
+    try {
+      const response = await this.translationGateway.translateVideo({
+        body: { languages },
+        principal: {
+          ...(allowedBrandIds ? { allowedBrandIds } : {}),
+          brandId: scoped.context.brandId,
+          organizationId: ctx.organizationId,
+          userId: ctx.userId,
+        },
+        resourceId: videoId,
+      });
+      const { unconfirmedIds } = response;
+      const videos = response.data.map((resource) => {
+        const record = toMediaResponseRecord({ data: resource });
+        return {
+          id: resource.id,
+          language: readMediaResponseString(record, 'language'),
+          status:
+            readMediaResponseString(record, 'status') ?? Status.PROCESSING,
+        };
+      });
+      const [first] = videos;
+      if (!first) {
+        return {
+          creditsUsed: 0,
+          error: 'Video translation did not return an output id',
+          isBillingDelegated: true,
+          success: false,
+        };
+      }
+      const notStarted = languages.filter(
+        (language) => !videos.some((video) => video.language === language),
+      );
+
+      return {
+        creditsUsed: 0,
+        data: {
+          id: first.id,
+          notStarted,
+          sourceVideoId: videoId,
+          status: first.status,
+          unconfirmed: unconfirmedIds,
+          videos,
+        },
+        isBillingDelegated: true,
+        nextActions: videos.map(({ id, language }) => ({
+          assetId: id,
+          assetKind: 'video' as const,
+          ctas: [
+            {
+              href: createLibraryAssetRoute(IngredientCategory.VIDEO, id),
+              label: 'View Library',
+            },
+          ],
+          description: unconfirmedIds.includes(id)
+            ? `The provider did not answer${language ? ` for ${language}` : ''}. Genfeed keeps checking for the video, so do not start it again.`
+            : `Dubbing the video into a new Library clip${language ? ` (${language})` : ''}.`,
+          id: `video-translation-${id}`,
+          status: 'processing' as const,
+          title: unconfirmedIds.includes(id)
+            ? 'Video translation unconfirmed'
+            : 'Video translation started',
+          type: 'content_preview_card' as const,
+          videos: [],
+        })),
+        success: true,
+      };
+    } catch (error: unknown) {
+      return {
+        creditsUsed: 0,
+        error: readHttpExceptionDetail(error) ?? 'Video translation failed',
+        isBillingDelegated: true,
+        success: false,
+      };
     }
   }
 

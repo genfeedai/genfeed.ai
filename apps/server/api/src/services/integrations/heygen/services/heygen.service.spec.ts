@@ -153,6 +153,39 @@ describe('HeyGenService', () => {
     expect(httpServiceMock.get).toHaveBeenCalled();
   });
 
+  it('reads an accepted translation from the translation endpoint', async () => {
+    httpServiceMock.get.mockImplementationOnce((url: string) =>
+      of({
+        data: {
+          data: url.endsWith('/v3/video-translations/t1')
+            ? {
+                status: 'completed',
+                video_url: 'https://files.heygen.ai/t1.mp4',
+              }
+            : { status: 'failed' },
+        },
+        status: 200,
+      }),
+    );
+
+    await expect(
+      service.readVideoRequest('heygen-translation:t1'),
+    ).resolves.toEqual({
+      state: 'completed',
+      videoUrl: 'https://files.heygen.ai/t1.mp4',
+    });
+  });
+
+  it('keeps waiting for a translation whose request HeyGen does not list yet', async () => {
+    httpServiceMock.get.mockReturnValueOnce(
+      of({ data: { data: [], has_more: false }, status: 200 }),
+    );
+
+    await expect(
+      service.readVideoRequest('heygen-translation-request:output-1'),
+    ).resolves.toEqual({ state: 'pending' });
+  });
+
   it('returns an accepted HeyGen id before retrieving the completed video', async () => {
     httpServiceMock.post.mockReturnValueOnce(
       of({

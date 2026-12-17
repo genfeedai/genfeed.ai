@@ -38,7 +38,20 @@ vi.mock(
       clearRepostVariant: vi.fn(),
       executeRepostVariant: vi.fn(),
       handleRepostVariant: vi.fn(),
+      isAwaitingVersions: false,
       repostVariantIngredient: null,
+    })),
+  }),
+);
+vi.mock(
+  '@genfeedai/hooks/ui/ingredient/use-video-translation/use-video-translation',
+  () => ({
+    useVideoTranslation: vi.fn(() => ({
+      clearTranslate: vi.fn(),
+      executeTranslate: vi.fn(),
+      handleTranslate: vi.fn(),
+      isAwaitingVersions: false,
+      translateIngredient: null,
     })),
   }),
 );

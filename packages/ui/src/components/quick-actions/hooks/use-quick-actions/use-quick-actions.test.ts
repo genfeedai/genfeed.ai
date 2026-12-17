@@ -33,6 +33,7 @@ const mockHandlers = {
   onShare: vi.fn(),
   onSquare: vi.fn(),
   onToggleFavorite: vi.fn(),
+  onTranslate: vi.fn(),
   onTrim: vi.fn(),
   onUpscale: vi.fn(),
   onUseAsVideoReference: vi.fn(),
@@ -75,6 +76,10 @@ const quickActionCopy = {
     [IngredientFormat.LANDSCAPE]: 'Resize to Landscape',
     [IngredientFormat.PORTRAIT]: 'Resize to Portrait',
     [IngredientFormat.SQUARE]: 'Resize to Square',
+  },
+  translate: {
+    label: 'Translate',
+    tooltip: 'Dub into other languages',
   },
 };
 
@@ -388,39 +393,38 @@ describe('useQuickActions', () => {
     ).toBe(true);
   });
 
-  it('offers repost variant on videos only, inside the Transform menu', () => {
-    const image = renderHook(() =>
-      useQuickActions({
-        copy: quickActionCopy,
-        handlers: mockHandlers,
-        isVideo: false,
-        loadingStates: mockLoadingStates,
-        selectedIngredient: createMockIngredient(),
-      }),
-    );
-    const video = renderHook(() =>
-      useQuickActions({
-        copy: quickActionCopy,
-        handlers: mockHandlers,
-        isVideo: true,
-        loadingStates: mockLoadingStates,
-        selectedIngredient: createMockIngredient({
-          category: IngredientCategory.VIDEO,
+  it.each(['repost-variant', 'translate'])(
+    'offers %s on videos only, inside the Transform menu',
+    (id) => {
+      const image = renderHook(() =>
+        useQuickActions({
+          copy: quickActionCopy,
+          handlers: mockHandlers,
+          isVideo: false,
+          loadingStates: mockLoadingStates,
+          selectedIngredient: createMockIngredient(),
         }),
-      }),
-    );
+      );
+      const video = renderHook(() =>
+        useQuickActions({
+          copy: quickActionCopy,
+          handlers: mockHandlers,
+          isVideo: true,
+          loadingStates: mockLoadingStates,
+          selectedIngredient: createMockIngredient({
+            category: IngredientCategory.VIDEO,
+          }),
+        }),
+      );
 
-    expect(
-      image.result.current.actions.some(
-        (action) => action.id === 'repost-variant',
-      ),
-    ).toBe(false);
-    expect(
-      video.result.current.actions.find(
-        (action) => action.id === 'repost-variant',
-      ),
-    ).toMatchObject({ sectionLabel: 'Transform' });
-  });
+      expect(
+        image.result.current.actions.some((action) => action.id === id),
+      ).toBe(false);
+      expect(
+        video.result.current.actions.find((action) => action.id === id),
+      ).toMatchObject({ sectionLabel: 'Transform' });
+    },
+  );
 
   it('does not duplicate review actions beside the full status control', () => {
     const { result } = renderHook(() =>

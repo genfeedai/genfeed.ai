@@ -21,6 +21,7 @@ describe('media transform operation parsing', () => {
       'upscale',
       'upscale_quote',
       'merge',
+      'translate',
       'digital_twin',
       'digital_twin_consent',
       'segment_image',
@@ -36,6 +37,7 @@ describe('media transform operation parsing', () => {
     ['upscale', false, false],
     ['upscale_quote', false, true],
     ['merge', false, true],
+    ['translate', false, false],
     ['digital_twin', true, true],
     ['digital_twin_consent', true, true],
   ] as const)(
@@ -68,11 +70,12 @@ describe('media transform operation parsing', () => {
     expect(getMediaTransformOperation(name, parameters)).toBeUndefined();
   });
 
-  it('maps image operations to image cards and merge to video', () => {
+  it('maps image operations to image cards, merge and translate to video', () => {
     expect(MEDIA_TRANSFORM_RESULT_KINDS).toEqual({
       edit: 'image',
       merge: 'video',
       reframe: 'image',
+      translate: 'video',
       upscale: 'image',
     });
   });
@@ -89,6 +92,17 @@ describe('inapplicable media transform parameters', () => {
         transition: 'fade',
       }),
     ).toEqual(['ids', 'transition']);
+  });
+
+  it('accepts a video and its languages on translate and flags a model', () => {
+    expect(
+      findInapplicableMediaTransformParameters('translate', {
+        languages: ['de'],
+        model: 'topazlabs/video-upscale',
+        operation: 'translate',
+        videoId: 'video-1',
+      }),
+    ).toEqual(['model']);
   });
 
   it('flags an edit prompt on a reframe call', () => {
@@ -192,6 +206,7 @@ describe('transform_media tool definition', () => {
         'upscale',
         'upscale_quote',
         'merge',
+        'translate',
         'digital_twin',
         'digital_twin_consent',
         'segment_image',
@@ -225,7 +240,7 @@ describe('transform_media tool definition', () => {
         (schema as { description?: string }).description,
       );
       expect(description, key).toMatch(
-        /^(edit|reframe|upscale|upscale_quote|merge|digital_twin|digital_twin_consent|segment_image|segment_video|video_sfx|transform_status)[,.:]/,
+        /^(edit|reframe|upscale|upscale_quote|merge|translate|digital_twin|digital_twin_consent|segment_image|segment_video|video_sfx|transform_status)[,.:]/,
       );
     }
   });

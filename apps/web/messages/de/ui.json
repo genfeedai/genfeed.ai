@@ -491,6 +491,8 @@
     "rename": "Umbenennen",
     "repostVariant": "Variante erneut posten",
     "repostVariantTooltip": "Eine neue Version zum erneuten Posten erstellen",
+    "translate": "Übersetzen",
+    "translateTooltip": "Dieses Video in andere Sprachen synchronisieren",
     "resizeFormats": {
       "landscape": "Querformat",
       "portrait": "Hochformat",

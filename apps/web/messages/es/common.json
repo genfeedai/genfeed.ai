@@ -3810,6 +3810,17 @@
       "zoom": "Zoom ligero",
       "zoomHint": "Recortar un 5 % aproximadamente desde el centro"
     },
+    "translate": {
+      "confirmAction": "{count, plural, =0 {Traducir} one {Traducir · # idioma} other {Traducir · # idiomas}}",
+      "description": "La voz se dobla y los labios se sincronizan. Cada idioma se convierte en una versión propia de este vídeo. Se ejecuta en tu cuenta de HeyGen conectada y HeyGen la factura.",
+      "dialogLabel": "Traducir vídeo",
+      "failed": "No se pudo traducir el vídeo",
+      "languages": "Idiomas",
+      "notVideo": "Solo se pueden traducir vídeos",
+      "partial": "{count, plural, one {Traducción iniciada} other {# traducciones iniciadas}}. Sin traducir y sin coste: {languages}",
+      "started": "{count, plural, one {Traducción iniciada. Aparecerá como una versión.} other {# traducciones iniciadas. Aparecerán como versiones.}}",
+      "unconfirmed": "HeyGen aún no ha respondido para: {languages}. Puede que siga en proceso, así que no lo inicies de nuevo. Los vídeos terminados aparecerán como versiones."
+    },
     "upscale": {
       "confirmAction": "{cost, plural, one {Ampliar · # crédito} other {Ampliar · # créditos}}",
       "confirmActionUnpriced": "Ampliar · calculando precio…",

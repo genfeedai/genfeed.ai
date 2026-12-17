@@ -38,6 +38,7 @@ import {
   readHeyGenVideoId,
   readHeyGenVideoStatus,
 } from '@api/services/integrations/heygen/helpers/heygen-video';
+import { resolveHeyGenStatusUrl } from '@api/services/integrations/heygen/helpers/heygen-video-translation';
 import {
   type HeyGenVoiceListing,
   listPersonalHeyGenVoices,
@@ -967,12 +968,20 @@ export class HeyGenService {
 
   private async readModelVideo(videoId: string, apiKey: string) {
     try {
-      const response = await firstValueFrom(
-        this.httpService.get(heyGenVideoStatusUrl(videoId), {
-          headers: this.getHeaders(apiKey),
-        }),
+      const read = async (url: string): Promise<unknown> => {
+        const response = await firstValueFrom(
+          this.httpService.get(url, { headers: this.getHeaders(apiKey) }),
+        );
+        return response.data;
+      };
+      const statusUrl = await resolveHeyGenStatusUrl(
+        videoId,
+        heyGenVideoStatusUrl,
+        read,
       );
-      return readHeyGenVideoStatus(response.data);
+      return statusUrl
+        ? readHeyGenVideoStatus(await read(statusUrl))
+        : { status: 'pending' };
     } catch (error: unknown) {
       const statusCode = isAxiosError(error)
         ? error.response?.status
