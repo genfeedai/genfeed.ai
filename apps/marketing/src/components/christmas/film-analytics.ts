@@ -9,7 +9,7 @@ import {
   isWebsiteAnalyticsEnabled,
 } from '@website-src/analytics/posthog-client';
 import type { MarketingLocale } from '@website-src/i18n/locale-codes';
-import { useEffect, useEffectEvent, useRef } from 'react';
+import { useRef } from 'react';
 import { EventApiError } from './christmas-api';
 
 export function filmFailure(error: unknown): FilmFunnelProperties['reason'] {
@@ -58,19 +58,6 @@ export function useFilmAnalytics(
     });
   }
 
-  // The banner can close without the questionnaire rendering again. Start
-  // with the visible step only, never the answers given before consent.
-  const onConsentChange = useEffectEvent(() => {
-    if (!started.current) track('step_viewed');
-  });
-
-  // use-effect-audit: ignore subscribes to the shared consent banner
-  useEffect(() => {
-    window.addEventListener(CONSENT_CHANGE_EVENT, onConsentChange);
-    return () =>
-      window.removeEventListener(CONSENT_CHANGE_EVENT, onConsentChange);
-  }, []);
-
   // Observe the committed step, including history navigation and clamped
   // deep links. A disabled Next cannot report clicks. Count the transition
   // into a blocked state once, never individual keystrokes or failed clicks.
@@ -80,6 +67,16 @@ export function useFilmAnalytics(
     if (blocked && (changed || last.current?.blocked !== blocked))
       track('validation_blocked', blocked);
     last.current = { step, blocked };
+
+    // The form ref owns this listener for the currently visible step. A
+    // consent change must never replay actions taken on previous steps.
+    if (started.current || isPrivate) return;
+    const onConsentChange = () => {
+      if (!started.current) track('step_viewed');
+    };
+    window.addEventListener(CONSENT_CHANGE_EVENT, onConsentChange);
+    return () =>
+      window.removeEventListener(CONSENT_CHANGE_EVENT, onConsentChange);
   }
   return { track, observe };
 }

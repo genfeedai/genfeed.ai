@@ -170,6 +170,16 @@ describe('Christmas film', () => {
       { action: 'step_viewed', locale: 'en', step: 2 },
     ]);
   });
+  it('does not start tracking after the form has unmounted', () => {
+    // biome-ignore lint/suspicious/noDocumentCookie: synthetic denial
+    document.cookie = 'genfeed_consent=denied; Path=/';
+    const form = render(page);
+    form.unmount();
+    // biome-ignore lint/suspicious/noDocumentCookie: synthetic consent
+    document.cookie = 'genfeed_consent=granted; Path=/';
+    window.dispatchEvent(new Event('genfeed:consent:change'));
+    expect(funnel()).toEqual([]);
+  });
   it('does not track denied consent, private orders or signed previews', () => {
     // biome-ignore lint/suspicious/noDocumentCookie: synthetic denial
     document.cookie = 'genfeed_consent=denied; Path=/';
