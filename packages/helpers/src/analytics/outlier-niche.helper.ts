@@ -213,6 +213,23 @@ function matchesNiche(tag: string, niche: OutlierNiche): boolean {
   );
 }
 
+function scoreNiches(
+  tags: readonly string[],
+): { niche: OutlierNiche; score: number }[] {
+  const normalized = tags.map(normalizeTag).filter(Boolean);
+  return OUTLIER_NICHES.map((niche) => ({
+    niche,
+    score: normalized.filter((tag) => matchesNiche(tag, niche)).length,
+  }))
+    .filter(({ score }) => score > 0)
+    .sort((a, b) => b.score - a.score);
+}
+
+/** Every niche the tags name, the most named first. */
+export function matchOutlierNiches(tags: readonly string[]): OutlierNiche[] {
+  return scoreNiches(tags).map(({ niche }) => niche);
+}
+
 export interface ClassifyOutlierNicheOptions {
   /**
    * Fewest tags that must name the winning niche. A creator's own posts need
@@ -232,20 +249,9 @@ export function classifyOutlierNiche(
   options: ClassifyOutlierNicheOptions = {},
 ): OutlierNiche | null {
   const minMatches = options.minMatches ?? 3;
-  const normalized = tags.map(normalizeTag).filter(Boolean);
-  let best: { niche: OutlierNiche; score: number } | null = null;
-  let isTied = false;
-  for (const niche of OUTLIER_NICHES) {
-    const score = normalized.filter((tag) => matchesNiche(tag, niche)).length;
-    if (score === 0) {
-      continue;
-    }
-    if (!best || score > best.score) {
-      best = { niche, score };
-      isTied = false;
-    } else if (score === best.score) {
-      isTied = true;
-    }
+  const [best, next] = scoreNiches(tags);
+  if (!best || best.score < minMatches || best.score === next?.score) {
+    return null;
   }
-  return best && !isTied && best.score >= minMatches ? best.niche : null;
+  return best.niche;
 }

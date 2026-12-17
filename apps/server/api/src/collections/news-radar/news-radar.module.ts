@@ -1,4 +1,5 @@
 import { NewsRadarController } from '@api/collections/news-radar/controllers/news-radar.controller';
+import { BuiltInNewsFeedsService } from '@api/collections/news-radar/services/built-in-news-feeds.service';
 import { NewsRadarService } from '@api/collections/news-radar/services/news-radar.service';
 import { TrendsModule } from '@api/collections/trends/trends.module';
 import { OrganizationModuleAccessModule } from '@api/common/organization-modules/organization-module-access.module';
@@ -19,6 +20,6 @@ import { Module } from '@nestjs/common';
     PrismaModule,
     TrendsModule,
   ],
-  providers: [NewsRadarService],
+  providers: [BuiltInNewsFeedsService, NewsRadarService],
 })
 export class NewsRadarModule {}
