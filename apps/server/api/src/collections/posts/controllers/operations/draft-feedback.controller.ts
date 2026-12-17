@@ -7,7 +7,10 @@ import {
 } from '@api/collections/posts/dto/draft-feedback.dto';
 import { DraftFeedbackService } from '@api/collections/posts/services/draft-feedback.service';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
-import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
+import {
+  RolesDecorator,
+  SkipRoles,
+} from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -67,11 +70,14 @@ export class DraftFeedbackController {
   }
 }
 @AutoSwagger()
+// Guests have no workspace role. Both operations require a scoped capability
+// that the service validates against the current draft revision.
 @Controller('public/draft-feedback')
 export class GuestFeedbackController {
   constructor(private readonly feedback: DraftFeedbackService) {}
   @Post('read')
   @Public()
+  @SkipRoles()
   @RateLimit({ limit: 30, scope: 'ip', windowMs: 60_000 })
   @Header('Cache-Control', 'no-store')
   read(@Body() dto: ReadDraftFeedbackDto) {
@@ -79,6 +85,7 @@ export class GuestFeedbackController {
   }
   @Post('submit')
   @Public()
+  @SkipRoles()
   @RateLimit({ limit: 10, scope: 'ip', windowMs: 60_000 })
   @Header('Cache-Control', 'no-store')
   submit(@Body() dto: SubmitDraftFeedbackDto) {

@@ -2,7 +2,10 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import { runWithTenantContext } from '@libs/prisma/tenant-context';
+import {
+  getTenantContext,
+  runWithTenantContext,
+} from '@libs/prisma/tenant-context';
 import { Traced } from '@libs/tracing/traced';
 import { ForbiddenException, Inject, Injectable } from '@nestjs/common';
 
@@ -14,8 +17,10 @@ type Actor = Pick<
 >;
 function scope(actor: Actor, postId: string) {
   const { organizationId, brandId, userId, allowedBrandIds } = actor;
+  const requestOrganizationId = getTenantContext()?.organizationId;
   if (
     !organizationId ||
+    (requestOrganizationId && requestOrganizationId !== organizationId) ||
     !brandId ||
     !userId ||
     !postId ||
@@ -122,14 +127,16 @@ export class DraftFeedbackService {
         submittedAt: null,
         expiresAt: { gt: now },
         post: {
-          id: postId,
-          organizationId,
-          brandId,
-          targetExecutionState: 'draft',
-          isDeleted: false,
-          updatedAt: draftUpdatedAt,
-          brand: { organizationId, isDeleted: false },
-          organization: { isDeleted: false },
+          is: {
+            id: postId,
+            organizationId,
+            brandId,
+            targetExecutionState: 'draft',
+            isDeleted: false,
+            updatedAt: draftUpdatedAt,
+            brand: { organizationId, isDeleted: false },
+            organization: { isDeleted: false },
+          },
         },
       };
       if (feedback !== undefined) {

@@ -2,6 +2,7 @@
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { PostsService } from '@genfeedai/services/content/posts.service';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
@@ -54,7 +55,7 @@ export default function DraftFeedback({
   }
   return (
     <details
-      className="my-4 space-y-3 rounded-xl border p-4 text-sm"
+      className="my-4 space-y-3 rounded-xl border border-border p-4 text-sm"
       onToggle={(e) => {
         if (e.currentTarget.open) void refresh();
         else setLink('');
@@ -67,7 +68,7 @@ export default function DraftFeedback({
           <div className="flex items-center gap-3">
             <select
               aria-label={t('expiry')}
-              className="rounded-md border bg-background p-2"
+              className="rounded-md border border-border bg-background p-2"
               value={hours}
               onChange={(e) => setHours(Number(e.target.value))}
             >
@@ -95,9 +96,9 @@ export default function DraftFeedback({
           )}
         </>
       )}
-      {error && <p role="alert">{t('error')}</p>}
+      {error && <InlineMessage tone="error">{t('error')}</InlineMessage>}
       {rows.map((row) => (
-        <div key={row.id} className="space-y-2 border-t pt-3">
+        <div key={row.id} className="space-y-2 border-t border-border pt-3">
           <p className="text-muted-foreground">
             {t('version', {
               date: new Date(row.draftUpdatedAt).toLocaleString(locale),

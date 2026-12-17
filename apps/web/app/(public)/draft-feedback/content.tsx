@@ -1,6 +1,7 @@
 'use client';
 import { EnvironmentService } from '@services/core/environment.service';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Textarea } from '@ui/primitives/textarea';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
@@ -52,13 +53,13 @@ export default function GuestFeedback() {
     <main className="mx-auto max-w-xl space-y-5 px-6 py-16">
       <h1 className="text-2xl font-semibold">{t('title')}</h1>
       {done ? (
-        <p role="status">{t('thanks')}</p>
+        <InlineMessage>{t('thanks')}</InlineMessage>
       ) : (
         <>
           <p className="text-muted-foreground">{t('notice')}</p>
           {draft && (
             <>
-              <article className="rounded-xl border p-5">
+              <article>
                 <strong>{draft.platform}</strong>
                 <p className="whitespace-pre-wrap break-words">
                   {draft.description}
@@ -73,7 +74,9 @@ export default function GuestFeedback() {
               />
             </>
           )}
-          {error && <p role="alert">{t('unavailable')}</p>}
+          {error && (
+            <InlineMessage tone="error">{t('unavailable')}</InlineMessage>
+          )}
           <Button
             disabled={busy || Boolean(draft && !note.trim())}
             onClick={request}

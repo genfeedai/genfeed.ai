@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { PrismaClient } from '@genfeedai/prisma';
+import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import { PrismaPg } from '@prisma/adapter-pg';
 import {
   afterAll,
@@ -77,6 +78,25 @@ describe.skipIf(!connectionString)('Draft feedback capability', () => {
   });
   afterAll(async () => {
     await db.$disconnect();
+  });
+  it('rejects a workspace override that conflicts with the authenticated actor', async () => {
+    const { token } = await issue();
+    const [link] = await runWithTenantContext({ organizationId }, () =>
+      service.history(actor, postId),
+    );
+    await runWithTenantContext({ organizationId: randomUUID() }, async () => {
+      await expect(service.history(actor, postId)).rejects.toMatchObject({
+        status: 403,
+      });
+      await expect(issue()).rejects.toMatchObject({ status: 403 });
+      await expect(
+        service.revoke(actor, postId, link.id),
+      ).rejects.toMatchObject({ status: 403 });
+    });
+    await expect(service.access(token)).resolves.toMatchObject({
+      description: 'Draft text',
+    });
+    expect(await service.history(actor, postId)).toHaveLength(1);
   });
   it('limits the projection to text and platform and accepts only one nonbinding note', async () => {
     const { token, expiresAt } = await issue();

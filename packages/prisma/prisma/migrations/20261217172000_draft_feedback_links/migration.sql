@@ -14,6 +14,7 @@ CREATE TABLE "draft_feedback_links" (
   "isDeleted" BOOLEAN NOT NULL DEFAULT false,
   FOREIGN KEY ("postId", "organizationId", "brandId")
     REFERENCES "posts" ("id", "organizationId", "brandId") ON DELETE CASCADE ON UPDATE CASCADE
+    DEFERRABLE INITIALLY IMMEDIATE
 );
 CREATE INDEX "draft_feedback_links_organizationId_brandId_postId_idx"
   ON "draft_feedback_links" ("organizationId", "brandId", "postId");
