@@ -31,6 +31,7 @@ import {
   hasNativeExtend,
   hasResolutionOptions,
   hasSourceDerivedAspect,
+  hasSourceVideoEdit,
   hasSpeech,
   hasVideoReferences,
   isImagenModel,
@@ -115,12 +116,27 @@ describe('model-helpers.constant', () => {
   });
 
   describe('hasNativeExtend', () => {
-    it('advertises only the documented Seedance extension route', () => {
+    it('advertises documented native extension routes', () => {
       expect(hasNativeExtend(MODEL_KEYS.REPLICATE_BYTEDANCE_SEEDANCE_2_5)).toBe(
         true,
       );
+      expect(hasNativeExtend(MODEL_KEYS.FAL_META_MUSE_VIDEO_2)).toBe(true);
       expect(hasNativeExtend(MODEL_KEYS.REPLICATE_GOOGLE_VEO_3_1)).toBe(false);
       expect(hasNativeExtend(UNKNOWN)).toBe(false);
+    });
+  });
+
+  describe('hasSourceVideoEdit', () => {
+    it('advertises models with reviewed source-video edit contracts', () => {
+      expect(hasSourceVideoEdit(MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4)).toBe(
+        true,
+      );
+      expect(
+        hasSourceVideoEdit(MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH),
+      ).toBe(true);
+      expect(hasSourceVideoEdit(MODEL_KEYS.FAL_META_MUSE_VIDEO_2)).toBe(true);
+      expect(hasSourceVideoEdit(MODEL_KEYS.FAL_KLING_V4_5_PREVIEW)).toBe(false);
+      expect(hasSourceVideoEdit(UNKNOWN)).toBe(false);
     });
   });
 

@@ -283,11 +283,12 @@ export function compileRemainingVideoGenerationBrief(
     }
   }
 
-  // Kling 4.0 takes a start frame and reference videos together. A subject
-  // image is a character reference then, not the opening frame; only an
-  // explicit first-frame reference stays a start frame.
+  // Kling 4.0 and Muse Video 2 take a start frame and reference videos
+  // together. A subject image is a character reference then, not the opening
+  // frame; only an explicit first-frame reference stays a start frame.
   if (
-    KLING_V4_MODEL_KEYS.has(modelKey) &&
+    (KLING_V4_MODEL_KEYS.has(modelKey) ||
+      modelKey === MODEL_KEYS.FAL_META_MUSE_VIDEO_2) &&
     (source !== undefined || videoReferenceAssetIds.length > 0) &&
     firstFrameAssetId &&
     firstFrameFromSubject

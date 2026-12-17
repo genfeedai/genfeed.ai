@@ -35,6 +35,10 @@ const MODELS = [
     file: 'kling-v4-flash',
     modelKey: MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH,
   },
+  {
+    file: 'muse-video-2',
+    modelKey: MODEL_KEYS.FAL_META_MUSE_VIDEO_2,
+  },
 ] as const;
 
 function familyFor(modelKey: string) {
@@ -166,7 +170,11 @@ describe.each(MODELS)(
         modelKey,
       });
 
-      expect(dispatch.reference_videos).toEqual(['block-out', 'turnaround']);
+      const videoField = familyFor(modelKey).spec.videoReferenceField;
+      expect(videoField ? dispatch[videoField] : undefined).toEqual([
+        'block-out',
+        'turnaround',
+      ]);
     });
 
     it('counts the start frame against the image cap', () => {
@@ -186,7 +194,7 @@ describe.each(MODELS)(
           family: familyFor(modelKey),
           modelKey,
         }),
-      ).toThrow(/at most 10 image references including the start/);
+      ).toThrow(new RegExp(`at most ${cap} image references`));
     });
   },
 );

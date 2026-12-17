@@ -33,7 +33,10 @@ import {
 import { ModelCategory, ModelLifecycle } from '@genfeedai/contracts';
 import {
   DEFAULT_CONTEXT_EMBEDDING_MODEL,
+  getModelMaxReferences,
   hasEndFrame,
+  hasNativeExtend,
+  hasSourceVideoEdit,
 } from '@genfeedai/contracts/constants';
 import { describeAutoModelChoice } from '@genfeedai/contracts/interfaces';
 import {
@@ -469,18 +472,36 @@ export class RouterService {
         await this.getUsableModels(options.category, options.organizationId),
         options.organizationId,
       );
-      const eligibleModels = enabledModels.filter(
+      const requiresEdit =
+        Boolean(options.requiresSourceVideoEdit) || options.task === 'edit';
+      const requiresNativeExtend = Boolean(options.requiresNativeExtend);
+      const isExtendTask = options.task === 'extend';
+      const baseEligibleModels = enabledModels.filter(
         (model) =>
           (options.eligibleModelKeys === undefined ||
             options.eligibleModelKeys.includes(model.key)) &&
           !options.excludedModelKeys?.includes(model.key) &&
-          (!options.requiresEndFrame || hasEndFrame(model.key)),
+          (!options.requiresEndFrame || hasEndFrame(model.key)) &&
+          (!requiresEdit || hasSourceVideoEdit(model.key)) &&
+          (!requiresNativeExtend || hasNativeExtend(model.key)) &&
+          (!isExtendTask ||
+            hasNativeExtend(model.key) ||
+            getModelMaxReferences(model.key) >= 1),
       );
-      const models = await this.restrictToQuotableModels(
-        eligibleModels,
+      const quotableModels = await this.restrictToQuotableModels(
+        baseEligibleModels,
         options.category,
         options.organizationId,
       );
+      // For extend tasks, prefer native continuation models (e.g. Muse Video 2,
+      // Seedance 2.5) whenever the workspace has at least one quotable native
+      // route enabled; fall back to fabricated-capable models otherwise.
+      const nativeExtendModels = isExtendTask
+        ? quotableModels.filter((model) => hasNativeExtend(model.key))
+        : [];
+      const models =
+        nativeExtendModels.length > 0 ? nativeExtendModels : quotableModels;
+      const eligibleModels = baseEligibleModels;
 
       if (eligibleModels.length > 0 && models.length === 0) {
         throw new ServiceUnavailableException(

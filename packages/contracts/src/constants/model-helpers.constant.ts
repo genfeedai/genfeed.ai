@@ -94,6 +94,17 @@ export function hasNativeExtend(
   return (cap as VideoModelCapability).hasNativeExtend ?? false;
 }
 
+export function hasSourceVideoEdit(
+  modelKey: string,
+  capability?: ModelOutputCapability | null,
+): boolean {
+  const cap = resolveCapability(modelKey, capability);
+  if (!cap || cap.category !== ModelCategory.VIDEO) {
+    return false;
+  }
+  return (cap as VideoModelCapability).hasSourceVideoEdit ?? false;
+}
+
 export function requiresFirstFrame(
   modelKey: string,
   capability?: ModelOutputCapability | null,

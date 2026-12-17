@@ -57,8 +57,19 @@ function getVideoExtendCandidates(
   ingredient: IIngredient,
   models: readonly IModel[],
 ): VideoExtendModelOption[] {
+  const sourceHasNative = Boolean(
+    ingredient.model && hasNativeExtend(ingredient.model),
+  );
   return [...models]
     .sort((left, right) => {
+      const leftNative = hasNativeExtend(left.key);
+      const rightNative = hasNativeExtend(right.key);
+      // Keep the source model first when it supports native extend; otherwise
+      // surface native-extend models (e.g. Muse Video 2, Seedance 2.5) ahead of
+      // fabricated last-frame extend so cross-model continuations are effortless.
+      if (!sourceHasNative && leftNative !== rightNative) {
+        return leftNative ? -1 : 1;
+      }
       if (left.key === ingredient.model) return -1;
       if (right.key === ingredient.model) return 1;
       return 0;

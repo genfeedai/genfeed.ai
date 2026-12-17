@@ -13,7 +13,12 @@ import type { GenerationBriefSurface } from '@genfeedai/contracts/api-types/cont
 import { buildGenerationBriefCompileSource } from '@genfeedai/contracts/api-types/contracts/generation-brief-compiler.contract';
 import type { VideoGenerationBriefPersistedEvidence } from '@genfeedai/contracts/api-types/contracts/video-generation-brief-compiler.contract';
 import { buildVideoGenerationBriefExemptionSource } from '@genfeedai/contracts/api-types/contracts/video-generation-brief-compiler.contract';
-import { hasAudioReferences, MODEL_KEYS } from '@genfeedai/contracts/constants';
+import {
+  hasAudioReferences,
+  hasNativeExtend,
+  hasSourceVideoEdit,
+  MODEL_KEYS,
+} from '@genfeedai/contracts/constants';
 import { ServiceUnavailableException } from '@nestjs/common';
 
 export interface RunVideoGenerationBriefInput {
@@ -86,13 +91,9 @@ function resolveVideoActionVerb(appliedFields: string[]) {
 export function runVideoGenerationBrief(
   input: RunVideoGenerationBriefInput,
 ): RunVideoGenerationBriefResult {
-  if (
-    input.sourceVideo &&
-    input.model !== MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4 &&
-    input.model !== MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH
-  ) {
+  if (input.sourceVideo && !hasSourceVideoEdit(input.model)) {
     throw new BusinessLogicException(
-      'Source-video editing requires Kling 4.0 or Kling 4.0 Flash on Replicate.',
+      'Source-video editing requires a supported edit model (Kling 4.0, Kling 4.0 Flash, or Muse Video 2).',
     );
   }
   const hasAudio = input.audioReferenceIds?.length;
@@ -124,7 +125,7 @@ export function runVideoGenerationBrief(
 
   if (
     input.actionVerb === 'extend' &&
-    support.modelKey === MODEL_KEYS.REPLICATE_BYTEDANCE_SEEDANCE_2_5 &&
+    hasNativeExtend(support.modelKey) &&
     input.durationSeconds !== undefined &&
     (!Number.isInteger(input.durationSeconds) ||
       input.durationSeconds < 4 ||

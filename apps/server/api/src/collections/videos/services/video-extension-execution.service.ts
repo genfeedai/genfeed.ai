@@ -3,6 +3,10 @@ import { BrandAccessService } from '@api/authorization/brand-access/brand-access
 import { PersonasService } from '@api/collections/personas/services/personas.service';
 import type { VideoExtendDto } from '@api/collections/videos/dto/video-extend.dto';
 import {
+  bindMuseVideoReferences,
+  MUSE_VIDEO_2_TEXT_ENDPOINT,
+} from '@api/collections/videos/services/muse-video-reference-evidence.util';
+import {
   bindSeedanceVideoReferences,
   measuredSeedanceVideoReference,
   seedanceVideoReferenceLimit,
@@ -15,6 +19,7 @@ import type { SystemWorkflowRunnerService } from '@api/collections/workflows/sys
 import { SYSTEM_WORKFLOW_RUNNER } from '@api/collections/workflows/workflows.tokens';
 import { WebhooksService } from '@api/endpoints/webhooks/webhooks.service';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
+import { RouterService } from '@api/services/router/router.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { SharedService } from '@api/shared/services/shared/shared.service';
 import {
@@ -22,14 +27,20 @@ import {
   IngredientOrigin,
   IngredientStatus,
   MetadataExtension,
+  ModelCategory,
   ModelProvider,
 } from '@genfeedai/contracts';
-import { hasNativeExtend } from '@genfeedai/contracts/constants';
+import { hasNativeExtend, MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
 import { ConfigService } from '@libs/config/config.service';
 import { platformOrTenantScope } from '@libs/prisma/platform-scope';
 import { Traced } from '@libs/tracing/traced';
-import { BadRequestException, Inject, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  Inject,
+  Injectable,
+  Optional,
+} from '@nestjs/common';
 
 const SEEDANCE_2_5_REFERENCE_TO_VIDEO_PATTERN =
   /^bytedance\/seedance-2\.5\/(?:us\/)?reference-to-video$/;
@@ -48,13 +59,37 @@ export class VideoExtensionExecutionService {
     private readonly config: ConfigService,
     @Inject(SYSTEM_WORKFLOW_RUNNER)
     private readonly runner: SystemWorkflowRunnerService,
+    @Optional()
+    private readonly router?: RouterService,
   ) {}
+
+  private async resolveExtendModelKey(
+    user: AuthenticatedUser,
+    dto: VideoExtendDto,
+  ): Promise<string> {
+    if (dto.model && !dto.autoSelectModel) return dto.model;
+    if (!this.router) {
+      throw new BadRequestException(
+        'An extension model is required when automatic model routing is unavailable',
+      );
+    }
+    const recommendation = await this.router.selectModel({
+      category: ModelCategory.VIDEO,
+      duration: dto.duration ?? 8,
+      organizationId: user.organizationId,
+      prioritize: dto.prioritize ?? 'balanced',
+      prompt: dto.prompt,
+      task: 'extend',
+    });
+    return recommendation.selectedModel;
+  }
 
   private async prepareSource(
     user: AuthenticatedUser,
     sourceId: string,
     sourceKey: string,
     dto: VideoExtendDto,
+    modelKey: string,
     model: { provider: string; endpoint: string | null },
   ) {
     const sourceUrl =
@@ -79,8 +114,12 @@ export class VideoExtensionExecutionService {
       sizeBytes: after.sizeBytes,
     };
     const canonicalSourceUrl = `${this.config.ingredientsEndpoint}/videos/${sourceId}`;
+    const isMuseFal =
+      modelKey === MODEL_KEYS.FAL_META_MUSE_VIDEO_2 ||
+      (model.provider === ModelProvider.FAL &&
+        model.endpoint === MUSE_VIDEO_2_TEXT_ENDPOINT);
     const native =
-      hasNativeExtend(dto.model) ||
+      hasNativeExtend(modelKey) ||
       (model.provider === ModelProvider.FAL &&
         SEEDANCE_2_5_REFERENCE_TO_VIDEO_PATTERN.test(model.endpoint ?? ''));
     if (
@@ -93,7 +132,15 @@ export class VideoExtensionExecutionService {
         'Native extension duration must be between 4 and 30 seconds',
       );
     if (
-      hasNativeExtend(dto.model) &&
+      isMuseFal &&
+      (probe.durationSeconds < 3.8 || probe.durationSeconds > 30.2)
+    )
+      throw new BadRequestException(
+        'Muse Video 2 native extension requires a measured source video between 4 and 30 seconds',
+      );
+    if (
+      !isMuseFal &&
+      hasNativeExtend(modelKey) &&
       (probe.durationSeconds < 1 || probe.durationSeconds > 30)
     )
       throw new BadRequestException(
@@ -114,6 +161,22 @@ export class VideoExtensionExecutionService {
           after,
         }),
       ]);
+    } else if (isMuseFal) {
+      bindMuseVideoReferences(
+        model.endpoint ?? MUSE_VIDEO_2_TEXT_ENDPOINT,
+        user.organizationId,
+        [
+          measuredSeedanceVideoReference({
+            assetId: sourceId,
+            organizationId: user.organizationId,
+            sourceKey: sourceKey,
+            url: sourceUrl,
+            before,
+            probe: { ...probe, frameRate: probe.frameRate ?? 24 },
+            after,
+          }),
+        ],
+      );
     }
     return {
       sourceUrl,
@@ -255,10 +318,11 @@ export class VideoExtensionExecutionService {
       organizationId: user.organizationId,
       path: 'video-extend',
     });
+    const modelKey = await this.resolveExtendModelKey(user, dto);
     // tenant-scope-ignore: model is a platform-or-tenant registry; platformOrTenantScope restricts reads to global rows or this organization, with isDeleted:false.
     const model = await this.prisma.model.findFirst({
       where: {
-        key: dto.model,
+        key: modelKey,
         isActive: true,
         isDeleted: false,
         ...platformOrTenantScope(user.organizationId),
@@ -272,7 +336,14 @@ export class VideoExtensionExecutionService {
       sourceEvidence,
       canonicalSourceUrl,
       native,
-    } = await this.prepareSource(user, sourceId, source.s3Key, dto, model);
+    } = await this.prepareSource(
+      user,
+      sourceId,
+      source.s3Key,
+      dto,
+      modelKey,
+      model,
+    );
     let frameIngredientId: string | undefined;
     let image: string | undefined;
     let frameEvidence: Record<string, string | number> | undefined;
@@ -302,7 +373,7 @@ export class VideoExtensionExecutionService {
           : {}),
         inputValues: {
           brandId: source.brandId,
-          model: dto.model,
+          model: modelKey,
           prompt: dto.prompt,
           duration: dto.duration ?? 8,
           parentIngredientId: sourceId,

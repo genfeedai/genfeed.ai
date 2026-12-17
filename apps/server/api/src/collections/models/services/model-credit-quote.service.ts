@@ -45,15 +45,21 @@ export class ModelCreditQuoteService {
         modelKey,
         'Crun requires an effective-input account quote',
       );
+    const hasInputPlusOutputTariff = profile.reviewedPricing?.rates.some(
+      (rate) =>
+        rate.durationFormula === 'output-plus-max-input-output' ||
+        rate.unit === 'input-second',
+    );
     if (
-      input.providerInput?.base_video &&
-      !profile.reviewedPricing?.rates.some(
-        (rate) => rate.durationFormula === 'output-plus-max-input-output',
-      )
+      (input.providerInput?.base_video ||
+        (Array.isArray(input.providerInput?.video_urls) &&
+          input.providerInput.video_urls.length > 0 &&
+          profile.reviewedPricing?.sourceUrl.includes('meta/muse-video-2/'))) &&
+      !hasInputPlusOutputTariff
     )
       throw this.unavailable(
         modelKey,
-        'Source-video edits require the reviewed input-plus-output tariff. Refresh and approve the Kling provider contract before editing.',
+        'Source-video edits require the reviewed input-plus-output tariff. Refresh and approve the provider contract before editing.',
       );
     const quoteInput = routed
       ? {

@@ -1,5 +1,8 @@
+import { RouterPriority } from '@genfeedai/contracts';
 import { ApiProperty } from '@nestjs/swagger';
 import {
+  IsBoolean,
+  IsEnum,
   IsInt,
   IsOptional,
   IsString,
@@ -27,8 +30,33 @@ export class VideoExtendDto {
 
   @IsString()
   @MinLength(1)
-  @ApiProperty({ description: 'Allowlisted video generation model key' })
-  readonly model!: string;
+  @IsOptional()
+  @ApiProperty({
+    description:
+      'Allowlisted video generation model key; omit or set autoSelectModel to route automatically (prefers native extend models like Muse Video 2)',
+    required: false,
+  })
+  readonly model?: string;
+
+  @IsBoolean()
+  @IsOptional()
+  @ApiProperty({
+    description:
+      'Automatically choose the best video extension model (prefers native continuation models such as Muse Video 2 or Seedance 2.5)',
+    required: false,
+  })
+  readonly autoSelectModel?: boolean;
+
+  @IsEnum(RouterPriority)
+  @IsOptional()
+  @ApiProperty({
+    default: RouterPriority.BALANCED,
+    description: 'Optimization priority when autoSelectModel is enabled',
+    enum: RouterPriority,
+    enumName: 'RouterPriority',
+    required: false,
+  })
+  readonly prioritize?: RouterPriority;
 
   @IsInt()
   @Min(1)

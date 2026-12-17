@@ -413,4 +413,115 @@ describe('shared provider billable dimension normalization', () => {
       ).not.toHaveProperty('inputMegapixels');
     });
   });
+
+  describe('fal input-second billing (Muse Video 2)', () => {
+    function muse() {
+      return billableProfile({
+        key: 'fal/meta/muse-video-2/text-to-video',
+        provider: 'fal',
+        rateVersion: 'rv-muse',
+        requiredSelectorKeys: ['resolution'],
+        reviewedPricing: {
+          version: 'rv-muse',
+          currency: 'USD',
+          reviewStatus: 'approved',
+          sourceUrl: 'https://fal.ai/models/meta/muse-video-2/text-to-video',
+          verifiedAt: '2026-12-17T00:00:00.000Z',
+          rates: [
+            {
+              component: 'output',
+              unit: 'second',
+              unitPriceUsd: 0.08,
+              when: { resolution: '720p' },
+              isPerOutput: true,
+            },
+            {
+              component: 'input-second',
+              unit: 'input-second',
+              unitPriceUsd: 0.08,
+              when: { resolution: '720p' },
+            },
+          ],
+        },
+      });
+    }
+
+    it('defaults inputDuration to 0 for text/image runs without video input', () => {
+      const request = normalizeModelProviderQuoteRequest(
+        muse(),
+        'fal/meta/muse-video-2/text-to-video',
+        {
+          duration: 5,
+          providerInput: { duration: 5, prompt: 'test', resolution: '720p' },
+        },
+      );
+      expect(request.inputDuration).toBe(0);
+      const quote = quoteModelBillablePricing(
+        muse(),
+        request,
+        1,
+        '2026-12-17T01:00:00.000Z',
+      );
+      expect(quote).toMatchObject({
+        status: 'priced',
+        snapshot: { providerCostUsd: 0.4 },
+      });
+    });
+
+    it('bills both input and output seconds for continue-video and video-to-video', () => {
+      const request = normalizeModelProviderQuoteRequest(
+        muse(),
+        'fal/meta/muse-video-2/text-to-video',
+        {
+          duration: 5,
+          inputDuration: 5,
+          providerInput: {
+            duration: 5,
+            prompt: 'continue',
+            resolution: '720p',
+            video_url: 'https://cdn.test/kling.mp4',
+          },
+        },
+      );
+      const quote = quoteModelBillablePricing(
+        muse(),
+        request,
+        1,
+        '2026-12-17T01:00:00.000Z',
+      );
+      expect(quote).toMatchObject({
+        status: 'priced',
+        snapshot: { providerCostUsd: 0.8 },
+      });
+    });
+
+    it('refuses to price video_url or video_urls without measured inputDuration', () => {
+      for (const providerInput of [
+        {
+          duration: 5,
+          resolution: '720p',
+          video_url: 'https://cdn.test/clip.mp4',
+        },
+        {
+          duration: 5,
+          resolution: '720p',
+          video_urls: ['https://cdn.test/clip.mp4'],
+        },
+      ]) {
+        const request = normalizeModelProviderQuoteRequest(
+          muse(),
+          'fal/meta/muse-video-2/text-to-video',
+          { duration: 5, providerInput },
+        );
+        expect(request.inputDuration).toBeUndefined();
+        const quote = quoteModelBillablePricing(
+          muse(),
+          request,
+          1,
+          '2026-12-17T01:00:00.000Z',
+        );
+        expect(quote).toMatchObject({ status: 'unresolved' });
+      }
+    });
+  });
 });
