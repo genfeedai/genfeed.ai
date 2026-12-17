@@ -29,7 +29,8 @@ export const VISUAL_CODE_LIMITS = Object.freeze({
   resultBytes: 64 * 1024 * 1024,
   diagnosticBytes: 8 * 1024,
   repairs: 2,
-  authorTokens: 16_000,
+  /** Output cap of one authoring call. A model's thinking counts toward it. */
+  authorTokens: 32_000,
   inspectionTokens: 1024,
 });
 /** Font files the renderer accepts as staged assets, by MIME type. */

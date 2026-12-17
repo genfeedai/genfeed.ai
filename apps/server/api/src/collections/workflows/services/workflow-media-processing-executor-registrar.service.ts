@@ -22,6 +22,7 @@ import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-m
 import {
   resolveAssetProcessingUrl,
   resolveIngredientProcessingUrl,
+  resolveLibraryMediaUrl,
 } from '@api/services/media-urls/processing-media-url.util';
 import { VideoStitchService } from '@api/services/video-stitch/video-stitch.service';
 import { WhisperService } from '@api/services/whisper/whisper.service';
@@ -302,6 +303,21 @@ export class WorkflowMediaProcessingExecutorRegistrarService {
     return this.helper.resolveConfiguredMediaInput(node, defaultCategory);
   }
 
+  /** Signs a stable Library URL; leaves every other URL alone. */
+  private fetchableUrl(
+    organizationId: string,
+    mediaUrl: string,
+  ): Promise<string> {
+    return resolveLibraryMediaUrl(
+      {
+        authorizedMediaUrls: this.authorizedMediaUrls,
+        configService: this.configService,
+      },
+      organizationId,
+      mediaUrl,
+    );
+  }
+
   private registerAvatarVideoExecutor(engine: WorkflowEngine): void {
     const avatarVideoGenerationService = this.avatarVideoGenerationService;
 
@@ -323,7 +339,7 @@ export class WorkflowMediaProcessingExecutorRegistrarService {
               photo,
               'images',
             )
-          : photo;
+          : photo && (await this.fetchableUrl(context.organizationId, photo));
       // Speech nodes emit a Library URL. Resolve the saved narration in the
       // caller's organization so billing and HeyGen use the same audio.
       const audioUrl = this.helper.getOptionalStringInput(inputs, 'audioUrl');
@@ -331,7 +347,11 @@ export class WorkflowMediaProcessingExecutorRegistrarService {
       const narration =
         audioId && this.helper.buildMusicIngredientUrl(audioId) === audioUrl
           ? { audioIngredientId: audioId }
-          : { audioUrl };
+          : {
+              audioUrl:
+                audioUrl &&
+                (await this.fetchableUrl(context.organizationId, audioUrl)),
+            };
       let continuationId: string | undefined;
       let result: Awaited<
         ReturnType<AvatarVideoGenerationService['generateAvatarVideo']>
@@ -694,7 +714,10 @@ export class WorkflowMediaProcessingExecutorRegistrarService {
           blackDurationSeconds: params.blackDurationSeconds,
           freezeDurationSeconds: params.freezeDurationSeconds,
           isContactSheetEnabled: params.isContactSheetEnabled,
-          videoUrl: params.videoUrl,
+          videoUrl: await this.fetchableUrl(
+            params.organizationId,
+            params.videoUrl,
+          ),
         }),
       continuityResolver
         ? async (params) => {
@@ -731,9 +754,9 @@ export class WorkflowMediaProcessingExecutorRegistrarService {
 
   /**
    * Continuity QA compares pixels, so ingredient ids must become reachable
-   * image URLs. Already-absolute URLs pass through; unresolvable ids are
-   * dropped so the executor can skip with canonical_references_unavailable
-   * instead of inventing a pass.
+   * image URLs and Library URLs must be signed. Other absolute URLs pass
+   * through; unresolvable references are dropped so the executor can skip with
+   * canonical_references_unavailable instead of inventing a pass.
    */
   private async resolveContinuityReferenceUrls(
     values: readonly string[],
@@ -747,11 +770,11 @@ export class WorkflowMediaProcessingExecutorRegistrarService {
       if (trimmed.length === 0) {
         continue;
       }
-      if (HTTP_PROTOCOL_PREFIX_PATTERN.test(trimmed)) {
-        resolved.push(trimmed);
-        continue;
-      }
       try {
+        if (HTTP_PROTOCOL_PREFIX_PATTERN.test(trimmed)) {
+          resolved.push(await this.fetchableUrl(organizationId, trimmed));
+          continue;
+        }
         const asset = await this.helper.requireMediaAsset(
           trimmed,
           organizationId,

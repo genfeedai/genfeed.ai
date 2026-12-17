@@ -92,20 +92,62 @@ describe('authoring with motion direction', () => {
     const params = await service.authorParameters(revision, []);
     const system = String(params.messages[0].content);
     for (const rule of [
-      'The brief wins',
-      'Brand rules also outrank them',
-      'Plan the shots before you write code',
-      'within the first 2 seconds',
-      'carries something across the cut',
+      'The brief and the brand rules come first',
+      'use few, quiet moves',
+      'frame 0 is already composed',
+      'readable within the first half second',
+      'two messages never overlap',
+      'only when the brief calls for them',
+      'Never show an empty container',
+      'read on a phone',
       'never linearly',
-      'long enough to read',
-      'End on a composed final frame',
+      'Close on the end card alone',
       'pure function of useCurrentFrame',
     ])
       expect(system).toContain(rule);
+    // Asking for these in every piece lost blind comparisons to no direction.
+    for (const rule of [
+      'Open on movement',
+      'carries something across the cut',
+      'Overlap actions',
+      'Vary shot scale',
+    ])
+      expect(system).not.toContain(rule);
     expect(system).toContain(
       'Import only react, remotion, three and three/addons/renderers/SVGRenderer.js.',
     );
     expect(Buffer.byteLength(system)).toBeLessThanOrEqual(8 * 1024);
+  });
+});
+
+describe('reading the authored source', () => {
+  it('leaves room for a long scene and the thinking before it', async () => {
+    // First drafts measured up to 29,092 output tokens, thinking included.
+    const params = await fixture([]).service.authorParameters(revision, []);
+    expect(params.max_tokens).toBeGreaterThan(29_092);
+  });
+
+  const reply = (content: string, finish_reason: string) =>
+    ({
+      choices: [{ finish_reason, message: { content, role: 'assistant' } }],
+    }) as Parameters<VisualProjectAuthoringService['parseSource']>[0];
+
+  it('names a reply the output limit cut off instead of failing as bad JSON', () => {
+    const { service } = fixture([]);
+    expect(() =>
+      service.parseSource(reply('{"sourceCode":"export const', 'length')),
+    ).toThrow('visual_model_source_truncated');
+  });
+
+  it('reads the source of a finished reply', () => {
+    const { service } = fixture([]);
+    expect(
+      service.parseSource(
+        reply(
+          JSON.stringify({ sourceCode: 'export {}', summary: 'Card' }),
+          'stop',
+        ),
+      ),
+    ).toBe('export {}');
   });
 });

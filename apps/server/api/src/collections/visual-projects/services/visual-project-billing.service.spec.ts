@@ -4,7 +4,10 @@ import type { VisualProjectRendererClientService } from '@api/collections/visual
 import type { AgentChatModelRegistryService } from '@api/services/agent-orchestrator/agent-chat-model-registry.service';
 import type { AgentModelAccessService } from '@api/services/agent-orchestrator/agent-model-access.service';
 import type { LlmDispatcherService } from '@api/services/integrations/llm/llm-dispatcher.service';
-import { VISUAL_CODE_INSPECTION_TEXT_BYTES } from '@genfeedai/contracts/constants';
+import {
+  VISUAL_CODE_INSPECTION_TEXT_BYTES,
+  VISUAL_CODE_LIMITS,
+} from '@genfeedai/contracts/constants';
 import type {
   IVisualCodeQuoteSnapshot,
   IVisualCodeReceipt,
@@ -272,6 +275,18 @@ describe('VisualProjectBillingService', () => {
       ).toBeGreaterThanOrEqual(
         eightFramesAndLogo + VISUAL_CODE_INSPECTION_TEXT_BYTES + 1024,
       );
+    });
+
+    it('covers everything one authoring call is allowed to write', async () => {
+      // Only output is priced, one credit per token.
+      price = { completionPerMillion: 1_000_000, promptPerMillion: 0 };
+      const quote = await service.quote('org', MODEL, true, SETTINGS, [
+        { format: 'mp4' },
+      ]);
+
+      expect(
+        quote.authoringCredits / quote.maximumAuthoringCalls,
+      ).toBeGreaterThanOrEqual(VISUAL_CODE_LIMITS.authorTokens);
     });
 
     it('charges nothing for model calls on a BYOK route but still bounds rendering', async () => {
