@@ -1729,6 +1729,7 @@
       "readyForReview": "Ready for review",
       "recent": "Recent",
       "resolved": "Resolved",
+      "snoozed": "Snoozed",
       "working": "Working"
     },
     "handoff": {
@@ -1818,6 +1819,8 @@
     "steerFailed": "Could not send. Try again.",
     "steerPlaceholder": "Tell this thread what to change",
     "threads": "Threads",
+    "unsnooze": "Unsnooze",
+    "waitForGeneration": "Wait for generation",
     "untitled": "Untitled"
   },
   "contextSidebar": {

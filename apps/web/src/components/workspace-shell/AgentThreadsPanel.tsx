@@ -1,10 +1,9 @@
 'use client';
 
-import type { AgentThread } from '@genfeedai/agent';
+import { type AgentThread, useAgentChatStore } from '@genfeedai/agent';
 import {
   type ChildThreadGroups,
   getThreadStatusMeta,
-  groupChildThreads,
   resolveThreadListPreview,
 } from '@genfeedai/agent/components/agent-thread-list.helpers';
 import {
@@ -32,6 +31,7 @@ import { Button } from '@ui/primitives/button';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useMemo, useState } from 'react';
 import type { AgentThreadsPanelProps } from '@/components/workspace-shell/props/agent-threads-panel.props';
+import { useAgentThreadGroups } from '@/components/workspace-shell/use-agent-thread-groups';
 import { useAgentThreadMembers } from '@/components/workspace-shell/use-agent-thread-members';
 import { useAgentThreadOwnerFilter } from '@/components/workspace-shell/use-agent-thread-owner-filter';
 import AgentThreadLightView from './AgentThreadLightView';
@@ -45,6 +45,7 @@ function listedThreadIds(groups: ChildThreadGroups): string[] {
     ...groups.needsYou,
     ...groups.working,
     ...groups.readyForReview,
+    ...groups.snoozed,
     ...groups.recent,
     ...groups.resolved,
   ].map((thread) => thread.id);
@@ -55,6 +56,7 @@ function countThreads(groups: ChildThreadGroups): number {
     groups.needsYou.length +
     groups.working.length +
     groups.readyForReview.length +
+    groups.snoozed.length +
     groups.recent.length +
     groups.resolved.length
   );
@@ -158,14 +160,12 @@ export default function AgentThreadsPanel({
     [allThreads, ownerFilter],
   );
 
-  const groups = useMemo(
-    () =>
-      groupChildThreads([...listedThreads], {
-        brandId,
-        searchQuery,
-      }),
-    [brandId, listedThreads, searchQuery],
+  const { groups, threadUiBusyById, snoozedThreadIds } = useAgentThreadGroups(
+    listedThreads,
+    brandId,
+    searchQuery,
   );
+  const setThreadSnoozed = useAgentChatStore((state) => state.setThreadSnoozed);
 
   const isSelecting = selectedIds.size > 0;
   const clearSelection = () => {
@@ -321,7 +321,9 @@ export default function AgentThreadsPanel({
     if (thread.status === AgentThreadStatus.ARCHIVED) {
       return { label: translate('resolved'), status: 'resolved' };
     }
-    const meta = getThreadStatusMeta(thread);
+    const meta = getThreadStatusMeta(thread, {
+      isLocallyBusy: threadUiBusyById[thread.id],
+    });
     if (meta?.tone === 'warning') {
       return { label: meta.label, status: 'attention' };
     }
@@ -345,6 +347,14 @@ export default function AgentThreadsPanel({
     const isResolved = thread.status === AgentThreadStatus.ARCHIVED;
     const onToggleResolved = isResolved ? onReopenThread : onResolveThread;
     const actions: CollectionOverflowAction[] = [];
+    if (status === 'running') {
+      const isSnoozed = snoozedThreadIds.has(thread.id);
+      actions.push({
+        id: isSnoozed ? 'unsnooze' : 'snooze',
+        label: translate(isSnoozed ? 'unsnooze' : 'waitForGeneration'),
+        onSelect: () => setThreadSnoozed(thread.id, !isSnoozed),
+      });
+    }
     if (onToggleResolved) {
       actions.push({
         id: isResolved ? 'reopen' : 'resolve',
@@ -523,6 +533,20 @@ export default function AgentThreadsPanel({
                 {groups[key].map(renderRow)}
               </ThreadListSection>
             ))}
+            <ThreadListSection
+              data-testid="agent-threads-panel-group-snoozed"
+              isDefaultCollapsed={!isSearching}
+              itemCount={groups.snoozed.length}
+              key={sectionKey('snoozed')}
+              selection={
+                isSelecting
+                  ? groupSelection(translate('groups.snoozed'), groups.snoozed)
+                  : undefined
+              }
+              title={translate('groups.snoozed')}
+            >
+              {groups.snoozed.map(renderRow)}
+            </ThreadListSection>
             <ThreadListSection
               data-testid="agent-threads-panel-group-earlier"
               isDefaultCollapsed={!isSearching}

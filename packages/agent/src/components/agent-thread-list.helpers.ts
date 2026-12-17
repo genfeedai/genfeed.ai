@@ -1,6 +1,11 @@
 import type { AgentThread } from '@genfeedai/agent/models/agent-chat.model';
 import { AgentApiRequestError } from '@genfeedai/agent/services/agent-api-error';
 import { sortThreads } from '@genfeedai/agent/utils/sort-agent-threads.util';
+import {
+  resolveThreadActivity,
+  type ThreadActivity,
+  type ThreadActivityContext,
+} from '@genfeedai/agent/utils/thread-activity.util';
 import { isRenderableThreadId } from '@genfeedai/agent/utils/thread-id.util';
 import { AgentThreadKind, AgentThreadStatus } from '@genfeedai/contracts';
 import type { StatusKey } from '@genfeedai/ui';
@@ -23,49 +28,6 @@ export interface AgentThreadBrandGroup {
   brandId: string | null;
   label: string;
   threads: AgentThread[];
-}
-
-export interface ThreadActivityContext {
-  /** A ui-action on this thread is in flight (`threadUiBusyById`). */
-  isLocallyBusy?: boolean;
-}
-
-export type ThreadActivity = 'needs-you' | 'working' | 'idle';
-
-function isThreadNeedsYou(thread: AgentThread): boolean {
-  return (
-    thread.attentionState === 'needs-input' ||
-    (thread.pendingInputCount ?? 0) > 0 ||
-    thread.runStatus === 'waiting_input'
-  );
-}
-
-/**
- * The one place that decides "working / needs you / idle" for a thread, behind
- * both the sidebar groups and the row glyph. It reads only the thread's own
- * summary (`runStatus`, `attentionState`, `pendingInputCount`), which stream
- * events, snapshots and the store's open-thread mirror keep current. It never
- * consults the open thread's local run status: that resets to `idle` on every
- * switch and would demote a running thread. Waiting on the user outranks
- * working.
- */
-export function resolveThreadActivity(
-  thread: AgentThread,
-  context?: ThreadActivityContext,
-): ThreadActivity {
-  if (isThreadNeedsYou(thread)) {
-    return 'needs-you';
-  }
-
-  if (
-    context?.isLocallyBusy === true ||
-    thread.runStatus === 'queued' ||
-    thread.runStatus === 'running'
-  ) {
-    return 'working';
-  }
-
-  return 'idle';
 }
 
 function matchesThreadSearch(
@@ -201,6 +163,7 @@ export interface ChildThreadGroups {
   recent: AgentThread[];
   /** Marked done by the operator (archived); reopening moves one back. */
   resolved: AgentThread[];
+  snoozed: AgentThread[];
   working: AgentThread[];
 }
 
@@ -216,6 +179,7 @@ export function groupChildThreads(
   options: {
     brandId?: string | null;
     searchQuery: string;
+    snoozedThreadIds?: ReadonlySet<string>;
     threadUiBusyById?: Record<string, boolean>;
   },
 ): ChildThreadGroups {
@@ -224,6 +188,7 @@ export function groupChildThreads(
     readyForReview: [],
     recent: [],
     resolved: [],
+    snoozed: [],
     working: [],
   };
 
@@ -249,7 +214,11 @@ export function groupChildThreads(
     if (activity === 'needs-you') {
       groups.needsYou.push(thread);
     } else if (activity === 'working') {
-      groups.working.push(thread);
+      if (options.snoozedThreadIds?.has(thread.id)) {
+        groups.snoozed.push(thread);
+      } else {
+        groups.working.push(thread);
+      }
     } else if (thread.attentionState === 'updated') {
       groups.readyForReview.push(thread);
     } else {

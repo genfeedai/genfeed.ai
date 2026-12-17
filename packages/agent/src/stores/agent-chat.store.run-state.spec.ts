@@ -28,6 +28,41 @@ describe('agent-chat.store per-thread run state', () => {
     state().setActiveThread('thread-a');
   });
 
+  it('waits for every generation after the reply ends, then surfaces the same thread for review', () => {
+    state().setThreads([{ ...createThread('a'), runStatus: 'running' }]);
+    for (const runId of ['first', 'second']) {
+      state().trackUiActionRun('a', {
+        action: 'confirm_generate_media',
+        runId,
+        sourceId: runId,
+      });
+    }
+    state().setThreadSnoozed('a', true);
+    state().setActiveThread('other');
+    state().updateThread('a', { runStatus: 'completed' });
+    state().settleUiActionRun('a', 'first', { status: 'completed' });
+    expect(state().snoozedThreadIds.has('a')).toBe(true);
+    state().settleUiActionRun('a', 'second', { status: 'completed' });
+    expect(state().snoozedThreadIds.has('a')).toBe(false);
+    expect(state().threads[0]).toMatchObject({
+      id: 'a',
+      attentionState: 'updated',
+    });
+    state().updateThread('a', { runStatus: 'running' });
+    expect(state().snoozedThreadIds.has('a')).toBe(false);
+  });
+
+  it.each(['failed', 'cancelled', 'waiting_input'] as const)(
+    'wakes on %s',
+    (runStatus) => {
+      state().setThreads([{ ...createThread('a'), runStatus: 'queued' }]);
+      state().setThreadSnoozed('a', true);
+      state().updateThread('a', { runStatus });
+      expect(state().snoozedThreadIds.has('a')).toBe(false);
+      expect(state().threads[0]?.runStatus).toBe(runStatus);
+    },
+  );
+
   it('projects a transition onto the visible thread and its selectors', () => {
     state().transitionRun('thread-a', {
       runId: 'run-a',

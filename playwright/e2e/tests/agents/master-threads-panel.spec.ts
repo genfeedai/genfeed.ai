@@ -562,6 +562,33 @@ test.describe('Agent master thread and Threads panel', () => {
     expect(pageErrors).toEqual([]);
   });
 
+  test('waits for generation without resolving the thread', async ({
+    authenticatedPage: page,
+  }) => {
+    await page.setViewportSize({ height: 900, width: 1440 });
+    const mock = await mockMasterAndThreads(page);
+    await page.goto(`${ORG}/agent`);
+    await openThreadsPanel(page);
+    const panel = page.getByTestId('agent-threads-panel');
+    const row = panel.getByTestId(`agent-threads-panel-thread-${WORKING_ID}`);
+    const menu = panel.getByRole('button', {
+      name: 'Actions for Launch teaser cut',
+    });
+    await row.hover();
+    await menu.click();
+    await page.getByRole('menuitem', { name: 'Wait for generation' }).click();
+    await expect(row).toBeHidden();
+    const snoozed = panel.getByRole('button', { name: /^Snoozed/ });
+    await expect(snoozed).toHaveAttribute('aria-expanded', 'false');
+    await snoozed.press('Enter');
+    await row.hover();
+    await menu.click();
+    await page.getByRole('menuitem', { name: 'Unsnooze' }).click();
+    await expect(snoozed).toHaveCount(0);
+    await expect(row).toBeVisible();
+    expect(mock.statusPatches).toEqual([]);
+  });
+
   test('controls the right column with icons only: no view menu, expand and close from the top bar', async ({
     authenticatedPage: page,
   }) => {

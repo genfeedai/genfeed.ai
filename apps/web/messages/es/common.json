@@ -2201,6 +2201,7 @@
       "readyForReview": "Listo para revisar",
       "recent": "Recientes",
       "resolved": "Resueltos",
+      "snoozed": "Pospuestos",
       "working": "En curso"
     },
     "handoff": {
@@ -2290,6 +2291,8 @@
     "steerFailed": "No se pudo enviar. Inténtalo de nuevo.",
     "steerPlaceholder": "Dile a este hilo qué cambiar",
     "threads": "Hilos",
+    "unsnooze": "Mostrar ahora",
+    "waitForGeneration": "Esperar a que termine la generación",
     "untitled": "Sin título"
   },
   "contextSidebar": {
