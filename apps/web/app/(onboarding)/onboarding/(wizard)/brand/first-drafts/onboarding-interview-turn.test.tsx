@@ -67,6 +67,10 @@ describe('OnboardingInterviewTurn', () => {
   });
 
   it('auto-starts the brand interview on entry without a click wall', async () => {
+    let started = false;
+    mocks.startInterview.mockImplementation(async () => {
+      started = true;
+    });
     render(
       <OnboardingInterviewTurn
         brandId="brand-1"
@@ -74,31 +78,43 @@ describe('OnboardingInterviewTurn', () => {
         onComplete={vi.fn()}
       />,
     );
-    await waitFor(() => expect(mocks.startInterview).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(started).toBe(true));
+    expect(screen.getByRole('textbox')).toHaveAttribute('maxlength', '200');
+    expect(screen.getByText('0/200')).toBeInTheDocument();
   });
 
-  it('submits option picks and custom free-text answers from the docked composer', async () => {
+  it('submits custom free-text answers from the docked composer and hands off completed answers', async () => {
     mocks.status = 'in_progress';
-    const onComplete = vi.fn();
-    mocks.submitAnswer.mockResolvedValue({
-      answeredFields: {
-        audience: 'Solo founders',
-        description: 'Specialty coffee roaster',
-        frequency: 'Weekly',
-        goals: 'Grow my audience',
-        tone: 'Bold',
+    let completedAnswers: Record<string, string | string[]> | null = null;
+    const submitted: Array<[string, string | undefined, boolean | undefined]> =
+      [];
+    mocks.submitAnswer.mockImplementation(
+      async (answer: string, fieldKey?: string, isOnboarding?: boolean) => {
+        submitted.push([answer, fieldKey, isOnboarding]);
+        return {
+          answeredFields: {
+            audience: 'Solo founders',
+            description: 'Specialty coffee roaster',
+            frequency: 'Weekly',
+            goals: 'Grow my audience',
+            tone: 'Bold',
+          },
+          isComplete: true,
+        };
       },
-      isComplete: true,
-    });
+    );
 
     render(
       <OnboardingInterviewTurn
         brandId="brand-1"
         initialAnswers={{}}
-        onComplete={onComplete}
+        onComplete={(answers) => {
+          completedAnswers = answers;
+        }}
       />,
     );
 
+    expect(screen.getByText('What does your brand do?')).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: /A software product/ }),
     ).toBeInTheDocument();
@@ -107,16 +123,14 @@ describe('OnboardingInterviewTurn', () => {
     fireEvent.change(composer, {
       target: { value: 'Specialty coffee roaster' },
     });
+    expect(screen.getByText('24/200')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
 
-    await waitFor(() =>
-      expect(mocks.submitAnswer).toHaveBeenCalledWith(
-        'Specialty coffee roaster',
-        'description',
-        true,
-      ),
-    );
-    expect(onComplete).toHaveBeenCalledWith({
+    await waitFor(() => expect(composer).toHaveValue(''));
+    expect(submitted).toEqual([
+      ['Specialty coffee roaster', 'description', true],
+    ]);
+    expect(completedAnswers).toEqual({
       audience: 'Solo founders',
       description: 'Specialty coffee roaster',
       frequency: 'Weekly',
@@ -127,7 +141,11 @@ describe('OnboardingInterviewTurn', () => {
 
   it('treats saved complete answers as complete on re-entry without restarting', () => {
     mocks.status = 'idle';
-    const onComplete = vi.fn();
+    let startCalls = 0;
+    mocks.startInterview.mockImplementation(async () => {
+      startCalls += 1;
+    });
+    let completedAnswers: Record<string, string | string[]> | null = null;
     const saved = {
       audience: 'Solo founders',
       description: 'A software product',
@@ -140,23 +158,31 @@ describe('OnboardingInterviewTurn', () => {
       <OnboardingInterviewTurn
         brandId="brand-1"
         initialAnswers={saved}
-        onComplete={onComplete}
+        onComplete={(answers) => {
+          completedAnswers = answers;
+        }}
       />,
     );
 
-    expect(mocks.startInterview).not.toHaveBeenCalled();
+    expect(startCalls).toBe(0);
+    expect(screen.getByText('A software product')).toBeInTheDocument();
+    expect(screen.getByText('Solo founders')).toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: 'Start brand interview' }),
     ).not.toBeInTheDocument();
     fireEvent.click(
       screen.getByRole('button', { name: 'Review my brand kit' }),
     );
-    expect(onComplete).toHaveBeenCalledWith(saved);
+    expect(completedAnswers).toEqual(saved);
   });
 
   it('keeps the typed answer in the composer when submission fails', async () => {
     mocks.status = 'in_progress';
-    mocks.submitAnswer.mockResolvedValue(undefined);
+    let attempted = false;
+    mocks.submitAnswer.mockImplementation(async () => {
+      attempted = true;
+      return undefined;
+    });
 
     render(
       <OnboardingInterviewTurn
@@ -172,13 +198,8 @@ describe('OnboardingInterviewTurn', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
 
-    await waitFor(() =>
-      expect(mocks.submitAnswer).toHaveBeenCalledWith(
-        'Independent design studio',
-        'description',
-        true,
-      ),
-    );
+    await waitFor(() => expect(attempted).toBe(true));
     expect(composer).toHaveValue('Independent design studio');
+    expect(screen.getByText('25/200')).toBeInTheDocument();
   });
 });
