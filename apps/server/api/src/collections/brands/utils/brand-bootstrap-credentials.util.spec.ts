@@ -64,6 +64,7 @@ describe('mapBootstrapCredentials', () => {
 
     expect(credential).toEqual({
       adsCapability: 'reconnect',
+      adsEditCapability: 'reconnect',
       id: 'credential-facebook',
       platform: 'facebook',
     });

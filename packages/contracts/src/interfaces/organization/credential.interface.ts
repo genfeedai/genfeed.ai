@@ -51,6 +51,8 @@ export interface ICredential extends IBaseEntity {
   directMessageCapability?: DirectMessageCapability;
   /** Ads read access of the stored grant; unset where no ads scope applies. */
   adsCapability?: AdsCapability;
+  /** Whether the same grant may change those ads. */
+  adsEditCapability?: AdsCapability;
   accessTokenExpiry?: string | null;
 
   label?: string | null;

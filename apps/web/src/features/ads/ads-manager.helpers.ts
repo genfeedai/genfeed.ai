@@ -2,14 +2,23 @@ import type {
   ICredential,
   UnifiedAdAccount,
   UnifiedEntityResults,
+  UpdateAdSetInput,
 } from '@genfeedai/contracts/interfaces';
 import { formatSnakeCaseLabel } from '@genfeedai/helpers/formatting/format/format.helper';
+import {
+  fromDateTimeLocalInput,
+  toDateTimeLocalInput,
+} from '@helpers/formatting/timezone/timezone.helper';
 import type {
+  AdsDraftReview,
+  AdsEditableBudget,
+  AdsEntityDraft,
   AdsEntityLevel,
   AdsEntityRow,
   AdsManagerLocation,
   AdsResultTotals,
 } from '@/features/ads/props/ads-manager.props';
+import { isPastScheduleInstant } from '@/features/posts/shared/release-status.helpers';
 
 /** Date ranges Meta can report on directly. */
 export const ADS_DATE_RANGES = [
@@ -25,6 +34,7 @@ export const ADS_DATE_RANGES = [
 const CURRENCY_CODE = /^[a-z]{3}$/i;
 const OUTCOME_PREFIX = /^OUTCOME_/;
 const ACCOUNT_PREFIX = /^act_/;
+const FINAL_STATUSES = new Set(['ARCHIVED', 'DELETED']);
 
 export const DEFAULT_ADS_DATE_RANGE = 'last_30d';
 
@@ -114,6 +124,78 @@ function isActiveStatus(status: string): boolean {
 /** Paused itself, or stopped because its campaign or ad set is paused. */
 function isPausedStatus(status: string): boolean {
   return status.toUpperCase().endsWith('PAUSED');
+}
+
+/** Meta refuses every change to an archived or deleted item. */
+export function canEditEntity({ status }: AdsEntityRow): boolean {
+  return !FINAL_STATUSES.has(status.toUpperCase());
+}
+
+/**
+ * Anything not paused itself: an ad stopped only by its paused campaign would
+ * run again with that campaign, so it can still be paused on its own.
+ */
+export function canPauseEntity(row: AdsEntityRow): boolean {
+  return canEditEntity(row) && row.status.toUpperCase() !== 'PAUSED';
+}
+
+export function getEditableBudget({
+  dailyBudget,
+  lifetimeBudget,
+}: AdsEntityRow): AdsEditableBudget | undefined {
+  if (dailyBudget) return { amount: dailyBudget, field: 'dailyBudget' };
+  if (lifetimeBudget)
+    return { amount: lifetimeBudget, field: 'lifetimeBudget' };
+  return undefined;
+}
+
+/** End dates are typed in the ad account's time zone, as in Meta. */
+export function canEditEndDate(
+  level: AdsEntityLevel,
+  timezone: string,
+): boolean {
+  return level === 'adset' && toDateTimeLocalInput(new Date(), timezone) !== '';
+}
+
+export function toEntityDraft(
+  row: AdsEntityRow,
+  timezone: string,
+): AdsEntityDraft {
+  return {
+    budget: String(getEditableBudget(row)?.amount ?? ''),
+    endTime: row.endDate ? toDateTimeLocalInput(row.endDate, timezone) : '',
+    name: row.name,
+  };
+}
+
+/** Only what differs from the item as it was opened, and what is wrong. */
+export function reviewEntityDraft(
+  row: AdsEntityRow,
+  draft: AdsEntityDraft,
+  timezone: string,
+): AdsDraftReview {
+  const initial = toEntityDraft(row, timezone);
+  const changes: UpdateAdSetInput = {};
+  const errors: AdsDraftReview['errors'] = {};
+
+  const name = draft.name.trim();
+  if (!name) errors.name = 'name';
+  else if (name !== initial.name.trim()) changes.name = name;
+
+  const budget = getEditableBudget(row);
+  if (budget) {
+    const amount = Number(draft.budget);
+    if (!Number.isFinite(amount) || amount <= 0) errors.budget = 'budget';
+    else if (amount !== budget.amount) changes[budget.field] = amount;
+  }
+
+  if (draft.endTime !== initial.endTime) {
+    const endTime = fromDateTimeLocalInput(draft.endTime, timezone);
+    if (!endTime) errors.endTime = 'endMissing';
+    else if (isPastScheduleInstant(endTime)) errors.endTime = 'endPast';
+    else changes.endTime = endTime;
+  }
+  return { changes, errors };
 }
 
 /** Rows with their results, running ones first, in the order Meta listed them. */

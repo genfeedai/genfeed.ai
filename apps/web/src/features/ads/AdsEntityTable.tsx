@@ -38,6 +38,7 @@ export default function AdsEntityTable({
   level,
   onRetry,
   rows,
+  writeScope,
 }: AdsEntityTableProps) {
   const translate = useTranslations('pages.adsManager');
   const locale = useLocale();
@@ -143,6 +144,7 @@ export default function AdsEntityTable({
       }
       isLoading={isListLoading}
       items={rows}
+      key={`${account.id}:${level}`}
       rowSidebar={{
         getId: (row) => row.id,
         getSubtitle: (row) => formatMetaConstant(row.status),
@@ -154,6 +156,7 @@ export default function AdsEntityTable({
             drillDownHref={getDrillDownHref(row)}
             level={level}
             row={row}
+            writeScope={writeScope}
           />
         ),
       }}

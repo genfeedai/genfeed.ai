@@ -22,6 +22,7 @@ function gatewayApi() {
           method: config.method,
           path: url.pathname.slice(url.pathname.indexOf('/ads/')),
           query: Object.fromEntries(url.searchParams),
+          ...(config.data ? { body: JSON.parse(config.data) } : {}),
         },
       ],
       headers: {},
@@ -60,6 +61,41 @@ describe('AdsGatewayService client', () => {
         method: 'get',
         path: '/ads/meta/ads',
         query: { ...scope, adSetId: 'adset-1' },
+      },
+    ]);
+  });
+
+  it('changes one item on its own level, naming the account it belongs to', async () => {
+    const service = gatewayApi();
+    const scope = { adAccountId: 'act_1', credentialId: 'credential-1' };
+    await expect(
+      service.updateCampaign(account, 'c1', { dailyBudget: 40 }),
+    ).resolves.toEqual([
+      {
+        body: { ...scope, dailyBudget: 40 },
+        method: 'put',
+        path: '/ads/meta/campaigns/c1',
+        query: {},
+      },
+    ]);
+    await expect(
+      service.updateAdSet(account, 's1', { endTime: '2027-01-01T00:00:00Z' }),
+    ).resolves.toEqual([
+      {
+        body: { ...scope, endTime: '2027-01-01T00:00:00Z' },
+        method: 'put',
+        path: '/ads/meta/adsets/s1',
+        query: {},
+      },
+    ]);
+    await expect(
+      service.updateAd(account, 'a1', { status: 'PAUSED' }),
+    ).resolves.toEqual([
+      {
+        body: { ...scope, status: 'PAUSED' },
+        method: 'put',
+        path: '/ads/meta/ads/a1',
+        query: {},
       },
     ]);
   });

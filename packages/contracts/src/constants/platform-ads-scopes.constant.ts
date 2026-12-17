@@ -12,6 +12,11 @@ export const PLATFORM_REQUIRED_ADS_SCOPES = {
   [CredentialPlatform.FACEBOOK]: ['ads_read'],
 } as const satisfies Partial<Record<CredentialPlatform, readonly string[]>>;
 
+/** Scopes a platform must have granted before Genfeed can change those ads. */
+export const PLATFORM_REQUIRED_ADS_EDIT_SCOPES = {
+  [CredentialPlatform.FACEBOOK]: ['ads_management'],
+} as const satisfies Record<AdsPlatformWithRequiredScopes, readonly string[]>;
+
 export type AdsPlatformWithRequiredScopes =
   keyof typeof PLATFORM_REQUIRED_ADS_SCOPES;
 
@@ -23,6 +28,18 @@ export function getRequiredAdsScopes(
   }
 
   return PLATFORM_REQUIRED_ADS_SCOPES[
+    platform as AdsPlatformWithRequiredScopes
+  ];
+}
+
+export function getRequiredAdsEditScopes(
+  platform: string,
+): readonly string[] | undefined {
+  if (!(platform in PLATFORM_REQUIRED_ADS_EDIT_SCOPES)) {
+    return undefined;
+  }
+
+  return PLATFORM_REQUIRED_ADS_EDIT_SCOPES[
     platform as AdsPlatformWithRequiredScopes
   ];
 }

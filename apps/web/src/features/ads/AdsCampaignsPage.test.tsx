@@ -1,6 +1,17 @@
 import '@testing-library/jest-dom/vitest';
+import {
+  ContextSidebarOutlet,
+  ContextSidebarProvider,
+} from '@contexts/ui/context-sidebar-context';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AdsCampaignsPage from '@/features/ads/AdsCampaignsPage';
@@ -14,10 +25,16 @@ const state = vi.hoisted(() => ({
     listAds: vi.fn(),
     listCampaigns: vi.fn(),
     listResults: vi.fn(),
+    updateAd: vi.fn(),
+    updateAdSet: vi.fn(),
+    updateCampaign: vi.fn(),
   },
+  notify: { error: vi.fn(), success: vi.fn() },
+  openConfirm: vi.fn(),
   push: vi.fn(),
   query: '',
   replace: vi.fn(),
+  role: 'admin',
 }));
 
 vi.mock('next-intl', async () => {
@@ -53,6 +70,19 @@ vi.mock('@/features/connectors/modal/use-connectors-modal', () => ({
   useConnectorsModalHref: () => (tab: string) => `/connectors/${tab}`,
 }));
 
+vi.mock('@/hooks/auth/use-user-role/use-user-role', () => ({
+  useUserRole: () => state.role,
+}));
+
+vi.mock(
+  '@genfeedai/contexts/providers/global-modals/global-modals.hooks',
+  () => ({ useConfirmModal: () => ({ openConfirm: state.openConfirm }) }),
+);
+
+vi.mock('@services/core/notifications.service', () => ({
+  NotificationsService: { getInstance: () => state.notify },
+}));
+
 vi.mock('@ui/layout/container/Container', () => ({
   default: ({
     children,
@@ -73,6 +103,7 @@ vi.mock('@ui/layout/container/Container', () => ({
 
 const login = {
   adsCapability: 'ok',
+  adsEditCapability: 'ok',
   id: 'login-1',
   isConnected: true,
   isDeleted: false,
@@ -97,7 +128,10 @@ function show(query = '') {
   });
   return render(
     <QueryClientProvider client={client}>
-      <AdsCampaignsPage />
+      <ContextSidebarProvider>
+        <AdsCampaignsPage />
+        <ContextSidebarOutlet />
+      </ContextSidebarProvider>
     </QueryClientProvider>,
   );
 }
@@ -108,9 +142,26 @@ const rowNamed = async (name: string) => {
   return within(row);
 };
 
+const account = {
+  adAccountId: 'act_1',
+  credentialId: 'login-1',
+  platform: 'meta',
+};
+
+/** The name itself is a link further down; the rest of the row opens it. */
+const open = async (name: string) =>
+  fireEvent.click((await rowNamed(name)).getByText('Active'));
+
+/** Answers the confirmation on screen with yes. */
+const confirm = () =>
+  act(async () => {
+    await state.openConfirm.mock.lastCall?.[0].onConfirm();
+  });
+
 describe('AdsCampaignsPage', () => {
   beforeEach(() => {
     vi.resetAllMocks();
+    state.role = 'admin';
     state.connect.mockResolvedValue(undefined);
     state.brand = {
       credentials: [login],
@@ -121,7 +172,13 @@ describe('AdsCampaignsPage', () => {
       refreshBrands: vi.fn(),
     };
     state.gateway.listAccounts.mockResolvedValue([
-      { currency: 'EUR', id: 'act_1', name: 'Demo shop', status: '1' },
+      {
+        currency: 'EUR',
+        id: 'act_1',
+        name: 'Demo shop',
+        status: '1',
+        timezone: 'Europe/Paris',
+      },
     ]);
     state.gateway.listCampaigns.mockResolvedValue([
       { dailyBudget: 25, id: 'c1', name: 'Summer', status: 'ACTIVE' },
@@ -204,7 +261,9 @@ describe('AdsCampaignsPage', () => {
   });
 
   it('still shows ads when the login is too old to say what it may do', async () => {
-    state.brand.credentials = [{ ...login, adsCapability: 'unknown' }];
+    state.brand.credentials = [
+      { ...login, adsCapability: 'unknown', adsEditCapability: 'unknown' },
+    ];
     show();
     expect(
       await screen.findByText('Reconnect Facebook to edit'),
@@ -225,5 +284,193 @@ describe('AdsCampaignsPage', () => {
     expect(
       await screen.findByText('Nothing matches your search or filters'),
     ).toBeInTheDocument();
+  });
+
+  it('pauses a campaign only after the person confirms, then reads it again', async () => {
+    show();
+    await open('Summer');
+    fireEvent.click(await screen.findByRole('button', { name: 'Pause' }));
+    expect(state.openConfirm.mock.lastCall?.[0].label).toBe('Pause Summer?');
+    expect(state.gateway.updateCampaign).not.toHaveBeenCalled();
+    state.gateway.listCampaigns.mockResolvedValue([
+      { dailyBudget: 25, id: 'c1', name: 'Summer', status: 'PAUSED' },
+    ]);
+    await confirm();
+    expect(state.gateway.updateCampaign).toHaveBeenCalledWith(account, 'c1', {
+      status: 'PAUSED',
+    });
+    expect(state.notify.success).toHaveBeenCalledWith('Summer is paused');
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: 'Pause' }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(screen.getByRole('button', { name: 'Edit' })).toBeInTheDocument();
+  });
+
+  it('shows the old and new budget before saving, and sends only the budget', async () => {
+    show();
+    await open('Summer');
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    const save = screen.getByRole('button', { name: 'Review changes' });
+    expect(save).toBeDisabled();
+    fireEvent.change(screen.getByLabelText(/Daily budget/), {
+      target: { value: '40' },
+    });
+    fireEvent.click(save);
+    expect(state.openConfirm.mock.lastCall?.[0].message).toBe(
+      'Daily budget: €25.00 to €40.00. This applies right away.',
+    );
+    expect(state.gateway.updateCampaign).not.toHaveBeenCalled();
+    await confirm();
+    expect(state.gateway.updateCampaign).toHaveBeenCalledWith(account, 'c1', {
+      dailyBudget: 40,
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('keeps what was typed when the platform refuses, and says why', async () => {
+    state.gateway.updateAd.mockRejectedValue({
+      response: { data: { errors: [{ detail: 'This name is taken.' }] } },
+    });
+    show('campaign=c1&adset=s1');
+    await open('Beach video');
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    expect(screen.queryByLabelText(/budget/i)).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/Name/), {
+      target: { value: 'Beach cut' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Review changes' }));
+    await confirm();
+    expect(await screen.findByText('This name is taken.')).toBeInTheDocument();
+    expect(screen.getByLabelText(/Name/)).toHaveValue('Beach cut');
+    expect(state.notify.success).not.toHaveBeenCalled();
+  });
+
+  it('reports a pause that failed', async () => {
+    state.gateway.updateCampaign.mockRejectedValue({});
+    show();
+    await open('Summer');
+    fireEvent.click(await screen.findByRole('button', { name: 'Pause' }));
+    await confirm();
+    expect(state.notify.error).toHaveBeenCalledWith(
+      'Could not confirm that Summer was paused. Check its status before trying again.',
+    );
+  });
+
+  it('explains a login that may read ads but not change them', async () => {
+    state.brand.credentials = [{ ...login, adsEditCapability: 'reconnect' }];
+    show();
+    expect(
+      await screen.findByText('Facebook is connected, but can’t change ads'),
+    ).toBeInTheDocument();
+    await open('Summer');
+    expect(
+      await screen.findByRole('link', { name: /Open in Meta/ }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Edit' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('offers no changes to someone who may only read ads', async () => {
+    state.role = 'analytics';
+    show();
+    await open('Summer');
+    expect(
+      await screen.findByRole('link', { name: /Open in Meta/ }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Pause' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('closes an open editor instead of saving its draft to another campaign on browser navigation', async () => {
+    state.gateway.listCampaigns.mockResolvedValue([
+      { dailyBudget: 25, id: 'c1', name: 'Summer', status: 'ACTIVE' },
+      { dailyBudget: 80, id: 'c2', name: 'Autumn', status: 'ACTIVE' },
+    ]);
+    window.history.replaceState(
+      null,
+      '',
+      '/acme/demo/ads/campaigns?selected=c1',
+    );
+    try {
+      show();
+      fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+      expect(
+        screen.getByRole('dialog', { name: 'Edit Summer' }),
+      ).toBeInTheDocument();
+      fireEvent.change(screen.getByLabelText(/Daily budget/), {
+        target: { value: '40' },
+      });
+
+      act(() => {
+        window.history.replaceState(
+          null,
+          '',
+          '/acme/demo/ads/campaigns?selected=c2',
+        );
+        window.dispatchEvent(new PopStateEvent('popstate'));
+      });
+
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+      );
+      expect(state.gateway.updateCampaign).not.toHaveBeenCalled();
+    } finally {
+      window.history.replaceState(null, '', '/');
+    }
+  });
+
+  it('clears an open row sidebar when switching ad accounts', async () => {
+    state.gateway.listAccounts.mockResolvedValue([
+      {
+        currency: 'EUR',
+        id: 'act_1',
+        name: 'Shop A',
+        status: '1',
+        timezone: 'Europe/Paris',
+      },
+      {
+        currency: 'EUR',
+        id: 'act_2',
+        name: 'Shop B',
+        status: '1',
+        timezone: 'Europe/Paris',
+      },
+    ]);
+    state.gateway.listCampaigns.mockImplementation(
+      async ({ adAccountId }: { adAccountId: string }) =>
+        adAccountId === 'act_2'
+          ? [{ dailyBudget: 50, id: 'c2', name: 'Winter', status: 'ACTIVE' }]
+          : [{ dailyBudget: 25, id: 'c1', name: 'Summer', status: 'ACTIVE' }],
+    );
+
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const renderTree = () => (
+      <QueryClientProvider client={client}>
+        <ContextSidebarProvider>
+          <AdsCampaignsPage />
+          <ContextSidebarOutlet />
+        </ContextSidebarProvider>
+      </QueryClientProvider>
+    );
+    state.query = 'account=act_1';
+    const view = render(renderTree());
+
+    await open('Summer');
+    expect(
+      await screen.findByRole('button', { name: 'Pause' }),
+    ).toBeInTheDocument();
+
+    state.query = 'account=act_2';
+    view.rerender(renderTree());
+    expect(await screen.findByText('Winter')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Pause' }),
+    ).not.toBeInTheDocument();
   });
 });

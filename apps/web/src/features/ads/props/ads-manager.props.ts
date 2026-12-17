@@ -4,6 +4,7 @@ import type {
   UnifiedAd,
   UnifiedAdAccount,
   UnifiedInsights,
+  UpdateAdSetInput,
 } from '@genfeedai/contracts/interfaces';
 import type { AdsAccountScope } from '@services/ads/ads-gateway.types';
 
@@ -64,6 +65,8 @@ export interface AdsEntityTableProps {
   onRetry: () => void;
   getDrillDownHref: (row: AdsEntityRow) => string | undefined;
   rows: AdsEntityRow[];
+  /** Present when this person may change ads through this login. */
+  writeScope?: AdsAccountScope;
 }
 
 export interface AdsEntitySummaryProps {
@@ -71,6 +74,43 @@ export interface AdsEntitySummaryProps {
   drillDownHref?: string;
   level: AdsEntityLevel;
   row: AdsEntityRow;
+  writeScope?: AdsAccountScope;
+}
+
+export interface AdsEntityActionsProps {
+  account: UnifiedAdAccount;
+  level: AdsEntityLevel;
+  row: AdsEntityRow;
+  scope: AdsAccountScope;
+}
+
+export interface AdsEntityEditDialogProps {
+  account: UnifiedAdAccount;
+  level: AdsEntityLevel;
+  onClose: () => void;
+  /** Rejects when the ad platform refused the change. */
+  onSave: (changes: UpdateAdSetInput) => Promise<void>;
+  row: AdsEntityRow;
+}
+
+/** The budget an item already has. Meta allows one kind, on one level. */
+export interface AdsEditableBudget {
+  amount: number;
+  field: 'dailyBudget' | 'lifetimeBudget';
+}
+
+/** The edit form as typed. */
+export interface AdsEntityDraft {
+  budget: string;
+  endTime: string;
+  name: string;
+}
+
+export interface AdsDraftReview {
+  changes: UpdateAdSetInput;
+  errors: Partial<
+    Record<keyof AdsEntityDraft, 'budget' | 'endMissing' | 'endPast' | 'name'>
+  >;
 }
 
 export interface AdsBudgetProps {
@@ -87,7 +127,7 @@ export interface AdsResultTotalsProps {
 
 export interface AdsConnectionNoticeProps {
   credential: ICredential;
-  kind: 'permission' | 'editNotice';
+  kind: 'permission' | 'editNotice' | 'editPermission';
 }
 
 export interface UseAdsManagerDataOptions {

@@ -3,6 +3,7 @@ import type { CredentialsService } from '@api/collections/credentials/services/c
 import { fromPrismaCredentialPlatform } from '@genfeedai/contracts';
 import {
   resolveAdsCapability,
+  resolveAdsEditCapability,
   resolveDirectMessageCapability,
 } from '@genfeedai/helpers';
 
@@ -50,6 +51,7 @@ export async function attachBrandCredentialRelations(
       return {
         ...credential,
         adsCapability: resolveAdsCapability(grant),
+        adsEditCapability: resolveAdsEditCapability(grant),
         directMessageCapability: resolveDirectMessageCapability(grant),
         platform,
       };
