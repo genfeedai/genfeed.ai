@@ -1,5 +1,6 @@
 import type {
   LinkedInAdsAnalyticsElement,
+  LinkedInAdsBudget,
   LinkedInAdsCampaign,
   LinkedInAdsCampaignElement,
   LinkedInAdsCampaignGroup,
@@ -9,7 +10,7 @@ import type {
   LinkedInAdsCreativePreview,
   LinkedInAdsReportRow,
 } from '@api/services/integrations/linkedin-ads/interfaces/linkedin-ads.interface';
-import { BadRequestException } from '@nestjs/common';
+import { BadGatewayException, BadRequestException } from '@nestjs/common';
 
 const NUMERIC_ID = /^\d+$/;
 
@@ -24,16 +25,46 @@ export function assertLinkedInAdsId(id: string): string {
   return id;
 }
 
+type LinkedInAdsUrnType =
+  | 'sponsoredAccount'
+  | 'sponsoredCampaign'
+  | 'sponsoredCampaignGroup'
+  | 'sponsoredCreative';
+
+/** A plain URN, as request bodies carry it. */
+export function toLinkedInAdsUrn(type: LinkedInAdsUrnType, id: string): string {
+  return `urn:li:${type}:${assertLinkedInAdsId(id)}`;
+}
+
 /** An escaped URN, ready for a path segment or a Rest.li `List(…)`. */
 export function encodeLinkedInAdsUrn(
-  type:
-    | 'sponsoredAccount'
-    | 'sponsoredCampaign'
-    | 'sponsoredCampaignGroup'
-    | 'sponsoredCreative',
+  type: LinkedInAdsUrnType,
   id: string,
 ): string {
-  return encodeURIComponent(`urn:li:${type}:${assertLinkedInAdsId(id)}`);
+  return encodeURIComponent(toLinkedInAdsUrn(type, id));
+}
+
+/**
+ * LinkedIn names a new entity only in the `x-restli-id` response header: a bare
+ * number for campaigns, a possibly escaped URN for creatives.
+ */
+export function readLinkedInAdsCreatedId(header: unknown): string {
+  const id =
+    typeof header === 'string' ? readUrnId(header.replaceAll('%3A', ':')) : '';
+  if (!NUMERIC_ID.test(id)) {
+    throw new BadGatewayException(
+      'LinkedIn Ads did not return the id of the new draft',
+    );
+  }
+  return id;
+}
+
+export function toLinkedInAdsBudgetField({
+  amount,
+  currency,
+  type,
+}: LinkedInAdsBudget): Record<string, unknown> {
+  return { [type]: { amount: String(amount), currencyCode: currency } };
 }
 
 function readUrnId(urn: string | undefined): string {

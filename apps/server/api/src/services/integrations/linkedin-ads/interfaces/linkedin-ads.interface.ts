@@ -45,6 +45,53 @@ export interface LinkedInAdsCreativePreview {
   landingPage?: string;
 }
 
+/** New entities carry no status: the service only ever creates drafts. */
+export interface LinkedInAdsCampaignGroupDraft {
+  name: string;
+  objective: string;
+  /** Epoch milliseconds. */
+  startAt: number;
+}
+
+/** A budget in whole currency units. LinkedIn takes one type per entity. */
+export interface LinkedInAdsBudget {
+  amount: number;
+  currency: string;
+  type: 'dailyBudget' | 'totalBudget';
+}
+
+export interface LinkedInAdsLocale {
+  country: string;
+  language: string;
+}
+
+export interface LinkedInAdsCampaignDraft {
+  budget: LinkedInAdsBudget;
+  campaignGroupId: string;
+  /** Epoch milliseconds. */
+  endAt?: number;
+  locale: LinkedInAdsLocale;
+  name: string;
+  objective: string;
+  startAt: number;
+  targeting: Record<string, unknown>;
+}
+
+export interface LinkedInAdsTextAdDraft {
+  campaignId: string;
+  description: string;
+  headline: string;
+  landingPage: string;
+  name: string;
+}
+
+export interface LinkedInAdsCampaignGroupChanges {
+  budget?: LinkedInAdsBudget;
+  name?: string;
+  /** The only status an edit can write. */
+  status?: 'PAUSED';
+}
+
 type LinkedInAdsReportPivot = 'CAMPAIGN_GROUP' | 'CAMPAIGN' | 'CREATIVE';
 
 export interface LinkedInAdsReportQuery {
@@ -74,6 +121,7 @@ export interface LinkedInAdsAccountElement {
   status?: string;
 }
 
+/** `amount` is a decimal string in whole currency units. */
 interface LinkedInAdsMoney {
   amount?: string;
   currencyCode?: string;

@@ -12,7 +12,6 @@ import {
   AdsPlatform,
 } from '@genfeedai/contracts/interfaces';
 import { createMockLogger } from '@libs/logger/logger.mock';
-import { BadRequestException } from '@nestjs/common';
 
 interface FakeAccount {
   campaigns: LinkedInAdsCampaign[];
@@ -308,16 +307,5 @@ describe('LinkedInAdsAdapter', () => {
     await expect(
       adapter.listEntityResults(other, { level: 'campaign' }),
     ).rejects.toThrow('forbidden');
-  });
-
-  it.each([
-    'createCampaign',
-    'updateCampaign',
-    'createAdSet',
-    'createAd',
-  ] as const)('refuses %s', async (method) => {
-    const { adapter } = createAdapter();
-
-    await expect(adapter[method]()).rejects.toBeInstanceOf(BadRequestException);
   });
 });

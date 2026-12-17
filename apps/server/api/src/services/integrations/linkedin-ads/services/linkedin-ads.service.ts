@@ -8,22 +8,29 @@ import type {
   LinkedInAdsAccountElement,
   LinkedInAdsAnalyticsElement,
   LinkedInAdsCampaign,
+  LinkedInAdsCampaignDraft,
   LinkedInAdsCampaignElement,
   LinkedInAdsCampaignGroup,
+  LinkedInAdsCampaignGroupChanges,
+  LinkedInAdsCampaignGroupDraft,
   LinkedInAdsCampaignGroupElement,
   LinkedInAdsCreative,
   LinkedInAdsCreativeElement,
   LinkedInAdsListResponse,
   LinkedInAdsReportQuery,
   LinkedInAdsReportRow,
+  LinkedInAdsTextAdDraft,
 } from '@api/services/integrations/linkedin-ads/interfaces/linkedin-ads.interface';
 import {
   assertLinkedInAdsId,
   encodeLinkedInAdsUrn,
+  readLinkedInAdsCreatedId,
+  toLinkedInAdsBudgetField,
   toLinkedInAdsCampaign,
   toLinkedInAdsCampaignGroup,
   toLinkedInAdsCreative,
   toLinkedInAdsReportRow,
+  toLinkedInAdsUrn,
 } from '@api/services/integrations/linkedin-ads/services/linkedin-ads-mapper.util';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
@@ -38,6 +45,9 @@ const PAGE_SIZE = 100;
 const CAMPAIGN_GROUP_STATUSES = 'ACTIVE,PAUSED,DRAFT,ARCHIVED';
 const CAMPAIGN_STATUSES = 'ACTIVE,PAUSED,DRAFT,ARCHIVED,COMPLETED';
 const CREATIVE_STATUSES = 'ACTIVE,PAUSED,DRAFT,ARCHIVED';
+
+/** Every create sends this, so nothing Genfeed makes can deliver or spend. */
+const NEW_ENTITY_STATUS = 'DRAFT';
 
 const REPORT_FIELDS = [
   'pivotValues',
@@ -187,6 +197,113 @@ export class LinkedInAdsService {
     });
   }
 
+  async createCampaignGroupDraft(
+    accessToken: string,
+    accountId: string,
+    draft: LinkedInAdsCampaignGroupDraft,
+  ): Promise<string> {
+    const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
+
+    return this.withErrorLog(caller, () =>
+      this.create(accessToken, accountId, 'adCampaignGroups', {
+        account: toLinkedInAdsUrn('sponsoredAccount', accountId),
+        name: draft.name,
+        objectiveType: draft.objective,
+        runSchedule: { start: draft.startAt },
+        status: NEW_ENTITY_STATUS,
+      }),
+    );
+  }
+
+  /**
+   * A text ad campaign. The bid stays at zero, which LinkedIn accepts on a
+   * draft but never delivers: a person sets it in Campaign Manager.
+   */
+  async createCampaignDraft(
+    accessToken: string,
+    accountId: string,
+    draft: LinkedInAdsCampaignDraft,
+  ): Promise<string> {
+    const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
+
+    return this.withErrorLog(caller, () =>
+      this.create(accessToken, accountId, 'adCampaigns', {
+        ...toLinkedInAdsBudgetField(draft.budget),
+        account: toLinkedInAdsUrn('sponsoredAccount', accountId),
+        audienceExpansionEnabled: false,
+        campaignGroup: toLinkedInAdsUrn(
+          'sponsoredCampaignGroup',
+          draft.campaignGroupId,
+        ),
+        connectedTelevisionOnly: false,
+        costType: 'CPC',
+        creativeSelection: 'OPTIMIZED',
+        locale: draft.locale,
+        name: draft.name,
+        objectiveType: draft.objective,
+        offsiteDeliveryEnabled: false,
+        politicalIntent: 'NOT_DECLARED',
+        runSchedule: {
+          start: draft.startAt,
+          ...(draft.endAt === undefined ? {} : { end: draft.endAt }),
+        },
+        status: NEW_ENTITY_STATUS,
+        targetingCriteria: draft.targeting,
+        type: 'TEXT_AD',
+        unitCost: { amount: '0', currencyCode: draft.budget.currency },
+      }),
+    );
+  }
+
+  async createTextAdDraft(
+    accessToken: string,
+    accountId: string,
+    draft: LinkedInAdsTextAdDraft,
+  ): Promise<string> {
+    const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
+
+    return this.withErrorLog(caller, () =>
+      this.create(accessToken, accountId, 'creatives', {
+        campaign: toLinkedInAdsUrn('sponsoredCampaign', draft.campaignId),
+        content: {
+          textAd: {
+            description: draft.description,
+            headline: draft.headline,
+            landingPage: draft.landingPage,
+          },
+        },
+        intendedStatus: NEW_ENTITY_STATUS,
+        name: draft.name,
+      }),
+    );
+  }
+
+  async updateCampaignGroup(
+    accessToken: string,
+    accountId: string,
+    campaignGroupId: string,
+    { budget, name, status }: LinkedInAdsCampaignGroupChanges,
+  ): Promise<void> {
+    const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
+
+    await this.withErrorLog(caller, () =>
+      this.post(
+        accessToken,
+        `/adAccounts/${assertLinkedInAdsId(accountId)}/adCampaignGroups/${assertLinkedInAdsId(campaignGroupId)}`,
+        {
+          patch: {
+            $set: {
+              ...(budget ? toLinkedInAdsBudgetField(budget) : {}),
+              ...(name === undefined ? {} : { name }),
+              ...(status === undefined ? {} : { status }),
+            },
+          },
+        },
+        { 'X-RestLi-Method': 'PARTIAL_UPDATE' },
+      ),
+    );
+  }
+
   private toReportDate(date: string): string {
     const [year, month, day] = date.split('-').map(Number);
     return `(year:${year},month:${month},day:${day})`;
@@ -194,10 +311,10 @@ export class LinkedInAdsService {
 
   private async withErrorLog<T>(
     caller: string,
-    read: () => Promise<T>,
+    request: () => Promise<T>,
   ): Promise<T> {
     try {
-      return await read();
+      return await request();
     } catch (error: unknown) {
       this.loggerService.error(
         `${caller} failed`,
@@ -240,14 +357,47 @@ export class LinkedInAdsService {
   private async get<T>(accessToken: string, path: string): Promise<T> {
     const response = await firstValueFrom(
       this.httpService.get<T>(`${LINKEDIN_REST_BASE_URL}${path}`, {
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-          'Linkedin-Version': LINKEDIN_REST_VERSION,
-          'X-Restli-Protocol-Version': '2.0.0',
-        },
+        headers: this.toHeaders(accessToken),
       }),
     );
 
     return response.data;
+  }
+
+  private async create(
+    accessToken: string,
+    accountId: string,
+    collection: 'adCampaignGroups' | 'adCampaigns' | 'creatives',
+    body: Record<string, unknown>,
+  ): Promise<string> {
+    const headers = await this.post(
+      accessToken,
+      `/adAccounts/${assertLinkedInAdsId(accountId)}/${collection}`,
+      body,
+    );
+    return readLinkedInAdsCreatedId(headers['x-restli-id']);
+  }
+
+  /** Writes answer in headers; LinkedIn sends no body back. */
+  private async post(
+    accessToken: string,
+    path: string,
+    body: Record<string, unknown>,
+    extraHeaders: Record<string, string> = {},
+  ): Promise<Record<string, unknown>> {
+    const response = await firstValueFrom(
+      this.httpService.post(`${LINKEDIN_REST_BASE_URL}${path}`, body, {
+        headers: { ...this.toHeaders(accessToken), ...extraHeaders },
+      }),
+    );
+    return response.headers;
+  }
+
+  private toHeaders(accessToken: string): Record<string, string> {
+    return {
+      Authorization: `Bearer ${accessToken}`,
+      'Linkedin-Version': LINKEDIN_REST_VERSION,
+      'X-Restli-Protocol-Version': '2.0.0',
+    };
   }
 }
