@@ -1,12 +1,4 @@
 {
-  "seatRetention": {
-    "title": "Access after cancellation",
-    "help": "Keep up to {count} accounts from {date}, including one owner. Leave all unchecked to keep the longest-standing owner first, then other owners, admins and members.",
-    "owner": "Owner",
-    "save": "Save selection",
-    "saved": "Selection saved.",
-    "error": "Could not save. Reload and try again."
-  },
   "organicSearch": {
     "aiSearch": "Google AI Overviews and AI Mode",
     "archive": "Download daily history (CSV)",
@@ -3452,6 +3444,14 @@
     "failed": "No captions were rewritten, and no credits were charged.",
     "insufficientCredits": "Not enough credits to rewrite the remaining items.",
     "cancelled": "Rewrite stopped. {count, plural, =0 {No captions were rewritten.} one {# caption was rewritten.} other {# captions were rewritten.}}"
+  },
+  "seatRetention": {
+    "title": "Access after cancellation",
+    "help": "Keep up to {count} accounts from {date}, including one owner. Leave all unchecked to keep the longest-standing owner first, then other owners, admins and members.",
+    "owner": "Owner",
+    "save": "Save selection",
+    "saved": "Selection saved.",
+    "error": "Could not save. Reload and try again."
   },
   "apps": {
     "title": "Apps",

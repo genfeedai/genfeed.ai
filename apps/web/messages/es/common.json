@@ -1,12 +1,4 @@
 {
-  "seatRetention": {
-    "title": "Acceso tras cancelar",
-    "help": "Conserva hasta {count} cuentas desde el {date}, incluido un propietario. Sin selección, tiene prioridad el propietario más antiguo, seguido de los demás propietarios, administradores y miembros.",
-    "owner": "Propietario",
-    "save": "Guardar selección",
-    "saved": "Selección guardada.",
-    "error": "No se pudo guardar. Recarga e inténtalo de nuevo."
-  },
   "organicSearch": {
     "aiSearch": "Vistas creadas con IA y Modo IA de Google",
     "archive": "Descargar historial diario (CSV)",
@@ -1310,6 +1302,14 @@
       "label": "Newsletter",
       "description": "Escribe ediciones, gestiona suscriptores y mide la entrega de correo."
     }
+  },
+  "seatRetention": {
+    "title": "Acceso tras cancelar",
+    "help": "Conserva hasta {count} cuentas desde el {date}, incluido un propietario. Sin selección, tiene prioridad el propietario más antiguo, seguido de los demás propietarios, administradores y miembros.",
+    "owner": "Propietario",
+    "save": "Guardar selección",
+    "saved": "Selección guardada.",
+    "error": "No se pudo guardar. Recarga e inténtalo de nuevo."
   },
   "apps": {
     "title": "Aplicaciones",

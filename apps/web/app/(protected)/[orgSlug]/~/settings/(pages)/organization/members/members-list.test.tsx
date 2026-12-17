@@ -194,6 +194,7 @@ interface RenderOptions {
   search?: string;
   sort?: string;
   tier: string | null;
+  seatsLimit?: number;
 }
 
 function renderMembers({
@@ -207,11 +208,12 @@ function renderMembers({
   search,
   sort,
   tier,
+  seatsLimit,
   totals,
 }: RenderOptions) {
   mocks.useBrand.mockReturnValue({
     organizationId,
-    settings: { subscriptionTier: tier },
+    settings: { subscriptionTier: tier, seatsLimit },
   });
   mocks.useSearchParams.mockReturnValue({
     get: (key: string) => {
@@ -302,6 +304,13 @@ describe('MembersList seat limit', () => {
       memberIds: ['owner'],
     });
   });
+  it('keeps the member list accessible after a downgrade with a retained seat grant', async () => {
+    renderMembers({ pageCount: 0, tier: 'free', seatsLimit: 2 });
+    expect(await screen.findByText('No members found')).toBeVisible();
+    expect(screen.queryByText(/Unlock team members/i)).not.toBeInTheDocument();
+    expect(inviteButton()).toBeEnabled();
+  });
+
   it('replaces the member table with an upgrade state for solo plans', async () => {
     renderMembers({ pageCount: 1, tier: 'free' });
 

@@ -132,7 +132,8 @@ function MembersListContent() {
     'seats',
     settings?.subscriptionTier,
   );
-  const isTeamSubscriptionLocked = seatLimit === 1 && upgradeTier !== null;
+  const isTeamSubscriptionLocked =
+    seatLimit === 1 && (settings?.seatsLimit ?? 1) <= 1 && upgradeTier !== null;
   const canManageInvitations =
     userRole === MemberRole.OWNER || userRole === MemberRole.ADMIN;
 
