@@ -1,6 +1,9 @@
+import { generateKeyPairSync } from 'node:crypto';
 import { DEFAULT_TEXT_MODEL } from '@api/constants/default-text-model.constant';
 import { MediaLocalizationService } from '@api/services/media-localization/media-localization.service';
+import { MediaUrlService } from '@api/services/media-urls/media-url.service';
 import { ByokProvider, IngredientStatus } from '@genfeedai/contracts';
+import type { MediaUrlConfig } from '@libs/media/media-url.util';
 
 vi.mock('@api/collections/ingredients/services/ingredients.service', () => ({
   IngredientsService: class {},
@@ -24,7 +27,9 @@ vi.mock('@api/shared/services/shared/shared.service', () => ({
   SharedService: class {},
 }));
 
-function harness() {
+function harness(
+  mediaUrlConfig: MediaUrlConfig = { cdnUrl: 'https://cdn.example' },
+) {
   const ingredients = {
     findOne: vi.fn().mockResolvedValue({ id: 'video', brandId: 'brand' }),
     patch: vi.fn().mockResolvedValue({}),
@@ -97,6 +102,7 @@ function harness() {
     replicate as never,
     elevenlabs as never,
     byok as never,
+    new MediaUrlService({ mediaUrlConfig } as never),
   );
   return { service, ingredients, shared, files, replicate, elevenlabs, byok };
 }
@@ -171,6 +177,54 @@ describe('MediaLocalizationService', () => {
         providerData: expect.any(Object),
       }),
     );
+  });
+  describe('on a CDN that requires signed links', () => {
+    const { privateKey } = generateKeyPairSync('rsa', {
+      modulusLength: 2048,
+      privateKeyEncoding: { format: 'pem', type: 'pkcs8' },
+      publicKeyEncoding: { format: 'pem', type: 'spki' },
+    });
+    const signedCdn: MediaUrlConfig = {
+      cdnUrl: 'https://cdn.example',
+      signing: { keyPairId: 'KEYPAIR', privateKey, ttlSeconds: 900 },
+    };
+    const isSigned = (link: string) => {
+      const { searchParams } = new URL(link);
+      return (
+        searchParams.get('Key-Pair-Id') === 'KEYPAIR' &&
+        Boolean(searchParams.get('Signature'))
+      );
+    };
+    const measuredLinks = (h: ReturnType<typeof harness>, pathname: string) =>
+      h.files.extractMetadataFromUrl.mock.calls
+        .map(([link]: string[]) => link)
+        .filter((link: string) => new URL(link).pathname === pathname);
+
+    it('measures and assembles generated speech through signed links', async () => {
+      const h = harness(signedCdn);
+
+      await h.service.localize(request);
+
+      const assembled = h.files.assembleSpeech.mock.calls[0][0].segments.map(
+        (segment: { audioUrl: string }) => segment.audioUrl,
+      );
+      expect(measuredLinks(h, '/speech.mp3').map(isSigned)).toEqual([
+        true,
+        true,
+      ]);
+      expect(assembled.map(isSigned)).toEqual([true, true]);
+    });
+    it('measures a separated background through a signed link', async () => {
+      const h = harness(signedCdn);
+      h.files.extractMetadataFromUrl.mockResolvedValue({
+        duration: 30,
+        hasAudio: true,
+      });
+
+      await h.service.separateDialogue(request);
+
+      expect(measuredLinks(h, '/background.wav').map(isSigned)).toEqual([true]);
+    });
   });
   it('translates with the text provider key and keeps the Replicate key on Replicate', async () => {
     const h = harness();
