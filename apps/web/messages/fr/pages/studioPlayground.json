@@ -11,6 +11,18 @@
       "direct": "Face caméra"
     }
   },
+  "avatarAudio": {
+    "listen": "Écouter d'abord",
+    "redo": "Réenregistrer",
+    "remove": "Supprimer l'audio",
+    "player": "Narration",
+    "approved": "Votre vidéo utilisera exactement cet audio.",
+    "price": "{credits, plural, one {# crédit} other {# crédits}}",
+    "ownKey": "Utilise votre propre clé vocale, sans crédits",
+    "priceLoading": "Vérification du prix…",
+    "priceUnavailable": "Prix indisponible",
+    "failed": "La narration n'a pas pu être générée. Réessayez."
+  },
   "editImage": {
     "fluxResolution": "Résolution FLUX",
     "fluxAspectRatio": "Format d’image FLUX",

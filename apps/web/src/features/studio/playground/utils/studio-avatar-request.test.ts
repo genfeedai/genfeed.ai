@@ -1,7 +1,11 @@
+import { VoiceProvider } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import type { HeyGenAvatarRef } from '@genfeedai/contracts/interfaces/integrations/heygen.interface';
 import { describe, expect, it } from 'vitest';
-import { buildStudioAvatarRequest } from './studio-avatar-request';
+import {
+  buildStudioAvatarRequest,
+  buildStudioAvatarSpeechRequest,
+} from './studio-avatar-request';
 import { getDefaultStudioPlaygroundSettings } from './studio-playground-settings';
 
 const look = (supportedEngines: string[]) =>
@@ -75,5 +79,64 @@ describe('buildStudioAvatarRequest', () => {
     expect(request.aspectRatio).toBe('9:16');
     expect(request).not.toHaveProperty('motion');
     expect(request).not.toHaveProperty('resolution');
+  });
+});
+
+describe('narration heard first', () => {
+  const voiceRef = {
+    externalVoiceId: 'voice-1',
+    provider: VoiceProvider.ELEVENLABS,
+    source: 'catalog' as const,
+  };
+  const heard = {
+    ...getDefaultStudioPlaygroundSettings('avatar'),
+    avatarAudio: {
+      ingredientId: 'narration-1',
+      script: 'Hello',
+      url: 'https://assets.test/narration.mp3',
+      voiceId: 'voice-1',
+    },
+    voiceId: 'voice-1',
+    voiceRef,
+  };
+
+  it('renders the exact audio that was heard, without a voice the API refuses beside it', () => {
+    const request = buildStudioAvatarRequest(heard, 'Hello', '');
+
+    expect(request).toMatchObject({
+      audioIngredientId: 'narration-1',
+      text: 'Hello',
+    });
+    expect(request).not.toHaveProperty('voiceId');
+    expect(request).not.toHaveProperty('voiceProvider');
+    expect(request).not.toHaveProperty('voiceRef');
+  });
+
+  it.each([
+    ['script', heard, 'Hello again'],
+    ['voice', { ...heard, voiceId: 'voice-2' }, 'Hello'],
+  ])(
+    'speaks afresh once the %s changed since listening',
+    (_name, settings, script) => {
+      const request = buildStudioAvatarRequest(settings, script, '');
+
+      expect(request).not.toHaveProperty('audioIngredientId');
+      expect(request).toMatchObject({
+        text: script,
+        voiceId: settings.voiceId,
+      });
+    },
+  );
+
+  it('has nothing to speak without a script or a voice', () => {
+    expect(buildStudioAvatarSpeechRequest(heard, '')).toBeNull();
+    expect(
+      buildStudioAvatarSpeechRequest({ ...heard, voiceId: undefined }, 'Hello'),
+    ).toBeNull();
+    expect(buildStudioAvatarSpeechRequest(heard, 'Hello')).toMatchObject({
+      text: 'Hello',
+      voiceId: 'voice-1',
+      voiceProvider: VoiceProvider.ELEVENLABS,
+    });
   });
 });

@@ -250,6 +250,11 @@ vi.mock(
   }),
 );
 
+// "Listen first" has its own tests; here it only must not reach the API.
+vi.mock('@/features/studio/playground/hooks/useStudioSpeechEstimate', () => ({
+  useStudioSpeechEstimate: () => ({ credits: null, status: 'loading' }),
+}));
+
 const avatarEstimateMocks = vi.hoisted(() => ({
   resolve: vi.fn(),
 }));

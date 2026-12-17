@@ -11,6 +11,18 @@
       "direct": "Direct to camera"
     }
   },
+  "avatarAudio": {
+    "listen": "Listen first",
+    "redo": "Record again",
+    "remove": "Discard audio",
+    "player": "Narration",
+    "approved": "Your video will use this exact audio.",
+    "price": "{credits, plural, one {# credit} other {# credits}}",
+    "ownKey": "Uses your own voice key, no credits",
+    "priceLoading": "Checking price…",
+    "priceUnavailable": "Price unavailable",
+    "failed": "The narration could not be generated. Try again."
+  },
   "editImage": {
     "fluxResolution": "FLUX resolution",
     "fluxAspectRatio": "FLUX aspect ratio",

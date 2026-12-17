@@ -2,13 +2,17 @@ import type { RouterPriority, VoiceProvider } from '@genfeedai/contracts';
 import type {
   ElevenLabsAccountVoicePage,
   IPaginatedResponse,
+  SpeechGenerationQuote,
 } from '@genfeedai/contracts/interfaces';
+import type { IHttpRequestOptions } from '@genfeedai/contracts/interfaces/utils/http-request-options.interface';
 import type { ExternalVoice } from '@genfeedai/models/elements/external-voice.model';
 import type { Voice } from '@genfeedai/models/ingredients/voice.model';
+import { readRecord, readString } from '@genfeedai/utils/data/extract.util';
 import { IngredientsService } from '@services/content/ingredients.service';
 import type { JsonApiResponseDocument } from '@services/core/base.service';
 import { toPaginatedResponse } from '@services/core/paginated-response';
 import { ServiceInstanceManager } from '@services/core/service-instance-manager';
+import type { AxiosRequestConfig } from 'axios';
 
 const voiceInstances = new ServiceInstanceManager<VoicesService>();
 
@@ -108,20 +112,31 @@ export class VoicesService extends IngredientsService<Voice> {
       'POST /voices/generate',
       this.instance
         .post<JsonApiResponseDocument>('/generate', {
-          ...(params.model
-            ? { model: params.model }
-            : {
-                autoSelectModel: params.autoSelectModel,
-                prioritize: params.prioritize,
-              }),
-          speed: params.speed,
-          text: params.text,
-          voiceId: params.voiceId,
-          voiceProvider: params.voiceProvider,
+          ...toSpeechBody(params),
           waitForCompletion: true,
         })
         .then((res) => this.mapOne(res.data)),
     );
+  }
+
+  /**
+   * The credits `generate` would charge for the same request, without
+   * synthesizing anything. The caller shows a refusal itself.
+   */
+  async quoteSpeech(
+    params: GenerateVoiceParams,
+    signal?: AbortSignal,
+  ): Promise<SpeechGenerationQuote> {
+    const config: AxiosRequestConfig & IHttpRequestOptions = {
+      handledErrorStatuses: [400, 409, 429, 500, 502, 503, 504],
+      signal,
+    };
+    const response = await this.instance.post<unknown>(
+      '/generate/quote',
+      toSpeechBody(params),
+      config,
+    );
+    return parseSpeechGenerationQuote(response.data);
   }
 
   /** One page of the connected ElevenLabs account's voices. */
@@ -192,4 +207,38 @@ export class VoicesService extends IngredientsService<Voice> {
         .then((res) => this.extractResource<ExternalVoice>(res.data)),
     );
   }
+}
+
+/** Generation and its quote send the same speech request. */
+function toSpeechBody(params: GenerateVoiceParams): Record<string, unknown> {
+  return {
+    ...(params.model
+      ? { model: params.model }
+      : {
+          autoSelectModel: params.autoSelectModel,
+          prioritize: params.prioritize,
+        }),
+    speed: params.speed,
+    text: params.text,
+    voiceId: params.voiceId,
+    voiceProvider: params.voiceProvider,
+  };
+}
+
+function parseSpeechGenerationQuote(document: unknown): SpeechGenerationQuote {
+  const attributes = readRecord(
+    readRecord(readRecord(document).data).attributes,
+  );
+  const { billingMode, characters, credits } = attributes;
+  const modelKey = readString(attributes.modelKey);
+  if (
+    (billingMode !== 'byok' && billingMode !== 'platform') ||
+    typeof characters !== 'number' ||
+    typeof credits !== 'number' ||
+    !Number.isSafeInteger(credits) ||
+    credits < 0 ||
+    !modelKey
+  )
+    throw new Error('Speech quote response is malformed');
+  return { billingMode, characters, credits, modelKey };
 }

@@ -22,6 +22,7 @@ import GenerationSetupSectionChips from '@/features/studio/components/dropdowns/
 import GenerationSetupTypeBar from '@/features/studio/components/dropdowns/generation-setup/GenerationSetupTypeBar';
 import PromptBarContextRow from '@/features/studio/components/prompt-bars/components/context-row/PromptBarContextRow';
 import { useAdvancedModePreference } from '@/features/studio/hooks/use-advanced-mode-preference/use-advanced-mode-preference';
+import StudioAvatarAudioControls from '@/features/studio/playground/components/StudioAvatarAudioControls';
 import StudioAvatarDeliveryControls from '@/features/studio/playground/components/StudioAvatarDeliveryControls';
 import StudioComposerImageControls from '@/features/studio/playground/components/StudioComposerImageControls';
 import StudioComposerOutputControls from '@/features/studio/playground/components/StudioComposerOutputControls';
@@ -36,6 +37,7 @@ import { useStudioComposerSetup } from '@/features/studio/playground/hooks/useSt
 import { useStudioComposerSubmit } from '@/features/studio/playground/hooks/useStudioComposerSubmit';
 import { useStudioSpendQuote } from '@/features/studio/playground/hooks/useStudioSpendQuote';
 import { buildLookPickChips } from '@/features/studio/playground/utils/build-look-pick-chips';
+import { resolveStudioAvatarScript } from '@/features/studio/playground/utils/studio-avatar-request';
 import { resolveStudioComposerValidation } from '@/features/studio/playground/utils/studio-composer-validation';
 import { resolveModelKey } from '@/features/studio/playground/utils/studio-playground-settings';
 import {
@@ -352,15 +354,22 @@ export default function StudioPlaygroundComposer({
         type={type}
       />
       {type === 'avatar' ? (
-        <StudioAvatarDeliveryControls
-          modelKey={resolveModelKey(
-            settings,
-            models,
-            capabilities.hasModelSelection,
-          )}
-          onSettingsChange={onSettingsChange}
-          settings={settings}
-        />
+        <>
+          <StudioAvatarDeliveryControls
+            modelKey={resolveModelKey(
+              settings,
+              models,
+              capabilities.hasModelSelection,
+            )}
+            onSettingsChange={onSettingsChange}
+            settings={settings}
+          />
+          <StudioAvatarAudioControls
+            onSettingsChange={onSettingsChange}
+            script={resolveStudioAvatarScript(settings.speech, prompt)}
+            settings={settings}
+          />
+        </>
       ) : null}
       <StudioComposerReferenceNotice
         isAudioReferenceInvalid={validation.isAudioReferenceInvalid}
