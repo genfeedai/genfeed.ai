@@ -1235,10 +1235,12 @@ describe('useIngredientActions', () => {
 
       expect(mockCopyToClipboard).toHaveBeenCalledWith(
         expect.stringContaining('https://app.test/acme'),
+        {
+          errorMessage: 'Failed to copy link',
+          successMessage: 'Link copied to clipboard',
+        },
       );
-      expect(mockNotificationsService.success).toHaveBeenCalledWith(
-        'Link copied to clipboard',
-      );
+      expect(mockNotificationsService.success).not.toHaveBeenCalled();
     });
 
     it('reports clipboard failures', async () => {
@@ -1289,10 +1291,11 @@ describe('useIngredientActions', () => {
         await result.current.handlers.handleCopyPrompt(ingredient);
       });
 
-      expect(mockCopyToClipboard).toHaveBeenCalledWith('A neon skyline');
-      expect(mockNotificationsService.success).toHaveBeenCalledWith(
-        'Prompt copied to clipboard',
-      );
+      expect(mockCopyToClipboard).toHaveBeenCalledWith('A neon skyline', {
+        errorMessage: 'Failed to copy prompt',
+        successMessage: 'Prompt copied to clipboard',
+      });
+      expect(mockNotificationsService.success).not.toHaveBeenCalled();
     });
 
     it('informs when there is no prompt to copy', async () => {

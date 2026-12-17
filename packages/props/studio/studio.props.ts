@@ -10,6 +10,8 @@ export interface StudioQuickActionsProps
     Omit<ILoadingStates, 'isCreatingStoryboard'> {
   selectedIngredient: IIngredient;
   onReprompt?: (ingredient: IIngredient) => void;
+  /** Opens the asset in the full-size preview lightbox directly from a masonry tile. */
+  onOpenFullSize?: (ingredient: IIngredient) => void;
   onRefresh?: () => void;
   onScopeChange?: (scope: AssetScope, updatedItem?: IIngredient) => void;
   size?: ComponentSize.SM | ComponentSize.MD | ComponentSize.LG;

@@ -43,7 +43,7 @@ describe('PostingSetPicker', () => {
     expect(onSelectSet).toHaveBeenCalledWith('set-1');
   });
 
-  it('saves the current selection as a new posting set', () => {
+  it('saves the current selection as a new posting set from the inline input', () => {
     const onSaveCurrent = vi.fn();
     render(
       <PostingSetPicker
@@ -54,12 +54,16 @@ describe('PostingSetPicker', () => {
       />,
     );
 
+    expect(screen.queryByPlaceholderText('Set name')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save Set' }));
     fireEvent.change(screen.getByLabelText('Save Set'), {
       target: { value: 'Launch kit' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Save set' }));
 
     expect(onSaveCurrent).toHaveBeenCalledWith('Launch kit');
+    expect(screen.queryByPlaceholderText('Set name')).not.toBeInTheDocument();
   });
 
   it('surfaces expand errors without clearing the rest of the picker', () => {

@@ -1,7 +1,13 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
   connection: {
@@ -68,6 +74,10 @@ describe('TopbarAppsMenu', () => {
     };
     state.isDesktopClient = false;
     state.isMacBrowser = true;
+  });
+
+  afterEach(() => {
+    Reflect.deleteProperty(window, 'genfeedDesktop');
   });
 
   it('downloads Desktop in one click on a Mac, beside a caret of the shared top bar size', () => {
@@ -159,6 +169,48 @@ describe('TopbarAppsMenu', () => {
     ).toBeInTheDocument();
     expect(
       within(menu).getByText(/Then run genfeed login/),
+    ).toBeInTheDocument();
+  });
+
+  it('hides Get the CLI inside Desktop when the CLI is already installed', async () => {
+    state.isDesktopClient = true;
+    Object.defineProperty(window, 'genfeedDesktop', {
+      configurable: true,
+      value: {
+        app: {
+          detectEditingTools: vi.fn().mockResolvedValue({
+            tools: [{ key: 'genfeed-cli', status: 'found' }],
+          }),
+        },
+      },
+    });
+
+    render(<TopbarAppsMenu orgSlug="acme" />);
+
+    await waitFor(() => {
+      expect(screen.queryByTestId('topbar-apps')).not.toBeInTheDocument();
+    });
+  });
+
+  it('keeps Get the CLI inside Desktop when the CLI is missing', async () => {
+    state.isDesktopClient = true;
+    const detectEditingTools = vi.fn().mockResolvedValue({
+      tools: [{ key: 'genfeed-cli', status: 'missing' }],
+    });
+    Object.defineProperty(window, 'genfeedDesktop', {
+      configurable: true,
+      value: {
+        app: { detectEditingTools },
+      },
+    });
+
+    render(<TopbarAppsMenu orgSlug="acme" />);
+
+    await waitFor(() => {
+      expect(detectEditingTools).toHaveBeenCalledOnce();
+    });
+    expect(
+      screen.getByRole('button', { name: 'Get the CLI' }),
     ).toBeInTheDocument();
   });
 

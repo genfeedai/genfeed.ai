@@ -368,23 +368,29 @@ export default function ModalPostPlatformsTab({
     );
   };
 
+  const hasConnectedChannels = platformConfigs.some((config) =>
+    Boolean(config.credentialId),
+  );
+
   return (
     <div className="flex flex-col gap-4">
-      <PostingSetPicker
-        canSave={platformConfigs.some((config) => config.enabled)}
-        expandError={expandError ?? undefined}
-        isExpanding={isExpanding}
-        isSaving={isSaving}
-        onSaveCurrent={(label) => {
-          void handleSaveCurrent(label);
-        }}
-        onSelectSet={(id) => {
-          void handleSelectSet(id);
-        }}
-        saveError={saveError ?? undefined}
-        selectedSetId={selectedSetId}
-        sets={sets}
-      />
+      {hasConnectedChannels || sets.length > 0 ? (
+        <PostingSetPicker
+          canSave={platformConfigs.some((config) => config.enabled)}
+          expandError={expandError ?? undefined}
+          isExpanding={isExpanding}
+          isSaving={isSaving}
+          onSaveCurrent={(label) => {
+            void handleSaveCurrent(label);
+          }}
+          onSelectSet={(id) => {
+            void handleSelectSet(id);
+          }}
+          saveError={saveError ?? undefined}
+          selectedSetId={selectedSetId}
+          sets={sets}
+        />
+      ) : null}
       <ModalPostChannelList
         platformConfigs={platformConfigs}
         credentials={credentials}

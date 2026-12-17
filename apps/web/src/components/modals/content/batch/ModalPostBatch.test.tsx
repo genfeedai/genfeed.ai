@@ -389,10 +389,8 @@ describe('ModalPostBatch', () => {
     expect(startOAuth).toHaveBeenCalledWith(CredentialPlatform.INSTAGRAM, {
       credentialId: 'credential-1',
     });
-    await userEvent.click(screen.getByRole('button', { name: /^Connect X/ }));
-    expect(startOAuth).toHaveBeenCalledWith(
-      CredentialPlatform.TWITTER,
-      undefined,
-    );
+    expect(
+      screen.queryByRole('button', { name: /^Connect/ }),
+    ).not.toBeInTheDocument();
   });
 });

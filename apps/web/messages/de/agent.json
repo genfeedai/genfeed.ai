@@ -321,6 +321,7 @@
     "unpinPreset": "Preset lösen"
   },
   "postingSets": {
+    "cancel": "Abbrechen",
     "disconnected": "Getrennt",
     "empty": "Noch keine Veröffentlichungs-Sets. Speichern Sie die aktuelle Auswahl, um sie wiederzuverwenden.",
     "expanding": "Veröffentlichungs-Set wird erweitert…",

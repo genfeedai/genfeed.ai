@@ -115,14 +115,43 @@ describe('ModalPostChannelList', () => {
     ).toBeChecked();
   });
 
-  it('offers Reconnect for an expired account and Connect for a missing one', () => {
+  it('offers Reconnect for an expired connected account and hides unconnected platforms', () => {
     const { onConnect } = renderList();
 
     expect(screen.getByText('Reconnect')).toBeInTheDocument();
-    expect(screen.getByText('Connect')).toBeInTheDocument();
+    expect(screen.queryByText('Connect')).not.toBeInTheDocument();
+    expect(screen.queryByText('TikTok')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /^Reconnect/ }));
 
     expect(onConnect).toHaveBeenCalledOnce();
+  });
+
+  it('renders nothing when no accounts are connected', () => {
+    const { container } = render(
+      <ModalPostChannelList
+        credentials={[]}
+        expandedCredentialId={null}
+        media={[]}
+        isLoading={false}
+        isConnecting={false}
+        platformConfigs={[
+          channel({
+            credentialId: '',
+            enabled: false,
+            handle: '',
+            isCredentialValid: undefined,
+            platform: CredentialPlatform.TIKTOK,
+          }),
+        ]}
+        onConnect={vi.fn()}
+        onToggle={vi.fn()}
+        onToggleAll={vi.fn()}
+        onToggleExpanded={vi.fn()}
+        renderEditor={() => null}
+      />,
+    );
+
+    expect(container).toBeEmptyDOMElement();
   });
 
   it('toggles one channel by its switch', () => {

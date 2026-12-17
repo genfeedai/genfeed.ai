@@ -816,6 +816,7 @@ export default function IngredientsListContent({
               onReverse={onReverse}
               onMirror={onMirror}
               onSeeDetails={inspectIngredient}
+              onOpenFullSize={openIngredientPreview}
               onRename={isWorkspaceScope ? renameIngredient : undefined}
               onUpdateParent={onUpdateParent}
               onRefresh={onRefresh}
@@ -917,6 +918,7 @@ export default function IngredientsListContent({
     onUpdateParent,
     onDeleteIngredient,
     onPublishIngredient,
+    openIngredientPreview,
     nonVisualIngredients,
     renameIngredient,
     selectedIngredientIds,

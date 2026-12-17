@@ -321,6 +321,7 @@
     "unpinPreset": "Unpin preset"
   },
   "postingSets": {
+    "cancel": "Cancel",
     "disconnected": "Disconnected",
     "empty": "No posting sets yet. Save the current selection to reuse it.",
     "expanding": "Expanding posting set…",

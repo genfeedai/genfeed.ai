@@ -165,6 +165,7 @@ export default function IngredientsMediaGrid({
     onReverse: useTileAction(options.onReverse),
     onMirror: useTileAction(options.onMirror),
     onSeeDetails: useTileAction(options.onSeeDetails),
+    onOpenFullSize: useTileAction(options.onOpenFullSize),
     onRename: useTileAction(options.onRename),
     onUpdateParent: useTileAction(options.onUpdateParent),
     onRefresh: useTileAction(options.onRefresh),

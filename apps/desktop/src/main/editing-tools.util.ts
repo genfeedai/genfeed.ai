@@ -105,7 +105,9 @@ const EDITING_TOOLS: readonly EditingToolSpec[] = [
     // Also the folder the Genfeed CLI session installs it into when the member says yes.
     candidates: [
       'gf',
+      'genfeed',
       path.join(os.homedir(), '.genfeedai', 'cli', 'bin', 'gf'),
+      path.join(os.homedir(), '.genfeedai', 'cli', 'bin', 'genfeed'),
     ],
     installCommand: GENFEED_CLI_INSTALL_COMMAND,
     key: 'genfeed-cli',

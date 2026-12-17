@@ -3853,6 +3853,8 @@
     "openCount": "Abrir notificaciones, {count} sin leer",
     "close": "Cerrar notificaciones",
     "closeCount": "Cerrar notificaciones, {count} sin leer",
+    "showRead": "Mostrar notificaciones leídas",
+    "hideRead": "Ocultar notificaciones leídas",
     "readAll": "Marcar todo como leído",
     "markRead": "Marcar como leída",
     "retry": "Reintentar",

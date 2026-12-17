@@ -494,6 +494,7 @@ const UI_TEST_MESSAGES = {
       unpinPreset: 'Unpin preset',
     },
     postingSets: {
+      cancel: 'Cancel',
       disconnected: 'Disconnected',
       expanding: 'Expanding posting set…',
       label: 'Posting set',
@@ -685,8 +686,17 @@ const UI_TEST_MESSAGES = {
       editImage: 'Edit image',
       editImageDescription: 'Change this image with an instruction',
       more: 'More',
+      openFullSize: 'Open full-size preview',
       rename: 'Rename',
       groups: { reframe: 'Reframe', convert: 'Convert', prompt: 'Prompt' },
+    },
+    watermarkDownload: {
+      branded: 'Download with watermark',
+      error: 'Download failed. Please try again.',
+      errorTitle: 'Download failed',
+      options: 'Download options',
+      original: 'Download original',
+      watermarkError: 'Could not download watermarked file.',
     },
     brandGenerate: {
       banner: {
@@ -977,6 +987,9 @@ const UI_TEST_MESSAGES = {
           'Generate description from ingredient prompt or enter manually',
         descriptionLabel: 'Description',
         descriptionPlaceholder: 'Enter a description for your post',
+        enhanceCaption: 'Enhance caption with AI',
+        enhanceTitle: 'Enhance title with AI',
+        generateCaption: 'Generate caption with AI',
         generateFromPrompt: 'Generate from Prompt',
         generateTitle: 'Generate title with AI',
         scheduleChannelsHelp:

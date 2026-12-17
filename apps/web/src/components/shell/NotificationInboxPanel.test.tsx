@@ -292,6 +292,10 @@ describe('NotificationInboxPanel', () => {
       { ...item, readAt: '2026-09-05T11:00:00Z' },
     ];
     const user = open();
+    expect(screen.queryByText('My task')).toBeNull();
+    await user.click(
+      screen.getByRole('button', { name: 'Show read notifications' }),
+    );
     const link = screen.getByRole('link', { name: /My task/ });
     link.addEventListener('click', (event) => event.preventDefault());
     await user.click(link);
@@ -317,9 +321,31 @@ describe('NotificationInboxPanel', () => {
       screen.queryByRole('link', { name: 'Open run' }),
     ).not.toBeInTheDocument();
   });
+  it('removes newly read alerts and keeps them available in history', async () => {
+    const user = userEvent.setup();
+    const view = render(<NotificationInboxPanel isActive />);
+    expect(screen.getByText('My task')).toBeVisible();
+    current.history.data.pages[0].items = [
+      { ...item, readAt: '2026-09-05T11:00:00Z' },
+    ];
+    current.count.data.unreadCount = 0;
+    view.rerender(<NotificationInboxPanel isActive />);
+    expect(screen.queryByText('My task')).toBeNull();
+    expect(screen.getByText(/You are all caught up/)).toBeVisible();
+    expect(screen.queryByText('Load older notifications')).toBeNull();
+    await user.click(
+      screen.getByRole('button', { name: 'Show read notifications' }),
+    );
+    expect(screen.getByText('My task')).toBeVisible();
+    await user.click(
+      screen.getByRole('button', { name: 'Hide read notifications' }),
+    );
+    expect(screen.queryByText('My task')).toBeNull();
+  });
   it('shows loading and empty states', async () => {
     current.history.isLoading = true;
     current.history.data.pages = [];
+    current.history.hasNextPage = false;
     const view = render(<NotificationInboxPanel isActive />);
     expect(screen.getByRole('status')).toHaveTextContent(
       'Loading notifications',
