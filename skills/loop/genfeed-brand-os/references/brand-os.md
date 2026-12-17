@@ -250,8 +250,8 @@ Wada/Sanzo audit note:
 
 Typography direction:
 
-- Product UI: Satoshi (400 to 600, tight tracking) with a system mono for code and labels; every size ships with its own leading.
-- Editorial and marketing: Zodiak serif for the single editorial role, warm ivory on near-black, as approved in the article-card system. Everything else stays on Satoshi.
+- Product UI: DM Sans (400 to 600, tight tracking) with a system mono for code and labels; every size ships with its own leading.
+- Editorial and marketing: Fraunces serif for the single editorial role, warm ivory on near-black, as approved in the article-card system. Everything else stays on DM Sans.
 - Do not adopt a competitor's font pairing as the default.
 
 Image/video direction:
@@ -297,7 +297,7 @@ Font-by-size rule:
 
 - Product UI typography stays on the app scale.
 - Campaign typography should be assigned by semantic role, not by arbitrary px values.
-- Campaign type uses the role scale with Satoshi; Zodiak is reserved for the single editorial role; a system mono carries labels and code.
+- Campaign type uses the role scale with DM Sans; Fraunces is reserved for the single editorial role; a system mono carries labels and code.
 - Do not copy a competitor's font-size/typeface pairing.
 
 Element size contract:
