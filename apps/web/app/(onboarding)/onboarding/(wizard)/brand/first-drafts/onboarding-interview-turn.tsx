@@ -14,7 +14,7 @@ import { Alert, AlertDescription } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import Spinner from '@ui/primitives/spinner';
 import { useTranslations } from 'next-intl';
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useMemo, useRef, useState } from 'react';
 import type { FirstDraftsInterviewProps } from '@/features/onboarding/props/first-drafts.props';
 import { useBrandInterview } from '@/hooks/utils/use-brand-interview/use-brand-interview';
 import OnboardingComposer from './onboarding-composer';
@@ -35,37 +35,46 @@ export default function OnboardingInterviewTurn({
   const [draft, setDraft] = useState('');
   const startedBrandRef = useRef<string | null>(null);
 
-  const answers = ONBOARDING_BRAND_INTERVIEW_FIELDS.every(
-    (key) => initialAnswers[key],
-  )
+  const hasCompleteInitialAnswers = ONBOARDING_BRAND_INTERVIEW_FIELDS.every(
+    (key) => Boolean(initialAnswers[key]),
+  );
+  const answers = hasCompleteInitialAnswers
     ? initialAnswers
     : interview.answeredFields;
   const activeField: OnboardingBrandInterviewField | undefined =
-    interview.status === 'in_progress'
+    !hasCompleteInitialAnswers && interview.status === 'in_progress'
       ? ONBOARDING_BRAND_INTERVIEW_FIELDS.find((key) => !answers[key])
       : undefined;
-  const isComplete = !activeField && interview.status === 'complete';
+  const isComplete =
+    !activeField &&
+    (hasCompleteInitialAnswers || interview.status === 'complete');
 
-  // Auto-start the interview on mount so the user enters the conversation with
-  // zero extra clicks.
-  // use-effect-audit: ignore starts the external brand interview session once per brand
-  useEffect(() => {
-    if (
-      interview.status === 'idle' &&
-      !interview.isLoading &&
-      !interview.error &&
-      startedBrandRef.current !== brandId
-    ) {
+  // Auto-start the interview on commit so the user enters the conversation with
+  // zero extra clicks while never restarting an active or completed session.
+  const syncAutoStart = useCallback(
+    (node: HTMLDivElement | null) => {
+      if (
+        !node ||
+        hasCompleteInitialAnswers ||
+        interview.status !== 'idle' ||
+        interview.isLoading ||
+        interview.error ||
+        startedBrandRef.current === brandId
+      ) {
+        return;
+      }
       startedBrandRef.current = brandId;
       void interview.startInterview();
-    }
-  }, [
-    brandId,
-    interview.error,
-    interview.isLoading,
-    interview.startInterview,
-    interview.status,
-  ]);
+    },
+    [
+      brandId,
+      hasCompleteInitialAnswers,
+      interview.error,
+      interview.isLoading,
+      interview.startInterview,
+      interview.status,
+    ],
+  );
 
   const formatAnswer = (
     field: OnboardingBrandInterviewField,
@@ -82,16 +91,18 @@ export default function OnboardingInterviewTurn({
       : labelOf(value);
   };
 
-  const submitAnswer = async (value: string) => {
-    if (!activeField) return;
-    const result = await interview.submitAnswer(
-      value.slice(0, ONBOARDING_BRAND_INTERVIEW_INPUT_LIMIT),
-      activeField,
-      true,
-    );
-    if (result?.isComplete) {
+  const submitAnswer = async (value: string): Promise<boolean> => {
+    if (!activeField || value.length > ONBOARDING_BRAND_INTERVIEW_INPUT_LIMIT) {
+      return false;
+    }
+    const result = await interview.submitAnswer(value, activeField, true);
+    if (!result) {
+      return false;
+    }
+    if (result.isComplete) {
       onComplete(result.answeredFields ?? {});
     }
+    return true;
   };
 
   const inputRequest = useMemo<AgentInputRequest | null>(() => {
@@ -112,7 +123,7 @@ export default function OnboardingInterviewTurn({
   }, [activeField, t]);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="flex min-h-0 flex-1 flex-col" ref={syncAutoStart}>
       <div className="flex flex-col gap-2">
         {ONBOARDING_BRAND_INTERVIEW_FIELDS.map((field) => {
           const answer = answers[field];
@@ -162,7 +173,9 @@ export default function OnboardingInterviewTurn({
           </Alert>
         ) : null}
 
-        {interview.status === 'idle' && !interview.isLoading ? (
+        {!hasCompleteInitialAnswers &&
+        interview.status === 'idle' &&
+        !interview.isLoading ? (
           <div>
             <Button
               label={t('interview.start')}
@@ -189,6 +202,7 @@ export default function OnboardingInterviewTurn({
           inputRequest={inputRequest}
           isBusy={interview.isLoading}
           isSubmitDisabled={!activeField}
+          maxLength={ONBOARDING_BRAND_INTERVIEW_INPUT_LIMIT}
           onChange={setDraft}
           onOptionSubmit={async (answer, optionIds) => {
             if (!activeField) return;
@@ -205,8 +219,9 @@ export default function OnboardingInterviewTurn({
             await submitAnswer(answer);
           }}
           onSubmit={(value) => {
-            setDraft('');
-            void submitAnswer(value);
+            void submitAnswer(value).then((saved) => {
+              if (saved) setDraft('');
+            });
           }}
           placeholder={t('conversation.composerPlaceholderInterview')}
           submitLabel={t('conversation.composerSend')}

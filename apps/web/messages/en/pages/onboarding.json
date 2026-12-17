@@ -406,7 +406,10 @@
       "notificationsLabel": "Notifications",
       "panelLabel": "Panel",
       "creditsZero": "0 credits",
-      "creditsCount": "{count} credits",
+      "creditsActive": "Credits active",
+      "paymentPending": "Confirming payment…",
+      "rewriteBusy": "Wait until the current draft finishes before requesting another rewrite.",
+      "rewriteUnavailable": "No rewrites left for that channel.",
       "threadLabel": "Onboarding conversation",
       "welcome": "Welcome to Genfeed. Drop your website URL and I'll read your site to build your Brand Kit — or tell me what you're building.",
       "quickStartHeader": "Quick start",
@@ -436,6 +439,7 @@
         "save": "Save changes",
         "cancel": "Cancel",
         "saveError": "Couldn't save your Brand Kit changes. Try again.",
+        "refreshError": "Saved your Brand Kit name as {brand}, but couldn't refresh the sidebar yet.",
         "renamed": "Updated your Brand Kit name to {brand}."
       }
     },

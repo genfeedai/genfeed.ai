@@ -20,6 +20,7 @@ export default function OnboardingComposer({
   isBusy,
   isSubmitDisabled = false,
   leadingAction,
+  maxLength,
   onChange,
   onOptionSubmit,
   onSubmit,
@@ -28,9 +29,11 @@ export default function OnboardingComposer({
   submitTestId,
   value,
 }: OnboardingComposerProps) {
+  const isOverLimit = maxLength !== undefined && value.length > maxLength;
   const canSubmit =
     !isBusy &&
     !isSubmitDisabled &&
+    !isOverLimit &&
     (allowEmptySubmit || value.trim().length > 0);
 
   const triggerSubmit = () => {
@@ -59,8 +62,10 @@ export default function OnboardingComposer({
           aria-label={ariaLabel}
           className="min-h-6 max-h-28 w-full resize-none bg-transparent text-sm leading-5 text-foreground outline-none placeholder:text-gray-800 disabled:opacity-50"
           disabled={isBusy}
+          maxLength={maxLength}
           onChange={(event) => onChange(event.target.value)}
           onKeyDown={(event) => {
+            if (event.nativeEvent.isComposing) return;
             if (event.key === 'Enter' && !event.shiftKey) {
               event.preventDefault();
               triggerSubmit();
@@ -74,14 +79,21 @@ export default function OnboardingComposer({
         <PromptBarToolbar
           leading={leadingAction}
           trailing={
-            <PromptBarSendButton
-              ariaLabel={submitLabel}
-              isDisabled={!canSubmit}
-              isLoading={isBusy}
-              onClick={triggerSubmit}
-              testId={submitTestId}
-              tooltip={submitLabel}
-            />
+            <div className="flex items-center gap-2">
+              {maxLength !== undefined ? (
+                <span className="text-xs tabular-nums text-muted-foreground">
+                  {value.length}/{maxLength}
+                </span>
+              ) : null}
+              <PromptBarSendButton
+                ariaLabel={submitLabel}
+                isDisabled={!canSubmit}
+                isLoading={isBusy}
+                onClick={triggerSubmit}
+                testId={submitTestId}
+                tooltip={submitLabel}
+              />
+            </div>
           }
         />
       </PromptBarComposer>

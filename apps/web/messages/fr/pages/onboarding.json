@@ -406,7 +406,10 @@
       "notificationsLabel": "Notifications",
       "panelLabel": "Panneau",
       "creditsZero": "0 crédits",
-      "creditsCount": "{count} crédits",
+      "creditsActive": "Crédits actifs",
+      "paymentPending": "Confirmation du paiement…",
+      "rewriteBusy": "Attendez la fin du brouillon en cours avant de demander une autre réécriture.",
+      "rewriteUnavailable": "Il ne reste plus de réécriture pour ce canal.",
       "threadLabel": "Conversation d'onboarding",
       "welcome": "Bienvenue sur Genfeed. Déposez l'URL de votre site et j'analyserai votre page pour créer votre Brand Kit — ou décrivez ce que vous construisez.",
       "quickStartHeader": "Démarrage rapide",
@@ -436,6 +439,7 @@
         "save": "Enregistrer",
         "cancel": "Annuler",
         "saveError": "Impossible d'enregistrer vos modifications du Brand Kit. Réessayez.",
+        "refreshError": "Nom de marque enregistré en {brand}, mais la barre latérale n'a pas encore pu être actualisée.",
         "renamed": "Nom de votre Brand Kit mis à jour en {brand}."
       }
     },

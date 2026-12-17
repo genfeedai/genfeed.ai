@@ -124,4 +124,61 @@ describe('OnboardingInterviewTurn', () => {
       tone: 'Bold',
     });
   });
+
+  it('treats saved complete answers as complete on re-entry without restarting', () => {
+    mocks.status = 'idle';
+    const onComplete = vi.fn();
+    const saved = {
+      audience: 'Solo founders',
+      description: 'A software product',
+      frequency: 'Three times a week',
+      goals: 'Find customers',
+      tone: 'Friendly',
+    };
+
+    render(
+      <OnboardingInterviewTurn
+        brandId="brand-1"
+        initialAnswers={saved}
+        onComplete={onComplete}
+      />,
+    );
+
+    expect(mocks.startInterview).not.toHaveBeenCalled();
+    expect(
+      screen.queryByRole('button', { name: 'Start brand interview' }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Review my brand kit' }),
+    );
+    expect(onComplete).toHaveBeenCalledWith(saved);
+  });
+
+  it('keeps the typed answer in the composer when submission fails', async () => {
+    mocks.status = 'in_progress';
+    mocks.submitAnswer.mockResolvedValue(undefined);
+
+    render(
+      <OnboardingInterviewTurn
+        brandId="brand-1"
+        initialAnswers={{}}
+        onComplete={vi.fn()}
+      />,
+    );
+
+    const composer = screen.getByRole('textbox');
+    fireEvent.change(composer, {
+      target: { value: 'Independent design studio' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+
+    await waitFor(() =>
+      expect(mocks.submitAnswer).toHaveBeenCalledWith(
+        'Independent design studio',
+        'description',
+        true,
+      ),
+    );
+    expect(composer).toHaveValue('Independent design studio');
+  });
 });

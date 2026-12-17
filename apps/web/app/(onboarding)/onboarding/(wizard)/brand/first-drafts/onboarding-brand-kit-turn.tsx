@@ -31,6 +31,130 @@ import type { OnboardingBrandKitTurnProps } from '@/features/onboarding/props/fi
 import BrandKitCard from './brand-kit-card';
 
 /**
+ * Mounts fresh on every open so the inputs always initialize from the current
+ * Brand Kit values — whether opened from Edit inline, the topbar gear, or chat.
+ */
+function BrandKitInlineEditor({
+  brandId,
+  initialDescription,
+  initialLabel,
+  onClose,
+  onRefreshBrand,
+  onSavedBrandEdit,
+}: {
+  brandId: string;
+  initialDescription: string;
+  initialLabel: string;
+  onClose: () => void;
+  onRefreshBrand: () => Promise<void> | void;
+  onSavedBrandEdit: (edits: { description: string; label: string }) => void;
+}) {
+  const t = useTranslations('pages.onboarding.firstDrafts');
+  const { getToken } = useAuthIdentity();
+  const nameId = useId();
+  const descriptionId = useId();
+  const [draftLabel, setDraftLabel] = useState(initialLabel);
+  const [draftDescription, setDraftDescription] = useState(initialDescription);
+  const [isSaving, setIsSaving] = useState(false);
+  const [saveError, setSaveError] = useState(false);
+
+  const handleSave = async () => {
+    const trimmedLabel = draftLabel.trim();
+    const trimmedDescription = draftDescription.trim();
+    if (!trimmedLabel || isSaving) return;
+    setIsSaving(true);
+    setSaveError(false);
+    try {
+      const token = await resolveAuthToken(getToken);
+      if (!token) throw new Error('Authentication unavailable');
+      await BrandsService.getInstance(token).patch(brandId, {
+        description: trimmedDescription,
+        label: trimmedLabel,
+      });
+    } catch (caught) {
+      logger.error('Failed to save inline Brand Kit edit', caught);
+      setSaveError(true);
+      setIsSaving(false);
+      return;
+    }
+
+    onSavedBrandEdit({
+      description: trimmedDescription,
+      label: trimmedLabel,
+    });
+    try {
+      await onRefreshBrand();
+    } catch (caught) {
+      logger.warn('Brand Kit saved, but brand list refresh failed', caught);
+    }
+    setIsSaving(false);
+    onClose();
+  };
+
+  return (
+    <Card
+      gap={CardGap.NONE}
+      padding={CardPadding.MD}
+      variant={CardVariant.INSET}
+    >
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor={nameId}>
+            <Text variant="eyebrow">
+              {t('conversation.brandKit.nameLabel')}
+            </Text>
+          </Label>
+          <Input
+            id={nameId}
+            isDisabled={isSaving}
+            onChange={(event) => setDraftLabel(event.target.value)}
+            value={draftLabel}
+          />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor={descriptionId}>
+            <Text variant="eyebrow">
+              {t('conversation.brandKit.descriptionLabel')}
+            </Text>
+          </Label>
+          <Textarea
+            id={descriptionId}
+            isDisabled={isSaving}
+            onChange={(event) => setDraftDescription(event.target.value)}
+            rows={2}
+            value={draftDescription}
+          />
+        </div>
+        {saveError ? (
+          <InlineMessage size="xs" tone="error">
+            {t('conversation.brandKit.saveError')}
+          </InlineMessage>
+        ) : null}
+        <div className="flex items-center justify-end gap-2">
+          <Button
+            isDisabled={isSaving}
+            label={t('conversation.brandKit.cancel')}
+            onClick={onClose}
+            size={ButtonSize.SM}
+            variant={ButtonVariant.GHOST}
+            withWrapper={false}
+          />
+          <Button
+            isDisabled={!draftLabel.trim() || isSaving}
+            isLoading={isSaving}
+            label={t('conversation.brandKit.save')}
+            onClick={() => void handleSave()}
+            size={ButtonSize.SM}
+            variant={ButtonVariant.DEFAULT}
+            withWrapper={false}
+          />
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+/**
  * Live Brand Kit surface rendered inside the onboarding conversation.
  * Section label sits outside the card (per UI rules), the card itself reuses
  * `BrandKitCard` (`BrandPreviewSurface`), and inline edits write straight back
@@ -46,50 +170,12 @@ export default function OnboardingBrandKitTurn({
   link = '',
   onEditingChange,
   onRefreshBrand,
+  onSavedBrandEdit,
   summary,
   tone = '',
   understood,
 }: OnboardingBrandKitTurnProps) {
   const t = useTranslations('pages.onboarding.firstDrafts');
-  const { getToken } = useAuthIdentity();
-  const nameId = useId();
-  const descriptionId = useId();
-  const [draftLabel, setDraftLabel] = useState(summary.name || brandName);
-  const [draftDescription, setDraftDescription] = useState(
-    summary.description ?? '',
-  );
-  const [isSaving, setIsSaving] = useState(false);
-  const [saveError, setSaveError] = useState(false);
-
-  const openEditor = () => {
-    setDraftLabel(summary.name || brandName);
-    setDraftDescription(summary.description ?? '');
-    setSaveError(false);
-    onEditingChange(true);
-  };
-
-  const handleSave = async () => {
-    const trimmedLabel = draftLabel.trim();
-    const trimmedDescription = draftDescription.trim();
-    if (!trimmedLabel || isSaving) return;
-    setIsSaving(true);
-    setSaveError(false);
-    try {
-      const token = await resolveAuthToken(getToken);
-      if (!token) throw new Error('Authentication unavailable');
-      await BrandsService.getInstance(token).patch(brandId, {
-        description: trimmedDescription,
-        label: trimmedLabel,
-      });
-      await onRefreshBrand();
-      onEditingChange(false);
-    } catch (caught) {
-      logger.error('Failed to save inline Brand Kit edit', caught);
-      setSaveError(true);
-    } finally {
-      setIsSaving(false);
-    }
-  };
 
   const resolveInterviewLabel = (
     field: OnboardingBrandInterviewField,
@@ -170,9 +256,7 @@ export default function OnboardingBrandKitTurn({
                   ? 'conversation.brandKit.closeEdit'
                   : 'conversation.brandKit.editInline',
               )}
-              onClick={() =>
-                isEditing ? onEditingChange(false) : openEditor()
-              }
+              onClick={() => onEditingChange(!isEditing)}
               size={ButtonSize.XS}
               variant={ButtonVariant.GHOST}
               withWrapper={false}
@@ -184,74 +268,25 @@ export default function OnboardingBrandKitTurn({
       {isScanning ? (
         <Skeleton className="aspect-video w-full" />
       ) : (
-        <BrandKitCard
-          brandName={brandName}
-          link={link}
-          summary={summary}
-          tone={tone}
-        />
+        <div data-testid="onboarding-brand-kit-card">
+          <BrandKitCard
+            brandName={brandName}
+            link={link}
+            summary={summary}
+            tone={tone}
+          />
+        </div>
       )}
 
       {isEditing && !isScanning ? (
-        <Card
-          gap={CardGap.NONE}
-          padding={CardPadding.MD}
-          variant={CardVariant.INSET}
-        >
-          <div className="flex flex-col gap-3">
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor={nameId}>
-                <Text variant="eyebrow">
-                  {t('conversation.brandKit.nameLabel')}
-                </Text>
-              </Label>
-              <Input
-                id={nameId}
-                isDisabled={isSaving}
-                onChange={(event) => setDraftLabel(event.target.value)}
-                value={draftLabel}
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor={descriptionId}>
-                <Text variant="eyebrow">
-                  {t('conversation.brandKit.descriptionLabel')}
-                </Text>
-              </Label>
-              <Textarea
-                id={descriptionId}
-                isDisabled={isSaving}
-                onChange={(event) => setDraftDescription(event.target.value)}
-                rows={2}
-                value={draftDescription}
-              />
-            </div>
-            {saveError ? (
-              <InlineMessage size="xs" tone="error">
-                {t('conversation.brandKit.saveError')}
-              </InlineMessage>
-            ) : null}
-            <div className="flex items-center justify-end gap-2">
-              <Button
-                isDisabled={isSaving}
-                label={t('conversation.brandKit.cancel')}
-                onClick={() => onEditingChange(false)}
-                size={ButtonSize.SM}
-                variant={ButtonVariant.GHOST}
-                withWrapper={false}
-              />
-              <Button
-                isDisabled={!draftLabel.trim() || isSaving}
-                isLoading={isSaving}
-                label={t('conversation.brandKit.save')}
-                onClick={() => void handleSave()}
-                size={ButtonSize.SM}
-                variant={ButtonVariant.DEFAULT}
-                withWrapper={false}
-              />
-            </div>
-          </div>
-        </Card>
+        <BrandKitInlineEditor
+          brandId={brandId}
+          initialDescription={summary.description ?? ''}
+          initialLabel={summary.name || brandName}
+          onClose={() => onEditingChange(false)}
+          onRefreshBrand={onRefreshBrand}
+          onSavedBrandEdit={onSavedBrandEdit}
+        />
       ) : null}
 
       {!isScanning && profileEntries.length > 0 ? (

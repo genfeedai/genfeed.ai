@@ -239,6 +239,7 @@ export interface OnboardingTopbarProps {
   hasTrial: boolean;
   isContinuing: boolean;
   isPaid: boolean;
+  isPaymentPending: boolean;
   isStartingCheckout: boolean;
   onBack: (() => void) | null;
   onOpenBrandEdit: () => void;
@@ -256,6 +257,7 @@ export interface OnboardingBrandKitTurnProps {
   link?: string;
   onEditingChange: (isEditing: boolean) => void;
   onRefreshBrand: () => Promise<void> | void;
+  onSavedBrandEdit: (edits: { description: string; label: string }) => void;
   summary: SignupPrefillSummary;
   tone?: string;
   understood: FirstDraftsUnderstood | null;
@@ -281,6 +283,7 @@ export interface OnboardingComposerProps {
   isBusy: boolean;
   isSubmitDisabled?: boolean;
   leadingAction?: import('react').ReactNode;
+  maxLength?: number;
   onChange: (value: string) => void;
   onOptionSubmit: (
     answer: string,
@@ -291,4 +294,47 @@ export interface OnboardingComposerProps {
   submitLabel: string;
   submitTestId?: string;
   value: string;
+}
+
+export interface OnboardingDraftsTurnProps {
+  avatarUrl?: string;
+  brandName: string;
+  canRetry: boolean;
+  canRetryMedia: boolean;
+  canRewrite: boolean;
+  draftRewritesRemaining: Readonly<Record<OnboardingDraftPlatform, number>>;
+  hasTrial: boolean;
+  isContinuing: boolean;
+  isGenerating: boolean;
+  isLastStep: boolean;
+  isPaymentPending: boolean;
+  maxRounds: number;
+  onAdvance: () => void;
+  onNotRight: () => void;
+  onRetryMedia: () => void;
+  onRetryStart: () => void;
+  onRewrite: (platform: OnboardingDraftPlatform) => void;
+  onVerdict: (
+    draft: IOnboardingFirstDraft,
+    verdict: FirstDraftVerdict | null,
+  ) => void;
+  phase: FirstDraftsPhase;
+  result: IOnboardingFirstDraftsResult | null;
+  rewritingPlatform: OnboardingDraftPlatform | null;
+  round: number;
+  savingPostIds: readonly string[];
+  understood: FirstDraftsUnderstood | null;
+  verdicts: Readonly<Record<string, FirstDraftVerdict>>;
+}
+
+export interface OnboardingChannelsTurnProps {
+  brandId: string;
+  canContinue: boolean;
+  canSkip: boolean;
+  isActive: boolean;
+  isContinuing: boolean;
+  isLastStep: boolean;
+  isStartingCheckout: boolean;
+  onAdvance: () => void;
+  onConnectedChange: (count: number) => void;
 }

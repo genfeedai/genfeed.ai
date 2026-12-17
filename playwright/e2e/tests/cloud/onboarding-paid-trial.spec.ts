@@ -11,36 +11,28 @@ import { setupOnboardingInterviewMocks } from '../../utils/onboarding-interview-
 test.describe('Paid trial onboarding', () => {
   test.setTimeout(120_000);
 
-  test('starts on the agent picker with the $5 trial and connects an agent with one prompt', async ({
+  test('starts directly in the Agent conversation with $5 trial and no skip', async ({
     neverPaidOnboardingPage: page,
   }) => {
     const { draftRequests } = await setupOnboardingFirstDraftsMocks(page);
     await page.reload();
 
+    const topbar = page.getByTestId('onboarding-topbar');
+    await expect(topbar.getByText('Agent', { exact: true })).toBeVisible();
+    await expect(topbar.getByText('0 credits')).toBeVisible();
+    await expect(topbar.locator('[aria-current="step"]')).toHaveCount(0);
     await expect(
-      page.getByRole('heading', { name: 'Where do you do your work?' }),
-    ).toBeVisible();
-    await expect(
-      page.getByText('Start with a $5 trial, get $10 of credits'),
-    ).toBeVisible();
-    await page
-      .getByRole('list', { name: 'AI agents' })
-      .getByRole('button', { name: 'Claude' })
-      .click();
-
-    await expect(
-      page.getByRole('heading', { name: 'Connect Genfeed to Claude' }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole('link', { name: 'Copy prompt and open Claude' }),
-    ).toHaveAttribute('href', 'https://claude.ai/new');
-    await page.getByTestId('onboarding-connect-prompt').click();
-    await expect(page.getByText(/Genfeed MCP server URL: /)).toBeVisible();
-
-    await page.getByRole('button', { name: 'Back' }).click();
-    await page.getByRole('button', { name: 'Right here in Genfeed' }).click();
+      page.getByRole('button', { name: 'Skip onboarding' }),
+    ).toHaveCount(0);
     await expect(
       page.getByRole('textbox', { name: 'Website or social profile' }),
+    ).toHaveValue('https://genfeed.ai');
+    const drawer = page.getByTestId('agent-input-request-drawer');
+    await expect(
+      drawer.getByRole('button', { name: 'Scan https://genfeed.ai' }),
+    ).toBeVisible();
+    await expect(
+      drawer.getByRole('button', { name: "I don't have a website yet" }),
     ).toBeVisible();
     expect(draftRequests).toHaveLength(0);
   });
@@ -52,6 +44,10 @@ test.describe('Paid trial onboarding', () => {
     await page.reload();
 
     const rail = page.getByTestId('onboarding-rail');
+    await expect(rail.getByTestId('app-rail-item-agent')).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
     const library = rail.getByTestId('app-rail-item-library');
     await expect(library).toHaveAttribute('aria-disabled', 'true');
     await library.hover();
@@ -71,11 +67,13 @@ test.describe('Paid trial onboarding', () => {
   }) => {
     const { draftRequests } = await setupOnboardingFirstDraftsMocks(page);
     await page.reload();
-    await page.getByRole('button', { name: 'Right here in Genfeed' }).click();
-    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await page
+      .getByTestId('agent-input-request-drawer')
+      .getByRole('button', { name: 'Scan https://genfeed.ai' })
+      .click();
 
     await expect(
-      page.getByRole('heading', { name: 'Start your trial' }),
+      page.getByText('Start your trial', { exact: true }),
     ).toBeVisible();
     const plans = page.getByRole('radiogroup', { name: 'Plan' });
     await expect(plans.getByRole('radio')).toHaveCount(5);
@@ -103,8 +101,8 @@ test.describe('Paid trial onboarding', () => {
         .getByRole('button', { name: 'Open account menu' }),
     ).toBeEnabled();
     await expect(
-      page.getByRole('button', { name: 'Your first posts' }),
-    ).toBeDisabled();
+      page.getByTestId('onboarding-topbar').getByText('0 credits'),
+    ).toBeVisible();
     expect(draftRequests).toHaveLength(0);
   });
 
@@ -113,17 +111,16 @@ test.describe('Paid trial onboarding', () => {
   }) => {
     const { draftRequests } = await setupOnboardingFirstDraftsMocks(page);
     await page.reload();
-    await page.getByRole('button', { name: 'Right here in Genfeed' }).click();
-    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await page
+      .getByTestId('agent-input-request-drawer')
+      .getByRole('button', { name: 'Scan https://genfeed.ai' })
+      .click();
     await page.getByRole('button', { name: 'Pay $5' }).click();
 
     await expect(page).toHaveURL(/\/onboarding\/brand\?checkout=success$/);
     for (const platform of ['twitter', 'instagram', 'linkedin'])
       await expect(page.getByText(`Round 1 ${platform} draft`)).toBeVisible();
     await expect(page.getByTestId('preview-account-header')).toHaveCount(3);
-    await expect(
-      page.getByRole('button', { name: 'Your first posts' }),
-    ).toHaveAttribute('aria-current', 'step');
     await expect(
       page.getByRole('button', { name: 'Skip onboarding' }),
     ).toBeVisible();
@@ -148,6 +145,7 @@ test.describe('Paid trial onboarding', () => {
     ).toHaveCount(0);
     expect(draftRequests).toHaveLength(0);
   });
+
   test('saves button-first interview answers before in-chat payment and generates from the saved kit', async ({
     neverPaidOnboardingPage: page,
   }, testInfo) => {
@@ -159,43 +157,37 @@ test.describe('Paid trial onboarding', () => {
         agentTurns.push(request.url());
     });
     await page.reload();
-    await page.getByRole('button', { name: 'Right here in Genfeed' }).click();
-    await page
-      .getByRole('button', { name: 'Tell us about your brand' })
+    const drawer = page.getByTestId('agent-input-request-drawer');
+    await drawer
+      .getByRole('button', { name: "I don't have a website yet" })
       .click();
-    await page.getByRole('button', { name: 'Start brand interview' }).click();
-    await expect(page.getByRole('textbox')).toHaveCount(0);
-    await page
+    await drawer
       .getByRole('button', { name: 'A software product', exact: true })
       .click();
     await expect(
-      page.getByRole('button', { name: 'Solo founders', exact: true }),
+      drawer.getByRole('button', { name: 'Solo founders', exact: true }),
     ).toBeVisible();
     await page.screenshot({
       path: testInfo.outputPath('interview-desktop.png'),
       fullPage: true,
     });
-    await page.getByRole('button', { name: 'Input', exact: true }).click();
-    const input = page.getByRole('textbox', { name: 'Who is your audience?' });
-    await expect(input).toHaveAttribute('maxlength', '200');
+    const composer = page.getByTestId('onboarding-composer');
+    const input = composer.getByRole('textbox');
     await input.fill('Independent founders building their first business');
-    await page.getByRole('button', { name: 'Save answer' }).click();
-    await expect(
-      page.getByRole('button', { name: 'Input', exact: true }),
-    ).toHaveCount(0);
-    await page.getByRole('button', { name: 'Friendly', exact: true }).click();
-    await page
+    await composer.getByRole('button', { name: 'Send' }).click();
+    await drawer.getByRole('button', { name: 'Friendly', exact: true }).click();
+    await drawer
       .getByRole('button', { name: 'Find customers', exact: true })
       .click();
-    await page
+    await drawer
       .getByRole('button', { name: 'Three times a week', exact: true })
       .click();
     await expect(
-      page.getByRole('heading', { name: 'Your brand kit', exact: true }),
+      page.getByText('Your brand kit', { exact: true }),
     ).toBeVisible();
     await page.setViewportSize({ width: 1280, height: 1200 });
     await page
-      .getByRole('heading', { name: 'Your brand kit', exact: true })
+      .getByText('Your brand kit', { exact: true })
       .evaluate((element) => element.scrollIntoView({ block: 'start' }));
     await page.screenshot({
       path: testInfo.outputPath('interview-payment-desktop.png'),
@@ -227,7 +219,10 @@ test.describe('Paid trial onboarding', () => {
     await expect(
       page.getByRole('button', { name: 'Pay $5', exact: true }),
     ).toBeVisible();
-    await page.getByRole('button', { name: 'Your brand', exact: true }).click();
+    await page
+      .getByTestId('onboarding-topbar')
+      .getByTestId('onboarding-back')
+      .click();
     await expect(
       page.getByRole('button', { name: 'Start brand interview' }),
     ).toHaveCount(0);
@@ -238,31 +233,29 @@ test.describe('Paid trial onboarding', () => {
     expect(draftRequests).toEqual([{}]);
   });
 
-  test('resumes saved interview answers on a phone without an arbitrary prompt bar', async ({
+  test('resumes saved interview answers on a phone with no horizontal overflow', async ({
     neverPaidOnboardingPage: page,
   }, testInfo) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await setupOnboardingFirstDraftsMocks(page);
     const { answerRequests } = await setupOnboardingInterviewMocks(page);
     await page.reload();
-    await page.getByRole('button', { name: 'Right here in Genfeed' }).click();
-    await page
-      .getByRole('button', { name: 'Tell us about your brand' })
+    const drawer = page.getByTestId('agent-input-request-drawer');
+    await drawer
+      .getByRole('button', { name: "I don't have a website yet" })
       .click();
-    await page.getByRole('button', { name: 'Start brand interview' }).click();
-    await page
+    await drawer
       .getByRole('button', { name: 'A service business', exact: true })
       .click();
     await expect(
-      page.getByRole('button', { name: 'Solo founders', exact: true }),
+      drawer.getByRole('button', { name: 'Solo founders', exact: true }),
     ).toBeVisible();
     await page.reload();
     await expect(
-      page.getByRole('button', { name: 'Solo founders', exact: true }),
+      drawer.getByRole('button', { name: 'Solo founders', exact: true }),
     ).toBeVisible();
-    await expect(page.getByRole('textbox')).toHaveCount(0);
     await expect(
-      page.getByRole('button', { name: 'A service business', exact: true }),
+      drawer.getByRole('button', { name: 'A service business', exact: true }),
     ).toHaveCount(0);
     expect(answerRequests).toHaveLength(1);
     expect(
@@ -275,6 +268,7 @@ test.describe('Paid trial onboarding', () => {
       fullPage: true,
     });
   });
+
   test('recovers a committed final answer after losing its response without starting another interview', async ({
     neverPaidOnboardingPage: page,
   }) => {
@@ -282,11 +276,10 @@ test.describe('Paid trial onboarding', () => {
     const { answerRequests, startRequests } =
       await setupOnboardingInterviewMocks(page, { isFinalResponseLost: true });
     await page.reload();
-    await page.getByRole('button', { name: 'Right here in Genfeed' }).click();
-    await page
-      .getByRole('button', { name: 'Tell us about your brand' })
+    const drawer = page.getByTestId('agent-input-request-drawer');
+    await drawer
+      .getByRole('button', { name: "I don't have a website yet" })
       .click();
-    await page.getByRole('button', { name: 'Start brand interview' }).click();
     for (const name of [
       'A service business',
       'Solo founders',
@@ -294,14 +287,14 @@ test.describe('Paid trial onboarding', () => {
       'Find customers',
       'Three times a week',
     ]) {
-      await page.getByRole('button', { name, exact: true }).click();
+      await drawer.getByRole('button', { name, exact: true }).click();
     }
     await expect.poll(() => answerRequests.length).toBe(5);
     await page.reload();
     await expect(page.getByRole('button', { name: /Review/ })).toBeVisible();
     await page.getByRole('button', { name: /Review/ }).click();
     await expect(
-      page.getByRole('heading', { name: 'Your brand kit', exact: true }),
+      page.getByText('Your brand kit', { exact: true }),
     ).toBeVisible();
     await expect(
       page.getByRole('button', { name: 'Pay $5', exact: true }),

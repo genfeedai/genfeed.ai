@@ -1,8 +1,8 @@
 'use client';
 
-import { STARTER_CREDITS } from '@app/(onboarding)/onboarding/(wizard)/plans/plan-choice';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
+import { Badge } from '@ui/primitives/badge';
 import { BrandAvatar } from '@ui/primitives/brand-avatar';
 import { Button } from '@ui/primitives/button';
 import {
@@ -40,6 +40,7 @@ export default function OnboardingTopbar({
   hasTrial,
   isContinuing,
   isPaid,
+  isPaymentPending,
   isStartingCheckout,
   onBack,
   onOpenBrandEdit,
@@ -48,11 +49,12 @@ export default function OnboardingTopbar({
 }: OnboardingTopbarProps) {
   const t = useTranslations('pages.onboarding.firstDrafts');
   const displayBrand = hasBrandKit ? brandName : t('conversation.newBrand');
-  const creditsLabel = isPaid
-    ? t('conversation.creditsCount', {
-        count: STARTER_CREDITS.toLocaleString('en-US'),
-      })
-    : t('conversation.creditsZero');
+  const isCreditsActive = isPaid && !isPaymentPending;
+  const creditsLabel = !isPaid
+    ? t('conversation.creditsZero')
+    : isPaymentPending
+      ? t('conversation.paymentPending')
+      : t('conversation.creditsActive');
 
   return (
     <header
@@ -125,23 +127,22 @@ export default function OnboardingTopbar({
         role="toolbar"
       >
         {hasTrial ? (
-          <span
-            className={cn(
-              'hidden h-7 items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium tabular-nums sm:inline-flex',
-              isPaid
-                ? 'border-border-strong bg-background text-foreground'
-                : 'border-border bg-card text-muted-foreground',
-            )}
-            data-testid="onboarding-credits-pill"
-          >
-            <span
-              aria-hidden="true"
-              className={cn(
-                'size-1.5 shrink-0 rounded-full',
-                isPaid ? 'bg-success' : 'bg-warning',
-              )}
-            />
-            {creditsLabel}
+          <span className="hidden sm:inline-flex">
+            <Badge
+              casing="normal"
+              data-testid="onboarding-credits-pill"
+              icon={
+                <Badge
+                  isDot
+                  variant={isCreditsActive ? 'success' : 'warning'}
+                />
+              }
+              shape="pill"
+              size="lg"
+              variant={isCreditsActive ? 'success' : 'outline'}
+            >
+              {creditsLabel}
+            </Badge>
           </span>
         ) : null}
 

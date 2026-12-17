@@ -406,7 +406,10 @@
       "notificationsLabel": "Benachrichtigungen",
       "panelLabel": "Panel",
       "creditsZero": "0 Credits",
-      "creditsCount": "{count} Credits",
+      "creditsActive": "Credits aktiv",
+      "paymentPending": "Zahlung wird bestätigt…",
+      "rewriteBusy": "Warte, bis der aktuelle Entwurf fertig ist, bevor du erneut umschreibst.",
+      "rewriteUnavailable": "Für diesen Kanal sind keine weiteren Umschreibungen übrig.",
       "threadLabel": "Onboarding-Unterhaltung",
       "welcome": "Willkommen bei Genfeed. Gib deine Website-URL ein und ich erstelle daraus dein Brand Kit — oder beschreibe kurz, was du baust.",
       "quickStartHeader": "Schnellstart",
@@ -436,6 +439,7 @@
         "save": "Änderungen speichern",
         "cancel": "Abbrechen",
         "saveError": "Änderungen am Brand Kit konnten nicht gespeichert werden. Bitte erneut versuchen.",
+        "refreshError": "Markenname als {brand} gespeichert, aber die Seitenleiste konnte noch nicht aktualisiert werden.",
         "renamed": "Markenname im Brand Kit auf {brand} aktualisiert."
       }
     },

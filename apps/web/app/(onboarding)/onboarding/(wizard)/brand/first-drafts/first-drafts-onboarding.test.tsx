@@ -755,7 +755,7 @@ describe('FirstDraftsOnboarding', () => {
       );
     });
 
-    it('edits Brand Kit inline inside the conversation and refreshes brand context', async () => {
+    it('edits Brand Kit inline, shows the updated name on the card, and preserves it on a later description-only edit via the topbar gear', async () => {
       mocks.isNeverPaid = true;
       render(<FirstDraftsOnboarding />);
       await startFromLink('acme.co', 'Continue');
@@ -763,7 +763,7 @@ describe('FirstDraftsOnboarding', () => {
         await screen.findByRole('button', { name: 'Edit inline' }),
       );
       fireEvent.change(screen.getByLabelText('Brand name'), {
-        target: { value: 'Kova Coffee' },
+        target: { value: 'Kova' },
       });
       fireEvent.change(screen.getByLabelText('Description'), {
         target: { value: 'Single-origin espresso roasted in Lisbon.' },
@@ -772,10 +772,28 @@ describe('FirstDraftsOnboarding', () => {
       await waitFor(() =>
         expect(mocks.patchBrand).toHaveBeenCalledWith('brand-1', {
           description: 'Single-origin espresso roasted in Lisbon.',
-          label: 'Kova Coffee',
+          label: 'Kova',
         }),
       );
       expect(mocks.refreshBrands).toHaveBeenCalled();
+      expect(
+        within(screen.getByTestId('onboarding-brand-kit-card')).getByText(
+          'Kova',
+        ),
+      ).toBeInTheDocument();
+
+      fireEvent.click(screen.getByTestId('onboarding-brand-gear'));
+      expect(screen.getByLabelText('Brand name')).toHaveValue('Kova');
+      fireEvent.change(screen.getByLabelText('Description'), {
+        target: { value: 'Direct-trade espresso bars.' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+      await waitFor(() =>
+        expect(mocks.patchBrand).toHaveBeenLastCalledWith('brand-1', {
+          description: 'Direct-trade espresso bars.',
+          label: 'Kova',
+        }),
+      );
     });
 
     it('supports natural rename and rewrite commands from the docked composer', async () => {
@@ -1151,7 +1169,7 @@ describe('FirstDraftsOnboarding', () => {
         screen.queryByRole('button', { name: /^Pay / }),
       ).not.toBeInTheDocument();
       expect(screen.getByTestId('onboarding-credits-pill')).toHaveTextContent(
-        '1,000 credits',
+        'Credits active',
       );
     });
 
@@ -1816,5 +1834,29 @@ describe('FirstDraftsOnboarding', () => {
     expect(
       screen.queryByRole('button', { name: 'Write another' }),
     ).not.toBeInTheDocument();
+  });
+
+  it('does not start a new generation run when rewrite X has no rewrites left', async () => {
+    mocks.readDrafts.mockResolvedValue({
+      ...savedRun(),
+      draftRewritesRemaining: {
+        instagram: 2,
+        linkedin: 2,
+        tiktok: 2,
+        twitter: 0,
+      },
+    });
+    render(<FirstDraftsOnboarding />);
+    await screen.findByText('twitter draft text');
+    const composer = within(
+      screen.getByTestId('onboarding-composer'),
+    ).getByRole('textbox');
+    fireEvent.change(composer, { target: { value: 'rewrite X' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(
+      await screen.findByText('No rewrites left for that channel.'),
+    ).toBeInTheDocument();
+    expect(mocks.redoDraft).not.toHaveBeenCalled();
+    expect(mocks.generateDrafts).not.toHaveBeenCalled();
   });
 });

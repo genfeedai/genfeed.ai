@@ -25,7 +25,6 @@ import {
   APP_ROUTES,
   ONBOARDING_BRAND_INTERVIEW_FIELDS,
   ONBOARDING_BRAND_INTERVIEW_OPTIONS,
-  ONBOARDING_DRAFT_PLATFORMS,
   type OnboardingBrandInterviewField,
 } from '@genfeedai/contracts/constants';
 import type {
@@ -52,29 +51,22 @@ import {
 import { InlineMessage } from '@ui/primitives/inline-message';
 import Spinner from '@ui/primitives/spinner';
 import { ArrowRight, Check } from 'lucide-react';
-import Image from 'next/image';
 import { useTranslations } from 'next-intl';
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useMemo, useRef, useState } from 'react';
 import type { PlanChoice } from '@/features/onboarding/props/plan-choice.props';
-import AllChannelsDialog from './all-channels-dialog';
 import ConnectLink from './connect-link';
-import ConnectPlatforms from './connect-platforms';
 import ContextForm from './context-form';
 import DesktopStep from './desktop-step';
-import DraftCard from './draft-card';
-import MissingDraftCard from './missing-draft-card';
 import OnboardingBrandKitTurn from './onboarding-brand-kit-turn';
+import OnboardingChannelsTurn from './onboarding-channels-turn';
 import OnboardingComposer from './onboarding-composer';
+import OnboardingDraftsTurn from './onboarding-drafts-turn';
 import OnboardingInterviewTurn from './onboarding-interview-turn';
 import OnboardingRail from './onboarding-rail';
 import OnboardingTopbar from './onboarding-topbar';
 import OnboardingTrialTurn from './onboarding-trial-turn';
-import PostSlot from './post-slot';
-import UnderstoodLine from './understood-line';
 import { useFirstDrafts } from './use-first-drafts';
 
-const GALLERY_ORDER: readonly OnboardingDraftPlatform[] =
-  ONBOARDING_DRAFT_PLATFORMS;
 const RENAME_COMMAND_PATTERN = /^rename(?:\s+to)?\s+(.+)$/i;
 const REWRITE_COMMAND_PATTERN =
   /^rewrite(?:\s+(?:the\s+)?)?(x|twitter|instagram|ig|linkedin)(?:\s+post|\s+draft)?$/i;
@@ -125,11 +117,15 @@ export default function FirstDraftsOnboarding() {
   const [checkoutFailed, setCheckoutFailed] = useState(false);
   const [connectedCount, setConnectedCount] = useState(0);
   const [isEditingBrand, setIsEditingBrand] = useState(false);
+  const [savedBrandEdits, setSavedBrandEdits] = useState<{
+    description?: string;
+    label?: string;
+  } | null>(null);
   const [composerDraft, setComposerDraft] = useState('');
   const [threadNotices, setThreadNotices] = useState<
     Array<{ content: string; id: string; role: 'assistant' | 'user' }>
   >([]);
-  const mainRef = useRef<HTMLElement>(null);
+  const lastScrollKeyRef = useRef('');
 
   const loading = !state.isReady || state.isRestoring;
   const result = state.result;
@@ -143,7 +139,7 @@ export default function FirstDraftsOnboarding() {
     selectedBrand?.agentConfig?.voice?.tone?.trim() ||
     state.scannedTone ||
     undefined;
-  const kit: SignupPrefillSummary | undefined =
+  const baseKit: SignupPrefillSummary | undefined =
     state.scan?.summary ??
     (selectedBrand
       ? {
@@ -164,7 +160,19 @@ export default function FirstDraftsOnboarding() {
       : undefined);
 
   const brandName =
-    state.scan?.summary?.name || selectedBrand?.label || t('brandFallback');
+    savedBrandEdits?.label ??
+    (state.scan?.summary?.name || selectedBrand?.label || t('brandFallback'));
+  const kit: SignupPrefillSummary | undefined = baseKit
+    ? {
+        ...baseKit,
+        ...(savedBrandEdits?.description !== undefined
+          ? { description: savedBrandEdits.description }
+          : {}),
+        ...(savedBrandEdits?.label !== undefined
+          ? { name: savedBrandEdits.label }
+          : {}),
+      }
+    : undefined;
   const organizationLabel = readOrganizationLabel(selectedBrand?.organization);
   const hasBrandKit =
     state.hasBrandInput ||
@@ -191,13 +199,15 @@ export default function FirstDraftsOnboarding() {
     threadNotices.length,
   ].join(':');
 
-  // Auto-scroll transcript as new turns arrive.
-  // use-effect-audit: ignore synchronizes scroll container position on turn progression
-  useEffect(() => {
-    const node = mainRef.current;
-    if (!node || !transcriptScrollKey) return;
-    node.scrollTop = node.scrollHeight;
-  }, [transcriptScrollKey]);
+  // Auto-scroll transcript as new turns commit without a render effect.
+  const syncTranscriptScroll = useCallback(
+    (node: HTMLElement | null) => {
+      if (!node || lastScrollKeyRef.current === transcriptScrollKey) return;
+      lastScrollKeyRef.current = transcriptScrollKey;
+      node.scrollTop = node.scrollHeight;
+    },
+    [transcriptScrollKey],
+  );
 
   const onBack: (() => void) | null =
     loading || state.isContinuing
@@ -293,9 +303,8 @@ export default function FirstDraftsOnboarding() {
 
     if (!text) return;
 
-    setComposerDraft('');
-
     if (phase === 'context') {
+      setComposerDraft('');
       state.onSubmitContext({ offer: text });
       return;
     }
@@ -307,43 +316,87 @@ export default function FirstDraftsOnboarding() {
         if (nextName) {
           try {
             const token = await resolveAuthToken(getToken);
-            if (token) {
-              await BrandsService.getInstance(token).patch(brandId, {
-                label: nextName,
-              });
-              await refreshBrands();
-              setThreadNotices((prev) => [
-                ...prev,
-                { content: text, id: `u-${Date.now()}`, role: 'user' },
-                {
-                  content: t('conversation.brandKit.renamed', {
-                    brand: nextName,
-                  }),
-                  id: `a-${Date.now() + 1}`,
-                  role: 'assistant',
-                },
-              ]);
+            if (!token) {
+              throw new Error('Authentication unavailable');
             }
+            await BrandsService.getInstance(token).patch(brandId, {
+              label: nextName,
+            });
           } catch (caught) {
             logger.error('Failed to rename brand from onboarding chat', caught);
+            setThreadNotices((prev) => [
+              ...prev,
+              {
+                content: t('conversation.brandKit.saveError'),
+                id: `a-${Date.now()}`,
+                role: 'assistant',
+              },
+            ]);
+            return;
           }
+
+          setComposerDraft('');
+          setSavedBrandEdits((prev) => ({ ...prev, label: nextName }));
+          let refreshFailed = false;
+          try {
+            await refreshBrands();
+          } catch (caught) {
+            refreshFailed = true;
+            logger.warn(
+              'Renamed brand in onboarding chat, but brand list refresh failed',
+              caught,
+            );
+          }
+          setThreadNotices((prev) => [
+            ...prev,
+            { content: text, id: `u-${Date.now()}`, role: 'user' },
+            {
+              content: t(
+                refreshFailed
+                  ? 'conversation.brandKit.refreshError'
+                  : 'conversation.brandKit.renamed',
+                { brand: nextName },
+              ),
+              id: `a-${Date.now() + 1}`,
+              role: 'assistant',
+            },
+          ]);
           return;
         }
       }
+      setComposerDraft('');
       setIsEditingBrand(true);
       return;
     }
 
     if (phase === 'review') {
+      if (state.isPaymentPending || !result) return;
       const platform = resolveRewritePlatform(text);
-      if (
-        platform &&
-        state.canRewrite &&
-        (state.draftRewritesRemaining[platform] ?? 0) > 0
-      ) {
-        state.onRewrite(platform);
+      if (platform) {
+        setComposerDraft('');
+        if (
+          state.canRewrite &&
+          (state.draftRewritesRemaining[platform] ?? 0) > 0
+        ) {
+          state.onRewrite(platform);
+          return;
+        }
+        setThreadNotices((prev) => [
+          ...prev,
+          { content: text, id: `u-${Date.now()}`, role: 'user' },
+          {
+            content: t(
+              state.isGenerating || state.rewritingPlatform
+                ? 'conversation.rewriteBusy'
+                : 'conversation.rewriteUnavailable',
+            ),
+            id: `a-${Date.now() + 1}`,
+            role: 'assistant',
+          },
+        ]);
         return;
       }
+      setComposerDraft('');
       if (state.canRetry) {
         state.onSubmitContext({ offer: text });
       }
@@ -427,6 +480,7 @@ export default function FirstDraftsOnboarding() {
         hasTrial={hasTrial}
         isContinuing={state.isContinuing}
         isPaid={isPaid}
+        isPaymentPending={state.isPaymentPending}
         isStartingCheckout={isStartingCheckout}
         onBack={onBack}
         onOpenBrandEdit={() => setIsEditingBrand((prev) => !prev)}
@@ -453,7 +507,7 @@ export default function FirstDraftsOnboarding() {
               <main
                 aria-label={t('conversation.threadLabel')}
                 className={`${AGENT_CONVERSATION_SCROLL_CLASS} py-6`}
-                ref={mainRef}
+                ref={syncTranscriptScroll}
               >
                 <div
                   className={`${AGENT_CONVERSATION_TRACK_CLASS} flex flex-col gap-3`}
@@ -488,36 +542,45 @@ export default function FirstDraftsOnboarding() {
                         />
                       ) : null}
 
-                      <div
-                        className={AGENT_CONVERSATION_INLINE_ROW_CLASS}
-                        role="status"
-                      >
-                        {state.isScanning ||
-                        (phase === 'working' &&
-                          state.workingStep === 'scanning') ? (
+                      {state.isScanning ||
+                      (phase === 'working' &&
+                        state.workingStep === 'scanning') ? (
+                        <div
+                          className={AGENT_CONVERSATION_INLINE_ROW_CLASS}
+                          role="status"
+                        >
                           <Spinner />
-                        ) : (
+                          <span className="text-xs text-muted-foreground">
+                            {state.url.trim()
+                              ? t('trial.kitReading', {
+                                  link: state.url.trim(),
+                                })
+                              : t('working.scanning')}
+                          </span>
+                        </div>
+                      ) : !state.isScanFailed &&
+                        state.scan?.status !== 'failed' ? (
+                        <div
+                          className={AGENT_CONVERSATION_INLINE_ROW_CLASS}
+                          role="status"
+                        >
                           <Check
                             aria-hidden="true"
                             className="size-3.5 shrink-0 text-success"
                           />
-                        )}
-                        <span className="text-xs text-muted-foreground">
-                          {state.isScanning ||
-                          (phase === 'working' &&
-                            state.workingStep === 'scanning')
-                            ? state.url.trim()
-                              ? t('trial.kitReading', {
-                                  link: state.url.trim(),
-                                })
-                              : t('working.scanning')
-                            : state.url.trim()
+                          <span className="text-xs text-muted-foreground">
+                            {state.url.trim()
                               ? t('trial.kitRead', { link: state.url.trim() })
                               : t('trial.kitManual')}
-                        </span>
-                      </div>
+                          </span>
+                        </div>
+                      ) : null}
 
-                      {!state.isScanning && kit && phase !== 'working' ? (
+                      {!state.isScanning &&
+                      !state.isScanFailed &&
+                      state.scan?.status !== 'failed' &&
+                      kit &&
+                      phase !== 'working' ? (
                         <AgentChatMessage
                           isReadOnly
                           message={{
@@ -534,6 +597,8 @@ export default function FirstDraftsOnboarding() {
                       ) : null}
 
                       {brandId &&
+                      !state.isScanFailed &&
+                      state.scan?.status !== 'failed' &&
                       (kit || state.isScanning) &&
                       phase !== 'working' ? (
                         <OnboardingBrandKitTurn
@@ -546,6 +611,9 @@ export default function FirstDraftsOnboarding() {
                           link={state.url}
                           onEditingChange={setIsEditingBrand}
                           onRefreshBrand={refreshBrands}
+                          onSavedBrandEdit={(edits) =>
+                            setSavedBrandEdits(edits)
+                          }
                           summary={
                             kit ?? {
                               description: '',
@@ -627,6 +695,9 @@ export default function FirstDraftsOnboarding() {
                               isScanning={false}
                               onEditingChange={setIsEditingBrand}
                               onRefreshBrand={refreshBrands}
+                              onSavedBrandEdit={(edits) =>
+                                setSavedBrandEdits(edits)
+                              }
                               summary={kit}
                               tone={kit.tone ?? ''}
                               understood={state.understood}
@@ -740,323 +811,50 @@ export default function FirstDraftsOnboarding() {
 
                   {/* Turn 3: Generating & First 3 Drafts inline */}
                   {showDraftsTurn ? (
-                    <div className="flex flex-col gap-3">
-                      {phase === 'working' || state.isGenerating ? (
-                        <div
-                          className={AGENT_CONVERSATION_INLINE_ROW_CLASS}
-                          role="status"
-                        >
-                          <Spinner />
-                          <span className="text-xs text-muted-foreground">
-                            {t('working.drafting')}
-                          </span>
-                        </div>
-                      ) : result ? (
-                        <div className={AGENT_CONVERSATION_INLINE_ROW_CLASS}>
-                          <Check
-                            aria-hidden="true"
-                            className="size-3.5 shrink-0 text-success"
-                          />
-                          <span className="text-xs text-muted-foreground">
-                            {t('review.title')}
-                          </span>
-                        </div>
-                      ) : null}
-
-                      {phase !== 'working' ? (
-                        <>
-                          <AgentChatMessage
-                            isReadOnly
-                            message={{
-                              content: t('review.description', {
-                                brand: brandName,
-                              }),
-                              createdAt: '',
-                              id: 'onboarding-review-intro',
-                              role: 'assistant',
-                              threadId: 'onboarding',
-                            }}
-                            showFooter={false}
-                          />
-
-                          {result?.imageUrl ? (
-                            <Card padding={CardPadding.MD}>
-                              <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-                                <Image
-                                  alt={t('masterAlt', { brand: brandName })}
-                                  className="aspect-square w-full max-w-36 shrink-0 rounded-md object-cover"
-                                  height={320}
-                                  src={result.imageUrl}
-                                  unoptimized
-                                  width={320}
-                                />
-                                <div className="flex flex-col gap-1.5">
-                                  <h2 className="text-sm font-medium text-foreground">
-                                    {t('review.masterTitle')}
-                                  </h2>
-                                  <p className="text-sm text-muted-foreground">
-                                    {t('review.masterDescription')}
-                                  </p>
-                                </div>
-                              </div>
-                            </Card>
-                          ) : null}
-
-                          <UnderstoodLine
-                            canRedo={state.canRetry && Boolean(result)}
-                            isBusy={
-                              state.isGenerating ||
-                              state.isContinuing ||
-                              Boolean(state.rewritingPlatform)
-                            }
-                            maxRounds={state.maxRounds}
-                            onNotRight={state.onNotRight}
-                            round={state.round}
-                            understood={state.understood}
-                          />
-
-                          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                            {(result?.drafts ?? [])
-                              .toSorted(
-                                (left, right) =>
-                                  GALLERY_ORDER.indexOf(left.platform) -
-                                  GALLERY_ORDER.indexOf(right.platform),
-                              )
-                              .map((draft) => (
-                                <DraftCard
-                                  avatarUrl={
-                                    state.scan?.summary?.logoUrl ||
-                                    selectedBrand?.logoUrl
-                                  }
-                                  brandName={
-                                    state.scan?.summary?.name ||
-                                    selectedBrand?.label
-                                  }
-                                  draft={draft}
-                                  images={(result?.campaignImages ?? []).filter(
-                                    (image) =>
-                                      image.platform === draft.platform,
-                                  )}
-                                  isMediaGenerating={state.isGenerating}
-                                  isRewriteBusy={
-                                    state.isGenerating ||
-                                    Boolean(state.rewritingPlatform)
-                                  }
-                                  isRewriting={
-                                    state.rewritingPlatform === draft.platform
-                                  }
-                                  isSaving={state.savingPostIds.includes(
-                                    draft.postId,
-                                  )}
-                                  key={draft.postId}
-                                  masterUrl={result?.imageUrl ?? null}
-                                  onRetryMedia={
-                                    state.canRetryMedia
-                                      ? state.onRetryMedia
-                                      : undefined
-                                  }
-                                  onRewrite={
-                                    state.canRewrite
-                                      ? state.onRewrite
-                                      : undefined
-                                  }
-                                  onVerdict={state.onVerdict}
-                                  rewritesRemaining={
-                                    state.draftRewritesRemaining[draft.platform]
-                                  }
-                                  verdict={state.verdicts[draft.postId]}
-                                />
-                              ))}
-
-                            {state.isGenerating ||
-                            state.isPaymentPending ||
-                            !result
-                              ? GALLERY_ORDER.filter(
-                                  (platform) =>
-                                    !result?.drafts.some(
-                                      (draft) => draft.platform === platform,
-                                    ),
-                                ).map((platform) => (
-                                  <PostSlot
-                                    avatarUrl={
-                                      state.scan?.summary?.logoUrl ||
-                                      selectedBrand?.logoUrl
-                                    }
-                                    brandName={brandName}
-                                    isFull
-                                    key={`slot-${platform}`}
-                                    label={t('review.slotWriting')}
-                                    platform={platform}
-                                  />
-                                ))
-                              : state.canRewrite && result.drafts.length > 0
-                                ? GALLERY_ORDER.filter(
-                                    (platform) =>
-                                      !result.drafts.some(
-                                        (draft) => draft.platform === platform,
-                                      ),
-                                  ).map((platform) => (
-                                    <MissingDraftCard
-                                      isBusy={Boolean(state.rewritingPlatform)}
-                                      isRewriting={
-                                        state.rewritingPlatform === platform
-                                      }
-                                      key={platform}
-                                      onRewrite={state.onRewrite}
-                                      platform={platform}
-                                      rewritesRemaining={
-                                        state.draftRewritesRemaining[platform]
-                                      }
-                                    />
-                                  ))
-                                : null}
-                          </div>
-
-                          {!result &&
-                          !state.isGenerating &&
-                          !state.isPaymentPending &&
-                          hasTrial ? (
-                            <div className="flex flex-wrap items-center gap-3">
-                              <Button
-                                label={t('review.tryAgain')}
-                                onClick={state.onRetryStart}
-                                size={ButtonSize.SM}
-                                variant={ButtonVariant.SECONDARY}
-                              />
-                            </div>
-                          ) : null}
-
-                          {result && !state.isGenerating ? (
-                            <p className="text-xs text-muted-foreground">
-                              {t(
-                                hasTrial
-                                  ? 'review.trialCredits'
-                                  : 'review.videoWithCredits',
-                              )}
-                            </p>
-                          ) : null}
-
-                          {result &&
-                          !state.isGenerating &&
-                          !result.imageUrl &&
-                          result.drafts.length > 0 ? (
-                            <div className="flex flex-wrap items-center gap-3">
-                              <InlineMessage tone="muted">
-                                {t('review.imageFailed')}
-                              </InlineMessage>
-                              {state.canRetryMedia ? (
-                                <Button
-                                  label={t('review.retryMedia')}
-                                  onClick={state.onRetryMedia}
-                                  size={ButtonSize.SM}
-                                  variant={ButtonVariant.SECONDARY}
-                                />
-                              ) : null}
-                            </div>
-                          ) : null}
-
-                          {result &&
-                          !state.isGenerating &&
-                          result.drafts.length <
-                            ONBOARDING_DRAFT_PLATFORMS.length ? (
-                            <InlineMessage tone="muted">
-                              {t(
-                                result.status === 'unavailable'
-                                  ? 'review.unavailable'
-                                  : 'review.partial',
-                              )}
-                            </InlineMessage>
-                          ) : null}
-
-                          {phase === 'review' && result ? (
-                            <div
-                              aria-label={t('actions.label')}
-                              className="flex flex-wrap items-center gap-2 pt-1"
-                              role="toolbar"
-                            >
-                              <Button
-                                isLoading={state.isContinuing}
-                                onClick={() => state.onAdvance()}
-                                withWrapper={false}
-                              >
-                                {t(
-                                  isLastStep
-                                    ? 'actions.finish'
-                                    : 'actions.continue',
-                                )}
-                                <ArrowRight
-                                  aria-hidden="true"
-                                  className="size-4"
-                                />
-                              </Button>
-                            </div>
-                          ) : null}
-                        </>
-                      ) : null}
-                    </div>
+                    <OnboardingDraftsTurn
+                      avatarUrl={
+                        state.scan?.summary?.logoUrl || selectedBrand?.logoUrl
+                      }
+                      brandName={brandName}
+                      canRetry={state.canRetry}
+                      canRetryMedia={state.canRetryMedia}
+                      canRewrite={state.canRewrite}
+                      draftRewritesRemaining={state.draftRewritesRemaining}
+                      hasTrial={hasTrial}
+                      isContinuing={state.isContinuing}
+                      isGenerating={state.isGenerating}
+                      isLastStep={isLastStep}
+                      isPaymentPending={state.isPaymentPending}
+                      maxRounds={state.maxRounds}
+                      onAdvance={() => state.onAdvance()}
+                      onNotRight={state.onNotRight}
+                      onRetryMedia={state.onRetryMedia}
+                      onRetryStart={state.onRetryStart}
+                      onRewrite={state.onRewrite}
+                      onVerdict={state.onVerdict}
+                      phase={phase}
+                      result={result}
+                      rewritingPlatform={state.rewritingPlatform}
+                      round={state.round}
+                      savingPostIds={state.savingPostIds}
+                      understood={state.understood}
+                      verdicts={state.verdicts}
+                    />
                   ) : null}
 
                   {/* Turn 4: Optional Social Channels inline */}
                   {showChannelsTurn && result && brandId ? (
-                    <div className="flex flex-col gap-3">
-                      <AgentChatMessage
-                        isReadOnly
-                        message={{
-                          content: t('channels.description'),
-                          createdAt: '',
-                          id: 'onboarding-channels-intro',
-                          role: 'assistant',
-                          threadId: 'onboarding',
-                        }}
-                        showFooter={false}
-                      />
-
-                      <ConnectPlatforms
-                        brandId={brandId}
-                        onConnectedChange={setConnectedCount}
-                        returnTo={`${APP_ROUTES.ONBOARDING.BRAND}?step=channels`}
-                      />
-
-                      <div
-                        aria-label={t('actions.label')}
-                        className="flex flex-wrap items-center justify-between gap-2 pt-1"
-                        role="toolbar"
-                      >
-                        <AllChannelsDialog />
-                        {phase === 'channels' ? (
-                          <div className="flex flex-wrap items-center gap-2">
-                            {canSkipChannels ? (
-                              <Button
-                                isDisabled={
-                                  state.isContinuing || isStartingCheckout
-                                }
-                                label={t('actions.skipStep')}
-                                onClick={() => state.onAdvance()}
-                                variant={ButtonVariant.SECONDARY}
-                                withWrapper={false}
-                              />
-                            ) : null}
-                            {canContinueChannels ? (
-                              <Button
-                                isLoading={state.isContinuing}
-                                onClick={() => state.onAdvance()}
-                                withWrapper={false}
-                              >
-                                {t(
-                                  isLastStep
-                                    ? 'actions.finish'
-                                    : 'actions.continue',
-                                )}
-                                <ArrowRight
-                                  aria-hidden="true"
-                                  className="size-4"
-                                />
-                              </Button>
-                            ) : null}
-                          </div>
-                        ) : null}
-                      </div>
-                    </div>
+                    <OnboardingChannelsTurn
+                      brandId={brandId}
+                      canContinue={canContinueChannels}
+                      canSkip={canSkipChannels}
+                      isActive={phase === 'channels'}
+                      isContinuing={state.isContinuing}
+                      isLastStep={isLastStep}
+                      isStartingCheckout={isStartingCheckout}
+                      onAdvance={() => state.onAdvance()}
+                      onConnectedChange={setConnectedCount}
+                    />
                   ) : null}
 
                   {/* Turn 5: Mac Desktop download handoff inline */}
@@ -1103,11 +901,16 @@ export default function FirstDraftsOnboarding() {
                   allowEmptySubmit={phase === 'url' && Boolean(result)}
                   ariaLabel={composerAriaLabel}
                   inputRequest={composerInputRequest}
-                  isBusy={state.isContinuing || state.isGenerating}
+                  isBusy={
+                    state.isContinuing ||
+                    state.isGenerating ||
+                    state.isPaymentPending
+                  }
                   isSubmitDisabled={
                     phase === 'channels' ||
                     phase === 'desktop' ||
-                    phase === 'working'
+                    phase === 'working' ||
+                    (phase === 'review' && (state.isPaymentPending || !result))
                   }
                   leadingAction={
                     phase === 'url' && brandId ? (
