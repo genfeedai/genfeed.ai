@@ -229,7 +229,6 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/files/src/services/youtube/youtube.service.spec.ts',
   'apps/server/mcp/src/services/tool-registry.alias.spec.ts',
   'apps/server/mcp/src/services/tool-registry.campaign.spec.ts',
-  'apps/server/mcp/src/tools/scheduler.tool.spec.ts',
   // keep: Security guard: which terminal sockets are rejected, accepted or sent events, by origin and token.
   'apps/server/notifications/src/services/terminal/terminal.gateway.spec.ts',
   'apps/server/slack/src/services/__tests__/slack-bot-manager.service.spec.ts',
