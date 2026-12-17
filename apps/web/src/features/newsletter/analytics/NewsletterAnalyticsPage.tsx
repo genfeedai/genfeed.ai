@@ -1,6 +1,7 @@
 'use client';
 
 import { useAnalyticsContext } from '@contexts/analytics/analytics-context';
+import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import {
   APP_ROUTES,
   BRAND_SUBSCRIBER_SOURCES,
@@ -274,10 +275,20 @@ export default function NewsletterAnalyticsPage() {
       ) : !analytics.isLoading && (data?.sends?.length ?? 0) === 0 ? (
         <div className="mb-6 space-y-2 rounded-lg border border-border p-6">
           <h2 className="font-semibold">{translateModule('noSends')}</h2>
-          <p>{translateModule('noSendsDescription')}</p>
-          <Link href={href(APP_ROUTES.NEWSLETTER.WRITE)}>
-            {translateModule('writeIssue')}
-          </Link>
+          <p className="text-sm text-muted-foreground">
+            {translateModule('noSendsDescription')}
+          </p>
+          <div className="pt-1">
+            <Button
+              asChild
+              size={ButtonSize.SM}
+              variant={ButtonVariant.SECONDARY}
+            >
+              <Link href={href(APP_ROUTES.NEWSLETTER.WRITE)}>
+                {translateModule('writeIssue')}
+              </Link>
+            </Button>
+          </div>
         </div>
       ) : null}
       {analytics.isError ? null : (

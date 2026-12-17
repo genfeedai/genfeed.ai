@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   controlSend: vi.fn(),
   error: vi.fn(),
   getEmailPreview: vi.fn(),
+  getSettings: vi.fn(),
   getSubscriberStats: vi.fn(),
   listSends: vi.fn(),
   patch: vi.fn(),
@@ -50,6 +51,7 @@ vi.mock('@services/content/newsletter-module.service', () => {
   const service = {
     controlSend: mocks.controlSend,
     getEmailPreview: mocks.getEmailPreview,
+    getSettings: mocks.getSettings,
     getSubscriberStats: mocks.getSubscriberStats,
     listSends: mocks.listSends,
     sendIssue: mocks.sendIssue,
@@ -70,6 +72,19 @@ vi.mock('@services/core/notifications.service', () => {
   const notifications = { error: mocks.error, success: mocks.success };
   return { NotificationsService: { getInstance: () => notifications } };
 });
+
+const SETTINGS = {
+  brandId: 'brand-1',
+  footerText: null,
+  isAttributionEnabled: true,
+  isWelcomeEnabled: false,
+  paidPriceCredits: null,
+  postalAddress: '123 Main St, Austin, TX 78701',
+  replyTo: 'editor@example.com',
+  senderName: 'Studio',
+  welcomeBody: null,
+  welcomeSubject: null,
+};
 
 const STATS = {
   active: 3,
@@ -125,6 +140,7 @@ describe('NewsletterSendCard', () => {
       subject: 'Issue 1',
       text: 'Issue 1\n\nPreview body\n\n---\nUnsubscribe: #',
     });
+    mocks.getSettings.mockResolvedValue(SETTINGS);
     mocks.getSubscriberStats.mockResolvedValue(STATS);
     mocks.listSends.mockResolvedValue(EMPTY_SENDS);
     mocks.sendIssue.mockResolvedValue({});
@@ -328,6 +344,72 @@ describe('NewsletterSendCard', () => {
       expect(mocks.success).toHaveBeenCalledWith(
         'Test sent to owner@example.com.',
       ),
+    );
+  });
+
+  it('blocks live and test sends with a link to Settings when postal address is missing', async () => {
+    mocks.getSettings.mockResolvedValue({ ...SETTINGS, postalAddress: null });
+    renderCard(issue());
+
+    expect(
+      await screen.findByText(
+        /Add a postal address in Settings before sending test emails or issues\./,
+      ),
+    ).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Open settings' })).toHaveAttribute(
+      'href',
+      '/acme/studio/newsletter/settings',
+    );
+    expect(
+      screen.getByRole('button', { name: 'Send me a test' }),
+    ).toBeDisabled();
+    expect(
+      screen.getByRole('button', { name: 'Send to 3 subscribers' }),
+    ).toBeDisabled();
+  });
+
+  it('surfaces 4xx API errors instead of a generic failure message', async () => {
+    mocks.sendIssue.mockRejectedValueOnce({
+      response: {
+        data: {
+          message:
+            'This send needs 3 emails and your plan has 1 left this month.',
+        },
+        status: 403,
+      },
+    });
+    renderCard(issue());
+
+    const send = await screen.findByRole('button', {
+      name: 'Send to 3 subscribers',
+    });
+    await waitFor(() => expect(send).toBeEnabled());
+    fireEvent.click(send);
+
+    await waitFor(() =>
+      expect(mocks.error).toHaveBeenCalledWith(
+        'This send needs 3 emails and your plan has 1 left this month.',
+      ),
+    );
+  });
+
+  it('falls back to the generic failure message on 5xx errors', async () => {
+    mocks.sendTest.mockRejectedValueOnce({
+      response: {
+        data: { message: 'Internal provider trace' },
+        status: 500,
+      },
+    });
+    renderCard(issue());
+
+    const testButton = await screen.findByRole('button', {
+      name: 'Send me a test',
+    });
+    await waitFor(() => expect(testButton).toBeEnabled());
+    fireEvent.click(testButton);
+
+    await waitFor(() =>
+      expect(mocks.error).toHaveBeenCalledWith('That did not work. Try again.'),
     );
   });
 });

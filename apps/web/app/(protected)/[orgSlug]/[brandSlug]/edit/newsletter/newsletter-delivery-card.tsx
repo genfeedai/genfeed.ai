@@ -146,6 +146,12 @@ export default function NewsletterDeliveryCard({
     translate,
   ]);
 
+  const hasExternalHistory =
+    targets.length > 0 || Boolean(newsletter.externalUrl?.trim());
+  if (accounts.length === 0 && !hasExternalHistory) {
+    return null;
+  }
+
   return (
     <Card variant={CardVariant.INSET} gap={CardGap.LG}>
       <div className="space-y-1">
