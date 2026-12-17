@@ -1953,6 +1953,7 @@
       "actions": {
         "copied": "Copié",
         "copy": "Copier",
+        "openMobile": "Ouvrir Genfeed",
         "tryAgain": "Réessayer"
       },
       "awaiting": {

@@ -194,7 +194,7 @@ export default function LoginBetterAuth({
   const startedMobileLogin = useRef(false);
   const mobileGoogle =
     searchParams.get('provider') === 'google' &&
-    callbackURL.startsWith('/oauth/cli?') &&
+    callbackURL.startsWith(`${APP_ROUTES.OAUTH_CLI}?`) &&
     new URLSearchParams(callbackURL.split('?')[1]).get('return_to') ===
       'genfeed://auth';
 

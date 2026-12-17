@@ -506,6 +506,7 @@
       "actions": {
         "copied": "Copied",
         "copy": "Copy",
+        "openMobile": "Open Genfeed",
         "tryAgain": "Try again"
       },
       "awaiting": {

@@ -378,6 +378,9 @@ describe('CliAuthPage', () => {
         'genfeed://auth?code=once&state=mobile-state',
       ),
     );
+    expect(
+      screen.getByRole('button', { name: 'Open Genfeed' }),
+    ).toBeInTheDocument();
   });
 
   it('shows the manual code path while the desktop exchange is still pending', async () => {

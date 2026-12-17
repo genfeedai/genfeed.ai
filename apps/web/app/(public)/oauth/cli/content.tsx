@@ -637,7 +637,7 @@ function CliAuthPageContent() {
                 );
             }}
           >
-            Genfeed
+            {translate('actions.openMobile')}
           </Button>
         ) : (
           <Spinner size={ComponentSize.SM} />
