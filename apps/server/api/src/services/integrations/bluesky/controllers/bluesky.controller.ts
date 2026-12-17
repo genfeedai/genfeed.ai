@@ -142,12 +142,14 @@ export class BlueskyController {
   @RequiredScopes(ApiKeyScope.ADMIN)
   async verify(
     @Req() request: Request,
+    @CurrentUser() user: User,
     @Body() body: CreateCredentialVerifyDto,
   ) {
     await throwIfOAuthCallbackError(
       this.credentialsService,
       body,
       CredentialPlatform.BLUESKY,
+      user,
     );
     if (!body.code || !body.state) {
       throw new HttpException(
@@ -163,6 +165,7 @@ export class BlueskyController {
       this.credentialsService,
       body.state,
       CredentialPlatform.BLUESKY,
+      user,
     );
     if (claim?.alreadyConnected) {
       return serializeSingle(request, CredentialSerializer, claim.credential);

@@ -1,14 +1,16 @@
 'use client';
 
 import CreativeAppWorkspace from '@ui/layout/creative-app-workspace/CreativeAppWorkspace';
+import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useEffect } from 'react';
 import OrganizationModulePreferenceGate from '@/components/guards/organization-module/OrganizationModulePreferenceGate';
 import { ANALYTICS_EVENTS, captureAnalyticsEvent } from '@/lib/analytics';
 import EditorCreatePane from './EditorCreatePane';
-import EditorFinishVideo from './EditorFinishVideo';
 import EditorProjectsList from './EditorProjectsList';
+
+const EditorFinishVideo = dynamic(() => import('./EditorFinishVideo'));
 
 /**
  * Editor with no project open: the prompt that starts one on the left, the

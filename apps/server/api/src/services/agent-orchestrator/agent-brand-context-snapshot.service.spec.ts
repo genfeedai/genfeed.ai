@@ -90,6 +90,7 @@ function renderBrandContext(
 
 function createHarness(options?: {
   brand?: Record<string, unknown> | null;
+  isCodedMotionAvailable?: boolean;
   memories?: AgentMemoryDocument[];
 }) {
   const getFeedbackMemoriesForGeneration = vi
@@ -181,6 +182,9 @@ function createHarness(options?: {
     contextService,
     contextAssembly as never,
     registry as never,
+    {
+      isAvailableForTurn: async () => options?.isCodedMotionAvailable ?? true,
+    } as never,
   );
   return {
     brandsService,
@@ -290,6 +294,21 @@ describe('AgentBrandContextSnapshotService', () => {
       key: 'default-model',
       label: 'Default Model',
     });
+  });
+
+  it('shows the coded-motion guidance the chat turn gets while the renderer is down', async () => {
+    const { service } = createHarness({ isCodedMotionAvailable: false });
+
+    const snapshot = await service.buildSnapshot({
+      brandId: BRAND_ID,
+      organizationId: ORG_ID,
+      userId: USER_ID,
+    });
+
+    expect(snapshot.systemPrompt).toContain(
+      'Coded motion is not available here right now',
+    );
+    expect(snapshot.systemPrompt).not.toContain('quote_visual_code_generation');
   });
 
   it('reports layers, stored-only data, and what the budget trimmed', async () => {

@@ -1,5 +1,6 @@
 import { TikTokAdsAdapter } from '@api/services/ads-gateway/adapters/tiktok-ads.adapter';
 import { TikTokAdsService } from '@api/services/integrations/tiktok-ads/services/tiktok-ads.service';
+import type { TikTokAdsOAuthService } from '@api/services/integrations/tiktok-ads/services/tiktok-ads-oauth.service';
 import { axiosResponse } from '@api-test/helpers/axios-response';
 import type { AdsAdapterContext } from '@genfeedai/contracts/interfaces';
 import { createMockLogger } from '@libs/logger/logger.mock';
@@ -146,8 +147,13 @@ function createTikTokService(tables: Record<string, Row[]>) {
   );
 }
 
-function createTikTok(tables: Record<string, Row[]>) {
-  return new TikTokAdsAdapter(createTikTokService(tables), createMockLogger());
+function createTikTok(
+  tables: Record<string, Row[]>,
+  authorizedIds: string[] = [],
+) {
+  return new TikTokAdsAdapter(createTikTokService(tables), {
+    listAuthorizedAdvertiserIds: async () => authorizedIds,
+  } as unknown as TikTokAdsOAuthService);
 }
 
 /** Lets the service's delay between requests pass without waiting for it. */
@@ -228,32 +234,37 @@ describe('TikTok ads gateway reads', () => {
     vi.useRealTimers();
   });
 
-  it('reads account currency, time zone and status', async () => {
-    const adapter = createTikTok({
-      'advertiser/info': [
-        {
-          advertiser_id: 'advertiser-1',
-          currency: 'EUR',
-          name: 'Advertiser',
-          status: 'STATUS_ENABLE',
-          timezone: 'Europe/Paris',
-        },
-      ],
-      'oauth2/advertiser/get': [
-        { advertiser_id: 'advertiser-1', advertiser_name: 'Advertiser' },
-      ],
+  it('reads every authorized account with its currency, time zone and status', async () => {
+    const advertiser = (id: string) => ({
+      advertiser_id: id,
+      currency: 'EUR',
+      name: 'Advertiser',
+      status: 'STATUS_ENABLE',
+      timezone: 'Europe/Paris',
     });
-
-    await expect(read(adapter.getAdAccounts(context))).resolves.toEqual([
+    const adapter = createTikTok(
       {
+        'advertiser/info': [
+          advertiser('advertiser-1'),
+          advertiser('advertiser-2'),
+          advertiser('advertiser-3'),
+        ],
+      },
+      ['advertiser-1', 'advertiser-2'],
+    );
+
+    // The gateway lists accounts before one is chosen.
+    const accounts = adapter.getAdAccounts({ ...context, adAccountId: '' });
+    await expect(read(accounts)).resolves.toEqual(
+      ['advertiser-1', 'advertiser-2'].map((id) => ({
         currency: 'EUR',
-        id: 'advertiser-1',
+        id,
         name: 'Advertiser',
         platform: 'tiktok',
         status: 'STATUS_ENABLE',
         timezone: 'Europe/Paris',
-      },
-    ]);
+      })),
+    );
   });
 
   describe('campaigns', () => {

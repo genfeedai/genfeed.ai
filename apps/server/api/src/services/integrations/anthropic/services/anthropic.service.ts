@@ -427,12 +427,12 @@ export class AnthropicService {
 
     try {
       const requestParams = this.buildRequestParams(params);
-      const response = await client.messages.create(requestParams);
-      this.assertNotDeclined(response as Message);
-      return this.convertResponse(
-        response as Message,
-        this.toRegistryKey(params.model),
-      );
+      // The SDK refuses a long answer that is not streamed.
+      const response = await client.messages
+        .stream(requestParams)
+        .finalMessage();
+      this.assertNotDeclined(response);
+      return this.convertResponse(response, this.toRegistryKey(params.model));
     } catch (error: unknown) {
       this.loggerService.error(
         `${this.constructorName}.chatCompletion failed`,

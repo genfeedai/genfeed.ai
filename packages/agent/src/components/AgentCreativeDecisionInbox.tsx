@@ -117,7 +117,7 @@ export function AgentCreativeDecisionInbox({
   onWithdraw,
 }: AgentCreativeDecisionInboxProps): ReactElement | null {
   const translate = useTranslations('agent.decisionInbox');
-  const [activeIndex, setActiveIndex] = useState(0);
+  const [activeId, setActiveId] = useState<string | null>(null);
   const [selectedOptionId, setSelectedOptionId] = useState<string | null>(null);
   const [reason, setReason] = useState('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -130,12 +130,18 @@ export function AgentCreativeDecisionInbox({
   );
 
   const items = controlledDecisions ?? bridgeDecisions;
-  if (items.length === 0) {
-    return null;
-  }
-
-  const clampedIndex = Math.min(activeIndex, items.length - 1);
+  const clampedIndex = Math.max(
+    0,
+    items.findIndex((item) => item.decisionId === activeId),
+  );
   const current = items[clampedIndex];
+  const currentId = current?.decisionId ?? null;
+  if (activeId !== currentId) {
+    setActiveId(currentId);
+    setSelectedOptionId(null);
+    setReason('');
+    setErrorMessage(null);
+  }
   if (!current) {
     return null;
   }
@@ -207,7 +213,8 @@ export function AgentCreativeDecisionInbox({
 
     if (event.key === 'j' && clampedIndex < items.length - 1) {
       event.preventDefault();
-      setActiveIndex(clampedIndex + 1);
+      setActiveId(items[clampedIndex + 1].decisionId);
+      setReason('');
       setSelectedOptionId(null);
       setErrorMessage(null);
       return;
@@ -215,23 +222,36 @@ export function AgentCreativeDecisionInbox({
 
     if (event.key === 'k' && clampedIndex > 0) {
       event.preventDefault();
-      setActiveIndex(clampedIndex - 1);
+      setActiveId(items[clampedIndex - 1].decisionId);
+      setReason('');
       setSelectedOptionId(null);
       setErrorMessage(null);
       return;
     }
 
     if (DIGIT_KEY_PATTERN.test(event.key)) {
-      const option = current.options[Number.parseInt(event.key, 10) - 1];
+      const index = Number.parseInt(event.key, 10) - 1;
+      const option = current.options[index];
       if (option) {
         event.preventDefault();
+        // The tile group navigates from the focused radio on the next arrow key.
+        event.currentTarget
+          .querySelectorAll<HTMLElement>('[role="radio"]')
+          [index]?.focus();
         setSelectedOptionId(option.id);
         setErrorMessage(null);
       }
       return;
     }
 
-    if (event.key === 'Enter' && resolvedOption) {
+    if (
+      event.key === 'Enter' &&
+      resolvedOption &&
+      !(
+        event.target instanceof Element &&
+        event.target.closest('button:not([role="radio"])')
+      )
+    ) {
       event.preventDefault();
       void submitAnswer(resolvedOption.id);
     }
@@ -259,7 +279,7 @@ export function AgentCreativeDecisionInbox({
         <span className="text-2xs text-muted-foreground">
           {translate('keysHint', {
             current: clampedIndex + 1,
-            optionsCount: current.options.length,
+            optionsCount: Math.min(9, current.options.length),
             total: items.length,
           })}
         </span>

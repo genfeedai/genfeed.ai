@@ -125,6 +125,8 @@ export interface ResolvedIdentity {
   photoIngredientId?: string;
   photoUrl?: string;
   savedVoice?: ResolvableVoiceDocument;
+  /** Word times of the saved narration in `audioUrl`, when known. */
+  wordTimings?: SpeechWordTiming[];
 }
 
 export type ResolvableVoiceDocument = Pick<
@@ -138,7 +140,7 @@ export interface ResolvedAudioSource {
   audioDuration: number;
   audioUrl?: string;
   heygenVoiceId?: string;
-  /** Known only for speech ElevenLabs generated for this video. */
+  /** Known only for speech ElevenLabs generated. */
   wordTimings?: SpeechWordTiming[];
 }
 

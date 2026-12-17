@@ -233,7 +233,7 @@ describe('WorkflowMediaGenerationExecutorRegistrarService', () => {
     );
   });
 
-  it('mints fresh media grants for the run scope right before the Replicate call', async () => {
+  it('mints fresh media grants for the run scope and sends them to Replicate', async () => {
     const createAndLinkProcessingOutput = vi.fn(
       async (
         args: Parameters<
@@ -300,6 +300,133 @@ describe('WorkflowMediaGenerationExecutorRegistrarService', () => {
       undefined,
       'continuation-1',
     );
+  });
+
+  it.each([
+    {
+      mediaUrl: 'https://api.test/images/source-1',
+      sent: 'https://cdn.test/signed/source-1?Signature=fresh',
+    },
+    {
+      mediaUrl: 'https://cdn.test/images/stored-file?Signature=abc',
+      sent: 'https://cdn.test/images/stored-file?Signature=abc',
+    },
+  ])(
+    'reframes $mediaUrl from a URL Replicate can fetch',
+    async ({ mediaUrl, sent }) => {
+      const helper = {
+        buildMediaIngredientUrl: (id: string) =>
+          `https://api.test/images/${id}`,
+        createAndLinkProcessingOutput: async (
+          args: Parameters<
+            WorkflowEngineExecutorHelperService['createAndLinkProcessingOutput']
+          >[0],
+        ) => {
+          await args.runProvider('ingredient-1', 'continuation-1');
+          return { ingredientId: 'ingredient-1', metadataId: 'metadata-1' };
+        },
+        extractIngredientId: (url: string) =>
+          url.match(/\/images\/([^/?#]+)/)?.[1],
+        readConfigString: () => undefined,
+        resolveBrandIdFromInputOrFail: async () => 'brand-1',
+        resolveMediaOutputCategory: () => 'IMAGE',
+        wrapEngineExecutor,
+      } as unknown as WorkflowEngineExecutorHelperService;
+      const plan = {
+        authorizeProviderInput: async (input: Record<string, unknown>) => ({
+          ...input,
+          image: 'https://cdn.test/signed/source-1?Signature=fresh',
+        }),
+      } as unknown as WorkflowMediaProviderPlanService;
+      const replicateService = { runModel: vi.fn().mockResolvedValue('p-1') };
+      const engine = new WorkflowEngine();
+      new WorkflowMediaGenerationExecutorRegistrarService(
+        helper,
+        { log: vi.fn() } as never,
+        plan,
+        undefined,
+        replicateService as never,
+      ).register(engine);
+
+      await getActionExecutor(engine, 'reframe')?.(
+        {
+          config: { targetAspectRatio: '9:16' },
+          id: 'reframe-1',
+          inputs: [],
+          label: 'Reframe',
+          type: 'reframe',
+        },
+        new Map([['media', mediaUrl]]),
+        {
+          organizationId: 'org-1',
+          runId: 'run-1',
+          userId: 'user-1',
+          workflowId: 'workflow-1',
+          workflowVersionId: 'version-1',
+        },
+      );
+
+      expect(replicateService.runModel).toHaveBeenCalledWith(
+        expect.any(String),
+        { aspect_ratio: '9:16', image: sent },
+        undefined,
+        'continuation-1',
+      );
+    },
+  );
+
+  it('creates no reframe output when its media cannot be found', async () => {
+    const outputs: unknown[] = [];
+    const helper = {
+      buildMediaIngredientUrl: (id: string) => `https://api.test/images/${id}`,
+      createAndLinkProcessingOutput: async (
+        args: Parameters<
+          WorkflowEngineExecutorHelperService['createAndLinkProcessingOutput']
+        >[0],
+      ) => {
+        outputs.push(args.output);
+        await args.runProvider('ingredient-1', 'continuation-1');
+        return { ingredientId: 'ingredient-1', metadataId: 'metadata-1' };
+      },
+      extractIngredientId: () => 'source-1',
+      readConfigString: () => undefined,
+      resolveBrandIdFromInputOrFail: async () => 'brand-1',
+      resolveMediaOutputCategory: () => 'IMAGE',
+      wrapEngineExecutor,
+    } as unknown as WorkflowEngineExecutorHelperService;
+    const engine = new WorkflowEngine();
+    new WorkflowMediaGenerationExecutorRegistrarService(
+      helper,
+      { log: vi.fn() } as never,
+      {
+        authorizeProviderInput: async () => {
+          throw new Error('Media is unavailable');
+        },
+      } as unknown as WorkflowMediaProviderPlanService,
+      undefined,
+      { runModel: async () => 'p-1' } as never,
+    ).register(engine);
+
+    await expect(
+      getActionExecutor(engine, 'reframe')?.(
+        {
+          config: { targetAspectRatio: '9:16' },
+          id: 'reframe-1',
+          inputs: [],
+          label: 'Reframe',
+          type: 'reframe',
+        },
+        new Map([['media', 'https://api.test/images/source-1']]),
+        {
+          organizationId: 'org-1',
+          runId: 'run-1',
+          userId: 'user-1',
+          workflowId: 'workflow-1',
+          workflowVersionId: 'version-1',
+        },
+      ),
+    ).rejects.toThrow('Media is unavailable');
+    expect(outputs).toEqual([]);
   });
 
   it('preserves compiled negative prompts and canonical provenance in the workflow result and persisted output', async () => {

@@ -110,6 +110,7 @@ export class FacebookController {
   @RequiredScopes(ApiKeyScope.ADMIN)
   async verify(
     @Req() request: Request,
+    @CurrentUser() user: User,
     @Body() body: CreateCredentialVerifyDto,
   ) {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
@@ -120,6 +121,7 @@ export class FacebookController {
         this.credentialsService,
         body,
         CredentialPlatform.FACEBOOK,
+        user,
       );
 
       if (!body.code || !body.state) {
@@ -136,6 +138,7 @@ export class FacebookController {
         this.credentialsService,
         body.state,
         CredentialPlatform.FACEBOOK,
+        user,
       );
       if (claim?.alreadyConnected) {
         return serializeSingle(request, CredentialSerializer, claim.credential);

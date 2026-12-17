@@ -73,7 +73,7 @@ const CREDENTIAL_PLATFORM_BY_PLATFORM: Record<
 > = {
   google: CredentialPlatform.GOOGLE_ADS,
   meta: CredentialPlatform.FACEBOOK,
-  tiktok: CredentialPlatform.TIKTOK,
+  tiktok: CredentialPlatform.TIKTOK_ADS,
   x: CredentialPlatform.X_ADS,
   youtube: CredentialPlatform.GOOGLE_ADS,
 };

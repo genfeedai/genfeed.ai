@@ -35,8 +35,7 @@ export function resolveProviderFeatures(input: {
     supportsModelSwitch: true,
     supportsPersistentSession: isAcp,
     supportsWorkspaceFolder:
-      (input.runtimeKey === 'local/claude-cli' && isOsSandboxSupported) ||
-      isAcp,
+      input.runtimeKey === 'local/claude-cli' && isOsSandboxSupported,
   };
 }
 

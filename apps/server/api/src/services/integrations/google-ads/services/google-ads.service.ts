@@ -11,6 +11,7 @@ import type {
   GoogleAdsAdInsights,
   GoogleAdsAdRow,
   GoogleAdsAssetRow,
+  GoogleAdsBudgetRow,
   GoogleAdsCampaign,
   GoogleAdsCampaignMetrics,
   GoogleAdsCampaignRow,
@@ -34,9 +35,13 @@ import { Traced } from '@libs/tracing/traced';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
 import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
 import { HttpService } from '@nestjs/axios';
-import { BadRequestException, Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { firstValueFrom } from 'rxjs';
 import { logTokenRefreshFailure } from '../../_shared/token-refresh-failure.util';
+import {
+  GOOGLE_ADS_BUDGET_FIELDS,
+  toGoogleAdsBudgetUpdate,
+} from './google-ads-budget.util';
 import {
   GOOGLE_ADS_CAMPAIGN_FIELDS,
   toGoogleAdsCampaign,
@@ -54,6 +59,9 @@ import {
   toGoogleAdsMetrics,
 } from './google-ads-metrics.util';
 import { isGoogleRefreshTokenRejectedError } from './google-ads-refresh-error.util';
+
+/** An ad's resource name ends in "<ad group id>~<ad id>". */
+const RESOURCE_NAME_SEPARATOR = /[/~]/;
 
 @Traced()
 @Injectable()
@@ -170,7 +178,7 @@ export class GoogleAdsService {
       return '';
     }
 
-    const segments = resourceName.split('/');
+    const segments = resourceName.split(RESOURCE_NAME_SEPARATOR);
     return segments[segments.length - 1] || '';
   }
 
@@ -402,27 +410,21 @@ export class GoogleAdsService {
         });
       }
 
-      if (typeof input.dailyBudget === 'number') {
-        const budgetQuery = `SELECT campaign.campaign_budget FROM campaign WHERE campaign.id = ${campaignId} LIMIT 1`;
-        const budgetResults = await this.executeGaql<{
-          campaign: { campaignBudget: string };
-        }>(accessToken, customerId, budgetQuery, loginCustomerId);
-        const budgetResourceName = budgetResults[0]?.campaign.campaignBudget;
-
-        if (!budgetResourceName) {
-          throw new BadRequestException(
-            'Google Ads returned no budget for this campaign. Nothing was changed.',
-          );
-        }
-
+      if (
+        input.dailyBudget !== undefined ||
+        input.lifetimeBudget !== undefined
+      ) {
+        const [row] = await this.executeGaql<GoogleAdsBudgetRow>(
+          accessToken,
+          customerId,
+          `SELECT ${GOOGLE_ADS_BUDGET_FIELDS} FROM campaign WHERE campaign.id = ${campaignId} LIMIT 1`,
+          loginCustomerId,
+        );
         mutateOperations.push({
-          campaignBudgetOperation: {
-            update: {
-              amountMicros: Math.round(input.dailyBudget * 1_000_000),
-              resourceName: budgetResourceName,
-            },
-            updateMask: 'amount_micros',
-          },
+          campaignBudgetOperation: toGoogleAdsBudgetUpdate(
+            row?.campaignBudget,
+            input,
+          ),
         });
       }
 

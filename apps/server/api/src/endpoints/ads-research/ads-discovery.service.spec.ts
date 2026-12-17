@@ -13,7 +13,7 @@ import { describe, expect, it, vi } from 'vitest';
 const query = {
   brandId: 'brand-a',
   keyword: 'coffee',
-  platform: AdsPlatform.META,
+  platform: AdsPlatform.META as const,
   countries: 'fr,DE,FR',
   limit: 24,
 };

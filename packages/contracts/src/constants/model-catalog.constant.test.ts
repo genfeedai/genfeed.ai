@@ -616,6 +616,26 @@ describe('UNIFIED_MODEL_CATALOG', () => {
     expect(row?.durations?.at(-1)).toBe(45);
   });
 
+  it('activates Muse Video 2 with its exact fal endpoint and price', () => {
+    const row = UNIFIED_MODEL_CATALOG.find(
+      (entry) => entry.key === MODEL_KEYS.FAL_META_MUSE_VIDEO_2,
+    );
+
+    expect(row).toMatchObject({
+      defaultDuration: 5,
+      endpoint: 'meta/muse-video-2/text-to-video',
+      isActive: true,
+      isDefault: false,
+      key: 'fal/meta/muse-video-2/text-to-video',
+      label: 'Muse Video 2',
+      pricingType: 'per-second',
+      provider: ModelProvider.FAL,
+      providerCostUsd: 0.08,
+    });
+    expect(row?.durations?.at(0)).toBe(4);
+    expect(row?.durations?.at(-1)).toBe(30);
+  });
+
   it('activates MiniMax H3 Max with its exact fal endpoint and list price', () => {
     const row = UNIFIED_MODEL_CATALOG.find(
       (entry) => entry.key === MODEL_KEYS.FAL_MINIMAX_H3_MAX,

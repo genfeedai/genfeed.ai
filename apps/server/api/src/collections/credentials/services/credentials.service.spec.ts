@@ -972,6 +972,10 @@ describe('CredentialsService', () => {
             );
           if (value && typeof value === 'object' && 'not' in value)
             return row[key] !== value.not;
+          if (value && typeof value === 'object' && 'gte' in value)
+            return (row[key] as Date) >= (value.gte as Date);
+          if (value && typeof value === 'object' && 'lt' in value)
+            return (row[key] as Date) < (value.lt as Date);
           return row[key] === value;
         });
       prisma.credential.findFirst.mockImplementation(
@@ -1190,6 +1194,62 @@ describe('CredentialsService', () => {
         expect(incumbent).toEqual(incumbentBefore);
       },
     );
+
+    it('lets a teammate reconnect a disconnected account someone else connected', async () => {
+      const account: Record<string, unknown> = {
+        ...pendingCredential,
+        accessToken: null,
+        externalId: 'account-1',
+        id: 'owner-account',
+        isDeleted: false,
+        oauthState: null,
+        updatedAt: new Date(),
+        userId: 'owner',
+      };
+      const rows = [account];
+      useStoredRows(rows);
+      prisma.credential.create.mockImplementation(
+        async ({ data }: { data: Record<string, unknown> }) => {
+          const row = { ...data, id: 'teammate-row', updatedAt: new Date() };
+          rows.push(row);
+          return { ...row };
+        },
+      );
+
+      const { state } = await service.beginOAuthForBrand(
+        { id: brandId, organizationId: orgId },
+        'teammate',
+        CredentialPlatform.TWITTER,
+        { isConnected: false },
+        'owner-account',
+      );
+      const claim = (userId: string) =>
+        service.claimPendingOAuthCredential(state, CredentialPlatform.TWITTER, {
+          organizationId: orgId,
+          userId,
+        });
+
+      // The connection belongs to whoever started it, not the first connector.
+      await expect(claim('owner')).resolves.toBeNull();
+      const claimed = await claim('teammate');
+      expect(claimed).not.toBeNull();
+
+      const connected = await service.connectAccount(
+        String(claimed?.id),
+        orgId,
+        { id: 'account-1' },
+        { accessToken: 'teammate-token', isConnected: true },
+      );
+
+      expect(connected.id).toBe('owner-account');
+      expect(account.isConnected).toBe(true);
+      expect(crypto.decrypt(String(account.accessToken))).toBe(
+        'teammate-token',
+      );
+      expect(rows.filter((row) => !row.isDeleted).map((row) => row.id)).toEqual(
+        ['owner-account'],
+      );
+    });
 
     it('uses the current locked connection rather than the pre-lock snapshot', async () => {
       const row = {
@@ -1741,6 +1801,7 @@ describe('CredentialsService', () => {
       await expect(
         service.findPendingOAuthCredential('  ', 'twitter' as never, {
           organizationId: orgId,
+          userId: 'u1',
         }),
       ).resolves.toBeNull();
 
@@ -1751,6 +1812,7 @@ describe('CredentialsService', () => {
       await expect(
         service.findPendingOAuthCredential('denied', 'twitter' as never, {
           organizationId: orgId,
+          userId: 'u1',
         }),
       ).resolves.toBeNull();
       await expect(
@@ -1759,6 +1821,7 @@ describe('CredentialsService', () => {
           CredentialPlatform.FACEBOOK,
           {
             organizationId: orgId,
+            userId: 'u1',
           },
         ),
       ).resolves.toBeNull();
@@ -1794,6 +1857,20 @@ describe('CredentialsService', () => {
       expect(credential).toEqual(
         expect.objectContaining({ id: 'credential-1' }),
       );
+    });
+
+    it('resolves an OAuth 1.0a request token only on the brands a limited caller may reach', async () => {
+      prisma.credential.findFirst.mockResolvedValueOnce(null);
+
+      await service.findOAuth1VerifyCredential(
+        'request-token',
+        'x-ads' as never,
+        { allowedBrandIds: [brandId], organizationId: orgId, userId: 'u1' },
+      );
+
+      expect(prisma.credential.findFirst).toHaveBeenCalledWith({
+        where: expect.objectContaining({ brandId: { in: [brandId] } }),
+      });
     });
 
     it('stores the OAuth 1.0a request token encrypted with a lookup hash', async () => {

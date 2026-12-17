@@ -25,6 +25,7 @@ export interface StudioMcpHost {
   delegateTask: (
     input: IDesktopLocalDelegateTaskRequest,
   ) => IDesktopLocalDelegationRecord;
+  getDecision: (decisionId: string) => IDesktopCreativeDecisionItem | null;
   getDelegation: (taskId: string) => IDesktopLocalDelegationRecord | null;
   listDelegations: (parentThreadId?: string) => IDesktopLocalDelegationRecord[];
 }
@@ -110,7 +111,7 @@ const STUDIO_MCP_TOOLS = [
   },
   {
     description:
-      'Open a structured Creative Decision Inbox item (3-up variation pick, storyboard approval before video credits, or publish confirmation).',
+      'Open a structured Creative Decision Inbox item (3-up variation pick, storyboard approval before video credits, or publish confirmation). Pause dependent work and poll studio_decision_status until answered or withdrawn. Only proceed on explicit approval.',
     inputSchema: {
       additionalProperties: false,
       properties: {
@@ -145,6 +146,17 @@ const STUDIO_MCP_TOOLS = [
       type: 'object',
     },
     name: 'studio_request_decision',
+  },
+  {
+    name: 'studio_decision_status',
+    description:
+      'Resume a decision requested by this turn. Wait while pending. Stop on withdrawal. Apply the selected option and reason when answered.',
+    inputSchema: {
+      additionalProperties: false,
+      properties: { decisionId: { type: 'string' } },
+      required: ['decisionId'],
+      type: 'object',
+    },
   },
 ] as const;
 
@@ -237,10 +249,14 @@ function executeToolCall(
     const runtimeKey = isAgentExternalRuntimeKey(args.runtimeKey)
       ? args.runtimeKey
       : undefined;
-    const brandId =
-      typeof args.brandId === 'string' && args.brandId.trim()
-        ? args.brandId.trim()
-        : (caller.brandId ?? undefined);
+    const brandId = caller.brandId;
+    if (
+      typeof args.brandId === 'string' &&
+      args.brandId.trim() &&
+      args.brandId.trim() !== brandId
+    ) {
+      return toolError('A specialist must use the parent brand.');
+    }
     const specialist = getContentSpecialist(args.role);
     const effectiveRuntimeKey = runtimeKey ?? specialist.defaultRuntimeKey;
     const canInheritWorkspace =
@@ -252,22 +268,28 @@ function executeToolCall(
         : canInheritWorkspace
           ? (caller.workspaceFolder ?? undefined)
           : undefined;
-    const record = host.delegateTask({
-      ...(brandId ? { brandId } : {}),
-      brief,
-      ...(typeof args.model === 'string' && args.model.trim()
-        ? { model: args.model.trim() }
-        : {}),
-      parentThreadId: caller.threadId,
-      role: args.role,
-      ...(runtimeKey ? { runtimeKey } : {}),
-      title,
-      ...(typeof args.workflowSlug === 'string' && args.workflowSlug.trim()
-        ? { workflowSlug: args.workflowSlug.trim() }
-        : {}),
-      ...(workspaceFolder ? { workspaceFolder } : {}),
-    });
-    return toolSuccess({ delegation: record });
+    try {
+      const record = host.delegateTask({
+        ...(brandId ? { brandId } : {}),
+        brief,
+        ...(typeof args.model === 'string' && args.model.trim()
+          ? { model: args.model.trim() }
+          : {}),
+        parentThreadId: caller.threadId,
+        role: args.role,
+        ...(runtimeKey ? { runtimeKey } : {}),
+        title,
+        ...(typeof args.workflowSlug === 'string' && args.workflowSlug.trim()
+          ? { workflowSlug: args.workflowSlug.trim() }
+          : {}),
+        ...(workspaceFolder ? { workspaceFolder } : {}),
+      });
+      return toolSuccess({ delegation: record });
+    } catch {
+      return toolError(
+        'Unable to delegate. Check the catalog workflow and task parameters.',
+      );
+    }
   }
 
   if (toolName === 'content_task_status') {
@@ -299,6 +321,21 @@ function executeToolCall(
       return toolError(`Delegated task "${taskId}" was not found.`);
     }
     return toolSuccess({ delegation: cancelled });
+  }
+
+  if (toolName === 'studio_decision_status') {
+    const decision =
+      typeof args.decisionId === 'string'
+        ? host.getDecision(args.decisionId.trim())
+        : null;
+    if (
+      !decision ||
+      decision.threadId !== caller.threadId ||
+      decision.turnId !== caller.turnId
+    ) {
+      return toolError('Decision not found.');
+    }
+    return toolSuccess({ decision });
   }
 
   if (toolName === 'studio_request_decision') {

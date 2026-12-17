@@ -77,7 +77,8 @@ function OAuthPlatformFormContent({
   searchParams,
 }: OAuthPlatformFormContentProps) {
   const translate = useTranslations('common.oauth.platformCallback');
-  const code = searchParams.get('code');
+  // TikTok's Business portal names the code `auth_code`.
+  const code = searchParams.get('auth_code') ?? searchParams.get('code');
   const providerError = searchParams.get('error');
   const oauthToken = searchParams.get('oauth_token');
   const oauthVerifier = searchParams.get('oauth_verifier');

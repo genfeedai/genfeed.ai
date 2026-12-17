@@ -13,12 +13,14 @@ import {
 import { NotificationRuntimeSettingsService } from '@notifications/services/runtime-settings/notification-runtime-settings.service';
 import { Resend } from 'resend';
 
+const mockBatch = vi.fn();
 const mockSend = vi.fn();
 
 vi.mock('resend', () => {
   return {
     Resend: vi.fn(function MockResend() {
       return {
+        batch: { send: mockBatch },
         emails: { send: mockSend },
       };
     }),
@@ -72,7 +74,95 @@ describe('ResendService', () => {
 
     service = module.get<ResendService>(ResendService);
     mockSend.mockReset();
+    mockBatch.mockReset();
     vi.mocked(Resend).mockClear();
+  });
+
+  const messages = ['first', 'bad', 'last'].map((name) => ({
+    fromName: name,
+    headers: { 'List-Unsubscribe': `<https://example.test/${name}>` },
+    html: `<p>${name}</p>`,
+    replyTo: `${name}@reply.test`,
+    subject: 'One\r\nTwo',
+    text: name,
+    to: `${name}@example.test`,
+  }));
+
+  it('maps compact success IDs around a rejected address in one permissive request', async () => {
+    mockBatch.mockResolvedValue({
+      data: {
+        data: [{ id: 'one' }, { id: 'three' }],
+        errors: [{ index: 1, message: 'bad@example.test' }],
+      },
+      error: null,
+    });
+    expect(
+      await service.sendEmailBatch({ idempotencyKey: 'batch-1', messages }),
+    ).toEqual({
+      results: [
+        { emailId: 'one' },
+        { message: 'Email provider rejected delivery', retryable: false },
+        { emailId: 'three' },
+      ],
+    });
+    expect(mockBatch.mock.calls).toEqual([
+      [
+        messages.map(({ fromName, ...message }) => ({
+          ...message,
+          from: `"${fromName}" <no-reply@send.genfeed.ai>`,
+          subject: 'One Two',
+        })),
+        { batchValidation: 'permissive', idempotencyKey: 'batch-1' },
+      ],
+    ]);
+  });
+
+  it.each([
+    ['rate_limit_exceeded', true],
+    ['daily_quota_exceeded', false],
+  ])(
+    'classifies %s without exposing provider details',
+    async (name, retryable) => {
+      configMock.get.mockReturnValue('re_secret');
+      mockBatch.mockResolvedValue({
+        data: null,
+        error: {
+          name,
+          statusCode: 429,
+          message: 're_secret first@example.test',
+        },
+      });
+      const result = await service.sendEmailBatch({
+        idempotencyKey: 'batch-1',
+        messages,
+      });
+      expect(result.results).toEqual(
+        messages.map(() => expect.objectContaining({ retryable })),
+      );
+      expect(JSON.stringify([result, loggerMock.error.mock.calls])).not.toMatch(
+        /re_secret|first@example/,
+      );
+    },
+  );
+
+  it('treats a malformed batch acknowledgement as unconfirmed without logging sensitive details', async () => {
+    mockBatch
+      .mockResolvedValueOnce({
+        data: { data: [{ id: 'one' }], errors: [] },
+        error: null,
+      })
+      .mockRejectedValueOnce(new Error('re_secret first@example.test'));
+    for (const idempotencyKey of ['malformed', 'timeout']) {
+      await expect(
+        service.sendEmailBatch({ idempotencyKey, messages }),
+      ).rejects.toMatchObject({
+        status: 503,
+        message: 'Email batch delivery unconfirmed',
+      });
+    }
+    expect(JSON.stringify(loggerMock.error.mock.calls)).not.toMatch(
+      /re_secret|first@example/,
+    );
   });
 
   it('reports whether Resend is configured', () => {

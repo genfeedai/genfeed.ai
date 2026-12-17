@@ -2,13 +2,18 @@ import { AdsPlatform } from '@genfeedai/contracts/interfaces';
 import { describe, expect, it } from 'vitest';
 import {
   buildAdsManagerQuery,
+  canEditEndDate,
+  canEditEntity,
+  canPauseEntity,
   filterEntityRows,
   formatAdMoney,
   formatMetaConstant,
   getMetaManagerUrl,
   pickAdAccount,
   pickMetaLogin,
+  reviewEntityDraft,
   sumResults,
+  toEntityDraft,
   toEntityRows,
 } from '@/features/ads/ads-manager.helpers';
 
@@ -153,5 +158,80 @@ describe('formatting', () => {
     expect(getMetaManagerUrl('adset', 'act_12', '34')).toBe(
       'https://adsmanager.facebook.com/adsmanager/manage/adsets?act=12&selected_adset_ids=34',
     );
+  });
+});
+
+describe('what can be changed', () => {
+  it('pauses anything not paused itself, and leaves finished items alone', () => {
+    const answers = (status: string) => [
+      canEditEntity(row('1', status)),
+      canPauseEntity(row('1', status)),
+    ];
+    expect(answers('ACTIVE')).toEqual([true, true]);
+    expect(answers('CAMPAIGN_PAUSED')).toEqual([true, true]);
+    expect(answers('PAUSED')).toEqual([true, false]);
+    expect(answers('ARCHIVED')).toEqual([false, false]);
+    expect(answers('DELETED')).toEqual([false, false]);
+  });
+
+  it('offers an end date only on ad sets in a known time zone', () => {
+    expect(canEditEndDate('adset', 'Europe/Paris')).toBe(true);
+    expect(canEditEndDate('adset', '')).toBe(false);
+    expect(canEditEndDate('campaign', 'Europe/Paris')).toBe(false);
+  });
+});
+
+describe('reviewEntityDraft', () => {
+  const timezone = 'Europe/Paris';
+  const adSet = {
+    ...row('s1', 'ACTIVE'),
+    endDate: '2099-01-10T11:00:42Z',
+    lifetimeBudget: 100,
+  };
+  const review = (changes: Partial<ReturnType<typeof toEntityDraft>>) =>
+    reviewEntityDraft(
+      adSet,
+      { ...toEntityDraft(adSet, timezone), ...changes },
+      timezone,
+    );
+
+  it('sends nothing for an untouched form', () => {
+    expect(toEntityDraft(adSet, timezone)).toEqual({
+      budget: '100',
+      endTime: '2099-01-10T12:00',
+      name: 'Ad s1',
+    });
+    expect(review({})).toEqual({ changes: {}, errors: {} });
+  });
+
+  it('sends only what changed, on the budget the item has', () => {
+    expect(review({ budget: '120.5' }).changes).toEqual({
+      lifetimeBudget: 120.5,
+    });
+    expect(review({ name: '  Parents  ' }).changes).toEqual({
+      name: 'Parents',
+    });
+    const { endTime } = review({ endTime: '2099-01-11T09:00' }).changes;
+    expect(new Date(endTime ?? '').toISOString()).toBe(
+      '2099-01-11T08:00:00.000Z',
+    );
+  });
+
+  it('names each field that cannot be sent', () => {
+    expect(review({ budget: '0', endTime: '', name: ' ' })).toEqual({
+      changes: {},
+      errors: { budget: 'budget', endTime: 'endMissing', name: 'name' },
+    });
+    expect(review({ budget: '' }).errors).toEqual({ budget: 'budget' });
+    expect(review({ endTime: '2020-01-01T09:00' }).errors).toEqual({
+      endTime: 'endPast',
+    });
+  });
+
+  it('never adds a budget to an item that has none', () => {
+    const ad = row('a1', 'ACTIVE');
+    expect(
+      reviewEntityDraft(ad, { budget: '50', endTime: '', name: 'Ad a1' }, ''),
+    ).toEqual({ changes: {}, errors: {} });
   });
 });

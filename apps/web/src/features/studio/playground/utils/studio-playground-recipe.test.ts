@@ -339,6 +339,42 @@ describe('settingsPatchFromRecipe', () => {
     });
   });
 
+  const avatarRecipe = {
+    aspectRatio: '1:1',
+    blacklist: [],
+    isAudioEnabled: false,
+    outputs: 1,
+    references: [],
+    style: '',
+    tags: [],
+    text: 'Hello',
+    type: 'avatar' as const,
+  };
+
+  it('restores the delivery and format an avatar was made with', () => {
+    expect(
+      settingsPatchFromRecipe({
+        ...avatarRecipe,
+        avatarDelivery: 'direct',
+        resolution: '2k',
+      }),
+    ).toMatchObject({
+      aspectRatio: '1:1',
+      avatarDelivery: 'direct',
+      resolution: '2k',
+    });
+  });
+
+  it('ignores the square an older avatar recipe recorded but never used', () => {
+    const patch = settingsPatchFromRecipe({
+      ...avatarRecipe,
+      resolution: '1K',
+    });
+
+    expect(patch).not.toHaveProperty('aspectRatio');
+    expect(patch).not.toHaveProperty('resolution');
+  });
+
   it('omits brandingMode from the patch when the recipe does not know it, so Vary never silently disables brand voice (#4676)', () => {
     const patch = settingsPatchFromRecipe({
       blacklist: [],

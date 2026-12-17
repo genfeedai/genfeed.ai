@@ -129,6 +129,53 @@ describe('VoicesService', () => {
     });
   });
 
+  describe('quoteSpeech', () => {
+    const request = {
+      autoSelectModel: true,
+      speed: 1,
+      text: 'Hello',
+      voiceId: 'voice-1',
+      voiceProvider: VoiceProvider.ELEVENLABS,
+    };
+    const quote = {
+      billingMode: 'platform',
+      characters: 5,
+      credits: 2,
+      modelKey: 'elevenlabs/speech',
+    };
+
+    it('prices the same speech request without generating it', async () => {
+      http.post.mockResolvedValue(
+        axiosResponse(resourceDocument(quote, { id: 'quote_1' })),
+      );
+      const { signal } = new AbortController();
+
+      await expect(service.quoteSpeech(request, signal)).resolves.toEqual(
+        quote,
+      );
+
+      const [url, body, config] = http.post.mock.calls[0];
+      expect(url).toBe('/generate/quote');
+      expect(body).toEqual(request);
+      expect(config).toMatchObject({ signal });
+    });
+
+    it.each([
+      { billingMode: 'free' },
+      { credits: -1 },
+      { credits: '2' },
+      { modelKey: '' },
+    ])('rejects a malformed price %j', async (broken) => {
+      http.post.mockResolvedValue(
+        axiosResponse(
+          resourceDocument({ ...quote, ...broken }, { id: 'quote_1' }),
+        ),
+      );
+
+      await expect(service.quoteSpeech(request)).rejects.toThrow('malformed');
+    });
+  });
+
   describe('importCatalogVoices', () => {
     it('POSTs the provider list and unwraps the result', async () => {
       const sync = { created: 2, total: 5, updated: 3 };

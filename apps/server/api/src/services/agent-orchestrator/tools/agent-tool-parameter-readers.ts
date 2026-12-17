@@ -4,7 +4,7 @@ import {
   type AdsResearchPlatform,
   type AdsResearchSource,
   isAdsChannel,
-  isAdsPlatform,
+  isAdsResearchPlatform,
 } from '@genfeedai/contracts/interfaces';
 
 export function readOptionalString(value: unknown): string | undefined {
@@ -29,7 +29,9 @@ export function readAdsPlatform(
   value: unknown,
 ): AdsResearchPlatform | undefined {
   // Ads research uses product-channel names, not CredentialPlatform values.
-  return typeof value === 'string' && isAdsPlatform(value) ? value : undefined;
+  return typeof value === 'string' && isAdsResearchPlatform(value)
+    ? value
+    : undefined;
 }
 
 export function readAdsChannel(value: unknown): AdsChannel | undefined {

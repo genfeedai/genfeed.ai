@@ -78,6 +78,53 @@
     "title": "Reconnectez Facebook pour modifier",
     "description": "Vous pouvez voir vos publicités, mais cette connexion est trop ancienne pour confirmer que vous pouvez les modifier."
   },
+  "editPermission": {
+    "title": "Facebook est connecté, mais ne peut pas modifier les publicités",
+    "description": "Vous pouvez voir vos publicités. Reconnectez-vous et autorisez la gestion des publicités pour les modifier ou les mettre en pause ici."
+  },
+  "actions": {
+    "edit": "Modifier",
+    "pause": "Mettre en pause"
+  },
+  "pause": {
+    "title": "Mettre {name} en pause ?",
+    "campaign": "Ses ensembles et publicités s’arrêtent immédiatement. Pour la réactiver, utilisez le Gestionnaire de publicités Meta.",
+    "adset": "Ses publicités s’arrêtent immédiatement. Pour le réactiver, utilisez le Gestionnaire de publicités Meta.",
+    "ad": "Elle s’arrête immédiatement. Pour la réactiver, utilisez le Gestionnaire de publicités Meta.",
+    "confirm": "Mettre en pause",
+    "cancel": "Ne rien changer",
+    "success": "{name} est en pause",
+    "error": "Impossible de confirmer la mise en pause de {name}. Vérifiez son statut avant de réessayer."
+  },
+  "edit": {
+    "title": "Modifier {name}",
+    "description": "Les modifications s’appliquent au compte publicitaire réel.",
+    "name": "Nom",
+    "dailyBudget": "Budget quotidien ({currency})",
+    "lifetimeBudget": "Budget total ({currency})",
+    "endTime": "Date de fin",
+    "timezone": "Fuseau horaire du compte publicitaire : {timezone}",
+    "cancel": "Annuler",
+    "save": "Vérifier les modifications",
+    "success": "{name} a été mis à jour",
+    "error": "Impossible de confirmer l’enregistrement des modifications. Vérifiez-les avant de réessayer.",
+    "invalid": {
+      "name": "Saisissez un nom",
+      "budget": "Saisissez un montant supérieur à zéro",
+      "endMissing": "Choisissez une date de fin",
+      "endPast": "Choisissez une date future"
+    },
+    "confirm": {
+      "title": "Enregistrer les modifications de {name} ?",
+      "name": "Nouveau nom : {value}.",
+      "dailyBudget": "Budget quotidien : de {from} à {to}.",
+      "lifetimeBudget": "Budget total : de {from} à {to}.",
+      "endTime": "Nouvelle date de fin : {value}.",
+      "live": "Cela s’applique immédiatement.",
+      "save": "Enregistrer les modifications",
+      "cancel": "Retour"
+    }
+  },
   "noAccounts": {
     "title": "Aucun compte publicitaire sur cette connexion Facebook",
     "description": "Demandez l’accès au compte publicitaire dans Meta, puis actualisez cette page."

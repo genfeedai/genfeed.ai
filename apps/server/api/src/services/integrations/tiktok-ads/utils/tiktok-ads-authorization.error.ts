@@ -1,23 +1,38 @@
 /**
- * TikTok Business API code for "Access token is incorrect or has been
- * revoked". The advertiser has to authorize again; retrying cannot help.
+ * TikTok Business API codes for a token that is expired, empty, or incorrect
+ * and revoked. The advertiser has to authorize again; retrying cannot help.
  */
-export const TIKTOK_ADS_INVALID_ACCESS_TOKEN_CODE = 40105;
+const INVALID_ACCESS_TOKEN_CODES: readonly number[] = [40102, 40104, 40105];
 
-/**
- * The provider rejected the stored access token. It carries the provider code
- * and request id only, never the token, so it is safe to log.
- */
-export class TikTokAdsAuthorizationError extends Error {
+/** A failure TikTok reported itself, as opposed to a transport error. */
+export class TikTokAdsApiError extends Error {
   readonly code: number;
   readonly requestId: string;
 
   constructor(code: number, message: string, requestId: string) {
     super(`TikTok API error ${code}: ${message} (request_id: ${requestId})`);
-    this.name = 'TikTokAdsAuthorizationError';
+    this.name = 'TikTokAdsApiError';
     this.code = code;
     this.requestId = requestId;
   }
+}
+
+/**
+ * The provider rejected the stored access token. It carries the provider code
+ * and request id only, never the token, so it is safe to log.
+ */
+export class TikTokAdsAuthorizationError extends TikTokAdsApiError {
+  override readonly name = 'TikTokAdsAuthorizationError';
+}
+
+export function toTikTokAdsApiError(
+  code: number,
+  message: string,
+  requestId: string,
+): TikTokAdsApiError {
+  return INVALID_ACCESS_TOKEN_CODES.includes(code)
+    ? new TikTokAdsAuthorizationError(code, message, requestId)
+    : new TikTokAdsApiError(code, message, requestId);
 }
 
 export function isTikTokAdsAuthorizationError(

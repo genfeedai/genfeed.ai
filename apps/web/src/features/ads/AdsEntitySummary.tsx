@@ -10,6 +10,7 @@ import { ExternalLink } from 'lucide-react';
 import Image from 'next/image';
 import { useLocale, useTranslations } from 'next-intl';
 import AdsBudget from '@/features/ads/AdsBudget';
+import AdsEntityActions from '@/features/ads/AdsEntityActions';
 import {
   formatAdMoney,
   formatAdRate,
@@ -25,6 +26,7 @@ export default function AdsEntitySummary({
   drillDownHref,
   level,
   row,
+  writeScope,
 }: AdsEntitySummaryProps) {
   const translate = useTranslations('pages.adsManager');
   const locale = useLocale();
@@ -148,20 +150,31 @@ export default function AdsEntitySummary({
           />
         </div>
       ) : null}
-      <Button
-        asChild
-        icon={<ExternalLink aria-hidden="true" className="size-3.5" />}
-        size={ButtonSize.SM}
-        variant={ButtonVariant.SECONDARY}
-      >
-        <a
-          href={getMetaManagerUrl(level, account.id, row.id)}
-          rel="noreferrer"
-          target="_blank"
+      <div className="flex flex-wrap gap-2">
+        {writeScope ? (
+          <AdsEntityActions
+            account={account}
+            key={`${writeScope.platform}:${writeScope.credentialId}:${writeScope.adAccountId}:${level}:${row.id}`}
+            level={level}
+            row={row}
+            scope={writeScope}
+          />
+        ) : null}
+        <Button
+          asChild
+          icon={<ExternalLink aria-hidden="true" className="size-3.5" />}
+          size={ButtonSize.SM}
+          variant={ButtonVariant.SECONDARY}
         >
-          {translate('openInMeta')}
-        </a>
-      </Button>
+          <a
+            href={getMetaManagerUrl(level, account.id, row.id)}
+            rel="noreferrer"
+            target="_blank"
+          >
+            {translate('openInMeta')}
+          </a>
+        </Button>
+      </div>
     </TableRowSummary>
   );
 }

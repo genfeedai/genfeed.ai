@@ -22,6 +22,7 @@ import { AGENT_MASTER_THREAD_PROMPT } from '@api/services/agent-orchestrator/con
 import { AGENT_ORCHESTRATOR_SYSTEM_PROMPT } from '@api/services/agent-orchestrator/constants/agent-orchestrator-system-prompt.constant';
 import { getAgentTypeConfig } from '@api/services/agent-orchestrator/constants/agent-type-config.constant';
 import { BRAND_INTERVIEW_SYSTEM_PROMPT } from '@api/services/agent-orchestrator/constants/brand-interview-system-prompt.constant';
+import { CODED_MOTION_PROMPT_LINE } from '@api/services/agent-orchestrator/constants/coded-motion-guidance.constant';
 import type {
   AgentChatAttachment,
   AgentChatContext,
@@ -410,12 +411,23 @@ export class AgentOrchestratorContextService {
 
   /**
    * The system message text a turn sends: the resolved prompt, or the
-   * guardrailed orchestrator default, with the date placeholder filled.
+   * guardrailed orchestrator default, with the date placeholder filled and
+   * coded motion offered only while it can be rendered.
    */
-  renderSystemPrompt(systemPrompt?: string, now: Date = new Date()): string {
-    return (
+  renderSystemPrompt(
+    systemPrompt?: string,
+    now: Date = new Date(),
+    isCodedMotionAvailable = true,
+  ): string {
+    const prompt = (
       systemPrompt || composeAgentGuardrails(AGENT_ORCHESTRATOR_SYSTEM_PROMPT)
     ).replace('{{date}}', now.toISOString().split('T')[0]);
+    return isCodedMotionAvailable
+      ? prompt
+      : prompt.replace(
+          CODED_MOTION_PROMPT_LINE.available,
+          CODED_MOTION_PROMPT_LINE.unavailable,
+        );
   }
 
   buildMessageHistory(
@@ -424,8 +436,13 @@ export class AgentOrchestratorContextService {
     memories?: AgentMemoryDocument[],
     attachments?: AgentChatAttachment[],
     compressedThreadContext?: string,
+    isCodedMotionAvailable = true,
   ): OpenRouterMessage[] {
-    const systemPrompt = this.renderSystemPrompt(systemPromptOverride);
+    const systemPrompt = this.renderSystemPrompt(
+      systemPromptOverride,
+      undefined,
+      isCodedMotionAvailable,
+    );
 
     const history: OpenRouterMessage[] = [
       { content: systemPrompt, role: 'system' },

@@ -78,6 +78,53 @@
     "title": "Vuelve a conectar Facebook para editar",
     "description": "Puedes ver tus anuncios, pero esta conexión es demasiado antigua para confirmar que puedes cambiarlos."
   },
+  "editPermission": {
+    "title": "Facebook está conectado, pero no puede cambiar anuncios",
+    "description": "Puedes ver tus anuncios. Vuelve a conectar y permite administrar anuncios para editarlos o pausarlos aquí."
+  },
+  "actions": {
+    "edit": "Editar",
+    "pause": "Pausar"
+  },
+  "pause": {
+    "title": "¿Pausar {name}?",
+    "campaign": "Sus conjuntos y anuncios dejan de mostrarse de inmediato. Para volver a activarla, usa el administrador de anuncios de Meta.",
+    "adset": "Sus anuncios dejan de mostrarse de inmediato. Para volver a activarlo, usa el administrador de anuncios de Meta.",
+    "ad": "Deja de mostrarse de inmediato. Para volver a activarlo, usa el administrador de anuncios de Meta.",
+    "confirm": "Pausar",
+    "cancel": "Dejar como está",
+    "success": "{name} está en pausa",
+    "error": "No se pudo confirmar que {name} se pausó. Comprueba su estado antes de volver a intentarlo."
+  },
+  "edit": {
+    "title": "Editar {name}",
+    "description": "Los cambios se aplican a la cuenta publicitaria real.",
+    "name": "Nombre",
+    "dailyBudget": "Presupuesto diario ({currency})",
+    "lifetimeBudget": "Presupuesto total ({currency})",
+    "endTime": "Fecha de fin",
+    "timezone": "Zona horaria de la cuenta publicitaria: {timezone}",
+    "cancel": "Cancelar",
+    "save": "Revisar cambios",
+    "success": "{name} se actualizó",
+    "error": "No se pudo confirmar que los cambios se guardaron. Compruébalos antes de volver a intentarlo.",
+    "invalid": {
+      "name": "Escribe un nombre",
+      "budget": "Escribe un importe mayor que cero",
+      "endMissing": "Elige una fecha de fin",
+      "endPast": "Elige una fecha futura"
+    },
+    "confirm": {
+      "title": "¿Guardar los cambios en {name}?",
+      "name": "Nombre nuevo: {value}.",
+      "dailyBudget": "Presupuesto diario: de {from} a {to}.",
+      "lifetimeBudget": "Presupuesto total: de {from} a {to}.",
+      "endTime": "Nueva fecha de fin: {value}.",
+      "live": "Se aplica de inmediato.",
+      "save": "Guardar cambios",
+      "cancel": "Volver"
+    }
+  },
   "noAccounts": {
     "title": "No hay cuentas publicitarias en este acceso de Facebook",
     "description": "Pide acceso a la cuenta publicitaria en Meta y actualiza esta página."

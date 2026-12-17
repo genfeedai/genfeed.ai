@@ -64,11 +64,16 @@ describe('credential serializer platform contract', () => {
   );
 
   it.each([
-    { expected: 'ok', grantedScopes: ['ads_read', 'pages_show_list'] },
-    { expected: 'reconnect', grantedScopes: ['pages_show_list'] },
+    { edit: 'ok', grantedScopes: ['ads_read', 'ads_management'], read: 'ok' },
+    { edit: 'reconnect', grantedScopes: ['ads_read'], read: 'ok' },
+    {
+      edit: 'reconnect',
+      grantedScopes: ['pages_show_list'],
+      read: 'reconnect',
+    },
   ])(
-    'derives Facebook adsCapability $expected without exposing the scope list',
-    ({ expected, grantedScopes }) => {
+    'derives Facebook ads read $read and edit $edit without exposing the scope list',
+    ({ edit, grantedScopes, read }) => {
       const output = CredentialSerializer.serialize({
         grantedScopes,
         grantedScopesCapturedAt: '2026-12-01T00:00:00.000Z',
@@ -77,7 +82,7 @@ describe('credential serializer platform contract', () => {
       });
 
       expect(output.data).toMatchObject({
-        attributes: { adsCapability: expected },
+        attributes: { adsCapability: read, adsEditCapability: edit },
       });
       expect(output.data).not.toHaveProperty('attributes.grantedScopes');
     },

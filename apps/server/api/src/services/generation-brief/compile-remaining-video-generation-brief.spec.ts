@@ -1201,6 +1201,39 @@ describe('compileRemainingVideoGenerationBrief', () => {
     expect(result.dispatch).not.toHaveProperty('image');
   });
 
+  it('compiles Muse Video 2 with its first image and references', () => {
+    const compileWith = (count: number) =>
+      compileRemainingVideoGenerationBrief({
+        brief: videoGenerationBriefSchema.parse({
+          constraints: [],
+          fidelityMode: 'guided',
+          intent: { objective: 'a chef plates a dessert' },
+          mediaKind: 'video',
+          output: { aspectRatio: '9:16', durationSeconds: 30 },
+          references: [
+            { assetId: 'start', role: 'first_frame' },
+            ...Array.from({ length: count - 1 }, (_, index) => ({
+              assetId: `ref-${index}`,
+              role: 'style' as const,
+            })),
+          ],
+          version: 1,
+        }),
+        family: familyFor(MODEL_KEYS.FAL_META_MUSE_VIDEO_2),
+        modelKey: MODEL_KEYS.FAL_META_MUSE_VIDEO_2,
+      });
+
+    expect(compileWith(2).dispatch).toEqual({
+      aspect_ratio: '9:16',
+      duration: 30,
+      image: 'start',
+      prompt: 'a chef plates a dessert',
+      reference_images: ['ref-0'],
+      resolution: '720p',
+    });
+    expect(() => compileWith(21)).toThrow('at most 20 image references');
+  });
+
   it('compiles Genjutsu motion transfer without aspect ratio or duration', () => {
     const family = familyFor(MODEL_KEYS.HIGGSFIELD_GENJUTSU);
     const profile = family.profiles.find(

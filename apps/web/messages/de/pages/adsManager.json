@@ -78,6 +78,53 @@
     "title": "Facebook erneut verbinden, um zu bearbeiten",
     "description": "Du kannst deine Anzeigen ansehen, aber diese Verbindung ist zu alt, um zu bestätigen, dass du sie ändern darfst."
   },
+  "editPermission": {
+    "title": "Facebook ist verbunden, aber ohne Berechtigung zum Ändern von Anzeigen",
+    "description": "Du kannst deine Anzeigen ansehen. Verbinde dich erneut und erlaube das Verwalten von Anzeigen, um sie hier zu bearbeiten oder zu pausieren."
+  },
+  "actions": {
+    "edit": "Bearbeiten",
+    "pause": "Pausieren"
+  },
+  "pause": {
+    "title": "{name} pausieren?",
+    "campaign": "Die Anzeigengruppen und Anzeigen werden sofort gestoppt. Wieder einschalten kannst du sie im Meta Werbeanzeigenmanager.",
+    "adset": "Die Anzeigen werden sofort gestoppt. Wieder einschalten kannst du sie im Meta Werbeanzeigenmanager.",
+    "ad": "Die Anzeige wird sofort gestoppt. Wieder einschalten kannst du sie im Meta Werbeanzeigenmanager.",
+    "confirm": "Pausieren",
+    "cancel": "So lassen",
+    "success": "{name} ist pausiert",
+    "error": "Es ließ sich nicht bestätigen, dass {name} pausiert wurde. Prüfe den Status, bevor du es erneut versuchst."
+  },
+  "edit": {
+    "title": "{name} bearbeiten",
+    "description": "Änderungen gelten für das echte Werbekonto.",
+    "name": "Name",
+    "dailyBudget": "Tagesbudget ({currency})",
+    "lifetimeBudget": "Laufzeitbudget ({currency})",
+    "endTime": "Enddatum",
+    "timezone": "Zeitzone des Werbekontos: {timezone}",
+    "cancel": "Abbrechen",
+    "save": "Änderungen prüfen",
+    "success": "{name} ist aktualisiert",
+    "error": "Es ließ sich nicht bestätigen, dass die Änderungen gespeichert wurden. Prüfe sie, bevor du es erneut versuchst.",
+    "invalid": {
+      "name": "Gib einen Namen ein",
+      "budget": "Gib einen Betrag über null ein",
+      "endMissing": "Wähle ein Enddatum",
+      "endPast": "Wähle ein Datum in der Zukunft"
+    },
+    "confirm": {
+      "title": "Änderungen an {name} speichern?",
+      "name": "Neuer Name: {value}.",
+      "dailyBudget": "Tagesbudget: von {from} auf {to}.",
+      "lifetimeBudget": "Laufzeitbudget: von {from} auf {to}.",
+      "endTime": "Neues Enddatum: {value}.",
+      "live": "Das gilt sofort.",
+      "save": "Änderungen speichern",
+      "cancel": "Zurück"
+    }
+  },
   "noAccounts": {
     "title": "Keine Werbekonten bei diesem Facebook-Login",
     "description": "Bitte in Meta um Zugriff auf das Werbekonto und aktualisiere dann diese Seite."

@@ -818,7 +818,13 @@ export interface IDesktopCliAgentErrorEvent {
   type: 'error';
 }
 
+export interface IDesktopCliAgentMcpOutputsEvent {
+  type: 'mcp-outputs';
+  mcpOutputs: IDesktopCliAgentMcpOutput[];
+}
+
 export type DesktopCliAgentEvent =
+  | IDesktopCliAgentMcpOutputsEvent
   | IDesktopCliAgentCardsEvent
   | IDesktopCliAgentCompletedEvent
   | IDesktopCliAgentErrorEvent

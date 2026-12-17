@@ -426,6 +426,31 @@ export const CURATED_MEDIA_MODELS = [
     providerCostUsd: 0.197,
   },
   /**
+   * fal price (2026-12-17): $0.08/s at 720p, the only resolution, which is
+   * also Meta's own list price. Text, image and reference endpoints match.
+   * Credits are ceil(usd / 0.003): 5 s = $0.40; `minCost` is a 4 s clip.
+   */
+  {
+    category: ModelCategory.VIDEO,
+    cost: 134,
+    costPerUnit: 27,
+    costTier: CostTier.HIGH,
+    qualityTier: QualityTier.HIGH,
+    speedTier: SpeedTier.MEDIUM,
+    description:
+      'Meta Muse Video 2 via fal — 4–30 second 720p video with native audio from text, a first image, or up to 20 reference images.',
+    endpoint: 'meta/muse-video-2/text-to-video',
+    isDefault: false,
+    isHighlighted: true,
+    key: MODEL_KEYS.FAL_META_MUSE_VIDEO_2,
+    label: 'Muse Video 2',
+    minCost: 107,
+    pricingType: PricingType.PER_SECOND,
+    provider: ModelProvider.FAL,
+    providerConfig: { name: 'muse-video-2/text-to-video', owner: 'meta' },
+    providerCostUsd: 0.08,
+  },
+  /**
    * fal list price after the October 15, 2026 promotion: $0.05/s at 480P,
    * $0.08/s at 768P, $0.16/s at 1080P. Text and image endpoints match.
    * Seed the default 768P band; the resolution quote discounts 480P and

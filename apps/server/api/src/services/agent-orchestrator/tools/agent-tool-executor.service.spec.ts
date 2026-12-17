@@ -1203,6 +1203,7 @@ describe('AgentToolExecutorService', () => {
         refusal: vi.fn().mockResolvedValue(null),
         record: vi.fn().mockResolvedValue(undefined),
       } as never,
+      { isAvailable: async () => true } as never,
     );
     const qualityHandler = new AgentQualityToolHandler(
       loggerService,
@@ -1237,6 +1238,7 @@ describe('AgentToolExecutorService', () => {
       brandsService as never,
       membersService as never,
       workflowsService as never,
+      { isAvailable: async () => true } as never,
       organizationSettingsService as never,
       voicesService as never,
     );
@@ -6845,6 +6847,7 @@ describe('AgentToolExecutorService', () => {
           refusal: vi.fn().mockResolvedValue(null),
           record: vi.fn().mockResolvedValue(undefined),
         } as never,
+        { isAvailable: async () => true } as never,
       ),
       new AgentToolCatalogHandler(),
       new AgentBrandContentToolHandler(
@@ -6859,6 +6862,7 @@ describe('AgentToolExecutorService', () => {
         brandsService as never,
         membersService as never,
         workflowsService as never,
+        { isAvailable: async () => true } as never,
         {
           findOne: vi.fn().mockResolvedValue({}),
           findOneSelect: delegateFindOneSelect(),

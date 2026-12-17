@@ -26,6 +26,7 @@ export * from './model-pricing.interface';
 export * from './model-provider-offer.interface';
 export * from './pricing.interface';
 export * from './referral.interface';
+export * from './speech-generation-quote.interface';
 export * from './subscription.interface';
 export * from './subscription-failure.interface';
 export * from './subscriptions-service.contract';

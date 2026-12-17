@@ -39,6 +39,7 @@ import type {
 import type { StoryboardSlideshowPost } from '@genfeedai/contracts/api-types/contracts/storyboard-slideshow-tool.contract';
 import type { StoryboardSourceSelector } from '@genfeedai/contracts/api-types/contracts/storyboard-source.contract';
 import type { StoryboardStillQuote } from '@genfeedai/contracts/api-types/contracts/storyboard-still.contract';
+import type { MetaSpecialAdCategory } from '@genfeedai/contracts/constants/meta-special-ad-category.constant';
 import type {
   IIngredient,
   StoryboardRunRecipe,
@@ -80,10 +81,18 @@ export interface StoryboardRunScenesProps {
   readonly run: BrandRemixRunView;
 }
 
+/** The paused Meta draft action with the category question Meta requires. */
+export interface StoryboardPausedMetaDraftProps {
+  isWorking: boolean;
+  onPrepare?: (specialAdCategories: MetaSpecialAdCategory[]) => void;
+}
+
 export interface StoryboardRunPanelProps {
   readonly error: string | null;
   readonly isWorking: boolean;
-  readonly onPreparePaidDraft?: () => void;
+  readonly onPreparePaidDraft?: (
+    specialAdCategories: MetaSpecialAdCategory[],
+  ) => void;
   readonly onReview: (variantIds: string[]) => void;
   readonly onVary: () => void;
   readonly run: BrandRemixRunView;

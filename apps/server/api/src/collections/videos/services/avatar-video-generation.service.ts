@@ -39,6 +39,7 @@ import { ElevenLabsService } from '@api/services/integrations/elevenlabs/service
 import { HeyGenSubmissionRejectedError } from '@api/services/integrations/heygen/errors/heygen-submission-rejected.error';
 import { HeyGenService } from '@api/services/integrations/heygen/services/heygen.service';
 import { ManagedInferenceRuntimeService } from '@api/services/integrations/managed-inference-runtime/managed-inference-runtime.service';
+import { MediaUrlService } from '@api/services/media-urls/media-url.service';
 import { DefaultVoiceRef } from '@api/shared/default-voice-ref/default-voice-ref.schema';
 import { FailedGenerationService } from '@api/shared/services/failed-generation/failed-generation.service';
 import { SharedService } from '@api/shared/services/shared/shared.service';
@@ -79,6 +80,7 @@ export class AvatarVideoGenerationService {
     private readonly voicesService: VoicesService,
     private readonly lifecycleService: AvatarVideoLifecycleService,
     private readonly referenceService: AvatarVideoReferenceService,
+    private readonly mediaUrlService: MediaUrlService,
   ) {}
 
   /** Quote the same resolved identity and funding sources generation will use. */
@@ -626,9 +628,12 @@ export class AvatarVideoGenerationService {
         HttpStatus.BAD_REQUEST,
       );
     if (params.audioIngredientId)
-      identity.audioUrl = await this.referenceService.resolveAudioIngredient(
-        params.audioIngredientId,
-        context.organizationId,
+      Object.assign(
+        identity,
+        await this.referenceService.resolveAudioIngredient(
+          params.audioIngredientId,
+          context.organizationId,
+        ),
       );
     if (
       (params.avatarRef || params.avatarId || identity.avatarRef) &&
@@ -708,6 +713,7 @@ export class AvatarVideoGenerationService {
       return {
         audioDuration: 0,
         audioUrl: resolvedIdentity.audioUrl,
+        wordTimings: resolvedIdentity.wordTimings,
       };
     }
 
@@ -740,7 +746,9 @@ export class AvatarVideoGenerationService {
 
       return {
         audioDuration: audioResult.duration,
-        audioUrl: audioResult.audioUrl,
+        audioUrl: this.mediaUrlService.buildUrlFromAbsolute(
+          audioResult.audioUrl,
+        ),
         wordTimings: audioResult.wordTimings,
       };
     }
@@ -829,7 +837,11 @@ export class AvatarVideoGenerationService {
         );
       }
 
-      return { audioUrl: pollResult.audioUrl };
+      return {
+        audioUrl: this.mediaUrlService.buildUrlFromAbsolute(
+          pollResult.audioUrl,
+        ),
+      };
     }
 
     return {};

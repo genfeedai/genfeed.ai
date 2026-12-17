@@ -15,8 +15,10 @@ import type {
   TikTokReportLevel,
 } from '@api/services/integrations/tiktok-ads/interfaces/tiktok-ads.interface';
 import { TikTokAdsService } from '@api/services/integrations/tiktok-ads/services/tiktok-ads.service';
+import { TikTokAdsOAuthService } from '@api/services/integrations/tiktok-ads/services/tiktok-ads-oauth.service';
 import {
   type AdsAdapterContext,
+  type AdsEntityResultsParams,
   type AdsInsightsParams,
   AdsPlatform,
   type CreateAdInput,
@@ -27,12 +29,14 @@ import {
   type UnifiedAdAccount,
   type UnifiedAdSet,
   type UnifiedCampaign,
+  type UnifiedEntityResults,
   type UnifiedInsights,
   type UpdateCampaignInput,
 } from '@genfeedai/contracts/interfaces';
-import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable } from '@nestjs/common';
+
+const TIKTOK_ID = /^\d+$/;
 
 /** TikTok sends budgets in the account's currency, and 0 for no budget. */
 function readBudget(
@@ -83,6 +87,12 @@ function resolveBudget(input: {
   };
 }
 
+function readParentId(parentId?: string): string {
+  if (!parentId || !TIKTOK_ID.test(parentId))
+    throw new BadRequestException('Invalid TikTok Ads parent ID.');
+  return parentId;
+}
+
 function groupByEntity(
   rows: TikTokInsightsData[],
 ): Map<string, TikTokInsightsData[]> {
@@ -102,11 +112,16 @@ export class TikTokAdsAdapter implements IAdsAdapter {
 
   constructor(
     private readonly tiktokAdsService: TikTokAdsService,
-    _logger: LoggerService,
+    private readonly tiktokAdsOAuthService: TikTokAdsOAuthService,
   ) {}
 
   async getAdAccounts(ctx: AdsAdapterContext): Promise<UnifiedAdAccount[]> {
-    const accounts = await this.tiktokAdsService.getAdAccounts(ctx.accessToken);
+    const accounts = await this.tiktokAdsService.getAdAccounts(
+      ctx.accessToken,
+      await this.tiktokAdsOAuthService.listAuthorizedAdvertiserIds(
+        ctx.accessToken,
+      ),
+    );
 
     return accounts.map((a) => ({
       currency: a.currency,
@@ -132,6 +147,38 @@ export class TikTokAdsAdapter implements IAdsAdapter {
       platform: this.platform,
       status: c.status,
     }));
+  }
+
+  async listEntityResults(
+    ctx: AdsAdapterContext,
+    params: AdsEntityResultsParams,
+  ): Promise<UnifiedEntityResults[]> {
+    const { level, parentId } = params;
+    const dateRange = resolveAdsInsightsDateRange(params, {
+      defaultPreset: 'last_30d',
+    });
+
+    const rows = await this.tiktokAdsService.getEntityReport(
+      ctx.accessToken,
+      ctx.adAccountId,
+      level === 'campaign'
+        ? { ...dateRange, level }
+        : {
+            ...dateRange,
+            filter: {
+              field: level === 'adset' ? 'campaign_ids' : 'adgroup_ids',
+              id: readParentId(parentId),
+            },
+            level: level === 'adset' ? 'adgroup' : 'ad',
+          },
+    );
+
+    return [...groupByEntity(rows)]
+      .map(([entityId, entityRows]) => ({
+        entityId,
+        insights: this.aggregateInsights(entityRows, dateRange),
+      }))
+      .filter(({ insights }) => insights.impressions > 0 || insights.spend > 0);
   }
 
   async getCampaignInsights(

@@ -1,10 +1,13 @@
 import { createHash } from 'node:crypto';
 import type { NewsCandidate } from '@api/collections/news-radar/interfaces/news-radar.interfaces';
 import { matchedNicheTerms } from '@api/collections/trends/utils/brand-niche.util';
+import { htmlToText } from '@api/shared/utils/html-to-text/html-to-text.util';
 import type { INewsItem } from '@genfeedai/contracts/interfaces';
 
 const HOST_PREFIX_PATTERN = /^www\./;
 const TRAILING_SLASHES_PATTERN = /\/+$/;
+/** A feed may carry the whole story as its summary; a card and a prompt do not. */
+const MAX_SUMMARY_LENGTH = 1000;
 const TRACKING_PARAM_PATTERN = /^(?:utm_.+|fbclid|gclid|mc_cid|mc_eid)$/i;
 
 /**
@@ -28,6 +31,13 @@ export function canonicalNewsUrl(value: string): string | null {
   const path = url.pathname.replace(TRAILING_SLASHES_PATTERN, '');
   const query = url.searchParams.toString();
   return `${host}${path}${query ? `?${query}` : ''}`;
+}
+
+/** A feed's summary as short plain text. */
+export function toNewsSummary(
+  html: string | null | undefined,
+): string | undefined {
+  return htmlToText(html).slice(0, MAX_SUMMARY_LENGTH) || undefined;
 }
 
 function publishedTime(item: { publishedAt?: string }): number {

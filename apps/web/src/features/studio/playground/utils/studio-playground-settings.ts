@@ -1,9 +1,14 @@
 import type { PromptTextareaSchema } from '@genfeedai/client/schemas';
 import { IngredientFormat, RouterPriority } from '@genfeedai/contracts';
 import {
+  AVATAR_VIDEO_ASPECT_RATIOS,
+  DEFAULT_AVATAR_DELIVERY,
+  DEFAULT_AVATAR_VIDEO_ASPECT_RATIO,
   DEFAULT_IMAGE_EDIT_MODEL_KEY,
   FLUX_3_ASPECT_RATIOS,
   FLUX_3_RESOLUTIONS,
+  HEYGEN_AVATAR_6_DEFAULT_RESOLUTION,
+  HEYGEN_AVATAR_6_RESOLUTIONS,
   isFlux3ImageModel,
   normalizeMusicSettings,
   resolveMusicSettings,
@@ -82,6 +87,7 @@ export function getStudioAspectRatios(
   modelKey?: string,
 ): readonly string[] {
   if (modelKey && isFlux3ImageModel(modelKey)) return FLUX_3_ASPECT_RATIOS;
+  if (type === 'avatar') return AVATAR_VIDEO_ASPECT_RATIOS;
   return getStudioPlaygroundTypeConfig(type).capabilities.hasAspectRatio
     ? STUDIO_ASPECT_RATIOS
     : [];
@@ -95,6 +101,11 @@ export function getStudioResolutions(
   if (modelKey && isFlux3ImageModel(modelKey))
     return FLUX_3_RESOLUTIONS.map((value) => ({
       label: value.toUpperCase(),
+      value,
+    }));
+  if (type === 'avatar')
+    return HEYGEN_AVATAR_6_RESOLUTIONS.map((value) => ({
+      label: value === '2k' ? '2K' : value,
       value,
     }));
   if (type === 'video') {
@@ -126,6 +137,7 @@ export function getStudioResolutions(
 const DEFAULT_ASPECT_RATIO_BY_TYPE: Partial<
   Record<StudioPlaygroundType, string>
 > = {
+  avatar: DEFAULT_AVATAR_VIDEO_ASPECT_RATIO,
   image: '1:1',
   video: '16:9',
 };
@@ -133,6 +145,7 @@ const DEFAULT_ASPECT_RATIO_BY_TYPE: Partial<
 const DEFAULT_RESOLUTION_BY_TYPE: Partial<
   Record<StudioPlaygroundType, string>
 > = {
+  avatar: HEYGEN_AVATAR_6_DEFAULT_RESOLUTION,
   image: '1K',
   video: '720p',
 };
@@ -166,6 +179,7 @@ export function getDefaultStudioPlaygroundSettings(
 ): StudioPlaygroundSettings {
   return {
     aspectRatio: DEFAULT_ASPECT_RATIO_BY_TYPE[type] ?? '1:1',
+    ...(type === 'avatar' ? { avatarDelivery: DEFAULT_AVATAR_DELIVERY } : {}),
     blacklist: [],
     brandingMode: 'brand',
     duration: DEFAULT_DURATION_BY_TYPE[type],

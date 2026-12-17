@@ -156,6 +156,7 @@ function setup(rounds: FakeRound[], gate: Promise<void> = Promise.resolve()) {
       findOneSelect: delegateFindOneSelect(),
     } as never,
     { resolve: async () => ({ mode: 'off' }) } as never,
+    { isAvailableForTurn: async () => true } as never,
   );
 
   const run = (seedTitle: string | undefined = SEED_TITLE) =>

@@ -501,6 +501,10 @@ export const SOCIAL_WARMUP_CAPABILITY_MATRIX = {
       headline: 'Snapchat warm-up is not available',
     },
   }),
+  [CredentialPlatform.LINKEDIN_ADS]: outOfSocialWarmupCatalog(
+    CredentialPlatform.LINKEDIN_ADS,
+    'LinkedIn Ads account.',
+  ),
   [CredentialPlatform.X_ADS]: notSupported({
     accountType:
       'X Ads account via Ads API, distinct from the organic TWITTER credential.',
@@ -528,6 +532,10 @@ export const SOCIAL_WARMUP_CAPABILITY_MATRIX = {
   [CredentialPlatform.SHOPIFY]: outOfSocialWarmupCatalog(
     CredentialPlatform.SHOPIFY,
     'Shopify store / commerce destination.',
+  ),
+  [CredentialPlatform.TIKTOK_ADS]: outOfSocialWarmupCatalog(
+    CredentialPlatform.TIKTOK_ADS,
+    'TikTok Ads account.',
   ),
   [CredentialPlatform.GOOGLE_ADS]: outOfSocialWarmupCatalog(
     CredentialPlatform.GOOGLE_ADS,

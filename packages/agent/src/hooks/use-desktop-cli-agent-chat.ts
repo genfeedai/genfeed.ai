@@ -3,6 +3,7 @@
 import type { SendStreamMessageOptions } from '@genfeedai/agent/hooks/agent-chat-stream.types';
 import { resolveDefaultDesktopRuntimeKey } from '@genfeedai/agent/hooks/use-agent-runtime-selection';
 import { useDesktopLocalTools } from '@genfeedai/agent/hooks/use-desktop-local-tools';
+import { useDesktopRuntimeCapabilities } from '@genfeedai/agent/hooks/use-desktop-runtime-capabilities';
 import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
 import { selectActiveRun } from '@genfeedai/agent/stores/agent-chat.store.run';
 import {
@@ -81,6 +82,9 @@ export function useDesktopCliAgentChat(): DesktopCliAgentChat {
   const runtimeKey = resolveDesktopCliRuntimeKey(bindingParams);
   // The plain web app cannot run a local CLI: the bound thread is blocked
   // instead of silently reaching the credit-billed hosted stream.
+  const { capabilities } = useDesktopRuntimeCapabilities(runtimeKey);
+  const supportsWorkspaceFolder =
+    capabilities?.features?.supportsWorkspaceFolder ?? false;
   const webRuntimeKey = resolveWebCliRuntimeKey(bindingParams);
 
   // Until detection finishes the runtime cannot be vouched for: refuse the
@@ -120,9 +124,10 @@ export function useDesktopCliAgentChat(): DesktopCliAgentChat {
         content,
         options,
         runtimeKey,
+        supportsWorkspaceFolder,
       });
     },
-    [blockedReason, runtimeKey],
+    [blockedReason, runtimeKey, supportsWorkspaceFolder],
   );
 
   const cancelActiveTurn = useCallback((): boolean => {

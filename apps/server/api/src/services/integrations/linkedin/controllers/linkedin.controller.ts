@@ -121,6 +121,7 @@ export class LinkedInController {
   @RequiredScopes(ApiKeyScope.ADMIN)
   async verify(
     @Req() request: Request,
+    @CurrentUser() user: User,
     @Body() createCredentialVerifyDto: CreateCredentialVerifyDto,
   ) {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
@@ -137,6 +138,7 @@ export class LinkedInController {
         this.credentialsService,
         createCredentialVerifyDto,
         CredentialPlatform.LINKEDIN,
+        user,
       );
 
       if (!code || !state) {
@@ -150,6 +152,7 @@ export class LinkedInController {
         this.credentialsService,
         state,
         CredentialPlatform.LINKEDIN,
+        user,
       );
       if (claim?.alreadyConnected) {
         return serializeSingle(request, CredentialSerializer, claim.credential);

@@ -143,6 +143,31 @@ describe('sanitizeStudioPlaygroundSettings', () => {
     ).toBe('https://cdn.genfeed.test/portrait.png');
   });
 
+  it('keeps avatar videos portrait when the saved square was never chosen', () => {
+    const settings = sanitizeStudioPlaygroundSettings('avatar', {
+      aspectRatio: '1:1',
+      resolution: '1K',
+    });
+
+    expect(settings.aspectRatio).toBe('9:16');
+    expect(settings.resolution).toBe('1080p');
+    expect(settings.avatarDelivery).toBe('natural');
+  });
+
+  it('restores a chosen avatar format and delivery', () => {
+    expect(
+      sanitizeStudioPlaygroundSettings('avatar', {
+        aspectRatio: '1:1',
+        avatarDelivery: 'energetic',
+        resolution: '2k',
+      }),
+    ).toMatchObject({
+      aspectRatio: '1:1',
+      avatarDelivery: 'energetic',
+      resolution: '2k',
+    });
+  });
+
   it('keeps Look elements and drops blank ones', () => {
     const settings = sanitizeStudioPlaygroundSettings('image', {
       lighting: '   ',

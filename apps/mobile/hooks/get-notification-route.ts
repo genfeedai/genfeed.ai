@@ -10,6 +10,8 @@ export type NotificationRoute =
   | { path: `/ingredient/${string}` }
   | { path: '/analytics' }
   | { path: '/content' }
+  | { path: '/review' }
+  | { path: '/schedule' }
   | null;
 
 export function getNotificationRoute(
@@ -24,13 +26,14 @@ export function getNotificationRoute(
     case 'trends.summary':
       return { path: '/analytics' };
     case 'publishing.drafts_ready':
-    case 'publishing.status':
     case 'discovery.news':
       return { path: '/content' };
+    case 'publishing.status':
+      return { path: '/schedule' };
     case 'approval_request':
     case 'approval_reminder':
     case 'approval_decision':
-      return null;
+      return { path: '/review' };
     default:
       return null;
   }

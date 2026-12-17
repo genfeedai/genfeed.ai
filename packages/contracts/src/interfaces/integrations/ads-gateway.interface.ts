@@ -4,6 +4,7 @@ export enum AdsPlatform {
   GOOGLE = 'google',
   TIKTOK = 'tiktok',
   X = 'x',
+  LINKEDIN = 'linkedin',
 }
 
 export const adsPlatformValues = [
@@ -11,6 +12,7 @@ export const adsPlatformValues = [
   AdsPlatform.GOOGLE,
   AdsPlatform.TIKTOK,
   AdsPlatform.X,
+  AdsPlatform.LINKEDIN,
 ] as const;
 
 const ADS_PLATFORM_SET = new Set<string>(adsPlatformValues);

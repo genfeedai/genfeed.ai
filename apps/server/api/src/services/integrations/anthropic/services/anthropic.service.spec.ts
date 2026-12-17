@@ -6,15 +6,17 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AnthropicService } from './anthropic.service';
 
-const mockCreate = vi.fn();
+const mockFinalMessage = vi.fn();
 const mockStream = vi.fn();
 
 vi.mock('@anthropic-ai/sdk', () => {
   return {
     default: class Anthropic {
       messages = {
-        create: mockCreate,
-        stream: mockStream,
+        stream: (params: unknown) =>
+          mockStream(params) ?? {
+            finalMessage: () => mockFinalMessage(params),
+          },
       };
     },
   };
@@ -107,7 +109,7 @@ describe('AnthropicService', () => {
   };
 
   beforeEach(async () => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
 
     configService = {
       get: vi.fn().mockReturnValue('test-anthropic-key'),
@@ -137,7 +139,7 @@ describe('AnthropicService', () => {
 
   describe('chatCompletion', () => {
     it('should return a converted response on success', async () => {
-      mockCreate.mockResolvedValue(mockAnthropicResponse);
+      mockFinalMessage.mockResolvedValue(mockAnthropicResponse);
 
       const result = await service.chatCompletion(defaultParams);
 
@@ -161,7 +163,7 @@ describe('AnthropicService', () => {
     });
 
     it('returns the canonical anthropic/ registry key as the response model so billing prices the round', async () => {
-      mockCreate.mockResolvedValue(mockAnthropicResponse);
+      mockFinalMessage.mockResolvedValue(mockAnthropicResponse);
 
       const result = await service.chatCompletion(defaultParams);
 
@@ -169,25 +171,25 @@ describe('AnthropicService', () => {
     });
 
     it('sends the hyphenated native id for a dotted registry version', async () => {
-      mockCreate.mockResolvedValue(mockAnthropicResponse);
+      mockFinalMessage.mockResolvedValue(mockAnthropicResponse);
 
       const result = await service.chatCompletion({
         ...defaultParams,
         model: 'anthropic/claude-sonnet-5.5',
       });
 
-      expect(mockCreate).toHaveBeenCalledWith(
+      expect(mockFinalMessage).toHaveBeenCalledWith(
         expect.objectContaining({ model: 'claude-sonnet-5-5' }),
       );
       expect(result.model).toBe('anthropic/claude-sonnet-5.5');
     });
 
     it('should strip anthropic/ prefix from model name', async () => {
-      mockCreate.mockResolvedValue(mockAnthropicResponse);
+      mockFinalMessage.mockResolvedValue(mockAnthropicResponse);
 
       await service.chatCompletion(defaultParams);
 
-      expect(mockCreate).toHaveBeenCalledWith(
+      expect(mockFinalMessage).toHaveBeenCalledWith(
         expect.objectContaining({
           model: 'claude-sonnet-5',
         }),
@@ -195,7 +197,7 @@ describe('AnthropicService', () => {
     });
 
     it('should extract system prompt from messages', async () => {
-      mockCreate.mockResolvedValue(mockAnthropicResponse);
+      mockFinalMessage.mockResolvedValue(mockAnthropicResponse);
 
       const params: OpenRouterChatCompletionParams = {
         messages: [
@@ -207,7 +209,7 @@ describe('AnthropicService', () => {
 
       await service.chatCompletion(params);
 
-      expect(mockCreate).toHaveBeenCalledWith(
+      expect(mockFinalMessage).toHaveBeenCalledWith(
         expect.objectContaining({
           system: 'You are a helpful assistant',
         }),
@@ -215,13 +217,13 @@ describe('AnthropicService', () => {
     });
 
     it('should use apiKeyOverride when provided', async () => {
-      mockCreate.mockResolvedValue(mockAnthropicResponse);
+      mockFinalMessage.mockResolvedValue(mockAnthropicResponse);
 
       await service.chatCompletion(defaultParams, 'custom-key');
 
       // The service should create a client with the override key
       // (verified indirectly since mock intercepts all calls)
-      expect(mockCreate).toHaveBeenCalled();
+      expect(mockFinalMessage).toHaveBeenCalled();
     });
 
     it('should throw when no API key is available', async () => {
@@ -233,7 +235,7 @@ describe('AnthropicService', () => {
     });
 
     it('should convert tools to Anthropic format', async () => {
-      mockCreate.mockResolvedValue(mockAnthropicResponse);
+      mockFinalMessage.mockResolvedValue(mockAnthropicResponse);
 
       const params: OpenRouterChatCompletionParams = {
         messages: [{ content: 'Hello', role: 'user' }],
@@ -253,7 +255,7 @@ describe('AnthropicService', () => {
 
       await service.chatCompletion(params);
 
-      expect(mockCreate).toHaveBeenCalledWith(
+      expect(mockFinalMessage).toHaveBeenCalledWith(
         expect.objectContaining({
           tool_choice: { type: 'auto' },
           tools: [
@@ -281,7 +283,7 @@ describe('AnthropicService', () => {
         stop_reason: 'tool_use',
         usage: { input_tokens: 20, output_tokens: 15 },
       };
-      mockCreate.mockResolvedValue(toolUseResponse);
+      mockFinalMessage.mockResolvedValue(toolUseResponse);
 
       const result = await service.chatCompletion(defaultParams);
 
@@ -300,13 +302,13 @@ describe('AnthropicService', () => {
 
     it('keeps the tools and forbids a call when tool_choice is none', async () => {
       // Dropping the tools would change the prefix and lose the cached rounds.
-      mockCreate.mockResolvedValue(mockAnthropicResponse);
+      mockFinalMessage.mockResolvedValue(mockAnthropicResponse);
 
       await service.chatCompletion(
         makeRichParams({ tool_choice: 'none' as const }),
       );
 
-      expect(mockCreate).toHaveBeenCalledWith(
+      expect(mockFinalMessage).toHaveBeenCalledWith(
         expect.objectContaining({
           tool_choice: { type: 'none' },
           tools: [expect.objectContaining({ name: 'lookup' })],
@@ -316,7 +318,7 @@ describe('AnthropicService', () => {
 
     it('should log and rethrow errors', async () => {
       const error = new Error('Anthropic API error');
-      mockCreate.mockRejectedValue(error);
+      mockFinalMessage.mockRejectedValue(error);
 
       await expect(service.chatCompletion(defaultParams)).rejects.toThrow(
         'Anthropic API error',
@@ -325,48 +327,50 @@ describe('AnthropicService', () => {
     });
 
     it('should use default max_tokens of 4096', async () => {
-      mockCreate.mockResolvedValue(mockAnthropicResponse);
+      mockFinalMessage.mockResolvedValue(mockAnthropicResponse);
 
       await service.chatCompletion(defaultParams);
 
-      expect(mockCreate).toHaveBeenCalledWith(
+      expect(mockFinalMessage).toHaveBeenCalledWith(
         expect.objectContaining({ max_tokens: 4096 }),
       );
     });
 
     it('should respect requested max_tokens', async () => {
-      mockCreate.mockResolvedValue(mockAnthropicResponse);
+      mockFinalMessage.mockResolvedValue(mockAnthropicResponse);
 
       await service.chatCompletion({
         ...defaultParams,
         max_tokens: 1000,
       });
 
-      expect(mockCreate).toHaveBeenCalledWith(
+      expect(mockFinalMessage).toHaveBeenCalledWith(
         expect.objectContaining({ max_tokens: 1000 }),
       );
     });
 
     it('omits unsupported temperature while preserving the current API request', async () => {
-      mockCreate.mockResolvedValue(mockAnthropicResponse);
+      mockFinalMessage.mockResolvedValue(mockAnthropicResponse);
 
       await service.chatCompletion({
         ...defaultParams,
         temperature: 0.7,
       });
 
-      expect(mockCreate).toHaveBeenCalledWith(
+      expect(mockFinalMessage).toHaveBeenCalledWith(
         expect.objectContaining({
           max_tokens: 4096,
           messages: [{ content: 'Hello', role: 'user' }],
           model: 'claude-sonnet-5',
         }),
       );
-      expect(mockCreate.mock.calls[0]?.[0]).not.toHaveProperty('temperature');
+      expect(mockFinalMessage.mock.calls[0]?.[0]).not.toHaveProperty(
+        'temperature',
+      );
     });
 
     it('should handle assistant messages with tool_calls', async () => {
-      mockCreate.mockResolvedValue(mockAnthropicResponse);
+      mockFinalMessage.mockResolvedValue(mockAnthropicResponse);
 
       const params: OpenRouterChatCompletionParams = {
         messages: [
@@ -393,11 +397,11 @@ describe('AnthropicService', () => {
 
       await service.chatCompletion(params);
 
-      expect(mockCreate).toHaveBeenCalled();
+      expect(mockFinalMessage).toHaveBeenCalled();
     });
 
     it('should handle multimodal content with image_url', async () => {
-      mockCreate.mockResolvedValue(mockAnthropicResponse);
+      mockFinalMessage.mockResolvedValue(mockAnthropicResponse);
 
       const params: OpenRouterChatCompletionParams = {
         messages: [
@@ -417,11 +421,11 @@ describe('AnthropicService', () => {
 
       await service.chatCompletion(params);
 
-      expect(mockCreate).toHaveBeenCalled();
+      expect(mockFinalMessage).toHaveBeenCalled();
     });
 
     it('should map complex OpenRouter messages and return the canonical registry key as the response model', async () => {
-      mockCreate.mockResolvedValue({
+      mockFinalMessage.mockResolvedValue({
         content: [
           {
             text: 'Final answer',
@@ -442,8 +446,8 @@ describe('AnthropicService', () => {
 
       const result = await service.chatCompletion(makeRichParams());
 
-      expect(mockCreate).toHaveBeenCalledTimes(1);
-      const requestParams = mockCreate.mock.calls[0][0] as Record<
+      expect(mockFinalMessage).toHaveBeenCalledTimes(1);
+      const requestParams = mockFinalMessage.mock.calls[0][0] as Record<
         string,
         unknown
       >;
@@ -676,10 +680,10 @@ describe('AnthropicService', () => {
   describe('prompt caching', () => {
     const cacheControl = { type: 'ephemeral' };
     const sentRequest = () =>
-      mockCreate.mock.calls[0]?.[0] as Record<string, unknown>;
+      mockFinalMessage.mock.calls[0]?.[0] as Record<string, unknown>;
 
     it('marks the tools, the system prompt and the end of the conversation', async () => {
-      mockCreate.mockResolvedValue(mockAnthropicResponse);
+      mockFinalMessage.mockResolvedValue(mockAnthropicResponse);
 
       await service.chatCompletion(
         makeRichParams({
@@ -713,7 +717,7 @@ describe('AnthropicService', () => {
     });
 
     it('keeps the system prompt when a note arrives mid-conversation', async () => {
-      mockCreate.mockResolvedValue(mockAnthropicResponse);
+      mockFinalMessage.mockResolvedValue(mockAnthropicResponse);
 
       await service.chatCompletion(
         makeRichParams({
@@ -746,7 +750,7 @@ describe('AnthropicService', () => {
     });
 
     it('sends no breakpoints for a single-shot call', async () => {
-      mockCreate.mockResolvedValue(mockAnthropicResponse);
+      mockFinalMessage.mockResolvedValue(mockAnthropicResponse);
 
       await service.chatCompletion({
         ...defaultParams,
@@ -761,7 +765,7 @@ describe('AnthropicService', () => {
     });
 
     it('counts cached reads and writes as prompt tokens and reports them', async () => {
-      mockCreate.mockResolvedValue({
+      mockFinalMessage.mockResolvedValue({
         ...mockAnthropicResponse,
         usage: {
           cache_creation_input_tokens: 500,
@@ -801,7 +805,7 @@ describe('AnthropicService', () => {
 
     it('sends response_format as native structured output, never a forced tool call', async () => {
       // Claude Sonnet 5.5 and Opus 5.5 answer a forced tool_choice with a 400.
-      mockCreate.mockResolvedValue({
+      mockFinalMessage.mockResolvedValue({
         content: [{ text: '{"name":"Q1"}', type: 'text' }],
         id: 'msg-1',
         stop_reason: 'end_turn',
@@ -813,7 +817,9 @@ describe('AnthropicService', () => {
         model: 'anthropic/claude-sonnet-5.5',
       });
 
-      const [sent] = mockCreate.mock.calls[0] as [Record<string, unknown>];
+      const [sent] = mockFinalMessage.mock.calls[0] as [
+        Record<string, unknown>,
+      ];
       expect(sent.tool_choice).toBeUndefined();
       expect(sent.tools).toBeUndefined();
       expect(sent.output_config).toEqual({
@@ -829,7 +835,7 @@ describe('AnthropicService', () => {
     });
 
     it('returns the structured JSON as message content', async () => {
-      mockCreate.mockResolvedValue({
+      mockFinalMessage.mockResolvedValue({
         content: [
           { thinking: '', signature: 'sig', type: 'thinking' },
           { text: '{"name":"Q1"}', type: 'text' },
@@ -847,7 +853,7 @@ describe('AnthropicService', () => {
     });
 
     it('throws with the category when Claude declines', async () => {
-      mockCreate.mockResolvedValue({
+      mockFinalMessage.mockResolvedValue({
         content: [],
         id: 'msg-1',
         stop_details: {
@@ -865,7 +871,7 @@ describe('AnthropicService', () => {
     });
 
     it('reports a cut-off answer as length', async () => {
-      mockCreate.mockResolvedValue({
+      mockFinalMessage.mockResolvedValue({
         content: [{ text: '{"name":', type: 'text' }],
         id: 'msg-1',
         stop_reason: 'max_tokens',

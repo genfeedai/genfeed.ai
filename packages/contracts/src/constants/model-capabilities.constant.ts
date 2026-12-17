@@ -1970,6 +1970,23 @@ export const MODEL_OUTPUT_CAPABILITIES: Record<string, ModelOutputCapability> =
       maxOutputs: 4,
       maxReferences: 1,
     },
+    /**
+     * Meta Muse Video 2 through fal: text, first image or up to 20 reference
+     * images. Audio is always generated and 720p is the only output size.
+     */
+    [MODEL_KEYS.FAL_META_MUSE_VIDEO_2]: {
+      aspectRatios: ASPECT_RATIOS.MUSE_VIDEO_2,
+      category: ModelCategory.VIDEO,
+      defaultAspectRatio: '16:9',
+      defaultDuration: 5,
+      durations: Array.from({ length: 27 }, (_, index) => index + 4),
+      hasDurationEditing: true,
+      hasResolutionOptions: true,
+      hasSpeech: true,
+      isBatchSupported: false,
+      maxOutputs: 1,
+      maxReferences: 20,
+    },
     [MODEL_KEYS.FAL_MINIMAX_H3_MAX]: {
       aspectRatios: ASPECT_RATIOS.H3_MAX,
       category: ModelCategory.VIDEO,

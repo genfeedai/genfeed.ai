@@ -1,17 +1,21 @@
 import type {
   AdsEntityResultsParams,
   AdsPlatform,
+  AdsUpdateResult,
   UnifiedAd,
   UnifiedAdAccount,
   UnifiedAdSet,
   UnifiedCampaign,
   UnifiedEntityResults,
+  UpdateAdInput,
+  UpdateAdSetInput,
+  UpdateCampaignInput,
 } from '@genfeedai/contracts/interfaces';
 import type { AdsAccountScope } from '@services/ads/ads-gateway.types';
 import { EnvironmentService } from '@services/core/environment.service';
 import { HTTPBaseService } from '@services/core/interceptor.service';
 
-/** The ad accounts people already run, read live from the ad platform. */
+/** The ad accounts people already run, read and changed live on the ad platform. */
 export class AdsGatewayService extends HTTPBaseService {
   constructor(token: string) {
     super(`${EnvironmentService.apiEndpoint}/ads`, token);
@@ -67,6 +71,44 @@ export class AdsGatewayService extends HTTPBaseService {
       { ...account, ...params, ...timeRange },
       signal,
     );
+  }
+
+  updateCampaign(
+    scope: AdsAccountScope,
+    id: string,
+    changes: UpdateCampaignInput,
+  ): Promise<AdsUpdateResult<UnifiedCampaign, UpdateCampaignInput>> {
+    return this.update(scope, 'campaigns', id, changes);
+  }
+
+  updateAdSet(
+    scope: AdsAccountScope,
+    id: string,
+    changes: UpdateAdSetInput,
+  ): Promise<AdsUpdateResult<UnifiedAdSet, UpdateAdSetInput>> {
+    return this.update(scope, 'adsets', id, changes);
+  }
+
+  updateAd(
+    scope: AdsAccountScope,
+    id: string,
+    changes: UpdateAdInput,
+  ): Promise<AdsUpdateResult<UnifiedAd, UpdateAdInput>> {
+    return this.update(scope, 'ads', id, changes);
+  }
+
+  private update<TEntity, TChanges extends UpdateAdInput>(
+    { platform, ...account }: AdsAccountScope,
+    resource: string,
+    id: string,
+    changes: TChanges,
+  ): Promise<AdsUpdateResult<TEntity, TChanges>> {
+    return this.instance
+      .put<AdsUpdateResult<TEntity, TChanges>>(
+        `/${platform}/${resource}/${encodeURIComponent(id)}`,
+        { ...account, ...changes },
+      )
+      .then((response) => response.data);
   }
 
   private read<T>(

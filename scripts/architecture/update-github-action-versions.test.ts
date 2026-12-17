@@ -206,6 +206,7 @@ describe('GitHub Action version updater', () => {
       '@ui-sdk/react',
       'next',
       'turbo',
+      'react-native',
     ]);
     expect(command).toContain('--cooldown 3h');
     expect(command.split(' && ').slice(1)).toEqual([

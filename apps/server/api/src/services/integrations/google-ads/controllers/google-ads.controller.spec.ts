@@ -175,10 +175,11 @@ describe('GoogleAdsController', () => {
         { descriptiveName: 'Primary Account', id: '123', isManager: false },
       ] as never);
 
-      const result = await controller.verify({} as never, mockUser, {
-        code: 'auth-code',
-        state: 'opaque-oauth-state',
-      });
+      const result = await controller.verify(
+        {} as never,
+        { ...(mockUser as object), allowedBrandIds: ['brand-1'] } as never,
+        { code: 'auth-code', state: 'opaque-oauth-state' },
+      );
 
       expect(
         credentialsService.claimPendingOAuthCredential,
@@ -186,6 +187,7 @@ describe('GoogleAdsController', () => {
         'opaque-oauth-state',
         CredentialPlatform.GOOGLE_ADS,
         {
+          allowedBrandIds: ['brand-1'],
           organizationId: 'test-object-id',
           userId: 'test-object-id',
         },

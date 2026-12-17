@@ -18,6 +18,7 @@ import type {
   INewsletterEmailPreview,
   INewsletterSend,
 } from '@genfeedai/contracts/interfaces';
+import { ErrorHandler } from '@genfeedai/utils/error/error-handler.util';
 import { updateCachedQueries } from '@hooks/auth/update-cached-queries/update-cached-queries';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
 import { isViewerQueryKey } from '@hooks/auth/use-authed-query/use-authed-query';
@@ -33,6 +34,7 @@ import Card from '@ui/card/Card';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import Field from '@ui/primitives/field';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import {
   Select,
@@ -49,6 +51,7 @@ import {
   NEWSLETTER_QUERY_KEY,
   newsletterIssueQueryKey,
   useNewsletterService,
+  useNewsletterSettings,
   useNewsletterSubscriberStats,
 } from '@/features/newsletter/hooks/use-newsletter-module';
 import type { NewsletterSendCardProps } from '@/features/newsletter/props/newsletter.props';
@@ -64,6 +67,23 @@ const DATE_FORMAT = new Intl.DateTimeFormat('en-US', {
   minute: '2-digit',
   month: 'short',
 });
+
+function resolveNewsletterActionError(
+  error: unknown,
+  fallback: string,
+): string {
+  const details = ErrorHandler.extractErrorDetails(error);
+  const message = details.message.trim();
+  if (
+    details.status !== undefined &&
+    details.status >= 400 &&
+    details.status < 500 &&
+    message
+  ) {
+    return message;
+  }
+  return fallback;
+}
 
 /**
  * Email an approved issue to the brand's own subscribers (#9726): preview,
@@ -85,6 +105,7 @@ export default function NewsletterSendCard({
     useCallback((token: string) => NewslettersService.getInstance(token), []),
   );
   const stats = useNewsletterSubscriberStats(brandId || undefined);
+  const settings = useNewsletterSettings(brandId || undefined);
   const [sendAt, setSendAt] = useState('');
   const [isBusy, setIsBusy] = useState(false);
   const [preview, setPreview] = useState<INewsletterEmailPreview | null>(null);
@@ -123,6 +144,9 @@ export default function NewsletterSendCard({
   });
   const send = sendQuery.data ?? null;
   const activeCount = stats.data?.active ?? 0;
+  const isMissingPostalAddress = Boolean(
+    settings.data && !settings.data.postalAddress?.trim(),
+  );
   const blockedReason = isDirty
     ? translate('saveFirst')
     : !newsletter.content?.trim()
@@ -152,7 +176,9 @@ export default function NewsletterSendCard({
       await task();
     } catch (error) {
       logger.error(failure, error);
-      NotificationsService.getInstance().error(translate('failed'));
+      NotificationsService.getInstance().error(
+        resolveNewsletterActionError(error, translate('failed')),
+      );
     } finally {
       setIsBusy(false);
     }
@@ -297,13 +323,30 @@ export default function NewsletterSendCard({
         ) : null}
         <Button
           icon={<Mail className="size-4" />}
-          isDisabled={isBusy || isDirty || !newsletter.content?.trim()}
+          isDisabled={
+            isBusy ||
+            isDirty ||
+            isMissingPostalAddress ||
+            !newsletter.content?.trim()
+          }
           label={translate('test')}
           onClick={handleTest}
           size={ButtonSize.SM}
           variant={ButtonVariant.SECONDARY}
         />
       </div>
+
+      {isMissingPostalAddress ? (
+        <InlineMessage tone="muted">
+          {translate('postalAddressRequired')}{' '}
+          <NextLink
+            className="underline"
+            href={href(APP_ROUTES.NEWSLETTER.SETTINGS)}
+          >
+            {translate('openSettings')}
+          </NextLink>
+        </InlineMessage>
+      ) : null}
 
       {send ? (
         <div className="flex flex-col gap-3">
@@ -367,7 +410,9 @@ export default function NewsletterSendCard({
           <div className="flex flex-wrap gap-2">
             <Button
               icon={<Send className="size-4" />}
-              isDisabled={Boolean(blockedReason) || isBusy}
+              isDisabled={
+                Boolean(blockedReason) || isMissingPostalAddress || isBusy
+              }
               isLoading={isBusy}
               label={
                 sendAt

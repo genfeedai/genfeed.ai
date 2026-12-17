@@ -203,7 +203,7 @@ describe('AdsGatewayWriteController paused-only campaign writes', () => {
         status: 'ACTIVE',
       }),
     ).rejects.toThrow(
-      'Invalid platform: snapchat. Must be one of: meta, google, tiktok, x',
+      'Invalid platform: snapchat. Must be one of: meta, google, tiktok, x, linkedin',
     );
 
     expect(touched).toEqual([]);

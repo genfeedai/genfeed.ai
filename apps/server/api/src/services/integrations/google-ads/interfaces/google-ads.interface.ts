@@ -202,6 +202,29 @@ export interface GoogleAdsUpdateCampaignInput {
   name?: string;
   status?: string;
   dailyBudget?: number;
+  lifetimeBudget?: number;
+}
+
+interface GoogleAdsBudgetFields {
+  period?: string;
+  /** How many campaigns spend from this budget. */
+  referenceCount?: string;
+  resourceName: string;
+}
+
+export interface GoogleAdsBudgetRow {
+  campaignBudget?: GoogleAdsBudgetFields;
+}
+
+interface GoogleAdsBudgetAmount {
+  amountMicros?: number;
+  resourceName: string;
+  totalAmountMicros?: number;
+}
+
+export interface GoogleAdsBudgetUpdate {
+  update: GoogleAdsBudgetAmount;
+  updateMask: string;
 }
 
 export interface GoogleAdsCreateAdGroupInput {

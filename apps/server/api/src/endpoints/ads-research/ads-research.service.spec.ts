@@ -590,7 +590,7 @@ describe('AdsResearchService', () => {
     const connectedAd = {
       adAccountId: 'advertiser-1',
       credentialId,
-      platform: AdsPlatform.TIKTOK,
+      platform: AdsPlatform.TIKTOK as const,
       source: 'my_accounts' as const,
     };
     const readers = {
@@ -709,7 +709,7 @@ describe('AdsResearchService', () => {
       isConnected: true,
       isDeleted: false,
       organizationId: 'org-1',
-      platform: 'TIKTOK',
+      platform: 'TIKTOK_ADS',
     });
     expect(result.summary.selectedPlatform).toBe('tiktok');
     expect(result.connectedAds).toHaveLength(1);

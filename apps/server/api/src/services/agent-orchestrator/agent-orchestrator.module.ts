@@ -56,6 +56,7 @@ import { SourcePostsModule } from '@api/collections/source-posts/source-posts.mo
 import { TrendsModule } from '@api/collections/trends/trends.module';
 import { UsersModule } from '@api/collections/users/users.module';
 import { VideosCoreModule } from '@api/collections/videos/videos-core.module';
+import { VisualProjectRendererClientService } from '@api/collections/visual-projects/services/visual-project-renderer-client.service';
 import { VisualProjectsCoreModule } from '@api/collections/visual-projects/visual-projects-core.module';
 import { VoicesModule } from '@api/collections/voices/voices.module';
 import { VotesModule } from '@api/collections/votes/votes.module';
@@ -81,6 +82,7 @@ import { AgentBrandContextSnapshotService } from '@api/services/agent-orchestrat
 import { AgentCadenceExecutionService } from '@api/services/agent-orchestrator/agent-cadence-execution.service';
 import { AgentCadenceMediaGenerationService } from '@api/services/agent-orchestrator/agent-cadence-media-generation.service';
 import { AgentChatModelRegistryModule } from '@api/services/agent-orchestrator/agent-chat-model-registry.module';
+import { AgentCodedMotionAvailabilityService } from '@api/services/agent-orchestrator/agent-coded-motion-availability.service';
 import { AgentCompletionCardBuilderService } from '@api/services/agent-orchestrator/agent-completion-card-builder.service';
 import { AgentEventContentGateBinderService } from '@api/services/agent-orchestrator/agent-event-content-gate-binder.service';
 import { AgentGenerationDecisionService } from '@api/services/agent-orchestrator/agent-generation-decision.service';
@@ -328,6 +330,10 @@ import { AgentFalTransformService } from './tools/agent-fal-transform.service';
   providers: [
     AgentLocalTurnService,
     AgentBrandContextSnapshotService,
+    AgentCodedMotionAvailabilityService,
+    // VisualProjectsCoreModule does not export its renderer client. It only
+    // reads configuration and calls the renderer, so it is provided here too.
+    VisualProjectRendererClientService,
     AgentGenerationCostToolHandler,
     AgentGenerationOptionsToolHandler,
     AgentGenerationSettingsToolHandler,

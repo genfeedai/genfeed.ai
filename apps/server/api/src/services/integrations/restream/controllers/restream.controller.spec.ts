@@ -62,6 +62,7 @@ describe('RestreamController OAuth encrypt path', () => {
     await controller.verify(
       { headers: {} } as never,
       {
+        allowedBrandIds: ['brand-1'],
         id: 'user-1',
         organizationId: 'org-1',
         userId: 'user-1',
@@ -73,7 +74,11 @@ describe('RestreamController OAuth encrypt path', () => {
     expect(credentialsService.claimPendingOAuthCredential).toHaveBeenCalledWith(
       'oauth-state',
       CredentialPlatform.RESTREAM,
-      expect.objectContaining({ organizationId: 'org-1' }),
+      {
+        allowedBrandIds: ['brand-1'],
+        organizationId: 'org-1',
+        userId: 'user-1',
+      },
     );
     expect(credentialsService.connectAccount).toHaveBeenCalledWith(
       'cred-pending',

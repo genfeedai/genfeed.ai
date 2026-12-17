@@ -1,4 +1,7 @@
-import { getRequiredAdsScopes } from '@genfeedai/contracts/constants';
+import {
+  getRequiredAdsEditScopes,
+  getRequiredAdsScopes,
+} from '@genfeedai/contracts/constants';
 import type {
   AdsCapability,
   AdsCapabilityInput,
@@ -15,4 +18,14 @@ export function resolveAdsCapability(
   input: AdsCapabilityInput,
 ): AdsCapability | undefined {
   return resolveScopeCapability(getRequiredAdsScopes(input.platform), input);
+}
+
+/** Derives whether a credential's stored grant can change those ads. */
+export function resolveAdsEditCapability(
+  input: AdsCapabilityInput,
+): AdsCapability | undefined {
+  return resolveScopeCapability(
+    getRequiredAdsEditScopes(input.platform),
+    input,
+  );
 }

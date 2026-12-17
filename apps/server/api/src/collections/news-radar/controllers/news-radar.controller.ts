@@ -37,6 +37,11 @@ export class NewsRadarController {
     const { brandId, organizationId } = resolveTenantReadScope(user);
     if (!brandId)
       throw new BadRequestException('Choose a brand to read its news.');
-    return this.newsRadarService.read({ brandId, organizationId, timeframe });
+    return this.newsRadarService.read({
+      brandId,
+      includeBuiltInFeeds: true,
+      organizationId,
+      timeframe,
+    });
   }
 }

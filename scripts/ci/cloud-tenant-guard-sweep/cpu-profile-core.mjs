@@ -146,20 +146,7 @@ export function writeCpuTrigger(directory, at = Date.now()) {
   const bytes = Buffer.from(
     JSON.stringify({ version: 1, phase: 'strict', at }),
   );
-  validateRunDirectory(directory);
-  const fd = openSync(
-    join(directory, 'cpu-profile-trigger.json'),
-    constants.O_WRONLY |
-      constants.O_CREAT |
-      constants.O_EXCL |
-      constants.O_NOFOLLOW,
-    0o600,
-  );
-  try {
-    if (writeSync(fd, bytes) !== bytes.length) throw cpuError('fileUnsafe');
-  } finally {
-    closeSync(fd);
-  }
+  atomicCpuFile(directory, 'cpu-profile-trigger.json', bytes);
 }
 export function readCpuTrigger(directory) {
   const file = readCpuOwned(directory, 'cpu-profile-trigger.json', 256);
@@ -177,6 +164,35 @@ export function readCpuTrigger(directory) {
   )
     throw cpuError('triggerInvalid');
   return { ...file, trigger };
+}
+// V8's CpuProfiler can emit small negative timeDeltas when sample timestamps
+// skew slightly across threads. Fold negative deltas monotonically onto a
+// high-water cursor so every serialized delta is >= 0 without inflating the
+// total sampled duration.
+export function normalizeV8TimeDeltas(profile) {
+  if (
+    !profile ||
+    typeof profile !== 'object' ||
+    !Array.isArray(profile.timeDeltas) ||
+    !profile.timeDeltas.some(
+      (delta) => Number.isSafeInteger(delta) && delta < 0,
+    )
+  )
+    return profile;
+  if (!profile.timeDeltas.every((delta) => Number.isSafeInteger(delta)))
+    return profile;
+  let cursor = 0;
+  let highWater = 0;
+  const timeDeltas = profile.timeDeltas.map((delta) => {
+    cursor += delta;
+    if (cursor > highWater) {
+      const step = cursor - highWater;
+      highWater = cursor;
+      return step;
+    }
+    return 0;
+  });
+  return { ...profile, timeDeltas };
 }
 export function validateCpuProfile(profile, limits = CPU_LIMITS) {
   if (
@@ -321,6 +337,8 @@ export async function captureCpuProfile({
   now = Date.now,
   monotonic = () => performance.now(),
   delay = (ms) => new Promise((resolveDelay) => setTimeout(resolveDelay, ms)),
+  setTimeoutImpl = setTimeout,
+  clearTimeoutImpl = clearTimeout,
   onStarted = () => {},
   onSealed = () => {},
 }) {
@@ -329,11 +347,21 @@ export async function captureCpuProfile({
     startedAt = null,
     stoppedAt = null,
     sealed = false,
+    disconnected = false,
     watchdog;
+  const disconnectSession = () => {
+    if (disconnected) return;
+    disconnected = true;
+    try {
+      session.disconnect();
+    } catch {
+      /* Best effort; never controls API shutdown. */
+    }
+  };
   const finish = (reason, profile = null) => {
     if (sealed) return;
     sealed = true;
-    clearTimeout(watchdog);
+    clearTimeoutImpl(watchdog);
     const seal = {
       version: 1,
       state: reason ? 'incomplete' : 'complete',
@@ -350,6 +378,7 @@ export async function captureCpuProfile({
       rawBytes: 0,
       rawSha256: null,
     };
+    let emitted = false;
     try {
       if (profile) {
         const valid = validateCpuProfile(profile);
@@ -369,7 +398,7 @@ export async function captureCpuProfile({
         'cpu-profile-seal.json',
         Buffer.from(JSON.stringify(seal)),
       );
-      onSealed(seal);
+      emitted = true;
     } catch (error) {
       // A sealed failure may never be overwritten by a late inspector callback.
       if (!existsSync(join(directory, 'cpu-profile-seal.json'))) {
@@ -390,17 +419,16 @@ export async function captureCpuProfile({
             'cpu-profile-seal.json',
             Buffer.from(JSON.stringify(seal)),
           );
-          onSealed(seal);
+          emitted = true;
         } catch {
           /* Collector reports missing/unsafe seal. */
         }
       }
     }
-    try {
-      session.disconnect();
-    } catch {
-      /* Best effort; never controls API shutdown. */
-    }
+    // Disconnect the inspector session before notifying callers so main-thread
+    // teardown requests are already queued before any waiter resumes.
+    disconnectSession();
+    if (emitted) onSealed(seal);
   };
   const post = (method, params = {}) =>
     new Promise((resolvePost, rejectPost) => {
@@ -431,7 +459,7 @@ export async function captureCpuProfile({
     }
     triggerAt = trigger.trigger.at;
     const deadline = new Promise((_, rejectDeadline) => {
-      watchdog = setTimeout(() => {
+      watchdog = setTimeoutImpl(() => {
         finish('deadlineExceeded');
         rejectDeadline(cpuError('deadlineExceeded'));
       }, limits.watchdogMs);
@@ -455,8 +483,9 @@ export async function captureCpuProfile({
         latest.bytes.compare(trigger.bytes) !== 0
       )
         throw cpuError('triggerInvalid');
-      validateCpuProfile(profile);
-      finish(null, profile);
+      const normalized = normalizeV8TimeDeltas(profile);
+      validateCpuProfile(normalized);
+      finish(null, normalized);
     })();
     await Promise.race([operation, deadline]);
   } catch (error) {
@@ -464,11 +493,7 @@ export async function captureCpuProfile({
       CPU_REASONS.includes(error.reason) ? error.reason : 'inspectorFailure',
     );
   } finally {
-    clearTimeout(watchdog);
-    try {
-      session.disconnect();
-    } catch {
-      /* No main process side effect. */
-    }
+    clearTimeoutImpl(watchdog);
+    disconnectSession();
   }
 }

@@ -1,3 +1,4 @@
+import { CODED_MOTION_RENDER_TOOLS } from '@api/services/agent-orchestrator/constants/coded-motion-guidance.constant';
 import type { AgentChatRequest } from '@api/services/agent-orchestrator/interfaces/agent-chat.interface';
 import { getToolDefinitions } from '@api/services/agent-orchestrator/tools/agent-tool-registry';
 import {
@@ -110,8 +111,13 @@ function resolveProviderToolDefinitions(
 
 const ONBOARDING_ONLY_TOOLS: CuratedActionName[] = ['scan_brand_url'];
 
-export function resolveBlockedTools(): CuratedActionName[] | undefined {
-  return [...ONBOARDING_ONLY_TOOLS];
+export function resolveBlockedTools(
+  isCodedMotionAvailable = true,
+): CuratedActionName[] | undefined {
+  return [
+    ...ONBOARDING_ONLY_TOOLS,
+    ...(isCodedMotionAvailable ? [] : CODED_MOTION_RENDER_TOOLS),
+  ];
 }
 
 export function buildToolDefinitions(

@@ -136,14 +136,21 @@ describe('FacebookController', () => {
         'ads_read',
       ]);
 
-      const result = await controller.verify({} as never, {
+      const result = await controller.verify({} as never, mockUser, {
         code: 'auth-code',
         state: 'opaque-oauth-state',
       });
 
       expect(
         mockCredentialsService.claimPendingOAuthCredential,
-      ).toHaveBeenCalledWith('opaque-oauth-state', CredentialPlatform.FACEBOOK);
+      ).toHaveBeenCalledWith(
+        'opaque-oauth-state',
+        CredentialPlatform.FACEBOOK,
+        expect.objectContaining({
+          organizationId: mockUser.organizationId,
+          userId: mockUser.userId,
+        }),
+      );
       expect(mockCredentialsService.patch).toHaveBeenCalledWith(
         'test-object-id',
         expect.objectContaining({
@@ -197,7 +204,7 @@ describe('FacebookController', () => {
         platform: CredentialPlatform.FACEBOOK,
       });
 
-      const result = await controller.verify({} as never, {
+      const result = await controller.verify({} as never, mockUser, {
         code: 'auth-code',
         state: 'opaque-oauth-state',
       });
@@ -252,7 +259,7 @@ describe('FacebookController', () => {
         ),
       );
 
-      const result = await controller.verify({} as never, {
+      const result = await controller.verify({} as never, mockUser, {
         code: 'auth-code',
         state: 'opaque-oauth-state',
       });
@@ -288,7 +295,7 @@ describe('FacebookController', () => {
         platform: CredentialPlatform.FACEBOOK,
       });
 
-      const result = await controller.verify({} as never, {
+      const result = await controller.verify({} as never, mockUser, {
         code: 'auth-code',
         state: 'opaque-oauth-state',
       });
@@ -317,7 +324,7 @@ describe('FacebookController', () => {
       );
 
       await expect(
-        controller.verify({} as never, {
+        controller.verify({} as never, mockUser, {
           code: 'auth-code',
           state: 'opaque-oauth-state',
         }),
@@ -337,7 +344,7 @@ describe('FacebookController', () => {
         new Error('Graph permissions unavailable'),
       );
 
-      const verified = await controller.verify({} as never, {
+      const verified = await controller.verify({} as never, mockUser, {
         code: 'auth-code',
         state: 'opaque-oauth-state',
       });
@@ -372,7 +379,7 @@ describe('FacebookController', () => {
         'ads_read',
       ]);
 
-      const verified = await controller.verify({} as never, {
+      const verified = await controller.verify({} as never, mockUser, {
         code: 'auth-code',
         state: 'opaque-oauth-state',
       });
@@ -393,7 +400,7 @@ describe('FacebookController', () => {
       mockCredentialsService.findOne.mockResolvedValueOnce(null);
 
       await expect(
-        controller.verify({} as never, {
+        controller.verify({} as never, mockUser, {
           code: 'auth-code',
           state: 'unknown-state',
         }),
@@ -402,7 +409,7 @@ describe('FacebookController', () => {
 
     it('throws when code or state is missing', async () => {
       await expect(
-        controller.verify({} as never, { code: 'auth-code' }),
+        controller.verify({} as never, mockUser, { code: 'auth-code' }),
       ).rejects.toBeInstanceOf(HttpException);
     });
   });

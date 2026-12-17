@@ -33,6 +33,7 @@ export class BaseCredential extends BaseEntity implements ICredential {
   declare public needsAccountSelection?: boolean;
   declare public directMessageCapability?: DirectMessageCapability;
   declare public adsCapability?: AdsCapability;
+  declare public adsEditCapability?: AdsCapability;
   declare public isConnected: boolean;
 
   constructor(data: Partial<ICredential> = {}) {

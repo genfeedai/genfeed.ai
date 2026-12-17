@@ -6,6 +6,7 @@ import {
   useDesktopStudioThread,
 } from '@genfeedai/agent/stores/desktop-studio.store';
 import { getGenfeedDesktopBridge } from '@genfeedai/agent/utils/desktop-bridge.util';
+import { syncAgentThreadFromTurn } from '@genfeedai/agent/utils/sync-agent-thread-from-turn';
 import { ButtonSize, ButtonVariant, ComponentSize } from '@genfeedai/contracts';
 import type {
   DesktopCliAgentStartupPhase,
@@ -110,9 +111,27 @@ export function AgentStudioThreadControls({
         if (onSelectThread) {
           onSelectThread(record.childThreadId);
         } else {
-          setActiveThread(record.childThreadId);
+          const state = useAgentChatStore.getState();
+          syncAgentThreadFromTurn({
+            activeThreadId: state.activeThreadId,
+            brandId: activeThread?.brandId,
+            createdAt: record.createdAt,
+            setActiveThread,
+            threadId: record.childThreadId,
+            title: record.title,
+            upsertThread: state.upsertThread,
+          });
+          state.updateThread(record.childThreadId, {
+            runtimeKey: activeThread?.runtimeKey,
+          });
         }
       }
+    } catch (error) {
+      useAgentChatStore
+        .getState()
+        .setError(
+          error instanceof Error ? error.message : translate('forkFailed'),
+        );
     } finally {
       setIsForking(false);
     }
