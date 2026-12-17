@@ -30,7 +30,7 @@ export const MCP_SERVER_INSTRUCTIONS = [
   'If profile.needsFirstPayment is true, nothing that generates runs until the user pays $5 (it buys $10 of credits) at the account result link; setup_brand(action=onboard) is free. Once paid, write their first posts from the brand kit: one each for X, Instagram and LinkedIn, each with an image, no video, as drafts.',
   'Call get_context(action=brands) and work inside the brand the user means.',
   'If get_context(action=organizations) lists multiple organizations, every other call requires organization (name, slug or id) and its brandId. A single-organization connection stays in it.',
-  'Use generate_text(action=content) for post copy. It saves a draft and returns postId and receiptId. Add Library media via save_post(action=post) with that postId, brandId and mediaUrls. Read back via get_content(action=posts).',
+  'Use generate_text(action=content) for post copy. It saves a draft and returns postId and receiptId. Add Library media via save_post(action=post) with its postId, the same brandId and mediaUrls. Read back via get_content(action=posts).',
   WEEKLY_REVIEW,
   WHAT_WORKED_AGENT_INSTRUCTION,
   BRIEF_AGENT_INSTRUCTION,
