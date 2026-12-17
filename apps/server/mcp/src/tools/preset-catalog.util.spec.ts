@@ -7,6 +7,7 @@ import {
   PresetNotFoundError,
   PresetSlotsError,
 } from '@mcp/tools/preset-catalog.util';
+import { presetToolSchemas } from '@mcp/tools/presets.schemas';
 import { describe, expect, it } from 'vitest';
 
 const [cinematic] = CINEMATIC_SHORTS;
@@ -124,6 +125,12 @@ describe('listPresetSummaries with an organization override', () => {
 });
 
 describe('listPresetSummaries', () => {
+  it('accepts catalog filters and rejects the editor-only storyboard kind', () => {
+    const schema = presetToolSchemas.get_presets;
+    expect(schema.parse({ kind: 'video' })).toEqual({ kind: 'video' });
+    expect(schema.safeParse({ kind: 'storyboard' }).success).toBe(false);
+  });
+
   it('lists and resolves exactly the seeded evergreen preset keys', () => {
     const seeded = PRESET_CATALOG.map(({ key, label, type, values }) => ({
       attributes: { category: type, key, label, ...values },

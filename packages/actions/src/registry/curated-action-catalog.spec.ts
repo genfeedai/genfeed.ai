@@ -17,6 +17,21 @@ import { ALL_TOOLS, getToolByName, getToolsForSurface } from './tool-registry';
 import { CORE_TOOLSET_NAME, isToolsetName } from './toolset-names';
 
 describe('curated action catalog', () => {
+  it('advertises only catalog kinds for the MCP preset filter', () => {
+    expect(getToolByName('get_presets')?.parameters.properties?.kind).toEqual(
+      expect.objectContaining({
+        enum: [
+          'image',
+          'image-edit',
+          'video',
+          'ad',
+          'playbook',
+          'cinematic-short',
+        ],
+      }),
+    );
+  });
+
   it.each(['get_clip_context', 'edit_clip'])(
     'connects the installed clip-editor skill action %s to MCP',
     (name) => {
