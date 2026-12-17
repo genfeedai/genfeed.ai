@@ -294,6 +294,17 @@ describe('updateChannelTargetSchema (worker state writes)', () => {
     expect(result.success).toBe(true);
   });
 
+  test("keeps a channel's replies, and an empty list that clears them", () => {
+    const attachments = [{ body: 'genfeed.ai', kind: 'comment' }];
+
+    expect(
+      updateChannelTargetSchema.parse({ attachments }).attachments,
+    ).toMatchObject(attachments);
+    expect(updateChannelTargetSchema.parse({ attachments: [] })).toEqual({
+      attachments: [],
+    });
+  });
+
   test('adopts a real privacyStatus and leaves visibility unset otherwise', () => {
     const adopted = updateChannelTargetSchema.parse({
       settings: { privacyStatus: PostVisibility.UNLISTED },

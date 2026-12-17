@@ -105,9 +105,10 @@ RUN yt-dlp --version && ffmpeg -version > /dev/null
 RUN bun install --frozen-lockfile
 RUN bun -e "import { ensureBrowser } from '@remotion/renderer'; await ensureBrowser();"
 COPY --chown=bun:bun --from=files-pruned /app/out/full/ .
-RUN bun -e "import { bundle } from '@remotion/bundler'; import { resolve } from 'node:path'; await bundle({entryPoint:resolve('apps/server/files/src/remotion/index.tsx'),outDir:resolve('apps/server/files/remotion-bundle'),publicDir:null,rootDir:resolve('apps/server/files')});"
 RUN test -x "$(find /app/node_modules/.remotion/chrome-headless-shell -type f -name chrome-headless-shell -print -quit)"
 RUN bun run build --filter=@genfeedai/files
+# After the build: the composition imports built workspace packages.
+RUN bun -e "import { bundle } from '@remotion/bundler'; import { resolve } from 'node:path'; await bundle({entryPoint:resolve('apps/server/files/src/remotion/index.tsx'),outDir:resolve('apps/server/files/remotion-bundle'),publicDir:null,rootDir:resolve('apps/server/files')});"
 EXPOSE 3012
 CMD ["bun", "run", "apps/server/files/dist/main.js"]
 

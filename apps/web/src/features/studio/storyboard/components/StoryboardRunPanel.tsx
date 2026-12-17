@@ -13,13 +13,14 @@ import { Alert } from '@ui/primitives/alert';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { MetaLine } from '@ui/typography/meta-line';
-import { GitBranch, Megaphone, Send } from 'lucide-react';
+import { GitBranch, Send } from 'lucide-react';
 import NextImage from 'next/image';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import type { ReactElement } from 'react';
 import { useVoiceCatalog } from '@/features/library/voices/hooks/use-voice-catalog';
 import type { StoryboardRunPanelProps } from '@/features/studio/props/storyboard.props';
+import StoryboardPausedMetaDraft from '@/features/studio/storyboard/components/StoryboardPausedMetaDraft';
 import StoryboardRunScenes from '@/features/studio/storyboard/components/StoryboardRunScenes';
 import { useStoryboardAssets } from '@/features/studio/storyboard/hooks/use-storyboard-assets';
 import { getStoryboardAssetLabel } from '@/features/studio/storyboard/utils/storyboard-asset-label';
@@ -396,13 +397,9 @@ export default function StoryboardRunPanel({
       ) : null}
 
       {canPrepareMetaDraft ? (
-        <Button
-          icon={<Megaphone className="size-4" />}
-          isDisabled={isWorking}
-          label={translate('run.preparePaidDraft')}
-          onClick={onPreparePaidDraft}
-          size={ButtonSize.SM}
-          variant={ButtonVariant.DEFAULT}
+        <StoryboardPausedMetaDraft
+          isWorking={isWorking}
+          onPrepare={onPreparePaidDraft}
         />
       ) : null}
 

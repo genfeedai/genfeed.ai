@@ -61,6 +61,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useConfirmPostRemoval } from '@/features/posts/hooks/use-confirm-post-removal/use-confirm-post-removal';
+import { usePostTranslation } from '@/features/posts/hooks/use-post-translation/use-post-translation';
 import { buildPostsCardActions } from '@/features/posts/list/components/PostsCardActions';
 import { buildPostsTableActions } from '@/features/posts/list/components/PostsTableActions';
 import { buildPostsTableColumns } from '@/features/posts/list/components/PostsTableColumns';
@@ -539,6 +540,10 @@ export function usePostsList({
     ],
   );
 
+  const { openPostTranslation: handleTranslatePost } = usePostTranslation({
+    onTranslated: findAllPosts,
+  });
+
   const handleRetryPost = useCallback(
     async (post: IPost) => {
       try {
@@ -594,6 +599,7 @@ export function usePostsList({
         onOpenPlatformUrl: handleOpenPlatformUrl,
         onRemix: handleRemixPost,
         onRepurpose: handleRepurposePost,
+        onTranslate: handleTranslatePost,
         onRewriteWithAgent,
         onRetry: handleRetryPost,
         onSuggestScheduleWithAgent,
@@ -608,6 +614,7 @@ export function usePostsList({
       handleOpenPlatformUrl,
       handleRemixPost,
       handleRepurposePost,
+      handleTranslatePost,
       onRewriteWithAgent,
       handleRetryPost,
       onSuggestScheduleWithAgent,
@@ -652,6 +659,7 @@ export function usePostsList({
           onOpenPlatformUrl: handleOpenPlatformUrl,
           onRemix: handleRemixPost,
           onRepurpose: handleRepurposePost,
+          onTranslate: handleTranslatePost,
           onRewriteWithAgent,
           onRetry: handleRetryPost,
           onSuggestScheduleWithAgent,
@@ -666,6 +674,7 @@ export function usePostsList({
         handleOpenPlatformUrl,
         handleRemixPost,
         handleRepurposePost,
+        handleTranslatePost,
         onRewriteWithAgent,
         handleRetryPost,
         onSuggestScheduleWithAgent,

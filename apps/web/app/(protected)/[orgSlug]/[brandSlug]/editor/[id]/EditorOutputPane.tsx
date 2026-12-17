@@ -1,5 +1,5 @@
+import EditorPreview from '@/features/studio/editor/EditorPreview';
 import type { EditorOutputPaneProps } from '@/features/studio/props/editor-output-pane.props';
-import EditorPreview from './EditorPreview';
 import EditorTimeline from './EditorTimeline';
 
 export default function EditorOutputPane({

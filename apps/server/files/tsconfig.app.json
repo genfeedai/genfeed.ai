@@ -18,5 +18,5 @@
     "**/*.e2e-spec.ts"
   ],
   "extends": "../tsconfig.json",
-  "include": ["src/**/*"]
+  "include": ["remotion-fonts.d.ts", "src/**/*"]
 }

@@ -480,6 +480,9 @@ function createCapturedWorkflowQueue(name: string): CapturedWorkflowQueue {
   };
 }
 
+/** A 30-frame preview with a cut at frame 15, as the renderer returns it. */
+const VISUAL_PREVIEW_FRAMES = [0, 4, 9, 14, 15, 19, 24, 29];
+
 export function createVisualRendererTransport(
   calls: VisualCodeExternalCalls,
   png: Buffer,
@@ -522,7 +525,10 @@ export function createVisualRendererTransport(
       calls.rendererSubmissions.push(input.id);
       const media = (
         input.mode === 'preview'
-          ? [0, 14, 29].map((frame) => ({ format: 'png' as const, frame }))
+          ? VISUAL_PREVIEW_FRAMES.map((frame) => ({
+              format: 'png' as const,
+              frame,
+            }))
           : input.outputs
       ).map((output) => ({
         ...output,
@@ -534,6 +540,9 @@ export function createVisualRendererTransport(
         rendererVersion: VISUAL_CODE_RENDERER_VERSION,
         media,
         diagnostics: [],
+        ...(input.mode === 'preview'
+          ? { motion: { stillSpans: [], cuts: [15] } }
+          : {}),
       });
       const receipt: IVisualSandboxReceipt = {
         id: input.id,
@@ -1057,14 +1066,14 @@ export async function createVisualCodeAcceptanceFixture(
               )
               .filter((item) => item.type === 'image_url');
             if (
-              images.length !== 3 ||
+              images.length !== VISUAL_PREVIEW_FRAMES.length ||
               images.some(
                 (item) =>
                   !item.image_url?.url.startsWith('data:image/png;base64,'),
               )
             )
               throw new Error(
-                'Inspection must receive three actual preview data URLs',
+                'Inspection must receive every actual preview frame as a data URL',
               );
             content = {
               isAccepted: runtimeOptions.scenario !== 'visual-rejection',

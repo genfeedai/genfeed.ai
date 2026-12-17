@@ -92,6 +92,7 @@ function setup() {
     } as never,
     recorder as never,
     routing as never,
+    { isAvailableForTurn: async () => true } as never,
   );
   const run = (
     creditBudget: number,

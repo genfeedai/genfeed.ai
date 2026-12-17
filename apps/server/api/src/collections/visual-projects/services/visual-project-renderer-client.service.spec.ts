@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { VisualProjectRendererClientService } from '@api/collections/visual-projects/services/visual-project-renderer-client.service';
 import { VISUAL_CODE_RENDERER_VERSION } from '@genfeedai/contracts/constants';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -155,4 +156,78 @@ describe('visual-renderer-config-strings', () => {
       expect(fetchMock).not.toHaveBeenCalled();
     },
   );
+});
+
+describe('renderer result shape', () => {
+  const still = (frame: number) => ({
+    format: 'png',
+    width: 640,
+    height: 360,
+    frame,
+    bytes: 'cG5n',
+  });
+  const result = {
+    rendererVersion: VISUAL_CODE_RENDERER_VERSION,
+    media: [0, 14, 15, 29].map(still),
+    diagnostics: [],
+    motion: { stillSpans: [{ startFrame: 16, endFrame: 29 }], cuts: [15] },
+  };
+
+  /** Runs one preview against a renderer that answers with `body`. */
+  async function execute(body: unknown) {
+    const { service, fetchMock } = fixture();
+    fetchMock.mockImplementation(async (request, options) => {
+      const url = String(request);
+      if (url.endsWith('/result')) {
+        const payload = Buffer.from(JSON.stringify(body));
+        const header = Buffer.alloc(4);
+        header.writeUInt32BE(payload.length);
+        return new Response(new Uint8Array(Buffer.concat([header, payload])));
+      }
+      const input = JSON.parse(String(options?.body));
+      return Response.json({
+        id: input.id,
+        inputHash: createHash('sha256')
+          .update(String(options?.body))
+          .digest('hex'),
+        sourceHash: createHash('sha256').update(input.sourceCode).digest('hex'),
+        status: 'completed',
+        startedAt: 1,
+        finishedAt: 2,
+        computeSeconds: 1,
+      });
+    });
+    return service.execute(
+      {
+        id: 'preview-0',
+        mode: 'preview',
+        sourceCode: 'export const VisualComposition = () => null;',
+        props: {},
+        settings: { width: 640, height: 360, fps: 30, durationFrames: 30 },
+        assets: [],
+        outputs: [{ format: 'mp4' }],
+      },
+      async () => false,
+    );
+  }
+
+  it('passes on a preview with its frame numbers and movement report', async () => {
+    expect((await execute(result)).result).toEqual(result);
+  });
+
+  it.each([
+    ['without a movement report', { ...result, motion: undefined }],
+    [
+      'whose still span runs past the composition',
+      {
+        ...result,
+        motion: { stillSpans: [{ startFrame: 16, endFrame: 30 }], cuts: [] },
+      },
+    ],
+    ['that skips the last frame', { ...result, media: [0, 14, 15].map(still) }],
+  ])('refuses a preview %s', async (_label, body) => {
+    await expect(execute(body)).rejects.toThrow(
+      'visual_renderer_invalid_result',
+    );
+  });
 });

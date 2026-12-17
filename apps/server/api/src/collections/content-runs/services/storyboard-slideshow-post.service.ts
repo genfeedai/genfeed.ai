@@ -1,6 +1,6 @@
 import { assertStoryboardSlideshowComplete } from '@api/collections/content-runs/services/storyboard-plan-state';
 import { StoryboardRunStoreService } from '@api/collections/content-runs/services/storyboard-run-store.service';
-import type { PostCreateInput } from '@api/collections/posts/services/posts.service';
+import type { PostCreateInput } from '@api/collections/posts/services/post-create.types';
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import { scopedWhere } from '@api/index';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';

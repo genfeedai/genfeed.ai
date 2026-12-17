@@ -83,3 +83,26 @@ export function extractMetaMetricValue(
   };
   return metricMap[metric] || 0;
 }
+
+export function deliveredMetaResults(
+  rows: Record<string, unknown>[],
+  adAccountId: string,
+  entityField: string,
+  parentField: string,
+  parentId?: string,
+) {
+  return rows.flatMap((row) => {
+    const entityId = row[entityField];
+    if (
+      typeof entityId !== 'string' ||
+      !entityId ||
+      `act_${row.account_id}` !== adAccountId ||
+      (parentId && row[parentField] !== parentId)
+    )
+      return [];
+    const insights = normalizeMetaInsights(row);
+    return insights.impressions > 0 || insights.spend > 0 || insights.clicks > 0
+      ? [{ entityId, insights }]
+      : [];
+  });
+}

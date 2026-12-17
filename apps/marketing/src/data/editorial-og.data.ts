@@ -30,10 +30,6 @@ export const EDITORIAL_OG_ARTWORKS = {
     headline: ['Your voice', 'More reach'],
     route: '/founder-content',
   },
-  'launch-content': {
-    headline: ['Launch', 'with reach'],
-    route: '/launch-content',
-  },
   'podcast-to-content': {
     headline: ['One episode', 'Many posts'],
     route: '/podcast-to-content',

@@ -203,10 +203,11 @@ describe('StoryboardRunPage', () => {
     mocks.state = { error: null, run, status: 'ready' };
 
     render(<StoryboardRunPage runId="run-1" />);
-    act(() => mocks.panelProps?.onPreparePaidDraft?.());
+    act(() => mocks.panelProps?.onPreparePaidDraft?.(['EMPLOYMENT']));
 
     expect(mocks.preparePausedDraft).toHaveBeenCalledWith({
       destination: { adAccountId: 'act_1', credentialId: 'credential-1' },
+      specialAdCategories: ['EMPLOYMENT'],
     });
   });
   it('links ready shot videos to the existing scoped Editor creation route in order', () => {

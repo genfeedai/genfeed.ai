@@ -66,6 +66,7 @@ import { needsTikTokDeliveryChoice } from '@/features/posts/detail/tiktok-delive
 import { usePostAgent } from '@/features/posts/hooks/use-post-agent/use-post-agent';
 import { usePostDetail } from '@/features/posts/hooks/use-post-detail/use-post-detail';
 import { usePostDetailFailedTargets } from '@/features/posts/hooks/use-post-detail/use-post-detail-failed-targets';
+import { usePostTranslation } from '@/features/posts/hooks/use-post-translation/use-post-translation';
 import type {
   PostReviewSummary,
   PostSidebarPublishedPage,
@@ -103,6 +104,7 @@ export default function PostDetail({
   const router = useRouter();
   const { href } = useOrgUrl();
   const { openPostRepurposeModal } = usePostRepurposeModal();
+  const { openPostTranslation } = usePostTranslation();
   // A side panel closes over its list once the post is deleted; the full
   // page has nothing to show and leaves for Publishing.
   const hookData = usePostDetail({
@@ -318,6 +320,12 @@ export default function PostDetail({
           }),
         )
       : undefined;
+
+  const handleTranslate = useCallback(() => {
+    if (post) {
+      openPostTranslation(post);
+    }
+  }, [openPostTranslation, post]);
 
   // Handler for repurposing the post to another channel (#2588)
   const handleRepurpose = useCallback(() => {
@@ -773,6 +781,7 @@ export default function PostDetail({
         onExpandToThread: handleExpandToThread,
         onPublishNow: publishNow,
         onRepurpose: handleRepurpose,
+        onTranslate: handleTranslate,
         remixHref,
         onScheduleSave: saveSchedule,
         onViewModeChange: setViewMode,

@@ -111,6 +111,7 @@ function createHandler() {
       refusal: vi.fn().mockResolvedValue(null),
       record: vi.fn().mockResolvedValue(undefined),
     } as never,
+    { isAvailable: async () => true } as never,
   );
 
   return {
@@ -273,6 +274,7 @@ describe('AgentMediaGenerationToolHandler ownership', () => {
         refusal: vi.fn().mockResolvedValue(null),
         record: vi.fn().mockResolvedValue(undefined),
       } as never,
+      { isAvailable: async () => true } as never,
     );
     const params = { prompt: 'A launch visual' };
 
@@ -339,6 +341,7 @@ describe('AgentMediaGenerationToolHandler generateAsIdentity script', () => {
         refusal: vi.fn().mockResolvedValue(null),
         record: vi.fn().mockResolvedValue(undefined),
       } as never,
+      { isAvailable: async () => true } as never,
     );
     return { assetGeneration, handler, textGeneration };
   }
@@ -468,7 +471,7 @@ describe('AgentMediaGenerationToolHandler avatar brand scope', () => {
 });
 
 describe('AgentMediaGenerationToolHandler generate', () => {
-  function createRoutingHandler() {
+  function createRoutingHandler({ isCodedMotionAvailable = true } = {}) {
     const result = { creditsUsed: 0, success: true };
     const assetGeneration = {
       generateAsIdentity: vi.fn().mockResolvedValue(result),
@@ -486,6 +489,7 @@ describe('AgentMediaGenerationToolHandler generate', () => {
         refusal: vi.fn().mockResolvedValue(null),
         record: vi.fn().mockResolvedValue(undefined),
       } as never,
+      { isAvailable: async () => isCodedMotionAvailable } as never,
     );
     return { assetGeneration, handler, result };
   }
@@ -619,6 +623,22 @@ describe('AgentMediaGenerationToolHandler generate', () => {
       expect(assetGeneration.generateVideo).not.toHaveBeenCalled();
     },
   );
+
+  it('says coded motion is unavailable, and runs no provider video, while the renderer is down', async () => {
+    const { assetGeneration, handler } = createRoutingHandler({
+      isCodedMotionAvailable: false,
+    });
+
+    const result = await handler.generate(
+      { prompt: 'An animated logo reveal for the launch', type: 'video' },
+      context,
+    );
+
+    expect(result).toMatchObject({ creditsUsed: 0, success: false });
+    expect(result.error).toContain('not available here right now');
+    expect(result.error).not.toContain('quote_visual_code_generation');
+    expect(assetGeneration.generateVideo).not.toHaveBeenCalled();
+  });
 
   it('still runs a motion prompt as a provider video when the person picked Video or confirmed the card', async () => {
     const { assetGeneration, handler } = createRoutingHandler();
@@ -909,7 +929,6 @@ describe('AgentMediaGenerationToolHandler text previews', () => {
     ['shorten', AiActionType.SHORTEN],
     ['suggest-keywords', AiActionType.SUGGEST_KEYWORDS],
     ['tone-adjust', AiActionType.TONE_ADJUST],
-    ['translate', AiActionType.ADAPT_PLATFORM],
     ['unknown-action', AiActionType.ENHANCE_PROMPT],
   ])('maps %s to the preserved AI action', async (action, expectedAction) => {
     const { aiActionsService, handler } = createHandler();
@@ -932,6 +951,49 @@ describe('AgentMediaGenerationToolHandler text previews', () => {
       creditsUsed: 1,
       data: { result: 'Shorter copy', tokensUsed: 14 },
       success: true,
+    });
+  });
+
+  it('translates into the requested language', async () => {
+    const { aiActionsService, handler } = createHandler();
+    aiActionsService.execute.mockResolvedValue({
+      result: 'Copia larga',
+      tokensUsed: 14,
+    });
+
+    const result = await handler.aiAction(
+      { action: 'translate', language: 'Spanish', text: 'Long copy' },
+      context,
+    );
+
+    expect(aiActionsService.execute).toHaveBeenCalledWith(
+      'organization-1',
+      {
+        action: 'translate',
+        content: 'Long copy',
+        context: { language: 'Spanish' },
+      },
+      expect.anything(),
+    );
+    expect(result).toMatchObject({
+      data: { result: 'Copia larga' },
+      success: true,
+    });
+  });
+
+  it('asks for the language instead of guessing one', async () => {
+    const { aiActionsService, handler } = createHandler();
+
+    const result = await handler.aiAction(
+      { action: 'translate', text: 'Long copy' },
+      context,
+    );
+
+    expect(aiActionsService.execute).not.toHaveBeenCalled();
+    expect(result).toEqual({
+      creditsUsed: 0,
+      error: 'language is required to translate text.',
+      success: false,
     });
   });
 
@@ -2199,6 +2261,7 @@ describe('AgentMediaGenerationToolHandler generateTurboContent (#2696)', () => {
         refusal: vi.fn().mockResolvedValue(null),
         record: vi.fn().mockResolvedValue(undefined),
       } as never,
+      { isAvailable: async () => true } as never,
     );
 
     return {
@@ -2473,6 +2536,7 @@ describe('AgentMediaGenerationToolHandler generateTurboContent (#2696)', () => {
         refusal: vi.fn().mockResolvedValue(null),
         record: vi.fn().mockResolvedValue(undefined),
       } as never,
+      { isAvailable: async () => true } as never,
     );
 
     const result = await handler.generateTurboContent(
@@ -2528,6 +2592,7 @@ describe('AgentMediaGenerationToolHandler generateTurboContent (#2696)', () => {
         refusal: vi.fn().mockResolvedValue(null),
         record: vi.fn().mockResolvedValue(undefined),
       } as never,
+      { isAvailable: async () => true } as never,
     );
 
     await handler.generateTurboContent(
@@ -2864,6 +2929,7 @@ describe('AgentMediaGenerationToolHandler video piece gate', () => {
       {} as never,
       {} as never,
       gate as never,
+      { isAvailable: async () => true } as never,
     );
     return { gate, generateImage, generateVideo, handler };
   }

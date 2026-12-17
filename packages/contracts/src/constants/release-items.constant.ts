@@ -21,6 +21,7 @@ export const RELEASE_ITEM_IDS = [
   'agent',
   'publishing',
   'analytics',
+  'ads',
   'turbo',
   'motion',
   'clipper',

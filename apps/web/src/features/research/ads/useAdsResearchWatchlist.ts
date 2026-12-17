@@ -152,8 +152,6 @@ export function useAdsResearchWatchlist(
       );
       return false;
     } finally {
-      // Watching a competitor collects its ads once, which spends a scan.
-      await refreshScans();
       setIsAdding(false);
     }
   }

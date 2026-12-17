@@ -7,6 +7,7 @@ import { readHttpExceptionDetail } from '@api/helpers/utils/error-response/http-
 import { scopedWhere } from '@api/index';
 import { AgentAutoModelResolverService } from '@api/services/agent-orchestrator/agent-auto-model-resolver.service';
 import { AgentChatModelRegistryService } from '@api/services/agent-orchestrator/agent-chat-model-registry.service';
+import { AgentCodedMotionAvailabilityService } from '@api/services/agent-orchestrator/agent-coded-motion-availability.service';
 import { AgentCompletionCardBuilderService } from '@api/services/agent-orchestrator/agent-completion-card-builder.service';
 import { AgentOrchestratorContextService } from '@api/services/agent-orchestrator/agent-orchestrator-context.service';
 import { AgentOrchestratorTurboRunService } from '@api/services/agent-orchestrator/agent-orchestrator-turbo-run.service';
@@ -122,6 +123,7 @@ export class AgentOrchestratorStreamLoopService {
     private readonly streamEffects: AgentStreamEffectsService,
     private readonly workflowExecutionsService: WorkflowExecutionsService,
     private readonly autoModelResolver: AgentAutoModelResolverService,
+    private readonly codedMotionAvailability: AgentCodedMotionAvailabilityService,
     @Optional()
     private readonly skillRuntimeService?: SkillRuntimeService,
   ) {}
@@ -353,12 +355,17 @@ export class AgentOrchestratorStreamLoopService {
         context.organizationId,
         context.scope,
       );
+    const isCodedMotionAvailable =
+      await this.codedMotionAvailability.isAvailableForTurn(
+        recentMessages.map((message) => message.content),
+      );
     const history = this.contextService.buildMessageHistory(
       recentMessages,
       systemPromptOverride,
       memoryEntries,
       attachments,
       streamCompressedCtx,
+      isCodedMotionAvailable,
     );
     const typeConfig = agentType ? getAgentTypeConfig(agentType) : null;
     // Merge skill tool overrides into the base tool set (additive).
@@ -383,7 +390,7 @@ export class AgentOrchestratorStreamLoopService {
         : undefined;
     const tools = buildToolDefinitions(
       mergeAllowedTools(baseTools, scopedTools),
-      resolveBlockedTools(),
+      resolveBlockedTools(isCodedMotionAvailable),
     );
     const allowedToolNames = new Set(
       tools.map((tool) => tool.function.name as CuratedActionName),

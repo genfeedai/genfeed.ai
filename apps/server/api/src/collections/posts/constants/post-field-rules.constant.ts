@@ -76,6 +76,7 @@ export const POST_FIELD_RULES = {
   isShareToFeedSelected: { material: true, writable: true },
   knowledgeReceipts: { material: false, writable: true },
   label: { material: true, writable: true },
+  language: { material: false, writable: true },
   lastAttemptAt: { material: false, writable: true },
   learningDecisionId: { material: false, writable: false },
   listeningEvidenceIds: { material: false, writable: false },

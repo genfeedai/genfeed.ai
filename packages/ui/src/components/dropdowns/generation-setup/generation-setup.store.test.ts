@@ -471,6 +471,34 @@ describe('generation-setup.store', () => {
       });
     });
 
+    it('returns a never-chosen square avatar to portrait 1080p, and only once', async () => {
+      const avatar: GenerationSetup = {
+        sources: { aspectRatio: 'user', outputs: 'user' },
+        values: { ...DEFAULTS, resolution: '1K', type: 'avatar' },
+      };
+      const image: GenerationSetup = {
+        sources: { aspectRatio: 'user' },
+        values: DEFAULTS,
+      };
+      const setupByScope = { 'studio:avatar': avatar, 'studio:image': image };
+      const migrate = useGenerationSetupStore.persist.getOptions().migrate;
+
+      expect(await migrate?.({ setupByScope }, 4)).toEqual({
+        setupByScope: {
+          'studio:avatar': {
+            sources: { outputs: 'user' },
+            values: {
+              ...avatar.values,
+              aspectRatio: '9:16',
+              resolution: '1080p',
+            },
+          },
+          'studio:image': image,
+        },
+      });
+      expect(await migrate?.({ setupByScope }, 5)).toEqual({ setupByScope });
+    });
+
     it('backfills brandingMode to off for a scope that relied on enhance-off to suppress branding (#4676)', async () => {
       const staleBrandOn: GenerationSetup = {
         sources: {},

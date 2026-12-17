@@ -1685,6 +1685,18 @@
     "repurposeHint": "Create a draft of “{label}” for another channel. Nothing is published or scheduled automatically.",
     "thisPost": "this post"
   },
+  "modalPostTranslate": {
+    "title": "Translate post",
+    "languages": "Languages",
+    "cancel": "Cancel",
+    "submit": "{count, plural, =0 {Create drafts} one {Create draft} other {Create # drafts}}",
+    "hint": "Create a draft of “{label}” in each language you pick. A thread is translated whole. Nothing is published or scheduled automatically.",
+    "thisPost": "this post",
+    "cost": "{credits, plural, one {# credit} other {# credits}} per language for every {characters, number} characters. You only pay for drafts that are saved.",
+    "created": "{count, plural, one {Translated draft created} other {# translated drafts created}}",
+    "partial": "{count, plural, one {Translated draft created} other {# translated drafts created}}. Not translated, not charged: {languages}",
+    "failed": "The post could not be translated"
+  },
   "modalBlacklist": {
     "label": "Label",
     "enterDisplayLabel": "Enter display label",

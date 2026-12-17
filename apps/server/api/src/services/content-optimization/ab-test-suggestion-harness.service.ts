@@ -2,10 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { BrandMemoryService } from '@api/collections/brand-memory/services/brand-memory.service';
 import { VariationGroupScoringService } from '@api/collections/content-performance/services/variation-group-scoring.service';
 import type { PostDocument } from '@api/collections/posts/post.schema';
-import {
-  type PostCreateInput,
-  PostsService,
-} from '@api/collections/posts/services/posts.service';
+import type { PostCreateInput } from '@api/collections/posts/services/post-create.types';
+import { PostsService } from '@api/collections/posts/services/posts.service';
 import type { SystemWorkflowActionRequest } from '@api/collections/workflows/system-workflow-runner.service';
 import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
 import { scopedWhere } from '@api/index';

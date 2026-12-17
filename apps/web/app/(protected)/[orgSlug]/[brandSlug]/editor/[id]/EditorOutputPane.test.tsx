@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { EditorTimelineProps } from '@/features/studio/props/editor-timeline.props';
 import EditorOutputPane from './EditorOutputPane';
 
-vi.mock('./EditorPreview', () => ({
+vi.mock('@/features/studio/editor/EditorPreview', () => ({
   default: () => <div data-testid="editor-preview" />,
 }));
 

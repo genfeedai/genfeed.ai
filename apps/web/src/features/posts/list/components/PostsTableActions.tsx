@@ -10,6 +10,7 @@ import {
   Copy,
   ExternalLink,
   Eye,
+  Languages,
   Pencil,
   RefreshCw,
   Repeat2,
@@ -25,6 +26,7 @@ export type BuildPostsTableActionsParams = {
   onOpenPlatformUrl: (post: IPost) => void;
   onRemix: (post: IPost) => void;
   onRepurpose: (post: IPost) => void;
+  onTranslate: (post: IPost) => void;
   onRewriteWithAgent?: (post: IPost) => void;
   onRetry: (post: IPost) => void;
   onSuggestScheduleWithAgent?: (post: IPost) => void;
@@ -39,6 +41,7 @@ export function buildPostsTableActions({
   onOpenPlatformUrl,
   onRemix,
   onRepurpose,
+  onTranslate,
   onRewriteWithAgent,
   onRetry,
   onSuggestScheduleWithAgent,
@@ -131,6 +134,13 @@ export function buildPostsTableActions({
       isVisible: (post: IPost) => !post.parent,
       onClick: onRepurpose,
       tooltip: translate('repurposeToAnotherChannel'),
+    },
+    {
+      icon: () => <Languages />,
+      // Translating covers the whole thread, so replies do not offer it.
+      isVisible: (post: IPost) => !post.parent,
+      onClick: onTranslate,
+      tooltip: translate('translatePost'),
     },
     {
       icon: () => <ExternalLink />,

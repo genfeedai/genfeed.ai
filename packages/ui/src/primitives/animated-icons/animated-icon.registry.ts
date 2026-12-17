@@ -501,6 +501,13 @@ export const ANIMATED_ICON_LOADERS: ReadonlyArray<
       })),
   ],
   [
+    'Megaphone',
+    () =>
+      import('./icons/megaphone').then((module) => ({
+        default: module.MegaphoneIcon,
+      })),
+  ],
+  [
     'MessageSquare',
     () =>
       import('./icons/message-square').then((module) => ({

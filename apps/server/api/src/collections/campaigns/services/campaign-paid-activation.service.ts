@@ -108,10 +108,15 @@ export class CampaignPaidActivationService {
       return toCampaignPaidActivation(reused);
     }
 
-    const ctx = await this.requestContext.createAdapterContext(user, platform, {
-      adAccountId: dto.adAccountId,
-      credentialId: dto.credentialId,
-    });
+    const ctx = await this.requestContext.createAdapterContext(
+      user,
+      platform,
+      {
+        adAccountId: dto.adAccountId,
+        credentialId: dto.credentialId,
+      },
+      'write',
+    );
     const adapter = this.adsGateway.getAdapter(platform);
 
     let externalCampaignId: string | undefined;

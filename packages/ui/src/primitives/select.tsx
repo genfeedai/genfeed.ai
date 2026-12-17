@@ -89,15 +89,21 @@ function Select({ defaultValue, onValueChange, value, ...props }: SelectProps) {
 /**
  * What the trigger shows: the chosen option's text, or the placeholder while
  * nothing is chosen. An empty value is the sentinel, which ui-sdk would show as
- * text when no option has it, so that reads as nothing chosen too.
+ * text when no option has it, so that reads as nothing chosen too. A value too
+ * long for the trigger ends in an ellipsis.
  */
 function SelectValue({
   children,
+  className,
   placeholder,
   ...props
 }: ComponentPropsWithRef<typeof SelectCurrent>) {
   return (
-    <SelectCurrent {...props} placeholder={placeholder}>
+    <SelectCurrent
+      {...props}
+      className={cn('min-w-0 truncate', className)}
+      placeholder={placeholder}
+    >
       {children ??
         ((state) => {
           if (state.placeholder || state.label === EMPTY_SELECT_ITEM_VALUE) {

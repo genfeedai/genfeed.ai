@@ -9,6 +9,7 @@ import { VoicesService } from '@api/collections/voices/services/voices.service';
 import { toVoiceCatalogWireFormat } from '@api/collections/voices/utils/voice-provider.util';
 import { WorkflowsService } from '@api/collections/workflows/services/workflows.service';
 import { scopedWhere } from '@api/index';
+import { AgentCodedMotionAvailabilityService } from '@api/services/agent-orchestrator/agent-coded-motion-availability.service';
 import {
   AGENT_NEXT_STEP_DESTINATIONS,
   isAgentNextStepDestinationKey,
@@ -116,6 +117,7 @@ export class AgentPrepareToolHandler {
     @Inject('AGENT_MEMBERS_SERVICE')
     private readonly membersService: AgentMembersServiceLike,
     private readonly workflowsService: WorkflowsService,
+    private readonly codedMotionAvailability: AgentCodedMotionAvailabilityService,
     @Optional()
     private readonly organizationSettingsService?: OrganizationSettingsService,
     @Optional()
@@ -171,7 +173,11 @@ export class AgentPrepareToolHandler {
 
     const motionError =
       generationType === 'video'
-        ? codeRenderedMotionVideoError(prompt, ctx ?? {})
+        ? await codeRenderedMotionVideoError(
+            prompt,
+            ctx ?? {},
+            this.codedMotionAvailability,
+          )
         : null;
     if (motionError) {
       return motionError;
@@ -327,7 +333,7 @@ export class AgentPrepareToolHandler {
             (v.metadataLabel as string | undefined) ??
             (v.label as string | undefined) ??
             'Voice',
-          provider: (v.provider as string | undefined) ?? undefined,
+          provider: (v.voiceProvider as string | undefined) ?? undefined,
         };
       }) ?? [];
 

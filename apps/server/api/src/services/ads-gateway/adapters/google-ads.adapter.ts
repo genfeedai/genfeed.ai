@@ -9,12 +9,13 @@ import {
   resolveAdsInsightsDateRange,
 } from '@api/services/ads-gateway/ads-insights-range.util';
 import type {
-  GoogleAdsAdGroupInsights,
-  GoogleAdsAdInsights,
+  GoogleAdsCampaign,
+  GoogleAdsMetrics,
 } from '@api/services/integrations/google-ads/interfaces/google-ads.interface';
 import { GoogleAdsService } from '@api/services/integrations/google-ads/services/google-ads.service';
 import {
   type AdsAdapterContext,
+  type AdsEntityResultsParams,
   type AdsInsightsParams,
   AdsPlatform,
   type CreateAdInput,
@@ -25,6 +26,7 @@ import {
   type UnifiedAdAccount,
   type UnifiedAdSet,
   type UnifiedCampaign,
+  type UnifiedEntityResults,
   type UnifiedInsights,
   type UpdateCampaignInput,
 } from '@genfeedai/contracts/interfaces';
@@ -32,7 +34,14 @@ import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable } from '@nestjs/common';
 
+const GOOGLE_ADS_ID = /^\d+$/;
 const MICROS_DIVISOR = 1_000_000;
+
+/** An absent or zero bid means the ad group has none of its own. */
+function readBid(cpcBidMicros?: string): number | undefined {
+  const bid = Number(cpcBidMicros ?? 0) / MICROS_DIVISOR;
+  return bid > 0 ? bid : undefined;
+}
 
 @Traced()
 @Injectable()
@@ -67,18 +76,31 @@ export class GoogleAdsAdapter implements IAdsAdapter {
       ctx.loginCustomerId,
     );
 
-    return campaigns.map((c) => ({
-      dailyBudget: c.budgetAmountMicros
-        ? Number(c.budgetAmountMicros) / MICROS_DIVISOR
-        : undefined,
-      endDate: c.endDate,
-      id: c.id,
-      name: c.name,
-      objective: c.advertisingChannelType,
-      platform: this.platform,
-      startDate: c.startDate,
-      status: c.status,
-    }));
+    return campaigns.map((campaign) => this.toUnifiedCampaign(campaign));
+  }
+
+  async listEntityResults(
+    ctx: AdsAdapterContext,
+    { level, parentId, ...params }: AdsEntityResultsParams,
+  ): Promise<UnifiedEntityResults[]> {
+    // The parent goes into a GAQL query, so it must be a plain Google id.
+    if (level !== 'campaign' && !GOOGLE_ADS_ID.test(parentId ?? '')) {
+      throw new BadRequestException('Invalid Google Ads parent ID.');
+    }
+    const dateRange = resolveAdsInsightsDateRange(params);
+    const rows = await this.googleAdsService.listEntityMetrics(
+      ctx.accessToken,
+      ctx.adAccountId,
+      { dateRange, level, parentId },
+      ctx.loginCustomerId,
+    );
+
+    return rows
+      .filter((row) => row.impressions > 0 || row.costMicros > 0)
+      .map((row) => ({
+        entityId: row.id,
+        insights: this.toUnifiedInsights(row, dateRange),
+      }));
   }
 
   async getCampaignInsights(
@@ -96,30 +118,7 @@ export class GoogleAdsAdapter implements IAdsAdapter {
       ctx.loginCustomerId,
     );
 
-    const row = metrics[0];
-    if (!row) {
-      return emptyUnifiedInsights(this.platform);
-    }
-
-    const spend = row.costMicros / MICROS_DIVISOR;
-
-    return {
-      clicks: row.clicks,
-      conversions: row.conversions,
-      cpc: row.averageCpc / MICROS_DIVISOR,
-      cpm: row.averageCpm / MICROS_DIVISOR,
-      ctr: row.ctr,
-      dateStart: dateRange?.startDate || '',
-      dateStop: dateRange?.endDate || '',
-      impressions: row.impressions,
-      platform: this.platform,
-      revenue: row.conversionsValue,
-      roas:
-        spend > 0 && row.conversionsValue > 0
-          ? row.conversionsValue / spend
-          : undefined,
-      spend,
-    };
+    return this.toUnifiedInsights(metrics[0], dateRange);
   }
 
   async getAdSetInsights(
@@ -191,6 +190,7 @@ export class GoogleAdsAdapter implements IAdsAdapter {
       campaignId,
       {
         dailyBudget: input.dailyBudget,
+        lifetimeBudget: input.lifetimeBudget,
         name: input.name,
         status: providerStatus,
       },
@@ -204,18 +204,17 @@ export class GoogleAdsAdapter implements IAdsAdapter {
       ctx.loginCustomerId,
     );
 
-    return {
-      dailyBudget: updatedCampaign?.budgetAmountMicros
-        ? Number(updatedCampaign.budgetAmountMicros) / MICROS_DIVISOR
-        : input.dailyBudget,
-      endDate: updatedCampaign?.endDate,
-      id: campaignId,
-      name: updatedCampaign?.name || input.name || '',
-      objective: updatedCampaign?.advertisingChannelType || '',
-      platform: this.platform,
-      startDate: updatedCampaign?.startDate,
-      status: updatedCampaign?.status || providerStatus || '',
-    };
+    return updatedCampaign
+      ? this.toUnifiedCampaign(updatedCampaign)
+      : {
+          dailyBudget: input.dailyBudget,
+          id: campaignId,
+          lifetimeBudget: input.lifetimeBudget,
+          name: input.name || '',
+          objective: '',
+          platform: this.platform,
+          status: providerStatus || '',
+        };
   }
 
   /**
@@ -241,10 +240,8 @@ export class GoogleAdsAdapter implements IAdsAdapter {
 
     return adGroups.map((group) => ({
       campaignId: group.campaignId,
-      dailyBudget: group.cpcBidMicros
-        ? Number(group.cpcBidMicros) / MICROS_DIVISOR
-        : undefined,
       id: group.id,
+      maxCpcBid: readBid(group.cpcBidMicros),
       name: group.name,
       platform: this.platform,
       status: group.status,
@@ -255,13 +252,22 @@ export class GoogleAdsAdapter implements IAdsAdapter {
     ctx: AdsAdapterContext,
     input: CreateAdSetInput,
   ): Promise<UnifiedAdSet> {
+    const hasBudget = [input.dailyBudget, input.lifetimeBudget].some(
+      (budget) => typeof budget === 'number',
+    );
+    if (hasBudget) {
+      throw new BadRequestException(
+        'Google ad groups have no budget. Set the budget on the campaign.',
+      );
+    }
+
     const adGroup = await this.googleAdsService.createAdGroup(
       ctx.accessToken,
       ctx.adAccountId,
       {
         campaignId: input.campaignId,
-        cpcBidMicros: input.dailyBudget
-          ? Math.round(input.dailyBudget * MICROS_DIVISOR)
+        cpcBidMicros: input.maxCpcBid
+          ? Math.round(input.maxCpcBid * MICROS_DIVISOR)
           : undefined,
         name: input.name,
       },
@@ -270,10 +276,8 @@ export class GoogleAdsAdapter implements IAdsAdapter {
 
     return {
       campaignId: input.campaignId,
-      dailyBudget: adGroup.cpcBidMicros
-        ? Number(adGroup.cpcBidMicros) / MICROS_DIVISOR
-        : input.dailyBudget,
       id: adGroup.id,
+      maxCpcBid: readBid(adGroup.cpcBidMicros),
       name: adGroup.name,
       optimizationGoal: input.optimizationGoal,
       platform: this.platform,
@@ -293,22 +297,28 @@ export class GoogleAdsAdapter implements IAdsAdapter {
       ctx.loginCustomerId,
     );
 
-    return ads.map((ad) => ({
-      adSetId: ad.adGroupId,
-      creative: {
-        body: ad.descriptions?.[0],
-        imageUrl: ad.youtubeVideoId
-          ? `https://img.youtube.com/vi/${ad.youtubeVideoId}/hqdefault.jpg`
-          : undefined,
-        linkUrl: ad.finalUrls?.[0],
-        title: ad.headlines?.[0],
-        videoId: ad.youtubeVideoId,
-      },
-      id: ad.id,
-      name: ad.name,
-      platform: this.platform,
-      status: ad.status,
-    }));
+    return ads.map((ad) => {
+      const videoThumbnailUrl = ad.youtubeVideoId
+        ? `https://img.youtube.com/vi/${ad.youtubeVideoId}/hqdefault.jpg`
+        : undefined;
+
+      return {
+        adSetId: ad.adGroupId,
+        creative: {
+          body: ad.descriptions?.[0],
+          callToAction: ad.callToAction,
+          imageUrl: ad.imageUrl ?? videoThumbnailUrl,
+          linkUrl: ad.finalUrls?.[0],
+          thumbnailUrl: videoThumbnailUrl ?? ad.imageUrl,
+          title: ad.headlines?.[0],
+          videoId: ad.youtubeVideoId,
+        },
+        id: ad.id,
+        name: ad.name,
+        platform: this.platform,
+        status: ad.status,
+      };
+    });
   }
 
   async createAd(
@@ -379,28 +389,7 @@ export class GoogleAdsAdapter implements IAdsAdapter {
           ctx.loginCustomerId,
         );
 
-        const row = metrics[0];
-        const spend = row ? row.costMicros / MICROS_DIVISOR : 0;
-        const insights: UnifiedInsights = row
-          ? {
-              clicks: row.clicks,
-              conversions: row.conversions,
-              cpc: row.averageCpc / MICROS_DIVISOR,
-              cpm: row.averageCpm / MICROS_DIVISOR,
-              ctr: row.ctr,
-              dateStart: dateRange?.startDate || '',
-              dateStop: dateRange?.endDate || '',
-              impressions: row.impressions,
-              platform: this.platform,
-              revenue: row.conversionsValue,
-              roas:
-                spend > 0 && row.conversionsValue > 0
-                  ? row.conversionsValue / spend
-                  : undefined,
-              spend,
-            }
-          : emptyUnifiedInsights(this.platform);
-
+        const insights = this.toUnifiedInsights(metrics[0], dateRange);
         const value = this.resolveMetricValue(metric, insights);
 
         return {
@@ -418,14 +407,28 @@ export class GoogleAdsAdapter implements IAdsAdapter {
       .slice(0, params?.limit || 10);
   }
 
-  /**
-   * Ad group and ad level GAQL reports share a metric set that omits
-   * `metrics.average_cpm` and `metrics.conversions_value`, so CPM is derived
-   * from spend over impressions (Google's own definition) and revenue/ROAS are
-   * left undefined rather than guessed.
-   */
+  private toUnifiedCampaign(campaign: GoogleAdsCampaign): UnifiedCampaign {
+    return {
+      dailyBudget: this.readBudget(campaign.budgetAmountMicros),
+      endDate: campaign.endDate,
+      id: campaign.id,
+      lifetimeBudget: this.readBudget(campaign.totalBudgetAmountMicros),
+      name: campaign.name,
+      objective: campaign.advertisingChannelType,
+      platform: this.platform,
+      startDate: campaign.startDate,
+      status: campaign.status,
+    };
+  }
+
+  /** A campaign has a daily or a total budget; the other one is absent or 0. */
+  private readBudget(micros?: string): number | undefined {
+    return Number(micros) > 0 ? Number(micros) / MICROS_DIVISOR : undefined;
+  }
+
+  /** Google reports CTR as a fraction; the gateway reports a percentage. */
   private toUnifiedInsights(
-    row: GoogleAdsAdGroupInsights | GoogleAdsAdInsights | undefined,
+    row: GoogleAdsMetrics | undefined,
     dateRange?: AdsInsightsDateRange,
   ): UnifiedInsights {
     if (!row) {
@@ -440,11 +443,16 @@ export class GoogleAdsAdapter implements IAdsAdapter {
       cpa: row.conversions > 0 ? spend / row.conversions : undefined,
       cpc: row.averageCpc / MICROS_DIVISOR,
       cpm: row.impressions > 0 ? (spend / row.impressions) * 1000 : 0,
-      ctr: row.ctr,
+      ctr: row.ctr * 100,
       dateStart: dateRange?.startDate || '',
       dateStop: dateRange?.endDate || '',
       impressions: row.impressions,
       platform: this.platform,
+      revenue: row.conversionsValue,
+      roas:
+        spend > 0 && row.conversionsValue > 0
+          ? row.conversionsValue / spend
+          : undefined,
       spend,
     };
   }

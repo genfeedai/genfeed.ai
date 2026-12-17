@@ -1,5 +1,5 @@
 import { BrandsService } from '@api/collections/brands/services/brands.service';
-import type { PostCreateInput } from '@api/collections/posts/services/posts.service';
+import type { PostCreateInput } from '@api/collections/posts/services/post-create.types';
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { runIdempotent } from '@api/helpers/utils/idempotency/idempotency.util';

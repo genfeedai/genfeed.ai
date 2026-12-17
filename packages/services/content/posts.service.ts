@@ -7,10 +7,12 @@ import type {
   CreatePostRequest,
   UpdatePostRequest,
 } from '@genfeedai/contracts/api-types';
+import type { ContentLanguage } from '@genfeedai/contracts/api-types/contracts/content-language.contract';
 import { API_ENDPOINTS } from '@genfeedai/contracts/constants';
 import type {
   AccountPublishingContext,
   GenerateSourcePostVariationsInput,
+  IPostTranslationResult,
   IPostVariationMeta,
   IPostVariationResult,
   LinkPreview,
@@ -295,6 +297,29 @@ export class PostsService extends BaseService<
       input,
     );
     return this.mapOne(response.data);
+  }
+
+  /**
+   * Translate a post, or the whole thread it belongs to, into one linked draft
+   * per language.
+   */
+  public async translate(
+    id: string,
+    input: { languages: ContentLanguage[] },
+  ): Promise<IPostTranslationResult> {
+    const response = await this.instance.post<JsonApiResponseDocument>(
+      `/${id}/translations`,
+      input,
+    );
+    const { creditCost, failedLanguages } = response.data.meta as Pick<
+      IPostTranslationResult,
+      'creditCost' | 'failedLanguages'
+    >;
+    return {
+      creditCost,
+      drafts: await this.mapMany(response.data),
+      failedLanguages,
+    };
   }
 
   /**

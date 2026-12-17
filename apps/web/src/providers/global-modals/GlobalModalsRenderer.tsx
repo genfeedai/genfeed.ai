@@ -13,6 +13,7 @@ import {
   LazyModalPostBatch,
   LazyModalPostRemix,
   LazyModalPostRepurpose,
+  LazyModalPostTranslate,
   LazyModalPrompt,
   LazyModalUpload,
 } from '@/components/lazy/modal/LazyModal';
@@ -36,6 +37,7 @@ export default function GlobalModalsRenderer({
   closeGenerateIllustration,
   closePostRemixModal,
   closePostRepurposeModal,
+  closePostTranslateModal,
   closePromptModal,
   closeUpload,
   credentials,
@@ -49,7 +51,9 @@ export default function GlobalModalsRenderer({
   postRemixData,
   postRemixTrigger,
   postRepurposeData,
+  postTranslateData,
   postRepurposeTrigger,
+  postTranslateTrigger,
   promptConfig,
   publishIngredient,
   publishIngredients,
@@ -238,6 +242,22 @@ export default function GlobalModalsRenderer({
               closePostRepurposeModal();
             }}
             onClose={closePostRepurposeModal}
+          />,
+        )}
+
+      {postTranslateData &&
+        renderModal(
+          'postTranslate',
+          <LazyModalPostTranslate
+            key={postTranslateTrigger}
+            isOpen={Boolean(postTranslateData)}
+            openKey={postTranslateTrigger}
+            source={postTranslateData.source}
+            onSubmit={async (languages) => {
+              await postTranslateData.onSubmit(languages);
+              closePostTranslateModal();
+            }}
+            onClose={closePostTranslateModal}
           />,
         )}
     </>

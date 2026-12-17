@@ -1,8 +1,6 @@
 import type { PostEntity } from '@api/collections/posts/entities/post.entity';
-import {
-  type PostCreateInput,
-  PostsService,
-} from '@api/collections/posts/services/posts.service';
+import type { PostCreateInput } from '@api/collections/posts/services/post-create.types';
+import { PostsService } from '@api/collections/posts/services/posts.service';
 import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
 import { PublishApprovalsService } from '@api/index';
 import { isYoutubePlatform } from '@api/publish-approvals/youtube-member-approval';

@@ -2,7 +2,10 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { createHash } from 'node:crypto';
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import { VisualProjectAssetsService } from '@api/collections/visual-projects/services/visual-project-assets.service';
-import { VisualProjectAuthoringService } from '@api/collections/visual-projects/services/visual-project-authoring.service';
+import {
+  type IVisualInspection,
+  VisualProjectAuthoringService,
+} from '@api/collections/visual-projects/services/visual-project-authoring.service';
 import { VisualProjectAuthorizationService } from '@api/collections/visual-projects/services/visual-project-authorization.service';
 import { VisualProjectBillingService } from '@api/collections/visual-projects/services/visual-project-billing.service';
 import { VisualProjectDispatchService } from '@api/collections/visual-projects/services/visual-project-dispatch.service';
@@ -521,7 +524,7 @@ export class VisualProjectWorkflowService implements OnModuleInit {
     id: string,
     kind: 'authoring' | 'repair' | 'inspection',
     diagnostics: string[],
-    frames?: IVisualSandboxResult['media'],
+    preview?: IVisualSandboxResult,
   ) {
     const current = await this.ensureActive(revision);
     const existing = receipts(current).find((item) => item.id === id);
@@ -545,18 +548,12 @@ export class VisualProjectWorkflowService implements OnModuleInit {
         : quote.authoringCredits / Math.max(1, quote.maximumAuthoringCalls);
     if (bound > current.maximumCredits - current.consumedCredits + 1e-9)
       throw new Error('visual_credit_ceiling');
-    const brand =
-      kind === 'inspection'
-        ? await this.authoring.brandInspection(current, frames ?? [])
-        : undefined;
-    const params =
-      kind === 'inspection'
-        ? await this.authoring.inspectionParameters(
-            current,
-            frames ?? [],
-            brand,
-          )
-        : await this.authoring.authorParameters(current, diagnostics);
+    const inspection = preview
+      ? await this.authoring.inspection(current, preview)
+      : undefined;
+    const params = inspection
+      ? await this.authoring.inspectionParameters(current, inspection)
+      : await this.authoring.authorParameters(current, diagnostics);
     // Preparation can outlive the admission that began this action. Deny
     // before creating a started receipt, so no unsubmitted call looks spent.
     await this.ensureActive(current);
@@ -633,16 +630,13 @@ export class VisualProjectWorkflowService implements OnModuleInit {
         { cause: error },
       );
     }
-    return this.applyProviderResult(current, started, response, kind, brand);
+    return this.applyProviderResult(current, started, response, inspection);
   }
   private async applyProviderResult(
     current: VisualRevision,
     started: IVisualCodeReceipt,
     response: Awaited<ReturnType<VisualProjectAuthoringService['call']>>,
-    kind: 'authoring' | 'repair' | 'inspection',
-    brand?: Awaited<
-      ReturnType<VisualProjectAuthoringService['brandInspection']>
-    >,
+    inspection?: IVisualInspection,
   ) {
     await this.assertOwnership();
     const actual = await this.billing.actualCredits(
@@ -670,19 +664,17 @@ export class VisualProjectWorkflowService implements OnModuleInit {
     if (actual > remaining + 1e-9)
       throw new Error('visual_provider_cost_overrun');
     if (current.cancelRequestedAt) throw new Error('visual_cancelled');
-    if (kind === 'inspection') {
-      const inspection = this.authoring.parseInspection(response, brand);
+    if (inspection) {
+      const verdict = this.authoring.parseInspection(response, inspection);
       return this.replaceReceipt(
         current,
         {
           ...confirmed,
           isResultApplied: true,
-          isAccepted: inspection.isAccepted,
-          ...(inspection.brandChecks
-            ? { brandChecks: inspection.brandChecks }
-            : {}),
+          isAccepted: verdict.isAccepted,
+          brandChecks: verdict.brandChecks,
         },
-        { diagnostics: toPrismaJson(inspection.issues) },
+        { diagnostics: toPrismaJson(verdict.issues) },
       );
     }
     const sourceCode = this.authoring.parseSource(response);
@@ -854,7 +846,7 @@ export class VisualProjectWorkflowService implements OnModuleInit {
               inspectionId,
               'inspection',
               [],
-              preview.media,
+              preview,
             );
             inspection = receipts(revision).find(
               (item) => item.id === inspectionId,

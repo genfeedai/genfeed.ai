@@ -107,11 +107,14 @@ export class EditorProjectsService extends HTTPBaseService {
         height: dto?.settings?.height || 1080,
         width: dto?.settings?.width || 1920,
       },
-      totalDurationFrames: DEFAULT_FPS * 10,
+      totalDurationFrames: dto?.totalDurationFrames ?? DEFAULT_FPS * 10,
     };
     // Never send explicit undefined/null — class-validator treats null as set.
     if (dto?.sourceVideoIds?.length) {
       body.sourceVideoIds = dto.sourceVideoIds;
+    }
+    if (dto?.tracks?.length) {
+      body.tracks = dto.tracks;
     }
 
     try {

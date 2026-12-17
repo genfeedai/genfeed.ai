@@ -192,7 +192,7 @@ describe('MastodonController', () => {
     });
 
     it('exchanges the code and persists the verified account', async () => {
-      const result = await controller.verify(request, {
+      const result = await controller.verify(request, user, {
         code: 'auth-code',
         state: 'state-1',
       });
@@ -227,7 +227,10 @@ describe('MastodonController', () => {
 
     it('answers 404 for an unknown state without calling Mastodon', async () => {
       await expect(
-        controller.verify(request, { code: 'auth-code', state: 'unknown' }),
+        controller.verify(request, user, {
+          code: 'auth-code',
+          state: 'unknown',
+        }),
       ).rejects.toMatchObject({ status: 404 });
       expect(exchanges).toEqual([]);
     });
@@ -236,7 +239,10 @@ describe('MastodonController', () => {
       accessToken = undefined;
 
       await expect(
-        controller.verify(request, { code: 'auth-code', state: 'state-1' }),
+        controller.verify(request, user, {
+          code: 'auth-code',
+          state: 'state-1',
+        }),
       ).rejects.toMatchObject({ status: 502 });
       expect(credentials[0]).toEqual(
         expect.objectContaining({

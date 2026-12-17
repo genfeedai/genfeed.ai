@@ -942,6 +942,10 @@
           "label": "Analytique",
           "description": "Suivez les performances et les statistiques."
         },
+        "ads": {
+          "label": "Publicités",
+          "description": "Consultez et gérez vos publicités en cours."
+        },
         "motion": {
           "label": "Motion",
           "description": "Créez et rendez des projets d'animation."
@@ -1174,6 +1178,10 @@
     "analytics": {
       "label": "Analyses",
       "description": "Mesurez les résultats."
+    },
+    "ads": {
+      "label": "Publicités",
+      "description": "Gérez vos publicités."
     },
     "automation": {
       "label": "Automatisation",
@@ -3525,6 +3533,7 @@
         "followSource": "Suivre la source",
         "manageSources": "Gérer les sources",
         "syncAll": "Tout synchroniser",
+        "watchCompetitors": "Suivre des concurrents",
         "manageSourcesDescription": "{count, plural, one {# source suivie pour cette marque.} other {# sources suivies pour cette marque.}}",
         "noSourcesFollowed": "Aucune source suivie pour l'instant.",
         "list": "Liste",
@@ -3770,6 +3779,7 @@
       "upscale": "Agrandir",
       "extend": "Prolonger la vidéo",
       "editor": "Ouvrir l'éditeur",
+      "finishVideo": "Finaliser cette vidéo",
       "availability": {
         "sourceUnavailable": "Cette source est indisponible dans l'espace de travail et la marque actuels.",
         "modelUnavailable": "Un modèle pris en charge est indisponible. Actualisez les modèles avant de continuer.",

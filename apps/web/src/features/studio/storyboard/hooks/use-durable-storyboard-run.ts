@@ -3,6 +3,7 @@
 import { useBrand } from '@contexts/user/brand-context/brand-context';
 import { getSession } from '@genfeedai/auth-client';
 import { IngredientCategory, IngredientStatus } from '@genfeedai/contracts';
+import type { ContentLanguage } from '@genfeedai/contracts/api-types/contracts/content-language.contract';
 import type {
   StoryboardARollQuote,
   StoryboardPresenterTrack,
@@ -12,10 +13,7 @@ import type {
   StoryboardAssetQuote,
 } from '@genfeedai/contracts/api-types/contracts/storyboard-asset-bible.contract';
 import { storyboardPlanSchema } from '@genfeedai/contracts/api-types/contracts/storyboard-plan.contract';
-import type {
-  StoryboardRun,
-  StoryboardTranslationLanguage,
-} from '@genfeedai/contracts/api-types/contracts/storyboard-run.contract';
+import type { StoryboardRun } from '@genfeedai/contracts/api-types/contracts/storyboard-run.contract';
 import type {
   StoryboardShotRenderQuote,
   StoryboardShotRenderStage,
@@ -751,7 +749,7 @@ export function useDurableStoryboardRun(runId: string) {
   );
   /** Opens the animatic or the finished edit as an Editor project. */
   const translateLongForm = useCallback(
-    async (revision: number, language: StoryboardTranslationLanguage) => {
+    async (revision: number, language: ContentLanguage) => {
       if (!brandId || activeScope.current !== scope)
         throw new Error('Storyboard scope changed.');
       const service = await getService();

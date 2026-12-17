@@ -1685,6 +1685,18 @@
     "repurposeHint": "Erstellen Sie einen Entwurf von „{label}“ für einen anderen Kanal. Nichts wird automatisch veröffentlicht oder geplant.",
     "thisPost": "dieser Beitrag"
   },
+  "modalPostTranslate": {
+    "title": "Beitrag übersetzen",
+    "languages": "Sprachen",
+    "cancel": "Abbrechen",
+    "submit": "{count, plural, =0 {Entwürfe erstellen} one {Entwurf erstellen} other {# Entwürfe erstellen}}",
+    "hint": "Erstellen Sie in jeder gewählten Sprache einen Entwurf von „{label}“. Ein Thread wird vollständig übersetzt. Nichts wird automatisch veröffentlicht oder geplant.",
+    "thisPost": "diesem Beitrag",
+    "cost": "{credits, plural, one {# Credit} other {# Credits}} pro Sprache je {characters, number} Zeichen. Sie zahlen nur für gespeicherte Entwürfe.",
+    "created": "{count, plural, one {Übersetzter Entwurf erstellt} other {# übersetzte Entwürfe erstellt}}",
+    "partial": "{count, plural, one {Übersetzter Entwurf erstellt} other {# übersetzte Entwürfe erstellt}}. Nicht übersetzt, nicht berechnet: {languages}",
+    "failed": "Der Beitrag konnte nicht übersetzt werden"
+  },
   "modalBlacklist": {
     "label": "Bezeichnung",
     "enterDisplayLabel": "Anzeigebezeichnung eingeben",

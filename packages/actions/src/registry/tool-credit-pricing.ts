@@ -3,7 +3,12 @@ import {
   ModelCategory,
   ModelProvider,
 } from '@genfeedai/contracts';
+import { CONTENT_LANGUAGES } from '@genfeedai/contracts/api-types/contracts/content-language.contract';
 import { CURATED_MEDIA_MODELS } from '@genfeedai/contracts/constants/curated-media-models.constant';
+import {
+  POST_TRANSLATION_MAX_CHARACTERS,
+  postTranslationCredits,
+} from '@genfeedai/contracts/constants/post-translation.constant';
 import { BRAND_INTERVIEW_CREDIT_COST } from '@genfeedai/contracts/constants/tool-credit.constant';
 import {
   contentMixFromToolArguments,
@@ -121,6 +126,17 @@ export function toolCreditPricingFor(
       minimum: 0,
       mode: 'variable',
       unit: 'repurpose',
+    };
+  }
+  if (name === 'translate_post') {
+    return {
+      maximum: postTranslationCredits(
+        POST_TRANSLATION_MAX_CHARACTERS,
+        CONTENT_LANGUAGES.length,
+      ),
+      minimum: postTranslationCredits(1, 1),
+      mode: 'variable',
+      unit: 'translation',
     };
   }
   if (

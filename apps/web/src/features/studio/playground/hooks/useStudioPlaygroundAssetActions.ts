@@ -11,6 +11,7 @@ import {
 } from '@genfeedai/contracts/constants';
 import type { IIngredient } from '@genfeedai/contracts/interfaces';
 import type { StudioPlaygroundJob } from '@genfeedai/contracts/interfaces/studio/studio-playground.interface';
+import { isAvatarVideoIngredient } from '@genfeedai/helpers/media/ingredient-type.helper';
 import type { MasonryTransformActions } from '@genfeedai/props/content/masonry.props';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useCharacterReferenceDeleteWarning } from '@hooks/data/personas/use-character-reference-delete-warning/use-character-reference-delete-warning';
@@ -223,11 +224,15 @@ export function useStudioPlaygroundAssetActions({
     ],
   );
 
-  // Hands the video to the Studio editor timeline through the route constant,
+  // Hands the video to the Studio editor (an avatar video to its finish step)
+  // through the route constant,
   // so a rename of the editor route carries through here.
   const onOpenInEditor = useCallback(
     (ingredient: IIngredient) => {
-      router.push(href(`${APP_ROUTES.STUDIO.EDITOR}?video=${ingredient.id}`));
+      const source = isAvatarVideoIngredient(ingredient) ? 'avatar' : 'video';
+      router.push(
+        href(`${APP_ROUTES.STUDIO.EDITOR}?${source}=${ingredient.id}`),
+      );
     },
     [href, router],
   );

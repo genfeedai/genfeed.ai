@@ -18,6 +18,7 @@ import path from 'node:path';
 import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { pathToFileURL } from 'node:url';
+import { RENDERER_VERSION } from '../visual-code/protocol.mjs';
 
 const DIGITS_ONLY_PATTERN = /^\d+$/;
 const POSITIVE_INTEGER_PATTERN = /^[1-9]\d*$/;
@@ -3893,7 +3894,7 @@ async function visualScenarioReceipt(identity, root, scenario) {
     receipt.gitHead === identity.candidateSHA &&
       receipt.transportMode === 'local-runtime' &&
       receipt.scenario === scenario &&
-      receipt.rendererVersion === '4.0.530',
+      receipt.rendererVersion === RENDERER_VERSION,
     'VISUAL_RECEIPT_IDENTITY',
   );
   if (receipt.label !== 'before-cleanup') return null;
@@ -5972,7 +5973,7 @@ export async function execution(identity, env) {
             privateEnv,
           ),
           dockerRuntime: 'runsc',
-          rendererVersion: '4.0.530',
+          rendererVersion: RENDERER_VERSION,
         };
         await verifyVisualRuntimeProbe(
           capture,
@@ -6228,7 +6229,7 @@ export async function execution(identity, env) {
                   });
                   if (
                     response.ok &&
-                    (await response.json()).rendererVersion === '4.0.530'
+                    (await response.json()).rendererVersion === RENDERER_VERSION
                   )
                     break;
                 } catch {}

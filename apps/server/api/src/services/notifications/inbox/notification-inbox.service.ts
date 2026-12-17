@@ -497,17 +497,18 @@ function payloadInboxItem<
   }
   const remix = readBreakoutRemixPayload(row.topic, row.event.payload);
   const twin = readAvatarTwinPayload(row.topic, row.event.payload);
-  const brandId = remix?.brandId ?? twin?.brandId;
-  if (!brandId) return null;
-  const brandSlug = brandSlugs.get(brandId);
+  const destination = remix ?? twin;
+  if (!destination) return null;
+  const brandSlug = brandSlugs.get(destination.brandId);
   const item = brandLinkInboxItem({
     activity,
     brandSlug,
     orgSlug,
     outcome: remix ? 'completed' : readInboxOutcome(row.event.eventKey),
-    path: remix
-      ? `${APP_ROUTES.ANALYTICS.POSTS}?${remix.remixQuery}`
-      : APP_ROUTES.LIBRARY.AVATAR_TWIN,
+    path:
+      'twinId' in destination
+        ? `${APP_ROUTES.LIBRARY.AVATAR_TWIN}?twinId=${encodeURIComponent(destination.twinId)}`
+        : `${APP_ROUTES.ANALYTICS.POSTS}?${destination.remixQuery}`,
     row,
   });
   return remix

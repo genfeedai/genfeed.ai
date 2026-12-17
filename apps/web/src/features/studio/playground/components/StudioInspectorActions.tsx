@@ -176,10 +176,12 @@ export default function StudioInspectorActions({
             : null}
         </>
       ) : null}
-      {ingredient && job.type === 'video' && onOpenInEditor
+      {ingredient &&
+      (job.type === 'video' || job.type === 'avatar') &&
+      onOpenInEditor
         ? renderContinuationAction(
             'editor',
-            translateAction('editor'),
+            translateAction(job.type === 'avatar' ? 'finishVideo' : 'editor'),
             onOpenInEditor,
           )
         : null}

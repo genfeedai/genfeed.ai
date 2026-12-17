@@ -1,3 +1,4 @@
+import { NotFoundException } from '@api/exceptions/not-found.exception';
 import {
   INVALID_CAMPAIGN_STATUS_MESSAGE,
   isAcceptedCampaignStatus,
@@ -9,10 +10,14 @@ import {
   emptyUnifiedInsights,
   resolveAdsInsightsDateRange,
 } from '@api/services/ads-gateway/ads-insights-range.util';
-import type { TikTokInsightsData } from '@api/services/integrations/tiktok-ads/interfaces/tiktok-ads.interface';
+import type {
+  TikTokInsightsData,
+  TikTokReportLevel,
+} from '@api/services/integrations/tiktok-ads/interfaces/tiktok-ads.interface';
 import { TikTokAdsService } from '@api/services/integrations/tiktok-ads/services/tiktok-ads.service';
 import {
   type AdsAdapterContext,
+  type AdsEntityResultsParams,
   type AdsInsightsParams,
   AdsPlatform,
   type CreateAdInput,
@@ -23,12 +28,82 @@ import {
   type UnifiedAdAccount,
   type UnifiedAdSet,
   type UnifiedCampaign,
+  type UnifiedEntityResults,
   type UnifiedInsights,
   type UpdateCampaignInput,
 } from '@genfeedai/contracts/interfaces';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable } from '@nestjs/common';
+
+const TIKTOK_ID = /^\d+$/;
+
+/** TikTok sends budgets in the account's currency, and 0 for no budget. */
+function readBudget(
+  mode: string,
+  budget: number,
+): { dailyBudget?: number; lifetimeBudget?: number } {
+  if (!(budget > 0)) return {};
+  if (mode === 'BUDGET_MODE_TOTAL') return { lifetimeBudget: budget };
+  if (mode === 'BUDGET_MODE_DAY' || mode === 'BUDGET_MODE_DYNAMIC_DAILY_BUDGET')
+    return { dailyBudget: budget };
+  return {};
+}
+
+/** TikTok sends UTC times as `YYYY-MM-DD HH:MM:SS`. */
+function readUtcTime(time?: string): string | undefined {
+  return time ? `${time.replace(' ', 'T')}Z` : undefined;
+}
+
+function writeUtcTime(time: string): string {
+  const date = new Date(time);
+  if (Number.isNaN(date.getTime())) {
+    throw new BadRequestException(`"${time}" is not a valid time.`);
+  }
+  return date.toISOString().slice(0, 19).replace('T', ' ');
+}
+
+/** A TikTok item has one budget: an amount per day or one for its lifetime. */
+function resolveBudget(input: {
+  dailyBudget?: number;
+  lifetimeBudget?: number;
+}): { budget: number; budgetMode: string } | undefined {
+  const { dailyBudget, lifetimeBudget } = input;
+  if (dailyBudget !== undefined && lifetimeBudget !== undefined) {
+    throw new BadRequestException(
+      'Set a daily budget or a lifetime budget, not both.',
+    );
+  }
+
+  const budget = dailyBudget ?? lifetimeBudget;
+  if (budget === undefined) return undefined;
+  if (!(budget > 0)) {
+    throw new BadRequestException('A TikTok budget must be more than 0.');
+  }
+  return {
+    budget,
+    budgetMode:
+      dailyBudget === undefined ? 'BUDGET_MODE_TOTAL' : 'BUDGET_MODE_DAY',
+  };
+}
+
+function readParentId(parentId?: string): string {
+  if (!parentId || !TIKTOK_ID.test(parentId))
+    throw new BadRequestException('Invalid TikTok Ads parent ID.');
+  return parentId;
+}
+
+function groupByEntity(
+  rows: TikTokInsightsData[],
+): Map<string, TikTokInsightsData[]> {
+  const groups = new Map<string, TikTokInsightsData[]>();
+  for (const row of rows) {
+    const group = groups.get(row.entityId);
+    if (group) group.push(row);
+    else groups.set(row.entityId, [row]);
+  }
+  return groups;
+}
 
 @Traced()
 @Injectable()
@@ -60,16 +135,45 @@ export class TikTokAdsAdapter implements IAdsAdapter {
     );
 
     return campaigns.map((c) => ({
-      dailyBudget: c.budgetMode === 'BUDGET_MODE_DAY' ? c.budget : undefined,
+      ...readBudget(c.budgetMode, c.budget),
       id: c.campaignId,
-      lifetimeBudget:
-        c.budgetMode === 'BUDGET_MODE_TOTAL' ? c.budget : undefined,
       name: c.campaignName,
       objective: c.objective,
       platform: this.platform,
-      startDate: c.createTime,
       status: c.status,
     }));
+  }
+
+  async listEntityResults(
+    ctx: AdsAdapterContext,
+    params: AdsEntityResultsParams,
+  ): Promise<UnifiedEntityResults[]> {
+    const { level, parentId } = params;
+    const dateRange = resolveAdsInsightsDateRange(params, {
+      defaultPreset: 'last_30d',
+    });
+
+    const rows = await this.tiktokAdsService.getEntityReport(
+      ctx.accessToken,
+      ctx.adAccountId,
+      level === 'campaign'
+        ? { ...dateRange, level }
+        : {
+            ...dateRange,
+            filter: {
+              field: level === 'adset' ? 'campaign_ids' : 'adgroup_ids',
+              id: readParentId(parentId),
+            },
+            level: level === 'adset' ? 'adgroup' : 'ad',
+          },
+    );
+
+    return [...groupByEntity(rows)]
+      .map(([entityId, entityRows]) => ({
+        entityId,
+        insights: this.aggregateInsights(entityRows, dateRange),
+      }))
+      .filter(({ insights }) => insights.impressions > 0 || insights.spend > 0);
   }
 
   async getCampaignInsights(
@@ -77,21 +181,7 @@ export class TikTokAdsAdapter implements IAdsAdapter {
     campaignId: string,
     params?: AdsInsightsParams,
   ): Promise<UnifiedInsights> {
-    const dateRange = resolveAdsInsightsDateRange(params, {
-      defaultPreset: 'last_30d',
-    });
-
-    const insights = await this.tiktokAdsService.getCampaignInsights(
-      ctx.accessToken,
-      ctx.adAccountId,
-      campaignId,
-      {
-        endDate: dateRange.endDate,
-        startDate: dateRange.startDate,
-      },
-    );
-
-    return this.aggregateInsights(insights, dateRange);
+    return this.getEntityInsights(ctx, 'campaign', campaignId, params);
   }
 
   async getAdSetInsights(
@@ -99,21 +189,7 @@ export class TikTokAdsAdapter implements IAdsAdapter {
     adSetId: string,
     params?: AdsInsightsParams,
   ): Promise<UnifiedInsights> {
-    const dateRange = resolveAdsInsightsDateRange(params, {
-      defaultPreset: 'last_30d',
-    });
-
-    const insights = await this.tiktokAdsService.getAdGroupInsights(
-      ctx.accessToken,
-      ctx.adAccountId,
-      adSetId,
-      {
-        endDate: dateRange.endDate,
-        startDate: dateRange.startDate,
-      },
-    );
-
-    return this.aggregateInsights(insights, dateRange);
+    return this.getEntityInsights(ctx, 'adgroup', adSetId, params);
   }
 
   async getAdInsights(
@@ -121,21 +197,7 @@ export class TikTokAdsAdapter implements IAdsAdapter {
     adId: string,
     params?: AdsInsightsParams,
   ): Promise<UnifiedInsights> {
-    const dateRange = resolveAdsInsightsDateRange(params, {
-      defaultPreset: 'last_30d',
-    });
-
-    const insights = await this.tiktokAdsService.getAdInsights(
-      ctx.accessToken,
-      ctx.adAccountId,
-      adId,
-      {
-        endDate: dateRange.endDate,
-        startDate: dateRange.startDate,
-      },
-    );
-
-    return this.aggregateInsights(insights, dateRange);
+    return this.getEntityInsights(ctx, 'ad', adId, params);
   }
 
   async createCampaign(
@@ -144,23 +206,13 @@ export class TikTokAdsAdapter implements IAdsAdapter {
   ): Promise<UnifiedCampaign> {
     this.assertPausedOnlyStatus(input.status);
 
-    const budgetMode = input.lifetimeBudget
-      ? 'BUDGET_MODE_TOTAL'
-      : 'BUDGET_MODE_DAY';
-
-    // TikTok has no PAUSED operation status — its paused value is `DISABLE`,
-    // and it is sent explicitly rather than left to a provider default.
-    const pausedStatus = resolveProviderPausedStatus(this.platform);
-
     const campaignId = await this.tiktokAdsService.createCampaign(
       ctx.accessToken,
       ctx.adAccountId,
       {
-        budget: input.dailyBudget || input.lifetimeBudget,
-        budgetMode,
+        ...(resolveBudget(input) ?? { budgetMode: 'BUDGET_MODE_INFINITE' }),
         campaignName: input.name,
         objectiveType: input.objective,
-        status: pausedStatus,
       },
     );
 
@@ -171,7 +223,7 @@ export class TikTokAdsAdapter implements IAdsAdapter {
       name: input.name,
       objective: input.objective,
       platform: this.platform,
-      status: pausedStatus,
+      status: resolveProviderPausedStatus(this.platform),
     };
   }
 
@@ -181,22 +233,39 @@ export class TikTokAdsAdapter implements IAdsAdapter {
     input: UpdateCampaignInput,
   ): Promise<UnifiedCampaign> {
     this.assertPausedOnlyStatus(input.status);
+    if (input.dailyBudget !== undefined && input.lifetimeBudget !== undefined) {
+      throw new BadRequestException(
+        'A TikTok campaign has either a daily or a lifetime budget, not both. Nothing was changed.',
+      );
+    }
 
     const providerStatus = resolveProviderCampaignStatus(
       this.platform,
       input.status,
     );
 
-    await this.tiktokAdsService.updateCampaign(
-      ctx.accessToken,
-      ctx.adAccountId,
-      campaignId,
-      {
-        budget: input.dailyBudget || input.lifetimeBudget,
-        campaignName: input.name || '',
-        status: providerStatus,
-      },
-    );
+    const budget = resolveBudget(input)?.budget;
+    if (budget !== undefined) {
+      await this.assertBudgetType(ctx, campaignId, input);
+    }
+
+    // The status has its own endpoint. Pausing comes first, so a later failure
+    // leaves the campaign paused.
+    if (providerStatus) {
+      await this.tiktokAdsService.pauseCampaign(
+        ctx.accessToken,
+        ctx.adAccountId,
+        campaignId,
+      );
+    }
+    if (input.name || budget !== undefined) {
+      await this.tiktokAdsService.updateCampaign(
+        ctx.accessToken,
+        ctx.adAccountId,
+        campaignId,
+        { budget, campaignName: input.name },
+      );
+    }
 
     return {
       dailyBudget: input.dailyBudget,
@@ -219,27 +288,54 @@ export class TikTokAdsAdapter implements IAdsAdapter {
     }
   }
 
+  /**
+   * TikTok's update takes an amount without its type, so a daily amount sent to
+   * a campaign with a lifetime budget would replace the lifetime amount.
+   */
+  private async assertBudgetType(
+    ctx: AdsAdapterContext,
+    campaignId: string,
+    input: UpdateCampaignInput,
+  ): Promise<void> {
+    const [campaign] = await this.tiktokAdsService.listCampaigns(
+      ctx.accessToken,
+      ctx.adAccountId,
+      { campaignId },
+    );
+    if (!campaign) throw new NotFoundException('TikTok campaign', campaignId);
+
+    const current = readBudget(campaign.budgetMode, campaign.budget);
+    const type = input.dailyBudget === undefined ? 'lifetime' : 'daily';
+    if (current[`${type}Budget`] === undefined) {
+      throw new BadRequestException(
+        `This TikTok campaign has no ${type} budget, and its budget type cannot be changed here.`,
+      );
+    }
+  }
+
   async listAdSets(
     ctx: AdsAdapterContext,
     campaignId: string,
   ): Promise<UnifiedAdSet[]> {
-    const response = await this.tiktokAdsService.listAdGroups(
+    const adGroups = await this.tiktokAdsService.listAdGroups(
       ctx.accessToken,
       ctx.adAccountId,
       campaignId,
     );
 
-    return (response.list || []).map((ag) => ({
+    return adGroups.map((ag) => ({
+      ...readBudget(ag.budget_mode, ag.budget),
       campaignId: ag.campaign_id,
-      dailyBudget:
-        ag.budget_mode === 'BUDGET_MODE_DAY'
-          ? ag.budget / 1_000_000
+      endDate:
+        ag.schedule_type === 'SCHEDULE_START_END'
+          ? readUtcTime(ag.schedule_end_time)
           : undefined,
       id: ag.adgroup_id,
       name: ag.adgroup_name,
       optimizationGoal: ag.optimization_goal,
       platform: this.platform,
-      status: ag.status,
+      startDate: readUtcTime(ag.schedule_start_time),
+      status: ag.operation_status,
     }));
   }
 
@@ -247,20 +343,29 @@ export class TikTokAdsAdapter implements IAdsAdapter {
     ctx: AdsAdapterContext,
     input: CreateAdSetInput,
   ): Promise<UnifiedAdSet> {
+    const budget = resolveBudget(input);
+    if (!budget) {
+      throw new BadRequestException('A TikTok ad group needs a budget.');
+    }
+    if (input.lifetimeBudget !== undefined && !input.endTime) {
+      throw new BadRequestException(
+        'A TikTok ad group with a lifetime budget needs an end time.',
+      );
+    }
+
     const id = await this.tiktokAdsService.createAdGroup(
       ctx.accessToken,
       ctx.adAccountId,
       {
+        ...budget,
         adgroupName: input.name,
         billingEvent: input.billingEvent || 'CPC',
-        budget: input.dailyBudget || input.lifetimeBudget || 0,
-        budgetMode: input.lifetimeBudget
-          ? 'BUDGET_MODE_TOTAL'
-          : 'BUDGET_MODE_DAY',
         campaignId: input.campaignId,
         optimizationGoal: input.optimizationGoal || 'CLICK',
-        scheduleEndTime: input.endTime,
-        scheduleStartTime: input.startTime,
+        scheduleEndTime: input.endTime && writeUtcTime(input.endTime),
+        scheduleStartTime: writeUtcTime(
+          input.startTime ?? new Date().toISOString(),
+        ),
         targeting: input.targeting,
       },
     );
@@ -269,10 +374,11 @@ export class TikTokAdsAdapter implements IAdsAdapter {
       campaignId: input.campaignId,
       dailyBudget: input.dailyBudget,
       id,
+      lifetimeBudget: input.lifetimeBudget,
       name: input.name,
       optimizationGoal: input.optimizationGoal,
       platform: this.platform,
-      status: 'DISABLE',
+      status: resolveProviderPausedStatus(this.platform),
       targeting: input.targeting,
     };
   }
@@ -281,22 +387,24 @@ export class TikTokAdsAdapter implements IAdsAdapter {
     ctx: AdsAdapterContext,
     adSetId?: string,
   ): Promise<UnifiedAd[]> {
-    const response = await this.tiktokAdsService.listAds(
+    const ads = await this.tiktokAdsService.listAds(
       ctx.accessToken,
       ctx.adAccountId,
       adSetId,
     );
 
-    return (response.list || []).map((ad) => ({
-      adSetId: ad.adgroup_id,
+    return ads.map((ad) => ({
+      adSetId: ad.adGroupId,
       creative: {
-        body: ad.ad_text,
-        callToAction: ad.call_to_action,
-        linkUrl: ad.landing_page_url,
-        videoId: ad.video_id,
+        body: ad.text,
+        callToAction: ad.callToAction,
+        imageUrl: ad.imageUrl,
+        linkUrl: ad.landingPageUrl,
+        thumbnailUrl: ad.thumbnailUrl,
+        videoId: ad.videoId,
       },
-      id: ad.ad_id,
-      name: ad.ad_name,
+      id: ad.adId,
+      name: ad.adName,
       platform: this.platform,
       status: ad.status,
     }));
@@ -314,6 +422,9 @@ export class TikTokAdsAdapter implements IAdsAdapter {
         adName: input.name,
         adText: input.creative.body,
         callToAction: input.creative.callToAction,
+        imageIds: input.creative.imageHash
+          ? [input.creative.imageHash]
+          : undefined,
         landingPageUrl: input.creative.linkUrl,
         videoId: input.creative.videoId,
       },
@@ -331,7 +442,7 @@ export class TikTokAdsAdapter implements IAdsAdapter {
       id,
       name: input.name,
       platform: this.platform,
-      status: 'DISABLE',
+      status: resolveProviderPausedStatus(this.platform),
     };
   }
 
@@ -353,43 +464,30 @@ export class TikTokAdsAdapter implements IAdsAdapter {
     );
     const metric = params?.metric || 'ctr';
 
-    const reportData = await this.tiktokAdsService.getReporting(
+    const rows = await this.tiktokAdsService.getEntityReport(
       ctx.accessToken,
       ctx.adAccountId,
-      {
-        endDate: dateRange.endDate,
-        startDate: dateRange.startDate,
-      },
+      { ...dateRange, level: 'campaign' },
     );
 
-    return reportData
-      .map((row) => {
+    return [...groupByEntity(rows)]
+      .map(([id, campaignRows]) => {
+        const insights = this.aggregateInsights(campaignRows, dateRange);
         const metricMap: Record<string, number> = {
-          clicks: row.clicks,
-          conversions: row.conversions || 0,
-          cpc: row.cpc,
-          cpm: row.cpm,
-          ctr: row.ctr,
-          impressions: row.impressions,
-          spend: row.spend,
+          clicks: insights.clicks,
+          conversions: insights.conversions ?? 0,
+          cpc: insights.cpc,
+          cpm: insights.cpm,
+          ctr: insights.ctr,
+          impressions: insights.impressions,
+          spend: insights.spend,
         };
 
         return {
-          id: row.statTimeDay,
-          insights: {
-            clicks: row.clicks,
-            conversions: row.conversions,
-            cpc: row.cpc,
-            cpm: row.cpm,
-            ctr: row.ctr,
-            dateStart: row.statTimeDay,
-            dateStop: row.statTimeDay,
-            impressions: row.impressions,
-            platform: this.platform,
-            spend: row.spend,
-          },
+          id,
+          insights,
           metric,
-          name: row.statTimeDay,
+          name: campaignRows[0].entityName,
           value: metricMap[metric] || 0,
         };
       })
@@ -397,10 +495,29 @@ export class TikTokAdsAdapter implements IAdsAdapter {
       .slice(0, params?.limit || 10);
   }
 
+  private async getEntityInsights(
+    ctx: AdsAdapterContext,
+    level: TikTokReportLevel,
+    id: string,
+    params?: AdsInsightsParams,
+  ): Promise<UnifiedInsights> {
+    const dateRange = resolveAdsInsightsDateRange(params, {
+      defaultPreset: 'last_30d',
+    });
+
+    const rows = await this.tiktokAdsService.getEntityReport(
+      ctx.accessToken,
+      ctx.adAccountId,
+      { ...dateRange, filter: { field: `${level}_ids`, id }, level },
+    );
+
+    return this.aggregateInsights(rows, dateRange);
+  }
+
   /**
-   * TikTok reports one row per `stat_time_day`, so every level is collapsed
-   * into a single window total. Ratio metrics are recomputed from the totals
-   * rather than averaged, which would weight days equally regardless of volume.
+   * A long date range comes back as several rows. Ratio metrics are recomputed
+   * from the totals rather than averaged, which would weight every row equally
+   * regardless of volume.
    */
   private aggregateInsights(
     rows: TikTokInsightsData[],
@@ -419,7 +536,7 @@ export class TikTokAdsAdapter implements IAdsAdapter {
       totalSpend += row.spend;
       totalImpressions += row.impressions;
       totalClicks += row.clicks;
-      totalConversions += row.conversions || 0;
+      totalConversions += row.conversions;
     }
 
     return {

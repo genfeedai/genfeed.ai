@@ -508,8 +508,8 @@ export class VideoStitchFixture {
 
   private whisper() {
     return {
-      generateCaptions: async (id: string) => {
-        this.record('whisper', id);
+      generateCaptions: async (id: string, source?: unknown) => {
+        this.record('whisper', id, source);
         // Transcription takes long enough for a concurrent completer to race.
         await new Promise((resolve) => setTimeout(resolve, 5));
         if (this.isTranscriptionFailing) {

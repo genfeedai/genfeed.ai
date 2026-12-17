@@ -805,7 +805,7 @@ export class VideoStitchService {
     try {
       const captionContent = await this.whisperService.generateCaptions(
         context.outputId,
-        undefined,
+        { s3Key },
         context.organizationId,
       );
       // Same caption row the merge flow has always written; ownership and
