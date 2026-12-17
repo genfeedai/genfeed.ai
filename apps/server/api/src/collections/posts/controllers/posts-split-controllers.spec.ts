@@ -1,5 +1,9 @@
 import { PostsAnalyticsController } from '@api/collections/posts/controllers/analytics/posts-analytics.controller';
 import { ContentMentionsController } from '@api/collections/posts/controllers/content-mentions.controller';
+import {
+  DraftFeedbackController,
+  GuestFeedbackController,
+} from '@api/collections/posts/controllers/operations/draft-feedback.controller';
 import { PostsAccountGenerationRetryController } from '@api/collections/posts/controllers/operations/posts-account-generation-retry.controller';
 import { PostsGenerationController } from '@api/collections/posts/controllers/operations/posts-generation.controller';
 import { PostsLinkPreviewController } from '@api/collections/posts/controllers/operations/posts-link-preview.controller';
@@ -52,6 +56,7 @@ describe('Posts split controllers', () => {
     PostsPlatformEditController,
     PostsRemovalController,
     PostsRetryController,
+    DraftFeedbackController,
     PostsThreadDraftController,
     PostsTranslationController,
   ])('preserves the shared posts role guard on %s', (controllerClass) => {
@@ -64,6 +69,8 @@ describe('Posts split controllers', () => {
     expect(
       Reflect.getMetadata(MODULE_METADATA.CONTROLLERS, PostsModule),
     ).toEqual([
+      DraftFeedbackController,
+      GuestFeedbackController,
       ContentMentionsController,
       PostsAnalyticsController,
       PostsGenerationController,

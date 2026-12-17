@@ -858,6 +858,7 @@ function isBetterAuthPublicRoute(pathname: string): boolean {
     pathname.startsWith(APP_ROUTES.LOGOUT) ||
     pathname.startsWith(APP_ROUTES.ONBOARDING.ROOT) ||
     pathname.startsWith(APP_ROUTES.OAUTH) ||
+    pathname === APP_ROUTES.DRAFT_FEEDBACK ||
     pathname === APP_ROUTES.AGENT_AUTH_CLAIM
   );
 }

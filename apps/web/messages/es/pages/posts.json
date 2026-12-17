@@ -1,4 +1,23 @@
 {
+  "feedback": {
+    "title": "Comentarios de invitados",
+    "thanks": "Comentario enviado. Gracias.",
+    "notice": "Lee el borrador y envía un comentario. No podrás aprobar ni publicar la entrada.",
+    "note": "Tu comentario",
+    "unavailable": "Enlace no disponible. Puede haber caducado o haberse usado o revocado, o el borrador puede haber cambiado.",
+    "submit": "Enviar comentario",
+    "open": "Ver borrador",
+    "help": "Quien tenga el enlace podrá leer el texto y enviar un comentario. Editar el borrador invalida el enlace. Cópialo antes de cerrar.",
+    "expiry": "Duración",
+    "days": "{count, plural, one {# día} other {# días}}",
+    "create": "Crear enlace",
+    "link": "Copiar enlace",
+    "error": "No se pudo actualizar. Comprueba tus permisos.",
+    "version": "Borrador del {date}",
+    "revoked": "Revocado",
+    "until": "Caduca el {date}",
+    "revoke": "Revocar"
+  },
   "board": {
     "bulk": {
       "clearSelection": "Quitar la selección",

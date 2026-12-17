@@ -1,4 +1,23 @@
 {
+  "feedback": {
+    "title": "Avis externe",
+    "thanks": "Merci pour votre avis.",
+    "notice": "Lisez le brouillon et envoyez un commentaire. Votre avis ne permet ni de valider ni de publier ce contenu.",
+    "note": "Votre commentaire",
+    "unavailable": "Lien indisponible. Il a peut-être expiré, été utilisé ou révoqué, ou le brouillon a changé.",
+    "submit": "Envoyer",
+    "open": "Lire le brouillon",
+    "help": "Toute personne disposant du lien peut lire le texte et envoyer un commentaire. Modifier le brouillon invalide le lien. Copiez-le avant de fermer.",
+    "expiry": "Durée",
+    "days": "{count, plural, one {# jour} other {# jours}}",
+    "create": "Créer un lien",
+    "link": "Copier le lien",
+    "error": "Mise à jour impossible. Vérifiez vos accès.",
+    "version": "Brouillon du {date}",
+    "revoked": "Révoqué",
+    "until": "Expire le {date}",
+    "revoke": "Révoquer"
+  },
   "board": {
     "bulk": {
       "clearSelection": "Effacer la sélection",

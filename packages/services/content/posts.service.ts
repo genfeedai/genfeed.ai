@@ -452,6 +452,34 @@ export class PostsService extends BaseService<
     return response.data;
   }
 
+  async requestFeedback(id: string, hours: number) {
+    return (
+      await this.instance.post<{ token: string; expiresAt: string }>(
+        `/${id}/feedback-links`,
+        { hours },
+      )
+    ).data;
+  }
+
+  async listFeedback(id: string) {
+    return (
+      await this.instance.get<
+        {
+          id: string;
+          expiresAt: string;
+          submittedAt: string | null;
+          revokedAt: string | null;
+          feedback: string | null;
+          draftUpdatedAt: string;
+        }[]
+      >(`/${id}/feedback-links`)
+    ).data;
+  }
+
+  async revokeFeedback(id: string, linkId: string) {
+    await this.instance.delete(`/${id}/feedback-links/${linkId}`);
+  }
+
   async duplicate(id: string): Promise<Post> {
     const response = await this.instance.post<Post>(`/${id}/duplicate`);
     return response.data;

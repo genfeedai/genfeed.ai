@@ -3651,6 +3651,29 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       user: 'userId',
     },
   },
+  DraftFeedbackLink: {
+    allFields: [
+      'brandId',
+      'createdAt',
+      'createdById',
+      'draftUpdatedAt',
+      'expiresAt',
+      'feedback',
+      'id',
+      'isDeleted',
+      'organizationId',
+      'post',
+      'postId',
+      'revokedAt',
+      'submittedAt',
+      'tokenHash',
+    ],
+    listFields: [],
+    enumFields: {},
+    relationIdFields: {
+      post: 'postId',
+    },
+  },
   EditorProject: {
     allFields: [
       'brand',
@@ -7140,6 +7163,7 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'breakoutResponses',
       'children',
       'contentPerformances',
+      'draftFeedbackLinks',
       'exposureObservations',
       'followUps',
       'ingredientLinks',

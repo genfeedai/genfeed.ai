@@ -1,4 +1,23 @@
 {
+  "feedback": {
+    "title": "Guest feedback",
+    "thanks": "Feedback sent. Thank you.",
+    "notice": "Review the saved draft text and send one note. Feedback cannot approve or publish this post.",
+    "note": "Your feedback",
+    "unavailable": "Could not use this link. It may have expired, been used or been revoked, or the draft may have changed.",
+    "submit": "Send feedback",
+    "open": "View draft text",
+    "help": "Anyone with this link can read the saved text and send one note. Editing the post invalidates the link. Copy it before closing.",
+    "expiry": "Link lifetime",
+    "days": "{count, plural, one {# day} other {# days}}",
+    "create": "Create link",
+    "link": "Copy feedback link",
+    "error": "Could not update feedback. Check your access and try again.",
+    "version": "Draft saved {date}",
+    "revoked": "Revoked",
+    "until": "Expires {date}",
+    "revoke": "Revoke"
+  },
   "board": {
     "bulk": {
       "clearSelection": "Clear selection",

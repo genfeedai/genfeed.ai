@@ -71,6 +71,7 @@ import type {
   PostReviewSummary,
   PostSidebarPublishedPage,
 } from '@/props/components/post-detail-sidebar.props';
+import DraftFeedback from './components/DraftFeedback';
 
 const PUBLISHING_ROUTE_SEGMENT = 'publishing';
 
@@ -936,6 +937,18 @@ export default function PostDetail({
                     performAutoSaveForPost={performAutoSaveForPost}
                     getPostsService={getPostsService}
                     notificationsService={notificationsService}
+                  />
+                )}
+                {scope === PageScope.PUBLISHING && (
+                  <DraftFeedback
+                    key={post.id}
+                    postId={post.id}
+                    canIssue={
+                      post.targetExecutionState === 'draft' &&
+                      !isContentDirty &&
+                      !isSavingDescription
+                    }
+                    getPostsService={getPostsService}
                   />
                 )}
               </div>

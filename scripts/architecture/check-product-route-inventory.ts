@@ -179,6 +179,7 @@ export const PUBLIC_ROUTE_CLASSIFICATION_REGISTRY = Object.freeze([
   // service worker renders /~offline after failed navigation.
   ...classifyPublicRoutes('app', 'system', ['/~offline'] as const),
   ...classifyPublicRoutes('app', 'transactional', [
+    '/draft-feedback',
     '/managed-credits/success',
   ] as const),
   ...classifyPublicRoutes('website', 'marketing', [
