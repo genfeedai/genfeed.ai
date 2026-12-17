@@ -43,6 +43,7 @@ describe('AgentOrchestratorPlanModeService — #4672 mode field', () => {
   };
   // #4865: `off` is the shipped default, so plan mode keeps today's request.
   let autoModelResolver: { resolve: ReturnType<typeof vi.fn> };
+  let isCodedMotionAvailable: boolean;
   let service: AgentOrchestratorPlanModeService;
 
   const organizationId = testId('org');
@@ -51,6 +52,7 @@ describe('AgentOrchestratorPlanModeService — #4672 mode field', () => {
   const host = { maybeUpdateThreadTitle: vi.fn().mockResolvedValue(null) };
 
   beforeEach(() => {
+    isCodedMotionAvailable = true;
     agentThreadsService = {
       findOne: vi.fn(),
       findOneSelect: delegateFindOneSelect(),
@@ -109,6 +111,7 @@ describe('AgentOrchestratorPlanModeService — #4672 mode field', () => {
       contextService as never,
       agentChatModelRegistry as never,
       autoModelResolver as never,
+      { isAvailableForTurn: async () => isCodedMotionAvailable } as never,
     );
   });
 
@@ -167,6 +170,21 @@ describe('AgentOrchestratorPlanModeService — #4672 mode field', () => {
     expect(instruction).toContain('quote_visual_code_generation');
     expect(instruction).toContain('generate_visual_code');
     expect(instruction).toContain('never as a provider video model');
+  });
+
+  it('tells the planner coded motion is unavailable while the renderer is down', async () => {
+    isCodedMotionAvailable = false;
+    agentThreadsService.findOne.mockResolvedValue({ mode: 'plan' });
+
+    await service.tryHandlePlanModeTurn(baseParams as never, host);
+
+    const [request] = llmDispatcher.chatCompletion.mock.calls[0];
+    const instruction = request.messages[0].content as string;
+    expect(instruction).toContain('is not available here right now');
+    expect(instruction).not.toContain('generate_visual_code');
+    expect(instruction).toContain(
+      'never plan a provider video model in its place',
+    );
   });
 
   it('stamps the drafted plan reply with the run that produced it', async () => {

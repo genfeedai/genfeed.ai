@@ -104,6 +104,7 @@ function setup(rounds: unknown[]) {
     } as never,
     recorder as never,
     { resolve: vi.fn() } as never,
+    { isAvailableForTurn: async () => true } as never,
   );
   const run = () =>
     service.executeSynchronousChatLoop({

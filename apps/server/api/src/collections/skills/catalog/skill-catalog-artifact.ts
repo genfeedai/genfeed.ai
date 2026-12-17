@@ -47,19 +47,21 @@ export const UPSTREAM_SLUGS = [
   'youtube-warmup',
 ];
 /**
- * Folders of an upstream package that run in the user's own client (a local
+ * Paths of an upstream package that run in the user's own client (a local
  * render script, a Remotion template) and are never loaded by the app. The
  * pinned package leaves them out, so the catalog keeps only the instruction
  * files and its extension rule still rejects any other code.
+ * THIRD_PARTY_NOTICES covers adapted code in `templates` only, so it stays
+ * with that code.
  */
 const UPSTREAM_LOCAL_TOOLING_PATHS: Readonly<
   Record<string, readonly string[]>
 > = {
-  'motion-video': ['scripts', 'templates'],
+  'motion-video': ['THIRD_PARTY_NOTICES', 'scripts', 'templates'],
 };
 export function isLocalToolingPath(slug: string, path: string): boolean {
   return (UPSTREAM_LOCAL_TOOLING_PATHS[slug] ?? []).some(
-    (folder) => path === folder || path.startsWith(`${folder}/`),
+    (tooling) => path === tooling || path.startsWith(`${tooling}/`),
   );
 }
 const APPLICATION_PROCEDURES = new Set([
