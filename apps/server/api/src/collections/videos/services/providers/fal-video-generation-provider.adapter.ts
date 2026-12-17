@@ -32,6 +32,7 @@ const KLING_V4_5_IMAGE_ENDPOINT = 'kling/v4.5-preview/image-to-video';
 const MINIMAX_H3_MAX_TEXT_ENDPOINT = 'minimax/h3-max/text-to-video';
 const HEYGEN_VIDEO_TEXT_ENDPOINT = 'heygen/heygen-video/text-to-video';
 const HEYGEN_VIDEO_RESOLUTIONS = ['480p', '768p', '1080p', '2k'];
+const MUSE_VIDEO_2_TEXT_ENDPOINT = 'meta/muse-video-2/text-to-video';
 
 function httpsUrls(value: unknown): string[] {
   return optionalStringArray(Array.isArray(value) ? value : [value]).filter(
@@ -294,6 +295,42 @@ export function prepareFalVideoDispatch(
           : '16:9',
       },
     };
+  }
+  if (endpoint === MUSE_VIDEO_2_TEXT_ENDPOINT) {
+    const firstImage =
+      httpsUrls(params.promptParams.image)[0] ??
+      httpsUrls(params.promptParams.image_url)[0] ??
+      httpsUrls(params.imageUrl)[0];
+    const images = [
+      ...new Set([
+        ...(firstImage ? [firstImage] : []),
+        ...httpsUrls(params.promptParams.reference_images),
+      ]),
+    ];
+    const requestedAspectRatio = optionalString(
+      params.promptParams.aspect_ratio,
+    );
+    const input = {
+      aspect_ratio:
+        ASPECT_RATIOS.MUSE_VIDEO_2.find(
+          (ratio) => ratio === requestedAspectRatio,
+        ) ?? '16:9',
+      duration: optionalNumber(params.promptParams.duration) ?? params.duration,
+      prompt: optionalString(params.promptParams.prompt) ?? params.prompt,
+      resolution: '720p',
+    };
+    // One image is the first frame; more are references.
+    if (images.length > 1)
+      return {
+        endpoint: 'meta/muse-video-2/reference-to-video',
+        input: { ...input, reference_image_urls: images },
+      };
+    if (images.length === 1)
+      return {
+        endpoint: 'meta/muse-video-2/image-to-video',
+        input: { ...input, image_url: images[0] },
+      };
+    return { endpoint, input };
   }
   // fal splits video models by mode, and a text-to-video schema has no image
   // field, so the adapter would drop the reference frame without a word.

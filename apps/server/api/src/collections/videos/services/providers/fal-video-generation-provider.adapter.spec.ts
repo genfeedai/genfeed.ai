@@ -628,3 +628,61 @@ describe('HeyGen Video 1 on fal', () => {
     });
   });
 });
+
+describe('Muse Video 2 on fal', () => {
+  const dispatch = (promptParams: Record<string, unknown>) =>
+    prepareFalVideoDispatch({
+      duration: 5,
+      height: 720,
+      model: MODEL_KEYS.FAL_META_MUSE_VIDEO_2,
+      modelEndpoint: 'meta/muse-video-2/text-to-video',
+      prompt: 'a chef plates a dessert',
+      promptParams,
+      width: 1280,
+    });
+
+  it('sends text with only the fields fal lists', () => {
+    expect(
+      dispatch({
+        aspect_ratio: '9:16',
+        duration: 30,
+        resolution: '1080p',
+        seed: 7,
+      }),
+    ).toEqual({
+      endpoint: 'meta/muse-video-2/text-to-video',
+      input: {
+        aspect_ratio: '9:16',
+        duration: 30,
+        prompt: 'a chef plates a dessert',
+        resolution: '720p',
+      },
+    });
+  });
+
+  it('sends one image as the first frame', () => {
+    const plan = dispatch({ image: 'https://cdn.test/start.png' });
+
+    expect(plan.endpoint).toBe('meta/muse-video-2/image-to-video');
+    expect(plan.input).toMatchObject({
+      image_url: 'https://cdn.test/start.png',
+    });
+    expect(plan.input).not.toHaveProperty('reference_image_urls');
+  });
+
+  it('sends several images as references, each once', () => {
+    const plan = dispatch({
+      image: 'https://cdn.test/a.png',
+      reference_images: ['https://cdn.test/a.png', 'https://cdn.test/b.png'],
+    });
+
+    expect(plan.endpoint).toBe('meta/muse-video-2/reference-to-video');
+    expect(plan.input).toMatchObject({
+      reference_image_urls: [
+        'https://cdn.test/a.png',
+        'https://cdn.test/b.png',
+      ],
+    });
+    expect(plan.input).not.toHaveProperty('image_url');
+  });
+});
