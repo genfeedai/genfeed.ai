@@ -12,6 +12,7 @@ import {
   KLING_VIDEO_COMPILER_ID,
   LUMA_VIDEO_COMPILER_ID,
   MINIMAX_H3_VARIANT_VIDEO_COMPILER_ID,
+  MUSE_VIDEO_COMPILER_ID,
   PIXVERSE_VIDEO_COMPILER_ID,
   PRUNAAI_P_VIDEO_2_COMPILER_ID,
   PRUNAAI_P_VIDEO_2_PRO_COMPILER_ID,
@@ -879,6 +880,38 @@ export const REMAINING_VIDEO_GENERATION_BRIEF_FAMILIES: readonly RemainingVideoG
         modelLabel: 'HeyGen Video',
         resolutionField: 'resolution',
         videoReferenceField: 'reference_video_urls',
+      },
+    },
+    {
+      compilerId: MUSE_VIDEO_COMPILER_ID,
+      compilerVersion: REMAINING_VIDEO_COMPILER_VERSION,
+      profiles: [
+        profile(
+          'fal-muse-video-2-capability',
+          MODEL_KEYS.FAL_META_MUSE_VIDEO_2,
+          {
+            aspectRatios: ASPECT_RATIOS.MUSE_VIDEO_2,
+            audioSupported: true,
+            defaultAspectRatio: '16:9',
+            defaultSeconds: 5,
+            // The image endpoint's limit, the lowest of the three.
+            maxCharacters: 9_964,
+            maxReferences: 20,
+            maxSeconds: 30,
+            maxVideoReferences: 0,
+            minSeconds: 4,
+            nativeFields: ['image', 'reference_images'],
+            seedSupported: false,
+          },
+        ),
+      ],
+      spec: {
+        aspectRatioField: 'aspect_ratio',
+        durationField: 'duration',
+        extraReferenceField: 'reference_images',
+        firstFrameField: 'image',
+        modelLabel: 'Muse Video 2',
+        resolutionField: 'resolution',
       },
     },
     {

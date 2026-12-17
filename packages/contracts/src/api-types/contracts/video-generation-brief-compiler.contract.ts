@@ -251,6 +251,7 @@ export const H3_MAX_VIDEO_COMPILER_ID = 'h3-max-video-compiler';
 /** Replicate MiniMax H3 Lite and H3 Highspeed (H3 itself has its own compiler). */
 export const MINIMAX_H3_VARIANT_VIDEO_COMPILER_ID =
   'minimax-h3-variant-video-compiler';
+export const MUSE_VIDEO_COMPILER_ID = 'muse-video-compiler';
 export const HEYGEN_VIDEO_COMPILER_ID = 'heygen-video-compiler';
 export const HIGGSFIELD_GENJUTSU_VIDEO_COMPILER_ID =
   'higgsfield-genjutsu-video-compiler';
