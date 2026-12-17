@@ -81,3 +81,108 @@ export function assessCollaborationUsage(
     : null;
   return { exceeded, upgradeTier };
 }
+
+export type CollaborationResource = keyof CollaborationUsage;
+export type CollaborationAllowance = Record<CollaborationResource, TierLimit>;
+
+export interface CollaborationSubscription {
+  tier: SubscriptionTier;
+  /** Persisted once at cutover. Never recalculate from the current usage. */
+  protectedLimits?: Partial<CollaborationAllowance>;
+  /** An explicit change ends the previous subscription's protected limits. */
+  downgrade?: { tier: SubscriptionTier; effectiveAt: Date };
+}
+
+const adjustmentWindowMs = 30 * 24 * 60 * 60 * 1000;
+
+function timestamp(date: Date) {
+  const ms = date.getTime();
+  if (!Number.isFinite(ms)) throw new RangeError('Invalid billing date');
+  return ms;
+}
+
+/** Preserve existing capacity without multiplying allowances across workspaces. */
+export function protectedCollaborationLimits(
+  tier: SubscriptionTier,
+  usageAtCutover: CollaborationUsage,
+): CollaborationAllowance {
+  const { limits } = collaborationPlan(tier, true);
+  for (const resource of resources) {
+    const used = usageAtCutover[resource];
+    if (!Number.isSafeInteger(used) || used < 0) throw new RangeError(resource);
+    const limit = limits[resource];
+    if (limit !== null) limits[resource] = Math.max(used, limit);
+  }
+  return limits;
+}
+
+/** Evaluate one account mutation. The caller supplies locked, server-side
+ * counts including active editors and reserved invitations. A downgrade
+ * never prevents reducing usage or accessing retained data. */
+export function evaluateCollaborationChange(
+  subscription: CollaborationSubscription,
+  before: CollaborationUsage,
+  after: CollaborationUsage,
+  now: Date,
+) {
+  const { downgrade } = subscription;
+  const time = timestamp(now);
+  if (
+    downgrade &&
+    order.indexOf(downgrade.tier) >= order.indexOf(subscription.tier)
+  ) {
+    throw new RangeError('Expected a lower tier');
+  }
+  const changedAt = downgrade ? timestamp(downgrade.effectiveAt) : null;
+  const changed = changedAt !== null && time >= changedAt;
+  const tier = changed && downgrade ? downgrade.tier : subscription.tier;
+  const { limits, credits } = collaborationPlan(tier);
+  const blocked: CollaborationResource[] = [];
+  const nearLimit: CollaborationResource[] = [];
+  const excess: Partial<CollaborationUsage> = {};
+  for (const resource of resources) {
+    for (const count of [before[resource], after[resource]]) {
+      if (!Number.isSafeInteger(count) || count < 0)
+        throw new RangeError(resource);
+    }
+    const floor = changed
+      ? undefined
+      : subscription.protectedLimits?.[resource];
+    const base = limits[resource];
+    if (
+      floor !== undefined &&
+      floor !== null &&
+      (!Number.isSafeInteger(floor) || floor < 0)
+    )
+      throw new RangeError(resource);
+    const limit =
+      base === null || floor === null ? null : Math.max(base, floor ?? 0);
+    limits[resource] = limit;
+    if (limit === null) continue;
+    if (after[resource] > limit) {
+      excess[resource] = after[resource] - limit;
+      if (after[resource] > before[resource]) blocked.push(resource);
+    } else if (limit > 0 && after[resource] >= 0.8 * limit) {
+      nearLimit.push(resource);
+    }
+  }
+  // Seat retention is applied separately at renewal. Only brands get an adjustment window.
+  const brandRestrictionAt =
+    changed && changedAt !== null && excess.brands !== undefined
+      ? new Date(changedAt + adjustmentWindowMs)
+      : null;
+  return {
+    tier,
+    credits,
+    limits,
+    blocked,
+    nearLimit,
+    excess,
+    brandRestrictionAt,
+    excessBrandsReadOnly:
+      brandRestrictionAt !== null && time >= brandRestrictionAt.getTime(),
+    upgradeTier: blocked.length
+      ? assessCollaborationUsage(tier, after).upgradeTier
+      : null,
+  };
+}
