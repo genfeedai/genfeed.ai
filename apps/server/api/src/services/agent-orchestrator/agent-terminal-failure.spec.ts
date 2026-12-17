@@ -58,6 +58,7 @@ describe('background agent terminal failures', () => {
       // #4865 auto-routing resolver: `off` is the shipped default, so the
       // round keeps today's gateway request.
       { resolve: vi.fn().mockResolvedValue({ mode: 'off' }) } as never,
+      { isAvailableForTurn: async () => true } as never,
     );
     await expect(
       service.runStreamLoop(

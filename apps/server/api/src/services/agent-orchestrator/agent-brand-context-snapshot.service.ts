@@ -3,6 +3,7 @@ import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { AgentContextAssemblyService } from '@api/services/agent-context-assembly/agent-context-assembly.service';
 import { BRAND_CONTEXT_CHARACTER_BUDGET } from '@api/services/agent-context-assembly/brand-context-budget.util';
 import { AgentChatModelRegistryService } from '@api/services/agent-orchestrator/agent-chat-model-registry.service';
+import { AgentCodedMotionAvailabilityService } from '@api/services/agent-orchestrator/agent-coded-motion-availability.service';
 import { AgentOrchestratorContextService } from '@api/services/agent-orchestrator/agent-orchestrator-context.service';
 import type { ResolvedAgentTurnContext } from '@api/services/agent-orchestrator/interfaces/agent-turn-context.interface';
 import {
@@ -45,6 +46,7 @@ export class AgentBrandContextSnapshotService {
     private readonly contextService: AgentOrchestratorContextService,
     private readonly contextAssemblyService: AgentContextAssemblyService,
     private readonly agentChatModelRegistry: AgentChatModelRegistryService,
+    private readonly codedMotionAvailability: AgentCodedMotionAvailabilityService,
   ) {}
 
   async buildSnapshot(
@@ -71,9 +73,12 @@ export class AgentBrandContextSnapshotService {
     );
 
     const now = new Date();
+    const isCodedMotionAvailable =
+      await this.codedMotionAvailability.isAvailableForTurn([query]);
     const systemPrompt = this.contextService.renderSystemPrompt(
       turn.systemPrompt,
       now,
+      isCodedMotionAvailable,
     );
     const memories = toSnapshotMemories(turn.memories, params.userId);
     const visibleMemoryIds = new Set(memories.map((memory) => memory.id));

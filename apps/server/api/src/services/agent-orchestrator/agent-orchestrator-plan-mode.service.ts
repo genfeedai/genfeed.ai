@@ -5,10 +5,12 @@ import { canThreadSourceReviewPlans } from '@api/collections/agent-threads/utils
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import { AgentAutoModelResolverService } from '@api/services/agent-orchestrator/agent-auto-model-resolver.service';
 import { AgentChatModelRegistryService } from '@api/services/agent-orchestrator/agent-chat-model-registry.service';
+import { AgentCodedMotionAvailabilityService } from '@api/services/agent-orchestrator/agent-coded-motion-availability.service';
 import { AgentOrchestratorContextService } from '@api/services/agent-orchestrator/agent-orchestrator-context.service';
 import { AgentPlannerEmptyPlanError } from '@api/services/agent-orchestrator/agent-planner-empty-plan.error';
 import { AgentStreamEffectsService } from '@api/services/agent-orchestrator/agent-stream-effects.service';
 import { AgentThreadEventRecorderService } from '@api/services/agent-orchestrator/agent-thread-event-recorder.service';
+import { CODED_MOTION_PLAN_INSTRUCTION } from '@api/services/agent-orchestrator/constants/coded-motion-guidance.constant';
 import type {
   AgentChatContext,
   AgentChatRequest,
@@ -84,7 +86,7 @@ export type AgentOrchestratorPlanModeHost = {
 };
 
 const PLAN_MODE_INSTRUCTION =
-  'Plan mode is enabled. Do not call tools or execute work. Respond with valid JSON only: {"title":"optional thread title","summary":"one short summary sentence","explanation":"brief rationale","content":"markdown plan","steps":[{"step":"...", "status":"pending"}]}. Keep the plan concise and execution-ready. Plan motion graphics, animated logos or titles, kinetic typography and visual-code or Remotion requests as a coded visual project (quote_visual_code_generation, then generate_visual_code after approval), never as a provider video model.';
+  'Plan mode is enabled. Do not call tools or execute work. Respond with valid JSON only: {"title":"optional thread title","summary":"one short summary sentence","explanation":"brief rationale","content":"markdown plan","steps":[{"step":"...", "status":"pending"}]}. Keep the plan concise and execution-ready.';
 
 /**
  * Plan mode runs one round with no tools, so the planner asks through the same
@@ -126,6 +128,7 @@ export class AgentOrchestratorPlanModeService {
     private readonly contextService: AgentOrchestratorContextService,
     private readonly agentChatModelRegistry: AgentChatModelRegistryService,
     private readonly autoModelResolver: AgentAutoModelResolverService,
+    private readonly codedMotionAvailability: AgentCodedMotionAvailabilityService,
   ) {}
 
   async tryHandlePlanModeTurn(
@@ -226,12 +229,18 @@ export class AgentOrchestratorPlanModeService {
         params.context.organizationId,
         params.context.scope,
       );
+    const isCodedMotionAvailable =
+      await this.codedMotionAvailability.isAvailableForTurn([
+        params.request.content,
+        ...recentMessages.map((message) => message.content),
+      ]);
     const history = this.contextService.buildMessageHistory(
       recentMessages,
       params.systemPromptOverride,
       params.resolvedMemories,
       params.request.attachments,
       planCompressedCtx,
+      isCodedMotionAvailable,
     );
 
     const {
@@ -247,6 +256,7 @@ export class AgentOrchestratorPlanModeService {
       autoRouting,
       dispatchedModel,
       canAskQuestions,
+      isCodedMotionAvailable,
     );
     const response = reservedRound.response;
 
@@ -287,10 +297,12 @@ export class AgentOrchestratorPlanModeService {
     autoRouting: AgentAutoRoutingResolution | undefined,
     dispatchedModel: string,
     canAskQuestions: boolean,
+    isCodedMotionAvailable: boolean,
   ) {
     const chatParams = await this.buildPlanningChatCompletionParams({
       autoRouting,
       canAskQuestions,
+      isCodedMotionAvailable,
       messages: history,
       model: params.model,
       prompt: params.request.content,
@@ -701,6 +713,7 @@ export class AgentOrchestratorPlanModeService {
   private async buildPlanningChatCompletionParams(params: {
     autoRouting?: AgentAutoRoutingResolution;
     canAskQuestions: boolean;
+    isCodedMotionAvailable: boolean;
     messages: OpenRouterMessage[];
     model: string;
     prompt: string;
@@ -742,6 +755,10 @@ export class AgentOrchestratorPlanModeService {
       : routingPlugins;
     const planInstruction = {
       content: `${PLAN_MODE_INSTRUCTION} ${
+        params.isCodedMotionAvailable
+          ? CODED_MOTION_PLAN_INSTRUCTION.available
+          : CODED_MOTION_PLAN_INSTRUCTION.unavailable
+      } ${
         params.canAskQuestions
           ? PLAN_MODE_QUESTION_INSTRUCTION
           : PLAN_MODE_NO_QUESTION_INSTRUCTION
