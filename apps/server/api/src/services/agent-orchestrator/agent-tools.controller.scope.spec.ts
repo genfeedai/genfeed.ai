@@ -218,6 +218,41 @@ describe('AgentToolsController publishing scopes', () => {
     },
   );
 
+  describe('translating a video with an API key', () => {
+    const translate = (scopes: string[]) =>
+      controller.execute(
+        'transform_media',
+        {
+          parameters: {
+            languages: ['es'],
+            operation: 'translate',
+            videoId: 'video-1',
+          },
+        },
+        apiKeyUser(scopes),
+        request,
+      );
+
+    it('starts nothing for a posting key', async () => {
+      await expect(translate([ApiKeyScope.POSTS_DRAFT])).rejects.toMatchObject({
+        response: expect.objectContaining({ code: 'API_KEY_SCOPE_REQUIRED' }),
+      });
+      expect(executor.executeTool).not.toHaveBeenCalled();
+    });
+
+    it('runs the tool for a key that may create videos', async () => {
+      executor.executeTool.mockResolvedValue({
+        creditsUsed: 0,
+        data: { ids: ['output-1'] },
+        success: true,
+      });
+
+      await expect(
+        translate([ApiKeyScope.VIDEOS_CREATE]),
+      ).resolves.toMatchObject({ data: { ids: ['output-1'] }, success: true });
+    });
+  });
+
   it('rejects scheduled agent publishing without the schedule scope', async () => {
     await expect(
       controller.execute(

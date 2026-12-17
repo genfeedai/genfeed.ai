@@ -28,7 +28,6 @@ const TRANSLATION_REF_PREFIX = 'heygen-translation:';
 const TRANSLATION_REQUEST_REF_PREFIX = 'heygen-translation-request:';
 
 const TRANSLATION_LIST_PAGE_SIZE = 100;
-const TRANSLATION_LIST_MAX_PAGES = 5;
 
 const translationListSchema = z.object({
   data: z.array(
@@ -112,12 +111,17 @@ function translationStatusUrl(translationId: string): string {
   return `${HEYGEN_API_ORIGIN}${HEYGEN_VIDEO_TRANSLATION_PATH}/${encodeURIComponent(translationId)}`;
 }
 
+/**
+ * Reads the list to its end: HeyGen documents no order for it, so a match may
+ * be on any page. A repeated page token ends the search.
+ */
 async function findTranslationIdByRequest(
   requestId: string,
   read: (url: string) => Promise<unknown>,
 ): Promise<string | undefined> {
+  const seenTokens = new Set<string>();
   let token: string | undefined;
-  for (let page = 0; page < TRANSLATION_LIST_MAX_PAGES; page += 1) {
+  while (true) {
     const query = new URLSearchParams({
       limit: String(TRANSLATION_LIST_PAGE_SIZE),
       ...(token ? { token } : {}),
@@ -132,10 +136,13 @@ async function findTranslationIdByRequest(
       ({ callback_id }) => callback_id === requestId,
     );
     if (match) return match.id;
-    if (!parsed.data.has_more || !parsed.data.next_token) return undefined;
-    token = parsed.data.next_token;
+    const next = parsed.data.next_token;
+    if (!parsed.data.has_more || !next || seenTokens.has(next)) {
+      return undefined;
+    }
+    seenTokens.add(next);
+    token = next;
   }
-  return undefined;
 }
 
 /** The id of the one translation a request asked for. */

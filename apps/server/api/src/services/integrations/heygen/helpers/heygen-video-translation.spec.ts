@@ -82,12 +82,25 @@ describe('HeyGen Video Translation helper', () => {
       ).resolves.toBe('https://api.heygen.com/v3/video-translations/t1');
     });
 
+    it('is found however far down the list it is', async () => {
+      const read = async (url: string) => {
+        const page = Number(new URL(url).searchParams.get('token') ?? 1);
+        return page === 6
+          ? { data: [{ callback_id: 'output-1', id: 't1' }], has_more: false }
+          : { data: [other], has_more: true, next_token: String(page + 1) };
+      };
+
+      await expect(
+        resolveHeyGenStatusUrl(ref, videoStatusUrl, read),
+      ).resolves.toBe('https://api.heygen.com/v3/video-translations/t1');
+    });
+
     it.each([
       ['no job has its id', { data: [other, { id: 't8' }], has_more: false }],
       ['the answer is malformed', { error: 'x' }],
-      // Never ends by itself, so this also proves the lookup is bounded.
+      // Never ends by itself, so this also proves the lookup stops.
       [
-        'every page names a next one',
+        'every page names the same next one',
         { data: [], has_more: true, next_token: 'n' },
       ],
     ])('has no url when %s', async (_label, page) => {
