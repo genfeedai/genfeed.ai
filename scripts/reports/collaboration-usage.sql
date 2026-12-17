@@ -2,18 +2,22 @@
 -- psql -XqAt -v ON_ERROR_STOP=1 -f scripts/reports/collaboration-usage.sql | bun scripts/pricing/collaboration-impact.ts
 -- Use a read-only connection. Repeat daily for the comparison window.
 BEGIN READ ONLY;
-WITH workspaces AS (
-  SELECT o.id, o."userId", COALESCE('account:' || o."billingAccountId", 'org:' || o.id) AS scope,
+-- Match resolveBillingAccountAccessInternal. A direct pointer takes precedence.
+-- Count links before checking account liveness so ambiguous links stay unresolved.
+WITH links AS (
+  SELECT "organizationId", COUNT(*) AS n, MIN("billingAccountId") AS account_id
+  FROM billing_account_organizations
+  WHERE NOT "isDeleted" AND status = 'LINKED'
+  GROUP BY "organizationId"
+), workspaces AS (
+  SELECT o.id, o."userId", COALESCE('account:' || a.id, 'org:' || o.id) AS scope,
     LOWER(COALESCE(s."subscriptionTier", 'free')) AS tier,
-    CASE WHEN o."billingAccountId" IS NULL THEN NOT EXISTS (
-      SELECT 1 FROM billing_account_organizations l WHERE l."organizationId" = o.id
-        AND NOT l."isDeleted" AND l.status = 'LINKED'
-    ) ELSE (
-      SELECT COUNT(*) = 1 AND BOOL_AND(l."billingAccountId" = o."billingAccountId" AND NOT a."isDeleted")
-      FROM billing_account_organizations l JOIN billing_accounts a ON a.id = l."billingAccountId"
-      WHERE l."organizationId" = o.id AND NOT l."isDeleted" AND l.status = 'LINKED'
-    ) END AS consistent
-  FROM organizations o LEFT JOIN organization_settings s ON s."organizationId" = o.id
+    a.id IS NOT NULL OR (o."billingAccountId" IS NULL AND l.n IS NULL) AS consistent
+  FROM organizations o
+  LEFT JOIN organization_settings s ON s."organizationId" = o.id
+  LEFT JOIN links l ON l."organizationId" = o.id
+  LEFT JOIN billing_accounts a ON NOT a."isDeleted"
+    AND a.id = COALESCE(o."billingAccountId", CASE WHEN l.n = 1 THEN l.account_id END)
   WHERE NOT o."isDeleted"
 ), people AS (
   SELECT scope, "userId" FROM workspaces
