@@ -48,6 +48,8 @@ describe('SubscriptionsController', () => {
   const mockSubscription = {
     billingAccountId: null,
     cancelAtPeriodEnd: false,
+    retainedMemberIds: [],
+    retentionEffectiveAt: null,
     createdAt: new Date(),
     currentPeriodStart: new Date(),
     currentPeriodEnd: new Date(),

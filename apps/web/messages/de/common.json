@@ -1,4 +1,12 @@
 {
+  "seatRetention": {
+    "title": "Zugriff nach Kündigung",
+    "help": "Ab {date} können bis zu {count} Konten bleiben, darunter ein Inhaber. Ohne Auswahl hat der dienstälteste Inhaber Vorrang, danach weitere Inhaber, Administratoren und Mitglieder.",
+    "owner": "Inhaber",
+    "save": "Auswahl speichern",
+    "saved": "Auswahl gespeichert.",
+    "error": "Speichern fehlgeschlagen. Bitte neu laden und erneut versuchen."
+  },
   "organicSearch": {
     "aiSearch": "Google Übersichten mit KI und KI-Modus",
     "archive": "Tagesverlauf herunterladen (CSV)",

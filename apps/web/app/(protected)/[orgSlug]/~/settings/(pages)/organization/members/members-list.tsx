@@ -59,6 +59,7 @@ import { useUserRole } from '@/hooks/auth/use-user-role/use-user-role';
 import { useOrganizationRoles } from '@/hooks/data/organization/use-organization-roles/use-organization-roles';
 import { useTableSort } from '@/hooks/ui/use-table-sort/use-table-sort';
 import MemberDetails from './member-details';
+import SeatRetentionPanel from './seat-retention-panel';
 
 function formatInvitationStatus(status: IMemberInvitation['status']): string {
   if (!status) {
@@ -483,6 +484,13 @@ function MembersListContent() {
         />
       ) : (
         <>
+          {userRole === MemberRole.OWNER && organizationId && (
+            <SeatRetentionPanel
+              key={organizationId}
+              organizationId={organizationId}
+              getService={getMembersService}
+            />
+          )}
           <AppTable<Member>
             items={members}
             columns={columns}

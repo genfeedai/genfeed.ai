@@ -1,4 +1,6 @@
 import { BrandAccessModule } from '@api/authorization/brand-access/brand-access.module';
+import { SeatRetentionController } from '@api/collections/members/controllers/seat-retention.controller';
+import { SeatRetentionService } from '@api/collections/members/services/seat-retention.service';
 /**
  * Members Module
  * Organization membership: member invitations, role assignments,
@@ -19,6 +21,7 @@ import { Module } from '@nestjs/common';
 
 @Module({
   controllers: [
+    SeatRetentionController,
     InvitationsController,
     MemberAppsController,
     MembersController,
@@ -32,6 +35,6 @@ import { Module } from '@nestjs/common';
     OrganizationModuleAccessModule,
     RolesModule,
   ],
-  providers: [InvitationService, MembersService],
+  providers: [SeatRetentionService, InvitationService, MembersService],
 })
 export class MembersModule {}
