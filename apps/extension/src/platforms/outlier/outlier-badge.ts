@@ -1,12 +1,20 @@
 import type { OutlierMultiple } from '@genfeedai/helpers';
 import { formatOutlierMultiple } from '@genfeedai/helpers/formatting/format/format.helper';
+import type { RawSourceCapture } from '~models/imported-source.model';
+import { openPostShortcut } from '~platforms/post-shortcut';
+import {
+  describeSaveOutcome,
+  saveCapturedSource,
+} from '~platforms/source-capture-control';
+import { showToast } from '~platforms/ui/toast';
 import { createShadowHost, GENFEED_FONT_STACK } from '~platforms/ui/tokens';
 import { GENFEED_HOST_ATTRIBUTE } from '~theme/content-theme';
+import type { TileSource } from './tile-source';
 
 const CARD_WIDTH_PX = 296;
 const CARD_GAP_PX = 6;
 const VIEWPORT_MARGIN_PX = 8;
-const CARD_HEIGHT_PX = 300;
+
 const NEW_POST_HOURS = 48;
 
 const TREND_ICON = `<svg stroke="currentColor" fill="none" stroke-width="2.4" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="m22 7-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/></svg>`;
@@ -40,6 +48,12 @@ const CARD_CSS = `${TIER_TOKENS_CSS}
     border-radius: 16px; border: 1px solid var(--border); background: var(--card);
     color: var(--text); box-shadow: var(--shadow); font-size: 14px; line-height: 20px;
   }
+  .card { max-height: calc(100vh - 16px); overflow: auto; overflow-wrap: anywhere; }
+  .actions { display: flex; gap: 8px; margin-top: 12px; }
+  .actions button { flex: auto; padding: 8px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: var(--text); }
+  .actions button:hover { background: var(--hover); }
+  .actions button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .actions button:disabled { opacity: .65; cursor: default; }
   .head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
   .big { font-size: 30px; line-height: 34px; font-weight: 800; font-variant-numeric: tabular-nums; }
   .tier { padding: 2px 8px; border-radius: 9999px; border: 1px solid var(--border); background: var(--hover); font-size: 12px; font-weight: 700; }
@@ -63,7 +77,9 @@ type OutlierBadgeScore = OutlierMultiple & {
   baseline: { medianViews: number; sampleSize: number } | null;
 };
 
-export interface OutlierBadgeInput {
+export interface OutlierBadgeInput extends TileSource {
+  authorHandle?: string;
+  platform?: 'youtube' | 'instagram' | 'tiktok';
   /** What the page says about the age, such as "3d ago"; null when the page shows none. */
   ageText: string | null;
   creator: string;
@@ -159,6 +175,69 @@ function rows(entries: [string, string][]): HTMLElement {
   return list;
 }
 
+function cardActions(input: OutlierBadgeInput, url: string): HTMLElement {
+  const {
+    authorHandle,
+    creator,
+    externalIdentity,
+    noun,
+    platform,
+    thumbnailUrl,
+  } = input;
+  const title = input.title || `${creator} ${noun}`;
+  const actions = element('div', 'actions');
+  const save = element('button', undefined, 'Save as source');
+  save.type = 'button';
+  save.addEventListener('click', async () => {
+    if (save.disabled) return;
+    save.disabled = true;
+    save.textContent = 'Saving…';
+    const raw: RawSourceCapture = {
+      author: creator,
+      authorHandle,
+      canonicalUrl: url,
+      externalIdentity,
+      host: platform === 'youtube' ? 'youtube' : 'social',
+      isSelection: false,
+      media: [{ kind: 'video', origin: 'player', url }],
+      scope: 'page',
+      text: input.title || '',
+      title,
+      typeHints: ['video'],
+      url,
+    };
+    if (thumbnailUrl)
+      raw.media.push({
+        kind: 'image',
+        origin: 'meta',
+        label: 'Preview image',
+        url: thumbnailUrl,
+      });
+    const response = await saveCapturedSource(raw).catch(() => undefined);
+    const outcome = describeSaveOutcome(response);
+    save.disabled = !outcome.isError;
+    save.textContent = outcome.isError
+      ? 'Save as source'
+      : response?.data?.deduplicated
+        ? 'Already saved'
+        : 'Saved for later';
+    showToast(outcome.message, outcome.isError);
+  });
+  const remix = element('button', undefined, 'Remix');
+  remix.type = 'button';
+  remix.addEventListener('click', () => {
+    closeOutlierCard();
+    void openPostShortcut('SHORTCUT_REMIX', {
+      author: creator,
+      content: title,
+      platform,
+      url,
+    });
+  });
+  actions.append(save, remix);
+  return actions;
+}
+
 /** The card behind a badge: the multiple, where it sits on 1x to 10x+, and what it was scored against. */
 export function buildOutlierCard(input: OutlierBadgeInput): HTMLElement {
   const { ageText, creator, note, noun, score, views } = input;
@@ -199,6 +278,7 @@ export function buildOutlierCard(input: OutlierBadgeInput): HTMLElement {
     card.append(head, sub);
   }
   card.append(element('p', 'note', note));
+  if (input.url) card.append(cardActions(input, input.url));
   return card;
 }
 
@@ -221,14 +301,16 @@ function showCard(input: OutlierBadgeInput, anchor: DOMRect): void {
     window.innerWidth - CARD_WIDTH_PX - VIEWPORT_MARGIN_PX,
   );
   const below = anchor.bottom + CARD_GAP_PX;
+  document.body.append(host);
+  const height = host.getBoundingClientRect().height;
   const top =
-    below + CARD_HEIGHT_PX > window.innerHeight
-      ? Math.max(VIEWPORT_MARGIN_PX, anchor.top - CARD_GAP_PX - CARD_HEIGHT_PX)
+    below + height > window.innerHeight - VIEWPORT_MARGIN_PX
+      ? Math.max(VIEWPORT_MARGIN_PX, anchor.top - CARD_GAP_PX - height)
       : below;
   host.style.left = `${left}px`;
   host.style.top = `${top}px`;
-  document.body.append(host);
   openCard = host;
+  root.querySelector('button')?.focus({ preventScroll: true });
   const onKey = (event: KeyboardEvent): void => {
     if (event.key === 'Escape') {
       closeOutlierCard();

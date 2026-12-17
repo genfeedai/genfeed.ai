@@ -202,7 +202,9 @@ function getDestinationPlatform(
   > = {
     google: CredentialPlatform.GOOGLE_ADS,
     instagram: CredentialPlatform.INSTAGRAM,
+    linkedin: CredentialPlatform.LINKEDIN,
     meta: CredentialPlatform.FACEBOOK,
+    threads: CredentialPlatform.THREADS,
     tiktok: CredentialPlatform.TIKTOK,
     x: kind === 'paid' ? CredentialPlatform.X_ADS : CredentialPlatform.TWITTER,
     youtube: CredentialPlatform.YOUTUBE,

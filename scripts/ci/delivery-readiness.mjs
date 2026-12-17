@@ -1,9 +1,15 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const STRICT_SEMVER_PATTERN = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 const CHROME_EXTENSION_ID_PATTERN = /^[a-p]{32}$/;
 const LOCALHOST_WORD_PATTERN = /\blocalhost\b/;
+const STORE_FILE_PATTERN = /\.(?:m?js|html|json)$/i;
+const SCRIPT_HOST_PATTERN =
+  /\b(?:sentry-cdn\.com|cdn\.jsdelivr\.net|unpkg\.com|cdnjs\.cloudflare\.com)\b/i;
+const REMOTE_SCRIPT_PATTERN =
+  /<script\b[^>]*\ssrc\s*=\s*(?:\\?["']\s*)?(?:https?:)?\/\//i;
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const NIL_UUID_PATTERN = /^0{8}-0{4}-0{4}-0{4}-0{12}$/;
@@ -68,6 +74,23 @@ export function prepareBrowserStoreManifest(manifest) {
   return result;
 }
 
+export function auditBrowserStoreBundle(root) {
+  for (const entry of readdirSync(root, {
+    recursive: true,
+    withFileTypes: true,
+  })) {
+    if (!entry.isFile() || !STORE_FILE_PATTERN.test(entry.name)) continue;
+    const file = join(entry.parentPath, entry.name);
+    const content = readFileSync(file, 'utf8');
+    const host = content.match(SCRIPT_HOST_PATTERN)?.[0];
+    if (host || REMOTE_SCRIPT_PATTERN.test(content)) {
+      throw new Error(
+        `Remote executable reference in ${relative(root, file)} (${host ?? 'external script tag'}).`,
+      );
+    }
+  }
+}
+
 export function prepareMobileConfig({
   config,
   version,
@@ -120,6 +143,10 @@ if (
         file,
         JSON.stringify(prepareBrowserStoreManifest(readJson(file))),
       );
+    } else if (process.argv[2] === 'browser-store-bundle') {
+      const root = process.argv[3];
+      if (!root) throw new Error('Pass the unpacked store package directory.');
+      auditBrowserStoreBundle(root);
     } else if (process.argv[2] === 'mobile') {
       const file = 'apps/mobile.json';
       const build = process.env.REMOTE_BUILD === 'true';

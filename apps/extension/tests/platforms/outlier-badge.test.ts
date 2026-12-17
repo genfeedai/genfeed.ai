@@ -1,9 +1,14 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   buildOutlierCard,
   closeOutlierCard,
   createOutlierBadge,
 } from '~platforms/outlier/outlier-badge';
+import {
+  buildSourceSnapshot,
+  isRawSourceCapture,
+} from '~platforms/source-capture-snapshot';
+import { currentToastText } from '~platforms/ui/toast';
 
 const READY = {
   baseline: { medianViews: 100_000, sampleSize: 12 },
@@ -95,5 +100,88 @@ describe('buildOutlierCard', () => {
     });
 
     expect(card.textContent).toContain('48 hours old');
+  });
+});
+
+describe('outlier source actions', () => {
+  const source = {
+    ...input,
+    platform: 'youtube' as const,
+    url: 'https://www.youtube.com/watch?v=abc123',
+    externalIdentity: 'abc123',
+    title: 'A new idea',
+    thumbnailUrl: 'https://i.ytimg.com/preview.jpg',
+  };
+  it('omits both actions without a link', () => {
+    expect(buildOutlierCard(input).querySelector('button')).toBeNull();
+  });
+  it.each([
+    [false, 'Saved for later'],
+    [true, 'Already saved'],
+  ] as const)(
+    'saves only the clicked video, deduplicated %s',
+    async (deduplicated, label) => {
+      const send = vi.mocked(chrome.runtime.sendMessage);
+      send.mockReset().mockResolvedValueOnce({
+        success: true,
+        data: { deduplicated },
+      } as never);
+      const [save] = buildOutlierCard(source).querySelectorAll('button');
+      expect(save.textContent).toBe('Save as source');
+      save.click();
+      expect(save.disabled).toBe(true);
+      save.click();
+      await vi.waitFor(() => expect(save.textContent).toBe(label));
+      expect(currentToastText()).toContain(label);
+      expect(send).toHaveBeenCalledExactlyOnceWith({
+        event: 'importedSourceSave',
+        raw: expect.objectContaining({
+          author: source.creator,
+          title: source.title,
+          url: source.url,
+        }),
+      });
+      const message: unknown = send.mock.calls[0][0];
+      const raw = (message as { raw: unknown }).raw;
+      if (!isRawSourceCapture(raw)) throw new Error('Invalid capture');
+      expect(buildSourceSnapshot({ raw })).toMatchObject({
+        canonicalUrl: source.url,
+        selectedMedia: {
+          kind: 'video',
+          availability: 'embed_only',
+          url: source.url,
+        },
+      });
+    },
+  );
+  it('allows retry and explains a failed save', async () => {
+    vi.mocked(chrome.runtime.sendMessage).mockResolvedValueOnce({
+      success: false,
+      error: 'Select a brand',
+    } as never);
+    const [save] = buildOutlierCard(source).querySelectorAll('button');
+    save.click();
+    await vi.waitFor(() => expect(save.disabled).toBe(false));
+    expect(currentToastText()).toBe('Select a brand');
+  });
+  it('closes the card and opens Remix with the clicked video', () => {
+    vi.mocked(chrome.runtime.sendMessage).mockResolvedValueOnce({
+      success: true,
+    } as never);
+    pill(createOutlierBadge(source)).click();
+    const card = document.body.lastElementChild;
+    const remix = card?.shadowRoot?.querySelectorAll('button')[1];
+    expect(remix?.textContent).toBe('Remix');
+    remix?.click();
+    expect(card?.isConnected).toBe(false);
+    expect(chrome.runtime.sendMessage).toHaveBeenCalledWith({
+      event: 'SHORTCUT_REMIX',
+      payload: {
+        author: source.creator,
+        content: source.title,
+        platform: source.platform,
+        url: source.url,
+      },
+    });
   });
 });

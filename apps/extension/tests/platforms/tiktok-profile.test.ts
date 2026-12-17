@@ -43,6 +43,10 @@ describe('readTiktokProfileTiles', () => {
 
     const [first] = readTiktokProfileTiles(document);
 
+    expect(first).toMatchObject({
+      externalIdentity: '7714103616696667423',
+      url: 'https://www.tiktok.com/@creator/video/7714103616696667423',
+    });
     expect(first.mount.getAttribute('data-e2e')).toBe('user-post-item');
   });
 });

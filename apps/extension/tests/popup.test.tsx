@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
       brands: [{ id: 'brand-1', label: 'Vincent' }],
     },
   } as unknown,
+  select: vi.fn().mockResolvedValue(undefined),
   reload: vi.fn().mockResolvedValue(undefined),
   clear: vi.fn(),
   signOut: vi.fn(),
@@ -19,7 +20,13 @@ const mocks = vi.hoisted(() => ({
 vi.mock('~hooks/use-workspace', () => ({
   useWorkspace: () => mocks.workspace,
 }));
-vi.mock('~services/workspace.service', () => ({ loadWorkspace: mocks.reload }));
+vi.mock('~services/workspace.service', () => ({
+  loadWorkspace: mocks.reload,
+  getWorkspaceState: () => mocks.workspace,
+  subscribeWorkspace: vi.fn(),
+  selectWorkspaceBrand: mocks.select,
+}));
+vi.mock('~hooks/use-brand-voice', () => ({ useBrandVoice: vi.fn() }));
 vi.mock('@genfeedai/auth-client/react', () => ({
   useAuth: () => ({ isLoaded: mocks.isLoaded, signOut: mocks.signOut }),
 }));
@@ -43,6 +50,8 @@ vi.mock('next/image', () => ({
 }));
 
 import { metaLineText } from '@ui/typography/meta-line.testing';
+import { useBrandStore } from '~store/use-brand-store';
+import { useSettingsStore } from '~store/use-settings-store';
 import Popup from '../src/popup';
 
 beforeEach(() => {
@@ -65,6 +74,32 @@ describe('verified popup workspace', () => {
       screen.getByText(metaLineText(/Demo · Vincent · user-1/)),
     ).toBeInTheDocument();
     expect(screen.getByText('Open Side Panel')).toBeInTheDocument();
+  });
+  it('lets the user switch brands and turn on outlier scores without opening the panel', async () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    useBrandStore.setState({
+      activeBrandId: 'brand-1',
+      brands: [
+        { id: 'brand-1', label: 'Vincent', handle: 'vincent' },
+        { id: 'brand-2', label: 'Second', handle: 'second' },
+      ],
+    });
+    useSettingsStore
+      .getState()
+      .applyStoredSettings({ showOutlierScores: false });
+    render(<Popup />);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Switch brand, Vincent' }),
+    );
+    fireEvent.click(await screen.findByRole('option', { name: /Second/ }));
+    expect(mocks.select).toHaveBeenCalledWith('brand-2');
+    const toggle = screen.getByRole('switch', { name: 'Show outlier scores' });
+    expect(toggle).not.toBeChecked();
+    fireEvent.click(toggle);
+    expect(toggle).toBeChecked();
+    expect(chrome.storage.local.set).toHaveBeenCalledWith({
+      'genfeed-settings': expect.objectContaining({ showOutlierScores: true }),
+    });
   });
   it('uses the canonical CDN logo', () => {
     render(<Popup />);

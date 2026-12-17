@@ -27,6 +27,7 @@ const PLATFORM_CHAR_LIMITS: Record<string, number> = {
   instagram: 2200,
   linkedin: 3000,
   reddit: 40000,
+  threads: 500,
   tiktok: 2200,
   twitter: 280,
   youtube: 5000,

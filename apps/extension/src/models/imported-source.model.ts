@@ -28,7 +28,7 @@ export interface SourceCaptureRequest {
   targetUrl?: string;
 }
 
-/** `social` is a feed-based network where only a selection or the link is captured. */
+/** `social` is a feed-based network where full-page capture is limited to individual posts. */
 export type SourceCaptureHost = 'x' | 'reddit' | 'youtube' | 'social';
 
 /** Where a media candidate was found; players are platform-hosted. */

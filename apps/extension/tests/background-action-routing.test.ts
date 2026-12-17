@@ -55,7 +55,7 @@ beforeAll(async () => {
     runtime: {
       onInstalled: { addListener: vi.fn() },
       onMessage: { addListener: mocks.addListener },
-      sendMessage: vi.fn().mockResolvedValue(undefined),
+      sendMessage: vi.fn().mockResolvedValue({ opened: true }),
     },
     scripting: { executeScript: mocks.executeScript },
     contextMenus: {
@@ -121,25 +121,41 @@ async function dispatch(request: Record<string, unknown>) {
 }
 
 describe('background user action routing', () => {
-  it('opens the side panel from the clicking tab before any await', async () => {
-    mocks.openPanel.mockClear();
-    vi.mocked(chrome.tabs.query).mockClear();
-    const respond = vi.fn();
-    expect(
-      backgroundListener(
-        {
-          event: 'SHORTCUT_REPLY',
-          payload: { content: 'Post', platform: 'X', url: 'https://x.com/a' },
-        },
-        { tab: { id: 7, url: 'https://x.com/a' } },
-        respond,
-      ),
-    ).toBe(true);
-    expect(mocks.openPanel).toHaveBeenCalledWith({ tabId: 7 });
-    expect(chrome.tabs.query).not.toHaveBeenCalled();
-    await vi.waitFor(() => expect(respond).toHaveBeenCalled());
-    expect(respond).toHaveBeenCalledWith({ success: true });
-  });
+  it.each(['REPLY', 'REMIX'])(
+    'opens %s from the clicking tab before any await and retries a cold panel',
+    async (type) => {
+      vi.mocked(chrome.runtime.sendMessage)
+        .mockRejectedValueOnce(new Error('No listener'))
+        .mockResolvedValueOnce({ opened: true } as never);
+      mocks.openPanel.mockClear();
+      vi.mocked(chrome.tabs.query).mockClear();
+      const respond = vi.fn();
+      expect(
+        backgroundListener(
+          {
+            event: `SHORTCUT_${type}`,
+            payload: { content: 'Post', platform: 'X', url: 'https://x.com/a' },
+          },
+          { tab: { id: 7, windowId: 3, url: 'https://x.com/a' } },
+          respond,
+        ),
+      ).toBe(true);
+      expect(mocks.openPanel).toHaveBeenCalledWith({ tabId: 7 });
+      expect(chrome.tabs.query).not.toHaveBeenCalled();
+      await vi.waitFor(() => expect(respond).toHaveBeenCalled());
+      expect(respond).toHaveBeenCalledWith({ success: true });
+      expect(chrome.runtime.sendMessage).toHaveBeenCalledWith({
+        type: 'OPEN_MODE',
+        windowId: 3,
+        payload: expect.objectContaining({
+          type,
+          content: 'Post',
+          platform: 'X',
+          url: 'https://x.com/a',
+        }),
+      });
+    },
+  );
 
   it('routes autoModel to text generation once', async () => {
     const response = await dispatch({
@@ -846,7 +862,9 @@ describe('background user action routing', () => {
   });
 
   it('does not capture a different active page under the original source URL', async () => {
-    vi.mocked(chrome.tabs.query).mockResolvedValueOnce([
+    vi.mocked<
+      (query: chrome.tabs.QueryInfo) => Promise<Partial<chrome.tabs.Tab>[]>
+    >(chrome.tabs.query).mockResolvedValueOnce([
       {
         id: 2,
         groupId: -1,

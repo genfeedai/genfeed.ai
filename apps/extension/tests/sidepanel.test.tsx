@@ -94,11 +94,54 @@ import SidePanel from '../src/sidepanel';
 
 beforeEach(() => {
   vi.clearAllMocks();
+  Object.assign(chrome, {
+    windows: {
+      getCurrent: (
+        _options: unknown,
+        callback: (current: { id: number }) => void,
+      ) => callback({ id: 3 }),
+    },
+  });
   auth.getToken.mockResolvedValue('existing-token');
   auth.getAuthContext.mockReset();
 });
 
 describe('SidePanel', () => {
+  it('keeps the first remix during workspace startup and ignores other windows', async () => {
+    const pending = Promise.withResolvers<unknown>();
+    auth.getAuthContext.mockReturnValue(pending.promise);
+    render(<SidePanel />);
+    const respond = vi.fn();
+    const open = (windowId: number, content: string) => {
+      for (const [listener] of vi.mocked(chrome.runtime.onMessage.addListener)
+        .mock.calls) {
+        listener(
+          {
+            type: 'OPEN_MODE',
+            windowId,
+            payload: {
+              type: 'REMIX',
+              content,
+              url: 'https://www.threads.com/t/abc',
+            },
+          },
+          {},
+          respond,
+        );
+      }
+    };
+    act(() => {
+      open(3, 'Selected post');
+      open(4, 'Other post');
+    });
+    expect(respond).toHaveBeenCalledExactlyOnceWith({ opened: true });
+    await act(async () => pending.resolve({ organization: { id: 'org-1' } }));
+    expect((await screen.findByText('Composer ready')).dataset).toMatchObject({
+      mode: 'remix',
+      content: 'Selected post',
+    });
+  });
+
   it('opens on Reply, not on the agent', async () => {
     auth.getAuthContext.mockResolvedValue({ organization: { id: 'org-1' } });
     render(<SidePanel />);
@@ -171,38 +214,41 @@ describe('SidePanel', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('opens the reply tab with the source post, its author and its platform', async () => {
-    auth.getAuthContext.mockResolvedValue({ organization: { id: 'org-1' } });
-    render(<SidePanel />);
-    expect(await screen.findByText('Composer ready')).toBeInTheDocument();
-    const message = {
-      payload: {
-        author: '@ada',
-        content: 'We just launched.',
-        platform: 'reddit',
-        type: 'REPLY',
-        url: 'https://www.reddit.com/r/a/comments/abc/title/',
-      },
-      type: 'OPEN_MODE',
-    };
+  it.each(['REPLY', 'REMIX'])(
+    'opens %s with the source post, its author and its platform',
+    async (type) => {
+      auth.getAuthContext.mockResolvedValue({ organization: { id: 'org-1' } });
+      render(<SidePanel />);
+      expect(await screen.findByText('Composer ready')).toBeInTheDocument();
+      const message = {
+        payload: {
+          author: '@ada',
+          content: 'We just launched.',
+          platform: 'reddit',
+          type,
+          url: 'https://www.reddit.com/r/a/comments/abc/title/',
+        },
+        type: 'OPEN_MODE',
+      };
 
-    act(() => {
-      for (const [listener] of vi.mocked(chrome.runtime.onMessage.addListener)
-        .mock.calls) {
-        (listener as (message: unknown) => void)(message);
-      }
-    });
+      act(() => {
+        for (const [listener] of vi.mocked(chrome.runtime.onMessage.addListener)
+          .mock.calls) {
+          (listener as (message: unknown) => void)(message);
+        }
+      });
 
-    await waitFor(() =>
-      expect(screen.getByText('Composer ready').dataset).toMatchObject({
-        author: '@ada',
-        content: 'We just launched.',
-        mode: 'reply',
-        platform: 'reddit',
-        url: 'https://www.reddit.com/r/a/comments/abc/title/',
-      }),
-    );
-  });
+      await waitFor(() =>
+        expect(screen.getByText('Composer ready').dataset).toMatchObject({
+          author: '@ada',
+          content: 'We just launched.',
+          mode: type.toLowerCase(),
+          platform: 'reddit',
+          url: 'https://www.reddit.com/r/a/comments/abc/title/',
+        }),
+      );
+    },
+  );
 
   it('opens the settings tab when the page asks for provider settings', async () => {
     auth.getAuthContext.mockResolvedValue({ organization: { id: 'org-1' } });

@@ -202,6 +202,8 @@ const IMPORTED_SOURCE_HOST_PLATFORMS: ReadonlyArray<
   [/(^|\.)(x|twitter)\.com$/i, BrandRemixOrganicPlatform.X],
   [/(^|\.)(youtube\.com|youtu\.be)$/i, BrandRemixOrganicPlatform.YOUTUBE],
   [/(^|\.)instagram\.com$/i, BrandRemixOrganicPlatform.INSTAGRAM],
+  [/(^|\.)linkedin\.com$/i, BrandRemixOrganicPlatform.LINKEDIN],
+  [/(^|\.)threads\.(com|net)$/i, BrandRemixOrganicPlatform.THREADS],
   [/(^|\.)tiktok\.com$/i, BrandRemixOrganicPlatform.TIKTOK],
 ];
 
@@ -227,7 +229,7 @@ export function remixOrganicPlatform(
     return platform;
   }
   throw new BadRequestException({
-    detail: `Organic remix output is not supported for ${platform}. Choose Instagram, TikTok, YouTube, or X.`,
+    detail: `Organic remix output is not supported for ${platform}. Choose Instagram, LinkedIn, Threads, TikTok, YouTube, or X.`,
     title: 'Unsupported organic remix target',
   });
 }
@@ -244,15 +246,20 @@ export function remixPaidPlatform(
   });
 }
 
-/** X text posts remix as copy; visual platforms keep image/video. */
+/** Text-first platforms default to copy unless the source contains video. */
 export function remixRecommendedOutputKind(
   platform: BrandRemixSourcePlatform,
   hasVideo: boolean,
 ): 'copy' | 'image' | 'video' {
-  if (platform === BrandRemixOrganicPlatform.X && !hasVideo) {
-    return 'copy';
+  if (hasVideo) return 'video';
+  switch (platform) {
+    case BrandRemixOrganicPlatform.X:
+    case BrandRemixOrganicPlatform.LINKEDIN:
+    case BrandRemixOrganicPlatform.THREADS:
+      return 'copy';
+    default:
+      return 'image';
   }
-  return hasVideo ? 'video' : 'image';
 }
 
 export function remixCredentialPlatform(

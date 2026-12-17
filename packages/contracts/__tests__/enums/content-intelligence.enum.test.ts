@@ -53,14 +53,15 @@ describe('content-intelligence.enum', () => {
   });
 
   describe('ContentIntelligencePlatform', () => {
-    it('should have 4 members', () => {
-      expect(Object.values(ContentIntelligencePlatform)).toHaveLength(4);
+    it('should have 5 members', () => {
+      expect(Object.values(ContentIntelligencePlatform)).toHaveLength(5);
     });
 
     it('should have correct values', () => {
       expect(ContentIntelligencePlatform.LINKEDIN).toBe('linkedin');
       expect(ContentIntelligencePlatform.TWITTER).toBe('twitter');
       expect(ContentIntelligencePlatform.INSTAGRAM).toBe('instagram');
+      expect(ContentIntelligencePlatform.THREADS).toBe('threads');
       expect(ContentIntelligencePlatform.TIKTOK).toBe('tiktok');
     });
   });

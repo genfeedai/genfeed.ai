@@ -8,6 +8,12 @@ import {
 export function toContentIntelligencePlatform(
   platform: BrandRemixDraft['target']['platform'],
 ): ContentIntelligencePlatform {
+  if (platform === BrandRemixOrganicPlatform.LINKEDIN) {
+    return ContentIntelligencePlatform.LINKEDIN;
+  }
+  if (platform === BrandRemixOrganicPlatform.THREADS) {
+    return ContentIntelligencePlatform.THREADS;
+  }
   if (platform === BrandRemixOrganicPlatform.TIKTOK) {
     return ContentIntelligencePlatform.TIKTOK;
   }

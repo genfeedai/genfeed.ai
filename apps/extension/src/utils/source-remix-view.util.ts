@@ -30,6 +30,8 @@ export const REMIX_TARGET_PLATFORMS: readonly {
 }[] = [
   { label: 'X', value: BrandRemixOrganicPlatform.X },
   { label: 'Instagram', value: BrandRemixOrganicPlatform.INSTAGRAM },
+  { label: 'LinkedIn', value: BrandRemixOrganicPlatform.LINKEDIN },
+  { label: 'Threads', value: BrandRemixOrganicPlatform.THREADS },
   { label: 'TikTok', value: BrandRemixOrganicPlatform.TIKTOK },
   { label: 'YouTube', value: BrandRemixOrganicPlatform.YOUTUBE },
 ];

@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
 import {
+  auditBrowserStoreBundle,
   prepareBrowserStoreManifest,
   prepareMobileConfig,
   validateBrowserRelease,
@@ -168,3 +172,45 @@ test('browser store manifest drops the development key and localhost hosts only'
   assert.deepEqual(result.permissions, ['storage']);
   assert.equal(manifest.key, 'dev-key');
 });
+
+function storeFixture(t) {
+  const root = mkdtempSync(join(tmpdir(), 'browser-store-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(join(root, 'assets'));
+  return root;
+}
+
+test('store bundles allow packaged scripts, API calls and Sentry ingestion', (t) => {
+  const root = storeFixture(t);
+  writeFileSync(
+    join(root, 'popup.html'),
+    '<script src="assets/popup.js"></script>',
+  );
+  writeFileSync(
+    join(root, 'assets/popup.js'),
+    'fetch("https://api.genfeed.ai"); fetch("https://o1.ingest.sentry.io/api/1/envelope/")',
+  );
+  assert.doesNotThrow(() => auditBrowserStoreBundle(root));
+});
+
+for (const [file, content] of [
+  ['worker.js', 'const base="https://browser.sentry-cdn.com"'],
+  ['loader.mjs', 'import("https://cdn.jsdelivr.net/npm/example")'],
+  ['manifest.json', '{"path":"https://unpkg.com/example"}'],
+  ['popup.html', '<script src="https://cdnjs.cloudflare.com/lib.js"></script>'],
+  ['page.html', "<SCRIPT defer SRC = 'http://example.org/run.js'></SCRIPT>"],
+  [
+    'template.js',
+    JSON.stringify('<script src="https://example.org/run.js"></script>'),
+  ],
+  ['panel.html', '<script src=//example.org/run.js></script>'],
+]) {
+  test(`rejects remote scripts in nested ${file}`, (t) => {
+    const root = storeFixture(t);
+    writeFileSync(join(root, 'assets', file), content);
+    assert.throws(
+      () => auditBrowserStoreBundle(root),
+      (error) => error.message.includes(join('assets', file)),
+    );
+  });
+}

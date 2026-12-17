@@ -93,6 +93,11 @@ describe('supported source pages', () => {
     ['https://www.youtube.com/watch?v=abc123', true],
     ['https://www.youtube.com/shorts/abcdefg', true],
     ['https://www.youtube.com/', false],
+    ['https://www.linkedin.com/feed/', false],
+    ['https://www.threads.net/@ada', false],
+    ['https://www.instagram.com/reels/', false],
+    ['https://www.tiktok.com/@ada', false],
+    ['https://notthreads.com/@ada/post/123', false],
     ['https://example.com/article', false],
   ])('%s -> %s', (href, expected) => {
     stubLocation(href);
@@ -101,6 +106,29 @@ describe('supported source pages', () => {
 });
 
 describe('visible Save source action', () => {
+  it.each([
+    ['linkedin', 'www.linkedin.com/posts/ada-123'],
+    ['linkedin', 'www.linkedin.com/feed/update/urn:li:activity:123/'],
+    ['linkedin', 'linkedin.com/pulse/story-123/'],
+    ['threads', 'www.threads.com/@ada/post/abc_1'],
+    ['threads', 'www.threads.net/t/a-b/'],
+    ['instagram', 'www.instagram.com/p/ABC/'],
+    ['instagram', 'instagram.com/reel/ABC/'],
+    ['instagram', 'www.instagram.com/reels/ABC/'],
+    ['tiktok', 'www.tiktok.com/@ada/video/123'],
+    ['tiktok', 'www.tiktok.com/@ada/photo/123'],
+  ])(
+    'offers the %s save action on %s and hides it on navigation home',
+    (name, path) => {
+      stubLocation(`https://${path}?tracking=1`);
+      const row = createSourceMenuItem(platform(name));
+      expect(isSourcePage()).toBe(true);
+      expect(row?.isAvailable?.()).toBe(true);
+      stubLocation(`https://${path.split('/')[0]}/`);
+      expect(row?.isAvailable?.()).toBe(false);
+    },
+  );
+
   it('adds one labelled button on a supported page and saves only on click', async () => {
     stubLocation('https://x.com/author/status/123');
     mocks.sendMessage.mockResolvedValue({
@@ -189,7 +217,7 @@ describe('visible Save source action', () => {
   it('does not appear on unsupported networks or pages', () => {
     stubLocation('https://x.com/home');
     attachSourceButton(platform('twitter'));
-    stubLocation('https://www.linkedin.com/feed/update/1');
+    stubLocation('https://www.linkedin.com/feed/');
     attachSourceButton(platform('linkedin'));
     expect(document.querySelector('[data-genfeed-source]')).toBeNull();
   });
@@ -202,7 +230,7 @@ describe('visible Save source action', () => {
     expect(row?.isAvailable?.()).toBe(true);
     stubLocation('https://x.com/home');
     expect(row?.isAvailable?.()).toBe(false);
-    expect(createSourceMenuItem(platform('linkedin'))).toBeNull();
+    expect(createSourceMenuItem(platform('facebook'))).toBeNull();
     expect(createSourceMenuItem(null)).toBeNull();
   });
 

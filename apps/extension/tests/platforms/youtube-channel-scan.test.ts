@@ -74,6 +74,18 @@ describe('parseRelativeAge', () => {
 });
 
 describe('readChannelVideos', () => {
+  it('reads a canonical video source from a tracked tile link', () => {
+    document.body.innerHTML = lockup('100K', '3d ago').replace(
+      '<yt-thumbnail-view-model>',
+      '<h3><a href="/watch?v=abc_123&list=uploads">My title</a></h3><yt-thumbnail-view-model><img src="https://i.ytimg.com/preview.jpg">',
+    );
+    expect(readChannelVideos(document, NOW)[0]).toMatchObject({
+      externalIdentity: 'abc_123',
+      url: 'https://www.youtube.com/watch?v=abc_123',
+      title: 'My title',
+      thumbnailUrl: 'https://i.ytimg.com/preview.jpg',
+    });
+  });
   it('reads views and age, and skips a video whose numbers do not parse', () => {
     document.body.innerHTML = [
       lockup('1.2M views', '3d ago'),

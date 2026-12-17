@@ -3,6 +3,7 @@ import {
   getOutlierMultiple,
   type OutlierMultiple,
 } from '@genfeedai/helpers';
+import { type TileSource, tilePreview } from './tile-source';
 
 /** A channel's Videos tab: /@handle/videos, /channel/<id>/videos, /c/<name>/videos, /user/<name>/videos. */
 const CHANNEL_VIDEOS_PATH =
@@ -65,7 +66,39 @@ export function parseRelativeAge(text: string, nowMs: number): number | null {
   return unit ? nowMs - Number.parseInt(match[1], 10) * unit : null;
 }
 
-export interface ChannelVideo {
+const VIDEO_ID = /^[\w-]+$/;
+const VIDEO_HOST = /(^|\.)youtube\.com$/;
+
+function videoSource(lockup: Element): TileSource {
+  const link =
+    lockup.querySelector<HTMLAnchorElement>(
+      'h3 a[href*="/watch?"], a#video-title',
+    ) ?? lockup.querySelector<HTMLAnchorElement>('a[href*="/watch?"]');
+  const href = link?.getAttribute('href');
+  if (!href || !URL.canParse(href, 'https://www.youtube.com')) return {};
+  const target = new URL(href, 'https://www.youtube.com');
+  const externalIdentity = target.searchParams.get('v');
+  if (
+    !VIDEO_HOST.test(target.hostname) ||
+    target.pathname !== '/watch' ||
+    !externalIdentity ||
+    !VIDEO_ID.test(externalIdentity)
+  )
+    return {};
+  const preview = tilePreview(lockup);
+  return {
+    externalIdentity,
+    url: `https://www.youtube.com/watch?v=${externalIdentity}`,
+    title:
+      link?.title.trim() ||
+      lockup.querySelector('h3')?.textContent?.trim() ||
+      link?.textContent?.trim() ||
+      preview.title,
+    thumbnailUrl: preview.thumbnailUrl,
+  };
+}
+
+export interface ChannelVideo extends TileSource {
   ageText: string;
   element: Element;
   publishedAtMs: number;
@@ -101,7 +134,14 @@ export function readChannelVideos(
     if (views === null || publishedAtMs === null) {
       continue;
     }
-    videos.push({ ageText, element: lockup, publishedAtMs, views, viewsText });
+    videos.push({
+      ...videoSource(lockup),
+      ageText,
+      element: lockup,
+      publishedAtMs,
+      views,
+      viewsText,
+    });
   }
   return videos;
 }
