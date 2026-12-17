@@ -14,11 +14,13 @@ export function mergeFresh(
     id: fresh.id || next.id,
     title: next.title || fresh.title,
     facts: next.facts ?? fresh.facts,
-    description: item.facts?.length
-      ? [
-          ...new Set([item.description, fresh.description].filter(Boolean)),
-        ].join('\n')
-      : fresh.description,
+    promptFacts: next.promptFacts ?? fresh.promptFacts,
+    description:
+      item.facts?.length || item.promptFacts?.length
+        ? [
+            ...new Set([item.description, fresh.description].filter(Boolean)),
+          ].join('\n')
+        : fresh.description,
   };
 }
 /** Whether the card has a file address its host allows it to show. */

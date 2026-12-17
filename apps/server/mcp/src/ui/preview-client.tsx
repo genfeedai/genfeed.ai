@@ -17,6 +17,7 @@ import type {
 import type {
   BrandListProps,
   CardPreviewProps,
+  CardPromptDetails,
   FollowUpState,
   ImagePreview,
   MediaPreviewProps,
@@ -116,7 +117,13 @@ import Spinner from '@ui/primitives/spinner';
 import { Heading } from '@ui/typography/heading';
 import { MetaLine } from '@ui/typography/meta-line';
 import { Text } from '@ui/typography/text';
-import { BookOpen, ExternalLink, Maximize2, Music } from 'lucide-react';
+import {
+  BookOpen,
+  ExternalLink,
+  FileText,
+  Maximize2,
+  Music,
+} from 'lucide-react';
 import Image from 'next/image';
 import { NextIntlClientProvider } from 'next-intl';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -332,6 +339,21 @@ function usePendingCard(
 function readFirstCard(result: unknown): McpCard | undefined {
   return readView(result)?.cards[0];
 }
+const MEDIA_DESCRIPTION_DIALOG_THRESHOLD = 120;
+
+function mediaPromptDetails(item: McpCard): CardPromptDetails | undefined {
+  const facts = item.promptFacts?.length ? item.promptFacts : undefined;
+  const promptText = item.description || undefined;
+  return facts || promptText ? { facts, text: promptText } : undefined;
+}
+
+function hasPromptDialogTrigger(item: McpCard): boolean {
+  return Boolean(
+    item.promptFacts?.length ||
+      item.description.length > MEDIA_DESCRIPTION_DIALOG_THRESHOLD,
+  );
+}
+
 function MediaPreview({
   item,
   bridge,
@@ -359,7 +381,14 @@ function MediaPreview({
           isFill ? 'zoom absolute inset-0 block size-full' : 'zoom block w-full'
         }
         ariaLabel={`Enlarge ${item.title || 'Generated image'}`}
-        onClick={(event) => openImage(src, item.title, event.currentTarget)}
+        onClick={(event) =>
+          openImage(
+            src,
+            item.title,
+            event.currentTarget,
+            mediaPromptDetails(item),
+          )
+        }
       >
         <Image
           src={src}
@@ -447,6 +476,7 @@ function CardPreview({
   item,
   bridge,
   openImage,
+  openPrompt,
   openArticle,
   selectedId,
   resolvedApprovals,
@@ -687,10 +717,17 @@ function CardPreview({
       </article>
     );
   }
-  if (current.kind === 'audio' && !current.isPending && !isJobFailed)
+  if (current.kind === 'audio' && !current.isPending && !isJobFailed) {
+    const audioPrompt = mediaPromptDetails(current);
+    const showAudioPrompt = hasPromptDialogTrigger(current) && audioPrompt;
     return (
-      <article className="media-card min-w-0">
-        <Card data-testid="preview-card" padding={CardPadding.NONE}>
+      <article className="media-card flex min-w-0 flex-col">
+        <Card
+          data-testid="preview-card"
+          padding={CardPadding.NONE}
+          className="h-full"
+          bodyClassName="flex-1"
+        >
           <div className="relative">
             <MediaPlayer
               variant="tile"
@@ -707,14 +744,30 @@ function CardPreview({
               }
               className="w-full"
             />
-            {link && (
-              <div className="absolute top-1.5 right-1.5">
-                <IconAction
-                  bridge={bridge}
-                  icon={<ExternalLink aria-hidden="true" />}
-                  label="Open audio"
-                  url={link}
-                />
+            {(showAudioPrompt || link) && (
+              <div className="absolute top-1.5 right-1.5 flex items-center gap-1">
+                {showAudioPrompt && (
+                  <IconAction
+                    bridge={bridge}
+                    icon={<FileText aria-hidden="true" />}
+                    label={`View prompt for ${current.title || 'Audio'}`}
+                    onClick={(trigger) =>
+                      openPrompt(
+                        `${current.title || 'Audio'} prompt`,
+                        trigger,
+                        audioPrompt,
+                      )
+                    }
+                  />
+                )}
+                {link && (
+                  <IconAction
+                    bridge={bridge}
+                    icon={<ExternalLink aria-hidden="true" />}
+                    label="Open audio"
+                    url={link}
+                  />
+                )}
               </div>
             )}
           </div>
@@ -722,8 +775,15 @@ function CardPreview({
         {failedNotice}
       </article>
     );
+  }
   const isArticle = current.kind === 'article';
   const article = current.body || current.description;
+  const promptDetails = isMedia ? mediaPromptDetails(current) : undefined;
+  const showPromptAction =
+    isMedia &&
+    !current.isPending &&
+    hasPromptDialogTrigger(current) &&
+    Boolean(promptDetails);
   const headerControls = (
     <div className="flex h-5 items-center gap-1">
       {current.isPending ? (
@@ -742,12 +802,28 @@ function CardPreview({
           }
         />
       ) : null}
+      {showPromptAction && promptDetails ? (
+        <IconAction
+          bridge={bridge}
+          icon={<FileText aria-hidden="true" />}
+          label={`View prompt for ${current.title || current.kind}`}
+          onClick={(trigger) =>
+            openPrompt(
+              `${current.title || 'Media'} prompt`,
+              trigger,
+              promptDetails,
+            )
+          }
+        />
+      ) : null}
       {current.kind === 'image' && source && !current.isPending && !failed ? (
         <IconAction
           bridge={bridge}
           icon={<Maximize2 aria-hidden="true" />}
           label={`Expand ${current.title || 'image'}`}
-          onClick={(trigger) => openImage(source, current.title, trigger)}
+          onClick={(trigger) =>
+            openImage(source, current.title, trigger, promptDetails)
+          }
         />
       ) : null}
       {link ? (
@@ -761,13 +837,17 @@ function CardPreview({
     </div>
   );
   return (
-    <article className={`${isMedia ? 'media-card' : 'content-card'} min-w-0`}>
+    <article
+      className={`${isMedia ? 'media-card flex flex-col' : 'content-card'} min-w-0`}
+    >
       <Card
         data-testid="preview-card"
         label={title}
         labelAs="h2"
         isLabelWrapped
         gap={CardGap.SM}
+        className={isMedia ? 'h-full' : undefined}
+        bodyClassName={isMedia ? 'flex-1' : undefined}
         icon={
           !isMedia && current.platform ? (
             <PlatformBadge
@@ -852,13 +932,15 @@ function CardPreview({
           </Text>
         )}
         {isMedia && !current.isPending && !failed && !isJobFailed ? (
-          <FollowUpButtons
-            actions={current.actions}
-            isDisabled={Boolean(isActionPending)}
-            state={followUpState}
-            onAction={onAction}
-            title={title ?? ''}
-          />
+          <div className="mt-auto">
+            <FollowUpButtons
+              actions={current.actions}
+              isDisabled={Boolean(isActionPending)}
+              state={followUpState}
+              onAction={onAction}
+              title={title ?? ''}
+            />
+          </div>
         ) : null}
       </Card>
     </article>
@@ -934,7 +1016,10 @@ function Preview({ result, notice, bridge }: PreviewProps) {
   const closeButton = useRef<HTMLButtonElement | null>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: A new tool result closes the previous media dialog.
   useEffect(() => {
-    if (image && bridge.displayModes.includes('fullscreen'))
+    if (
+      (image?.src || image?.content) &&
+      bridge.displayModes.includes('fullscreen')
+    )
       bridge
         .request('ui/request-display-mode', { mode: 'inline' })
         .catch(() => undefined);
@@ -1185,13 +1270,26 @@ function Preview({ result, notice, bridge }: PreviewProps) {
         setPendingBrandId('');
       });
   }
-  function openImage(src: string, title: string, trigger: HTMLElement) {
+  function openImage(
+    src: string,
+    title: string,
+    trigger: HTMLElement,
+    prompt?: CardPromptDetails,
+  ) {
     returnFocus.current = trigger;
-    setImage({ src, title, trigger });
+    setImage({ src, title, trigger, prompt });
     if (bridge.displayModes.includes('fullscreen'))
       bridge
         .request('ui/request-display-mode', { mode: 'fullscreen' })
         .catch(() => undefined);
+  }
+  function openPrompt(
+    title: string,
+    trigger: HTMLElement,
+    prompt: CardPromptDetails,
+  ) {
+    returnFocus.current = trigger;
+    setImage({ title, trigger, prompt });
   }
   function openArticle(title: string, content: string, trigger: HTMLElement) {
     returnFocus.current = trigger;
@@ -1202,8 +1300,9 @@ function Preview({ result, notice, bridge }: PreviewProps) {
         .catch(() => undefined);
   }
   function closeImage() {
+    const shouldRestoreInline = Boolean(image?.src || image?.content);
     setImage(null);
-    if (bridge.displayModes.includes('fullscreen'))
+    if (shouldRestoreInline && bridge.displayModes.includes('fullscreen'))
       bridge
         .request('ui/request-display-mode', { mode: 'inline' })
         .catch(() => undefined);
@@ -1351,6 +1450,7 @@ function Preview({ result, notice, bridge }: PreviewProps) {
                   onUpdate={onUpdate}
                   bridge={bridge}
                   openImage={openImage}
+                  openPrompt={openPrompt}
                   openArticle={openArticle}
                   followUpState={followUps.get(version.id)}
                   isActionPending={Boolean(pendingBrandId)}
@@ -1432,6 +1532,7 @@ function Preview({ result, notice, bridge }: PreviewProps) {
                   item={item}
                   bridge={bridge}
                   openImage={openImage}
+                  openPrompt={openPrompt}
                   openArticle={openArticle}
                   selectedId={selectedBrandId}
                   resolvedApprovals={resolvedApprovals}
@@ -1461,7 +1562,13 @@ function Preview({ result, notice, bridge }: PreviewProps) {
         <DialogContent
           aria-modal="true"
           showCloseButton={false}
-          className={image?.content ? 'reader max-w-3xl' : 'lightbox max-w-4xl'}
+          className={
+            image?.src
+              ? 'lightbox max-w-4xl'
+              : image?.content
+                ? 'reader max-w-3xl'
+                : 'prompt-dialog max-w-2xl'
+          }
           onOpenAutoFocus={(event) => {
             event.preventDefault();
             closeButton.current?.focus();
@@ -1472,7 +1579,7 @@ function Preview({ result, notice, bridge }: PreviewProps) {
           }}
         >
           <DialogTitle>{image?.title || 'Generated image'}</DialogTitle>
-          <DialogBody>
+          <DialogBody className="flex flex-col gap-4">
             {image?.content ? (
               <Text
                 as="p"
@@ -1481,15 +1588,42 @@ function Preview({ result, notice, bridge }: PreviewProps) {
               >
                 {image.content}
               </Text>
-            ) : image?.src ? (
-              <Image
-                src={image.src}
-                alt={image.title}
-                width={0}
-                height={0}
-                className="h-auto max-h-[75vh] w-auto max-w-full object-contain"
-              />
-            ) : null}
+            ) : (
+              <>
+                {image?.src ? (
+                  <Image
+                    src={image.src}
+                    alt={image.title}
+                    width={0}
+                    height={0}
+                    className="mx-auto h-auto max-h-[75vh] w-auto max-w-full object-contain"
+                  />
+                ) : null}
+                {image?.prompt?.facts?.length ? (
+                  <DefinitionList variant="compact" className="prompt-details">
+                    {image.prompt.facts.map((fact) => (
+                      <div key={fact.label} className="flex flex-col gap-0.5">
+                        <DefinitionTerm className="text-foreground/70">
+                          {fact.label}
+                        </DefinitionTerm>
+                        <DefinitionDetail className="min-w-0 whitespace-pre-line break-words text-sm text-foreground">
+                          {fact.value}
+                        </DefinitionDetail>
+                      </div>
+                    ))}
+                  </DefinitionList>
+                ) : null}
+                {image?.prompt?.text ? (
+                  <Text
+                    as="p"
+                    size="sm"
+                    className="whitespace-pre-wrap break-words leading-relaxed"
+                  >
+                    {image.prompt.text}
+                  </Text>
+                ) : null}
+              </>
+            )}
           </DialogBody>
           <DialogClose asChild>
             <Button

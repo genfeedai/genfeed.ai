@@ -60,10 +60,25 @@ export interface CardPages {
   cards: readonly McpCard[];
   pager?: CardPager;
 }
+export interface CardPromptDetails {
+  facts?: readonly McpCardFact[];
+  text?: string;
+}
 export interface CardPreviewProps {
   item: McpCard;
   bridge: PreviewBridge;
-  openImage(src: string, title: string, trigger: HTMLElement): void;
+  openImage(
+    src: string,
+    title: string,
+    trigger: HTMLElement,
+    prompt?: CardPromptDetails,
+  ): void;
+  /** Opens a media card's full prompt (structured sections and/or text) in a compact dialog. */
+  openPrompt(
+    title: string,
+    trigger: HTMLElement,
+    prompt: CardPromptDetails,
+  ): void;
   /** Opens an article's or a post's full text in the reader. */
   openArticle(title: string, content: string, trigger: HTMLElement): void;
   /** The brand the user picked in this view, if any. */
@@ -100,10 +115,11 @@ export interface ScheduleReviewDetailsProps {
   isResolved: boolean;
   onToggleLeaveOut?(approvalId: string, index: number): void;
 }
-/** What the lightbox shows: an image, or an article's or a post's full text. */
+/** What the lightbox shows: an image (with optional prompt), a prompt sheet, or an article's/post's full text. */
 export interface ImagePreview {
   src?: string;
   content?: string;
+  prompt?: CardPromptDetails;
   title: string;
   trigger: HTMLElement;
 }

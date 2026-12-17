@@ -3095,3 +3095,282 @@ describe('the scheduling review card (#13003)', () => {
     );
   });
 });
+
+describe('media card prompt details and mixed grid alignment', () => {
+  const longStructuredScene = `${'Quiet modern studio office with natural daylight across concrete walls. '.repeat(12)}End of detailed scene.`;
+  const longPlainPrompt =
+    'A warm editorial flat-lay of a smartphone reviewing a scheduled post checklist on a clean cream desk with soft morning shadows, gentle orange accents, and crisp vector typography throughout the composition.';
+  const shortPrompt = 'Clean product tip graphic';
+
+  it('keeps structured prompts out of inline media cards while preserving unrelated metadata and opening an accessible prompt dialog', async () => {
+    const assetId = '3f2b8c1d-5e6f-4a7b-8c9d-0e1f2a3b4c5d';
+    result('get_job_status', {
+      category: 'IMAGE',
+      generationHarness: {
+        autoModel: { prioritize: 'cost', reasons: ['priority'] },
+        structuredPrompt: {
+          action: 'Pausing mid-review before publishing',
+          assetType: 'image',
+          avoid: ['clutter', 'watermark'],
+          intent: 'Show the confidence and relief of a marketer',
+          scene: longStructuredScene,
+          subject: 'A composed woman in a charcoal blazer',
+        },
+        vocabulary: [{ heard: 'from above', termId: 'high-angle-shot' }],
+      },
+      id: assetId,
+      label: 'Marketer portrait',
+      status: 'GENERATED',
+      url: 'https://cdn.genfeed.ai/marketer.png',
+    });
+
+    const card = document.querySelector<HTMLElement>('article.media-card');
+    expect(card).not.toBeNull();
+    // Structured prompt sections are not printed inline on the card.
+    expect(card?.textContent).not.toContain(
+      'Show the confidence and relief of a marketer',
+    );
+    expect(card?.textContent).not.toContain(
+      'A composed woman in a charcoal blazer',
+    );
+    expect(card?.textContent).not.toContain(longStructuredScene);
+    // Unrelated metadata remains visible on the card.
+    expect(card?.textContent).toContain('Production terms');
+    expect(card?.textContent).toContain('Why Auto chose this model');
+    expect(card?.textContent).toContain('best fit for lowest cost');
+
+    // Compact accessible View prompt button opens the dialog with full sections.
+    const promptButton = card?.querySelector<HTMLButtonElement>(
+      'button[aria-label="View prompt for Marketer portrait"]',
+    );
+    expect(promptButton).not.toBeNull();
+    promptButton?.click();
+    await vi.advanceTimersByTimeAsync(0);
+
+    const dialog = document.querySelector<HTMLElement>('[role="dialog"]');
+    expect(dialog).not.toBeNull();
+    expect(dialog?.getAttribute('aria-modal')).toBe('true');
+    expect(dialog?.textContent).toContain('Marketer portrait prompt');
+    expect(dialog?.textContent).toContain('Intent');
+    expect(dialog?.textContent).toContain(
+      'Show the confidence and relief of a marketer',
+    );
+    expect(dialog?.textContent).toContain('Subject');
+    expect(dialog?.textContent).toContain(
+      'A composed woman in a charcoal blazer',
+    );
+    expect(dialog?.textContent).toContain('Scene');
+    expect(dialog?.textContent).toContain(longStructuredScene);
+    expect(dialog?.textContent).toContain('Avoid');
+    expect(dialog?.textContent).toContain('clutter, watermark');
+
+    // Escape closes the dialog and restores focus to the trigger.
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(document.activeElement).toBe(promptButton);
+  });
+
+  it('includes complete structured prompt details inside the expanded image modal', async () => {
+    const assetId = '4f2b8c1d-5e6f-4a7b-8c9d-0e1f2a3b4c5e';
+    result('get_job_status', {
+      category: 'IMAGE',
+      generationHarness: {
+        structuredPrompt: {
+          assetType: 'image',
+          intent: 'Highlight calm review confidence',
+          scene: longStructuredScene,
+          subject: 'Marketer at studio desk',
+        },
+      },
+      id: assetId,
+      label: 'Studio review',
+      status: 'GENERATED',
+      url: 'https://cdn.genfeed.ai/studio-review.png',
+    });
+
+    const zoom = document.querySelector<HTMLButtonElement>('button.zoom');
+    zoom?.click();
+    await vi.advanceTimersByTimeAsync(0);
+
+    const dialog = document.querySelector<HTMLElement>('[role="dialog"]');
+    expect(dialog?.querySelector('img')?.getAttribute('src')).toBe(
+      'https://cdn.genfeed.ai/studio-review.png',
+    );
+    expect(dialog?.textContent).toContain('Highlight calm review confidence');
+    expect(dialog?.textContent).toContain(longStructuredScene);
+
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(document.activeElement).toBe(zoom);
+  });
+
+  it('keeps actions aligned across a mixed grid with long structured, long plain, short, and absent prompts', async () => {
+    result('get_assets', {
+      assets: [
+        {
+          category: 'IMAGE',
+          generationHarness: {
+            structuredPrompt: {
+              action: 'Reviewing campaign posts',
+              assetType: 'image',
+              intent: 'Show relief before publishing',
+              scene: longStructuredScene,
+              subject: 'Composed marketer',
+            },
+          },
+          id: '11111111-1111-4111-8111-111111111111',
+          label: 'Structured card',
+          status: 'GENERATED',
+          url: 'https://cdn.genfeed.ai/structured.png',
+        },
+        {
+          category: 'IMAGE',
+          id: '22222222-2222-4222-8222-222222222222',
+          label: 'Long plain card',
+          prompt: longPlainPrompt,
+          status: 'GENERATED',
+          url: 'https://cdn.genfeed.ai/long-plain.png',
+        },
+        {
+          category: 'IMAGE',
+          id: '33333333-3333-4333-8333-333333333333',
+          label: 'Short card',
+          prompt: shortPrompt,
+          status: 'GENERATED',
+          url: 'https://cdn.genfeed.ai/short.png',
+        },
+        {
+          category: 'IMAGE',
+          id: '44444444-4444-4444-8444-444444444444',
+          label: 'No prompt card',
+          status: 'GENERATED',
+          url: 'https://cdn.genfeed.ai/absent.png',
+        },
+      ],
+    });
+
+    const cards = [
+      ...document.querySelectorAll<HTMLElement>('article.media-card'),
+    ];
+    expect(cards).toHaveLength(4);
+
+    // Every media card stretches as a flex column and pins follow-up actions to the bottom.
+    for (const card of cards) {
+      expect(card.classList.contains('flex')).toBe(true);
+      expect(card.classList.contains('flex-col')).toBe(true);
+      const previewCard = card.querySelector<HTMLElement>(
+        '[data-testid="preview-card"]',
+      );
+      expect(previewCard?.classList.contains('h-full')).toBe(true);
+    }
+
+    // Structured card hides prompt inline and exposes View prompt.
+    expect(cards[0].textContent).not.toContain('Show relief before publishing');
+    expect(
+      cards[0].querySelector(
+        'button[aria-label="View prompt for Structured card"]',
+      ),
+    ).not.toBeNull();
+
+    // Long plain prompt card clamps inline text and exposes View prompt with full text.
+    expect(cards[1].querySelector('.line-clamp-2')?.textContent).toBe(
+      longPlainPrompt,
+    );
+    const longPlainTrigger = cards[1].querySelector<HTMLButtonElement>(
+      'button[aria-label="View prompt for Long plain card"]',
+    );
+    expect(longPlainTrigger).not.toBeNull();
+    longPlainTrigger?.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
+      longPlainPrompt,
+    );
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(document.activeElement).toBe(longPlainTrigger);
+
+    // Short prompt card renders inline without a redundant View prompt button.
+    expect(cards[2].textContent).toContain(shortPrompt);
+    expect(
+      cards[2].querySelector('button[aria-label="View prompt for Short card"]'),
+    ).toBeNull();
+
+    // Absent prompt card has neither description nor View prompt button.
+    expect(cards[3].querySelector('.line-clamp-2')).toBeNull();
+    expect(
+      cards[3].querySelector(
+        'button[aria-label="View prompt for No prompt card"]',
+      ),
+    ).toBeNull();
+  });
+
+  it('pins follow-up actions to the bottom across mixed generated cards and supports video prompt dialogs', async () => {
+    result('generate', {
+      images: [
+        {
+          category: 'IMAGE',
+          generationHarness: {
+            structuredPrompt: {
+              assetType: 'image',
+              intent: 'Hero shot',
+              subject: 'Product on pedestal',
+            },
+          },
+          id: '55555555-5555-4555-8555-555555555555',
+          label: 'With structured prompt',
+          status: 'GENERATED',
+          url: 'https://cdn.genfeed.ai/a.png',
+        },
+        {
+          category: 'IMAGE',
+          id: '66666666-6666-4666-8666-666666666666',
+          label: 'Without prompt',
+          status: 'GENERATED',
+          url: 'https://cdn.genfeed.ai/b.png',
+        },
+      ],
+    });
+
+    const followUpContainers = [
+      ...document.querySelectorAll<HTMLElement>('[data-testid="follow-ups"]'),
+    ];
+    expect(followUpContainers).toHaveLength(2);
+    for (const container of followUpContainers) {
+      expect(container.parentElement?.classList.contains('mt-auto')).toBe(true);
+    }
+
+    // Video cards (no image lightbox) still open the View prompt dialog.
+    result('get_job_status', {
+      category: 'VIDEO',
+      generationHarness: {
+        structuredPrompt: {
+          assetType: 'video',
+          cameraMovement: 'gentle sway',
+          subject: 'A creator in a studio',
+        },
+      },
+      id: '77777777-7777-4777-8777-777777777777',
+      label: 'Creator clip',
+      status: 'GENERATED',
+      url: 'https://cdn.genfeed.ai/clip.mp4',
+    });
+
+    const videoPromptTrigger = document.querySelector<HTMLButtonElement>(
+      'button[aria-label="View prompt for Creator clip"]',
+    );
+    expect(videoPromptTrigger).not.toBeNull();
+    expect(
+      document.querySelector('article.media-card')?.textContent,
+    ).not.toContain('gentle sway');
+    videoPromptTrigger?.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(document.querySelector('[role="dialog"]')?.textContent).toContain(
+      'gentle sway',
+    );
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(document.activeElement).toBe(videoPromptTrigger);
+  });
+});
