@@ -111,6 +111,7 @@ const articlesService = { findAll: findArticlesMock };
 const repurposeMock = vi.fn();
 const postsService = { repurpose: repurposeMock };
 const releaseGroupsService = {
+  releaseSpacing: vi.fn().mockResolvedValue([]),
   findAllPages: findReleasesMock,
   republishAt: republishAtMock,
   update: updateReleaseMock,
@@ -900,6 +901,21 @@ describe('ContentCalendarPage', () => {
     expect(router.prefetch.mock.calls).toEqual([
       ['/acme-org/acme-creator/publishing/posts/article-9'],
     ]);
+  });
+
+  it('marks a scheduled release when the account spacing check flags it', async () => {
+    releaseGroupsService.releaseSpacing.mockResolvedValueOnce([
+      { releaseId: 'release-1', gapMinutes: 12, message: '12 min from Lunch' },
+    ]);
+    await renderLoaded();
+    await waitFor(() => {
+      const { getEventBadge, items } = latestCalendarProps();
+      const scheduled = items.find((item) => item.id === 'release-1');
+      expect(getEventBadge(scheduled as CalendarItemShape)).toEqual({
+        tone: 'warning',
+        label: '12 min gap',
+      });
+    });
   });
 
   it('badges releases and leaves articles unbadged', async () => {

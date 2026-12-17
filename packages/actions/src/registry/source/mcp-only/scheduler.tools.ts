@@ -228,6 +228,11 @@ const SCHEDULER_VALIDATE_PARAMETERS: ToolParameterSchema = {
       enum: ['draft', 'publish_now', 'scheduled'],
       type: 'string',
     },
+    scheduledDate: {
+      type: 'string',
+      description:
+        'ISO 8601 date with UTC offset. Include credentialId to check spacing against scheduled and published posts.',
+    },
     settings: {
       description: 'Publishing settings',
       ...JSON_OBJECT_SCHEMA,

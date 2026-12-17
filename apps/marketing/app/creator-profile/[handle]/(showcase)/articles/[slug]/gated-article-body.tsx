@@ -13,6 +13,7 @@ import { Text } from '@ui/typography/text';
 import { LockKeyhole } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import ArticleContent from './article-content';
+import type { ArticleReferral } from './article-generations';
 
 function paywallMessage(
   handle: string,
@@ -42,7 +43,8 @@ export default function GatedArticleBody({
   preview,
   slug,
   unlockPriceCredits,
-}: GatedArticleBodyProps): React.ReactElement {
+  referralCode,
+}: GatedArticleBodyProps & ArticleReferral): React.ReactElement {
   const [view, setView] = useState<ArticleAccessView | null>(null);
 
   // use-effect-audit: ignore abortable article access check
@@ -83,6 +85,7 @@ export default function GatedArticleBody({
       <ArticleContent
         applyHref={full ? applyHref : undefined}
         generations={generations}
+        referralCode={referralCode}
         sanitizedHtml={(full ?? preview).html}
         sections={(full ?? preview).sections}
         slug={slug}

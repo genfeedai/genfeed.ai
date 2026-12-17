@@ -240,6 +240,7 @@ export const validateChannelTargetSettingsInputSchema = z.object({
   media: z.array(channelTargetValidationMediaSchema).optional(),
   platform: z.union([z.nativeEnum(CredentialPlatform), z.string().min(1)]),
   publishMode: channelPublishModeSchema.optional(),
+  scheduledDate: z.iso.datetime({ offset: true }).optional(),
   settings: channelTargetSettingsSchema.optional(),
   visibility: z.nativeEnum(PostVisibility).optional(),
 });

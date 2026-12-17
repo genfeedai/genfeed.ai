@@ -258,6 +258,24 @@ export class OwnerSettingsClient {
     );
   }
 
+  postSpacing(credentialId: string, minimumGapMinutes?: number | null) {
+    const path = `/schedules/spacing/${encodeURIComponent(credentialId)}`;
+    return this.base.request(
+      'checking channel spacing',
+      async (http) => {
+        const response =
+          minimumGapMinutes === undefined
+            ? await http.get(path)
+            : await http.put(path, { minimumGapMinutes });
+        return this.base.unwrapObject<{
+          minimumGapMinutes: number;
+          usesDefault: boolean;
+        }>(response);
+      },
+      this.base.failWithDetail('Failed to access channel spacing'),
+    );
+  }
+
   readPostingTimes(credentialId: string): Promise<ChannelPostingTime[]> {
     return this.base.request(
       'reading posting times',

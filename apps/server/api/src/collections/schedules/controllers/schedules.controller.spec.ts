@@ -1,6 +1,7 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { SchedulesController } from '@api/collections/schedules/controllers/schedules.controller';
 import { GetOptimalTimeDto } from '@api/collections/schedules/dto/optimal-time.dto';
+import { PostSpacingService } from '@api/collections/schedules/services/post-spacing.service';
 import { SchedulesService } from '@api/collections/schedules/services/schedules.service';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { SubscriptionGuard } from '@api/helpers/guards/subscription/subscription.guard';
@@ -32,6 +33,18 @@ describe('SchedulesController', () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [SchedulesController],
       providers: [
+        {
+          provide: PostSpacingService,
+          useValue: {
+            warnings: vi.fn(async () => [
+              {
+                code: 'channel_target.post_spacing',
+                severity: 'warning',
+                message: '10 min from lunch',
+              },
+            ]),
+          },
+        },
         {
           provide: LoggerService,
           useValue: {
@@ -107,11 +120,51 @@ describe('SchedulesController', () => {
         validation,
       );
 
-      const result = await controller.validateChannelTargetSettings(input);
+      const result = await controller.validateChannelTargetSettings(
+        input,
+        mockUser,
+      );
 
       expect(service.validateChannelTargetSettings).toHaveBeenCalledWith(input);
       expect(result).toEqual(validation);
     });
+  });
+
+  it('keeps validation successful and appends the spacing warning', async () => {
+    mockSchedulesService.validateChannelTargetSettings.mockReturnValue({
+      valid: true,
+      validationState: 'valid',
+      warnings: [{ code: 'caption' }],
+    });
+    const result = await controller.validateChannelTargetSettings(
+      {
+        credentialId: 'account',
+        platform: 'twitter',
+        scheduledDate: '2026-12-20T12:00:00Z',
+      },
+      mockUser,
+    );
+    expect(result).toMatchObject({
+      valid: true,
+      validationState: 'warning',
+      warnings: [{ code: 'caption' }, { code: 'channel_target.post_spacing' }],
+    });
+  });
+
+  it('does not disclose neighboring posts to a key without post read access', async () => {
+    const validation = { valid: true, validationState: 'valid', warnings: [] };
+    mockSchedulesService.validateChannelTargetSettings.mockReturnValue(
+      validation,
+    );
+    const result = await controller.validateChannelTargetSettings(
+      {
+        credentialId: 'account',
+        platform: 'twitter',
+        scheduledDate: '2026-12-20T12:00:00Z',
+      },
+      { ...mockUser, isApiKey: true, scopes: ['credentials:read'] },
+    );
+    expect(result).toEqual(validation);
   });
 
   describe('getOptimalTime', () => {

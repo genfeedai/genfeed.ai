@@ -84,6 +84,30 @@ describe('ArticleGenerationBlock', () => {
     expect(url.searchParams.get('agentMode')).toBe('manual');
   });
 
+  it('carries only a valid creator referral into the manual recreation', () => {
+    const { rerender } = render(
+      <ArticleGenerationBlock
+        generation={GENERATION}
+        referralCode="frend2345xyz"
+      />,
+    );
+    const params = () =>
+      new URL(
+        screen
+          .getByRole('link', { name: 'Recreate in Genfeed' })
+          .getAttribute('href') ?? '',
+      ).searchParams;
+    expect(params().get('ref')).toBe('frend2345xyz');
+    expect(params().get('agentMode')).toBe('manual');
+    rerender(
+      <ArticleGenerationBlock
+        generation={GENERATION}
+        referralCode="bad&agentMode=auto"
+      />,
+    );
+    expect(params().has('ref')).toBe(false);
+  });
+
   it('expands the whole prompt on request', () => {
     render(<ArticleGenerationBlock generation={GENERATION} />);
 

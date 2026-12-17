@@ -107,6 +107,7 @@ export default function ContentCalendarPage({
   const {
     articles,
     newsletters,
+    spacingByRelease,
     releases,
     setReleases,
     slots,
@@ -217,7 +218,7 @@ export default function ContentCalendarPage({
 
   const {
     getEventColor,
-    getEventBadge,
+    getEventBadge: statusBadge,
     getEventActions,
     getEventAccounts,
     getEventChannels,
@@ -328,11 +329,36 @@ export default function ContentCalendarPage({
     [href, push],
   );
 
-  const renderEventPreview = useCallback((item: ContentCalendarItem) => {
-    return item.itemType === 'release' ? (
-      <CalendarEventPreview release={item.release} />
-    ) : null;
-  }, []);
+  const getEventBadge = useCallback(
+    (item: ContentCalendarItem) => {
+      const status = statusBadge(item);
+      if (status || item.itemType !== 'release') return status;
+      const warning = spacingByRelease.get(item.release.id)?.[0];
+      return warning
+        ? { label: `${warning.gapMinutes} min gap`, tone: 'warning' as const }
+        : null;
+    },
+    [statusBadge, spacingByRelease],
+  );
+
+  const renderEventPreview = useCallback(
+    (item: ContentCalendarItem) => {
+      return item.itemType === 'release' ? (
+        <>
+          <CalendarEventPreview release={item.release} />
+          {spacingByRelease.get(item.release.id)?.map((warning) => (
+            <p
+              key={warning.targetId}
+              className="px-3 pb-3 text-xs text-warning"
+            >
+              {warning.message}
+            </p>
+          ))}
+        </>
+      ) : null;
+    },
+    [spacingByRelease],
+  );
 
   const handleDatesChange = useCallback(
     (start: Date, end: Date) => {

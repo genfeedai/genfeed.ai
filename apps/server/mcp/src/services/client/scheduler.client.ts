@@ -6,6 +6,7 @@ import type {
   IScheduledReleaseBatchItemError,
   IScheduledReleaseBatchPost,
   IScheduledReleaseBatchResult,
+  PostSpacingWarning,
 } from '@genfeedai/contracts/interfaces';
 import type { BaseApiClient } from './base-api-client';
 
@@ -27,6 +28,7 @@ export interface ValidateSchedulerTargetInput {
   media?: Array<Record<string, unknown>>;
   platform: string;
   publishMode?: string;
+  scheduledDate?: string;
   settings?: Record<string, unknown>;
   visibility?: string;
 }
@@ -39,6 +41,19 @@ export interface ValidateSchedulerTargetInput {
  */
 export class SchedulerClient {
   constructor(private readonly base: BaseApiClient) {}
+
+  releaseSpacing(releaseIds: string[]): Promise<PostSpacingWarning[]> {
+    return this.base.request(
+      'checking post spacing',
+      async (http) => {
+        const response = await http.post('/schedules/spacing', { releaseIds });
+        return this.base.unwrapObject<{ warnings: PostSpacingWarning[] }>(
+          response,
+        ).warnings;
+      },
+      this.base.failWithDetail('Failed to check post spacing'),
+    );
+  }
 
   createScheduledRelease(
     release: Record<string, unknown>,

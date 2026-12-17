@@ -2,6 +2,7 @@
 
 import { modelCatalogHref } from '@data/model-credits';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import { normalizeSignupReferralCode } from '@genfeedai/helpers';
 import { buildUntrustedAgentPromptHref } from '@genfeedai/utils/url/desktop-loop-url.util';
 import type { ArticleGenerationBlockProps } from '@props/content/public-article.props';
 import { EnvironmentService } from '@services/core/environment.service';
@@ -13,6 +14,7 @@ import { copyText } from '@web-components/creator/copy-text';
 import { Check, Copy, Sparkles } from 'lucide-react';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
+import type { ArticleReferral } from './article-generations';
 import { buildRecreatePrompt } from './article-generations';
 
 const COPIED_RESET_MS = 2000;
@@ -24,11 +26,20 @@ const COPIED_RESET_MS = 2000;
  */
 export default function ArticleGenerationBlock({
   generation,
-}: ArticleGenerationBlockProps): React.ReactElement {
+  referralCode,
+}: ArticleGenerationBlockProps & ArticleReferral): React.ReactElement {
   const [isPromptOpen, setIsPromptOpen] = useState(false);
   const [isCopied, setIsCopied] = useState(false);
   const resetTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const recreatePrompt = buildRecreatePrompt(generation);
+  const recreateUrl = recreatePrompt
+    ? new URL(
+        buildUntrustedAgentPromptHref(recreatePrompt),
+        EnvironmentService.apps.app,
+      )
+    : null;
+  const code = normalizeSignupReferralCode(referralCode);
+  if (code) recreateUrl?.searchParams.set('ref', code);
 
   // use-effect-audit: ignore clears the copy-reset timer on unmount
   useEffect(() => {
@@ -103,7 +114,7 @@ export default function ArticleGenerationBlock({
                 )}
                 {isCopied ? 'Copied' : 'Copy prompt'}
               </Button>
-              {recreatePrompt ? (
+              {recreateUrl ? (
                 <Button
                   asChild
                   variant={ButtonVariant.DEFAULT}
@@ -111,7 +122,7 @@ export default function ArticleGenerationBlock({
                   withWrapper={false}
                 >
                   <a
-                    href={`${EnvironmentService.apps.app}${buildUntrustedAgentPromptHref(recreatePrompt)}`}
+                    href={recreateUrl.href}
                     rel="noopener noreferrer"
                     target="_blank"
                   >

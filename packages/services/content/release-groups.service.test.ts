@@ -56,6 +56,26 @@ describe('ReleaseGroupsService', () => {
     vi.clearAllMocks();
   });
 
+  it('collects spacing warnings across the calendar window in bounded requests', async () => {
+    const ids = Array.from({ length: 101 }, (_, index) => String(index));
+    const signal = new AbortController().signal;
+    mockPost
+      .mockImplementationOnce(async (_path, body) => ({
+        data: { warnings: [{ releaseId: body.releaseIds[99] }] },
+      }))
+      .mockImplementationOnce(async (_path, body) => ({
+        data: { warnings: [{ releaseId: body.releaseIds[0] }] },
+      }));
+    expect(
+      await new ReleaseGroupsService('token').releaseSpacing(ids, signal),
+    ).toEqual([{ releaseId: '99' }, { releaseId: '100' }]);
+    expect(mockPost).toHaveBeenLastCalledWith(
+      'https://api.test.com/schedules/spacing',
+      { releaseIds: ['100'] },
+      { signal },
+    );
+  });
+
   it('loads the calendar range as canonical release groups', async () => {
     const document = { data: [] };
     const releases = [{ id: 'release-1', title: 'Launch' }];

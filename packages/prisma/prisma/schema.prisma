@@ -2310,6 +2310,7 @@ contentLearningPolicyVersions ContentLearningPolicyVersion[]
   label                           String?
   description                     String?
   postingTimes                    Json               @default("[]")
+  minimumPostGapMinutes           Int?
   warmupState                     String             @default("not_started")
   warmupScore                     Int                @default(0)
   warmupRiskLevel                 String             @default("unknown")

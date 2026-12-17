@@ -2,6 +2,18 @@ import { describe, expect, it } from 'vitest';
 import { buildArticleSections } from './article-sections';
 
 describe('buildArticleSections', () => {
+  it('reserves generated suffixes as well as literal ids', () => {
+    const { sections } = buildArticleSections(
+      '<h2>Setup</h2><h3>Setup 2</h3><h2>Setup</h2><h3>Setup 3</h3>',
+    );
+    expect(sections.map(({ id }) => id)).toEqual([
+      'setup',
+      'setup-2',
+      'setup-3',
+      'setup-3-2',
+    ]);
+  });
+
   it('anchors each h2 and h3 on an id read from its text', () => {
     const { html, sections } = buildArticleSections(
       '<h2>Stage 1: Build the cast</h2><p>Body</p><h3>Pick &amp; name them</h3>',
@@ -16,7 +28,7 @@ describe('buildArticleSections', () => {
       { id: 'pick-name-them', label: 'Pick & name them', level: 3 },
     ]);
     expect(html).toBe(
-      '<h2 id="stage-1-build-the-cast" class="scroll-mt-24">Stage 1: Build the cast<a class="gen-heading-anchor" href="#stage-1-build-the-cast" aria-hidden="true" tabindex="-1">#</a></h2><p>Body</p><h3 id="pick-name-them" class="scroll-mt-24">Pick &amp; name them<a class="gen-heading-anchor" href="#pick-name-them" aria-hidden="true" tabindex="-1">#</a></h3>',
+      '<h2 id="stage-1-build-the-cast" class="scroll-mt-24">Stage 1: Build the cast<a class="gen-heading-anchor" href="#stage-1-build-the-cast" aria-label="Copy link to section stage-1-build-the-cast">#</a></h2><p>Body</p><h3 id="pick-name-them" class="scroll-mt-24">Pick &amp; name them<a class="gen-heading-anchor" href="#pick-name-them" aria-label="Copy link to section pick-name-them">#</a></h3>',
     );
   });
 

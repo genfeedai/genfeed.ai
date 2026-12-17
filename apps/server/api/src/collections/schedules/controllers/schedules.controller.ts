@@ -1,13 +1,27 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { GetOptimalTimeDto } from '@api/collections/schedules/dto/optimal-time.dto';
+import {
+  PostSpacingDto,
+  ReleaseSpacingDto,
+} from '@api/collections/schedules/dto/post-spacing.dto';
+import { PostSpacingService } from '@api/collections/schedules/services/post-spacing.service';
 import { SchedulesService } from '@api/collections/schedules/services/schedules.service';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
+import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
+import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
+import { resolveTenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.context';
+import {
+  API_KEY_CONNECTED_ACCOUNT_READ_SCOPES,
+  API_KEY_POST_READ_SCOPES,
+  API_KEY_POSTING_CONFIGURATION_SCOPES,
+} from '@api/helpers/utils/auth/api-key-publishing-scope.util';
+import { TargetValidationState } from '@genfeedai/contracts';
 import type { ValidateChannelTargetSettingsInput } from '@genfeedai/contracts/api-types/contracts/channel-capabilities.contract';
-import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Put, Query } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 
 @AutoSwagger()
@@ -15,7 +29,10 @@ import { ApiTags } from '@nestjs/swagger';
 @OrganizationModule('publishing')
 @Controller('schedules')
 export class SchedulesController {
-  constructor(private readonly schedulesService: SchedulesService) {}
+  constructor(
+    private readonly schedulesService: SchedulesService,
+    private readonly spacing: PostSpacingService,
+  ) {}
 
   @Get('channel-capabilities')
   @LogMethod({ logEnd: false, logError: true, logStart: true })
@@ -38,10 +55,67 @@ export class SchedulesController {
   @Post('channel-capabilities/validate')
   @ApiKeyReadAccess()
   @LogMethod({ logEnd: false, logError: true, logStart: true })
-  validateChannelTargetSettings(
-    @Body() input: ValidateChannelTargetSettingsInput, // body-validation-audit: ignore - parsed with a zod schema in validateChannelTargetSettings, a pure check that reads no row
+  async validateChannelTargetSettings(
+    @Body() input: ValidateChannelTargetSettingsInput, // body-validation-audit: ignore - parsed by the channel target zod schema before any lookup
+    @CurrentUser() user: User,
   ) {
-    return this.schedulesService.validateChannelTargetSettings(input);
+    const validation =
+      this.schedulesService.validateChannelTargetSettings(input);
+    if (
+      !validation.valid ||
+      !input.credentialId ||
+      !input.scheduledDate ||
+      input.publishMode === 'draft'
+    )
+      return validation;
+    if (
+      user.isApiKey &&
+      !API_KEY_POST_READ_SCOPES.some((scope) => user.scopes?.includes(scope))
+    )
+      return validation;
+    const warnings = await this.spacing.warnings(user, [
+      { credentialId: input.credentialId, at: new Date(input.scheduledDate) },
+    ]);
+    return warnings.length
+      ? {
+          ...validation,
+          validationState: TargetValidationState.WARNING,
+          warnings: [...validation.warnings, ...warnings],
+        }
+      : validation;
+  }
+
+  @Post('spacing')
+  @ApiKeyReadAccess()
+  @RequiredScopes(...API_KEY_POST_READ_SCOPES)
+  async releaseSpacing(
+    @Body() dto: ReleaseSpacingDto,
+    @CurrentUser() user: User,
+  ) {
+    return { warnings: await this.spacing.forReleases(user, dto.releaseIds) };
+  }
+
+  @Get('spacing/:credentialId')
+  @TenantReadPolicy('selected')
+  @RequiredScopes(...API_KEY_CONNECTED_ACCOUNT_READ_SCOPES)
+  readSpacing(
+    @Param('credentialId') credentialId: string,
+    @CurrentUser() user: User,
+  ) {
+    return this.spacing.setting(
+      { ...user, organizationId: resolveTenantReadScope(user).organizationId },
+      credentialId,
+    );
+  }
+
+  @Put('spacing/:credentialId')
+  @RequiredScopes(...API_KEY_POSTING_CONFIGURATION_SCOPES)
+  updateSpacing(
+    @Param('credentialId') credentialId: string,
+    @Body() dto: PostSpacingDto,
+    @CurrentUser() user: User,
+  ) {
+    return this.spacing.setting(user, credentialId, dto.minimumGapMinutes);
   }
 
   /**

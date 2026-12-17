@@ -81,7 +81,9 @@ export function handleSchedulerTool(
         action,
         ...(scheduledDate ? [scheduledDate] : []),
       );
-      return textDataResult('Scheduled release updated', result, name);
+      return releaseReceipt(client, 'Scheduled release updated', result, name, [
+        result.id,
+      ]);
     },
     create_scheduled_release: async (a) => {
       if (a.releases !== undefined) {
@@ -104,10 +106,12 @@ export function handleSchedulerTool(
         optionalString(a, 'idempotencyKey') ??
           (approvalId ? `mcp-release:${approvalId}` : contentKey(release)),
       );
-      return textDataResult(
+      return releaseReceipt(
+        client,
         'Scheduled release created',
         await verifiedRelease(client, result),
         name,
+        [result.id],
       );
     },
     get_scheduled_release: async (a) => {
@@ -256,7 +260,9 @@ export function handleSchedulerTool(
         updateChanges(a, scope),
         targetId,
       );
-      return textDataResult('Scheduled release updated', result, name);
+      return releaseReceipt(client, 'Scheduled release updated', result, name, [
+        result.id,
+      ]);
     },
     validate_scheduler_target: async (a) => {
       const result = await client.validateSchedulerTarget(
@@ -314,7 +320,8 @@ async function createReleaseBatch(
       message: `None of the ${kept.length} ${kept.length === 1 ? 'post' : 'posts'} could be scheduled. Nothing was scheduled.`,
     });
   }
-  return textDataResult(
+  return releaseReceipt(
+    client,
     `Scheduled ${result.created.length} of ${kept.length} releases` +
       (excluded.size > 0 ? `; ${excluded.size} left out by the reviewer` : ''),
     {
@@ -325,6 +332,7 @@ async function createReleaseBatch(
       total: releases.length,
     },
     'create_scheduled_release',
+    result.created.map((item) => item.releaseId),
   );
 }
 
@@ -519,6 +527,9 @@ function validateTargetPayload(
     payload.credentialId = credentialId;
   }
 
+  const scheduledDate = optionalString(args, 'scheduledDate');
+  if (scheduledDate !== undefined) payload.scheduledDate = scheduledDate;
+
   const publishMode = optionalString(args, 'publishMode');
   if (publishMode !== undefined) {
     payload.publishMode = publishMode;
@@ -546,12 +557,49 @@ function validateTargetPayload(
   return payload;
 }
 
+// The release is already committed. A failed advisory read must never make
+// the client retry the write or lose a partial batch receipt.
+async function releaseReceipt(
+  client: ClientService,
+  label: string,
+  data: unknown,
+  name: string,
+  releaseIds: string[],
+) {
+  if (!isRecord(data) || data.status === 'draft' || !releaseIds.length)
+    return textDataResult(label, data, name);
+  try {
+    const warnings = await client.scheduler.releaseSpacing(releaseIds);
+    if (warnings.length)
+      return textDataResult(label, { ...data, warnings }, name);
+  } catch {
+    return textDataResult(
+      label,
+      { ...data, spacingCheck: 'unavailable' },
+      name,
+    );
+  }
+  return textDataResult(label, data, name);
+}
+
 function textDataResult(label: string, data: unknown, name: string) {
+  const body = toolDataText(data, name);
+  const notices =
+    isRecord(data) && Array.isArray(data.warnings)
+      ? data.warnings.flatMap((warning) =>
+          isRecord(warning) &&
+          warning.code === 'channel_target.post_spacing' &&
+          typeof warning.message === 'string' &&
+          !body.includes(warning.message)
+            ? [warning.message]
+            : [],
+        )
+      : [];
   return {
     structuredContent: { data },
     content: [
       {
-        text: `${label}:\n\n${toolDataText(data, name)}`,
+        text: `${label}:\n\n${[body, ...notices].join('\n')}`,
         type: 'text' as const,
       },
     ],

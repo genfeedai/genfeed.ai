@@ -1,11 +1,12 @@
-import { PlatformSettingsModule } from '@api/collections/platform-settings/platform-settings.module';
 /**
  * Schedules Module
- * Learned posting windows and channel capabilities. Releases are scheduled
+ * Posting windows, account spacing and channel capabilities. Releases are scheduled
  * through post-groups.
  */
 
+import { PlatformSettingsModule } from '@api/collections/platform-settings/platform-settings.module';
 import { SchedulesController } from '@api/collections/schedules/controllers/schedules.controller';
+import { PostSpacingService } from '@api/collections/schedules/services/post-spacing.service';
 import { SchedulesService } from '@api/collections/schedules/services/schedules.service';
 import { ConfigModule } from '@libs/config/config.module';
 import { Module } from '@nestjs/common';
@@ -14,6 +15,6 @@ import { Module } from '@nestjs/common';
   controllers: [SchedulesController],
   exports: [SchedulesService],
   imports: [PlatformSettingsModule, ConfigModule],
-  providers: [SchedulesService],
+  providers: [SchedulesService, PostSpacingService],
 })
 export class SchedulesModule {}
