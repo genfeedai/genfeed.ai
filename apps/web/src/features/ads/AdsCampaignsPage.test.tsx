@@ -384,4 +384,93 @@ describe('AdsCampaignsPage', () => {
       screen.queryByRole('button', { name: 'Pause' }),
     ).not.toBeInTheDocument();
   });
+
+  it('closes an open editor instead of saving its draft to another campaign on browser navigation', async () => {
+    state.gateway.listCampaigns.mockResolvedValue([
+      { dailyBudget: 25, id: 'c1', name: 'Summer', status: 'ACTIVE' },
+      { dailyBudget: 80, id: 'c2', name: 'Autumn', status: 'ACTIVE' },
+    ]);
+    window.history.replaceState(
+      null,
+      '',
+      '/acme/demo/ads/campaigns?selected=c1',
+    );
+    try {
+      show();
+      fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+      expect(
+        screen.getByRole('dialog', { name: 'Edit Summer' }),
+      ).toBeInTheDocument();
+      fireEvent.change(screen.getByLabelText(/Daily budget/), {
+        target: { value: '40' },
+      });
+
+      act(() => {
+        window.history.replaceState(
+          null,
+          '',
+          '/acme/demo/ads/campaigns?selected=c2',
+        );
+        window.dispatchEvent(new PopStateEvent('popstate'));
+      });
+
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+      );
+      expect(state.gateway.updateCampaign).not.toHaveBeenCalled();
+    } finally {
+      window.history.replaceState(null, '', '/');
+    }
+  });
+
+  it('clears an open row sidebar when switching ad accounts', async () => {
+    state.gateway.listAccounts.mockResolvedValue([
+      {
+        currency: 'EUR',
+        id: 'act_1',
+        name: 'Shop A',
+        status: '1',
+        timezone: 'Europe/Paris',
+      },
+      {
+        currency: 'EUR',
+        id: 'act_2',
+        name: 'Shop B',
+        status: '1',
+        timezone: 'Europe/Paris',
+      },
+    ]);
+    state.gateway.listCampaigns.mockImplementation(
+      async ({ adAccountId }: { adAccountId: string }) =>
+        adAccountId === 'act_2'
+          ? [{ dailyBudget: 50, id: 'c2', name: 'Winter', status: 'ACTIVE' }]
+          : [{ dailyBudget: 25, id: 'c1', name: 'Summer', status: 'ACTIVE' }],
+    );
+
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const renderTree = () => (
+      <QueryClientProvider client={client}>
+        <ContextSidebarProvider>
+          <AdsCampaignsPage />
+          <ContextSidebarOutlet />
+        </ContextSidebarProvider>
+      </QueryClientProvider>
+    );
+    state.query = 'account=act_1';
+    const view = render(renderTree());
+
+    await open('Summer');
+    expect(
+      await screen.findByRole('button', { name: 'Pause' }),
+    ).toBeInTheDocument();
+
+    state.query = 'account=act_2';
+    view.rerender(renderTree());
+    expect(await screen.findByText('Winter')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Pause' }),
+    ).not.toBeInTheDocument();
+  });
 });

@@ -40,41 +40,60 @@ export default function AdsEntityActions({
   const getService = useAuthedService((token: string) =>
     AdsGatewayService.getInstance(token),
   );
-  const [isEditing, setIsEditing] = useState(false);
+  const entityKey = `${scope.platform}:${scope.credentialId}:${scope.adAccountId}:${level}:${row.id}`;
+  const [editingKey, setEditingKey] = useState<string>();
+  const isEditing = editingKey === entityKey;
 
-  async function update(changes: UpdateAdSetInput): Promise<void> {
+  async function update(
+    targetScope: typeof scope,
+    targetLevel: typeof level,
+    targetId: string,
+    changes: UpdateAdSetInput,
+  ): Promise<void> {
     try {
       const service = await getService();
-      await service[UPDATE_METHODS[level]](scope, row.id, changes);
+      await service[UPDATE_METHODS[targetLevel]](
+        targetScope,
+        targetId,
+        changes,
+      );
     } finally {
       // Also after a failure: a lost answer does not mean a lost change.
       void queryClient.invalidateQueries({
         queryKey: [
           'ads-manager',
-          scope.platform,
-          scope.credentialId,
-          scope.adAccountId,
+          targetScope.platform,
+          targetScope.credentialId,
+          targetScope.adAccountId,
         ],
       });
     }
   }
 
   function pause(): void {
+    const targetScope = scope;
+    const targetLevel = level;
+    const targetId = row.id;
+    const targetName = row.name;
     openConfirm({
       cancelLabel: translate('pause.cancel'),
       confirmLabel: translate('pause.confirm'),
-      label: translate('pause.title', { name: row.name }),
-      message: translate(`pause.${level}`),
+      label: translate('pause.title', { name: targetName }),
+      message: translate(`pause.${targetLevel}`),
       onConfirm: async () => {
         try {
-          await update({ status: 'PAUSED' });
-          notifications.success(translate('pause.success', { name: row.name }));
+          await update(targetScope, targetLevel, targetId, {
+            status: 'PAUSED',
+          });
+          notifications.success(
+            translate('pause.success', { name: targetName }),
+          );
         } catch (error) {
           logger.error('Failed to pause an ad platform item', error);
           notifications.error(
             getJsonApiErrorMessage(
               error,
-              translate('pause.error', { name: row.name }),
+              translate('pause.error', { name: targetName }),
             ),
           );
         }
@@ -89,7 +108,7 @@ export default function AdsEntityActions({
       <Button
         icon={<Pencil aria-hidden="true" className="size-3.5" />}
         label={translate('actions.edit')}
-        onClick={() => setIsEditing(true)}
+        onClick={() => setEditingKey(entityKey)}
         size={ButtonSize.SM}
         variant={ButtonVariant.SECONDARY}
       />
@@ -105,9 +124,10 @@ export default function AdsEntityActions({
       {isEditing ? (
         <AdsEntityEditDialog
           account={account}
+          key={entityKey}
           level={level}
-          onClose={() => setIsEditing(false)}
-          onSave={update}
+          onClose={() => setEditingKey(undefined)}
+          onSave={(changes) => update(scope, level, row.id, changes)}
           row={row}
         />
       ) : null}

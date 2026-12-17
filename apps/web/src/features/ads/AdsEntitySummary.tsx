@@ -154,6 +154,7 @@ export default function AdsEntitySummary({
         {writeScope ? (
           <AdsEntityActions
             account={account}
+            key={`${writeScope.platform}:${writeScope.credentialId}:${writeScope.adAccountId}:${level}:${row.id}`}
             level={level}
             row={row}
             scope={writeScope}

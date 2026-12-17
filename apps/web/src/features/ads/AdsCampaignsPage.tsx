@@ -230,6 +230,7 @@ export default function AdsCampaignsPage() {
           isFiltered={Boolean(search) || status !== 'all'}
           isListLoading={list.isLoading}
           isResultsLoading={results.isLoading}
+          key={`${login?.id ?? ''}:${account.id}:${level}:${location.campaign ?? ''}:${location.adset ?? ''}`}
           level={level}
           onRetry={() => void list.refetch()}
           rows={visibleRows}
