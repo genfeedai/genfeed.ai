@@ -1,5 +1,6 @@
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import {
+  FeedbackHistoryDto,
   IssueDraftFeedbackDto,
   ReadDraftFeedbackDto,
   SubmitDraftFeedbackDto,
@@ -22,6 +23,7 @@ import {
   Header,
   Param,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 
@@ -49,8 +51,9 @@ export class DraftFeedbackController {
   history(
     @CurrentUser() user: AuthenticatedUser,
     @Param('postId') postId: string,
+    @Query() query: FeedbackHistoryDto,
   ) {
-    return this.feedback.history(user, postId);
+    return this.feedback.history(user, postId, query.before);
   }
   @Delete(':postId/feedback-links/:id')
   @RequiredScopes(ApiKeyScope.POSTS_DRAFT)

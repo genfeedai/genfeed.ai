@@ -6,7 +6,7 @@ import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 
 export default function GuestFeedback() {
-  const t = useTranslations('pages.posts.feedback');
+  const t = useTranslations('common.draftFeedback');
   const [draft, setDraft] = useState<{
     description: string;
     platform?: string;

@@ -13,7 +13,7 @@ afterEach(() => {
 });
 
 it('sends only the scoped token and a note without session credentials', async () => {
-  const token = 'a'.repeat(64);
+  const token = 'b3Jn.' + 'a'.repeat(64);
   window.location.hash = token;
   const fetch = vi
     .fn()

@@ -24,7 +24,7 @@ describe('draft review permissions', () => {
       await validate(Object.assign(new IssueDraftFeedbackDto(), { hours: 0 })),
     ).not.toHaveLength(0);
     const input = Object.assign(new SubmitDraftFeedbackDto(), {
-      token: 'a'.repeat(64),
+      token: 'b3Jn.' + 'a'.repeat(64),
       feedback: 'Please shorten',
       approved: true,
       description: 'replace',

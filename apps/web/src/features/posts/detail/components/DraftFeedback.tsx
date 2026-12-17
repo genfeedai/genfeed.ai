@@ -3,7 +3,7 @@ import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { PostsService } from '@genfeedai/services/content/posts.service';
 import { Button } from '@ui/primitives/button';
 import { Input } from '@ui/primitives/input';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
 
 export default function DraftFeedback({
@@ -15,15 +15,17 @@ export default function DraftFeedback({
   canIssue: boolean;
   getPostsService: () => Promise<PostsService>;
 }) {
-  const t = useTranslations('pages.posts.feedback');
+  const locale = useLocale();
+  const t = useTranslations('common.draftFeedback');
   const [rows, setRows] = useState<
     Awaited<ReturnType<PostsService['listFeedback']>>
   >([]);
+  const [hasMore, setHasMore] = useState(false);
   const [link, setLink] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
   const [hours, setHours] = useState(24);
-  async function refresh(action?: 'create' | 'revoke', id?: string) {
+  async function refresh(action?: 'create' | 'revoke' | 'more', id?: string) {
     setBusy(true);
     setError(false);
     try {
@@ -38,7 +40,12 @@ export default function DraftFeedback({
         await service.revokeFeedback(postId, id);
         setLink('');
       }
-      setRows(await service.listFeedback(postId));
+      const page = await service.listFeedback(
+        postId,
+        action === 'more' ? rows.at(-1)?.id : undefined,
+      );
+      setHasMore(page.length === 50);
+      setRows(action === 'more' ? [...rows, ...page] : page);
     } catch {
       setError(true);
     } finally {
@@ -93,7 +100,7 @@ export default function DraftFeedback({
         <div key={row.id} className="space-y-2 border-t pt-3">
           <p className="text-muted-foreground">
             {t('version', {
-              date: new Date(row.draftUpdatedAt).toLocaleString(),
+              date: new Date(row.draftUpdatedAt).toLocaleString(locale),
             })}
           </p>
           {row.feedback ? (
@@ -103,7 +110,9 @@ export default function DraftFeedback({
           ) : (
             <div className="flex items-center justify-between">
               <span>
-                {t('until', { date: new Date(row.expiresAt).toLocaleString() })}
+                {t('until', {
+                  date: new Date(row.expiresAt).toLocaleString(locale),
+                })}
               </span>
               <Button
                 type="button"
@@ -116,6 +125,11 @@ export default function DraftFeedback({
           )}
         </div>
       ))}
+      {hasMore && (
+        <Button type="button" disabled={busy} onClick={() => refresh('more')}>
+          {t('older')}
+        </Button>
+      )}
     </details>
   );
 }

@@ -2,12 +2,9 @@ import { createHash, randomBytes } from 'node:crypto';
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import {
-  crossOrgUnsafe,
-  runWithTenantContext,
-} from '@libs/prisma/tenant-context';
+import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import { Traced } from '@libs/tracing/traced';
-import { ForbiddenException, Injectable } from '@nestjs/common';
+import { ForbiddenException, Inject, Injectable } from '@nestjs/common';
 
 const digest = (token: string) =>
   createHash('sha256').update(token).digest('hex');
@@ -31,7 +28,10 @@ function scope(actor: Actor, postId: string) {
 @Injectable()
 @Traced()
 export class DraftFeedbackService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    @Inject(PrismaService)
+    private readonly prisma: Pick<PrismaService, 'post' | 'draftFeedbackLink'>,
+  ) {}
   async issue(actor: Actor, postId: string, hours: number) {
     const target = scope(actor, postId);
     const post = await this.prisma.post.findFirst({
@@ -46,7 +46,8 @@ export class DraftFeedbackService {
     });
     if (!post?.description.trim())
       throw new NotFoundException('Draft feedback link');
-    const token = randomBytes(32).toString('hex');
+    const tenant = Buffer.from(target.organizationId).toString('base64url');
+    const token = `${tenant}.${randomBytes(32).toString('hex')}`;
     const expiresAt = new Date(Date.now() + hours * 3600000);
     await this.prisma.draftFeedbackLink.create({
       data: {
@@ -59,10 +60,16 @@ export class DraftFeedbackService {
     });
     return { token, expiresAt };
   }
-  async history(actor: Actor, postId: string) {
+  async history(actor: Actor, postId: string, before?: string) {
     return this.prisma.draftFeedbackLink.findMany({
-      where: scope(actor, postId),
-      orderBy: { createdAt: 'desc' },
+      where: {
+        ...scope(actor, postId),
+        organizationId: actor.organizationId,
+        isDeleted: false,
+        id: before ? { lt: before } : undefined,
+      },
+      take: 50,
+      orderBy: { id: 'desc' },
       select: {
         id: true,
         createdAt: true,
@@ -76,7 +83,13 @@ export class DraftFeedbackService {
   }
   async revoke(actor: Actor, postId: string, id: string) {
     const result = await this.prisma.draftFeedbackLink.updateMany({
-      where: { ...scope(actor, postId), id, revokedAt: null },
+      where: {
+        ...scope(actor, postId),
+        organizationId: actor.organizationId,
+        isDeleted: false,
+        id,
+        revokedAt: null,
+      },
       data: { revokedAt: new Date() },
     });
     if (!result.count) throw new NotFoundException('Draft feedback link');
@@ -84,23 +97,19 @@ export class DraftFeedbackService {
   }
   async access(token: string, feedback?: string) {
     const tokenHash = digest(token);
-    // Only a token digest can establish tenant context for a signed-out reviewer.
-    const link = await crossOrgUnsafe(() =>
-      // tenant-scope-ignore: lookup by unique 256-bit bearer digest only, no guest-supplied tenant identifiers
-      this.prisma.draftFeedbackLink.findUnique({
-        where: { tokenHash },
-        select: {
-          id: true,
-          organizationId: true,
-          brandId: true,
-          postId: true,
-          draftUpdatedAt: true,
-        },
-      }),
-    );
-    if (!link) throw new NotFoundException('Draft feedback link');
-    const { id, organizationId, brandId, postId, draftUpdatedAt } = link;
+    // The full digest binds the routing prefix to the random capability.
+    const organizationId = Buffer.from(
+      token.split('.')[0],
+      'base64url',
+    ).toString();
+    if (!organizationId) throw new NotFoundException('Draft feedback link');
     return runWithTenantContext({ organizationId }, async () => {
+      const link = await this.prisma.draftFeedbackLink.findUnique({
+        where: { tokenHash, organizationId, isDeleted: false },
+        select: { id: true, brandId: true, postId: true, draftUpdatedAt: true },
+      });
+      if (!link) throw new NotFoundException('Draft feedback link');
+      const { id, brandId, postId, draftUpdatedAt } = link;
       const now = new Date();
       const where = {
         id,
@@ -125,7 +134,7 @@ export class DraftFeedbackService {
       };
       if (feedback !== undefined) {
         const result = await this.prisma.draftFeedbackLink.updateMany({
-          where,
+          where: { ...where, organizationId, isDeleted: false },
           data: { feedback, submittedAt: now },
         });
         if (result.count !== 1)

@@ -1,8 +1,15 @@
 import { randomUUID } from 'node:crypto';
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { PrismaClient } from '@genfeedai/prisma';
 import { PrismaPg } from '@prisma/adapter-pg';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { DraftFeedbackService } from './draft-feedback.service';
 
 vi.unmock('@genfeedai/prisma');
@@ -21,7 +28,7 @@ describe.skipIf(!connectionString)('Draft feedback capability', () => {
   const db = new PrismaClient({
     adapter: new PrismaPg({ connectionString: connectionString ?? '' }),
   });
-  const service = new DraftFeedbackService(db as unknown as PrismaService);
+  const service = new DraftFeedbackService(db);
   const actor = {
     organizationId: randomUUID(),
     brandId: randomUUID(),
@@ -59,6 +66,15 @@ describe.skipIf(!connectionString)('Draft feedback capability', () => {
       },
     });
   });
+  beforeEach(async () => {
+    await db.draftFeedbackLink.deleteMany({
+      where: { organizationId, brandId, postId },
+    });
+    await db.post.update({
+      where: { id: postId },
+      data: { description: 'Draft text', targetExecutionState: 'draft' },
+    });
+  });
   afterAll(async () => {
     await db.$disconnect();
   });
@@ -89,9 +105,23 @@ describe.skipIf(!connectionString)('Draft feedback capability', () => {
       }),
     ).toEqual({ description: 'Draft text', targetExecutionState: 'draft' });
   });
+  it('keeps older links accessible without repeating the cursor', async () => {
+    await issue();
+    await issue();
+    const [latest, older] = await service.history(actor, postId);
+    expect(await service.history(actor, postId, latest.id)).toEqual([older]);
+  });
   it('denies cross-tenant access, wrong brand and wrong post', async () => {
     const { token } = await issue();
     const [entry] = await service.history(actor, postId);
+    const forged =
+      Buffer.from(randomUUID()).toString('base64url') +
+      '.' +
+      token.split('.')[1];
+    await expect(service.access(forged)).rejects.toMatchObject({ status: 404 });
+    await expect(service.access(forged, 'wrong')).rejects.toMatchObject({
+      status: 404,
+    });
     for (const other of [
       { ...actor, organizationId: randomUUID() },
       { ...actor, brandId: randomUUID() },

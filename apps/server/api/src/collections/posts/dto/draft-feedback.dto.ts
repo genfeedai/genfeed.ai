@@ -1,6 +1,12 @@
-import { IsIn, IsString, Matches, MaxLength } from 'class-validator';
+import {
+  IsIn,
+  IsOptional,
+  IsString,
+  Matches,
+  MaxLength,
+} from 'class-validator';
 
-const TOKEN = /^[a-f0-9]{64}$/;
+const TOKEN = /^[A-Za-z0-9_-]{1,200}\.[a-f0-9]{64}$/;
 const NON_BLANK = /\S/;
 export class IssueDraftFeedbackDto {
   @IsIn([24, 72, 168])
@@ -16,4 +22,11 @@ export class SubmitDraftFeedbackDto extends ReadDraftFeedbackDto {
   @MaxLength(2000)
   @Matches(NON_BLANK)
   readonly feedback!: string;
+}
+
+export class FeedbackHistoryDto {
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  readonly before?: string;
 }

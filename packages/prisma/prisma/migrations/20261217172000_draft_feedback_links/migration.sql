@@ -13,7 +13,7 @@ CREATE TABLE "draft_feedback_links" (
   "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
   "isDeleted" BOOLEAN NOT NULL DEFAULT false,
   FOREIGN KEY ("postId", "organizationId", "brandId")
-    REFERENCES "posts" ("id", "organizationId", "brandId") ON DELETE CASCADE ON UPDATE RESTRICT
+    REFERENCES "posts" ("id", "organizationId", "brandId") ON DELETE CASCADE ON UPDATE CASCADE
 );
 CREATE INDEX "draft_feedback_links_organizationId_brandId_postId_idx"
   ON "draft_feedback_links" ("organizationId", "brandId", "postId");

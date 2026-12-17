@@ -461,7 +461,7 @@ export class PostsService extends BaseService<
     ).data;
   }
 
-  async listFeedback(id: string) {
+  async listFeedback(id: string, before?: string) {
     return (
       await this.instance.get<
         {
@@ -472,7 +472,7 @@ export class PostsService extends BaseService<
           feedback: string | null;
           draftUpdatedAt: string;
         }[]
-      >(`/${id}/feedback-links`)
+      >(`/${id}/feedback-links`, { params: { before } })
     ).data;
   }
 

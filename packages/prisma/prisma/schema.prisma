@@ -3241,7 +3241,7 @@ model DraftFeedbackLink {
   organizationId String
   brandId        String
   postId         String
-  post           Post     @relation(fields: [postId, organizationId, brandId], references: [id, organizationId, brandId], onDelete: Cascade, onUpdate: Restrict)
+  post           Post     @relation(fields: [postId, organizationId, brandId], references: [id, organizationId, brandId], onDelete: Cascade, onUpdate: Cascade)
   createdById    String
   tokenHash      String   @unique
   draftUpdatedAt DateTime

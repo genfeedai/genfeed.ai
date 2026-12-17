@@ -280,6 +280,12 @@ export const FIRST_ORDER_TARGETS: readonly FirstOrderCascadeTarget[] = [
     orgField: 'organizationId',
   },
   {
+    delegate: 'draftFeedbackLink',
+    table: 'draft_feedback_links',
+    brandField: 'brandId',
+    orgField: 'organizationId',
+  },
+  {
     delegate: 'postGroup',
     table: 'post_groups',
     brandField: 'brandId',
