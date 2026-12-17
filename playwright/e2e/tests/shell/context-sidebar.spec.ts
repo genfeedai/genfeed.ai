@@ -2,11 +2,16 @@ import { brandPath } from '@e2e/utils/app-chrome';
 import { IngredientCategory } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { Page, Route } from '@playwright/test';
+import { playwrightApiEndpoint } from '../../config/environment';
 import {
   mockActiveSubscription,
   mockLibraryData,
 } from '../../fixtures/api-mocks.fixture';
 import { expect, test } from '../../fixtures/auth.fixture';
+import {
+  buildProtectedAppBootstrapPayload,
+  generateMockOrganizationSettings,
+} from '../../utils/api-interceptor';
 import { expectNoErrorOverlay } from '../../utils/route-assertions';
 
 /**
@@ -21,6 +26,28 @@ const ASSET_ID = 'studio-asset-e2e-1';
 const ASSET_PROMPT = 'Sunlit studio portrait for the spring launch';
 
 async function mockStudioGallery(page: Page): Promise<void> {
+  const settings = generateMockOrganizationSettings({
+    moduleOverrides: { playground: true },
+  });
+  await page.route(`${playwrightApiEndpoint}/auth/bootstrap**`, (route) =>
+    route.fulfill({
+      json: { ...buildProtectedAppBootstrapPayload(), settings },
+    }),
+  );
+  await page.route(
+    `${playwrightApiEndpoint}/organizations/*/settings**`,
+    (route) =>
+      route.fulfill({
+        json: {
+          data: {
+            attributes: settings,
+            id: settings.id,
+            type: 'organization-settings',
+          },
+        },
+      }),
+  );
+
   const fulfill = async (route: Route): Promise<void> => {
     if (route.request().method() !== 'GET') {
       await route.continue();
@@ -91,17 +118,24 @@ test.describe('Context sidebar — selection driven', () => {
     authenticatedPage,
   }) => {
     await authenticatedPage.setViewportSize({ height: 900, width: 1440 });
-    await openStudioList(authenticatedPage);
+    await authenticatedPage.goto(brandPath(APP_ROUTES.STUDIO.PLAYGROUND), {
+      waitUntil: 'domcontentloaded',
+    });
 
     await expect(
       authenticatedPage.getByRole('complementary', {
         name: 'Side panel',
       }),
     ).toHaveCount(0);
-    // Nothing is selected, so there is no Context toggle to open.
-    await expect(
-      authenticatedPage.getByTestId('topbar-context-toggle'),
-    ).toHaveCount(0);
+    const contextToggle = authenticatedPage.getByTestId(
+      'topbar-context-toggle',
+    );
+    await expect(contextToggle).toBeVisible();
+    await expect(contextToggle).toBeDisabled();
+    await contextToggle.hover({ force: true });
+    await expect(authenticatedPage.getByRole('tooltip')).toHaveText(
+      'No sidebar available on this page.',
+    );
     // The legacy agent inspector and its tabs are gone.
     await expect(
       authenticatedPage.getByRole('complementary', {
@@ -202,7 +236,7 @@ test.describe('Context sidebar — selection driven', () => {
     await expect(contextToggle).toHaveAttribute('aria-expanded', 'true');
     await contextToggle.click();
     await expect(card).toHaveAttribute('data-selected', 'false');
-    await expect(contextToggle).toHaveCount(0);
+    await expect(contextToggle).toBeDisabled();
     await card.click();
     await expect(
       contextSidebar.getByTestId('studio-playground-inspector'),

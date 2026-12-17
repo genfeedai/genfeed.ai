@@ -1841,6 +1841,7 @@
     "details": "Details",
     "label": "Side panel",
     "newThread": "New thread",
+    "contextUnavailable": "No sidebar available on this page.",
     "openContext": "Open context",
     "openFullPage": "Open full page",
     "chat": "Chat",
