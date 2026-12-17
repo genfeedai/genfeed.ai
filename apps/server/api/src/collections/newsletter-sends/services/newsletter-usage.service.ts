@@ -43,11 +43,6 @@ export class NewsletterUsageService {
     };
   }
 
-  /** Whether the "Sent with Genfeed" footer link may be turned off. */
-  async canRemoveAttribution(organizationId: string): Promise<boolean> {
-    return (await this.resolvePlan(organizationId)) !== 'free';
-  }
-
   /** Whether `incoming` more subscribers fit the plan cap. */
   async hasSubscriberCapacity(
     organizationId: string,
