@@ -5,6 +5,7 @@ import { CreditsUtilsService } from '@api/collections/credits/services/credits.u
 import { AgentMessageBusService } from '@api/services/agent-campaign/agent-message-bus.service';
 import { AgentAutoModelResolverService } from '@api/services/agent-orchestrator/agent-auto-model-resolver.service';
 import { AgentChatModelRegistryService } from '@api/services/agent-orchestrator/agent-chat-model-registry.service';
+import { AgentCodedMotionAvailabilityService } from '@api/services/agent-orchestrator/agent-coded-motion-availability.service';
 import { AgentCompletionCardBuilderService } from '@api/services/agent-orchestrator/agent-completion-card-builder.service';
 import { AgentOrchestratorContextService } from '@api/services/agent-orchestrator/agent-orchestrator-context.service';
 import { AgentOrchestratorTurboRunService } from '@api/services/agent-orchestrator/agent-orchestrator-turbo-run.service';
@@ -83,6 +84,7 @@ export class AgentOrchestratorSyncLoopService {
     private readonly completionCardBuilder: AgentCompletionCardBuilderService,
     private readonly threadEventRecorder: AgentThreadEventRecorderService,
     private readonly autoModelResolver: AgentAutoModelResolverService,
+    private readonly codedMotionAvailability: AgentCodedMotionAvailabilityService,
     @Optional()
     private readonly agentMessageBusService?: AgentMessageBusService,
     @Optional()
@@ -346,12 +348,18 @@ export class AgentOrchestratorSyncLoopService {
         context.organizationId,
         context.scope,
       );
+    const isCodedMotionAvailable =
+      await this.codedMotionAvailability.isAvailableForTurn([
+        request.content,
+        ...recentMessages.map((message) => message.content),
+      ]);
     const history = this.contextService.buildMessageHistory(
       recentMessages,
       resolvedSystemPrompt,
       resolvedMemories,
       request.attachments,
       compressedContext,
+      isCodedMotionAvailable,
     );
     const typeConfig = request.agentType
       ? getAgentTypeConfig(request.agentType)
@@ -374,7 +382,7 @@ export class AgentOrchestratorSyncLoopService {
           ? TURBO_RUN_SCOPED_ALLOWED_TOOLS
           : undefined,
       ),
-      resolveBlockedTools(),
+      resolveBlockedTools(isCodedMotionAvailable),
     );
     const allowedToolNames = new Set(
       tools.map((tool) => tool.function.name as CuratedActionName),

@@ -104,6 +104,7 @@ describe('pinned catalog import', () => {
     mkdirSync(join(source, 'templates', 'src'), { recursive: true });
     writeFileSync(join(source, 'scripts', 'motion.ts'), 'export {};');
     writeFileSync(join(source, 'templates', 'src', 'Root.tsx'), 'export {};');
+    writeFileSync(join(source, 'THIRD_PARTY_NOTICES'), 'MIT License');
     const sha = f.commit();
     syncProductSkills(f.app, { sourceDir: f.source, commit: sha, write: true });
     const dir = join(f.app, 'skills', sourcePath('motion-video'));

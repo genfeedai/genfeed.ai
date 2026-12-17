@@ -8,6 +8,7 @@ import { AdsGatewayService } from '@api/services/ads-gateway/ads-gateway.service
 import { AdsGatewayRequestContextService } from '@api/services/ads-gateway/ads-gateway-request-context.service';
 import { AdsGatewayWriteController } from '@api/services/ads-gateway/ads-gateway-write.controller';
 import { GoogleAdsModule } from '@api/services/integrations/google-ads/google-ads.module';
+import { LinkedInAdsModule } from '@api/services/integrations/linkedin-ads/linkedin-ads.module';
 import { MetaAdsModule } from '@api/services/integrations/meta-ads/meta-ads.module';
 import { TikTokAdsModule } from '@api/services/integrations/tiktok-ads/tiktok-ads.module';
 import { XAdsModule } from '@api/services/integrations/x-ads/x-ads.module';
@@ -24,6 +25,7 @@ import { Module } from '@nestjs/common';
     GoogleAdsModule,
     TikTokAdsModule,
     XAdsModule,
+    LinkedInAdsModule,
     ConfigModule,
     LoggerModule,
   ],

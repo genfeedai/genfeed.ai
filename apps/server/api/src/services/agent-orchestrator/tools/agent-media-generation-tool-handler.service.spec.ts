@@ -111,6 +111,7 @@ function createHandler() {
       refusal: vi.fn().mockResolvedValue(null),
       record: vi.fn().mockResolvedValue(undefined),
     } as never,
+    { isAvailable: async () => true } as never,
   );
 
   return {
@@ -273,6 +274,7 @@ describe('AgentMediaGenerationToolHandler ownership', () => {
         refusal: vi.fn().mockResolvedValue(null),
         record: vi.fn().mockResolvedValue(undefined),
       } as never,
+      { isAvailable: async () => true } as never,
     );
     const params = { prompt: 'A launch visual' };
 
@@ -339,6 +341,7 @@ describe('AgentMediaGenerationToolHandler generateAsIdentity script', () => {
         refusal: vi.fn().mockResolvedValue(null),
         record: vi.fn().mockResolvedValue(undefined),
       } as never,
+      { isAvailable: async () => true } as never,
     );
     return { assetGeneration, handler, textGeneration };
   }
@@ -468,7 +471,7 @@ describe('AgentMediaGenerationToolHandler avatar brand scope', () => {
 });
 
 describe('AgentMediaGenerationToolHandler generate', () => {
-  function createRoutingHandler() {
+  function createRoutingHandler({ isCodedMotionAvailable = true } = {}) {
     const result = { creditsUsed: 0, success: true };
     const assetGeneration = {
       generateAsIdentity: vi.fn().mockResolvedValue(result),
@@ -486,6 +489,7 @@ describe('AgentMediaGenerationToolHandler generate', () => {
         refusal: vi.fn().mockResolvedValue(null),
         record: vi.fn().mockResolvedValue(undefined),
       } as never,
+      { isAvailable: async () => isCodedMotionAvailable } as never,
     );
     return { assetGeneration, handler, result };
   }
@@ -619,6 +623,22 @@ describe('AgentMediaGenerationToolHandler generate', () => {
       expect(assetGeneration.generateVideo).not.toHaveBeenCalled();
     },
   );
+
+  it('says coded motion is unavailable, and runs no provider video, while the renderer is down', async () => {
+    const { assetGeneration, handler } = createRoutingHandler({
+      isCodedMotionAvailable: false,
+    });
+
+    const result = await handler.generate(
+      { prompt: 'An animated logo reveal for the launch', type: 'video' },
+      context,
+    );
+
+    expect(result).toMatchObject({ creditsUsed: 0, success: false });
+    expect(result.error).toContain('not available here right now');
+    expect(result.error).not.toContain('quote_visual_code_generation');
+    expect(assetGeneration.generateVideo).not.toHaveBeenCalled();
+  });
 
   it('still runs a motion prompt as a provider video when the person picked Video or confirmed the card', async () => {
     const { assetGeneration, handler } = createRoutingHandler();
@@ -2241,6 +2261,7 @@ describe('AgentMediaGenerationToolHandler generateTurboContent (#2696)', () => {
         refusal: vi.fn().mockResolvedValue(null),
         record: vi.fn().mockResolvedValue(undefined),
       } as never,
+      { isAvailable: async () => true } as never,
     );
 
     return {
@@ -2515,6 +2536,7 @@ describe('AgentMediaGenerationToolHandler generateTurboContent (#2696)', () => {
         refusal: vi.fn().mockResolvedValue(null),
         record: vi.fn().mockResolvedValue(undefined),
       } as never,
+      { isAvailable: async () => true } as never,
     );
 
     const result = await handler.generateTurboContent(
@@ -2570,6 +2592,7 @@ describe('AgentMediaGenerationToolHandler generateTurboContent (#2696)', () => {
         refusal: vi.fn().mockResolvedValue(null),
         record: vi.fn().mockResolvedValue(undefined),
       } as never,
+      { isAvailable: async () => true } as never,
     );
 
     await handler.generateTurboContent(
@@ -2906,6 +2929,7 @@ describe('AgentMediaGenerationToolHandler video piece gate', () => {
       {} as never,
       {} as never,
       gate as never,
+      { isAvailable: async () => true } as never,
     );
     return { gate, generateImage, generateVideo, handler };
   }

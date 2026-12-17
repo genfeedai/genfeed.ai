@@ -184,7 +184,7 @@ export class VisualProjectAuthoringService {
       );
     return {
       model: revision.modelKey ?? '',
-      max_tokens: 16000,
+      max_tokens: VISUAL_CODE_LIMITS.authorTokens,
       messages: [
         { role: 'system', content: instructions },
         { role: 'user', content },
@@ -367,8 +367,11 @@ export class VisualProjectAuthoringService {
     );
   }
   parseSource(response: OpenRouterChatCompletionResponse): string {
+    const choice = response.choices[0];
+    if (choice?.finish_reason === 'length')
+      throw new UnprocessableEntityException('visual_model_source_truncated');
     const source = sourceSchema.parse(
-      JSON.parse(response.choices[0]?.message.content ?? ''),
+      JSON.parse(choice?.message.content ?? ''),
     ).sourceCode;
     if (
       !source.trim() ||

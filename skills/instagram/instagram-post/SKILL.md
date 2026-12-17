@@ -132,7 +132,7 @@ Caption:
 Hashtags: [3 to 5, each naming something in the post]
 Alt text: [one or two sentences describing the image; up to 1,000 characters]
 Image brief: [only if no image exists]
-First comment: [optional: a link note only; hashtags go in the caption]
+First comment: [optional: text only, never a URL; hashtags go in the caption]
 ```
 
 Offer two hooks when undecided.
@@ -156,6 +156,7 @@ The skill works fully without Genfeed.
 - [ ] Clear CTA
 - [ ] 3 to 5 relevant hashtags in the caption, none more than 5
 - [ ] No engagement bait, no third-party watermark; no AI-generated, likeness or disclaimer wording in the caption, description or first comment (the platform label field is separate)
+- [ ] No URL in the caption or any comment; Instagram shows it as plain text that cannot be tapped
 - [ ] Alt text added
 - [ ] Image quality and brand fit confirmed
 - [ ] Every fact and number is real

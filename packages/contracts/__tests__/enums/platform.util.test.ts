@@ -73,6 +73,7 @@ describe('platform.util', () => {
     ['google_ads', false],
     ['x_ads', false],
     ['tiktok_ads', false],
+    ['linkedin_ads', false],
     ['google_search_console', false],
     ['restream', false],
     ['GOOGLE_ADS', false],

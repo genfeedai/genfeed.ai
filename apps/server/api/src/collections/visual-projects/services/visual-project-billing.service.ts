@@ -197,7 +197,7 @@ export class VisualProjectBillingService {
     if (!pricing) throw new BadRequestException('visual_model_unpriced');
     const authorBound = this.registry.toRoundCredits(
       (328 * 1024 * pricing.promptPerMillion +
-        16_000 * pricing.completionPerMillion) /
+        VISUAL_CODE_LIMITS.authorTokens * pricing.completionPerMillion) /
         1_000_000,
     );
     const inspectionBound = this.registry.toRoundCredits(

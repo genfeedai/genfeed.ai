@@ -22,6 +22,7 @@ provider values directly.
 | `GOOGLE_SEARCH_CONSOLE` | Google Search Console                                  | Google OAuth               | Search property and performance reads                   |
 | `TWITTER`               | X (Twitter)                                            | OAuth 2.0                  | Account access, publishing, and social data             |
 | `X_ADS`                 | X Ads                                                  | OAuth 1.0a (three-legged)   | Ads account access, campaign, and analytics operations  |
+| `LINKEDIN_ADS`          | LinkedIn Ads                                           | LinkedIn OAuth              | OAuth connection and ad account access                 |
 | `LINKEDIN`              | [LinkedIn](/guides/publishing/social-media/linkedin)   | LinkedIn OAuth             | Account access and publishing                           |
 | `PINTEREST`             | Pinterest                                              | Pinterest OAuth            | Pin publishing and analytics                            |
 | `REDDIT`                | Reddit                                                 | Reddit OAuth               | Account access and publishing                           |
@@ -54,6 +55,12 @@ an implemented OAuth path.
 
 Self-hosted deployments must register their own provider applications and set
 the callback URI to the corresponding Genfeed verification route.
+
+LinkedIn Ads uses the same LinkedIn app as LinkedIn. Add the Advertising API
+product to that app, and register a second redirect URI next to
+`LINKEDIN_REDIRECT_URI`, ending in `/oauth/linkedin-ads`.
+LinkedIn ends a member's earlier tokens when the same app asks for different scopes,
+so connecting LinkedIn Ads disconnects LinkedIn publishing for a member who uses both.
 
 Google sign-in, YouTube, Google Ads, Google Business Profile, and Search Console share
 `GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_CLIENT_SECRET`. Their redirect URIs

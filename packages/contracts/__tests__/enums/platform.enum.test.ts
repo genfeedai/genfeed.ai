@@ -15,6 +15,7 @@ describe('platform.enum', () => {
         'GOOGLE_BUSINESS',
         'TWITTER',
         'X_ADS',
+        'LINKEDIN_ADS',
         'LINKEDIN',
         'PINTEREST',
         'REDDIT',

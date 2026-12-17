@@ -50,6 +50,15 @@ const TIKTOK_BRAND: IPlatformBadgeConfig = {
   textColor: 'text-foreground',
 };
 
+const LINKEDIN_BRAND: IPlatformBadgeConfig = {
+  bgColor: 'bg-platform-linkedin/10',
+  icon: LinkedinIcon,
+  iconColor: 'text-platform-linkedin',
+  label: label(Platform.LINKEDIN),
+  solidBgColor: 'bg-platform-linkedin',
+  textColor: 'text-foreground',
+};
+
 const X_BRAND: IPlatformBadgeConfig = {
   bgColor: 'bg-platform-twitter/10',
   icon: XTwitterIcon,
@@ -166,13 +175,10 @@ const PLATFORM_BRANDS: Record<string, IPlatformBadgeConfig> = {
     solidBgColor: 'bg-platform-instagram',
     textColor: 'text-foreground',
   },
-  [Platform.LINKEDIN]: {
-    bgColor: 'bg-platform-linkedin/10',
-    icon: LinkedinIcon,
-    iconColor: 'text-platform-linkedin',
-    label: label(Platform.LINKEDIN),
-    solidBgColor: 'bg-platform-linkedin',
-    textColor: 'text-foreground',
+  [Platform.LINKEDIN]: LINKEDIN_BRAND,
+  [Platform.LINKEDIN_ADS]: {
+    ...LINKEDIN_BRAND,
+    label: label(Platform.LINKEDIN_ADS),
   },
   [Platform.BLUESKY]: {
     bgColor: 'bg-platform-bluesky/10',
