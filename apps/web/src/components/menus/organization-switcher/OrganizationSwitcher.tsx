@@ -2,7 +2,8 @@
 
 import { useAccessState } from '@genfeedai/contexts/providers/access-state/access-state.provider';
 import { useRoutedOrganization } from '@genfeedai/contexts/user/organization-context/organization-context';
-import { ButtonVariant } from '@genfeedai/contracts';
+import { useOptionalUser } from '@genfeedai/contexts/user/user-context/user-context';
+import { ButtonVariant, PlatformRole } from '@genfeedai/contracts';
 import {
   APP_ROUTES,
   CONNECTORS_MODAL_PARAM,
@@ -24,6 +25,12 @@ import {
 } from '@ui/menus/switchers/switcher-trigger.classes';
 import { BrandAvatar } from '@ui/primitives/brand-avatar';
 import { Button } from '@ui/primitives/button';
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogTitle,
+} from '@ui/primitives/dialog';
 import { SHELL_CHROME_FOCUS_CLASS } from '@ui-constants/shell-chrome.constant';
 import { ChevronsUpDown, Plug, Settings } from 'lucide-react';
 import dynamic from 'next/dynamic';
@@ -31,6 +38,10 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSubscription } from '@/hooks/data/subscription/use-subscription/use-subscription';
+import { useIsDesktopClient } from '@/hooks/ui/use-is-desktop-client/use-is-desktop-client';
+import { getDesktopBridge } from '@/lib/desktop/runtime';
+
+const CREATE_PARAM = 'createOrganization';
 
 // Loaded on first "New Organization": its zod form validation and form
 // primitives stay out of the first-load JavaScript of every protected route.
@@ -57,6 +68,12 @@ export default function OrganizationSwitcher({
   );
   const { isSubscriptionActive } = useSubscription();
   const { isLoading: isAccessLoading, isSuperAdmin } = useAccessState();
+  // Like the Admin rail entry, desktop may offer a browser handoff when
+  // the proxy cannot establish the caller's IP for privileged requests.
+  const isDesktop = useIsDesktopClient();
+  const platformRole = useOptionalUser()?.currentUser?.platformRole;
+  const isAdminInBrowser =
+    isDesktop && platformRole === PlatformRole.SUPERADMIN && !isSuperAdmin;
   const pathname = usePathname() ?? APP_ROUTES.ROOT;
   const { prefetch, push } = useRouter();
   const searchString = useSearchParams()?.toString() ?? '';
@@ -94,13 +111,48 @@ export default function OrganizationSwitcher({
   const organizationCountForLimit = hasOwnershipMetadata
     ? orgs.filter((org) => org.isOwner).length
     : orgs.length;
+  const canCreateHere =
+    isSuperAdmin ||
+    (isSubscriptionActive &&
+      (organizationLimit === null ||
+        organizationCountForLimit < organizationLimit));
+  const ready = !isAccessLoading && !isLoading;
   const canCreateOrganization =
-    !isAccessLoading &&
-    !isLoading &&
-    (isSuperAdmin ||
-      (isSubscriptionActive &&
-        (organizationLimit === null ||
-          organizationCountForLimit < organizationLimit)));
+    ready && (canCreateHere || (isAdminInBrowser && activeOrg?.slug));
+
+  const handleCreate = () => {
+    if (canCreateHere) {
+      openCreateDialog();
+      return;
+    }
+    const bridge = getDesktopBridge();
+    if (!bridge || !activeOrg?.slug) {
+      NotificationsService.getInstance().error(translate('createUnavailable'));
+      return;
+    }
+    const href = createOrganizationAppRoute(
+      activeOrg.slug,
+      APP_ROUTES.WORKSPACE.OVERVIEW,
+    );
+    void bridge.app.openExternalPath(`${href}?${CREATE_PARAM}=1`).catch(() => {
+      NotificationsService.getInstance().error(translate('createUnavailable'));
+    });
+  };
+
+  // The URL requests a dialog only. The browser independently checks access.
+  const requestedInBrowser =
+    ready && new URLSearchParams(searchString).get(CREATE_PARAM) === '1';
+  const handleOpenChange = useCallback(
+    (open: boolean) => {
+      setIsCreateOpen(open);
+      if (!open && requestedInBrowser) {
+        const url = new URL(window.location.href);
+        url.searchParams.delete(CREATE_PARAM);
+        window.history.replaceState(null, '', url);
+      }
+    },
+    [requestedInBrowser],
+  );
 
   const handleSwitch = useCallback(
     async (orgId: string) => {
@@ -240,18 +292,27 @@ export default function OrganizationSwitcher({
             ? [
                 {
                   label: 'New Organization',
-                  onAction: openCreateDialog,
+                  onAction: handleCreate,
                 },
               ]
             : []
         }
       />
 
-      {hasRequestedCreate && (
+      {requestedInBrowser && !canCreateHere && (
+        <Dialog open onOpenChange={handleOpenChange}>
+          <DialogContent size="sm" aria-describedby={undefined}>
+            <DialogBody>
+              <DialogTitle>{translate('createUnavailable')}</DialogTitle>
+            </DialogBody>
+          </DialogContent>
+        </Dialog>
+      )}
+      {(hasRequestedCreate || (requestedInBrowser && canCreateHere)) && (
         <LazyCreateOrganizationDialog
           getOrgsService={getOrgsService}
-          isOpen={isCreateOpen}
-          onOpenChange={setIsCreateOpen}
+          isOpen={isCreateOpen || (requestedInBrowser && canCreateHere)}
+          onOpenChange={handleOpenChange}
         />
       )}
     </>

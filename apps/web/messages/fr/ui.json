@@ -671,6 +671,7 @@
     "evaluatedPrefix": "Évaluée "
   },
   "organizationSwitcher": {
+    "createUnavailable": "La création d’organisation est indisponible. Vérifiez votre compte et votre accès réseau.",
     "switchFailed": "Impossible de changer d’organisation. Vous êtes toujours dans la précédente."
   },
   "agentModelLockNotice": {

@@ -671,6 +671,7 @@
     "evaluatedPrefix": "Bewertet "
   },
   "organizationSwitcher": {
+    "createUnavailable": "Organisationen können nicht erstellt werden. Prüfe dein Konto und deinen Netzwerkzugriff.",
     "switchFailed": "Die Organisation konnte nicht gewechselt werden. Sie sind weiterhin in der vorherigen."
   },
   "agentModelLockNotice": {
