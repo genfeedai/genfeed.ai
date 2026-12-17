@@ -354,9 +354,10 @@ describe('MasonryVideo action pinning inside virtualized Masonry', () => {
 
   it('keeps a translated tile mounted until its dubbed version ends, then refreshes', async () => {
     const scrollTo = stubScrollableGrid();
-    mocks.postTranslate.mockResolvedValueOnce([
-      { id: 'dubbed-video-0', language: 'de' },
-    ]);
+    mocks.postTranslate.mockResolvedValueOnce({
+      unconfirmedIds: [],
+      versions: [{ id: 'dubbed-video-0', language: 'de' }],
+    });
     const { onRefresh, videos } = renderVideoGrid();
 
     act(() => {
