@@ -17,6 +17,7 @@ import {
   captureCpuProfile,
   cpuActivation,
   digestCpu,
+  normalizeV8TimeDeltas,
   readCpuTrigger,
   validateCpuProfile,
   validateCpuSeal,
@@ -147,7 +148,16 @@ test('capture commands run once in order, atomically seal exact digest and prese
 });
 test('missing/malformed/replaced triggers never create a second capture', async (t) => {
   const directory = fixture(t);
-  await captureCpuProfile({ directory, session: session(), limits: scaled });
+  let clock = 0;
+  await captureCpuProfile({
+    directory,
+    session: session(),
+    limits: scaled,
+    monotonic: () => clock,
+    delay: async (ms) => {
+      clock += ms;
+    },
+  });
   assert.equal(seal(directory).reason, 'triggerMissing');
   const malformed = fixture(t);
   writeFileSync(
@@ -159,15 +169,39 @@ test('missing/malformed/replaced triggers never create a second capture', async 
     directory: malformed,
     session: session(),
     limits: scaled,
+    delay: () => Promise.resolve(),
   });
   assert.equal(seal(malformed).reason, 'triggerInvalid');
+  const badJson = fixture(t);
+  writeFileSync(join(badJson, 'cpu-profile-trigger.json'), '{bad-json', {
+    mode: 0o600,
+  });
+  await captureCpuProfile({
+    directory: badJson,
+    session: session(),
+    limits: scaled,
+    delay: () => Promise.resolve(),
+  });
+  assert.equal(seal(badJson).reason, 'triggerInvalid');
+  const unsafeTrigger = fixture(t);
+  writeFileSync(
+    join(unsafeTrigger, 'cpu-profile-trigger.json'),
+    JSON.stringify({ version: 1, phase: 'strict', at: 1 }),
+    { mode: 0o644 },
+  );
+  await captureCpuProfile({
+    directory: unsafeTrigger,
+    session: session(),
+    limits: scaled,
+    delay: () => Promise.resolve(),
+  });
+  assert.equal(seal(unsafeTrigger).reason, 'fileUnsafe');
   const replaced = fixture(t);
   writeCpuTrigger(replaced);
   await captureCpuProfile({
     directory: replaced,
     session: session(),
     limits: scaled,
-    // Finish the simulated capture immediately after replacement, even on a slow disk.
     delay: () => Promise.resolve(),
     onStarted: () =>
       writeFileSync(join(replaced, 'cpu-profile-trigger.json'), '{}'),
@@ -180,7 +214,12 @@ test('errors and watchdog are sealed once, late callbacks cannot overwrite', asy
   const instance = session();
   instance.post = (_name, _params, callback) =>
     callback(new Error('SECRET_ERROR_STACK'));
-  await captureCpuProfile({ directory, session: instance, limits: scaled });
+  await captureCpuProfile({
+    directory,
+    session: instance,
+    limits: scaled,
+    delay: () => Promise.resolve(),
+  });
   assert.equal(seal(directory).reason, 'inspectorFailure');
   assert.ok(
     !readFileSync(join(directory, 'cpu-profile-seal.json'), 'utf8').includes(
@@ -190,16 +229,30 @@ test('errors and watchdog are sealed once, late callbacks cannot overwrite', asy
   const hung = fixture(t);
   writeCpuTrigger(hung);
   let late;
+  let fireWatchdog;
+  let cleared = 0;
   const stalled = session();
   stalled.post = (_name, _params, callback) => {
     late = callback;
   };
-  await captureCpuProfile({
+  const pending = captureCpuProfile({
     directory: hung,
     session: stalled,
     limits: scaled,
+    setTimeoutImpl: (fn) => {
+      fireWatchdog = fn;
+      return 42;
+    },
+    clearTimeoutImpl: (id) => {
+      if (id === 42) cleared++;
+    },
   });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(typeof fireWatchdog, 'function');
+  fireWatchdog();
+  await pending;
   assert.equal(seal(hung).reason, 'deadlineExceeded');
+  assert.ok(cleared >= 1);
   late(null, {});
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(seal(hung).reason, 'deadlineExceeded');
@@ -245,4 +298,204 @@ test('atomic seal refuses an existing dangling target symlink without overwritin
     atomicCpuFile(directory, 'cpu-profile.raw.json', Buffer.from('{}')),
   );
   assert.equal(existsSync(join(directory, 'cpu-profile.raw.json.tmp')), false);
+});
+
+test('capture disconnects once before onSealed, tolerates disconnect errors, and handles finish write failures', async (t) => {
+  const directory = fixture(t);
+  writeCpuTrigger(directory);
+  const order = [];
+  const instance = session();
+  instance.disconnect = () => {
+    order.push('disconnect');
+    throw new Error('disconnect boom');
+  };
+  await captureCpuProfile({
+    directory,
+    session: instance,
+    limits: scaled,
+    delay: () => Promise.resolve(),
+    onSealed: (s) => order.push(`sealed:${s.state}`),
+  });
+  assert.deepEqual(order, ['disconnect', 'sealed:complete']);
+
+  // Pre-existing raw target causes finish() to fail closed into an incomplete seal.
+  const preRaw = fixture(t);
+  writeCpuTrigger(preRaw);
+  writeFileSync(join(preRaw, 'cpu-profile.raw.json'), '{}', { mode: 0o600 });
+  const events = [];
+  await captureCpuProfile({
+    directory: preRaw,
+    session: session(),
+    limits: scaled,
+    delay: () => Promise.resolve(),
+    onSealed: (s) => events.push(s),
+  });
+  assert.equal(seal(preRaw).state, 'incomplete');
+  assert.equal(seal(preRaw).reason, 'fileUnsafe');
+  assert.equal(events.length, 1);
+
+  // Pre-existing seal is never overwritten when finish() fails.
+  const preSeal = fixture(t);
+  writeCpuTrigger(preSeal);
+  writeFileSync(join(preSeal, 'cpu-profile-seal.json'), '{"locked":true}', {
+    mode: 0o600,
+  });
+  let sealedCalled = false;
+  await captureCpuProfile({
+    directory: preSeal,
+    session: session(),
+    limits: scaled,
+    delay: () => Promise.resolve(),
+    onSealed: () => {
+      sealedCalled = true;
+    },
+  });
+  assert.equal(
+    readFileSync(join(preSeal, 'cpu-profile-seal.json'), 'utf8'),
+    '{"locked":true}',
+  );
+  assert.equal(sealedCalled, false);
+
+  // Unwritable directory during finish swallows secondary seal-write failure cleanly.
+  const unwritable = fixture(t);
+  writeCpuTrigger(unwritable);
+  try {
+    await captureCpuProfile({
+      directory: unwritable,
+      session: session(),
+      limits: scaled,
+      delay: () => Promise.resolve(),
+      onStarted: () => chmodSync(unwritable, 0o500),
+    });
+  } finally {
+    chmodSync(unwritable, 0o700);
+  }
+  assert.equal(existsSync(join(unwritable, 'cpu-profile-seal.json')), false);
+
+  // Non-CPU_REASONS error during connectToMainThread maps to inspectorFailure.
+  const connectErr = fixture(t);
+  writeCpuTrigger(connectErr);
+  const broken = session();
+  broken.connectToMainThread = () => {
+    throw new Error('plain connect error');
+  };
+  await captureCpuProfile({
+    directory: connectErr,
+    session: broken,
+    limits: scaled,
+    delay: () => Promise.resolve(),
+  });
+  assert.equal(seal(connectErr).reason, 'inspectorFailure');
+});
+
+test('trigger, file safety, profile, and seal validators reject all invalid boundary cases', (t) => {
+  const directory = fixture(t);
+  assert.throws(() => writeCpuTrigger(directory, -1));
+  writeFileSync(join(directory, 'blocker'), 'x', { mode: 0o600 });
+  assert.throws(() =>
+    atomicCpuFile(directory, 'blocker/nested.json', Buffer.from('{}')),
+  );
+
+  // Validate cpuError fallback and seal schema rejection branches.
+  const validSeal = {
+    version: 1,
+    state: 'complete',
+    reason: null,
+    triggerAt: 1,
+    startedAt: 2,
+    stoppedAt: 3,
+    sealedAt: 4,
+    plannedDurationMs: CPU_LIMITS.captureMs,
+    samplingIntervalUs: CPU_LIMITS.intervalUs,
+    actualDurationUs: 100,
+    sampleCount: 2,
+    nodeCount: 2,
+    rawBytes: 10,
+    rawSha256: 'a'.repeat(64),
+  };
+  assert.equal(validateCpuSeal(validSeal), validSeal);
+  for (const patch of [
+    { version: 2 },
+    { state: 'other' },
+    { reason: 'triggerMissing' },
+    { state: 'incomplete', reason: 'notAReason' },
+    { plannedDurationMs: 1 },
+    { samplingIntervalUs: 1 },
+    { sealedAt: -1 },
+    { startedAt: -1 },
+    { sampleCount: -1 },
+    { rawSha256: 'not-hex' },
+    { triggerAt: null },
+    { rawSha256: null },
+    { sampleCount: 0 },
+    { nodeCount: 0 },
+  ]) {
+    assert.throws(() => validateCpuSeal({ ...validSeal, ...patch }));
+  }
+
+  // Additional profile validator branches: empty samples, endTime < startTime,
+  // unknown child, disconnected roots, cycle, samples capacity, overflow.
+  for (const mutate of [
+    (p) => (p.endTime = 0),
+    (p) => {
+      p.samples = [];
+      p.timeDeltas = [];
+    },
+    (p) => (p.nodes[0].children = [99]),
+    (p) => {
+      p.nodes[0].children = [];
+    },
+    (p) => {
+      p.nodes.push({ id: 3, callFrame: frame('a'), children: [4] });
+      p.nodes.push({ id: 4, callFrame: frame('b'), children: [3] });
+    },
+    (p) => {
+      p.timeDeltas = [Number.MAX_SAFE_INTEGER, 1];
+      p.endTime = Number.MAX_SAFE_INTEGER;
+    },
+  ]) {
+    const p = profile();
+    mutate(p);
+    assert.throws(() => validateCpuProfile(p));
+  }
+  assert.throws(() =>
+    validateCpuProfile(profile(), { ...CPU_LIMITS, samples: 1 }),
+  );
+});
+
+test('normalizeV8TimeDeltas folds negative V8 skew deltas monotonically without inflating duration', async (t) => {
+  const clean = profile();
+  assert.equal(normalizeV8TimeDeltas(clean), clean);
+  assert.equal(normalizeV8TimeDeltas(null), null);
+  const nonInteger = { ...profile(), timeDeltas: [-5, 1.5] };
+  assert.equal(normalizeV8TimeDeltas(nonInteger), nonInteger);
+
+  // Leading negative delta (-5) followed by compensating delta (+45) -> [0, 40].
+  const leading = { ...profile(), timeDeltas: [-5, 45] };
+  assert.deepEqual(normalizeV8TimeDeltas(leading).timeDeltas, [0, 40]);
+
+  // Mid-stream negative delta: [40, -5, 55] -> cursor [40, 35, 90] -> [40, 0, 50].
+  const mid = {
+    ...profile(),
+    samples: [2, 2, 2],
+    timeDeltas: [40, -5, 55],
+  };
+  assert.deepEqual(normalizeV8TimeDeltas(mid).timeDeltas, [40, 0, 50]);
+
+  // End-to-end inside captureCpuProfile: negative V8 skew seals complete and passes validateCpuProfile.
+  const directory = fixture(t);
+  writeCpuTrigger(directory);
+  await captureCpuProfile({
+    directory,
+    session: session(leading),
+    limits: scaled,
+    delay: () => Promise.resolve(),
+  });
+  const s = validateCpuSeal(seal(directory));
+  assert.equal(s.state, 'complete');
+  const raw = JSON.parse(
+    readFileSync(join(directory, 'cpu-profile.raw.json'), 'utf8'),
+  );
+  assert.deepEqual(raw.timeDeltas, [0, 40]);
+  assert.equal(validateCpuProfile(raw).sampledUs, 40);
 });

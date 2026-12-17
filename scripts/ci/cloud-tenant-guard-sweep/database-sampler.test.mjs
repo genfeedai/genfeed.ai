@@ -22,8 +22,11 @@ import {
   createSamplerWriter,
   installPassiveSamplerStop,
   readIsolatedSampler,
+  readSamplerOwned,
   reserveSamplerBudget,
+  runDatabaseSampler,
   SAMPLER_SLOTS,
+  startDatabaseSampler,
   validateSamplerData,
 } from './database-sampler-core.mjs';
 
@@ -570,3 +573,447 @@ for (const [label, ack, time, expected] of [
     assert.equal(Atomics.load(f.state, 3), expected === 'complete' ? 0 : 1);
     assert.equal(f.controller.stop(), receipt);
   });
+
+function inProcessSamplerData(t) {
+  const d = directory(t);
+  const control = new SharedArrayBuffer(24);
+  return {
+    data: {
+      version: 1,
+      directory: d,
+      sourceSha: binding.sourceSha,
+      runNonce: binding.runNonce,
+      connectionString: 'postgres://127.0.0.1:1/test',
+      control,
+    },
+    state: new Int32Array(control),
+  };
+}
+
+function fakePort() {
+  const port = new EventEmitter();
+  port.messages = [];
+  port.closed = false;
+  port.postMessage = (message) => port.messages.push(message);
+  port.close = () => {
+    port.closed = true;
+  };
+  return port;
+}
+
+test('runDatabaseSampler in-process covers start, normal sampling, stop, exit code, and seal', async (t) => {
+  const { data, state } = inProcessSamplerData(t);
+  let clock = 1000;
+  let tickFn;
+  let cleared = false;
+  const port = fakePort();
+  const processTarget = Object.assign(new EventEmitter(), { exitCode: 0 });
+  const pool = Object.assign(new EventEmitter(), {
+    idleCount: 0,
+    totalCount: 0,
+    query: async () => {
+      pool.totalCount = 1;
+      pool.emit('connect');
+      pool.idleCount = 1;
+      return { rows: [] };
+    },
+    end: async () => {},
+  });
+  await runDatabaseSampler(data, pool, port, {
+    now: () => clock,
+    setIntervalImpl: (fn) => {
+      tickFn = fn;
+      return { unref() {} };
+    },
+    clearIntervalImpl: () => {
+      cleared = true;
+    },
+    processTarget,
+  });
+  assert.equal(Atomics.load(state, SAMPLER_SLOTS.ready), 1);
+  assert.equal(port.messages.length, 1);
+  assert.equal(port.messages[0].type, 'ready');
+  assert.equal(port.messages[0].readyAt, 1000);
+
+  clock = 1050;
+  tickFn();
+  await new Promise((resolve) => setImmediate(resolve));
+
+  clock = 1100;
+  Atomics.store(state, SAMPLER_SLOTS.stop, 1);
+  const stopListener = port.listeners('message')[0];
+  await stopListener({ type: 'stop', stopRequestedAt: 1090 });
+  assert.equal(cleared, true);
+  assert.equal(port.closed, true);
+  assert.equal(processTarget.exitCode, 0);
+
+  processTarget.emit('exit', 0);
+  assert.equal(Atomics.load(state, SAMPLER_SLOTS.exit), 1);
+
+  const seal = JSON.parse(
+    readFileSync(
+      join(data.directory, 'database-observations.seal.json'),
+      'utf8',
+    ),
+  );
+  assert.equal(seal.state, 'complete');
+  assert.equal(seal.readyAt, 1000);
+  assert.equal(seal.stopReceivedAt, 1100);
+});
+
+test('runDatabaseSampler rejects nonzero slots, pre-ready fatal, stop protocol errors, clock regression, and nonzero exit', async (t) => {
+  // Non-zero initial control slot fails immediately.
+  {
+    const { data, state } = inProcessSamplerData(t);
+    Atomics.store(state, SAMPLER_SLOTS.ready, 1);
+    await assert.rejects(
+      runDatabaseSampler(data, new EventEmitter(), fakePort(), {
+        processTarget: new EventEmitter(),
+      }),
+      { message: 'Database sampler evidence unavailable' },
+    );
+  }
+
+  // Budget exhausted before ready triggers fatal check before port.on.
+  {
+    const { data, state } = inProcessSamplerData(t);
+    Atomics.store(state, SAMPLER_SLOTS.bytes, MAX_BYTES);
+    await assert.rejects(
+      runDatabaseSampler(
+        data,
+        Object.assign(new EventEmitter(), { end: async () => {} }),
+        fakePort(),
+        {
+          setIntervalImpl: () => ({ unref() {} }),
+          clearIntervalImpl: () => {},
+          processTarget: new EventEmitter(),
+        },
+      ),
+      { message: 'Database sampler evidence unavailable' },
+    );
+  }
+
+  // Stop without SAMPLER_SLOTS.stop === 1, clock regression, drain failure, and fatal flag.
+  for (const scenario of [
+    'missing-stop-slot',
+    'clock-regression',
+    'drain-throws',
+    'fatal-during-stop',
+    'duplicate-stop',
+  ]) {
+    const { data, state } = inProcessSamplerData(t);
+    const clock = 500;
+    const port = fakePort();
+    const processTarget = Object.assign(new EventEmitter(), { exitCode: 0 });
+    const pool = Object.assign(new EventEmitter(), {
+      idleCount: 0,
+      totalCount: 0,
+      query: async () => ({ rows: [] }),
+      end: async () => {
+        if (scenario === 'drain-throws') throw new Error('end failed');
+        if (scenario === 'fatal-during-stop')
+          Atomics.store(state, SAMPLER_SLOTS.fatal, 1);
+      },
+    });
+    await runDatabaseSampler(data, pool, port, {
+      now: () => clock,
+      setIntervalImpl: () => ({ unref() {} }),
+      clearIntervalImpl: () => {},
+      processTarget,
+    });
+    const stopListener = port.listeners('message')[0];
+    if (scenario !== 'missing-stop-slot')
+      Atomics.store(state, SAMPLER_SLOTS.stop, 1);
+    if (scenario === 'clock-regression') {
+      await stopListener({ type: 'stop', stopRequestedAt: 600 });
+    } else if (scenario === 'duplicate-stop') {
+      await stopListener({ type: 'stop', stopRequestedAt: 500 });
+      assert.equal(processTarget.exitCode, 0);
+      await stopListener({ type: 'stop', stopRequestedAt: 500 });
+    } else {
+      await stopListener({ type: 'stop', stopRequestedAt: 500 });
+    }
+    assert.equal(processTarget.exitCode, 1);
+    assert.equal(Atomics.load(state, SAMPLER_SLOTS.fatal), 1);
+    assert.equal(Atomics.load(state, SAMPLER_SLOTS.exit), 2);
+    assert.equal(port.closed, true);
+    processTarget.emit('exit', 1);
+    assert.equal(Atomics.load(state, SAMPLER_SLOTS.exit), 2);
+  }
+});
+
+test('startDatabaseSampler spawns real database-sampler-worker and completes clean stop', async (t) => {
+  const { data } = inProcessSamplerData(t);
+  await assert.rejects(startDatabaseSampler({ ...data, version: 2 }), {
+    message: 'Database sampler evidence unavailable',
+  });
+  const controller = await startDatabaseSampler(data);
+  t.after(() => controller.worker.terminate());
+  const receipt = controller.stop();
+  assert.equal(receipt.state, 'complete');
+  const seal = JSON.parse(
+    readFileSync(
+      join(data.directory, 'database-observations.seal.json'),
+      'utf8',
+    ),
+  );
+  assert.equal(seal.state, 'complete');
+});
+
+test('createSamplerController rejects invalid options, malformed ready messages, and marks fatal on post-ready errors/messages', async (t) => {
+  const { data, state } = inProcessSamplerData(t);
+  const worker = Object.assign(new EventEmitter(), {
+    unref() {},
+    postMessage() {},
+  });
+  await assert.rejects(
+    createSamplerController(worker, data, { monotonicNow: 'nope' }),
+    { message: 'Database sampler evidence unavailable' },
+  );
+
+  // Bad ready message (future readyAt > now()).
+  {
+    const f = inProcessSamplerData(t);
+    const w = Object.assign(new EventEmitter(), {
+      unref() {},
+      postMessage() {},
+    });
+    const pending = createSamplerController(w, f.data, { now: () => 100 });
+    Atomics.store(f.state, SAMPLER_SLOTS.ready, 1);
+    w.emit('message', {
+      type: 'ready',
+      version: 1,
+      runNonce: f.data.runNonce,
+      readyAt: 200,
+    });
+    await assert.rejects(pending, {
+      message: 'Database sampler evidence unavailable',
+    });
+    assert.equal(Atomics.load(f.state, SAMPLER_SLOTS.fatal), 1);
+  }
+
+  // Post-ready worker error and unexpected worker message mark fatal.
+  {
+    const f = inProcessSamplerData(t);
+    const w = Object.assign(new EventEmitter(), {
+      unref() {},
+      postMessage() {},
+    });
+    const pending = createSamplerController(w, f.data, { now: () => 100 });
+    Atomics.store(f.state, SAMPLER_SLOTS.ready, 1);
+    w.emit('message', {
+      type: 'ready',
+      version: 1,
+      runNonce: f.data.runNonce,
+      readyAt: 100,
+    });
+    await pending;
+    assert.equal(Atomics.load(f.state, SAMPLER_SLOTS.fatal), 0);
+    w.emit('error', new Error('late worker error'));
+    assert.equal(Atomics.load(f.state, SAMPLER_SLOTS.fatal), 1);
+    Atomics.store(f.state, SAMPLER_SLOTS.fatal, 0);
+    w.emit('message', { unexpected: true });
+    assert.equal(Atomics.load(f.state, SAMPLER_SLOTS.fatal), 1);
+  }
+  assert.equal(Atomics.load(state, SAMPLER_SLOTS.fatal), 0);
+});
+
+test('writer, reader, and budget validation cover invalid filenames, double close, invalid SAB, and runtime bounds', (t) => {
+  const d = directory(t);
+  const control = new SharedArrayBuffer(24);
+  assert.throws(() => reserveSamplerBudget(new SharedArrayBuffer(4), 1));
+  assert.throws(() => createSamplerWriter(d, 'not-allowed.json', control));
+  assert.equal(Atomics.load(new Int32Array(control), SAMPLER_SLOTS.fatal), 1);
+
+  const control2 = new SharedArrayBuffer(24);
+  const w = createSamplerWriter(d, 'api-observations.ndjson', control2);
+  w.close();
+  assert.throws(() => w.close());
+
+  // Unowned/unsafe mode rejected by readSamplerOwned.
+  const bad = join(d, 'database-observations.seal.json');
+  writeFileSync(bad, '{}\n', { mode: 0o644 });
+  assert.throws(() => readSamplerOwned(d, 'database-observations.seal.json'));
+
+  // parseProducer rejects runtime record ending after footer endedAt.
+  const f = sealedFixture(t, {
+    api: [
+      {
+        kind: 'runtime',
+        start: 150,
+        end: 250,
+        tickLagMs: 0,
+        eventLoopMaxMs: null,
+        eventLoopP99Ms: null,
+        cpuUserUs: 0,
+        cpuSystemUs: 0,
+        activeRequests: 0,
+        observerWriteMaxUs: 0,
+      },
+    ],
+  });
+  assert.throws(() => readIsolatedSampler(f.directory, f.buffer, f.sourceSha));
+
+  // parseProducer accepts busy sample overlapping an in-flight query that bumped
+  // connection generation, and still rejects regressed generation after completion.
+  const overlapping = sealedFixture(t, {
+    database: [
+      {
+        kind: 'database',
+        start: 110,
+        end: 110,
+        outcome: 'busy',
+        connectionStateAtStart: 'unknown',
+        connectionGenerationBefore: 1,
+        connectionGenerationAfter: 1,
+        diagnostic: { category: 'busy', name: 'NONE', code: 'NONE' },
+        groups: [],
+      },
+      {
+        kind: 'database',
+        start: 105,
+        end: 120,
+        outcome: 'success',
+        connectionStateAtStart: 'initial',
+        connectionGenerationBefore: 0,
+        connectionGenerationAfter: 1,
+        diagnostic: null,
+        groups: [],
+      },
+    ],
+  });
+  assert.equal(
+    readIsolatedSampler(
+      overlapping.directory,
+      overlapping.buffer,
+      overlapping.sourceSha,
+    ).database.filter((r) => r.kind === 'database').length,
+    2,
+  );
+
+  const regressedAfterComplete = sealedFixture(t, {
+    database: [
+      {
+        kind: 'database',
+        start: 105,
+        end: 120,
+        outcome: 'success',
+        connectionStateAtStart: 'initial',
+        connectionGenerationBefore: 0,
+        connectionGenerationAfter: 1,
+        diagnostic: null,
+        groups: [],
+      },
+      {
+        kind: 'database',
+        start: 125,
+        end: 125,
+        outcome: 'busy',
+        connectionStateAtStart: 'unknown',
+        connectionGenerationBefore: 0,
+        connectionGenerationAfter: 0,
+        diagnostic: { category: 'busy', name: 'NONE', code: 'NONE' },
+        groups: [],
+      },
+    ],
+  });
+  assert.throws(() =>
+    readIsolatedSampler(
+      regressedAfterComplete.directory,
+      regressedAfterComplete.buffer,
+      regressedAfterComplete.sourceSha,
+    ),
+  );
+});
+
+test('readIsolatedSampler with final:false merges in-progress streams and rejects invalid partial records', (t) => {
+  const apiHeader = {
+    kind: 'header',
+    protocol: 1,
+    startedAt: 100,
+    tenantFailuresVersion: 1,
+    databaseSampler: binding,
+  };
+  const dbHeader = {
+    kind: 'header',
+    protocol: 1,
+    startedAt: 101,
+    tenantFailuresVersion: 1,
+    databaseSampler: { ...binding, producer: 'database' },
+  };
+  const apiEvent = { kind: 'ingress', sequence: 1, at: 120 };
+  const dbSample = {
+    kind: 'database',
+    start: 105,
+    end: 115,
+    outcome: 'success',
+    connectionStateAtStart: 'initial',
+    connectionGenerationBefore: 0,
+    connectionGenerationAfter: 1,
+    diagnostic: null,
+    groups: [],
+  };
+
+  // Missing database file (ENOENT) is allowed while unsealed.
+  const d1 = directory(t);
+  const apiBuf1 = Buffer.from(
+    `${JSON.stringify(apiHeader)}\n${JSON.stringify(apiEvent)}\n`,
+  );
+  const partial1 = readIsolatedSampler(d1, apiBuf1, binding.sourceSha, {
+    final: false,
+  });
+  assert.equal(partial1.database.length, 0);
+  assert.equal(partial1.records.length, 2);
+  assert.equal(partial1.records[0].databaseSampler, undefined);
+
+  // Present database file is validated and merged in timestamp order.
+  const d2 = directory(t);
+  writeFileSync(
+    join(d2, 'database-observations.ndjson'),
+    `${JSON.stringify(dbHeader)}\n${JSON.stringify(dbSample)}\n`,
+    { mode: 0o600 },
+  );
+  const partial2 = readIsolatedSampler(d2, apiBuf1, binding.sourceSha, {
+    final: false,
+  });
+  assert.equal(partial2.database.length, 2);
+  assert.deepEqual(
+    partial2.records.map((r) => r.kind),
+    ['header', 'database', 'ingress'],
+  );
+
+  // Non-final rejects missing trailing newline, mismatched binding, wrong role record, and regression.
+  writeFileSync(
+    join(d2, 'database-observations.ndjson'),
+    JSON.stringify(dbHeader),
+    { mode: 0o600 },
+  );
+  assert.throws(() =>
+    readIsolatedSampler(d2, apiBuf1, binding.sourceSha, { final: false }),
+  );
+  writeFileSync(
+    join(d2, 'database-observations.ndjson'),
+    `${JSON.stringify({ ...dbHeader, databaseSampler: { ...binding, producer: 'database', runNonce: 'c'.repeat(32) } })}\n`,
+    { mode: 0o600 },
+  );
+  assert.throws(() =>
+    readIsolatedSampler(d2, apiBuf1, binding.sourceSha, { final: false }),
+  );
+  writeFileSync(
+    join(d2, 'database-observations.ndjson'),
+    `${JSON.stringify(dbHeader)}\n${JSON.stringify(apiEvent)}\n`,
+    { mode: 0o600 },
+  );
+  assert.throws(() =>
+    readIsolatedSampler(d2, apiBuf1, binding.sourceSha, { final: false }),
+  );
+
+  // Non-final with a finalized API buffer (containing footer) enforces full sealed check.
+  const sealed = sealedFixture(t);
+  assert.equal(
+    readIsolatedSampler(sealed.directory, sealed.buffer, sealed.sourceSha, {
+      final: false,
+    }).records.length,
+    2,
+  );
+});
