@@ -1,5 +1,6 @@
 import { GoogleAdsAdapter } from '@api/services/ads-gateway/adapters/google-ads.adapter';
 import { GoogleAdsService } from '@api/services/integrations/google-ads/services/google-ads.service';
+import { GoogleAdsAccountsService } from '@api/services/integrations/google-ads/services/google-ads-accounts.service';
 import { axiosResponse } from '@api-test/helpers/axios-response';
 import type { AdsAdapterContext } from '@genfeedai/contracts/interfaces';
 import { createMockLogger } from '@libs/logger/logger.mock';
@@ -154,7 +155,11 @@ describe('GoogleAdsAdapter details', () => {
       httpService,
       logger,
     );
-    adapter = new GoogleAdsAdapter(service, logger);
+    adapter = new GoogleAdsAdapter(
+      service,
+      new GoogleAdsAccountsService({} as never, service, logger),
+      logger,
+    );
   });
 
   describe('campaigns', () => {

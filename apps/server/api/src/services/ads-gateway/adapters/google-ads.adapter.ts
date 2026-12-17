@@ -13,6 +13,7 @@ import type {
   GoogleAdsMetrics,
 } from '@api/services/integrations/google-ads/interfaces/google-ads.interface';
 import { GoogleAdsService } from '@api/services/integrations/google-ads/services/google-ads.service';
+import { GoogleAdsAccountsService } from '@api/services/integrations/google-ads/services/google-ads-accounts.service';
 import {
   type AdsAdapterContext,
   type AdsEntityResultsParams,
@@ -50,21 +51,23 @@ export class GoogleAdsAdapter implements IAdsAdapter {
 
   constructor(
     private readonly googleAdsService: GoogleAdsService,
+    private readonly googleAdsAccountsService: GoogleAdsAccountsService,
     private readonly logger: LoggerService,
   ) {}
 
   async getAdAccounts(ctx: AdsAdapterContext): Promise<UnifiedAdAccount[]> {
-    const customers = await this.googleAdsService.listAccessibleCustomers(
+    const accounts = await this.googleAdsAccountsService.listSelectable(
       ctx.accessToken,
     );
 
-    return customers.map((c) => ({
-      currency: c.currencyCode,
-      id: c.id,
-      name: c.descriptiveName,
+    return accounts.map((account) => ({
+      currency: account.currencyCode ?? '',
+      id: account.id,
+      ...(account.managerId ? { loginCustomerId: account.managerId } : {}),
+      name: account.name,
       platform: this.platform,
-      status: c.isManager ? 'MANAGER' : 'ACTIVE',
-      timezone: c.timeZone,
+      status: 'ACTIVE',
+      timezone: account.timeZone ?? '',
     }));
   }
 

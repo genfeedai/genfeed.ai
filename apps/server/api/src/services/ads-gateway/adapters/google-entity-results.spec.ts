@@ -1,5 +1,6 @@
 import { GoogleAdsAdapter } from '@api/services/ads-gateway/adapters/google-ads.adapter';
 import { GoogleAdsService } from '@api/services/integrations/google-ads/services/google-ads.service';
+import { GoogleAdsAccountsService } from '@api/services/integrations/google-ads/services/google-ads-accounts.service';
 import { axiosResponse } from '@api-test/helpers/axios-response';
 import type { AdsAdapterContext } from '@genfeedai/contracts/interfaces';
 import { createMockLogger } from '@libs/logger/logger.mock';
@@ -99,13 +100,15 @@ describe('Google Ads results per entity', () => {
         return of(axiosResponse([{ results: runReport(days, body.query) }]));
       },
     } as unknown as HttpService;
+    const service = new GoogleAdsService(
+      { get: () => 'developer-token' } as never,
+      {} as never,
+      httpService,
+      logger,
+    );
     adapter = new GoogleAdsAdapter(
-      new GoogleAdsService(
-        { get: () => 'developer-token' } as never,
-        {} as never,
-        httpService,
-        logger,
-      ),
+      service,
+      new GoogleAdsAccountsService({} as never, service, logger),
       logger,
     );
   });

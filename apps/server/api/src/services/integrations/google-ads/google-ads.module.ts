@@ -20,7 +20,7 @@ const BaseModule = createServiceModule(GoogleAdsService, {
 
 @Module({
   controllers: [GoogleAdsController],
-  exports: [GoogleAdsService, GoogleAdsOAuthService],
+  exports: [GoogleAdsAccountsService, GoogleAdsService, GoogleAdsOAuthService],
   imports: BaseModule.imports ?? [],
   providers: BaseModule.providers ?? [],
 })

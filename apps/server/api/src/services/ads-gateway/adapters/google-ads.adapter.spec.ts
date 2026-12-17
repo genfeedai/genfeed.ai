@@ -1,6 +1,7 @@
 import { GoogleAdsAdapter } from '@api/services/ads-gateway/adapters/google-ads.adapter';
 import type { GoogleAdsCreateAdGroupInput } from '@api/services/integrations/google-ads/interfaces/google-ads.interface';
 import { GoogleAdsService } from '@api/services/integrations/google-ads/services/google-ads.service';
+import type { GoogleAdsAccountsService } from '@api/services/integrations/google-ads/services/google-ads-accounts.service';
 import {
   type AdsAdapterContext,
   AdsPlatform,
@@ -22,6 +23,9 @@ describe('GoogleAdsAdapter', () => {
     listCampaigns: ReturnType<typeof vi.fn>;
     pauseCampaign: ReturnType<typeof vi.fn>;
     updateCampaign: ReturnType<typeof vi.fn>;
+  };
+  let googleAdsAccountsService: {
+    listSelectable: ReturnType<typeof vi.fn>;
   };
   let logger: MockLogger;
 
@@ -48,12 +52,57 @@ describe('GoogleAdsAdapter', () => {
       updateCampaign: vi.fn(),
     };
 
+    googleAdsAccountsService = {
+      listSelectable: vi.fn().mockResolvedValue([]),
+    };
     logger = createMockLogger();
 
     adapter = new GoogleAdsAdapter(
       googleAdsService as unknown as GoogleAdsService,
+      googleAdsAccountsService as unknown as GoogleAdsAccountsService,
       logger,
     );
+  });
+
+  it('lists direct and manager-linked client accounts with loginCustomerId and timezone', async () => {
+    googleAdsAccountsService.listSelectable.mockResolvedValue([
+      {
+        currencyCode: 'USD',
+        id: '1111111111',
+        name: 'Direct Shop',
+        timeZone: 'America/New_York',
+      },
+      {
+        currencyCode: 'EUR',
+        id: '3333333333',
+        managerId: '2222222222',
+        managerName: 'Agency MCC',
+        name: 'Client EU',
+        timeZone: 'Europe/Paris',
+      },
+    ]);
+
+    await expect(
+      adapter.getAdAccounts({ ...ctx, adAccountId: '' }),
+    ).resolves.toEqual([
+      {
+        currency: 'USD',
+        id: '1111111111',
+        name: 'Direct Shop',
+        platform: AdsPlatform.GOOGLE,
+        status: 'ACTIVE',
+        timezone: 'America/New_York',
+      },
+      {
+        currency: 'EUR',
+        id: '3333333333',
+        loginCustomerId: '2222222222',
+        name: 'Client EU',
+        platform: AdsPlatform.GOOGLE,
+        status: 'ACTIVE',
+        timezone: 'Europe/Paris',
+      },
+    ]);
   });
 
   it('throws descriptive error for createCampaign', async () => {

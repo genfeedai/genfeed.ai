@@ -28,6 +28,8 @@ export interface UnifiedAdAccount {
   currency: string;
   timezone: string;
   status: string;
+  /** Google Ads: manager account id required as `login-customer-id` for this client account. */
+  loginCustomerId?: string;
 }
 
 export interface UnifiedCampaign {
