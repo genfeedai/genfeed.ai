@@ -216,6 +216,16 @@ describe('PublishingLayoutContent', () => {
     expect(modalCallbacks.articleMount).not.toHaveBeenCalled();
   });
 
+  it.each(['/acme/~/publishing/overview', '/acme/main/publishing/overview'])(
+    'keeps %s focused on monitoring',
+    (pathname) => {
+      usePathnameMock.mockReturnValue(pathname);
+      render(<PublishingLayoutContent>Overview</PublishingLayoutContent>);
+      expect(screen.getByRole('button', { name: /refresh/i })).toBeVisible();
+      expect(screen.queryByRole('button', { name: /new post/i })).toBeNull();
+    },
+  );
+
   it('renders one New post button and leaves filters to the posts list', () => {
     render(
       <PublishingLayoutContent>

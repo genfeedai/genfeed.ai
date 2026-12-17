@@ -8,10 +8,32 @@ vi.mock('next-intl', async () => {
   };
 });
 
+const runtimeSnapshot = vi.hoisted(
+  () => () =>
+    accessState.server
+      ? {
+          status: 'ready',
+          context: {
+            selectedServerKind: accessState.server,
+            generationExecution: 'remote',
+          },
+        }
+      : { status: 'web', context: null },
+);
+vi.mock(
+  '@genfeedai/services/core/desktop-runtime.service',
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import('@genfeedai/services/core/desktop-runtime.service')
+    >()),
+    desktopRuntimeService: { getCurrentSnapshot: runtimeSnapshot },
+  }),
+);
+
 vi.mock(
   '@/hooks/ui/use-desktop-runtime-context/use-desktop-runtime-context',
   () => ({
-    useDesktopRuntimeContext: () => ({ status: 'web', context: null }),
+    useDesktopRuntimeContext: runtimeSnapshot,
   }),
 );
 
@@ -24,6 +46,7 @@ import TopbarCreditsStatus from '@/components/topbars/credits-bar/TopbarCreditsS
 const mockUseSubscription = vi.fn();
 const mockGetTopbarBalances = vi.fn();
 const accessState = vi.hoisted(() => ({
+  server: null as 'cloud' | 'self-hosted' | null,
   isLowBalanceWarningEnabled: true,
   isTrialUsedUp: false,
   lowCreditThreshold: 1000 as number | null,
@@ -67,8 +90,10 @@ vi.mock('@genfeedai/config/license', async (importOriginal) => {
     await importOriginal<typeof import('@genfeedai/config/license')>();
   return {
     ...actual,
-    hasOrganizationBillingHint: () => true,
-    shouldShowCreditsNav: () => true,
+    hasOrganizationBillingHint: () => !accessState.server,
+    shouldShowCreditsNav: (
+      context: Parameters<typeof actual.shouldShowCreditsNav>[0],
+    ) => !accessState.server || actual.shouldShowCreditsNav(context),
   };
 });
 
@@ -143,6 +168,7 @@ describe('TopbarCreditsStatus', () => {
     queryClient = new QueryClient({
       defaultOptions: { queries: { gcTime: 0, retry: false } },
     });
+    accessState.server = null;
     accessState.isLowBalanceWarningEnabled = true;
     accessState.isTrialUsedUp = false;
     // The server-computed threshold (10% of a 10,000-credit plan here).
@@ -150,6 +176,25 @@ describe('TopbarCreditsStatus', () => {
     mockUseSubscription.mockReset();
     mockGetTopbarBalances.mockReset();
     mockGetTopbarBalances.mockResolvedValue({ segments: [] });
+  });
+
+  it('shows the low cloud wallet on desktop without a web billing hint', async () => {
+    accessState.server = 'cloud';
+    mockGetTopbarBalances.mockResolvedValue({
+      segments: [{ balance: 42, provider: 'genfeed' }],
+    });
+    renderPill(<TopbarCreditsStatus />);
+    expect(await screen.findByRole('link')).toHaveTextContent(
+      '42 credits left',
+    );
+    expect(mockUseSubscription).not.toHaveBeenCalled();
+  });
+
+  it('keeps self-hosted desktop wallets out of the topbar', () => {
+    accessState.server = 'self-hosted';
+    accessState.isTrialUsedUp = true;
+    renderPill(<TopbarCreditsStatus />);
+    expect(screen.queryByRole('link')).toBeNull();
   });
 
   it('shows one Top up link with the balance when it runs low', () => {
@@ -223,6 +268,7 @@ describe('TopbarCreditsStatus', () => {
 
     const link = screen.getByRole('link');
     expect(link).toHaveTextContent('Not enough credits');
+    expect(link).toHaveTextContent('5 credits left');
     expect(link).toHaveTextContent('Buy credits');
     expect(link).toHaveAttribute('href', '/test-org/~/settings/credits');
     expect(screen.getAllByRole('link')).toHaveLength(1);

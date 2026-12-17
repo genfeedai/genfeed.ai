@@ -111,10 +111,10 @@ function StatCell({ label, value }: SubscriptionStatCellProps) {
 export default function SettingsSubscriptionPage() {
   const runtime = useDesktopRuntimeContext();
   const translate = useTranslations('common.subscription');
-  const isSubscriptionAvailable =
-    runtime.status === 'web' || runtime.status === 'ready';
-
-  if (!isSubscriptionAvailable) {
+  if (runtime.status === 'loading' || runtime.status === 'switching') {
+    return <SkeletonCard label={translate('title')} showImage={false} />;
+  }
+  if (runtime.status !== 'web' && runtime.status !== 'ready') {
     return (
       <div className="flex flex-col gap-4 pb-10">
         <h1 className="sr-only">{translate('title')}</h1>

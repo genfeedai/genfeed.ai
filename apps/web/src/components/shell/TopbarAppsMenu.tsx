@@ -3,6 +3,7 @@
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { cn } from '@genfeedai/helpers';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { useQuery } from '@tanstack/react-query';
 import { Button } from '@ui/primitives/button';
 import { ButtonGroup } from '@ui/primitives/button-group';
 import {
@@ -16,7 +17,7 @@ import {
 } from '@ui-constants/shell-chrome.constant';
 import { ChevronDown, Download, Terminal } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import AppsMenuCliRow from '@/components/shell/apps-menu/AppsMenuCliRow';
 import AppsMenuConnectorRow from '@/components/shell/apps-menu/AppsMenuConnectorRow';
 import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
@@ -40,37 +41,19 @@ export default function TopbarAppsMenu({ orgSlug }: TopbarAppsMenuProps) {
   const isMacBrowser = useIsMacBrowser();
   const isDesktopClient = useIsDesktopClient();
   const [isOpen, setIsOpen] = useState(false);
-  const [isCliInstalled, setIsCliInstalled] = useState(false);
-
-  // use-effect-audit: ignore checks Electron main for an already-installed Genfeed CLI
-  useEffect(() => {
-    if (!isDesktopClient) {
-      setIsCliInstalled(false);
-      return;
-    }
-
-    const detect = getDesktopBridge()?.app?.detectEditingTools;
-    if (typeof detect !== 'function') {
-      return;
-    }
-
-    let cancelled = false;
-    void detect()
-      .then((readiness) => {
-        if (cancelled) {
-          return;
-        }
-        const cli = readiness.tools.find((tool) => tool.key === 'genfeed-cli');
-        setIsCliInstalled(Boolean(cli && cli.status !== 'missing'));
-      })
-      .catch(() => {
-        // Keep the button visible if local detection fails.
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [isDesktopClient]);
+  const { data: isCliInstalled } = useQuery({
+    queryKey: ['desktop', 'genfeed-cli-installed'],
+    enabled: isDesktopClient,
+    retry: false,
+    queryFn: async () => {
+      const readiness = await getDesktopBridge()?.app?.detectEditingTools?.();
+      return (
+        readiness?.tools.some(
+          (tool) => tool.key === 'genfeed-cli' && tool.status !== 'missing',
+        ) ?? false
+      );
+    },
+  });
 
   const effectiveOrgSlug = orgSlug ?? resolvedOrgSlug;
   const offersDesktop = isMacBrowser && !isDesktopClient;

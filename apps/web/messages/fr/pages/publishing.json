@@ -256,6 +256,10 @@
     "queueBucketNear": "Dans les 3 prochaines heures",
     "queueDescription": "Publications planifiées dans les prochaines 24 heures.",
     "queueEmpty": "Rien de planifié dans les prochaines 24 heures.",
+    "recentTitle": "Publications récentes",
+    "recentEmpty": "Aucune publication pour le moment.",
+    "recentError": "Impossible de charger les publications récentes.",
+    "untitledPost": "Publication sans titre",
     "queueTitle": "Prochaines 24 heures"
   },
   "release": {

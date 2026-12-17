@@ -791,12 +791,7 @@ describe('SettingsSubscriptionPage', () => {
       },
     );
     it.each([
-      ['loading', { status: 'loading', context: null }],
       ['unavailable', { status: 'unavailable', context: null }],
-      [
-        'switching from cloud',
-        { status: 'switching', context: subscriptionCloudContext },
-      ],
     ] satisfies [string, DesktopRuntimeSnapshot][])(
       'renders a neutral unavailable state for %s even with a cosmetic license hint',
       async (_name, snapshot) => {
@@ -898,7 +893,14 @@ describe('SettingsSubscriptionPage', () => {
             expect(useSubscriptionMock).toHaveBeenCalled();
             expect(useBillingAccountMock).toHaveBeenCalled();
           } else {
-            expect(screen.getByText('Subscription unavailable')).toBeVisible();
+            if (snapshot.status === 'unavailable') {
+              expect(
+                screen.getByText('Subscription unavailable'),
+              ).toBeVisible();
+            } else {
+              expect(screen.queryByText('Subscription unavailable')).toBeNull();
+              expect(screen.getByRole('status')).toBeVisible();
+            }
             expect(useSubscriptionMock).not.toHaveBeenCalled();
             expect(useBillingAccountMock).not.toHaveBeenCalled();
           }

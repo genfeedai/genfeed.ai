@@ -10,6 +10,7 @@ import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const modal = vi.hoisted(() => ({
+  hasModules: false,
   close: vi.fn(),
   pageId: 'organization/general' as string | null,
   select: vi.fn(),
@@ -73,7 +74,7 @@ vi.mock('@/components/shell/modal-organization-scope.context', () => {
 });
 
 vi.mock('@/components/shell/use-available-rail-apps', () => ({
-  useHasAppsBeyondDashboard: () => false,
+  useHasAppsBeyondDashboard: () => modal.hasModules,
 }));
 
 vi.mock('next-intl', async () => {
@@ -124,6 +125,7 @@ import SettingsModal from './SettingsModal';
 
 describe('SettingsModal', () => {
   beforeEach(() => {
+    modal.hasModules = false;
     modal.close.mockReset();
     modal.select.mockReset();
     modal.pageId = 'organization/general';
@@ -141,6 +143,15 @@ describe('SettingsModal', () => {
     render(<SettingsModal />);
 
     expect(screen.queryByTestId('settings-modal')).not.toBeInTheDocument();
+  });
+
+  it('aligns the bare Modules grid with the modal heading', async () => {
+    modal.hasModules = true;
+    modal.pageId = 'organization/modules';
+    render(<SettingsModal />);
+    const page = await screen.findByTestId('page-stub');
+    expect(page).toHaveTextContent('organization:modules');
+    expect(page.parentElement).toHaveClass('p-5', 'sm:p-6');
   });
 
   it("an organization's gear shows only that organization's pages, named by the organization", async () => {

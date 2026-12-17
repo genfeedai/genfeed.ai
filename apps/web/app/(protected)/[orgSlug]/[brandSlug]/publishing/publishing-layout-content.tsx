@@ -141,20 +141,22 @@ function PublishingLayoutContentContent({ children }: { children: ReactNode }) {
           <SubbarControls
             filters={filtersNode}
             primaryAction={
-              <Button
-                size={ButtonSize.SM}
-                variant={ButtonVariant.DEFAULT}
-                withWrapper={false}
-                className="shrink-0"
-                ariaLabel={translate('newPost')}
-                icon={<Plus className="size-4" />}
-                label={
-                  <span className="hidden @[64rem]/publishing:inline">
-                    {translate('newPost')}
-                  </span>
-                }
-                onClick={handleNewPost}
-              />
+              routeSuffix[0] === 'overview' ? undefined : (
+                <Button
+                  size={ButtonSize.SM}
+                  variant={ButtonVariant.DEFAULT}
+                  withWrapper={false}
+                  className="shrink-0"
+                  ariaLabel={translate('newPost')}
+                  icon={<Plus className="size-4" />}
+                  label={
+                    <span className="hidden @[64rem]/publishing:inline">
+                      {translate('newPost')}
+                    </span>
+                  }
+                  onClick={handleNewPost}
+                />
+              )
             }
             secondaryActions={scheduleActionsNode}
             views={viewToggleNode}

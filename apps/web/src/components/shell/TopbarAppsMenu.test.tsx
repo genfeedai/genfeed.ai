@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   fireEvent,
   render,
@@ -59,8 +60,16 @@ vi.mock('next-intl', async () => {
 
 import TopbarAppsMenu from './TopbarAppsMenu';
 
+function renderMenu() {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <TopbarAppsMenu orgSlug="acme" />
+    </QueryClientProvider>,
+  );
+}
+
 function openMenu(triggerName: string) {
-  render(<TopbarAppsMenu orgSlug="acme" />);
+  renderMenu();
   fireEvent.click(screen.getByRole('button', { name: triggerName }));
   return screen.getByTestId('apps-menu');
 }
@@ -81,7 +90,7 @@ describe('TopbarAppsMenu', () => {
   });
 
   it('downloads Desktop in one click on a Mac, beside a caret of the shared top bar size', () => {
-    render(<TopbarAppsMenu orgSlug="acme" />);
+    renderMenu();
 
     expect(
       screen.getByRole('link', { name: 'Download for Mac' }),
@@ -185,7 +194,7 @@ describe('TopbarAppsMenu', () => {
       },
     });
 
-    render(<TopbarAppsMenu orgSlug="acme" />);
+    renderMenu();
 
     await waitFor(() => {
       expect(screen.queryByTestId('topbar-apps')).not.toBeInTheDocument();
@@ -204,7 +213,7 @@ describe('TopbarAppsMenu', () => {
       },
     });
 
-    render(<TopbarAppsMenu orgSlug="acme" />);
+    renderMenu();
 
     await waitFor(() => {
       expect(detectEditingTools).toHaveBeenCalledOnce();
