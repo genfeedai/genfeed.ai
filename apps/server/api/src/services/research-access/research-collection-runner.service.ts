@@ -14,7 +14,11 @@ import {
   type ResearchCollectionJobRecord,
   ResearchCollectionJobService,
 } from '@api/services/research-access/research-collection-job.service';
-import { noteResearchRunStarted } from '@api/services/research-access/research-scan.context';
+import {
+  noteResearchRunStarted,
+  type ResearchRunToken,
+  releaseZeroCostFailedResearchRun,
+} from '@api/services/research-access/research-scan.context';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { HttpService } from '@nestjs/axios';
@@ -24,6 +28,11 @@ import { firstValueFrom } from 'rxjs';
 const API_URL = 'https://api.apify.com/v2';
 const RUN_POLL_MS = 5_000;
 const RUN_WAIT_MS = 120_000;
+/**
+ * Apify can still show a preliminary cost right after a run ends and asks
+ * callers to wait about 10 seconds for a stable figure.
+ */
+const RUN_COST_SETTLE_MS = 10_000;
 const TERMINAL_RUN_STATUSES = new Set([
   'ABORTED',
   'FAILED',
@@ -212,7 +221,7 @@ export class ResearchCollectionRunner {
       scope,
       submissionAt,
     );
-    noteResearchRunStarted(job.organizationId);
+    const runToken = noteResearchRunStarted(job.organizationId);
     this.baseService.logRunStarted({
       actorId,
       runId: run.id,
@@ -227,12 +236,16 @@ export class ResearchCollectionRunner {
         'research_collection_recovery_pending',
       );
     }
-    return this.finishRecordedRun({
-      ...job,
-      datasetId: run.defaultDatasetId,
-      scope,
-      upstreamRunId: run.id,
-    });
+    return this.finishRecordedRun(
+      {
+        ...job,
+        datasetId: run.defaultDatasetId,
+        scope,
+        upstreamRunId: run.id,
+      },
+      false,
+      runToken,
+    );
   }
 
   private async startActorOrStop(
@@ -279,6 +292,7 @@ export class ResearchCollectionRunner {
   private async finishRecordedRun<T>(
     job: ResearchCollectionJobRecord,
     recoveryOnly = false,
+    startedRunToken?: ResearchRunToken,
   ): Promise<T[]> {
     if (!job.upstreamRunId) {
       throw new ServiceUnavailableException(
@@ -333,6 +347,9 @@ export class ResearchCollectionRunner {
         throw new ServiceUnavailableException(
           'research_collection_recovery_pending',
         );
+      if (usage === 0) {
+        releaseZeroCostFailedResearchRun(job.organizationId, startedRunToken);
+      }
       if (recoveryOnly || !currentAccess.isAllowed)
         throw new ServiceUnavailableException(
           currentAccess.isAllowed
@@ -528,12 +545,24 @@ export class ResearchCollectionRunner {
     const started = Date.now();
     while (Date.now() - started < RUN_WAIT_MS) {
       const run = await this.readRun(runId, token);
-      if (TERMINAL_RUN_STATUSES.has(run.status)) return run;
+      if (TERMINAL_RUN_STATUSES.has(run.status)) {
+        return this.confirmZeroCostFailure(run, token);
+      }
       await new Promise((resolve) => setTimeout(resolve, RUN_POLL_MS));
     }
     throw new ServiceUnavailableException(
       'research_collection_recovery_pending',
     );
+  }
+
+  /** A failed run gives its scan back only at zero cost, so read that cost twice. */
+  private async confirmZeroCostFailure(
+    run: ApifyActorRun,
+    token: string,
+  ): Promise<ApifyActorRun> {
+    if (run.status === 'SUCCEEDED' || run.usageTotalUsd !== 0) return run;
+    await new Promise((resolve) => setTimeout(resolve, RUN_COST_SETTLE_MS));
+    return this.readRun(run.id, token);
   }
 
   private async readRun(runId: string, token: string): Promise<ApifyActorRun> {

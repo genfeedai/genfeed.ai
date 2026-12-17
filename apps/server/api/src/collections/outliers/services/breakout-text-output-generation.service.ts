@@ -9,10 +9,8 @@ import { isBreakoutMediaFormat } from '@api/collections/outliers/services/breako
 import { BreakoutOutputQualityService } from '@api/collections/outliers/services/breakout-output-quality.service';
 import { bindBreakoutPostArtifact } from '@api/collections/outliers/services/breakout-output-recovery.util';
 import { BreakoutReviewHandoffService } from '@api/collections/outliers/services/breakout-review-handoff.service';
-import {
-  type PostCreateInput,
-  PostsService,
-} from '@api/collections/posts/services/posts.service';
+import type { PostCreateInput } from '@api/collections/posts/services/post-create.types';
+import { PostsService } from '@api/collections/posts/services/posts.service';
 import { BrandedTextGenerationService } from '@api/services/branded-text-generation/branded-text-generation.service';
 import type {
   BrandedTextGenerationOutcomeV1,

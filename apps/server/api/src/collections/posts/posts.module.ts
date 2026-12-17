@@ -33,6 +33,7 @@ import { PostsPlatformEditController } from '@api/collections/posts/controllers/
 import { PostsRemovalController } from '@api/collections/posts/controllers/operations/posts-removal.controller';
 import { PostsRetryController } from '@api/collections/posts/controllers/operations/posts-retry.controller';
 import { PostsThreadDraftController } from '@api/collections/posts/controllers/operations/posts-thread-draft.controller';
+import { PostsTranslationController } from '@api/collections/posts/controllers/operations/posts-translation.controller';
 import { PostsController } from '@api/collections/posts/controllers/posts.controller';
 import { PostVariationSourceGuard } from '@api/collections/posts/guards/post-variation-source.guard';
 import { PostAccountFanoutModule } from '@api/collections/posts/post-account-fanout.module';
@@ -45,6 +46,7 @@ import { PostPlatformEditService } from '@api/collections/posts/services/post-pl
 import { PostRemovalService } from '@api/collections/posts/services/post-removal.service';
 import { PostRepurposeService } from '@api/collections/posts/services/post-repurpose.service';
 import { PostRetryService } from '@api/collections/posts/services/post-retry.service';
+import { PostTranslationService } from '@api/collections/posts/services/post-translation.service';
 import { PostVariationService } from '@api/collections/posts/services/post-variation.service';
 import { ReviewablePostsService } from '@api/collections/posts/services/reviewable-posts.service';
 import { PublishApprovalsModule } from '@api/collections/publish-approvals/publish-approvals.module';
@@ -63,6 +65,7 @@ import { GhostModule } from '@api/services/integrations/ghost/ghost.module';
 import { GoogleBusinessModule } from '@api/services/integrations/google-business/google-business.module';
 import { LinkedInModule } from '@api/services/integrations/linkedin/linkedin.module';
 import { MastodonModule } from '@api/services/integrations/mastodon/mastodon.module';
+import { OpenRouterModule } from '@api/services/integrations/openrouter/openrouter.module';
 import { RedditModule } from '@api/services/integrations/reddit/reddit.module';
 import { ReplicateModule } from '@api/services/integrations/replicate/replicate.module';
 import { ShopifyModule } from '@api/services/integrations/shopify/shopify.module';
@@ -88,6 +91,7 @@ import { Module } from '@nestjs/common';
     PostsAccountGenerationRetryController,
     PostsLinkPreviewController,
     PostsThreadDraftController,
+    PostsTranslationController,
     PostsOperationsController,
     PostsPlatformEditController,
     PostsRemovalController,
@@ -100,6 +104,7 @@ import { Module } from '@nestjs/common';
     PostAccountFanoutModule,
     PostLifecycleModule,
     PostRepurposeService,
+    PostTranslationService,
     PostsCoreModule,
     ReviewablePostsService,
   ],
@@ -139,6 +144,7 @@ import { Module } from '@nestjs/common';
     MembersModule,
     ModelsModule,
     NotificationsPublisherModule,
+    OpenRouterModule,
     OrganizationSettingsModule,
     PostAccountFanoutModule,
     PostGroupsModule,
@@ -161,6 +167,7 @@ import { Module } from '@nestjs/common';
     PostRemovalService,
     PostRetryService,
     PostRepurposeService,
+    PostTranslationService,
     PostVariationService,
     PostVariationSourceGuard,
     TextTaskModelGuard,

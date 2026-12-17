@@ -2,6 +2,9 @@ import type {
   IEditorClip,
   IEditorEffect,
   IEditorRenderStyle,
+  IEditorTextOverlay,
+  IEditorTextOverlaySegment,
+  IEditorTextOverlayStyle,
   IEditorTransition,
 } from '@genfeedai/contracts/interfaces';
 
@@ -100,6 +103,10 @@ export function buildEditorRenderStyle(
     }
   }
 
+  if (clip.zoom !== undefined && clip.zoom !== 1) {
+    transforms.push(`scale(${clip.zoom})`);
+  }
+
   return {
     filter: buildEditorCssFilter(clip.effects),
     ...(opacity < 1 ? { opacity } : {}),
@@ -120,4 +127,82 @@ export function editorStillScale(
 ): number {
   const progress = durationFrames > 1 ? clamp(frame / (durationFrames - 1)) : 0;
   return 1 + EDITOR_STILL_PUSH_IN * progress;
+}
+
+const TEXT_SHADOW = '2px 2px 4px rgba(0,0,0,0.5)';
+
+/** The box a text overlay is drawn in. */
+export function buildEditorTextOverlayStyle(
+  overlay: IEditorTextOverlay,
+): IEditorTextOverlayStyle {
+  const isCaption = overlay.layout === 'caption';
+  const padding = overlay.padding ?? 8;
+
+  return {
+    backgroundColor: overlay.backgroundColor,
+    borderRadius: overlay.borderRadius,
+    color: overlay.color,
+    fontFamily: overlay.fontFamily ?? 'Arial',
+    fontSize: overlay.fontSize,
+    fontWeight: overlay.fontWeight ?? 700,
+    left: `${overlay.position.x}%`,
+    // A caption pill is wider than it is tall.
+    padding: isCaption ? `${padding}px ${padding * 2}px` : padding,
+    position: 'absolute',
+    // Dark text on a pill smears under a shadow; bare text needs one.
+    textShadow: isCaption && overlay.backgroundColor ? undefined : TEXT_SHADOW,
+    top: `${overlay.position.y}%`,
+    transform: 'translate(-50%, -50%)',
+    whiteSpace: 'pre-wrap',
+    ...(overlay.layout === 'card'
+      ? {
+          lineHeight: 1.28,
+          overflowWrap: 'anywhere',
+          textAlign: 'center',
+          whiteSpace: 'normal',
+          width: '82%',
+        }
+      : {}),
+    ...(isCaption
+      ? {
+          lineHeight: 1.2,
+          maxWidth: '88%',
+          overflowWrap: 'anywhere',
+          textAlign: 'center',
+          width: 'max-content',
+        }
+      : {}),
+  };
+}
+
+/**
+ * The overlay text at `frame` of its clip, split around the word being spoken.
+ * A word stays lit until the next one starts, so pauses do not flicker.
+ */
+export function editorTextOverlaySegments(
+  overlay: IEditorTextOverlay,
+  frame: number,
+): IEditorTextOverlaySegment[] {
+  const { highlightColor, text, wordStartFrames } = overlay;
+  const words = [...text.matchAll(/\S+/gu)];
+  if (
+    !highlightColor ||
+    !wordStartFrames ||
+    wordStartFrames.length !== words.length
+  ) {
+    return [{ text }];
+  }
+
+  const active =
+    words[wordStartFrames.filter((start) => start <= frame).length - 1];
+  if (!active) {
+    return [{ text }];
+  }
+
+  const end = active.index + active[0].length;
+  return [
+    { text: text.slice(0, active.index) },
+    { color: highlightColor, text: active[0] },
+    { text: text.slice(end) },
+  ].filter((segment) => segment.text.length > 0);
 }

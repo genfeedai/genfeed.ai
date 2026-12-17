@@ -1,4 +1,28 @@
 {
+  "avatarDelivery": {
+    "delivery": "Vortragsstil",
+    "resolution": "Videoauflösung",
+    "aspectRatio": "Videoformat",
+    "needsAvatar6": "Vortragsstil und 2K benötigen einen Avatar, der Avatar 6 unterstützt.",
+    "options": {
+      "natural": "Natürlich",
+      "calm": "Ruhig",
+      "energetic": "Energisch",
+      "direct": "Direkt in die Kamera"
+    }
+  },
+  "avatarAudio": {
+    "listen": "Erst anhören",
+    "redo": "Neu aufnehmen",
+    "remove": "Audio verwerfen",
+    "player": "Sprachaufnahme",
+    "approved": "Dein Video verwendet genau diese Aufnahme.",
+    "price": "{credits, plural, one {# Credit} other {# Credits}}",
+    "ownKey": "Nutzt deinen eigenen Sprachschlüssel, keine Credits",
+    "priceLoading": "Preis wird geprüft…",
+    "priceUnavailable": "Preis nicht verfügbar",
+    "failed": "Die Sprachaufnahme konnte nicht erstellt werden. Versuche es erneut."
+  },
   "editImage": {
     "fluxResolution": "FLUX-Auflösung",
     "fluxAspectRatio": "FLUX-Seitenverhältnis",

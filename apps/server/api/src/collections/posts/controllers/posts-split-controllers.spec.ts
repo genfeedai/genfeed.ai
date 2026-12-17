@@ -8,6 +8,7 @@ import { PostsPlatformEditController } from '@api/collections/posts/controllers/
 import { PostsRemovalController } from '@api/collections/posts/controllers/operations/posts-removal.controller';
 import { PostsRetryController } from '@api/collections/posts/controllers/operations/posts-retry.controller';
 import { PostsThreadDraftController } from '@api/collections/posts/controllers/operations/posts-thread-draft.controller';
+import { PostsTranslationController } from '@api/collections/posts/controllers/operations/posts-translation.controller';
 import { PostsController } from '@api/collections/posts/controllers/posts.controller';
 import { PostsModule } from '@api/collections/posts/posts.module';
 import { API_KEY_SCOPES_KEY } from '@api/helpers/guards/api-key/api-key.guard';
@@ -52,6 +53,7 @@ describe('Posts split controllers', () => {
     PostsRemovalController,
     PostsRetryController,
     PostsThreadDraftController,
+    PostsTranslationController,
   ])('preserves the shared posts role guard on %s', (controllerClass) => {
     expect(Reflect.getMetadata(GUARDS_METADATA, controllerClass)).toContain(
       RolesGuard,
@@ -68,6 +70,7 @@ describe('Posts split controllers', () => {
       PostsAccountGenerationRetryController,
       PostsLinkPreviewController,
       PostsThreadDraftController,
+      PostsTranslationController,
       PostsOperationsController,
       PostsPlatformEditController,
       PostsRemovalController,

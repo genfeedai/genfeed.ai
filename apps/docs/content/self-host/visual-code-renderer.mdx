@@ -19,6 +19,8 @@ Build the pinned image from the repository root:
 docker build --build-arg NODE_VERSION="$(cat .node-version)" -f docker/Dockerfile.visual-code -t genfeed-visual-code:4.0.530 .
 ```
 
+The renderer protocol has its own version, which the API, the coordinator and the image must share. When you upgrade Genfeed, rebuild the image and restart the coordinator from the same release as the API and workflow workers. If the API and coordinator differ, Motion reports the renderer as unavailable. If the coordinator runs an older image, jobs stop with `renderer_version_mismatch`. Quotes approved before the upgrade must be requested again.
+
 Run `scripts/visual-code/coordinator.mjs` under a dedicated service account permitted to start only this renderer workload. Supply `VISUAL_CODE_STATE_DIR` as an absolute persistent disk path with mode `0700` and `VISUAL_CODE_RENDERER_TOKEN` as a private token of at least 32 characters. Set these through your service manager or secret store. The coordinator binds loopback port 8789; use an authenticated HTTPS internal proxy if your API runs on a different host.
 
 Application configuration:

@@ -39,7 +39,7 @@ Before execution, write private `runtime-preflight.json` at the artifact root wi
 exact keys `gitHead`, `platform`, `nodeVersion`, `ffmpegVersion`, `ffprobeVersion`,
 `runscVersion`, `imageId`, `dockerRuntime`, `rendererVersion`. Record actual observations:
 current candidate SHA, Linux, Node 26, first trimmed version lines, Docker image SHA256,
-runsc and renderer 4.0.530. The suite rejects missing, malformed or stale preflight;
+runsc and the `RENDERER_VERSION` of `protocol.mjs`. The suite rejects missing, malformed or stale preflight;
 it also rejects changes to this file during a run. Health still requires a live check.
 
 ```sh
@@ -62,6 +62,16 @@ network, host-file, credential, install and deadline denials. Inspect saved MP4/
 and record their paths/hashes and honest results alongside exact-head CI. Synthetic
 provider evidence cannot close all Studio/agent/auth entrypoint acceptance.
 
+## Movement report
+
+`motion-analysis.mjs` decides which frames a preview shows and what it reports about movement. For a request with an MP4 output the runner first renders up to 112 frames at 320 pixels, at irregular steps so a loop cannot line up with the sampling. It compares them, then narrows the strongest jumps down to the exact cut and confirms long still stretches with extra frames. After that it renders up to 8 full-size stills: first, last, both sides of the strongest cuts, the rest spread out. The result carries `motion: { stillSpans, cuts }` in frame numbers. Both `protocol.mjs` and the API validate it as untrusted: closed objects, bounded ascending arrays, integers inside the composition.
+
+A span is still when less than 0.1% of the picture's cells change over at least a second. Grain and soft looping backgrounds are ignored by looking at local detail instead of raw colour. A cut needs at least 8% of the cells to change and three times the change around it. What counts as too still is the API's decision (`visual-motion-report.util.ts`).
+
+Not caught: very heavy grain or detailed looping particles over frozen content, a one-frame flash between samples, and a small swap on an unchanged background. Requests for stills only skip the pass and report nothing.
+
+`motion-analysis.browser.test.mjs` proves this on real renders of the pieces in `motion-fixtures.mjs`. It needs the same browser variable as the evidence test below and takes several minutes.
+
 ## Render evidence
 
 Every export carries `evidence` per output: what Chromium really rendered, read through the DevTools protocol (the font engine and layout tree), never through page JavaScript. At the screenshot of an inspected frame the runner records each visible text layer (text, bounds, computed style, and `CSS.getPlatformFontsForNode`, which names the fonts that drew the glyphs, including fallbacks), `@font-face` loads (`CSS.fontsUpdated`, tied to the staged asset by id and sha256), and placed images and videos. A staged asset is reported only when Chromium actually fetched it from the page's own origin (`Network` responses), never from a URL's shape; an `OffthreadVideo` frame is a `blob:` URL the DOM cannot tie to a file, so it is placed but unresolved. The page is frozen (page scripts disabled, CSS animations stopped) from the observation through the screenshot, so a composition cannot show the observer one DOM and the exported pixels another; if it cannot be frozen, nothing is observed. A still inspects its frame; a video inspects its first, middle and last frames. Previews carry none.
@@ -72,7 +82,7 @@ The API binds these observations to the sha256 of the exact exported bytes and s
 
 ```sh
 cd scripts/visual-code && bun install --frozen-lockfile
-VISUAL_CODE_EVIDENCE_BROWSER=/path/to/chrome node --test render-evidence.browser.test.mjs
+VISUAL_CODE_EVIDENCE_BROWSER=/path/to/chrome node --test render-evidence.browser.test.mjs motion-analysis.browser.test.mjs
 ```
 
 `isolation-acceptance.mjs` asserts the same cases inside the runsc image, where the installed DejaVu fonts are the fallback.

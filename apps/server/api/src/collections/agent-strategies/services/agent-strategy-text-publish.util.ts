@@ -5,10 +5,8 @@ import {
 } from '@api/collections/agent-strategies/services/agent-strategy-autopilot.helpers';
 import type { PostDocument } from '@api/collections/posts/post.schema';
 import type { PostAccountTarget } from '@api/collections/posts/services/post-account-fanout.service';
-import type {
-  PostCreateInput,
-  PostsService,
-} from '@api/collections/posts/services/posts.service';
+import type { PostCreateInput } from '@api/collections/posts/services/post-create.types';
+import type { PostsService } from '@api/collections/posts/services/posts.service';
 import { PostCategory, TargetExecutionState } from '@genfeedai/contracts';
 
 export interface AutopilotTextScheduleInput {

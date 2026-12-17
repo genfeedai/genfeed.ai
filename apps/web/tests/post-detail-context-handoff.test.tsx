@@ -18,7 +18,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('./next-intl.stub');
-  return { useTranslations: translateFromCatalog };
+  return { useLocale: () => 'en', useTranslations: translateFromCatalog };
 });
 
 vi.mock('@/features/posts/hooks/use-post-detail/use-post-detail', () => ({
@@ -54,6 +54,7 @@ vi.mock(
     usePostRepurposeModal: () => ({
       openPostRepurposeModal: mocks.openPostRepurposeModal,
     }),
+    usePostTranslateModal: () => ({ openPostTranslateModal: vi.fn() }),
   }),
 );
 

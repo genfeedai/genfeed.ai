@@ -3779,6 +3779,7 @@
       "upscale": "Agrandir",
       "extend": "Prolonger la vidéo",
       "editor": "Ouvrir l'éditeur",
+      "finishVideo": "Finaliser cette vidéo",
       "availability": {
         "sourceUnavailable": "Cette source est indisponible dans l'espace de travail et la marque actuels.",
         "modelUnavailable": "Un modèle pris en charge est indisponible. Actualisez les modèles avant de continuer.",

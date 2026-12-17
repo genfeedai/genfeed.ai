@@ -15,6 +15,7 @@ export enum AiActionType {
   SUGGEST_KEYWORDS = 'suggest-keywords',
   CONTENT_SUGGEST = 'content-suggest',
   ANALYTICS_INSIGHT = 'analytics-insight',
+  TRANSLATE = 'translate',
 }
 
 export class ExecuteAiActionDto {

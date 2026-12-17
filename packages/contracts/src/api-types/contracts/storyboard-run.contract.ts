@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { brandRemixScenePipelineSchema } from './brand-remix-scene.contract';
+import { contentLanguageSchema } from './content-language.contract';
 import { storyboardARollSchema } from './storyboard-a-roll.contract';
 import { storyboardAssetGenerationSchema } from './storyboard-asset-bible.contract';
 import { storyboardCharacterReplacementSchema } from './storyboard-character-replace.contract';
@@ -121,32 +122,12 @@ export const createStoryboardRunSchema = z
       .optional(),
   })
   .strict();
-/** Languages a long-form video can be remade in; the presenter voices speak all of them. */
-export const STORYBOARD_TRANSLATION_LANGUAGES = [
-  'en',
-  'es',
-  'fr',
-  'de',
-  'it',
-  'pt',
-  'nl',
-  'pl',
-  'tr',
-  'ja',
-  'ko',
-  'zh',
-  'hi',
-  'ar',
-] as const;
-export const storyboardTranslationLanguageSchema = z.enum(
-  STORYBOARD_TRANSLATION_LANGUAGES,
-);
 /** Copies a long-form storyboard into a new one with its script in another language. */
 export const translateStoryboardRunSchema = z
   .object({
     clientRequestId: z.string().uuid(),
     expectedRevision: z.number().int().positive(),
-    language: storyboardTranslationLanguageSchema,
+    language: contentLanguageSchema,
   })
   .strict();
 export const controlStoryboardRunSchema = z
@@ -172,9 +153,6 @@ export type StoryboardRunConfig = z.infer<typeof storyboardRunConfigSchema>;
 export type StoryboardRun = z.infer<typeof storyboardRunSchema>;
 export type CreateStoryboardRun = z.infer<typeof createStoryboardRunSchema>;
 export type ControlStoryboardRun = z.infer<typeof controlStoryboardRunSchema>;
-export type StoryboardTranslationLanguage = z.infer<
-  typeof storyboardTranslationLanguageSchema
->;
 export type TranslateStoryboardRun = z.infer<
   typeof translateStoryboardRunSchema
 >;

@@ -32,6 +32,7 @@ describe('isMcpApprovalGated', () => {
     'enhance_prompt',
     'generate_content',
     'repurpose_post',
+    'translate_post',
     'import_source_post',
     'import_research_ad',
   ])('lets %s through: neither media generation nor posting', (name) => {

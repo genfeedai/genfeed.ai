@@ -56,5 +56,46 @@
     "unsaved": "Cambios sin guardar"
   },
   "untitled": "Proyecto sin título",
-  "videoEdit": "Edición de vídeo"
+  "videoEdit": "Edición de vídeo",
+  "finish": {
+    "title": "Termina este vídeo",
+    "description": "Cada vista previa usa tu vídeo, tu guion y tu marca.",
+    "preview": "Vista previa",
+    "play": "Reproducir vista previa",
+    "pause": "Pausar vista previa",
+    "styles": "Estilo",
+    "loadingWords": "Obteniendo las palabras de tu vídeo",
+    "noWords": "Necesita voz en el vídeo",
+    "hookLabel": "Texto del gancho",
+    "hookHelp": "Sale de tu guion. Edítalo o prueba otro.",
+    "tryAnother": "Probar otro",
+    "export": "Exportar vídeo",
+    "open": "Abrir en el editor",
+    "exportStarted": "Exportación iniciada. El vídeo terminado aparecerá en tu Biblioteca.",
+    "exportFailed": "No se pudo exportar el vídeo. Inténtalo de nuevo.",
+    "openFailed": "No se pudo abrir el editor. Inténtalo de nuevo.",
+    "wordsFailed": "No se pudieron leer las palabras de este vídeo, así que no hay subtítulos disponibles.",
+    "wordsEmpty": "No se encontró voz en este vídeo, así que no hay subtítulos disponibles.",
+    "retry": "Intentar de nuevo",
+    "loadFailed": "No se pudo cargar este vídeo de avatar.",
+    "projectName": "Vídeo de avatar",
+    "styleOptions": {
+      "original": {
+        "title": "Original",
+        "description": "Tu vídeo tal cual"
+      },
+      "clean": {
+        "title": "Limpio",
+        "description": "Subtítulos al ritmo de tus palabras"
+      },
+      "hook": {
+        "title": "Gancho",
+        "description": "Un título y subtítulos"
+      },
+      "punch": {
+        "title": "Impacto",
+        "description": "Una palabra grande cada vez"
+      }
+    }
+  }
 }

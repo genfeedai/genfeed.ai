@@ -12,6 +12,10 @@ import { ConfigService } from '@libs/config/config.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { z } from 'zod';
+import {
+  isResultForJob,
+  visualMotionReportSchema,
+} from '../utils/visual-motion-report.util';
 
 const receiptSchema = z.object({
   id: z.string(),
@@ -40,6 +44,7 @@ const resultSchema = z.strictObject({
     )
     .max(8),
   diagnostics: z.array(z.string()).max(8),
+  motion: visualMotionReportSchema.optional(),
 });
 
 /**
@@ -250,12 +255,14 @@ export class VisualProjectRendererClientService {
           'visual_renderer_receipt_unavailable',
         );
     }
-    return {
-      receipt,
-      result:
-        receipt.status === 'completed' || receipt.diagnostic === 'render_failed'
-          ? await this.result(input.id)
-          : null,
-    };
+    if (
+      receipt.status !== 'completed' &&
+      receipt.diagnostic !== 'render_failed'
+    )
+      return { receipt, result: null };
+    const result = await this.result(input.id);
+    if (!isResultForJob(input, result))
+      throw new ServiceUnavailableException('visual_renderer_invalid_result');
+    return { receipt, result };
   }
 }

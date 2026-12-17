@@ -217,3 +217,19 @@ export function usePostRepurposeModal(): Pick<
     openPostRepurposeModal: context.openPostRepurposeModal,
   };
 }
+
+export function usePostTranslateModal(): Pick<
+  GlobalModalsContextValue,
+  'closePostTranslateModal' | 'openPostTranslateModal'
+> {
+  const context = use(GlobalModalsContext);
+  if (!context) {
+    throw new Error(
+      'usePostTranslateModal must be used within GlobalModalsProvider',
+    );
+  }
+  return {
+    closePostTranslateModal: context.closePostTranslateModal,
+    openPostTranslateModal: context.openPostTranslateModal,
+  };
+}

@@ -1,3 +1,4 @@
+import { assertReleaseLinksNotRepeated } from '@api/collections/post-groups/services/post-group-attachment-links.util';
 import { PostGroupContractService } from '@api/collections/post-groups/services/post-group-contract.service';
 import { PostGroupPersistenceService } from '@api/collections/post-groups/services/post-group-persistence.service';
 import { PostGroupReadinessService } from '@api/collections/post-groups/services/post-group-readiness.service';
@@ -613,6 +614,7 @@ export class PostGroupBatchService {
   ): Promise<void> {
     assertReviewable(release);
     const input = this.contractService.parseCreateInput(release);
+    assertReleaseLinksNotRepeated(input);
     const status = this.contractService.resolveCreateStatus(input);
     const isDraft = status === ReleaseStatus.DRAFT;
     const credentials = await this.persistenceService.resolveCredentials(

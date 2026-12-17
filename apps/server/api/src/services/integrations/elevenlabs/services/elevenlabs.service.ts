@@ -1,4 +1,3 @@
-import fs from 'node:fs';
 import { PlatformSettingsService } from '@api/collections/platform-settings/services/platform-settings.service';
 import { ApiKeyHelperService } from '@api/services/api-key/api-key-helper.service';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
@@ -57,12 +56,6 @@ type ElevenLabsAudioWithTimestampsResponse = {
   alignment?: ElevenLabsCharacterAlignment | null;
   audioBase64: string;
   normalizedAlignment?: ElevenLabsCharacterAlignment | null;
-};
-
-type ForcedAlignmentWord = {
-  end: number;
-  start: number;
-  text: string;
 };
 
 @Traced()
@@ -431,51 +424,6 @@ export class ElevenLabsService {
       await client.voices.delete(voiceId);
 
       this.loggerService.log(`${url} completed`, { voiceId });
-    } catch (error: unknown) {
-      this.loggerService.error(`${url} failed`, error);
-      throw error;
-    }
-  }
-
-  private toSrtTimestamp(seconds: number): string {
-    const date = new Date(Math.floor(seconds * 1000));
-    const milliseconds = Math.floor((seconds % 1) * 1000)
-      .toString()
-      .padStart(3, '0');
-    return `${date.toISOString().substring(11, 19)},${milliseconds}`;
-  }
-
-  private convertToSrt(words: ForcedAlignmentWord[]): string {
-    const lines = words.map((word, index: number) => {
-      const start = this.toSrtTimestamp(word.start);
-      const end = this.toSrtTimestamp(word.end);
-      return `${index + 1}\n${start} --> ${end}\n${word.text}\n`;
-    });
-
-    return lines.join('\n');
-  }
-
-  public async forcedAlignment(
-    filePath: string,
-    text: string,
-    _organizationId?: string,
-    _userId?: string,
-    apiKeyOverride?: string,
-  ): Promise<string> {
-    const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
-    try {
-      this.loggerService.log(`${url} started`);
-      const client = await this.getCustomerClient(apiKeyOverride);
-      const response = await client.forcedAlignment.create({
-        file: fs.createReadStream(filePath),
-        text,
-      });
-
-      const srtContent = this.convertToSrt(
-        response.words as ForcedAlignmentWord[],
-      );
-      this.loggerService.log(`${url} completed`);
-      return srtContent;
     } catch (error: unknown) {
       this.loggerService.error(`${url} failed`, error);
       throw error;

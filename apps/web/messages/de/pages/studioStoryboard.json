@@ -294,7 +294,19 @@
     },
     "sendToReview": "{count} zur Prüfung senden",
     "varyRecipe": "Rezept variieren",
-    "waitingForAssetIds": "Warten auf dauerhafte Asset-IDs"
+    "waitingForAssetIds": "Warten auf dauerhafte Asset-IDs",
+    "specialAdCategory": {
+      "help": "Meta fragt alle Werbetreibenden, ob eine Anzeige in eine besondere Kategorie fällt. Wähle die passende Kategorie oder gib an, dass keine zutrifft.",
+      "label": "Besondere Anzeigenkategorie",
+      "placeholder": "Kategorie auswählen",
+      "options": {
+        "HOUSING": "Wohnraum",
+        "FINANCIAL_PRODUCTS_SERVICES": "Finanzprodukte und -dienstleistungen",
+        "EMPLOYMENT": "Beschäftigung",
+        "ISSUES_ELECTIONS_POLITICS": "Gesellschaftliche Themen, Wahlen oder Politik",
+        "NONE": "Keine davon"
+      }
+    }
   },
   "runPage": {
     "allRuns": "Alle Storyboards",

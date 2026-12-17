@@ -162,6 +162,7 @@ export class TwitterController {
   @RequiredScopes(ApiKeyScope.ADMIN)
   async verify(
     @Req() request: Request,
+    @CurrentUser() user: User,
     @Body() createCredentialVerifyDto: CreateCredentialVerifyDto,
   ) {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
@@ -175,6 +176,7 @@ export class TwitterController {
         this.credentialsService,
         createCredentialVerifyDto,
         CredentialPlatform.TWITTER,
+        user,
       );
 
       if (!code || !state) {
@@ -191,6 +193,7 @@ export class TwitterController {
         this.credentialsService,
         state,
         CredentialPlatform.TWITTER,
+        user,
       );
       if (claim?.alreadyConnected) {
         return serializeSingle(request, CredentialSerializer, claim.credential);

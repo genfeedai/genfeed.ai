@@ -125,6 +125,11 @@ describe('LazyModal', () => {
       expect(typeof LazyModals.LazyModalPostRepurpose).toBe('function');
     });
 
+    it('should export LazyModalPostTranslate', () => {
+      expect(LazyModals.LazyModalPostTranslate).toBeDefined();
+      expect(typeof LazyModals.LazyModalPostTranslate).toBe('function');
+    });
+
     it('should export LazyModalTextOverlay', () => {
       expect(LazyModals.LazyModalTextOverlay).toBeDefined();
       expect(typeof LazyModals.LazyModalTextOverlay).toBe('function');

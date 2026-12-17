@@ -3,12 +3,13 @@ import { EditorEffectType, EditorTrackType } from '@genfeedai/contracts';
 import { act, render, screen } from '@testing-library/react';
 import { createRef, type ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import EditorPreview, { type EditorPreviewRef } from './EditorPreview';
+import EditorPreview, {
+  type EditorPreviewRef,
+  EditorStill,
+} from './EditorPreview';
 
 vi.mock('next-intl', async () => {
-  const { translateFromCatalog } = await import(
-    '../../../../../../tests/next-intl.stub'
-  );
+  const { translateFromCatalog } = await import('@/../tests/next-intl.stub');
 
   return { useTranslations: translateFromCatalog };
 });
@@ -101,7 +102,24 @@ vi.mock('@remotion/player', async () => {
     },
   );
 
-  return { Player: MockPlayer };
+  const MockThumbnail = ({
+    component: Component,
+    frameToDisplay,
+    inputProps,
+  }: {
+    component: React.ComponentType<{
+      backgroundColor: string;
+      tracks: unknown[];
+    }>;
+    frameToDisplay: number;
+    inputProps: { backgroundColor: string; tracks: unknown[] };
+  }) => (
+    <div data-frame={frameToDisplay} data-testid="mock-still">
+      <Component {...inputProps} />
+    </div>
+  );
+
+  return { Player: MockPlayer, Thumbnail: MockThumbnail };
 });
 
 describe('EditorPreview', () => {
@@ -145,6 +163,52 @@ describe('EditorPreview', () => {
       'data-props',
       expect.stringContaining('"compositionWidth":1920'),
     );
+  });
+
+  it('lights the spoken word of a caption', () => {
+    render(
+      <EditorPreview
+        tracks={[
+          {
+            clips: [
+              {
+                durationFrames: 60,
+                effects: [],
+                id: 'caption',
+                ingredientId: '',
+                ingredientUrl: '',
+                sourceEndFrame: 60,
+                sourceStartFrame: 0,
+                startFrame: 0,
+                textOverlay: {
+                  color: '#111111',
+                  fontSize: 64,
+                  highlightColor: 'rgb(124, 58, 237)',
+                  layout: 'caption',
+                  position: { x: 50, y: 83 },
+                  text: 'People care',
+                  wordStartFrames: [0, 40],
+                },
+              },
+            ],
+            id: 'captions',
+            isLocked: false,
+            isMuted: false,
+            name: 'Captions',
+            type: EditorTrackType.TEXT,
+            volume: 100,
+          },
+        ]}
+        width={1080}
+        height={1920}
+        fps={30}
+        totalFrames={60}
+      />,
+    );
+
+    expect(screen.getByText('care')).toHaveStyle({
+      color: 'rgb(124, 58, 237)',
+    });
   });
 
   it('renders video, text, and audio tracks with filters and volumes', () => {
@@ -307,6 +371,52 @@ describe('EditorPreview', () => {
       trimBefore: 30,
       volume: 0.3,
     });
+  });
+
+  it('draws a still of the asked frame from the same timeline', () => {
+    render(
+      <EditorStill
+        fps={30}
+        frame={12}
+        height={1920}
+        totalFrames={60}
+        tracks={[
+          {
+            clips: [
+              {
+                durationFrames: 60,
+                effects: [],
+                id: 'title',
+                ingredientId: '',
+                ingredientUrl: '',
+                sourceEndFrame: 60,
+                sourceStartFrame: 0,
+                startFrame: 0,
+                textOverlay: {
+                  color: '#111111',
+                  fontSize: 64,
+                  position: { x: 50, y: 50 },
+                  text: 'On the tile',
+                },
+              },
+            ],
+            id: 'hook',
+            isLocked: false,
+            isMuted: false,
+            name: 'Hook',
+            type: EditorTrackType.TEXT,
+            volume: 100,
+          },
+        ]}
+        width={1080}
+      />,
+    );
+
+    expect(screen.getByTestId('mock-still')).toHaveAttribute(
+      'data-frame',
+      '12',
+    );
+    expect(screen.getByText('On the tile')).toBeInTheDocument();
   });
 
   it('exposes player controls and forwards player events', () => {

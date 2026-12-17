@@ -224,6 +224,7 @@ describe('host global modal catalog boundary', () => {
     'illustration',
     'postRemix',
     'postRepurpose',
+    'postTranslate',
   ] satisfies GlobalModalKind[])(
     'keeps the shared catalog for the %s modal',
     (kind) => {

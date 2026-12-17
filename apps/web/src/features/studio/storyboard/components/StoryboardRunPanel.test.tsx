@@ -320,10 +320,19 @@ describe('StoryboardRunPanel', () => {
       />,
     );
 
+    const prepare = screen.getByRole('button', {
+      name: 'Prepare paused Meta draft',
+    });
+    expect(prepare).toBeDisabled();
+
     fireEvent.click(
-      screen.getByRole('button', { name: 'Prepare paused Meta draft' }),
+      screen.getByRole('combobox', { name: 'Special ad category' }),
     );
-    expect(onPreparePaidDraft).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('option', { name: 'Housing' }));
+    expect(onPreparePaidDraft).not.toHaveBeenCalled();
+
+    fireEvent.click(prepare);
+    expect(onPreparePaidDraft).toHaveBeenCalledExactlyOnceWith(['HOUSING']);
   });
 
   it('explains why an approved paid Meta run cannot hand off a non-Meta source', () => {

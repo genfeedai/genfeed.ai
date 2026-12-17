@@ -106,6 +106,7 @@ export class FanvueController {
   @RequiredScopes(ApiKeyScope.ADMIN)
   async verify(
     @Req() request: Request,
+    @CurrentUser() user: User,
     @Body() createCredentialVerifyDto: CreateCredentialVerifyDto,
   ) {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
@@ -116,6 +117,7 @@ export class FanvueController {
         this.credentialsService,
         createCredentialVerifyDto,
         CredentialPlatform.FANVUE,
+        user,
       );
 
       const { code, state } = createCredentialVerifyDto;
@@ -131,6 +133,7 @@ export class FanvueController {
         this.credentialsService,
         state,
         CredentialPlatform.FANVUE,
+        user,
       );
       if (claim?.alreadyConnected) {
         return serializeSingle(request, CredentialSerializer, claim.credential);

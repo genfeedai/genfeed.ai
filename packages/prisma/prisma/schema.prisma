@@ -3305,6 +3305,8 @@ learningCheckpoints ContentLearningCheckpoint[]
   format                         String             @default("standard")
   label                          String?
   description                    String
+  // ISO 639-1 language of a translated post; null when the post was not translated.
+  language                       String?
   category                       PostCategory       @default(TEXT)
   scheduledDate                  DateTime?
   timezone                       String             @default("UTC")

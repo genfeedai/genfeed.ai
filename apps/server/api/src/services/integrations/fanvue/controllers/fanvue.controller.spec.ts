@@ -228,7 +228,7 @@ describe('FanvueController', () => {
     it('exchanges the code with the stored verifier and connects the Fanvue account', async () => {
       const { controller, credentials } = await connected();
 
-      const result = await controller.verify(request, {
+      const result = await controller.verify(request, user, {
         code: 'auth-code-123',
         state: 'state-1',
       });
@@ -265,7 +265,7 @@ describe('FanvueController', () => {
         profileError: new Error('profile down'),
       });
 
-      await controller.verify(request, {
+      await controller.verify(request, user, {
         code: 'auth-code-123',
         state: 'state-1',
       });
@@ -280,7 +280,7 @@ describe('FanvueController', () => {
       const { controller } = await connected();
 
       await expect(
-        controller.verify(request, { code: undefined, state: undefined }),
+        controller.verify(request, user, { code: undefined, state: undefined }),
       ).rejects.toMatchObject({ status: 400 });
     });
 
@@ -288,7 +288,7 @@ describe('FanvueController', () => {
       const { controller } = await connected();
 
       await expect(
-        controller.verify(request, {
+        controller.verify(request, user, {
           code: 'auth-code-123',
           state: 'missing-state',
         }),
@@ -300,7 +300,7 @@ describe('FanvueController', () => {
       credentials[0].secrets.oauthToken = null;
 
       await expect(
-        controller.verify(request, {
+        controller.verify(request, user, {
           code: 'auth-code-123',
           state: 'state-1',
         }),
@@ -312,7 +312,7 @@ describe('FanvueController', () => {
       const { controller, credentials } = await connected();
 
       await expect(
-        controller.verify(request, {
+        controller.verify(request, user, {
           code: 'expired-code',
           state: 'state-1',
         }),
@@ -328,7 +328,7 @@ describe('FanvueController', () => {
       });
 
       await expect(
-        controller.verify(request, {
+        controller.verify(request, user, {
           code: 'auth-code-123',
           state: 'state-1',
         }),
@@ -343,7 +343,7 @@ describe('FanvueController', () => {
       });
 
       await expect(
-        controller.verify(request, {
+        controller.verify(request, user, {
           code: 'auth-code-123',
           state: 'state-1',
         }),

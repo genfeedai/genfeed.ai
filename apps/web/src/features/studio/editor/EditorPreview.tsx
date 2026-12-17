@@ -1,12 +1,17 @@
 'use client';
 
 import { EditorTrackType } from '@genfeedai/contracts';
-import type { IEditorClip } from '@genfeedai/contracts/interfaces';
+import type {
+  IEditorClip,
+  IEditorTextOverlay,
+} from '@genfeedai/contracts/interfaces';
 import {
   buildEditorRenderStyle,
+  buildEditorTextOverlayStyle,
   editorStillScale,
+  editorTextOverlaySegments,
 } from '@genfeedai/utils/media/editor-render-style.util';
-import { Player, type PlayerRef } from '@remotion/player';
+import { Player, type PlayerRef, Thumbnail } from '@remotion/player';
 import { useTranslations } from 'next-intl';
 import {
   type ComponentType,
@@ -31,6 +36,8 @@ import type {
   EditorPreviewPlayerProps,
   EditorPreviewProps,
   EditorPreviewRef,
+  EditorStillProps,
+  EditorStillThumbnailProps,
 } from '@/props/studio/editor-preview.props';
 
 export type { EditorPreviewRef } from '@/props/studio/editor-preview.props';
@@ -38,6 +45,9 @@ export type { EditorPreviewRef } from '@/props/studio/editor-preview.props';
 const EditorPreviewPlayer = Player as unknown as ComponentType<
   EditorPreviewPlayerProps & { ref?: Ref<PlayerRef> }
 >;
+
+const EditorStillThumbnail =
+  Thumbnail as unknown as ComponentType<EditorStillThumbnailProps>;
 
 function RemotionPlayer({
   component,
@@ -80,11 +90,30 @@ function StillLayer({ clip }: { clip: IEditorClip }) {
       src={clip.ingredientUrl}
       style={{
         height: '100%',
-        objectFit: 'cover',
-        transform: `scale(${editorStillScale(frame, clip.durationFrames)})`,
+        objectFit: clip.stillMotion ?? 'cover',
+        transform: `scale(${editorStillScale(frame, clip.durationFrames)}) translateY(${clip.stillMotion ? (-2 * frame) / clip.durationFrames : 0}%)`,
         width: '100%',
       }}
     />
+  );
+}
+
+/** Text on a text track, lighting each word as it is spoken. */
+function TextLayer({ overlay }: { overlay: IEditorTextOverlay }) {
+  const frame = useCurrentFrame();
+
+  return (
+    <div style={buildEditorTextOverlayStyle(overlay)}>
+      {editorTextOverlaySegments(overlay, frame).map((segment) =>
+        segment.color ? (
+          <span key="spoken" style={{ color: segment.color }}>
+            {segment.text}
+          </span>
+        ) : (
+          segment.text
+        ),
+      )}
+    </div>
   );
 }
 
@@ -170,24 +199,7 @@ function EditorComposition({
               durationInFrames={clip.durationFrames}
             >
               <VisualLayer clip={clip}>
-                <div
-                  style={{
-                    backgroundColor: clip.textOverlay.backgroundColor,
-                    color: clip.textOverlay.color,
-                    fontFamily: clip.textOverlay.fontFamily ?? 'Arial',
-                    fontSize: clip.textOverlay.fontSize,
-                    fontWeight: clip.textOverlay.fontWeight ?? 700,
-                    left: `${clip.textOverlay.position.x}%`,
-                    padding: clip.textOverlay.padding ?? 8,
-                    position: 'absolute',
-                    textShadow: '2px 2px 4px rgba(0,0,0,0.5)',
-                    top: `${clip.textOverlay.position.y}%`,
-                    transform: 'translate(-50%, -50%)',
-                    whiteSpace: 'pre-wrap',
-                  }}
-                >
-                  {clip.textOverlay.text}
-                </div>
+                <TextLayer overlay={clip.textOverlay} />
               </VisualLayer>
             </Sequence>
           );
@@ -212,6 +224,30 @@ function EditorComposition({
         )),
       )}
     </AbsoluteFill>
+  );
+}
+
+/** One frame of a timeline, drawn by the same composition as the preview. */
+export function EditorStill({
+  backgroundColor = '#0a0a0f',
+  fps,
+  frame,
+  height,
+  totalFrames,
+  tracks,
+  width,
+}: EditorStillProps) {
+  return (
+    <EditorStillThumbnail
+      component={EditorComposition}
+      compositionHeight={height}
+      compositionWidth={width}
+      durationInFrames={Math.max(1, totalFrames)}
+      fps={fps}
+      frameToDisplay={frame}
+      inputProps={{ backgroundColor, tracks }}
+      style={{ aspectRatio: `${width} / ${height}`, width: '100%' }}
+    />
   );
 }
 

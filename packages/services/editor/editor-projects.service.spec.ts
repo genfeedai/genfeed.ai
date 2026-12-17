@@ -1,4 +1,8 @@
-import { EditorProjectStatus, IngredientFormat } from '@genfeedai/contracts';
+import {
+  EditorProjectStatus,
+  EditorTrackType,
+  IngredientFormat,
+} from '@genfeedai/contracts';
 import type { IEditorProject } from '@genfeedai/contracts/interfaces';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { EditorProjectsService } from './editor-projects.service';
@@ -277,6 +281,28 @@ describe('EditorProjectsService', () => {
     expect(mockInstance.post.mock.calls[0][1]).not.toHaveProperty(
       'sourceVideoIds',
     );
+  });
+
+  it('create sends a ready-made timeline with its length', async () => {
+    mockInstance.post.mockResolvedValue({ data: makeProjectPayload() });
+    const tracks = [
+      {
+        clips: [],
+        id: 'captions',
+        isLocked: false,
+        isMuted: false,
+        name: 'Captions',
+        type: EditorTrackType.TEXT,
+        volume: 100,
+      },
+    ];
+
+    await service.create({ name: 'Clean', totalDurationFrames: 840, tracks });
+
+    expect(mockInstance.post.mock.calls[0][1]).toMatchObject({
+      totalDurationFrames: 840,
+      tracks,
+    });
   });
 
   it('delete DELETEs the project', async () => {

@@ -1,3 +1,4 @@
+import { FONT_FAMILY_METADATA } from '@genfeedai/contracts';
 import { ColorInput } from '@ui/primitives/color-input';
 import { Label } from '@ui/primitives/label';
 import {
@@ -15,6 +16,10 @@ import { useTranslations } from 'next-intl';
 import type { EditorTextPropertiesProps } from '@/features/studio/props/editor-text-properties.props';
 
 const FONT_OPTIONS = [
+  // Shipped with both the preview and the renderer.
+  ...new Set(
+    Object.values(FONT_FAMILY_METADATA).map(({ cssFamily }) => cssFamily),
+  ),
   'Arial',
   'Helvetica',
   'Georgia',
@@ -96,7 +101,7 @@ function EditorTextProperties({
         <Slider
           disabled={isReadOnly}
           min={12}
-          max={120}
+          max={240}
           step={1}
           value={[overlay.fontSize]}
           onValueChange={([fontSize]) => onUpdateTextOverlay({ fontSize })}

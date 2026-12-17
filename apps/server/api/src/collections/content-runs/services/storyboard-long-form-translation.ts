@@ -1,11 +1,11 @@
 import { StoryboardDraftOutputError } from '@api/collections/content-runs/services/storyboard-plan-draft';
 import { estimateAvatarSpeechSeconds } from '@api/collections/videos/services/avatar-video-duration.util';
 import type { OpenRouterMessage } from '@api/services/integrations/openrouter/dto/openrouter.dto';
+import type { ContentLanguage } from '@genfeedai/contracts/api-types/contracts/content-language.contract';
 import {
   STORYBOARD_LONG_FORM_LIMITS,
   type StoryboardPlan,
 } from '@genfeedai/contracts/api-types/contracts/storyboard-plan.contract';
-import type { StoryboardTranslationLanguage } from '@genfeedai/contracts/api-types/contracts/storyboard-run.contract';
 import { z } from 'zod';
 
 /** Strict-mode reply: every spoken or shown line of the script, by segment id. */
@@ -38,7 +38,7 @@ export type StoryboardLongFormTranslationOutput = z.infer<
 
 export interface StoryboardLongFormTranslationRequest {
   plan: StoryboardPlan;
-  language: StoryboardTranslationLanguage;
+  language: ContentLanguage;
 }
 
 export function buildStoryboardLongFormTranslationMessages({

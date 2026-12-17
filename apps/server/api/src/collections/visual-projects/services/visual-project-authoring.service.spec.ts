@@ -85,3 +85,27 @@ describe('authoring with the approved brand', () => {
     );
   });
 });
+
+describe('authoring with motion direction', () => {
+  it('directs the piece and lets the brief and the brand outrank that', async () => {
+    const { service } = fixture([]);
+    const params = await service.authorParameters(revision, []);
+    const system = String(params.messages[0].content);
+    for (const rule of [
+      'The brief wins',
+      'Brand rules also outrank them',
+      'Plan the shots before you write code',
+      'within the first 2 seconds',
+      'carries something across the cut',
+      'never linearly',
+      'long enough to read',
+      'End on a composed final frame',
+      'pure function of useCurrentFrame',
+    ])
+      expect(system).toContain(rule);
+    expect(system).toContain(
+      'Import only react, remotion, three and three/addons/renderers/SVGRenderer.js.',
+    );
+    expect(Buffer.byteLength(system)).toBeLessThanOrEqual(8 * 1024);
+  });
+});

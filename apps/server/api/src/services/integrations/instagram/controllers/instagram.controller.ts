@@ -182,6 +182,7 @@ export class InstagramController {
   @RequiredScopes(ApiKeyScope.ADMIN)
   async verify(
     @Req() request: Request,
+    @CurrentUser() user: User,
     @Body() createCredentialVerifyDto: CreateCredentialVerifyDto,
   ) {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
@@ -196,6 +197,7 @@ export class InstagramController {
         this.credentialsService,
         createCredentialVerifyDto,
         CredentialPlatform.INSTAGRAM,
+        user,
       );
 
       const { code, state } = createCredentialVerifyDto;
@@ -212,6 +214,7 @@ export class InstagramController {
         this.credentialsService,
         state,
         CredentialPlatform.INSTAGRAM,
+        user,
       );
       if (claim?.alreadyConnected) {
         return serializeSingle(request, CredentialSerializer, claim.credential);

@@ -9,16 +9,16 @@ import {
   CardPadding,
   CardVariant,
 } from '@genfeedai/contracts';
+import {
+  CONTENT_LANGUAGES,
+  type ContentLanguage,
+} from '@genfeedai/contracts/api-types/contracts/content-language.contract';
 import type {
   StoryboardARollChunk,
   StoryboardARollQuote,
   StoryboardLongFormEstimate,
   StoryboardPresenterTrack,
 } from '@genfeedai/contracts/api-types/contracts/storyboard-a-roll.contract';
-import {
-  STORYBOARD_TRANSLATION_LANGUAGES,
-  type StoryboardTranslationLanguage,
-} from '@genfeedai/contracts/api-types/contracts/storyboard-run.contract';
 import type { StoryboardStillQuote } from '@genfeedai/contracts/api-types/contracts/storyboard-still.contract';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
@@ -84,8 +84,8 @@ export default function StoryboardLongFormBoard({
     () => new Intl.DisplayNames([locale], { type: 'language' }),
     [locale],
   );
-  const [language, setLanguage] = useState<StoryboardTranslationLanguage>(
-    STORYBOARD_TRANSLATION_LANGUAGES[1],
+  const [language, setLanguage] = useState<ContentLanguage>(
+    CONTENT_LANGUAGES[1],
   );
   const { openConfirm } = useConfirmModal();
   const { href } = useOrgUrl();
@@ -356,13 +356,13 @@ export default function StoryboardLongFormBoard({
               isDisabled={isBusy}
               isFullWidth={false}
               onChange={(event) => {
-                const next = STORYBOARD_TRANSLATION_LANGUAGES.find(
+                const next = CONTENT_LANGUAGES.find(
                   (code) => code === event.target.value,
                 );
                 if (next) setLanguage(next);
               }}
             >
-              {STORYBOARD_TRANSLATION_LANGUAGES.map((code) => (
+              {CONTENT_LANGUAGES.map((code) => (
                 <option key={code} value={code}>
                   {languageNames.of(code) ?? code}
                 </option>

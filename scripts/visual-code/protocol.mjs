@@ -1,14 +1,17 @@
 import { createHash } from 'node:crypto';
 
-const BASE64_PATTERN =
-  /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
 const SHA256_DIGEST_PATTERN = /^sha256:[a-f0-9]{64}$/;
 const EVIDENCE_KEY_PATTERN = /^[a-z][a-z0-9_]{0,95}$/;
 
 export const MAX_BYTES = 64 * 1024 * 1024;
 export const MAX_DIAGNOSTICS = 8192;
 export const DEADLINE_MS = 120_000;
-export const RENDERER_VERSION = '4.0.530';
+// The Remotion version, then the revision of this protocol. The API accepts only
+// its own value, so a coordinator and an API from different releases never pair.
+export const RENDERER_VERSION = '4.0.530-motion.1';
+export const MAX_PREVIEW_FRAMES = 8;
+export const MAX_STILL_SPANS = 16;
+export const MAX_MOTION_CUTS = 8;
 const namePattern = /^[a-zA-Z0-9_-]{1,200}$/;
 // Library media and brand fonts are staged side by side; each has its own cap.
 export const MAX_SOURCE_ASSETS = 12;
@@ -67,12 +70,13 @@ export async function readFrame(stream, limit = MAX_BYTES) {
 }
 export function decodeBytes(value) {
   invariant(
-    typeof value === 'string' &&
-      value.length <= Math.ceil(MAX_BYTES / 3) * 4 &&
-      BASE64_PATTERN.test(value),
+    typeof value === 'string' && value.length <= Math.ceil(MAX_BYTES / 3) * 4,
     'invalid_base64',
   );
+  // Node skips characters that are not base64, so the bytes must encode back to
+  // the same text. A pattern over the whole text overflows the stack at 4 MB.
   const bytes = Buffer.from(value, 'base64');
+  invariant(bytes.toString('base64') === value, 'invalid_base64');
   invariant(bytes.length <= MAX_BYTES, 'media_too_large');
   return bytes;
 }
@@ -463,8 +467,60 @@ export function validateMedia(media, settings) {
   }
   return bytes;
 }
+const isFrame = (value, durationFrames) =>
+  Number.isInteger(value) && value >= 0 && value < durationFrames;
+
+// A composition runs in the same container as the analysis, so its report is as
+// untrusted as its pixels: bounded lists of ordered frames inside the piece.
+function validateMotion(motion, durationFrames) {
+  closed(motion, ['stillSpans', 'cuts']);
+  const { stillSpans, cuts } = motion;
+  invariant(
+    Array.isArray(stillSpans) && stillSpans.length <= MAX_STILL_SPANS,
+    'invalid_motion',
+  );
+  stillSpans.forEach((span, index) => {
+    closed(span, ['startFrame', 'endFrame']);
+    invariant(
+      isFrame(span.startFrame, durationFrames) &&
+        isFrame(span.endFrame, durationFrames) &&
+        span.startFrame < span.endFrame &&
+        (index === 0 || span.startFrame >= stillSpans[index - 1].endFrame),
+      'invalid_motion',
+    );
+  });
+  invariant(
+    Array.isArray(cuts) &&
+      cuts.length <= MAX_MOTION_CUTS &&
+      cuts.every(
+        (cut, index) =>
+          isFrame(cut, durationFrames) && cut > (cuts[index - 1] ?? 0),
+      ),
+    'invalid_motion',
+  );
+}
+
+// The renderer picks the frames, so the protocol fixes what any choice must
+// hold: PNG stills in time order, from the first frame to the last.
+function previewRequests(media, durationFrames) {
+  const last = durationFrames - 1;
+  invariant(
+    media.length >= Math.min(2, durationFrames) &&
+      media.length <= MAX_PREVIEW_FRAMES &&
+      media.every(
+        (still, index) =>
+          isFrame(still?.frame, durationFrames) &&
+          (index === 0 || still.frame > media[index - 1].frame),
+      ) &&
+      media[0].frame === 0 &&
+      media.at(-1).frame === last,
+    'unexpected_preview_frames',
+  );
+  return media.map(({ frame }) => ({ format: 'png', frame }));
+}
+
 export function validateResult(result, input) {
-  closed(result, ['rendererVersion', 'media', 'diagnostics']);
+  closed(result, ['rendererVersion', 'media', 'diagnostics', 'motion']);
   invariant(
     result.rendererVersion === RENDERER_VERSION,
     'renderer_version_mismatch',
@@ -479,20 +535,16 @@ export function validateResult(result, input) {
     Array.isArray(result.media) && result.media.length <= 8,
     'invalid_media',
   );
-  const expected =
-    input.mode === 'preview'
-      ? [
-          0,
-          Math.floor((input.settings.durationFrames - 1) / 2),
-          input.settings.durationFrames - 1,
-        ].map((frame) => ({ format: 'png', frame }))
+  const hasFailed = result.diagnostics.length > 0;
+  const isInspected = input.mode === 'preview' && !hasFailed;
+  invariant(isInspected === Object.hasOwn(result, 'motion'), 'invalid_motion');
+  if (isInspected) validateMotion(result.motion, input.settings.durationFrames);
+  const expected = hasFailed
+    ? []
+    : isInspected
+      ? previewRequests(result.media, input.settings.durationFrames)
       : input.outputs;
-  invariant(
-    result.diagnostics.length > 0
-      ? result.media.length === 0
-      : result.media.length === expected.length,
-    'missing_outputs',
-  );
+  invariant(result.media.length === expected.length, 'missing_outputs');
   result.media.forEach((media, index) => {
     invariant(
       media.format === expected[index].format &&

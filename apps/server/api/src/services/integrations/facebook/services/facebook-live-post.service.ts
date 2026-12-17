@@ -1,7 +1,5 @@
-import {
-  type PostCreateInput,
-  PostsService,
-} from '@api/collections/posts/services/posts.service';
+import type { PostCreateInput } from '@api/collections/posts/services/post-create.types';
+import { PostsService } from '@api/collections/posts/services/posts.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { FacebookLiveVideoService } from '@api/services/integrations/facebook/services/facebook-live-video.service';
 import {

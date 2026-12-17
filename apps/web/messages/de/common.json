@@ -3779,6 +3779,7 @@
       "upscale": "Hochskalieren",
       "extend": "Video verlängern",
       "editor": "Editor öffnen",
+      "finishVideo": "Dieses Video fertigstellen",
       "availability": {
         "sourceUnavailable": "Diese Quelle ist im aktuellen Arbeitsbereich und der aktuellen Marke nicht verfügbar.",
         "modelUnavailable": "Ein unterstütztes Modell ist nicht verfügbar. Aktualisieren Sie die Modelle, bevor Sie fortfahren.",

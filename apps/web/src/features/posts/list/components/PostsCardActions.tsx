@@ -14,6 +14,7 @@ export type BuildPostsCardActionsParams = {
   onDelete: (post: IPost) => void;
   onRemix: (post: IPost) => void;
   onRepurpose: (post: IPost) => void;
+  onTranslate: (post: IPost) => void;
   onRewriteWithAgent?: (post: IPost) => void;
   onRetry: (post: IPost) => void;
   onSuggestScheduleWithAgent?: (post: IPost) => void;
@@ -34,6 +35,7 @@ export function buildPostsCardActions({
   onDelete,
   onRemix,
   onRepurpose,
+  onTranslate,
   onRewriteWithAgent,
   onRetry,
   onSuggestScheduleWithAgent,
@@ -120,6 +122,13 @@ export function buildPostsCardActions({
             key: 'repurpose',
             label: translate('repurposeToAnotherChannel'),
             onClick: onRepurpose,
+          },
+          {
+            icon: postCardIcons.translate,
+            isVisible: (post: IPost) => !post.parent,
+            key: 'translate',
+            label: translate('translatePost'),
+            onClick: onTranslate,
           },
           {
             icon: postCardIcons.viewPlatform,

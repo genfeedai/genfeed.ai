@@ -99,8 +99,8 @@ export class YouTubePublisherService extends BasePublisherService {
     context: PublishContext,
     attemptStartedAt: Date,
   ): Promise<PublishResult | null> {
-    const mediaInfo = this.extractMediaInfo(context.post);
-    if (mediaInfo.isImagePost || mediaInfo.isCarousel) {
+    const mediaShape = this.extractMediaShape(context.post);
+    if (mediaShape.isImagePost || mediaShape.isCarousel) {
       throw new Error('Provider verification lacks exact video proof');
     }
     const channelId = context.credential.externalId;

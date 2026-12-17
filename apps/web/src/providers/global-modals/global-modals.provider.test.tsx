@@ -43,6 +43,7 @@ vi.mock('@/components/lazy/modal/LazyModal', () => ({
   LazyModalPostBatch: () => null,
   LazyModalPostRemix: () => null,
   LazyModalPostRepurpose: () => null,
+  LazyModalPostTranslate: () => null,
   LazyModalPrompt: () => null,
   LazyModalUpload: () => null,
 }));

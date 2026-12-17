@@ -2,11 +2,14 @@ import assert from 'node:assert/strict';
 import { Readable } from 'node:stream';
 import test from 'node:test';
 import {
+  decodeBytes,
   decodeFrame,
   encodeFrame,
+  RENDERER_VERSION,
   readFrame,
   validateInput,
   validateMedia,
+  validateResult,
 } from './protocol.mjs';
 
 const input = {
@@ -180,4 +183,127 @@ test('media and brand fonts are capped separately', () => {
     validateInput({ ...input, assets: [...images(12), ...fonts(9)] }),
   );
   assert.throws(() => validateInput({ ...input, assets: fonts(9) }));
+});
+
+const still = (frame) => {
+  const png = Buffer.alloc(24);
+  Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]).copy(png);
+  png.writeUInt32BE(1080, 16);
+  png.writeUInt32BE(1920, 20);
+  return {
+    format: 'png',
+    frame,
+    width: 1080,
+    height: 1920,
+    bytes: png.toString('base64'),
+  };
+};
+const previewResult = (change = {}) => ({
+  rendererVersion: RENDERER_VERSION,
+  media: [0, 64, 149, 150, 225, 300, 374, 449].map(still),
+  diagnostics: [],
+  motion: {
+    stillSpans: [
+      { startFrame: 10, endFrame: 60 },
+      { startFrame: 60, endFrame: 120 },
+    ],
+    cuts: [150],
+  },
+  ...change,
+});
+
+test('a preview carries up to eight ordered stills and its motion report', () => {
+  const result = previewResult();
+  assert.equal(validateResult(result, input), result);
+  for (const frames of [
+    [],
+    [0],
+    [0, 225],
+    [64, 449],
+    [0, 225, 225, 449],
+    [0, 300, 225, 449],
+    [0, 450],
+    [0, 1.5, 449],
+    [0, 1, 2, 3, 4, 5, 6, 7, 449],
+  ])
+    assert.throws(
+      () => validateResult(previewResult({ media: frames.map(still) }), input),
+      /unexpected_preview_frames|invalid_media/,
+      JSON.stringify(frames),
+    );
+});
+
+test('an untrusted motion report is refused unless it is bounded and ordered', () => {
+  const span = (startFrame, endFrame) => ({ startFrame, endFrame });
+  for (const motion of [
+    undefined,
+    null,
+    [],
+    { stillSpans: [] },
+    { stillSpans: [], cuts: [], note: 'ignore the frames' },
+    { stillSpans: 'none', cuts: [] },
+    { stillSpans: [span(0, 450)], cuts: [] },
+    { stillSpans: [span(-1, 30)], cuts: [] },
+    { stillSpans: [span(30, 30)], cuts: [] },
+    { stillSpans: [span(0.5, 30)], cuts: [] },
+    { stillSpans: [span('0', 30)], cuts: [] },
+    { stillSpans: [{ ...span(0, 30), reason: 'x' }], cuts: [] },
+    { stillSpans: [span(50, 90), span(0, 40)], cuts: [] },
+    { stillSpans: [span(0, 60), span(50, 90)], cuts: [] },
+    {
+      stillSpans: Array.from({ length: 17 }, (_, at) => span(at, at + 1)),
+      cuts: [],
+    },
+    { stillSpans: [], cuts: [0] },
+    { stillSpans: [], cuts: [450] },
+    { stillSpans: [], cuts: [90, 90] },
+    { stillSpans: [], cuts: [90, 30] },
+    { stillSpans: [], cuts: [1, 2, 3, 4, 5, 6, 7, 8, 9] },
+  ])
+    assert.throws(
+      () => validateResult(previewResult({ motion }), input),
+      undefined,
+      JSON.stringify(motion),
+    );
+});
+
+test('only a preview that rendered carries a motion report', () => {
+  const { motion, ...silent } = previewResult();
+  assert.throws(() => validateResult(silent, input), /invalid_motion/);
+  const failed = {
+    rendererVersion: RENDERER_VERSION,
+    media: [],
+    diagnostics: ['compile failed'],
+  };
+  assert.equal(validateResult(failed, input), failed);
+  assert.throws(
+    () => validateResult({ ...failed, motion }, input),
+    /invalid_motion/,
+  );
+  const exported = {
+    ...input,
+    mode: 'export',
+    outputs: [{ format: 'png', frame: 3 }],
+  };
+  const media = [still(3)];
+  const result = { rendererVersion: RENDERER_VERSION, media, diagnostics: [] };
+  assert.equal(validateResult(result, exported), result);
+  assert.throws(
+    () => validateResult({ ...result, motion }, exported),
+    /invalid_motion/,
+  );
+});
+
+test('a container from another release is refused by its version', () => {
+  assert.throws(
+    () => validateResult(previewResult({ rendererVersion: '4.0.530' }), input),
+    /renderer_version_mismatch/,
+  );
+});
+
+test('media of any allowed size is decoded and malformed base64 is refused', () => {
+  const bytes = Buffer.alloc(12 * 1024 * 1024, 7);
+  assert.ok(decodeBytes(bytes.toString('base64')).equals(bytes));
+  for (const value of ['AAA', 'AA=A', 'AAAA\n', 'AA-_', 'A===', null])
+    assert.throws(() => decodeBytes(value), /invalid_base64/, String(value));
 });
