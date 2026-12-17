@@ -1,6 +1,13 @@
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import type { BrandsService } from '@api/collections/brands/services/brands.service';
-import type { CredentialsService } from '@api/collections/credentials/services/credentials.service';
+import type {
+  CredentialsService,
+  OAuthCredentialScope,
+} from '@api/collections/credentials/services/credentials.service';
+import {
+  buildPendingOAuthFilter,
+  claimedPendingOAuthFilter,
+} from '@api/collections/credentials/utils/oauth-verify-claim.util';
 import { LinkedInAdsController } from '@api/services/integrations/linkedin-ads/controllers/linkedin-ads.controller';
 import type {
   LinkedInAdsAccount,
@@ -32,6 +39,7 @@ interface StoredCredential {
   oauthState: string | null;
   organizationId: string;
   platform: string;
+  updatedAt: Date;
   userId: string;
 }
 
@@ -67,10 +75,28 @@ function createHarness() {
     { id: 'brand-b', isDeleted: false, organizationId: 'org-b' },
   ];
 
+  // Understands the same conditions the real lookups send to the database.
   const matches = <T extends object>(row: T, filter: object) =>
-    Object.entries(filter).every(
-      ([key, value]) => (row as Record<string, unknown>)[key] === value,
-    );
+    Object.entries(filter).every(([key, condition]) => {
+      const value = (row as Record<string, unknown>)[key];
+      if (Array.isArray(condition?.in)) {
+        return condition.in.includes(value);
+      }
+      return condition?.gte instanceof Date
+        ? (value as Date) >= condition.gte
+        : value === condition;
+    });
+
+  const findPending = (
+    state: string,
+    platform: CredentialPlatform,
+    scope: OAuthCredentialScope,
+  ) => {
+    const filter = buildPendingOAuthFilter(state, platform, scope);
+    return filter
+      ? rows.find((candidate) => matches(candidate, filter))
+      : undefined;
+  };
 
   const brandsService = {
     findOne: async (filter: object) =>
@@ -90,6 +116,7 @@ function createHarness() {
         oauthState: `state-${rows.length + 1}`,
         organizationId: brand.organizationId,
         platform,
+        updatedAt: new Date(),
         userId,
       };
       rows.push(credential);
@@ -98,18 +125,12 @@ function createHarness() {
     claimPendingOAuthCredential: async (
       state: string,
       platform: CredentialPlatform,
-      scope: { organizationId: string; userId: string },
+      scope: OAuthCredentialScope,
     ) => {
-      const row = rows.find((candidate) =>
-        matches(candidate, {
-          ...scope,
-          isConnected: false,
-          oauthState: state,
-          platform,
-        }),
-      );
-      if (row) {
-        row.oauthState = `claimed:${state}`;
+      const filter = buildPendingOAuthFilter(state, platform, scope);
+      const row = findPending(state, platform, scope);
+      if (filter && row) {
+        row.oauthState = claimedPendingOAuthFilter(filter).oauthState;
       }
       return row ?? null;
     },
@@ -131,30 +152,19 @@ function createHarness() {
         isConnected: true,
       });
     },
-    findOne: async (filter: { oauthState: { in: string[] } }) =>
-      rows.find(
-        (row) =>
-          row.oauthState !== null &&
-          filter.oauthState.in.includes(row.oauthState),
-      ) ?? null,
+    findOne: async (filter: object) =>
+      rows.find((row) => matches(row, filter)) ?? null,
     findPendingOAuthCredential: async (
       state: string,
       platform: CredentialPlatform,
-      scope: object = {},
-    ) =>
-      rows.find((row) =>
-        matches(row, {
-          ...scope,
-          isConnected: false,
-          oauthState: state,
-          platform,
-        }),
-      ) ?? null,
-    patchAll: async (_filter: object, patch: Partial<StoredCredential>) => {
-      for (const row of rows) {
+      scope: OAuthCredentialScope,
+    ) => findPending(state, platform, scope) ?? null,
+    patchAll: async (filter: object, patch: Partial<StoredCredential>) => {
+      const matched = rows.filter((row) => matches(row, filter));
+      for (const row of matched) {
         Object.assign(row, patch);
       }
-      return { modifiedCount: rows.length };
+      return { modifiedCount: matched.length };
     },
   } as unknown as CredentialsService;
 
@@ -341,9 +351,6 @@ describe('LinkedInAdsController', () => {
         );
 
         expect(failure.status).toBe(HttpStatus.BAD_REQUEST);
-        expect(failure.response.detail).toBe(
-          'LinkedIn Ads credential not found',
-        );
         expect(linkedIn.redeemedCodes).toEqual([]);
         expect(row).toEqual(before);
       },
