@@ -288,7 +288,6 @@ function card(row: Record<string, unknown>, kind: McpCardKind): McpCard {
   const promptFacts = isMedia ? structuredPromptFacts(row) : [];
   const facts = isMedia
     ? [
-        ...promptFacts,
         ...vocabularyFacts(row.generationHarness),
         ...autoModelFacts(row.generationHarness),
       ]
@@ -315,6 +314,7 @@ function card(row: Record<string, unknown>, kind: McpCardKind): McpCard {
     ...(isPending ? { isPending, progress: progress(row) } : {}),
     ...(isPending && stage ? { stage } : {}),
     ...(facts.length ? { facts } : {}),
+    ...(promptFacts.length ? { promptFacts } : {}),
     ...(failureReason ? { failureReason: failureReason.slice(0, 600) } : {}),
     ...(resolvedKind === 'article' && text(row, 'content')
       ? { body: stripHtmlToPlainText(text(row, 'content')).slice(0, 60000) }

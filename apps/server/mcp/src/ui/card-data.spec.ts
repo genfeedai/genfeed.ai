@@ -1699,17 +1699,65 @@ describe('generated media cards', () => {
     status: 'FAILED',
   };
 
-  it('shows the structured prompt as readable sections on a failed card', () => {
+  it('puts the structured prompt in promptFacts without polluting inline facts', () => {
     const [item] =
       buildCardView('get_assets', { assets: [failedVideo] })?.cards ?? [];
 
-    expect(item.facts).toEqual([
+    expect(item.promptFacts).toEqual([
       { label: 'Subject', value: 'a creator in a festive sweater' },
       { label: 'Camera', value: 'handheld phone selfie, 24mm' },
       { label: 'Camera movement', value: 'gentle sway' },
       { label: 'Style & mood', value: 'authentic UGC, warm' },
     ]);
+    expect(item.facts).toBeUndefined();
     expect(item.description).toBe('');
+  });
+
+  it('preserves long structured prompt sections in full alongside unrelated metadata', () => {
+    const longScene = `${'Quiet modern studio office with natural daylight. '.repeat(20)}End of scene.`;
+    const [item] =
+      buildCardView('get_assets', {
+        assets: [
+          {
+            category: 'IMAGE',
+            description: 'Approved campaign hero',
+            generationHarness: {
+              autoModel: { prioritize: 'cost', reasons: ['priority'] },
+              structuredPrompt: {
+                action: 'Pausing mid-review before publishing',
+                assetType: 'image',
+                avoid: ['clutter', 'watermark'],
+                intent: 'Show the confidence of a marketer',
+                scene: longScene,
+                subject: 'A composed woman in a charcoal blazer',
+              },
+              vocabulary: [{ heard: 'from above', termId: 'high-angle-shot' }],
+            },
+            id: 'img-long-1',
+            status: 'GENERATED',
+            url: 'https://cdn.genfeed.ai/img-long-1.png',
+          },
+        ],
+      })?.cards ?? [];
+
+    expect(item.promptFacts).toEqual([
+      { label: 'Intent', value: 'Show the confidence of a marketer' },
+      { label: 'Subject', value: 'A composed woman in a charcoal blazer' },
+      { label: 'Action', value: 'Pausing mid-review before publishing' },
+      { label: 'Scene', value: longScene },
+      { label: 'Avoid', value: 'clutter, watermark' },
+    ]);
+    expect(item.facts).toEqual([
+      {
+        label: 'Production terms',
+        value: expect.stringMatching(/^"from above" → high-angle shot: ./),
+      },
+      {
+        label: 'Why Auto chose this model',
+        value: 'best fit for lowest cost',
+      },
+    ]);
+    expect(item.description).toBe('Approved campaign hero');
   });
 
   it('explains production terms and still shows the prompt without sections', () => {

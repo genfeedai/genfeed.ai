@@ -3,6 +3,7 @@ import type {
   McpCard,
   McpCardAccount,
   McpCardAction,
+  McpCardFact,
   McpCardScheduleReview,
   McpCardScheduleReviewChannel,
 } from '@mcp/shared/interfaces/mcp-app.interface';
@@ -151,40 +152,8 @@ function card(value: unknown): McpCard | undefined {
         )
       : undefined,
     hasAvatar: row.hasAvatar === true,
-    facts: Array.isArray(row.facts)
-      ? row.facts.slice(0, 12).flatMap((value) => {
-          const item = record(value);
-          return text(item.label) && text(item.value)
-            ? [
-                {
-                  label: text(item.label),
-                  value: text(item.value),
-                  status: text(item.status) || undefined,
-                  items: Array.isArray(item.items)
-                    ? item.items.slice(0, 50).flatMap((entry) => {
-                        const chip = record(entry);
-                        return text(chip.label)
-                          ? [
-                              {
-                                label: text(chip.label),
-                                account: readAccount(
-                                  chip.account,
-                                  text(chip.platform),
-                                ),
-                                avatarUrl: safeUrl(chip.avatarUrl),
-                                hasAvatar: chip.hasAvatar === true || undefined,
-                                platform: text(chip.platform) || undefined,
-                                status: text(chip.status) || undefined,
-                              },
-                            ]
-                          : [];
-                      })
-                    : undefined,
-                },
-              ]
-            : [];
-        })
-      : undefined,
+    facts: readFacts(row.facts, 12),
+    promptFacts: readFacts(row.promptFacts, 24),
     metrics: Array.isArray(row.metrics)
       ? row.metrics.slice(0, 6).flatMap((value) => {
           const item = record(value);
@@ -217,6 +186,41 @@ function card(value: unknown): McpCard | undefined {
         : undefined,
     stage: text(row.stage),
   };
+}
+function readFacts(value: unknown, limit: number): McpCardFact[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  return value.slice(0, limit).flatMap((entry) => {
+    const item = record(entry);
+    return text(item.label) && text(item.value)
+      ? [
+          {
+            label: text(item.label),
+            value: text(item.value),
+            status: text(item.status) || undefined,
+            items: Array.isArray(item.items)
+              ? item.items.slice(0, 50).flatMap((chipEntry) => {
+                  const chip = record(chipEntry);
+                  return text(chip.label)
+                    ? [
+                        {
+                          label: text(chip.label),
+                          account: readAccount(
+                            chip.account,
+                            text(chip.platform),
+                          ),
+                          avatarUrl: safeUrl(chip.avatarUrl),
+                          hasAvatar: chip.hasAvatar === true || undefined,
+                          platform: text(chip.platform) || undefined,
+                          status: text(chip.status) || undefined,
+                        },
+                      ]
+                    : [];
+                })
+              : undefined,
+          },
+        ]
+      : [];
+  });
 }
 function strings(value: unknown): string[] {
   return Array.isArray(value)

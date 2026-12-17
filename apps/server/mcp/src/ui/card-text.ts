@@ -122,6 +122,7 @@ function figures(card: McpCard): string[] {
       ({ label, trend, value }) =>
         `${label}: ${value}${trend ? ` (${trend.direction === 'flat' ? '' : `${trend.direction} `}${trend.label})` : ''}`,
     ),
+    ...(card.promptFacts ?? []).map(factText),
     ...(card.facts ?? []).map(factText),
   ].filter(Boolean);
 }
@@ -448,6 +449,10 @@ function withoutRepeats(view: McpCardView, receipt: string): McpCardView {
       ...card,
       description: isRepeated(card.description) ? '' : card.description,
       facts: card.facts?.filter(
+        (fact) =>
+          !isRepeated(fact.value) && !labels.has(fact.label.toUpperCase()),
+      ),
+      promptFacts: card.promptFacts?.filter(
         (fact) =>
           !isRepeated(fact.value) && !labels.has(fact.label.toUpperCase()),
       ),

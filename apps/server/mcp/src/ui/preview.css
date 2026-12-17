@@ -16,3 +16,9 @@
 .post [data-testid="preview-carousel-track"] img {
   object-fit: contain;
 }
+
+/* Keep media cards in a grid row full-height so follow-up actions align across cards. */
+.media-card [data-testid="preview-card"] > .grow {
+  display: flex;
+  flex-direction: column;
+}

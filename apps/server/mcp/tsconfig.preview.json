@@ -30,14 +30,5 @@
     },
     "target": "ES2022"
   },
-  "include": [
-    "src/ui/card-calendar-slot.tsx",
-    "src/ui/card-composer.tsx",
-    "src/ui/card-parts.tsx",
-    "src/ui/card-summary.tsx",
-    "src/ui/card-schedule-review-details.tsx",
-    "src/ui/card-versions.tsx",
-    "src/ui/preview-client.tsx",
-    "src/ui/next-image.tsx"
-  ]
+  "include": ["src/ui/**/*.tsx"]
 }

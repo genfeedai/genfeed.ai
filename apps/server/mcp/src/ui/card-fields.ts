@@ -61,8 +61,9 @@ export function fact(label: string, value: unknown): McpCardFact[] {
 }
 
 /**
- * The structured prompt the generation sent (SUBJECT, CAMERA, …), as the
- * card's labelled rows. A failed job keeps them: they say what was asked for.
+ * The structured prompt the generation sent (SUBJECT, CAMERA, …), as labelled
+ * sections for the card's prompt dialog. A failed job keeps them: they say
+ * what was asked for.
  */
 export function structuredPromptFacts(
   row: Record<string, unknown>,
@@ -71,7 +72,7 @@ export function structuredPromptFacts(
     record(row.generationHarness).structuredPrompt,
   ).map(({ label, value }) => ({
     label: `${label.charAt(0)}${label.slice(1).toLowerCase()}`,
-    value: value.slice(0, 600),
+    value,
   }));
 }
 
