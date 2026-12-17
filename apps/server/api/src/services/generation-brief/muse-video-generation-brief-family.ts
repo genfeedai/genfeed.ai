@@ -9,7 +9,9 @@ import type { RemainingVideoGenerationBriefFamily } from './remaining-video-gene
 
 /**
  * Meta Muse Video 2 on fal: 4-30s 720p video with native audio from text,
- * a first frame (`image`), or up to 20 reference stills (`reference_images`).
+ * a first frame (`image`), up to 20 reference stills (`reference_images`),
+ * native continuation (`continue-video`), or video-to-video edits (`base_video`
+ * / `reference_video_urls`, up to 5 clips).
  */
 export const MUSE_VIDEO_GENERATION_BRIEF_FAMILY: RemainingVideoGenerationBriefFamily =
   {
@@ -29,10 +31,15 @@ export const MUSE_VIDEO_GENERATION_BRIEF_FAMILY: RemainingVideoGenerationBriefFa
         maxCharacters: 9_964,
         maxReferences: 20,
         maxSeconds: 30,
-        maxVideoReferences: 0,
+        maxVideoReferences: 5,
         minSeconds: 4,
         modelKey: MODEL_KEYS.FAL_META_MUSE_VIDEO_2,
-        nativeFields: ['image', 'reference_images'],
+        nativeFields: [
+          'image',
+          'reference_images',
+          'base_video',
+          'reference_video_urls',
+        ],
         seedSupported: false,
       }),
     ],
@@ -43,5 +50,6 @@ export const MUSE_VIDEO_GENERATION_BRIEF_FAMILY: RemainingVideoGenerationBriefFa
       firstFrameField: 'image',
       modelLabel: 'Muse Video 2',
       resolutionField: 'resolution',
+      videoReferenceField: 'reference_video_urls',
     },
   };

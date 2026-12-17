@@ -10,6 +10,7 @@ import {
   MetadataExtension,
 } from '@genfeedai/contracts';
 import type { SourceVideoEdit } from '@genfeedai/contracts/api-types/contracts/generation-brief.contract';
+import { hasSourceVideoEdit } from '@genfeedai/contracts/constants';
 import { traced } from '@libs/tracing/traced';
 import { BadRequestException } from '@nestjs/common';
 import { z } from 'zod';
@@ -53,9 +54,9 @@ export const resolveSourceVideoEdit = traced(
   ): Promise<{ sourceVideo: SourceVideoEdit; inputDuration: number }> => {
     const { dto, model, organizationId, brandId } = input;
     const limits = getProviderVideoInputLimits(model);
-    if (!limits)
+    if (!limits || !hasSourceVideoEdit(model))
       throw new BadRequestException(
-        'Source-video editing requires Kling 4.0 or Kling 4.0 Flash on Replicate.',
+        'Source-video editing requires a supported edit model (Kling 4.0, Kling 4.0 Flash, or Muse Video 2).',
       );
     if (!dto.sourceVideoId || !brandId)
       throw new BadRequestException(

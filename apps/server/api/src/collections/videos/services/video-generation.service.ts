@@ -33,6 +33,7 @@ import { getProviderVideoInputLimits } from '@api/services/generation-brief/prov
 import { PopulatePatterns } from '@api/shared/utils/populate/populate.util';
 import { IngredientCategory, IngredientStatus } from '@genfeedai/contracts';
 import type { GenerationBriefReference } from '@genfeedai/contracts/api-types/contracts/generation-brief.contract';
+import { hasSourceVideoEdit } from '@genfeedai/contracts/constants';
 import type { JsonApiSingleResponse } from '@genfeedai/contracts/interfaces';
 import { VideoSerializer } from '@genfeedai/serializers';
 import { Traced } from '@libs/tracing/traced';
@@ -66,10 +67,13 @@ export class VideoGenerationService {
   private assertSourceVideoModel(createVideoDto: CreateVideoDto): void {
     if (
       createVideoDto.sourceVideoId &&
-      !getProviderVideoInputLimits(createVideoDto.model ?? '')
+      !createVideoDto.autoSelectModel &&
+      (!createVideoDto.model ||
+        !hasSourceVideoEdit(createVideoDto.model) ||
+        !getProviderVideoInputLimits(createVideoDto.model))
     )
       throw new BadRequestException(
-        'Source-video editing requires Kling 4.0 or Flash on Replicate.',
+        'Source-video editing requires a supported edit model (Kling 4.0, Kling 4.0 Flash, or Muse Video 2), or autoSelectModel.',
       );
   }
 

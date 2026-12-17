@@ -137,7 +137,10 @@ export class RouterController {
       outputs: selectModelDto.outputs,
       prioritize: selectModelDto.prioritize,
       prompt: selectModelDto.prompt,
+      requiresNativeExtend: selectModelDto.requiresNativeExtend,
+      requiresSourceVideoEdit: selectModelDto.requiresSourceVideoEdit,
       speech: selectModelDto.speech,
+      task: selectModelDto.task,
     });
 
     this.logger.log(`${url} completed`, {

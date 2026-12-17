@@ -120,18 +120,25 @@ export function normalizeModelProviderQuoteRequest(
         quantities[key] = number;
     }
   }
-  // Replicate bills reference video seconds at the output rate (MiniMax H3).
-  // Dispatch supplies the measured seconds; a request without a reference video
-  // bills none, and a request with one but no measurement stays unresolved
-  // rather than being quoted below cost.
+  // Replicate (MiniMax H3) and fal (Muse Video 2 continue/video-to-video) bill
+  // input video seconds alongside output seconds. Dispatch supplies measured
+  // seconds; a request without any video input bills none, and a request with
+  // a video input but no measurement stays unresolved rather than undercharging.
   if (
-    profile.provider === 'replicate' &&
+    (profile.provider === 'replicate' || profile.provider === 'fal') &&
     quantities.inputDuration === undefined &&
     profile.reviewedPricing?.rates.some((rate) => rate.unit === 'input-second')
   ) {
-    const referenceVideos = providerInput?.reference_video_urls;
-    if (!Array.isArray(referenceVideos) || referenceVideos.length === 0)
-      quantities.inputDuration = 0;
+    const hasVideoInput =
+      (Array.isArray(providerInput?.reference_video_urls) &&
+        providerInput.reference_video_urls.length > 0) ||
+      (Array.isArray(providerInput?.video_urls) &&
+        providerInput.video_urls.length > 0) ||
+      (typeof providerInput?.video_url === 'string' &&
+        providerInput.video_url.length > 0) ||
+      (typeof providerInput?.base_video === 'string' &&
+        providerInput.base_video.length > 0);
+    if (!hasVideoInput) quantities.inputDuration = 0;
   }
   if (
     quantities.inputMegapixels === undefined &&

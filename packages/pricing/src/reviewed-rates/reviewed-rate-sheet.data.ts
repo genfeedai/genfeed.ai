@@ -5954,7 +5954,9 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
   },
   {
     // The page banner says "50% off until Jan 1" without a second price; $0.08
-    // matches Meta's own list price. Recheck all three rows after 2027-01-01.
+    // matches Meta's own list price. Recheck all five rows after 2027-01-01.
+    // `input-second` is 0 on text/image/reference runs and bills $0.08/s of
+    // input video on `continue-video` and `video-to-video` dispatches.
     endpoint: 'meta/muse-video-2/text-to-video',
     provider: 'fal',
     rates: [
@@ -5964,6 +5966,12 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
         unitPriceUsd: 0.08,
         when: { resolution: '720p' },
         isPerOutput: true,
+      },
+      {
+        component: 'input-second',
+        unit: 'input-second',
+        unitPriceUsd: 0.08,
+        when: { resolution: '720p' },
       },
     ],
     sourceUrl: 'https://fal.ai/models/meta/muse-video-2/text-to-video',
@@ -5997,6 +6005,48 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
       },
     ],
     sourceUrl: 'https://fal.ai/models/meta/muse-video-2/reference-to-video',
+    verifiedAt: '2026-12-17T00:00:00.000Z',
+  },
+  {
+    endpoint: 'meta/muse-video-2/continue-video',
+    provider: 'fal',
+    rates: [
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.08,
+        when: { resolution: '720p' },
+        isPerOutput: true,
+      },
+      {
+        component: 'input-second',
+        unit: 'input-second',
+        unitPriceUsd: 0.08,
+        when: { resolution: '720p' },
+      },
+    ],
+    sourceUrl: 'https://fal.ai/models/meta/muse-video-2/continue-video',
+    verifiedAt: '2026-12-17T00:00:00.000Z',
+  },
+  {
+    endpoint: 'meta/muse-video-2/video-to-video',
+    provider: 'fal',
+    rates: [
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.08,
+        when: { resolution: '720p' },
+        isPerOutput: true,
+      },
+      {
+        component: 'input-second',
+        unit: 'input-second',
+        unitPriceUsd: 0.08,
+        when: { resolution: '720p' },
+      },
+    ],
+    sourceUrl: 'https://fal.ai/models/meta/muse-video-2/video-to-video',
     verifiedAt: '2026-12-17T00:00:00.000Z',
   },
   {

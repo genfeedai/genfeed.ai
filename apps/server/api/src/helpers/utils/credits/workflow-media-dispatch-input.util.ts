@@ -151,6 +151,7 @@ export function assertWorkflowMediaPricingUnits(
           'request',
           'output',
           'second',
+          'input-second',
           'megapixel',
           'video-token',
           'input-video-token',
@@ -194,6 +195,18 @@ export function assertWorkflowMediaPricingUnits(
   }
   if (units.includes('second') && quantities.duration === undefined)
     unavailable('Workflow final provider duration is required');
+  if (
+    units.includes('input-second') &&
+    (quantities.inputDuration === undefined ||
+      !Number.isFinite(quantities.inputDuration) ||
+      quantities.inputDuration < 0 ||
+      (profile.provider === 'fal' &&
+        quantities.inputDuration > 0 &&
+        !SHA256_HEX_PATTERN.test(quantities.referenceEvidenceHash ?? '')))
+  )
+    unavailable(
+      'Workflow native input pricing requires measured source evidence',
+    );
   if (
     units.includes('megapixel') &&
     (quantities.width === undefined || quantities.height === undefined)

@@ -38,6 +38,8 @@ export interface ProviderVideoInputLimits {
 const KLING_V4_SOURCE = 'https://replicate.com/kwaivgi/kling-v4.0/api/schema';
 const KLING_V4_FLASH_SOURCE =
   'https://replicate.com/kwaivgi/kling-v4-flash/api/schema';
+const MUSE_VIDEO_2_SOURCE =
+  'https://fal.ai/models/meta/muse-video-2/video-to-video';
 
 /** "min 300px, aspect ratio between 2:5 and 5:2" for every Kling 4 frame image. */
 const KLING_FRAME_IMAGE = {
@@ -81,6 +83,21 @@ const PROVIDER_VIDEO_INPUT_LIMITS: ReadonlyMap<
       referenceVideoSidePx: { max: 4553, min: 700 },
       referenceVideosTotalSeconds: 20,
       source: KLING_V4_FLASH_SOURCE,
+    },
+  ],
+  [
+    MODEL_KEYS.FAL_META_MUSE_VIDEO_2,
+    {
+      clipSeconds: { max: 30, min: 4 },
+      frameImage: KLING_FRAME_IMAGE,
+      imagesInTotal: 20,
+      referenceVideoCount: 5,
+      referenceVideoSeconds: { max: 30, min: 4 },
+      referenceVideoAspect: KLING_REFERENCE_VIDEO_ASPECT,
+      referenceVideoMaxBytes: KLING_REFERENCE_VIDEO_MAX_BYTES,
+      referenceVideoSidePx: { max: 4553, min: 300 },
+      referenceVideosTotalSeconds: 30,
+      source: MUSE_VIDEO_2_SOURCE,
     },
   ],
 ]);

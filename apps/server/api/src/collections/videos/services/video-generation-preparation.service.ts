@@ -82,6 +82,7 @@ import type { GenerationBriefReference } from '@genfeedai/contracts/api-types/co
 import {
   getModelMaxVideoReferences,
   hasVideoReferences,
+  MODEL_KEYS,
 } from '@genfeedai/contracts/constants';
 import type { GenerationHarnessReceipt } from '@genfeedai/contracts/interfaces';
 import { resolveGenerationDimensions } from '@genfeedai/pricing';
@@ -411,10 +412,11 @@ export class VideoGenerationPreparationService {
   private assertSourceVideoModelChosen(createVideoDto: CreateVideoDto): void {
     if (
       createVideoDto.sourceVideoId &&
-      (createVideoDto.autoSelectModel || !createVideoDto.model)
+      !createVideoDto.autoSelectModel &&
+      !createVideoDto.model
     ) {
       throw new HttpException(
-        'Choose Kling 4.0 or Flash explicitly for a source-video edit.',
+        'Choose a supported edit model (Kling 4.0, Kling 4.0 Flash, or Muse Video 2) or enable autoSelectModel for a source-video edit.',
         HttpStatus.BAD_REQUEST,
       );
     }
@@ -442,14 +444,27 @@ export class VideoGenerationPreparationService {
       model: input.model,
       organizationId: input.organizationId,
     });
-    if (input.provider !== ModelProvider.REPLICATE)
+    const isMuseFal =
+      input.model === MODEL_KEYS.FAL_META_MUSE_VIDEO_2 &&
+      input.provider === ModelProvider.FAL;
+    if (input.provider !== ModelProvider.REPLICATE && !isMuseFal)
       throw new HttpException(
-        'Source-video editing requires the Replicate Kling 4 provider.',
+        'Source-video editing requires Kling 4.0/Flash on Replicate or Muse Video 2 on fal.',
         HttpStatus.BAD_REQUEST,
       );
+    const museDuration =
+      typeof createVideoDto.duration === 'number' &&
+      Number.isInteger(createVideoDto.duration) &&
+      createVideoDto.duration >= 4 &&
+      createVideoDto.duration <= 30
+        ? createVideoDto.duration
+        : Math.min(
+            30,
+            Math.max(4, Math.round(edit.sourceVideo.durationSeconds)),
+          );
     return {
       createVideoDto: Object.assign(new CreateVideoDto(), createVideoDto, {
-        duration: edit.sourceVideo.durationSeconds,
+        duration: isMuseFal ? museDuration : edit.sourceVideo.durationSeconds,
         height: edit.sourceVideo.height,
         referenceUse: 'identity',
         width: edit.sourceVideo.width,
@@ -773,7 +788,9 @@ export class VideoGenerationPreparationService {
         prioritize: createVideoDto.prioritize || 'balanced',
         prompt: createVideoDto.text || '',
         requiresEndFrame: Boolean(createVideoDto.endFrame),
+        requiresSourceVideoEdit: Boolean(createVideoDto.sourceVideoId),
         speech: createVideoDto.speech,
+        task: createVideoDto.sourceVideoId ? 'edit' : 'generate',
       });
       this.loggerService.log(
         'Auto model routing selected',

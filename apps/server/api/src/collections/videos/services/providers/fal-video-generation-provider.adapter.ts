@@ -2,6 +2,13 @@ import {
   getFalEndpointFromModelKey,
   isFalDestination,
 } from '@api/collections/models/utils/model-key.util';
+import {
+  MUSE_VIDEO_2_CONTINUE_ENDPOINT,
+  MUSE_VIDEO_2_IMAGE_ENDPOINT,
+  MUSE_VIDEO_2_REFERENCE_ENDPOINT,
+  MUSE_VIDEO_2_TEXT_ENDPOINT,
+  MUSE_VIDEO_2_V2V_ENDPOINT,
+} from '@api/collections/videos/services/muse-video-reference-evidence.util';
 import type {
   DispatchVideoGenerationParams,
   PreparedFalVideoDispatch,
@@ -32,12 +39,30 @@ const KLING_V4_5_IMAGE_ENDPOINT = 'kling/v4.5-preview/image-to-video';
 const MINIMAX_H3_MAX_TEXT_ENDPOINT = 'minimax/h3-max/text-to-video';
 const HEYGEN_VIDEO_TEXT_ENDPOINT = 'heygen/heygen-video/text-to-video';
 const HEYGEN_VIDEO_RESOLUTIONS = ['480p', '768p', '1080p', '2k'];
-const MUSE_VIDEO_2_TEXT_ENDPOINT = 'meta/muse-video-2/text-to-video';
 
 function httpsUrls(value: unknown): string[] {
   return optionalStringArray(Array.isArray(value) ? value : [value]).filter(
     (entry) => entry.startsWith('https://'),
   );
+}
+
+function closestMuseAspectRatio(
+  width: number | undefined,
+  height: number | undefined,
+): (typeof ASPECT_RATIOS.MUSE_VIDEO_2)[number] {
+  if (!width || !height || width <= 0 || height <= 0) return '16:9';
+  const target = width / height;
+  let best: (typeof ASPECT_RATIOS.MUSE_VIDEO_2)[number] = '16:9';
+  let bestDelta = Number.POSITIVE_INFINITY;
+  for (const ratio of ASPECT_RATIOS.MUSE_VIDEO_2) {
+    const [w, h] = ratio.split(':').map(Number);
+    const delta = Math.abs(w / h - target);
+    if (delta < bestDelta) {
+      bestDelta = delta;
+      best = ratio;
+    }
+  }
+  return best;
 }
 
 function optionalString(value: unknown): string | undefined {
@@ -305,8 +330,20 @@ export function prepareFalVideoDispatch(
       ...new Set([
         ...(firstImage ? [firstImage] : []),
         ...httpsUrls(params.promptParams.reference_images),
+        ...httpsUrls(params.promptParams.image_urls),
       ]),
     ];
+    const baseVideo = httpsUrls(params.promptParams.base_video)[0];
+    const singleVideo = httpsUrls(params.promptParams.video_url)[0];
+    const videos = [
+      ...new Set([
+        ...(baseVideo ? [baseVideo] : []),
+        ...(singleVideo ? [singleVideo] : []),
+        ...httpsUrls(params.promptParams.video_urls),
+        ...httpsUrls(params.promptParams.reference_video_urls),
+      ]),
+    ];
+    const audioUrls = httpsUrls(params.promptParams.reference_audio_urls);
     const requestedAspectRatio = optionalString(
       params.promptParams.aspect_ratio,
     );
@@ -314,20 +351,41 @@ export function prepareFalVideoDispatch(
       aspect_ratio:
         ASPECT_RATIOS.MUSE_VIDEO_2.find(
           (ratio) => ratio === requestedAspectRatio,
-        ) ?? '16:9',
+        ) ?? closestMuseAspectRatio(params.width, params.height),
       duration: optionalNumber(params.promptParams.duration) ?? params.duration,
       prompt: optionalString(params.promptParams.prompt) ?? params.prompt,
       resolution: '720p',
     };
+    // Native continuation picks up seamlessly from the final frame.
+    if (params.promptParams.task === 'extension' && videos.length === 1)
+      return {
+        endpoint: MUSE_VIDEO_2_CONTINUE_ENDPOINT,
+        input: {
+          ...input,
+          video_url: videos[0],
+          ...(images.length > 0 ? { reference_image_urls: images } : {}),
+        },
+      };
+    // Video-to-video edits transform one or more source clips via @Video1..N.
+    if (baseVideo || videos.length > 0)
+      return {
+        endpoint: MUSE_VIDEO_2_V2V_ENDPOINT,
+        input: {
+          ...input,
+          video_urls: videos,
+          ...(images.length > 0 ? { reference_image_urls: images } : {}),
+          ...(audioUrls.length > 0 ? { reference_audio_urls: audioUrls } : {}),
+        },
+      };
     // One image is the first frame; more are references.
     if (images.length > 1)
       return {
-        endpoint: 'meta/muse-video-2/reference-to-video',
+        endpoint: MUSE_VIDEO_2_REFERENCE_ENDPOINT,
         input: { ...input, reference_image_urls: images },
       };
     if (images.length === 1)
       return {
-        endpoint: 'meta/muse-video-2/image-to-video',
+        endpoint: MUSE_VIDEO_2_IMAGE_ENDPOINT,
         input: { ...input, image_url: images[0] },
       };
     return { endpoint, input };

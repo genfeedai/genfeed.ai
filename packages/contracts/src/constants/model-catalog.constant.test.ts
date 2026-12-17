@@ -624,10 +624,13 @@ describe('UNIFIED_MODEL_CATALOG', () => {
     expect(row).toMatchObject({
       defaultDuration: 5,
       endpoint: 'meta/muse-video-2/text-to-video',
+      hasNativeExtend: true,
+      hasVideoReferences: true,
       isActive: true,
       isDefault: false,
       key: 'fal/meta/muse-video-2/text-to-video',
       label: 'Muse Video 2',
+      maxVideoReferences: 5,
       pricingType: 'per-second',
       provider: ModelProvider.FAL,
       providerCostUsd: 0.08,

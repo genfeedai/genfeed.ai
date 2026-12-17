@@ -438,7 +438,7 @@ export const CURATED_MEDIA_MODELS = [
     qualityTier: QualityTier.HIGH,
     speedTier: SpeedTier.MEDIUM,
     description:
-      'Meta Muse Video 2 via fal — 4–30 second 720p video with native audio from text, a first image, or up to 20 reference images.',
+      'Meta Muse Video 2 via fal — 4–30 second 720p video with native audio from text, a first image, up to 20 reference images, native clip extension, or natural-language video editing.',
     endpoint: 'meta/muse-video-2/text-to-video',
     isDefault: false,
     isHighlighted: true,

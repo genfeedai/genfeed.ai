@@ -1,13 +1,12 @@
 import { isFalDestination } from '@api/collections/models/utils/model-key.util';
 import { findReviewedFalVideoOutputContract } from '@api/collections/models/utils/model-reviewed-fal-video-output-contract.util';
 import { PersonasService } from '@api/collections/personas/services/personas.service';
+import {
+  isMuseVideo2SubEndpoint,
+  MUSE_VIDEO_2_TEXT_ENDPOINT,
+} from '@api/collections/videos/services/muse-video-reference-evidence.util';
 import { prepareFalVideoDispatch } from '@api/collections/videos/services/providers/fal-video-generation-provider.adapter';
 import { prepareSeedanceNativeOutputQuote } from '@api/collections/videos/services/seedance-native-output-quote.util';
-import {
-  bindSeedanceVideoReferences,
-  seedanceVideoReferenceLimit,
-} from '@api/collections/videos/services/seedance-reference-evidence.util';
-import { measureStoredSeedanceVideoReferences } from '@api/collections/videos/services/seedance-reference-measurement.util';
 import { WorkflowEngineExecutorHelperService } from '@api/collections/workflows/services/workflow-engine-executor-helper.service';
 import type {
   WorkflowImageProviderPlan,
@@ -18,6 +17,10 @@ import type {
 } from '@api/collections/workflows/services/workflow-media-provider-plan.interface';
 import { planMotionControl } from '@api/collections/workflows/utils/motion-control-plan.util';
 import { assertWorkflowExtensionSourceEvidence } from '@api/collections/workflows/utils/workflow-extension-source-evidence.util';
+import {
+  assertFalWorkflowReferenceMapping,
+  measureFalWorkflowVideoReferences,
+} from '@api/collections/workflows/utils/workflow-fal-video-reference.util';
 import {
   readStrings,
   replaceReferenceTokens,
@@ -671,37 +674,16 @@ export class WorkflowMediaProviderPlanService {
       return url;
     };
     const images = args.referenceAssetIds?.map(resolve) ?? [];
-    const measuredReferences =
-      seedanceVideoReferenceLimit(reviewed.contract.endpoint) &&
-      args.videoReferenceAssetIds.length
-        ? await measureStoredSeedanceVideoReferences(
-            {
-              files: this.requireReferenceFiles(),
-              findStoredVideo: (id, organizationId) =>
-                prisma.ingredient.findFirst({
-                  select: { s3Key: true },
-                  where: {
-                    id,
-                    organizationId,
-                    isDeleted: false,
-                    category: IngredientCategory.VIDEO,
-                  },
-                }),
-            },
-            {
-              endpoint: reviewed.contract.endpoint,
-              organizationId: args.context.organizationId,
-              assetIds: args.videoReferenceAssetIds,
-            },
-          )
-        : undefined;
-    const referenceQuoteEvidence = measuredReferences
-      ? bindSeedanceVideoReferences(
-          reviewed.contract.endpoint,
-          args.context.organizationId,
-          measuredReferences,
-        )
-      : undefined;
+    const isMuseContract =
+      reviewed.contract.endpoint === MUSE_VIDEO_2_TEXT_ENDPOINT;
+    const { measuredReferences, referenceQuoteEvidence } =
+      await measureFalWorkflowVideoReferences({
+        assetIds: args.videoReferenceAssetIds,
+        endpoint: reviewed.contract.endpoint,
+        getFiles: () => this.requireReferenceFiles(),
+        organizationId: args.context.organizationId,
+        prisma,
+      });
     const videos = measuredReferences
       ? measuredReferences.map((reference) => reference.url)
       : args.videoReferenceAssetIds.map(resolve);
@@ -738,21 +720,32 @@ export class WorkflowMediaProviderPlanService {
       height: args.height,
       imageUrl: images[0],
     });
-    if (preparedFalDispatch.endpoint !== reviewed.contract.endpoint)
+    const allowedMuseSubEndpoint =
+      isMuseContract && isMuseVideo2SubEndpoint(preparedFalDispatch.endpoint);
+    if (
+      preparedFalDispatch.endpoint !== reviewed.contract.endpoint &&
+      !allowedMuseSubEndpoint
+    )
       throw new Error('Fal workflow dispatch changed its reviewed endpoint');
-    this.assertFalReferenceMapping(
+    assertFalWorkflowReferenceMapping(
       preparedFalDispatch.input,
       images,
       videos,
       args.endFrameId,
       resolve,
     );
+    const reviewedOutput = allowedMuseSubEndpoint
+      ? {
+          ...reviewed.contract,
+          target: { endpoint: preparedFalDispatch.endpoint },
+        }
+      : reviewed.contract;
     return {
       provider: 'fal' as const,
       target: { endpoint: preparedFalDispatch.endpoint },
       input: preparedFalDispatch.input,
       preparedFalDispatch,
-      reviewedOutput: reviewed.contract,
+      reviewedOutput,
       schemaPreparation: {
         kind: 'reviewed-provider-schema' as const,
         modelKey: args.model,
@@ -769,41 +762,6 @@ export class WorkflowMediaProviderPlanService {
       ),
       ...(referenceQuoteEvidence ? { referenceQuoteEvidence } : {}),
     };
-  }
-
-  private assertFalReferenceMapping(
-    input: Record<string, unknown>,
-    images: string[],
-    videos: string[],
-    endFrameId: string | undefined,
-    resolve: (assetId: string) => string,
-  ): void {
-    for (const [field, values] of [
-      ['image_urls', images],
-      ['video_urls', videos],
-    ] as const) {
-      if (
-        values.length > 0 &&
-        field === 'video_urls' &&
-        JSON.stringify(input[field]) !== JSON.stringify(values)
-      )
-        throw new Error('Fal workflow cannot honor its video references');
-      if (
-        values.length > 1 &&
-        field === 'image_urls' &&
-        JSON.stringify(input[field]) !== JSON.stringify(values)
-      )
-        throw new Error('Fal workflow cannot honor its image references');
-    }
-    if (endFrameId && input.end_image_url !== resolve(endFrameId))
-      throw new Error('Fal workflow cannot honor its last frame');
-    if (
-      images.length === 1 &&
-      input.image_url !== images[0] &&
-      JSON.stringify(input.image_urls) !== JSON.stringify(images)
-    ) {
-      throw new Error('Fal workflow cannot honor its first frame');
-    }
   }
 
   private requireReferenceFiles(): FilesClientService {

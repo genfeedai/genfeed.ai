@@ -553,7 +553,7 @@ describe('VideoGenerationService', () => {
           baseDto({ model: COMPILED_MODEL_MINIMAX, sourceVideoId: 'source' }),
           buildRequest(),
         ),
-      ).rejects.toThrow('Source-video editing requires Kling 4.0 or Flash');
+      ).rejects.toThrow('Source-video editing requires a supported edit model');
       expect(sharedService.createMediaDocuments).not.toHaveBeenCalled();
       expect(replicateService.generateTextToVideo).not.toHaveBeenCalled();
     });

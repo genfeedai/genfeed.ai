@@ -49,6 +49,24 @@ describe('source-video edit dispatch', () => {
       });
     },
   );
+  it('edits the exact source with Muse Video 2 and keeps identity images and extra videos', () => {
+    const result = runVideoGenerationBrief({
+      ...input,
+      model: MODEL_KEYS.FAL_META_MUSE_VIDEO_2,
+      videoReferenceIds: ['motion'],
+    });
+    expect(result.dispatch).toMatchObject({
+      base_video: 'original',
+      reference_images: ['face', 'outfit'],
+      reference_video_urls: ['motion'],
+      resolution: '720p',
+    });
+    expect(result.dispatch).not.toHaveProperty('image');
+    expect(result.evidence).toMatchObject({
+      actionVerb: 'edit',
+      output: { durationSeconds: 5.25, aspectRatio: '900:1600' },
+    });
+  });
   it.each(['unknown/video', MODEL_KEYS.REPLICATE_MINIMAX_H3])(
     'rejects unsupported routes %s instead of silently regenerating',
     (model) => {

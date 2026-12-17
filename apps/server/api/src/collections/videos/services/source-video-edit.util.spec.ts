@@ -158,7 +158,7 @@ describe('owned source-video edit admission', () => {
   it('fails unsupported models before resolving source media', () =>
     expect(
       resolveSourceVideoEdit(store(), { ...request, model: 'minimax/h3' }),
-    ).rejects.toThrow('requires Kling'));
+    ).rejects.toThrow('Source-video editing requires'));
   it.each([{ endFrame: 'end' }, { isDraft: true }, { audioUrl: 'audio' }])(
     'rejects incompatible edit controls %j',
     (patch) =>

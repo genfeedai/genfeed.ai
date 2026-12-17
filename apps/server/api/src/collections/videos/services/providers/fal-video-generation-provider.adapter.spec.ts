@@ -685,4 +685,54 @@ describe('Muse Video 2 on fal', () => {
     });
     expect(plan.input).not.toHaveProperty('image_url');
   });
+
+  it('dispatches native extension to continue-video with a single video_url', () => {
+    const plan = dispatch({
+      duration: 8,
+      task: 'extension',
+      video_urls: ['https://cdn.test/kling-clip.mp4'],
+    });
+
+    expect(plan).toEqual({
+      endpoint: 'meta/muse-video-2/continue-video',
+      input: {
+        aspect_ratio: '16:9',
+        duration: 8,
+        prompt: 'a chef plates a dessert',
+        resolution: '720p',
+        video_url: 'https://cdn.test/kling-clip.mp4',
+      },
+    });
+  });
+
+  it('dispatches source-video edits to video-to-video and preserves vertical aspect ratio', () => {
+    const plan = prepareFalVideoDispatch({
+      duration: 6,
+      height: 1280,
+      model: MODEL_KEYS.FAL_META_MUSE_VIDEO_2,
+      modelEndpoint: 'meta/muse-video-2/text-to-video',
+      prompt: 'Turn @Video1 into a snowy winter night',
+      promptParams: {
+        base_video: 'https://cdn.test/kling-vertical.mp4',
+        reference_images: ['https://cdn.test/coat.png'],
+        reference_video_urls: ['https://cdn.test/motion.mp4'],
+      },
+      width: 720,
+    });
+
+    expect(plan).toEqual({
+      endpoint: 'meta/muse-video-2/video-to-video',
+      input: {
+        aspect_ratio: '9:16',
+        duration: 6,
+        prompt: 'Turn @Video1 into a snowy winter night',
+        reference_image_urls: ['https://cdn.test/coat.png'],
+        resolution: '720p',
+        video_urls: [
+          'https://cdn.test/kling-vertical.mp4',
+          'https://cdn.test/motion.mp4',
+        ],
+      },
+    });
+  });
 });
