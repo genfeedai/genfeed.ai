@@ -57,8 +57,9 @@ test('organization Apps browser keeps scope, search and previews usable on deskt
     )
     .toBe(true);
 
-  await page.getByPlaceholder('Search apps').fill('inbox');
+  await page.getByPlaceholder('Search apps').fill('subscribers');
   await expect(apps).toHaveCount(1);
+  await expect(page.getByTestId('apps-app-newsletter')).toBeVisible();
   await expect(detail).toHaveCount(0);
   await page.getByPlaceholder('Search apps').fill('nothing-matches');
   await expect(page.getByTestId('apps-empty')).toBeVisible();
@@ -72,9 +73,11 @@ test('organization Apps browser keeps scope, search and previews usable on deskt
   });
   await page.setViewportSize({ width: 390, height: 844 });
   await page
-    .getByRole('button', { name: 'Select Messages', exact: true })
+    .getByRole('button', { name: 'Select Newsletter', exact: true })
     .click();
-  await expect(detail).toContainText('See comments and messages');
+  await expect(detail).toContainText(
+    'Write and save issues, manage your brand',
+  );
   // On mobile the detail opens in the Context sheet, a modal that hides the
   // page behind it until it is closed.
   await expect(page.getByRole('dialog', { name: 'Agent' })).toBeVisible();

@@ -29,6 +29,7 @@ type PageContextContract = {
   hasSecondaryNav?: false;
   /** Buttons matched by accessible name — survives icon-only compaction. */
   pageButtons?: string[];
+  sidebarButtons?: string[];
   pageLabels?: string[];
   pageTitles?: string[];
   sidebarLabels?: string[];
@@ -75,9 +76,7 @@ const CONTRACTS: PageContextContract[] = [
     currentApp: 'publishing',
     sectionLabel: 'Publishing',
     pageLabels: ['Not posted'],
-    // New post is the page header's main button; it may show only its icon, so assert
-    // the button rather than its visible text.
-    pageButtons: ['New post'],
+    sidebarButtons: ['New post'],
   },
   {
     route: `${BRAND_BASE}/publishing/campaigns`,
@@ -217,6 +216,11 @@ test.describe('Shell page context contract', () => {
         }
       }
 
+      for (const name of contract.sidebarButtons ?? []) {
+        await expect(
+          sidebar.getByRole('button', { exact: true, name }),
+        ).toBeVisible();
+      }
       for (const label of contract.sidebarLabels ?? []) {
         await expect(
           sidebar.getByText(label, { exact: true }).first(),
