@@ -1,6 +1,7 @@
 import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import type { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
 import type { ConfigService } from '@libs/config/config.service';
+import { traced } from '@libs/tracing/traced';
 
 /** The stable URL of a Library asset: nothing after the id, so not yet signed. */
 const LIBRARY_MEDIA_PATH_PATTERN =
@@ -64,23 +65,26 @@ export async function resolveIngredientProcessingUrl(
  * under its stable URL, which is not downloadable while authorized delivery is
  * on; a URL that is already signed, or is not ours, is returned unchanged.
  */
-export async function resolveLibraryMediaUrl(
-  deps: ProcessingMediaUrlDeps,
-  organizationId: string,
-  mediaUrl: string,
-): Promise<string> {
-  const endpoint = deps.configService?.ingredientsEndpoint;
-  if (!endpoint || !mediaUrl.startsWith(endpoint)) return mediaUrl;
-  const [, category, ingredientId] =
-    LIBRARY_MEDIA_PATH_PATTERN.exec(mediaUrl.slice(endpoint.length)) ?? [];
-  if (!category || !ingredientId) return mediaUrl;
-  return resolveIngredientProcessingUrl(
-    deps,
-    organizationId,
-    ingredientId,
-    category,
-  );
-}
+export const resolveLibraryMediaUrl = traced(
+  'resolveLibraryMediaUrl',
+  async (
+    deps: ProcessingMediaUrlDeps,
+    organizationId: string,
+    mediaUrl: string,
+  ): Promise<string> => {
+    const endpoint = deps.configService?.ingredientsEndpoint;
+    if (!endpoint || !mediaUrl.startsWith(endpoint)) return mediaUrl;
+    const [, category, ingredientId] =
+      LIBRARY_MEDIA_PATH_PATTERN.exec(mediaUrl.slice(endpoint.length)) ?? [];
+    if (!category || !ingredientId) return mediaUrl;
+    return resolveIngredientProcessingUrl(
+      deps,
+      organizationId,
+      ingredientId,
+      category,
+    );
+  },
+);
 
 /**
  * URL a provider fetches a stored asset from: an authorized grant when

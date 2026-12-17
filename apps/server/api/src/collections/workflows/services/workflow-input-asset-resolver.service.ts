@@ -1,6 +1,6 @@
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
+import { WorkflowEngineExecutorHelperService } from '@api/collections/workflows/services/workflow-engine-executor-helper.service';
 import { categoryToPlural, IngredientCategory } from '@genfeedai/contracts';
-import { ConfigService } from '@libs/config/config.service';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable } from '@nestjs/common';
 
@@ -47,7 +47,7 @@ const URL_PATTERN = /^https?:\/\//i;
 export class WorkflowInputAssetResolverService {
   constructor(
     private readonly ingredientsService: IngredientsService,
-    private readonly configService: ConfigService,
+    private readonly helper: WorkflowEngineExecutorHelperService,
   ) {}
 
   /**
@@ -93,7 +93,7 @@ export class WorkflowInputAssetResolverService {
       // An edit or a GIF is addressed as the image or video it is.
       const segment =
         type === 'audio' ? categoryToPlural(ingredient.category) : `${type}s`;
-      return `${this.configService.ingredientsEndpoint}/${segment}/${value}`;
+      return this.helper.buildIngredientUrl(value, segment);
     });
   }
 }

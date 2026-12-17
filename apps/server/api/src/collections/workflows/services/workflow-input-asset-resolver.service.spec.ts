@@ -25,10 +25,12 @@ function setup() {
   };
   const service = new WorkflowInputAssetResolverService(
     ingredientsService as unknown as IngredientsService,
-    asConfigService({
-      ingredientsEndpoint: 'https://cdn.example/ingredients',
-      isAuthorizedMediaDeliveryEnabled: true,
-    }),
+    new WorkflowEngineExecutorHelperService(
+      asConfigService({
+        ingredientsEndpoint: 'https://cdn.example/ingredients',
+        isAuthorizedMediaDeliveryEnabled: true,
+      }),
+    ),
   );
   return { service };
 }
