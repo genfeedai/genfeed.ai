@@ -1,5 +1,6 @@
 import { HEYGEN_API_ORIGIN } from '@api/services/integrations/heygen/helpers/heygen-video';
 import type { ContentLanguage } from '@genfeedai/contracts/api-types/contracts/content-language.contract';
+import { traced } from '@libs/tracing/traced';
 import { z } from 'zod';
 
 /**
@@ -90,22 +91,25 @@ export function encodeHeyGenTranslationRequestRef(requestId: string): string {
  * the same fields as videos. Undefined means HeyGen lists no job for an
  * unconfirmed request, which is no proof that it will not appear.
  */
-export async function resolveHeyGenStatusUrl(
-  externalId: string,
-  videoStatusUrl: (videoId: string) => string,
-  read: (url: string) => Promise<unknown>,
-): Promise<string | undefined> {
-  if (externalId.startsWith(TRANSLATION_REQUEST_REF_PREFIX)) {
-    const translationId = await findTranslationIdByRequest(
-      externalId.slice(TRANSLATION_REQUEST_REF_PREFIX.length),
-      read,
-    );
-    return translationId ? translationStatusUrl(translationId) : undefined;
-  }
-  return externalId.startsWith(TRANSLATION_REF_PREFIX)
-    ? translationStatusUrl(externalId.slice(TRANSLATION_REF_PREFIX.length))
-    : videoStatusUrl(externalId);
-}
+export const resolveHeyGenStatusUrl = traced(
+  'resolveHeyGenStatusUrl',
+  async (
+    externalId: string,
+    videoStatusUrl: (videoId: string) => string,
+    read: (url: string) => Promise<unknown>,
+  ): Promise<string | undefined> => {
+    if (externalId.startsWith(TRANSLATION_REQUEST_REF_PREFIX)) {
+      const translationId = await findTranslationIdByRequest(
+        externalId.slice(TRANSLATION_REQUEST_REF_PREFIX.length),
+        read,
+      );
+      return translationId ? translationStatusUrl(translationId) : undefined;
+    }
+    return externalId.startsWith(TRANSLATION_REF_PREFIX)
+      ? translationStatusUrl(externalId.slice(TRANSLATION_REF_PREFIX.length))
+      : videoStatusUrl(externalId);
+  },
+);
 
 function translationStatusUrl(translationId: string): string {
   return `${HEYGEN_API_ORIGIN}${HEYGEN_VIDEO_TRANSLATION_PATH}/${encodeURIComponent(translationId)}`;
