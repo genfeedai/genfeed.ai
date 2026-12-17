@@ -25,6 +25,7 @@ import {
 } from '@ui/menus/switchers/switcher-trigger.classes';
 import { BrandAvatar } from '@ui/primitives/brand-avatar';
 import { Button } from '@ui/primitives/button';
+import { Dialog, DialogContent, DialogTitle } from '@ui/primitives/dialog';
 import { SHELL_CHROME_FOCUS_CLASS } from '@ui-constants/shell-chrome.constant';
 import { ChevronsUpDown, Plug, Settings } from 'lucide-react';
 import dynamic from 'next/dynamic';
@@ -133,21 +134,20 @@ export default function OrganizationSwitcher({
     });
   };
 
-  useEffect(() => {
-    if (!ready || new URLSearchParams(searchString).get(CREATE_PARAM) !== '1')
-      return;
-    // Consume the intent once across both switchers. The browser session
-    // must independently qualify before the dialog can open.
-    const url = new URL(window.location.href);
-    if (url.searchParams.get(CREATE_PARAM) !== '1') return;
-    url.searchParams.delete(CREATE_PARAM);
-    window.history.replaceState(null, '', url);
-    if (canCreateHere) {
-      openCreateDialog();
-    } else {
-      NotificationsService.getInstance().error(translate('createUnavailable'));
-    }
-  }, [ready, searchString, canCreateHere, openCreateDialog, translate]);
+  // The URL requests a dialog only. The browser independently checks access.
+  const requestedInBrowser =
+    ready && new URLSearchParams(searchString).get(CREATE_PARAM) === '1';
+  const handleOpenChange = useCallback(
+    (open: boolean) => {
+      setIsCreateOpen(open);
+      if (!open && requestedInBrowser) {
+        const url = new URL(window.location.href);
+        url.searchParams.delete(CREATE_PARAM);
+        window.history.replaceState(null, '', url);
+      }
+    },
+    [requestedInBrowser],
+  );
 
   const handleSwitch = useCallback(
     async (orgId: string) => {
@@ -294,11 +294,18 @@ export default function OrganizationSwitcher({
         }
       />
 
-      {hasRequestedCreate && (
+      {requestedInBrowser && !canCreateHere && (
+        <Dialog open onOpenChange={handleOpenChange}>
+          <DialogContent size="sm" aria-describedby={undefined}>
+            <DialogTitle>{translate('createUnavailable')}</DialogTitle>
+          </DialogContent>
+        </Dialog>
+      )}
+      {(hasRequestedCreate || (requestedInBrowser && canCreateHere)) && (
         <LazyCreateOrganizationDialog
           getOrgsService={getOrgsService}
-          isOpen={isCreateOpen}
-          onOpenChange={setIsCreateOpen}
+          isOpen={isCreateOpen || (requestedInBrowser && canCreateHere)}
+          onOpenChange={handleOpenChange}
         />
       )}
     </>

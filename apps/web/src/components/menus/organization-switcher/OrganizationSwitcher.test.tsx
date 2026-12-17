@@ -471,14 +471,20 @@ describe('OrganizationSwitcher', () => {
       mockSearch = 'createOrganization=1&keep=yes';
       window.history.replaceState(null, '', `/?${mockSearch}`);
       renderSwitcher();
-      expect(window.location.search).toBe('?keep=yes');
       if (allowed) {
-        expect(await screen.findByRole('dialog')).toBeInTheDocument();
+        expect(
+          await screen.findByRole('dialog', { name: 'title' }),
+        ).toBeInTheDocument();
+        fireEvent.click(screen.getByText('cancel'));
       } else {
-        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+        expect(
+          screen.getByRole('dialog', { name: 'createUnavailable' }),
+        ).toBeInTheDocument();
+        expect(screen.queryByLabelText(/nameLabel/)).not.toBeInTheDocument();
         expect(capturedFooterActions).toEqual([]);
-        expect(mockNotifyError).toHaveBeenCalledWith('createUnavailable');
+        fireEvent.keyDown(document, { key: 'Escape' });
       }
+      expect(window.location.search).toBe('?keep=yes');
       window.history.replaceState(null, '', '/');
     },
   );
