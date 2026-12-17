@@ -972,6 +972,10 @@ describe('CredentialsService', () => {
             );
           if (value && typeof value === 'object' && 'not' in value)
             return row[key] !== value.not;
+          if (value && typeof value === 'object' && 'gte' in value)
+            return (row[key] as Date) >= (value.gte as Date);
+          if (value && typeof value === 'object' && 'lt' in value)
+            return (row[key] as Date) < (value.lt as Date);
           return row[key] === value;
         });
       prisma.credential.findFirst.mockImplementation(
@@ -1190,6 +1194,62 @@ describe('CredentialsService', () => {
         expect(incumbent).toEqual(incumbentBefore);
       },
     );
+
+    it('lets a teammate reconnect a disconnected account someone else connected', async () => {
+      const account: Record<string, unknown> = {
+        ...pendingCredential,
+        accessToken: null,
+        externalId: 'account-1',
+        id: 'owner-account',
+        isDeleted: false,
+        oauthState: null,
+        updatedAt: new Date(),
+        userId: 'owner',
+      };
+      const rows = [account];
+      useStoredRows(rows);
+      prisma.credential.create.mockImplementation(
+        async ({ data }: { data: Record<string, unknown> }) => {
+          const row = { ...data, id: 'teammate-row', updatedAt: new Date() };
+          rows.push(row);
+          return { ...row };
+        },
+      );
+
+      const { state } = await service.beginOAuthForBrand(
+        { id: brandId, organizationId: orgId },
+        'teammate',
+        CredentialPlatform.TWITTER,
+        { isConnected: false },
+        'owner-account',
+      );
+      const claim = (userId: string) =>
+        service.claimPendingOAuthCredential(state, CredentialPlatform.TWITTER, {
+          organizationId: orgId,
+          userId,
+        });
+
+      // The connection belongs to whoever started it, not the first connector.
+      await expect(claim('owner')).resolves.toBeNull();
+      const claimed = await claim('teammate');
+      expect(claimed).not.toBeNull();
+
+      const connected = await service.connectAccount(
+        String(claimed?.id),
+        orgId,
+        { id: 'account-1' },
+        { accessToken: 'teammate-token', isConnected: true },
+      );
+
+      expect(connected.id).toBe('owner-account');
+      expect(account.isConnected).toBe(true);
+      expect(crypto.decrypt(String(account.accessToken))).toBe(
+        'teammate-token',
+      );
+      expect(rows.filter((row) => !row.isDeleted).map((row) => row.id)).toEqual(
+        ['owner-account'],
+      );
+    });
 
     it('uses the current locked connection rather than the pre-lock snapshot', async () => {
       const row = {
