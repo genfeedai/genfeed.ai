@@ -19,14 +19,21 @@ const NO_RESULTS: UnifiedEntityResults[] = [];
 
 const service = (token: string) => AdsGatewayService.getInstance(token);
 
-/** Ad accounts one Facebook login can reach. */
-export function useAdAccounts(login: ICredential | undefined) {
+/** Ad accounts one connected ad login can reach. */
+export function useAdAccounts(
+  login: ICredential | undefined,
+  platform: AdsPlatform | undefined,
+) {
   const credentialId = login?.id ?? '';
+  const targetPlatform = platform ?? AdsPlatform.META;
   return useAuthedQuery({
-    enabled: Boolean(login) && login?.adsCapability !== 'reconnect',
+    enabled:
+      Boolean(login) &&
+      Boolean(platform) &&
+      login?.adsCapability !== 'reconnect',
     queryFn: (ads: AdsGatewayService, signal) =>
-      ads.listAccounts(AdsPlatform.META, credentialId, signal),
-    queryKey: ['ads-manager', AdsPlatform.META, credentialId, 'accounts'],
+      ads.listAccounts(targetPlatform, credentialId, signal),
+    queryKey: ['ads-manager', targetPlatform, credentialId, 'accounts'],
     service,
     staleTime: ADS_STALE_TIME_MS,
   });
@@ -55,6 +62,7 @@ export function useAdsManagerData({
     account.platform,
     account.credentialId,
     account.adAccountId,
+    account.loginCustomerId ?? '',
   ];
   const campaigns = useAuthedQuery({
     enabled: hasAccount,

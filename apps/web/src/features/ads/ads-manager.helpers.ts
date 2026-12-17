@@ -1,8 +1,9 @@
-import type {
-  ICredential,
-  UnifiedAdAccount,
-  UnifiedEntityResults,
-  UpdateAdSetInput,
+import {
+  AdsPlatform,
+  type ICredential,
+  type UnifiedAdAccount,
+  type UnifiedEntityResults,
+  type UpdateAdSetInput,
 } from '@genfeedai/contracts/interfaces';
 import { formatSnakeCaseLabel } from '@genfeedai/helpers/formatting/format/format.helper';
 import {
@@ -34,17 +35,40 @@ export const ADS_DATE_RANGES = [
 const CURRENCY_CODE = /^[a-z]{3}$/i;
 const OUTCOME_PREFIX = /^OUTCOME_/;
 const ACCOUNT_PREFIX = /^act_/;
-const FINAL_STATUSES = new Set(['ARCHIVED', 'DELETED']);
+const ACTIVE_STATUSES = new Set(['ACTIVE', 'ENABLE', 'ENABLED']);
+const SELF_PAUSED_STATUSES = new Set(['DISABLE', 'DISABLED', 'PAUSED']);
+const FINAL_STATUSES = new Set([
+  'ARCHIVED',
+  'CANCELED',
+  'CANCELLED',
+  'COMPLETED',
+  'DELETE',
+  'DELETED',
+  'REMOVED',
+]);
 
 export const DEFAULT_ADS_DATE_RANGE = 'last_30d';
 
 export const ADS_STATUS_FILTERS = ['all', 'active', 'paused'] as const;
 
-/** Facebook logins that can hold ad accounts. */
-const META_LOGIN_PLATFORMS = new Set(['facebook', 'meta']);
+/** Credential platforms that back an ad platform in the Ads manager. */
+const CREDENTIAL_TO_ADS_PLATFORM: Record<string, AdsPlatform> = {
+  facebook: AdsPlatform.META,
+  google_ads: AdsPlatform.GOOGLE,
+  linkedin_ads: AdsPlatform.LINKEDIN,
+  meta: AdsPlatform.META,
+  tiktok_ads: AdsPlatform.TIKTOK,
+  x_ads: AdsPlatform.X,
+};
 
-/** Meta reports an account in good standing as 1. */
-const META_ACTIVE_ACCOUNT_STATUS = '1';
+/** Statuses that mark an ad account as active across supported ad platforms. */
+const ACTIVE_ACCOUNT_STATUSES = new Set([
+  '1',
+  'ACTIVE',
+  'ENABLE',
+  'ENABLED',
+  'STATUS_ENABLE',
+]);
 
 const META_MANAGER_SECTIONS = {
   ad: { path: 'ads', selection: 'selected_ad_ids' },
@@ -84,17 +108,23 @@ export function getAdsLevel({
   return adset ? 'ad' : 'adset';
 }
 
-export function getMetaLogins(credentials: ICredential[]): ICredential[] {
+export function getCredentialAdsPlatform(
+  credential: Pick<ICredential, 'platform'>,
+): AdsPlatform | undefined {
+  return CREDENTIAL_TO_ADS_PLATFORM[String(credential.platform).toLowerCase()];
+}
+
+export function getAdsLogins(credentials: ICredential[]): ICredential[] {
   return credentials.filter(
     (credential) =>
       credential.isConnected &&
       !credential.isDeleted &&
-      META_LOGIN_PLATFORMS.has(String(credential.platform).toLowerCase()),
+      getCredentialAdsPlatform(credential) !== undefined,
   );
 }
 
 /** The chosen login, else the first that may read ads. */
-export function pickMetaLogin(
+export function pickAdsLogin(
   logins: ICredential[],
   chosenId?: string,
 ): ICredential | undefined {
@@ -105,6 +135,24 @@ export function pickMetaLogin(
   );
 }
 
+/** Meta requires explicit ads_management; dedicated ads logins grant it on connect. */
+export function canEditAdsLogin(
+  login: ICredential,
+  platform: AdsPlatform,
+): boolean {
+  return platform === AdsPlatform.META
+    ? login.adsEditCapability === 'ok'
+    : true;
+}
+
+/** Meta edits all three levels; Google, TikTok, X and LinkedIn edit campaigns only. */
+export function canEditLevel(
+  platform: AdsPlatform,
+  level: AdsEntityLevel,
+): boolean {
+  return platform === AdsPlatform.META || level === 'campaign';
+}
+
 /** The chosen ad account, else the first in good standing. */
 export function pickAdAccount(
   accounts: UnifiedAdAccount[],
@@ -112,31 +160,49 @@ export function pickAdAccount(
 ): UnifiedAdAccount | undefined {
   return (
     accounts.find((account) => account.id === chosenId) ??
-    accounts.find((account) => account.status === META_ACTIVE_ACCOUNT_STATUS) ??
+    accounts.find((account) =>
+      ACTIVE_ACCOUNT_STATUSES.has(account.status.toUpperCase()),
+    ) ??
     accounts[0]
   );
 }
 
 function isActiveStatus(status: string): boolean {
-  return status.toUpperCase() === 'ACTIVE';
+  return ACTIVE_STATUSES.has(status.toUpperCase());
 }
 
 /** Paused itself, or stopped because its campaign or ad set is paused. */
 function isPausedStatus(status: string): boolean {
-  return status.toUpperCase().endsWith('PAUSED');
+  const normalized = status.toUpperCase();
+  return SELF_PAUSED_STATUSES.has(normalized) || normalized.endsWith('PAUSED');
 }
 
-/** Meta refuses every change to an archived or deleted item. */
-export function canEditEntity({ status }: AdsEntityRow): boolean {
-  return !FINAL_STATUSES.has(status.toUpperCase());
+/** Platforms refuse changes to finished items, and non-Meta edits campaigns only. */
+export function canEditEntity(
+  { status }: AdsEntityRow,
+  platform: AdsPlatform = AdsPlatform.META,
+  level: AdsEntityLevel = 'campaign',
+): boolean {
+  return (
+    canEditLevel(platform, level) && !FINAL_STATUSES.has(status.toUpperCase())
+  );
 }
 
 /**
- * Anything not paused itself: an ad stopped only by its paused campaign would
- * run again with that campaign, so it can still be paused on its own.
+ * Anything not paused itself or still a draft: a Meta ad stopped only by its
+ * paused campaign would run again with that campaign, so it can still be paused.
  */
-export function canPauseEntity(row: AdsEntityRow): boolean {
-  return canEditEntity(row) && row.status.toUpperCase() !== 'PAUSED';
+export function canPauseEntity(
+  row: AdsEntityRow,
+  platform: AdsPlatform = AdsPlatform.META,
+  level: AdsEntityLevel = 'campaign',
+): boolean {
+  const normalized = row.status.toUpperCase();
+  return (
+    canEditEntity(row, platform, level) &&
+    !SELF_PAUSED_STATUSES.has(normalized) &&
+    normalized !== 'DRAFT'
+  );
 }
 
 export function getEditableBudget({
@@ -149,12 +215,17 @@ export function getEditableBudget({
   return undefined;
 }
 
-/** End dates are typed in the ad account's time zone, as in Meta. */
+/** End dates are editable on Meta ad sets in the ad account's time zone. */
 export function canEditEndDate(
   level: AdsEntityLevel,
   timezone: string,
+  platform: AdsPlatform = AdsPlatform.META,
 ): boolean {
-  return level === 'adset' && toDateTimeLocalInput(new Date(), timezone) !== '';
+  return (
+    platform === AdsPlatform.META &&
+    level === 'adset' &&
+    toDateTimeLocalInput(new Date(), timezone) !== ''
+  );
 }
 
 export function toEntityDraft(
@@ -279,17 +350,30 @@ export function formatAdRoas(value: number, locale: string): string {
   return `${new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(value)}x`;
 }
 
-export function getMetaManagerUrl(
+export function getAdsManagerUrl(
+  platform: AdsPlatform,
   level: AdsEntityLevel,
   accountId: string,
   entityId: string,
 ): string {
-  const { path, selection } = META_MANAGER_SECTIONS[level];
-  const params = new URLSearchParams({
-    act: accountId.replace(ACCOUNT_PREFIX, ''),
-    [selection]: entityId,
-  });
-  return `https://adsmanager.facebook.com/adsmanager/manage/${path}?${params}`;
+  switch (platform) {
+    case AdsPlatform.META: {
+      const { path, selection } = META_MANAGER_SECTIONS[level];
+      const params = new URLSearchParams({
+        act: accountId.replace(ACCOUNT_PREFIX, ''),
+        [selection]: entityId,
+      });
+      return `https://adsmanager.facebook.com/adsmanager/manage/${path}?${params}`;
+    }
+    case AdsPlatform.GOOGLE:
+      return 'https://ads.google.com/';
+    case AdsPlatform.TIKTOK:
+      return `https://ads.tiktok.com/i18n/manage/campaign?aadvid=${encodeURIComponent(accountId)}`;
+    case AdsPlatform.X:
+      return `https://ads.x.com/campaigns/${encodeURIComponent(accountId)}`;
+    case AdsPlatform.LINKEDIN:
+      return `https://www.linkedin.com/campaignmanager/accounts/${encodeURIComponent(accountId)}/campaigns`;
+  }
 }
 
 /**

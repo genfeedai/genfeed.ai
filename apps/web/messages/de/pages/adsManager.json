@@ -7,10 +7,24 @@
     "description": "Werbekonten gehören zu einer Marke. Wähle eine aus, um ihre Anzeigen zu sehen."
   },
   "filters": {
-    "login": "Facebook-Login",
+    "login": "Werbeverbindung",
     "account": "Werbekonto",
     "range": "Ergebnisse aus",
     "status": "Status"
+  },
+  "platforms": {
+    "meta": "Meta",
+    "google": "Google Ads",
+    "tiktok": "TikTok Ads",
+    "x": "X Ads",
+    "linkedin": "LinkedIn Ads"
+  },
+  "managers": {
+    "meta": "Meta Werbeanzeigenmanager",
+    "google": "Google Ads",
+    "tiktok": "TikTok Ads Manager",
+    "x": "X Ads",
+    "linkedin": "LinkedIn Kampagnen-Manager"
   },
   "ranges": {
     "today": "Heute",
@@ -62,12 +76,12 @@
   "openAds": "Anzeigen in {name} öffnen",
   "viewAdSets": "Anzeigengruppen ansehen",
   "viewAds": "Anzeigen ansehen",
-  "openInMeta": "Im Meta Werbeanzeigenmanager öffnen",
+  "openInPlatform": "In {manager} öffnen",
   "creativeAlt": "Creative für {name}",
   "connect": {
-    "title": "Verbinde Facebook, um deine Anzeigen zu sehen",
-    "description": "Deine Kampagnen, Budgets und Ergebnisse erscheinen hier, sobald Facebook verbunden ist.",
-    "action": "Facebook verbinden"
+    "title": "Verbinde eine Werbeplattform, um deine Anzeigen zu sehen",
+    "description": "Deine Kampagnen, Budgets und Ergebnisse erscheinen hier, sobald eine Werbeplattform verbunden ist.",
+    "action": "Werbekonto verbinden"
   },
   "permission": {
     "title": "Facebook ist verbunden, aber ohne Zugriff auf Anzeigen",
@@ -88,9 +102,9 @@
   },
   "pause": {
     "title": "{name} pausieren?",
-    "campaign": "Die Anzeigengruppen und Anzeigen werden sofort gestoppt. Wieder einschalten kannst du sie im Meta Werbeanzeigenmanager.",
-    "adset": "Die Anzeigen werden sofort gestoppt. Wieder einschalten kannst du sie im Meta Werbeanzeigenmanager.",
-    "ad": "Die Anzeige wird sofort gestoppt. Wieder einschalten kannst du sie im Meta Werbeanzeigenmanager.",
+    "campaign": "Die Anzeigengruppen und Anzeigen werden sofort gestoppt. Wieder einschalten kannst du sie in {manager}.",
+    "adset": "Die Anzeigen werden sofort gestoppt. Wieder einschalten kannst du sie in {manager}.",
+    "ad": "Die Anzeige wird sofort gestoppt. Wieder einschalten kannst du sie in {manager}.",
     "confirm": "Pausieren",
     "cancel": "So lassen",
     "success": "{name} ist pausiert",
@@ -126,8 +140,8 @@
     }
   },
   "noAccounts": {
-    "title": "Keine Werbekonten bei diesem Facebook-Login",
-    "description": "Bitte in Meta um Zugriff auf das Werbekonto und aktualisiere dann diese Seite."
+    "title": "Keine Werbekonten bei dieser {platform}-Verbindung",
+    "description": "Bitte in {platform} um Zugriff auf das Werbekonto und aktualisiere dann diese Seite."
   },
   "empty": {
     "campaign": "Noch keine Kampagnen in diesem Werbekonto",
@@ -138,7 +152,7 @@
   "errors": {
     "credentials": "Deine verbundenen Konten konnten nicht geladen werden",
     "accounts": "Deine Werbekonten konnten nicht geladen werden",
-    "accountsHelp": "Versuche es erneut. Wenn es weiterhin fehlschlägt, verbinde Facebook erneut.",
+    "accountsHelp": "Versuche es erneut. Wenn es weiterhin fehlschlägt, verbinde {platform} erneut.",
     "list": "Diese Liste konnte nicht geladen werden",
     "results": "Ergebnisse konnten nicht geladen werden. Deine Anzeigen sind weiterhin unten aufgeführt.",
     "retry": "Erneut versuchen"

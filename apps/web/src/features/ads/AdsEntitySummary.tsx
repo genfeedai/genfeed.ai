@@ -16,7 +16,7 @@ import {
   formatAdRate,
   formatAdRoas,
   formatMetaConstant,
-  getMetaManagerUrl,
+  getAdsManagerUrl,
 } from '@/features/ads/ads-manager.helpers';
 import type { AdsEntitySummaryProps } from '@/features/ads/props/ads-manager.props';
 
@@ -154,7 +154,7 @@ export default function AdsEntitySummary({
         {writeScope ? (
           <AdsEntityActions
             account={account}
-            key={`${writeScope.platform}:${writeScope.credentialId}:${writeScope.adAccountId}:${level}:${row.id}`}
+            key={`${writeScope.platform}:${writeScope.credentialId}:${writeScope.adAccountId}:${writeScope.loginCustomerId ?? ''}:${level}:${row.id}`}
             level={level}
             row={row}
             scope={writeScope}
@@ -167,11 +167,13 @@ export default function AdsEntitySummary({
           variant={ButtonVariant.SECONDARY}
         >
           <a
-            href={getMetaManagerUrl(level, account.id, row.id)}
+            href={getAdsManagerUrl(account.platform, level, account.id, row.id)}
             rel="noreferrer"
             target="_blank"
           >
-            {translate('openInMeta')}
+            {translate('openInPlatform', {
+              manager: translate(`managers.${account.platform}`),
+            })}
           </a>
         </Button>
       </div>

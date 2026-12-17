@@ -315,15 +315,183 @@ test.describe('ads campaigns @core', () => {
     await attachScreenshot(page, testInfo, 'ads-no-permission');
   });
 
-  test('offers to connect Facebook when nothing is connected', async ({
+  test('offers to connect an ad platform when nothing is connected', async ({
     authenticatedPage: page,
   }) => {
     const { reads } = await mockAdsManager(page);
     await assertRouteLoads(page, brandPath('/ads/campaigns'));
     await page
-      .getByRole('button', { exact: true, name: 'Connect Facebook' })
+      .getByRole('button', { exact: true, name: 'Connect an ad account' })
       .click();
     await expect(page.getByRole('dialog')).toBeVisible();
     expect(reads).toEqual([]);
+  });
+
+  test('edits and pauses a Google Ads campaign with loginCustomerId and keeps ad groups read-only', async ({
+    authenticatedPage: page,
+  }, testInfo) => {
+    const bootstrap = buildProtectedAppBootstrapPayload();
+    const brand = {
+      ...bootstrap.brands[0],
+      credentials: [
+        {
+          id: 'google-login',
+          isConnected: true,
+          label: 'Demo Google Ads',
+          platform: 'google_ads',
+        },
+      ],
+    };
+    await page.route(`${playwrightApiEndpoint}/auth/bootstrap**`, (route) =>
+      route.fulfill({ json: { ...bootstrap, brands: [brand] } }),
+    );
+    await page.route(`${playwrightApiEndpoint}/users/me/brands**`, (route) =>
+      route.fulfill({
+        json: { data: [{ attributes: brand, id: brand.id, type: 'brands' }] },
+      }),
+    );
+    const changes: unknown[] = [];
+    let campaign = {
+      dailyBudget: 50,
+      id: 'g-camp-1',
+      name: 'Brand Search',
+      objective: 'SEARCH',
+      platform: 'google',
+      status: 'ENABLED',
+    };
+    await page.route(
+      createPlaywrightMockApiRoutePattern('ads/google/.*'),
+      async (route) => {
+        const request = route.request();
+        const url = new URL(request.url());
+        const resource = url.pathname.split('/ads/google/')[1];
+        if (request.method() === 'PUT') {
+          const { adAccountId, credentialId, loginCustomerId, ...change } =
+            request.postDataJSON();
+          changes.push({ adAccountId, change, credentialId, loginCustomerId });
+          campaign = { ...campaign, ...change };
+          await route.fulfill({
+            json: { applied: change, id: 'g-camp-1', record: campaign },
+          });
+          return;
+        }
+        if (resource === 'accounts') {
+          await route.fulfill({
+            json: [
+              {
+                currency: 'USD',
+                id: '3333333333',
+                loginCustomerId: '2222222222',
+                name: 'Managed Google Shop',
+                platform: 'google',
+                status: 'ACTIVE',
+                timezone: 'America/New_York',
+              },
+            ],
+          });
+          return;
+        }
+        if (resource === 'campaigns') {
+          await route.fulfill({ json: [campaign] });
+          return;
+        }
+        if (resource === 'adsets') {
+          await route.fulfill({
+            json: [
+              {
+                campaignId: 'g-camp-1',
+                id: 'g-adgroup-1',
+                name: 'Exact Match',
+                platform: 'google',
+                status: 'ENABLED',
+              },
+            ],
+          });
+          return;
+        }
+        await route.fulfill({
+          json: [
+            {
+              entityId: 'g-camp-1',
+              insights: {
+                clicks: 120,
+                conversions: 8,
+                cpa: 10,
+                cpc: 0.67,
+                cpm: 10,
+                ctr: 1.5,
+                dateStart: '2026-01-01',
+                dateStop: '2026-01-31',
+                impressions: 8000,
+                platform: 'google',
+                revenue: 320,
+                roas: 4,
+                spend: 80,
+              },
+            },
+          ],
+        });
+      },
+    );
+
+    await assertRouteLoads(page, brandPath('/ads/campaigns'));
+    const row = page.getByRole('row', { name: /Brand Search/ });
+    await expect(row).toContainText('$50.00 a day');
+    await row.getByText('Enabled', { exact: true }).click();
+    await expect(
+      page.getByRole('link', { name: 'Open in Google Ads' }),
+    ).toBeVisible();
+    await attachScreenshot(page, testInfo, 'ads-google-actions');
+
+    await page.getByRole('button', { exact: true, name: 'Edit' }).click();
+    const editor = page.getByRole('dialog', { name: 'Edit Brand Search' });
+    await editor.getByLabel(/Daily budget/).fill('75');
+    await editor.getByRole('button', { name: 'Review changes' }).click();
+    await expect(
+      page.getByText('Daily budget: $50.00 to $75.00.'),
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await expect(editor).toBeHidden();
+    await expect(row).toContainText('$75.00 a day');
+
+    await page.getByRole('button', { exact: true, name: 'Pause' }).click();
+    await expect(page.getByText('Pause Brand Search?')).toBeVisible();
+    await expect(page.getByText(/use Google Ads/)).toBeVisible();
+    await attachScreenshot(page, testInfo, 'ads-google-pause-confirm');
+    await page
+      .getByRole('dialog', { name: 'Pause Brand Search?' })
+      .getByRole('button', { exact: true, name: 'Pause' })
+      .click();
+    await expect(row).toContainText('Paused');
+
+    expect(changes).toEqual([
+      {
+        adAccountId: '3333333333',
+        change: { dailyBudget: 75 },
+        credentialId: 'google-login',
+        loginCustomerId: '2222222222',
+      },
+      {
+        adAccountId: '3333333333',
+        change: { status: 'PAUSED' },
+        credentialId: 'google-login',
+        loginCustomerId: '2222222222',
+      },
+    ]);
+
+    // Ad groups on Google Ads are read-only (no Edit/Pause offered).
+    await page.getByRole('link', { name: 'Brand Search' }).click();
+    const adGroupRow = page.getByRole('row', { name: /Exact Match/ });
+    await adGroupRow.getByText('Enabled', { exact: true }).click();
+    await expect(
+      page.getByRole('link', { name: 'Open in Google Ads' }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', { exact: true, name: 'Edit' }),
+    ).toBeHidden();
+    await expect(
+      page.getByRole('button', { exact: true, name: 'Pause' }),
+    ).toBeHidden();
+    await expectNoErrorOverlay(page);
   });
 });

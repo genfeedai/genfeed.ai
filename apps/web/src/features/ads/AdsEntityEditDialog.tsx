@@ -164,7 +164,7 @@ export default function AdsEntityEditDialog({
                 />
               </Field>
             ) : null}
-            {canEditEndDate(level, account.timezone) ? (
+            {canEditEndDate(level, account.timezone, account.platform) ? (
               <Field
                 error={errorFor('endTime')}
                 helpText={translate('timezone', { timezone: account.timezone })}
