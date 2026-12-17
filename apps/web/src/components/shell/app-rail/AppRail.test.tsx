@@ -224,13 +224,13 @@ function moduleAccessFor(settings: OrganizationModulePreferenceInput) {
 // Launcher apps are reached from the Store, so the rail only renders the ones
 // a member has pinned. Pinning every id exercises each app's visibility rules.
 const LAUNCHER_APP_IDS = [
+  'playground',
   'storyboard',
   'turbo',
   'motion',
   'clipper',
   'editor',
   'automation',
-  'messages',
 ];
 
 const CORE_APP_IDS = [
@@ -241,7 +241,7 @@ const CORE_APP_IDS = [
   'publishing',
   'analytics',
   'ads',
-  'playground',
+  'messages',
 ];
 
 // The launcher apps that rendered as rail items, in rail order.
@@ -309,6 +309,7 @@ describe('AppRail', () => {
       'Go to Publishing',
       'Go to Analytics',
       'Go to Ads',
+      'Go to Messages',
       'Go to Playground',
       'Go to Newsletter',
       'Go to Storyboard',
@@ -317,7 +318,6 @@ describe('AppRail', () => {
       'Go to Clipper',
       'Go to Editor',
       'Go to Automation',
-      'Go to Messages',
     ]);
     expect(registered[3].shortcut).toEqual(['G', '4']);
     expect(registered[5].shortcut).toEqual(['G', '6']);
@@ -649,7 +649,7 @@ describe('AppRail', () => {
       'Publishing',
       'Analytics',
       'Ads',
-      'Playground',
+      'Messages',
     ];
     expect(
       screen
@@ -694,7 +694,7 @@ describe('AppRail', () => {
       'app-rail-item-publishing',
       'app-rail-item-analytics',
       'app-rail-item-ads',
-      'app-rail-item-playground',
+      'app-rail-item-messages',
       'app-rail-item-storyboard',
     ]);
   });
@@ -707,14 +707,13 @@ describe('AppRail', () => {
           automation: { isAllowed: false, reason: 'unreleased' },
           clipper: { isAllowed: false, reason: 'unreleased' },
           discovery: { isAllowed: false, reason: 'subscription-required' },
-          playground: { isAllowed: true, reason: null },
+          messages: { isAllowed: true, reason: null },
         }}
         pinnedAppIds={['clipper', 'discovery', 'storyboard']}
       />,
     );
     // Clips and Automation are unreleased and Storyboard is not installed.
-    // Playground is built in. Trends needs a plan but stays in the rail, so
-    // it opens its locked page.
+    // Messages is built in. Trends stays in the rail, so it opens its page.
     expect(
       screen
         .getAllByTestId(/^app-rail-item-/)
@@ -727,7 +726,7 @@ describe('AppRail', () => {
       'app-rail-item-publishing',
       'app-rail-item-analytics',
       'app-rail-item-ads',
-      'app-rail-item-playground',
+      'app-rail-item-messages',
     ]);
   });
 
@@ -854,7 +853,7 @@ describe('AppRail', () => {
       .map((link) => link.getAttribute('aria-label'));
 
     expect(labels.at(-1)).toBe('Admin');
-    expect(labels.at(-2)).toBe('Playground');
+    expect(labels.at(-2)).toBe('Messages');
   });
 
   it('locks gated apps behind the first asset but keeps their own route for the teaser', () => {
@@ -943,11 +942,12 @@ describe('AppRail', () => {
         })}
       />,
     );
-    expect(
-      screen.getByRole('link', { name: 'Playground' }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Messages' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Trends' })).toBeInTheDocument();
-    for (const label of ['Automation', 'Messages', 'Clipper', 'Turbo']) {
+    expect(
+      screen.getByRole('link', { name: 'Automation' }),
+    ).toBeInTheDocument();
+    for (const label of ['Playground', 'Storyboard', 'Clipper', 'Turbo']) {
       expect(
         screen.queryByRole('link', { name: label }),
       ).not.toBeInTheDocument();
@@ -962,9 +962,9 @@ describe('AppRail', () => {
       'Go to Publishing',
       'Go to Analytics',
       'Go to Ads',
-      'Go to Playground',
+      'Go to Messages',
       'Go to Newsletter',
-      'Go to Storyboard',
+      'Go to Automation',
     ]);
   });
 
@@ -1008,7 +1008,7 @@ describe('AppRail', () => {
     ).toBe(true);
   });
 
-  it('keeps Trends in the rail without a paid plan so it opens the locked page', () => {
+  it('keeps Trends and Messages in the rail without a paid plan under credit-pack access', () => {
     const unpaid = {
       hasOrganizationBilling: true,
       hasPaidModuleSubscription: false,
@@ -1019,15 +1019,13 @@ describe('AppRail', () => {
         orgSlug="acme"
         pinnedAppIds={LAUNCHER_APP_IDS}
         moduleAccess={moduleAccessFor(unpaid)}
-        modulePreferences={resolveOrganizationModulePreferences(
-          unpaid,
-          RELEASED_FLAGS,
-        )}
+        modulePreferences={resolveOrganizationModulePreferences(unpaid, {
+          ...RELEASED_FLAGS,
+          release_messages: true,
+        })}
       />,
     );
-    expect(
-      screen.getByRole('link', { name: 'Playground' }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Messages' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Trends' })).toBeInTheDocument();
   });
 
@@ -1045,6 +1043,8 @@ describe('AppRail', () => {
             editor: true,
             messages: true,
             motion: true,
+            playground: true,
+            storyboard: true,
             turbo: true,
           },
         })}
@@ -1056,11 +1056,12 @@ describe('AppRail', () => {
         .map((item) => item.dataset.testid),
     ).toEqual([
       ...CORE_APP_IDS.map((appId) => `app-rail-item-${appId}`),
+      'app-rail-item-playground',
       'app-rail-item-storyboard',
       'app-rail-item-turbo',
     ]);
   });
-  it('shows Playground on a cloud rail from the start and hides Storyboard until it is released', () => {
+  it('hides Playground and Storyboard on a cloud rail by default until explicitly enabled', () => {
     render(
       <AppRail
         orgSlug="acme"
@@ -1078,8 +1079,8 @@ describe('AppRail', () => {
       />,
     );
     expect(
-      screen.getByRole('link', { name: 'Playground' }),
-    ).toBeInTheDocument();
+      screen.queryByRole('link', { name: 'Playground' }),
+    ).not.toBeInTheDocument();
     expect(
       screen.queryByRole('link', { name: 'Storyboard' }),
     ).not.toBeInTheDocument();
@@ -1353,16 +1354,13 @@ describe('AppRail', () => {
   });
 
   it('marks messages active when the messages shell is current', () => {
-    const props = {
-      orgSlug: 'acme',
-      brandSlug: 'my-brand',
-      currentPath: '/acme/my-brand/messages',
-    };
-    const { container, rerender } = render(<AppRail {...props} />);
-    // Unpinned, Messages has no rail item to mark.
-    expect(container.querySelector('[aria-current="page"]')).toBeNull();
-
-    rerender(<AppRail {...props} pinnedAppIds={['messages']} />);
+    render(
+      <AppRail
+        orgSlug="acme"
+        brandSlug="my-brand"
+        currentPath="/acme/my-brand/messages"
+      />,
+    );
     expect(screen.getByRole('link', { name: 'Messages' })).toHaveAttribute(
       'aria-current',
       'page',
@@ -1480,19 +1478,14 @@ describe('AppRail', () => {
     });
   });
 
-  it('badges the Messages item with its unread count when pinned', () => {
-    const props = {
-      badges: { messages: { count: 120, label: '120 unread conversations' } },
-      brandSlug: 'my-brand',
-      orgSlug: 'acme',
-    };
-    const { rerender } = render(<AppRail {...props} />);
-    // Unpinned, Messages is not on the rail, so its count has no surface here.
-    expect(
-      screen.queryByTestId('app-rail-badge-messages'),
-    ).not.toBeInTheDocument();
-
-    rerender(<AppRail {...props} pinnedAppIds={['messages']} />);
+  it('badges the Messages item with its unread count in the core rail', () => {
+    render(
+      <AppRail
+        badges={{ messages: { count: 120, label: '120 unread conversations' } }}
+        brandSlug="my-brand"
+        orgSlug="acme"
+      />,
+    );
 
     expect(screen.getByTestId('app-rail-badge-messages')).toHaveTextContent(
       '99+',
@@ -1525,19 +1518,18 @@ describe('AppRail', () => {
     expect(screen.getByTestId('app-rail-badge-workspace')).toHaveTextContent(
       '9',
     );
-    expect(
-      screen.queryByTestId('app-rail-badge-messages'),
-    ).not.toBeInTheDocument();
+    expect(screen.getByTestId('app-rail-badge-messages')).toHaveTextContent(
+      '3',
+    );
   });
   it('hides the Messages badge at zero', () => {
-    const props = {
-      badges: { messages: { count: 0, label: '0 unread conversations' } },
-      brandSlug: 'my-brand',
-      orgSlug: 'acme',
-    };
-    const { rerender } = render(<AppRail {...props} />);
-
-    rerender(<AppRail {...props} pinnedAppIds={['messages']} />);
+    render(
+      <AppRail
+        badges={{ messages: { count: 0, label: '0 unread conversations' } }}
+        brandSlug="my-brand"
+        orgSlug="acme"
+      />,
+    );
 
     expect(
       screen.queryByTestId('app-rail-badge-messages'),
@@ -1679,7 +1671,7 @@ describe('AppRail', () => {
       ['editor', '/editor/project-1'],
       ['turbo', '/turbo/project-1'],
       ['automation', '/automation/runs/run-1'],
-      ['messages', '/messages/thread-1'],
+      ['playground', '/playground/session-1'],
     ])(
       'shows nested %s selection only while the app is pinned to the rail',
       (appId, path) => {
@@ -1957,18 +1949,18 @@ describe('AppRail', () => {
 
     it('places pinned apps after the core loop in pin order', () => {
       render(
-        <AppRail orgSlug="acme" pinnedAppIds={['playground', 'messages']} />,
+        <AppRail orgSlug="acme" pinnedAppIds={['playground', 'automation']} />,
       );
 
-      const analytics = screen.getByRole('link', { name: 'Analytics' });
-      const studio = screen.getByRole('link', { name: 'Playground' });
       const messages = screen.getByRole('link', { name: 'Messages' });
+      const playground = screen.getByRole('link', { name: 'Playground' });
+      const automation = screen.getByRole('link', { name: 'Automation' });
       expect(
-        analytics.compareDocumentPosition(studio) &
+        messages.compareDocumentPosition(playground) &
           Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy();
       expect(
-        studio.compareDocumentPosition(messages) &
+        playground.compareDocumentPosition(automation) &
           Node.DOCUMENT_POSITION_FOLLOWING,
       ).toBeTruthy();
       // Without handlers the rail is read-only: no pin controls anywhere.
@@ -2186,7 +2178,7 @@ describe('AppRail', () => {
         );
 
         expect(screen.queryByRole('button', { name: /^More/ })).toBeNull();
-        expect(screen.getAllByTestId(/^app-rail-item-/)).toHaveLength(8);
+        expect(screen.getAllByTestId(/^app-rail-item-/)).toHaveLength(9);
       });
 
       it('marks More active while the open app waits inside it', () => {
@@ -2210,7 +2202,7 @@ describe('AppRail', () => {
         setAppAreaHeight(TEN_SLOTS);
         render(
           <AppRail
-            badges={{ messages: { count: 3, label: '3 unread' } }}
+            badges={{ automation: { count: 3, label: '3 unread' } }}
             orgSlug="acme"
             installedAppIds={[...LAUNCHER_APP_IDS]}
             pinnedAppIds={[...LAUNCHER_APP_IDS]}
@@ -2220,10 +2212,10 @@ describe('AppRail', () => {
         expect(screen.getByTestId('app-rail-more-unread')).toBeInTheDocument();
         fireEvent.click(screen.getByRole('button', { name: /^More/ }));
         expect(
-          screen.getByRole('link', { name: 'Messages, 3 unread' }),
-        ).toHaveAccessibleName('Messages, 3 unread');
+          screen.getByRole('link', { name: 'Automation, 3 unread' }),
+        ).toHaveAccessibleName('Automation, 3 unread');
         expect(
-          screen.getByTestId('app-rail-more-badge-messages'),
+          screen.getByTestId('app-rail-more-badge-automation'),
         ).toHaveTextContent('3');
       });
 
@@ -2270,7 +2262,7 @@ describe('AppRail', () => {
         'library',
         'publishing',
         'ads',
-        'playground',
+        'messages',
       ]);
     });
 
@@ -2293,7 +2285,7 @@ describe('AppRail', () => {
         'library',
         'analytics',
         'ads',
-        'playground',
+        'messages',
       ]);
       expect(screen.getByRole('status')).toHaveTextContent(
         'Library moved to position 5 of 8.',
@@ -2344,7 +2336,7 @@ describe('AppRail', () => {
         'publishing',
         'analytics',
         'ads',
-        'playground',
+        'messages',
       ]);
       expect(screen.queryByTestId('app-rail-item-menu')).toBeNull();
 
@@ -2379,7 +2371,7 @@ describe('AppRail', () => {
         key: 'Escape',
       });
 
-      fireEvent.contextMenu(screen.getByTestId('app-rail-slot-playground'));
+      fireEvent.contextMenu(screen.getByTestId('app-rail-slot-messages'));
       expect(
         screen.getByTestId('app-rail-item-menu-move-down'),
       ).toHaveAttribute('data-disabled');

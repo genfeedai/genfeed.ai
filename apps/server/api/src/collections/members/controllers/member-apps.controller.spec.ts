@@ -117,14 +117,14 @@ describe('MemberAppsController (#5502)', () => {
 
   it('lets anyone uninstall a known app, including unreleased ones', async () => {
     const { controller, memberships } = makeController();
-    memberships.set('org-1/user-1', ['storyboard', 'messages']);
+    memberships.set('org-1/user-1', ['storyboard', 'playground']);
 
     await expect(
-      controller.uninstallApp(makeUser(), 'messages'),
+      controller.uninstallApp(makeUser(), 'playground'),
     ).resolves.toEqual({ installedAppIds: ['storyboard'] });
   });
 
-  it.each(['workspace', 'playground', 'studio', '__proto__'])(
+  it.each(['workspace', 'messages', 'studio', '__proto__'])(
     'rejects the core or unknown app id %s',
     async (appId) => {
       const { controller, memberships } = makeController();

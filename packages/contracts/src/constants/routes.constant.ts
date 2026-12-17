@@ -128,6 +128,8 @@ export const APP_ROUTES = {
     ROOT: '/agent',
     JOURNEY: '/agent/journey',
     NEW: '/agent/new',
+    /** Agent-run scheduled jobs surfaced inside Agent navigation. */
+    SCHEDULED: '/agent/scheduled',
     /** The master conversation beside the Threads list. */
     THREADS: '/agent/threads',
   },

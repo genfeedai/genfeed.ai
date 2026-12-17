@@ -20,8 +20,8 @@ import type {
 
 /**
  * Product apps on the rail, in rail order: Agent first (the default home),
- * then the dashboard (Workspace, Trends, Library, Publishing, Analytics), then
- * Playground and the secondary apps a member opens from the launcher.
+ * then the dashboard (Workspace, Trends, Library, Publishing, Analytics, Ads),
+ * then Messages and the secondary apps a member opens from the launcher.
  */
 export const ROUTE_MANIFEST_APPS: readonly RouteManifestApp[] = [
   {
@@ -84,12 +84,20 @@ export const ROUTE_MANIFEST_APPS: readonly RouteManifestApp[] = [
     id: 'ads',
     organizationModule: 'ads',
   },
+  {
+    rootPath: '/messages',
+    flag: 'messages',
+    group: 'daily',
+    homePath: '/messages',
+    id: 'messages',
+    organizationModule: 'messages',
+  },
   // Studio apps need a brand. Their org routes pick the member's last-used
   // brand, or hand one-off generation to Agent when there is none.
   {
     rootPath: '/playground',
     flag: 'studio',
-    group: 'daily',
+    group: 'app',
     homePath: '/playground',
     id: 'playground',
     isBrandAware: true,
@@ -158,14 +166,6 @@ export const ROUTE_MANIFEST_APPS: readonly RouteManifestApp[] = [
     homePath: '/automation/overview',
     id: 'automation',
     organizationModule: 'automation',
-  },
-  {
-    rootPath: '/messages',
-    flag: 'messages',
-    group: 'app',
-    homePath: '/messages',
-    id: 'messages',
-    organizationModule: 'messages',
   },
 ];
 
@@ -894,6 +894,21 @@ export const ROUTE_MANIFEST_GROUPS: readonly RouteManifestGroup[] = [
     telemetryClass: 'management',
     fallback: '/agent',
     pages: ['/agent/journey'],
+  },
+  {
+    scopes: ['brand'],
+    surfaceKey: 'automation',
+    mode: 'canvas',
+    productClass: 'control-plane',
+    telemetryClass: 'product',
+    fallback: '/agent',
+    switcherItems: ['agent'],
+    pages: [
+      {
+        path: '/agent/scheduled',
+        title: 'Scheduled Jobs',
+      },
+    ],
   },
   {
     scopes: ['organization'],

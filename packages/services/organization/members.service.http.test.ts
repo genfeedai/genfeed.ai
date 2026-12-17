@@ -114,7 +114,7 @@ describe('MembersService app installation HTTP methods (#5502)', () => {
     const controller = new AbortController();
     http.get.mockResolvedValue(
       axiosResponse({
-        installedAppIds: ['turbo', 'retired', 'playground', 'clipper'],
+        installedAppIds: ['turbo', 'retired', 'messages', 'clipper'],
       }),
     );
 

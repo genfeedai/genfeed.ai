@@ -134,16 +134,11 @@ describe('routes behind a scan limit instead of a plan (#11623)', () => {
   );
 
   it.each(GATED_ROUTES)(
-    '$controller.name.$handler still needs a plan',
+    '$controller.name.$handler admits an organization under credit-pack access while staying under Discovery',
     async (route) => {
       await expect(
         guardForOrganizationWithoutPlan().canActivate(contextFor(route)),
-      ).rejects.toMatchObject({
-        response: expect.objectContaining({
-          code: 'ORGANIZATION_MODULE_SUBSCRIPTION_REQUIRED',
-        }),
-        status: 403,
-      });
+      ).resolves.toBe(true);
     },
   );
 });

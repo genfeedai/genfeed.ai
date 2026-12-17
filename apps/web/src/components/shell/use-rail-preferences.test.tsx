@@ -95,7 +95,7 @@ describe('rail pin persistence', () => {
       await waitFor(() =>
         expect(mocks.patchMeSettings).toHaveBeenCalledTimes(1),
       );
-      act(() => result.current.togglePin('messages'));
+      act(() => result.current.togglePin('playground'));
       expect(mocks.patchMeSettings).toHaveBeenCalledTimes(1);
       await act(async () => {
         if (outcome === 'success')
@@ -105,23 +105,23 @@ describe('rail pin persistence', () => {
       expect(result.current.pinnedAppIds).toEqual([
         'storyboard',
         'clipper',
-        'messages',
+        'playground',
       ]);
       await waitFor(() =>
         expect(mocks.patchMeSettings).toHaveBeenCalledTimes(2),
       );
       expect(mocks.patchMeSettings.mock.calls[1][0]).toEqual({
-        pinnedAppIds: ['storyboard', 'clipper', 'messages'],
+        pinnedAppIds: ['storyboard', 'clipper', 'playground'],
       });
       await act(async () =>
         second.resolve({
-          pinnedAppIds: ['storyboard', 'clipper', 'messages'],
+          pinnedAppIds: ['storyboard', 'clipper', 'playground'],
         }),
       );
       expect(result.current.pinnedAppIds).toEqual([
         'storyboard',
         'clipper',
-        'messages',
+        'playground',
       ]);
     },
   );
@@ -190,7 +190,7 @@ describe('rail pin persistence', () => {
     );
     act(() => result.current.togglePin('clipper'));
     await waitFor(() => expect(mocks.patchMeSettings).toHaveBeenCalledTimes(1));
-    act(() => result.current.togglePin('messages'));
+    act(() => result.current.togglePin('playground'));
     unmount();
     await act(async () =>
       pending.resolve({ pinnedAppIds: ['storyboard', 'clipper'] }),

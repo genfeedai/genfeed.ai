@@ -38,6 +38,7 @@ describe('app rail registry', () => {
       'publishing',
       'analytics',
       'ads',
+      'messages',
       'playground',
       'newsletter',
       'storyboard',
@@ -46,7 +47,6 @@ describe('app rail registry', () => {
       'clipper',
       'editor',
       'automation',
-      'messages',
     ]);
     expect(APP_RAIL_REGISTRY.map((app) => app.group)).toEqual([
       ...Array(8).fill('daily'),

@@ -287,15 +287,13 @@ describe('SubscriptionGuard', () => {
       );
     });
 
-    it('still blocks a subscription-only module when only credits are left', async () => {
+    it('admits an automation module route on credits alone under credit-pack access', async () => {
       getOrganizationCreditsBalance.mockResolvedValue(500);
 
       await expect(
         guard.canActivate(buildContext(buildUser(), undefined, 'automation')),
-      ).rejects.toThrow(
-        new HttpException(expect.anything(), HttpStatus.FORBIDDEN),
-      );
-      expect(getOrganizationCreditsBalance).not.toHaveBeenCalled();
+      ).resolves.toBe(true);
+      expect(getOrganizationCreditsBalance).toHaveBeenCalledWith('org_123');
     });
 
     it('fails closed when the wallet cannot be read', async () => {

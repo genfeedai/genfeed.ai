@@ -166,7 +166,7 @@ describe('OrganizationModuleAccessService', () => {
   );
 
   it.each(['automation', 'messages'] as const)(
-    'refuses new %s work without a subscription, released or not',
+    'admits new %s work without a subscription under credit-pack access, released or not',
     async (moduleId) => {
       const { service, paidAccess } = createService(false, {
         [`release_${moduleId}`]: true,
@@ -174,22 +174,16 @@ describe('OrganizationModuleAccessService', () => {
       paidAccess.isSubscriptionGatedFresh.mockResolvedValue(true);
       await expect(
         service.assertAccess('org-1', moduleId),
-      ).rejects.toMatchObject({
-        response: expect.objectContaining({
-          code: 'ORGANIZATION_MODULE_SUBSCRIPTION_REQUIRED',
-        }),
-        status: 403,
-      });
+      ).resolves.toBeUndefined();
       const unreleased = createService();
       unreleased.paidAccess.isSubscriptionGatedFresh.mockResolvedValue(true);
       await expect(
         unreleased.service.assertAccess('org-1', moduleId),
-      ).rejects.toMatchObject({
-        response: expect.objectContaining({
-          code: 'ORGANIZATION_MODULE_SUBSCRIPTION_REQUIRED',
-        }),
-        status: 403,
-      });
+      ).resolves.toBeUndefined();
+      expect(paidAccess.isSubscriptionGatedFresh).not.toHaveBeenCalled();
+      expect(
+        unreleased.paidAccess.isSubscriptionGatedFresh,
+      ).not.toHaveBeenCalled();
     },
   );
 
@@ -245,7 +239,7 @@ describe('OrganizationModuleAccessService', () => {
     expect(paidAccess.isSubscriptionGatedFresh).not.toHaveBeenCalled();
   });
 
-  it('uses a fresh canonical paid grant for subscription-only work', async () => {
+  it('does not query subscription gating for credit-based automation work', async () => {
     const { service, paidAccess } = createService(true);
     await expect(
       service.assertAccess('org-1', 'automation'),
@@ -253,8 +247,8 @@ describe('OrganizationModuleAccessService', () => {
     paidAccess.isSubscriptionGatedFresh.mockResolvedValueOnce(true);
     await expect(
       service.assertAccess('org-1', 'automation'),
-    ).rejects.toMatchObject({ status: 403 });
-    expect(paidAccess.isSubscriptionGatedFresh).toHaveBeenCalledTimes(2);
+    ).resolves.toBeUndefined();
+    expect(paidAccess.isSubscriptionGatedFresh).not.toHaveBeenCalled();
   });
 
   it('fails closed for missing/deleted organizations and missing settings', async () => {
@@ -273,8 +267,14 @@ describe('OrganizationModuleAccessService', () => {
     });
   });
 
-  it('fails closed on DB failures and entitlement uncertainty', async () => {
-    const { service, prisma, paidAccess } = createService();
+  it('fails closed on DB failures without leaking database detail', async () => {
+    const { service, prisma } = createService();
+    prisma.organization.findFirst.mockRejectedValueOnce(
+      new Error('private database detail'),
+    );
+    await expect(
+      service.assertAccess('org-1', 'discovery'),
+    ).rejects.toMatchObject({ status: 503 });
     prisma.organization.findFirst.mockRejectedValueOnce(
       new Error('private database detail'),
     );
@@ -286,12 +286,6 @@ describe('OrganizationModuleAccessService', () => {
         detail: 'private database detail',
       });
     }
-    paidAccess.isSubscriptionGatedFresh.mockRejectedValueOnce(
-      new Error('billing unavailable'),
-    );
-    await expect(
-      service.assertAccess('org-1', 'discovery'),
-    ).rejects.toMatchObject({ status: 503 });
   });
 
   it.each(['read', 'export'] as const)(
@@ -331,8 +325,8 @@ describe('OrganizationModuleAccessService', () => {
     },
   );
 
-  it('lets a superadmin through a switched-off module without lifting the subscription gate', async () => {
-    const { service, paidAccess } = createService(false, {
+  it('lets a superadmin through a switched-off module', async () => {
+    const { service } = createService(false, {
       automation: false,
       storyboard: false,
     });
@@ -341,17 +335,11 @@ describe('OrganizationModuleAccessService', () => {
         isSuperAdmin: true,
       }),
     ).resolves.toBeUndefined();
-    paidAccess.isSubscriptionGatedFresh.mockResolvedValue(true);
     await expect(
       service.assertAccess('org-1', 'automation', 'write', {
         isSuperAdmin: true,
       }),
-    ).rejects.toMatchObject({
-      response: expect.objectContaining({
-        code: 'ORGANIZATION_MODULE_SUBSCRIPTION_REQUIRED',
-      }),
-      status: 403,
-    });
+    ).resolves.toBeUndefined();
   });
 
   it('keeps Playground generation open with Studio switched off', async () => {

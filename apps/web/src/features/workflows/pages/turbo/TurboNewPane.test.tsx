@@ -428,7 +428,7 @@ describe('TurboNewPane', () => {
     mocks.settings = {
       hasOrganizationBilling: true,
       isReleasePreviewEnabled: true,
-      moduleOverrides: {},
+      moduleOverrides: { automation: false },
     };
     renderPane();
 
@@ -453,15 +453,20 @@ describe('TurboNewPane', () => {
   });
 
   it.each([false, null, undefined])(
-    'does not load workflows without a paid grant (%s) while ideas stay available',
+    'keeps workflows available under credit-pack access even when paid subscription flag is %s',
     async (grant) => {
       mocks.settings.hasPaidModuleSubscription = grant;
       renderPane();
 
       fireEvent.click(screen.getByRole('combobox', { name: 'Project source' }));
-      expect(
-        screen.getByRole('option', { name: 'From a workflow' }),
-      ).toHaveAttribute('aria-disabled', 'true');
+      const workflowOption = screen.getByRole('option', {
+        name: 'From a workflow',
+      });
+      expect(workflowOption).not.toHaveAttribute('aria-disabled', 'true');
+      fireEvent.click(workflowOption);
+      await waitFor(() => expect(mocks.list).toHaveBeenCalledTimes(1));
+
+      fireEvent.click(screen.getByRole('combobox', { name: 'Project source' }));
       fireEvent.click(screen.getByRole('option', { name: 'From ideas' }));
 
       typePrompt('Still works');
@@ -471,7 +476,6 @@ describe('TurboNewPane', () => {
           expect.objectContaining({ kind: TurboProjectKind.IDEAS }),
         ]),
       );
-      expect(mocks.list).not.toHaveBeenCalled();
     },
   );
 

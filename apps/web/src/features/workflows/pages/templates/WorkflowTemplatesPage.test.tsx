@@ -1247,7 +1247,7 @@ describe('WorkflowTemplatesPage', () => {
       expect(mocks.create).toHaveBeenCalledTimes(1);
     });
 
-    it('previews the selected camera loop in a read-only workspace without installing it', async () => {
+    it('opens the selected camera loop without a paid subscription under credit-pack access', async () => {
       mocks.settings.hasPaidModuleSubscription = false;
       mocks.searchParams = new URLSearchParams('template=fashion-camera-loop');
       mocks.listTemplates.mockResolvedValue([
@@ -1258,21 +1258,21 @@ describe('WorkflowTemplatesPage', () => {
         },
       ]);
       render(<WorkflowTemplatesPage />);
-      expect(await screen.findByText(/switch to a workspace/i)).toBeVisible();
+      await waitFor(() =>
+        expect(mocks.replace).toHaveBeenCalledWith(
+          '/demo/FUDNEWS/automation/workflows/wf-created',
+        ),
+      );
+      expect(mocks.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          templateId: 'fashion-camera-loop',
+          brandId: 'brand-1',
+          label: 'Fashion Camera Loop',
+        }),
+      );
       expect(
-        await within(allSection()).findByText('Fashion Camera Loop'),
-      ).toBeVisible();
-      expect(
-        within(allSection()).getByLabelText('Preview of Fashion Camera Loop'),
-      ).toHaveAttribute('src', expect.stringContaining('fashion-camera-loop'));
-      expect(
-        screen.queryByRole('link', { name: 'Use template' }),
+        screen.queryByRole('link', { name: 'Manage subscription' }),
       ).not.toBeInTheDocument();
-      expect(
-        screen.queryByRole('button', { name: 'Use template' }),
-      ).not.toBeInTheDocument();
-      expect(mocks.create).not.toHaveBeenCalled();
-      expect(mocks.capture).not.toHaveBeenCalled();
     });
 
     it('shows actionable API detail for a transient failure and keeps retry available', async () => {

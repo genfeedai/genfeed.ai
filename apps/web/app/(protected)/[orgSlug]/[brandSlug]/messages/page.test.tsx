@@ -571,17 +571,6 @@ describe('SocialMessagesPage', () => {
       true,
       'Loading module settings',
     ],
-    [
-      'subscription',
-      {
-        hasOrganizationBilling: true,
-        moduleOverrides: { messages: true },
-        isReleasePreviewEnabled: true,
-        hasPaidModuleSubscription: false,
-      },
-      false,
-      'Messages requires an active paid subscription',
-    ],
   ] as const)(
     'keeps saved conversations readable but blocks %s module work',
     async (_state, settings, loading, _notice) => {

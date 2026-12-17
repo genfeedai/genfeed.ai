@@ -43,13 +43,20 @@ function toCommand(
   href: string,
   options: BuildScopeCommandsOptions,
 ): ICommand {
+  const extraKeywords =
+    item.id === `organization:${APP_ROUTES.SETTINGS.AGENTS}`
+      ? ['automation', 'workflows', 'scheduled']
+      : [];
   return {
     action: () => options.navigate(href),
     category: 'settings',
     description: item.description,
     icon: Settings,
     id: `settings-catalog:${item.id}`,
-    keywords: item.keywords,
+    keywords:
+      extraKeywords.length > 0
+        ? [...new Set([...item.keywords, ...extraKeywords])]
+        : item.keywords,
     label: item.label,
     priority: options.priority,
   };
@@ -161,7 +168,22 @@ export function useSettingsCommandsRegistration(currentApp?: AppContext): void {
         ? buildCommandsForScope(SettingsSurface.ORGANIZATION, options)
         : []),
       ...(orgSlug && brandSlug
-        ? buildCommandsForScope(SettingsSurface.BRAND, options)
+        ? [
+            ...buildCommandsForScope(SettingsSurface.BRAND, options),
+            {
+              action: () =>
+                options.navigate(
+                  `/${orgSlug}/${brandSlug}${APP_ROUTES.AGENT.SCHEDULED}`,
+                ),
+              category: 'settings' as const,
+              description: 'Agent · Scheduled Jobs',
+              icon: Settings,
+              id: `settings-catalog:brand:${APP_ROUTES.AGENT.SCHEDULED}`,
+              keywords: ['agent', 'automation', 'jobs', 'scheduled', 'brand'],
+              label: 'Scheduled Jobs',
+              priority: options.priority,
+            },
+          ]
         : []),
     ].filter(
       (command) =>
