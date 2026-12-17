@@ -3297,6 +3297,7 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'isDeleted',
       'isHistoryImportRequested',
       'label',
+      'minimumPostGapMinutes',
       'oauthState',
       'oauthToken',
       'oauthTokenHash',

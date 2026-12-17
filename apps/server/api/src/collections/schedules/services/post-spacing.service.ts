@@ -15,6 +15,20 @@ type Target = {
   releaseId?: string;
 };
 const MINUTE = 60_000;
+const PAGE_SIZE = 500;
+
+async function readPostPages<T extends { id: string }>(
+  read: (after?: string) => Promise<T[]>,
+): Promise<T[]> {
+  const posts: T[] = [];
+  let page: T[];
+  do {
+    page = await read(posts.at(-1)?.id);
+    posts.push(...page);
+  } while (page.length === PAGE_SIZE);
+  return posts;
+}
+
 // Advisory product defaults, in minutes. A connected account may opt out with zero.
 const DEFAULT_GAPS: Record<string, number> = {
   twitter: 60,
@@ -48,21 +62,21 @@ export class PostSpacingService {
   constructor(private readonly prisma: PrismaService) {}
 
   async setting(user: Scope, credentialId: string, minutes?: number | null) {
-    const where = scopedWhere(user.organizationId, {
+    const filter = {
       ...brandFilter(user),
       id: credentialId,
       isConnected: true,
-    });
+    };
     if (minutes !== undefined) {
       const updated = await this.prisma.credential.updateMany({
-        where,
+        where: scopedWhere(user.organizationId, filter),
         data: { minimumPostGapMinutes: minutes },
       });
       if (!updated.count)
         throw new NotFoundException('Credential', credentialId);
     }
     const account = await this.prisma.credential.findFirst({
-      where,
+      where: scopedWhere(user.organizationId, filter),
       select: { platform: true, minimumPostGapMinutes: true },
     });
     if (!account) throw new NotFoundException('Credential', credentialId);
@@ -74,20 +88,25 @@ export class PostSpacingService {
 
   /** Read the committed targets, including per-channel time overrides and partial batches. */
   async forReleases(user: Scope, releaseIds: string[]) {
-    const posts = await this.prisma.post.findMany({
-      where: scopedWhere(user.organizationId, {
-        ...brandFilter(user),
-        groupId: { in: releaseIds },
-        parentId: null,
-        targetExecutionState: TargetExecutionState.SCHEDULED,
+    const posts = await readPostPages((after) =>
+      this.prisma.post.findMany({
+        take: PAGE_SIZE,
+        where: scopedWhere(user.organizationId, {
+          ...brandFilter(user),
+          ...(after ? { id: { gt: after } } : {}),
+          groupId: { in: releaseIds },
+          parentId: null,
+          targetExecutionState: TargetExecutionState.SCHEDULED,
+        }),
+        select: {
+          id: true,
+          groupId: true,
+          credentialId: true,
+          scheduledDate: true,
+        },
+        orderBy: { id: 'asc' },
       }),
-      select: {
-        id: true,
-        groupId: true,
-        credentialId: true,
-        scheduledDate: true,
-      },
-    });
+    );
     return this.warnings(
       user,
       posts.flatMap((post) =>
@@ -146,22 +165,26 @@ export class PostSpacingService {
       ];
     });
     if (!windows.length) return [];
-    const neighbors = await this.prisma.post.findMany({
-      where: scopedWhere(user.organizationId, {
-        ...brandFilter(user),
-        parentId: null,
-        OR: windows,
+    const neighbors = await readPostPages((after) =>
+      this.prisma.post.findMany({
+        take: PAGE_SIZE,
+        where: scopedWhere(user.organizationId, {
+          ...brandFilter(user),
+          ...(after ? { id: { gt: after } } : {}),
+          parentId: null,
+          OR: windows,
+        }),
+        select: {
+          id: true,
+          credentialId: true,
+          label: true,
+          scheduledDate: true,
+          publishedAt: true,
+          targetExecutionState: true,
+        },
+        orderBy: { id: 'asc' },
       }),
-      select: {
-        id: true,
-        credentialId: true,
-        label: true,
-        scheduledDate: true,
-        publishedAt: true,
-        targetExecutionState: true,
-      },
-      orderBy: { id: 'asc' },
-    });
+    );
     const warnings: PostSpacingWarning[] = [];
     for (const target of targets) {
       const account = byId.get(target.credentialId);

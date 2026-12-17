@@ -1,17 +1,17 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { GetOptimalTimeDto } from '@api/collections/schedules/dto/optimal-time.dto';
-import {
-  PostSpacingDto,
-  ReleaseSpacingDto,
-} from '@api/collections/schedules/dto/post-spacing.dto';
+import { PostSpacingDto } from '@api/collections/schedules/dto/post-spacing.dto';
+import { ReleaseSpacingQueryDto } from '@api/collections/schedules/dto/release-spacing-query.dto';
 import { PostSpacingService } from '@api/collections/schedules/services/post-spacing.service';
 import { SchedulesService } from '@api/collections/schedules/services/schedules.service';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
 import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
+import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
 import { resolveTenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.context';
 import {
@@ -19,9 +19,18 @@ import {
   API_KEY_POST_READ_SCOPES,
   API_KEY_POSTING_CONFIGURATION_SCOPES,
 } from '@api/helpers/utils/auth/api-key-publishing-scope.util';
-import { TargetValidationState } from '@genfeedai/contracts';
+import { MemberRole, TargetValidationState } from '@genfeedai/contracts';
 import type { ValidateChannelTargetSettingsInput } from '@genfeedai/contracts/api-types/contracts/channel-capabilities.contract';
-import { Body, Controller, Get, Param, Post, Put, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Post,
+  Put,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 
 @AutoSwagger()
@@ -89,7 +98,7 @@ export class SchedulesController {
   @ApiKeyReadAccess()
   @RequiredScopes(...API_KEY_POST_READ_SCOPES)
   async releaseSpacing(
-    @Body() dto: ReleaseSpacingDto,
+    @Body() dto: ReleaseSpacingQueryDto,
     @CurrentUser() user: User,
   ) {
     return { warnings: await this.spacing.forReleases(user, dto.releaseIds) };
@@ -109,6 +118,13 @@ export class SchedulesController {
   }
 
   @Put('spacing/:credentialId')
+  @UseGuards(RolesGuard)
+  @RolesDecorator(
+    MemberRole.OWNER,
+    MemberRole.ADMIN,
+    MemberRole.CREATOR,
+    MemberRole.USER,
+  )
   @RequiredScopes(...API_KEY_POSTING_CONFIGURATION_SCOPES)
   updateSpacing(
     @Param('credentialId') credentialId: string,

@@ -1,6 +1,8 @@
+import { testId } from '@helpers/testing/test-id.helper';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
-import { PostSpacingDto, ReleaseSpacingDto } from './post-spacing.dto';
+import { PostSpacingDto } from './post-spacing.dto';
+import { ReleaseSpacingQueryDto } from './release-spacing-query.dto';
 
 describe('spacing requests', () => {
   it('distinguishes restoring defaults and disabling warnings from invalid gaps', async () => {
@@ -15,15 +17,22 @@ describe('spacing requests', () => {
       ).not.toEqual([]);
     }
   });
-  it('rejects empty or oversized release lookups and non-string ids', async () => {
+  it('requires a bounded list of valid release IDs', async () => {
+    const id = testId('release');
+    expect(
+      await validate(
+        plainToInstance(ReleaseSpacingQueryDto, { releaseIds: [id] }),
+      ),
+    ).toEqual([]);
     for (const releaseIds of [
       [],
       [''],
       [3],
-      Array.from({ length: 101 }, () => 'id'),
+      [id, 'invalid'],
+      Array.from({ length: 101 }, () => id),
     ]) {
       expect(
-        await validate(plainToInstance(ReleaseSpacingDto, { releaseIds })),
+        await validate(plainToInstance(ReleaseSpacingQueryDto, { releaseIds })),
       ).not.toEqual([]);
     }
   });

@@ -26,6 +26,7 @@ import { ReleaseGroupsService } from '@services/content/release-groups.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import SubbarOverflowMenu from '@ui/layout/subbar-overflow-menu/SubbarOverflowMenu';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { FileText, Repeat } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -347,12 +348,9 @@ export default function ContentCalendarPage({
         <>
           <CalendarEventPreview release={item.release} />
           {spacingByRelease.get(item.release.id)?.map((warning) => (
-            <p
-              key={warning.targetId}
-              className="px-3 pb-3 text-xs text-warning"
-            >
+            <InlineMessage key={warning.targetId} tone="warning">
               {warning.message}
-            </p>
+            </InlineMessage>
           ))}
         </>
       ) : null;

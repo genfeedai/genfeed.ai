@@ -103,6 +103,23 @@ describe('account post spacing', () => {
     });
   });
 
+  it('finds the closest neighbor beyond the first page of posts', async () => {
+    const { prisma, service } = setup();
+    const rows = Array.from({ length: 501 }, (_, i) => ({
+      credentialId: 'x',
+      id: String(1000 + i),
+      scheduledDate: minutes(i === 500 ? 1 : 30),
+      targetExecutionState: 'scheduled',
+    }));
+    prisma.post.findMany.mockImplementation(({ where, take }) => {
+      const after = where.id?.gt;
+      return rows.filter((row) => !after || row.id > after).slice(0, take);
+    });
+    expect(await service.warnings(scope, [target])).toMatchObject([
+      { gapMinutes: 1, otherPostId: '1500' },
+    ]);
+  });
+
   it('uses publication time and the account override, with a strict boundary', async () => {
     const { prisma, service } = setup();
     prisma.credential.findMany.mockResolvedValue([
