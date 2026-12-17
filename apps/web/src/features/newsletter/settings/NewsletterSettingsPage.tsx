@@ -2,6 +2,7 @@
 
 import { ButtonVariant } from '@genfeedai/contracts';
 import { NEWSLETTER_PAID_PRICE_MAX_CREDITS } from '@genfeedai/contracts/constants';
+import { ErrorHandler } from '@genfeedai/utils/error/error-handler.util';
 import { useCollectionScope } from '@hooks/navigation/use-collection-scope/use-collection-scope';
 import { useDraft } from '@hooks/utils/use-draft/use-draft';
 import { logger } from '@services/core/logger.service';
@@ -10,6 +11,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import Container from '@ui/layout/container/Container';
 import { Button } from '@ui/primitives/button';
 import { Form } from '@ui/primitives/form';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
 import { Switch } from '@ui/primitives/switch';
 import { Textarea } from '@ui/primitives/textarea';
@@ -22,7 +24,6 @@ import {
   NEWSLETTER_QUERY_KEY,
   useNewsletterService,
   useNewsletterSettings,
-  useNewsletterUsage,
 } from '@/features/newsletter/hooks/use-newsletter-module';
 import NewsletterBrandGate from '@/features/newsletter/NewsletterBrandGate';
 import type { NewsletterSettingsForm } from '@/features/newsletter/props/newsletter.props';
@@ -72,7 +73,6 @@ export default function NewsletterSettingsPage() {
   const queryClient = useQueryClient();
   const getService = useNewsletterService();
   const settings = useNewsletterSettings(brandId);
-  const usage = useNewsletterUsage(brandId);
   // The form loads the saved settings once for a brand; later reads never
   // rewrite what is being typed.
   const [form, setForm] = useDraft<NewsletterSettingsForm>(
@@ -80,7 +80,9 @@ export default function NewsletterSettingsPage() {
     settings.data && brandId ? brandId : null,
   );
   const [isSaving, setIsSaving] = useState(false);
-  const canRemoveAttribution = usage.data ? usage.data.plan !== 'free' : false;
+  const isMissingPostalAddress = Boolean(
+    settings.data && !form.postalAddress.trim(),
+  );
 
   function update(patch: Partial<NewsletterSettingsForm>): void {
     setForm((current) => ({ ...current, ...patch }));
@@ -126,7 +128,15 @@ export default function NewsletterSettingsPage() {
       NotificationsService.getInstance().success(translate('saved'));
     } catch (error) {
       logger.error('Newsletter settings save failed', error);
-      NotificationsService.getInstance().error(translate('saveFailed'));
+      const details = ErrorHandler.extractErrorDetails(error);
+      const message =
+        details.status !== undefined &&
+        details.status >= 400 &&
+        details.status < 500 &&
+        details.message.trim()
+          ? details.message.trim()
+          : translate('saveFailed');
+      NotificationsService.getInstance().error(message);
     } finally {
       setIsSaving(false);
     }
@@ -186,6 +196,11 @@ export default function NewsletterSettingsPage() {
           </SettingsSection>
 
           <SettingsSection title={translate('footer')}>
+            {isMissingPostalAddress ? (
+              <InlineMessage tone="muted">
+                {translate('postalAddressRequired')}
+              </InlineMessage>
+            ) : null}
             <SettingsRow
               isStacked
               description={translate('postalAddressHelp')}
@@ -194,6 +209,7 @@ export default function NewsletterSettingsPage() {
             >
               <Textarea
                 id="newsletter-postal-address"
+                required
                 rows={2}
                 value={form.postalAddress}
                 onChange={(event) =>
@@ -214,13 +230,8 @@ export default function NewsletterSettingsPage() {
               />
             </SettingsRow>
             <Switch
-              description={
-                canRemoveAttribution
-                  ? translate('attributionHelp')
-                  : translate('attributionPaidOnly')
-              }
+              description={translate('attributionHelp')}
               isChecked={form.isAttributionEnabled}
-              isDisabled={!canRemoveAttribution}
               label={translate('attribution')}
               onCheckedChange={(checked) =>
                 update({ isAttributionEnabled: checked })

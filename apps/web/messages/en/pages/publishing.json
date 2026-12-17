@@ -900,11 +900,11 @@
       "domainNote": "Emails are sent from the shared Genfeed sending address with your sender name. Logo, banner and colors come from the brand kit.",
       "footer": "Footer",
       "postalAddress": "Postal address",
-      "postalAddressHelp": "Many countries require a physical address in marketing email.",
+      "postalAddressHelp": "Required before sending test or live issues. Many countries require a physical address in marketing email.",
+      "postalAddressRequired": "Add a postal address before sending test emails or issues.",
       "footerText": "Footer text",
       "attribution": "Show \"Sent with Genfeed\"",
       "attributionHelp": "A small line in the footer that links to Genfeed.",
-      "attributionPaidOnly": "Paid plans can turn this off.",
       "welcome": "Welcome email",
       "welcomeEnabled": "Send a welcome email",
       "welcomeHelp": "Goes out once, right after a reader confirms.",
@@ -955,6 +955,8 @@
       "addContentFirst": "Add content before sending.",
       "approveFirst": "Approve the issue before sending.",
       "noSubscribers": "Add subscribers before sending.",
+      "postalAddressRequired": "Add a postal address in Settings before sending test emails or issues.",
+      "openSettings": "Open settings",
       "failed": "That did not work. Try again."
     },
     "module": {

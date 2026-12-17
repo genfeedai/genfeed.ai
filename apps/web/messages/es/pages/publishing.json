@@ -900,11 +900,11 @@
       "domainNote": "Los correos se envían desde la dirección de envío compartida de Genfeed con tu nombre de remitente. El logotipo, el banner y los colores vienen del kit de marca.",
       "footer": "Pie de página",
       "postalAddress": "Dirección postal",
-      "postalAddressHelp": "Muchos países exigen una dirección física en los correos de marketing.",
+      "postalAddressHelp": "Obligatoria antes de enviar correos de prueba o ediciones. Muchos países exigen una dirección física en los correos de marketing.",
+      "postalAddressRequired": "Añade una dirección postal antes de enviar correos de prueba o ediciones.",
       "footerText": "Texto del pie de página",
       "attribution": "Mostrar «Enviado con Genfeed»",
       "attributionHelp": "Una línea pequeña en el pie de página que enlaza a Genfeed.",
-      "attributionPaidOnly": "Los planes de pago pueden desactivarla.",
       "welcome": "Correo de bienvenida",
       "welcomeEnabled": "Enviar un correo de bienvenida",
       "welcomeHelp": "Se envía una sola vez, justo después de que un lector confirme.",
@@ -955,6 +955,8 @@
       "addContentFirst": "Añade contenido antes de enviar.",
       "approveFirst": "Aprueba el número antes de enviar.",
       "noSubscribers": "Añade suscriptores antes de enviar.",
+      "postalAddressRequired": "Añade una dirección postal en Ajustes antes de enviar correos de prueba o ediciones.",
+      "openSettings": "Abrir ajustes",
       "failed": "No funcionó. Inténtalo de nuevo."
     },
     "module": {
