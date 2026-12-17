@@ -1,5 +1,6 @@
 import { TikTokAdsAdapter } from '@api/services/ads-gateway/adapters/tiktok-ads.adapter';
 import { TikTokAdsService } from '@api/services/integrations/tiktok-ads/services/tiktok-ads.service';
+import type { TikTokAdsOAuthService } from '@api/services/integrations/tiktok-ads/services/tiktok-ads-oauth.service';
 import { axiosResponse } from '@api-test/helpers/axios-response';
 import type {
   AdsAdapterContext,
@@ -109,7 +110,7 @@ describe('TikTok Ads results per entity', () => {
     } as unknown as HttpService;
     adapter = new TikTokAdsAdapter(
       new TikTokAdsService(httpService, logger),
-      logger,
+      {} as TikTokAdsOAuthService,
     );
   });
 

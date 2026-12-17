@@ -1,5 +1,6 @@
 import { TikTokAdsAdapter } from '@api/services/ads-gateway/adapters/tiktok-ads.adapter';
 import { TikTokAdsService } from '@api/services/integrations/tiktok-ads/services/tiktok-ads.service';
+import type { TikTokAdsOAuthService } from '@api/services/integrations/tiktok-ads/services/tiktok-ads-oauth.service';
 import { axiosResponse } from '@api-test/helpers/axios-response';
 import type { AdsAdapterContext } from '@genfeedai/contracts/interfaces';
 import { createMockLogger } from '@libs/logger/logger.mock';
@@ -84,7 +85,7 @@ function createTikTok(campaigns: Row[] = []) {
       { get, post } as unknown as HttpService,
       createMockLogger(),
     ),
-    createMockLogger(),
+    {} as TikTokAdsOAuthService,
   );
   return { adapter, adGroups, ads, campaigns };
 }

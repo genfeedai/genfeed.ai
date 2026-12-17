@@ -283,10 +283,13 @@ export class AdAutomationWorkflowService {
       const credential = await this.resolveCredential(
         organizationId,
         reference.credentialId,
-        CredentialPlatform.TIKTOK,
+        CredentialPlatform.TIKTOK_ADS,
       );
       const accessToken = this.decryptRequired(credential.accessToken);
-      const accounts = await this.tikTokAdsService.getAdAccounts(accessToken);
+      const accounts = await this.tikTokAdsService.getAdAccounts(
+        accessToken,
+        credential.externalId ? [credential.externalId] : [],
+      );
       for (const account of accounts) {
         const campaigns = await this.tikTokAdsService.listCampaigns(
           accessToken,
@@ -773,10 +776,14 @@ export class AdAutomationWorkflowService {
   private readPlatform(value: unknown): CredentialPlatform {
     if (
       value === CredentialPlatform.FACEBOOK ||
-      value === CredentialPlatform.GOOGLE_ADS ||
-      value === CredentialPlatform.TIKTOK
+      value === CredentialPlatform.GOOGLE_ADS
     ) {
       return value;
+    }
+    // Seeded sync workflows name the ad network; its ad accounts live on their
+    // own credential, apart from the organic TikTok login.
+    if (value === CredentialPlatform.TIKTOK) {
+      return CredentialPlatform.TIKTOK_ADS;
     }
     throw new Error('Ad credential discovery requires a supported platform');
   }

@@ -15,6 +15,7 @@ import type {
   TikTokReportLevel,
 } from '@api/services/integrations/tiktok-ads/interfaces/tiktok-ads.interface';
 import { TikTokAdsService } from '@api/services/integrations/tiktok-ads/services/tiktok-ads.service';
+import { TikTokAdsOAuthService } from '@api/services/integrations/tiktok-ads/services/tiktok-ads-oauth.service';
 import {
   type AdsAdapterContext,
   type AdsEntityResultsParams,
@@ -32,7 +33,6 @@ import {
   type UnifiedInsights,
   type UpdateCampaignInput,
 } from '@genfeedai/contracts/interfaces';
-import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable } from '@nestjs/common';
 
@@ -112,11 +112,16 @@ export class TikTokAdsAdapter implements IAdsAdapter {
 
   constructor(
     private readonly tiktokAdsService: TikTokAdsService,
-    _logger: LoggerService,
+    private readonly tiktokAdsOAuthService: TikTokAdsOAuthService,
   ) {}
 
   async getAdAccounts(ctx: AdsAdapterContext): Promise<UnifiedAdAccount[]> {
-    const accounts = await this.tiktokAdsService.getAdAccounts(ctx.accessToken);
+    const accounts = await this.tiktokAdsService.getAdAccounts(
+      ctx.accessToken,
+      await this.tiktokAdsOAuthService.listAuthorizedAdvertiserIds(
+        ctx.accessToken,
+      ),
+    );
 
     return accounts.map((a) => ({
       currency: a.currency,

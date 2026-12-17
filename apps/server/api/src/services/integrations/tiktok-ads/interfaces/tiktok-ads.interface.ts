@@ -6,6 +6,14 @@ export interface TikTokAdAccount {
   status: string;
 }
 
+export interface TikTokOAuthToken {
+  access_token?: string;
+}
+
+export interface TikTokAuthorizedAdvertisers {
+  list?: { advertiser_id: string }[];
+}
+
 export interface TikTokCampaign {
   campaignId: string;
   campaignName: string;

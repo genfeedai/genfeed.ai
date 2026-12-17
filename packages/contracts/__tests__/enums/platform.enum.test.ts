@@ -8,6 +8,7 @@ describe('platform.enum', () => {
         'YOUTUBE',
         'INSTAGRAM',
         'TIKTOK',
+        'TIKTOK_ADS',
         'FACEBOOK',
         'GOOGLE_ADS',
         'GOOGLE_SEARCH_CONSOLE',

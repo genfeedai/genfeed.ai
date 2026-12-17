@@ -123,7 +123,7 @@ describe('remixCredentialPlatform', () => {
       CredentialPlatform.X_ADS,
     );
     expect(remixCredentialPlatform(BrandRemixAdPlatform.TIKTOK)).toBe(
-      CredentialPlatform.TIKTOK,
+      CredentialPlatform.TIKTOK_ADS,
     );
   });
 });

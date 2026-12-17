@@ -14,7 +14,7 @@ const SENSITIVE_QUERY_PARAM_PATTERN =
 // states) to redact by key, so they are matched by exact parameter name here
 // and as a pair in `isOAuthCallbackPayload` below.
 const OAUTH_QUERY_PARAM_PATTERN =
-  /([?&](?:code|state|oauth[_-]?state|code[_-]?verifier)=)[^&#\s]*/gi;
+  /([?&](?:code|auth[_-]?code|state|oauth[_-]?state|code[_-]?verifier)=)[^&#\s]*/gi;
 
 const INLINE_SECRET_PATTERN =
   /\b((?:access[_-]?token|api[_-]?key|authorization|client[_-]?secret|id[_-]?token|password|private[_-]?key|refresh[_-]?token|secret|session|token)\s*[:=]\s*)["']?[^\s,&"'#]+/gi;

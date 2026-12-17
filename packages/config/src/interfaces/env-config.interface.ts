@@ -170,6 +170,8 @@ export interface IEnvConfig {
   YOUTUBE_REDIRECT_URI?: string;
   YOUTUBE_API_KEY?: string;
 
+  TIKTOK_ADS_APP_ID?: string;
+  TIKTOK_ADS_APP_SECRET?: string;
   TIKTOK_CLIENT_KEY?: string;
   TIKTOK_CLIENT_SECRET?: string;
 

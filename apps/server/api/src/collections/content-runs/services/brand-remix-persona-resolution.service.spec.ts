@@ -62,7 +62,7 @@ const platformCases: [BrandRemixTarget, CredentialPlatform][] = [
   ],
   [
     { kind: 'paid', platform: BrandRemixAdPlatform.TIKTOK },
-    CredentialPlatform.TIKTOK,
+    CredentialPlatform.TIKTOK_ADS,
   ],
 ];
 

@@ -266,6 +266,22 @@ describe('OAuthPlatformForm', () => {
     });
   });
 
+  it('accepts the code of a TikTok Ads callback under its own name', async () => {
+    mocks.callbackParams = new URLSearchParams({
+      auth_code: 'ads-code',
+      state: 'oauth-state',
+    });
+
+    renderCallback('tiktok-ads');
+
+    await waitFor(() => {
+      expect(mocks.postVerify).toHaveBeenCalledWith({
+        code: 'ads-code',
+        state: 'oauth-state',
+      });
+    });
+  });
+
   it('returns to the stored page when the provider drops query params', async () => {
     // Brand integrations store the origin page in sessionStorage because the
     // provider redirect drops query params (no return_to survives Twitter).

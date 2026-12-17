@@ -53,6 +53,15 @@ export const googleAdsSchema = {
 };
 
 /**
+ * TikTok API for Business app, separate from the TikTok app of organic
+ * posting. Its callback derives from GENFEEDAI_APP_URL.
+ */
+export const tiktokAdsSchema = {
+  TIKTOK_ADS_APP_ID: Joi.string().optional().allow(''),
+  TIKTOK_ADS_APP_SECRET: Joi.string().optional().allow(''),
+};
+
+/**
  * Google Search Console connector-specific configuration. The provider-level
  * OAuth client is validated separately by googleOAuthSchema.
  */
@@ -234,6 +243,7 @@ export const allSocialSchema = {
   ...instagramSchema,
   ...facebookSchema,
   ...googleAdsSchema,
+  ...tiktokAdsSchema,
   ...googleSearchConsoleSchema,
   ...twitterSchema,
   ...xAdsSchema,

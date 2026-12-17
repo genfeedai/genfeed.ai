@@ -56,6 +56,16 @@ describe('redactSensitiveValue', () => {
     ).toEqual({ code: REDACTED_VALUE, state: REDACTED_VALUE });
   });
 
+  it('redacts the sign-in code TikTok Ads returns as auth_code', () => {
+    expect(
+      redactSensitiveString(
+        'https://app.example.com/oauth/tiktok-ads?auth_code=code-abc&safe=1',
+      ),
+    ).toBe(
+      `https://app.example.com/oauth/tiktok-ads?auth_code=${REDACTED_VALUE}&safe=1`,
+    );
+  });
+
   it('redacts code and state query parameters and keeps the rest of the URL', () => {
     expect(
       redactSensitiveString(

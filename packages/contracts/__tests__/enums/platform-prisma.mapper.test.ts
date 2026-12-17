@@ -21,6 +21,8 @@ describe('platform-prisma.mapper', () => {
       expect(toPrismaCredentialPlatform('x_ads')).toBe('X_ADS');
       expect(toPrismaCredentialPlatform('x-ads')).toBe('X_ADS');
       expect(toPrismaCredentialPlatform('X_ADS')).toBe('X_ADS');
+      expect(toPrismaCredentialPlatform('tiktok_ads')).toBe('TIKTOK_ADS');
+      expect(toPrismaCredentialPlatform('tiktok-ads')).toBe('TIKTOK_ADS');
       expect(toPrismaCredentialPlatform('linkedin_ads')).toBe('LINKEDIN_ADS');
       expect(toPrismaCredentialPlatform('linkedin-ads')).toBe('LINKEDIN_ADS');
     });
@@ -60,6 +62,9 @@ describe('platform-prisma.mapper', () => {
         Platform.GOOGLE_ADS,
       );
       expect(fromPrismaCredentialPlatform('X_ADS')).toBe(Platform.X_ADS);
+      expect(fromPrismaCredentialPlatform('TIKTOK_ADS')).toBe(
+        Platform.TIKTOK_ADS,
+      );
       expect(fromPrismaCredentialPlatform('LINKEDIN_ADS')).toBe(
         Platform.LINKEDIN_ADS,
       );
