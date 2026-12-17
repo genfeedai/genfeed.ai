@@ -152,6 +152,34 @@ describe('Christmas film', () => {
       }
     },
   );
+  it('starts on the visible step when consent arrives after navigation', async () => {
+    // biome-ignore lint/suspicious/noDocumentCookie: simulate consent choices
+    document.cookie = 'genfeed_consent=denied; Path=/';
+    render(page);
+    pick('6 to 15 years');
+    next();
+    await screen.findByRole('heading', { name: label('meeting') });
+    window.dispatchEvent(new Event('genfeed:consent:change'));
+    expect(funnel()).toEqual([]);
+    // biome-ignore lint/suspicious/noDocumentCookie: simulate consent choices
+    document.cookie = 'genfeed_consent=granted; Path=/';
+    window.dispatchEvent(new Event('genfeed:consent:change'));
+    window.dispatchEvent(new Event('genfeed:consent:change'));
+    expect(funnel()).toEqual([
+      { action: 'started', locale: 'en', step: 2 },
+      { action: 'step_viewed', locale: 'en', step: 2 },
+    ]);
+  });
+  it('does not start tracking after the form has unmounted', () => {
+    // biome-ignore lint/suspicious/noDocumentCookie: synthetic denial
+    document.cookie = 'genfeed_consent=denied; Path=/';
+    const form = render(page);
+    form.unmount();
+    // biome-ignore lint/suspicious/noDocumentCookie: synthetic consent
+    document.cookie = 'genfeed_consent=granted; Path=/';
+    window.dispatchEvent(new Event('genfeed:consent:change'));
+    expect(funnel()).toEqual([]);
+  });
   it('does not track denied consent, private orders or signed previews', () => {
     // biome-ignore lint/suspicious/noDocumentCookie: synthetic denial
     document.cookie = 'genfeed_consent=denied; Path=/';

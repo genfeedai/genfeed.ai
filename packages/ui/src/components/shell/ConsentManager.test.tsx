@@ -44,6 +44,12 @@ describe('ConsentManager', () => {
   });
 
   it('asks a visitor in the consent region, and Accept grants and remembers', async () => {
+    const choices: string[] = [];
+    window.addEventListener(
+      'genfeed:consent:change',
+      () => choices.push(document.cookie),
+      { once: true },
+    );
     stubRegion(true);
     render(<ConsentManager {...COPY} />);
 
@@ -51,6 +57,9 @@ describe('ConsentManager', () => {
       await screen.findByRole('button', { name: 'Accept' }),
     );
 
+    expect(choices).toEqual([
+      expect.stringContaining('genfeed_consent=granted'),
+    ]);
     expect(window.gtag).toHaveBeenCalledWith(
       'consent',
       'update',

@@ -396,7 +396,7 @@ export default function FilmQuestionnaire({
   return (
     <div
       ref={(node) => {
-        if (node && !busy) observe(isValid ? undefined : blockedBy());
+        if (node && !busy) return observe(isValid ? undefined : blockedBy());
       }}
       className={cn(
         'mx-auto w-full max-w-lg space-y-3 px-6 pb-36 md:space-y-5',
