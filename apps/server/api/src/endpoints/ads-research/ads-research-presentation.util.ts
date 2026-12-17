@@ -3,7 +3,7 @@ import { toPlatformLabel } from '@api/endpoints/ads-research/ads-launch-goals.ut
 import {
   AdsChannel,
   AdsPlatform,
-  isAdsPlatform,
+  isAdsResearchPlatform,
   type UnifiedAd,
 } from '@genfeedai/contracts/interfaces';
 import type {
@@ -194,7 +194,7 @@ export function normalizeAdsResearchPlatform(
   platform: string,
 ): AdsResearchPlatform {
   const value = platform.trim().toLowerCase();
-  if (isAdsPlatform(value)) {
+  if (isAdsResearchPlatform(value)) {
     return value;
   }
   // `google-ads` is the normalized ad-platform id transparency-archive

@@ -28,6 +28,7 @@ type AdsErrorClass = 'auth' | 'internal' | 'provider';
 
 const GATEWAY_PROVIDERS: Record<AdsPlatform, AdsProvider> = {
   [AdsPlatform.GOOGLE]: 'Google Ads',
+  [AdsPlatform.LINKEDIN]: 'LinkedIn',
   [AdsPlatform.META]: 'Meta',
   [AdsPlatform.TIKTOK]: 'TikTok',
   [AdsPlatform.X]: 'X',

@@ -48,6 +48,7 @@ describe('AdsGatewayRequestContextService', () => {
     AdsPlatform.GOOGLE,
     AdsPlatform.TIKTOK,
     AdsPlatform.X,
+    AdsPlatform.LINKEDIN,
   ])('accepts the supported %s platform', (platform) => {
     expect(service.validatePlatform(platform)).toBe(platform);
   });
@@ -55,7 +56,7 @@ describe('AdsGatewayRequestContextService', () => {
   it('rejects unsupported platforms with the existing error', () => {
     expect(() => service.validatePlatform('snapchat')).toThrow(
       new BadRequestException(
-        'Invalid platform: snapchat. Must be one of: meta, google, tiktok, x',
+        'Invalid platform: snapchat. Must be one of: meta, google, tiktok, x, linkedin',
       ),
     );
     expect(credentialsService.findOne).not.toHaveBeenCalled();
@@ -66,6 +67,7 @@ describe('AdsGatewayRequestContextService', () => {
     [AdsPlatform.GOOGLE, CredentialPlatform.GOOGLE_ADS],
     [AdsPlatform.TIKTOK, CredentialPlatform.TIKTOK_ADS],
     [AdsPlatform.X, CredentialPlatform.X_ADS],
+    [AdsPlatform.LINKEDIN, CredentialPlatform.LINKEDIN_ADS],
   ] as const)(
     'resolves %s credentials from the connected tenant-scoped provider row',
     async (platform, credentialPlatform) => {

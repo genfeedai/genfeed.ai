@@ -590,7 +590,7 @@ describe('AdsResearchService', () => {
     const connectedAd = {
       adAccountId: 'advertiser-1',
       credentialId,
-      platform: AdsPlatform.TIKTOK,
+      platform: AdsPlatform.TIKTOK as const,
       source: 'my_accounts' as const,
     };
     const readers = {

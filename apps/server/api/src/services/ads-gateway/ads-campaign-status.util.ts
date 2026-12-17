@@ -14,6 +14,7 @@ export const UNIFIED_PAUSED_CAMPAIGN_STATUS = 'PAUSED';
  */
 const PROVIDER_PAUSED_CAMPAIGN_STATUS: Record<AdsPlatform, string> = {
   [AdsPlatform.GOOGLE]: 'PAUSED',
+  [AdsPlatform.LINKEDIN]: 'PAUSED',
   [AdsPlatform.META]: 'PAUSED',
   [AdsPlatform.TIKTOK]: 'DISABLE',
   [AdsPlatform.X]: 'PAUSED',

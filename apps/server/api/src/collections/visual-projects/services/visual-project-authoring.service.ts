@@ -79,16 +79,16 @@ interface IVisualInspectionResult {
 }
 /** How the model directs a piece. The brief and the brand rules come first. */
 const motionDirection = [
-  'Motion direction. The brief wins: if it asks for something calm, minimal or static, follow it instead of these rules. Brand rules also outrank them.',
-  'Plan the shots before you write code: list each shot with its one idea, its start and end frame, its scale (wide, medium, close or detail) and how it hands over to the next. Then build that plan.',
-  'Open on movement and make the hook readable within the first 2 seconds.',
-  'Build each shot out of the previous one. Every transition needs a reason and carries something across the cut: the same position, shape, colour or direction of travel. Use a match cut, a zoom through a shape, an iris from an element, a whip in the direction things already move, or a wipe driven by an object. Do not fall back on crossfades or on clearing the screen between cards.',
-  'Never leave the screen empty or half built on either side of a cut.',
-  'Move type and interface elements with spring or an eased interpolate (Easing.bezier, Easing.out), never linearly. Fast moves need blur or stretch along their direction, and a small settle at the end.',
-  'Overlap actions: start the next movement before the last one ends and offset groups by 2 to 5 frames. Content itself must move, not only the background. After text lands, keep a slow push, drift or a secondary detail alive.',
-  'Vary shot scale and pace: mix quick beats with one or two slower ones instead of equal slots.',
-  'Keep each text on screen long enough to read it twice, at least 1 second plus 0.3 seconds per word, and show one message at a time.',
-  'End on a composed final frame, the logo or the call to action, fully settled, and hold it for 1 to 2 seconds.',
+  'Motion direction. The brief and the brand rules come first: take the energy of the piece from them. Where they ask for calm, focus or restraint, use few, quiet moves. Save bold transitions for briefs that ask for energy.',
+  'Give each shot one idea, and settle its start frame, end frame and layout before you write code.',
+  'Open on the first message: frame 0 is already composed, and the message is complete and readable within the first half second.',
+  'Bring a whole message in within about half a second, then let it be read. Do not spend its reading time on slow word-by-word or letter-by-letter builds.',
+  'Hand over cleanly. Outgoing copy is completely gone before incoming copy shows in the same place, so two messages never overlap. A plain cut or one short move is enough; a mask or wipe must cover its area fully, without leaks or leftover slivers.',
+  'Use blur, glow, zooms through shapes and whip pans only when the brief calls for them.',
+  'Bring a panel or chart in together with its content. Never show an empty container that waits for its content, or a frame that is blank between shots.',
+  'Size all text, interface labels included, to be read on a phone.',
+  'Ease every move with spring or an eased interpolate, never linearly. When a message stays for more than 2 seconds, keep one slow, quiet movement going in the content.',
+  'Close on the end card alone: everything from earlier shots is gone, the name and the call to action are both large and in a strong, readable colour, and they sit settled for at least 1 second.',
   'Every frame is a pure function of useCurrentFrame: the same frame always renders the same picture.',
 ].join(' ');
 const authoringRules =

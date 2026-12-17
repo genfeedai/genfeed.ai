@@ -92,17 +92,27 @@ describe('authoring with motion direction', () => {
     const params = await service.authorParameters(revision, []);
     const system = String(params.messages[0].content);
     for (const rule of [
-      'The brief wins',
-      'Brand rules also outrank them',
-      'Plan the shots before you write code',
-      'within the first 2 seconds',
-      'carries something across the cut',
+      'The brief and the brand rules come first',
+      'use few, quiet moves',
+      'frame 0 is already composed',
+      'readable within the first half second',
+      'two messages never overlap',
+      'only when the brief calls for them',
+      'Never show an empty container',
+      'read on a phone',
       'never linearly',
-      'long enough to read',
-      'End on a composed final frame',
+      'Close on the end card alone',
       'pure function of useCurrentFrame',
     ])
       expect(system).toContain(rule);
+    // Asking for these in every piece lost blind comparisons to no direction.
+    for (const rule of [
+      'Open on movement',
+      'carries something across the cut',
+      'Overlap actions',
+      'Vary shot scale',
+    ])
+      expect(system).not.toContain(rule);
     expect(system).toContain(
       'Import only react, remotion, three and three/addons/renderers/SVGRenderer.js.',
     );
