@@ -710,6 +710,46 @@ describe('InvitationService', () => {
   });
 
   describe('acceptInvitation', () => {
+    it.each([null, makeMember({ isActive: false })])(
+      'rejects admission after a downgrade with an occupied solo seat (%#)',
+      async (member) => {
+        vi.stubEnv('GENFEED_CLOUD', '1');
+        try {
+          const { prisma, service } = buildService();
+          Object.assign(prisma, {
+            $queryRaw: vi
+              .fn()
+              .mockResolvedValue([{ seatsLimit: 1, subscriptionTier: 'free' }]),
+          });
+          Object.assign(prisma.member, { count: vi.fn().mockResolvedValue(1) });
+          prisma.invitation.findUnique.mockResolvedValue(makeInvitation());
+          prisma.invitation.updateMany.mockResolvedValue({ count: 1 });
+          prisma.user.findFirst.mockResolvedValue(makeUser());
+          prisma.user.update.mockResolvedValue(makeUser());
+          prisma.member.findFirst.mockResolvedValue(member);
+          prisma.member.create.mockResolvedValue(
+            makeMember({ isActive: true }),
+          );
+          prisma.member.update.mockResolvedValue(
+            makeMember({ isActive: true }),
+          );
+          prisma.invitation.update.mockResolvedValue(
+            makeInvitation({ acceptedAt: new Date() }),
+          );
+          await expect(
+            service.acceptInvitation('token-123'),
+          ).rejects.toMatchObject({
+            response: {
+              code: 'PLAN_LIMIT_EXCEEDED',
+              meta: { limit: 1, resource: 'seats' },
+            },
+          });
+        } finally {
+          vi.unstubAllEnvs();
+        }
+      },
+    );
+
     it('reads invitations only from their owning organization', async () => {
       const { otherInvitation, service } = buildAcceptanceFixture();
 

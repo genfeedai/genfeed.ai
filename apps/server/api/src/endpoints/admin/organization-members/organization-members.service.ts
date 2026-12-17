@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { verifySeatAdmission } from '@api/collections/members/services/seat-admission';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
@@ -135,7 +136,7 @@ export class AdminOrganizationMembersService {
       });
 
       const existingMember = await tx.member.findFirst({
-        select: { id: true },
+        select: { id: true, isActive: true },
         where: scopedWhere(organizationId, { userId: user.id }),
       });
       if (existingMember) {
@@ -143,6 +144,8 @@ export class AdminOrganizationMembersService {
           data: { isActive: true, roleId: role.id, roleKey: role.key },
           where: scopedWhere(organizationId, { id: existingMember.id }),
         });
+        if (!existingMember.isActive)
+          await verifySeatAdmission(tx, organizationId, existingMember.id);
         return {
           isMemberCreated: false,
           isUserCreated: !existingUser,
@@ -176,6 +179,7 @@ export class AdminOrganizationMembersService {
         select: { id: true },
       });
 
+      await verifySeatAdmission(tx, organizationId, member.id);
       return {
         isMemberCreated: true,
         isUserCreated: !existingUser,

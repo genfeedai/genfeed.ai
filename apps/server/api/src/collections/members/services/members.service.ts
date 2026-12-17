@@ -1,5 +1,6 @@
 import { CreateMemberDto } from '@api/collections/members/dto/create-member.dto';
 import { UpdateMemberDto } from '@api/collections/members/dto/update-member.dto';
+import { verifySeatAdmission } from '@api/collections/members/services/seat-admission';
 import { UserAccessCacheService } from '@api/common/services/user-access-cache.service';
 import { scopedWhere } from '@api/index';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -8,6 +9,7 @@ import type {
   PopulateInput,
   PrismaUpdate,
 } from '@api/shared/services/base/base-query-normalization.adapter';
+import { isCloudDeployment } from '@genfeedai/config';
 import {
   type NativeSecondaryAppId,
   normalizeInstalledAppIds,
@@ -108,7 +110,22 @@ export class MembersService extends BaseService<
             roleKey: (await this.resolveRoleAssignment(roleId)).roleKey,
           }
         : updateDto;
-    const member = await super.patch(id, data, populate);
+    const member =
+      isCloudDeployment() &&
+      (data.isActive === true || data.isDeleted === false)
+        ? await this.prisma.$transaction(async (tx) => {
+            const include = this.populateToInclude(populate);
+            const updated = await tx.member.update({
+              where: { ...this.withTenantScope({ id }, 'write'), id },
+              data: this.normalizeData(data),
+              ...(include ? { include } : {}),
+            });
+            if (updated.isActive && !updated.isDeleted) {
+              await verifySeatAdmission(tx, updated.organizationId, updated.id);
+            }
+            return this.normalizeDocument(updated);
+          })
+        : await super.patch(id, data, populate);
     if (
       member?.userId &&
       ('brandIds' in updateDto ||

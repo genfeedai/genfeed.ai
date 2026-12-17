@@ -143,7 +143,7 @@ describe('MemberCreditsGuard', () => {
     expect(membersService.count).not.toHaveBeenCalled();
   });
 
-  it('counts non-deleted organization members before allowing an invite', async () => {
+  it('counts active non-deleted organization members before allowing an invite', async () => {
     organizationSettingsService.findOne.mockResolvedValue({
       seatsLimit: FREE_SEAT_LIMIT,
       subscriptionTier: SubscriptionTier.FREE,
@@ -153,6 +153,7 @@ describe('MemberCreditsGuard', () => {
     await guard.canActivate(createContext());
 
     expect(membersService.count).toHaveBeenCalledWith({
+      isActive: true,
       isDeleted: false,
       organizationId: orgId,
     });

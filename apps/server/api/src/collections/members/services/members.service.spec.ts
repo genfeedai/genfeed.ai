@@ -42,6 +42,41 @@ describe('MembersService', () => {
     );
   });
 
+  it.each([{ isActive: true }, { isDeleted: false }])(
+    'cannot restore a Cloud seat above capacity with %j',
+    async (update) => {
+      vi.stubEnv('GENFEED_CLOUD', '1');
+      try {
+        const row = {
+          id: 'member-1',
+          userId: 'user-1',
+          organizationId: 'org-1',
+          isActive: true,
+          isDeleted: false,
+        };
+        const tx = {
+          $queryRaw: async () => [{ subscriptionTier: 'team', seatsLimit: 1 }],
+          member: { update: async () => row, count: async () => 5 },
+        };
+        const db = {
+          ...prisma,
+          $transaction: async (run: (client: typeof tx) => Promise<unknown>) =>
+            run(tx),
+        };
+        const cloud = new MembersService(
+          db as never,
+          logger as never,
+          userAccessCacheService as never,
+        );
+        await expect(cloud.patch(row.id, update)).rejects.toMatchObject({
+          response: { code: 'PLAN_LIMIT_EXCEEDED', meta: { limit: 5 } },
+        });
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    },
+  );
+
   it('maps canonical brandIds to a Prisma relation set on create', async () => {
     prisma.member.create.mockResolvedValue({ id: 'member-1' });
 
