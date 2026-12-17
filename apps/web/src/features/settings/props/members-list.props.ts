@@ -1,4 +1,8 @@
 import type { IBrand, IMember, IRole } from '@genfeedai/contracts/interfaces';
+import type {
+  MembersService,
+  SeatRetention,
+} from '@services/organization/members.service';
 
 export type MemberBrandAccessProps = {
   member: Pick<IMember, 'brands' | 'role' | 'roleKey'>;
@@ -15,3 +19,13 @@ export interface MemberDetailsProps {
   onLoadRoles: () => void;
   onUpdated: (member: IMember) => void;
 }
+
+export type SeatRetentionPanelProps = {
+  organizationId: string;
+  getService: () => Promise<MembersService>;
+};
+export type SeatRetentionChoiceProps = {
+  plan: SeatRetention;
+  getService: SeatRetentionPanelProps['getService'];
+  reload: () => Promise<unknown>;
+};

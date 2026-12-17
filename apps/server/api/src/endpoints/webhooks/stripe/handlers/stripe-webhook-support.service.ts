@@ -50,6 +50,10 @@ import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { Inject, Injectable } from '@nestjs/common';
+import type {
+  PurchasedCreditsReference,
+  SubscriptionCreditGrantLookup,
+} from './stripe-credit-reference.types';
 
 const ONE_YEAR_MS = 365 * 24 * 60 * 60 * 1000;
 const CHECKOUT_SESSION_NAMESPACE = 'stripe-checkout-session';
@@ -104,22 +108,6 @@ export type BillingRevenueAdjustmentInput = {
   /** Ledger key of the payment being reversed (checkout session or invoice id). */
   originalStripeObjectId: string;
   source: BillingRevenueSource.REFUND | BillingRevenueSource.DISPUTE;
-};
-
-type PurchasedCreditsReference = {
-  actorUserId?: string;
-  referenceId: string;
-  referenceType: string;
-};
-
-type SubscriptionCreditGrantLookup = {
-  legacyInvoiceReference?: PurchasedCreditsReference;
-  legacyPeriod?: {
-    end: Date;
-    source: string;
-    start: Date;
-  };
-  reference: PurchasedCreditsReference;
 };
 
 /**

@@ -1,21 +1,19 @@
 'use client';
-import type {
-  MembersService,
-  SeatRetention,
-} from '@services/organization/members.service';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@ui/primitives/button';
+import { Checkbox } from '@ui/primitives/checkbox';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
+import type {
+  SeatRetentionChoiceProps,
+  SeatRetentionPanelProps,
+} from '@/features/settings/props/members-list.props';
 
-type Props = {
-  organizationId: string;
-  getService: () => Promise<MembersService>;
-};
 export default function SeatRetentionPanel({
   organizationId,
   getService,
-}: Props) {
+}: SeatRetentionPanelProps) {
   const query = useQuery({
     queryKey: ['seat-retention', organizationId],
     queryFn: async () => (await getService()).getSeatRetention(),
@@ -31,15 +29,7 @@ export default function SeatRetentionPanel({
     />
   );
 }
-function Choice({
-  plan,
-  getService,
-  reload,
-}: {
-  plan: SeatRetention;
-  getService: Props['getService'];
-  reload: () => Promise<unknown>;
-}) {
+function Choice({ plan, getService, reload }: SeatRetentionChoiceProps) {
   const t = useTranslations('common.seatRetention');
   const locale = useLocale();
   const [ids, setIds] = useState(
@@ -68,7 +58,7 @@ function Choice({
   return (
     <fieldset
       disabled={state === 'saving'}
-      className="space-y-3 rounded-xl border p-4 text-sm"
+      className="space-y-3 rounded-xl border border-border p-4 text-sm"
     >
       <legend className="px-1 font-medium">{t('title')}</legend>
       <p>
@@ -79,23 +69,23 @@ function Choice({
       </p>
       <div className="max-h-60 space-y-2 overflow-auto">
         {plan.members.map((m) => (
-          <label key={m.id} className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              checked={ids.includes(m.id)}
-              disabled={!ids.includes(m.id) && ids.length >= plan.limit}
-              onChange={(e) => {
-                setIds(
-                  e.target.checked
-                    ? [...ids, m.id]
-                    : ids.filter((id) => id !== m.id),
-                );
-                setState('idle');
-              }}
-            />
-            {m.user.name || m.user.handle} (@{m.user.handle}){' '}
-            {m.role.key === 'owner' && t('owner')}
-          </label>
+          <Checkbox
+            key={m.id}
+            label={`${m.user.name || m.user.handle} (@${m.user.handle})${m.role.key === 'owner' ? ` ${t('owner')}` : ''}`}
+            isChecked={ids.includes(m.id)}
+            isDisabled={
+              state === 'saving' ||
+              (!ids.includes(m.id) && ids.length >= plan.limit)
+            }
+            onCheckedChange={(checked) => {
+              setIds(
+                checked === true
+                  ? [...ids, m.id]
+                  : ids.filter((id) => id !== m.id),
+              );
+              setState('idle');
+            }}
+          />
         ))}
       </div>
       <Button
@@ -105,8 +95,10 @@ function Choice({
       >
         {t('save')}
       </Button>
-      {state === 'error' && <p role="alert">{t('error')}</p>}
-      {state === 'saved' && <p role="status">{t('saved')}</p>}
+      {state === 'error' && (
+        <InlineMessage tone="error">{t('error')}</InlineMessage>
+      )}
+      {state === 'saved' && <InlineMessage>{t('saved')}</InlineMessage>}
     </fieldset>
   );
 }

@@ -6,6 +6,7 @@ import { UserAccessCacheService } from '@api/common/services/user-access-cache.s
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { isCloudDeployment } from '@genfeedai/config';
 import { MemberRole, SubscriptionTier } from '@genfeedai/contracts';
+import { getTenantContext } from '@libs/prisma/tenant-context';
 import { Traced } from '@libs/tracing/traced';
 import {
   BadRequestException,
@@ -31,7 +32,13 @@ export class SeatRetentionService {
     choice?: { memberIds: string[]; effectiveAt: string },
   ) {
     if (!isCloudDeployment()) return null;
-    if (!organizationId || !userId) throw new ForbiddenException();
+    const requestOrganizationId = getTenantContext()?.organizationId;
+    if (
+      !organizationId ||
+      !userId ||
+      (requestOrganizationId && requestOrganizationId !== organizationId)
+    )
+      throw new ForbiddenException();
     return this.prisma.$transaction(async (tx) => {
       const actor = await tx.member.findFirst({
         where: {

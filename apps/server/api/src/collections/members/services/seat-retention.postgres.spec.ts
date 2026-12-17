@@ -1,7 +1,16 @@
 import { randomUUID } from 'node:crypto';
 import { PrismaClient } from '@genfeedai/prisma';
+import { runWithTenantContext } from '@libs/prisma/tenant-context';
 import { PrismaPg } from '@prisma/adapter-pg';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { SeatRetentionService } from './seat-retention.service';
 
 vi.unmock('@genfeedai/prisma');
@@ -37,8 +46,10 @@ describe.skipIf(!connectionString)('Cloud seat retention', () => {
     effectiveAt: when.toISOString(),
     memberIds: [second, admin],
   };
-  beforeAll(async () => {
+  beforeEach(() => {
     vi.stubEnv('GENFEED_CLOUD', '1');
+  });
+  beforeAll(async () => {
     for (const userId of [owner, second, admin])
       await db.user.create({ data: { id: userId, handle: userId } });
     await db.organization.create({
@@ -91,6 +102,20 @@ describe.skipIf(!connectionString)('Cloud seat retention', () => {
   afterAll(async () => {
     vi.unstubAllEnvs();
     await db.$disconnect();
+  });
+  it('rejects schedule reads and choices under a conflicting request tenant', async () => {
+    await runWithTenantContext({ organizationId: randomUUID() }, async () => {
+      await expect(
+        service.scheduled(organizationId, owner),
+      ).rejects.toMatchObject({ status: 403 });
+      await expect(
+        service.scheduled(organizationId, owner, choice),
+      ).rejects.toMatchObject({ status: 403 });
+    });
+    const plan = await runWithTenantContext({ organizationId }, () =>
+      service.scheduled(organizationId, owner),
+    );
+    expect(plan?.memberIds).toEqual([]);
   });
   it('rejects non-owners, cross-tenant choices and stale periods, and suspends only at cancellation', async () => {
     await expect(
