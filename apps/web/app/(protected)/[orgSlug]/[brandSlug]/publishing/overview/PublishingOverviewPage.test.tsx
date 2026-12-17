@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest';
-import { TurboRunItemStatus } from '@genfeedai/contracts';
+import { TargetExecutionState, TurboRunItemStatus } from '@genfeedai/contracts';
 import { OrganizationsService } from '@services/organization/organizations.service';
 import { BrandsService } from '@services/social/brands.service';
 import { render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
 interface MockQueryResult {
   data?: unknown;
   error?: Error | null;
@@ -306,6 +307,45 @@ describe('PublishingOverviewPage', () => {
     expectMetric('Not posted', 3);
     expectMetric('Published', 12);
     expectMetric('Failed items', 1);
+  });
+
+  it('shows live posts newest first across the organization and excludes inbox deliveries', () => {
+    mocks.brandId = undefined;
+    mocks.pageScope = 'org';
+    const target = {
+      executionState: TargetExecutionState.PUBLISHED,
+      platform: 'instagram',
+      publishedAt: '2026-12-10T12:00:00Z',
+    };
+    mocks.queryResults['publish-overview-posted-recent'] = {
+      isLoading: false,
+      data: [
+        {
+          id: 'older',
+          title: 'Older post',
+          targets: [{ ...target, id: 'first' }],
+        },
+        {
+          id: 'receipt',
+          title: 'Inbox only',
+          targets: [{ ...target, id: 'receipt', isInboxDelivery: true }],
+        },
+        {
+          id: 'newer',
+          title: 'Newer post',
+          targets: [
+            { ...target, id: 'last', publishedAt: '2026-12-11T12:00:00Z' },
+          ],
+        },
+      ],
+    };
+    render(<PublishingOverviewPage />);
+    const recent = within(screen.getByTestId('publishing-overview-recent'));
+    const links = recent.getAllByRole('link');
+    expect(links).toHaveLength(2);
+    expect(links[0]).toHaveTextContent('Newer post');
+    expect(links[1]).toHaveTextContent('Older post');
+    expect(recent.queryByText('Inbox only')).toBeNull();
   });
 
   it('loads organization-wide publishing data without a selected brand', () => {

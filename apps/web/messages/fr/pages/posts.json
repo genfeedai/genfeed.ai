@@ -15,6 +15,7 @@
       "reviewLink": "Ouvrir la file de relecture",
       "scheduled": "Planifié"
     },
+    "showMore": "Afficher plus",
     "dropBlocked": "Cette publication ne peut pas être déplacée pour le moment",
     "dropMissingSchedule": "Cette publication n’a pas de date planifiée vers laquelle la déplacer",
     "dropRefused": "Cette colonne ne peut pas être modifiée en faisant glisser une carte",

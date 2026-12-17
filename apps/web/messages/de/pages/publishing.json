@@ -1,6 +1,5 @@
 {
   "layout": {
-    "newPost": "Neuer Beitrag",
     "title": "Veröffentlichung"
   },
   "campaigns": {
@@ -256,6 +255,10 @@
     "queueBucketNear": "Nächste 3 Stunden",
     "queueDescription": "Geplante Veröffentlichungen, die in den nächsten 24 Stunden fällig sind.",
     "queueEmpty": "In den nächsten 24 Stunden ist nichts geplant.",
+    "recentTitle": "Zuletzt veröffentlicht",
+    "recentEmpty": "Noch keine Beiträge veröffentlicht.",
+    "recentError": "Die letzten Beiträge konnten nicht geladen werden.",
+    "untitledPost": "Beitrag ohne Titel",
     "queueTitle": "Nächste 24 Stunden"
   },
   "release": {

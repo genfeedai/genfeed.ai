@@ -302,6 +302,21 @@ export default function IngredientInspectorRail({
       {/* The asset's actions live in the sidebar header, beside its title. A
           failed generation has nothing to preview. */}
       <ContextSidebarHeaderSlot>
+        {onOpenPreview &&
+        !isAudio &&
+        !modelUrl &&
+        shelf !== LibraryShelf.FAILED ? (
+          <Button
+            ariaLabel={translate('openPreview')}
+            data-testid="library-open-preview"
+            icon={<Maximize2 className="size-4" />}
+            onClick={onOpenPreview}
+            size={ButtonSize.ICON}
+            tooltip={translate('openPreview')}
+            variant={ButtonVariant.GHOST}
+            withWrapper={false}
+          />
+        ) : null}
         <IngredientQuickActions
           align="end"
           isDeleting={loadingStates.isDeleting}
@@ -327,21 +342,6 @@ export default function IngredientInspectorRail({
           }
           selectedIngredient={ingredient}
         />
-        {onOpenPreview &&
-        !isAudio &&
-        !modelUrl &&
-        shelf !== LibraryShelf.FAILED ? (
-          <Button
-            ariaLabel={translate('openPreview')}
-            data-testid="library-open-preview"
-            icon={<Maximize2 className="size-4" />}
-            onClick={onOpenPreview}
-            size={ButtonSize.ICON}
-            tooltip={translate('openPreview')}
-            variant={ButtonVariant.GHOST}
-            withWrapper={false}
-          />
-        ) : null}
       </ContextSidebarHeaderSlot>
       {isAudio && shelf !== LibraryShelf.FAILED ? (
         <MediaPlayer

@@ -51,6 +51,7 @@ type MasonryVideoActionsBarProps = {
   onVoteIngredient?: (ingredient: IVideo) => void;
   onShareIngredient?: (ingredient: IVideo) => void;
   onSeeDetails?: (ingredient: IVideo) => void;
+  onOpenFullSize?: (ingredient: IVideo) => void;
   onRename?: (ingredient: IVideo) => void;
   onMarkArchived?: (ingredient: IVideo) => void;
   onMarkValidated?: (ingredient: IVideo) => void;
@@ -84,6 +85,7 @@ export default function MasonryVideoActionsBar({
   onVoteIngredient,
   onShareIngredient,
   onSeeDetails,
+  onOpenFullSize,
   onRename,
   onMarkArchived,
   onMarkValidated,
@@ -159,6 +161,7 @@ export default function MasonryVideoActionsBar({
                   onOpenInEditor={onOpenInEditor}
                   onResize={onResize}
                   onSeeDetails={onSeeDetails}
+                  onOpenFullSize={onOpenFullSize}
                   onRename={onRename}
                   onMarkArchived={onMarkArchived ?? handlers.handleMarkArchived}
                   onMarkValidated={

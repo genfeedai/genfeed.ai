@@ -2,8 +2,6 @@
 
 import { useBrand } from '@genfeedai/contexts/user/brand-context/brand-context';
 import {
-  ButtonSize,
-  ButtonVariant,
   IngredientCategory,
   PromptCategory,
   SystemPromptKey,
@@ -15,18 +13,17 @@ import type { ModalPostSetupTabProps } from '@genfeedai/props/modals/modal.props
 import { PromptsService } from '@genfeedai/services/content/prompts.service';
 import { logger } from '@genfeedai/services/core/logger.service';
 import { NotificationsService } from '@genfeedai/services/core/notifications.service';
-import { Button } from '@ui/primitives/button';
 import FormDateTimePicker from '@ui/primitives/date-time-picker';
 import FormControl from '@ui/primitives/field';
-import { Input } from '@ui/primitives/input';
+import { InputGroup, InputGroupInput } from '@ui/primitives/input-group';
 import { Textarea } from '@ui/primitives/textarea';
-import { Sparkles } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
 import { resolvePublishingTimezone } from '@/components/modals/content/batch/batch-platform-sync';
 import PostCharacterUsage from '@/components/posts/character-usage/PostCharacterUsage';
 import { buildPostCharacterUsageItems } from '@/components/posts/character-usage/post-character-usage.util';
 import { useWebsocketPrompt } from '@/hooks/utils/use-websocket-prompt/use-websocket-prompt';
+import PostFieldAiButton from './PostFieldAiButton';
 
 /**
  * Left column of the schedule modal: the shared title and caption every
@@ -50,6 +47,7 @@ export default function ModalPostSetupTab({
     getBrowserTimezone(),
   );
   const { brandId, credentials } = useBrand();
+  const globalLabel = form.watch('globalLabel');
   const globalDescription = form.watch('globalDescription');
   const characterUsageItems = useMemo(
     () =>
@@ -98,11 +96,13 @@ export default function ModalPostSetupTab({
 
   const handleGenerateTitle = useCallback(async () => {
     const source =
-      form.getValues('globalDescription')?.trim() || ingredient?.promptText;
+      form.getValues('globalLabel')?.trim() ||
+      form.getValues('globalDescription')?.trim() ||
+      ingredient?.promptText?.trim();
 
     if (!source) {
       return notificationsService.error(
-        'Add a description first so the title has something to work from',
+        'Add a title or caption first so AI has something to work from',
       );
     }
 
@@ -143,10 +143,14 @@ export default function ModalPostSetupTab({
     notificationsService,
   ]);
 
-  const handleGenerateFromPrompt = useCallback(async () => {
-    if (!ingredient?.promptText) {
+  const handleGenerateDescription = useCallback(async () => {
+    const source =
+      form.getValues('globalDescription')?.trim() ||
+      ingredient?.promptText?.trim();
+
+    if (!source) {
       return notificationsService.error(
-        'No prompt available for this ingredient',
+        'Add a caption first or pick an asset with a prompt',
       );
     }
 
@@ -158,7 +162,7 @@ export default function ModalPostSetupTab({
       const promptData: Partial<Prompt> = {
         category: PromptCategory.POST_CONTENT_TWITTER,
         isSkipEnhancement: false,
-        original: ingredient.promptText,
+        original: source,
         useRAG: true,
       };
 
@@ -178,14 +182,13 @@ export default function ModalPostSetupTab({
       );
     }
   }, [
+    form,
     ingredient,
     getPromptsService,
     brandId,
     listenForPrompt,
     notificationsService,
   ]);
-
-  const hasPromptText = Boolean(ingredient?.promptText);
 
   return (
     <>
@@ -195,57 +198,48 @@ export default function ModalPostSetupTab({
           isImage ? translate('titleHelpImage') : translate('titleHelpVideo')
         }
       >
-        <div className="flex items-center gap-2">
-          <div className="min-w-0 flex-1">
-            <Input
-              type="text"
-              name="globalLabel"
-              control={form.control}
-              placeholder={translate('titlePlaceholder')}
-              isRequired={false}
-              isDisabled={isLoading || isGeneratingTitle}
-            />
-          </div>
-          <Button
-            type="button"
-            ariaLabel={translate('generateTitle')}
-            icon={<Sparkles />}
+        <InputGroup className="h-9 items-center pr-1 focus-within:border-ring focus-within:ring-1 focus-within:ring-ring [&>*+*]:border-l-0">
+          <InputGroupInput
+            type="text"
+            name="globalLabel"
+            control={form.control}
+            placeholder={translate('titlePlaceholder')}
+            isRequired={false}
             isDisabled={isLoading || isGeneratingTitle}
-            isLoading={isGeneratingTitle}
-            label={translate('aiShort')}
-            onClick={handleGenerateTitle}
-            size={ButtonSize.SM}
-            variant={ButtonVariant.SECONDARY}
+            className="px-3"
           />
-        </div>
+          <PostFieldAiButton
+            field="title"
+            value={globalLabel}
+            isDisabled={isLoading}
+            isLoading={isGeneratingTitle}
+            onClick={handleGenerateTitle}
+          />
+        </InputGroup>
       </FormControl>
 
       <FormControl
         label={translate('descriptionLabel')}
         helpText={translate('descriptionHelp')}
       >
-        <div className="space-y-2">
-          {hasPromptText && (
-            <Button
-              type="button"
-              label={translate('generateFromPrompt')}
-              variant={ButtonVariant.DEFAULT}
-              size={ButtonSize.SM}
-              icon={<Sparkles />}
-              onClick={handleGenerateFromPrompt}
-              isDisabled={isLoading || isGenerating}
-              isLoading={isGenerating}
-            />
-          )}
+        <InputGroup className="relative h-auto flex-col items-stretch focus-within:border-ring focus-within:ring-1 focus-within:ring-ring [&>*+*]:border-l-0">
           <Textarea
             name="globalDescription"
             control={form.control}
             placeholder={translate('descriptionPlaceholder')}
-            className="h-32"
+            className="h-32 min-h-[8rem] px-3 py-2 pr-11"
+            variant="bare"
             isRequired={true}
             isDisabled={isLoading || isGenerating}
           />
-        </div>
+          <PostFieldAiButton
+            field="caption"
+            value={globalDescription}
+            isDisabled={isLoading}
+            isLoading={isGenerating}
+            onClick={handleGenerateDescription}
+          />
+        </InputGroup>
       </FormControl>
 
       <PostCharacterUsage

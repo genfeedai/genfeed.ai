@@ -688,6 +688,7 @@
     "merge": "Merge"
   },
   "sidebar": {
+    "newPost": "New post",
     "clearBrandSelection": "Clear brand selection",
     "collapse": "Collapse sidebar",
     "expand": "Expand sidebar",
@@ -3384,6 +3385,8 @@
     "openCount": "Open notifications, {count} unread",
     "close": "Close notifications",
     "closeCount": "Close notifications, {count} unread",
+    "showRead": "Show read notifications",
+    "hideRead": "Hide read notifications",
     "readAll": "Mark all read",
     "markRead": "Mark read",
     "retry": "Retry",

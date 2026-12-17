@@ -1009,6 +1009,7 @@
     }
   },
   "sidebar": {
+    "newPost": "Neuer Beitrag",
     "clearBrandSelection": "Markenauswahl aufheben",
     "collapse": "Seitenleiste einklappen",
     "expand": "Seitenleiste ausklappen",
@@ -3856,6 +3857,8 @@
     "openCount": "Benachrichtigungen öffnen, {count} ungelesen",
     "close": "Benachrichtigungen schließen",
     "closeCount": "Benachrichtigungen schließen, {count} ungelesen",
+    "showRead": "Gelesene Benachrichtigungen anzeigen",
+    "hideRead": "Gelesene Benachrichtigungen ausblenden",
     "readAll": "Alle als gelesen markieren",
     "markRead": "Als gelesen markieren",
     "retry": "Erneut versuchen",

@@ -10,6 +10,7 @@ import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import Spinner from '@ui/primitives/spinner';
 import { Play } from 'lucide-react';
 import Image from 'next/image';
+import { useState } from 'react';
 
 interface LightboxMediaProps {
   item: IIngredient;
@@ -104,13 +105,63 @@ export function LightboxSlide({
   );
 }
 
+function LightboxVideoThumbnail({ url }: { url: string }) {
+  const [isReady, setIsReady] = useState(false);
+  const [hasError, setHasError] = useState(false);
+
+  return (
+    <div className="relative size-full bg-muted text-muted-foreground">
+      {!isReady || hasError ? (
+        <div className="flex size-full items-center justify-center">
+          <Play aria-hidden="true" className="size-4" />
+        </div>
+      ) : null}
+      {!hasError ? (
+        <div
+          className={`pointer-events-none absolute inset-0 ${isReady ? 'opacity-100' : 'opacity-0'}`}
+        >
+          <VideoPlayer
+            src={url}
+            mediaClassName="object-cover outline-media"
+            config={{
+              autoPlay: false,
+              controls: false,
+              loop: false,
+              muted: true,
+              playsInline: true,
+              preload: 'metadata',
+            }}
+            mediaProps={{
+              'aria-hidden': true,
+              tabIndex: -1,
+              onLoadedMetadata: (event) => {
+                const video = event.currentTarget;
+                if (Number.isFinite(video.duration) && video.duration > 0) {
+                  video.currentTime = Math.min(0.05, video.duration / 2);
+                }
+              },
+              onLoadedData: () => setIsReady(true),
+              onSeeked: () => setIsReady(true),
+              onError: () => setHasError(true),
+            }}
+          />
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 export function LightboxThumbnail({ isVideo, item }: LightboxMediaProps) {
   const { poster, url } = useLightboxMedia(item);
-  // A video's grant is the video itself, which an image element cannot draw,
-  // so only a real poster can stand in for it.
+  // A video's grant is the video itself, which an image element cannot draw;
+  // use a real poster when available, otherwise decode a muted first frame.
   const imageUrl = isVideo ? poster : url;
 
   if (!imageUrl) {
+    if (isVideo && url) {
+      return <LightboxVideoThumbnail key={url} url={url} />;
+    }
+
     return (
       <div className="flex size-full items-center justify-center bg-muted text-muted-foreground">
         {isVideo ? <Play aria-hidden="true" className="size-4" /> : null}

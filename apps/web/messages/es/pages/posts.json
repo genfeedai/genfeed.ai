@@ -15,6 +15,7 @@
       "reviewLink": "Abrir la cola de revisión",
       "scheduled": "Programada"
     },
+    "showMore": "Mostrar más",
     "dropBlocked": "Esa publicación no se puede mover ahora mismo",
     "dropMissingSchedule": "Esa publicación no tiene una fecha programada a la que moverla",
     "dropRefused": "Esa columna no se puede cambiar arrastrando una tarjeta",

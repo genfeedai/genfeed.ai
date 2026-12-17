@@ -321,6 +321,7 @@
     "unpinPreset": "Désépingler le préréglage"
   },
   "postingSets": {
+    "cancel": "Annuler",
     "disconnected": "Déconnecté",
     "empty": "Aucun groupe de publication pour l’instant. Enregistrez la sélection actuelle pour la réutiliser.",
     "expanding": "Chargement du groupe de publication…",

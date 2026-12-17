@@ -15,6 +15,7 @@
       "reviewLink": "Open review queue",
       "scheduled": "Scheduled"
     },
+    "showMore": "Show more",
     "dropBlocked": "That release can't be moved right now",
     "dropMissingSchedule": "That release has no scheduled date to move to",
     "dropRefused": "That column can't be changed by dragging a card",

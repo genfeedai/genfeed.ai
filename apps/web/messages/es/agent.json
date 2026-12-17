@@ -321,6 +321,7 @@
     "unpinPreset": "Dejar de fijar el preajuste"
   },
   "postingSets": {
+    "cancel": "Cancelar",
     "disconnected": "Desconectado",
     "empty": "Aún no hay conjuntos de publicación. Guarda la selección actual para reutilizarla.",
     "expanding": "Expandiendo el conjunto de publicación…",

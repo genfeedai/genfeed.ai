@@ -12,7 +12,12 @@ import {
   openModal,
 } from '@genfeedai/helpers/ui/modal/modal.helper';
 import { calculateTweetLength } from '@helpers/formatting/tweet-length/tweet-length.helper';
-import { render as rtlRender, screen, waitFor } from '@testing-library/react';
+import {
+  render as rtlRender,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactElement, type ReactNode, useRef } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -80,12 +85,15 @@ vi.mock('@ui/modals/modal/Modal', async () => {
     default: ({
       children,
       isBodyScrollable = true,
+      modalBoxClassName,
     }: {
       children: ReactNode;
       isBodyScrollable?: boolean;
+      modalBoxClassName?: string;
     }) => (
       <Dialog open>
         <div
+          className={modalBoxClassName}
           data-testid="modal-body"
           data-scrollable={String(isBodyScrollable)}
         >
@@ -367,6 +375,16 @@ describe('ModalPost', () => {
       await user.click(screen.getByRole('textbox', { name: 'Post content' }));
       await user.paste(text);
     }
+
+    it('groups both steps in a compact dialog away from the close button', () => {
+      renderComposer();
+      expect(screen.getByTestId('modal-body')).toHaveClass('max-w-xl');
+      expect(
+        within(
+          screen.getByRole('navigation', { name: 'New post steps' }),
+        ).getByRole('list'),
+      ).toHaveClass('justify-start');
+    });
 
     it('lists connected accounts and the article and newsletter destinations', () => {
       renderComposer();

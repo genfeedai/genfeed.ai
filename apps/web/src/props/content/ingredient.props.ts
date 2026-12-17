@@ -56,6 +56,8 @@ interface IngredientMediaTileOptions {
   onReverse?: (ingredient: IIngredient) => Promise<void> | void;
   onMirror?: (ingredient: IIngredient) => Promise<void> | void;
   onSeeDetails?: (ingredient: IIngredient) => Promise<void> | void;
+  /** Opens the asset in the full-size preview lightbox directly from a grid tile. */
+  onOpenFullSize?: (ingredient: IIngredient) => void;
   onRename?: (ingredient: IIngredient) => void;
   onUpdateParent?: (
     ingredient: IIngredient,

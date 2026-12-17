@@ -213,6 +213,27 @@ describe('syncPlatformConfigs', () => {
       visibility: PostVisibility.PRIVATE,
     });
   });
+
+  it('omits platforms with no connected accounts for the brand', () => {
+    const synced = syncPlatformConfigs({
+      credentials: [credentials[0]],
+      hasUserEdited: false,
+      isImage: false,
+      platforms: [
+        CredentialPlatform.YOUTUBE,
+        CredentialPlatform.TIKTOK,
+        CredentialPlatform.INSTAGRAM,
+        CredentialPlatform.TWITTER,
+      ],
+      previous: [],
+    });
+
+    expect(synced).toHaveLength(1);
+    expect(synced[0]).toMatchObject({
+      credentialId: 'yt',
+      platform: CredentialPlatform.YOUTUBE,
+    });
+  });
 });
 
 describe('nextSchedulerInstant', () => {

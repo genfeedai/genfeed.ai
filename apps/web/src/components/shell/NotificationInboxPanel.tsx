@@ -17,6 +17,7 @@ import DateText from '@ui/time/DateText';
 import {
   CircleAlert,
   CircleCheck,
+  History,
   Info,
   MessageCircleReply,
   Repeat2,
@@ -24,7 +25,7 @@ import {
 import Image from 'next/image';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { getLibraryAssetsHref } from '@/components/shell/generation-activity.utils';
 import { useInboxGenerationPreviews } from '@/components/shell/use-inbox-generation-previews';
 import { useNotificationInbox } from '@/components/shell/use-notification-inbox';
@@ -86,9 +87,15 @@ export default function NotificationInboxPanel({
   const { brands } = useBrand();
   const { orgSlug } = useOrgUrl();
   const { count, history, read } = useNotificationInbox(isActive);
-  const items = history.data?.pages.flatMap((page) => page.items) ?? [];
+  const [showRead, setShowRead] = useState(false);
+  const historyLabel = translate(showRead ? 'hideRead' : 'showRead');
+  const items =
+    history.data?.pages.flatMap((page) =>
+      showRead ? page.items : page.items.filter((item) => !item.readAt),
+    ) ?? [];
   const previews = useInboxGenerationPreviews(items);
   const unreadCount = count.data?.unreadCount;
+  const canLoadMore = history.hasNextPage && (showRead || unreadCount !== 0);
   return (
     <section
       aria-label={translate('title')}
@@ -97,7 +104,18 @@ export default function NotificationInboxPanel({
       id="workspace-notifications-panel"
     >
       <div className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-border px-4">
-        <h2 className="text-sm font-medium">{translate('title')}</h2>
+        <h2 className="flex-1 text-sm font-medium">{translate('title')}</h2>
+        <Button
+          variant={showRead ? ButtonVariant.SECONDARY : ButtonVariant.GHOST}
+          size={ButtonSize.ICON}
+          withWrapper={false}
+          className="size-8 shrink-0"
+          ariaLabel={historyLabel}
+          title={historyLabel}
+          onClick={() => setShowRead((visible) => !visible)}
+        >
+          <History aria-hidden="true" className="size-4" />
+        </Button>
         <Button
           variant={ButtonVariant.GHOST}
           size={ButtonSize.SM}
@@ -156,7 +174,10 @@ export default function NotificationInboxPanel({
             </Button>
           </div>
         ) : null}
-        {!history.isLoading && !history.isError && items.length === 0 ? (
+        {!history.isLoading &&
+        !history.isError &&
+        !canLoadMore &&
+        items.length === 0 ? (
           <p className="p-3">{translate('empty')}</p>
         ) : null}
         <ol className="divide-y divide-border">
@@ -329,7 +350,7 @@ export default function NotificationInboxPanel({
             );
           })}
         </ol>
-        {history.hasNextPage ? (
+        {canLoadMore ? (
           <Button
             variant={ButtonVariant.GHOST}
             size={ButtonSize.SM}

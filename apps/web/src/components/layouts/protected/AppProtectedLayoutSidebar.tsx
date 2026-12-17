@@ -1,8 +1,9 @@
 'use client';
 
-import { SettingsSurface } from '@genfeedai/contracts';
+import { ModalEnum } from '@genfeedai/contracts';
 import { APP_DISPLAY_LABELS } from '@genfeedai/contracts/constants';
 import type { MenuItemConfig } from '@genfeedai/contracts/interfaces/ui/menu-config.interface';
+import { openModal } from '@helpers/ui/modal/modal.helper';
 import { useTranslations } from 'next-intl';
 import { SIDEBAR_DEFAULT_WIDTH } from '@/components/layouts/app/app-layout.utils';
 import SidebarSearchTrigger from '@/components/menus/sidebar-search-trigger/SidebarSearchTrigger';
@@ -12,12 +13,14 @@ import { translateMenuLabel } from '@/config/menu-labels';
 import { NEWSLETTER_MENU_ITEMS } from '@/config/newsletter-menu-items.config';
 import type { SettingsScope } from '@/config/settings-menu-items.config';
 import type {
+  MenuPrimaryActionConfig,
   MenuSharedProps,
   SidebarNavPanel,
 } from '@/props/navigation/menu.props';
 
 type AppSidebarSurface = {
   active: boolean;
+  primaryAction?: MenuPrimaryActionConfig;
   items: MenuItemConfig[];
   currentApp?: MenuSharedProps['currentApp'];
   sectionLabel?: string;
@@ -82,7 +85,6 @@ export default function AppProtectedLayoutSidebar({
   isSettingsRoute,
   isStudioRoute,
   isAutomationRoute,
-  settingsScope = SettingsSurface.PERSONAL,
   adminMenuItems,
   analyticsMenuItems,
   libraryMenuItems,
@@ -164,6 +166,10 @@ export default function AppProtectedLayoutSidebar({
         active: isPublishingRoute,
         currentApp,
         items: publishingMenuItems,
+        primaryAction: {
+          label: translate('newPost'),
+          onClick: () => openModal(ModalEnum.POST_COMPOSE),
+        },
         sectionLabel: APP_DISPLAY_LABELS.publishing,
       },
       {
@@ -217,6 +223,7 @@ export default function AppProtectedLayoutSidebar({
         {...sidebarStateProps}
         currentApp={surface.currentApp}
         items={surface.items}
+        primaryAction={surface.primaryAction}
         sectionLabel={
           sectionTitle === undefined
             ? undefined

@@ -139,6 +139,7 @@ function MasonryVideoTile({
   onMarkValidated,
   onMarkRejected,
   onSeeDetails,
+  onOpenFullSize,
   onRename,
   onReverse,
   onMirror,
@@ -303,6 +304,7 @@ function MasonryVideoTile({
           onVoteIngredient={onVoteIngredient}
           onShareIngredient={onShareIngredient}
           onSeeDetails={onSeeDetails}
+          onOpenFullSize={onOpenFullSize}
           onRename={onRename}
           onMarkValidated={onMarkValidated}
           onMarkRejected={onMarkRejected}

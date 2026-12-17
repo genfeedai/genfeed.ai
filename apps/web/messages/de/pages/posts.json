@@ -15,6 +15,7 @@
       "reviewLink": "Prüfwarteschlange öffnen",
       "scheduled": "Geplant"
     },
+    "showMore": "Mehr anzeigen",
     "dropBlocked": "Diese Veröffentlichung kann gerade nicht verschoben werden",
     "dropMissingSchedule": "Diese Veröffentlichung hat kein geplantes Datum, auf das sie verschoben werden könnte",
     "dropRefused": "Diese Spalte kann nicht durch Ziehen einer Karte geändert werden",

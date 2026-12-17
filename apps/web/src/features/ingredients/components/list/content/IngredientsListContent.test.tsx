@@ -170,6 +170,7 @@ vi.mock(
       isOriginBadgeHidden,
       items,
       onClickIngredient,
+      onOpenFullSize,
       onSeeDetails,
       onReviewUpdated,
     }: {
@@ -177,6 +178,7 @@ vi.mock(
       isOriginBadgeHidden?: boolean;
       items: IIngredient[];
       onClickIngredient: (ingredient: IIngredient) => void;
+      onOpenFullSize?: (ingredient: IIngredient) => void;
       onSeeDetails: (ingredient: IIngredient) => void;
       onReviewUpdated: (ingredient: IIngredient) => void;
     }) => (
@@ -196,6 +198,11 @@ vi.mock(
         <button onClick={() => onSeeDetails(items[0])} type="button">
           See Details
         </button>
+        {onOpenFullSize && items[0] ? (
+          <button onClick={() => onOpenFullSize(items[0])} type="button">
+            Open full-size preview
+          </button>
+        ) : null}
         {items[0] ? (
           <button
             type="button"
@@ -1180,6 +1187,22 @@ describe('IngredientsListContent inspector handoff', () => {
     assetSelection.lightboxRequestCount = 1;
     assetSelection.requestedLightboxIngredient = videoIngredient;
     rerenderContent();
+
+    expect(onOpenLightbox).toHaveBeenCalledWith(videoIngredient);
+  });
+
+  it('opens the lightbox directly from a grid tile full-size action', () => {
+    const { onOpenLightbox } = renderContent({
+      filteredIngredients: [videoIngredient],
+      scope: PageScope.BRAND,
+      singularType: IngredientCategory.INGREDIENT,
+      type: 'ingredients',
+      viewMode: 'grid',
+    });
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Open full-size preview' }),
+    );
 
     expect(onOpenLightbox).toHaveBeenCalledWith(videoIngredient);
   });

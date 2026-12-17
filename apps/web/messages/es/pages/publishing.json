@@ -1,6 +1,5 @@
 {
   "layout": {
-    "newPost": "Publicación nueva",
     "title": "Publicación"
   },
   "campaigns": {
@@ -256,6 +255,10 @@
     "queueBucketNear": "Próximas 3 horas",
     "queueDescription": "Publicaciones programadas para las próximas 24 horas.",
     "queueEmpty": "No hay nada programado en las próximas 24 horas.",
+    "recentTitle": "Publicaciones recientes",
+    "recentEmpty": "Todavía no hay publicaciones.",
+    "recentError": "No se pudieron cargar las publicaciones recientes.",
+    "untitledPost": "Publicación sin título",
     "queueTitle": "Próximas 24 horas"
   },
   "release": {

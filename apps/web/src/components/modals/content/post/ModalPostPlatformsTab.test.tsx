@@ -13,7 +13,13 @@ import type {
   IIngredient,
   IPostPlatformConfig,
 } from '@genfeedai/contracts/interfaces';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import type { UseFormReturn } from 'react-hook-form';
 import { describe, expect, it, vi } from 'vitest';
 import ModalPostPlatformsTab, {
@@ -29,14 +35,14 @@ vi.mock(
   '@genfeedai/hooks/data/content/use-posting-sets/use-posting-sets',
   () => ({
     usePostingSets: () => ({
-      createSet: vi.fn(),
+      createSet,
       expandError: null,
       expandSet: vi.fn(),
       isExpanding: false,
       isLoading: false,
       isSaving: false,
       saveError: null,
-      sets: [],
+      sets: [{ id: 'saved', label: 'Launch team', targets: [] }],
     }),
   }),
 );
@@ -50,6 +56,14 @@ vi.mock(
     }),
   }),
 );
+
+const createSet = vi.hoisted(() => vi.fn());
+const postPrompt = vi.hoisted(() =>
+  vi.fn(async (_prompt: { original: string }) => ({ id: 'generated' })),
+);
+vi.mock('@genfeedai/hooks/auth/use-authed-service/use-authed-service', () => ({
+  useAuthedService: () => async () => ({ post: postPrompt }),
+}));
 
 const TEST_MIN_DATE = new Date('2025-01-01T00:00:00.000Z');
 
@@ -87,6 +101,79 @@ function platformConfig(
 }
 
 describe('ModalPostPlatformsTab', () => {
+  it.each([
+    ['title', 'Instagram launch'],
+    ['caption', 'Instagram launch copy'],
+  ])(
+    'enhances the channel %s instead of replacing it with the shared text',
+    async (field, expected) => {
+      postPrompt.mockClear();
+      render(
+        <ModalPostPlatformsTab
+          credentials={[]}
+          isConnecting={false}
+          onConnect={vi.fn()}
+          form={createFormStub()}
+          ingredients={[
+            { category: IngredientCategory.IMAGE, id: 'img' } as IIngredient,
+          ]}
+          platformConfigs={[platformConfig()]}
+          isLoading={false}
+          togglePlatform={vi.fn()}
+          updatePlatformConfig={vi.fn()}
+          getMinDateTime={() => TEST_MIN_DATE}
+          scheduleTimezone="UTC"
+        />,
+      );
+      fireEvent.click(screen.getByRole('button', { name: /^Edit / }));
+      const button = screen.getByRole('button', {
+        name: `Enhance ${field} with AI`,
+      });
+      expect(button).not.toHaveTextContent('Generate');
+      fireEvent.click(button);
+      await waitFor(() =>
+        expect(postPrompt.mock.calls[0]?.[0].original).toBe(expected),
+      );
+    },
+  );
+
+  it('selects the saved account group after the inline save succeeds', async () => {
+    createSet.mockResolvedValueOnce({ id: 'saved' });
+    render(
+      <ModalPostPlatformsTab
+        credentials={[]}
+        isConnecting={false}
+        onConnect={vi.fn()}
+        form={createFormStub()}
+        ingredients={[
+          { category: IngredientCategory.IMAGE, id: 'img' } as IIngredient,
+        ]}
+        platformConfigs={[platformConfig()]}
+        isLoading={false}
+        togglePlatform={vi.fn()}
+        updatePlatformConfig={vi.fn()}
+        getMinDateTime={() => TEST_MIN_DATE}
+        scheduleTimezone="UTC"
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Save Set' }));
+    fireEvent.change(screen.getByPlaceholderText('Set name'), {
+      target: { value: 'Launch team' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save set' }));
+    await waitFor(() =>
+      expect(screen.getByLabelText('Saved posting set')).toHaveTextContent(
+        'Launch team',
+      ),
+    );
+    expect(createSet).toHaveBeenCalledWith(
+      expect.objectContaining({
+        label: 'Launch team',
+        targets: [expect.objectContaining({ credentialId: 'cred-instagram' })],
+      }),
+    );
+  });
+
   it('calls togglePlatform once when enabling a connected platform', () => {
     const togglePlatform = vi.fn();
 

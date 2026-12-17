@@ -1,6 +1,5 @@
 {
   "layout": {
-    "newPost": "New post",
     "title": "Publishing"
   },
   "campaigns": {
@@ -256,6 +255,10 @@
     "queueBucketNear": "Next 3 hours",
     "queueDescription": "Scheduled releases due within the next 24 hours.",
     "queueEmpty": "Nothing scheduled in the next 24 hours.",
+    "recentTitle": "Recently published",
+    "recentEmpty": "No published posts yet.",
+    "recentError": "Could not load recent posts.",
+    "untitledPost": "Untitled post",
     "queueTitle": "Next 24 hours"
   },
   "release": {

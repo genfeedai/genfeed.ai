@@ -95,6 +95,10 @@ function TopbarCreditsStatusContent({
     return null;
   }
 
+  const remaining =
+    balance === null
+      ? null
+      : translate('lowLabel', { balance: formatCreditBalanceExact(balance) });
   const isCritical = status !== 'low';
   const copy = {
     empty: {
@@ -104,9 +108,7 @@ function TopbarCreditsStatusContent({
     },
     low: {
       action: translate('topUp'),
-      label: translate('lowLabel', {
-        balance: formatCreditBalanceExact(balance ?? 0),
-      }),
+      label: remaining,
       message: translate('lowMessage'),
     },
     unaffordable: {
@@ -137,6 +139,9 @@ function TopbarCreditsStatusContent({
           )}
         />
         <span className="max-sm:hidden">{copy.label}</span>
+        {isCritical && remaining ? (
+          <span className="tabular-nums">{remaining}</span>
+        ) : null}
         <span
           aria-hidden="true"
           className="text-muted-foreground max-sm:hidden"
@@ -171,8 +176,8 @@ export default function TopbarCreditsStatus() {
   const runtime = useDesktopRuntimeContext();
   const isLowBalanceWarningEnabled = useFeatureFlag('low_credits_banner');
 
-  if (!hasOrganizationBillingHint()) return null;
   if (runtime.status === 'web') {
+    if (!hasOrganizationBillingHint()) return null;
     return (
       <WebTopbarCreditsStatus
         isLowBalanceWarningEnabled={isLowBalanceWarningEnabled}
