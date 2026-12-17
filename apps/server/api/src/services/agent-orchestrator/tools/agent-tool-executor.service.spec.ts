@@ -6,7 +6,7 @@ import {
   agentPostPreviewInclude,
   agentPostPreviewPopulate,
 } from '@api/services/agent-orchestrator/tools/agent-post-preview.util';
-import { agentToolCreditEstimate } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
+import { agentToolCreditEstimate } from '@api/services/agent-orchestrator/tools/agent-tool-credit-estimate.util';
 import { testMediaTaskModel } from '@api/services/router/media-task-model.fixture';
 import { testTextTaskModel } from '@api/services/text-task-model/text-task-model.fixture';
 import { brandAccessFixture } from '@api/shared/testing/brand-access.fixture';
