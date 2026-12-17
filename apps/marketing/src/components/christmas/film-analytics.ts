@@ -1,3 +1,4 @@
+import { CONSENT_CHANGE_EVENT } from '@ui/shell/consent';
 import { WEBSITE_ANALYTICS_EVENTS } from '@website-src/analytics/analytics-events';
 import {
   type FilmFunnelProperties,
@@ -8,7 +9,7 @@ import {
   isWebsiteAnalyticsEnabled,
 } from '@website-src/analytics/posthog-client';
 import type { MarketingLocale } from '@website-src/i18n/locale-codes';
-import { useRef } from 'react';
+import { useEffect, useEffectEvent, useRef } from 'react';
 import { EventApiError } from './christmas-api';
 
 export function filmFailure(error: unknown): FilmFunnelProperties['reason'] {
@@ -56,6 +57,19 @@ export function useFilmAnalytics(
       });
     });
   }
+
+  // The banner can close without the questionnaire rendering again. Start
+  // with the visible step only, never the answers given before consent.
+  const onConsentChange = useEffectEvent(() => {
+    if (!started.current) track('step_viewed');
+  });
+
+  // use-effect-audit: ignore subscribes to the shared consent banner
+  useEffect(() => {
+    window.addEventListener(CONSENT_CHANGE_EVENT, onConsentChange);
+    return () =>
+      window.removeEventListener(CONSENT_CHANGE_EVENT, onConsentChange);
+  }, []);
 
   // Observe the committed step, including history navigation and clamped
   // deep links. A disabled Next cannot report clicks. Count the transition

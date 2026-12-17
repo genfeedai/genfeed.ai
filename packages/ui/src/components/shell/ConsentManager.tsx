@@ -4,6 +4,7 @@ import { isSaaS } from '@genfeedai/config/deployment';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import ConsentBanner, { type ConsentBannerCopy } from './ConsentBanner';
 import {
+  CONSENT_CHANGE_EVENT,
   CONSENT_REOPEN_EVENT,
   type ConsentChoice,
   readConsentChoice,
@@ -61,6 +62,7 @@ export default function ConsentManager(copy: ConsentBannerCopy) {
   const choose = (choice: ConsentChoice) => {
     // biome-ignore lint/suspicious/noDocumentCookie: the consent answer is a first-party cookie shared across subdomains
     document.cookie = serializeConsentCookie(choice, window.location);
+    window.dispatchEvent(new Event(CONSENT_CHANGE_EVENT));
     updateGoogleConsent(choice);
     setIsVisible(false);
   };
