@@ -322,6 +322,13 @@ export function createPublishingContentLibraryItems({
   const credentialsById = new Map(
     credentials.map((credential) => [credential.id, credential]),
   );
+  // All-brands views can have no selected-brand credentials. The posts in
+  // this same scoped response carry the accounts for their release targets.
+  for (const post of posts) {
+    if (post.credential?.id && !credentialsById.has(post.credential.id)) {
+      credentialsById.set(post.credential.id, post.credential);
+    }
+  }
   const releases = loadedReleases.map((release) =>
     withTargetCredentials(release, credentialsById),
   );
@@ -382,7 +389,12 @@ export function createPublishingContentLibraryItems({
         !(post.groupId && releaseIds.has(post.groupId)),
     )
     .map((post) => ({
-      accounts: toAccounts([post.credential]),
+      accounts: toAccounts([
+        post.credential ??
+          (post.credentialId
+            ? credentialsById.get(post.credentialId)
+            : undefined),
+      ]),
       channel: post.platform ?? 'social',
       createdAt: post.createdAt,
       format: resolvePostFormat(post),

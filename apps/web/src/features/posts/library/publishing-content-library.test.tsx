@@ -35,6 +35,7 @@ const mocks = vi.hoisted(() => ({
   search: '',
   setFiltersNode: vi.fn(),
   setLeadingNode: vi.fn(),
+  setViewToggleNode: vi.fn(),
   setOverflowNode: vi.fn(),
   setIsRefreshing: vi.fn(),
   setRefresh: vi.fn(),
@@ -92,6 +93,7 @@ vi.mock('@contexts/posts/posts-layout-context', () => ({
   usePostsLayout: () => ({
     setFiltersNode: mocks.setFiltersNode,
     setLeadingNode: mocks.setLeadingNode,
+    setViewToggleNode: mocks.setViewToggleNode,
     setOverflowNode: mocks.setOverflowNode,
     setIsRefreshing: mocks.setIsRefreshing,
     setRefresh: mocks.setRefresh,
@@ -130,6 +132,7 @@ vi.mock('next-intl', async () => {
     useFormatter: () => ({ dateTime: (date: Date) => date.toISOString() }),
     useTranslations: (namespace: string) =>
       namespace === 'ui.emptyStates.posts' ||
+      namespace === 'pages.posts.board' ||
       namespace === 'pages.posts.contentLibrary'
         ? translateFromCatalog(namespace)
         : (key: string) => key,
@@ -191,12 +194,56 @@ describe('PublishingContentLibrary', () => {
       status: 'updated',
     }));
     mocks.queryData = collections;
-    mocks.search = '';
+    mocks.search = 'view=list';
     mocks.queryOptions = [];
   });
 
+  it('starts on the board, groups all results once and switches to list without clearing filters', async () => {
+    mocks.search = 'search=launch';
+    render(<PublishingContentLibrary />);
+    expect(
+      within(screen.getByRole('region', { name: 'Scheduled' })).getByText(
+        'Social launch copy',
+      ),
+    ).toBeVisible();
+    expect(
+      within(screen.getByRole('region', { name: 'Published' })).getByText(
+        'Launch guide',
+      ),
+    ).toBeVisible();
+    expect(screen.queryByRole('table')).toBeNull();
+    render(mocks.setViewToggleNode.mock.lastCall?.[0]);
+    await userEvent.click(
+      screen.getByRole('button', { name: /label: board/i }),
+    );
+    await userEvent.click(screen.getByRole('menuitemradio', { name: /list/i }));
+    expect(mocks.replace.mock.lastCall?.[0]).toContain(
+      'search=launch&view=list',
+    );
+  });
+
+  it('keeps the full queue on the board and puts the next scheduled post first', () => {
+    mocks.search = '';
+    mocks.queryData = {
+      ...collections,
+      posts: Array.from({ length: 18 }, (_, i) => ({
+        ...collections.posts[0],
+        id: `queued-${i}`,
+        description: `Queue ${i}`,
+        scheduledDate: new Date(1900000000000 - i * 60000).toISOString(),
+      })),
+    };
+    render(<PublishingContentLibrary />);
+    const lane = within(screen.getByRole('region', { name: 'Scheduled' }));
+    expect(lane.getByRole('heading')).toHaveTextContent('18');
+    fireEvent.click(lane.getByRole('button', { name: 'Show more' }));
+    expect(lane.getAllByRole('link')).toHaveLength(18);
+    expect(lane.getAllByRole('link')[0]).toHaveTextContent('Queue 17');
+    expect(lane.getAllByRole('time')[0]).toBeVisible();
+  });
+
   it('keeps the selected row on page two when its inspector opens', () => {
-    mocks.search = 'page=2';
+    mocks.search = 'view=list&page=2';
     mocks.queryData = {
       articles: [],
       newsletters: [],
@@ -267,7 +314,7 @@ describe('PublishingContentLibrary', () => {
   });
 
   it('lists captured posts instead of the library for the Extension source', () => {
-    mocks.search = 'source=extension&platform=twitter&search=launch';
+    mocks.search = 'view=list&source=extension&platform=twitter&search=launch';
 
     render(<PublishingContentLibrary />);
 
@@ -282,7 +329,7 @@ describe('PublishingContentLibrary', () => {
   });
 
   it('keeps the library for unknown source values', () => {
-    mocks.search = 'source=bogus';
+    mocks.search = 'view=list&source=bogus';
 
     render(<PublishingContentLibrary />);
 
@@ -408,7 +455,7 @@ describe('PublishingContentLibrary', () => {
   });
 
   it('keeps the row tinted while its detail is open in the context sidebar', () => {
-    mocks.search = 'post=post-1';
+    mocks.search = 'view=list&post=post-1';
     render(<PublishingContentLibrary />);
 
     expect(
@@ -444,7 +491,7 @@ describe('PublishingContentLibrary', () => {
   });
 
   it('keeps the leading search tied to the URL, with the filters inside it and none on the right', async () => {
-    mocks.search = 'status=draft&search=launch&page=3';
+    mocks.search = 'view=list&status=draft&search=launch&page=3';
     render(<PublishingContentLibrary />);
     const [search] = mocks.setLeadingNode.mock.calls.at(-1) ?? [];
     expect(mocks.setFiltersNode).not.toHaveBeenCalledWith(expect.anything());
@@ -465,7 +512,7 @@ describe('PublishingContentLibrary', () => {
   });
 
   it('combines multiple statuses with the channel', () => {
-    mocks.search = 'status=published&status=draft&platform=web';
+    mocks.search = 'view=list&status=published&status=draft&platform=web';
     render(<PublishingContentLibrary />);
     expect(
       screen.getByRole('link', { name: 'Open Launch guide' }),
@@ -691,7 +738,7 @@ describe('PublishingContentLibrary', () => {
   });
 
   it('shows the combination empty state when URL filters match no rows', () => {
-    mocks.search = 'platform=email&status=published';
+    mocks.search = 'view=list&platform=email&status=published';
 
     render(<PublishingContentLibrary />);
 
@@ -715,7 +762,7 @@ describe('PublishingContentLibrary', () => {
     ).toBeVisible();
   });
 
-  it('offers no Type filter and no view switch: the list is the one layout', async () => {
+  it('keeps view selection out of the filters', async () => {
     render(<PublishingContentLibrary />);
 
     const search = mocks.setLeadingNode.mock.calls

@@ -23,6 +23,7 @@ export default function ModalPostComposerStepper({
   return (
     <nav aria-label={translate('label')}>
       <Stepper
+        className="flex-wrap justify-start gap-x-6 gap-y-2 pr-8"
         currentStep={currentStep}
         onStepSelect={(index) => {
           const target = STEPS[index];
