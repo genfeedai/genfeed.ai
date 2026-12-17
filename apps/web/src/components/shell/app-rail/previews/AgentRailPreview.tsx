@@ -4,7 +4,6 @@ import { useBrand } from '@contexts/user/brand-context/brand-context';
 import { type AgentThread, useAgentChatStore } from '@genfeedai/agent';
 import {
   getThreadStatusMeta,
-  groupChildThreads,
   resolveThreadListPreview,
 } from '@genfeedai/agent/components/agent-thread-list.helpers';
 import { AgentThreadStatus } from '@genfeedai/contracts';
@@ -14,7 +13,7 @@ import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { ThreadListSubtitle } from '@ui/lists/thread-list/ThreadList';
 import { CalendarClock } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useMemo } from 'react';
+import { useAgentThreadGroups } from '@/components/workspace-shell/use-agent-thread-groups';
 import { buildAgentThreadHref } from '@/lib/navigation/operator-shell';
 import type { AppRailPreviewContentProps } from '@/props/ui/app-rail.props';
 import type { AppRailPreviewItem } from '@/props/ui/app-rail-preview.props';
@@ -27,9 +26,12 @@ import {
 
 const SECTION_LIMIT = 3;
 
-function describeStatus(thread: AgentThread): ThreadListStatus {
+function describeStatus(
+  thread: AgentThread,
+  isLocallyBusy: boolean,
+): ThreadListStatus {
   if (thread.status === AgentThreadStatus.ARCHIVED) return 'resolved';
-  const meta = getThreadStatusMeta(thread);
+  const meta = getThreadStatusMeta(thread, { isLocallyBusy });
   if (meta?.tone === 'warning') return 'attention';
   if (meta?.tone === 'running') return 'running';
   if (meta?.tone === 'failed') return 'failed';
@@ -44,19 +46,16 @@ export default function AgentRailPreview(_props: AppRailPreviewContentProps) {
   const { brandId } = useBrand();
   const { brandSlug, href, orgHref } = useOrgUrl();
   const threads = useAgentChatStore((state) => state.threads);
-  const groups = useMemo(
-    () =>
-      groupChildThreads([...threads], {
-        brandId: brandId || null,
-        searchQuery: '',
-      }),
-    [brandId, threads],
+  const { groups, threadUiBusyById } = useAgentThreadGroups(
+    threads,
+    brandId || null,
+    '',
   );
   const toItem = (thread: AgentThread): AppRailPreviewItem => ({
     href: orgHref(buildAgentThreadHref(thread.id)),
     id: thread.id,
     isoDate: thread.lastActivityAt ?? thread.updatedAt,
-    status: describeStatus(thread),
+    status: describeStatus(thread, Boolean(threadUiBusyById[thread.id])),
     subtitle: <ThreadListSubtitle parts={[resolveThreadListPreview(thread)]} />,
     title: thread.title?.trim() || untitled,
   });

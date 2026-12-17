@@ -5,6 +5,7 @@ import AgentRailPreview from './AgentRailPreview';
 const state = vi.hoisted(() => ({
   brandId: 'brand-1',
   brandSlug: 'moonrise',
+  snoozedThreadIds: new Set<string>(),
   threads: [] as unknown[],
 }));
 
@@ -14,7 +15,7 @@ vi.mock('@contexts/user/brand-context/brand-context', () => ({
 
 vi.mock('@genfeedai/agent', () => ({
   useAgentChatStore: (selector: (store: { threads: unknown[] }) => unknown) =>
-    selector({ threads: state.threads }),
+    selector(state),
 }));
 
 vi.mock('@hooks/navigation/use-org-url', () => ({
@@ -51,6 +52,26 @@ describe('AgentRailPreview', () => {
     state.brandId = 'brand-1';
     state.brandSlug = 'moonrise';
     state.threads = [];
+    state.snoozedThreadIds.clear();
+  });
+
+  it('omits waiting renders but keeps decisions visible', () => {
+    state.snoozedThreadIds.add('video');
+    const thread = {
+      brandId: state.brandId,
+      id: 'video',
+      runStatus: 'running',
+      title: 'Opening take',
+      updatedAt: '2026-10-29T08:00:00Z',
+    };
+    state.threads = [thread];
+    const { rerender } = render(
+      <AgentRailPreview href="/acme/moonrise/agent" />,
+    );
+    expect(screen.queryByText('Opening take')).toBeNull();
+    state.threads = [{ ...thread, pendingInputCount: 1 }];
+    rerender(<AgentRailPreview href="/acme/moonrise/agent" />);
+    expect(screen.getByText('Opening take')).toBeVisible();
   });
 
   it('surfaces Scheduled Jobs inside Agent navigation for the active brand', () => {

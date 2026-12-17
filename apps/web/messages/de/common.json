@@ -2201,6 +2201,7 @@
       "readyForReview": "Bereit zur Prüfung",
       "recent": "Zuletzt",
       "resolved": "Erledigt",
+      "snoozed": "Zurückgestellt",
       "working": "In Arbeit"
     },
     "handoff": {
@@ -2290,6 +2291,8 @@
     "steerFailed": "Senden nicht möglich. Versuchen Sie es erneut.",
     "steerPlaceholder": "Sagen Sie diesem Thread, was geändert werden soll",
     "threads": "Threads",
+    "unsnooze": "Jetzt anzeigen",
+    "waitForGeneration": "Auf Generierung warten",
     "untitled": "Ohne Titel"
   },
   "contextSidebar": {

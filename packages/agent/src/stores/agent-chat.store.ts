@@ -38,7 +38,12 @@ import {
   resolveLatestProposedPlan,
 } from '@genfeedai/agent/utils/resolve-latest-proposed-plan.util';
 import { sortThreads } from '@genfeedai/agent/utils/sort-agent-threads.util';
+import {
+  hasPendingGeneration,
+  resolveThreadActivity,
+} from '@genfeedai/agent/utils/thread-activity.util';
 import { isRenderableThreadId } from '@genfeedai/agent/utils/thread-id.util';
+import { AgentThreadStatus } from '@genfeedai/contracts';
 import {
   type AgentThreadStatusEvent,
   deriveAgentUiActionStates,
@@ -257,6 +262,7 @@ interface AgentChatState extends AgentChatAcpOutputState {
   socketConnectionState: AgentSocketConnectionState;
   stream: AgentStreamState;
   composerSeed: AgentComposerSeed | null;
+  snoozedThreadIds: ReadonlySet<string>;
   threadUiBusyById: Record<string, boolean>;
   /**
    * Ui-action runs per thread, by run id. Written only from the thread's
@@ -307,6 +313,7 @@ interface AgentChatActions extends AgentChatAcpOutputActions {
   setMessagesPage: (page: AgentMessagesPage) => void;
   prependOlderMessages: (page: AgentMessagesPage) => void;
   setIsLoadingOlderMessages: (loading: boolean) => void;
+  setThreadSnoozed: (threadId: string, snoozed: boolean) => void;
   setThreads: (threads: AgentThread[]) => void;
   setActiveRun: (
     runId: string | null,
@@ -1241,6 +1248,14 @@ export function createAgentChatStore(options: { ephemeral?: boolean } = {}) {
           [threadId]: prompt,
         },
       })),
+    snoozedThreadIds: new Set<string>(),
+    setThreadSnoozed: (threadId, snoozed) =>
+      set((state) => {
+        const ids = new Set(state.snoozedThreadIds);
+        if (snoozed) ids.add(threadId);
+        else ids.delete(threadId);
+        return { snoozedThreadIds: ids };
+      }),
     setThreads: (threads) => set({ threads }),
     setThreadUiBusy: (threadId, busy) =>
       set((state) => {
@@ -1546,6 +1561,42 @@ export function createAgentChatStore(options: { ephemeral?: boolean } = {}) {
     wasAgentOpenBeforeOverlay: false,
     workEvents: [],
   }));
+
+  // Keep watching when the operator closes the panel or switches threads.
+  // A reply may finish before the media runs it started.
+  store.subscribe((next, previous) => {
+    if (
+      !next.snoozedThreadIds.size ||
+      (next.threads === previous.threads &&
+        next.threadUiBusyById === previous.threadUiBusyById &&
+        next.uiActionRunsByThread === previous.uiActionRunsByThread)
+    )
+      return;
+    const remaining = new Set(next.snoozedThreadIds);
+    const threads = next.threads.map((thread) => {
+      if (!remaining.has(thread.id)) return thread;
+      const activity = resolveThreadActivity(thread, {
+        isLocallyBusy:
+          next.threadUiBusyById[thread.id] ||
+          hasPendingGeneration(next.uiActionRunsByThread[thread.id]),
+      });
+      if (
+        thread.status !== AgentThreadStatus.ARCHIVED &&
+        activity === 'working'
+      )
+        return thread;
+      remaining.delete(thread.id);
+      if (
+        thread.status === AgentThreadStatus.ARCHIVED ||
+        activity === 'needs-you'
+      )
+        return thread;
+      return { ...thread, attentionState: 'updated' as const };
+    });
+    if (remaining.size !== next.snoozedThreadIds.size) {
+      store.setState({ snoozedThreadIds: remaining, threads });
+    }
+  });
 
   return Object.assign(store, {
     disposeStreamTokens: discardPendingStreamTokens,
