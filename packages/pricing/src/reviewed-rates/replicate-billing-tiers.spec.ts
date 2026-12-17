@@ -28,7 +28,10 @@ describe('extractReplicateBillingTiers', () => {
   });
 });
 
-function pageWithBilling(description: string | null): string {
+function pageWithBilling(
+  description: string | null,
+  tierDescription: string | null = null,
+): string {
   const props = {
     props: {
       model: {
@@ -37,6 +40,7 @@ function pageWithBilling(description: string | null): string {
           current_tiers: [
             {
               criteria: [],
+              description: tierDescription,
               prices: [
                 {
                   metric: 'video_output_duration_seconds',
@@ -74,6 +78,20 @@ describe('observeReplicateBilling', () => {
   ])('reads the rates of a page whose note is %s', (description) => {
     const observed = observeReplicateBilling(pageWithBilling(description), url);
     expect(observed.status).toBe('ok');
+  });
+
+  it('refuses rates whose discount is stated only on the tier', () => {
+    // kwaivgi/kling-v4-image, 2026-12-17: the page-level description is null.
+    const html = pageWithBilling(null, '70% off through December 31');
+    expect(observeReplicateBilling(html, url)).toEqual({
+      reason: 'promotional_price',
+      status: 'unavailable',
+    });
+  });
+
+  it('reads the rates of a tier whose description is a normal price note', () => {
+    const html = pageWithBilling(null, 'or 100 megapixels for $1');
+    expect(observeReplicateBilling(html, url).status).toBe('ok');
   });
 
   it('reports a page without billing config as unavailable', () => {

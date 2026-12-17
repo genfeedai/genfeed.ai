@@ -1,4 +1,4 @@
-/** Public provider schema/billingConfig captured 2026-10-05 (kling motion-control, gpt-5-structured and p-video-2 added 2026-10-27, p-video-2-pro 1080p/2k/4k tiers added 2026-11-24, xai/grok-imagine-image-2 added 2026-11-03). No approvals or margins. */
+/** Public provider schema/billingConfig captured 2026-10-05 (kling motion-control, gpt-5-structured and p-video-2 added 2026-10-27, p-video-2-pro 1080p/2k/4k tiers added 2026-11-24, xai/grok-imagine-image-2 added 2026-11-03, p-image-2 added 2026-12-17). No approvals or margins. */
 export const REPLICATE_VARIANT_FIXTURES: Readonly<
   Record<
     string,
@@ -5457,6 +5457,645 @@ export const REPLICATE_VARIANT_FIXTURES: Readonly<
           },
         ],
         title: '1080p draft',
+      },
+    ],
+  },
+  'prunaai/p-image-2': {
+    sourceUrl: 'https://replicate.com/prunaai/p-image-2/api/schema',
+    inputProperties: {
+      mode: {
+        enum: ['quality', 'speed', 'cost', 'max'],
+        type: 'string',
+        title: 'mode',
+        default: 'quality',
+      },
+      prompt: { type: 'string', title: 'Prompt' },
+      images: {
+        type: 'array',
+        items: { type: 'string', format: 'uri' },
+        title: 'Images',
+        default: [],
+      },
+      megapixels: {
+        type: 'number',
+        title: 'Megapixels',
+        default: 1,
+        maximum: 8,
+        minimum: 0.25,
+      },
+      aspect_ratio: {
+        enum: [
+          'match_input_image',
+          '1:1',
+          '16:9',
+          '9:16',
+          '4:3',
+          '3:4',
+          '3:2',
+          '2:3',
+          'custom',
+        ],
+        type: 'string',
+        title: 'aspect_ratio',
+        default: 'match_input_image',
+      },
+      width: {
+        type: 'integer',
+        title: 'Width',
+        maximum: 3584,
+        minimum: 256,
+        nullable: true,
+      },
+      height: {
+        type: 'integer',
+        title: 'Height',
+        maximum: 3584,
+        minimum: 256,
+        nullable: true,
+      },
+      precision: {
+        enum: ['balanced', 'high'],
+        type: 'string',
+        title: 'precision',
+        default: 'balanced',
+      },
+    },
+    tiers: [
+      {
+        criteria: [
+          {
+            title: 'model variant',
+            type: 'equals',
+            subtype: 'string',
+            value: 'max',
+          },
+          {
+            title: 'target resolution',
+            type: 'equals',
+            subtype: 'string',
+            value: '0.25MP',
+          },
+        ],
+        prices: [
+          {
+            metric: 'image_output_count',
+            type: 'per-unit',
+            price: '$0.015',
+            title: 'per output image',
+          },
+        ],
+      },
+      {
+        criteria: [
+          {
+            title: 'model variant',
+            type: 'equals',
+            subtype: 'string',
+            value: 'max',
+          },
+          {
+            title: 'target resolution',
+            type: 'equals',
+            subtype: 'string',
+            value: '0.5MP',
+          },
+        ],
+        prices: [
+          {
+            metric: 'image_output_count',
+            type: 'per-unit',
+            price: '$0.015',
+            title: 'per output image',
+          },
+        ],
+      },
+      {
+        criteria: [
+          {
+            title: 'model variant',
+            type: 'equals',
+            subtype: 'string',
+            value: 'max',
+          },
+          {
+            title: 'target resolution',
+            type: 'equals',
+            subtype: 'string',
+            value: '1MP',
+          },
+        ],
+        prices: [
+          {
+            metric: 'image_output_count',
+            type: 'per-unit',
+            price: '$0.015',
+            title: 'per output image',
+          },
+        ],
+      },
+      {
+        criteria: [
+          {
+            title: 'model variant',
+            type: 'equals',
+            subtype: 'string',
+            value: 'max',
+          },
+          {
+            title: 'target resolution',
+            type: 'equals',
+            subtype: 'string',
+            value: '2MP',
+          },
+        ],
+        prices: [
+          {
+            metric: 'image_output_count',
+            type: 'per-unit',
+            price: '$0.0225',
+            title: 'per output image',
+          },
+        ],
+      },
+      {
+        criteria: [
+          {
+            title: 'model variant',
+            type: 'equals',
+            subtype: 'string',
+            value: 'max',
+          },
+          {
+            title: 'target resolution',
+            type: 'equals',
+            subtype: 'string',
+            value: '4MP',
+          },
+        ],
+        prices: [
+          {
+            metric: 'image_output_count',
+            type: 'per-unit',
+            price: '$0.03',
+            title: 'per output image',
+          },
+        ],
+      },
+      {
+        criteria: [
+          {
+            title: 'model variant',
+            type: 'equals',
+            subtype: 'string',
+            value: 'max',
+          },
+          {
+            title: 'target resolution',
+            type: 'equals',
+            subtype: 'string',
+            value: '8MP',
+          },
+        ],
+        prices: [
+          {
+            metric: 'image_output_count',
+            type: 'per-unit',
+            price: '$0.035',
+            title: 'per output image',
+          },
+        ],
+      },
+      {
+        criteria: [
+          {
+            title: 'model variant',
+            type: 'equals',
+            subtype: 'string',
+            value: 'quality',
+          },
+          {
+            title: 'target resolution',
+            type: 'equals',
+            subtype: 'string',
+            value: '0.25MP',
+          },
+        ],
+        prices: [
+          {
+            metric: 'image_output_count',
+            type: 'per-unit',
+            price: '$2.50',
+            title: 'per thousand output images',
+          },
+        ],
+      },
+      {
+        criteria: [
+          {
+            title: 'model variant',
+            type: 'equals',
+            subtype: 'string',
+            value: 'quality',
+          },
+          {
+            title: 'target resolution',
+            type: 'equals',
+            subtype: 'string',
+            value: '0.5MP',
+          },
+        ],
+        prices: [
+          {
+            metric: 'image_output_count',
+            type: 'per-unit',
+            price: '$3.30',
+            title: 'per thousand output images',
+          },
+        ],
+      },
+      {
+        criteria: [
+          {
+            title: 'model variant',
+            type: 'equals',
+            subtype: 'string',
+            value: 'quality',
+          },
+          {
+            title: 'target resolution',
+            type: 'equals',
+            subtype: 'string',
+            value: '1MP',
+          },
+        ],
+        prices: [
+          {
+            metric: 'image_output_count',
+            type: 'per-unit',
+            price: '$4',
+            title: 'per thousand output images',
+          },
+        ],
+      },
+      {
+        criteria: [
+          {
+            title: 'model variant',
+            type: 'equals',
+            subtype: 'string',
+            value: 'quality',
+          },
+          {
+            title: 'target resolution',
+            type: 'equals',
+            subtype: 'string',
+            value: '2MP',
+          },
+        ],
+        prices: [
+          {
+            metric: 'image_output_count',
+            type: 'per-unit',
+            price: '$7',
+            title: 'per thousand output images',
+          },
+        ],
+      },
+      {
+        criteria: [
+          {
+            title: 'model variant',
+            type: 'equals',
+            subtype: 'string',
+            value: 'quality',
+          },
+          {
+            title: 'target resolution',
+            type: 'equals',
+            subtype: 'string',
+            value: '4MP',
+          },
+        ],
+        prices: [
+          {
+            metric: 'image_output_count',
+            type: 'per-unit',
+            price: '$0.0125',
+            title: 'per output image',
+          },
+        ],
+      },
+      {
+        criteria: [
+          {
+            title: 'model variant',
+            type: 'equals',
+            subtype: 'string',
+            value: 'quality',
+          },
+          {
+            title: 'target resolution',
+            type: 'equals',
+            subtype: 'string',
+            value: '8MP',
+          },
+        ],
+        prices: [
+          {
+            metric: 'image_output_count',
+            type: 'per-unit',
+            price: '$0.0175',
+            title: 'per output image',
+          },
+        ],
+      },
+      {
+        criteria: [
+          {
+            title: 'model variant',
+            type: 'equals',
+            subtype: 'string',
+            value: 'speed',
+          },
+          {
+            title: 'target resolution',
+            type: 'equals',
+            subtype: 'string',
+            value: '0.25MP',
+          },
+        ],
+        prices: [
+          {
+            metric: 'image_output_count',
+            type: 'per-unit',
+            price: '$1.50',
+            title: 'per thousand output images',
+          },
+        ],
+      },
+      {
+        criteria: [
+          {
+            title: 'model variant',
+            type: 'equals',
+            subtype: 'string',
+            value: 'speed',
+          },
+          {
+            title: 'target resolution',
+            type: 'equals',
+            subtype: 'string',
+            value: '0.5MP',
+          },
+        ],
+        prices: [
+          {
+            metric: 'image_output_count',
+            type: 'per-unit',
+            price: '$2.30',
+            title: 'per thousand output images',
+          },
+        ],
+      },
+      {
+        criteria: [
+          {
+            title: 'model variant',
+            type: 'equals',
+            subtype: 'string',
+            value: 'speed',
+          },
+          {
+            title: 'target resolution',
+            type: 'equals',
+            subtype: 'string',
+            value: '1MP',
+          },
+        ],
+        prices: [
+          {
+            metric: 'image_output_count',
+            type: 'per-unit',
+            price: '$3',
+            title: 'per thousand output images',
+          },
+        ],
+      },
+      {
+        criteria: [
+          {
+            title: 'model variant',
+            type: 'equals',
+            subtype: 'string',
+            value: 'speed',
+          },
+          {
+            title: 'target resolution',
+            type: 'equals',
+            subtype: 'string',
+            value: '2MP',
+          },
+        ],
+        prices: [
+          {
+            metric: 'image_output_count',
+            type: 'per-unit',
+            price: '$4.50',
+            title: 'per thousand output images',
+          },
+        ],
+      },
+      {
+        criteria: [
+          {
+            title: 'model variant',
+            type: 'equals',
+            subtype: 'string',
+            value: 'speed',
+          },
+          {
+            title: 'target resolution',
+            type: 'equals',
+            subtype: 'string',
+            value: '4MP',
+          },
+        ],
+        prices: [
+          {
+            metric: 'image_output_count',
+            type: 'per-unit',
+            price: '$7.50',
+            title: 'per thousand output images',
+          },
+        ],
+      },
+      {
+        criteria: [
+          {
+            title: 'model variant',
+            type: 'equals',
+            subtype: 'string',
+            value: 'speed',
+          },
+          {
+            title: 'target resolution',
+            type: 'equals',
+            subtype: 'string',
+            value: '8MP',
+          },
+        ],
+        prices: [
+          {
+            metric: 'image_output_count',
+            type: 'per-unit',
+            price: '$0.0125',
+            title: 'per output image',
+          },
+        ],
+      },
+      {
+        criteria: [
+          {
+            title: 'model variant',
+            type: 'equals',
+            subtype: 'string',
+            value: 'cost',
+          },
+          {
+            title: 'target resolution',
+            type: 'equals',
+            subtype: 'string',
+            value: '0.25MP',
+          },
+        ],
+        prices: [
+          {
+            metric: 'image_output_count',
+            type: 'per-unit',
+            price: '$0.50',
+            title: 'per thousand output images',
+          },
+        ],
+      },
+      {
+        criteria: [
+          {
+            title: 'model variant',
+            type: 'equals',
+            subtype: 'string',
+            value: 'cost',
+          },
+          {
+            title: 'target resolution',
+            type: 'equals',
+            subtype: 'string',
+            value: '0.5MP',
+          },
+        ],
+        prices: [
+          {
+            metric: 'image_output_count',
+            type: 'per-unit',
+            price: '$0.80',
+            title: 'per thousand output images',
+          },
+        ],
+      },
+      {
+        criteria: [
+          {
+            title: 'model variant',
+            type: 'equals',
+            subtype: 'string',
+            value: 'cost',
+          },
+          {
+            title: 'target resolution',
+            type: 'equals',
+            subtype: 'string',
+            value: '1MP',
+          },
+        ],
+        prices: [
+          {
+            metric: 'image_output_count',
+            type: 'per-unit',
+            price: '$1.50',
+            title: 'per thousand output images',
+          },
+        ],
+      },
+      {
+        criteria: [
+          {
+            title: 'model variant',
+            type: 'equals',
+            subtype: 'string',
+            value: 'cost',
+          },
+          {
+            title: 'target resolution',
+            type: 'equals',
+            subtype: 'string',
+            value: '2MP',
+          },
+        ],
+        prices: [
+          {
+            metric: 'image_output_count',
+            type: 'per-unit',
+            price: '$3',
+            title: 'per thousand output images',
+          },
+        ],
+      },
+      {
+        criteria: [
+          {
+            title: 'model variant',
+            type: 'equals',
+            subtype: 'string',
+            value: 'cost',
+          },
+          {
+            title: 'target resolution',
+            type: 'equals',
+            subtype: 'string',
+            value: '4MP',
+          },
+        ],
+        prices: [
+          {
+            metric: 'image_output_count',
+            type: 'per-unit',
+            price: '$6',
+            title: 'per thousand output images',
+          },
+        ],
+      },
+      {
+        criteria: [
+          {
+            title: 'model variant',
+            type: 'equals',
+            subtype: 'string',
+            value: 'cost',
+          },
+          {
+            title: 'target resolution',
+            type: 'equals',
+            subtype: 'string',
+            value: '8MP',
+          },
+        ],
+        prices: [
+          {
+            metric: 'image_output_count',
+            type: 'per-unit',
+            price: '$0.011',
+            title: 'per output image',
+          },
+        ],
       },
     ],
   },

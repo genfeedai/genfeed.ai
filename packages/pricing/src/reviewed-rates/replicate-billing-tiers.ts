@@ -126,11 +126,20 @@ export function extractReplicateBillingNotice(html: string): string | null {
 /** Failure code of a page whose prices are a temporary promotion. */
 export const REPLICATE_PROMOTIONAL_PRICE_FAILURE = 'promotional_price';
 
+function isPromotionalTier(tier: unknown): boolean {
+  return (
+    isJsonObject(tier) &&
+    typeof tier.description === 'string' &&
+    PROMOTION_PATTERN.test(tier.description.replace(HTML_TAGS_PATTERN, ' '))
+  );
+}
+
 /**
  * What the public page says about billing. A page that states a temporary
- * discount is unavailable: the promotional rate is not the list price, and a
- * pending rate read from it would cut the approved rate until the promotion
- * ends. The approved rate keeps charging and the refresh reads again later.
+ * discount, in its billing note or on any tier, is unavailable: the promotional
+ * rate is not the list price, and a pending rate read from it would cut the
+ * approved rate until the promotion ends. The approved rate keeps charging and
+ * the refresh reads again later.
  */
 export function observeReplicateBilling(
   html: string,
@@ -140,7 +149,10 @@ export function observeReplicateBilling(
   const tiers = extractReplicateBillingTiers(html);
   if (!tiers) return { reason: missingReason, status: 'unavailable' };
   const notice = extractReplicateBillingNotice(html);
-  if (notice && PROMOTION_PATTERN.test(notice))
+  if (
+    (notice && PROMOTION_PATTERN.test(notice)) ||
+    tiers.some(isPromotionalTier)
+  )
     return {
       reason: REPLICATE_PROMOTIONAL_PRICE_FAILURE,
       status: 'unavailable',
