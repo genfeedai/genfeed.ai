@@ -307,6 +307,41 @@ describe('StudioPlaygroundInspector', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('offers to finish an avatar video', async () => {
+    const user = userEvent.setup();
+    const ingredient = {
+      category: IngredientCategory.AVATAR,
+      id: 'avatar-1',
+      brandId: 'brand-1',
+      organizationId: 'org-1',
+      metadataExtension: 'mp4',
+      status: IngredientStatus.GENERATED,
+    } as IIngredient;
+    const job = {
+      ...recipeJob,
+      id: 'avatar-job',
+      status: IngredientStatus.GENERATED,
+      ingredient,
+      ingredientId: ingredient.id,
+      type: 'avatar' as const,
+    };
+    const onOpenInEditor = vi.fn();
+    render(
+      <StudioPlaygroundInspector
+        job={job}
+        onOpenInEditor={onOpenInEditor}
+        onRemix={vi.fn()}
+        onSelect={vi.fn()}
+        onUseInPost={vi.fn()}
+        onVary={vi.fn()}
+        runJobs={[job]}
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Finish this video' }));
+    expect(onOpenInEditor).toHaveBeenCalledWith(ingredient);
+  });
+
   it('explains an unavailable transform quote without allowing preparation', () => {
     const ingredient = {
       id: 'image-source',

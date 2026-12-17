@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { CloneVoiceDto } from '@api/collections/voices/dto/clone-voice.dto';
 import { GenerateVoiceDto } from '@api/collections/voices/dto/generate-voice.dto';
@@ -9,6 +10,7 @@ import {
   DeferCreditsUntilModelResolution,
 } from '@api/helpers/decorators/credits/credits.decorator';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { ApiKeyReadAccess } from '@api/helpers/decorators/scopes/api-key-read-access.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -25,10 +27,16 @@ import {
 } from '@genfeedai/contracts';
 import { voiceSpeechModelKeysFor } from '@genfeedai/contracts/constants';
 import type { JsonApiSingleResponse } from '@genfeedai/contracts/interfaces';
-import { VoiceCloneSerializer, VoiceSerializer } from '@genfeedai/serializers';
+import {
+  SpeechGenerationQuoteSerializer,
+  VoiceCloneSerializer,
+  VoiceSerializer,
+} from '@genfeedai/serializers';
 import {
   Body,
   Controller,
+  HttpCode,
+  HttpStatus,
   Post,
   Req,
   UploadedFile,
@@ -71,14 +79,39 @@ export class VoicesOperationsController {
   ): Promise<JsonApiSingleResponse> {
     const voice = await this.voiceGenerationService.generate(
       user,
-      await this.mediaTaskModel.withPersonalDefault(
-        'voice',
-        user,
-        dto,
-        voiceSpeechModelKeysFor(dto.voiceProvider ?? VoiceProvider.ELEVENLABS),
-      ),
+      await this.withPersonalModel(user, dto),
     );
     return serializeSingle(request, VoiceSerializer, voice);
+  }
+
+  /**
+   * The credits `POST /voices/generate` would charge for the same body.
+   * Read-only: nothing is held or synthesized. Speech on the workspace's own
+   * provider key quotes 0 platform credits.
+   */
+  @Post('generate/quote')
+  @HttpCode(HttpStatus.OK)
+  @ApiKeyReadAccess()
+  @RequiredScopes(ApiKeyScope.ADMIN)
+  @ApiOperation({
+    operationId: 'VoicesController.quoteSpeech',
+    summary: 'quoteSpeech',
+  })
+  @RateLimit({ limit: 60, scope: 'organization', windowMs: 60_000 })
+  @LogMethod({ logEnd: false, logError: true, logStart: false })
+  async quoteSpeech(
+    @Req() request: Request,
+    @CurrentUser() user: User,
+    @Body() dto: GenerateVoiceDto,
+  ): Promise<JsonApiSingleResponse> {
+    const quote = await this.voiceGenerationService.estimateSpeech(
+      user,
+      await this.withPersonalModel(user, dto),
+    );
+    return serializeSingle(request, SpeechGenerationQuoteSerializer, {
+      id: randomUUID(),
+      ...quote,
+    });
   }
 
   @Post('clone')
@@ -123,5 +156,18 @@ export class VoicesOperationsController {
   ): Promise<JsonApiSingleResponse> {
     const voice = await this.voiceCloneService.clone(user, dto, file, request);
     return serializeSingle(request, VoiceCloneSerializer, voice);
+  }
+
+  /** Generation and its quote resolve the same model for the same body. */
+  private withPersonalModel(
+    user: User,
+    dto: GenerateVoiceDto,
+  ): Promise<GenerateVoiceDto> {
+    return this.mediaTaskModel.withPersonalDefault(
+      'voice',
+      user,
+      dto,
+      voiceSpeechModelKeysFor(dto.voiceProvider ?? VoiceProvider.ELEVENLABS),
+    );
   }
 }

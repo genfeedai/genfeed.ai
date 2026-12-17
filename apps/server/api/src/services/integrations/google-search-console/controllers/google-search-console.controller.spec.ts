@@ -238,15 +238,17 @@ describe('GoogleSearchConsoleController', () => {
     ).rejects.toThrow('No pending');
   });
   it('verifies OAuth and stores the primary Search Console property', async () => {
-    const result = await controller.verify(request, user, {
-      code: 'auth-code',
-      state: 'opaque-oauth-state',
-    });
+    const result = await controller.verify(
+      request,
+      { ...(user as object), allowedBrandIds: ['brand-id'] } as never,
+      { code: 'auth-code', state: 'opaque-oauth-state' },
+    );
 
     expect(credentialsService.claimPendingOAuthCredential).toHaveBeenCalledWith(
       'opaque-oauth-state',
       'google_search_console',
       {
+        allowedBrandIds: ['brand-id'],
         organizationId: 'org-id',
         userId: 'user-id',
       },

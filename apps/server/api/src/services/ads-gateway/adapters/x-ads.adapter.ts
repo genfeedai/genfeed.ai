@@ -17,10 +17,12 @@ import type {
   XAdsLineItem,
   XAdsPromotedTweet,
   XAdsRequestCredentials,
+  XAdsTweet,
 } from '@api/services/integrations/x-ads/interfaces/x-ads.interface';
 import { XAdsService } from '@api/services/integrations/x-ads/services/x-ads.service';
 import {
   type AdsAdapterContext,
+  type AdsEntityResultsParams,
   type AdsInsightsParams,
   AdsPlatform,
   type CreateAdInput,
@@ -31,6 +33,7 @@ import {
   type UnifiedAdAccount,
   type UnifiedAdSet,
   type UnifiedCampaign,
+  type UnifiedEntityResults,
   type UnifiedInsights,
   type UpdateCampaignInput,
 } from '@genfeedai/contracts/interfaces';
@@ -109,18 +112,19 @@ export class XAdsAdapter implements IAdsAdapter {
   ) {}
 
   async getAdAccounts(ctx: AdsAdapterContext): Promise<UnifiedAdAccount[]> {
-    const accounts = await this.xAdsService.getAdAccounts(
-      this.getCredentials(ctx),
-    );
+    const credentials = this.getCredentials(ctx);
+    const accounts = await this.xAdsService.getAdAccounts(credentials);
 
-    return accounts.map((a) => ({
-      currency: a.currency,
-      id: a.id,
-      name: a.name,
-      platform: this.platform,
-      status: a.approvalStatus,
-      timezone: a.timezone,
-    }));
+    return Promise.all(
+      accounts.map(async (a) => ({
+        currency: await this.readAccountCurrency(credentials, a.id),
+        id: a.id,
+        name: a.name,
+        platform: this.platform,
+        status: a.approvalStatus,
+        timezone: a.timezone,
+      })),
+    );
   }
 
   async listCampaigns(ctx: AdsAdapterContext): Promise<UnifiedCampaign[]> {
@@ -130,6 +134,32 @@ export class XAdsAdapter implements IAdsAdapter {
     );
 
     return campaigns.map((c) => this.toUnifiedCampaign(c));
+  }
+
+  async listEntityResults(
+    ctx: AdsAdapterContext,
+    { level, parentId, ...params }: AdsEntityResultsParams,
+  ): Promise<UnifiedEntityResults[]> {
+    const dateRanges = resolveXAdsInsightsRanges(
+      resolveAdsInsightsDateRange(params, {
+        defaultPreset: 'last_30d',
+      }),
+    );
+    const rows = await this.readActiveEntityStats(
+      ctx,
+      level,
+      parentId,
+      dateRanges.reporting,
+    );
+
+    return rows
+      .filter(
+        ({ metrics }) => metrics.impressions > 0 || metrics.billedCharge > 0,
+      )
+      .map((row) => ({
+        entityId: row.id,
+        insights: this.toUnifiedInsights(row, dateRanges.inclusive),
+      }));
   }
 
   async getCampaignInsights(
@@ -207,7 +237,7 @@ export class XAdsAdapter implements IAdsAdapter {
 
     if (!fundingInstrumentId) {
       throw new BadRequestException(
-        'X Ads account has no funding instrument available for campaign creation.',
+        'X Ads account has no funding instrument able to pay for a campaign.',
       );
     }
 
@@ -348,6 +378,10 @@ export class XAdsAdapter implements IAdsAdapter {
         placements: ['ALL_ON_TWITTER'],
         productType: 'PROMOTED_TWEETS',
         startTime: input.startTime,
+        totalBudgetAmountLocalMicro:
+          input.lifetimeBudget !== undefined
+            ? Math.round(input.lifetimeBudget * 1_000_000)
+            : undefined,
       },
     );
 
@@ -358,13 +392,21 @@ export class XAdsAdapter implements IAdsAdapter {
     ctx: AdsAdapterContext,
     adSetId?: string,
   ): Promise<UnifiedAd[]> {
+    const credentials = this.getCredentials(ctx);
     const promotedTweets = await this.xAdsService.listPromotedTweets(
-      this.getCredentials(ctx),
+      credentials,
       ctx.adAccountId,
       adSetId,
     );
+    const tweetsById = await this.readTweets(
+      credentials,
+      ctx.adAccountId,
+      promotedTweets,
+    );
 
-    return promotedTweets.map((tweet) => this.toUnifiedAd(tweet));
+    return promotedTweets.map((promotedTweet) =>
+      this.toUnifiedAd(promotedTweet, tweetsById.get(promotedTweet.tweetId)),
+    );
   }
 
   async createAd(
@@ -476,23 +518,83 @@ export class XAdsAdapter implements IAdsAdapter {
         lineItem.dailyBudgetAmountLocalMicro !== undefined
           ? lineItem.dailyBudgetAmountLocalMicro / 1_000_000
           : undefined,
+      endDate: lineItem.endTime,
       id: lineItem.id,
+      lifetimeBudget:
+        lineItem.totalBudgetAmountLocalMicro !== undefined
+          ? lineItem.totalBudgetAmountLocalMicro / 1_000_000
+          : undefined,
       name: lineItem.name,
       optimizationGoal: lineItem.objective,
       platform: this.platform,
+      startDate: lineItem.startTime,
       status: lineItem.entityStatus,
-      targeting: lineItem.targeting,
     };
   }
 
-  private toUnifiedAd(tweet: XAdsPromotedTweet): UnifiedAd {
+  private toUnifiedAd(
+    promotedTweet: XAdsPromotedTweet,
+    tweet: XAdsTweet | undefined,
+  ): UnifiedAd {
     return {
-      adSetId: tweet.lineItemId,
-      id: tweet.id,
-      name: tweet.tweetId,
+      adSetId: promotedTweet.lineItemId,
+      creative: tweet && {
+        body: tweet.text,
+        imageUrl: tweet.imageUrl,
+        linkUrl: tweet.linkUrl,
+        thumbnailUrl: tweet.thumbnailUrl,
+        videoId: tweet.videoId,
+      },
+      id: promotedTweet.id,
+      name: tweet?.name || promotedTweet.tweetId,
       platform: this.platform,
-      status: tweet.entityStatus,
+      status: promotedTweet.entityStatus,
     };
+  }
+
+  /** Previews are an extra: when X refuses them, the ads still list. */
+  private async readTweets(
+    credentials: XAdsRequestCredentials,
+    adAccountId: string,
+    promotedTweets: XAdsPromotedTweet[],
+  ): Promise<Map<string, XAdsTweet>> {
+    const tweetIds = [...new Set(promotedTweets.map((ad) => ad.tweetId))];
+
+    try {
+      const tweets = await this.xAdsService.listPublishedTweets(
+        credentials,
+        adAccountId,
+        tweetIds,
+      );
+      return new Map(tweets.map((tweet) => [tweet.id, tweet]));
+    } catch {
+      this.logger.warn('XAdsAdapter.listAds: previews are unavailable');
+      return new Map();
+    }
+  }
+
+  /**
+   * X keeps the currency on the funding instruments, not on the account. It
+   * stays empty when there is no single answer.
+   */
+  private async readAccountCurrency(
+    credentials: XAdsRequestCredentials,
+    adAccountId: string,
+  ): Promise<string> {
+    try {
+      const instruments = await this.xAdsService.getFundingInstruments(
+        credentials,
+        adAccountId,
+      );
+      const currencies = new Set(instruments.map(({ currency }) => currency));
+      const [currency = ''] = currencies;
+      return currencies.size === 1 ? currency : '';
+    } catch {
+      this.logger.warn(
+        'XAdsAdapter.getAdAccounts: account currency is unavailable',
+      );
+      return '';
+    }
   }
 
   /**
@@ -500,6 +602,58 @@ export class XAdsAdapter implements IAdsAdapter {
    * unlike TikTok's per-day rows this is already a window aggregate — no
    * summing across rows is needed, only ratio derivation from the totals.
    */
+  private async readActiveEntityStats(
+    ctx: AdsAdapterContext,
+    level: AdsEntityResultsParams['level'],
+    parentId: string | undefined,
+    range: AdsInsightsDateRange,
+  ): Promise<XAdsInsightsRow[]> {
+    const credentials = this.getCredentials(ctx);
+    const { adAccountId } = ctx;
+
+    switch (level) {
+      case 'campaign': {
+        const ids = await this.xAdsService.listActiveEntityIds(
+          credentials,
+          adAccountId,
+          { ...range, entity: 'CAMPAIGN' },
+        );
+        return this.xAdsService.getCampaignStats(
+          credentials,
+          adAccountId,
+          ids,
+          range,
+        );
+      }
+      case 'adset': {
+        const ids = await this.xAdsService.listActiveEntityIds(
+          credentials,
+          adAccountId,
+          { ...range, campaignId: parentId, entity: 'LINE_ITEM' },
+        );
+        return this.xAdsService.getLineItemStats(
+          credentials,
+          adAccountId,
+          ids,
+          range,
+        );
+      }
+      case 'ad': {
+        const ids = await this.xAdsService.listActiveEntityIds(
+          credentials,
+          adAccountId,
+          { ...range, entity: 'PROMOTED_TWEET', lineItemId: parentId },
+        );
+        return this.xAdsService.getPromotedTweetStats(
+          credentials,
+          adAccountId,
+          ids,
+          range,
+        );
+      }
+    }
+  }
+
   private toUnifiedInsights(
     row: XAdsInsightsRow | undefined,
     dateRange: AdsInsightsDateRange,
@@ -539,10 +693,7 @@ export class XAdsAdapter implements IAdsAdapter {
       ctx.adAccountId,
     );
 
-    return (
-      instruments.find((instrument) => instrument.entityStatus === 'ACTIVE') ??
-      instruments[0]
-    )?.id;
+    return instruments.find((instrument) => instrument.isAbleToFund)?.id;
   }
 
   private getCredentials(ctx: AdsAdapterContext): XAdsRequestCredentials {

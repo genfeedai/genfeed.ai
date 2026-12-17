@@ -95,13 +95,11 @@ export class DiscordController {
       );
     }
 
-    const organization = user.organizationId;
-    const userId = user.userId ?? user.id;
     const claim = await claimOAuthVerifyCredential(
       this.credentialsService,
       state,
       CredentialPlatform.DISCORD,
-      { organizationId: organization, userId },
+      user,
     );
     if (claim?.alreadyConnected) {
       return serializeSingle(request, CredentialSerializer, claim.credential);

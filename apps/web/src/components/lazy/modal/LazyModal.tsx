@@ -28,6 +28,7 @@ import type {
   ModalUploadProps,
 } from '@genfeedai/props/modals/modal.props';
 import type { ModalPostRepurposeProps } from '@genfeedai/props/modals/modal-post-repurpose.props';
+import type { ModalPostTranslateProps } from '@genfeedai/props/modals/modal-post-translate.props';
 import dynamic from 'next/dynamic';
 import type { ComponentType } from 'react';
 import type { ElementCreateModalProps } from '@/features/admin/props/element-create-modal.props';
@@ -144,6 +145,11 @@ export const LazyModalPostRepurpose = dynamic(
   () => import('@/components/modals/content/repurpose/ModalPostRepurpose'),
   { ssr: false },
 ) as ComponentType<ModalPostRepurposeProps>;
+
+export const LazyModalPostTranslate = dynamic(
+  () => import('@/components/modals/content/translate/ModalPostTranslate'),
+  { ssr: false },
+) as ComponentType<ModalPostTranslateProps>;
 
 export const LazyModalPostRemix = dynamic(
   () => import('@/components/modals/content/remix/ModalPostRemix'),

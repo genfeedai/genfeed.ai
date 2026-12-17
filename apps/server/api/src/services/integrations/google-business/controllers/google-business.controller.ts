@@ -114,12 +114,14 @@ export class GoogleBusinessController {
   @RequiredScopes(ApiKeyScope.ADMIN)
   async verify(
     @Req() request: Request,
+    @CurrentUser() user: User,
     @Body() body: CreateCredentialVerifyDto,
   ) {
     await throwIfOAuthCallbackError(
       this.credentialsService,
       body,
       CredentialPlatform.GOOGLE_BUSINESS,
+      user,
     );
 
     if (!body.code || !body.state) {
@@ -130,6 +132,7 @@ export class GoogleBusinessController {
       this.credentialsService,
       body.state,
       CredentialPlatform.GOOGLE_BUSINESS,
+      user,
     );
     if (claim?.alreadyConnected) {
       return serializeSingle(request, CredentialSerializer, claim.credential);

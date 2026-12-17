@@ -236,6 +236,10 @@ const UI_TEST_MESSAGES = {
         label: 'Analytics',
         description: 'Measure results.',
       },
+      ads: {
+        label: 'Ads',
+        description: 'Run your ads.',
+      },
       automation: {
         label: 'Automation',
         description: 'Run workflows.',

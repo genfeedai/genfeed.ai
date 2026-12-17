@@ -10,10 +10,9 @@ import type {
   ResolvedIdentity,
 } from '@api/collections/videos/services/avatar-video-generation.types';
 import { resolveAvatarIdentityInputs } from '@api/collections/videos/services/avatar-video-identity.util';
-import type {
-  AvatarGenerationQuote,
-  HeyGenGenerationProvider,
-} from '@genfeedai/contracts/interfaces';
+import { buildHeyGenReceipt } from '@api/collections/videos/utils/avatar-generation-receipt.util';
+import { withAvatarSpeech } from '@api/collections/videos/utils/avatar-speech-data.util';
+import type { AvatarGenerationQuote } from '@genfeedai/contracts/interfaces';
 import { toPrismaJson } from '@genfeedai/prisma';
 
 export type { AvatarGenerationPrice } from '@api/collections/videos/services/avatar-video-generation.types';
@@ -248,7 +247,7 @@ export class AvatarVideoGenerationService {
         params.text,
         context.organizationId,
       );
-      const { audioDuration, audioUrl, heygenVoiceId } =
+      const { audioDuration, audioUrl, heygenVoiceId, wordTimings } =
         await this.resolveAudioSource(
           params,
           context,
@@ -261,13 +260,12 @@ export class AvatarVideoGenerationService {
       if (billing)
         await this.avatarBilling.bindRender(billing, funding, ingredientId);
 
-      await this.freezeSubmission(
-        resolvedIdentity,
-        context,
-        ingredientId,
+      await this.freezeSubmission(resolvedIdentity, context, ingredientId, {
         audioUrl,
         heygenVoiceId,
-      );
+        text: params.text,
+        wordTimings,
+      });
       const connection = resolvedIdentity.heygenConnection;
       if (!connection)
         throw new Error('HeyGen admission did not resolve a connection');
@@ -359,40 +357,40 @@ export class AvatarVideoGenerationService {
     resolvedIdentity: ResolvedIdentity,
     context: AvatarVideoGenerationContext,
     ingredientId: string,
-    audioUrl?: string,
-    heygenVoiceId?: string,
+    speech: Pick<
+      ResolvedAudioSource,
+      'audioUrl' | 'heygenVoiceId' | 'wordTimings'
+    > & { text: string },
   ): Promise<void> {
-    const connection = resolvedIdentity.heygenConnection;
-    if (!connection)
-      throw new Error('HeyGen admission did not resolve a connection');
-    const receipt: HeyGenGenerationProvider = {
-      version: 1,
-      provider: 'heygen',
+    const { text, wordTimings } = speech;
+    const receipt = buildHeyGenReceipt(
+      resolvedIdentity,
+      context.organizationId,
+      ingredientId,
+      speech,
+    );
+    const where = {
+      id: ingredientId,
       organizationId: context.organizationId,
-      connection: connection.binding,
-      avatar: resolvedIdentity.avatarRef ?? {
-        source: 'photo',
-        ingredientId: resolvedIdentity.photoIngredientId,
-      },
-      speech: {
-        provider: audioUrl
-          ? resolvedIdentity.elevenlabsVoiceId
-            ? 'elevenlabs'
-            : 'audio'
-          : 'heygen',
-        externalVoiceId: heygenVoiceId ?? resolvedIdentity.elevenlabsVoiceId,
-        audioIngredientId: resolvedIdentity.audioIngredientId,
-      },
-      submissionId: ingredientId,
+      isDeleted: false,
     };
+    const stored = text.trim()
+      ? await this.videosService.prisma.ingredient.findFirst({
+          where,
+          select: { providerData: true },
+        })
+      : null;
     await this.videosService.prisma.ingredient.update({
-      where: {
-        id: ingredientId,
-        organizationId: context.organizationId,
-        isDeleted: false,
-      },
+      where,
       data: {
         generationProvider: toPrismaJson(receipt),
+        ...(text.trim()
+          ? {
+              providerData: toPrismaJson(
+                withAvatarSpeech(stored?.providerData, text, wordTimings),
+              ),
+            }
+          : {}),
         ...(resolvedIdentity.audioIngredientId
           ? {
               sources: {
@@ -628,9 +626,12 @@ export class AvatarVideoGenerationService {
         HttpStatus.BAD_REQUEST,
       );
     if (params.audioIngredientId)
-      identity.audioUrl = await this.referenceService.resolveAudioIngredient(
-        params.audioIngredientId,
-        context.organizationId,
+      Object.assign(
+        identity,
+        await this.referenceService.resolveAudioIngredient(
+          params.audioIngredientId,
+          context.organizationId,
+        ),
       );
     if (
       (params.avatarRef || params.avatarId || identity.avatarRef) &&
@@ -710,6 +711,7 @@ export class AvatarVideoGenerationService {
       return {
         audioDuration: 0,
         audioUrl: resolvedIdentity.audioUrl,
+        wordTimings: resolvedIdentity.wordTimings,
       };
     }
 
@@ -743,6 +745,7 @@ export class AvatarVideoGenerationService {
       return {
         audioDuration: audioResult.duration,
         audioUrl: audioResult.audioUrl,
+        wordTimings: audioResult.wordTimings,
       };
     }
 
@@ -779,21 +782,21 @@ export class AvatarVideoGenerationService {
     organizationId: string,
   ): Promise<ResolvedIdentity> {
     if (
-      voiceDoc.provider === VoiceProvider.ELEVENLABS &&
+      voiceDoc.voiceProvider === VoiceProvider.ELEVENLABS &&
       voiceDoc.externalVoiceId
     ) {
       return { elevenlabsVoiceId: voiceDoc.externalVoiceId };
     }
 
     if (
-      voiceDoc.provider === VoiceProvider.HEYGEN &&
+      voiceDoc.voiceProvider === VoiceProvider.HEYGEN &&
       voiceDoc.externalVoiceId
     ) {
       return { heygenVoiceId: voiceDoc.externalVoiceId };
     }
 
     if (
-      voiceDoc.provider === VoiceProvider.GENFEED_AI &&
+      voiceDoc.voiceProvider === VoiceProvider.GENFEED_AI &&
       voiceDoc.sampleAudioUrl
     ) {
       const runtimeResult =
@@ -840,14 +843,14 @@ export class AvatarVideoGenerationService {
     voiceDoc: ResolvableVoiceDocument,
   ): ResolvedIdentity {
     if (
-      voiceDoc.provider === VoiceProvider.ELEVENLABS &&
+      voiceDoc.voiceProvider === VoiceProvider.ELEVENLABS &&
       voiceDoc.externalVoiceId
     ) {
       return { elevenlabsVoiceId: voiceDoc.externalVoiceId };
     }
 
     if (
-      voiceDoc.provider === VoiceProvider.HEYGEN &&
+      voiceDoc.voiceProvider === VoiceProvider.HEYGEN &&
       voiceDoc.externalVoiceId
     ) {
       return { heygenVoiceId: voiceDoc.externalVoiceId };

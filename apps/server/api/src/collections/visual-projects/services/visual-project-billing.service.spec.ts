@@ -4,6 +4,7 @@ import type { VisualProjectRendererClientService } from '@api/collections/visual
 import type { AgentChatModelRegistryService } from '@api/services/agent-orchestrator/agent-chat-model-registry.service';
 import type { AgentModelAccessService } from '@api/services/agent-orchestrator/agent-model-access.service';
 import type { LlmDispatcherService } from '@api/services/integrations/llm/llm-dispatcher.service';
+import { VISUAL_CODE_INSPECTION_TEXT_BYTES } from '@genfeedai/contracts/constants';
 import type {
   IVisualCodeQuoteSnapshot,
   IVisualCodeReceipt,
@@ -256,6 +257,21 @@ describe('VisualProjectBillingService', () => {
         provider: 'openai',
         renderCredits: 2,
       });
+    });
+
+    it('covers one inspection of every preview frame, the logo and the longest text', async () => {
+      // One credit per token, so the bound reads as the tokens it pays for.
+      price = { completionPerMillion: 1_000_000, promptPerMillion: 1_000_000 };
+      const quote = await service.quote('org', MODEL, true, SETTINGS, [
+        { format: 'mp4' },
+      ]);
+      const eightFramesAndLogo = 9 * 4096;
+
+      expect(
+        quote.inspectionCredits / quote.maximumInspectionCalls,
+      ).toBeGreaterThanOrEqual(
+        eightFramesAndLogo + VISUAL_CODE_INSPECTION_TEXT_BYTES + 1024,
+      );
     });
 
     it('charges nothing for model calls on a BYOK route but still bounds rendering', async () => {

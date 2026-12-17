@@ -133,6 +133,7 @@ export class TiktokController {
   @RequiredScopes(ApiKeyScope.ADMIN)
   async verify(
     @Req() request: Request,
+    @CurrentUser() user: User,
     @Body() createCredentialVerifyDto: CreateCredentialVerifyDto,
   ) {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
@@ -144,6 +145,7 @@ export class TiktokController {
         this.credentialsService,
         createCredentialVerifyDto,
         CredentialPlatform.TIKTOK,
+        user,
       );
 
       const { code, state } = createCredentialVerifyDto;
@@ -159,6 +161,7 @@ export class TiktokController {
         this.credentialsService,
         state,
         CredentialPlatform.TIKTOK,
+        user,
       );
       if (claim?.alreadyConnected) {
         return serializeSingle(request, CredentialSerializer, claim.credential);

@@ -4,6 +4,7 @@ import type {
   Platform,
   PostRepurposeMode,
 } from '@genfeedai/contracts';
+import type { ContentLanguage } from '@genfeedai/contracts/api-types/contracts/content-language.contract';
 import type {
   IAsset,
   IIngredient,
@@ -17,6 +18,7 @@ import type {
 } from '@genfeedai/props/modals/modal.props';
 import type { GallerySelectItem } from '@genfeedai/props/modals/modal-gallery.props';
 import type { PostRepurposeSource } from '@genfeedai/props/modals/modal-post-repurpose.props';
+import type { PostTranslateSource } from '@genfeedai/props/modals/modal-post-translate.props';
 import type { ReactNode } from 'react';
 
 export interface GlobalModalUploadConfig {
@@ -98,6 +100,11 @@ export interface GlobalModalsContextValue {
     onSubmit: (platform: Platform, mode: PostRepurposeMode) => Promise<void>,
   ) => void;
   closePostRepurposeModal: () => void;
+  openPostTranslateModal: (
+    source: PostTranslateSource,
+    onSubmit: (languages: ContentLanguage[]) => Promise<void>,
+  ) => void;
+  closePostTranslateModal: () => void;
 }
 
 export type GlobalModalKind =
@@ -110,7 +117,8 @@ export type GlobalModalKind =
   | 'brand'
   | 'illustration'
   | 'postRemix'
-  | 'postRepurpose';
+  | 'postRepurpose'
+  | 'postTranslate';
 
 export type GlobalModalRenderer = (
   kind: GlobalModalKind,

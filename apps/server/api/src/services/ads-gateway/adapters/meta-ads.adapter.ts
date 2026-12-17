@@ -1,15 +1,20 @@
 import {
   INVALID_CAMPAIGN_STATUS_MESSAGE,
   isAcceptedCampaignStatus,
-  resolveProviderCampaignStatus,
   resolveProviderPausedStatus,
 } from '@api/services/ads-gateway/ads-campaign-status.util';
 import { emptyUnifiedInsights } from '@api/services/ads-gateway/ads-insights-range.util';
 import type {
+  MetaAd,
+  MetaAdSet,
+  MetaCampaign,
   MetaInsightsData,
   MetaInsightsParams,
 } from '@api/services/integrations/meta-ads/interfaces/meta-ads.interface';
 import { MetaAdsService } from '@api/services/integrations/meta-ads/services/meta-ads.service';
+import { readMetaAdCreative } from '@api/services/integrations/meta-ads/utils/meta-ad-creative-read.util';
+import { readMetaAdSet } from '@api/services/integrations/meta-ads/utils/meta-ad-set.util';
+import { readMetaBudget } from '@api/services/integrations/meta-ads/utils/meta-budget.util';
 import {
   type AdsAdapterContext,
   type AdsEntityResultsParams,
@@ -25,6 +30,8 @@ import {
   type UnifiedCampaign,
   type UnifiedEntityResults,
   type UnifiedInsights,
+  type UpdateAdInput,
+  type UpdateAdSetInput,
   type UpdateCampaignInput,
 } from '@genfeedai/contracts/interfaces';
 import { Traced } from '@libs/tracing/traced';
@@ -60,7 +67,10 @@ export class MetaAdsAdapter implements IAdsAdapter {
       { allPages: true },
     );
 
-    return campaigns.map((c) => ({
+    return campaigns.map((c) => this.toCampaign(c));
+  }
+  private toCampaign(c: MetaCampaign): UnifiedCampaign {
+    return {
       dailyBudget: c.dailyBudget,
       endDate: c.stopTime,
       id: c.id,
@@ -70,7 +80,7 @@ export class MetaAdsAdapter implements IAdsAdapter {
       platform: this.platform,
       startDate: c.startTime,
       status: c.status,
-    }));
+    };
   }
 
   async listEntityResults(
@@ -177,31 +187,75 @@ export class MetaAdsAdapter implements IAdsAdapter {
     ctx: AdsAdapterContext,
     campaignId: string,
     input: UpdateCampaignInput,
-  ): Promise<UnifiedCampaign> {
-    this.assertPausedOnlyStatus(input.status);
-
-    // An omitted status stays omitted so a budget-only edit never mutates the
-    // campaign's live state on Meta.
-    const providerStatus = resolveProviderCampaignStatus(
-      this.platform,
-      input.status,
+  ): Promise<UnifiedCampaign | null> {
+    this.assertEdit(ctx, campaignId, input.status);
+    const saved = await this.metaAdsService.editEntity(
+      ctx.accessToken,
+      ctx.adAccountId,
+      'campaign',
+      campaignId,
+      input,
     );
-
-    await this.metaAdsService.updateCampaign(ctx.accessToken, campaignId, {
-      dailyBudget: input.dailyBudget,
-      lifetimeBudget: input.lifetimeBudget,
-      name: input.name,
-      status: providerStatus,
+    if (!saved) return null;
+    const { row, offset, identityValue } = saved;
+    return this.toCampaign({
+      dailyBudget: readMetaBudget(row.daily_budget, offset),
+      lifetimeBudget: readMetaBudget(row.lifetime_budget, offset),
+      id: row.id,
+      name: row.name,
+      objective: identityValue,
+      status: row.status,
+      startTime: row.start_time,
+      stopTime: row.stop_time,
     });
+  }
 
-    return {
-      dailyBudget: input.dailyBudget,
-      id: campaignId,
-      name: input.name || '',
-      objective: '',
-      platform: this.platform,
-      status: providerStatus || '',
-    };
+  async updateAdSet(
+    ctx: AdsAdapterContext,
+    adSetId: string,
+    input: UpdateAdSetInput,
+  ): Promise<UnifiedAdSet | null> {
+    this.assertEdit(ctx, adSetId, input.status);
+    const saved = await this.metaAdsService.editEntity(
+      ctx.accessToken,
+      ctx.adAccountId,
+      'adset',
+      adSetId,
+      input,
+    );
+    if (!saved) return null;
+    const { row, offset, identityValue } = saved;
+    return this.toAdSet(readMetaAdSet(row, offset), identityValue);
+  }
+
+  async updateAd(
+    ctx: AdsAdapterContext,
+    adId: string,
+    input: UpdateAdInput,
+  ): Promise<UnifiedAd | null> {
+    this.assertEdit(ctx, adId, input.status);
+    const saved = await this.metaAdsService.editEntity(
+      ctx.accessToken,
+      ctx.adAccountId,
+      'ad',
+      adId,
+      input,
+    );
+    if (!saved) return null;
+    const { row } = saved;
+    return this.toAd({
+      id: row.id,
+      name: row.name,
+      status: row.status,
+      adSetId: row.adset_id,
+      creative: row.creative && readMetaAdCreative(row.creative),
+    });
+  }
+
+  private assertEdit(ctx: AdsAdapterContext, id: string, status: unknown) {
+    this.assertPausedOnlyStatus(status);
+    if (!META_ACCOUNT_ID.test(ctx.adAccountId) || !META_OBJECT_ID.test(id))
+      throw new BadRequestException('Invalid Meta account or object ID.');
   }
 
   /**
@@ -225,7 +279,10 @@ export class MetaAdsAdapter implements IAdsAdapter {
       { allPages: true },
     );
 
-    return adSets.map((adSet) => ({
+    return adSets.map((adSet) => this.toAdSet(adSet, campaignId));
+  }
+  private toAdSet(adSet: MetaAdSet, campaignId: string): UnifiedAdSet {
+    return {
       campaignId: adSet.campaignId ?? campaignId,
       dailyBudget: adSet.dailyBudget,
       endDate: adSet.endTime,
@@ -237,7 +294,7 @@ export class MetaAdsAdapter implements IAdsAdapter {
       startDate: adSet.startTime,
       status: adSet.status,
       targeting: adSet.targeting,
-    }));
+    };
   }
 
   async createAdSet(
@@ -297,7 +354,10 @@ export class MetaAdsAdapter implements IAdsAdapter {
       { allPages: Boolean(adSetId) },
     );
 
-    return ads.map((ad) => ({
+    return ads.map((ad) => this.toAd(ad, adSetId));
+  }
+  private toAd(ad: MetaAd, adSetId?: string): UnifiedAd {
+    return {
       adSetId: ad.adSetId ?? adSetId ?? '',
       creative: ad.creative && {
         body: ad.creative.body,
@@ -312,7 +372,7 @@ export class MetaAdsAdapter implements IAdsAdapter {
       name: ad.name,
       platform: this.platform,
       status: ad.status,
-    }));
+    };
   }
 
   async createAd(

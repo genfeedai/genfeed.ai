@@ -126,13 +126,11 @@ export class RestreamController {
     }
 
     const organization = user.organizationId;
-    const userId = user.userId ?? user.id;
     const organizationId = requireRelationId(
       organization,
       'organization',
       'Restream OAuth',
     );
-    const resolvedUserId = requireRelationId(userId, 'user', 'Restream OAuth');
     const credentialsService = this.resolveRequiredProvider(
       this.credentialsService,
       CredentialsService,
@@ -141,7 +139,7 @@ export class RestreamController {
       credentialsService,
       state,
       CredentialPlatform.RESTREAM,
-      { organizationId, userId: resolvedUserId },
+      user,
     );
     if (claim?.alreadyConnected) {
       return serializeSingle(request, CredentialSerializer, claim.credential);

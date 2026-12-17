@@ -4,10 +4,7 @@ import {
   ConnectCredentialDto,
   CreateCredentialVerifyDto,
 } from '@api/collections/credentials/dto/create-credential.dto';
-import {
-  CredentialsService,
-  type PendingOAuthCredential,
-} from '@api/collections/credentials/services/credentials.service';
+import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import {
   oauthLogFlags,
   throwIfOAuthCallbackError,
@@ -60,10 +57,10 @@ import type { Request } from 'express';
 const UNAUTHORIZED_SCOPE_ERROR = 'unauthorized_scope_error';
 
 /**
- * LinkedIn Ads connect/verify. Organic LinkedIn is a separate platform with its
- * own credential row. LinkedIn itself ends a member's earlier tokens when the
- * same app asks for other scopes, so both can only stay connected for one
- * member when Ads has its own LinkedIn app.
+ * LinkedIn Ads connect/verify. It shares the LinkedIn app of organic LinkedIn
+ * but has its own credential row. LinkedIn ends a member's earlier tokens when
+ * the same app asks for other scopes, so a member who connects both has to
+ * reconnect the one they connected first.
  */
 @AutoSwagger()
 @Controller('services/linkedin-ads')
@@ -142,24 +139,8 @@ export class LinkedInAdsController {
     this.loggerService.log(caller, oauthLogFlags(body));
 
     try {
-      // The callback names its brand only through the state, so the key guard
-      // cannot check it. This runs before anything writes to the row.
       const state = body.state?.trim();
-      const pending = state
-        ? await this.credentialsService.findPendingOAuthCredential(
-            state,
-            CredentialPlatform.LINKEDIN_ADS,
-            {
-              organizationId: user.organizationId,
-              userId: user.userId ?? user.id,
-            },
-          )
-        : null;
-      if (pending && !this.canReachBrand(user, pending.brandId)) {
-        return this.refuseUnknownCredential();
-      }
-
-      await this.throwIfAuthorizationFailed({ ...body, state }, pending);
+      await this.throwIfAuthorizationFailed({ ...body, state }, user);
 
       if (!body.code || !state) {
         return returnBadRequest({
@@ -172,13 +153,13 @@ export class LinkedInAdsController {
         this.credentialsService,
         state,
         CredentialPlatform.LINKEDIN_ADS,
-        {
-          organizationId: user.organizationId,
-          userId: user.userId ?? user.id,
-        },
+        user,
       );
-      if (!claim || !this.canReachBrand(user, claim.credential.brandId)) {
-        return this.refuseUnknownCredential();
+      if (!claim) {
+        return returnBadRequest({
+          detail: 'LinkedIn Ads credential not found',
+          title: 'OAuth Error',
+        });
       }
       if (claim.alreadyConnected) {
         return serializeSingle(request, CredentialSerializer, claim.credential);
@@ -238,31 +219,17 @@ export class LinkedInAdsController {
     );
   }
 
-  private refuseUnknownCredential(): never {
-    return returnBadRequest({
-      detail: 'LinkedIn Ads credential not found',
-      title: 'OAuth Error',
-    });
-  }
-
-  /**
-   * Record a refusal on the pending row, and name a missing permission. The
-   * shared helper looks rows up by state alone, so it only gets the row this
-   * caller was already matched to.
-   */
+  /** Record a refusal on the pending row, and name a missing permission. */
   private async throwIfAuthorizationFailed(
     body: CreateCredentialVerifyDto,
-    pending: PendingOAuthCredential | null,
+    user: User,
   ): Promise<void> {
     try {
       await throwIfOAuthCallbackError(
-        {
-          findPendingOAuthCredential: async () => pending,
-          patchAll: (filter, patch) =>
-            this.credentialsService.patchAll(filter, patch),
-        },
+        this.credentialsService,
         body,
         CredentialPlatform.LINKEDIN_ADS,
+        user,
       );
     } catch (error: unknown) {
       throw body.error === UNAUTHORIZED_SCOPE_ERROR

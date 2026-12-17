@@ -161,6 +161,7 @@ import { AgentToolConfirmationService } from '@api/services/agent-orchestrator/t
 import { AgentToolExecutorService } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { AgentToolMutationAuthorizationService } from '@api/services/agent-orchestrator/tools/agent-tool-mutation-authorization.service';
 import { AgentTransferToolHandler } from '@api/services/agent-orchestrator/tools/agent-transfer-tool-handler.service';
+import { AgentTranslatePostToolHandler } from '@api/services/agent-orchestrator/tools/agent-translate-post-tool-handler.service';
 import { AgentTrendsToolHandler } from '@api/services/agent-orchestrator/tools/agent-trends-tool-handler.service';
 import { AgentVideoPieceGateService } from '@api/services/agent-orchestrator/tools/agent-video-piece-gate.service';
 import { AgentVoiceToolHandler } from '@api/services/agent-orchestrator/tools/agent-voice-tool-handler.service';
@@ -383,6 +384,7 @@ import { AgentFalTransformService } from './tools/agent-fal-transform.service';
     AgentProactiveToolHandler,
     AgentPublishToolHandler,
     AgentRepurposeToolHandler,
+    AgentTranslatePostToolHandler,
     AgentQualityToolHandler,
     AgentReviewToolHandler,
     AgentStoryboardToolHandler,

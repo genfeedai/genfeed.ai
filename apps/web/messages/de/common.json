@@ -942,6 +942,10 @@
           "label": "Analysen",
           "description": "Performance und Erkenntnisse verfolgen."
         },
+        "ads": {
+          "label": "Anzeigen",
+          "description": "Deine laufenden Anzeigen ansehen und verwalten."
+        },
         "motion": {
           "label": "Motion",
           "description": "Motion-Projekte erstellen und rendern."
@@ -1174,6 +1178,10 @@
     "analytics": {
       "label": "Analysen",
       "description": "Ergebnisse messen."
+    },
+    "ads": {
+      "label": "Anzeigen",
+      "description": "Anzeigen verwalten."
     },
     "automation": {
       "label": "Automatisierung",
@@ -3525,6 +3533,7 @@
         "followSource": "Quelle folgen",
         "manageSources": "Quellen verwalten",
         "syncAll": "Alle synchronisieren",
+        "watchCompetitors": "Wettbewerber beobachten",
         "manageSourcesDescription": "{count, plural, one {# Quelle für diese Marke gefolgt.} other {# Quellen für diese Marke gefolgt.}}",
         "noSourcesFollowed": "Noch keine Quellen gefolgt.",
         "list": "Liste",
@@ -3770,6 +3779,7 @@
       "upscale": "Hochskalieren",
       "extend": "Video verlängern",
       "editor": "Editor öffnen",
+      "finishVideo": "Dieses Video fertigstellen",
       "availability": {
         "sourceUnavailable": "Diese Quelle ist im aktuellen Arbeitsbereich und der aktuellen Marke nicht verfügbar.",
         "modelUnavailable": "Ein unterstütztes Modell ist nicht verfügbar. Aktualisieren Sie die Modelle, bevor Sie fortfahren.",

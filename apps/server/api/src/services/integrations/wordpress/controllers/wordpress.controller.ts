@@ -77,6 +77,7 @@ export class WordpressController {
   @RequiredScopes(ApiKeyScope.ADMIN)
   async verify(
     @Req() request: Request,
+    @CurrentUser() user: User,
     @Body() body: CreateCredentialVerifyDto,
   ) {
     if (!body.code || !body.state) {
@@ -93,6 +94,7 @@ export class WordpressController {
       this.credentialsService,
       body.state,
       CredentialPlatform.WORDPRESS,
+      user,
     );
     if (claim?.alreadyConnected) {
       return serializeSingle(request, CredentialSerializer, claim.credential);

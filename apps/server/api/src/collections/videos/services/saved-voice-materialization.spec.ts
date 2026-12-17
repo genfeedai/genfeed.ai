@@ -10,7 +10,7 @@ describe('saved voice materialization contract', () => {
   it('admits a provider-backed ElevenLabs voice', () => {
     const candidate = {
       externalVoiceId: 'elevenlabs-voice-1',
-      provider: VoiceProvider.ELEVENLABS,
+      voiceProvider: VoiceProvider.ELEVENLABS,
       sampleAudioUrl: null,
     };
 
@@ -21,7 +21,7 @@ describe('saved voice materialization contract', () => {
   it('admits a provider-backed HeyGen voice', () => {
     const candidate = {
       externalVoiceId: 'heygen-voice-1',
-      provider: VoiceProvider.HEYGEN,
+      voiceProvider: VoiceProvider.HEYGEN,
       sampleAudioUrl: null,
     };
 
@@ -32,7 +32,7 @@ describe('saved voice materialization contract', () => {
   it('admits a sample-backed Genfeed voice', () => {
     const candidate = {
       externalVoiceId: null,
-      provider: VoiceProvider.GENFEED_AI,
+      voiceProvider: VoiceProvider.GENFEED_AI,
       sampleAudioUrl: 'https://cdn.example.com/reference.wav',
     };
 
@@ -43,7 +43,7 @@ describe('saved voice materialization contract', () => {
   it('rejects a clone-only voice with neither provider identity nor sample audio', () => {
     const candidate = {
       externalVoiceId: null,
-      provider: VoiceProvider.GENFEED_AI,
+      voiceProvider: VoiceProvider.GENFEED_AI,
       sampleAudioUrl: null,
     };
 
@@ -55,7 +55,7 @@ describe('saved voice materialization contract', () => {
   it('rejects blank identifiers even when clone state is implied elsewhere', () => {
     const candidate = {
       externalVoiceId: '   ',
-      provider: VoiceProvider.ELEVENLABS,
+      voiceProvider: VoiceProvider.ELEVENLABS,
       sampleAudioUrl: '   ',
     };
 
@@ -65,7 +65,7 @@ describe('saved voice materialization contract', () => {
   it('does not treat an unsupported provider identifier as materializable', () => {
     const candidate = {
       externalVoiceId: 'hedra-voice-1',
-      provider: VoiceProvider.HEDRA,
+      voiceProvider: VoiceProvider.HEDRA,
       sampleAudioUrl: null,
     };
 

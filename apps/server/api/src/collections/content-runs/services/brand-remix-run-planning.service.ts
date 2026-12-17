@@ -920,7 +920,7 @@ export class BrandRemixRunPlanningService {
       voice.brandId !== brandId ||
       !isMaterializableSavedVoice({
         externalVoiceId: voice.externalVoiceId,
-        provider: voice.voiceProvider,
+        voiceProvider: voice.voiceProvider,
         sampleAudioUrl: voice.sampleAudioUrl,
       })
     ) {

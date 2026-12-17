@@ -40,6 +40,7 @@ export const SELF_BILLED_AGENT_TOOLS: ReadonlySet<string> = new Set([
   'generate_turbo_content',
   'refine_text',
   'repurpose_post',
+  'translate_post',
 ]);
 
 export function isOrchestratorBilledAgentTool(toolName: string): boolean {

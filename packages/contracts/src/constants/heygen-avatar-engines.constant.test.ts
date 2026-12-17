@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  AVATAR_DELIVERIES,
+  AVATAR_DELIVERY_MOTIONS,
   type AvatarRenderQuality,
   getEligibleHeyGenAvatarEngines,
   getEligibleHeyGenAvatarModelKeys,
   getHeyGenAvatarEngine,
+  HEYGEN_AVATAR_MOTION_PROMPT_MAX_LENGTH,
   isHeyGenAvatar6Engine,
   resolveAvatarRenderPlan,
 } from './heygen-avatar-engines.constant';
@@ -12,6 +15,22 @@ import { MODEL_KEYS } from './model-keys.constant';
 const look = (avatarType: string | null, supportedEngines: string[]) => ({
   avatarType,
   supportedEngines,
+});
+
+describe('avatar deliveries', () => {
+  it('directs every delivery but natural, within the prompt length HeyGen accepts', () => {
+    for (const delivery of AVATAR_DELIVERIES) {
+      const prompt = AVATAR_DELIVERY_MOTIONS[delivery]?.prompt;
+      if (delivery === 'natural') {
+        expect(prompt).toBeUndefined();
+        continue;
+      }
+      expect(prompt).toBeTruthy();
+      expect(prompt?.length).toBeLessThanOrEqual(
+        HEYGEN_AVATAR_MOTION_PROMPT_MAX_LENGTH,
+      );
+    }
+  });
 });
 
 describe('HeyGen avatar engine eligibility', () => {

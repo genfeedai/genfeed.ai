@@ -1,5 +1,6 @@
 import { AvatarVideoController } from '@api/collections/videos/controllers/avatar-video.controller';
 import { CreateAvatarVideoDto } from '@api/collections/videos/dto/create-avatar-video.dto';
+import type { AvatarSpeechService } from '@api/collections/videos/services/avatar-speech.service';
 import type { AvatarVideoGenerationService } from '@api/collections/videos/services/avatar-video-generation.service';
 import type { VideosService } from '@api/collections/videos/services/videos.service';
 import { ValidationPipe } from '@api/helpers/pipes/validation.pipe';
@@ -40,6 +41,7 @@ function createController(quote: ReturnType<typeof vi.fn>) {
   const controller = new AvatarVideoController(
     generation as unknown as AvatarVideoGenerationService,
     { findOne: vi.fn() } as unknown as VideosService,
+    { getWords: vi.fn() } as unknown as AvatarSpeechService,
   );
   return { controller, generation };
 }

@@ -284,15 +284,26 @@ describe('LinkedInController', () => {
         isConnected: true,
       });
 
-      const result = await controller.verify(mockRequest, {
-        code: 'auth-code',
-        state,
-      });
+      const result = await controller.verify(
+        mockRequest,
+        mockUser as unknown as import('@api/auth/interfaces/authenticated-user.interface').AuthenticatedUser,
+        {
+          code: 'auth-code',
+          state,
+        },
+      );
 
       expect(result.data).toEqual({ id: credId, isConnected: true });
       expect(
         mockCredentialsService.claimPendingOAuthCredential,
-      ).toHaveBeenCalledWith('opaque-oauth-state', 'linkedin');
+      ).toHaveBeenCalledWith(
+        'opaque-oauth-state',
+        'linkedin',
+        expect.objectContaining({
+          organizationId: mockUser.organizationId,
+          userId: mockUser.userId,
+        }),
+      );
       expect(mockCredentialsService.patch).toHaveBeenCalledWith(
         credId,
         expect.objectContaining({
@@ -328,7 +339,11 @@ describe('LinkedInController', () => {
     });
 
     it('should return bad request when code or state is missing', async () => {
-      const result = await controller.verify(mockRequest, {});
+      const result = await controller.verify(
+        mockRequest,
+        mockUser as unknown as import('@api/auth/interfaces/authenticated-user.interface').AuthenticatedUser,
+        {},
+      );
 
       expect(result).toHaveProperty('errors');
     });
@@ -339,10 +354,14 @@ describe('LinkedInController', () => {
         null,
       );
 
-      const result = await controller.verify(mockRequest, {
-        code: 'code',
-        state,
-      });
+      const result = await controller.verify(
+        mockRequest,
+        mockUser as unknown as import('@api/auth/interfaces/authenticated-user.interface').AuthenticatedUser,
+        {
+          code: 'code',
+          state,
+        },
+      );
 
       expect(result).toHaveProperty('errors');
     });
@@ -360,10 +379,14 @@ describe('LinkedInController', () => {
       );
 
       const error = await expectHttpStatus(
-        controller.verify(mockRequest, {
-          code: 'code',
-          state,
-        }),
+        controller.verify(
+          mockRequest,
+          mockUser as unknown as import('@api/auth/interfaces/authenticated-user.interface').AuthenticatedUser,
+          {
+            code: 'code',
+            state,
+          },
+        ),
         HttpStatus.INTERNAL_SERVER_ERROR,
       );
 
@@ -386,7 +409,11 @@ describe('LinkedInController', () => {
       );
 
       await expect(
-        controller.verify(mockRequest, { code: 'code', state }),
+        controller.verify(
+          mockRequest,
+          mockUser as unknown as import('@api/auth/interfaces/authenticated-user.interface').AuthenticatedUser,
+          { code: 'code', state },
+        ),
       ).rejects.toThrow(HttpException);
     });
 
@@ -409,7 +436,14 @@ describe('LinkedInController', () => {
       });
 
       await expectHttpStatus(
-        controller.verify(mockRequest, { code: 'expired-code', state }),
+        controller.verify(
+          mockRequest,
+          mockUser as unknown as import('@api/auth/interfaces/authenticated-user.interface').AuthenticatedUser,
+          {
+            code: 'expired-code',
+            state,
+          },
+        ),
         HttpStatus.BAD_REQUEST,
       );
     });
@@ -432,7 +466,11 @@ describe('LinkedInController', () => {
       });
 
       await expectHttpStatus(
-        controller.verify(mockRequest, { code: 'auth-code', state }),
+        controller.verify(
+          mockRequest,
+          mockUser as unknown as import('@api/auth/interfaces/authenticated-user.interface').AuthenticatedUser,
+          { code: 'auth-code', state },
+        ),
         HttpStatus.UNAUTHORIZED,
       );
     });
@@ -450,7 +488,11 @@ describe('LinkedInController', () => {
       });
 
       await expectHttpStatus(
-        controller.verify(mockRequest, { code: 'auth-code', state }),
+        controller.verify(
+          mockRequest,
+          mockUser as unknown as import('@api/auth/interfaces/authenticated-user.interface').AuthenticatedUser,
+          { code: 'auth-code', state },
+        ),
         HttpStatus.BAD_GATEWAY,
       );
     });
@@ -474,10 +516,14 @@ describe('LinkedInController', () => {
       });
 
       await expectHttpStatus(
-        controller.verify(mockRequest, {
-          code: 'super-secret-authorization-code',
-          state,
-        }),
+        controller.verify(
+          mockRequest,
+          mockUser as unknown as import('@api/auth/interfaces/authenticated-user.interface').AuthenticatedUser,
+          {
+            code: 'super-secret-authorization-code',
+            state,
+          },
+        ),
         HttpStatus.BAD_REQUEST,
       );
 

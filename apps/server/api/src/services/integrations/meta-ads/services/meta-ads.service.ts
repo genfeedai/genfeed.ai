@@ -38,8 +38,13 @@ import {
   hasMetaBudget,
   readMetaBudget,
 } from '@api/services/integrations/meta-ads/utils/meta-budget.util';
-import { buildMetaCampaign } from '@api/services/integrations/meta-ads/utils/meta-campaign.util';
 import {
+  buildMetaCampaign,
+  type MetaGraphCampaign,
+  readMetaCampaign,
+} from '@api/services/integrations/meta-ads/utils/meta-campaign.util';
+import {
+  deliveredMetaResults,
   extractMetaMetricValue,
   metaInsightsQuery,
   normalizeMetaInsights,
@@ -55,6 +60,14 @@ import { CallerUtil } from '@libs/utils/caller/caller.util';
 import { HttpService } from '@nestjs/axios';
 import { Inject, Injectable } from '@nestjs/common';
 import { firstValueFrom } from 'rxjs';
+import {
+  assertMetaPaused,
+  editMetaEntity,
+  META_CAMPAIGN_FIELDS,
+  type MetaEditInput,
+  type MetaEditLevel,
+  type MetaEditRow,
+} from '../utils/meta-entity-edit.util';
 
 interface MetaGraphPage<T> {
   data: T[];
@@ -225,6 +238,26 @@ export class MetaAdsService {
     return items;
   }
 
+  async draftDefaults(accessToken: string, adAccountId: string) {
+    const account = await this.makeRequest<{
+      id: string;
+      currency: string;
+      min_daily_budget?: number;
+      business_country_code?: string;
+    }>(accessToken, adAccountId, {
+      fields: 'id,currency,min_daily_budget,business_country_code',
+    });
+    if (account.id !== adAccountId || !account.currency)
+      throw new Error('Meta account unavailable.');
+    return {
+      country: account.business_country_code,
+      dailyBudget: readMetaBudget(
+        String(account.min_daily_budget),
+        getMetaBudgetOffset(account.currency),
+      ),
+    };
+  }
+
   async getAdAccounts(accessToken: string): Promise<MetaAdAccount[]> {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
@@ -326,21 +359,11 @@ export class MetaAdsService {
           ? [{ field: 'name', operator: 'EQUAL', value: params.name }]
           : []),
       ];
-      const campaigns = await this.listGraphPages<{
-        id: string;
-        name: string;
-        objective: string;
-        status: string;
-        daily_budget?: string;
-        lifetime_budget?: string;
-        start_time?: string;
-        stop_time?: string;
-      }>(
+      const campaigns = await this.listGraphPages<MetaGraphCampaign>(
         accessToken,
         `${adAccountId}/campaigns`,
         {
-          fields:
-            'id,name,objective,status,daily_budget,lifetime_budget,start_time,stop_time',
+          fields: META_CAMPAIGN_FIELDS,
           limit: params?.limit || 50,
           ...(filtering.length > 0 && {
             filtering: JSON.stringify(filtering),
@@ -353,16 +376,7 @@ export class MetaAdsService {
         ? await this.getBudgetOffset(accessToken, adAccountId)
         : 1;
 
-      return campaigns.map((campaign) => ({
-        dailyBudget: readMetaBudget(campaign.daily_budget, offset),
-        id: campaign.id,
-        lifetimeBudget: readMetaBudget(campaign.lifetime_budget, offset),
-        name: campaign.name,
-        objective: campaign.objective,
-        startTime: campaign.start_time,
-        status: campaign.status,
-        stopTime: campaign.stop_time,
-      }));
+      return campaigns.map((campaign) => readMetaCampaign(campaign, offset));
     } catch (error: unknown) {
       this.loggerService.error(`${url} failed`, error);
       throw error;
@@ -537,22 +551,13 @@ export class MetaAdsService {
       },
       true,
     );
-    return rows.flatMap((row) => {
-      const entityId = row[entityField];
-      if (
-        typeof entityId !== 'string' ||
-        !entityId ||
-        `act_${row.account_id}` !== adAccountId ||
-        (parentId && row[parentField] !== parentId)
-      )
-        return [];
-      const insights = normalizeMetaInsights(row);
-      return insights.impressions > 0 ||
-        insights.spend > 0 ||
-        insights.clicks > 0
-        ? [{ entityId, insights }]
-        : [];
-    });
+    return deliveredMetaResults(
+      rows,
+      adAccountId,
+      entityField,
+      parentField,
+      parentId,
+    );
   }
 
   private async getInsights(
@@ -686,7 +691,9 @@ export class MetaAdsService {
   ): Promise<T> {
     const url = this.getApiUrl(path);
     return await this.integrationHttpClient.request<T>({
+      // A lost response can still mean Graph created the object. Never replay a POST.
       method: 'POST',
+      retry: { maxAttempts: 1 },
       provider: this.provider,
       query: this.buildIntegrationQuery(accessToken, data),
       timeoutMs: 30000,
@@ -716,6 +723,7 @@ export class MetaAdsService {
     const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
     try {
+      assertMetaPaused(params.status);
       const data = buildMetaCampaign(
         params,
         await this.buildAccountBudget(accessToken, adAccountId, params),
@@ -741,40 +749,47 @@ export class MetaAdsService {
     campaignId: string,
     params: UpdateCampaignParams,
   ): Promise<void> {
-    const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
+    assertMetaPaused(params.status);
+    const data: Record<string, unknown> = {
+      ...(await this.buildObjectBudget(accessToken, campaignId, params)),
+    };
+    if (params.name !== undefined) data.name = params.name;
+    if (params.status !== undefined) data.status = params.status;
+    await this.saveEdit(accessToken, campaignId, data);
+  }
 
+  private async saveEdit(
+    accessToken: string,
+    id: string,
+    data: Record<string, unknown>,
+  ) {
     try {
-      const data: Record<string, unknown> = {};
-
-      if (params.name !== undefined) data.name = params.name;
-      if (params.status !== undefined) data.status = params.status;
-      Object.assign(
-        data,
-        await this.buildObjectBudget(accessToken, campaignId, params),
-      );
-
-      await this.makePostRequest(accessToken, campaignId, data);
-
-      this.loggerService.log(`${caller} updated campaign ${campaignId}`);
+      await this.makePostRequest(accessToken, id, data);
     } catch (error: unknown) {
-      this.loggerService.error(`${caller} failed`, error);
+      this.loggerService.error('Meta ad edit failed', error);
       throw error;
     }
   }
 
+  async editEntity(
+    accessToken: string,
+    adAccountId: string,
+    level: MetaEditLevel,
+    id: string,
+    input: MetaEditInput,
+  ) {
+    return editMetaEntity(level, id, adAccountId, input, {
+      read: (fields) =>
+        this.makeRequest<MetaEditRow>(accessToken, id, { fields }),
+      write: (data) => this.saveEdit(accessToken, id, data),
+      refreshFailed: () =>
+        this.loggerService.warn(`Meta ${level} saved but refresh failed`),
+      offset: () => this.getBudgetOffset(accessToken, adAccountId),
+    });
+  }
+
   async pauseCampaign(accessToken: string, campaignId: string): Promise<void> {
-    const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
-
-    try {
-      await this.makePostRequest(accessToken, campaignId, {
-        status: 'PAUSED',
-      });
-
-      this.loggerService.log(`${caller} paused campaign ${campaignId}`);
-    } catch (error: unknown) {
-      this.loggerService.error(`${caller} failed`, error);
-      throw error;
-    }
+    return this.saveEdit(accessToken, campaignId, { status: 'PAUSED' });
   }
 
   async updateCampaignBudget(
@@ -838,32 +853,19 @@ export class MetaAdsService {
     adSetId: string,
     params: UpdateAdSetParams,
   ): Promise<void> {
-    const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
-
-    try {
-      const data: Record<string, unknown> = {};
-
-      if (params.name !== undefined) data.name = params.name;
-      if (params.status !== undefined) data.status = params.status;
-      Object.assign(
-        data,
-        await this.buildObjectBudget(accessToken, adSetId, params),
-      );
-      if (params.targeting !== undefined) {
-        data.targeting = buildMetaAdSetTargeting(params.targeting);
-      }
-
-      await this.makePostRequest(accessToken, adSetId, data);
-
-      this.loggerService.log(`${caller} updated adset ${adSetId}`);
-    } catch (error: unknown) {
-      this.loggerService.error(`${caller} failed`, error);
-      throw error;
-    }
+    assertMetaPaused(params.status);
+    const data: Record<string, unknown> = {
+      ...(await this.buildObjectBudget(accessToken, adSetId, params)),
+    };
+    if (params.name !== undefined) data.name = params.name;
+    if (params.status !== undefined) data.status = params.status;
+    if (params.targeting !== undefined)
+      data.targeting = buildMetaAdSetTargeting(params.targeting);
+    await this.saveEdit(accessToken, adSetId, data);
   }
 
   async pauseAdSet(accessToken: string, adSetId: string): Promise<void> {
-    await this.makePostRequest(accessToken, adSetId, { status: 'PAUSED' });
+    await this.saveEdit(accessToken, adSetId, { status: 'PAUSED' });
   }
 
   async createAd(
@@ -899,16 +901,7 @@ export class MetaAdsService {
   }
 
   async pauseAd(accessToken: string, adId: string): Promise<void> {
-    const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
-
-    try {
-      await this.makePostRequest(accessToken, adId, { status: 'PAUSED' });
-
-      this.loggerService.log(`${caller} paused ad ${adId}`);
-    } catch (error: unknown) {
-      this.loggerService.error(`${caller} failed`, error);
-      throw error;
-    }
+    return this.saveEdit(accessToken, adId, { status: 'PAUSED' });
   }
 
   async deleteAd(accessToken: string, adId: string): Promise<void> {
@@ -941,6 +934,7 @@ export class MetaAdsService {
         }),
         headers: { 'content-type': 'application/x-www-form-urlencoded' },
         method: 'POST',
+        retry: { maxAttempts: 1 },
         provider: this.provider,
         query: this.buildIntegrationQuery(accessToken),
         timeoutMs: 30_000,

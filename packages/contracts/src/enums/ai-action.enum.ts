@@ -13,6 +13,7 @@ export enum AiActionType {
   SUGGEST_KEYWORDS = 'suggest-keywords',
   CONTENT_SUGGEST = 'content-suggest',
   ANALYTICS_INSIGHT = 'analytics-insight',
+  TRANSLATE = 'translate',
 }
 
 export const AI_ACTION_LABELS: Record<AiActionType, string> = {
@@ -30,6 +31,7 @@ export const AI_ACTION_LABELS: Record<AiActionType, string> = {
   [AiActionType.SUGGEST_KEYWORDS]: 'Suggest Keywords',
   [AiActionType.CONTENT_SUGGEST]: 'Suggest Content',
   [AiActionType.ANALYTICS_INSIGHT]: 'Analyze',
+  [AiActionType.TRANSLATE]: 'Translate',
 };
 
 export const AI_ACTION_DESCRIPTIONS: Record<AiActionType, string> = {
@@ -47,4 +49,5 @@ export const AI_ACTION_DESCRIPTIONS: Record<AiActionType, string> = {
   [AiActionType.SUGGEST_KEYWORDS]: 'Suggest relevant keywords',
   [AiActionType.CONTENT_SUGGEST]: 'Suggest content ideas',
   [AiActionType.ANALYTICS_INSIGHT]: 'Get actionable insights',
+  [AiActionType.TRANSLATE]: 'Translate into another language',
 };

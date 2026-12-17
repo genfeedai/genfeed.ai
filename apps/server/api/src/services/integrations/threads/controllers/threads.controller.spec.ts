@@ -283,7 +283,9 @@ describe('ThreadsController', () => {
 
   describe('verify', () => {
     it('preserves bad request when callback identifiers are missing', async () => {
-      await expect(controller.verify(mockRequest, {})).rejects.toMatchObject({
+      await expect(
+        controller.verify(mockRequest, mockUser, {}),
+      ).rejects.toMatchObject({
         status: 400,
       });
     });
@@ -295,7 +297,7 @@ describe('ThreadsController', () => {
       mockCredentialsService.findOne.mockResolvedValueOnce(null);
 
       await expect(
-        controller.verify(mockRequest, {
+        controller.verify(mockRequest, mockUser, {
           code: 'auth-code',
           state: 'missing-state',
         }),
@@ -312,7 +314,7 @@ describe('ThreadsController', () => {
       });
 
       await expect(
-        controller.verify(mockRequest, {
+        controller.verify(mockRequest, mockUser, {
           code: 'auth-code',
           state: 'opaque-oauth-state',
         }),
@@ -346,14 +348,21 @@ describe('ThreadsController', () => {
         isConnected: true,
       });
 
-      const result = await controller.verify(mockRequest, {
+      const result = await controller.verify(mockRequest, mockUser, {
         code: 'auth-code',
         state: 'opaque-oauth-state',
       });
 
       expect(
         mockCredentialsService.claimPendingOAuthCredential,
-      ).toHaveBeenCalledWith('opaque-oauth-state', CredentialPlatform.THREADS);
+      ).toHaveBeenCalledWith(
+        'opaque-oauth-state',
+        CredentialPlatform.THREADS,
+        expect.objectContaining({
+          organizationId: mockOrganizationId,
+          userId: mockUserId,
+        }),
+      );
       expect(mockCredentialsService.patch).toHaveBeenCalledWith(
         'credential-id',
         expect.objectContaining({
@@ -404,7 +413,7 @@ describe('ThreadsController', () => {
         id: 'credential-id',
       });
 
-      await controller.verify(mockRequest, {
+      await controller.verify(mockRequest, mockUser, {
         code: 'auth-code',
         state: 'opaque-oauth-state',
       });

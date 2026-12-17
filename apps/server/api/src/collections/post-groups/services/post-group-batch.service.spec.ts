@@ -155,6 +155,32 @@ describe('PostGroupBatchService.validate', () => {
     expect(errors[0]?.index).toBe(1);
   });
 
+  it('names a release with one link in two replies, before approval', async () => {
+    const { service } = build({
+      parse: () =>
+        ({
+          attachments: [{ body: 'Make yours: genfeed.ai', kind: 'thread' }],
+          targets: [
+            {
+              ...ONE_CHANNEL[0],
+              attachments: [{ body: 'https://genfeed.ai', kind: 'comment' }],
+            },
+          ],
+        }) as never,
+    });
+
+    const errors = await service.validate('org-1', [
+      { targets: ONE_CHANNEL, title: 'twice' },
+    ]);
+
+    expect(errors).toEqual([
+      {
+        index: 0,
+        message: expect.stringContaining('carry the same link'),
+      },
+    ]);
+  });
+
   it('reports nothing for a batch the rules accept', async () => {
     const { service } = build();
 

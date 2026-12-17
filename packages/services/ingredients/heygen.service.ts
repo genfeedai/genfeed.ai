@@ -2,6 +2,7 @@ import { VoiceProvider } from '@genfeedai/contracts';
 import { API_ENDPOINTS } from '@genfeedai/contracts/constants';
 import type {
   AvatarGenerationQuote,
+  AvatarSpeech,
   HeyGenAvatarCatalogPage,
   HeyGenAvatarVideoRequest,
   HeyGenCatalogAvatar,
@@ -10,6 +11,7 @@ import type {
   IHeyGen,
   IHeyGenConnectionStatus,
   IHeyGenStatusResponse,
+  SpeechWord,
 } from '@genfeedai/contracts/interfaces';
 import type { IHttpRequestOptions } from '@genfeedai/contracts/interfaces/utils/http-request-options.interface';
 import { HeyGen } from '@genfeedai/models/integrations/heygen.model';
@@ -153,6 +155,23 @@ export class HeyGenService extends BaseService<IHeyGen> {
     );
     return parseAvatarGenerationQuote(response.data);
   }
+
+  /** The words a finished avatar video says, each with its start and end. */
+  async fetchSpeech(
+    videoId: string,
+    signal?: AbortSignal,
+  ): Promise<AvatarSpeech> {
+    const config: AxiosRequestConfig & IHttpRequestOptions = {
+      handledErrorStatuses: [400, 404, 422, 429, 500, 502, 503, 504],
+      signal,
+    };
+    const response = await this.instance.post<unknown>(
+      `${EnvironmentService.apiEndpoint}${API_ENDPOINTS.VIDEOS}/${encodeURIComponent(videoId)}/speech`,
+      {},
+      config,
+    );
+    return parseAvatarSpeech(response.data);
+  }
 }
 
 /** `voiceId` + `voiceProvider` become the provider-specific field the API reads. */
@@ -191,4 +210,28 @@ function parseAvatarGenerationQuote(document: unknown): AvatarGenerationQuote {
   )
     throw new Error('Avatar quote response is malformed');
   return { billingMode, credits, estimatedSeconds, modelKey };
+}
+
+function parseAvatarSpeech(document: unknown): AvatarSpeech {
+  const { words } = readRecord(
+    readRecord(readRecord(document).data).attributes,
+  );
+  if (!Array.isArray(words) || words.length === 0)
+    throw new Error('Avatar speech response is malformed');
+  return { words: words.map(parseSpeechWord) };
+}
+
+function parseSpeechWord(value: unknown): SpeechWord {
+  const { endSeconds, startSeconds, text: rawText } = readRecord(value);
+  const text = readString(rawText);
+  if (
+    !text ||
+    typeof startSeconds !== 'number' ||
+    typeof endSeconds !== 'number' ||
+    !Number.isFinite(startSeconds) ||
+    !Number.isFinite(endSeconds) ||
+    endSeconds < startSeconds
+  )
+    throw new Error('Avatar speech response is malformed');
+  return { endSeconds, startSeconds, text };
 }

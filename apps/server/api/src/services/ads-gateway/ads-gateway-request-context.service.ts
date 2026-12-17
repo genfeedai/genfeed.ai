@@ -14,6 +14,7 @@ import { Traced } from '@libs/tracing/traced';
 import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -25,6 +26,8 @@ export interface AdsGatewayAdapterContextInput {
 }
 
 interface AdsCredentialAuth {
+  brandId?: string;
+  pageId?: string;
   accessToken: string;
   accessTokenSecret?: string;
   /** Google Ads: the manager a client account was reached through. */
@@ -50,6 +53,7 @@ export class AdsGatewayRequestContextService {
     user: User,
     platform: AdsPlatform,
     input: AdsGatewayAdapterContextInput,
+    mode: 'read' | 'write' = 'read',
   ): Promise<AdsAdapterContext> {
     const { organizationId } = extractRequestContext(user);
     const credentialAuth = await this.resolveCredentialAuth(
@@ -57,12 +61,12 @@ export class AdsGatewayRequestContextService {
       input.credentialId,
       organizationId,
       platform,
+      mode,
     );
 
     return {
       ...credentialAuth,
       adAccountId: input.adAccountId,
-      brandId: undefined,
       credentialId: input.credentialId,
       // A caller's explicit manager wins; otherwise the one the account was
       // connected through, so a manager-linked client reads without it typed.
@@ -71,11 +75,28 @@ export class AdsGatewayRequestContextService {
     };
   }
 
+  async metaDraftContext(user: User, credentialId: string) {
+    const { organizationId, userId } = extractRequestContext(user);
+    const { accessToken, brandId, pageId } = await this.resolveCredentialAuth(
+      user,
+      credentialId,
+      organizationId,
+      AdsPlatform.META,
+      'write',
+    );
+    if (!brandId || !pageId)
+      throw new BadRequestException(
+        'Select a Facebook Page connected to a brand.',
+      );
+    return { accessToken, brandId, pageId, organizationId, userId };
+  }
+
   private async resolveCredentialAuth(
     user: User,
     credentialId: string,
     organizationId: string,
     platform: AdsPlatform,
+    mode: 'read' | 'write',
   ): Promise<AdsCredentialAuth> {
     const credential = await this.credentialsService.findOneSelect(
       {
@@ -88,13 +109,33 @@ export class AdsGatewayRequestContextService {
         ),
         ...brandRestrictionWhere(user),
       },
-      { accessToken: true, accessTokenSecret: true, externalParentId: true },
+      {
+        accessToken: true,
+        accessTokenSecret: true,
+        externalParentId: true,
+        brandId: true,
+        externalId: true,
+        grantedScopes: true,
+        grantedScopesCapturedAt: true,
+      },
     );
 
     if (!credential?.accessToken) {
       throw new UnauthorizedException(
         `Credential ${credentialId} not found or missing access token`,
       );
+    }
+
+    if (
+      mode === 'write' &&
+      platform === AdsPlatform.META &&
+      (!credential.grantedScopesCapturedAt ||
+        !credential.grantedScopes?.includes('ads_management'))
+    ) {
+      throw new ForbiddenException({
+        code: 'META_ADS_MANAGEMENT_REQUIRED',
+        message: 'Reconnect Meta and grant ads_management to change ads.',
+      });
     }
 
     if (platform === AdsPlatform.X && !credential.accessTokenSecret) {
@@ -104,6 +145,12 @@ export class AdsGatewayRequestContextService {
     }
 
     return {
+      ...(mode === 'write' && platform === AdsPlatform.META
+        ? {
+            brandId: credential.brandId ?? undefined,
+            pageId: credential.externalId ?? undefined,
+          }
+        : {}),
       accessToken: EncryptionUtil.decrypt(credential.accessToken),
       accessTokenSecret: credential.accessTokenSecret
         ? EncryptionUtil.decrypt(credential.accessTokenSecret)

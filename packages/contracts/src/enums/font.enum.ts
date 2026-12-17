@@ -19,6 +19,9 @@ export enum FontFamily {
   ARCHIVO_BLACK = 'ARCHIVO_BLACK',
   BANGERS = 'BANGERS',
   SPACE_GROTESK_BOLD = 'SPACE_GROTESK_BOLD',
+  FRAUNCES = 'FRAUNCES',
+  DM_SANS = 'DM_SANS',
+  DM_SANS_BOLD = 'DM_SANS_BOLD',
 }
 
 export interface FontFamilyMetadata {
@@ -60,6 +63,27 @@ export const FONT_FAMILY_METADATA: Record<FontFamily, FontFamilyMetadata> = {
     description: 'Clean all-caps condensed display face.',
     key: 'bebas-neue',
     label: 'Bebas Neue',
+  },
+  [FontFamily.DM_SANS]: {
+    cssFamily: 'DM Sans',
+    cssWeight: 400,
+    description: 'Clean, friendly sans for body text and captions.',
+    key: 'dm-sans',
+    label: 'DM Sans',
+  },
+  [FontFamily.DM_SANS_BOLD]: {
+    cssFamily: 'DM Sans',
+    cssWeight: 700,
+    description: 'Clean, friendly sans in bold for captions and headlines.',
+    key: 'dm-sans-bold',
+    label: 'DM Sans Bold',
+  },
+  [FontFamily.FRAUNCES]: {
+    cssFamily: 'Fraunces',
+    cssWeight: 400,
+    description: 'Warm, high-contrast serif for editorial headlines.',
+    key: 'fraunces',
+    label: 'Fraunces',
   },
   [FontFamily.INTER_BOLD]: {
     cssFamily: 'Inter',

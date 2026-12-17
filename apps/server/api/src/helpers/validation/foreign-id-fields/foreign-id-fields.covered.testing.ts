@@ -82,9 +82,18 @@ export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGrou
         'AdsGatewayCreateAdDto.credentialId',
         'AdsGatewayCreateAdSetDto.credentialId',
         'AdsGatewayCreateCampaignDto.credentialId',
+        'AdsGatewayUpdateAdDto.credentialId',
+        'AdsGatewayUpdateAdSetDto.credentialId',
         'AdsGatewayUpdateCampaignDto.credentialId',
+        'MetaLibraryDraftDto.credentialId',
       ],
       spec: 'services/ads-gateway/ads-gateway-request-context.service.spec.ts',
+    },
+    {
+      // The assets are looked up inside the connection's organization and
+      // brand: one outside it is not found and nothing is created at Meta.
+      fields: ['MetaLibraryDraftDto.assetIds'],
+      spec: 'services/integrations/meta-ads/services/meta-library-draft.service.spec.ts',
     },
     {
       // The brand is looked up inside the caller's organization before the

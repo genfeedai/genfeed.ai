@@ -1,10 +1,13 @@
 import type {
   IEditorClip,
   IEditorExportCompositionSnapshot,
+  IEditorTextOverlay,
 } from '@genfeedai/contracts/interfaces';
 import {
   buildEditorRenderStyle,
+  buildEditorTextOverlayStyle,
   editorStillScale,
+  editorTextOverlaySegments,
 } from '@genfeedai/utils/media/editor-render-style.util';
 import type { CSSProperties, ReactNode } from 'react';
 import {
@@ -49,6 +52,25 @@ function StillLayer({ clip }: { clip: IEditorClip }) {
         width: '100%',
       }}
     />
+  );
+}
+
+/** Text on a text track, lighting each word as it is spoken. */
+function TextLayer({ overlay }: { overlay: IEditorTextOverlay }) {
+  const frame = useCurrentFrame();
+
+  return (
+    <div style={buildEditorTextOverlayStyle(overlay)}>
+      {editorTextOverlaySegments(overlay, frame).map((segment) =>
+        segment.color ? (
+          <span key="spoken" style={{ color: segment.color }}>
+            {segment.text}
+          </span>
+        ) : (
+          segment.text
+        ),
+      )}
+    </div>
   );
 }
 
@@ -105,33 +127,7 @@ export function EditorComposition({ snapshot }: EditorCompositionProps) {
                 from={clip.startFrame}
               >
                 <VisualLayer clip={clip}>
-                  <div
-                    style={{
-                      backgroundColor: overlay.backgroundColor,
-                      color: overlay.color,
-                      fontFamily: overlay.fontFamily ?? 'Arial',
-                      fontSize: overlay.fontSize,
-                      fontWeight: overlay.fontWeight ?? 700,
-                      left: `${overlay.position.x}%`,
-                      padding: overlay.padding ?? 8,
-                      position: 'absolute',
-                      textShadow: '2px 2px 4px rgba(0,0,0,0.5)',
-                      top: `${overlay.position.y}%`,
-                      transform: 'translate(-50%, -50%)',
-                      whiteSpace: 'pre-wrap',
-                      ...(overlay.layout === 'card'
-                        ? {
-                            width: '82%',
-                            textAlign: 'center',
-                            lineHeight: 1.28,
-                            overflowWrap: 'anywhere',
-                            whiteSpace: 'normal',
-                          }
-                        : {}),
-                    }}
-                  >
-                    {overlay.text}
-                  </div>
+                  <TextLayer overlay={overlay} />
                 </VisualLayer>
               </Sequence>
             );

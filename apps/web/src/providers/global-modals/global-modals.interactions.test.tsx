@@ -88,6 +88,7 @@ vi.mock('@/components/lazy/modal/LazyModal', () => ({
   LazyModalPostBatch: makeStub('ModalPostBatch'),
   LazyModalPostRemix: makeStub('ModalPostRemix'),
   LazyModalPostRepurpose: makeStub('ModalPostRepurpose'),
+  LazyModalPostTranslate: makeStub('ModalPostTranslate'),
   LazyModalPrompt: makeStub('ModalPrompt'),
   LazyModalUpload: makeStub('ModalUpload'),
 }));

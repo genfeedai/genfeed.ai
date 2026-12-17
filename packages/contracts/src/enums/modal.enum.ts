@@ -37,6 +37,7 @@ export enum ModalEnum {
   POST_BATCH = 'modal-post-batch',
   POST_REMIX = 'modal-post-remix',
   POST_REPURPOSE = 'modal-post-repurpose',
+  POST_TRANSLATE = 'modal-post-translate',
   PRESET = 'modal-preset',
   PROMPT = 'modal-prompt',
   PROMPT_GALLERY = 'modal-prompt-gallery',

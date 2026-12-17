@@ -1,4 +1,4 @@
-import { getToolByName } from '@genfeedai/actions';
+import { describeAdWrite, getToolByName } from '@genfeedai/actions';
 
 const CAMEL_CASE_BOUNDARY_PATTERN = /([a-z])([A-Z])/g;
 const UNDERSCORES_PATTERN = /_/g;
@@ -62,6 +62,15 @@ export function describeMcpApprovalAction(
   args: Record<string, unknown>,
 ): { details: string | null; title: string } {
   const baseTitle = getToolByName(toolName)?.title ?? humanizeToken(toolName);
+  const adFacts = describeAdWrite(toolName, args);
+  if (adFacts) {
+    return {
+      details:
+        adFacts.map(({ label, value }) => `${label}: ${value}`).join(' · ') ||
+        null,
+      title: baseTitle,
+    };
+  }
   const type = readGenerationType(toolName, args);
   // "Generate image" says what will be made, so the type leaves the settings.
   const { type: _type, ...rest } = args;

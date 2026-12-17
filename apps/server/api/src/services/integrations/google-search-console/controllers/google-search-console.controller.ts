@@ -150,10 +150,7 @@ export class GoogleSearchConsoleController {
       this.credentialsService,
       body.state,
       CredentialPlatform.GOOGLE_SEARCH_CONSOLE,
-      {
-        organizationId: user.organizationId,
-        userId: user.userId ?? user.id,
-      },
+      user,
     );
     if (claim?.alreadyConnected) {
       return serializeSingle(request, CredentialSerializer, claim.credential);

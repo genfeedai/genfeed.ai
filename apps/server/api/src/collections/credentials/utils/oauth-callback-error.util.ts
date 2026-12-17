@@ -1,4 +1,8 @@
 import type { CredentialsService } from '@api/collections/credentials/services/credentials.service';
+import {
+  type OAuthCallbackCaller,
+  oauthCallerScope,
+} from '@api/collections/credentials/utils/oauth-verify-claim.util';
 import { CredentialPlatform } from '@genfeedai/contracts';
 import {
   EXTERNAL_CONNECTION_DENIED_STATE,
@@ -38,6 +42,7 @@ export async function throwIfOAuthCallbackError(
   credentialsService: OAuthCallbackCredentialStore,
   dto: OAuthCallbackErrorDto,
   platform: CredentialPlatform,
+  caller: OAuthCallbackCaller,
 ): Promise<void> {
   const error =
     typeof dto.error === 'string' && dto.error.trim().length > 0
@@ -65,6 +70,7 @@ export async function throwIfOAuthCallbackError(
   const credential = await credentialsService.findPendingOAuthCredential(
     state,
     platform,
+    oauthCallerScope(caller),
   );
 
   if (!credential || credential.isConnected) {

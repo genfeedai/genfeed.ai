@@ -50,6 +50,8 @@ export interface UnifiedAdSet {
   status: string;
   dailyBudget?: number;
   lifetimeBudget?: number;
+  /** Highest price for one click, in account currency. A bid, not a budget. */
+  maxCpcBid?: number;
   startDate?: string;
   endDate?: string;
   targeting?: Record<string, unknown>;
@@ -108,9 +110,24 @@ export interface CreateCampaignInput {
   specialAdCategories?: string[];
 }
 
-export interface UpdateCampaignInput {
+/** A resolved update was saved. A null record means the refresh failed.
+ * Use a read to get current values. Never repeat the write for this reason. */
+export interface AdsUpdateResult<TEntity, TChanges> {
+  id: string;
+  applied: TChanges;
+  record: TEntity | null;
+}
+
+export interface UpdateAdInput {
   name?: string;
   status?: string;
+}
+
+export interface UpdateAdSetInput extends UpdateCampaignInput {
+  endTime?: string;
+}
+
+export interface UpdateCampaignInput extends UpdateAdInput {
   dailyBudget?: number;
   lifetimeBudget?: number;
 }
@@ -121,6 +138,8 @@ export interface CreateAdSetInput {
   targeting: Record<string, unknown>;
   dailyBudget?: number;
   lifetimeBudget?: number;
+  /** Highest price for one click, in account currency. A bid, not a budget. */
+  maxCpcBid?: number;
   billingEvent?: string;
   optimizationGoal?: string;
   startTime?: string;
@@ -198,7 +217,17 @@ export interface IAdsAdapter {
     ctx: AdsAdapterContext,
     campaignId: string,
     input: UpdateCampaignInput,
-  ): Promise<UnifiedCampaign>;
+  ): Promise<UnifiedCampaign | null>;
+  updateAdSet?(
+    ctx: AdsAdapterContext,
+    adSetId: string,
+    input: UpdateAdSetInput,
+  ): Promise<UnifiedAdSet | null>;
+  updateAd?(
+    ctx: AdsAdapterContext,
+    adId: string,
+    input: UpdateAdInput,
+  ): Promise<UnifiedAd | null>;
   listAdSets(
     ctx: AdsAdapterContext,
     campaignId: string,

@@ -683,22 +683,23 @@ listed.
 | --- | --- |
 | `get_context` | `account`, `brands`, `organizations`, `brand_context`, `brand_completeness`, `brand_scan_status` |
 | `setup_brand` | `onboard`, `interview_*`, `connect_account`, `connect_oauth`, `brand_kit`, `voice_draft`, `voice_save`, `generation_settings` |
-| `generate_text` | `content`, `turbo`, `repurpose`, `enhance` |
+| `generate_text` | `content`, `turbo`, `repurpose`, `translate`, `enhance` |
 | `generate_media` | `media`, `transform`, `model_3d`, `visual_code*`, `plan_*` and `start_*` for video, slideshow and long form |
 | `check_job` | `job`, `model3d`, `visual_code_project`, `workflow_run`, `workflow_status` |
 | `get_generation_catalog` | `options`, `presets`, `preset`, `storyboard_capabilities`, `visual_code_catalog`, `visual_code_quote` |
-| `get_content` | `posts`, `release`, `articles`, `article_preview`, `newsletters` |
+| `get_content` | `posts`, `release`, `articles`, `article_preview`, `newsletters`; clip and editor projects: `clip_projects`, `clip_project`, `highlights`, `clip_context`, `editor_projects`, `editor_project` |
 | `save_post` | `post`, `article`, `article_update`, `campaign`, `track_link`, `newsletter`, `newsletter_update` |
 | `schedule_release`, `control_release` | `create`, `update`, `follow_up`; `control`, `publish`, `edit_post`, `remove_post`, `remove_asset`, `move_assets`, `newsletter_send` |
 | `check_channel` | `capabilities`, `validate`, `readiness`, `music`, `connection_status`, `linkedin_connection` |
 | `upload_media` | `request`, `complete`, `make_character`; organize the Library: `rename`, `move`, `tag`, `trash`, `restore`, `folders`, `new_folder`, `rename_folder`, `delete_folder` |
 | `get_insights` | `overview`, `content`, `video`, `linkedin`, `performance`, `trends` (also the outlier library: TikTok, Instagram and X posts that beat their creator's typical post), `news` (recent stories from the brand's RSS feeds and a news search on its niche, ranked), `worked`, `newsletter_subscribers`, `newsletter_results` |
 | `get_ads` | Meta, Google and TikTok accounts, campaigns, insights, top performers, `research`, `research_detail`, `discover` (saved public discovery corpus, free), and `search` (live Meta/TikTok Ad Library keyword search returning stable public ad IDs) |
+| `manage_ads` | `meta_update_campaign`, `meta_update_adset`, `meta_update_ad`: rename, pause or change a budget in a connected Meta ad account. Needs the `admin` scope and an owner or admin, and every change waits for approval |
 | `get_knowledge`, `manage_knowledge` | read and search; capture, assign purpose, archive, retry |
 | `get_workspace`, `manage_workspace` | tasks, activity, inbox, review queue, conversations; new task, task update, chat |
 | `manage_social` | `draft_reply`, `approve_draft`, `reject_draft`, `reply`, `dm`, `assign`, `tag`, `resolve` |
 | `find_workflows`, `manage_workflow` | list, templates, runs, inspect; create, duplicate, install, schedule, execute |
-| `get_video_projects`, `run_video_project` | clip and editor projects; create, analyze, run, recut, render |
+| `run_video_project` | clip and editor projects: create, analyze, run, recut, editor draft, render |
 | `find_inspiration`, `save_remix`, `run_remix` | Instagram and X inspiration; import and edit a saved concept; quote, start, control |
 | `manage_skill` | `create`, `fork`, `publish`, `rollback`, `archive`, `export`, `verify_pro`, `install_pro` |
 | `find_tools`, `get_assets` | discover tools; browse the Library |
@@ -939,7 +940,7 @@ The MCP server serves a self-contained HTML resource at
 ChatGPT `openai/outputTemplate` alias. The widget uses the standard MCP Apps
 JSON-RPC bridge, and its only tool call is the read-only `check_job(action=job)`.
 The resource bundles Genfeed's shared Card, Button, Badge, typography, media
-players and Dialog components with the product stylesheet and Satoshi served from the MCP origin. Its content
+players and Dialog components with the product stylesheet and DM Sans served from the MCP origin. Its content
 hash changes when shared UI, styles or the font change, invalidating host caches.
 No separate ChatGPT frontend deployment is needed.
 

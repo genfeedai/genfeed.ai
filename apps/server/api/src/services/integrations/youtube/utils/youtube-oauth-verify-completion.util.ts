@@ -4,6 +4,7 @@ import type { CredentialsService } from '@api/collections/credentials/services/c
 import { throwIfOAuthCallbackError } from '@api/collections/credentials/utils/oauth-callback-error.util';
 import {
   claimOAuthVerifyCredential,
+  type OAuthCallbackCaller,
   verifiedOAuthState,
 } from '@api/collections/credentials/utils/oauth-verify-claim.util';
 import type { SocialSourceHistoryImportService } from '@api/collections/social-sources/services/social-source-history-import.service';
@@ -50,6 +51,7 @@ type YoutubeConnectedChannelDetails = {
 };
 
 export type YoutubeOAuthVerifyCompletionInput = {
+  caller: OAuthCallbackCaller;
   code: string | undefined;
   configService: ConfigService;
   correlationId: string;
@@ -68,6 +70,7 @@ export async function completeYoutubeOAuthVerification(
   input: YoutubeOAuthVerifyCompletionInput,
 ): Promise<CredentialDocument> {
   const {
+    caller,
     code,
     configService,
     correlationId,
@@ -87,6 +90,7 @@ export async function completeYoutubeOAuthVerification(
     credentialsService,
     dto,
     CredentialPlatform.YOUTUBE,
+    caller,
   );
 
   progress.stage = 'request_validation';
@@ -108,6 +112,7 @@ export async function completeYoutubeOAuthVerification(
     credentialsService,
     state,
     CredentialPlatform.YOUTUBE,
+    caller,
   );
   if (claim?.alreadyConnected) {
     return claim.credential;

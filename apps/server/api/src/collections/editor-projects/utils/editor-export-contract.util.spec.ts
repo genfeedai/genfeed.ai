@@ -152,6 +152,55 @@ describe('buildValidatedEditorExportContract', () => {
     ).toThrow('video or text clip');
   });
 
+  it('exports the zoom, still motion and caption styling the editor shows', () => {
+    const styled = structuredClone(tracks);
+    const overlay = {
+      ...styled[1].clips[0].textOverlay,
+      borderRadius: 24,
+      highlightColor: '#7c3aed',
+      layout: 'caption',
+      wordStartFrames: [0, 12],
+    };
+    Object.assign(styled[0].clips[0], { stillMotion: 'cover', zoom: 1.25 });
+    Object.assign(styled[1].clips[0], { textOverlay: overlay });
+
+    const { snapshot } = buildValidatedEditorExportContract({
+      ...project,
+      tracks: styled,
+    });
+
+    expect(snapshot.tracks[0].clips[0]).toMatchObject({
+      stillMotion: 'cover',
+      zoom: 1.25,
+    });
+    expect(snapshot.tracks[1].clips[0].textOverlay).toMatchObject(overlay);
+  });
+
+  it('rejects an invalid zoom, corner radius and word timing', () => {
+    const styled = structuredClone(tracks);
+    Object.assign(styled[0].clips[0], { zoom: 0.5 });
+    Object.assign(styled[1].clips[0].textOverlay ?? {}, {
+      borderRadius: -1,
+      wordStartFrames: [12, 0],
+    });
+
+    try {
+      buildValidatedEditorExportContract({ ...project, tracks: styled });
+      expect.unreachable();
+    } catch (error) {
+      expect(error).toBeInstanceOf(EditorExportContractValidationError);
+      expect(
+        (error as EditorExportContractValidationError).violations.map(
+          ({ code }) => code,
+        ),
+      ).toEqual([
+        'editor_export_clip_zoom_invalid',
+        'editor_export_text_radius_invalid',
+        'editor_export_text_word_frames_invalid',
+      ]);
+    }
+  });
+
   it('accepts percentage boundary values', () => {
     const boundaryTracks = structuredClone(tracks);
     boundaryTracks[0].clips[0].volume = 0;

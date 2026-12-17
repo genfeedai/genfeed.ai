@@ -16,6 +16,7 @@ const baseHandlers = {
   onOpenPlatformUrl: vi.fn(),
   onRemix: vi.fn(),
   onRepurpose: vi.fn(),
+  onTranslate: vi.fn(),
   onRetry: vi.fn(),
   onViewIngredient: vi.fn(),
 };

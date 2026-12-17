@@ -34,7 +34,7 @@ interface ResolvedIdentityInputs {
   photoUrl?: string;
   savedVoice?: {
     externalVoiceId?: string | null;
-    provider?: string | null;
+    voiceProvider?: string | null;
     sampleAudioUrl?: string | null;
   };
 }
@@ -377,7 +377,7 @@ describe('AvatarVideoGenerationService', () => {
         id: 'brand-1',
       });
       voicesService.findOne.mockResolvedValue({
-        provider: VoiceProvider.GENFEED_AI,
+        voiceProvider: VoiceProvider.GENFEED_AI,
         sampleAudioUrl: 'https://cdn.example.com/reference.wav',
       });
       byokService.resolveApiKey.mockImplementation(
@@ -427,7 +427,7 @@ describe('AvatarVideoGenerationService', () => {
         id: 'brand-1',
       });
       voicesService.findOne.mockResolvedValue({
-        provider: VoiceProvider.GENFEED_AI,
+        voiceProvider: VoiceProvider.GENFEED_AI,
         sampleAudioUrl: 'https://cdn.example.com/reference.wav',
       });
       byokService.resolveApiKey.mockImplementation(
@@ -1180,7 +1180,7 @@ describe('AvatarVideoGenerationService', () => {
       id: 'voice-fleet-1',
       isCloned: true,
       organizationId: context.organizationId,
-      provider: VoiceProvider.GENFEED_AI,
+      voiceProvider: VoiceProvider.GENFEED_AI,
       sampleAudioUrl: 'https://cdn.example.com/reference.wav',
     });
     byokService.resolveApiKey.mockImplementation(
@@ -1449,7 +1449,7 @@ describe('AvatarVideoGenerationService', () => {
       id: 'voice-fleet-1',
       isCloned: true,
       organizationId: context.organizationId,
-      provider: VoiceProvider.GENFEED_AI,
+      voiceProvider: VoiceProvider.GENFEED_AI,
       sampleAudioUrl: 'https://cdn.example.com/reference.wav',
     });
     sharedService.createMediaDocumentsInternal.mockImplementation(async () => {
@@ -1522,7 +1522,7 @@ describe('AvatarVideoGenerationService', () => {
       id: 'voice-elevenlabs-1',
       isCloned: false,
       organizationId: context.organizationId,
-      provider: VoiceProvider.ELEVENLABS,
+      voiceProvider: VoiceProvider.ELEVENLABS,
       sampleAudioUrl: null,
     });
     sharedService.createMediaDocumentsInternal.mockImplementation(async () => {
@@ -1678,7 +1678,7 @@ describe('AvatarVideoGenerationService', () => {
       id: 'voice-catalog-1',
       isCloned: false,
       organizationId: context.organizationId,
-      provider: VoiceProvider.ELEVENLABS,
+      voiceProvider: VoiceProvider.ELEVENLABS,
       sampleAudioUrl: null,
     });
 
@@ -1699,6 +1699,29 @@ describe('AvatarVideoGenerationService', () => {
     expect(resolved.elevenlabsVoiceId).toBe('catalog-elevenlabs-voice');
   });
 
+  it('uses the requested voice provider when the saved voice has none', async () => {
+    const { service, voicesService } = createService();
+    voicesService.findOne.mockResolvedValue({
+      externalVoiceId: 'imported-voice',
+      id: 'voice-imported-1',
+      organizationId: context.organizationId,
+      sampleAudioUrl: null,
+      voiceProvider: null,
+    });
+
+    const resolved = await resolveIdentityInputs(
+      service,
+      {
+        clonedVoiceId: 'voice-imported-1',
+        text: 'Create the founder update',
+        voiceProvider: VoiceProvider.ELEVENLABS,
+      },
+      { agentConfig: {} } as unknown as BrandDocument,
+    );
+
+    expect(resolved.elevenlabsVoiceId).toBe('imported-voice');
+  });
+
   it('admits an authorized provider-backed saved voice', async () => {
     const {
       brandsService,
@@ -1716,7 +1739,7 @@ describe('AvatarVideoGenerationService', () => {
       id: 'voice-elevenlabs-1',
       isCloned: false,
       organizationId: context.organizationId,
-      provider: VoiceProvider.ELEVENLABS,
+      voiceProvider: VoiceProvider.ELEVENLABS,
       sampleAudioUrl: null,
     });
 
@@ -1762,7 +1785,7 @@ describe('AvatarVideoGenerationService', () => {
       id: 'voice-fleet-1',
       isCloned: true,
       organizationId: context.organizationId,
-      provider: VoiceProvider.GENFEED_AI,
+      voiceProvider: VoiceProvider.GENFEED_AI,
       sampleAudioUrl: 'https://cdn.example.com/reference.wav',
     });
 
@@ -1807,7 +1830,7 @@ describe('AvatarVideoGenerationService', () => {
       id: 'voice-clone-only',
       isCloned: true,
       organizationId: context.organizationId,
-      provider: VoiceProvider.GENFEED_AI,
+      voiceProvider: VoiceProvider.GENFEED_AI,
       sampleAudioUrl: null,
     });
 
@@ -1910,7 +1933,7 @@ describe('AvatarVideoGenerationService', () => {
           id: 'voice-clone-only',
           isCloned: true,
           organizationId: context.organizationId,
-          provider: VoiceProvider.GENFEED_AI,
+          voiceProvider: VoiceProvider.GENFEED_AI,
           sampleAudioUrl: null,
         });
       }
@@ -1968,7 +1991,7 @@ describe('AvatarVideoGenerationService', () => {
       id: 'voice-clone-only',
       isCloned: true,
       organizationId: context.organizationId,
-      provider: VoiceProvider.GENFEED_AI,
+      voiceProvider: VoiceProvider.GENFEED_AI,
       sampleAudioUrl: null,
     });
     orgSettingsService.findOne.mockResolvedValue({
@@ -2371,5 +2394,92 @@ describe('AvatarVideoGenerationService', () => {
     ).rejects.toThrow('Training is incomplete');
     expect(h.creditsUtilsService.reserveCredits).not.toHaveBeenCalled();
     expect(h.elevenlabsService.generateAndUploadAudio).not.toHaveBeenCalled();
+  });
+
+  describe('speech kept for captions', () => {
+    const generate = async (
+      h: ReturnType<typeof createService>,
+      speech: Record<string, string>,
+    ) => {
+      h.brandsService.findOne.mockResolvedValue({
+        agentConfig: {},
+        id: 'brand-1',
+      });
+      h.videosService.prisma.ingredient.findFirst.mockResolvedValue({
+        providerData: { generationEntry: 'studio' },
+      });
+      await h.service.generateAvatarVideo(
+        {
+          photoUrl: 'https://cdn.example.com/avatar.png',
+          text: 'Founder update',
+          ...speech,
+        },
+        context,
+      );
+      return h.videosService.prisma.ingredient.update.mock.calls
+        .map(([input]) => input.data.providerData)
+        .find(Boolean);
+    };
+
+    it('stores the script and the ElevenLabs word times', async () => {
+      const h = createService();
+      h.elevenlabsService.generateAndUploadAudio.mockResolvedValue({
+        audioUrl: 'https://cdn.example.com/speech.mp3',
+        duration: 1,
+        wordTimings: [
+          { endSeconds: 0.4, startSeconds: 0 },
+          { endSeconds: 1, startSeconds: 0.5 },
+        ],
+      });
+
+      await expect(
+        generate(h, { elevenlabsVoiceId: 'voice-1' }),
+      ).resolves.toEqual({
+        generationEntry: 'studio',
+        speechText: 'Founder update',
+        speechWordTimings: [
+          [0, 0.4],
+          [0.5, 1],
+        ],
+      });
+    });
+
+    it('keeps the word times of a narration the user approved first', async () => {
+      const h = createService();
+      h.ingredientsService.findOne.mockResolvedValue({
+        category: IngredientCategory.VOICE,
+        cdnUrl: 'https://cdn.example.com/narration.mp3',
+        id: 'narration-1',
+        metadata: { duration: 1 },
+        providerData: {
+          speechWordTimings: [
+            [0, 0.4],
+            [0.5, 1],
+          ],
+        },
+        status: IngredientStatus.GENERATED,
+      });
+
+      await expect(
+        generate(h, { audioIngredientId: 'narration-1' }),
+      ).resolves.toEqual({
+        generationEntry: 'studio',
+        speechText: 'Founder update',
+        speechWordTimings: [
+          [0, 0.4],
+          [0.5, 1],
+        ],
+      });
+      expect(h.elevenlabsService.generateAndUploadAudio).not.toHaveBeenCalled();
+    });
+
+    it('stores only the script for a HeyGen voice', async () => {
+      await expect(
+        generate(createService(), { heygenVoiceId: 'voice-1' }),
+      ).resolves.toEqual({
+        generationEntry: 'studio',
+        speechText: 'Founder update',
+      });
+    });
   });
 });

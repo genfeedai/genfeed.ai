@@ -262,6 +262,25 @@ describe('cards for settings, plans and receipts', () => {
     ]);
   });
 
+  it('names the languages saved and the ones that failed', () => {
+    expect(
+      buildCardView('translate_post', {
+        drafts: [
+          { id: 'post-es', language: 'es' },
+          { id: 'post-ja', language: 'ja' },
+        ],
+        failedLanguages: ['de'],
+      })?.cards[0],
+    ).toMatchObject({
+      facts: [
+        { label: 'Languages', value: 'Spanish, Japanese' },
+        { label: 'Not translated', value: 'German' },
+      ],
+      status: 'draft',
+      title: '2 translated drafts',
+    });
+  });
+
   it('shows a campaign with its goal, window, audience and tone', () => {
     expect(
       buildCardView('manage_campaign', {

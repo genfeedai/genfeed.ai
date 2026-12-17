@@ -48,6 +48,9 @@ enum FontFamily {
   ARCHIVO_BLACK
   BANGERS
   SPACE_GROTESK_BOLD
+  FRAUNCES
+  DM_SANS
+  DM_SANS_BOLD
 }
 
 enum IngredientCategory {
@@ -3303,6 +3306,8 @@ learningCheckpoints ContentLearningCheckpoint[]
   format                         String             @default("standard")
   label                          String?
   description                    String
+  // ISO 639-1 language of a translated post; null when the post was not translated.
+  language                       String?
   category                       PostCategory       @default(TEXT)
   scheduledDate                  DateTime?
   timezone                       String             @default("UTC")
@@ -5726,6 +5731,7 @@ model AvatarTwin {
   supportedEngines     String[]         @default([])
   previewImageUrl      String?
   voiceId              String?
+  externalPermissionAt DateTime?
   consentLinkExpiresAt DateTime?
   failureCode          String?
   failureMessage       String?

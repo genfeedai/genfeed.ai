@@ -1,0 +1,334 @@
+import { createHash } from 'node:crypto';
+import { assertUrlNotPrivate } from '@api/helpers/utils/ssrf/ssrf.util';
+import type { AdsGatewayRequestContextService } from '@api/services/ads-gateway/ads-gateway-request-context.service';
+import type { MetaLibraryDraftDto } from '@api/services/ads-gateway/dto/meta-library-draft.dto';
+import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { scopedWhere } from '@api/tenancy/scoped-where';
+import {
+  AssetScope,
+  IngredientCategory,
+  IngredientStatus,
+} from '@genfeedai/prisma';
+import { Traced } from '@libs/tracing/traced';
+import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+} from '@nestjs/common';
+import { isAxiosError } from 'axios';
+import { declaredSpecialAdCategories } from '../utils/meta-campaign.util';
+import { MetaAdsService } from './meta-ads.service';
+
+type Context = Awaited<
+  ReturnType<AdsGatewayRequestContextService['metaDraftContext']>
+>;
+type Progress = {
+  fingerprint: string;
+  pending?: string;
+  campaignId?: string;
+  adSetId?: string;
+  adIds: string[];
+  media: ({ imageHash: string } | { videoId: string })[];
+};
+const COUNTRY = /^[A-Z]{2}$/;
+
+function digest(values: unknown[]) {
+  return createHash('sha256').update(JSON.stringify(values)).digest('hex');
+}
+function encode(progress: Progress) {
+  return EncryptionUtil.encrypt(JSON.stringify(progress));
+}
+function checkUrl(url: string) {
+  assertUrlNotPrivate(url);
+  const parsed = new URL(url);
+  if (parsed.protocol !== 'https:' || parsed.username || parsed.password)
+    throw new BadRequestException('Expected a public HTTPS URL.');
+}
+
+function draftResult(progress: Progress, requestId: string, account: string) {
+  return (
+    outcome: 'complete' | 'partial' | 'review_required',
+    step?: string,
+  ) => ({
+    outcome,
+    step,
+    requestId,
+    campaignId: progress.campaignId,
+    adSetId: progress.adSetId,
+    adIds: progress.adIds,
+    adsManagerUrl: `https://business.facebook.com/adsmanager/manage/campaigns?act=${account.slice(4)}${progress.campaignId ? `&selected_campaign_ids=${encodeURIComponent(progress.campaignId)}` : ''}`,
+  });
+}
+
+@Traced()
+@Injectable()
+export class MetaLibraryDraftService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly meta: MetaAdsService,
+  ) {}
+
+  async create(ctx: Context, input: MetaLibraryDraftDto) {
+    const { accessToken: token } = ctx;
+    const {
+      adAccountId: account,
+      assetIds,
+      name,
+      linkUrl,
+      headline,
+      body,
+    } = input;
+    const specialAdCategories = declaredSpecialAdCategories(
+      input.specialAdCategories,
+    );
+    checkUrl(linkUrl);
+    const assets = await this.readAssets(ctx, assetIds);
+    const { progress, save } = await this.open(ctx, input);
+    const result = draftResult(progress, input.requestId, account);
+    if (progress.pending) return result('review_required', progress.pending);
+    if (progress.adIds.length === assetIds.length) return result('complete');
+    let step = 'account';
+    // Claim each external write durably. A crash or uncertain reply leaves the claim
+    // in place. Never issue a second create to discover whether the first succeeded.
+    const perform = async <T>(
+      label: string,
+      run: () => Promise<T>,
+      apply: (value: T) => void,
+    ) => {
+      step = label;
+      progress.pending = label;
+      await save();
+      try {
+        const value = await run();
+        apply(value);
+      } catch (error: unknown) {
+        if (
+          isAxiosError(error) &&
+          [400, 401, 403, 404, 422, 429].includes(error.response?.status ?? 0)
+        ) {
+          delete progress.pending;
+          await save();
+        }
+        throw error;
+      }
+      delete progress.pending;
+      try {
+        await save();
+      } catch (error: unknown) {
+        progress.pending = label;
+        throw error;
+      }
+    };
+    try {
+      const { country, dailyBudget } = await this.meta.draftDefaults(
+        token,
+        account,
+      );
+      if (!country || !COUNTRY.test(country) || !dailyBudget)
+        throw new BadRequestException(
+          'Missing Meta business country or minimum budget.',
+        );
+      if (!progress.campaignId) {
+        await perform(
+          'campaign',
+          () =>
+            this.meta.createCampaign(token, account, {
+              name,
+              objective: 'OUTCOME_TRAFFIC',
+              specialAdCategories,
+              specialAdCategoryCountries: [country],
+              status: 'PAUSED',
+            }),
+          (id) => {
+            progress.campaignId = this.id(id);
+          },
+        );
+      }
+      const campaignId = this.id(progress.campaignId);
+      if (!progress.adSetId) {
+        await perform(
+          'adset',
+          () =>
+            this.meta.createAdSet(token, account, {
+              name,
+              campaignId,
+              billingEvent: 'IMPRESSIONS',
+              optimizationGoal: 'LINK_CLICKS',
+              dailyBudget,
+              targeting: { geoLocations: { countries: [country] } },
+            }),
+          (id) => {
+            progress.adSetId = this.id(id);
+          },
+        );
+      }
+      const adSetId = this.id(progress.adSetId);
+      for (let i = progress.adIds.length; i < assets.length; i++) {
+        const asset = assets[i];
+        const adName = `${name} (${i + 1})`;
+        if (!progress.media[i]) {
+          if (asset.isVideo) {
+            await perform(
+              `video-${i}`,
+              () => this.meta.uploadAdVideo(token, account, asset.url, adName),
+              (video) => {
+                progress.media[i] = { videoId: this.id(video.videoId) };
+              },
+            );
+          } else {
+            await perform(
+              `image-${i}`,
+              () => this.meta.uploadAdImage(token, account, asset.url),
+              (image) => {
+                progress.media[i] = { imageHash: this.id(image.hash) };
+              },
+            );
+          }
+        }
+        const media = progress.media[i];
+        step = `thumbnail-${i}`;
+        const thumbnailUrl =
+          'videoId' in media
+            ? await this.meta.getAdVideoThumbnailUrl(token, media.videoId)
+            : undefined;
+        await perform(
+          `ad-${i}`,
+          () =>
+            this.meta.createAd(token, account, {
+              name: adName,
+              adSetId,
+              creative: {
+                ...media,
+                thumbnailUrl,
+                pageId: ctx.pageId,
+                body,
+                title: headline,
+                linkUrl,
+                callToAction: 'LEARN_MORE',
+              },
+            }),
+          (id) => progress.adIds.push(this.id(id)),
+        );
+      }
+      return result('complete');
+    } catch (error: unknown) {
+      if (step === 'account' && error instanceof BadRequestException)
+        throw error;
+      return result(progress.pending ? 'review_required' : 'partial', step);
+    }
+  }
+
+  private id(value: string | undefined) {
+    if (!value) throw new Error('Missing Meta reference.');
+    return value;
+  }
+
+  private async readAssets(ctx: Context, assetIds: string[]) {
+    const rows = await this.prisma.ingredient.findMany({
+      where: scopedWhere(ctx.organizationId, {
+        brandId: ctx.brandId,
+        id: { in: assetIds },
+        trainingId: null,
+        isDraftRender: false,
+        OR: [{ scope: { not: AssetScope.USER } }, { userId: ctx.userId }],
+        category: { in: [IngredientCategory.IMAGE, IngredientCategory.VIDEO] },
+        status: {
+          in: [
+            IngredientStatus.UPLOADED,
+            IngredientStatus.GENERATED,
+            IngredientStatus.VALIDATED,
+          ],
+        },
+      }),
+      select: { id: true, category: true, cdnUrl: true },
+    });
+    return assetIds.map((id) => {
+      const asset = rows.find((row) => row.id === id);
+      if (!asset?.cdnUrl)
+        throw new BadRequestException(
+          'Select ready Library images or videos from the connected brand.',
+        );
+      checkUrl(asset.cdnUrl);
+      return {
+        url: asset.cdnUrl,
+        isVideo: asset.category === IngredientCategory.VIDEO,
+      };
+    });
+  }
+
+  private async open(ctx: Context, input: MetaLibraryDraftDto) {
+    const { organizationId, brandId, pageId } = ctx;
+    const {
+      credentialId,
+      requestId,
+      name,
+      adAccountId,
+      assetIds,
+      headline,
+      body,
+      linkUrl,
+      specialAdCategories,
+    } = input;
+    const id = digest([
+      'meta-library-draft',
+      organizationId,
+      brandId,
+      requestId,
+    ]);
+    const fingerprint = digest([
+      credentialId,
+      pageId,
+      adAccountId,
+      name,
+      assetIds,
+      headline,
+      body,
+      linkUrl,
+      [...specialAdCategories].sort(),
+    ]);
+    const where = scopedWhere(organizationId, { id, brandId, credentialId });
+    const jobs = this.prisma.adBulkUploadJob;
+    // The bulk job list is not the place to expose Meta IDs or approved copy.
+    await jobs.createMany({
+      data: [
+        {
+          id,
+          brandId,
+          credentialId,
+          organizationId,
+          data: { receipt: encode({ fingerprint, adIds: [], media: [] }) },
+        },
+      ],
+      skipDuplicates: true,
+    });
+    const job = await jobs.findFirst({ where, select: { data: true } });
+    if (
+      !job?.data ||
+      typeof job.data !== 'object' ||
+      !('receipt' in job.data) ||
+      typeof job.data.receipt !== 'string'
+    )
+      throw new ConflictException('Draft request unavailable.');
+    let receipt = job.data.receipt;
+    const progress = JSON.parse(EncryptionUtil.decrypt(receipt)) as Progress;
+    if (progress.fingerprint !== fingerprint)
+      throw new ConflictException('Retry with the original approved input.');
+    const save = async () => {
+      const next = encode(progress);
+      const updated = await jobs.updateMany({
+        where: scopedWhere(organizationId, {
+          id,
+          brandId,
+          credentialId,
+          data: { path: ['receipt'], equals: receipt },
+        }),
+        data: { data: { receipt: next } },
+      });
+      if (updated.count !== 1)
+        throw new ConflictException('This draft is already running.');
+      receipt = next;
+    };
+    return { progress, save };
+  }
+}

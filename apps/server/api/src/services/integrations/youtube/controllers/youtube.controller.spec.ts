@@ -256,7 +256,7 @@ describe('YoutubeController', () => {
     const dto = { code: 'google_auth_code', state };
 
     it('should exchange code and update credential', async () => {
-      await controller.verify(mockRequest, dto);
+      await controller.verify(mockRequest, mockUser, dto);
       expect(youtubeService.exchangeCodeForTokens).toHaveBeenCalledWith(
         'google_auth_code',
       );
@@ -296,7 +296,7 @@ describe('YoutubeController', () => {
         title: 'My Channel',
       });
 
-      await controller.verify(mockRequest, dto);
+      await controller.verify(mockRequest, mockUser, dto);
 
       expect(credentialsService.updateExternalProfile).toHaveBeenCalledWith(
         credentialId,
@@ -309,14 +309,14 @@ describe('YoutubeController', () => {
     });
 
     it('should throw BAD_REQUEST when code is missing', async () => {
-      await expect(controller.verify(mockRequest, { state })).rejects.toThrow(
-        HttpException,
-      );
+      await expect(
+        controller.verify(mockRequest, mockUser, { state }),
+      ).rejects.toThrow(HttpException);
     });
 
     it('should throw BAD_REQUEST when state is missing', async () => {
       await expect(
-        controller.verify(mockRequest, { code: 'abc' }),
+        controller.verify(mockRequest, mockUser, { code: 'abc' }),
       ).rejects.toThrow(HttpException);
     });
 
@@ -324,9 +324,9 @@ describe('YoutubeController', () => {
       credentialsService.claimPendingOAuthCredential.mockResolvedValueOnce(
         null,
       );
-      await expect(controller.verify(mockRequest, dto)).rejects.toThrow(
-        HttpException,
-      );
+      await expect(
+        controller.verify(mockRequest, mockUser, dto),
+      ).rejects.toThrow(HttpException);
     });
 
     it('should throw INTERNAL_SERVER_ERROR when refresh token not saved', async () => {
@@ -334,13 +334,13 @@ describe('YoutubeController', () => {
         id: credentialId,
         refreshToken: null,
       });
-      await expect(controller.verify(mockRequest, dto)).rejects.toThrow(
-        HttpException,
-      );
+      await expect(
+        controller.verify(mockRequest, mockUser, dto),
+      ).rejects.toThrow(HttpException);
     });
 
     it('should get channel details after credential save', async () => {
-      await controller.verify(mockRequest, dto);
+      await controller.verify(mockRequest, mockUser, dto);
       expect(youtubeService.getChannelDetails).toHaveBeenCalledWith(
         orgId.toString(),
         brandId.toString(),
@@ -349,7 +349,7 @@ describe('YoutubeController', () => {
     });
 
     it('refreshes authorized warm-up signals after a successful connection', async () => {
-      await controller.verify(mockRequest, dto);
+      await controller.verify(mockRequest, mockUser, dto);
       expect(youtubeAuthorizedSignalsService.refresh).toHaveBeenCalledWith({
         accessToken: 'yt_access',
         credentialId,
@@ -367,7 +367,7 @@ describe('YoutubeController', () => {
       );
 
       const failure = await controller
-        .verify(mockRequest, dto)
+        .verify(mockRequest, mockUser, dto)
         .catch((error: unknown) => error);
 
       expect(failure).toBeInstanceOf(HttpException);
@@ -395,7 +395,7 @@ describe('YoutubeController', () => {
       youtubeService.getChannelDetails.mockResolvedValueOnce(undefined);
 
       const failure = await controller
-        .verify(mockRequest, dto)
+        .verify(mockRequest, mockUser, dto)
         .catch((error: unknown) => error);
 
       expect(failure).toBeInstanceOf(HttpException);
@@ -425,7 +425,7 @@ describe('YoutubeController', () => {
       } as unknown as Request;
 
       const failure = await controller
-        .verify(request, dto)
+        .verify(request, mockUser, dto)
         .catch((error: unknown) => error);
 
       expect((failure as HttpException).getResponse()).toEqual(
@@ -440,7 +440,7 @@ describe('YoutubeController', () => {
     });
 
     it('should reactivate previously deleted credential', async () => {
-      await controller.verify(mockRequest, dto);
+      await controller.verify(mockRequest, mockUser, dto);
       const patchCall = credentialsService.patch.mock.calls[0] as [
         string,
         Record<string, unknown>,
