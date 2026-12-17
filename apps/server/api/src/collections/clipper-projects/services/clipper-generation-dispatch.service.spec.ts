@@ -158,6 +158,7 @@ function createHarness(input: {
     claims,
     generations,
     projectPatches,
+    project,
     rows,
     service: new ClipperGenerationDispatchService(
       projects,
@@ -226,6 +227,28 @@ describe('ClipperGenerationDispatchService retryFailedClips', () => {
 });
 
 describe('ClipperGenerationDispatchService generateClips', () => {
+  it('saves the approved podcast selection for the recap before rendering', async () => {
+    const harness = createHarness({
+      look: lookWithEngines([]),
+      projectStatus: 'analyzed',
+      results: [],
+    });
+    harness.project.settings = { mode: 'raw-cut', preset: 'podcast' };
+    harness.project.sourceVideoS3Key = 'ingredients/videos/episode';
+    await harness.service.generateClips('org-1', 'user-1', 'project-1', {
+      ...generateDto(),
+      mode: 'raw-cut',
+    });
+    expect(harness.projectPatches[0]).toMatchObject({
+      settings: { preset: 'podcast' },
+      podcastHighlightIds: ['h1'],
+    });
+    expect(harness.generations[0]).toMatchObject({
+      mode: 'raw-cut',
+      highlights: [{ id: 'h1' }],
+    });
+  });
+
   it('returns an actionable error before changing the project or funding a run', async () => {
     const harness = createHarness({
       look: lookWithEngines(['avatar_iv']),

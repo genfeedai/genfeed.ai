@@ -148,6 +148,18 @@ describe('ClipperProjectLibrarySourceService', () => {
       ]);
     });
 
+    it('uses the podcast preset only when the caller tags the recording', async () => {
+      ingredients = [readyVideo];
+      await service.createFromIngredient(libraryUser, {
+        ingredientId: 'video-1',
+        name: '[podcast] Episode',
+      });
+      expect(projects[0]).toMatchObject({
+        brandId: 'brand-1',
+        settings: { preset: 'podcast', flow: 'review', mode: 'raw-cut' },
+      });
+    });
+
     it('retains a recoverable failed project when its canonical analysis cannot be queued', async () => {
       ingredients = [readyVideo];
       isQueueDown = true;

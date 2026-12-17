@@ -303,6 +303,8 @@ describe('raw-cut clip pipeline integration', () => {
       } as unknown as FilesClientService,
       rawCutClipService,
       logger,
+      {} as never,
+      {} as never,
     );
   });
 
