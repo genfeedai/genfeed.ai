@@ -59,10 +59,18 @@ describe('GoogleAdsAccountsService', () => {
     descriptiveName?: string;
     id: string;
     isManager: boolean;
+    timeZone?: string;
   }>;
   let managerClients: Record<
     string,
-    Array<{ customerClient: { descriptiveName?: string; id: string } }>
+    Array<{
+      customerClient: {
+        currencyCode?: string;
+        descriptiveName?: string;
+        id: string;
+        timeZone?: string;
+      };
+    }>
   >;
   let managerFailures: Record<string, Error>;
   let service: GoogleAdsAccountsService;
@@ -163,6 +171,46 @@ describe('GoogleAdsAccountsService', () => {
           managerId: '2222222222',
           managerName: 'Agency',
           name: 'Client A',
+        },
+      ]);
+    });
+
+    it('carries each client account time zone from Google', async () => {
+      customers = [
+        {
+          currencyCode: 'USD',
+          descriptiveName: 'Direct',
+          id: '1111111111',
+          isManager: false,
+          timeZone: 'America/New_York',
+        },
+        { descriptiveName: 'Agency', id: '2222222222', isManager: true },
+      ];
+      managerClients['2222222222'] = [
+        {
+          customerClient: {
+            currencyCode: 'EUR',
+            descriptiveName: 'Client A',
+            id: '3333333333',
+            timeZone: 'Europe/Paris',
+          },
+        },
+      ];
+
+      expect(await service.listSelectable('token')).toEqual([
+        {
+          currencyCode: 'USD',
+          id: '1111111111',
+          name: 'Direct',
+          timeZone: 'America/New_York',
+        },
+        {
+          currencyCode: 'EUR',
+          id: '3333333333',
+          managerId: '2222222222',
+          managerName: 'Agency',
+          name: 'Client A',
+          timeZone: 'Europe/Paris',
         },
       ]);
     });

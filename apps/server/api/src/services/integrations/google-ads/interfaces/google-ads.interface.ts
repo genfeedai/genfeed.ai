@@ -16,6 +16,7 @@ export interface GoogleAdsSelectableAccount {
   managerId?: string;
   managerName?: string;
   name: string;
+  timeZone?: string;
 }
 
 /** Counts and rates of one report row; `ctr` is clicks over impressions (0-1). */
