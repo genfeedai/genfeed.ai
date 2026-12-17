@@ -1,4 +1,3 @@
-import type { OnboardingBrandInterviewField } from '@genfeedai/contracts/constants';
 import type {
   BrandInterviewAnswerValue,
   IOnboardingCampaignImage,
@@ -9,10 +8,6 @@ import type {
   OnboardingDraftPlatform,
   SignupPrefillSummary,
 } from '@genfeedai/contracts/interfaces';
-import type {
-  ConnectClientEntry,
-  ConnectClientTabId,
-} from '@genfeedai/helpers/integrations/connect-genfeed-clients.helper';
 import type {
   PlanChoice,
   PlanChoiceOption,
@@ -198,26 +193,6 @@ export interface FirstDraftMissingCardProps {
   rewritesRemaining: number;
 }
 
-export interface FirstDraftsChannelsProps {
-  brandId: string;
-  /** Called with how many of the four channels hold an account once they load. */
-  onConnectedChange?: (count: number) => void;
-}
-
-export interface FirstDraftsTrialProps {
-  brandName: string;
-  checkout: FirstDraftsCheckout | null;
-  choice: PlanChoice;
-  isPaid: boolean;
-  isScanning: boolean;
-  link: string;
-  onChoiceChange: (choice: PlanChoice) => void;
-  options: readonly PlanChoiceOption[];
-  /** The plan picked on the pricing page before signup, if any. */
-  pickedChoice?: PlanChoice;
-  scan: IOnboardingScanResult | null;
-}
-
 export interface FirstDraftsPostSlotProps {
   avatarUrl?: string;
   brandName: string;
@@ -250,47 +225,70 @@ export interface FirstDraftsBrandKitCardProps {
   tone?: string;
 }
 
-/** The first screen for a member who never paid: which agent they work in. */
-export interface FirstDraftsAgentPickerProps {
-  onPick: (clientId: ConnectClientTabId) => void;
-  /** "Right here in Genfeed": the brand link and the onboarding in the app. */
-  onUseHere: () => void;
-}
-
-/** One agent's connect page: the prompt that connects Genfeed to it. */
-export interface FirstDraftsAgentConnectProps {
-  clientId: ConnectClientTabId;
-  onUseHere: () => void;
-}
-
-export interface FirstDraftsAgentClientMarkProps {
-  client: ConnectClientEntry;
-  isLarge?: boolean;
-}
-
 export interface FirstDraftsInterviewProps {
   initialAnswers: Record<string, BrandInterviewAnswerValue>;
   brandId: string;
   onComplete: (answers: Record<string, BrandInterviewAnswerValue>) => void;
 }
 
-export interface FirstDraftsInterviewTranscriptProps {
-  answers: Record<string, BrandInterviewAnswerValue>;
-  activeField?: OnboardingBrandInterviewField;
+export interface OnboardingTopbarProps {
+  brandLogoUrl?: string | null;
+  brandName: string;
+  canEditBrand: boolean;
+  hasBrandKit: boolean;
+  hasTrial: boolean;
+  isContinuing: boolean;
+  isPaid: boolean;
+  isStartingCheckout: boolean;
+  onBack: (() => void) | null;
+  onOpenBrandEdit: () => void;
+  onOpenSkip: () => void;
+  organizationLabel?: string;
 }
 
-export interface FirstDraftsInterviewCheckoutProps
-  extends Pick<
-    FirstDraftsTrialProps,
-    | 'brandName'
-    | 'checkout'
-    | 'choice'
-    | 'onChoiceChange'
-    | 'options'
-    | 'pickedChoice'
-  > {
-  answers: Record<string, BrandInterviewAnswerValue>;
+export interface OnboardingBrandKitTurnProps {
+  brandId: string;
+  brandName: string;
+  canEdit: boolean;
+  interviewAnswers: Record<string, BrandInterviewAnswerValue>;
+  isEditing: boolean;
+  isScanning: boolean;
+  link?: string;
+  onEditingChange: (isEditing: boolean) => void;
+  onRefreshBrand: () => Promise<void> | void;
   summary: SignupPrefillSummary;
+  tone?: string;
+  understood: FirstDraftsUnderstood | null;
+}
+
+export interface OnboardingTrialTurnProps {
+  checkout: FirstDraftsCheckout | null;
+  choice: PlanChoice;
+  isPaid: boolean;
   isStartingCheckout: boolean;
   onCheckout: () => void;
+  onChoiceChange: (choice: PlanChoice) => void;
+  options: readonly PlanChoiceOption[];
+  pickedChoice?: PlanChoice;
+}
+
+export interface OnboardingComposerProps {
+  allowEmptySubmit?: boolean;
+  ariaLabel: string;
+  inputRequest:
+    | import('@genfeedai/agent/models/agent-chat.model').AgentInputRequest
+    | null;
+  isBusy: boolean;
+  isSubmitDisabled?: boolean;
+  leadingAction?: import('react').ReactNode;
+  onChange: (value: string) => void;
+  onOptionSubmit: (
+    answer: string,
+    optionIds?: string[],
+  ) => void | Promise<void>;
+  onSubmit: (value: string) => void;
+  placeholder: string;
+  submitLabel: string;
+  submitTestId?: string;
+  value: string;
 }
