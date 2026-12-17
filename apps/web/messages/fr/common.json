@@ -2313,6 +2313,7 @@
     "details": "Détails",
     "label": "Panneau latéral",
     "newThread": "Nouveau fil",
+    "contextUnavailable": "Aucune barre latérale disponible sur cette page.",
     "openContext": "Ouvrir le contexte",
     "openFullPage": "Ouvrir en pleine page",
     "chat": "Chat",

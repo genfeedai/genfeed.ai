@@ -2313,6 +2313,7 @@
     "details": "Details",
     "label": "Seitenleiste",
     "newThread": "Neuer Thread",
+    "contextUnavailable": "Auf dieser Seite ist keine Seitenleiste verfügbar.",
     "openContext": "Kontext öffnen",
     "openFullPage": "Ganze Seite öffnen",
     "chat": "Chat",

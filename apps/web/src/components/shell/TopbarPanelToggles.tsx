@@ -15,8 +15,7 @@ import { useHasShellPagePanel } from '@/components/shell/topbar-leading/shell-pa
  * opens what the page has selected. Pressing the active toggle closes the
  * panel, so the panel itself has no close control. Chat is hidden wherever the
  * dock is unavailable (`/agent`, where the conversation is the page). Admin has
- * no agent or alerts, so it only shows Context, and only while something is
- * selected.
+ * no agent or alerts, so it only shows Context.
  */
 export default function TopbarPanelToggles({
   isAdminChrome,
@@ -40,12 +39,14 @@ export default function TopbarPanelToggles({
 
   // A page with its own right column (the Agent) draws one toggle for it, and
   // that column already holds Context.
-  const isContextVisible =
-    !hasPagePanel &&
-    (panel ? panel.canShowContext : Boolean(contextSidebar?.selection));
-  const isContextPressed = panel
-    ? panel.activeView === 'details'
-    : Boolean(contextSidebar?.isOpen || contextSidebar?.isMobileOpen);
+  const canShowContext = panel
+    ? panel.canShowContext
+    : Boolean(contextSidebar?.selection);
+  const isContextPressed =
+    canShowContext &&
+    (panel
+      ? panel.activeView === 'details'
+      : Boolean(contextSidebar?.isOpen || contextSidebar?.isMobileOpen));
 
   const hasNotifications = Boolean(panel) && !isAdminChrome;
   const isNotificationsPressed = panel?.activeView === 'notifications';
@@ -95,7 +96,7 @@ export default function TopbarPanelToggles({
     }
   };
 
-  if (!hasChat && !hasNotifications && !isContextVisible) {
+  if (!hasChat && !hasNotifications && hasPagePanel) {
     return null;
   }
 
@@ -122,15 +123,18 @@ export default function TopbarPanelToggles({
           testId="topbar-agent-dock-toggle"
         />
       ) : null}
-      {isContextVisible ? (
+      {!hasPagePanel ? (
         <PanelToggle
           ariaControls="workspace-details-panel"
           icon={<PanelRight className="size-4" />}
+          isDisabled={!canShowContext}
           isPressed={isContextPressed}
           label={
-            isContextPressed
-              ? translateSidePanel('closeContext')
-              : translateSidePanel('openContext')
+            !canShowContext
+              ? translateSidePanel('contextUnavailable')
+              : translateSidePanel(
+                  isContextPressed ? 'closeContext' : 'openContext',
+                )
           }
           onToggle={toggleContext}
           testId="topbar-context-toggle"

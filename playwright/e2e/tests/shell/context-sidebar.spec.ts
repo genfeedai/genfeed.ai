@@ -98,10 +98,15 @@ test.describe('Context sidebar — selection driven', () => {
         name: 'Side panel',
       }),
     ).toHaveCount(0);
-    // Nothing is selected, so there is no Context toggle to open.
-    await expect(
-      authenticatedPage.getByTestId('topbar-context-toggle'),
-    ).toHaveCount(0);
+    const contextToggle = authenticatedPage.getByTestId(
+      'topbar-context-toggle',
+    );
+    await expect(contextToggle).toBeVisible();
+    await expect(contextToggle).toBeDisabled();
+    await contextToggle.hover({ force: true });
+    await expect(authenticatedPage.getByRole('tooltip')).toHaveText(
+      'No sidebar available on this page.',
+    );
     // The legacy agent inspector and its tabs are gone.
     await expect(
       authenticatedPage.getByRole('complementary', {
@@ -202,7 +207,7 @@ test.describe('Context sidebar — selection driven', () => {
     await expect(contextToggle).toHaveAttribute('aria-expanded', 'true');
     await contextToggle.click();
     await expect(card).toHaveAttribute('data-selected', 'false');
-    await expect(contextToggle).toHaveCount(0);
+    await expect(contextToggle).toBeDisabled();
     await card.click();
     await expect(
       contextSidebar.getByTestId('studio-playground-inspector'),
