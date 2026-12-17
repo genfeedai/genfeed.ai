@@ -109,3 +109,35 @@ describe('authoring with motion direction', () => {
     expect(Buffer.byteLength(system)).toBeLessThanOrEqual(8 * 1024);
   });
 });
+
+describe('reading the authored source', () => {
+  it('leaves room for a long scene and the thinking before it', async () => {
+    // First drafts measured up to 29,092 output tokens, thinking included.
+    const params = await fixture([]).service.authorParameters(revision, []);
+    expect(params.max_tokens).toBeGreaterThan(29_092);
+  });
+
+  const reply = (content: string, finish_reason: string) =>
+    ({
+      choices: [{ finish_reason, message: { content, role: 'assistant' } }],
+    }) as Parameters<VisualProjectAuthoringService['parseSource']>[0];
+
+  it('names a reply the output limit cut off instead of failing as bad JSON', () => {
+    const { service } = fixture([]);
+    expect(() =>
+      service.parseSource(reply('{"sourceCode":"export const', 'length')),
+    ).toThrow('visual_model_source_truncated');
+  });
+
+  it('reads the source of a finished reply', () => {
+    const { service } = fixture([]);
+    expect(
+      service.parseSource(
+        reply(
+          JSON.stringify({ sourceCode: 'export {}', summary: 'Card' }),
+          'stop',
+        ),
+      ),
+    ).toBe('export {}');
+  });
+});
