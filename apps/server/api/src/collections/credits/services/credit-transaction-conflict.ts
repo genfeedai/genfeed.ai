@@ -1,3 +1,4 @@
+import { setTimeout as delay } from 'node:timers/promises';
 import { traced } from '@libs/tracing/traced';
 
 function isRetryableSqlState(code: unknown): boolean {
@@ -50,6 +51,10 @@ export function isCreditTransactionConflict(error: unknown): boolean {
   );
 }
 
+// Match workflow funding's initial backoff. Immediate retries can exhaust
+// every attempt before the competing wallet transaction commits.
+const CREDIT_CONFLICT_BACKOFF_MS = 50;
+
 /** Runs a ledger transaction again, up to `attempts` times, after a serializable conflict. */
 export const retryOnCreditConflict = traced(
   'retryOnCreditConflict',
@@ -61,6 +66,7 @@ export const retryOnCreditConflict = traced(
         if (!isCreditTransactionConflict(error) || attempt >= attempts) {
           throw error;
         }
+        await delay(CREDIT_CONFLICT_BACKOFF_MS * attempt * (1 + Math.random()));
       }
     }
   },
