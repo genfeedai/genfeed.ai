@@ -1,10 +1,12 @@
 import {
   remixCredentialPlatform,
+  remixImportedSourcePlatform,
   remixOrganicPlatform,
   remixPaidPlatform,
   remixRecommendedOutputKind,
   remixSourcePlatform,
 } from '@api/collections/content-runs/services/brand-remix-run-helpers';
+import { toContentIntelligencePlatform } from '@api/collections/content-runs/utils/brand-remix-platform.util';
 import { Platform } from '@genfeedai/contracts';
 import {
   BrandRemixAdPlatform,
@@ -27,6 +29,32 @@ describe('remixSourcePlatform', () => {
     );
   });
 
+  it.each([
+    ['www.linkedin.com', BrandRemixOrganicPlatform.LINKEDIN],
+    ['threads.com', BrandRemixOrganicPlatform.THREADS],
+    ['www.threads.net', BrandRemixOrganicPlatform.THREADS],
+  ] as const)(
+    'preserves the organic destination for %s through copy generation',
+    (host, platform) => {
+      expect(remixImportedSourcePlatform(host)).toBe(platform);
+      expect(remixOrganicPlatform(remixSourcePlatform(platform))).toBe(
+        platform,
+      );
+      expect(remixRecommendedOutputKind(platform, false)).toBe('copy');
+      expect(remixRecommendedOutputKind(platform, true)).toBe('video');
+      expect(toContentIntelligencePlatform(platform)).toBe(platform);
+    },
+  );
+
+  it.each(['notlinkedin.com', 'threads.net.example.org'])(
+    'keeps the generic fallback for %s',
+    (host) => {
+      expect(remixImportedSourcePlatform(host)).toBe(
+        BrandRemixOrganicPlatform.X,
+      );
+    },
+  );
+
   it('maps post and ads aliases onto the remix enum', () => {
     expect(remixSourcePlatform(Platform.FACEBOOK)).toBe(
       BrandRemixAdPlatform.META,
@@ -41,7 +69,7 @@ describe('remixSourcePlatform', () => {
   });
 
   it('rejects platforms outside the remix vocabulary', () => {
-    expect(() => remixSourcePlatform(Platform.LINKEDIN)).toThrow(
+    expect(() => remixSourcePlatform(Platform.REDDIT)).toThrow(
       BadRequestException,
     );
     expect(() => remixSourcePlatform(undefined)).toThrow(BadRequestException);

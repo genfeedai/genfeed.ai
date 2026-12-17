@@ -30,7 +30,9 @@ export function extractSourceCapture(
       ? 'reddit'
       : /(^|\.)youtube\.com$/.test(hostName)
         ? 'youtube'
-        : /(^|\.)(instagram|tiktok|linkedin|facebook)\.com$/.test(hostName)
+        : /(^|\.)(?:(instagram|tiktok|linkedin|facebook)\.com|threads\.(com|net))$/.test(
+              hostName,
+            )
           ? 'social'
           : undefined;
 
@@ -343,6 +345,99 @@ export function extractSourceCapture(
     });
   };
 
+  // This extractor also runs as a serialized function via executeScript.
+  // Read only a single post's caption, never a timeline or comment thread.
+  const captureSocial = (): void => {
+    const path = location.pathname;
+    const linkedin =
+      /(^|\.)linkedin\.com$/.test(hostName) &&
+      path.match(/^\/(?:posts|pulse|feed\/update)\/([^/]+)\/?$/);
+    const threads =
+      /(^|\.)threads\.(?:com|net)$/.test(hostName) &&
+      path.match(/^\/(?:@([^/]+)\/post|t)\/([\w-]+)\/?$/);
+    const instagram =
+      /(^|\.)instagram\.com$/.test(hostName) &&
+      path.match(/^\/(p|reels?)\/([\w-]+)\/?$/);
+    const tiktok =
+      /(^|\.)tiktok\.com$/.test(hostName) &&
+      path.match(/^\/@([^/]+)\/(video|photo)\/(\d+)\/?$/);
+    media.length = 0;
+    if (!linkedin && !threads && !instagram && !tiktok) {
+      onlyMetadata('Select the passage you want to save, or save the link.');
+      return;
+    }
+    const visible = (selector: string): string => {
+      const node = document.querySelector(selector);
+      return node ? clean(textWithin(node, null)) : '';
+    };
+    canonicalUrl = new URL(location.href).origin + path;
+    let isVideo = false;
+    if (linkedin) {
+      externalIdentity = linkedin[1];
+      text = path.startsWith('/pulse/')
+        ? visible(
+            'article [itemprop="articleBody"], article .article-content, .reader-article-content',
+          )
+        : visible(
+            '[data-testid="expandable-text-box"], .feed-shared-update-v2__description, .feed-shared-text, .update-components-text, [data-ad-preview="message"], .attributed-text-segment-list__content',
+          );
+      author = visible(
+        '.feed-shared-actor__name, .update-components-actor__name, .update-components-actor__title, [rel="author"], .author-name',
+      );
+    } else if (threads) {
+      authorHandle = threads[1];
+      externalIdentity = threads[2];
+      text = visible(
+        'article [dir="auto"]:not(a *, button *), [data-pressable-container="true"] span[dir="auto"]:not(a *, button *)',
+      );
+      author = visible(
+        'article a[href^="/@"], [data-pressable-container="true"] a[href^="/@"]',
+      );
+    } else if (instagram) {
+      externalIdentity = instagram[2];
+      isVideo = instagram[1] !== 'p';
+      if (isVideo)
+        canonicalUrl = `https://www.instagram.com/reel/${externalIdentity}/`;
+      text = visible('article h1, article ._a9zs, main h1');
+      author = visible('article header a, article h2 a, article ._aacl');
+    } else if (tiktok) {
+      authorHandle = tiktok[1];
+      externalIdentity = tiktok[3];
+      isVideo = tiktok[2] === 'video';
+      text = visible('[data-e2e="browse-video-desc"], [data-e2e="video-desc"]');
+      author = visible(
+        '[data-e2e="browse-username"], [data-e2e="video-author-uniqueid"]',
+      );
+    }
+    const byline = meta('meta[name="author"], meta[property="article:author"]');
+    author ||=
+      (byline && !/^https?:/i.test(byline) ? byline : undefined) ??
+      ldAuthor ??
+      authorHandle;
+    text = range
+      ? textWithin(document.body, range)
+      : text ||
+        meta('meta[property="og:description"], meta[name="description"]') ||
+        '';
+    isSelection = Boolean(range && text);
+    title = fallbackTitle() || text.slice(0, 120) || hostName;
+    if (isVideo)
+      addMedia({
+        kind: 'video',
+        origin: 'player',
+        url: canonicalUrl,
+        label: 'Post video',
+      });
+    const preview = absolute(meta('meta[property="og:image"]'));
+    if (preview?.startsWith('https://'))
+      addMedia({
+        kind: 'image',
+        origin: 'meta',
+        url: preview,
+        label: 'Preview image',
+      });
+  };
+
   const captureGeneric = (): void => {
     title = fallbackTitle();
     author =
@@ -496,8 +591,7 @@ export function extractSourceCapture(
   if (host === 'x') captureX();
   else if (host === 'reddit') captureReddit();
   else if (host === 'youtube') captureYouTube();
-  else if (host === 'social')
-    onlyMetadata('Select the passage you want to save, or save the link.');
+  else if (host === 'social') captureSocial();
   else captureGeneric();
 
   // A selection on a social host replaces the post text, never the timeline.

@@ -62,7 +62,10 @@ describe('buildMenuGroups', () => {
     expect(
       groups.map((group) => [group.label, group.items.map((i) => i.label)]),
     ).toEqual([
-      ['Write', ['Generate reply', 'Proofread', 'Rewrite in my voice']],
+      [
+        'Write',
+        ['Generate reply', 'Remix post', 'Proofread', 'Rewrite in my voice'],
+      ],
       ['Generate', ['Image', 'Video', 'GIF']],
       [undefined, ['Attach from Library']],
     ]);
@@ -141,6 +144,40 @@ describe('buildMenuGroups', () => {
         url: 'https://x.com/author/status/123',
       },
     });
+  });
+
+  it('remixes the selected post even when another comes first on the page', async () => {
+    const postRoot = document.createElement('article');
+    postRoot.innerHTML =
+      '<div data-testid="User-Name"><a>Grace</a></div><div data-testid="tweetText">Selected post</div>';
+    const [write] = buildMenuGroups({
+      hasPost: true,
+      platform: platforms.twitter,
+      platformName: 'twitter',
+      postRoot,
+      postUrl: 'https://x.com/grace/status/98',
+    });
+    vi.mocked(chrome.runtime.sendMessage).mockResolvedValue({
+      success: true,
+    } as never);
+    await write.items.find((item) => item.id === 'remix-post')?.run(controls());
+    expect(chrome.runtime.sendMessage).toHaveBeenCalledWith({
+      event: 'SHORTCUT_REMIX',
+      payload: {
+        author: 'Grace',
+        content: 'Selected post',
+        platform: 'twitter',
+        url: 'https://x.com/grace/status/98',
+      },
+    });
+  });
+
+  it('reports an unreachable remix panel', async () => {
+    vi.mocked(chrome.runtime.sendMessage).mockRejectedValueOnce(
+      new Error('Offline'),
+    );
+    await find('remix-post').run(controls());
+    expect(currentToastText()).toBe('Could not open Remix');
   });
 
   it('says so when the reply composer could not be opened', async () => {

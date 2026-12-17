@@ -37,6 +37,14 @@ const platformCases: [BrandRemixTarget, CredentialPlatform][] = [
     CredentialPlatform.INSTAGRAM,
   ],
   [
+    { kind: 'organic', platform: BrandRemixOrganicPlatform.LINKEDIN },
+    CredentialPlatform.LINKEDIN,
+  ],
+  [
+    { kind: 'organic', platform: BrandRemixOrganicPlatform.THREADS },
+    CredentialPlatform.THREADS,
+  ],
+  [
     { kind: 'organic', platform: BrandRemixOrganicPlatform.YOUTUBE },
     CredentialPlatform.YOUTUBE,
   ],

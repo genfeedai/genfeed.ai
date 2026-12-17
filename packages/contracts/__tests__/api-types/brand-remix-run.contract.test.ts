@@ -467,6 +467,8 @@ describe('brand remix platform enums', () => {
       BrandRemixOrganicPlatform.INSTAGRAM,
       BrandRemixOrganicPlatform.YOUTUBE,
       BrandRemixOrganicPlatform.X,
+      BrandRemixOrganicPlatform.LINKEDIN,
+      BrandRemixOrganicPlatform.THREADS,
     ]);
     expect(brandRemixSourcePlatformValues).toEqual([
       BrandRemixAdPlatform.META,
@@ -475,6 +477,8 @@ describe('brand remix platform enums', () => {
       BrandRemixAdPlatform.X,
       BrandRemixOrganicPlatform.INSTAGRAM,
       BrandRemixOrganicPlatform.YOUTUBE,
+      BrandRemixOrganicPlatform.LINKEDIN,
+      BrandRemixOrganicPlatform.THREADS,
     ]);
   });
 
@@ -493,8 +497,22 @@ describe('brand remix platform enums', () => {
       true,
     );
     expect(isBrandRemixSourcePlatform('twitter')).toBe(false);
-    expect(isBrandRemixSourcePlatform('linkedin')).toBe(false);
+    expect(isBrandRemixSourcePlatform('reddit')).toBe(false);
   });
+
+  test.each(['linkedin', 'threads'])(
+    'accepts %s only as an organic destination',
+    (platform) => {
+      expect(isBrandRemixSourcePlatform(platform)).toBe(true);
+      expect(isBrandRemixOrganicPlatform(platform)).toBe(true);
+      expect(
+        brandRemixTargetSchema.parse({ kind: 'organic', platform }),
+      ).toEqual({ kind: 'organic', platform });
+      expect(
+        brandRemixTargetSchema.safeParse({ kind: 'paid', platform }).success,
+      ).toBe(false);
+    },
+  );
 });
 
 describe('analysis-only source snapshot and identity provenance', () => {

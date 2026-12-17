@@ -8,13 +8,14 @@ import {
 } from './outlier-badge';
 import { isOutlierShown } from './outlier-settings';
 import { watchOutlierSettings } from './outlier-settings-watch';
+import type { TileSource } from './tile-source';
 
 const SCAN_DEBOUNCE_MS = 300;
 const KEY_ATTRIBUTE = 'data-genfeed-outlier-key';
 const BADGE_INSET_PX = 6;
 
 /** A post tile on a creator's page, with the views the page shows on it. */
-export interface CreatorTile {
+export interface CreatorTile extends TileSource {
   /** The creator the post belongs to. */
   handle: string;
   /** The element the badge is added to; it must be the tile's positioned box. */
@@ -33,7 +34,7 @@ export interface CreatorTileAdapter {
   note: string;
   /** The kind of post, as a reader says it: "reel". */
   noun: string;
-  platform: OutlierLibraryListedPlatform;
+  platform: Extract<OutlierLibraryListedPlatform, 'instagram' | 'tiktok'>;
   isPage(pathname: string): boolean;
   readTiles(root: ParentNode): CreatorTile[];
 }
@@ -120,6 +121,9 @@ export function createCreatorTileOverlay(adapter: CreatorTileAdapter): {
     const key = [
       tile.handle,
       tile.views,
+      tile.url,
+      tile.title,
+      tile.thumbnailUrl,
       score.state,
       score.ratio,
       score.baseline?.medianViews,
@@ -132,6 +136,12 @@ export function createCreatorTileOverlay(adapter: CreatorTileAdapter): {
     existing?.remove();
     const host = createOutlierBadge({
       ageText: null,
+      platform: adapter.platform,
+      authorHandle: tile.handle,
+      url: tile.url,
+      title: tile.title,
+      externalIdentity: tile.externalIdentity,
+      thumbnailUrl: tile.thumbnailUrl,
       creator: `@${tile.handle}`,
       note: adapter.note,
       noun: adapter.noun,

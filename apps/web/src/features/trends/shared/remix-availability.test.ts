@@ -87,8 +87,20 @@ describe('getSourcePostRemixAvailability', () => {
     });
   });
 
+  it.each(['linkedin', 'threads'])(
+    'opens Discovery remix for %s',
+    (platform) => {
+      expect(
+        getSourcePostRemixAvailability(platform, true).opensPrefilledRemix,
+      ).toBe(true);
+      expect(
+        getTrendRemixAvailability(platform, true, true).opensPrefilledRemix,
+      ).toBe(true);
+    },
+  );
+
   it('does not open the prefilled remix on a non-Discovery platform', () => {
-    expect(getSourcePostRemixAvailability('linkedin', true)).toEqual({
+    expect(getSourcePostRemixAvailability('reddit', true)).toEqual({
       opensPrefilledRemix: false,
     });
   });

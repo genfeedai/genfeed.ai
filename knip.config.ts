@@ -267,6 +267,8 @@ const config: KnipConfig = {
     'apps/extension': {
       entry: [
         'scripts/*.mjs',
+        // Bun bundles this entry before Plasmo runs (sentry:build).
+        'scripts/sentry-browser.ts',
         'src/tailwind.css',
         'src/theme/theme-prepaint.ts',
       ],

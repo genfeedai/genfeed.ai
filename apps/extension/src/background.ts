@@ -536,13 +536,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
 async function handleShortcutMode(
   type: ExtensionMessage['type'],
   payload:
-    | {
-        author?: string;
-        content?: string;
-        url?: string;
-        platform?: string;
-        captureMode?: CaptureMode;
-      }
+    | Partial<Omit<ExtensionMessage, 'type' | 'sourceCapture'>>
     | undefined,
   sendResponse: SendResponse,
   sender: chrome.runtime.MessageSender,
@@ -577,13 +571,25 @@ async function handleShortcutMode(
       await chrome.sidePanel.open({ tabId: tab.id });
     }
 
-    setTimeout(() => {
-      chrome.runtime
-        .sendMessage({ payload: message, type: 'OPEN_MODE' })
-        .catch(() => {});
-    }, 300);
-
-    sendResponse({ success: true });
+    // A cold panel may still be loading its scripts after sidePanel.open resolves.
+    for (const delay of [0, 100, 250, 500, 1000]) {
+      if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
+      const response = await chrome.runtime
+        .sendMessage({
+          payload: message,
+          type: 'OPEN_MODE',
+          windowId: tab.windowId,
+        })
+        .catch(() => undefined);
+      if (response?.opened) {
+        sendResponse({ success: true });
+        return;
+      }
+    }
+    sendResponse({
+      error: 'The side panel did not respond. Try again.',
+      success: false,
+    });
   } catch (err) {
     logger.error('Shortcut mode error', err);
     sendResponse({ error: 'Failed to open mode', success: false });

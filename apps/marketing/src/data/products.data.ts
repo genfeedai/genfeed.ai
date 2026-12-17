@@ -672,8 +672,9 @@ export const products: Product[] = [
       },
     ],
     category: 'Browser Extension',
-    cta: 'Join Alpha',
-    ctaBody: 'Join the alpha and use Genfeed from any page in your browser.',
+    cta: 'Get started with Genfeed',
+    ctaBody:
+      'Use your Genfeed account to save sources and write posts as you browse.',
     description:
       'Chrome extension for Genfeed.ai. Generate content, publish to social media, and manage your workspace directly from your browser.',
     features: [
@@ -697,7 +698,7 @@ export const products: Product[] = [
       },
       {
         description:
-          'Built with Plasmo framework. Open source in the Genfeed repository; not listed in the Chrome Web Store yet.',
+          'Available on the Chrome Web Store for Chrome, Brave, and other Chromium browsers. The extension is open source in the Genfeed repository.',
         icon: '',
         title: 'Chrome extension',
       },
@@ -710,9 +711,16 @@ export const products: Product[] = [
       recommended: 'payg',
       why: 'Open-source Chrome extension. Free to install and use with any Genfeed account.',
     },
+    relatedLinks: [
+      {
+        description: 'Install the free Genfeed extension in your browser.',
+        href: 'https://chromewebstore.google.com/detail/genfeedai/pelohjljpeloeegeldcdeejlkdogkpnd',
+        label: 'Get Genfeed on the Chrome Web Store',
+      },
+    ],
     relatedProducts: ['mobile', 'docs'],
     slug: 'extension',
-    status: 'alpha',
+    status: 'available',
     tagline: 'Genfeed in your browser',
     targetAudience: [
       'Chrome browser users',

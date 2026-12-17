@@ -319,6 +319,73 @@ describe('article, newsletter and podcast capture', () => {
 });
 
 describe('feed networks', () => {
+  it.each([
+    [
+      'https://www.linkedin.com/feed/update/urn:li:activity:123/',
+      '<span class="update-components-actor__name">Ada</span><div class="feed-shared-text">Caption</div>',
+      'urn:li:activity:123',
+    ],
+    [
+      'https://www.threads.net/@Ada/post/abc',
+      '<article><a href="/@Ada"><span dir="auto">Ada</span></a><span dir="auto">Caption</span></article>',
+      'abc',
+    ],
+    [
+      'https://www.instagram.com/reel/Abc_1/',
+      '<article><header><a>Ada</a></header><h1>Caption</h1></article>',
+      'Abc_1',
+    ],
+    [
+      'https://www.tiktok.com/@Ada/video/987',
+      '<div data-e2e="browse-video-desc">Caption</div>',
+      '987',
+    ],
+  ])(
+    'captures a single post on %s without comments or tracking',
+    (url, html, externalIdentity) => {
+      setPage(`${url}?tracking=abc`, `${html}<aside>Other comments</aside>`);
+      head(
+        '<meta property="og:title" content="Launch"><meta property="og:image" content="https://cdn.example/preview.jpg">',
+      );
+      const raw = extractSourceCapture({ scope: 'page' });
+      expect(raw).toMatchObject({
+        host: 'social',
+        canonicalUrl: url,
+        externalIdentity,
+        title: 'Launch',
+        text: 'Caption',
+        author: 'Ada',
+      });
+      expect(raw.media).toContainEqual(
+        expect.objectContaining({
+          kind: 'image',
+          origin: 'meta',
+          url: 'https://cdn.example/preview.jpg',
+        }),
+      );
+      for (const media of raw.media.filter((item) => item.kind === 'video'))
+        expect(media).toMatchObject({ origin: 'player', url });
+    },
+  );
+  it.each([
+    'https://www.threads.com/t/abc',
+    'https://www.linkedin.com/pulse/story',
+    'https://www.instagram.com/p/abc/',
+    'https://www.tiktok.com/@ada/photo/123',
+  ])('uses post metadata without exposing other posts on %s', (url) => {
+    setPage(url, '<main>Other post</main>');
+    head(
+      '<meta name="author" content="Ada"><meta property="og:description" content="Post text"><meta property="og:title" content="My post">',
+    );
+    expect(extractSourceCapture({ scope: 'page' })).toMatchObject({
+      host: 'social',
+      author: 'Ada',
+      title: 'My post',
+      text: 'Post text',
+      canonicalUrl: url,
+      media: [],
+    });
+  });
   it('captures a link, not the signed-in feed', () => {
     setPage(
       'https://www.instagram.com/',

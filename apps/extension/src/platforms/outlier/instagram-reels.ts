@@ -1,11 +1,12 @@
 import { Platform } from '@genfeedai/contracts';
 import type { CreatorTile, CreatorTileAdapter } from './creator-tile-overlay';
+import { tilePreview } from './tile-source';
 import { parseCompactViews } from './youtube-channel-scan';
 
 /** A creator's Reels tab: /<handle>/reels/. The profile grid shows no views, only this tab does. */
 const REELS_TAB_PATH = /^\/([A-Za-z0-9._]+)\/reels\/?$/;
 /** A reel tile links to /<handle>/reel/<id>/. */
-const REEL_HREF = /^\/([A-Za-z0-9._]+)\/reel\/[A-Za-z0-9_-]+\/?$/;
+const REEL_HREF = /^\/([A-Za-z0-9._]+)\/reel\/([A-Za-z0-9_-]+)\/?$/;
 const REEL_LINK_SELECTOR = 'a[href*="/reel/"]';
 const NOT_A_HANDLE = new Set(['explore', 'reels', 'reel', 'p', 'stories']);
 
@@ -22,8 +23,11 @@ export function isInstagramReelsPath(pathname: string): boolean {
 export function readInstagramReelTiles(root: ParentNode): CreatorTile[] {
   const tiles: CreatorTile[] = [];
   for (const link of root.querySelectorAll(REEL_LINK_SELECTOR)) {
-    const handle = REEL_HREF.exec(link.getAttribute('href') ?? '')?.[1];
-    if (!handle) {
+    const href = link.getAttribute('href');
+    if (!href || !URL.canParse(href, 'https://www.instagram.com')) continue;
+    const target = new URL(href, 'https://www.instagram.com');
+    const match = REEL_HREF.exec(target.pathname);
+    if (!match || !instagramReelsAdapter.hostname.test(target.hostname)) {
       continue;
     }
     const counts = [...link.querySelectorAll('span')]
@@ -32,7 +36,15 @@ export function readInstagramReelTiles(root: ParentNode): CreatorTile[] {
       .filter(Boolean);
     const views = parseCompactViews(counts.at(-1) ?? '');
     if (views !== null) {
-      tiles.push({ handle, mount: link, views });
+      const [, handle, externalIdentity] = match;
+      tiles.push({
+        ...tilePreview(link),
+        handle,
+        mount: link,
+        views,
+        externalIdentity,
+        url: `https://www.instagram.com/reel/${externalIdentity}/`,
+      });
     }
   }
   return tiles;

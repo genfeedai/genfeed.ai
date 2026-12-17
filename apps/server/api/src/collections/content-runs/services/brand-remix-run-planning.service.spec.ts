@@ -207,7 +207,11 @@ describe('BrandRemixRunPlanningService', () => {
     ]);
   });
 
-  it('defaults an X source post to organic copy output', () => {
+  it.each([
+    BrandRemixOrganicPlatform.X,
+    BrandRemixOrganicPlatform.LINKEDIN,
+    BrandRemixOrganicPlatform.THREADS,
+  ])('defaults a %s source post to organic copy output', (platform) => {
     const draft = planning.defaultDraft(brandContext, {
       recommendedOutputKind: 'copy',
       snapshot: {
@@ -215,14 +219,14 @@ describe('BrandRemixRunPlanningService', () => {
         evidence: ['Do not wait for permission to ship.'],
         metrics: {},
         pattern: { hook: 'Outcome-led relevance hook.' },
-        platform: BrandRemixOrganicPlatform.X,
+        platform,
         selector: { kind: 'source_post', sourcePostId: 'tweet-1' },
         sourceId: 'tweet-1',
         title: 'Do not wait for permission to ship.',
       },
     });
 
-    expect(draft.target).toEqual({ kind: 'organic', platform: 'x' });
+    expect(draft.target).toEqual({ kind: 'organic', platform });
     expect(draft.output).toEqual({ count: 3, kind: 'copy' });
   });
 

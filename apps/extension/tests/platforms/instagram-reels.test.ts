@@ -45,6 +45,10 @@ describe('readInstagramReelTiles', () => {
 
     const [first] = readInstagramReelTiles(document);
 
+    expect(first).toMatchObject({
+      externalIdentity: 'AbC123_x-9',
+      url: 'https://www.instagram.com/reel/AbC123_x-9/',
+    });
     expect(first.mount.tagName).toBe('A');
     expect(first.mount.getAttribute('href')).toBe('/creator/reel/AbC123_x-9/');
   });

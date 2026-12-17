@@ -2,6 +2,7 @@ import { markWrittenByGenfeed } from '~platforms/composer-helpers';
 import type { PlatformConfig } from '~platforms/config';
 import { openLibraryPicker } from '~platforms/library-picker';
 import { extractReplyContext } from '~platforms/post-context';
+import { openPostShortcut } from '~platforms/post-shortcut';
 import { type ReplyMediaKind, runReplyWithMedia } from '~platforms/reply-media';
 import { createSourceMenuItem } from '~platforms/source-capture-control';
 import { runPageTextAction } from '~platforms/text-action-flow';
@@ -38,29 +39,23 @@ export function buildMenuGroups({
   postRoot,
   postUrl,
 }: MenuGroupsOptions): MenuGroupSpec[] {
+  const openPost = (event: 'SHORTCUT_REPLY' | 'SHORTCUT_REMIX') =>
+    openPostShortcut(event, {
+      ...extractReplyContext(platform, postRoot),
+      platform: platformName,
+      url: postUrl || window.location.href,
+    });
   const generateReply: MenuItemSpec = {
     icon: icons.sparkles,
     id: 'generate-reply',
     label: 'Generate reply',
-    run: async () => {
-      const context = extractReplyContext(platform, postRoot);
-      try {
-        const result = await chrome.runtime.sendMessage({
-          event: 'SHORTCUT_REPLY',
-          payload: {
-            author: context.author,
-            content: context.content,
-            platform: platformName,
-            url: postUrl || window.location.href,
-          },
-        });
-        if (!result?.success) {
-          showToast(result?.error || 'Could not open the reply composer', true);
-        }
-      } catch {
-        showToast('Could not open the reply composer', true);
-      }
-    },
+    run: () => openPost('SHORTCUT_REPLY'),
+  };
+  const remixPost: MenuItemSpec = {
+    icon: icons.shuffle,
+    id: 'remix-post',
+    label: 'Remix post',
+    run: () => openPost('SHORTCUT_REMIX'),
   };
 
   // Proofread and Rewrite act on the draft in the composer and only preview it.
@@ -117,7 +112,11 @@ export function buildMenuGroups({
   const saveSource = createSourceMenuItem(platform);
 
   return [
-    { id: 'write', items: [generateReply, ...textActions], label: 'Write' },
+    {
+      id: 'write',
+      items: [generateReply, remixPost, ...textActions],
+      label: 'Write',
+    },
     {
       id: 'generate',
       isCollapsible: true,

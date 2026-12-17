@@ -880,6 +880,8 @@ Return one variation per post.`;
     switch (platform) {
       case 'twitter':
         return describePlatformTextLimit(platform) ?? '280 characters max';
+      case 'threads':
+        return describePlatformTextLimit(platform) ?? '500 characters max';
       case 'linkedin':
         return '1500-3000 characters';
       case 'instagram':

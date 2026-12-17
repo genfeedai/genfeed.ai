@@ -55,6 +55,9 @@ function placeBadge(score: ChannelVideoScore, creator: string): void {
     score.ratio,
     score.video.views,
     score.video.ageText,
+    score.video.url,
+    score.video.title,
+    score.video.thumbnailUrl,
     score.baseline?.medianViews,
     score.baseline?.sampleSize,
     creator,
@@ -66,6 +69,14 @@ function placeBadge(score: ChannelVideoScore, creator: string): void {
   existing?.remove();
   const host = createOutlierBadge({
     ageText: score.video.ageText,
+    url: score.video.url,
+    title: score.video.title,
+    thumbnailUrl: score.video.thumbnailUrl,
+    externalIdentity: score.video.externalIdentity,
+    platform: 'youtube',
+    authorHandle: location.pathname.startsWith('/@')
+      ? location.pathname.split('/')[1].slice(1)
+      : undefined,
     creator,
     note: NOTE,
     noun: 'video',

@@ -10,7 +10,11 @@ const TIER_OPTIONS: { label: string; value: ExtensionOutlierMinTier }[] = [
   { label: '10x and up', value: 'breakout' },
 ];
 
-export function OutlierScoreSettings(): ReactElement {
+export function OutlierScoreSettings({
+  isCompact = false,
+}: {
+  isCompact?: boolean;
+}): ReactElement {
   const isShown = useSettingsStore((state) => state.showOutlierScores);
   const setIsShown = useSettingsStore((state) => state.setShowOutlierScores);
   const minTier = useSettingsStore((state) => state.outlierMinTier);
@@ -22,10 +26,17 @@ export function OutlierScoreSettings(): ReactElement {
         <div>
           <span className="text-sm text-foreground">Show outlier scores</span>
           <p className="text-2xs text-muted-foreground">
-            Badge the posts that beat a creator&apos;s typical post, on a
-            YouTube channel&apos;s Videos tab, an Instagram profile&apos;s Reels
-            tab and a TikTok profile. For Instagram and TikTok, Genfeed looks up
-            the creator&apos;s typical post by their handle.
+            {isCompact ? (
+              'YouTube uses visible views. Instagram and TikTok use the creator’s handle to look up typical views.'
+            ) : (
+              <>
+                Badge the posts that beat a creator&apos;s typical post, on a
+                YouTube channel&apos;s Videos tab, an Instagram profile&apos;s
+                Reels tab and a TikTok profile. For Instagram and TikTok,
+                Genfeed looks up the creator&apos;s typical post by their
+                handle.
+              </>
+            )}
           </p>
         </div>
         <Switch

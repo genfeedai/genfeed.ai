@@ -1,4 +1,4 @@
-import * as Sentry from '@sentry/browser';
+import { captureException, init, setTag, withScope } from '@sentry/browser';
 import {
   isProduction,
   isTest,
@@ -14,7 +14,7 @@ export function initializeErrorTracking(entrypoint: string): void {
     return;
   }
 
-  Sentry.init({
+  init({
     dataCollection: {
       cookies: false,
       databaseQueryData: false,
@@ -35,9 +35,9 @@ export function initializeErrorTracking(entrypoint: string): void {
     tracesSampleRate: 0,
   });
 
-  Sentry.setTag('app', 'extension');
-  Sentry.setTag('entrypoint', entrypoint);
-  Sentry.setTag('website_domain', websiteDomain);
+  setTag('app', 'extension');
+  setTag('entrypoint', entrypoint);
+  setTag('website_domain', websiteDomain);
 
   isInitialized = true;
 }
@@ -53,16 +53,16 @@ export function captureExtensionError(
 
   initializeErrorTracking('runtime');
 
-  Sentry.withScope((scope) => {
+  withScope((scope) => {
     scope.setLevel('error');
     scope.setContext('extension', context || {});
     scope.setTag('source', 'logger');
 
     if (error instanceof Error) {
-      Sentry.captureException(error);
+      captureException(error);
       return;
     }
 
-    Sentry.captureException(new Error(message));
+    captureException(new Error(message));
   });
 }

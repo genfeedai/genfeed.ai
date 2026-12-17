@@ -4,9 +4,12 @@ import { Alert, AlertDescription } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import Spinner from '@ui/primitives/spinner';
 import { MetaLine } from '@ui/typography/meta-line';
+import { Text } from '@ui/typography/text';
 import Image from 'next/image';
 import { useEffect } from 'react';
 import LoginPage from '~components/pages/LoginPage';
+import { BrandSelector } from '~components/settings/BrandSelector';
+import { OutlierScoreSettings } from '~components/settings/OutlierScoreSettings';
 import { useAccountThemeSync } from '~hooks/use-account-theme-sync';
 import { useExtensionTheme } from '~hooks/use-extension-theme';
 import { useWorkspace } from '~hooks/use-workspace';
@@ -42,7 +45,7 @@ function PopupContent() {
   useAccountThemeSync(workspace.status === 'ready');
 
   const handleLogout = async () => {
-    await signOut();
+    await signOut({});
     await authService.clearToken();
     void loadWorkspace({ forceRefresh: true }).catch(() => undefined);
   };
@@ -99,7 +102,7 @@ function PopupContent() {
   return (
     <div className="w-80 bg-muted text-foreground gf-app">
       <div className="p-4">
-        <div className="flex items-center justify-between mb-6">
+        <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-2">
             <Image
               src={logoURL}
@@ -119,8 +122,8 @@ function PopupContent() {
           </Button>
         </div>
 
-        <div className="flex flex-col items-center gap-4 py-8">
-          <p className="text-sm text-muted-foreground text-center">
+        <div className="flex flex-col gap-3">
+          <p className="truncate text-xs text-muted-foreground">
             {workspace.status === 'ready' ? (
               <MetaLine
                 isInline
@@ -133,8 +136,19 @@ function PopupContent() {
                 ]}
               />
             ) : null}
-            Open the side panel to chat with your AI content assistant.
           </p>
+          <section className="space-y-1">
+            <Text as="h2" variant="eyebrow" size="xs">
+              Active Brand
+            </Text>
+            <BrandSelector />
+          </section>
+          <section className="space-y-2 border-t border-border pt-3">
+            <Text as="h2" variant="eyebrow" size="xs">
+              Outlier scores
+            </Text>
+            <OutlierScoreSettings isCompact />
+          </section>
           <Button
             type="button"
             variant={ButtonVariant.DEFAULT}

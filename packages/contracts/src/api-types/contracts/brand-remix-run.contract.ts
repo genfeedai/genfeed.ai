@@ -51,6 +51,8 @@ export enum BrandRemixOrganicPlatform {
   INSTAGRAM = 'instagram',
   YOUTUBE = 'youtube',
   X = 'x',
+  LINKEDIN = 'linkedin',
+  THREADS = 'threads',
 }
 
 export const brandRemixAdPlatformValues = [
@@ -65,6 +67,8 @@ export const brandRemixOrganicPlatformValues = [
   BrandRemixOrganicPlatform.INSTAGRAM,
   BrandRemixOrganicPlatform.YOUTUBE,
   BrandRemixOrganicPlatform.X,
+  BrandRemixOrganicPlatform.LINKEDIN,
+  BrandRemixOrganicPlatform.THREADS,
 ] as const;
 
 /** Unique wire labels. Organic TikTok/X share labels with the paid enums. */
@@ -75,6 +79,8 @@ export const brandRemixSourcePlatformValues = [
   BrandRemixAdPlatform.X,
   BrandRemixOrganicPlatform.INSTAGRAM,
   BrandRemixOrganicPlatform.YOUTUBE,
+  BrandRemixOrganicPlatform.LINKEDIN,
+  BrandRemixOrganicPlatform.THREADS,
 ] as const;
 
 export type BrandRemixSourcePlatform =

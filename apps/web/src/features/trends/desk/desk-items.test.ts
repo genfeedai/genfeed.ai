@@ -130,7 +130,7 @@ describe('toDeskItemFromTrend', () => {
 
   it('has no remix selector on a non-Discovery platform', () => {
     const result = toDeskItemFromTrend(
-      makeTrendItem({ platform: 'linkedin', sourceReferenceId: 'ref-2' }),
+      makeTrendItem({ platform: 'reddit', sourceReferenceId: 'ref-2' }),
     );
 
     expect(result.remixSelector).toBeNull();
@@ -208,23 +208,17 @@ describe('toDeskItemFromSourcePost', () => {
     });
   });
 
-  it('opens Discovery remix for an X source post', () => {
-    const result = toDeskItemFromSourcePost(
-      makeSourcePost({ platform: SocialSourcePlatform.TWITTER }),
-    );
+  it.each([
+    SocialSourcePlatform.TWITTER,
+    SocialSourcePlatform.LINKEDIN,
+    SocialSourcePlatform.THREADS,
+  ])('opens Discovery remix for a %s source post', (platform) => {
+    const result = toDeskItemFromSourcePost(makeSourcePost({ platform }));
 
     expect(result.remixSelector).toEqual({
       kind: 'source_post',
       sourcePostId: 'post-1',
     });
-  });
-
-  it('has no remix selector on a non-Discovery platform', () => {
-    const result = toDeskItemFromSourcePost(
-      makeSourcePost({ platform: SocialSourcePlatform.LINKEDIN }),
-    );
-
-    expect(result.remixSelector).toBeNull();
   });
 
   it('normalizes an unrecognized content type to "post"', () => {

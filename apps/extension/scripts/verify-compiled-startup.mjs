@@ -223,11 +223,13 @@ async function probe(entry, contentScript = false) {
         create: mutation('alarms.create'),
         clear: async () => true,
       },
-      windows: { WINDOW_ID_CURRENT: -2 },
+      windows: { WINDOW_ID_CURRENT: -2, getCurrent: reply({ id: 1 }) },
       sidePanel: { open: mutation('sidePanel.open') },
       action: {},
       identity: {},
     };
+    // The UI SDK checks for paint entries before installing styles. JSDOM has no paint timeline.
+    w.performance.getEntriesByType ??= () => [];
     w.matchMedia = (query) => ({
       ...event(),
       media: query,

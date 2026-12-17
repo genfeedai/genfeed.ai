@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SourceRemixPanel } from '~components/pages/SourceRemixPanel';
 import type { ImportedSourceView } from '~models/imported-source.model';
 import { useBrandStore } from '~store/use-brand-store';
+import { usePlatformStore } from '~store/use-platform-store';
 import {
   REMIX_BRAND,
   REMIX_RUN,
@@ -52,6 +53,11 @@ const quoted = () =>
   });
 
 beforeEach(() => {
+  usePlatformStore.setState({
+    currentPlatform: null,
+    composeBoxAvailable: false,
+  });
+  vi.mocked(chrome.tabs.query).mockResolvedValue([] as never);
   useBrandStore.setState({ activeBrandId: REMIX_BRAND, brands: [] });
   respond = () => ({ error: 'Unsupported fixture request', success: false });
   vi.mocked(chrome.runtime.sendMessage).mockImplementation(
@@ -61,6 +67,46 @@ beforeEach(() => {
 });
 
 describe('Remix now panel', () => {
+  it('inserts only the selected variation and reports failure separately', async () => {
+    vi.mocked(chrome.tabs.query).mockResolvedValueOnce([{ id: 7 }] as never);
+    vi.mocked(chrome.tabs.sendMessage).mockResolvedValueOnce({
+      platform: 'threads',
+      composeBoxAvailable: true,
+      pageContext: {},
+    } as never);
+    respond = (message) =>
+      message.event === 'sourceRemixOpen'
+        ? {
+            success: true,
+            data: remixView({
+              execution: remixExecution(['ready', 'ready']),
+              phase: 'ready_for_review',
+              status: 'completed',
+            }),
+          }
+        : { success: true };
+    render(<SourceRemixPanel onClose={vi.fn()} source={source} />);
+    const [first, second] = await screen.findAllByRole('button', {
+      name: 'Insert into composer',
+    });
+    fireEvent.click(second);
+    expect(screen.getByText('Inserting…')).toBeInTheDocument();
+    expect(await screen.findByText('Inserted')).toBeInTheDocument();
+    expect(sent('RELAY_TO_CONTENT')).toEqual([
+      {
+        event: 'RELAY_TO_CONTENT',
+        payload: {
+          type: 'INSERT_CONTENT',
+          platform: 'threads',
+          content: 'Generated copy 2',
+        },
+      },
+    ]);
+    respond = () => ({ success: false });
+    fireEvent.click(first);
+    expect(await screen.findByText('Could not insert')).toBeInTheDocument();
+    expect(screen.getByText('Inserted')).toBeInTheDocument();
+  });
   it('opens a draft remix and generates nothing until a quote is approved', async () => {
     respond = (message) =>
       message.event === 'sourceRemixOpen'
@@ -277,12 +323,18 @@ describe('Remix now panel', () => {
         : { success: false };
     render(<SourceRemixPanel onClose={vi.fn()} source={source} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Copy text' }));
+    expect(screen.queryByText('Insert into composer')).not.toBeInTheDocument();
     await waitFor(() =>
       expect(writeText).toHaveBeenCalledWith('Generated copy 1'),
     );
   });
 
   it('asks for a brand and closes on request', async () => {
+    usePlatformStore.setState({
+      currentPlatform: null,
+      composeBoxAvailable: false,
+    });
+    vi.mocked(chrome.tabs.query).mockResolvedValue([] as never);
     useBrandStore.setState({ activeBrandId: null });
     const onClose = vi.fn();
     render(<SourceRemixPanel onClose={onClose} source={source} />);
