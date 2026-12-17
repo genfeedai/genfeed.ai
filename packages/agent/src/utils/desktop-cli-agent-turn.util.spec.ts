@@ -154,32 +154,34 @@ describe('runDesktopCliAgentTurn', () => {
     expect(requests[0]).not.toHaveProperty('pageContext');
   });
 
-  it('sends the chosen project folder for Claude Code and never for Codex', async () => {
+  it('sends the chosen folder only when workspace access is declared', async () => {
     useAgentChatStore.setState({ activeThreadId: null });
     writeDesktopWorkspaceFolder('/Users/me/Genfeed/Koro');
     try {
-      const claude = createBridge();
+      const allowed = createBridge();
       void runDesktopCliAgentTurn({
         activeTurnRef,
-        bridge: claude.bridge,
+        bridge: allowed.bridge,
+        supportsWorkspaceFolder: true,
         content: 'Cut the intro',
         runtimeKey: 'local/claude-cli',
       });
       await flush();
 
-      const codex = createBridge();
+      const denied = createBridge();
       void runDesktopCliAgentTurn({
         activeTurnRef: { current: null },
-        bridge: codex.bridge,
+        bridge: denied.bridge,
+        supportsWorkspaceFolder: false,
         content: 'Cut the intro',
-        runtimeKey: 'local/codex-cli',
+        runtimeKey: 'local/claude-cli',
       });
       await flush();
 
-      expect(claude.requests[0]?.workspaceFolder).toBe(
+      expect(allowed.requests[0]?.workspaceFolder).toBe(
         '/Users/me/Genfeed/Koro',
       );
-      expect(codex.requests[0]).not.toHaveProperty('workspaceFolder');
+      expect(denied.requests[0]).not.toHaveProperty('workspaceFolder');
     } finally {
       writeDesktopWorkspaceFolder(null);
     }
@@ -317,6 +319,35 @@ describe('runDesktopCliAgentTurn', () => {
     expect(selectActiveRun(state).status).toBe('completed');
     expect(state.error).toBeNull();
     expect(activeTurnRef.current).toBeNull();
+  });
+
+  it('shows intercepted media before text and retains it on cancellation', async () => {
+    useAgentChatStore.setState({ activeThreadId: 'thread-1' });
+    const { bridge, emit } = createBridge();
+    const done = runDesktopCliAgentTurn({
+      activeTurnRef,
+      bridge,
+      content: 'Make an image',
+      runtimeKey: 'local/claude-cli',
+    });
+    await flush();
+    emit({
+      type: 'mcp-outputs',
+      mcpOutputs: [
+        {
+          kind: 'image',
+          url: 'https://cdn.test/a.png',
+          toolName: 'generate_image',
+        },
+      ],
+    });
+    const cards = () =>
+      useAgentChatStore.getState().messages.find((m) => m.role === 'assistant')
+        ?.metadata?.uiActions;
+    expect(cards()).toMatchObject([{ images: ['https://cdn.test/a.png'] }]);
+    emit({ type: 'error', code: 'cancelled', message: 'Stopped.' });
+    await done;
+    expect(cards()).toHaveLength(1);
   });
 
   it('puts the cards of a local turn on its reply, before and after the text arrives', async () => {

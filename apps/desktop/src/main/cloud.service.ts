@@ -17,6 +17,7 @@ import type {
   IDesktopGeneratedContent,
   IDesktopGenerationOptions,
   IDesktopIngredient,
+  IDesktopLocalThreadForkRequest,
   IDesktopPublishResult,
   IDesktopSession,
   IDesktopTrend,
@@ -214,6 +215,22 @@ export class DesktopCloudService implements IDesktopDataService {
       `/agent-tools/local-turns/${encodeURIComponent(threadId)}/${encodeURIComponent(turnId)}/cards`,
     );
     return Array.isArray(response.uiActions) ? response.uiActions : [];
+  }
+
+  async branchAgentThread(
+    input: IDesktopLocalThreadForkRequest,
+  ): Promise<string> {
+    const response = await this.fetchJson<AgentThreadResponse>(
+      `/agent/threads/${encodeURIComponent(input.parentThreadId)}/branches`,
+      {
+        body: JSON.stringify({
+          sourceTurnId: input.sourceTurnId,
+          title: input.title,
+        }),
+        method: 'POST',
+      },
+    );
+    return mapAgentThread(response).id;
   }
 
   async createAgentThread(input: {

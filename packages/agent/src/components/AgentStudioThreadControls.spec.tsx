@@ -1,4 +1,6 @@
 import { AgentStudioThreadControls } from '@genfeedai/agent/components/AgentStudioThreadControls';
+import { useAgentChatStore } from '@genfeedai/agent/stores/agent-chat.store';
+import { AgentThreadStatus } from '@genfeedai/contracts';
 import type { IDesktopLocalThreadLineage } from '@genfeedai/contracts/desktop';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
@@ -63,6 +65,48 @@ describe('AgentStudioThreadControls', () => {
     await waitFor(() =>
       expect(onSelectThread).toHaveBeenCalledWith('thread-fork-2'),
     );
+  });
+
+  it('registers the new branch with its runtime and brand before the next send', async () => {
+    const parent = {
+      contextVersion: 1,
+      id: 'thread-current',
+      title: 'Launch',
+      createdAt: '2026-12-01',
+      updatedAt: '2026-12-01',
+      brandId: 'brand',
+      runtimeKey: 'local/codex-cli',
+      status: AgentThreadStatus.ACTIVE,
+    };
+    useAgentChatStore.setState({
+      activeThreadId: parent.id,
+      threads: [parent],
+    });
+    try {
+      render(
+        <AgentStudioThreadControls
+          lineage={sampleLineage}
+          onFork={async () => sampleLineage.childForks[0]}
+        />,
+      );
+      fireEvent.click(screen.getByTestId('studio-thread-fork-button'));
+      await waitFor(() =>
+        expect(useAgentChatStore.getState().activeThreadId).toBe(
+          'thread-fork-1',
+        ),
+      );
+      expect(
+        useAgentChatStore
+          .getState()
+          .threads.find((t) => t.id === 'thread-fork-1'),
+      ).toMatchObject({
+        runtimeKey: parent.runtimeKey,
+        brandId: parent.brandId,
+        title: 'Alt hook angle',
+      });
+    } finally {
+      useAgentChatStore.setState({ activeThreadId: null, threads: [] });
+    }
   });
 
   it('renders nothing when idle and no studio bridge is present', () => {

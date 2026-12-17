@@ -44,13 +44,20 @@ describe('LocalControlPlaneServer Phases 2-4 (Capabilities, Studio MCP, Decision
       supportsFork: true,
       supportsModelSwitch: true,
       supportsPersistentSession: true,
-      supportsWorkspaceFolder: true,
+      supportsWorkspaceFolder: false,
     });
   });
 
   it('plans mid-thread provider switches, persists thread forks, runs /mcp/studio delegation & decisions, and enforces remote scopes', async () => {
     const server = new LocalControlPlaneServer({
       databasePath: ':memory:',
+      createBranch: async ({ parentThreadId, sourceTurnId }) => {
+        expect([parentThreadId, sourceTurnId]).toEqual([
+          'thread-main',
+          'turn-001',
+        ]);
+        return 'cloud-child';
+      },
     });
     servers.push(server);
     const address = await server.start();
@@ -108,6 +115,7 @@ describe('LocalControlPlaneServer Phases 2-4 (Capabilities, Studio MCP, Decision
     const { fork } = (await forkResponse.json()) as {
       fork: { childThreadId: string; parentThreadId: string; title: string };
     };
+    expect(fork.childThreadId).toBe('cloud-child');
     expect(fork.parentThreadId).toBe('thread-main');
     expect(fork.title).toBe('Thumbnail Direction B');
 
@@ -140,6 +148,7 @@ describe('LocalControlPlaneServer Phases 2-4 (Capabilities, Studio MCP, Decision
       'content_task_status',
       'content_task_cancel',
       'studio_request_decision',
+      'studio_decision_status',
     ]);
 
     const delegateRes = await fetch(address.studioMcpUrl, {
