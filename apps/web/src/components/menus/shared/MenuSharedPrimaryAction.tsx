@@ -95,15 +95,6 @@ export default function MenuSharedPrimaryAction({
               <Plus className="size-4" />
             )}
             <span className="flex-1">{config.primaryAction.label}</span>
-            {isDesktop ? (
-              <Kbd
-                variant="subtle"
-                size="xs"
-                className="bg-foreground/10 text-foreground/60"
-              >
-                {'⌘⇧'}N
-              </Kbd>
-            ) : null}
           </Button>
         )}
       </div>

@@ -1009,6 +1009,7 @@
     }
   },
   "sidebar": {
+    "newPost": "Nouvelle publication",
     "clearBrandSelection": "Effacer la sélection de marque",
     "collapse": "Réduire la barre latérale",
     "expand": "Développer la barre latérale",

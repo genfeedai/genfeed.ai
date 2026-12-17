@@ -3,18 +3,16 @@
 import { PostsLayoutContext } from '@contexts/posts/posts-layout-context';
 import { useBrand } from '@contexts/user/brand-context/brand-context';
 import { useSidebarNavigation } from '@genfeedai/contexts/ui/sidebar-navigation-context';
-import { ButtonSize, ButtonVariant, ModalEnum } from '@genfeedai/contracts';
+import { ModalEnum } from '@genfeedai/contracts';
 import {
   createArtifactEditorRoute,
   PUBLISHING_CONTENT_REFRESH_EVENT,
 } from '@genfeedai/contracts/constants';
-import { openModal } from '@helpers/ui/modal/modal.helper';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
 import Container from '@ui/layout/container/Container';
 import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
-import { Button } from '@ui/primitives/button';
-import { Newspaper, Plus } from 'lucide-react';
+import { Newspaper } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
@@ -110,67 +108,53 @@ function PublishingLayoutContentContent({ children }: { children: ReactNode }) {
       );
   }, [handleRefresh, hasOwnPageLayout]);
 
-  const handleNewPost = useCallback(() => {
-    openModal(ModalEnum.POST_COMPOSE);
-  }, []);
-
-  if (hasOwnPageLayout) {
-    return (
-      <PostsLayoutContext.Provider value={NOOP_POSTS_LAYOUT_CONTEXT_VALUE}>
-        {children}
-      </PostsLayoutContext.Provider>
-    );
-  }
+  const campaignCalendar =
+    routeSuffix[0] === 'campaigns' && routeSuffix[2] === 'calendar';
 
   return (
-    <PostsLayoutContext.Provider value={mainContextValue}>
-      <Container
-        // Page-width container: the toolbar compacts when the inspector
-        // narrows the page (see the `@…/publishing:` tiers below and in the
-        // posts library toolbar) instead of wrapping onto a second row.
-        className="@container/publishing"
-        label={breadcrumbPageLabel || translate('title')}
-        icon={Newspaper}
-        titleVisibility="sr-only"
-        leading={leadingNode}
-        refresh={
-          <ButtonRefresh onClick={handleRefresh} isRefreshing={isRefreshing} />
-        }
-        overflow={overflowNode}
-        right={
-          <SubbarControls
-            filters={filtersNode}
-            primaryAction={
-              routeSuffix[0] === 'overview' ? undefined : (
-                <Button
-                  size={ButtonSize.SM}
-                  variant={ButtonVariant.DEFAULT}
-                  withWrapper={false}
-                  className="shrink-0"
-                  ariaLabel={translate('newPost')}
-                  icon={<Plus className="size-4" />}
-                  label={
-                    <span className="hidden @[64rem]/publishing:inline">
-                      {translate('newPost')}
-                    </span>
-                  }
-                  onClick={handleNewPost}
-                />
-              )
-            }
-            secondaryActions={scheduleActionsNode}
-            views={viewToggleNode}
-          />
-        }
-      >
-        {children}
-      </Container>
-      <LazyModalArticle
-        onCreated={(ids) => {
-          const id = Array.isArray(ids) ? ids[0] : ids;
-          if (id) push(href(createArtifactEditorRoute('article', id)));
-        }}
-      />
+    <PostsLayoutContext.Provider
+      value={
+        hasOwnPageLayout ? NOOP_POSTS_LAYOUT_CONTEXT_VALUE : mainContextValue
+      }
+    >
+      {hasOwnPageLayout ? (
+        children
+      ) : (
+        <Container
+          // Page-width container: the toolbar compacts when the inspector
+          // narrows the page (see the `@…/publishing:` tiers below and in the
+          // posts library toolbar) instead of wrapping onto a second row.
+          className="@container/publishing"
+          label={breadcrumbPageLabel || translate('title')}
+          icon={Newspaper}
+          titleVisibility="sr-only"
+          leading={leadingNode}
+          refresh={
+            <ButtonRefresh
+              onClick={handleRefresh}
+              isRefreshing={isRefreshing}
+            />
+          }
+          overflow={overflowNode}
+          right={
+            <SubbarControls
+              filters={filtersNode}
+              secondaryActions={scheduleActionsNode}
+              views={viewToggleNode}
+            />
+          }
+        >
+          {children}
+        </Container>
+      )}
+      {!campaignCalendar && (
+        <LazyModalArticle
+          onCreated={(ids) => {
+            const id = Array.isArray(ids) ? ids[0] : ids;
+            if (id) push(href(createArtifactEditorRoute('article', id)));
+          }}
+        />
+      )}
       <LazyModalNewsletter
         onCreated={(id) =>
           push(href(createArtifactEditorRoute('newsletter', id)))

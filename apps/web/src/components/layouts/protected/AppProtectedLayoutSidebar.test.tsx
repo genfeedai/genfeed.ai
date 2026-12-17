@@ -4,6 +4,8 @@ import { describe, expect, it, vi } from 'vitest';
 import type AppSidebar from '@/components/shell/menus/AppSidebar';
 import AppProtectedLayoutSidebar from './AppProtectedLayoutSidebar';
 
+const openModal = vi.hoisted(() => vi.fn());
+vi.mock('@helpers/ui/modal/modal.helper', () => ({ openModal }));
 vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
 vi.mock('next/navigation', () => ({
   usePathname: () => '/test-org/brand-1/workspace/overview',
@@ -19,10 +21,22 @@ vi.mock('./useOpenTaskComposer', () => ({
   useOpenTaskComposer: () => vi.fn(),
 }));
 vi.mock('@/components/shell/menus/AppSidebar', () => ({
-  default: ({ onClose, items }: ComponentProps<typeof AppSidebar>) => (
-    <button type="button" onClick={onClose}>
-      {items[0]?.label}
-    </button>
+  default: ({
+    onClose,
+    items,
+    primaryAction,
+  }: ComponentProps<typeof AppSidebar>) => (
+    <>
+      {' '}
+      {primaryAction && (
+        <button type="button" onClick={primaryAction.onClick}>
+          {primaryAction.label}
+        </button>
+      )}{' '}
+      <button type="button" onClick={onClose}>
+        {items[0]?.label}
+      </button>
+    </>
   ),
 }));
 
@@ -67,4 +81,14 @@ describe('mobile module navigation', () => {
       expect(onClose).toHaveBeenCalledOnce();
     },
   );
+});
+
+it('opens the post composer from the Publishing primary action only', () => {
+  const { rerender } = render(
+    <AppProtectedLayoutSidebar {...baseProps} isPublishingRoute />,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'newPost' }));
+  expect(openModal).toHaveBeenCalledWith('modal-post-compose');
+  rerender(<AppProtectedLayoutSidebar {...baseProps} isLibraryRoute />);
+  expect(screen.queryByRole('button', { name: 'newPost' })).toBeNull();
 });

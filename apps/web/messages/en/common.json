@@ -688,6 +688,7 @@
     "merge": "Merge"
   },
   "sidebar": {
+    "newPost": "New post",
     "clearBrandSelection": "Clear brand selection",
     "collapse": "Collapse sidebar",
     "expand": "Expand sidebar",
