@@ -68,7 +68,7 @@ describe('ProductPage', () => {
     ],
     [
       'extension',
-      'Join the alpha and use Genfeed from any page in your browser.',
+      'Use your Genfeed account to save sources and write posts as you browse.',
     ],
     ['chatgpt', 'Get started with ChatGPT Integration on Genfeed.'],
   ])('writes the %s final CTA for that product', (slug, body) => {

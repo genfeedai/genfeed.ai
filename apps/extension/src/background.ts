@@ -536,13 +536,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
 async function handleShortcutMode(
   type: ExtensionMessage['type'],
   payload:
-    | {
-        author?: string;
-        content?: string;
-        url?: string;
-        platform?: string;
-        captureMode?: CaptureMode;
-      }
+    | Partial<Omit<ExtensionMessage, 'type' | 'sourceCapture'>>
     | undefined,
   sendResponse: SendResponse,
   sender: chrome.runtime.MessageSender,

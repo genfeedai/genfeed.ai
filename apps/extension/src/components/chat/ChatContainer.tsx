@@ -6,6 +6,7 @@ import type {
 import Card from '@ui/card/Card';
 import { Alert } from '@ui/primitives/alert';
 import Spinner from '@ui/primitives/spinner';
+import { MetaLine } from '@ui/typography/meta-line';
 import { PenLine, Shuffle } from 'lucide-react';
 import { type ReactElement, useEffect, useRef, useState } from 'react';
 import { ChatActionChips } from '~components/chat/ChatActionChips';
@@ -123,11 +124,14 @@ export function ChatContainer({
             {initialContent ? (
               <Card variant={CardVariant.BORDERED} padding={CardPadding.SM}>
                 <p className="mb-2 text-2xs font-medium text-muted-foreground">
-                  {initialAuthor || initialPlatform
-                    ? [initialAuthor, initialPlatform]
-                        .filter(Boolean)
-                        .join(' · ')
-                    : 'From this page'}
+                  {initialAuthor || initialPlatform ? (
+                    <MetaLine
+                      isInline
+                      items={[initialAuthor, initialPlatform]}
+                    />
+                  ) : (
+                    'From this page'
+                  )}
                 </p>
                 <p className="line-clamp-4 text-xs leading-5">
                   {initialContent}

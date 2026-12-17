@@ -63,6 +63,8 @@ import RemixConceptFields, {
   type RemixStoryboardDraft,
 } from './RemixConceptFields';
 
+type TargetPlatform = BrandRemixRunView['draft']['target']['platform'];
+
 export type RemixEditorState = {
   angle: string;
   aspectRatio: string;
@@ -77,7 +79,7 @@ export type RemixEditorState = {
   references: BrandRemixReference[];
   speechVoiceId: string;
   storyboard: RemixStoryboardDraft[];
-  targetPlatform: BrandRemixRunView['draft']['target']['platform'];
+  targetPlatform: TargetPlatform;
   visualDirection: string;
 };
 
@@ -193,13 +195,10 @@ function hasIdentityEdits(
 }
 
 function getDestinationPlatform(
-  platform: RemixEditorState['targetPlatform'],
+  platform: TargetPlatform,
   kind: BrandRemixRunView['draft']['target']['kind'],
 ): CredentialPlatform {
-  const platforms: Record<
-    RemixEditorState['targetPlatform'],
-    CredentialPlatform
-  > = {
+  const platforms: Record<TargetPlatform, CredentialPlatform> = {
     google: CredentialPlatform.GOOGLE_ADS,
     instagram: CredentialPlatform.INSTAGRAM,
     linkedin: CredentialPlatform.LINKEDIN,
