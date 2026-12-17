@@ -3,7 +3,7 @@ import { catalogWithExamples } from '@data/presets.fixture';
 import { render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import PresetContent from './preset-content';
+import PresetContent, { getPresetAppHref } from './preset-content';
 
 vi.mock('@web-components/PageLayout', () => ({
   default: ({
@@ -134,12 +134,18 @@ describe('PresetContent', () => {
     );
   });
 
-  it('sends the primary action to sign-up', () => {
+  it('deep-links the primary action into the app Playground with ?preset=<key>', () => {
     renderPage('studio-meme');
 
     expect(
       screen.getByRole('link', { name: /Use this preset/ }),
-    ).toHaveAttribute('href', expect.stringContaining('/sign-up'));
+    ).toHaveAttribute('href', getPresetAppHref('studio-meme'));
+    expect(getPresetAppHref('studio-meme')).toMatch(
+      /\/playground\?preset=studio-meme$/,
+    );
+    expect(getPresetAppHref('ad-ugc-selfie')).toMatch(
+      /\/playground\?preset=ad-ugc-selfie$/,
+    );
   });
 
   it('links back to the use cases that name the preset, and omits the section when none does', () => {
