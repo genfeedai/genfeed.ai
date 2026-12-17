@@ -6,5 +6,5 @@ export default function Index() {
   if (!isLoaded) {
     return null;
   }
-  return <Redirect href={isSignedIn ? '/review' : '/login'} />;
+  return <Redirect href={isSignedIn ? '/agent' : '/login'} />;
 }

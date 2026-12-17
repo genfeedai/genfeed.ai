@@ -1,13 +1,7 @@
 import { Tabs } from 'expo-router';
 import { type SFSymbol, SymbolView } from 'expo-symbols';
-import { Button, type ColorValue } from 'react-native';
-import { useMobileAuth } from '@/contexts/auth-context';
+import type { ColorValue } from 'react-native';
 import { useMobileTheme } from '@/contexts/theme-context';
-
-function SignOutButton() {
-  const { signOut } = useMobileAuth();
-  return <Button title="Sign out" onPress={() => signOut()} />;
-}
 
 interface TabIconProps {
   color: ColorValue;
@@ -26,7 +20,6 @@ export default function TabsLayout() {
     <Tabs
       backBehavior="history"
       screenOptions={{
-        headerRight: () => <SignOutButton />,
         headerStyle: {
           backgroundColor: colors.bgSecondary,
         },
@@ -40,57 +33,39 @@ export default function TabsLayout() {
       }}
     >
       <Tabs.Screen
-        name="review"
+        name="agent"
         options={{
-          tabBarIcon: ({ color, size }) => (
-            <TabIcon color={color} name="checkmark.circle" size={size} />
-          ),
-          title: 'Review',
-        }}
-      />
-      <Tabs.Screen
-        name="generate"
-        options={{
+          title: 'Agent',
           tabBarIcon: ({ color, size }) => (
             <TabIcon color={color} name="sparkles" size={size} />
           ),
-          title: 'Create',
-        }}
-      />
-      <Tabs.Screen
-        name="schedule"
-        options={{
-          tabBarIcon: ({ color, size }) => (
-            <TabIcon color={color} name="calendar" size={size} />
-          ),
-          title: 'Schedule',
         }}
       />
       <Tabs.Screen
         name="content"
         options={{
+          title: 'Library',
           tabBarIcon: ({ color, size }) => (
             <TabIcon color={color} name="photo.on.rectangle" size={size} />
           ),
-          title: 'Library',
         }}
       />
       <Tabs.Screen
-        name="analytics"
+        name="schedule"
         options={{
+          title: 'Calendar',
           tabBarIcon: ({ color, size }) => (
-            <TabIcon color={color} name="chart.bar" size={size} />
+            <TabIcon color={color} name="calendar" size={size} />
           ),
-          title: 'Analytics',
         }}
       />
       <Tabs.Screen
         name="settings"
         options={{
+          title: 'Apps',
           tabBarIcon: ({ color, size }) => (
-            <TabIcon color={color} name="gearshape" size={size} />
+            <TabIcon color={color} name="square.grid.2x2" size={size} />
           ),
-          title: 'Settings',
         }}
       />
     </Tabs>

@@ -363,6 +363,23 @@ describe('CliAuthPage', () => {
     expect(redirectToCallbackMock).not.toHaveBeenCalled();
   });
 
+  it('returns only the code and state to the fixed mobile callback', async () => {
+    useSearchParamsMock.mockReturnValue(
+      new URLSearchParams(
+        'desktop=1&return_to=genfeed://auth&code_challenge=c&code_challenge_method=S256&state=mobile-state',
+      ),
+    );
+    globalThis.fetch = vi.fn(
+      async () => new Response(JSON.stringify({ code: 'once' })),
+    ) as typeof fetch;
+    render(<CliAuthPage />);
+    await waitFor(() =>
+      expect(redirectToCallbackMock).toHaveBeenCalledWith(
+        'genfeed://auth?code=once&state=mobile-state',
+      ),
+    );
+  });
+
   it('shows the manual code path while the desktop exchange is still pending', async () => {
     globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
       if (String(input).endsWith('/auth/desktop/status')) {

@@ -253,14 +253,6 @@ vi.mock('@react-native-async-storage/async-storage', () => ({
   },
 }));
 
-vi.mock('expo-auth-session/providers/google', () => ({
-  useIdTokenAuthRequest: vi.fn(() => [
-    { clientId: 'google-client' },
-    null,
-    vi.fn().mockResolvedValue({ type: 'cancel' }),
-  ]),
-}));
-
 vi.mock('expo-splash-screen', () => ({
   hideAsync: vi.fn().mockResolvedValue(undefined),
   preventAutoHideAsync: vi.fn().mockResolvedValue(undefined),
@@ -318,7 +310,7 @@ vi.mock('@/contexts/auth-context', () => ({
     isSignedIn: false,
     refreshSession: vi.fn(),
     signInWithEmail: vi.fn(),
-    signInWithGoogleIdToken: vi.fn(),
+    signInWithGoogle: vi.fn(),
     signOut: vi.fn(),
     user: null,
   })),
@@ -343,6 +335,7 @@ vi.mock('react-native', () => {
     },
     Button: MockButton,
     Image: MockImage,
+    KeyboardAvoidingView: MockView,
     Linking: {
       openURL: vi.fn().mockResolvedValue(true),
     },

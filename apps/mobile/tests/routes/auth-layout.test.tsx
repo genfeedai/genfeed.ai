@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import { useRouter } from 'expo-router';
 import { describe, expect, it, vi } from 'vitest';
 import ProtectedLayout from '@/app/(protected)/_layout';
@@ -25,7 +25,7 @@ describe('Auth route behavior', () => {
     );
   });
 
-  it('redirects signed-in users from the index route to the review screen', () => {
+  it('redirects signed-in users from the index route to the agent', () => {
     vi.mocked(useMobileAuth).mockReturnValue({
       getToken: vi.fn(),
       isLoaded: true,
@@ -45,7 +45,7 @@ describe('Auth route behavior', () => {
     render(<Index />);
 
     expect(screen.getByTestId('redirect').getAttribute('data-href')).toBe(
-      '/review',
+      '/agent',
     );
   });
 
@@ -83,7 +83,7 @@ describe('Auth route behavior', () => {
     expect(container.firstChild).toBeNull();
   });
 
-  it('renders the protected tabs and sign-out action for signed-in users', () => {
+  it('renders the protected tabs without a global sign-out action for signed-in users', () => {
     const signOut = vi.fn();
 
     vi.mocked(useMobileAuth).mockReturnValue({
@@ -110,15 +110,13 @@ describe('Auth route behavior', () => {
     render(<TabsLayout />);
 
     expect(screen.getByTestId('tab-screen-content')).toBeTruthy();
-    expect(screen.getByTestId('tab-screen-analytics')).toBeTruthy();
+    expect(screen.getByTestId('tab-screen-agent')).toBeTruthy();
     expect(screen.getByTestId('tab-screen-settings')).toBeTruthy();
     expect(screen.queryByTestId('tab-screen-approvals')).toBeNull();
     expect(screen.queryByTestId('tab-screen-ideas')).toBeNull();
     expect(screen.queryByText('99+')).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
-
-    expect(signOut).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText('Sign out')).toBeNull();
   });
 
   it('opens detail screens above the tabs instead of as hidden tabs', () => {

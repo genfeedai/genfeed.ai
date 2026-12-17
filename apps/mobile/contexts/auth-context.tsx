@@ -23,11 +23,7 @@ interface MobileAuthContextValue {
     email: string;
     password: string;
   }) => Promise<void>;
-  signInWithGoogleIdToken: (input: {
-    accessToken?: string | null;
-    idToken: string;
-    nonce?: string | null;
-  }) => Promise<void>;
+  signInWithGoogle: () => Promise<boolean>;
   signOut: () => Promise<void>;
   user: MobileAuthUser | null;
 }
@@ -139,19 +135,14 @@ export function MobileAuthProvider({ children }: { children: ReactNode }) {
     [],
   );
 
-  const signInWithGoogleIdToken = useCallback(
-    async (input: {
-      accessToken?: string | null;
-      idToken: string;
-      nonce?: string | null;
-    }) => {
-      sessionEpochRef.current += 1;
-      const result = await mobileAuthService.signInWithGoogleIdToken(input);
-      setCookieHeader(result.cookieHeader);
-      setUser(result.user);
-    },
-    [],
-  );
+  const signInWithGoogle = useCallback(async () => {
+    const epoch = ++sessionEpochRef.current;
+    const result = await mobileAuthService.signInWithGoogle();
+    if (!result || sessionEpochRef.current !== epoch) return false;
+    setCookieHeader(result.cookieHeader);
+    setUser(result.user);
+    return true;
+  }, []);
 
   const signOut = useCallback(async () => {
     sessionEpochRef.current += 1;
@@ -177,7 +168,7 @@ export function MobileAuthProvider({ children }: { children: ReactNode }) {
       isSignedIn: Boolean(cookieHeader && user),
       refreshSession,
       signInWithEmail,
-      signInWithGoogleIdToken,
+      signInWithGoogle,
       signOut,
       user,
     }),
@@ -187,7 +178,7 @@ export function MobileAuthProvider({ children }: { children: ReactNode }) {
       isLoaded,
       refreshSession,
       signInWithEmail,
-      signInWithGoogleIdToken,
+      signInWithGoogle,
       signOut,
       user,
     ],
