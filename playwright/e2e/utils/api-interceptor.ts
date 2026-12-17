@@ -268,6 +268,8 @@ export function generateMockOrganizationSettings(
     // modules follow their own module switches.
     isReleasePreviewEnabled: true,
     moduleOverrides: {
+      playground: true,
+      storyboard: true,
       motion: true,
       clipper: true,
       turbo: true,
