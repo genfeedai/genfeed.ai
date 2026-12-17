@@ -151,9 +151,10 @@ test.describe('Library video — Repost variant', () => {
     });
     await expect(account).toBeChecked();
     await expect(channels.getByText('@studio', { exact: true })).toBeVisible();
+    await expect(channels.getByRole('switch')).toHaveCount(1);
     await expect(
       channels.getByRole('button', { name: 'Connect TikTok' }),
-    ).toBeEnabled();
+    ).toHaveCount(0);
     await account.click();
     await expect(account).not.toBeChecked();
     await expect(

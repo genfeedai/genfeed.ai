@@ -165,9 +165,6 @@ test.describe('Library video — detail panel preview', () => {
         )
         .toBeGreaterThanOrEqual(0.35);
       await expect(
-        dialog.getByRole('button', { name: 'Download original', exact: true }),
-      ).toBeVisible();
-      await expect(
         dialog.getByRole('button', { name: 'Share', exact: true }),
       ).toBeVisible();
       await page.keyboard.press('Escape');
@@ -184,6 +181,26 @@ test.describe('Library video — detail panel preview', () => {
           ),
         )
         .toBe(true);
+
+      // Exercise the menu separately from the preview's own Escape handling.
+      await open.click();
+      const more = dialog.getByRole('button', { name: 'More', exact: true });
+      await more.click();
+      const download = page.getByRole('menuitem', {
+        name: 'Download original',
+        exact: true,
+      });
+      await expect(download).toBeVisible();
+      await expect(download).toBeEnabled();
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('menu', { includeHidden: true })).toHaveCount(
+        0,
+      );
+      await expect(more).toBeFocused();
+      await expect(dialog).toBeVisible();
+      await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+      await expect(dialog).toBeHidden();
+      await expect(open).toBeFocused();
     });
   }
 });

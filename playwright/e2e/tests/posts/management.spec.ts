@@ -61,6 +61,25 @@ test.describe('Posts — Management', () => {
     ]);
     await postsPage.gotoNotPosted();
 
+    const board = authenticatedPage.getByRole('button', {
+      name: 'View: Board',
+      exact: true,
+    });
+    await expect(
+      authenticatedPage
+        .getByRole('region', { name: 'Draft', exact: true })
+        .getByRole('link', { name: 'Open Table Draft Post' }),
+    ).toBeVisible();
+    await board.click();
+    await authenticatedPage
+      .getByRole('menuitemradio', { name: 'List', exact: true })
+      .click();
+    await expect(
+      authenticatedPage.getByRole('button', {
+        name: 'View: List',
+        exact: true,
+      }),
+    ).toBeVisible();
     const table = authenticatedPage.getByRole('table').first();
     // Content and status read for themselves, so the header row is for screen
     // readers only and sorting lives in the Filters menu.
