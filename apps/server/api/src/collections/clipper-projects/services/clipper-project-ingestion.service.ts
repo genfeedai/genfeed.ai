@@ -24,6 +24,7 @@ import {
 import {
   isRejectedUpload,
   readAcceptedUploadedSource,
+  resolveClipperUploadSettings,
 } from '@api/collections/clipper-projects/services/clipper-upload-source.util';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import {
@@ -331,27 +332,12 @@ export class ClipperProjectIngestionService {
     dto: PrepareClipperUploadDto,
   ): Promise<PrepareClipperUploadResult> {
     const userId = user.userId ?? user.id;
-    const preset = podcastSettings(dto.name);
-    const isPodcast = preset.preset === 'podcast';
-    if (isPodcast && !dto.contentType.startsWith('video/')) {
-      throw new BadRequestException(
-        'Podcast Shorts require a video recording.',
-      );
-    }
-    const flow = isPodcast ? 'review' : (dto.flow ?? 'quick');
-    const mode = preset.mode ?? dto.mode ?? DEFAULT_CLIP_RESULT_MODE;
+    const uploadSettings = resolveClipperUploadSettings(dto);
     const brandId =
-      dto.brandId ?? (isPodcast ? user.brandId || undefined : undefined);
-
-    if (
-      flow === 'quick' &&
-      dto.contentType.startsWith('audio/') &&
-      mode === 'raw-cut'
-    ) {
-      throw new BadRequestException(
-        'Audio sources require avatar mode because raw-cut clips need source video.',
-      );
-    }
+      dto.brandId ??
+      (uploadSettings.preset === 'podcast'
+        ? user.brandId || undefined
+        : undefined);
     if (brandId) {
       // A brand outside the caller's organization is refused before any
       // upload record exists or the project is pointed at it.
@@ -401,7 +387,7 @@ export class ClipperProjectIngestionService {
       fingerprint: hashClipperSource(
         `${upload.id}:${dto.filename}:${dto.sizeBytes}:${dto.contentType}`,
       ),
-      flow,
+      flow: uploadSettings.flow,
       ingredientId: upload.id,
       kind: 'upload',
       maxRetries: DEFAULT_CLIP_SOURCE_MAX_RETRIES,
@@ -423,14 +409,12 @@ export class ClipperProjectIngestionService {
         avatarId: dto.avatarId,
         avatarProvider: dto.avatarProvider,
         captionStyle: 'default',
-        flow,
+        ...uploadSettings,
         language: dto.language ?? 'en',
         maxClips: dto.maxClips ?? 10,
         maxDuration: 90,
         minDuration: 15,
         minViralityScore: dto.minViralityScore ?? 50,
-        mode,
-        ...preset,
         voiceId: dto.voiceId,
       },
       source,

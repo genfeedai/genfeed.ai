@@ -4,8 +4,10 @@ import { ClipperResultsService } from '@api/collections/clipper-results/clipper-
 import { VideoStitchService } from '@api/services/video-stitch/video-stitch.service';
 import { VideoTransition } from '@genfeedai/contracts';
 import { planPodcastRecap } from '@genfeedai/workflows/contracts';
+import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
+@Traced()
 @Injectable()
 export class PodcastRecapService {
   constructor(

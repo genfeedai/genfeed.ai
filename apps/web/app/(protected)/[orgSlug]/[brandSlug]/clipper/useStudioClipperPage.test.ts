@@ -13,6 +13,7 @@ const mockGetProject = vi.fn();
 const mockGetToken = vi.fn();
 const mockGenerateClips = vi.fn();
 let tokenReader = mockGetToken;
+let orgId = 'org-1';
 const mockPush = vi.fn();
 const mockSaveDraft = vi.fn();
 const mockRetrySource = vi.fn();
@@ -26,7 +27,7 @@ vi.mock('@contexts/user/brand-context/brand-context', () => ({
 }));
 
 vi.mock('@genfeedai/hooks/auth/use-auth-identity/use-auth-identity', () => ({
-  useAuthIdentity: () => ({ getToken: tokenReader }),
+  useAuthIdentity: () => ({ getToken: tokenReader, orgId }),
 }));
 
 vi.mock('@hooks/navigation/use-org-url', () => ({
@@ -79,6 +80,7 @@ import {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  orgId = 'org-1';
   tokenReader = mockGetToken;
   mockSaveDraft.mockResolvedValue(undefined);
   mockRetrySource.mockResolvedValue({ status: 'queued' });
@@ -169,6 +171,29 @@ describe('review route transition', () => {
         }),
       ],
     ]);
+  });
+
+  it('reloads the same project route when the active organization changes', async () => {
+    mockGetProject.mockResolvedValue({ status: 'analyzed' });
+    mockGetHookApproval.mockResolvedValue(null);
+    mockGetHighlights
+      .mockResolvedValueOnce({
+        highlights: [{ id: 'h1', title: 'First review' }],
+      })
+      .mockResolvedValueOnce({
+        highlights: [{ id: 'h2', title: 'Second review' }],
+      });
+    const { result, rerender } = renderHook(() =>
+      useStudioClipperPage({ projectId: 'project-1' }),
+    );
+    await waitFor(() =>
+      expect(result.current.editedHighlights[0]?.title).toBe('First review'),
+    );
+    orgId = 'org-2';
+    rerender();
+    await waitFor(() =>
+      expect(result.current.editedHighlights[0]?.title).toBe('Second review'),
+    );
   });
 
   it('does not expose review controls until analyzed highlights are hydrated', async () => {
