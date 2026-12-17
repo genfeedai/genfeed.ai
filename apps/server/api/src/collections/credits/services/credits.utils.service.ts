@@ -149,7 +149,6 @@ export class CreditsUtilsService implements ICreditsUtilsService {
         userId,
       });
 
-      // Get organization to verify it exists
       const organization = await this.prisma.organization.findFirst({
         where: { id: organizationId, isDeleted: false },
         select: { id: true },
@@ -159,8 +158,8 @@ export class CreditsUtilsService implements ICreditsUtilsService {
         throw new BusinessLogicException('Organization not found');
       }
 
-      const { newBalance, wasApplied } =
-        await this.transactionUtil.runInTransaction(
+      const { newBalance, wasApplied } = await retryOnCreditConflict(() =>
+        this.transactionUtil.runInTransaction(
           (tx) =>
             this.deductCreditsCore(
               {
@@ -175,7 +174,8 @@ export class CreditsUtilsService implements ICreditsUtilsService {
               tx,
             ),
           BALANCE_TX_OPTIONS,
-        );
+        ),
+      );
 
       if (!wasApplied) {
         this.loggerService.log(`${url} credit deduction already recorded`, {
@@ -724,9 +724,11 @@ export class CreditsUtilsService implements ICreditsUtilsService {
       };
 
       const { currentBalance, newBalance, wasApplied } =
-        await this.transactionUtil.runInTransaction(
-          (tx) => refundCore(tx),
-          BALANCE_TX_OPTIONS,
+        await retryOnCreditConflict(() =>
+          this.transactionUtil.runInTransaction(
+            (tx) => refundCore(tx),
+            BALANCE_TX_OPTIONS,
+          ),
         );
 
       if (!wasApplied) return;

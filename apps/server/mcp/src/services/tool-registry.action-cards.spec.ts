@@ -60,6 +60,60 @@ describe('ToolRegistryService cards from the app', () => {
     expect(metaOf(result)).toBeUndefined();
   });
 
+  it('carries a measured opening into a fresh draft without editing its source', async () => {
+    const tools = registry();
+    const input = {
+      brandId: 'brand-a',
+      metric: 'hooks',
+      period: '7d',
+      minOutlierTier: 'breakout',
+    };
+    const hook = {
+      text: 'Why now?',
+      sourcePostIds: ['p1'],
+      avgViews: 50,
+      postCount: 1,
+    };
+    client.executeAgentTool.mockImplementation(async (name: string) => {
+      if (name === 'get_brands')
+        return {
+          success: true,
+          data: { brands: [{ id: input.brandId, label: 'Acme' }] },
+        };
+      if (name === 'get_analytics')
+        return {
+          success: true,
+          creditsUsed: 0,
+          data: { hooks: [hook], brandId: input.brandId },
+        };
+      if (name === 'create_post')
+        return { success: true, creditsUsed: 0, data: { id: 'draft-1' } };
+      throw new Error(`Unexpected tool ${name}`);
+    });
+    const result = await tools.handleToolCall({
+      name: 'get_insights',
+      arguments: { action: 'overview', input },
+    });
+    const data = Reflect.get(result, 'structuredContent').data;
+    expect(data).toMatchObject({ brandId: input.brandId, hooks: [hook] });
+    const draft = { brandId: data.brandId, content: data.hooks[0].text };
+    const saved = await tools.handleToolCall({
+      name: 'save_post',
+      arguments: { action: 'post', input: draft },
+    });
+    expect(saved).toMatchObject({
+      structuredContent: { data: { id: 'draft-1' } },
+    });
+    expect(
+      client.executeAgentTool.mock.calls
+        .filter(([name]) => name !== 'get_brands')
+        .map((call) => call.slice(0, 2)),
+    ).toEqual([
+      ['get_analytics', input],
+      ['create_post', draft],
+    ]);
+  });
+
   it('returns the trends card for the insights tool', async () => {
     client.executeAgentTool.mockResolvedValue({
       creditsUsed: 0,

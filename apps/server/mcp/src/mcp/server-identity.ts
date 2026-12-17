@@ -18,6 +18,9 @@ export const MCP_SERVER_CAPABILITIES = {
 export const MCP_SERVER_DESCRIPTION =
   'Create, review, schedule, and publish on-brand posts, images, videos, and articles with Genfeed.';
 
+const WEEKLY_REVIEW =
+  'For weekly planning, read get_insights(action=overview) with metric hooks and period 7d. Use sourcePostIds to cite posts and sample sizes, flag missing data and explain what changes in the next draft.';
+
 /** Returned once per session in `initialize`; clients add it to the model context. */
 export const MCP_SERVER_INSTRUCTIONS = [
   'Genfeed is an AI content OS for brands.',
@@ -26,16 +29,17 @@ export const MCP_SERVER_INSTRUCTIONS = [
   'Call get_context(action=account) first: if profile.isOnboardingCompleted is false, the user just signed up, so run setup_brand(action=onboard) with them before generating anything.',
   'If profile.needsFirstPayment is true, nothing that generates runs until the user pays $5 (it buys $10 of credits) at the account result link; setup_brand(action=onboard) is free. Once paid, write their first posts from the brand kit: one each for X, Instagram and LinkedIn, each with an image, no video, as drafts.',
   'Call get_context(action=brands) and work inside the brand the user means.',
-  "When get_context(action=organizations) lists several organizations with ids, the user connected all of them: every other tool call must pass organization (name, slug or id) with that organization's brandId, and a call that names none is refused with the list. A connection that lists one organization stays in it.",
-  'Use generate_text(action=content) for post copy. It saves a social draft and returns postId and receiptId. To add Library media, call save_post(action=post) with its postId, the same brandId, and mediaUrls. Use get_content(action=posts) to read back the draft.',
+  'If get_context(action=organizations) lists multiple organizations, every other call requires organization (name, slug or id) and its brandId. A single-organization connection stays in it.',
+  'Use generate_text(action=content) for post copy. It saves a draft and returns postId and receiptId. Add Library media via save_post(action=post) with its postId, the same brandId and mediaUrls. Read back via get_content(action=posts).',
+  WEEKLY_REVIEW,
   WHAT_WORKED_AGENT_INSTRUCTION,
   BRIEF_AGENT_INSTRUCTION,
   'For a named deliverable (a YouTube thumbnail, a reel), call find_workflows(action=templates) with a query first and run the match with manage_workflow(action=execute) and its key as workflowId: it installs and runs in one call (variations: 1 for a single version), and check_job(action=workflow_run) lists each variation with its Library asset id. No match: generate_media.',
   'Use get_assets to find Library media or generate_media(action=media) for images, video and audio. Generation cards update themselves; poll check_job(action=job) only if you need the file.',
   'Before setting model on generate_media (actions media and transform), call get_generation_catalog(action=options) and pass a returned models key. Omit model to let the router choose. Do not invent model aliases.',
   'Use save_post(action=post) without postId to save a new draft from supplied text or media. Never publish or schedule a post unless the user explicitly asks for it.',
-  'Call find_tools when a request needs a capability that is not in the current tool list.',
-  'If the connection lists a tool the client lacks, refresh its MCP tool list or reconnect to the same server URL; do not reinstall or broaden permissions.',
+  'Use find_tools for missing capabilities.',
+  'For stale tools refresh the list or reconnect to the same URL. Never reinstall or broaden permissions.',
 ].join(' ');
 
 export function buildMcpServerInstructions(accessMode: McpAccessMode): string {
@@ -61,6 +65,7 @@ export function buildClaudeMcpServerInstructions(): string {
     'Genfeed connects Claude to brands, drafts, scheduling and analytics.',
     "Before you write copy, call get_context(action=brand_context) with brandId, contentType and platform and follow the brand's writing rules for that copy.",
     'Call get_context(action=account) and get_context(action=brands) first; use setup_brand(action=onboard) when onboarding is incomplete.',
+    WEEKLY_REVIEW,
     'Write the copy yourself, then use save_post(action=post or article) to save it for review.',
     'Never schedule anything unless the user explicitly asks. Use existing assets from get_assets.',
     'Image, video and audio generation, workflows, batches and remix are unavailable through this connector.',

@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import type { IncomingMessage } from 'node:http';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import { request as nativeRequest } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
@@ -24,7 +24,13 @@ import type {
   ExecutionContext,
   NestInterceptor,
 } from '@nestjs/common';
-import { BadRequestException, Controller, Get, Module } from '@nestjs/common';
+import {
+  BadRequestException,
+  Controller,
+  Get,
+  Module,
+  Res,
+} from '@nestjs/common';
 import { NestFactory, Reflector } from '@nestjs/core';
 import { concat, NEVER, of } from 'rxjs';
 
@@ -94,9 +100,10 @@ class MiniController {
     handlerCalls++;
     return NEVER;
   }
-  @Get('pending') @RequestTimeout(40) pending() {
+  @Get('pending') pending(@Res() response: ServerResponse) {
     handlerCalls++;
-    return NEVER;
+    // Only the client disconnect should end this request, even on a busy runner.
+    return new Promise<void>((done) => response.once('close', done));
   }
   @Get('before') before() {
     handlerCalls++;
@@ -303,7 +310,7 @@ describe('real miniature Nest request lifecycle', () => {
         await deferred;
         guardRelease = undefined;
         expect(handlerCalls).toBe(7);
-        await send('/pending', 'after');
+        expect((await send('/pending', 'after')).status).toBeNull();
         while (!nativeCloses.has(sequence))
           await new Promise<void>((resolveWait) => setImmediate(resolveWait));
         guardMode = 'before';

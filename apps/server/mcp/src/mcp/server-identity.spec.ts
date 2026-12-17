@@ -36,6 +36,13 @@ describe('MCP server instructions', () => {
       expect(opening).toContain("brand's writing rules");
     });
 
+    it('grounds weekly drafts in measured openings', () => {
+      expect(instructions).toContain(
+        'get_insights(action=overview) with metric hooks',
+      );
+      expect(instructions).toContain('sourcePostIds');
+    });
+
     it('stay under the 4,096 characters Claude Code keeps', () => {
       expect(instructions.length).toBeLessThan(4096);
     });
