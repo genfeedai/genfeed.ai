@@ -1,7 +1,9 @@
+import { generateKeyPairSync } from 'node:crypto';
 import type { BrandDocument } from '@api/collections/brands/schemas/brand.schema';
 import { GenerationBillingService } from '@api/collections/credits/services/generation-billing.service';
 import { AvatarVideoBillingService } from '@api/collections/videos/services/avatar-video-billing.service';
 import { AvatarVideoGenerationService } from '@api/collections/videos/services/avatar-video-generation.service';
+import type { AvatarVideoGenerationParams } from '@api/collections/videos/services/avatar-video-generation.types';
 import { AvatarVideoLifecycleService } from '@api/collections/videos/services/avatar-video-lifecycle.service';
 import { AvatarVideoModelService } from '@api/collections/videos/services/avatar-video-model.service';
 import { AvatarVideoReferenceService } from '@api/collections/videos/services/avatar-video-reference.service';
@@ -13,6 +15,7 @@ import {
 } from '@api/helpers/utils/credits/avatar-duration-quote.fixture';
 import { WebSocketPaths } from '@api/helpers/utils/websocket/websocket.util';
 import { HeyGenSubmissionRejectedError } from '@api/services/integrations/heygen/errors/heygen-submission-rejected.error';
+import { MediaUrlService } from '@api/services/media-urls/media-url.service';
 import { personasServiceStub } from '@api/shared/testing/personas-service.stub';
 import {
   ByokProvider,
@@ -23,6 +26,7 @@ import {
 } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import type { MediaUrlConfig } from '@libs/media/media-url.util';
 import { HttpException, HttpStatus } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -61,7 +65,9 @@ interface SavedVoiceRefResolver {
 }
 
 describe('AvatarVideoGenerationService', () => {
-  const createService = () => {
+  const createService = (
+    mediaUrlConfig: MediaUrlConfig = { cdnUrl: 'https://cdn.example.com' },
+  ) => {
     const brandsService = {
       findOne: vi.fn(),
     };
@@ -277,6 +283,7 @@ describe('AvatarVideoGenerationService', () => {
         mediaIssuer as never,
         personas,
       ),
+      new MediaUrlService({ mediaUrlConfig } as never),
     );
 
     return {
@@ -1160,6 +1167,80 @@ describe('AvatarVideoGenerationService', () => {
       ),
     ).rejects.toThrow('Connect your ElevenLabs account');
     expect(creditsUtilsService.bindReservationOutput).not.toHaveBeenCalled();
+  });
+
+  describe('on a CDN that requires signed links', () => {
+    const { privateKey } = generateKeyPairSync('rsa', {
+      modulusLength: 2048,
+      privateKeyEncoding: { format: 'pem', type: 'pkcs8' },
+      publicKeyEncoding: { format: 'pem', type: 'spki' },
+    });
+    const signedCdn: MediaUrlConfig = {
+      cdnUrl: 'https://cdn.example.com',
+      signing: { keyPairId: 'KEYPAIR', privateKey, ttlSeconds: 900 },
+    };
+
+    const submittedAudioUrl = async (
+      params: Partial<AvatarVideoGenerationParams>,
+    ) => {
+      const h = createService(signedCdn);
+      h.byokService.resolveApiKey.mockImplementation(
+        async (_organizationId: string, provider: ByokProvider) =>
+          [ByokProvider.HEYGEN, ByokProvider.ELEVENLABS].includes(provider)
+            ? { apiKey: 'byok-test-key' }
+            : null,
+      );
+      h.managedInferenceRuntimeService.generateManagedVoiceForOrg.mockResolvedValue(
+        { jobId: 'voice-job-1' },
+      );
+      h.managedInferenceRuntimeService.pollManagedJobForOrg.mockResolvedValue({
+        audioUrl: 'https://cdn.example.com/fleet.mp3',
+      });
+      h.brandsService.findOne.mockResolvedValue({
+        agentConfig: {},
+        id: 'brand-1',
+      });
+      h.voicesService.findOne.mockResolvedValue({
+        externalVoiceId: null,
+        id: 'voice-fleet-1',
+        isCloned: true,
+        organizationId: context.organizationId,
+        sampleAudioUrl: 'https://cdn.example.com/reference.wav',
+        voiceProvider: VoiceProvider.GENFEED_AI,
+      });
+      await h.service.generateAvatarVideo(
+        {
+          photoUrl: 'https://cdn.example.com/avatar.png',
+          text: 'Speech',
+          ...params,
+        },
+        context,
+      );
+      return new URL(
+        h.heygenService.generatePhotoAvatarVideo.mock.calls[0][2].audioUrl,
+      );
+    };
+
+    it.each([
+      ['a cloned voice', { elevenlabsVoiceId: 'voice-1' }, '/speech.mp3'],
+      [
+        'a saved Genfeed voice',
+        { clonedVoiceId: 'voice-fleet-1' },
+        '/fleet.mp3',
+      ],
+    ])('signs the narration generated from %s', async (_, params, pathname) => {
+      const url = await submittedAudioUrl(params);
+
+      expect(url.pathname).toBe(pathname);
+      expect(url.searchParams.get('Key-Pair-Id')).toBe('KEYPAIR');
+      expect(url.searchParams.get('Signature')).toBeTruthy();
+    });
+
+    it('does not sign a link the caller supplied', async () => {
+      const audioUrl = 'https://cdn.example.com/ingredients/musics/other-org';
+
+      expect((await submittedAudioUrl({ audioUrl })).href).toBe(audioUrl);
+    });
   });
 
   it('with HeyGen BYOK, holds nothing for speech from a saved Genfeed voice', async () => {
