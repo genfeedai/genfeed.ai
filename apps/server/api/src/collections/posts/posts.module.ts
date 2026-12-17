@@ -1,5 +1,10 @@
 import { EvaluationReadModule } from '@api/collections/evaluations/evaluation-read.module';
 import { PlatformSettingsModule } from '@api/collections/platform-settings/platform-settings.module';
+import {
+  DraftFeedbackController,
+  GuestFeedbackController,
+} from '@api/collections/posts/controllers/operations/draft-feedback.controller';
+import { DraftFeedbackService } from '@api/collections/posts/services/draft-feedback.service';
 import { PostLinkTrackingService } from '@api/collections/posts/services/post-link-tracking.service';
 import { TwitterModule } from '@api/services/integrations/twitter/twitter.module';
 import { YoutubeModule } from '@api/services/integrations/youtube/youtube.module';
@@ -85,6 +90,8 @@ import { Module } from '@nestjs/common';
   // `PATCH /posts/:id` on the BaseCRUD PostsController, which otherwise
   // captures `batch` as an :id and 404s the bulk endpoint.
   controllers: [
+    DraftFeedbackController,
+    GuestFeedbackController,
     ContentMentionsController,
     PostsAnalyticsController,
     PostsGenerationController,
@@ -158,6 +165,7 @@ import { Module } from '@nestjs/common';
     TrendsModule,
   ],
   providers: [
+    DraftFeedbackService,
     PostLinkTrackingService,
     CreditsGuard,
     CreditsInterceptor,

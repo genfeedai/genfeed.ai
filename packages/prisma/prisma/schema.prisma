@@ -3236,7 +3236,28 @@ model LinkClick {
 // POSTS & SCHEDULING
 // ═══════════════════════════════════════════════════════════════
 
+model DraftFeedbackLink {
+  id             String   @id @default(cuid())
+  organizationId String
+  brandId        String
+  postId         String
+  post           Post     @relation(fields: [postId, organizationId, brandId], references: [id, organizationId, brandId], onDelete: Cascade, onUpdate: Cascade)
+  createdById    String
+  tokenHash      String   @unique
+  draftUpdatedAt DateTime
+  expiresAt      DateTime
+  revokedAt      DateTime?
+  feedback       String?
+  submittedAt    DateTime?
+  createdAt      DateTime @default(now())
+  isDeleted      Boolean  @default(false)
+
+  @@index([organizationId, brandId, postId])
+  @@map("draft_feedback_links")
+}
+
 model Post {
+  draftFeedbackLinks DraftFeedbackLink[]
   exposureObservations PostExposureObservation[]
   followUps PostFollowUp[]
   breakoutResponses BreakoutResponse[] @relation("breakout_source_post")

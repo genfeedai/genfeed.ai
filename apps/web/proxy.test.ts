@@ -644,6 +644,16 @@ describe('proxy', () => {
     );
   });
 
+  it('allows only the exact guest feedback page without a session', async () => {
+    const { default: proxy } = await import('./proxy');
+    expect(
+      (await proxy(makeSignedOutRequest('/draft-feedback'))).status,
+    ).not.toBe(307);
+    expect(
+      (await proxy(makeSignedOutRequest('/draft-feedback-preview'))).status,
+    ).toBe(307);
+  });
+
   it('lets signed-out users render the agent-auth claim step', async () => {
     const { default: proxy } = await import('./proxy');
 

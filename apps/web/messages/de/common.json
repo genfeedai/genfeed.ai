@@ -1,4 +1,24 @@
 {
+  "draftFeedback": {
+    "older": "Ältere Links anzeigen",
+    "title": "Gastfeedback",
+    "thanks": "Feedback gesendet. Vielen Dank.",
+    "notice": "Lies den gespeicherten Entwurf und sende eine Nachricht. Damit wird der Beitrag weder freigegeben noch veröffentlicht.",
+    "note": "Dein Feedback",
+    "unavailable": "Link nicht verfügbar. Er wurde möglicherweise verwendet oder widerrufen, ist abgelaufen oder der Entwurf wurde geändert.",
+    "submit": "Feedback senden",
+    "open": "Entwurf lesen",
+    "help": "Wer den Link hat, kann den Text lesen und eine Nachricht senden. Änderungen machen den Link ungültig. Vor dem Schließen kopieren.",
+    "expiry": "Gültigkeit",
+    "days": "{count, plural, one {# Tag} other {# Tage}}",
+    "create": "Link erstellen",
+    "link": "Feedbacklink kopieren",
+    "error": "Feedback konnte nicht aktualisiert werden. Prüfe deinen Zugriff.",
+    "version": "Entwurf vom {date}",
+    "revoked": "Widerrufen",
+    "until": "Gültig bis {date}",
+    "revoke": "Widerrufen"
+  },
   "organicSearch": {
     "aiSearch": "Google Übersichten mit KI und KI-Modus",
     "archive": "Tagesverlauf herunterladen (CSV)",

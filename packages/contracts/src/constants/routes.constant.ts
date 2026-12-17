@@ -5,6 +5,7 @@ const QUERY_OR_HASH_PATTERN = /[?#]/u;
 
 export const APP_ROUTES = {
   ROOT: '/',
+  DRAFT_FEEDBACK: '/draft-feedback',
   AGENT_AUTH_CLAIM: '/agent-auth/claim',
   /** Organization page an external client opens to finish connecting an account. */
   CONNECT_SOCIAL: '/connect/social',
@@ -551,6 +552,7 @@ export const RESERVED_APP_ROOT_SEGMENTS: ReadonlySet<string> = new Set(
     APP_ROUTES.SIGN_UP.replace(/^\//, ''),
     APP_ROUTES.SUPPORT.replace(/^\//, ''),
     APP_ROUTES.OAUTH.replace(/^\//, ''),
+    'draft-feedback',
     'agent-auth',
     'api',
     'desktop',
