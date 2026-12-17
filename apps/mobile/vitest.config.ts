@@ -48,6 +48,7 @@ export default defineConfig({
       include: [
         'app/_layout.tsx',
         'app/index.tsx',
+        'app/(protected)/(tabs)/_layout.tsx',
         'app/(protected)/_layout.tsx',
         'components/**/*.{ts,tsx}',
         'hooks/**/*.{ts,tsx}',

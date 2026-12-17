@@ -42,4 +42,10 @@ describe('mobile login appearance access', () => {
       expect(setPreferenceMock).toHaveBeenCalledWith('light');
     });
   });
+
+  it('offers Google only in a build that carries a Google client id', () => {
+    render(<Login />);
+    expect(screen.queryByText('Continue with Google')).toBeNull();
+    expect(screen.getByText('Sign In')).toBeTruthy();
+  });
 });

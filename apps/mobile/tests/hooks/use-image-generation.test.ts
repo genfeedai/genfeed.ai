@@ -1,0 +1,138 @@
+import { IngredientFormat, IngredientStatus } from '@genfeedai/contracts';
+import { act, renderHook } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('@/contexts/auth-context', () => {
+  const getToken = vi.fn().mockResolvedValue('test-token');
+  return { useMobileAuth: () => ({ getToken }) };
+});
+vi.mock('@/services/api/request-scope', () => ({
+  loadRequestScope: vi
+    .fn()
+    .mockResolvedValue({ brandId: 'brand-1', organizationId: 'org-1' }),
+}));
+vi.mock('@/services/api/ingredients.service', () => ({
+  ingredientsService: { createImage: vi.fn(), findOne: vi.fn() },
+}));
+
+import {
+  IMAGE_POLL_ATTEMPTS,
+  IMAGE_POLL_INTERVAL_MS,
+  useImageGeneration,
+} from '@/hooks/use-image-generation';
+import { ApiRequestError } from '@/services/api/base-http.service';
+import { ingredientsService } from '@/services/api/ingredients.service';
+
+const createImage = vi.mocked(ingredientsService.createImage);
+const findOne = vi.mocked(ingredientsService.findOne);
+const input = { format: IngredientFormat.SQUARE, text: 'A red bike' };
+
+function image(status: IngredientStatus) {
+  return {
+    data: { item: { id: 'img-1', status }, kind: 'media' },
+  } as Awaited<ReturnType<typeof ingredientsService.findOne>>;
+}
+
+async function startGeneration() {
+  const hook = renderHook(() => useImageGeneration());
+  await act(async () => {
+    void hook.result.current.generate(input);
+    await vi.advanceTimersByTimeAsync(0);
+  });
+  return hook;
+}
+
+async function advancePolls(count: number) {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(IMAGE_POLL_INTERVAL_MS * count);
+  });
+}
+
+describe('useImageGeneration', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    createImage.mockReset().mockResolvedValue('img-1');
+    findOne.mockReset();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('follows the image until it is ready, through a dropped request', async () => {
+    findOne
+      .mockResolvedValueOnce(image(IngredientStatus.PROCESSING))
+      .mockRejectedValueOnce(new TypeError('Network request failed'))
+      .mockResolvedValue(image(IngredientStatus.GENERATED));
+    const { result } = await startGeneration();
+    expect(result.current.state.phase).toBe('generating');
+
+    await advancePolls(2);
+    expect(result.current.state.phase).toBe('generating');
+    await advancePolls(1);
+    expect(result.current.state).toMatchObject({
+      imageId: 'img-1',
+      phase: 'ready',
+    });
+    expect(result.current.isBusy).toBe(false);
+  });
+
+  it('pays for one image when the button is pressed twice', async () => {
+    findOne.mockResolvedValue(image(IngredientStatus.PROCESSING));
+    const { result } = await startGeneration();
+    await act(async () => {
+      await result.current.generate(input);
+    });
+
+    expect(createImage).toHaveBeenCalledTimes(1);
+  });
+
+  it('reports a failed image', async () => {
+    findOne.mockResolvedValue(image(IngredientStatus.FAILED));
+    const { result } = await startGeneration();
+    await advancePolls(1);
+
+    expect(result.current.state.phase).toBe('failed');
+  });
+
+  it('shows why the server refused to start', async () => {
+    createImage.mockRejectedValue(
+      new ApiRequestError(402, 'Not enough credits'),
+    );
+    const { result } = await startGeneration();
+
+    expect(result.current.state).toEqual({
+      message: 'Not enough credits',
+      phase: 'failed',
+    });
+  });
+
+  it.each([
+    new TypeError('Network request failed'),
+    new ApiRequestError(502, 'Bad gateway'),
+  ])('does not call a lost answer a failure: %s', async (error) => {
+    createImage.mockRejectedValue(error);
+    const { result } = await startGeneration();
+
+    expect(result.current.state.phase).toBe('unconfirmed');
+  });
+
+  it('stops checking and points to the Library after the limit', async () => {
+    findOne.mockResolvedValue(image(IngredientStatus.PROCESSING));
+    const { result } = await startGeneration();
+    await advancePolls(IMAGE_POLL_ATTEMPTS);
+    expect(result.current.state.phase).toBe('delayed');
+
+    const calls = findOne.mock.calls.length;
+    await advancePolls(5);
+    expect(findOne.mock.calls.length).toBe(calls);
+  });
+
+  it('stops checking when the screen goes away', async () => {
+    findOne.mockResolvedValue(image(IngredientStatus.PROCESSING));
+    const { unmount } = await startGeneration();
+    unmount();
+    await advancePolls(3);
+
+    expect(findOne).not.toHaveBeenCalled();
+  });
+});

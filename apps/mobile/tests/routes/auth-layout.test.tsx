@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { useRouter } from 'expo-router';
 import { describe, expect, it, vi } from 'vitest';
 import ProtectedLayout from '@/app/(protected)/_layout';
+import TabsLayout from '@/app/(protected)/(tabs)/_layout';
 import Index from '@/app/index';
 import { useMobileAuth } from '@/contexts/auth-context';
 
@@ -24,7 +25,7 @@ describe('Auth route behavior', () => {
     );
   });
 
-  it('redirects signed-in users from the index route to content', () => {
+  it('redirects signed-in users from the index route to the review screen', () => {
     vi.mocked(useMobileAuth).mockReturnValue({
       getToken: vi.fn(),
       isLoaded: true,
@@ -44,7 +45,7 @@ describe('Auth route behavior', () => {
     render(<Index />);
 
     expect(screen.getByTestId('redirect').getAttribute('data-href')).toBe(
-      '/content',
+      '/review',
     );
   });
 
@@ -106,7 +107,7 @@ describe('Auth route behavior', () => {
       replace: vi.fn(),
     } as unknown as ReturnType<typeof useRouter>);
 
-    render(<ProtectedLayout />);
+    render(<TabsLayout />);
 
     expect(screen.getByTestId('tab-screen-content')).toBeTruthy();
     expect(screen.getByTestId('tab-screen-analytics')).toBeTruthy();
@@ -118,5 +119,25 @@ describe('Auth route behavior', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
 
     expect(signOut).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens detail screens above the tabs instead of as hidden tabs', () => {
+    vi.mocked(useMobileAuth).mockReturnValue({
+      isLoaded: true,
+      isSignedIn: true,
+      signOut: vi.fn(),
+    } as unknown as ReturnType<typeof useMobileAuth>);
+    const details = ['batch/[approvalId]', 'ingredient/[id]'];
+
+    const stack = render(<ProtectedLayout />);
+    for (const name of details) {
+      expect(screen.getByTestId(`stack-screen-${name}`)).toBeTruthy();
+    }
+    stack.unmount();
+
+    render(<TabsLayout />);
+    for (const name of details) {
+      expect(screen.queryByTestId(`tab-screen-${name}`)).toBeNull();
+    }
   });
 });

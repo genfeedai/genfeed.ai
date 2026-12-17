@@ -54,6 +54,8 @@ export default {
       buildNumber: '1',
       bundleIdentifier: 'ai.genfeed.mobile',
       infoPlist: {
+        // HTTPS only, which Apple exempts from export-compliance paperwork.
+        ITSAppUsesNonExemptEncryption: false,
         NSCameraUsageDescription:
           'We need camera access to capture photos and videos for content creation.',
         NSMicrophoneUsageDescription:
