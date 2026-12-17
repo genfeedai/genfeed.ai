@@ -17,9 +17,9 @@ import { expectNoErrorOverlay } from '../../utils/route-assertions';
  * organization without release preview or a release for them does not see them
  * in the rail, on the Apps page or on their routes. The agent sidebar works
  * on every page either way, and only its "Open full page" action needs the
- * Agent app. Playground is not a release item: every organization has it on
- * the rail. The default e2e organization is on release preview, so every
- * other spec keeps seeing all of them.
+ * Agent app. Playground is an installed secondary app in More. Its module
+ * switch is independent of the Storyboard and Agent release state.
+ * The default e2e organization has release preview enabled.
  */
 
 const RELEASE_ITEM_IDS = ['storyboard', 'agent'];
@@ -38,7 +38,7 @@ async function useCloudOrganization(
 ): Promise<void> {
   const settings = generateMockOrganizationSettings({
     isReleasePreviewEnabled: false,
-    moduleOverrides: {},
+    moduleOverrides: { playground: true, storyboard: true },
     releasedItemIds,
   });
   const bootstrap = buildProtectedAppBootstrapPayload();
@@ -80,8 +80,12 @@ test.describe('Unreleased Storyboard and Agent', () => {
     await expect(
       page.getByRole('button', { name: 'Select Storyboard', exact: true }),
     ).toHaveCount(0);
+    await page.getByTestId('app-rail-more').click();
+    await expect(page.getByTestId('app-rail-more-item-storyboard')).toHaveCount(
+      0,
+    );
     await expect(
-      page.getByRole('link', { name: 'Playground' }).first(),
+      page.getByTestId('app-rail-more-item-playground'),
     ).toBeVisible();
   });
 
@@ -130,14 +134,18 @@ test.describe('Unreleased Storyboard and Agent', () => {
     });
 
     await expect(page.getByTestId('app-rail-item-agent')).toBeVisible();
-    const playground = page.getByRole('link', { name: 'Playground' });
-    await expect(playground).toBeVisible();
-    await expect(playground).toHaveAttribute('href', brandPath('/playground'));
     const toggle = page.getByTestId('topbar-agent-dock-toggle');
     await expect(toggle).toBeEnabled();
     await toggle.click();
     await expect(page.getByTestId('workspace-panel-full-page')).toBeVisible();
 
+    await page.getByTestId('app-rail-more').click();
+    await expect(
+      page.getByTestId('app-rail-more-item-storyboard'),
+    ).toHaveAttribute('href', brandPath('/storyboard'));
+    const playground = page.getByTestId('app-rail-more-item-playground');
+    await expect(playground).toBeVisible();
+    await expect(playground).toHaveAttribute('href', brandPath('/playground'));
     await playground.click();
     await expect(page).toHaveURL(
       (url) => url.pathname === brandPath('/playground'),

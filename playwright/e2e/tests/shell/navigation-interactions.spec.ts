@@ -332,7 +332,7 @@ test.describe('Shell — navigation interactions', () => {
         'Publishing',
         'Analytics',
         'Ads',
-        'Playground',
+        'Messages',
       ]);
     await expect(rail.getByRole('link', { name: 'Discovery' })).toHaveCount(0);
 
@@ -382,7 +382,7 @@ test.describe('Shell — navigation interactions', () => {
 
     await more.click();
     await expect(
-      authenticatedPage.getByTestId('app-rail-more-item-playground'),
+      authenticatedPage.getByTestId('app-rail-more-item-messages'),
     ).toBeVisible();
 
     await assertHealthy(authenticatedPage);
