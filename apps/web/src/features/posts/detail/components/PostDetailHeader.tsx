@@ -30,6 +30,7 @@ import {
   Copy,
   ExternalLink,
   Eye,
+  Languages,
   List,
   Pencil,
   Repeat2,
@@ -62,6 +63,7 @@ export interface PostDetailHeaderProps {
   onDuplicate?: () => void;
   onExpandToThread?: (count: 2 | 3 | 5) => void;
   onRepurpose?: () => void;
+  onTranslate?: () => void;
   /**
    * Opens the agent on this post's own conversation. Without it, "Ask Agent"
    * starts a new conversation on the agent page.
@@ -108,6 +110,7 @@ export default function PostDetailHeader({
   onDuplicate: _onDuplicate,
   onExpandToThread,
   onRepurpose,
+  onTranslate,
   onAskAgent,
   onPublishNow,
   onScheduleSave,
@@ -223,6 +226,15 @@ export default function PostDetailHeader({
       });
     }
 
+    if (onTranslate) {
+      actions.push({
+        icon: <Languages className="size-4" />,
+        id: 'translate',
+        label: translate('translate'),
+        onSelect: onTranslate,
+      });
+    }
+
     if (canCreateRemix) {
       actions.push({
         href: buildPostAnalyticsHref(post.id),
@@ -281,6 +293,7 @@ export default function PostDetailHeader({
     onAskAgent,
     onDelete,
     onRepurpose,
+    onTranslate,
     onViewModeChange,
     post,
     remixHref,

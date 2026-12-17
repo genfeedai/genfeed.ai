@@ -406,6 +406,12 @@ describe('InstagramController', () => {
   });
 
   describe('verify', () => {
+    const mockUser = {
+      id: instagramUserId,
+      organizationId: instagramOrganizationId,
+      userId: instagramUserId,
+    } as unknown as User;
+
     const brandId = instagramBrandId;
     const orgId = instagramOrganizationId;
     const state = 'opaque-oauth-state';
@@ -491,7 +497,7 @@ describe('InstagramController', () => {
         isConnected: true,
       });
 
-      const result = await controller.verify(mockRequest, {
+      const result = await controller.verify(mockRequest, mockUser, {
         code: 'auth-code',
         state,
       });
@@ -565,7 +571,10 @@ describe('InstagramController', () => {
         isConnected: true,
       });
 
-      await controller.verify(mockRequest, { code: 'auth-code', state });
+      await controller.verify(mockRequest, mockUser, {
+        code: 'auth-code',
+        state,
+      });
 
       const profileUpdate = credentialsUpdateExternalProfileMock.mock
         .calls[0][2] as { handle?: string | null };
@@ -575,7 +584,10 @@ describe('InstagramController', () => {
     it('exchanges the code with the Meta app and no Facebook Page token exchange', async () => {
       mockSuccessfulTokenExchange();
 
-      await controller.verify(mockRequest, { code: 'auth-code', state });
+      await controller.verify(mockRequest, mockUser, {
+        code: 'auth-code',
+        state,
+      });
 
       expect(httpGetMock).toHaveBeenCalledWith(
         'https://graph.facebook.com/v26.0/oauth/access_token',
@@ -607,7 +619,7 @@ describe('InstagramController', () => {
       });
 
       const failure = await captureHttpException(
-        controller.verify(mockRequest, { code: 'auth-code', state }),
+        controller.verify(mockRequest, mockUser, { code: 'auth-code', state }),
       );
 
       expect(failure.getStatus()).toBe(HttpStatus.BAD_REQUEST);
@@ -649,7 +661,10 @@ describe('InstagramController', () => {
           }),
       });
 
-      await controller.verify(mockRequest, { code: 'auth-code', state });
+      await controller.verify(mockRequest, mockUser, {
+        code: 'auth-code',
+        state,
+      });
 
       expect(credentialsPatchMock).toHaveBeenCalledWith(
         expect.any(String),
@@ -665,7 +680,10 @@ describe('InstagramController', () => {
           of({ data: { data: { is_valid: true, scopes: [] } } }),
       });
 
-      await controller.verify(mockRequest, { code: 'auth-code', state });
+      await controller.verify(mockRequest, mockUser, {
+        code: 'auth-code',
+        state,
+      });
 
       expect(
         instagramServiceMock.listAuthorizedInstagramAccounts,
@@ -680,7 +698,7 @@ describe('InstagramController', () => {
         identity: () => identity,
       });
 
-      const pending = controller.verify(mockRequest, {
+      const pending = controller.verify(mockRequest, mockUser, {
         code: 'auth-code',
         state,
       });
@@ -716,7 +734,10 @@ describe('InstagramController', () => {
         },
       });
 
-      await controller.verify(mockRequest, { code: 'auth-code', state });
+      await controller.verify(mockRequest, mockUser, {
+        code: 'auth-code',
+        state,
+      });
 
       expect(httpGetMock).not.toHaveBeenCalledWith(
         expect.stringContaining('/debug_token'),
@@ -733,7 +754,10 @@ describe('InstagramController', () => {
     it('clears a stale expiry when Meta reports none', async () => {
       mockGraphReads();
 
-      await controller.verify(mockRequest, { code: 'auth-code', state });
+      await controller.verify(mockRequest, mockUser, {
+        code: 'auth-code',
+        state,
+      });
 
       const patch = credentialsPatchMock.mock.calls[0][1] as Record<
         string,
@@ -746,7 +770,7 @@ describe('InstagramController', () => {
       mockGraphReads({ businessId: '' });
 
       const failure = await captureHttpException(
-        controller.verify(mockRequest, { code: 'auth-code', state }),
+        controller.verify(mockRequest, mockUser, { code: 'auth-code', state }),
       );
 
       expect(failure.getStatus()).toBe(HttpStatus.BAD_GATEWAY);
@@ -759,7 +783,10 @@ describe('InstagramController', () => {
       });
       const before = Date.now();
 
-      await controller.verify(mockRequest, { code: 'auth-code', state });
+      await controller.verify(mockRequest, mockUser, {
+        code: 'auth-code',
+        state,
+      });
 
       const patch = credentialsPatchMock.mock.calls[0][1] as {
         accessTokenExpiry?: Date;
@@ -783,7 +810,10 @@ describe('InstagramController', () => {
             })),
         });
 
-        await controller.verify(mockRequest, { code: 'auth-code', state });
+        await controller.verify(mockRequest, mockUser, {
+          code: 'auth-code',
+          state,
+        });
 
         const patch = credentialsPatchMock.mock.calls[0][1] as Record<
           string,
@@ -809,7 +839,7 @@ describe('InstagramController', () => {
       );
 
       const failure = await captureHttpException(
-        controller.verify(mockRequest, { code: 'auth-code', state }),
+        controller.verify(mockRequest, mockUser, { code: 'auth-code', state }),
       );
 
       expect(failure.getStatus()).toBe(HttpStatus.BAD_REQUEST);
@@ -846,7 +876,10 @@ describe('InstagramController', () => {
         isConnected: true,
       });
 
-      await controller.verify(mockRequest, { code: 'auth-code', state });
+      await controller.verify(mockRequest, mockUser, {
+        code: 'auth-code',
+        state,
+      });
 
       expect(credentialsResolveBrandAccountMock).toHaveBeenCalledWith({
         brandId,
@@ -885,7 +918,7 @@ describe('InstagramController', () => {
         isConnected: true,
       });
 
-      const result = await controller.verify(mockRequest, {
+      const result = await controller.verify(mockRequest, mockUser, {
         code: 'auth-code',
         state,
       });
@@ -914,7 +947,7 @@ describe('InstagramController', () => {
       });
 
       await expect(
-        controller.verify(mockRequest, { code: 'auth-code', state }),
+        controller.verify(mockRequest, mockUser, { code: 'auth-code', state }),
       ).rejects.toThrow();
       expect(credentialsUpdateExternalProfileMock).not.toHaveBeenCalled();
     });
@@ -964,7 +997,7 @@ describe('InstagramController', () => {
         id: 'reconnect-target-id',
       });
 
-      const result = await controller.verify(mockRequest, {
+      const result = await controller.verify(mockRequest, mockUser, {
         code: 'auth-code',
         state,
       });
@@ -995,7 +1028,7 @@ describe('InstagramController', () => {
       // belongs to this brand/platform — including one that was deleted.
       credentialsResolveBrandAccountMock.mockResolvedValue(null);
 
-      const result = await controller.verify(mockRequest, {
+      const result = await controller.verify(mockRequest, mockUser, {
         code: 'auth-code',
         state,
       });
@@ -1022,7 +1055,7 @@ describe('InstagramController', () => {
         isConnected: true,
       });
 
-      await controller.verify(mockRequest, {
+      await controller.verify(mockRequest, mockUser, {
         code: 'auth-code',
         state,
       });
@@ -1053,7 +1086,7 @@ describe('InstagramController', () => {
         isConnected: true,
       });
 
-      const result = await controller.verify(mockRequest, {
+      const result = await controller.verify(mockRequest, mockUser, {
         code: 'auth-code',
         state,
       });
@@ -1075,7 +1108,7 @@ describe('InstagramController', () => {
         igAccount({ id: 'ig-account-b' }),
       ]);
 
-      const result = await controller.verify(mockRequest, {
+      const result = await controller.verify(mockRequest, mockUser, {
         code: 'auth-code',
         state,
       });
@@ -1093,7 +1126,7 @@ describe('InstagramController', () => {
     });
 
     it('should return bad request when code or state is missing', async () => {
-      const result = await controller.verify(mockRequest, {});
+      const result = await controller.verify(mockRequest, mockUser, {});
 
       expect(result).toHaveProperty('errors');
     });
@@ -1136,7 +1169,7 @@ describe('InstagramController', () => {
       );
 
       const failure = await captureHttpException(
-        ctrl.verify(mockRequest, {
+        ctrl.verify(mockRequest, mockUser, {
           code: 'code',
           state,
         }),
@@ -1163,7 +1196,7 @@ describe('InstagramController', () => {
         );
 
         const failure = await captureHttpException(
-          controller.verify(mockRequest, {
+          controller.verify(mockRequest, mockUser, {
             code: callbackCode,
             state,
           }),
@@ -1211,7 +1244,7 @@ describe('InstagramController', () => {
       );
 
       const failure = await captureHttpException(
-        controller.verify(mockRequest, {
+        controller.verify(mockRequest, mockUser, {
           code: 'redirect-mismatch-code',
           state,
         }),
@@ -1251,7 +1284,7 @@ describe('InstagramController', () => {
       );
 
       const failure = await captureHttpException(
-        controller.verify(mockRequest, {
+        controller.verify(mockRequest, mockUser, {
           code: 'malformed-response-code',
           state,
         }),
@@ -1290,7 +1323,7 @@ describe('InstagramController', () => {
       );
 
       const failure = await captureHttpException(
-        controller.verify(mockRequest, {
+        controller.verify(mockRequest, mockUser, {
           code: 'unclassified-code',
           state,
         }),
@@ -1326,7 +1359,7 @@ describe('InstagramController', () => {
       );
 
       const failure = await captureHttpException(
-        controller.verify(mockRequest, {
+        controller.verify(mockRequest, mockUser, {
           code: 'config-error-code',
           state,
         }),
@@ -1355,7 +1388,7 @@ describe('InstagramController', () => {
       );
 
       const failure = await captureHttpException(
-        controller.verify(mockRequest, {
+        controller.verify(mockRequest, mockUser, {
           code: 'identity-code',
           state,
         }),
@@ -1409,8 +1442,14 @@ describe('InstagramController', () => {
 
       try {
         const both = Promise.all([
-          controller.verify(mockRequest, { code: 'auth-code', state }),
-          controller.verify(mockRequest, { code: 'auth-code', state }),
+          controller.verify(mockRequest, mockUser, {
+            code: 'auth-code',
+            state,
+          }),
+          controller.verify(mockRequest, mockUser, {
+            code: 'auth-code',
+            state,
+          }),
         ]);
         await vi.advanceTimersByTimeAsync(1000);
         const [first, second] = await both;
@@ -1434,7 +1473,7 @@ describe('InstagramController', () => {
       credentialsClaimPendingOAuthCredentialMock.mockResolvedValue(null);
       credentialsFindOneMock.mockResolvedValue(null);
 
-      const result = await controller.verify(mockRequest, {
+      const result = await controller.verify(mockRequest, mockUser, {
         code: 'auth-code',
         state: 'unknown-state',
       });
@@ -1449,7 +1488,7 @@ describe('InstagramController', () => {
       );
 
       await expect(
-        controller.verify(mockRequest, { code: 'auth-code', state }),
+        controller.verify(mockRequest, mockUser, { code: 'auth-code', state }),
       ).rejects.toBeInstanceOf(HttpException);
 
       expect(credentialsPatchMock.mock.calls.length).toBe(0);
@@ -1458,7 +1497,7 @@ describe('InstagramController', () => {
     it('should return not found when credential does not exist', async () => {
       credentialsClaimPendingOAuthCredentialMock.mockResolvedValue(null);
 
-      const result = await controller.verify(mockRequest, {
+      const result = await controller.verify(mockRequest, mockUser, {
         code: 'code',
         state,
       });
@@ -1489,7 +1528,7 @@ describe('InstagramController', () => {
       });
 
       const failure = await captureHttpException(
-        controller.verify(mockRequest, { code: 'code', state }),
+        controller.verify(mockRequest, mockUser, { code: 'code', state }),
       );
 
       expect(failure.getStatus()).toBe(HttpStatus.BAD_REQUEST);

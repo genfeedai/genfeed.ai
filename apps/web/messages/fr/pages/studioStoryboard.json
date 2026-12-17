@@ -294,7 +294,19 @@
     },
     "sendToReview": "Envoyer {count} en relecture",
     "varyRecipe": "Varier la recette",
-    "waitingForAssetIds": "En attente d’identifiants d’éléments durables"
+    "waitingForAssetIds": "En attente d’identifiants d’éléments durables",
+    "specialAdCategory": {
+      "help": "Meta demande à chaque annonceur si une publicité relève d’une catégorie spéciale. Choisissez celle qui convient ou indiquez qu’aucune ne s’applique.",
+      "label": "Catégorie publicitaire spéciale",
+      "placeholder": "Choisir une catégorie",
+      "options": {
+        "HOUSING": "Logement",
+        "FINANCIAL_PRODUCTS_SERVICES": "Produits et services financiers",
+        "EMPLOYMENT": "Emploi",
+        "ISSUES_ELECTIONS_POLITICS": "Enjeux sociaux, élections ou politique",
+        "NONE": "Aucune de ces catégories"
+      }
+    }
   },
   "runPage": {
     "allRuns": "Tous les storyboards",

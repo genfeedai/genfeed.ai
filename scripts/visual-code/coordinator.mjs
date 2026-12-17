@@ -18,6 +18,7 @@ import {
   inputHash,
   invariant,
   MAX_BYTES,
+  RENDERER_VERSION,
   validateInput,
   validateResult,
 } from './protocol.mjs';
@@ -391,7 +392,7 @@ async function main() {
       if (req.method === 'GET' && url.pathname === '/health')
         return json(coordinator.isReady ? 200 : 503, {
           isReady: coordinator.isReady,
-          rendererVersion: '4.0.530',
+          rendererVersion: RENDERER_VERSION,
         });
       if (req.method === 'POST' && url.pathname === '/jobs') {
         let length = 0;

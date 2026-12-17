@@ -75,6 +75,7 @@ export const postAttributes = createEntityAttributes([
   'groupId',
   'campaignId',
   'originalPostId',
+  'language',
   'repurposeAdjustments',
   'url',
   'retryCount',

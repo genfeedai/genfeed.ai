@@ -10,7 +10,7 @@ import { META_AD_SET_FIELDS } from './meta-ad-set.util';
 import { buildMetaBudget, hasMetaBudget } from './meta-budget.util';
 
 export const META_CAMPAIGN_FIELDS =
-  'id,name,objective,status,daily_budget,lifetime_budget,start_time,stop_time';
+  'id,name,objective,status,daily_budget,lifetime_budget,special_ad_categories,start_time,stop_time';
 const fields = {
   campaign: META_CAMPAIGN_FIELDS,
   adset: META_AD_SET_FIELDS,

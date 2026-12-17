@@ -909,6 +909,7 @@ const FROZEN_MCP_PRESENTATIONS = [
   ],
   ['track_post_link', 'Track Post Link', false, true, false, false],
   ['transform_media', 'Transform Media', false, false, false, true],
+  ['translate_post', 'Translate Post', false, true, false, false],
   ['update_remix_concept', 'Update Remix Concept', false, true, false, false],
   [
     'update_scheduled_release',
@@ -1191,6 +1192,7 @@ describe('MCP tool annotations', () => {
       name === 'transform_media' ||
       name === 'import_source_post' ||
       name === 'import_research_ad' ||
+      name === 'create_ads_meta_draft' ||
       name === 'capture_knowledge' ||
       name === 'request_media_upload' ||
       name === 'complete_media_upload' ||

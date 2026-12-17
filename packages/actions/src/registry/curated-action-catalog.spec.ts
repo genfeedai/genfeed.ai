@@ -431,6 +431,7 @@ describe('curated action catalog', () => {
       ['resolve_approval', 'core'],
       ['create_post', 'content'],
       ['repurpose_post', 'content'],
+      ['translate_post', 'content'],
       ['generate_turbo_content', 'content'],
       ['generate', 'generation'],
       ['generate_visual_code', 'visual-code'],

@@ -143,10 +143,7 @@ export class GoogleAdsController {
       this.credentialsService,
       body.state,
       CredentialPlatform.GOOGLE_ADS,
-      {
-        organizationId: user.organizationId,
-        userId: user.userId ?? user.id,
-      },
+      user,
     );
     if (claim?.alreadyConnected) {
       return serializeSingle(request, CredentialSerializer, claim.credential);

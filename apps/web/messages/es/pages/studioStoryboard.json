@@ -294,7 +294,19 @@
     },
     "sendToReview": "Enviar {count} a revisión",
     "varyRecipe": "Variar la receta",
-    "waitingForAssetIds": "Esperando identificadores de recursos duraderos"
+    "waitingForAssetIds": "Esperando identificadores de recursos duraderos",
+    "specialAdCategory": {
+      "help": "Meta pregunta a todos los anunciantes si un anuncio pertenece a una categoría especial. Elige la que corresponda o indica que no aplica ninguna.",
+      "label": "Categoría de anuncio especial",
+      "placeholder": "Elige una categoría",
+      "options": {
+        "HOUSING": "Vivienda",
+        "FINANCIAL_PRODUCTS_SERVICES": "Productos y servicios financieros",
+        "EMPLOYMENT": "Empleo",
+        "ISSUES_ELECTIONS_POLITICS": "Temas sociales, elecciones o política",
+        "NONE": "Ninguna de estas"
+      }
+    }
   },
   "runPage": {
     "allRuns": "Todos los storyboards",

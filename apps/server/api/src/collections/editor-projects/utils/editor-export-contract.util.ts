@@ -216,6 +216,21 @@ function readTransition(
   };
 }
 
+function isZoom(value: unknown): value is number {
+  return isFiniteNumber(value) && value >= 1 && value <= 4;
+}
+
+function isWordStartFrames(value: unknown): value is number[] {
+  return (
+    Array.isArray(value) &&
+    value.every(
+      (frame, index) =>
+        isNonNegativeInteger(frame) &&
+        (index === 0 || frame >= value[index - 1]),
+    )
+  );
+}
+
 function readTextOverlay(
   value: unknown,
   path: string,
@@ -302,6 +317,28 @@ function readTextOverlay(
       'Text overlay padding cannot be negative.',
     );
   }
+  if (
+    value.borderRadius !== undefined &&
+    (!isFiniteNumber(value.borderRadius) || value.borderRadius < 0)
+  ) {
+    addViolation(
+      violations,
+      `${path}.borderRadius`,
+      'editor_export_text_radius_invalid',
+      'Text overlay border radius cannot be negative.',
+    );
+  }
+  if (
+    value.wordStartFrames !== undefined &&
+    !isWordStartFrames(value.wordStartFrames)
+  ) {
+    addViolation(
+      violations,
+      `${path}.wordStartFrames`,
+      'editor_export_text_word_frames_invalid',
+      'Text overlay word timings must be non-negative frames in spoken order.',
+    );
+  }
 
   if (
     !isNonEmptyString(value.text) ||
@@ -320,6 +357,10 @@ function readTextOverlay(
       typeof value.backgroundColor === 'string'
         ? value.backgroundColor
         : undefined,
+    borderRadius:
+      isFiniteNumber(value.borderRadius) && value.borderRadius >= 0
+        ? value.borderRadius
+        : undefined,
     color: value.color,
     fontFamily:
       typeof value.fontFamily === 'string' ? value.fontFamily : undefined,
@@ -327,6 +368,13 @@ function readTextOverlay(
     fontWeight:
       isFiniteNumber(value.fontWeight) && value.fontWeight > 0
         ? value.fontWeight
+        : undefined,
+    highlightColor: isNonEmptyString(value.highlightColor)
+      ? value.highlightColor
+      : undefined,
+    layout:
+      value.layout === 'caption' || value.layout === 'card'
+        ? value.layout
         : undefined,
     padding:
       isFiniteNumber(value.padding) && value.padding >= 0
@@ -337,6 +385,9 @@ function readTextOverlay(
       y: value.position.y,
     },
     text: value.text,
+    wordStartFrames: isWordStartFrames(value.wordStartFrames)
+      ? [...value.wordStartFrames]
+      : undefined,
   };
 }
 
@@ -419,6 +470,14 @@ function readClip(
       `${path}.volume`,
       'editor_export_clip_volume_invalid',
       'Editor export clip volume must be between 0 and 100.',
+    );
+  }
+  if (value.zoom !== undefined && !isZoom(value.zoom)) {
+    addViolation(
+      violations,
+      `${path}.zoom`,
+      'editor_export_clip_zoom_invalid',
+      'Editor export clip zoom must be between 1 and 4.',
     );
   }
 
@@ -512,6 +571,11 @@ function readClip(
     transitionOut,
     volume: isFiniteNumber(value.volume) ? value.volume : undefined,
     mediaType: value.mediaType === 'image' ? 'image' : undefined,
+    stillMotion:
+      value.stillMotion === 'contain' || value.stillMotion === 'cover'
+        ? value.stillMotion
+        : undefined,
+    zoom: isZoom(value.zoom) ? value.zoom : undefined,
   };
 }
 

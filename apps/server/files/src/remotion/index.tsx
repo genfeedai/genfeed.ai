@@ -4,6 +4,7 @@ import {
   EditorComposition,
   type EditorCompositionProps,
 } from './editor-composition';
+import { loadEditorFonts } from './load-fonts';
 
 const placeholderSnapshot = {
   projectId: 'placeholder',
@@ -40,6 +41,7 @@ function RemotionRoot() {
   );
 }
 
+loadEditorFonts();
 registerRoot(RemotionRoot);
 
 export type { EditorCompositionProps };

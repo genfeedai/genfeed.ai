@@ -26,6 +26,8 @@ export interface AdsGatewayAdapterContextInput {
 }
 
 interface AdsCredentialAuth {
+  brandId?: string;
+  pageId?: string;
   accessToken: string;
   accessTokenSecret?: string;
   connectedAccountId?: string;
@@ -66,13 +68,28 @@ export class AdsGatewayRequestContextService {
     return {
       ...credentialAuth,
       adAccountId: input.adAccountId,
-      brandId: undefined,
       credentialId: input.credentialId,
       // A caller's explicit manager wins; otherwise the one the account was
       // connected through, so a manager-linked client reads without it typed.
       loginCustomerId: input.loginCustomerId ?? credentialAuth.loginCustomerId,
       organizationId,
     };
+  }
+
+  async metaDraftContext(user: User, credentialId: string) {
+    const { organizationId, userId } = extractRequestContext(user);
+    const { accessToken, brandId, pageId } = await this.resolveCredentialAuth(
+      user,
+      credentialId,
+      organizationId,
+      AdsPlatform.META,
+      'write',
+    );
+    if (!brandId || !pageId)
+      throw new BadRequestException(
+        'Select a Facebook Page connected to a brand.',
+      );
+    return { accessToken, brandId, pageId, organizationId, userId };
   }
 
   private async resolveCredentialAuth(
@@ -98,6 +115,8 @@ export class AdsGatewayRequestContextService {
         accessTokenSecret: true,
         externalId: true,
         externalParentId: true,
+        brandId: true,
+        externalId: true,
         grantedScopes: true,
         grantedScopesCapturedAt: true,
       },
@@ -128,6 +147,12 @@ export class AdsGatewayRequestContextService {
     }
 
     return {
+      ...(mode === 'write' && platform === AdsPlatform.META
+        ? {
+            brandId: credential.brandId ?? undefined,
+            pageId: credential.externalId ?? undefined,
+          }
+        : {}),
       accessToken: EncryptionUtil.decrypt(credential.accessToken),
       accessTokenSecret: credential.accessTokenSecret
         ? EncryptionUtil.decrypt(credential.accessTokenSecret)

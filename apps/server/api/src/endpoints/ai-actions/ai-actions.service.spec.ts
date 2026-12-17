@@ -295,6 +295,28 @@ describe('AiActionsService', () => {
       expect(systemMessage).toBeDefined();
     });
 
+    it('names the target language in the translate prompt', async () => {
+      byokService.resolveApiKey.mockResolvedValue(undefined);
+      openRouterService.chatCompletion.mockResolvedValue({
+        choices: [{ message: { content: 'Hola' } }],
+        usage: { total_tokens: 50 },
+      } as never);
+
+      await service.execute('org_123', {
+        action: AiActionType.TRANSLATE,
+        content: 'Hello',
+        context: { language: 'Spanish' },
+      });
+
+      const systemPrompt = String(
+        openRouterService.chatCompletion.mock.calls[0][0].messages.find(
+          (message: { role: string }) => message.role === 'system',
+        )?.content,
+      );
+      expect(systemPrompt).toContain('Translate this text into Spanish.');
+      expect(systemPrompt).not.toContain('{{');
+    });
+
     it('holds add-hashtags to the limit of the channel it is for', async () => {
       byokService.resolveApiKey.mockResolvedValue(undefined);
       openRouterService.chatCompletion.mockResolvedValue({

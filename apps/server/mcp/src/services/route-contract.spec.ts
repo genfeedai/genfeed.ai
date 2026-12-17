@@ -1184,6 +1184,12 @@ const ROUTE_CONTRACT: ContractRoute[] = [
     controller: 'adsGatewayWrite',
     tools: ['update_ads_ad'],
   },
+  {
+    method: 'Post',
+    sub: 'meta/library-drafts',
+    controller: 'adsGatewayWrite',
+    tools: ['create_ads_meta_draft'],
+  },
   // ── Ads gateway (platform-generic, backed by IAdsAdapter) ──
   {
     method: 'Get',

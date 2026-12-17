@@ -1,3 +1,4 @@
+import { VISUAL_CODE_RENDERER_VERSION } from '@genfeedai/contracts/constants';
 import { createPlaywrightMockApiRoutePattern } from '../../config/environment';
 import { expect, test } from '../../fixtures/auth.fixture';
 import {
@@ -22,7 +23,7 @@ const quote = {
   maximumRepairs: 2,
   maximumRenderJobs: 4,
   renderDeadlineSeconds: 120,
-  rendererVersion: '4.0.530',
+  rendererVersion: VISUAL_CODE_RENDERER_VERSION,
   creditsPerSecond: 0.01,
 };
 

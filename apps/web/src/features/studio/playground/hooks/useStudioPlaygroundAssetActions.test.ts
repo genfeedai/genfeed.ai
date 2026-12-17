@@ -181,6 +181,18 @@ describe('useStudioPlaygroundAssetActions', () => {
     expect(mocks.push).toHaveBeenCalledWith(
       '/default/default/editor?video=video-1',
     );
+
+    act(() =>
+      result.current.onOpenInEditor({
+        ...ingredient,
+        category: IngredientCategory.AVATAR,
+        id: 'avatar-1',
+        metadataExtension: 'mp4',
+      }),
+    );
+    expect(mocks.push).toHaveBeenLastCalledWith(
+      '/default/default/editor?avatar=avatar-1',
+    );
   });
 
   it('resizes a video to the target format dimensions and refreshes the gallery', async () => {

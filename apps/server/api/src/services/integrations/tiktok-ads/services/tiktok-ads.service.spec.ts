@@ -130,7 +130,7 @@ describe('TikTokAdsService', () => {
       expect(logger.log).toHaveBeenCalled();
     });
 
-    it('should convert budget to micros before sending', async () => {
+    it('should send the budget in the account currency', async () => {
       httpService.post.mockReturnValue(
         of(makeApiResponse({ campaign_id: 'camp-x' })),
       );
@@ -146,7 +146,7 @@ describe('TikTokAdsService', () => {
         string,
         Record<string, unknown>,
       ];
-      expect(body.budget).toBe(25_500_000);
+      expect(body.budget).toBe(25.5);
     });
 
     it('should propagate errors from http layer', async () => {
@@ -174,7 +174,7 @@ describe('TikTokAdsService', () => {
       expect(url).toContain('campaign/status/update');
       expect(body).toMatchObject({
         campaign_ids: ['camp-1'],
-        opt_status: 'DISABLE',
+        operation_status: 'DISABLE',
       });
     });
   });

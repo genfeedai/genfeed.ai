@@ -116,7 +116,7 @@ function serviceOver(rows: Row[]): CredentialsService {
   );
 }
 
-const scope = { organizationId: ORG_ID, userId: 'user-1' };
+const scope = { id: 'user-1', organizationId: ORG_ID, userId: 'user-1' };
 
 describe('claimPendingOAuthCredential', () => {
   it('returns the pending row once and null for the same state afterwards', async () => {
@@ -157,6 +157,24 @@ describe('claimPendingOAuthCredential', () => {
 
     expect(claimed).toBeNull();
     expect(rows[0].oauthState).toBe(FAKE_STATE);
+  });
+
+  it('claims for a caller limited to some brands only on those brands', async () => {
+    const rows = [pendingRow()];
+    const service = serviceOver(rows);
+    const claimFor = (brandId: string) =>
+      service.claimPendingOAuthCredential(
+        FAKE_STATE,
+        CredentialPlatform.TWITTER,
+        { ...scope, allowedBrandIds: [brandId] },
+      );
+
+    await expect(claimFor('brand-2')).resolves.toBeNull();
+    expect(rows[0].oauthState).toBe(FAKE_STATE);
+
+    await expect(claimFor('brand-1')).resolves.toMatchObject({
+      id: 'credential-1',
+    });
   });
 
   it('never claims the reserved denied or failed states', async () => {
@@ -298,6 +316,34 @@ describe('claimOAuthVerifyCredential', () => {
     });
     expect(exchanges.length).toBe(0);
   });
+
+  it.each([
+    ['another user', { id: 'user-2', userId: 'user-2' }],
+    ['another organization', { organizationId: 'org-2' }],
+    ['a caller limited to another brand', { allowedBrandIds: ['brand-2'] }],
+  ])(
+    'does not return the finished connection to %s',
+    async (_label, caller) => {
+      const service = serviceOver([
+        pendingRow({
+          isConnected: true,
+          oauthState: verifiedOAuthState(FAKE_STATE),
+        }),
+      ]);
+      const verifyAs = (as: typeof scope) =>
+        claimOAuthVerifyCredential(
+          service,
+          FAKE_STATE,
+          CredentialPlatform.TWITTER,
+          as,
+        );
+
+      await expect(verifyAs({ ...scope, ...caller })).resolves.toBeNull();
+      await expect(verifyAs(scope)).resolves.toMatchObject({
+        alreadyConnected: true,
+      });
+    },
+  );
 
   it('never matches a state that only appears inside another row marker', async () => {
     const rows = [

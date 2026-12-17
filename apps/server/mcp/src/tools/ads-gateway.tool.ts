@@ -102,6 +102,13 @@ export function handleAdsGatewayTool(
       structuredContent?: Record<string, unknown>;
     }>
   > = {
+    create_ads_meta_draft: async (input) => {
+      const data = await client.ads.createMetaDraft(input);
+      return {
+        structuredContent: { data },
+        content: [{ type: 'text' as const, text: toolDataText(data, name) }],
+      };
+    },
     update_ads_ad: (a) => editMeta(client, name, a, 'ads', 'adId'),
     update_ads_adset: (a) => editMeta(client, name, a, 'adsets', 'adSetId'),
     update_ads_campaign: (a) =>

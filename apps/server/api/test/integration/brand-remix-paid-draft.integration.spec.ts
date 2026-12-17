@@ -657,6 +657,7 @@ const paidDraftBody = (fixture: RemixFixture) => ({
     adAccountId: 'act-1',
     credentialId: fixture.credentialId,
   },
+  specialAdCategories: ['NONE'] as const,
   variantId: 'variant-1',
 });
 
@@ -673,6 +674,7 @@ const paidDraftResult = (
   recipeRevision: 1,
   recipeVersion: BRAND_REMIX_RUN_VERSION,
   replayed: false,
+  specialAdCategories: ['NONE'],
   status: 'PAUSED',
   variantId: 'variant-1',
   workflowExecutionId: 'meta-workflow-execution-1',

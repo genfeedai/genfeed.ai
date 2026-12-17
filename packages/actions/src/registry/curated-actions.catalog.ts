@@ -329,6 +329,15 @@ export const CURATED_ACTION_CATALOG = [
     toolset: 'workflows',
   },
   {
+    actionClass: 'outbound',
+    category: 'ads',
+    isOpenWorld: true,
+    mutationPolicy: 'approval-required',
+    name: 'create_ads_meta_draft',
+    surfaces: ['mcp'],
+    toolset: 'ads',
+  },
+  {
     category: 'content',
     claudeAccess: 'agent',
     mcpBrandRequiredWhenMultiple: true,
@@ -2407,6 +2416,14 @@ export const CURATED_ACTION_CATALOG = [
     surfaces: ['agent', 'mcp'],
     toolset: 'generation',
     uiActionType: 'image_transform_card',
+  },
+  {
+    category: 'content',
+    mcpCardKind: 'summary',
+    mutationPolicy: 'direct',
+    name: 'translate_post',
+    surfaces: ['agent', 'mcp'],
+    toolset: 'content',
   },
   {
     annotationHint: 'destructive',

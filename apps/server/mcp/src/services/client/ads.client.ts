@@ -223,6 +223,20 @@ function firstAdsDetail(error: ApiError): string | undefined {
 export class AdsClient {
   constructor(private readonly base: BaseApiClient) {}
 
+  createMetaDraft(input: Record<string, unknown>) {
+    return this.base.request(
+      'creating paused Meta ads',
+      async (http) =>
+        this.base.unwrapData(
+          await http.post('/ads/meta/library-drafts', input, {
+            timeout: 180_000,
+          }),
+        ),
+      metaWriteError,
+      { hasSensitiveErrorDetails: true },
+    );
+  }
+
   updateMetaEntity(
     collection: 'campaigns' | 'adsets' | 'ads',
     id: string,

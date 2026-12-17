@@ -4,6 +4,7 @@ import type {
 } from '@genfeedai/contracts/api-types/contracts/brand-remix-run.contract';
 import type { BrandRemixRunSummary } from '@genfeedai/contracts/api-types/contracts/brand-remix-run-summary.contract';
 import type { QuoteBrandRemixScenes } from '@genfeedai/contracts/api-types/contracts/brand-remix-scene.contract';
+import type { ContentLanguage } from '@genfeedai/contracts/api-types/contracts/content-language.contract';
 import type {
   StoryboardARollQuote,
   StoryboardLongFormAssembly,
@@ -24,10 +25,7 @@ import type {
   StoryboardSegment,
   StoryboardShot,
 } from '@genfeedai/contracts/api-types/contracts/storyboard-plan.contract';
-import type {
-  StoryboardRun,
-  StoryboardTranslationLanguage,
-} from '@genfeedai/contracts/api-types/contracts/storyboard-run.contract';
+import type { StoryboardRun } from '@genfeedai/contracts/api-types/contracts/storyboard-run.contract';
 import type {
   StoryboardRunCapabilities,
   StoryboardVideoModelCapability,
@@ -41,6 +39,7 @@ import type {
 import type { StoryboardSlideshowPost } from '@genfeedai/contracts/api-types/contracts/storyboard-slideshow-tool.contract';
 import type { StoryboardSourceSelector } from '@genfeedai/contracts/api-types/contracts/storyboard-source.contract';
 import type { StoryboardStillQuote } from '@genfeedai/contracts/api-types/contracts/storyboard-still.contract';
+import type { MetaSpecialAdCategory } from '@genfeedai/contracts/constants/meta-special-ad-category.constant';
 import type {
   IIngredient,
   StoryboardRunRecipe,
@@ -82,10 +81,18 @@ export interface StoryboardRunScenesProps {
   readonly run: BrandRemixRunView;
 }
 
+/** The paused Meta draft action with the category question Meta requires. */
+export interface StoryboardPausedMetaDraftProps {
+  isWorking: boolean;
+  onPrepare?: (specialAdCategories: MetaSpecialAdCategory[]) => void;
+}
+
 export interface StoryboardRunPanelProps {
   readonly error: string | null;
   readonly isWorking: boolean;
-  readonly onPreparePaidDraft?: () => void;
+  readonly onPreparePaidDraft?: (
+    specialAdCategories: MetaSpecialAdCategory[],
+  ) => void;
   readonly onReview: (variantIds: string[]) => void;
   readonly onVary: () => void;
   readonly run: BrandRemixRunView;
@@ -356,7 +363,7 @@ export interface StoryboardLongFormActions {
   /** Copies the storyboard with its script in another language; returns the copy. */
   readonly translateLongForm: (
     revision: number,
-    language: StoryboardTranslationLanguage,
+    language: ContentLanguage,
   ) => Promise<StoryboardRun>;
   /** Opens the animatic or the finished edit as an Editor project. */
   readonly assembleLongForm: (

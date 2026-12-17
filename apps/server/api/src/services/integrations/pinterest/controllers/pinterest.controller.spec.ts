@@ -81,7 +81,7 @@ describe('PinterestController', () => {
       refreshToken: 'pinterest-refresh-token',
     });
 
-    const result = await controller.verify({} as never, {
+    const result = await controller.verify({} as never, user, {
       code: 'auth-code',
       state: 'opaque-oauth-state',
     });

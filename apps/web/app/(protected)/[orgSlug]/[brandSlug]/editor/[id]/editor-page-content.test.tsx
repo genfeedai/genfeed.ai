@@ -14,13 +14,13 @@ import {
 } from '@testing-library/react';
 import { type Ref, useImperativeHandle } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { EditorPreviewRef } from '@/features/studio/editor/EditorPreview';
 import { ANALYTICS_EVENTS } from '@/lib/analytics';
 import {
   createEditorSaveOutbox,
   EDITOR_SAVE_OUTBOX_STORAGE_PREFIX,
   serializeEditorProjectContent,
 } from '@/lib/studio-editor/editor-save-outbox';
-import type { EditorPreviewRef } from './EditorPreview';
 import EditorPageContent from './editor-page-content';
 import {
   EDITOR_SAVE_DEBOUNCE_MS,
@@ -252,7 +252,7 @@ vi.mock('./EditorToolbar', () => ({
   ),
 }));
 
-vi.mock('./EditorPreview', () => ({
+vi.mock('@/features/studio/editor/EditorPreview', () => ({
   default: ({
     onFrameChange,
     onPlayingChange,

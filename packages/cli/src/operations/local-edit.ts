@@ -96,7 +96,7 @@ async function motion(job: IEditJob, source: string, destination: string, signal
     })
     .parse(JSON.parse(frame.subarray(4).toString()));
   await writeFile(destination, Buffer.from(result.media[0].bytes, 'base64'), { flag: 'wx' });
-  return { ...receipt, toolchain: `remotion@${version}` };
+  return { ...receipt, toolchain: `genfeed-visual-code@${version}` };
 }
 
 async function trim(job: IEditJob, source: string, destination: string, signal: AbortSignal) {

@@ -3,8 +3,8 @@ import { AiActionType } from '../../src/enums/ai-action.enum';
 
 describe('ai-action.enum', () => {
   describe('AiActionType', () => {
-    it('should have 14 members', () => {
-      expect(Object.values(AiActionType)).toHaveLength(14);
+    it('should have 15 members', () => {
+      expect(Object.values(AiActionType)).toHaveLength(15);
     });
 
     it('should have correct values', () => {
@@ -22,6 +22,7 @@ describe('ai-action.enum', () => {
       expect(AiActionType.SUGGEST_KEYWORDS).toBe('suggest-keywords');
       expect(AiActionType.CONTENT_SUGGEST).toBe('content-suggest');
       expect(AiActionType.ANALYTICS_INSIGHT).toBe('analytics-insight');
+      expect(AiActionType.TRANSLATE).toBe('translate');
     });
   });
 });

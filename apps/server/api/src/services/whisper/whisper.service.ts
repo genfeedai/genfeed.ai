@@ -1,11 +1,11 @@
-import fs from 'node:fs';
-import path from 'node:path';
+import { randomUUID } from 'node:crypto';
 import { FileQueueService } from '@api/services/files-microservice/queue/file-queue.service';
 import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
 import { MediaUrlService } from '@api/services/media-urls/media-url.service';
 import { FileInputType } from '@genfeedai/contracts';
 import { MAX_FILE_SIZE } from '@genfeedai/contracts/constants';
+import type { SpeechWord } from '@genfeedai/contracts/interfaces';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import {
@@ -23,11 +23,13 @@ type UploadedAudioFile = {
 };
 
 type AudioConversionResult = {
-  success: boolean;
-  url?: string;
   error?: string;
-  [key: string]: unknown;
+  s3Key?: string;
+  success?: boolean;
 };
+
+/** How the files service reads a video: by storage key, else by URL. */
+type VideoConversionInput = { s3Key: string } | { inputPath: string };
 
 const MEDIA_DOWNLOAD_TIMEOUT_MS = 60_000;
 
@@ -45,23 +47,10 @@ export class WhisperService {
     private readonly mediaIssuer: AuthorizedMediaUrlService,
   ) {}
 
-  private async downloadMedia(
-    input: string,
-    allowIngredientsOrigin = false,
-  ): Promise<Buffer> {
+  private async downloadMedia(input: string): Promise<Buffer> {
     const destination = new URL(input);
-    const configuredOrigin = [
-      this.configService.cdnUrl,
-      ...(allowIngredientsOrigin
-        ? [this.configService.ingredientsEndpoint]
-        : []),
-    ].some((configured) => {
-      try {
-        return new URL(configured).origin === destination.origin;
-      } catch {
-        return false;
-      }
-    });
+    const configuredOrigin =
+      URL.parse(this.configService.cdnUrl)?.origin === destination.origin;
     const { data } = await downloadBounded(input, {
       createError: (reason, response) =>
         new Error(
@@ -79,71 +68,67 @@ export class WhisperService {
     return data;
   }
 
-  private async convertVideoToAudio(
-    videoPath: string,
-    audioPath: string,
-  ): Promise<void> {
-    const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
-
-    try {
-      // Delegate video-to-audio conversion to Files app
-      const job = await this.fileQueueService.processVideo({
-        ingredientId: `whisper-${Date.now()}`,
-        organizationId: 'system',
-        params: {
-          audioBitrate: '128k',
-          audioCodec: 'libmp3lame',
-          format: 'mp3',
-          inputPath: videoPath,
-        },
-        type: 'video-to-audio',
-        userId: 'system',
-      });
-
-      const result = (await this.fileQueueService.waitForJob(
-        job.jobId,
-        60000,
-      )) as AudioConversionResult;
-
-      if (!result.success) {
-        throw new Error(`Video-to-audio conversion failed: ${result.error}`);
+  /**
+   * The files service runs on its own disk, so it gets a storage key or a URL
+   * it can fetch, never a path on this host.
+   */
+  private async resolveVideoInput(
+    id: string,
+    source?: IngredientMediaSource,
+    organizationId?: string,
+  ): Promise<VideoConversionInput> {
+    if (this.configService.isAuthorizedMediaDeliveryEnabled) {
+      if (!organizationId) {
+        throw new Error('Caption media requires an organization-bound source');
       }
-
-      if (!result.url) {
-        throw new Error('Video-to-audio conversion returned no URL');
-      }
-
-      const audioBuffer = await this.downloadMedia(result.url);
-      fs.writeFileSync(audioPath, audioBuffer);
-
-      this.loggerService.log(`${url} success`);
-    } catch (error: unknown) {
-      this.loggerService.error(`${url} failed`, error);
-      throw error;
+      const inputPath = (
+        await this.mediaIssuer.issueServerPublish(organizationId, [id])
+      ).get(id);
+      if (!inputPath) throw new Error('Caption media is unavailable');
+      return { inputPath };
     }
+
+    if (source?.s3Key && !URL.canParse(source.s3Key)) {
+      return { s3Key: source.s3Key };
+    }
+
+    const resolvedUrl = source
+      ? resolveIngredientMediaUrl(source, this.configService.cdnUrl)
+      : undefined;
+    return {
+      inputPath: resolvedUrl
+        ? this.mediaUrlService.buildUrlFromAbsolute(resolvedUrl)
+        : `${this.configService.ingredientsEndpoint}/videos/${id}`,
+    };
   }
 
-  private async downloadVideo(id: string, videoUrl?: string): Promise<Buffer> {
-    const url =
-      videoUrl ?? `${this.configService.ingredientsEndpoint}/videos/${id}`;
-    this.loggerService.log(`Downloading caption video for ingredient: ${id}`);
+  private async extractAudio(input: VideoConversionInput): Promise<Buffer> {
+    const job = await this.fileQueueService.processVideo({
+      ingredientId: `whisper-${randomUUID()}`,
+      organizationId: 'system',
+      params: {
+        audioBitrate: '128k',
+        audioCodec: 'libmp3lame',
+        format: 'mp3',
+        ...input,
+      },
+      type: 'video-to-audio',
+      userId: 'system',
+    });
 
-    try {
-      const bytes = await this.downloadMedia(url, videoUrl === undefined);
-      this.loggerService.log(
-        `Successfully downloaded video for ingredient: ${id}`,
-      );
-      return bytes;
-    } catch (error: unknown) {
-      this.loggerService.error(
-        `Failed to download caption video for ${id}`,
-        error,
-      );
+    const result = (await this.fileQueueService.waitForJob(
+      job.jobId,
+      60000,
+    )) as AudioConversionResult;
 
-      throw new Error(
-        `Failed to download video for caption generation: ${(error as Error).message}`,
-      );
+    if (!result.success) {
+      throw new Error(`Video-to-audio conversion failed: ${result.error}`);
     }
+    if (!result.s3Key) {
+      throw new Error('Video-to-audio conversion returned no file');
+    }
+
+    return this.downloadMedia(this.mediaUrlService.buildUrl(result.s3Key));
   }
 
   private formatSegmentsToSrt(
@@ -191,57 +176,12 @@ export class WhisperService {
       `${url} Starting caption generation for ingredient: ${id}`,
     );
 
-    const resolvedUrl = source
-      ? resolveIngredientMediaUrl(source, this.configService.cdnUrl)
-      : undefined;
-    let videoUrl: string | undefined;
-    if (this.configService.isAuthorizedMediaDeliveryEnabled) {
-      if (!organizationId) {
-        throw new Error('Caption media requires an organization-bound source');
-      }
-      videoUrl = (
-        await this.mediaIssuer.issueServerPublish(organizationId, [id])
-      ).get(id);
-      if (!videoUrl) throw new Error('Caption media is unavailable');
-    } else {
-      videoUrl = resolvedUrl
-        ? this.mediaUrlService.buildUrlFromAbsolute(resolvedUrl)
-        : undefined;
-    }
-
-    let videoBuffer: Buffer;
-    try {
-      videoBuffer = await this.downloadVideo(id, videoUrl);
-    } catch (error: unknown) {
-      this.loggerService.error(`${url} Failed to download video`, error);
-
-      throw new Error(
-        `Unable to download video for caption generation: ${(error as Error).message}`,
-      );
-    }
-
-    const videoPath = path.resolve('public', 'tmp', 'input', `${id}.mp4`);
-    const audioPath = path.resolve('public', 'tmp', 'audio', `${id}.mp3`);
-
-    fs.mkdirSync(path.dirname(videoPath), { recursive: true });
-    fs.mkdirSync(path.dirname(audioPath), { recursive: true });
-
-    fs.writeFileSync(videoPath, videoBuffer);
+    const input = await this.resolveVideoInput(id, source, organizationId);
 
     try {
-      this.loggerService.log(
-        `${url} Converting video to audio for transcription`,
-      );
-      await this.convertVideoToAudio(videoPath, audioPath);
-
-      this.loggerService.log(
-        `${url} Creating transcription with Replicate Whisper`,
-      );
-
-      const audioBuffer = fs.readFileSync(audioPath);
       const result = await this.replicateService.transcribeAudio({
         audio: {
-          data: audioBuffer,
+          data: await this.extractAudio(input),
           filename: `${id}.mp3`,
           type: FileInputType.BUFFER,
         },
@@ -257,19 +197,23 @@ export class WhisperService {
     } catch (error: unknown) {
       this.loggerService.error(`${url} failed`, error);
       if (error instanceof Error) {
-        throw new Error(
-          `Caption generation failed: ${(error as Error).message}`,
-        );
+        throw new Error(`Caption generation failed: ${error.message}`);
       }
       throw error;
-    } finally {
-      if (fs.existsSync(videoPath)) {
-        fs.unlinkSync(videoPath);
-      }
-      if (fs.existsSync(audioPath)) {
-        fs.unlinkSync(audioPath);
-      }
     }
+  }
+
+  /** Every word a stored video says, timed from the start of the video. */
+  public async transcribeVideoWords(
+    id: string,
+    source: IngredientMediaSource,
+    organizationId: string,
+  ): Promise<SpeechWord[]> {
+    const input = await this.resolveVideoInput(id, source, organizationId);
+    return this.replicateService.transcribeWords({
+      data: await this.extractAudio(input),
+      filename: `${id}.mp3`,
+    });
   }
 
   public async transcribeAudio(file: UploadedAudioFile): Promise<string> {

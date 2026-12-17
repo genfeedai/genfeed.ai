@@ -23,6 +23,7 @@ import { EditorProjectsService } from '@services/editor/editor-projects.service'
 import { getErrorStatus } from '@utils/error/json-api-status.util';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { EditorPreviewRef } from '@/features/studio/editor/EditorPreview';
 import type { EditorState } from '@/features/studio/props/editor-page-content.props';
 import { ANALYTICS_EVENTS, captureAnalyticsEvent } from '@/lib/analytics';
 import {
@@ -36,7 +37,6 @@ import type {
   EditorProjectContent,
   EditorSaveWrite,
 } from '@/props/studio/editor-save.props';
-import type { EditorPreviewRef } from './EditorPreview';
 import {
   createEditorKeyDownHandler,
   useEditorClipOperations,

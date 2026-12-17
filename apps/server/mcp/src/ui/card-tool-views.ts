@@ -256,6 +256,27 @@ function buildRepurposeView(data: Record<string, unknown>): McpCardView {
   );
 }
 
+const LANGUAGE_NAMES = new Intl.DisplayNames(['en'], { type: 'language' });
+
+/** `translate_post`: one draft per saved language, and any that failed. */
+function buildTranslationView(data: Record<string, unknown>): McpCardView {
+  const drafts = rows(data.drafts);
+  const names = (codes: string[]): string =>
+    codes.map((code) => LANGUAGE_NAMES.of(code) ?? code).join(', ');
+  const failed = list(data.failedLanguages).map(String);
+  return single(
+    'Translated post',
+    summaryCard(
+      `${drafts.length} translated ${drafts.length === 1 ? 'draft' : 'drafts'}`,
+      [
+        ...fact('Languages', names(drafts.map((row) => text(row, 'language')))),
+        ...fact('Not translated', names(failed)),
+      ],
+      { status: 'draft' },
+    ),
+  );
+}
+
 function day(value: string): string {
   const time = Date.parse(value);
   return Number.isNaN(time) ? '' : new Date(time).toISOString().slice(0, 10);
@@ -585,6 +606,8 @@ export function buildToolView(
       return buildTurboRunView(data);
     case 'repurpose_post':
       return buildRepurposeView(data);
+    case 'translate_post':
+      return buildTranslationView(data);
     case 'manage_campaign':
       return buildCampaignView(payload);
     case 'onboard_brand':

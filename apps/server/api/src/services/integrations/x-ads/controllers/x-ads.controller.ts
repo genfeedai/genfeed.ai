@@ -170,10 +170,7 @@ export class XAdsController {
         this.credentialsService,
         body.oauthToken,
         CredentialPlatform.X_ADS,
-        {
-          organizationId: user.organizationId,
-          userId: user.userId ?? user.id,
-        },
+        user,
       );
       if (claim?.alreadyConnected) {
         return serializeSingle(request, CredentialSerializer, claim.credential);

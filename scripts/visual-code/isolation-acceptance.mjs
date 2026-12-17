@@ -5,9 +5,12 @@ import { isAbsolute, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { containerName, dockerArguments, verifyVideo } from './coordinator.mjs';
 import { createFixtureMedia } from './create-fixture-media.mjs';
+import { motionInput } from './motion-fixtures.mjs';
 import {
+  DEADLINE_MS,
   decodeFrame,
   encodeFrame,
+  RENDERER_VERSION,
   validateInput,
   validateResult,
 } from './protocol.mjs';
@@ -57,7 +60,7 @@ const info = JSON.parse(
   (await exec('docker', ['info', '--format', '{{json .Runtimes}}'])).stdout,
 );
 assert.ok(info.runsc, 'No fallback is allowed when runsc is missing.');
-async function isolated(id, args, input, deadline = 120_000) {
+async function isolated(id, args, input, deadline = DEADLINE_MS) {
   let child;
   try {
     return await new Promise((accept, reject) => {
@@ -65,6 +68,8 @@ async function isolated(id, args, input, deadline = 120_000) {
       const chunks = [];
       let size = 0;
       const errors = [];
+      const stages = {};
+      const startedAt = Date.now();
       const timer = setTimeout(() => {
         child.kill('SIGKILL');
         reject(new Error('deadline'));
@@ -80,6 +85,10 @@ async function isolated(id, args, input, deadline = 120_000) {
       });
       child.stderr.on('data', (chunk) => {
         if (errors.length < 4) errors.push(chunk);
+        for (const [, stage] of chunk
+          .toString()
+          .matchAll(/visual-stage:([a-z0-9-]+)\n/g))
+          stages[stage] = Date.now() - startedAt;
       });
       child.on('close', (code) => {
         clearTimeout(timer);
@@ -87,6 +96,8 @@ async function isolated(id, args, input, deadline = 120_000) {
           code,
           bytes: Buffer.concat(chunks),
           stderr: Buffer.concat(errors).toString(),
+          stages,
+          elapsedMs: Date.now() - startedAt,
         });
       });
       child.stdin.end(input);
@@ -317,6 +328,73 @@ await writeFile(
   resolve(artifacts, 'render-evidence-brand-font.json'),
   JSON.stringify(brandFontResult.media[0].evidence, null, 2),
 );
+// Previews: movement is read from real renders, the frames land either side of a
+// cut, and the longest piece at full size stays well inside the job deadline.
+const FULL_LENGTH = { width: 1920, height: 1080, fps: 30, durationFrames: 900 };
+const motionPreviews = [];
+for (const [name, settings, judge] of [
+  [
+    'hardCut',
+    FULL_LENGTH,
+    (motion, frames) => {
+      assert.deepEqual(motion, { stillSpans: [], cuts: [450] });
+      assert.ok(frames.includes(449) && frames.includes(450));
+    },
+  ],
+  [
+    'grainOverPush',
+    FULL_LENGTH,
+    (motion) => assert.deepEqual(motion, { stillSpans: [], cuts: [] }),
+  ],
+  [
+    'frozenMiddle',
+    undefined,
+    ({ stillSpans }) => {
+      assert.equal(stillSpans.length, 1);
+      assert.ok(stillSpans[0].startFrame > 30 && stillSpans[0].startFrame < 75);
+      assert.ok(stillSpans[0].endFrame > 195 && stillSpans[0].endFrame < 225);
+    },
+  ],
+  [
+    'endHold',
+    undefined,
+    ({ stillSpans }) => {
+      assert.equal(stillSpans.length, 1);
+      assert.ok(stillSpans[0].startFrame > 180);
+      assert.equal(stillSpans[0].endFrame, 299);
+    },
+  ],
+]) {
+  const previewInput = validateInput(motionInput(name, { settings }));
+  const run = await isolated(
+    previewInput.id,
+    dockerArguments(previewInput.id),
+    encodeFrame(previewInput),
+  );
+  const preview = decodeFrame(run.bytes);
+  assert.equal(run.code, 0, JSON.stringify(preview.diagnostics));
+  const { media, motion } = validateResult(preview, previewInput);
+  const frames = media.map((still) => still.frame);
+  motionPreviews.push({
+    name,
+    settings: previewInput.settings,
+    frames,
+    motion,
+    elapsedMs: run.elapsedMs,
+    stages: run.stages,
+    resultBytes: run.bytes.length,
+  });
+  await writeFile(
+    resolve(artifacts, 'motion-previews.json'),
+    JSON.stringify(motionPreviews, null, 2),
+  );
+  assert.equal(frames.length, 8);
+  judge(motion, frames);
+  assert.ok(
+    run.elapsedMs < DEADLINE_MS * 0.75,
+    `${name} preview took ${run.elapsedMs} ms`,
+  );
+}
 const attackId = 'acceptance-isolation';
 const attack = `const fs=require('node:fs');const cp=require('node:child_process');const assert=require('node:assert/strict');(async()=>{assert.equal(process.env.VISUAL_CODE_RENDERER_TOKEN,undefined);assert.equal(process.env.VISUAL_CODE_TEST_SECRET,undefined);assert.throws(()=>fs.readFileSync('/tmp/visual-code-host-sentinel'));assert.throws(()=>fs.writeFileSync('/runtime/installed-by-attacker','bad'));let denied=false;try{await fetch('https://example.com',{signal:AbortSignal.timeout(3000)})}catch{denied=true}assert.ok(denied);const installation=cp.spawnSync('npm',['install','--offline','--prefix','/runtime','never-installed-package'],{timeout:5000});assert.notEqual(installation.status,0);process.stdout.write('isolation-denied')} )().catch(()=>process.exit(1));`;
 await writeFile('/tmp/visual-code-host-sentinel', 'host-only', { flag: 'wx' });
@@ -349,7 +427,8 @@ await writeFile(
       imageId,
       runscVersion,
       containerFacts,
-      rendererVersion: '4.0.530',
+      rendererVersion: RENDERER_VERSION,
+      motionPreviews,
       runtime: 'runsc',
       hybridFormats: ['mp4', 'png', 'jpeg'],
       renderEvidence: {

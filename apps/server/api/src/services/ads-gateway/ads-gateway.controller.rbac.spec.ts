@@ -46,6 +46,7 @@ const READ_HANDLERS = [
 ] as const;
 
 const WRITE_HANDLERS = [
+  'createMetaDraft',
   'updateAd',
   'updateAdSet',
   'createCampaign',

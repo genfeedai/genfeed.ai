@@ -1114,6 +1114,8 @@ test.describe('Discovery prefilled remix handoff', () => {
     await expect.poll(() => approved).toBe(true);
 
     await authenticatedPage.goto(`${BRAND_BASE}/storyboard/run-meta-paid-1`);
+    await panel.getByRole('combobox', { name: 'Special ad category' }).click();
+    await authenticatedPage.getByRole('option', { name: /^None/ }).click();
     await panel
       .getByRole('button', { name: 'Prepare paused Meta draft' })
       .click();
@@ -1136,6 +1138,7 @@ test.describe('Discovery prefilled remix handoff', () => {
         adAccountId: 'act_123',
         credentialId: 'credential-meta-1',
       },
+      specialAdCategories: ['NONE'],
     });
   });
 

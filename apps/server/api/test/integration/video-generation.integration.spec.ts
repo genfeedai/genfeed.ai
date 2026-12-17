@@ -64,7 +64,6 @@ integrationDescribe('Video Generation Integration Tests', () => {
         {
           provide: ElevenLabsService,
           useValue: {
-            forcedAlignment: vi.fn(),
             textToSpeech: vi.fn(),
           },
         },

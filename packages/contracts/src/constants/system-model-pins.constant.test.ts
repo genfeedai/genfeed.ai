@@ -27,6 +27,7 @@ const UNSEEDED_PINNED_KEYS = [
   'openai/whisper',
   'stability-ai/sdxl',
   'veo-3.1-generate-preview',
+  'victor-upmeet/whisperx',
 ];
 
 describe('SYSTEM_MODEL_PINS', () => {

@@ -1,4 +1,5 @@
 import {
+  describeAdWrite,
   estimateToolCreditCost,
   getToolByName,
   McpToolInputError,
@@ -354,7 +355,7 @@ export function pendingApprovalResult(
     args,
     tool.creditPricing,
   );
-  return approvalPendingToolResult(
+  const result = approvalPendingToolResult(
     approval,
     {
       estimatedCredits,
@@ -367,6 +368,18 @@ export function pendingApprovalResult(
     undefined,
     canApproveInCard,
   );
+  const adFacts = describeAdWrite(approval.toolName, args);
+  if (!adFacts?.length) return result;
+  // The text carries them too, for a client that shows no card.
+  const lines = adFacts.map(({ label, value }) => `${label}: ${value}`);
+  return {
+    ...result,
+    content: result.content.map((entry) => ({
+      ...entry,
+      text: [entry.text, ...lines].join('\n'),
+    })),
+    structuredContent: { ...result.structuredContent, adFacts },
+  };
 }
 
 /**

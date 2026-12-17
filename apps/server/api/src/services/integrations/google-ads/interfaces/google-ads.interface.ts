@@ -150,6 +150,25 @@ export interface GoogleAdsAdInsights extends GoogleAdsMetrics {
   campaignName: string;
 }
 
+export interface GoogleAdsEntityMetrics extends GoogleAdsMetrics {
+  id: string;
+}
+
+export interface GoogleAdsEntityMetricsParams {
+  dateRange?: GoogleAdsMetricsParams['dateRange'];
+  level: 'campaign' | 'adset' | 'ad';
+  /** The campaign of the ad groups, or the ad group of the ads. */
+  parentId?: string;
+}
+
+/** One report row; only the resource the report is about is present. */
+export interface GoogleAdsEntityMetricsRow {
+  adGroup?: { id: string };
+  adGroupAd?: { ad: { id: string } };
+  campaign?: { id: string };
+  metrics: GoogleAdsMetricsRow;
+}
+
 export interface GoogleAdsAdGroup {
   id: string;
   name: string;
@@ -183,6 +202,29 @@ export interface GoogleAdsUpdateCampaignInput {
   name?: string;
   status?: string;
   dailyBudget?: number;
+  lifetimeBudget?: number;
+}
+
+interface GoogleAdsBudgetFields {
+  period?: string;
+  /** How many campaigns spend from this budget. */
+  referenceCount?: string;
+  resourceName: string;
+}
+
+export interface GoogleAdsBudgetRow {
+  campaignBudget?: GoogleAdsBudgetFields;
+}
+
+interface GoogleAdsBudgetAmount {
+  amountMicros?: number;
+  resourceName: string;
+  totalAmountMicros?: number;
+}
+
+export interface GoogleAdsBudgetUpdate {
+  update: GoogleAdsBudgetAmount;
+  updateMask: string;
 }
 
 export interface GoogleAdsCreateAdGroupInput {

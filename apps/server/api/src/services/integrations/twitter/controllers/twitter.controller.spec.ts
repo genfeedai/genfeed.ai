@@ -18,6 +18,7 @@ vi.mock('twitter-api-v2', () => ({
   }),
 }));
 
+import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { SocialSourceHistoryImportService } from '@api/collections/social-sources/services/social-source-history-import.service';
@@ -264,6 +265,13 @@ describe('TwitterController', () => {
   });
 
   describe('verify', () => {
+    const mockUser = {
+      id: 'user-1',
+      organizationId: 'org-1',
+      userId: 'user-1',
+    } as unknown as AuthenticatedUser;
+    const callerScope = { organizationId: 'org-1', userId: 'user-1' };
+
     it('should exchange code and update credential with OAuth 2.0 PKCE', async () => {
       const brandId = testId('brand');
       const organizationId = testId('org');
@@ -276,14 +284,18 @@ describe('TwitterController', () => {
         organizationId,
       });
 
-      await controller.verify({} as Request, {
+      await controller.verify({} as Request, mockUser, {
         code: 'auth-code',
         state,
       });
 
       expect(
         mockCredentialsService.claimPendingOAuthCredential,
-      ).toHaveBeenCalledWith('opaque-oauth-state', 'twitter');
+      ).toHaveBeenCalledWith(
+        'opaque-oauth-state',
+        'twitter',
+        expect.objectContaining(callerScope),
+      );
       expect(mockCredentialsService.patch).toHaveBeenCalledWith(
         'cred',
         expect.objectContaining({
@@ -329,7 +341,7 @@ describe('TwitterController', () => {
         new Error('X rate limited'),
       );
 
-      const result = await controller.verify({} as Request, {
+      const result = await controller.verify({} as Request, mockUser, {
         code: 'auth-code',
         state: 'opaque-oauth-state',
       });
@@ -344,7 +356,7 @@ describe('TwitterController', () => {
       });
 
       await expect(
-        controller.verify({} as Request, {
+        controller.verify({} as Request, mockUser, {
           error: 'access_denied',
           state: 'opaque-oauth-state',
         }),
@@ -352,7 +364,11 @@ describe('TwitterController', () => {
 
       expect(
         mockCredentialsService.findPendingOAuthCredential,
-      ).toHaveBeenCalledWith('opaque-oauth-state', 'twitter');
+      ).toHaveBeenCalledWith(
+        'opaque-oauth-state',
+        'twitter',
+        expect.objectContaining(callerScope),
+      );
       expect(mockCredentialsService.patchAll).toHaveBeenCalledWith(
         { id: 'cred', isConnected: false },
         { oauthState: 'denied' },
@@ -362,7 +378,7 @@ describe('TwitterController', () => {
 
     it('should throw BAD_REQUEST when code or state is missing', async () => {
       await expect(
-        controller.verify({} as Request, { code: '', state: '' }),
+        controller.verify({} as Request, mockUser, { code: '', state: '' }),
       ).rejects.toThrow(HttpException);
     });
 
@@ -374,7 +390,7 @@ describe('TwitterController', () => {
       mockCredentialsService.findOne.mockResolvedValueOnce(null);
 
       await expect(
-        controller.verify({} as Request, { code: 'code', state }),
+        controller.verify({} as Request, mockUser, { code: 'code', state }),
       ).rejects.toThrow(HttpException);
     });
 
@@ -386,7 +402,7 @@ describe('TwitterController', () => {
       });
 
       await expect(
-        controller.verify({} as Request, { code: 'code', state }),
+        controller.verify({} as Request, mockUser, { code: 'code', state }),
       ).rejects.toThrow(HttpException);
     });
 
@@ -404,7 +420,7 @@ describe('TwitterController', () => {
       });
 
       const failure = await controller
-        .verify({} as Request, {
+        .verify({} as Request, mockUser, {
           code: 'expired-code',
           state: 'opaque-oauth-state',
         })
@@ -440,7 +456,7 @@ describe('TwitterController', () => {
       mockLoginWithOAuth2.mockRejectedValue(providerFailure);
 
       const failure = await controller
-        .verify({} as Request, {
+        .verify({} as Request, mockUser, {
           code: 'auth-code',
           state: 'opaque-oauth-state',
         })
@@ -470,7 +486,7 @@ describe('TwitterController', () => {
       });
 
       await expect(
-        controller.verify({} as Request, {
+        controller.verify({} as Request, mockUser, {
           code: 'auth-code',
           state: 'opaque-oauth-state',
         }),

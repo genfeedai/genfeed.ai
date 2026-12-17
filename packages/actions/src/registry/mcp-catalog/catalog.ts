@@ -373,8 +373,9 @@ export const MCP_CATALOG_TOOLS = [
   {
     name: 'manage_ads',
     description:
-      'Change ads in a connected Meta ad account. Needs the admin scope and an owner or admin. meta_update_campaign, meta_update_adset and meta_update_ad rename, pause or change a budget. Every change waits for approval. Supply only what changes. Budgets use the account currency and can change live spend. Only PAUSED is accepted as a status; omit it to keep the current delivery. Read the current values first with get_ads.',
+      'Change ads in a connected Meta ad account. Needs the admin scope and an owner or admin. meta_update_campaign, meta_update_adset and meta_update_ad rename, pause or change a budget. Every change waits for approval. Supply only what changes. Budgets use the account currency and can change live spend. Only PAUSED is accepted as a status; omit it to keep the current delivery. Read the current values first with get_ads. meta_create_draft creates a paused campaign from Library images or videos; ask the user which special ad category applies before calling it.',
     operations: [
+      { action: 'meta_create_draft', executes: 'create_ads_meta_draft' },
       { action: 'meta_update_campaign', executes: 'update_ads_campaign' },
       { action: 'meta_update_adset', executes: 'update_ads_adset' },
       { action: 'meta_update_ad', executes: 'update_ads_ad' },
@@ -413,11 +414,12 @@ export const MCP_CATALOG_TOOLS = [
   {
     name: 'generate_text',
     description:
-      'Write copy for a brand. content writes a post or article draft and saves it (to reword that post later, edit it with save_post(action=post, postId), do not generate again); turbo runs a batch and needs approval; repurpose turns an existing post, or a post imported from a connected brand account (sourcePostId), into new ones; enhance rewrites a prompt before media generation. Pass brandId. Saved drafts are never published.',
+      'Write copy for a brand. content writes a post or article draft and saves it (to reword that post later, edit it with save_post(action=post, postId), do not generate again); turbo runs a batch and needs approval; repurpose turns an existing post, or a post imported from a connected brand account (sourcePostId), into new ones; translate saves an existing post (postId) as one draft per language; enhance rewrites a prompt before media generation. Pass brandId. Saved drafts are never published.',
     operations: [
       { action: 'content', executes: 'generate_content' },
       { action: 'turbo', executes: 'generate_turbo_content' },
       { action: 'repurpose', executes: 'repurpose_post' },
+      { action: 'translate', executes: 'translate_post' },
       { action: 'enhance', executes: 'enhance_prompt' },
     ],
   },

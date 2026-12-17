@@ -218,4 +218,33 @@ describe('EditorComposition export audio mixing', () => {
     );
     expect(audioProps).toHaveLength(2);
   });
+
+  it('exports a caption with the spoken word lit', () => {
+    const markup = renderToStaticMarkup(
+      createElement(EditorComposition, {
+        snapshot: makeSnapshot([
+          makeTrack({
+            clips: [
+              makeClip({
+                textOverlay: {
+                  color: '#111111',
+                  fontSize: 64,
+                  highlightColor: '#7c3aed',
+                  layout: 'caption',
+                  position: { x: 50, y: 83 },
+                  text: 'People care',
+                  wordStartFrames: [0, 40],
+                },
+              }),
+            ],
+            type: EditorTrackType.TEXT,
+          }),
+        ]),
+      }),
+    );
+
+    expect(markup).toContain(
+      '<span style="color:#7c3aed">People</span> care</div>',
+    );
+  });
 });
