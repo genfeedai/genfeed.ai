@@ -829,11 +829,16 @@ test.describe('Analytics Overview', () => {
       expect(dateParams(authenticatedPage.url())).toEqual(initialRange);
       await authenticatedPage.getByRole('button', { name: 'Apply' }).click();
 
+      // Wait for both endpoints together: on the 17th of any month the default
+      // 7-day range already starts on the 10th, so polling startDate alone
+      // resolves before Apply updates endDate.
       await expect
-        .poll(() => dateParams(authenticatedPage.url()).startDate)
-        .toMatch(/-10$/);
+        .poll(() => dateParams(authenticatedPage.url()))
+        .toEqual({
+          endDate: expect.stringMatching(/-13$/),
+          startDate: expect.stringMatching(/-10$/),
+        });
       const range = dateParams(authenticatedPage.url());
-      expect(range.endDate).toMatch(/-13$/);
       expect(daysBetween(range.startDate, range.endDate)).toBe(3);
     });
   });
