@@ -68,7 +68,7 @@ function PostCard({ post }: { post: SchedulePost }) {
     state ? STATE_LABELS[state] : null,
   ]
     .filter(Boolean)
-    .join(' · ');
+    .join(', ');
 
   return (
     <View style={styles.card}>

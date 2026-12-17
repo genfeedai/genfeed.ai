@@ -13,7 +13,7 @@ export type SchedulePost = Omit<Partial<IPost>, 'credential' | 'id'> & {
   id: string;
 };
 
-export interface ScheduleQueryOptions {
+interface ScheduleQueryOptions {
   endDate: string;
   isNewestFirst?: boolean;
   startDate: string;

@@ -84,7 +84,7 @@ function ReviewCard(props: ReviewCardProps) {
   const caption = stripHtmlToPlainText(item.preview?.caption ?? '');
   const context = [item.brandLabel, item.requestedByLabel, item.sourceLabel]
     .filter(Boolean)
-    .join(' · ');
+    .join(', ');
 
   return (
     <View style={styles.card}>

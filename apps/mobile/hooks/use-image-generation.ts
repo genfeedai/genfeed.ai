@@ -1,5 +1,5 @@
 import { IngredientStatus } from '@genfeedai/contracts';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useMobileAuth } from '@/contexts/auth-context';
 import { ApiRequestError } from '@/services/api/base-http.service';
 import {
@@ -49,16 +49,7 @@ function errorMessage(error: unknown): string {
 export function useImageGeneration() {
   const { getToken } = useMobileAuth();
   const [state, setState] = useState<ImageGenerationState>({ phase: 'idle' });
-  const isMountedRef = useRef(true);
   const isRunningRef = useRef(false);
-
-  // use-effect-audit: ignore stops polling when the screen goes away
-  useEffect(() => {
-    isMountedRef.current = true;
-    return () => {
-      isMountedRef.current = false;
-    };
-  }, []);
 
   const start = useCallback(
     async (input: CreateImageInput): Promise<string | null> => {
@@ -89,11 +80,7 @@ export function useImageGeneration() {
   );
 
   const readImage = useCallback(
-    async (imageId: string): Promise<LibraryItem | null> => {
-      const token = await getToken();
-      if (!token) {
-        return null;
-      }
+    async (token: string, imageId: string): Promise<LibraryItem | null> => {
       const scope = await loadRequestScope(token);
       const { data } = await ingredientsService.findOne(
         token,
@@ -103,19 +90,21 @@ export function useImageGeneration() {
       );
       return data.kind === 'media' ? data.item : null;
     },
-    [getToken],
+    [],
   );
 
   const follow = useCallback(
     async (imageId: string): Promise<void> => {
       for (let attempt = 0; attempt < IMAGE_POLL_ATTEMPTS; attempt += 1) {
         await wait(IMAGE_POLL_INTERVAL_MS);
-        if (!isMountedRef.current) {
-          return;
+        // Signing out ends the session, and nobody is left to show it to.
+        const token = await getToken();
+        if (!token) {
+          break;
         }
 
         try {
-          const item = await readImage(imageId);
+          const item = await readImage(token, imageId);
           if (item?.status && READY_STATUSES.has(item.status)) {
             setState({ imageId, item, phase: 'ready' });
             return;
@@ -136,7 +125,7 @@ export function useImageGeneration() {
 
       setState({ imageId, phase: 'delayed' });
     },
-    [readImage],
+    [getToken, readImage],
   );
 
   const generate = useCallback(

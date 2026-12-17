@@ -2,10 +2,13 @@ import { IngredientFormat, IngredientStatus } from '@genfeedai/contracts';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('@/contexts/auth-context', () => {
-  const getToken = vi.fn().mockResolvedValue('test-token');
-  return { useMobileAuth: () => ({ getToken }) };
-});
+const { getToken } = vi.hoisted(() => ({
+  getToken: vi.fn<() => Promise<string | null>>(),
+}));
+
+vi.mock('@/contexts/auth-context', () => ({
+  useMobileAuth: () => ({ getToken }),
+}));
 vi.mock('@/services/api/request-scope', () => ({
   loadRequestScope: vi
     .fn()
@@ -51,6 +54,7 @@ async function advancePolls(count: number) {
 describe('useImageGeneration', () => {
   beforeEach(() => {
     vi.useFakeTimers();
+    getToken.mockReset().mockResolvedValue('test-token');
     createImage.mockReset().mockResolvedValue('img-1');
     findOne.mockReset();
   });
@@ -127,12 +131,15 @@ describe('useImageGeneration', () => {
     expect(findOne.mock.calls.length).toBe(calls);
   });
 
-  it('stops checking when the screen goes away', async () => {
+  it('stops checking once the user signs out', async () => {
     findOne.mockResolvedValue(image(IngredientStatus.PROCESSING));
-    const { unmount } = await startGeneration();
-    unmount();
-    await advancePolls(3);
+    const { result } = await startGeneration();
+    getToken.mockResolvedValue(null);
+    await advancePolls(1);
+    expect(result.current.isBusy).toBe(false);
 
+    getToken.mockResolvedValue('another-session');
+    await advancePolls(3);
     expect(findOne).not.toHaveBeenCalled();
   });
 });

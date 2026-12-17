@@ -42,7 +42,7 @@ function ChannelText({ channel }: { channel: BatchChannel }) {
       <Text style={styles.meta}>
         {[postPlatformLabel(channel.platform) ?? channel.platform, account]
           .filter(Boolean)
-          .join(' · ')}
+          .join(', ')}
       </Text>
       {channel.scheduledAt ? (
         <Text style={styles.meta}>
