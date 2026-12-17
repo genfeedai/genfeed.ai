@@ -17,7 +17,7 @@ import {
 import type { AgentTeamMentionItem } from '@genfeedai/contracts/interfaces';
 import { type Member, Prisma } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
-import { crossOrgUnsafe } from '@libs/prisma/tenant-context';
+import { crossOrgUnsafe, getTenantContext } from '@libs/prisma/tenant-context';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable } from '@nestjs/common';
 
@@ -62,9 +62,7 @@ export class MembersService extends BaseService<
   }
 
   /**
-   * The role a role id assigns. Authorization reads `Member.roleId -> Role`;
-   * `roleKey` is a denormalized copy for Better Auth, so every write that sets
-   * `roleId` derives `roleKey` from here instead of leaving it stale.
+   * Derive Better Auth roleKey from the authoritative Member.roleId -> Role.
    */
   async resolveRoleAssignment(
     roleId: string,
@@ -110,22 +108,7 @@ export class MembersService extends BaseService<
             roleKey: (await this.resolveRoleAssignment(roleId)).roleKey,
           }
         : updateDto;
-    const member =
-      isCloudDeployment() &&
-      (data.isActive === true || data.isDeleted === false)
-        ? await this.prisma.$transaction(async (tx) => {
-            const include = this.populateToInclude(populate);
-            const updated = await tx.member.update({
-              where: { ...this.withTenantScope({ id }, 'write'), id },
-              data: this.normalizeData(data),
-              ...(include ? { include } : {}),
-            });
-            if (updated.isActive && !updated.isDeleted) {
-              await verifySeatAdmission(tx, updated.organizationId, updated.id);
-            }
-            return this.normalizeDocument(updated);
-          })
-        : await super.patch(id, data, populate);
+    const member = await this.writeMembership(id, data, populate);
     if (
       member?.userId &&
       ('brandIds' in updateDto ||
@@ -396,6 +379,40 @@ export class MembersService extends BaseService<
     await this.prisma.member.updateMany({
       where: scopedWhere(organizationId, { userId }),
       data: { currentBrandId: brandId },
+    });
+  }
+
+  private async writeMembership(
+    id: string,
+    data: Partial<UpdateMemberDto> | PrismaUpdate,
+    populate: PopulateInput,
+  ): Promise<Member> {
+    if (
+      !isCloudDeployment() ||
+      (data.isActive !== true && data.isDeleted !== false)
+    ) {
+      return super.patch(id, data, populate);
+    }
+    const organizationId = getTenantContext()?.organizationId;
+    if (!organizationId)
+      throw new BadRequestException(
+        'Organization required for member activation',
+      );
+    return this.prisma.$transaction(async (tx) => {
+      const include = this.populateToInclude(populate);
+      const updated = await tx.member.update({
+        ...(include ? { include } : {}),
+        where: scopedWhere(organizationId, {
+          id,
+          // Only an explicit restore may match a soft-deleted membership.
+          ...(data.isDeleted === false ? { isDeleted: undefined } : {}),
+        }),
+        data: this.normalizeData(data),
+      });
+      if (updated.isActive && !updated.isDeleted) {
+        await verifySeatAdmission(tx, organizationId, updated.id);
+      }
+      return this.normalizeDocument(updated);
     });
   }
 }

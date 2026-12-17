@@ -1,4 +1,5 @@
 import { MembersService } from '@api/collections/members/services/members.service';
+import { runWithTenantContext } from '@libs/prisma/tenant-context';
 
 vi.mock('@genfeedai/prisma', async () => {
   const { canonicalPrismaMock } = await import(
@@ -56,7 +57,18 @@ describe('MembersService', () => {
         };
         const tx = {
           $queryRaw: async () => [{ subscriptionTier: 'team', seatsLimit: 1 }],
-          member: { update: async () => row, count: async () => 5 },
+          member: {
+            update: async ({
+              where,
+            }: {
+              where: { organizationId: string };
+            }) => {
+              if (where.organizationId !== row.organizationId)
+                throw new Error('Membership not found');
+              return row;
+            },
+            count: async () => 5,
+          },
         };
         const db = {
           ...prisma,
@@ -68,7 +80,17 @@ describe('MembersService', () => {
           logger as never,
           userAccessCacheService as never,
         );
-        await expect(cloud.patch(row.id, update)).rejects.toMatchObject({
+        await expect(cloud.patch(row.id, update)).rejects.toThrow(
+          'Organization required',
+        );
+        const activate = (organizationId: string) =>
+          runWithTenantContext({ organizationId }, () =>
+            cloud.patch(row.id, update),
+          );
+        await expect(activate('other-org')).rejects.toThrow(
+          'Membership not found',
+        );
+        await expect(activate(row.organizationId)).rejects.toMatchObject({
           response: { code: 'PLAN_LIMIT_EXCEEDED', meta: { limit: 5 } },
         });
       } finally {

@@ -41,6 +41,10 @@ import {
 } from '@genfeedai/helpers';
 import type { Member, Setting } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
+import {
+  getTenantContext,
+  runWithTenantContext,
+} from '@libs/prisma/tenant-context';
 import { Traced } from '@libs/tracing/traced';
 import { ForbiddenException, Injectable } from '@nestjs/common';
 
@@ -457,9 +461,10 @@ export class UserSetupService {
     if (existing) {
       if (existing.isActive === false) {
         const memberId = existing.id;
-        const reactivated = await this.membersService.patch(memberId, {
-          isActive: true,
-        });
+        const reactivated = await runWithTenantContext(
+          getTenantContext() ?? { organizationId },
+          () => this.membersService.patch(memberId, { isActive: true }),
+        );
 
         this.logger.warn(
           `Reactivated inactive member for user ${userId} in organization ${organizationId}`,
