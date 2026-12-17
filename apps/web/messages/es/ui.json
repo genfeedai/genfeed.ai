@@ -671,6 +671,7 @@
     "evaluatedPrefix": "Evaluada "
   },
   "organizationSwitcher": {
+    "createUnavailable": "No se pueden crear organizaciones. Comprueba tu cuenta y el acceso a la red.",
     "switchFailed": "No se pudo cambiar de organización. Sigues en la anterior."
   },
   "agentModelLockNotice": {

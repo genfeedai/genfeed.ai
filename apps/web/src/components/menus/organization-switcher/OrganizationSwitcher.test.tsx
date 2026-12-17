@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import OrganizationSwitcher from '@/components/menus/organization-switcher/OrganizationSwitcher';
 import { failingImageUrls } from '../../../../tests/image-loading.stub';
 
+const browserLocation = window.location;
 const mockPush = vi.fn();
 const mockPrefetch = vi.fn();
 const mockNotifyError = vi.fn();
@@ -37,6 +38,19 @@ let capturedIsLoading: boolean | undefined;
 let capturedEmptyMessage: string | undefined;
 let mockIsSubscriptionActive = true;
 let mockIsSuperAdmin = false;
+let mockDesktop = false;
+let mockPlatformRole = 'USER';
+const mockExternalPath = vi.fn();
+
+vi.mock('@/hooks/ui/use-is-desktop-client/use-is-desktop-client', () => ({
+  useIsDesktopClient: () => mockDesktop,
+}));
+vi.mock('@/lib/desktop/runtime', () => ({
+  getDesktopBridge: () => ({ app: { openExternalPath: mockExternalPath } }),
+}));
+vi.mock('@genfeedai/contexts/user/user-context/user-context', () => ({
+  useOptionalUser: () => ({ currentUser: { platformRole: mockPlatformRole } }),
+}));
 let mockIsAccessLoading = false;
 let mockSubscriptionTier: string | null = 'scale';
 
@@ -215,6 +229,9 @@ describe('OrganizationSwitcher', () => {
     capturedOnSelect = undefined;
     mockIsSubscriptionActive = true;
     mockIsSuperAdmin = false;
+    mockDesktop = false;
+    mockPlatformRole = 'USER';
+    mockExternalPath.mockReset().mockResolvedValue(undefined);
     mockIsAccessLoading = false;
     mockSubscriptionTier = 'scale';
     mockOrganizationStatus = 'matched';
@@ -426,6 +443,45 @@ describe('OrganizationSwitcher', () => {
       'New Organization',
     ]);
   });
+
+  it('offers creation from an unsubscribed desktop workspace to a platform superadmin', () => {
+    mockDesktop = true;
+    mockPlatformRole = 'SUPERADMIN';
+    mockIsSubscriptionActive = false;
+    mockOrganizations = TWO_ORGS;
+    mockConfirmedOrganizationId = 'org_bravo';
+    renderSwitcher();
+    expect(capturedFooterActions[0]?.label).toBe('New Organization');
+    act(() => capturedFooterActions[0]?.onAction());
+    expect(mockExternalPath).toHaveBeenCalledWith(
+      expect.stringMatching(/^\/bravo\/.*\?createOrganization=1$/),
+    );
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it.each([true, false])(
+    'checks browser authorization before consuming the desktop intent (admin %s)',
+    async (allowed) => {
+      Object.defineProperty(window, 'location', {
+        value: browserLocation,
+        configurable: true,
+      });
+      mockIsSuperAdmin = allowed;
+      mockIsSubscriptionActive = false;
+      mockSearch = 'createOrganization=1&keep=yes';
+      window.history.replaceState(null, '', `/?${mockSearch}`);
+      renderSwitcher();
+      expect(window.location.search).toBe('?keep=yes');
+      if (allowed) {
+        expect(await screen.findByRole('dialog')).toBeInTheDocument();
+      } else {
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+        expect(capturedFooterActions).toEqual([]);
+        expect(mockNotifyError).toHaveBeenCalledWith('createUnavailable');
+      }
+      window.history.replaceState(null, '', '/');
+    },
+  );
 
   it('loads the create dialog only when New Organization is chosen', async () => {
     mockSubscriptionTier = 'scale';

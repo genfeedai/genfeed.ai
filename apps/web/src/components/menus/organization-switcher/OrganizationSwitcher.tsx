@@ -30,7 +30,11 @@ import dynamic from 'next/dynamic';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useAdminInBrowser } from '@/components/shell/use-admin-in-browser';
 import { useSubscription } from '@/hooks/data/subscription/use-subscription/use-subscription';
+import { getDesktopBridge } from '@/lib/desktop/runtime';
+
+const CREATE_PARAM = 'createOrganization';
 
 // Loaded on first "New Organization": its zod form validation and form
 // primitives stay out of the first-load JavaScript of every protected route.
@@ -57,6 +61,7 @@ export default function OrganizationSwitcher({
   );
   const { isSubscriptionActive } = useSubscription();
   const { isLoading: isAccessLoading, isSuperAdmin } = useAccessState();
+  const isAdminInBrowser = useAdminInBrowser(isSuperAdmin);
   const pathname = usePathname() ?? APP_ROUTES.ROOT;
   const { prefetch, push } = useRouter();
   const searchString = useSearchParams()?.toString() ?? '';
@@ -94,13 +99,49 @@ export default function OrganizationSwitcher({
   const organizationCountForLimit = hasOwnershipMetadata
     ? orgs.filter((org) => org.isOwner).length
     : orgs.length;
+  const canCreateHere =
+    isSuperAdmin ||
+    (isSubscriptionActive &&
+      (organizationLimit === null ||
+        organizationCountForLimit < organizationLimit));
+  const ready = !isAccessLoading && !isLoading;
   const canCreateOrganization =
-    !isAccessLoading &&
-    !isLoading &&
-    (isSuperAdmin ||
-      (isSubscriptionActive &&
-        (organizationLimit === null ||
-          organizationCountForLimit < organizationLimit)));
+    ready && (canCreateHere || (isAdminInBrowser && activeOrg?.slug));
+
+  const handleCreate = () => {
+    if (canCreateHere) {
+      openCreateDialog();
+      return;
+    }
+    const bridge = getDesktopBridge();
+    if (!bridge || !activeOrg?.slug) {
+      NotificationsService.getInstance().error(translate('createUnavailable'));
+      return;
+    }
+    const href = createOrganizationAppRoute(
+      activeOrg.slug,
+      APP_ROUTES.WORKSPACE.OVERVIEW,
+    );
+    void bridge.app.openExternalPath(`${href}?${CREATE_PARAM}=1`).catch(() => {
+      NotificationsService.getInstance().error(translate('createUnavailable'));
+    });
+  };
+
+  useEffect(() => {
+    if (!ready || new URLSearchParams(searchString).get(CREATE_PARAM) !== '1')
+      return;
+    // Consume the intent once across both switchers. The browser session
+    // must independently qualify before the dialog can open.
+    const url = new URL(window.location.href);
+    if (url.searchParams.get(CREATE_PARAM) !== '1') return;
+    url.searchParams.delete(CREATE_PARAM);
+    window.history.replaceState(null, '', url);
+    if (canCreateHere) {
+      openCreateDialog();
+    } else {
+      NotificationsService.getInstance().error(translate('createUnavailable'));
+    }
+  }, [ready, searchString, canCreateHere, openCreateDialog, translate]);
 
   const handleSwitch = useCallback(
     async (orgId: string) => {
@@ -240,7 +281,7 @@ export default function OrganizationSwitcher({
             ? [
                 {
                   label: 'New Organization',
-                  onAction: openCreateDialog,
+                  onAction: handleCreate,
                 },
               ]
             : []
