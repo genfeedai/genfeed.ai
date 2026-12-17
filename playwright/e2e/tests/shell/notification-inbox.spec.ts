@@ -242,11 +242,10 @@ for (const fixture of [
         page.getByRole('button', { name: 'Close notifications, 1 unread' }),
       ).toHaveAttribute('aria-expanded', 'true');
     }
-    await expect(
-      page
-        .getByTestId('notification-inbox-row')
-        .filter({ hasText: fixture.label }),
-    ).toBeVisible();
+    const alertRow = inbox
+      .getByTestId('notification-inbox-row')
+      .filter({ hasText: fixture.label });
+    await expect(alertRow).toBeVisible();
     await expect(page.getByText('Source unavailable')).toBeAttached();
     await page.getByRole('button', { name: 'Mark read', exact: true }).click();
     const inlineError = page
@@ -278,16 +277,22 @@ for (const fixture of [
         page.getByRole('button', { name: 'Close notifications, 0 unread' }),
       ).toBeVisible();
     }
+    await expect(alertRow).toHaveCount(0);
     await page.reload();
     await expect(inbox).toBeHidden();
     await page
       .getByRole('button', { name: 'Open notifications, 0 unread' })
       .click();
+    const showRead = inbox.getByRole('button', {
+      name: 'Show read notifications',
+    });
+    await expect(showRead).toBeVisible();
+    await expect(alertRow).toHaveCount(0);
+    await showRead.click();
     await expect(
-      page
-        .getByTestId('notification-inbox-row')
-        .filter({ hasText: fixture.label }),
+      inbox.getByRole('button', { name: 'Hide read notifications' }),
     ).toBeVisible();
+    await expect(alertRow).toBeVisible();
     await expect(page.getByText('Unread', { exact: true })).toHaveCount(0);
     // A finished generation shows its picture and opens the Library, not the
     // Activity page.
