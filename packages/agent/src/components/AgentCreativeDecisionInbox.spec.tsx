@@ -92,6 +92,67 @@ describe('AgentCreativeDecisionInbox', () => {
     await waitFor(() => expect(onWithdraw).toHaveBeenCalledWith('dec-2'));
   });
 
+  it('keeps the reviewed decision when a newer one arrives', () => {
+    const onAnswer = vi.fn();
+    const { rerender } = render(
+      <AgentCreativeDecisionInbox
+        decisions={[sampleDecisions[0]]}
+        onAnswer={onAnswer}
+      />,
+    );
+    const inbox = screen.getByTestId('agent-creative-decision-inbox');
+    fireEvent.keyDown(inbox, { key: '2' });
+    rerender(
+      <AgentCreativeDecisionInbox
+        decisions={[...sampleDecisions].reverse()}
+        onAnswer={onAnswer}
+      />,
+    );
+    fireEvent.keyDown(inbox, { key: 'Enter' });
+    expect(onAnswer).toHaveBeenCalledWith({
+      decisionId: 'dec-1',
+      optionId: 'opt-2',
+    });
+  });
+
+  it('leaves Enter on Dismiss to native button activation', () => {
+    const onAnswer = vi.fn();
+    render(
+      <AgentCreativeDecisionInbox
+        decisions={sampleDecisions}
+        onAnswer={onAnswer}
+      />,
+    );
+    expect(
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Dismiss' }), {
+        key: 'Enter',
+      }),
+    ).toBe(true);
+    expect(onAnswer).not.toHaveBeenCalled();
+  });
+
+  it('selects beyond nine with arrow keys and advertises only valid digits', () => {
+    const onAnswer = vi.fn();
+    const options = Array.from({ length: 11 }, (_, i) => ({
+      id: String(i + 1),
+      label: `Choice ${i + 1}`,
+    }));
+    render(
+      <AgentCreativeDecisionInbox
+        decisions={[{ ...sampleDecisions[0], options }]}
+        onAnswer={onAnswer}
+      />,
+    );
+    const inbox = screen.getByTestId('agent-creative-decision-inbox');
+    expect(inbox).not.toHaveTextContent('1-11');
+    for (const key of ['9', 'ArrowDown', 'ArrowDown', 'Enter'])
+      fireEvent.keyDown(inbox, { key });
+    expect(onAnswer).toHaveBeenCalledWith({
+      decisionId: 'dec-1',
+      optionId: '11',
+    });
+  });
+
   it('requires a reason before submitting an option marked requireReason', async () => {
     const onAnswer = vi.fn().mockResolvedValue(undefined);
 

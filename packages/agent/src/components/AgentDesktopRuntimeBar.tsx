@@ -64,11 +64,8 @@ export function AgentDesktopRuntimeBar({
     ];
   }, [capabilities, translate]);
 
-  // Gate workspace/tooling controls from declared provider capabilities rather
-  // than branching on provider names; fall back only before capabilities load.
   const supportsWorkspaceFolder =
-    capabilities?.features?.supportsWorkspaceFolder ??
-    selectedRuntime.key === 'local/claude-cli';
+    capabilities?.features?.supportsWorkspaceFolder;
 
   return (
     <div
@@ -94,7 +91,7 @@ export function AgentDesktopRuntimeBar({
         ) : null}
 
         <AgentStudioThreadControls
-          supportsFork={capabilities?.features?.supportsFork ?? true}
+          supportsFork={capabilities?.features?.supportsFork ?? false}
         />
 
         {hasLiveModels && capabilities ? (

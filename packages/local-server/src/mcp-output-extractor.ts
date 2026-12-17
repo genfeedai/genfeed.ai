@@ -39,14 +39,14 @@ function parseJsonIfString(value: unknown): unknown {
 }
 
 export function buildMcpOutputKey(output: IDesktopCliAgentMcpOutput): string {
-  return [
+  return JSON.stringify([
     output.toolName,
     output.kind,
     output.assetId ?? '',
     output.url ?? '',
     output.textContent ?? '',
-    output.threadSegments ? output.threadSegments.join('\n') : '',
-  ].join('|');
+    output.threadSegments,
+  ]);
 }
 
 function extractFromRecord(

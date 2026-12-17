@@ -85,6 +85,7 @@ export type { LocalControlPlaneFetch };
 export interface LocalControlPlaneServerOptions {
   /** SQLite file path, or `:memory:` for ephemeral/test runs. */
   databasePath: string;
+  createBranch?: (input: IDesktopLocalThreadForkRequest) => Promise<string>;
   fetchImpl?: LocalControlPlaneFetch;
   log?: (level: 'error' | 'info', message: string) => void;
   now?: () => Date;
@@ -337,10 +338,29 @@ export class LocalControlPlaneServer {
     return this.store.listRunOutputs(turnId);
   }
 
-  forkThread(
+  async forkThread(
     input: IDesktopLocalThreadForkRequest,
-  ): IDesktopLocalThreadForkRecord {
-    const record = this.store.forkThread(input);
+    authorized: () => boolean = () => true,
+  ): Promise<IDesktopLocalThreadForkRecord> {
+    if (!this.options.createBranch || input.childThreadId) {
+      throw new Error(
+        'Forks require a new thread assigned by the Genfeed API.',
+      );
+    }
+    const store = this.store;
+    if (input.sourceTurnId) {
+      const run = store.getRun(input.sourceTurnId);
+      if (
+        run?.threadId !== input.parentThreadId ||
+        run.status !== 'completed'
+      ) {
+        throw new Error('Select a completed turn from the parent thread.');
+      }
+    }
+    const childThreadId = await this.options.createBranch(input);
+    if (store !== this.store || !authorized())
+      throw new Error('Fork authorization expired.');
+    const record = store.forkThread({ ...input, childThreadId });
     this.emitStateChanged();
     return record;
   }
@@ -745,16 +765,19 @@ export class LocalControlPlaneServer {
       }
       const body = parseJsonObject(forkBody) ?? {};
       try {
-        const fork = this.forkThread({
-          ...(typeof body.childThreadId === 'string'
-            ? { childThreadId: body.childThreadId }
-            : {}),
-          parentThreadId,
-          ...(typeof body.sourceTurnId === 'string'
-            ? { sourceTurnId: body.sourceTurnId }
-            : {}),
-          ...(typeof body.title === 'string' ? { title: body.title } : {}),
-        });
+        const fork = await this.forkThread(
+          {
+            ...(typeof body.childThreadId === 'string'
+              ? { childThreadId: body.childThreadId }
+              : {}),
+            parentThreadId,
+            ...(typeof body.sourceTurnId === 'string'
+              ? { sourceTurnId: body.sourceTurnId }
+              : {}),
+            ...(typeof body.title === 'string' ? { title: body.title } : {}),
+          },
+          () => this.authorizeApiRequest(request, 'studio:operate'),
+        );
         writeJson(response, 201, { fork });
       } catch (error) {
         writeJson(response, 400, {
@@ -886,6 +909,7 @@ export class LocalControlPlaneServer {
         cancelDelegation: (taskId) => this.cancelDelegation(taskId),
         createDecision: (input) => this.createDecision(input),
         delegateTask: (input) => this.delegateTask(input),
+        getDecision: (id) => this.store.getDecision(id),
         getDelegation: (taskId) => this.getDelegation(taskId),
         listDelegations: (parentThreadId) =>
           this.listDelegations(parentThreadId),

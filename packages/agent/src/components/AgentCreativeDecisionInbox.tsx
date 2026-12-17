@@ -117,7 +117,7 @@ export function AgentCreativeDecisionInbox({
   onWithdraw,
 }: AgentCreativeDecisionInboxProps): ReactElement | null {
   const translate = useTranslations('agent.decisionInbox');
-  const [activeIndex, setActiveIndex] = useState(0);
+  const [activeId, setActiveId] = useState<string | null>(null);
   const [selectedOptionId, setSelectedOptionId] = useState<string | null>(null);
   const [reason, setReason] = useState('');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -130,12 +130,18 @@ export function AgentCreativeDecisionInbox({
   );
 
   const items = controlledDecisions ?? bridgeDecisions;
-  if (items.length === 0) {
-    return null;
-  }
-
-  const clampedIndex = Math.min(activeIndex, items.length - 1);
+  const clampedIndex = Math.max(
+    0,
+    items.findIndex((item) => item.decisionId === activeId),
+  );
   const current = items[clampedIndex];
+  const currentId = current?.decisionId ?? null;
+  if (activeId !== currentId) {
+    setActiveId(currentId);
+    setSelectedOptionId(null);
+    setReason('');
+    setErrorMessage(null);
+  }
   if (!current) {
     return null;
   }
@@ -207,7 +213,8 @@ export function AgentCreativeDecisionInbox({
 
     if (event.key === 'j' && clampedIndex < items.length - 1) {
       event.preventDefault();
-      setActiveIndex(clampedIndex + 1);
+      setActiveId(items[clampedIndex + 1].decisionId);
+      setReason('');
       setSelectedOptionId(null);
       setErrorMessage(null);
       return;
@@ -215,9 +222,24 @@ export function AgentCreativeDecisionInbox({
 
     if (event.key === 'k' && clampedIndex > 0) {
       event.preventDefault();
-      setActiveIndex(clampedIndex - 1);
+      setActiveId(items[clampedIndex - 1].decisionId);
+      setReason('');
       setSelectedOptionId(null);
       setErrorMessage(null);
+      return;
+    }
+
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      const index = current.options.findIndex(
+        (item) => item.id === resolvedOption?.id,
+      );
+      const option =
+        current.options[index + (event.key === 'ArrowDown' ? 1 : -1)];
+      if (option) {
+        event.preventDefault();
+        setSelectedOptionId(option.id);
+        setErrorMessage(null);
+      }
       return;
     }
 
@@ -231,7 +253,11 @@ export function AgentCreativeDecisionInbox({
       return;
     }
 
-    if (event.key === 'Enter' && resolvedOption) {
+    if (
+      event.key === 'Enter' &&
+      resolvedOption &&
+      !(event.target instanceof Element && event.target.closest('button'))
+    ) {
       event.preventDefault();
       void submitAnswer(resolvedOption.id);
     }
@@ -259,7 +285,7 @@ export function AgentCreativeDecisionInbox({
         <span className="text-2xs text-muted-foreground">
           {translate('keysHint', {
             current: clampedIndex + 1,
-            optionsCount: current.options.length,
+            optionsCount: Math.min(9, current.options.length),
             total: items.length,
           })}
         </span>

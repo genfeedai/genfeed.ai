@@ -22,10 +22,7 @@ interface StudioDelegationRunnerOptions {
   cliAgentRuntime: StudioDelegationTurnRunner;
   localControlPlane: Pick<
     LocalControlPlaneServer,
-    | 'appendEphemeralOutput'
-    | 'onDelegationCancelled'
-    | 'onDelegationRequested'
-    | 'updateDelegationStatus'
+    'onDelegationCancelled' | 'onDelegationRequested' | 'updateDelegationStatus'
   >;
   log?: (level: 'error' | 'info', message: string) => void;
 }
@@ -138,6 +135,7 @@ export class StudioDelegationRunnerService {
         });
       }
     } catch (error) {
+      if (this.activeTurnByTaskId.get(delegation.taskId) !== turnId) return;
       this.activeTurnByTaskId.delete(delegation.taskId);
       const message =
         error instanceof Error
@@ -160,14 +158,7 @@ export class StudioDelegationRunnerService {
     turnId: string,
     event: DesktopCliAgentEvent,
   ): void {
-    if (event.type === 'text-delta' && event.text) {
-      this.options.localControlPlane.appendEphemeralOutput(
-        turnId,
-        event.text,
-        'stdout',
-      );
-      return;
-    }
+    if (this.activeTurnByTaskId.get(taskId) !== turnId) return;
 
     if (event.type === 'completed') {
       this.activeTurnByTaskId.delete(taskId);

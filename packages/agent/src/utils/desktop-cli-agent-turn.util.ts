@@ -165,6 +165,7 @@ function buildUiActionsFromMcpOutputs(
 }
 
 export function runDesktopCliAgentTurn(params: {
+  supportsWorkspaceFolder?: boolean;
   activeTurnRef: DesktopCliAgentTurnHandleRef;
   bridge: IGenfeedDesktopBridge;
   content: string;
@@ -201,9 +202,9 @@ export function runDesktopCliAgentTurn(params: {
     (!threadId ? initialState.draftRequestedModel?.trim() : '') ||
     null;
   const pageContext = toDesktopCliPageContext(initialState.pageContext);
-  // Only Claude Code can work in a folder; Desktop asks the user to confirm it.
-  const workspaceFolder =
-    runtimeKey === 'local/claude-cli' ? readDesktopWorkspaceFolder() : null;
+  const workspaceFolder = params.supportsWorkspaceFolder
+    ? readDesktopWorkspaceFolder()
+    : null;
   const turnId = createTurnId();
   const runId = `${DESKTOP_CLI_RUN_ID_PREFIX}${turnId}`;
   const startedAt = new Date().toISOString();
@@ -423,6 +424,11 @@ export function runDesktopCliAgentTurn(params: {
         case 'tool-call-finished':
           toolCalls.set(event.toolCall.id, toAgentToolCall(event.toolCall));
           recordToolWorkEvent(event.toolCall);
+          cancelPendingRender();
+          renderAssistant();
+          return;
+        case 'mcp-outputs':
+          mcpUiActions = buildUiActionsFromMcpOutputs(turnId, event.mcpOutputs);
           cancelPendingRender();
           renderAssistant();
           return;

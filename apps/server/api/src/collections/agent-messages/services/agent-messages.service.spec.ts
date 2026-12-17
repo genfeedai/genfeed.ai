@@ -24,6 +24,37 @@ describe('AgentMessagesService', () => {
 
   let service: AgentMessagesService;
 
+  it('scopes a branch cutoff to the completed external reply in the parent', async () => {
+    const createdAt = new Date();
+    agentMessage.findFirst.mockResolvedValue({ createdAt, id: 'reply' });
+    expect(await service.findBranchCutoff('parent', 'org-1', 'turn-1')).toEqual(
+      { createdAt, id: 'reply' },
+    );
+    expect(agentMessage.findFirst.mock.calls[0][0].where).toMatchObject({
+      organizationId: 'org-1',
+      threadId: 'parent',
+      role: 'assistant',
+      isDeleted: false,
+      metadata: { path: ['externalRuntime', 'turnId'], equals: 'turn-1' },
+    });
+    await service.copyMessages('parent', 'child', 'org-1', {
+      createdAt,
+      id: 'reply',
+    });
+    expect(agentMessage.findMany.mock.calls[0][0].where).toMatchObject({
+      threadId: 'parent',
+      organizationId: 'org-1',
+      OR: [
+        { createdAt: { lt: createdAt } },
+        { createdAt, id: { lte: 'reply' } },
+      ],
+    });
+    agentMessage.findFirst.mockResolvedValue(null);
+    await expect(
+      service.findBranchCutoff('parent', 'org-1', 'missing'),
+    ).rejects.toThrow();
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     agentMessage.create.mockImplementation(({ data }) =>

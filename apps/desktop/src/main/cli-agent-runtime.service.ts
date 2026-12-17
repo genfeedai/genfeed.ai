@@ -103,7 +103,11 @@ const MAX_CONCURRENT_CLI_AGENT_TURNS = 8;
 
 type DesktopCliAgentLocalControlPlane = Pick<
   LocalControlPlaneServer,
-  'bindTurn' | 'planThreadProviderSwitch' | 'recordRunFinish' | 'recordRunStart'
+  | 'appendEphemeralOutput'
+  | 'bindTurn'
+  | 'planThreadProviderSwitch'
+  | 'recordRunFinish'
+  | 'recordRunStart'
 >;
 
 export interface DesktopCliAgentRuntimeServiceOptions {
@@ -116,12 +120,12 @@ export interface DesktopCliAgentRuntimeServiceOptions {
   /** Overrides the home directory and platform (tests). */
   homeDir?: string;
   /**
-   * Loopback local control-plane server. When present, every local CLI/ACP turn
+   * Loopback local control-plane server. Every local CLI/ACP turn
    * routes MCP traffic through `/mcp/up/genfeed` using an ephemeral loopback
    * token so raw `gf_` credentials never reach child processes, and run state
    * is persisted in SQLite WAL.
    */
-  localControlPlane?: DesktopCliAgentLocalControlPlane;
+  localControlPlane: DesktopCliAgentLocalControlPlane;
   platform?: NodeJS.Platform;
   /** Directories a project folder may never be or contain. */
   protectedDirs?: readonly string[];
@@ -150,6 +154,7 @@ interface PendingCliTurn {
 }
 
 interface ActiveCliTurn {
+  isCurrent: () => boolean;
   cancel: (reason: 'cancelled' | 'timeout') => void;
   /** Reads of the kept cards run one after another, so the list only grows. */
   cardsRead: Promise<void>;
@@ -166,7 +171,7 @@ interface ActiveCliTurn {
   idleTimer: NodeJS.Timeout | null;
   isFinished: boolean;
   request: IDesktopCliAgentTurnRequest;
-  revokeGateway: (() => void) | null;
+  revokeGateway: () => void;
   runtime: DesktopCliAgentRuntimeDefinition;
   startedAt: string;
   threadId: string;
@@ -201,6 +206,7 @@ export class DesktopCliAgentRuntimeService {
   private readonly turnTimeoutMs: number;
   private readonly workspaceDir: string;
   private workspaceDirPrepared = false;
+  private sessionGeneration = 0;
 
   constructor(private readonly options: DesktopCliAgentRuntimeServiceOptions) {
     this.cardsFinalReadBudgetMs =
@@ -237,6 +243,8 @@ export class DesktopCliAgentRuntimeService {
     emit: (event: IDesktopCliAgentTurnEvent) => void,
   ): Promise<IDesktopCliAgentTurnHandle> {
     const request = parseDesktopCliAgentTurnRequest(rawRequest);
+    const generation = this.sessionGeneration;
+    const isCurrent = () => generation === this.sessionGeneration;
 
     if (
       this.turns.has(request.turnId) ||
@@ -270,6 +278,8 @@ export class DesktopCliAgentRuntimeService {
         ? await this.prepareWorkspaceFolder(request.workspaceFolder, runtime)
         : null;
 
+      if (!isCurrent())
+        throw new DesktopCliAgentRequestError('Session changed.');
       thread = request.threadId
         ? await this.options.cloud.getAgentThread(request.threadId)
         : await this.options.cloud.createAgentThread({
@@ -281,6 +291,8 @@ export class DesktopCliAgentRuntimeService {
               .slice(0, 60),
           });
 
+      if (!isCurrent())
+        throw new DesktopCliAgentRequestError('Session changed.');
       if (pending.isCancelled) {
         this.options.log?.(
           'info',
@@ -294,26 +306,20 @@ export class DesktopCliAgentRuntimeService {
         return { threadId: thread.id, turnId: request.turnId };
       }
 
-      const switchPlan = this.options.localControlPlane
-        ? this.options.localControlPlane.planThreadProviderSwitch({
-            targetModel: request.model ?? null,
-            targetRuntimeKey: request.runtimeKey,
-            threadId: thread.id,
-          })
-        : null;
-      // The switch plan is authoritative when present: a handoff to another
-      // runtime must start a fresh session and never resume the previous
-      // runtime's session id from the cloud thread.
+      const switchPlan =
+        this.options.localControlPlane.planThreadProviderSwitch({
+          targetModel: request.model ?? null,
+          targetRuntimeKey: request.runtimeKey,
+          threadId: thread.id,
+        });
       const cloudResumeSessionId =
         thread.externalRuntime?.runtimeKey === request.runtimeKey
           ? thread.externalRuntime.sessionId
           : null;
       const resumeSessionId =
-        switchPlan !== null
-          ? switchPlan.strategy === 'handoff-context'
-            ? null
-            : (switchPlan.resumeSessionId ?? cloudResumeSessionId)
-          : cloudResumeSessionId;
+        switchPlan.strategy === 'handoff-context'
+          ? null
+          : (switchPlan.resumeSessionId ?? cloudResumeSessionId);
 
       const baseSystemPrompt = buildDesktopCliAgentSystemPrompt({
         brandId: thread.brandId,
@@ -334,16 +340,19 @@ export class DesktopCliAgentRuntimeService {
       const systemPrompt = [
         baseSystemPrompt,
         specialistPrompt,
-        switchPlan?.handoffPrompt ?? null,
+        switchPlan.handoffPrompt,
       ]
         .filter((part): part is string => Boolean(part))
         .join('\n\n');
 
       await this.launch({
-        emit: (event) =>
-          emit({ event, threadId: thread.id, turnId: request.turnId }),
+        emit: (event) => {
+          if (isCurrent())
+            emit({ event, threadId: thread.id, turnId: request.turnId });
+        },
+        isCurrent,
         isCancelled: () => pending.isCancelled,
-        request,
+        request: { ...request, brandId: thread.brandId },
         resumeSessionId,
         runtime,
         systemPrompt,
@@ -433,6 +442,7 @@ export class DesktopCliAgentRuntimeService {
   }
 
   dispose(): void {
+    this.sessionGeneration++;
     this.cancelAll();
     this.permissionBroker.disposeAll();
     this.sessionManager.disposeAll();
@@ -554,6 +564,7 @@ export class DesktopCliAgentRuntimeService {
   }
 
   private async launch(params: {
+    isCurrent: () => boolean;
     emit: (event: DesktopCliAgentEvent) => void;
     isCancelled: () => boolean;
     request: IDesktopCliAgentTurnRequest;
@@ -577,6 +588,7 @@ export class DesktopCliAgentRuntimeService {
     const environment = buildCliAgentLaunchEnvironment(params.workspaceFolder);
     const adapter = await this.resolveRuntimeAdapter(runtime);
 
+    if (!params.isCurrent()) return;
     if (params.isCancelled()) {
       this.options.log?.(
         'info',
@@ -594,6 +606,7 @@ export class DesktopCliAgentRuntimeService {
     const gatewayHandle = this.bindLocalControlPlaneForTurn({
       gatewayOutputKeys,
       gatewayOutputs,
+      emit: params.emit,
       getActiveTurn: () => activeTurn,
       mcpEndpoint,
       request,
@@ -604,15 +617,25 @@ export class DesktopCliAgentRuntimeService {
       workspaceFolder: params.workspaceFolder,
     });
 
-    if (localControlPlane) {
-      params.emit({ phase: 'launching', type: 'startup-phase' });
-    }
+    params.emit({ phase: 'launching', type: 'startup-phase' });
     let handle: Awaited<ReturnType<LocalAgentProviderAdapter['executeTurn']>>;
     try {
       handle = await adapter.executeTurn({
         activeWorkspaceRoot: params.workspaceFolder,
         classifyFailure: classifyDesktopCliAgentFailure,
         emit: (event) => {
+          if (!params.isCurrent()) return;
+          const text =
+            event.type === 'text-delta'
+              ? event.text
+              : event.type === 'tool-call-finished'
+                ? event.toolCall.resultSummary
+                : undefined;
+          if (text)
+            localControlPlane.appendEphemeralOutput(
+              request.turnId,
+              redactSecrets(text),
+            );
           params.emit(event);
           if (event.type === 'tool-call-finished' && activeTurn) {
             void this.queueCardsRead(activeTurn);
@@ -623,7 +646,7 @@ export class DesktopCliAgentRuntimeService {
         isCancelled: params.isCancelled,
         killProcessTree: this.killProcessTree,
         mcpConfigDir: this.mcpConfigDir,
-        mcpEndpoint: gatewayHandle ? gatewayHandle.endpoint : mcpEndpoint,
+        mcpEndpoint: gatewayHandle.endpoint,
         onActivity: () => {
           if (activeTurn) {
             this.touchIdleTimer(activeTurn);
@@ -634,18 +657,19 @@ export class DesktopCliAgentRuntimeService {
         resumeSessionId: params.resumeSessionId,
         runtime,
         spawnProcess: this.spawnProcess,
-        ...(gatewayHandle?.studioEndpoint
+        ...(gatewayHandle.studioEndpoint
           ? { studioMcpEndpoint: gatewayHandle.studioEndpoint }
           : {}),
         systemPrompt: params.systemPrompt,
         threadId: params.threadId,
-        token: gatewayHandle ? gatewayHandle.turnToken : params.token,
+        token: gatewayHandle.turnToken,
         workspaceDir: this.workspaceDir,
         workspaceFolder: params.workspaceFolder,
       });
     } catch (error) {
-      gatewayHandle?.revoke();
-      localControlPlane?.recordRunFinish({
+      if (!params.isCurrent()) return;
+      gatewayHandle.revoke();
+      localControlPlane.recordRunFinish({
         completedAt: this.now().toISOString(),
         errorCode: 'process-failed',
         errorMessage: redactSecrets(
@@ -657,9 +681,14 @@ export class DesktopCliAgentRuntimeService {
       throw error;
     }
 
+    if (!params.isCurrent()) {
+      handle.cancel('cancelled');
+      void handle.resultPromise.catch(() => undefined);
+      return;
+    }
     if (params.isCancelled()) {
-      gatewayHandle?.revoke();
-      localControlPlane?.recordRunFinish({
+      gatewayHandle.revoke();
+      localControlPlane.recordRunFinish({
         completedAt: this.now().toISOString(),
         errorCode: 'cancelled',
         errorMessage: 'Stopped.',
@@ -677,6 +706,7 @@ export class DesktopCliAgentRuntimeService {
     }
 
     activeTurn = this.registerActiveTurn({
+      isCurrent: params.isCurrent,
       adapter,
       emit: params.emit,
       gatewayHandle,
@@ -694,6 +724,7 @@ export class DesktopCliAgentRuntimeService {
   private bindLocalControlPlaneForTurn(params: {
     gatewayOutputKeys: Set<string>;
     gatewayOutputs: IDesktopCliAgentMcpOutput[];
+    emit: (event: DesktopCliAgentEvent) => void;
     getActiveTurn: () => ActiveCliTurn | null;
     mcpEndpoint: string;
     request: IDesktopCliAgentTurnRequest;
@@ -702,11 +733,8 @@ export class DesktopCliAgentRuntimeService {
     threadId: string;
     token: string;
     workspaceFolder: string | null;
-  }): McpGatewayTurnHandle | null {
+  }): McpGatewayTurnHandle {
     const localControlPlane = this.options.localControlPlane;
-    if (!localControlPlane) {
-      return null;
-    }
     localControlPlane.recordRunStart({
       model: params.request.model ?? null,
       runtimeKey: params.request.runtimeKey,
@@ -720,12 +748,19 @@ export class DesktopCliAgentRuntimeService {
     return localControlPlane.bindTurn({
       brandId: params.request.brandId ?? null,
       onOutputs: (outputs) => {
+        const previousCount = params.gatewayOutputs.length;
         for (const output of outputs) {
           const key = buildMcpOutputKey(output);
           if (!params.gatewayOutputKeys.has(key)) {
             params.gatewayOutputKeys.add(key);
             params.gatewayOutputs.push(output);
           }
+        }
+        if (params.gatewayOutputs.length > previousCount) {
+          params.emit({
+            type: 'mcp-outputs',
+            mcpOutputs: [...params.gatewayOutputs],
+          });
         }
         const currentTurn = params.getActiveTurn();
         if (currentTurn) {
@@ -741,9 +776,10 @@ export class DesktopCliAgentRuntimeService {
   }
 
   private registerActiveTurn(params: {
+    isCurrent: () => boolean;
     adapter: LocalAgentProviderAdapter;
     emit: (event: DesktopCliAgentEvent) => void;
-    gatewayHandle: McpGatewayTurnHandle | null;
+    gatewayHandle: McpGatewayTurnHandle;
     gatewayOutputKeys: Set<string>;
     gatewayOutputs: IDesktopCliAgentMcpOutput[];
     handle: Awaited<ReturnType<LocalAgentProviderAdapter['executeTurn']>>;
@@ -754,6 +790,7 @@ export class DesktopCliAgentRuntimeService {
     threadId: string;
   }): ActiveCliTurn {
     const turn: ActiveCliTurn = {
+      isCurrent: params.isCurrent,
       cancel: params.handle.cancel,
       cardsRead: Promise.resolve(),
       cardsSent: 0,
@@ -765,16 +802,14 @@ export class DesktopCliAgentRuntimeService {
       isCardsReadQueued: false,
       isFinished: false,
       request: params.request,
-      revokeGateway: params.gatewayHandle ? params.gatewayHandle.revoke : null,
+      revokeGateway: params.gatewayHandle.revoke,
       runtime: params.runtime,
       startedAt: params.startedAt,
       threadId: params.threadId,
       turnTimer: null,
     };
     this.turns.set(params.request.turnId, turn);
-    if (this.options.localControlPlane) {
-      params.emit({ phase: 'ready', type: 'startup-phase' });
-    }
+    params.emit({ phase: 'ready', type: 'startup-phase' });
     this.options.log?.(
       'info',
       `cli agent turn started runtime=${params.request.runtimeKey} transport=${params.adapter.transport} thread=${params.threadId} resume=${params.resumeSessionId ? 'yes' : 'no'}`,
@@ -875,6 +910,7 @@ export class DesktopCliAgentRuntimeService {
   }
 
   private async readCards(turn: ActiveCliTurn): Promise<void> {
+    if (!turn.isCurrent()) return;
     try {
       const uiActions = await this.options.cloud.getLocalTurnCards(
         turn.threadId,
@@ -907,15 +943,16 @@ export class DesktopCliAgentRuntimeService {
     }
 
     turn.isFinished = true;
-    turn.revokeGateway?.();
+    if (turn.isCurrent()) turn.revokeGateway();
     if (turn.turnTimer) clearTimeout(turn.turnTimer);
     if (turn.idleTimer) clearTimeout(turn.idleTimer);
     this.turns.delete(turn.request.turnId);
+    if (!turn.isCurrent()) return;
 
     const completedAt = this.now().toISOString();
 
     if (outcome.failure) {
-      this.options.localControlPlane?.recordRunFinish({
+      this.options.localControlPlane.recordRunFinish({
         completedAt,
         errorCode: outcome.failure.code,
         errorMessage: outcome.failure.message,
@@ -933,7 +970,7 @@ export class DesktopCliAgentRuntimeService {
     }
 
     const effectiveModel = outcome.model ?? turn.request.model;
-    this.options.localControlPlane?.recordRunFinish({
+    this.options.localControlPlane.recordRunFinish({
       completedAt,
       model: effectiveModel ?? null,
       sessionId: outcome.sessionId,
@@ -946,6 +983,7 @@ export class DesktopCliAgentRuntimeService {
     // Saving the reply takes the kept cards with it, so read them one last
     // time before.
     await this.readFinalCards(turn);
+    if (!turn.isCurrent()) return;
 
     try {
       await this.options.cloud.appendExternalAgentTurn(turn.threadId, {

@@ -227,13 +227,14 @@ const emitSession = async (): Promise<void> => {
   const session = sessionService.getSession();
   // Studio data is partitioned per server + account. Follow sign-in, sign-out
   // and account switches so one account never reads another's runs.
-  localControlPlaneServer?.switchStorage(
+  const didSwitch = localControlPlaneServer?.switchStorage(
     resolveStudioDatabasePath({
       serverId: environment.serverId,
       userDataPath: app.getPath('userData'),
       userId: session?.userId,
     }),
   );
+  if (didSwitch) cliAgentRuntimeService?.dispose();
   telemetryService.setUser(session);
   if (!session) {
     trayService.updateStatus({
@@ -1774,6 +1775,7 @@ void app
           askWorkspaceAgentFolder,
         );
         localControlPlaneServer = new LocalControlPlaneServer({
+          createBranch: (request) => cloudService.branchAgentThread(request),
           databasePath: resolveStudioDatabasePath({
             serverId: environment.serverId,
             userDataPath: app.getPath('userData'),

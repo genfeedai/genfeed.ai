@@ -20,6 +20,7 @@ import {
   AgentInputRequestResponseDto,
   AgentThreadUiActionDto,
   AgentWorkObjectActionDto,
+  BranchAgentThreadDto,
 } from '@api/services/agent-threading/dto/agent-thread-runtime.dto';
 import { AgentThreadEngineService } from '@api/services/agent-threading/services/agent-thread-engine.service';
 import {
@@ -382,6 +383,7 @@ export class AgentThreadRuntimeController {
     @Req() request: Request,
     @Param('threadId') threadId: string,
     @CurrentUser() user: User,
+    @Body() body?: BranchAgentThreadDto,
   ) {
     try {
       const organizationId = this.resolveOrganizationId(user);
@@ -391,6 +393,7 @@ export class AgentThreadRuntimeController {
         threadId,
         organizationId,
         userId,
+        body,
       );
       await this.flushThreadMemory(threadId, organizationId, userId, 'branch');
       return serializeSingle(request, AgentThreadSerializer, branched);

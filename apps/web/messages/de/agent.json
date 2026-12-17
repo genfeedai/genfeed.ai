@@ -785,7 +785,7 @@
     "ariaLabel": "Kreativer Entscheidungs-Posteingang",
     "confirm": "Bestätigen",
     "dismiss": "Verwerfen",
-    "keysHint": "{current}/{total} · Tasten 1-{optionsCount} + Enter",
+    "keysHint": "{current}/{total} · Tasten 1-{optionsCount} · ↑/↓ + Enter",
     "kindApproval": "Freigabe",
     "kindPublishConfirm": "Veröffentlichungs-Freigabe",
     "kindStoryboardApproval": "Storyboard-Freigabe",
@@ -853,6 +853,7 @@
   },
   "studioThread": {
     "fork": "Abzweigen",
+    "forkFailed": "Dieser Thread konnte nicht verzweigt werden.",
     "forkTitle": "{title} (Abzweig)",
     "forkWithCount": "Abzweigen ({count})",
     "parentThread": "Übergeordnet",

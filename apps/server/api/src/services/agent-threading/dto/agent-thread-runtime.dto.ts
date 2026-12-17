@@ -13,6 +13,21 @@ import {
   Min,
 } from 'class-validator';
 
+export class BranchAgentThreadDto {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(200)
+  sourceTurnId?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  title?: string;
+}
+
 const WORK_OBJECT_ACTIONS = [
   'view',
   'edit',
