@@ -187,14 +187,19 @@ function setup({
     findOAuth1VerifyCredential: async (
       oauthToken: string,
       platform: string,
-      owner: { organizationId: string; userId: string },
+      owner: {
+        allowedBrandIds?: readonly string[];
+        organizationId: string;
+        userId: string;
+      },
     ) => {
       const row = credentials.find(
         (item) =>
           item.requestTokenHash === `hash:${oauthToken}` &&
           item.platform === platform &&
           item.organizationId === owner.organizationId &&
-          item.userId === owner.userId,
+          item.userId === owner.userId &&
+          (owner.allowedBrandIds?.includes(item.brandId) ?? true),
       );
       return row ? view(row) : null;
     },
@@ -396,6 +401,11 @@ describe('XAdsController', () => {
       [
         'another user',
         { ...user, id: 'user-2', userId: 'user-2' } as User,
+        'request-token',
+      ],
+      [
+        'a caller limited to another brand',
+        { ...user, allowedBrandIds: ['brand-2'] } as User,
         'request-token',
       ],
     ])(

@@ -126,6 +126,7 @@ export class YoutubeController {
   @RequiredScopes(ApiKeyScope.ADMIN)
   async verify(
     @Req() request: Request,
+    @CurrentUser() user: User,
     @Body() createCredentialVerifyDto: CreateCredentialVerifyDto,
   ) {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
@@ -145,6 +146,7 @@ export class YoutubeController {
 
     try {
       const credential = await completeYoutubeOAuthVerification({
+        caller: user,
         code,
         configService: this.configService,
         correlationId,

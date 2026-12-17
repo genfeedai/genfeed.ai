@@ -253,7 +253,7 @@ describe('BlueskyController', () => {
     });
 
     it('connects the account Bluesky authorized and saves its session', async () => {
-      const result = await controller.verify(request, {
+      const result = await controller.verify(request, user, {
         code: 'code-1',
         iss: 'https://bsky.social',
         state: 'library-state',
@@ -286,7 +286,7 @@ describe('BlueskyController', () => {
     });
 
     it('hands Bluesky the callback it sent, including the issuer', async () => {
-      await controller.verify(request, {
+      await controller.verify(request, user, {
         code: 'code-1',
         iss: 'https://bsky.social',
         state: 'library-state',
@@ -302,7 +302,7 @@ describe('BlueskyController', () => {
     it('records a refusal at Bluesky instead of connecting', async () => {
       expect(
         await statusOf(
-          controller.verify(request, {
+          controller.verify(request, user, {
             error: 'access_denied',
             state: 'library-state',
           }),
@@ -312,18 +312,18 @@ describe('BlueskyController', () => {
     });
 
     it('needs a code and a state', async () => {
-      expect(await statusOf(controller.verify(request, { state: 's' }))).toBe(
-        400,
-      );
-      expect(await statusOf(controller.verify(request, { code: 'c' }))).toBe(
-        400,
-      );
+      expect(
+        await statusOf(controller.verify(request, user, { state: 's' })),
+      ).toBe(400);
+      expect(
+        await statusOf(controller.verify(request, user, { code: 'c' })),
+      ).toBe(400);
     });
 
     it('does not accept a state it never issued', async () => {
       expect(
         await statusOf(
-          controller.verify(request, { code: 'c', state: 'unknown' }),
+          controller.verify(request, user, { code: 'c', state: 'unknown' }),
         ),
       ).toBe(400);
       expect(connected).toEqual([]);
@@ -334,7 +334,10 @@ describe('BlueskyController', () => {
 
       expect(
         await statusOf(
-          controller.verify(request, { code: 'c', state: 'library-state' }),
+          controller.verify(request, user, {
+            code: 'c',
+            state: 'library-state',
+          }),
         ),
       ).toBe(400);
       expect(connected).toEqual([]);

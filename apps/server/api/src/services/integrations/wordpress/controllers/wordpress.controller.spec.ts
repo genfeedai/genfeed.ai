@@ -106,7 +106,7 @@ describe('WordpressController', () => {
 
   describe('verify', () => {
     it('should exchange code and persist the credential', async () => {
-      const result = await controller.verify({} as never, {
+      const result = await controller.verify({} as never, user, {
         code: 'auth-code-123',
         state: 'opaque-oauth-state',
       });
@@ -131,7 +131,7 @@ describe('WordpressController', () => {
       );
 
       await expect(
-        controller.verify({} as never, {
+        controller.verify({} as never, user, {
           code: 'bad-code',
           state: 'opaque-oauth-state',
         }),
