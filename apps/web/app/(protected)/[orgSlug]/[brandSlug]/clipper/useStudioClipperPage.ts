@@ -194,18 +194,29 @@ export function resolveClipperStepFromStatus(status?: string): ClipperStep {
 
 export function useStudioClipperPage(options?: { projectId?: string }) {
   const projectIdFromRoute = options?.projectId;
-  const { getToken } = useAuthIdentity();
+  const { getToken, orgId, userId } = useAuthIdentity();
   const { selectedBrand, settings } = useBrand();
   const router = useRouter();
   const { href } = useOrgUrl();
 
-  const resolveToken = useCallback(async (): Promise<string> => {
-    return (await resolveAuthToken(getToken)) ?? '';
-  }, [getToken]);
+  // Session refreshes replace getToken. Recreating the client would rehydrate
+  // the project and overwrite the reviewer's unsaved edits.
+  const auth = useRef({ getToken, orgId, userId });
+  // use-effect-audit: ignore keeps the API client on the latest token reader
+  useEffect(() => {
+    auth.current = { getToken, orgId, userId };
+  }, [getToken, orgId, userId]);
 
   const clipsService = useMemo(
-    () => new ClipperApiService(resolveToken),
-    [resolveToken],
+    () =>
+      new ClipperApiService(async () => {
+        const current = auth.current;
+        if (current.orgId !== orgId || current.userId !== userId) {
+          throw new DOMException('Clipper account changed', 'AbortError');
+        }
+        return (await resolveAuthToken(current.getToken)) ?? '';
+      }),
+    [orgId, userId],
   );
 
   const goToProject = useCallback(
