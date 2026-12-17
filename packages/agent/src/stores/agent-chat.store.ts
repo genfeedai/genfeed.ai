@@ -28,22 +28,14 @@ import {
   type PendingAcpPermission,
 } from '@genfeedai/agent/stores/agent-chat-acp-output.slice';
 import type { AgentPageContextState } from '@genfeedai/agent/utils/agent-page-context.util';
-import {
-  resolveRunSummaryPatch,
-  resolveStatusPushPatch,
-} from '@genfeedai/agent/utils/agent-thread-run-summary.util';
+import { resolveStatusPushPatch } from '@genfeedai/agent/utils/agent-thread-run-summary.util';
 import { isMutationApprovalReplacement } from '@genfeedai/agent/utils/is-mutation-approval-replacement.util';
 import {
   deriveLatestProposedPlan,
   resolveLatestProposedPlan,
 } from '@genfeedai/agent/utils/resolve-latest-proposed-plan.util';
 import { sortThreads } from '@genfeedai/agent/utils/sort-agent-threads.util';
-import {
-  hasPendingGeneration,
-  resolveThreadActivity,
-} from '@genfeedai/agent/utils/thread-activity.util';
 import { isRenderableThreadId } from '@genfeedai/agent/utils/thread-id.util';
-import { AgentThreadStatus } from '@genfeedai/contracts';
 import {
   type AgentThreadStatusEvent,
   deriveAgentUiActionStates,
@@ -55,6 +47,10 @@ import {
   buildAgentGenerationSetupScope,
 } from '@ui/dropdowns/generation-setup/generation-setup.store';
 import { create } from 'zustand';
+import {
+  mirrorActiveThreadStatus,
+  watchSnoozedThreads,
+} from './agent-chat.store.thread-subscriptions';
 
 export type { PendingAcpPermission };
 
@@ -1562,41 +1558,7 @@ export function createAgentChatStore(options: { ephemeral?: boolean } = {}) {
     workEvents: [],
   }));
 
-  // Keep watching when the operator closes the panel or switches threads.
-  // A reply may finish before the media runs it started.
-  store.subscribe((next, previous) => {
-    if (
-      !next.snoozedThreadIds.size ||
-      (next.threads === previous.threads &&
-        next.threadUiBusyById === previous.threadUiBusyById &&
-        next.uiActionRunsByThread === previous.uiActionRunsByThread)
-    )
-      return;
-    const remaining = new Set(next.snoozedThreadIds);
-    const threads = next.threads.map((thread) => {
-      if (!remaining.has(thread.id)) return thread;
-      const activity = resolveThreadActivity(thread, {
-        isLocallyBusy:
-          next.threadUiBusyById[thread.id] ||
-          hasPendingGeneration(next.uiActionRunsByThread[thread.id]),
-      });
-      if (
-        thread.status !== AgentThreadStatus.ARCHIVED &&
-        activity === 'working'
-      )
-        return thread;
-      remaining.delete(thread.id);
-      if (
-        thread.status === AgentThreadStatus.ARCHIVED ||
-        activity === 'needs-you'
-      )
-        return thread;
-      return { ...thread, attentionState: 'updated' as const };
-    });
-    if (remaining.size !== next.snoozedThreadIds.size) {
-      store.setState({ snoozedThreadIds: remaining, threads });
-    }
-  });
+  watchSnoozedThreads(store);
 
   return Object.assign(store, {
     disposeStreamTokens: discardPendingStreamTokens,
@@ -1605,31 +1567,4 @@ export function createAgentChatStore(options: { ephemeral?: boolean } = {}) {
 
 export const useAgentChatStore = createAgentChatStore();
 
-// Mirror the open thread's run status into its thread summary at one choke
-// point. The sidebar reads only the summary; without this a run that ends (or
-// starts) on the open thread would leave its row stale. Skipped while the open
-// thread itself changes: the switch resets the status to `idle`, which says
-// nothing about the run (see `resolveRunSummaryPatch`).
-useAgentChatStore.subscribe((next, previous) => {
-  if (!next.activeThreadId || next.activeThreadId !== previous.activeThreadId) {
-    return;
-  }
-
-  const record = selectActiveRun(next);
-  if (record.status === selectActiveRun(previous).status) {
-    return;
-  }
-
-  const activeThreadId = next.activeThreadId;
-  const thread = next.threads.find((item) => item.id === activeThreadId);
-  const patch = thread && resolveRunSummaryPatch(record.status, thread);
-  if (!patch) {
-    return;
-  }
-
-  useAgentChatStore.setState((state) => ({
-    threads: state.threads.map((item) =>
-      item.id === activeThreadId ? { ...item, ...patch } : item,
-    ),
-  }));
-});
+mirrorActiveThreadStatus(useAgentChatStore);
