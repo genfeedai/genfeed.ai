@@ -229,24 +229,15 @@ export function AgentCreativeDecisionInbox({
       return;
     }
 
-    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-      const index = current.options.findIndex(
-        (item) => item.id === resolvedOption?.id,
-      );
-      const option =
-        current.options[index + (event.key === 'ArrowDown' ? 1 : -1)];
-      if (option) {
-        event.preventDefault();
-        setSelectedOptionId(option.id);
-        setErrorMessage(null);
-      }
-      return;
-    }
-
     if (DIGIT_KEY_PATTERN.test(event.key)) {
-      const option = current.options[Number.parseInt(event.key, 10) - 1];
+      const index = Number.parseInt(event.key, 10) - 1;
+      const option = current.options[index];
       if (option) {
         event.preventDefault();
+        // The tile group navigates from the focused radio on the next arrow key.
+        event.currentTarget
+          .querySelectorAll<HTMLElement>('[role="radio"]')
+          [index]?.focus();
         setSelectedOptionId(option.id);
         setErrorMessage(null);
       }

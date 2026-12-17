@@ -134,7 +134,7 @@ describe('AgentCreativeDecisionInbox', () => {
     expect(onAnswer).not.toHaveBeenCalled();
   });
 
-  it('selects beyond nine with arrow keys and advertises only valid digits', () => {
+  it('selects beyond nine with arrow keys and advertises only valid digits', async () => {
     const onAnswer = vi.fn();
     const options = Array.from({ length: 11 }, (_, i) => ({
       id: String(i + 1),
@@ -148,8 +148,16 @@ describe('AgentCreativeDecisionInbox', () => {
     );
     const inbox = screen.getByTestId('agent-creative-decision-inbox');
     expect(inbox).toHaveTextContent('1-9');
-    for (const key of ['9', 'ArrowDown', 'ArrowDown', 'Enter'])
-      fireEvent.keyDown(inbox, { key });
+    const radios = screen.getAllByRole('radio');
+    radios[0].focus();
+    fireEvent.keyDown(radios[0], { key: '9' });
+    expect(radios[8]).toHaveFocus();
+    for (const index of [9, 10]) {
+      fireEvent.keyDown(radios[index - 1], { key: 'ArrowDown' });
+      await waitFor(() => expect(radios[index]).toHaveFocus());
+      expect(radios[index]).toBeChecked();
+    }
+    fireEvent.keyDown(radios[10], { key: 'Enter' });
     expect(onAnswer).toHaveBeenCalledWith({
       decisionId: 'dec-1',
       optionId: '11',
