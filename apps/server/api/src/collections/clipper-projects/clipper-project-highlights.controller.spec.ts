@@ -75,6 +75,30 @@ describe('ClipperProjectHighlightsController', () => {
     });
   });
 
+  it('returns the recap draft and linked video only for the chosen episode excerpts', async () => {
+    clipperProjectsService.findOne.mockResolvedValue({
+      ...project,
+      brandId: 'brand',
+      settings: { preset: 'podcast' },
+      podcastHighlightIds: ['highlight-1'],
+      recapIngredientId: 'asset',
+      highlights: [
+        ...(project.highlights ?? []),
+        { id: 'skipped', start_time: 35, end_time: 50 },
+      ],
+    });
+    expect(
+      await controller.getHighlights(currentUser as never, projectId),
+    ).toMatchObject({
+      recap: {
+        ingredientId: 'asset',
+        videoEnabled: true,
+        draft: 'Original title\nOriginal script',
+        chapters: [{ highlightId: 'highlight-1' }],
+      },
+    });
+  });
+
   it('preserves the empty highlights fallback', async () => {
     clipperProjectsService.findOne.mockResolvedValue({
       ...project,

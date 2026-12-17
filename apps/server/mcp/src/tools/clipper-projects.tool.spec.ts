@@ -138,6 +138,24 @@ describe('handleClipperProjectsTool', () => {
   });
 
   describe('get / list reads', () => {
+    it('presents a reviewable recap before any raw-cut dispatch', async () => {
+      const client = buildClient();
+      const recap = {
+        draft: 'Episode summary',
+        chapters: [{ highlightId: 'h1' }],
+      };
+      client.getClipperHighlights.mockResolvedValue({
+        status: 'analyzed',
+        recap,
+      });
+      const result = await call(client, 'get_clipper_highlights', {
+        projectId: 'proj-1',
+      });
+      expect(result).toMatchObject({ structuredContent: { data: { recap } } });
+      expect(result.content[0].text).toContain('After approval');
+      expect(client.createClipperProjectFromYoutube).not.toHaveBeenCalled();
+    });
+
     it('get_clipper_highlights requires projectId', async () => {
       const client = buildClient();
       await expect(call(client, 'get_clipper_highlights', {})).rejects.toThrow(

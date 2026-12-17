@@ -1,6 +1,8 @@
+import { PodcastRecapService } from '@api/collections/clipper-projects/services/podcast-recap.service';
 import { OrganizationModuleAccessModule } from '@api/common/organization-modules/organization-module-access.module';
 import { DEFAULT_HTTP_TIMEOUT_MS } from '@api/constants/http-timeout.constant';
 import { HeyGenModule } from '@api/services/integrations/heygen/heygen.module';
+import { VideoStitchModule } from '@api/services/video-stitch/video-stitch.module';
 /**
  * ClipperProjectsCoreModule
  *
@@ -83,6 +85,7 @@ import { Module } from '@nestjs/common';
     MetadataModule,
     AvatarVideoModule,
     VideoGenerationModule,
+    VideoStitchModule,
     HeyGenModule,
     OpenRouterModule,
     PublicClipperToolStoreModule,
@@ -93,6 +96,7 @@ import { Module } from '@nestjs/common';
     WhisperModule,
   ],
   providers: [
+    PodcastRecapService,
     ClipperAvatarBillingService,
     ClipperClipEditService,
     ClipperAnalysisWorkflowQueueService,

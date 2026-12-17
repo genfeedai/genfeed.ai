@@ -22,6 +22,7 @@ import {
   type ClipperSourceContract,
   DEFAULT_CLIP_RESULT_MODE,
 } from '@genfeedai/contracts/interfaces';
+import { podcastSettings } from '@genfeedai/workflows/contracts';
 import { ConfigService } from '@libs/config/config.service';
 import { resolveIngredientMediaUrl } from '@libs/media/media-url.util';
 import { Traced } from '@libs/tracing/traced';
@@ -63,6 +64,7 @@ export class ClipperProjectLibrarySourceService {
     dto: CreateClipperProjectFromIngredientDto,
   ): Promise<ClipperProjectAnalysisResult> {
     const orgId = user.organizationId;
+    const preset = podcastSettings(dto.name);
     const userId = user.userId ?? user.id;
     const brandId = dto.brandId ?? user.brandId;
     const [identity, ingredient] = await Promise.all([
@@ -129,6 +131,7 @@ export class ClipperProjectLibrarySourceService {
         minDuration: 15,
         minViralityScore,
         mode: DEFAULT_CLIP_RESULT_MODE,
+        ...preset,
       },
       source,
       sourceVideoS3Key: media.storageKey,

@@ -40,6 +40,7 @@ import {
   type ClipperSourceContract,
   DEFAULT_CLIP_RESULT_MODE,
 } from '@genfeedai/contracts/interfaces';
+import { podcastSettings } from '@genfeedai/workflows/contracts';
 import { ConfigService } from '@libs/config/config.service';
 import { resolveIngredientMediaUrl } from '@libs/media/media-url.util';
 import { Traced } from '@libs/tracing/traced';
@@ -253,11 +254,15 @@ export class ClipperProjectIngestionService {
     dto: AnalyzeYoutubeDto,
   ): Promise<ClipperProjectAnalysisResult> {
     const orgId = user.organizationId;
+    const preset = podcastSettings(dto.name);
     const userId = user.userId ?? user.id;
     const brandId = await this.resolveStartBrandId(
       orgId,
       dto.draftProjectId,
-      dto.brandId,
+      dto.brandId ??
+        (preset.preset && !dto.draftProjectId
+          ? user.brandId || undefined
+          : undefined),
     );
     const identity = await this.clipperIdentityResolutionService.resolve({
       brandId,
@@ -281,6 +286,7 @@ export class ClipperProjectIngestionService {
         minDuration: 15,
         minViralityScore: dto.minViralityScore ?? 50,
         mode: DEFAULT_CLIP_RESULT_MODE,
+        ...preset,
       },
       sourceVideoUrl: dto.youtubeUrl,
       source,
@@ -325,8 +331,17 @@ export class ClipperProjectIngestionService {
     dto: PrepareClipperUploadDto,
   ): Promise<PrepareClipperUploadResult> {
     const userId = user.userId ?? user.id;
-    const flow = dto.flow ?? 'quick';
-    const mode = dto.mode ?? DEFAULT_CLIP_RESULT_MODE;
+    const preset = podcastSettings(dto.name);
+    const isPodcast = preset.preset === 'podcast';
+    if (isPodcast && !dto.contentType.startsWith('video/')) {
+      throw new BadRequestException(
+        'Podcast Shorts require a video recording.',
+      );
+    }
+    const flow = isPodcast ? 'review' : (dto.flow ?? 'quick');
+    const mode = preset.mode ?? dto.mode ?? DEFAULT_CLIP_RESULT_MODE;
+    const brandId =
+      dto.brandId ?? (isPodcast ? user.brandId || undefined : undefined);
 
     if (
       flow === 'quick' &&
@@ -337,11 +352,11 @@ export class ClipperProjectIngestionService {
         'Audio sources require avatar mode because raw-cut clips need source video.',
       );
     }
-    if (dto.brandId) {
+    if (brandId) {
       // A brand outside the caller's organization is refused before any
       // upload record exists or the project is pointed at it.
       await this.clipperIdentityResolutionService.resolve({
-        brandId: dto.brandId,
+        brandId,
         organizationId: user.organizationId,
       });
     }
@@ -398,7 +413,7 @@ export class ClipperProjectIngestionService {
     };
 
     const projectInput: ClipperProjectCreateInput = {
-      brandId: dto.brandId,
+      brandId,
       language: dto.language ?? 'en',
       name: dto.name ?? dto.filename,
       organizationId: user.organizationId,
@@ -415,6 +430,7 @@ export class ClipperProjectIngestionService {
         minDuration: 15,
         minViralityScore: dto.minViralityScore ?? 50,
         mode,
+        ...preset,
         voiceId: dto.voiceId,
       },
       source,
