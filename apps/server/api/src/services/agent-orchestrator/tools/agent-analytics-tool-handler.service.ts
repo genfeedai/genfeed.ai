@@ -35,6 +35,7 @@ import {
   OUTLIER_LIBRARY_LISTED_PLATFORMS,
   type OutlierPostType,
 } from '@genfeedai/contracts/interfaces';
+import { buildHookLibrary } from '@genfeedai/helpers/analytics/hook-library.helper';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 
@@ -448,9 +449,30 @@ export class AgentAnalyticsToolHandler {
     };
   }
 
+  private async authorizeAnalyticsBrand(
+    brandId: string,
+    ctx: ToolExecutionContext,
+  ) {
+    if (!ctx.organizationId || !this.agentScopeContextService)
+      throw new BadRequestException(
+        'Brand authorization required for analytics.',
+      );
+    assertContextBrandMatches(
+      ctx,
+      brandId,
+      'Post analytics must match the selected brand.',
+    );
+    await this.agentScopeContextService.assertBrandAuthorized(brandId, {
+      userId: ctx.userId,
+      organizationId: ctx.organizationId,
+      ...ctx.apiKeyContext,
+    });
+  }
+
   private async getPostSnapshot(
     postId: string,
     ctx: ToolExecutionContext,
+    selectedBrand?: string,
   ): Promise<AgentToolResult> {
     const post = await this.postsService.findOneSelect(
       { id: postId, organizationId: ctx.organizationId },
@@ -465,22 +487,30 @@ export class AgentAnalyticsToolHandler {
       };
     }
 
-    this.assertResourceScope(
-      ctx,
-      readOptionalString(post.brandId),
-      'selected post',
-    );
+    const brandId = readOptionalString(post.brandId);
+    this.assertResourceScope(ctx, brandId, 'selected post');
+    if (!brandId || (selectedBrand && selectedBrand !== brandId))
+      throw new BadRequestException('Post must match the selected brand.');
+    await this.authorizeAnalyticsBrand(brandId, ctx);
 
     const summary = await this.postAnalyticsService.getPostAnalyticsSummary(
       postId,
       ctx.organizationId,
     );
+    if (!Object.keys(summary.platforms).length) {
+      return {
+        creditsUsed: 0,
+        success: true,
+        data: { postId, metricsAvailable: false, summary: null },
+      };
+    }
     const metrics = this.buildEngagementMetrics(summary);
 
     return {
       creditsUsed: 0,
       data: {
         postId,
+        metricsAvailable: true,
         summary,
       },
       nextActions: [
@@ -494,10 +524,49 @@ export class AgentAnalyticsToolHandler {
     };
   }
 
+  private async getHooks(
+    params: Record<string, unknown>,
+    ctx: ToolExecutionContext,
+  ): Promise<AgentToolResult> {
+    const brandId = readOptionalString(params.brandId) ?? ctx.brandId;
+    if (!brandId)
+      throw new BadRequestException('Select a brand for hook analytics.');
+    this.assertResourceScope(ctx, brandId, 'selected brand');
+    await this.authorizeAnalyticsBrand(brandId, ctx);
+    const tier = params.minOutlierTier;
+    if (tier !== undefined && tier !== 'outlier' && tier !== 'breakout')
+      throw new BadRequestException('Invalid minOutlierTier.');
+    const period = params.period ?? '30d';
+    if (period !== '7d' && period !== '30d' && period !== '90d')
+      throw new BadRequestException('Invalid hook period.');
+    const { startDate, endDate } = this.analyticsPeriodRange(period);
+    const start = startDate.toISOString();
+    const end = endDate.toISOString();
+    const { analysis, videos } = await this.analyticsService.getViralHooks(
+      start,
+      end,
+      brandId,
+      ctx.organizationId,
+      tier,
+      readOptionalString(params.postId),
+    );
+    return {
+      success: true,
+      creditsUsed: 0,
+      data: {
+        brandId,
+        start,
+        end,
+        hooks: buildHookLibrary(analysis.hookEffectiveness, videos),
+      },
+    };
+  }
+
   async getAnalytics(
     params: Record<string, unknown>,
     ctx: ToolExecutionContext,
   ): Promise<AgentToolResult> {
+    if (params.metric === 'hooks') return this.getHooks(params, ctx);
     if (params.metric === 'daily_brief') {
       const brandId = readOptionalString(params.brandId) ?? ctx.brandId;
       if (!brandId || !this.coach || !ctx.userId)
@@ -523,7 +592,12 @@ export class AgentAnalyticsToolHandler {
     const postId = readOptionalString(params.postId);
     const contentId = this.analyticsContentId(params);
 
-    if (postId) return this.getPostSnapshot(postId, ctx);
+    if (postId)
+      return this.getPostSnapshot(
+        postId,
+        ctx,
+        readOptionalString(params.brandId),
+      );
 
     if (contentId) {
       const ingredient = await this.resolveIngredientForContent(

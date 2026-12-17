@@ -4,7 +4,7 @@ export const AGENT_ANALYTICS_TOOLS: SourceTool[] = [
   {
     creditCost: 0,
     description:
-      'Get organization analytics, a post analytics snapshot, or analytics for the latest published post related to a selected content item. Use metric daily_brief for the selected brand’s scheduled coaching brief. Use metric organic_search for Search Console queries, pages, search opportunities, article briefs, sitemaps and sampled indexing checks.',
+      'Get organization analytics, a post analytics snapshot, or analytics for the latest published post related to a selected content item. Use metric hooks for measured opening lines and source post IDs from up to 50 top posts. Use metric daily_brief for the selected brand’s scheduled coaching brief. Use metric organic_search for Search Console queries, pages, search opportunities, article briefs, sitemaps and sampled indexing checks.',
     name: 'get_analytics',
     parameters: {
       properties: {
@@ -20,17 +20,24 @@ export const AGENT_ANALYTICS_TOOLS: SourceTool[] = [
         },
         brandId: {
           type: 'string',
-          description: 'Brand to read organic search performance for.',
+          description: 'Brand for hooks, daily brief or organic search.',
         },
         siteUrl: {
           type: 'string',
           description:
             'Exact connected Search Console property when several are available.',
         },
+        minOutlierTier: {
+          type: 'string',
+          enum: ['outlier', 'breakout'],
+          description:
+            'Optional minimum performance tier for metric hooks only.',
+        },
         metric: {
           description:
             'Specific metric to retrieve for organization summaries.',
           enum: [
+            'hooks',
             'daily_brief',
             'organic_search',
             'engagement',
@@ -47,7 +54,8 @@ export const AGENT_ANALYTICS_TOOLS: SourceTool[] = [
           type: 'string',
         },
         postId: {
-          description: 'Existing post ID to fetch a direct analytics snapshot.',
+          description:
+            'For hooks, restrict the library to this post. Otherwise fetch a direct snapshot.',
           type: 'string',
         },
       },

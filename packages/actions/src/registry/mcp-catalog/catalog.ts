@@ -56,7 +56,7 @@ export const MCP_CATALOG_TOOLS = [
   {
     name: 'get_insights',
     description:
-      'Read performance: overview (metric daily_brief for today’s coaching brief, organic_search for Google Search Console queries, pages, audits and article briefs), content and video analytics, LinkedIn analytics, performance analysis, trending topics, brand niche news, what worked for the brand, and newsletter subscribers and results. Read-only.',
+      'Read performance: overview (metric hooks for measured opening lines by lever and source post IDs, daily_brief for today’s coaching brief, organic_search for Google Search Console queries, pages, audits and article briefs), content and video analytics, LinkedIn analytics, performance analysis, trending topics, brand niche news, what worked for the brand, and newsletter subscribers and results. Read-only. To reuse an opening, pass its text as content with the same brandId to save_post(action=post) for review.',
     claudeActions: [
       'overview',
       'content',

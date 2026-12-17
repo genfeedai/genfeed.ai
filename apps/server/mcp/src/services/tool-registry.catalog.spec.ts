@@ -33,6 +33,28 @@ describe('ToolRegistryService real catalog listing', () => {
     expect(names(build('superadmin').getTools())).toEqual(user);
   });
 
+  it.each(['standard', 'claude'] as const)(
+    'offers weekly hook evidence on the %s connection',
+    (mode) => {
+      const tool = build('user', mode)
+        .getTools()
+        .find((t) => t.name === 'get_insights');
+      expect(tool?.inputSchema.properties.input).toMatchObject({
+        anyOf: expect.arrayContaining([
+          expect.objectContaining({
+            properties: expect.objectContaining({
+              metric: expect.objectContaining({
+                enum: expect.arrayContaining(['hooks', 'daily_brief']),
+              }),
+              minOutlierTier: expect.objectContaining({
+                enum: ['outlier', 'breakout'],
+              }),
+            }),
+          }),
+        ]),
+      });
+    },
+  );
   it('exposes selection and video sound controls on the merged transform action', () => {
     const tool = build('user')
       .getTools()
