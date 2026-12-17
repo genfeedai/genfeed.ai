@@ -100,6 +100,11 @@ function build() {
       publishedUrl: null,
       verified: { mediaGone: true, postGone: true },
     }),
+    listPresets: vi
+      .fn()
+      .mockResolvedValue([
+        { category: 'image', key: 'studio-banner', label: 'Banner' },
+      ]),
     listWorkflowTemplates: vi.fn().mockResolvedValue([
       {
         category: 'image',
@@ -218,7 +223,7 @@ function argsFor(tool: CanonicalToolDefinition): Record<string, unknown> {
   if (tool.name === 'update_ads_campaign') args.campaignId = '1234';
   if (tool.name === 'update_ads_adset') args.adSetId = '1234';
   if (tool.name === 'update_ads_ad') args.adId = '1234';
-  if (tool.name === 'get_preset') args.key = 'productLaunch';
+  if (tool.name === 'get_preset') args.key = 'studio-banner';
   if (tool.name === 'create_clipper_project_from_youtube')
     args.brandId = 'input-private';
   if (tool.name === 'manage_task') args.action = 'complete';

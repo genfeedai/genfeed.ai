@@ -4,7 +4,6 @@ const presetKinds = [
   'image',
   'image-edit',
   'video',
-  'storyboard',
   'ad',
   'playbook',
   'cinematic-short',
@@ -14,7 +13,7 @@ export const MCP_PRESET_TOOLS: SourceTool[] = [
   {
     creditCost: 0,
     description:
-      'List the presets you can use for images, videos, storyboards, ads, playbooks and cinematic shorts. Each row has a key, a kind, a label and a one-line description. Read only; spends no credits.',
+      'List the presets you can use for images, videos, ads, playbooks and cinematic shorts. Each row has a key, a kind, a label and a one-line description. Read only; spends no credits.',
     name: 'get_presets',
     parameters: {
       additionalProperties: false,
