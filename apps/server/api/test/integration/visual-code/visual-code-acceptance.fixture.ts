@@ -481,7 +481,7 @@ function createCapturedWorkflowQueue(name: string): CapturedWorkflowQueue {
 }
 
 /** A 30-frame preview with a cut at frame 15, as the renderer returns it. */
-const VISUAL_PREVIEW_FRAMES = [0, 4, 9, 14, 15, 19, 24, 29];
+export const VISUAL_PREVIEW_FRAMES = [0, 4, 9, 14, 15, 19, 24, 29];
 
 export function createVisualRendererTransport(
   calls: VisualCodeExternalCalls,
