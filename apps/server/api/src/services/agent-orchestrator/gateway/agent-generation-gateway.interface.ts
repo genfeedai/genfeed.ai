@@ -22,6 +22,8 @@ export const AGENT_GENERATION_GATEWAY = Symbol('AGENT_GENERATION_GATEWAY');
  * resolves the full authenticated identity from it.
  */
 export interface AgentGenerationPrincipal {
+  /** Brands the calling API key is limited to; absent when it is not limited. */
+  allowedBrandIds?: string[];
   brandId?: string;
   organizationId: string;
   userId: string;
@@ -136,9 +138,15 @@ export const AGENT_VIDEO_TRANSLATION_GATEWAY = Symbol(
   'AGENT_VIDEO_TRANSLATION_GATEWAY',
 );
 
+export interface AgentVideoTranslationResponse
+  extends JsonApiCollectionResponse {
+  /** Started videos the provider has not confirmed; never send them again. */
+  unconfirmedIds: string[];
+}
+
 export interface IAgentVideoTranslationGateway {
   /** Returns the dubbed videos that started, one per accepted language. */
   translateVideo(
     input: AgentGenerationResourceInput,
-  ): Promise<JsonApiCollectionResponse>;
+  ): Promise<AgentVideoTranslationResponse>;
 }

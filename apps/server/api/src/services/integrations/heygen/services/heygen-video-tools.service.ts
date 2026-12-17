@@ -97,16 +97,23 @@ export class HeyGenVideoToolsService {
 
   /**
    * Starts a translation and returns the external id to store. The provider
-   * poll queue reads the result back.
+   * poll queue reads the result back. `requestId` names this one submission:
+   * HeyGen returns it with the job and drops a repeat of it.
    */
   public async submitVideoTranslation(params: {
     apiKey: string;
     language: ContentLanguage;
+    requestId: string;
     videoUrl: string;
   }): Promise<string> {
     const body = this.build(() => buildHeyGenVideoTranslationBody(params));
     const translationId = readHeyGenVideoTranslationId(
-      await this.post(params.apiKey, HEYGEN_VIDEO_TRANSLATION_PATH, body),
+      await this.post(
+        params.apiKey,
+        HEYGEN_VIDEO_TRANSLATION_PATH,
+        body,
+        params.requestId,
+      ),
     );
     if (!translationId) {
       throw new Error('HeyGen Video Translation returned no translation id.');
@@ -142,11 +149,15 @@ export class HeyGenVideoToolsService {
     apiKey: string,
     path: string,
     body: unknown,
+    idempotencyKey: string = randomUUID(),
   ): Promise<unknown> {
     try {
       const response = await firstValueFrom(
         this.httpService.post(`${HEYGEN_API_ORIGIN}${path}`, body, {
-          headers: { ...this.headers(apiKey), 'Idempotency-Key': randomUUID() },
+          headers: {
+            ...this.headers(apiKey),
+            'Idempotency-Key': idempotencyKey,
+          },
         }),
       );
       return response.data;

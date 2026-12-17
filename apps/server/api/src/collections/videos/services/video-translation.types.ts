@@ -9,6 +9,21 @@ export type TranslatedVideo = Awaited<
   ReturnType<SharedService['createMediaDocuments']>
 >['ingredientData'];
 
+export interface VideoTranslationRequest {
+  /** Same key and languages return the first result instead of new jobs. */
+  idempotencyKey?: string;
+  languages: readonly ContentLanguage[];
+}
+
+export interface VideoTranslationResult {
+  /**
+   * Started videos whose submission got no answer. The provider may have the
+   * job, so they must not be sent again.
+   */
+  unconfirmedIds: string[];
+  videos: TranslatedVideo[];
+}
+
 export interface VideoTranslationSource {
   apiKey: string;
   isByok: boolean;

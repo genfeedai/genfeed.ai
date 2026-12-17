@@ -22,7 +22,8 @@ export function useVideoVersionActions({
   onRefresh,
   setActionStates,
 }: UseVideoVersionActionsParams) {
-  const refreshWhenVersionReady = useVideoVersionRefresh({ onRefresh });
+  const { refreshWhenVersionsReady: refreshWhenVersionReady } =
+    useVideoVersionRefresh({ onRefresh });
 
   const handleReverse = useCallback(
     async (ingredient: IIngredient) => {

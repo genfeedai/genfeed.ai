@@ -4,6 +4,7 @@ import type { AvatarVideoBillingService } from '@api/collections/videos/services
 import { VideoTranslationService } from '@api/collections/videos/services/video-translation.service';
 import type { VideosService } from '@api/collections/videos/services/videos.service';
 import type { VideoGenerationPollSchedulerService } from '@api/queues/video-provider-poll/video-generation-poll-scheduler.service';
+import type { CacheService } from '@api/services/cache/cache.service';
 import { HeyGenSubmissionRejectedError } from '@api/services/integrations/heygen/errors/heygen-submission-rejected.error';
 import type { HeyGenService } from '@api/services/integrations/heygen/services/heygen.service';
 import type { HeyGenVideoToolsService } from '@api/services/integrations/heygen/services/heygen-video-tools.service';
@@ -33,7 +34,8 @@ const user = {
 function setup(options: { bindingKind?: 'byok' | 'platform' } = {}) {
   const holds = new Map<string, 'bound' | 'refunded'>();
   const failed: string[] = [];
-  const remembered: string[] = [];
+  const cached = new Map<string, unknown>();
+  const locks = new Set<string>();
   const releasedPools: string[] = [];
   const scheduled: Array<{ externalId: string; isByok: boolean }> = [];
   let fundedCount = 0;
@@ -50,9 +52,16 @@ function setup(options: { bindingKind?: 'byok' | 'platform' } = {}) {
       request: { creditsConfig: { reservationId: `pool-${fundedCount}` } },
     };
   });
-  const patch = vi.fn(async () => undefined);
+  const savedIds: string[] = [];
+  const patch = vi.fn(
+    async (_id: string, { externalId }: { externalId: string }) => {
+      savedIds.push(externalId);
+    },
+  );
   const findOne = vi.fn(
-    async (): Promise<{
+    async (
+      _where: object,
+    ): Promise<{
       brandId: string;
       id: string;
       status: string;
@@ -86,10 +95,17 @@ function setup(options: { bindingKind?: 'byok' | 'platform' } = {}) {
       }) => {
         releasedPools.push(request.creditsConfig.reservationId);
       },
-      rememberAcceptedOutput: async (input: { externalId: string }) => {
-        remembered.push(input.externalId);
-      },
     } as unknown as AvatarVideoBillingService,
+    {
+      acquireLock: async (key: string) =>
+        locks.has(key) ? false : Boolean(locks.add(key)),
+      get: async (key: string) => cached.get(key) ?? null,
+      releaseLock: async (key: string) => locks.delete(key),
+      set: async (key: string, value: unknown) => {
+        cached.set(key, value);
+        return true;
+      },
+    } as unknown as CacheService,
     {} as ConfigService,
     {
       handleFailedVideoGeneration: async (_service: object, id: string) => {
@@ -127,7 +143,7 @@ function setup(options: { bindingKind?: 'byok' | 'platform' } = {}) {
     holds,
     patch,
     releasedPools,
-    remembered,
+    savedIds,
     scheduled,
     service,
     submit,
@@ -141,12 +157,12 @@ describe('VideoTranslationService', () => {
   });
 
   it('starts one linked child video per language and follows each job', async () => {
-    const started = await context.service.translateVideo(user, 'video-1', [
-      'es',
-      'fr',
-    ]);
+    const started = await context.service.translateVideo(user, 'video-1', {
+      languages: ['es', 'fr'],
+    });
 
-    expect(started).toMatchObject([
+    expect(started.unconfirmedIds).toEqual([]);
+    expect(started.videos).toMatchObject([
       { brandId: 'brand-2', language: 'es', parentId: 'video-1' },
       { brandId: 'brand-2', language: 'fr', parentId: 'video-1' },
     ]);
@@ -160,12 +176,11 @@ describe('VideoTranslationService', () => {
   it('refunds and fails only the language HeyGen refused', async () => {
     context.submit.mockRejectedValueOnce(new HeyGenSubmissionRejectedError());
 
-    const started = await context.service.translateVideo(user, 'video-1', [
-      'es',
-      'fr',
-    ]);
+    const started = await context.service.translateVideo(user, 'video-1', {
+      languages: ['es', 'fr'],
+    });
 
-    expect(started.map(({ id }) => id)).toEqual(['output-2']);
+    expect(started.videos.map(({ id }) => id)).toEqual(['output-2']);
     expect(context.failed).toEqual(['output-1']);
     expect(Object.fromEntries(context.holds)).toEqual({
       'output-1': 'refunded',
@@ -178,7 +193,7 @@ describe('VideoTranslationService', () => {
     context.submit.mockRejectedValue(refusal);
 
     await expect(
-      context.service.translateVideo(user, 'video-1', ['es']),
+      context.service.translateVideo(user, 'video-1', { languages: ['es'] }),
     ).rejects.toBe(refusal);
     expect(context.holds.get('output-1')).toBe('refunded');
   });
@@ -186,13 +201,17 @@ describe('VideoTranslationService', () => {
   it('keeps the hold and the processing output when a submission times out', async () => {
     context.submit.mockRejectedValue(new Error('timeout of 30000ms exceeded'));
 
-    const started = await context.service.translateVideo(user, 'video-1', [
-      'es',
-    ]);
+    const started = await context.service.translateVideo(user, 'video-1', {
+      languages: ['es'],
+    });
 
-    expect(started.map(({ id }) => id)).toEqual(['output-1']);
+    expect(started.videos.map(({ id }) => id)).toEqual(['output-1']);
+    expect(started.unconfirmedIds).toEqual(['output-1']);
     expect(context.failed).toEqual([]);
     expect(context.holds.get('output-1')).toBe('bound');
+    expect(context.scheduled).toEqual([
+      { externalId: 'heygen-translation-request:output-1', isByok: false },
+    ]);
   });
 
   it('creates nothing and returns the first hold when the second cannot be funded', async () => {
@@ -201,26 +220,36 @@ describe('VideoTranslationService', () => {
     context.fund.mockResolvedValueOnce(first).mockRejectedValueOnce(refusal);
 
     await expect(
-      context.service.translateVideo(user, 'video-1', ['es', 'fr']),
+      context.service.translateVideo(user, 'video-1', {
+        languages: ['es', 'fr'],
+      }),
     ).rejects.toBe(refusal);
     expect(context.createMediaDocuments).not.toHaveBeenCalled();
     expect(context.releasedPools).toEqual(['pool-1']);
   });
 
   it('still follows an accepted job whose id could not be saved', async () => {
-    context.patch.mockRejectedValue(new Error('database unavailable'));
+    context.patch
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error('database unavailable'));
 
-    await context.service.translateVideo(user, 'video-1', ['es']);
+    await context.service.translateVideo(user, 'video-1', {
+      languages: ['es'],
+    });
 
-    expect(context.remembered).toEqual(['heygen-translation:es']);
-    expect(context.scheduled).toHaveLength(1);
+    // The poll must ask for the id that is stored.
+    expect(context.scheduled).toEqual([
+      { externalId: 'heygen-translation-request:output-1', isByok: false },
+    ]);
     expect(context.holds.get('output-1')).toBe('bound');
   });
 
   it('marks the job as own-key when the organization connected HeyGen', async () => {
     context = setup({ bindingKind: 'byok' });
 
-    await context.service.translateVideo(user, 'video-1', ['es']);
+    await context.service.translateVideo(user, 'video-1', {
+      languages: ['es'],
+    });
 
     expect(context.fund.mock.calls[0]?.[0].useCustomerKey).toBe(true);
     expect(context.scheduled[0]?.isByok).toBe(true);
@@ -229,7 +258,7 @@ describe('VideoTranslationService', () => {
   it('refuses a missing or unfinished source before funding', async () => {
     context.findOne.mockResolvedValueOnce(null);
     await expect(
-      context.service.translateVideo(user, 'video-1', ['es']),
+      context.service.translateVideo(user, 'video-1', { languages: ['es'] }),
     ).rejects.toMatchObject({ status: HttpStatus.NOT_FOUND });
 
     context.findOne.mockResolvedValueOnce({
@@ -238,8 +267,102 @@ describe('VideoTranslationService', () => {
       status: IngredientStatus.PROCESSING,
     });
     await expect(
-      context.service.translateVideo(user, 'video-1', ['es']),
+      context.service.translateVideo(user, 'video-1', { languages: ['es'] }),
     ).rejects.toThrow('Only completed videos can be translated');
     expect(context.fund).not.toHaveBeenCalled();
+  });
+
+  it('stores how to find the job before asking HeyGen for it', async () => {
+    let savedBeforeSubmission: string[] = [];
+    context.submit.mockImplementationOnce(async () => {
+      savedBeforeSubmission = [...context.savedIds];
+      return 'heygen-translation:es';
+    });
+
+    await context.service.translateVideo(user, 'video-1', {
+      languages: ['es'],
+    });
+
+    expect(savedBeforeSubmission).toEqual([
+      'heygen-translation-request:output-1',
+    ]);
+    expect(context.savedIds.at(-1)).toBe('heygen-translation:es');
+  });
+
+  it('submits nothing and refunds when the request reference cannot be saved', async () => {
+    const failure = new Error('database unavailable');
+    context.patch.mockRejectedValueOnce(failure);
+
+    await expect(
+      context.service.translateVideo(user, 'video-1', { languages: ['es'] }),
+    ).rejects.toBe(failure);
+    expect(context.submit).not.toHaveBeenCalled();
+    expect(context.failed).toEqual(['output-1']);
+    expect(context.holds.get('output-1')).toBe('refunded');
+  });
+
+  it.each([
+    IngredientStatus.GENERATED,
+    IngredientStatus.UPLOADED,
+    IngredientStatus.VALIDATED,
+  ])('translates a %s video', async (status) => {
+    context.findOne.mockResolvedValueOnce({
+      brandId: 'brand-2',
+      id: 'video-1',
+      status,
+    });
+
+    const { videos } = await context.service.translateVideo(user, 'video-1', {
+      languages: ['es'],
+    });
+
+    expect(videos).toHaveLength(1);
+  });
+
+  it('looks only in the brands a restricted key may use', async () => {
+    await context.service.translateVideo(
+      { ...user, allowedBrandIds: ['brand-2'] } as User,
+      'video-1',
+      { languages: ['es'] },
+    );
+
+    expect(context.findOne.mock.calls[0]?.[0]).toMatchObject({
+      brandId: { in: ['brand-2'] },
+      organizationId: 'org-1',
+    });
+  });
+
+  it('answers a repeated request with the first result instead of paying twice', async () => {
+    const first = await context.service.translateVideo(user, 'video-1', {
+      idempotencyKey: 'attempt-1',
+      languages: ['es', 'fr'],
+    });
+    const repeated = await context.service.translateVideo(user, 'video-1', {
+      idempotencyKey: 'attempt-1',
+      languages: ['fr', 'es'],
+    });
+
+    expect(repeated).toEqual(first);
+    expect(context.holds.size).toBe(2);
+    expect(context.scheduled).toHaveLength(2);
+  });
+
+  it('lets a refused request run again with the same key', async () => {
+    const request = {
+      idempotencyKey: 'attempt-1',
+      languages: ['es'] as ContentLanguage[],
+    };
+    context.submit.mockRejectedValueOnce(new HeyGenSubmissionRejectedError());
+    await expect(
+      context.service.translateVideo(user, 'video-1', request),
+    ).rejects.toThrow();
+
+    const { videos } = await context.service.translateVideo(
+      user,
+      'video-1',
+      request,
+    );
+
+    expect(videos.map(({ id }) => id)).toEqual(['output-2']);
   });
 });

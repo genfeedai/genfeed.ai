@@ -97,9 +97,23 @@ const AGENT_TOOL_READ_SCOPES: Readonly<Record<string, readonly string[]>> = {
 export function assertApiKeyAgentToolBaselineAccess(
   user: Pick<AuthenticatedUser, 'isApiKey' | 'scopes'>,
   toolName: string,
+  parameters: Readonly<Record<string, unknown>>,
 ): void {
   if (user.isApiKey !== true) {
     return;
+  }
+  if (
+    toolName === 'transform_media' &&
+    parameters.operation === 'translate' &&
+    !hasExplicitApiKeyAdminScope(user.scopes ?? []) &&
+    !user.scopes?.includes(ApiKeyScope.VIDEOS_CREATE)
+  ) {
+    // Same scope as `POST /videos/:videoId/translate`.
+    throw new ForbiddenException({
+      code: 'API_KEY_SCOPE_REQUIRED',
+      detail: `Translating a video requires ${ApiKeyScope.VIDEOS_CREATE}.`,
+      title: 'Insufficient API key scope',
+    });
   }
   const toolScopes =
     getToolByName(toolName)?.toolset === 'brand-kit'

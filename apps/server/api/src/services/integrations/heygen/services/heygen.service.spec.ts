@@ -176,6 +176,16 @@ describe('HeyGenService', () => {
     });
   });
 
+  it('keeps waiting for a translation whose request HeyGen does not list yet', async () => {
+    httpServiceMock.get.mockReturnValueOnce(
+      of({ data: { data: [], has_more: false }, status: 200 }),
+    );
+
+    await expect(
+      service.readVideoRequest('heygen-translation-request:output-1'),
+    ).resolves.toEqual({ state: 'pending' });
+  });
+
   it('returns an accepted HeyGen id before retrieving the completed video', async () => {
     httpServiceMock.post.mockReturnValueOnce(
       of({

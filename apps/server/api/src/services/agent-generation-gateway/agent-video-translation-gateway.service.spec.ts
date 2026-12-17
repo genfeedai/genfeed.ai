@@ -40,7 +40,10 @@ describe('AgentVideoTranslationGatewayService', () => {
       {
         translateVideo: async (...args: unknown[]) => {
           translated.push(args);
-          return [{ id: 'dubbed-1', language: 'de' }];
+          return {
+            unconfirmedIds: ['dubbed-1'],
+            videos: [{ id: 'dubbed-1', language: 'de' }],
+          };
         },
       } as never,
     );
@@ -107,9 +110,10 @@ describe('AgentVideoTranslationGatewayService', () => {
       user,
     } as never);
 
-    expect(translated).toEqual([[user, 'video-1', ['de']]]);
+    expect(translated).toEqual([[user, 'video-1', { languages: ['de'] }]]);
     expect(response).toMatchObject({
       data: [{ attributes: { language: 'de' }, id: 'dubbed-1' }],
+      unconfirmedIds: ['dubbed-1'],
     });
   });
 });

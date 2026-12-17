@@ -4,18 +4,23 @@ import { describe, expect, it } from 'vitest';
 import {
   buildHeyGenVideoTranslationBody,
   encodeHeyGenTranslationRef,
-  heyGenTranslationStatusUrl,
+  encodeHeyGenTranslationRequestRef,
   readHeyGenVideoTranslationId,
+  resolveHeyGenStatusUrl,
 } from './heygen-video-translation';
+
+const videoStatusUrl = (id: string) => `https://video.test/${id}`;
 
 describe('HeyGen Video Translation helper', () => {
   it('names the language the way HeyGen does', () => {
     expect(
       buildHeyGenVideoTranslationBody({
         language: 'es',
+        requestId: 'output-1',
         videoUrl: ' https://cdn.test/source.mp4 ',
       }),
     ).toEqual({
+      callback_id: 'output-1',
       output_languages: ['Spanish'],
       video: { type: 'url', url: 'https://cdn.test/source.mp4' },
     });
@@ -26,6 +31,7 @@ describe('HeyGen Video Translation helper', () => {
       (language) =>
         buildHeyGenVideoTranslationBody({
           language,
+          requestId: 'output-1',
           videoUrl: 'https://cdn.test/source.mp4',
         }).output_languages[0],
     );
@@ -37,16 +43,58 @@ describe('HeyGen Video Translation helper', () => {
     expect(() =>
       buildHeyGenVideoTranslationBody({
         language: 'es',
+        requestId: 'output-1',
         videoUrl: 'http://cdn.test/a.mp4',
       }),
     ).toThrow('https video URL');
   });
 
-  it('reads only a translation from the translation endpoint', () => {
-    expect(heyGenTranslationStatusUrl(encodeHeyGenTranslationRef('t 1'))).toBe(
+  it.each([
+    [
+      encodeHeyGenTranslationRef('t 1'),
       'https://api.heygen.com/v3/video-translations/t%201',
-    );
-    expect(heyGenTranslationStatusUrl('vid_1')).toBeUndefined();
+    ],
+    ['vid_1', 'https://video.test/vid_1'],
+  ])('knows where %s is read without a lookup', async (externalId, url) => {
+    await expect(
+      resolveHeyGenStatusUrl(externalId, videoStatusUrl, async () => {
+        throw new Error('no lookup expected');
+      }),
+    ).resolves.toBe(url);
+  });
+
+  describe('a request whose answer was lost', () => {
+    const LIST = 'https://api.heygen.com/v3/video-translations?limit=100';
+    const ref = encodeHeyGenTranslationRequestRef('output-1');
+    const other = { callback_id: 'output-9', id: 't9' };
+
+    it('is found by its callback id, also on a later page', async () => {
+      const pages: Record<string, unknown> = {
+        [LIST]: { data: [other], has_more: true, next_token: 'n/2' },
+        [`${LIST}&token=n%2F2`]: {
+          data: [{ callback_id: 'output-1', id: 't1' }],
+          has_more: false,
+        },
+      };
+
+      await expect(
+        resolveHeyGenStatusUrl(ref, videoStatusUrl, async (url) => pages[url]),
+      ).resolves.toBe('https://api.heygen.com/v3/video-translations/t1');
+    });
+
+    it.each([
+      ['no job has its id', { data: [other, { id: 't8' }], has_more: false }],
+      ['the answer is malformed', { error: 'x' }],
+      // Never ends by itself, so this also proves the lookup is bounded.
+      [
+        'every page names a next one',
+        { data: [], has_more: true, next_token: 'n' },
+      ],
+    ])('has no url when %s', async (_label, page) => {
+      await expect(
+        resolveHeyGenStatusUrl(ref, videoStatusUrl, async () => page),
+      ).resolves.toBeUndefined();
+    });
   });
 
   it.each([

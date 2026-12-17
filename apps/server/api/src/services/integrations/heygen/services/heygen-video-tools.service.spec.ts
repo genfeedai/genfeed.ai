@@ -24,10 +24,16 @@ function createService(
   rejection?: Error,
 ) {
   const sent: { body: unknown; url: string }[] = [];
+  const idempotencyKeys: unknown[] = [];
   const httpService = {
     get: (url: string) => of<Reply>({ data: replies[url] }),
-    post: (url: string, body: unknown): Observable<Reply> => {
+    post: (
+      url: string,
+      body: unknown,
+      config?: { headers?: Record<string, unknown> },
+    ): Observable<Reply> => {
       sent.push({ body, url });
+      idempotencyKeys.push(config?.headers?.['Idempotency-Key']);
       return rejection
         ? throwError(() => rejection)
         : of<Reply>({ data: posted });
@@ -40,6 +46,7 @@ function createService(
     resolveOrganizationConnection: async () => ({ apiKey: 'platform-key' }),
   } as unknown as HeyGenService;
   return {
+    idempotencyKeys,
     sent,
     service: new HeyGenVideoToolsService(
       httpService,
@@ -96,13 +103,36 @@ describe('HeyGenVideoToolsService', () => {
       service.submitVideoTranslation({
         apiKey: 'key',
         language: 'es',
+        requestId: 'output-1',
         videoUrl: 'https://cdn.test/source.mp4',
       }),
     ).resolves.toBe('heygen-translation:t1');
     expect(sent[0]?.body).toEqual({
+      callback_id: 'output-1',
       output_languages: ['Spanish'],
       video: { type: 'url', url: 'https://cdn.test/source.mp4' },
     });
+  });
+
+  it('sends one output under one provider key, so a repeat cannot pay twice', async () => {
+    const { idempotencyKeys, service } = createService(
+      {},
+      { data: { video_translation_ids: ['t1'] } },
+    );
+    const submit = (requestId: string) =>
+      service.submitVideoTranslation({
+        apiKey: 'key',
+        language: 'es',
+        requestId,
+        videoUrl: 'https://cdn.test/source.mp4',
+      });
+    await submit('output-1');
+    await submit('output-1');
+    await submit('output-2');
+
+    expect(idempotencyKeys[0]).toBeTruthy();
+    expect(idempotencyKeys[1]).toBe(idempotencyKeys[0]);
+    expect(idempotencyKeys[2]).not.toBe(idempotencyKeys[0]);
   });
 
   it('fails a translation HeyGen accepted without an id', async () => {
@@ -111,6 +141,7 @@ describe('HeyGenVideoToolsService', () => {
       service.submitVideoTranslation({
         apiKey: 'key',
         language: 'es',
+        requestId: 'output-1',
         videoUrl: 'https://cdn.test/source.mp4',
       }),
     ).rejects.toThrow('no translation id');
@@ -136,6 +167,7 @@ describe('HeyGenVideoToolsService', () => {
         service.submitVideoTranslation({
           apiKey: 'key',
           language: 'es',
+          requestId: 'output-1',
           videoUrl: 'https://cdn.test/source.mp4',
         }),
       ).rejects.toBeInstanceOf(expected);
@@ -159,6 +191,7 @@ describe('HeyGenVideoToolsService', () => {
         service.submitVideoTranslation({
           apiKey: 'key',
           language: 'es',
+          requestId: 'output-1',
           videoUrl: 'https://cdn.test/source.mp4',
         }),
       ).rejects.toBe(rejection);
@@ -171,6 +204,7 @@ describe('HeyGenVideoToolsService', () => {
       service.submitVideoTranslation({
         apiKey: 'key',
         language: 'es',
+        requestId: 'output-1',
         videoUrl: 'http://cdn.test/source.mp4',
       }),
     ).rejects.toBeInstanceOf(BadRequestException);

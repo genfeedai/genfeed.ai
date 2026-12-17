@@ -426,8 +426,8 @@ export class AgentMediaTransformService {
 
   /**
    * Dubs a finished Library video through the same service the API route uses,
-   * which holds and settles the credits for each language. A language HeyGen
-   * refuses does not stop the others, so the result names what did not start.
+   * which bills each language. A language HeyGen refuses does not stop the
+   * others, so the result names what did not start and what is unconfirmed.
    */
   private async translate(
     params: Record<string, unknown>,
@@ -452,12 +452,16 @@ export class AgentMediaTransformService {
       const response = await this.translationGateway.translateVideo({
         body: { languages },
         principal: {
+          ...(ctx.apiKeyContext?.allowedBrandIds
+            ? { allowedBrandIds: ctx.apiKeyContext.allowedBrandIds }
+            : {}),
           brandId: scoped.context.brandId,
           organizationId: ctx.organizationId,
           userId: ctx.userId,
         },
         resourceId: videoId,
       });
+      const { unconfirmedIds } = response;
       const videos = response.data.map((resource) => {
         const record = toMediaResponseRecord({ data: resource });
         return {
@@ -487,6 +491,7 @@ export class AgentMediaTransformService {
           notStarted,
           sourceVideoId: videoId,
           status: first.status,
+          unconfirmed: unconfirmedIds,
           videos,
         },
         isBillingDelegated: true,
@@ -499,10 +504,14 @@ export class AgentMediaTransformService {
               label: 'View Library',
             },
           ],
-          description: `Dubbing the video into a new Library clip${language ? ` (${language})` : ''}.`,
+          description: unconfirmedIds.includes(id)
+            ? `The provider did not answer${language ? ` for ${language}` : ''}. Genfeed keeps checking for the video, so do not start it again.`
+            : `Dubbing the video into a new Library clip${language ? ` (${language})` : ''}.`,
           id: `video-translation-${id}`,
           status: 'processing' as const,
-          title: 'Video translation started',
+          title: unconfirmedIds.includes(id)
+            ? 'Video translation unconfirmed'
+            : 'Video translation started',
           type: 'content_preview_card' as const,
           videos: [],
         })),

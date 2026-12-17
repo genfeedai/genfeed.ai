@@ -4,10 +4,10 @@ import { serializeCollection } from '@api/helpers/utils/response/response.util';
 import { AgentEndpointInvoker } from '@api/services/agent-generation-gateway/agent-endpoint-invoker.service';
 import type {
   AgentGenerationResourceInput,
+  AgentVideoTranslationResponse,
   IAgentVideoTranslationGateway,
 } from '@api/services/agent-orchestrator/gateway/agent-generation-gateway.interface';
 import { MemberRole } from '@genfeedai/contracts';
-import type { JsonApiCollectionResponse } from '@genfeedai/contracts/interfaces';
 import { VideoSerializer } from '@genfeedai/serializers';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
@@ -30,17 +30,24 @@ export class AgentVideoTranslationGatewayService
   /** Mirrors `VideosTranslateController.translateVideo` — `POST /v1/videos/:videoId/translate`. */
   async translateVideo(
     input: AgentGenerationResourceInput,
-  ): Promise<JsonApiCollectionResponse> {
-    return this.invoker.invoke<TranslateVideoDto, JsonApiCollectionResponse>(
+  ): Promise<AgentVideoTranslationResponse> {
+    return this.invoker.invoke<
+      TranslateVideoDto,
+      AgentVideoTranslationResponse
+    >(
       {
         dto: TranslateVideoDto,
         handle: async ({ dto, request, user }) => {
-          const docs = await this.videoTranslationService.translateVideo(
-            user,
-            input.resourceId,
-            dto.languages,
-          );
-          return serializeCollection(request, VideoSerializer, { docs });
+          const { unconfirmedIds, videos } =
+            await this.videoTranslationService.translateVideo(
+              user,
+              input.resourceId,
+              dto,
+            );
+          return {
+            ...serializeCollection(request, VideoSerializer, { docs: videos }),
+            unconfirmedIds,
+          };
         },
         hasCreditsInterceptor: false,
         hasRolesGuard: true,

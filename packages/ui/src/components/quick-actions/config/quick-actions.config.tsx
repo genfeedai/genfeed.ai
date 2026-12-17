@@ -1,4 +1,5 @@
 import {
+  INGREDIENT_READY_STATUSES,
   IngredientCategory,
   IngredientFormat,
   IngredientStatus,
@@ -707,7 +708,9 @@ export function buildGeneratedQuickActions({
           tooltip: copy.repostVariant.tooltip,
         })
       : null,
-    isVideo && copy?.translate
+    isVideo &&
+      copy?.translate &&
+      INGREDIENT_READY_STATUSES.includes(ingredient.status)
       ? createStandardAction(ingredient, handlers.onTranslate, {
           icon: renderIcon(Languages),
           id: 'translate',

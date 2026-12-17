@@ -8,16 +8,22 @@ import { isVideoIngredient } from '@genfeedai/utils/media/ingredient-type.util';
 import { useIngredientServices } from '@hooks/data/ingredients/use-ingredient-services/use-ingredient-services';
 import { useVideoVersionRefresh } from '@hooks/ui/ingredient/use-video-version-refresh/use-video-version-refresh';
 import { useLocale, useTranslations } from 'next-intl';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 
 interface UseVideoTranslationOptions {
   onRefresh?: () => void | Promise<void>;
 }
 
+interface TranslationSubmission {
+  idempotencyKey: string;
+  picks: string;
+}
+
 /**
  * Holds the video being translated and sends the picked languages once the
  * person confirms. Each language arrives as its own linked version. When
- * nothing could start, the video stays held so the picks can be sent again.
+ * nothing could start, the video stays held so the picks can be sent again,
+ * under the same key in case the first request did reach the server.
  */
 export function useVideoTranslation({
   onRefresh,
@@ -25,7 +31,9 @@ export function useVideoTranslation({
   const translate = useTranslations('common.videoCreativeActions.translate');
   const locale = useLocale();
   const { getVideosService } = useIngredientServices();
-  const refreshWhenVersionsReady = useVideoVersionRefresh({ onRefresh });
+  const { isAwaitingVersions, refreshWhenVersionsReady } =
+    useVideoVersionRefresh({ onRefresh });
+  const failedSubmissionRef = useRef<TranslationSubmission | null>(null);
   const [translateIngredient, setTranslateIngredient] =
     useState<IIngredient | null>(null);
 
@@ -52,10 +60,20 @@ export function useVideoTranslation({
       const notifications = NotificationsService.getInstance();
       const { id } = translateIngredient;
       const url = `POST /videos/${id}/translate`;
+      const picks = [id, ...[...languages].sort()].join(',');
+      const submission =
+        failedSubmissionRef.current?.picks === picks
+          ? failedSubmissionRef.current
+          : { idempotencyKey: crypto.randomUUID(), picks };
+      failedSubmissionRef.current = submission;
 
       try {
         const service = (await getVideosService()) as VideosService;
-        const versions = await service.postTranslate(id, { languages });
+        const versions = await service.postTranslate(id, {
+          idempotencyKey: submission.idempotencyKey,
+          languages,
+        });
+        failedSubmissionRef.current = null;
         logger.info(`${url} success`);
 
         const started = new Set(versions.map((version) => version.language));
@@ -96,6 +114,7 @@ export function useVideoTranslation({
     clearTranslate,
     executeTranslate,
     handleTranslate,
+    isAwaitingVersions,
     translateIngredient,
   };
 }

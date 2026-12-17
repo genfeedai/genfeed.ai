@@ -6,6 +6,7 @@ import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const sent: Array<{ id: string; languages: string[] }> = [];
+const sentKeys: string[] = [];
 const notices: string[] = [];
 let accepted: string[] = [];
 let refusal: Error | null = null;
@@ -47,12 +48,17 @@ const video = {
 describe('useVideoTranslation', () => {
   beforeEach(() => {
     sent.length = 0;
+    sentKeys.length = 0;
     notices.length = 0;
     accepted = ['de', 'fr'];
     refusal = null;
     vi.mocked(useIngredientServices).mockReturnValue({
       getVideosService: async () => ({
-        postTranslate: async (id: string, body: { languages: string[] }) => {
+        postTranslate: async (
+          id: string,
+          body: { idempotencyKey: string; languages: string[] },
+        ) => {
+          sentKeys.push(body.idempotencyKey);
           sent.push({ id, languages: body.languages });
           if (refusal) {
             throw refusal;
@@ -107,6 +113,27 @@ describe('useVideoTranslation', () => {
 
     expect(notices).toEqual(['error: Not enough credits']);
     expect(result.current.translateIngredient?.id).toBe('video-1');
+  });
+
+  it('retries the same picks under one key and sends new picks under another', async () => {
+    refusal = new Error('Network error');
+    const { result } = renderHook(() => useVideoTranslation());
+
+    act(() => result.current.handleTranslate(video));
+    await act(() => result.current.executeTranslate(['de', 'fr']));
+    await act(() => result.current.executeTranslate(['fr', 'de']));
+    await act(() => result.current.executeTranslate(['de']));
+    refusal = null;
+    await act(() => result.current.executeTranslate(['de']));
+    act(() => result.current.handleTranslate(video));
+    await act(() => result.current.executeTranslate(['de']));
+
+    const [first, retry, otherPicks, otherRetry, afterSuccess] = sentKeys;
+    expect(first).toBeTruthy();
+    expect(retry).toBe(first);
+    expect(otherPicks).not.toBe(first);
+    expect(otherRetry).toBe(otherPicks);
+    expect(afterSuccess).not.toBe(otherPicks);
   });
 
   it('refuses an image', () => {

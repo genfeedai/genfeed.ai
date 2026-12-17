@@ -256,6 +256,9 @@ export class AgentEndpointInvoker {
     }
 
     return {
+      ...(principal.allowedBrandIds
+        ? { allowedBrandIds: principal.allowedBrandIds }
+        : {}),
       brandId: principal.brandId ?? '',
       id: user.id,
       isSuperAdmin: false,

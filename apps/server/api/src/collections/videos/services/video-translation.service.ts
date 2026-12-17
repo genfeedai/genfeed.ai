@@ -6,12 +6,18 @@ import { AvatarVideoBillingService } from '@api/collections/videos/services/avat
 import type {
   FundedVideoTranslation,
   TranslatedVideo,
+  VideoTranslationRequest,
+  VideoTranslationResult,
   VideoTranslationSource,
 } from '@api/collections/videos/services/video-translation.types';
 import { VideosService } from '@api/collections/videos/services/videos.service';
+import { brandRestrictionWhere } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
+import { runIdempotent } from '@api/helpers/utils/idempotency/idempotency.util';
 import { returnNotFound } from '@api/helpers/utils/response/response.util';
 import { WebSocketPaths } from '@api/helpers/utils/websocket/websocket.util';
 import { VideoGenerationPollSchedulerService } from '@api/queues/video-provider-poll/video-generation-poll-scheduler.service';
+import { CacheService } from '@api/services/cache/cache.service';
+import { encodeHeyGenTranslationRequestRef } from '@api/services/integrations/heygen/helpers/heygen-video-translation';
 import { HeyGenService } from '@api/services/integrations/heygen/services/heygen.service';
 import { HeyGenVideoToolsService } from '@api/services/integrations/heygen/services/heygen-video-tools.service';
 import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
@@ -20,6 +26,7 @@ import { NotificationsPublisherService } from '@api/services/notifications/publi
 import { FailedGenerationService } from '@api/shared/services/failed-generation/failed-generation.service';
 import { SharedService } from '@api/shared/services/shared/shared.service';
 import {
+  INGREDIENT_READY_STATUSES,
   IngredientCategory,
   IngredientOrigin,
   IngredientRelationKind,
@@ -48,6 +55,7 @@ export class VideoTranslationService {
   constructor(
     private readonly authorizedMediaUrls: AuthorizedMediaUrlService,
     private readonly billing: AvatarVideoBillingService,
+    private readonly cacheService: CacheService,
     private readonly configService: ConfigService,
     private readonly failedGenerationService: FailedGenerationService,
     private readonly heygenService: HeyGenService,
@@ -67,9 +75,31 @@ export class VideoTranslationService {
   async translateVideo(
     user: User,
     videoId: string,
+    { idempotencyKey, languages }: VideoTranslationRequest,
+  ): Promise<VideoTranslationResult> {
+    const video = await this.findSourceVideo(user, videoId);
+    const start = () => this.startLanguages(user, videoId, video, languages);
+    if (!idempotencyKey) return start();
+    return runIdempotent(
+      this.cacheService,
+      [
+        'video-translation',
+        user.organizationId,
+        user.userId ?? user.id,
+        videoId,
+        [...languages].sort().join(','),
+        idempotencyKey,
+      ].join(':'),
+      start,
+    );
+  }
+
+  private async startLanguages(
+    user: User,
+    videoId: string,
+    video: IngredientDocument,
     languages: readonly ContentLanguage[],
-  ): Promise<TranslatedVideo[]> {
-    const video = await this.findSourceVideo(user.organizationId, videoId);
+  ): Promise<VideoTranslationResult> {
     const connection = await this.heygenService.resolveOrganizationConnection(
       user.organizationId,
     );
@@ -108,11 +138,17 @@ export class VideoTranslationService {
         });
       }
 
-      const started: TranslatedVideo[] = [];
+      const result: VideoTranslationResult = { unconfirmedIds: [], videos: [] };
       let firstError: unknown;
       for (const translation of funded) {
         try {
-          started.push(await this.startTranslation(user, source, translation));
+          const { isConfirmed, video: started } = await this.startTranslation(
+            user,
+            source,
+            translation,
+          );
+          result.videos.push(started);
+          if (!isConfirmed) result.unconfirmedIds.push(String(started.id));
         } catch (error: unknown) {
           firstError ??= error;
           this.loggerService.error('Video translation did not start', error, {
@@ -121,28 +157,26 @@ export class VideoTranslationService {
           });
         }
       }
-      if (started.length === 0) throw firstError;
-      return started;
+      if (result.videos.length === 0) throw firstError;
+      return result;
     } finally {
       for (const { request } of funded) await this.billing.releasePool(request);
     }
   }
 
   private async findSourceVideo(
-    organizationId: string,
+    user: User,
     videoId: string,
   ): Promise<IngredientDocument> {
     const video = await this.videosService.findOne({
       category: IngredientCategory.VIDEO,
       id: videoId,
       isDeleted: false,
-      organizationId,
+      organizationId: user.organizationId,
+      ...brandRestrictionWhere(user),
     });
     if (!video) return returnNotFound(this.constructorName, videoId);
-    if (
-      video.status !== IngredientStatus.GENERATED &&
-      video.status !== IngredientStatus.VALIDATED
-    ) {
+    if (!INGREDIENT_READY_STATUSES.some((status) => status === video.status)) {
       throw new BadRequestException('Only completed videos can be translated');
     }
     return video;
@@ -152,7 +186,7 @@ export class VideoTranslationService {
     user: User,
     source: VideoTranslationSource,
     { funding, language, request }: FundedVideoTranslation,
-  ): Promise<TranslatedVideo> {
+  ): Promise<{ isConfirmed: boolean; video: TranslatedVideo }> {
     const { ingredientData, metadataData } =
       await this.sharedService.createMediaDocuments(user, {
         brandId: source.video.brandId ?? user.brandId,
@@ -175,69 +209,90 @@ export class VideoTranslationService {
       });
     const ingredientId = String(ingredientData.id);
 
-    let externalId: string;
+    // Saved before the request goes out, so a job whose answer is lost, or
+    // whose own id cannot be saved, can still be found and followed.
+    let externalId = encodeHeyGenTranslationRequestRef(ingredientId);
+    let isConfirmed = true;
     let isSubmissionStarted = false;
     try {
       await this.billing.bindRender(request, funding, ingredientId);
+      await this.saveExternalId(metadataData.id, externalId);
       isSubmissionStarted = true;
-      externalId = await this.heygenVideoTools.submitVideoTranslation({
-        apiKey: source.apiKey,
-        language,
-        videoUrl: source.videoUrl,
-      });
+      const translationRef = await this.heygenVideoTools.submitVideoTranslation(
+        {
+          apiKey: source.apiKey,
+          language,
+          requestId: ingredientId,
+          videoUrl: source.videoUrl,
+        },
+      );
+      externalId = await this.replaceExternalId(
+        metadataData.id,
+        externalId,
+        translationRef,
+      );
     } catch (error: unknown) {
       // A timeout or a dropped connection may still have started a paid job.
-      // Its output stays processing and keeps its hold for the recovery sweep,
-      // and counts as started so nobody retries it and pays twice.
-      if (isSubmissionStarted && !(error instanceof HttpException)) {
-        this.loggerService.error(
-          'Video translation submission is unconfirmed; retain its funding',
-          error,
-          { ingredientId, language },
-        );
-        return ingredientData;
+      // Its output stays processing, keeps its hold and is looked up by its
+      // request, and counts as started so nobody retries it and pays twice.
+      if (!isSubmissionStarted || error instanceof HttpException) {
+        await this.failTranslation(user, ingredientId, isSubmissionStarted);
+        throw error;
       }
-      await this.failTranslation(user, ingredientId, isSubmissionStarted);
-      throw error;
+      isConfirmed = false;
+      this.loggerService.error(
+        'Video translation submission is unconfirmed; retain its funding',
+        error,
+        { ingredientId, language },
+      );
     }
 
-    await this.followAcceptedJob({
+    await this.followJob({
       externalId,
       ingredientId,
       isByok: source.isByok,
-      metadataId: metadataData.id,
       user,
     });
-    return ingredientData;
+    return { isConfirmed, video: ingredientData };
   }
 
-  /** From here HeyGen has the job, so nothing may fail the output or refund it. */
-  private async followAcceptedJob(params: {
-    externalId: string;
-    ingredientId: string;
-    isByok: boolean;
-    metadataId: string;
-    user: User;
-  }): Promise<void> {
-    const { externalId, ingredientId, isByok, metadataId, user } = params;
+  private async saveExternalId(
+    metadataId: string,
+    externalId: string,
+  ): Promise<void> {
+    await this.metadataService.patch(
+      metadataId,
+      new MetadataEntity({ externalId, externalProvider: 'heygen' }),
+    );
+  }
+
+  /** Returns the id that is stored, which the poll must use as well. */
+  private async replaceExternalId(
+    metadataId: string,
+    current: string,
+    next: string,
+  ): Promise<string> {
     try {
-      await this.metadataService.patch(
-        metadataId,
-        new MetadataEntity({ externalId, externalProvider: 'heygen' }),
-      );
+      await this.saveExternalId(metadataId, next);
+      return next;
     } catch (error: unknown) {
       this.loggerService.error(
         'Accepted video translation metadata persistence failed',
         error,
-        { ingredientId },
+        { metadataId },
       );
-      await this.billing.rememberAcceptedOutput({
-        externalId,
-        ingredientId,
-        organizationId: user.organizationId,
-        userId: user.userId ?? user.id,
-      });
+      return current;
     }
+  }
+
+  /** From here HeyGen may have the job, so nothing may fail or refund it. */
+  private async followJob(params: {
+    externalId: string;
+    ingredientId: string;
+    isByok: boolean;
+    user: User;
+  }): Promise<void> {
+    const { externalId, ingredientId, isByok, user } = params;
     await this.pollScheduler.schedule(
       { completion: 'polling', externalId, provider: 'heygen' },
       { ingredientId, isByok, organizationId: user.organizationId },

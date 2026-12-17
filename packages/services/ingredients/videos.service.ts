@@ -221,7 +221,7 @@ export class VideosService extends IngredientsService<Video> {
   /** Resolves with the versions that started, one per accepted language. */
   public async postTranslate(
     id: string,
-    body: { languages: ContentLanguage[] },
+    body: { idempotencyKey?: string; languages: ContentLanguage[] },
   ) {
     return await this.instance
       .post<JsonApiResponseDocument>(buildResourcePath(id, 'translate'), body)

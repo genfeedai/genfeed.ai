@@ -1,5 +1,6 @@
 import { HEYGEN_API_ORIGIN } from '@api/services/integrations/heygen/helpers/heygen-video';
 import type { ContentLanguage } from '@genfeedai/contracts/api-types/contracts/content-language.contract';
+import { z } from 'zod';
 
 /**
  * HeyGen Video Translation: a source video dubbed and lip-synced into another
@@ -20,6 +21,23 @@ export const HEYGEN_VIDEO_TRANSLATION_PATH = '/v3/video-translations';
  */
 const TRANSLATION_REF_PREFIX = 'heygen-translation:';
 
+/**
+ * Stored before the request is sent, as `heygen-translation-request:<id>`, so
+ * a job whose answer never arrived can still be found by its `callback_id`.
+ */
+const TRANSLATION_REQUEST_REF_PREFIX = 'heygen-translation-request:';
+
+const TRANSLATION_LIST_PAGE_SIZE = 100;
+const TRANSLATION_LIST_MAX_PAGES = 5;
+
+const translationListSchema = z.object({
+  data: z.array(
+    z.object({ callback_id: z.string().nullish(), id: z.string().min(1) }),
+  ),
+  has_more: z.boolean().nullish(),
+  next_token: z.string().nullish(),
+});
+
 /** HeyGen takes language names, not codes. Names without a region are not premium. */
 const HEYGEN_LANGUAGE_NAMES: Readonly<Record<ContentLanguage, string>> = {
   ar: 'Arabic',
@@ -39,12 +57,14 @@ const HEYGEN_LANGUAGE_NAMES: Readonly<Record<ContentLanguage, string>> = {
 };
 
 export interface HeyGenVideoTranslationBody {
+  callback_id: string;
   output_languages: [string];
   video: { type: 'url'; url: string };
 }
 
 export function buildHeyGenVideoTranslationBody(input: {
   language: ContentLanguage;
+  requestId: string;
   videoUrl: string;
 }): HeyGenVideoTranslationBody {
   const url = input.videoUrl.trim();
@@ -52,6 +72,7 @@ export function buildHeyGenVideoTranslationBody(input: {
     throw new Error('HeyGen Video Translation needs an https video URL.');
   }
   return {
+    callback_id: input.requestId,
     output_languages: [HEYGEN_LANGUAGE_NAMES[input.language]],
     video: { type: 'url', url },
   };
@@ -61,16 +82,60 @@ export function encodeHeyGenTranslationRef(translationId: string): string {
   return `${TRANSLATION_REF_PREFIX}${translationId}`;
 }
 
+export function encodeHeyGenTranslationRequestRef(requestId: string): string {
+  return `${TRANSLATION_REQUEST_REF_PREFIX}${requestId}`;
+}
+
 /**
- * The status endpoint when a stored HeyGen id is a translation, else undefined.
- * It answers with the same fields as the video endpoints.
+ * The endpoint that answers for a stored HeyGen id. Translations answer with
+ * the same fields as videos. Undefined means HeyGen lists no job for an
+ * unconfirmed request, which is no proof that it will not appear.
  */
-export function heyGenTranslationStatusUrl(
+export async function resolveHeyGenStatusUrl(
   externalId: string,
-): string | undefined {
-  if (!externalId.startsWith(TRANSLATION_REF_PREFIX)) return undefined;
-  const translationId = externalId.slice(TRANSLATION_REF_PREFIX.length);
+  videoStatusUrl: (videoId: string) => string,
+  read: (url: string) => Promise<unknown>,
+): Promise<string | undefined> {
+  if (externalId.startsWith(TRANSLATION_REQUEST_REF_PREFIX)) {
+    const translationId = await findTranslationIdByRequest(
+      externalId.slice(TRANSLATION_REQUEST_REF_PREFIX.length),
+      read,
+    );
+    return translationId ? translationStatusUrl(translationId) : undefined;
+  }
+  return externalId.startsWith(TRANSLATION_REF_PREFIX)
+    ? translationStatusUrl(externalId.slice(TRANSLATION_REF_PREFIX.length))
+    : videoStatusUrl(externalId);
+}
+
+function translationStatusUrl(translationId: string): string {
   return `${HEYGEN_API_ORIGIN}${HEYGEN_VIDEO_TRANSLATION_PATH}/${encodeURIComponent(translationId)}`;
+}
+
+async function findTranslationIdByRequest(
+  requestId: string,
+  read: (url: string) => Promise<unknown>,
+): Promise<string | undefined> {
+  let token: string | undefined;
+  for (let page = 0; page < TRANSLATION_LIST_MAX_PAGES; page += 1) {
+    const query = new URLSearchParams({
+      limit: String(TRANSLATION_LIST_PAGE_SIZE),
+      ...(token ? { token } : {}),
+    });
+    const parsed = translationListSchema.safeParse(
+      await read(
+        `${HEYGEN_API_ORIGIN}${HEYGEN_VIDEO_TRANSLATION_PATH}?${query}`,
+      ),
+    );
+    if (!parsed.success) return undefined;
+    const match = parsed.data.data.find(
+      ({ callback_id }) => callback_id === requestId,
+    );
+    if (match) return match.id;
+    if (!parsed.data.has_more || !parsed.data.next_token) return undefined;
+    token = parsed.data.next_token;
+  }
+  return undefined;
 }
 
 /** The id of the one translation a request asked for. */

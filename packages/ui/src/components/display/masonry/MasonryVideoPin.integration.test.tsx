@@ -2,9 +2,11 @@ import {
   IngredientCategory,
   IngredientStatus,
   ModelCategory,
+  WebSocketEventStatus,
 } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import type { IVideo } from '@genfeedai/contracts/interfaces';
+import { WebSocketPaths } from '@genfeedai/utils/network/websocket.util';
 import { act, render, screen } from '@testing-library/react';
 import Masonry from '@ui/display/masonry/Masonry';
 import MasonryVideo from '@ui/masonry/video/MasonryVideo';
@@ -18,10 +20,20 @@ const mocks = vi.hoisted(() => ({
       model: string;
       prompt: string;
     }) => Promise<void>;
+    executeTranslate?: (languages: string[]) => Promise<void>;
     extendConfirmData?: { ingredient?: { id?: string } } | null;
+    translateIngredient?: { id?: string } | null;
   },
-  handlersById: new Map<string, { handleExtend?: (v: IVideo) => void }>(),
+  handlersById: new Map<
+    string,
+    {
+      handleExtend?: (v: IVideo) => void;
+      handleTranslate?: (v: IVideo) => void;
+    }
+  >(),
+  listeners: new Map<string, (event: { status: string }) => void>(),
   postExtend: vi.fn(),
+  postTranslate: vi.fn(),
 }));
 
 const videoModel = {
@@ -61,6 +73,7 @@ vi.mock(
       getImagesService: vi.fn(),
       getVideosService: async () => ({
         postExtend: mocks.postExtend,
+        postTranslate: mocks.postTranslate,
       }),
     }),
   }),
@@ -75,7 +88,12 @@ vi.mock('@genfeedai/hooks/navigation/use-org-url', () => ({
   useOrgUrl: () => ({ href: (path: string) => `/acme${path}` }),
 }));
 vi.mock('@genfeedai/hooks/utils/use-socket-manager/use-socket-manager', () => ({
-  useSocketManager: () => ({ subscribe: () => vi.fn() }),
+  useSocketManager: () => ({
+    subscribe: (path: string, handler: (event: { status: string }) => void) => {
+      mocks.listeners.set(path, handler);
+      return () => mocks.listeners.delete(path);
+    },
+  }),
 }));
 vi.mock(
   '@genfeedai/hooks/ui/ingredient/use-repost-variant/use-repost-variant',
@@ -84,18 +102,8 @@ vi.mock(
       clearRepostVariant: vi.fn(),
       executeRepostVariant: vi.fn(),
       handleRepostVariant: vi.fn(),
+      isAwaitingVersions: false,
       repostVariantIngredient: null,
-    }),
-  }),
-);
-vi.mock(
-  '@genfeedai/hooks/ui/ingredient/use-video-translation/use-video-translation',
-  () => ({
-    useVideoTranslation: () => ({
-      clearTranslate: vi.fn(),
-      executeTranslate: vi.fn(),
-      handleTranslate: vi.fn(),
-      translateIngredient: null,
     }),
   }),
 );
@@ -114,6 +122,7 @@ vi.mock('@genfeedai/services/core/notifications.service', () => ({
       error: vi.fn(),
       info: vi.fn(),
       success: vi.fn(),
+      warning: vi.fn(),
     }),
   },
 }));
@@ -128,9 +137,11 @@ vi.mock('@ui/masonry/shared/MasonryConfirmBridge', () => ({
       model: string;
       prompt: string;
     }) => Promise<void>;
+    executeTranslate?: (languages: string[]) => Promise<void>;
     extendConfirmData?: { ingredient?: { id?: string } } | null;
+    translateIngredient?: { id?: string } | null;
   }) => {
-    if (props.extendConfirmData) {
+    if (props.extendConfirmData || props.translateIngredient) {
       mocks.confirmProps = props;
     }
     return null;
@@ -141,7 +152,10 @@ vi.mock('@ui/masonry/video/MasonryVideoActionsBar', () => ({
     handlers,
     video,
   }: {
-    handlers?: { handleExtend?: (v: IVideo) => void };
+    handlers?: {
+      handleExtend?: (v: IVideo) => void;
+      handleTranslate?: (v: IVideo) => void;
+    };
     video: IVideo;
   }) => {
     if (handlers) {
@@ -163,7 +177,7 @@ vi.mock('@ui/drag-drop/zone-ingredient/DropZoneIngredient', () => ({
 }));
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@ui/tests/next-intl.stub');
-  return { useTranslations: translateFromCatalog };
+  return { useLocale: () => 'en', useTranslations: translateFromCatalog };
 });
 
 describe('MasonryVideo action pinning inside virtualized Masonry', () => {
@@ -177,7 +191,9 @@ describe('MasonryVideo action pinning inside virtualized Masonry', () => {
   beforeEach(() => {
     mocks.confirmProps = null;
     mocks.handlersById.clear();
+    mocks.listeners.clear();
     mocks.postExtend.mockReset();
+    mocks.postTranslate.mockReset();
   });
 
   afterEach(() => {
@@ -194,7 +210,7 @@ describe('MasonryVideo action pinning inside virtualized Masonry', () => {
     vi.unstubAllGlobals();
   });
 
-  it('keeps a MasonryVideo tile mounted while a deferred video extension POST is pending across scroll and runs onRefresh on resolve', async () => {
+  function stubScrollableGrid(): (top: number) => void {
     let scrollY = 0;
     Object.defineProperty(window, 'innerWidth', {
       configurable: true,
@@ -247,14 +263,15 @@ describe('MasonryVideo action pinning inside virtualized Masonry', () => {
       };
     };
 
-    let resolvePost: ((value: { id: string }) => void) | undefined;
-    mocks.postExtend.mockImplementationOnce(
-      () =>
-        new Promise<{ id: string }>((resolve) => {
-          resolvePost = resolve;
-        }),
-    );
+    return (top) => {
+      scrollY = top;
+      act(() => {
+        window.dispatchEvent(new Event('scroll'));
+      });
+    };
+  }
 
+  function renderVideoGrid() {
     const onRefresh = vi.fn();
     const videos: IVideo[] = Array.from(
       { length: 200 },
@@ -283,6 +300,22 @@ describe('MasonryVideo action pinning inside virtualized Masonry', () => {
     expect(screen.getByTestId('video-media-video-0')).toBeInTheDocument();
     expect(screen.getByTestId('video-media-video-1')).toBeInTheDocument();
 
+    return { onRefresh, videos };
+  }
+
+  it('keeps a MasonryVideo tile mounted while a deferred video extension POST is pending across scroll and runs onRefresh on resolve', async () => {
+    const scrollTo = stubScrollableGrid();
+
+    let resolvePost: ((value: { id: string }) => void) | undefined;
+    mocks.postExtend.mockImplementationOnce(
+      () =>
+        new Promise<{ id: string }>((resolve) => {
+          resolvePost = resolve;
+        }),
+    );
+
+    const { onRefresh, videos } = renderVideoGrid();
+
     // Open extend confirmation on video-0 and start the deferred POST
     act(() => {
       mocks.handlersById.get('video-0')?.handleExtend?.(videos[0]);
@@ -304,10 +337,7 @@ describe('MasonryVideo action pinning inside virtualized Masonry', () => {
 
     // Scroll far away while the extend POST is still pending:
     // video-1 unmounts, while pinned video-0 stays mounted so isMounted stays true!
-    scrollY = 9060;
-    act(() => {
-      window.dispatchEvent(new Event('scroll'));
-    });
+    scrollTo(9060);
 
     expect(screen.queryByTestId('video-media-video-1')).not.toBeInTheDocument();
     expect(screen.getByTestId('video-media-video-0')).toBeInTheDocument();
@@ -319,6 +349,34 @@ describe('MasonryVideo action pinning inside virtualized Masonry', () => {
     });
 
     expect(onRefresh).toHaveBeenCalledTimes(1);
+    expect(screen.queryByTestId('video-media-video-0')).not.toBeInTheDocument();
+  });
+
+  it('keeps a translated tile mounted until its dubbed version ends, then refreshes', async () => {
+    const scrollTo = stubScrollableGrid();
+    mocks.postTranslate.mockResolvedValueOnce([
+      { id: 'dubbed-video-0', language: 'de' },
+    ]);
+    const { onRefresh, videos } = renderVideoGrid();
+
+    act(() => {
+      mocks.handlersById.get('video-0')?.handleTranslate?.(videos[0]);
+    });
+    await act(async () => {
+      await mocks.confirmProps?.executeTranslate?.(['de']);
+    });
+    expect(onRefresh).toHaveBeenCalledTimes(1);
+
+    scrollTo(9060);
+    expect(screen.queryByTestId('video-media-video-1')).not.toBeInTheDocument();
+    expect(screen.getByTestId('video-media-video-0')).toBeInTheDocument();
+
+    act(() => {
+      mocks.listeners.get(WebSocketPaths.video('dubbed-video-0'))?.({
+        status: WebSocketEventStatus.COMPLETED,
+      });
+    });
+    expect(onRefresh).toHaveBeenCalledTimes(2);
     expect(screen.queryByTestId('video-media-video-0')).not.toBeInTheDocument();
   });
 });

@@ -1,6 +1,7 @@
 import {
   AssetScope,
   IngredientCategory,
+  IngredientFormat,
   IngredientStatus,
 } from '@genfeedai/contracts';
 import type { IIngredient } from '@genfeedai/contracts/interfaces';
@@ -156,5 +157,37 @@ describe('QuickActionsConfig', () => {
 
     expect(actions.find((a) => a.id === 'reverse')?.isLoading).toBe(true);
     expect(actions.find((a) => a.id === 'share')?.isLoading).toBeUndefined();
+  });
+
+  it.each([
+    [IngredientStatus.GENERATED, true],
+    [IngredientStatus.VALIDATED, true],
+    [IngredientStatus.UPLOADED, true],
+    [IngredientStatus.PROCESSING, false],
+    [IngredientStatus.FAILED, false],
+  ])('offers translation of a %s video: %s', (status, isOffered) => {
+    const actions = QuickActionsConfig.buildGeneratedQuickActions({
+      copy: {
+        openInEditor: { label: 'Open Editor', tooltip: 'Open in the editor' },
+        rename: 'Rename',
+        repostVariant: { label: 'Repost variant', tooltip: 'New version' },
+        resize: {
+          [IngredientFormat.LANDSCAPE]: 'Resize to Landscape',
+          [IngredientFormat.PORTRAIT]: 'Resize to Portrait',
+          [IngredientFormat.SQUARE]: 'Resize to Square',
+        },
+        translate: { label: 'Translate', tooltip: 'Dub the video' },
+      },
+      handlers: { onTranslate: vi.fn() },
+      ingredient: {
+        category: IngredientCategory.VIDEO,
+        id: 'video-1',
+        status,
+      } as IIngredient,
+      isVideo: true,
+      loadingStates: {},
+    });
+
+    expect(actions.some(({ id }) => id === 'translate')).toBe(isOffered);
   });
 });

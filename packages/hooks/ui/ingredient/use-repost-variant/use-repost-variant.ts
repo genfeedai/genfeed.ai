@@ -18,7 +18,8 @@ interface UseRepostVariantOptions {
  */
 export function useRepostVariant({ onRefresh }: UseRepostVariantOptions = {}) {
   const { getVideosService } = useIngredientServices();
-  const refreshWhenVersionReady = useVideoVersionRefresh({ onRefresh });
+  const { isAwaitingVersions, refreshWhenVersionsReady } =
+    useVideoVersionRefresh({ onRefresh });
   const [repostVariantIngredient, setRepostVariantIngredient] =
     useState<IIngredient | null>(null);
 
@@ -44,7 +45,7 @@ export function useRepostVariant({ onRefresh }: UseRepostVariantOptions = {}) {
       const { id } = repostVariantIngredient;
       await withServiceOperation({
         errorMessage: 'Failed to create the repost variant',
-        onSuccess: refreshWhenVersionReady,
+        onSuccess: refreshWhenVersionsReady,
         operation: async () => {
           const service = (await getVideosService()) as VideosService;
           return service.postRepostVariant(id, params);
@@ -54,13 +55,14 @@ export function useRepostVariant({ onRefresh }: UseRepostVariantOptions = {}) {
       });
       setRepostVariantIngredient(null);
     },
-    [getVideosService, refreshWhenVersionReady, repostVariantIngredient],
+    [getVideosService, refreshWhenVersionsReady, repostVariantIngredient],
   );
 
   return {
     clearRepostVariant,
     executeRepostVariant,
     handleRepostVariant,
+    isAwaitingVersions,
     repostVariantIngredient,
   };
 }

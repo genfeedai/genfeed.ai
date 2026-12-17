@@ -64,6 +64,7 @@ function createService() {
           id: 'dubbed-fr',
         },
       ],
+      unconfirmedIds: [],
     }),
   };
   const gateway = {
@@ -414,6 +415,7 @@ describe('AgentMediaTransformService translate', () => {
     const { service, translationGateway } = createService();
     translationGateway.translateVideo.mockResolvedValue({
       data: [{ attributes: { language: 'fr' }, id: 'dubbed-fr' }],
+      unconfirmedIds: [],
     });
 
     const result = await service.transformMedia(call, context);
@@ -421,7 +423,46 @@ describe('AgentMediaTransformService translate', () => {
     expect(result.data).toMatchObject({
       id: 'dubbed-fr',
       notStarted: ['de'],
+      unconfirmed: [],
     });
+  });
+
+  it('says which video the provider did not confirm, so nobody pays for it twice', async () => {
+    const { service, translationGateway } = createService();
+    translationGateway.translateVideo.mockResolvedValue({
+      data: [
+        { attributes: { language: 'de' }, id: 'dubbed-de' },
+        { attributes: { language: 'fr' }, id: 'dubbed-fr' },
+      ],
+      unconfirmedIds: ['dubbed-de'],
+    });
+
+    const result = await service.transformMedia(call, context);
+
+    expect(result).toMatchObject({
+      data: { notStarted: [], unconfirmed: ['dubbed-de'] },
+      nextActions: [
+        {
+          description: expect.stringContaining('do not start it again'),
+          title: 'Video translation unconfirmed',
+        },
+        { title: 'Video translation started' },
+      ],
+      success: true,
+    });
+  });
+
+  it('keeps the brand limit of the calling API key', async () => {
+    const { service, translationGateway } = createService();
+
+    await service.transformMedia(call, {
+      ...context,
+      apiKeyContext: { allowedBrandIds: ['brand-2'] },
+    } as typeof context);
+
+    expect(
+      translationGateway.translateVideo.mock.calls[0]?.[0].principal,
+    ).toMatchObject({ allowedBrandIds: ['brand-2'] });
   });
 
   it.each([

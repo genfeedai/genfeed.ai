@@ -51,7 +51,7 @@ describe('assertApiKeyAgentToolBaselineAccess', () => {
     ],
   ])('lets %s run %s', (_label, scopes, tool) => {
     expect(() =>
-      assertApiKeyAgentToolBaselineAccess({ isApiKey: true, scopes }, tool),
+      assertApiKeyAgentToolBaselineAccess({ isApiKey: true, scopes }, tool, {}),
     ).not.toThrow();
   });
 
@@ -64,6 +64,7 @@ describe('assertApiKeyAgentToolBaselineAccess', () => {
       assertApiKeyAgentToolBaselineAccess(
         { isApiKey: true, scopes: READ },
         tool,
+        {},
       ),
     ).not.toThrow();
   });
@@ -78,6 +79,7 @@ describe('assertApiKeyAgentToolBaselineAccess', () => {
       assertApiKeyAgentToolBaselineAccess(
         { isApiKey: true, scopes: READ },
         tool,
+        {},
       ),
     ).toThrow(ForbiddenException);
   });
@@ -87,6 +89,7 @@ describe('assertApiKeyAgentToolBaselineAccess', () => {
       assertApiKeyAgentToolBaselineAccess(
         { isApiKey: false, scopes: [] },
         'create_post',
+        {},
       ),
     ).not.toThrow();
   });
@@ -104,7 +107,32 @@ describe('assertApiKeyAgentToolBaselineAccess', () => {
     ],
   ])('refuses %s running %s', (_label, scopes, tool) => {
     expect(() =>
-      assertApiKeyAgentToolBaselineAccess({ isApiKey: true, scopes }, tool),
+      assertApiKeyAgentToolBaselineAccess({ isApiKey: true, scopes }, tool, {}),
     ).toThrow(ForbiddenException);
+  });
+
+  // `transform_media` also holds free edits, so its baseline alone would let a
+  // posting key start paid dubbing that the HTTP route refuses it.
+  describe('translating a video', () => {
+    const run = (scopes: string[], operation: string) => () =>
+      assertApiKeyAgentToolBaselineAccess(
+        { isApiKey: true, scopes },
+        'transform_media',
+        { operation },
+      );
+
+    it.each([
+      ['videos:create', [ApiKeyScope.VIDEOS_CREATE]],
+      ['admin', [ApiKeyScope.ADMIN]],
+    ])('is open to a key with %s', (_label, scopes) => {
+      expect(run(scopes, 'translate')).not.toThrow();
+    });
+
+    it('is closed to a posting key that may run the other transforms', () => {
+      expect(run([ApiKeyScope.POSTS_DRAFT], 'mirror')).not.toThrow();
+      expect(run([ApiKeyScope.POSTS_DRAFT], 'translate')).toThrow(
+        ForbiddenException,
+      );
+    });
   });
 });

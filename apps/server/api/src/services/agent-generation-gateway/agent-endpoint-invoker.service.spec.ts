@@ -467,4 +467,17 @@ describe('AgentEndpointInvoker', () => {
       'settle',
     ]);
   });
+
+  it("hands the handler the calling key's brand limit", async () => {
+    const endpoint = buildEndpoint();
+
+    await invoker.invoke(endpoint, {
+      ...invocation,
+      principal: { ...invocation.principal, allowedBrandIds: ['brand-2'] },
+    });
+
+    expect(vi.mocked(endpoint.handle).mock.calls[0]?.[0].user).toMatchObject({
+      allowedBrandIds: ['brand-2'],
+    });
+  });
 });

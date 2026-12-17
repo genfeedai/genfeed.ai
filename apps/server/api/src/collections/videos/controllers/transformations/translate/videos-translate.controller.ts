@@ -36,13 +36,13 @@ export class VideosTranslateController {
     @Req() request: Request,
     @CurrentUser() user: User,
     @Param('videoId') videoId: string,
-    @Body() { languages }: TranslateVideoDto,
+    @Body() body: TranslateVideoDto,
   ): Promise<JsonApiCollectionResponse> {
-    const docs = await this.videoTranslationService.translateVideo(
+    const { videos } = await this.videoTranslationService.translateVideo(
       user,
       videoId,
-      languages,
+      body,
     );
-    return serializeCollection(request, VideoSerializer, { docs });
+    return serializeCollection(request, VideoSerializer, { docs: videos });
   }
 }

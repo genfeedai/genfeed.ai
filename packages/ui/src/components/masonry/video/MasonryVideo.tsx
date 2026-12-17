@@ -27,8 +27,8 @@ type BaseIngredientActions = ReturnType<typeof useIngredientActions>;
 type RepostVariant = ReturnType<typeof useRepostVariant>;
 type VideoTranslation = ReturnType<typeof useVideoTranslation>;
 type IngredientActions = Omit<BaseIngredientActions, 'handlers'> &
-  Omit<RepostVariant, 'handleRepostVariant'> &
-  Omit<VideoTranslation, 'handleTranslate'> & {
+  Omit<RepostVariant, 'handleRepostVariant' | 'isAwaitingVersions'> &
+  Omit<VideoTranslation, 'handleTranslate' | 'isAwaitingVersions'> & {
     handlers: BaseIngredientActions['handlers'] &
       Pick<RepostVariant, 'handleRepostVariant'> &
       Pick<VideoTranslation, 'handleTranslate'>;
@@ -65,15 +65,26 @@ function MasonryVideoWithActions(props: MasonryVideoProps): React.ReactElement {
     onRefresh: props.onRefresh,
   });
 
-  const { handleRepostVariant, ...repostVariant } = useRepostVariant({
+  const {
+    handleRepostVariant,
+    isAwaitingVersions: isAwaitingRepostVariant,
+    ...repostVariant
+  } = useRepostVariant({
     onRefresh: props.onRefresh,
   });
 
-  const { handleTranslate, ...videoTranslation } = useVideoTranslation({
+  const {
+    handleTranslate,
+    isAwaitingVersions: isAwaitingTranslations,
+    ...videoTranslation
+  } = useVideoTranslation({
     onRefresh: props.onRefresh,
   });
 
+  // An unmounted tile stops listening, so it stays until its versions end.
   const hasPendingAction =
+    isAwaitingRepostVariant ||
+    isAwaitingTranslations ||
     Boolean(actions.upscaleConfirmData) ||
     Boolean(actions.extendConfirmData) ||
     Boolean(repostVariant.repostVariantIngredient) ||

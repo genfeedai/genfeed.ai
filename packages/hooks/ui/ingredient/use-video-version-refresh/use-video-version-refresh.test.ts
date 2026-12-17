@@ -1,7 +1,7 @@
 import { WebSocketEventStatus } from '@genfeedai/contracts';
 import type { IIngredient } from '@genfeedai/contracts/interfaces';
 import { useVideoVersionRefresh } from '@hooks/ui/ingredient/use-video-version-refresh/use-video-version-refresh';
-import { renderHook } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Handler = (event: { status: WebSocketEventStatus }) => void;
@@ -39,13 +39,13 @@ describe('useVideoVersionRefresh', () => {
     };
     const { result } = renderHook(() => useVideoVersionRefresh({ onRefresh }));
 
-    result.current(version);
+    act(() => result.current.refreshWhenVersionsReady(version));
     expect(refreshes).toHaveLength(1);
 
-    emit(path('version-1'), WebSocketEventStatus.PROGRESS);
+    act(() => emit(path('version-1'), WebSocketEventStatus.PROGRESS));
     expect(refreshes).toHaveLength(1);
 
-    emit(path('version-1'), WebSocketEventStatus.COMPLETED);
+    act(() => emit(path('version-1'), WebSocketEventStatus.COMPLETED));
     expect(refreshes).toHaveLength(2);
     expect(listeners.get(path('version-1'))?.size).toBe(0);
   });
@@ -57,14 +57,18 @@ describe('useVideoVersionRefresh', () => {
     };
     const { result } = renderHook(() => useVideoVersionRefresh({ onRefresh }));
 
-    result.current(version, { id: 'version-2' } as IIngredient);
+    act(() =>
+      result.current.refreshWhenVersionsReady(version, {
+        id: 'version-2',
+      } as IIngredient),
+    );
     expect(refreshes).toHaveLength(1);
 
-    emit(path('version-1'), WebSocketEventStatus.COMPLETED);
+    act(() => emit(path('version-1'), WebSocketEventStatus.COMPLETED));
     expect(refreshes).toHaveLength(2);
     expect(listeners.get(path('version-2'))?.size).toBe(1);
 
-    emit(path('version-2'), WebSocketEventStatus.COMPLETED);
+    act(() => emit(path('version-2'), WebSocketEventStatus.COMPLETED));
     expect(refreshes).toHaveLength(3);
   });
 
@@ -75,8 +79,8 @@ describe('useVideoVersionRefresh', () => {
     };
     const { result } = renderHook(() => useVideoVersionRefresh({ onRefresh }));
 
-    result.current(version);
-    emit(path('version-1'), WebSocketEventStatus.FAILED);
+    act(() => result.current.refreshWhenVersionsReady(version));
+    act(() => emit(path('version-1'), WebSocketEventStatus.FAILED));
 
     expect(refreshes).toHaveLength(2);
   });
@@ -88,10 +92,26 @@ describe('useVideoVersionRefresh', () => {
     };
     const { result } = renderHook(() => useVideoVersionRefresh({ onRefresh }));
 
-    result.current(undefined);
+    act(() => result.current.refreshWhenVersionsReady(undefined));
 
     expect(refreshes).toHaveLength(1);
     expect(listeners.size).toBe(0);
+  });
+
+  it('awaits versions until the last one has finished or failed', () => {
+    const { result } = renderHook(() => useVideoVersionRefresh());
+    expect(result.current.isAwaitingVersions).toBe(false);
+
+    act(() =>
+      result.current.refreshWhenVersionsReady(version, {
+        id: 'version-2',
+      } as IIngredient),
+    );
+    act(() => emit(path('version-1'), WebSocketEventStatus.COMPLETED));
+    expect(result.current.isAwaitingVersions).toBe(true);
+
+    act(() => emit(path('version-2'), WebSocketEventStatus.FAILED));
+    expect(result.current.isAwaitingVersions).toBe(false);
   });
 
   it('stops listening when the list unmounts', () => {
@@ -103,9 +123,9 @@ describe('useVideoVersionRefresh', () => {
       useVideoVersionRefresh({ onRefresh }),
     );
 
-    result.current(version);
+    act(() => result.current.refreshWhenVersionsReady(version));
     unmount();
-    emit(path('version-1'), WebSocketEventStatus.COMPLETED);
+    act(() => emit(path('version-1'), WebSocketEventStatus.COMPLETED));
 
     expect(refreshes).toHaveLength(1);
     expect(listeners.get(path('version-1'))?.size).toBe(0);
