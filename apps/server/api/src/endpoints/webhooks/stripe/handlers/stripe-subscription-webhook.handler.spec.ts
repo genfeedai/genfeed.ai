@@ -17,7 +17,7 @@ import type {
   ISubscriptionsService,
 } from '@genfeedai/contracts/interfaces/billing';
 import { createMockLogger } from '@libs/logger/logger.mock';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Row = Record<string, unknown>;
 type LogEntry = [string, unknown];
@@ -469,6 +469,18 @@ describe('StripeSubscriptionWebhookHandler', () => {
         { organizationId: 'org_1', stripeSubscriptionId: 'sub_stripe_1' },
       ]);
       expect(errors).toEqual([]);
+    });
+
+    it('applies Cloud cancellation even if the original billing user has left', async () => {
+      vi.stubEnv('GENFEED_CLOUD', '1');
+      try {
+        users.clear();
+        await handler.handleSubscriptionDeleted(stripeSubscription(), 'test');
+        expect(organizationTiers.get('org_1')).toBe(SubscriptionTier.FREE);
+        expect(lapsed).toEqual([]);
+      } finally {
+        vi.unstubAllEnvs();
+      }
     });
 
     it('stops after the soft delete when the subscription user is gone', async () => {

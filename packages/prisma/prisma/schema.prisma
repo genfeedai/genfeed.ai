@@ -3978,6 +3978,8 @@ model Subscription {
   plan                 String?
   currentPeriodStart   DateTime?
   currentPeriodEnd     DateTime?
+  retainedMemberIds    String[]           @default([])
+  retentionEffectiveAt DateTime?
   cancelAtPeriodEnd    Boolean            @default(false)
   isDeleted            Boolean            @default(false)
   createdAt            DateTime           @default(now())

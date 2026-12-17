@@ -9,6 +9,7 @@ import {
 } from '@api/endpoints/webhooks/stripe/stripe-webhook-billing.service';
 import type { StripeSubscription } from '@api/services/integrations/stripe/services/stripe.service';
 import { LifecycleEmailService } from '@api/services/lifecycle-emails/lifecycle-email.service';
+import { isCloudDeployment } from '@genfeedai/config';
 import {
   formatEnumLabel,
   SubscriptionStatus,
@@ -267,7 +268,7 @@ export class StripeSubscriptionWebhookHandler {
       );
 
       const user = await this.findSubscriptionUser(existingSubscription, url);
-      if (!user) {
+      if (!user && !isCloudDeployment()) {
         return;
       }
 
@@ -290,7 +291,7 @@ export class StripeSubscriptionWebhookHandler {
       }
 
       // Invalidate request context cache only after all dependent writes complete.
-      const userId = user.id?.toString();
+      const userId = user?.id?.toString();
       if (userId) {
         await this.supportService.invalidateUserCaches(userId);
       }
@@ -347,7 +348,7 @@ export class StripeSubscriptionWebhookHandler {
       // to the organization; cancelling only stops future subscription grants.
 
       const user = await this.findSubscriptionUser(existingSubscription, url);
-      if (!user) {
+      if (!user && !isCloudDeployment()) {
         return;
       }
 
@@ -364,11 +365,12 @@ export class StripeSubscriptionWebhookHandler {
           organizationId,
           SubscriptionTier.FREE,
           url,
+          String(existingSubscription.id),
         );
       }
 
       // Invalidate request context cache only after all dependent writes complete.
-      const userId = user.id?.toString();
+      const userId = user?.id?.toString();
       if (userId) {
         await this.supportService.invalidateUserCaches(userId);
       }

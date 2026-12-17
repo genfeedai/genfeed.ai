@@ -4,6 +4,7 @@ import { BillingAccountsModule } from '@api/collections/billing-accounts/billing
 import { BrandsModule } from '@api/collections/brands/brands.module';
 import { CreditsModule } from '@api/collections/credits/credits.module';
 import { CustomersModule } from '@api/collections/customers/customers.module';
+import { SeatRetentionService } from '@api/collections/members/services/seat-retention.service';
 import { OrganizationSettingsModule } from '@api/collections/organization-settings/organization-settings.module';
 import { OrganizationsModule } from '@api/collections/organizations/organizations.module';
 import { PlatformSettingsModule } from '@api/collections/platform-settings/platform-settings.module';
@@ -67,6 +68,7 @@ const BaseModule = createServiceModule(StripeWebhookService, {
     }),
   ],
   additionalProviders: [
+    SeatRetentionService,
     StripeWebhookBillingService,
     StripeAttributionTrackerService,
     StripeCheckoutWebhookHandler,

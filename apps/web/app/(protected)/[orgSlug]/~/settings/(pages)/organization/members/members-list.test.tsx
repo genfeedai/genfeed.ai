@@ -21,7 +21,7 @@ import MembersList from './members-list';
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
 
-  return { useTranslations: translateFromCatalog };
+  return { useTranslations: translateFromCatalog, useLocale: () => 'en' };
 });
 
 const mocks = vi.hoisted(() => ({
@@ -31,6 +31,8 @@ const mocks = vi.hoisted(() => ({
   resendInvitation: vi.fn(),
   revokeInvitation: vi.fn(),
   getMembersService: vi.fn(),
+  getSeatRetention: vi.fn(),
+  saveSeatRetention: vi.fn(),
   getNotificationsService: vi.fn(),
   loggerError: vi.fn(),
   loggerInfo: vi.fn(),
@@ -192,6 +194,7 @@ interface RenderOptions {
   search?: string;
   sort?: string;
   tier: string | null;
+  seatsLimit?: number;
 }
 
 function renderMembers({
@@ -205,11 +208,12 @@ function renderMembers({
   search,
   sort,
   tier,
+  seatsLimit,
   totals,
 }: RenderOptions) {
   mocks.useBrand.mockReturnValue({
     organizationId,
-    settings: { subscriptionTier: tier },
+    settings: { subscriptionTier: tier, seatsLimit },
   });
   mocks.useSearchParams.mockReturnValue({
     get: (key: string) => {
@@ -251,8 +255,11 @@ describe('MembersList seat limit', () => {
     vi.clearAllMocks();
     mocks.isSidebarShown = false;
     mocks.findAll.mockResolvedValue(paginatedResponse([]));
+    mocks.getSeatRetention.mockResolvedValue(null);
     mocks.getMembersService.mockResolvedValue({
       findAllPage: mocks.findAll,
+      getSeatRetention: mocks.getSeatRetention,
+      saveSeatRetention: mocks.saveSeatRetention,
       listInvitations: mocks.listInvitations,
       resendInvitation: mocks.resendInvitation,
       revokeInvitation: mocks.revokeInvitation,
@@ -261,6 +268,47 @@ describe('MembersList seat limit', () => {
       error: mocks.notificationsError,
       success: mocks.notificationsSuccess,
     });
+  });
+
+  it('allows an owner to select a retained owner within the scheduled limit', async () => {
+    const plan = {
+      effectiveAt: '2027-01-01T00:00:00.000Z',
+      memberIds: [],
+      limit: 1,
+      members: ['owner', 'admin'].map((key) => ({
+        id: key,
+        user: { name: key, handle: key },
+        role: { key },
+      })),
+    };
+    mocks.getSeatRetention.mockResolvedValue(plan);
+    mocks.saveSeatRetention.mockResolvedValue({
+      ...plan,
+      memberIds: ['owner'],
+    });
+    renderMembers({ pageCount: 1, tier: 'team' });
+    const admin = await screen.findByRole('checkbox', { name: /@admin/ });
+    const owner = screen.getByRole('checkbox', { name: /@owner/ });
+    const save = screen.getByRole('button', { name: 'Save selection' });
+    fireEvent.click(admin);
+    expect(save).toBeDisabled();
+    fireEvent.click(admin);
+    fireEvent.click(owner);
+    expect(admin).toBeDisabled();
+    fireEvent.click(save);
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Selection saved.',
+    );
+    expect(mocks.saveSeatRetention).toHaveBeenCalledWith({
+      effectiveAt: plan.effectiveAt,
+      memberIds: ['owner'],
+    });
+  });
+  it('keeps the member list accessible after a downgrade with a retained seat grant', async () => {
+    renderMembers({ pageCount: 0, tier: 'free', seatsLimit: 2 });
+    expect(await screen.findByText('No members found')).toBeVisible();
+    expect(screen.queryByText(/Unlock team members/i)).not.toBeInTheDocument();
+    expect(inviteButton()).toBeEnabled();
   });
 
   it('replaces the member table with an upgrade state for solo plans', async () => {

@@ -8954,6 +8954,7 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'organization',
       'organizationId',
       'plan',
+      'retentionEffectiveAt',
       'status',
       'stripePriceId',
       'stripeSubscriptionId',
@@ -8961,7 +8962,7 @@ export const PRISMA_MODEL_METADATA: Readonly<Record<string, ModelFieldMeta>> = {
       'user',
       'userId',
     ],
-    listFields: [],
+    listFields: ['retainedMemberIds'],
     enumFields: {
       status: { enumType: 'SubscriptionStatus', isRequired: true },
     },

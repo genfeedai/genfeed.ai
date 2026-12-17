@@ -65,6 +65,8 @@ function buildSubscription(
   return {
     billingAccountId: null,
     cancelAtPeriodEnd: false,
+    retainedMemberIds: [],
+    retentionEffectiveAt: null,
     createdAt: new Date('2026-01-01T00:00:00.000Z'),
     currentPeriodEnd: new Date('2026-02-01T00:00:00.000Z'),
     currentPeriodStart: new Date('2026-01-01T00:00:00.000Z'),

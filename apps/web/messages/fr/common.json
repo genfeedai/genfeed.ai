@@ -1323,6 +1323,14 @@
       "description": "Rédigez des éditions, gérez les abonnés et suivez la distribution des e-mails."
     }
   },
+  "seatRetention": {
+    "title": "Accès après résiliation",
+    "help": "Conservez jusqu’à {count} comptes à partir du {date}, dont un propriétaire. Sans sélection, priorité au propriétaire le plus ancien, puis aux autres propriétaires, administrateurs et membres.",
+    "owner": "Propriétaire",
+    "save": "Enregistrer",
+    "saved": "Sélection enregistrée.",
+    "error": "Échec. Rechargez la page et réessayez."
+  },
   "apps": {
     "title": "Applications",
     "breadcrumbLabel": "Fil d’Ariane",
