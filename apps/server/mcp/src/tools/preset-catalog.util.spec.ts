@@ -1,4 +1,5 @@
 import { CINEMATIC_SHORTS } from '@genfeedai/contracts/constants/cinematic-shorts.constant';
+import { PRESET_CATALOG } from '@genfeedai/contracts/constants/preset-catalog.constant';
 import { STUDIO_SYSTEM_PRESETS } from '@genfeedai/contracts/constants/studio-system-presets.constant';
 import {
   describePreset,
@@ -6,6 +7,7 @@ import {
   PresetNotFoundError,
   PresetSlotsError,
 } from '@mcp/tools/preset-catalog.util';
+import { presetToolSchemas } from '@mcp/tools/presets.schemas';
 import { describe, expect, it } from 'vitest';
 
 const [cinematic] = CINEMATIC_SHORTS;
@@ -123,22 +125,38 @@ describe('listPresetSummaries with an organization override', () => {
 });
 
 describe('listPresetSummaries', () => {
-  it('lists image, video and storyboard presets and skips malformed rows', () => {
+  it('accepts catalog filters and rejects the editor-only storyboard kind', () => {
+    const schema = presetToolSchemas.get_presets;
+    expect(schema.parse({ kind: 'video' })).toEqual({ kind: 'video' });
+    expect(schema.safeParse({ kind: 'storyboard' }).success).toBe(false);
+  });
+
+  it('lists and resolves exactly the seeded evergreen preset keys', () => {
+    const seeded = PRESET_CATALOG.map(({ key, label, type, values }) => ({
+      attributes: { category: type, key, label, ...values },
+    }));
+    const listed = listPresetSummaries(seeded, {});
+    expect(listed.map(({ key }) => key)).toEqual(
+      PRESET_CATALOG.map(({ key }) => key),
+    );
+    for (const { key, kind } of listed) {
+      expect(describePreset(seeded, { key })).toMatchObject({ key, kind });
+    }
+  });
+
+  it('lists only valid presets returned by the API', () => {
     expect(
       listPresetSummaries(rows, {}).map((preset) => [preset.kind, preset.key]),
     ).toEqual([
       ['image', 'studio-banner'],
       ['cinematic-short', 'cinematic-anime-short'],
-      ['storyboard', 'productLaunch'],
-      ['storyboard', 'founderStory'],
-      ['storyboard', 'beforeAfter'],
     ]);
   });
 
   it('filters by kind and by search text', () => {
     expect(
-      listPresetSummaries(rows, { kind: 'storyboard' }).map((p) => p.key),
-    ).toEqual(['productLaunch', 'founderStory', 'beforeAfter']);
+      listPresetSummaries(rows, { kind: 'image' }).map((p) => p.key),
+    ).toEqual(['studio-banner']);
     expect(
       listPresetSummaries(rows, { search: 'BANNER' }).map((p) => p.key),
     ).toEqual(['studio-banner']);
@@ -170,15 +188,18 @@ describe('describePreset', () => {
     });
   });
 
-  it('reads an image preset and a storyboard starter by key', () => {
+  it('reads an image preset by key', () => {
     expect(describePreset(rows, { key: 'studio-banner' })).toMatchObject({
       kind: 'image',
       values: { aspectRatio: '21:9' },
     });
-    expect(describePreset(rows, { key: 'productLaunch' })).toMatchObject({
-      kind: 'storyboard',
-      shotCount: 5,
-    });
+  });
+
+  it('does not invent editor starters when the caller has no catalog rows', () => {
+    expect(listPresetSummaries([], {})).toEqual([]);
+    expect(() => describePreset([], { key: 'productLaunch' })).toThrow(
+      PresetNotFoundError,
+    );
   });
 
   it('rejects an unknown key, invalid slots, and slots on other kinds', () => {
