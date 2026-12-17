@@ -59,6 +59,11 @@ import {
   StatusText,
 } from '@mcp/ui/card-parts';
 import { cards } from '@mcp/ui/card-preview-data';
+import {
+  CardPreviewDialog,
+  hasPromptDialogTrigger,
+  mediaPromptDetails,
+} from '@mcp/ui/card-preview-dialog';
 import { ScheduleReviewDetails } from '@mcp/ui/card-schedule-review-details';
 import {
   Description,
@@ -104,13 +109,6 @@ import {
   DefinitionList,
   DefinitionTerm,
 } from '@ui/primitives/definition-list';
-import {
-  Dialog,
-  DialogBody,
-  DialogClose,
-  DialogContent,
-  DialogTitle,
-} from '@ui/primitives/dialog';
 import { EmptyState } from '@ui/primitives/empty-state';
 import { Skeleton } from '@ui/primitives/skeleton';
 import Spinner from '@ui/primitives/spinner';
@@ -338,20 +336,6 @@ function usePendingCard(
 }
 function readFirstCard(result: unknown): McpCard | undefined {
   return readView(result)?.cards[0];
-}
-const MEDIA_DESCRIPTION_DIALOG_THRESHOLD = 120;
-
-function mediaPromptDetails(item: McpCard): CardPromptDetails | undefined {
-  const facts = item.promptFacts?.length ? item.promptFacts : undefined;
-  const promptText = item.description || undefined;
-  return facts || promptText ? { facts, text: promptText } : undefined;
-}
-
-function hasPromptDialogTrigger(item: McpCard): boolean {
-  return Boolean(
-    item.promptFacts?.length ||
-      item.description.length > MEDIA_DESCRIPTION_DIALOG_THRESHOLD,
-  );
 }
 
 function MediaPreview({
@@ -1553,90 +1537,12 @@ function Preview({ result, notice, bridge }: PreviewProps) {
             : ''}
         </Text>
       </div>
-      <Dialog
-        open={image !== null}
-        onOpenChange={(open) => {
-          if (!open) closeImage();
-        }}
-      >
-        <DialogContent
-          aria-modal="true"
-          showCloseButton={false}
-          className={
-            image?.src
-              ? 'lightbox max-w-4xl'
-              : image?.content
-                ? 'reader max-w-3xl'
-                : 'prompt-dialog max-w-2xl'
-          }
-          onOpenAutoFocus={(event) => {
-            event.preventDefault();
-            closeButton.current?.focus();
-          }}
-          onCloseAutoFocus={(event) => {
-            event.preventDefault();
-            returnFocus.current?.focus();
-          }}
-        >
-          <DialogTitle>{image?.title || 'Generated image'}</DialogTitle>
-          <DialogBody className="flex flex-col gap-4">
-            {image?.content ? (
-              <Text
-                as="p"
-                size="sm"
-                className="whitespace-pre-wrap break-words leading-relaxed"
-              >
-                {image.content}
-              </Text>
-            ) : (
-              <>
-                {image?.src ? (
-                  <Image
-                    src={image.src}
-                    alt={image.title}
-                    width={0}
-                    height={0}
-                    className="mx-auto h-auto max-h-[75vh] w-auto max-w-full object-contain"
-                  />
-                ) : null}
-                {image?.prompt?.facts?.length ? (
-                  <DefinitionList variant="compact" className="prompt-details">
-                    {image.prompt.facts.map((fact) => (
-                      <div key={fact.label} className="flex flex-col gap-0.5">
-                        <DefinitionTerm className="text-foreground/70">
-                          {fact.label}
-                        </DefinitionTerm>
-                        <DefinitionDetail className="min-w-0 whitespace-pre-line break-words text-sm text-foreground">
-                          {fact.value}
-                        </DefinitionDetail>
-                      </div>
-                    ))}
-                  </DefinitionList>
-                ) : null}
-                {image?.prompt?.text ? (
-                  <Text
-                    as="p"
-                    size="sm"
-                    className="whitespace-pre-wrap break-words leading-relaxed"
-                  >
-                    {image.prompt.text}
-                  </Text>
-                ) : null}
-              </>
-            )}
-          </DialogBody>
-          <DialogClose asChild>
-            <Button
-              ref={closeButton}
-              withWrapper={false}
-              variant={ButtonVariant.SECONDARY}
-              className="close"
-            >
-              Close
-            </Button>
-          </DialogClose>
-        </DialogContent>
-      </Dialog>
+      <CardPreviewDialog
+        preview={image}
+        closeButton={closeButton}
+        returnFocus={returnFocus}
+        onClose={closeImage}
+      />
     </>
   );
 }
