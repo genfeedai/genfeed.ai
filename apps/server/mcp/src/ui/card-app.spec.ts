@@ -1622,6 +1622,137 @@ it('shows the external fallback when shared video playback rejects', async () =>
   expect(document.querySelector('img[alt="Video unavailable"]')).toBeNull();
 });
 
+it.each([4, 7])(
+  'refreshes all %i scheduled slides and thumbnails through the scoped post read',
+  async (count) => {
+    const view = (version: string) => {
+      const media = Array.from({ length: count }, (_, order) => ({
+        assetId: `asset-${order}`,
+        kind: 'image',
+        order,
+        url: `https://cdn.genfeed.ai/${order}.png?v=${version}`,
+        thumbnailUrl: `https://cdn.genfeed.ai/${order}.webp?v=${version}`,
+      }));
+      return buildCardView('get_posts', {
+        post: {
+          id: 'post-1',
+          platform: 'instagram',
+          status: 'scheduled',
+          media,
+        },
+      });
+    };
+    const stale = view('old');
+    message('ui/notifications/tool-result', {
+      structuredContent: {
+        genfeedCards: {
+          ...stale,
+          cards: stale?.cards.map((card) => ({
+            ...card,
+            organization: 'org-b',
+          })),
+        },
+      },
+    });
+    const images = (part: string) =>
+      Array.from(
+        document.querySelectorAll<HTMLImageElement>(
+          `[data-testid="preview-carousel-${part}"] img`,
+        ),
+      );
+    expect(images('track')).toHaveLength(count);
+    for (const image of images('track'))
+      image.dispatchEvent(new Event('error'));
+    await vi.advanceTimersByTimeAsync(10);
+    const postRead = {
+      name: 'get_content',
+      arguments: {
+        action: 'posts',
+        input: { postId: 'post-1' },
+        organization: 'org-b',
+      },
+    };
+    expect(hostCalls('tools/call').map((call) => call.params)).toEqual([
+      postRead,
+    ]);
+    if (count === 7) {
+      reply(hostCalls('tools/call').at(-1)?.id, {
+        structuredContent: { genfeedCards: stale },
+      });
+      await vi.advanceTimersByTimeAsync(10);
+      const reload = [...document.querySelectorAll('button')].find(
+        (button) => button.textContent === 'Reload preview',
+      );
+      assert.isDefined(reload);
+      reload.click();
+      await vi.advanceTimersByTimeAsync(10);
+      expect(hostCalls('tools/call').at(-1)?.params).toEqual(postRead);
+    }
+    reply(hostCalls('tools/call').at(-1)?.id, {
+      structuredContent: { genfeedCards: view('fresh') },
+    });
+    await vi.advanceTimersByTimeAsync(10);
+    for (const [part, ext] of [
+      ['track', 'png'],
+      ['thumbnails', 'webp'],
+    ]) {
+      expect(images(part).map((image) => image.src)).toEqual(
+        Array.from(
+          { length: count },
+          (_, i) => `https://cdn.genfeed.ai/${i}.${ext}?v=fresh`,
+        ),
+      );
+    }
+    expect(document.body.textContent).not.toContain('Preview unavailable');
+  },
+);
+
+it('keeps the original post on changed attachments and retries an unchanged URL on manual reload', async () => {
+  const post = (assetId: string) =>
+    buildCardView('get_posts', {
+      post: {
+        id: 'scheduled',
+        platform: 'instagram',
+        status: 'scheduled',
+        media: [
+          {
+            assetId,
+            kind: 'image',
+            url: `https://cdn.genfeed.ai/${assetId}.png`,
+          },
+        ],
+      },
+    });
+  const original = post('original');
+  message('ui/notifications/tool-result', {
+    structuredContent: { genfeedCards: original },
+  });
+  const image = () =>
+    document.querySelector('img[src="https://cdn.genfeed.ai/original.png"]');
+  const first = image();
+  assert.isNotNull(first);
+  first.dispatchEvent(new Event('error'));
+  await vi.advanceTimersByTimeAsync(10);
+  reply(hostCalls('tools/call').at(-1)?.id, {
+    structuredContent: { genfeedCards: post('replacement') },
+  });
+  await vi.advanceTimersByTimeAsync(10);
+  expect(image()).toBe(first);
+  const reload = [...document.querySelectorAll('button')].find(
+    (button) => button.textContent === 'Reload preview',
+  );
+  assert.isDefined(reload);
+  reload.click();
+  await vi.advanceTimersByTimeAsync(10);
+  reply(hostCalls('tools/call').at(-1)?.id, {
+    structuredContent: { genfeedCards: original },
+  });
+  await vi.advanceTimersByTimeAsync(10);
+  expect(image()).not.toBeNull();
+  expect(image()).not.toBe(first);
+  expect(document.body.textContent).not.toContain('Preview unavailable');
+});
+
 describe('a Library video whose signed link expired', () => {
   const stale = 'https://cdn.genfeed.ai/clip.mp4?Expires=1';
   const fresh = 'https://cdn.genfeed.ai/clip.mp4?Expires=2';

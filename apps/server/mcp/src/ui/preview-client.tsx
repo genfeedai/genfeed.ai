@@ -469,6 +469,7 @@ function CardPreview({
   const [failedCoverId, setFailedCoverId] = useState<string | null>(null);
   const {
     hasError: failed,
+    retryVersion,
     isReloading,
     onError: onMediaError,
     onReload,
@@ -562,6 +563,7 @@ function CardPreview({
           </Heading>
         )}
         <PlatformPreview
+          key={retryVersion}
           className="min-w-0"
           isPublished={current.status.toLowerCase() === 'published'}
           target={{
