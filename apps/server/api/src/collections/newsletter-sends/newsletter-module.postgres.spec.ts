@@ -18,7 +18,7 @@ import { NewsletterProviderEventsService } from '@api/collections/newsletter-sen
 import { NewsletterPublicService } from '@api/collections/newsletter-sends/services/newsletter-public.service';
 import { NewsletterRecipientAccessService } from '@api/collections/newsletter-sends/services/newsletter-recipient-access.service';
 import { NewsletterSendsService } from '@api/collections/newsletter-sends/services/newsletter-sends.service';
-import type { NewsletterSettingsService } from '@api/collections/newsletter-sends/services/newsletter-settings.service';
+import { NewsletterSettingsService } from '@api/collections/newsletter-sends/services/newsletter-settings.service';
 import type { NewsletterUsageService } from '@api/collections/newsletter-sends/services/newsletter-usage.service';
 import {
   createNewsletterToken,
@@ -28,7 +28,10 @@ import { BrandSubscribersService } from '@api/collections/newsletter-subscribers
 import type { NewslettersService } from '@api/collections/newsletters/services/newsletters.service';
 import { EmailPerformanceService } from '@api/services/email-performance/email-performance.service';
 import type { NotificationsService } from '@api/services/notifications/notifications.service';
-import type { IEmailDeliveryRequest } from '@genfeedai/contracts/interfaces';
+import type {
+  IEmailBatchDeliveryRequest,
+  IEmailDeliveryRequest,
+} from '@genfeedai/contracts/interfaces';
 import { PrismaClient } from '@genfeedai/prisma';
 import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
@@ -80,6 +83,7 @@ describe.skipIf(!connectionString)(
     let publicNewsletter: NewsletterPublicService;
     /** Every email handed to the notifications app, in order. */
     let outbox: IEmailDeliveryRequest[];
+    const deliverBatch = vi.fn<NotificationsService['deliverEmailBatch']>();
     let rejectNextDelivery = false;
     let hasSubscriberCapacity = true;
     const checkCapacity = vi.fn(async () => hasSubscriberCapacity);
@@ -142,6 +146,7 @@ describe.skipIf(!connectionString)(
       });
       const db = asPrismaService(prisma);
       const notifications = {
+        deliverEmailBatch: deliverBatch,
         deliverEmail: async (request: IEmailDeliveryRequest) => {
           if (rejectNextDelivery) {
             rejectNextDelivery = false;
@@ -301,6 +306,14 @@ describe.skipIf(!connectionString)(
       hasSubscriberCapacity = true;
       remainingEmails = null;
       outbox = [];
+      deliverBatch
+        .mockReset()
+        .mockImplementation(
+          async ({ messages }: IEmailBatchDeliveryRequest) => {
+            outbox.push(...messages);
+            return messages.map(() => ({ emailId: randomUUID() }));
+          },
+        );
       rejectNextDelivery = false;
     });
 
@@ -376,6 +389,224 @@ describe.skipIf(!connectionString)(
       );
       return sendId;
     }
+
+    it('allows attribution to be turned off without a paid plan', async () => {
+      const brandId = await seedBrand();
+      const settings = new NewsletterSettingsService(asPrismaService(prisma));
+      expect(
+        (await settings.get(organizationId, brandId)).isAttributionEnabled,
+      ).toBe(true);
+      await settings.update(organizationId, brandId, {
+        isAttributionEnabled: false,
+      });
+      expect(
+        (await settings.get(organizationId, brandId)).isAttributionEnabled,
+      ).toBe(false);
+    });
+
+    it('replays a lost acknowledgement with the same key and reconciles early receipts', async () => {
+      const brandId = await seedBrand();
+      await seedSubscriber(brandId, 'early@example.test', 'active');
+      await seedSubscriber(brandId, 'other@example.test', 'active');
+      const sendId = await seedSend(brandId);
+      const accepted = [{ emailId: randomUUID() }, { emailId: randomUUID() }];
+      deliverBatch
+        .mockImplementationOnce(async () => {
+          await receipt(accepted[0].emailId, 'email.opened');
+          throw new Error('Lost acknowledgement');
+        })
+        .mockResolvedValueOnce(accepted);
+      await sends.processSend(sendId);
+      await pool.query(
+        `UPDATE "${schema}"."newsletter_send_recipients" SET "nextAttemptAt"=null WHERE "sendId"=$1`,
+        [sendId],
+      );
+      await sends.processSend(sendId);
+      expect(deliverBatch.mock.calls[1][0]).toEqual(
+        deliverBatch.mock.calls[0][0],
+      );
+      const rows = await prisma.newsletterSendRecipient.findMany({
+        where: { sendId },
+        orderBy: { id: 'asc' },
+      });
+      expect(rows).toMatchObject([
+        {
+          status: 'sent',
+          openCount: 1,
+          providerMessageId: accepted[0].emailId,
+        },
+        {
+          status: 'sent',
+          openCount: 0,
+          providerMessageId: accepted[1].emailId,
+        },
+      ]);
+    });
+
+    it('sends only the preview to a free reader and excludes suppressed, deleted and unsubscribed recipients on retry', async () => {
+      const brandId = await seedBrand();
+      for (const name of ['reader', 'suppressed', 'removed', 'left'])
+        await seedSubscriber(brandId, `${name}@preview.test`, 'active');
+      const sendId = await seedSend(brandId);
+      await pool.query(
+        `UPDATE "${schema}"."newsletters" SET "accessLevel"='paid' WHERE "brandId"=$1`,
+        [brandId],
+      );
+      await pool.query(
+        `UPDATE "${schema}"."newsletter_sends" SET "previewHtml"='<p>Preview</p>',"previewText"='Preview Field Notes 1 Test Street' WHERE "id"=$1`,
+        [sendId],
+      );
+      deliverBatch.mockImplementationOnce(async ({ messages }) =>
+        messages.map(() => ({ retryable: true, message: 'rate limited' })),
+      );
+      await sends.processSend(sendId);
+      await pool.query(
+        `UPDATE "${schema}"."newsletter_send_recipients" SET "nextAttemptAt"=null WHERE "sendId"=$1`,
+        [sendId],
+      );
+      await pool.query(
+        `UPDATE "${schema}"."brand_subscribers" SET "isDeleted"=true WHERE "brandId"=$1 AND "email"='removed@preview.test'`,
+        [brandId],
+      );
+      await pool.query(
+        `UPDATE "${schema}"."brand_subscribers" SET "status"='unsubscribed' WHERE "brandId"=$1 AND "email"='left@preview.test'`,
+        [brandId],
+      );
+      await prisma.emailSuppression.create({
+        data: {
+          recipientHash: subscriberEmailHash('suppressed@preview.test'),
+          reason: 'email.bounced',
+        },
+      });
+      await sends.processSend(sendId);
+      expect(outbox).toMatchObject([
+        {
+          to: 'reader@preview.test',
+          html: '<p>Preview</p>',
+          text: 'Preview Field Notes 1 Test Street',
+        },
+      ]);
+      expect(
+        await prisma.newsletterSend.findUnique({ where: { id: sendId } }),
+      ).toMatchObject({ sentCount: 1, skippedCount: 3 });
+    });
+
+    it('fails closed when the sender address changes after scheduling', async () => {
+      const brandId = await seedBrand();
+      await seedSubscriber(brandId, 'compliance@batch.test', 'active');
+      const sendId = await seedSend(brandId);
+      postalAddress = '2 Other Street';
+      await sends.processSend(sendId);
+      expect(outbox).toEqual([]);
+      expect(
+        await prisma.newsletterSend.findUnique({ where: { id: sendId } }),
+      ).toMatchObject({ sentCount: 0, failedCount: 1 });
+    });
+
+    it('records partial results and retries only the transient failure with a new key', async () => {
+      const brandId = await seedBrand();
+      for (const name of ['ok', 'bad', 'retry'])
+        await seedSubscriber(brandId, `${name}@batch.test`, 'active');
+      const sendId = await seedSend(brandId);
+      const accepted = randomUUID();
+      deliverBatch.mockImplementationOnce(async ({ messages }) =>
+        messages.map(({ to }) =>
+          to === 'ok@batch.test'
+            ? { emailId: accepted }
+            : { message: 'rejected', retryable: to === 'retry@batch.test' },
+        ),
+      );
+      await sends.processSend(sendId);
+      const rows = await prisma.newsletterSendRecipient.findMany({
+        where: { sendId },
+        include: { subscriber: true },
+      });
+      expect(
+        rows.find((r) => r.subscriber.email === 'ok@batch.test'),
+      ).toMatchObject({ status: 'sent', providerMessageId: accepted });
+      expect(
+        rows.find((r) => r.subscriber.email === 'bad@batch.test'),
+      ).toMatchObject({ status: 'failed', attemptCount: 1 });
+      const retry = rows.find((r) => r.subscriber.email === 'retry@batch.test');
+      expect(retry).toMatchObject({ status: 'pending', attemptCount: 1 });
+      expect(retry?.nextAttemptAt?.getTime()).toBeGreaterThan(
+        Date.now() + 50000,
+      );
+      await prisma.newsletterSendRecipient.update({
+        where: { id: retry?.id },
+        data: { nextAttemptAt: null },
+      });
+      await sends.processSend(sendId);
+      expect(outbox.map((m) => m.to)).toEqual(['retry@batch.test']);
+      expect(deliverBatch.mock.calls[0][0].idempotencyKey).not.toBe(
+        deliverBatch.mock.calls[1][0].idempotencyKey,
+      );
+    });
+
+    it('stops after five retryable failures', async () => {
+      const brandId = await seedBrand();
+      await seedSubscriber(brandId, 'retry@exhausted.test', 'active');
+      const sendId = await seedSend(brandId);
+      deliverBatch.mockResolvedValue([{ message: 'busy', retryable: true }]);
+      for (let attempt = 1; attempt <= 5; attempt++) {
+        await sends.processSend(sendId);
+        const row = await prisma.newsletterSendRecipient.findFirstOrThrow({
+          where: { sendId },
+        });
+        expect(row).toMatchObject({
+          attemptCount: attempt,
+          status: attempt === 5 ? 'failed' : 'pending',
+        });
+        if (attempt !== 5)
+          await prisma.newsletterSendRecipient.update({
+            where: { id: row.id },
+            data: { nextAttemptAt: null },
+          });
+      }
+      expect(
+        await prisma.newsletterSend.findUnique({ where: { id: sendId } }),
+      ).toMatchObject({ status: 'completed', failedCount: 1 });
+    });
+
+    it('pauses between pages and resumes only the unsent recipients', async () => {
+      const brandId = await seedBrand();
+      await Promise.all(
+        Array.from({ length: 51 }, (_, i) =>
+          seedSubscriber(brandId, `${i}@pause.test`, 'active'),
+        ),
+      );
+      const sendId = await seedSend(brandId);
+      deliverBatch.mockImplementationOnce(async ({ messages }) => {
+        await sends.control(user, sendId, 'pause');
+        outbox.push(...messages);
+        return messages.map(() => ({ emailId: randomUUID() }));
+      });
+      await sends.processSend(sendId);
+      expect(outbox).toHaveLength(50);
+      await sends.control(user, sendId, 'resume');
+      await sends.processSend(sendId);
+      expect(outbox).toHaveLength(51);
+      expect(new Set(outbox.map((item) => item.to)).size).toBe(51);
+    });
+
+    it('keeps accepted mail when cancellation overlaps the batch and stops before the next page', async () => {
+      const brandId = await seedBrand();
+      await Promise.all(
+        Array.from({ length: 51 }, (_, i) =>
+          seedSubscriber(brandId, `${i}@cancel.test`, 'active'),
+        ),
+      );
+      const sendId = await seedSend(brandId);
+      deliverBatch.mockImplementationOnce(async ({ messages }) => {
+        await sends.control(user, sendId, 'cancel');
+        return messages.map(() => ({ emailId: randomUUID() }));
+      });
+      await sends.processSend(sendId);
+      expect(
+        await prisma.newsletterSend.findUnique({ where: { id: sendId } }),
+      ).toMatchObject({ status: 'canceled', sentCount: 50, skippedCount: 1 });
+      expect(outbox).toEqual([]);
+    });
 
     it('rechecks suppression after a pause and never processes canceled sends', async () => {
       const brandId = await seedBrand();

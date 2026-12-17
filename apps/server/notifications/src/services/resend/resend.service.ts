@@ -1,6 +1,11 @@
+import {
+  EMAIL_BATCH_LIMIT,
+  type IEmailBatchDeliveryRequest,
+  type IEmailBatchDeliveryResponse,
+} from '@genfeedai/contracts/interfaces';
 import { LoggerService } from '@libs/logger/logger.service';
 import { CallerUtil } from '@libs/utils/caller/caller.util';
-import { Injectable } from '@nestjs/common';
+import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigService } from '@notifications/config/config.service';
 import { NotificationRuntimeSettingsService } from '@notifications/services/runtime-settings/notification-runtime-settings.service';
 import { type ErrorResponse, Resend } from 'resend';
@@ -136,6 +141,110 @@ export class ResendService {
     return this.configService.isResendEnabled();
   }
 
+  private emailOptions(
+    payload: ResendEmailPayload,
+    settings: Awaited<ReturnType<NotificationRuntimeSettingsService['get']>>,
+  ) {
+    return {
+      from: withResendDisplayName(
+        resolveResendFromAddress({
+          configuredFrom: settings.emailFromAddress ?? undefined,
+          isDevelopment: this.configService.isDevelopment,
+          payloadFrom: payload.from,
+        }),
+        payload.from ? undefined : payload.fromName,
+      ),
+      ...(payload.headers ? { headers: payload.headers } : {}),
+      html: payload.html,
+      replyTo: payload.replyTo || (settings.emailReplyToAddress ?? undefined),
+      subject: payload.subject
+        .replace(/[ \t\r\n]+/g, (space) =>
+          SUBJECT_LINE_BREAK.test(space) ? ' ' : space,
+        )
+        .trim(),
+      text: payload.text,
+      to: payload.to,
+    };
+  }
+
+  async sendEmailBatch({
+    idempotencyKey,
+    messages,
+  }: IEmailBatchDeliveryRequest): Promise<IEmailBatchDeliveryResponse> {
+    const rejected = {
+      message: 'Email provider rejected delivery',
+      retryable: false,
+    };
+    const unavailable = {
+      message: 'Email delivery is temporarily unavailable',
+      retryable: true,
+    };
+    if (!messages.length || messages.length > EMAIL_BATCH_LIMIT)
+      return { results: messages.map(() => rejected) };
+    if (!this.isConfigured())
+      return { results: messages.map(() => unavailable) };
+    try {
+      const resend = new Resend(this.configService.get('RESEND_API_KEY') || '');
+      const settings = await this.runtimeSettings.get();
+      const { data, error } = await resend.batch.send(
+        messages.map((message) => this.emailOptions(message, settings)),
+        { batchValidation: 'permissive', idempotencyKey },
+      );
+      if (error) throw ResendEmailDeliveryError.fromResponse(error);
+
+      // Permissive validation omits rejected messages from the success array.
+      const errors = data.errors ?? [];
+      const failed = new Set(errors.map((item) => item.index));
+      if (
+        failed.size !== errors.length ||
+        data.data.length + failed.size !== messages.length ||
+        errors.some(
+          ({ index }) =>
+            !Number.isInteger(index) || index < 0 || index >= messages.length,
+        ) ||
+        data.data.some((item) => !item.id?.trim())
+      ) {
+        throw new Error('Invalid batch acknowledgement');
+      }
+      let accepted = 0;
+      return {
+        results: messages.map((_, index) =>
+          failed.has(index) ? rejected : { emailId: data.data[accepted++].id },
+        ),
+      };
+    } catch (error: unknown) {
+      const failure =
+        error instanceof ResendEmailDeliveryError
+          ? error
+          : ResendEmailDeliveryError.fromCause(error);
+      // Provider text may contain addresses, credentials or personalized links.
+      this.loggerService.error(
+        'Email batch delivery failed',
+        new Error('Email provider request failed'),
+        {
+          messageCount: messages.length,
+          retryable: failure.retryable,
+          statusCode: failure.statusCode,
+        },
+      );
+      if (
+        failure.statusCode === null ||
+        failure.statusCode >= 500 ||
+        failure.providerCode === 'concurrent_idempotent_requests'
+      ) {
+        // No definitive acknowledgement. The worker must replay the original key.
+        throw new ServiceUnavailableException(
+          'Email batch delivery unconfirmed',
+        );
+      }
+      return {
+        results: messages.map(() =>
+          failure.retryable ? unavailable : rejected,
+        ),
+      };
+    }
+  }
+
   async sendEmail(payload: ResendEmailPayload): Promise<string | null> {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
@@ -147,31 +256,7 @@ export class ResendService {
     try {
       const resend = new Resend(this.configService.get('RESEND_API_KEY') || '');
       const response = await resend.emails.send(
-        {
-          from: withResendDisplayName(
-            resolveResendFromAddress({
-              configuredFrom:
-                (await this.runtimeSettings.get()).emailFromAddress ??
-                undefined,
-              isDevelopment: this.configService.isDevelopment,
-              payloadFrom: payload.from,
-            }),
-            payload.from ? undefined : payload.fromName,
-          ),
-          ...(payload.headers ? { headers: payload.headers } : {}),
-          html: payload.html,
-          replyTo:
-            payload.replyTo ||
-            ((await this.runtimeSettings.get()).emailReplyToAddress ??
-              undefined),
-          subject: payload.subject
-            .replace(/[ \t\r\n]+/g, (space) =>
-              SUBJECT_LINE_BREAK.test(space) ? ' ' : space,
-            )
-            .trim(),
-          text: payload.text,
-          to: payload.to,
-        },
+        this.emailOptions(payload, await this.runtimeSettings.get()),
         payload.idempotencyKey
           ? { idempotencyKey: payload.idempotencyKey }
           : undefined,
