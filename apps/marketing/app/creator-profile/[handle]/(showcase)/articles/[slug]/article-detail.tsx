@@ -375,6 +375,7 @@ export default function ArticleDetail({
             applyHref={applyHref}
             articleId={article.id}
             generations={generations}
+            referralCode={referralCode}
             handle={handle}
             preview={{ html, sections }}
             slug={article.slug}
@@ -384,6 +385,7 @@ export default function ArticleDetail({
           <ArticleContent
             applyHref={applyHref}
             generations={generations}
+            referralCode={referralCode}
             sanitizedHtml={html}
             sections={sections}
             slug={article.slug}

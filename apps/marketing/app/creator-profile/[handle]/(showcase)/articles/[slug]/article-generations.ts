@@ -6,6 +6,8 @@ import type {
   ArticleGenerationBlockData,
 } from '@props/content/public-article.props';
 
+export type ArticleReferral = { referralCode?: string | null };
+
 /** A whole generation block as the sanitizer serializes it. */
 const GENERATION_BLOCK_PATTERN =
   /<figure\b[^>]*\bdata-genfeed-generation="(?:image|video)"[^>]*>[\s\S]*?<\/figure>/gi;

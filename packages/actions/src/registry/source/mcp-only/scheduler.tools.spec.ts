@@ -154,6 +154,7 @@ describe('MCP_SCHEDULER_TOOLS', () => {
       'media',
       'platform',
       'publishMode',
+      'scheduledDate',
       'settings',
       'visibility',
     ]);

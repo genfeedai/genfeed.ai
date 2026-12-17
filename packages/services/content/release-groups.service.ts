@@ -17,6 +17,7 @@ import { API_ENDPOINTS, MAX_PAGE_SIZE } from '@genfeedai/contracts/constants';
 import type {
   IPaginatedResponse,
   IReleaseGroup,
+  PostSpacingWarning,
 } from '@genfeedai/contracts/interfaces';
 import { EnvironmentService } from '@services/core/environment.service';
 import { HTTPBaseService } from '@services/core/interceptor.service';
@@ -144,6 +145,24 @@ export class ReleaseGroupsService extends HTTPBaseService {
       total,
       totalPages,
     };
+  }
+
+  async releaseSpacing(
+    releaseIds: string[],
+    signal?: AbortSignal,
+  ): Promise<PostSpacingWarning[]> {
+    const warnings: PostSpacingWarning[] = [];
+    for (let start = 0; start < releaseIds.length; start += 100) {
+      const response = await this.instance.post<{
+        warnings: PostSpacingWarning[];
+      }>(
+        `${EnvironmentService.apiEndpoint}${API_ENDPOINTS.SCHEDULES}/spacing`,
+        { releaseIds: releaseIds.slice(start, start + 100) },
+        { signal },
+      );
+      warnings.push(...response.data.warnings);
+    }
+    return warnings;
   }
 
   async findOne(releaseId: string): Promise<IReleaseGroup> {

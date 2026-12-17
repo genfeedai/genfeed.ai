@@ -9,6 +9,7 @@ import {
 
 function buildClient() {
   return {
+    scheduler: { releaseSpacing: vi.fn().mockResolvedValue([]) },
     controlScheduledRelease: vi
       .fn()
       .mockResolvedValue({ id: 'release-1', status: 'paused' }),
@@ -823,5 +824,73 @@ describe('handleSchedulerTool', () => {
       }),
     ).rejects.toThrow(/settings must be an object/);
     expect(client.validateSchedulerTarget).not.toHaveBeenCalled();
+  });
+});
+
+describe('scheduler spacing', () => {
+  const warning = {
+    code: 'channel_target.post_spacing',
+    message: '10 min from lunch',
+    severity: 'warning',
+    releaseId: 'r2',
+  };
+  const release = {
+    title: 'Coffee',
+    baseContent: 'Coffee',
+    targets: [{ credentialId: 'account', platform: 'twitter' }],
+    scheduledDate: '2026-12-20T12:10:00Z',
+    timezone: 'UTC',
+  };
+  it('checks the proposed time and keeps channel validation advisory', async () => {
+    const client = buildClient();
+    client.validateSchedulerTarget.mockImplementation(async (input) => ({
+      valid: true,
+      warnings: input.scheduledDate === release.scheduledDate ? [warning] : [],
+    }));
+    const result = await call(client, 'validate_scheduler_target', {
+      ...release.targets[0],
+      scheduledDate: release.scheduledDate,
+    });
+    expect(result).toMatchObject({
+      structuredContent: { data: { valid: true, warnings: [warning] } },
+    });
+    expect(result.content[0].text).toContain(warning.message);
+  });
+  it('returns a warning with the stored release even if reading it back fails', async () => {
+    const client = buildClient();
+    client.getScheduledRelease.mockRejectedValue(new Error('read failed'));
+    client.scheduler.releaseSpacing.mockResolvedValue([warning]);
+    const result = await call(client, 'create_scheduled_release', { release });
+    expect(result).toMatchObject({
+      structuredContent: { data: { status: 'scheduled', warnings: [warning] } },
+    });
+    expect(result.content[0].text).toContain(warning.message);
+  });
+  it('reports spacing for successful batch members alongside partial errors', async () => {
+    const created = [{ index: 1, releaseId: 'r2' }];
+    const errors = [{ index: 0, message: 'invalid' }];
+    const client = buildClient();
+    Object.assign(client.scheduler, {
+      createScheduledReleaseBatch: vi.fn(async () => ({ created, errors })),
+    });
+    client.scheduler.releaseSpacing.mockImplementation(async (ids) =>
+      ids.length === 1 && ids[0] === 'r2' ? [warning] : [],
+    );
+    const result = await call(client, 'create_scheduled_release', {
+      releases: [release, release],
+    });
+    expect(result).toMatchObject({
+      structuredContent: { data: { created, errors, warnings: [warning] } },
+    });
+  });
+  it('preserves the successful receipt if spacing is unavailable', async () => {
+    const client = buildClient();
+    client.scheduler.releaseSpacing.mockRejectedValue(new Error('offline'));
+    const result = await call(client, 'create_scheduled_release', { release });
+    expect(result).toMatchObject({
+      structuredContent: {
+        data: { id: 'release-1', spacingCheck: 'unavailable' },
+      },
+    });
   });
 });

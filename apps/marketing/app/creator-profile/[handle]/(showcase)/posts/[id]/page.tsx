@@ -39,11 +39,18 @@ export async function generateMetadata({
   const title = postTitle(result.post.label, text);
   const description = text.slice(0, 200) || title;
   const url = `${EnvironmentService.apps.website}${creatorPostPath(result.handle, result.post.id)}`;
-  const firstImage = getPostMedia(result.post.ingredients).find(
-    (item) => item.kind === 'image',
-  );
+  const media = getPostMedia(result.post.ingredients);
+  const first = media[0];
+  const poster =
+    first?.kind === 'video'
+      ? result.post.ingredients?.find((item) => item.id === first.id)
+          ?.thumbnailUrl
+      : undefined;
   const image =
-    firstImage?.url || result.brand.bannerUrl || metadata.cards.default;
+    poster ||
+    media.find((item) => item.kind === 'image')?.url ||
+    result.brand.bannerUrl ||
+    metadata.cards.default;
 
   return {
     alternates: { canonical: url },
@@ -54,6 +61,7 @@ export async function generateMetadata({
       siteName: metadata.name,
       title,
       type: 'article',
+      publishedTime: result.post.publishedAt,
       url,
     },
     title: `${title} | @${result.handle}`,

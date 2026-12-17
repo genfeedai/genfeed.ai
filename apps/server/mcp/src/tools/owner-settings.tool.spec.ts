@@ -223,10 +223,42 @@ describe('handleChannelSettingsTool', () => {
         scheduledPosts: [],
         scheduledPostsTotal,
       })),
+      postSpacing: vi.fn(async (_id: string, minutes?: number | null) => ({
+        minimumGapMinutes: minutes ?? 60,
+        usesDefault: minutes == null,
+      })),
       readPostingTimes: vi.fn(async () => [{ hour: 9, minute: 0 }]),
       replacePostingTimes: vi.fn(async () => [{ hour: 18, minute: 30 }]),
     };
   }
+
+  it('sets, disables and restores the account spacing recommendation', async () => {
+    const client = channelClient();
+    const settings = { action: 'post_spacing', credentialId: 'cred-1' };
+    for (const minutes of [90, 0]) {
+      const result = await handleChannelSettingsTool(client, {
+        ...settings,
+        minimumGapMinutes: minutes,
+      });
+      expect(result.structuredContent.data).toMatchObject({
+        changed: true,
+        minimumGapMinutes: minutes,
+        usesDefault: false,
+      });
+    }
+    const reset = await handleChannelSettingsTool(client, {
+      ...settings,
+      reset: true,
+    });
+    expect(reset.structuredContent.data).toMatchObject({
+      changed: true,
+      minimumGapMinutes: 60,
+      usesDefault: true,
+    });
+    await expect(
+      handleChannelSettingsTool(client, { ...settings, minimumGapMinutes: -1 }),
+    ).rejects.toThrow();
+  });
 
   it('disconnects nothing on the first call and says what is at stake', async () => {
     const client = channelClient();

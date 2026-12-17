@@ -1,8 +1,10 @@
+import { ReleaseStatus } from '@genfeedai/contracts';
 import type {
   IArticle,
   ICalendarSlot,
   IPostingCadence,
   IReleaseGroup,
+  PostSpacingWarning,
 } from '@genfeedai/contracts/interfaces';
 import { updateCachedQueries } from '@hooks/auth/update-cached-queries/update-cached-queries';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
@@ -22,6 +24,7 @@ import type {
   ContentCalendarLoadOptions,
   ContentCalendarServices,
 } from '@/features/posts/props/content-calendar-controller.props';
+import { releaseTargets } from '@/features/posts/shared/release-status.helpers';
 
 const LOAD_ERROR = 'Failed to load calendar content';
 const EMPTY_ARTICLES: IArticle[] = [];
@@ -180,6 +183,47 @@ export function useContentCalendarData({
   });
 
   const releasesData = releasesQuery.data;
+  // Read only committed schedules. Keep this query independent so a failed
+  // advisory check never blocks the calendar or clears its cached releases.
+  const scheduled = useMemo(
+    () =>
+      (releasesData ?? []).filter(
+        (release) => release.status === ReleaseStatus.SCHEDULED,
+      ),
+    [releasesData],
+  );
+  const spacing = useAuthedQuery<ReleaseGroupsService, PostSpacingWarning[]>({
+    enabled: scheduled.length > 0,
+    service: createReleaseGroupsService,
+    queryKey: [
+      ...windowKey,
+      'spacing',
+      scheduled.map((release) => [
+        release.id,
+        release.scheduledAt,
+        release.updatedAt,
+        releaseTargets(release).map((target) => target.scheduledAt),
+      ]),
+    ],
+    queryFn: (service, signal) =>
+      service.releaseSpacing(
+        scheduled.map((release) => release.id),
+        signal,
+      ),
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+  });
+  const spacingByRelease = useMemo(() => {
+    const result = new Map<string, PostSpacingWarning[]>();
+    for (const warning of spacing.data ?? []) {
+      if (warning.releaseId)
+        result.set(warning.releaseId, [
+          ...(result.get(warning.releaseId) ?? []),
+          warning,
+        ]);
+    }
+    return result;
+  }, [spacing.data]);
   const supplementaryData = campaignId ? undefined : supplementaryQuery.data;
   const firstLoadError =
     releasesQuery.error && releasesData === undefined
@@ -245,15 +289,23 @@ export function useContentCalendarData({
   const { refetch: refetchSupplementary } = supplementaryQuery;
   const reload = useCallback(() => {
     void refetchReleases();
+    void queryClient.invalidateQueries({ queryKey: [...windowKey, 'spacing'] });
     if (!campaignId) {
       void refetchSupplementary();
     }
-  }, [campaignId, refetchReleases, refetchSupplementary]);
+  }, [
+    campaignId,
+    refetchReleases,
+    refetchSupplementary,
+    queryClient,
+    windowKey,
+  ]);
 
   return {
     articles: supplementaryData?.articles ?? EMPTY_ARTICLES,
     newsletters: supplementaryData?.newsletters ?? EMPTY_NEWSLETTERS,
     releases: releasesData ?? EMPTY_RELEASES,
+    spacingByRelease,
     setReleases,
     slots: supplementaryData?.slots ?? EMPTY_SLOTS,
     setSlots,

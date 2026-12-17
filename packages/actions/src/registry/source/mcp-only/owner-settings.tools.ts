@@ -145,14 +145,28 @@ export const MCP_OWNER_SETTINGS_TOOLS: SourceTool[] = [
   {
     name: 'manage_channel_settings',
     description:
-      'Change the settings of one connected channel (a social account), by credentialId from get_context or check_channel: disconnect removes it from its brand (owner or admin, brand-settings:write, inside the brand limit chosen at consent; posts already published stay); posting_times reads the preferred posting times, or replaces them when times is sent (the same route the app uses, so it needs a posting scope, not an owner). disconnect changes nothing on the first call: it returns the scheduled posts that would lose their channel, and after the person agrees in this conversation, repeat it with confirmed true. Tokens and secrets are never read or written here. Connecting a channel is connect_account or connect_oauth.',
+      'Change the settings of one connected channel (a social account), by credentialId from get_context or check_channel: disconnect removes it from its brand (owner or admin, brand-settings:write, inside the brand limit chosen at consent; posts already published stay); post_spacing reads the recommended posting gap or sets minimumGapMinutes (0 disables warnings, reset restores the default). posting_times reads the preferred posting times, or replaces them when times is sent (the same route the app uses, so it needs a posting scope, not an owner). disconnect changes nothing on the first call: it returns the scheduled posts that would lose their channel, and after the person agrees in this conversation, repeat it with confirmed true. Tokens and secrets are never read or written here. Connecting a channel is connect_account or connect_oauth.',
     creditCost: 0,
     requiredRole: 'user',
     parameters: {
       type: 'object',
       additionalProperties: false,
       properties: {
-        action: { type: 'string', enum: ['disconnect', 'posting_times'] },
+        action: {
+          type: 'string',
+          enum: ['disconnect', 'posting_times', 'post_spacing'],
+        },
+        minimumGapMinutes: {
+          type: 'integer',
+          minimum: 0,
+          maximum: 1440,
+          description:
+            'For post_spacing, the minimum interval in minutes. Omit to read.',
+        },
+        reset: {
+          type: 'boolean',
+          description: 'For post_spacing, restore the platform default.',
+        },
         confirmed: {
           type: 'boolean',
           description:

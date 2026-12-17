@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { preloadButtonTooltip } from '@ui/primitives/button-tooltip';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import ArticleContent from './article-content';
+import { buildArticleSections } from './article-sections';
 
 const copyToClipboard = vi.fn<(value: string) => Promise<boolean>>();
 
@@ -23,6 +24,32 @@ beforeEach(() => {
 });
 
 describe('ArticleContent', () => {
+  it('copies the canonical section URL without tracking or preview parameters', async () => {
+    const canonical = document.createElement('link');
+    canonical.rel = 'canonical';
+    canonical.href = 'https://genfeed.ai/@sam/articles/guide';
+    document.head.append(canonical);
+    try {
+      render(
+        <ArticleContent
+          sanitizedHtml={buildArticleSections('<h3>First step</h3>').html}
+        />,
+      );
+      const anchor = screen.getByRole('link', {
+        name: 'Copy link to section first-step',
+      });
+      expect(anchor).toHaveAttribute('href', '#first-step');
+      fireEvent.click(anchor);
+      await waitFor(() =>
+        expect(copyToClipboard).toHaveBeenCalledWith(
+          `${canonical.href}#first-step`,
+        ),
+      );
+    } finally {
+      canonical.remove();
+    }
+  });
+
   it('turns headings and prompt blocks into useful article actions', async () => {
     render(
       <ArticleContent

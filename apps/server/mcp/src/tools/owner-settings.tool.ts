@@ -166,6 +166,17 @@ const clockTime = z.strictObject({
 });
 
 const channelSettingsInput = z.discriminatedUnion('action', [
+  z
+    .strictObject({
+      action: z.literal('post_spacing'),
+      credentialId: z.string().trim().min(1),
+      minimumGapMinutes: z.number().int().min(0).max(1440).optional(),
+      reset: z.boolean().optional(),
+    })
+    .refine(
+      (input) => !input.reset || input.minimumGapMinutes === undefined,
+      'Choose reset or minimumGapMinutes',
+    ),
   z.strictObject({
     action: z.literal('disconnect'),
     confirmed: z.boolean().optional(),
@@ -182,6 +193,7 @@ type ChannelSettingsToolClient = Pick<
   OwnerSettingsClient,
   | 'disconnectChannel'
   | 'previewChannelDisconnect'
+  | 'postSpacing'
   | 'readPostingTimes'
   | 'replacePostingTimes'
 >;
@@ -191,6 +203,21 @@ export async function handleChannelSettingsTool(
   args: Record<string, unknown>,
 ) {
   const input = channelSettingsInput.parse(args);
+  if (input.action === 'post_spacing') {
+    const minutes = input.reset ? null : input.minimumGapMinutes;
+    const setting = await client.postSpacing(input.credentialId, minutes);
+    return toolResult(
+      {
+        action: input.action,
+        credentialId: input.credentialId,
+        changed: minutes !== undefined,
+        ...setting,
+      },
+      setting.minimumGapMinutes
+        ? `The recommended gap is ${setting.minimumGapMinutes} minutes.`
+        : 'Spacing warnings are off for this account.',
+    );
+  }
   if (input.action === 'posting_times') {
     if (!input.times) {
       const times = await client.readPostingTimes(input.credentialId);
