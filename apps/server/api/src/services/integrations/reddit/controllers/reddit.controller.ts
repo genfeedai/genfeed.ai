@@ -110,6 +110,7 @@ export class RedditController {
   @RequiredScopes(ApiKeyScope.ADMIN)
   async verify(
     @Req() request: Request,
+    @CurrentUser() user: User,
     @Body() createCredentialVerifyDto: CreateCredentialVerifyDto,
   ) {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
@@ -129,6 +130,7 @@ export class RedditController {
         this.credentialsService,
         state,
         CredentialPlatform.REDDIT,
+        user,
       );
       if (claim?.alreadyConnected) {
         return serializeSingle(request, CredentialSerializer, claim.credential);

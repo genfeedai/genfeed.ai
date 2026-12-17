@@ -3,9 +3,15 @@ import { PersonasService } from '@api/collections/personas/services/personas.ser
 import type {
   AvatarVideoGenerationContext,
   AvatarVideoGenerationParams,
+  ResolvedIdentity,
 } from '@api/collections/videos/services/avatar-video-generation.types';
+import {
+  readSpeechWordTimings,
+  SPEECH_WORD_TIMINGS_KEY,
+} from '@api/services/integrations/elevenlabs/elevenlabs-word-timings.util';
 import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
 import { IngredientCategory, IngredientStatus } from '@genfeedai/contracts';
+import { readRecord } from '@genfeedai/utils/data/extract.util';
 import { ConfigService } from '@libs/config/config.service';
 import { readIngredientMediaUrl } from '@libs/media/media-url.util';
 import { Traced } from '@libs/tracing/traced';
@@ -99,10 +105,11 @@ export class AvatarVideoReferenceService {
     );
   }
 
+  /** The saved narration's playable URL, with its word times when known. */
   async resolveAudioIngredient(
     ingredientId: string,
     organizationId: string,
-  ): Promise<string> {
+  ): Promise<Pick<ResolvedIdentity, 'audioUrl' | 'wordTimings'>> {
     const ingredient = await this.ingredientsService.findOne({
       id: ingredientId,
       organizationId,
@@ -137,6 +144,11 @@ export class AvatarVideoReferenceService {
         'The selected narration has no playable audio.',
         HttpStatus.BAD_REQUEST,
       );
-    return url;
+    return {
+      audioUrl: url,
+      wordTimings: readSpeechWordTimings(
+        readRecord(ingredient.providerData)[SPEECH_WORD_TIMINGS_KEY],
+      ),
+    };
   }
 }

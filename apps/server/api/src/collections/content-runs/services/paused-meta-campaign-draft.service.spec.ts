@@ -3,6 +3,7 @@ import { PausedMetaCampaignDraftService } from '@api/collections/content-runs/se
 import { MetaGraphPaginationLimitError } from '@api/services/integrations/meta-ads/services/meta-ads.service';
 import { IngredientCategory, IngredientStatus } from '@genfeedai/contracts';
 import { BrandRemixAdPlatform } from '@genfeedai/contracts/api-types/contracts';
+import type { MetaSpecialAdCategory } from '@genfeedai/contracts/constants/meta-special-ad-category.constant';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 type CapturedWorkflowAction = (request: {
@@ -98,6 +99,7 @@ describe('PausedMetaCampaignDraftService', () => {
     linkUrl: 'https://northstar.example/product',
     organizationId: 'org-1',
     runId: 'run-1',
+    specialAdCategories: ['NONE'] as MetaSpecialAdCategory[],
     userId: 'user-1',
     variant: {
       assetIds: ['image-1'],
@@ -284,6 +286,37 @@ describe('PausedMetaCampaignDraftService', () => {
       'adset-1',
       { name: 'Genfeed Remix run-1-2-variant-1 Ad' },
     );
+  });
+
+  it('declares the stated special ad category and its country on the campaign', async () => {
+    const result = await service.prepare({
+      ...input,
+      specialAdCategories: ['HOUSING'],
+    });
+
+    expect(metaAdsService.createCampaign.mock.calls[0]).toContainEqual(
+      expect.objectContaining({
+        specialAdCategories: ['HOUSING'],
+        specialAdCategoryCountries: ['US'],
+      }),
+    );
+    expect(result.specialAdCategories).toEqual(['HOUSING']);
+  });
+
+  it('refuses to finish a campaign an earlier attempt created with another category', async () => {
+    metaAdsService.listCampaigns.mockResolvedValue([
+      {
+        id: 'campaign-1',
+        name: 'Genfeed Remix run-1-2-variant-1',
+        specialAdCategories: [],
+      },
+    ]);
+
+    await expect(
+      service.prepare({ ...input, specialAdCategories: ['EMPLOYMENT'] }),
+    ).rejects.toThrow('with another special ad category');
+    expect(metaAdsService.createAdSet).not.toHaveBeenCalled();
+    expect(metaAdsService.createAd).not.toHaveBeenCalled();
   });
 
   it('recovers a partial ad failure without duplicating campaign or ad set objects', async () => {

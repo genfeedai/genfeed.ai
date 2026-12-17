@@ -35,6 +35,7 @@ export * from './channel-repurpose.contract';
 export * from './clipper-highlight-detection.contract';
 export * from './content-geo-optimization.contract';
 export * from './content-intelligence-generation.contract';
+export * from './content-language.contract';
 export * from './content-learning-generation.contract';
 export * from './content-optimizer.contract';
 export * from './content-pattern-extraction.contract';

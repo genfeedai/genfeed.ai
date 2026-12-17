@@ -22,12 +22,18 @@ describe('VoicesOperationsController', () => {
   const user = { id: 'user-1' } as User;
   const voice = { id: 'voice-1' };
   let cloneService: { clone: ReturnType<typeof vi.fn> };
-  let generationService: { generate: ReturnType<typeof vi.fn> };
+  let generationService: {
+    estimateSpeech: ReturnType<typeof vi.fn>;
+    generate: ReturnType<typeof vi.fn>;
+  };
   let controller: VoicesOperationsController;
 
   beforeEach(() => {
     cloneService = { clone: vi.fn().mockResolvedValue(voice) };
-    generationService = { generate: vi.fn().mockResolvedValue(voice) };
+    generationService = {
+      estimateSpeech: vi.fn(),
+      generate: vi.fn().mockResolvedValue(voice),
+    };
     controller = new VoicesOperationsController(
       cloneService as unknown as VoiceCloneService,
       generationService as unknown as VoiceGenerationService,
@@ -40,6 +46,29 @@ describe('VoicesOperationsController', () => {
 
     await expect(controller.generate(request, user, dto)).resolves.toBe(voice);
     expect(generationService.generate).toHaveBeenCalledWith(user, dto);
+  });
+
+  it('quotes speech without generating or holding credits', async () => {
+    const quote = {
+      billingMode: 'platform',
+      characters: 5,
+      credits: 2,
+      modelKey: 'elevenlabs/v3',
+    };
+    generationService.estimateSpeech.mockResolvedValue(quote);
+    const dto = { text: 'Hello', voiceId: 'voice-1' };
+
+    await expect(
+      controller.quoteSpeech(request, user, dto),
+    ).resolves.toMatchObject(quote);
+    expect(generationService.estimateSpeech).toHaveBeenCalledWith(user, dto);
+    expect(generationService.generate).not.toHaveBeenCalled();
+    expect(
+      new Reflector().get(
+        CREDITS_KEY,
+        VoicesOperationsController.prototype.quoteSpeech,
+      ),
+    ).toBeUndefined();
   });
 
   it('delegates cloning with the optional upload', async () => {
@@ -68,6 +97,7 @@ describe('VoicesOperationsController', () => {
 
   it.each([
     ['generate', VoicesOperationsController.prototype.generate],
+    ['quoteSpeech', VoicesOperationsController.prototype.quoteSpeech],
     ['cloneVoice', VoicesOperationsController.prototype.cloneVoice],
   ])(
     'preserves the public VoicesController operation id for %s',

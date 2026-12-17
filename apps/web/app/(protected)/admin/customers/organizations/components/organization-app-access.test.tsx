@@ -58,7 +58,8 @@ describe('OrganizationAppAccess', () => {
   it('lists every app once with readable names and a single switch', () => {
     renderAccess();
 
-    expect(screen.getAllByRole('switch')).toHaveLength(20);
+    expect(screen.getAllByRole('switch')).toHaveLength(21);
+    expect(screen.getByRole('switch', { name: 'Ads' })).toBeInTheDocument();
     expect(screen.getByRole('switch', { name: 'Agent' })).toBeInTheDocument();
     expect(screen.getByRole('switch', { name: 'Motion' })).toBeInTheDocument();
     expect(

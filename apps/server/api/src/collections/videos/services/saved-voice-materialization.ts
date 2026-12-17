@@ -2,7 +2,7 @@ import { VoiceProvider } from '@genfeedai/contracts';
 
 export interface SavedVoiceMaterializationCandidate {
   externalVoiceId?: string | null;
-  provider?: VoiceProvider | string | null;
+  voiceProvider?: VoiceProvider | string | null;
   sampleAudioUrl?: string | null;
 }
 
@@ -21,10 +21,10 @@ export function hasSupportedExternalProviderId(
   if (!hasNonEmptyValue(candidate.externalVoiceId)) {
     return false;
   }
-  if (!hasNonEmptyValue(candidate.provider)) {
+  if (!hasNonEmptyValue(candidate.voiceProvider)) {
     return true;
   }
-  return PROVIDER_BACKED_VOICE_PROVIDERS.has(candidate.provider);
+  return PROVIDER_BACKED_VOICE_PROVIDERS.has(candidate.voiceProvider);
 }
 
 export function hasMaterializableSampleAudio(
@@ -33,10 +33,10 @@ export function hasMaterializableSampleAudio(
   if (!hasNonEmptyValue(candidate.sampleAudioUrl)) {
     return false;
   }
-  if (!hasNonEmptyValue(candidate.provider)) {
+  if (!hasNonEmptyValue(candidate.voiceProvider)) {
     return true;
   }
-  return candidate.provider === VoiceProvider.GENFEED_AI;
+  return candidate.voiceProvider === VoiceProvider.GENFEED_AI;
 }
 
 export function isMaterializableSavedVoice(

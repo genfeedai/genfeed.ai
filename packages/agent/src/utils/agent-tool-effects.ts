@@ -26,6 +26,7 @@ const PUBLISHING_CONTENT_TOOLS: ReadonlySet<string> = new Set([
   'record_external_publication',
   'repurpose_post',
   'schedule_post',
+  'translate_post',
 ]);
 
 interface AgentToolEffectCall {

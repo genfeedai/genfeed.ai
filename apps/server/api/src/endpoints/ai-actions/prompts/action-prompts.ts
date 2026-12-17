@@ -81,4 +81,8 @@ export const AI_ACTION_PROMPTS: Record<string, ActionPromptConfig> = {
     modelTier: OpenRouterModelTier.FAST,
     systemPrompt: `Adjust the tone of this text to be {{tone}}. Maintain the core message but change the voice and style to match the requested tone. Return ONLY the adjusted text, nothing else.`,
   },
+  translate: {
+    modelTier: OpenRouterModelTier.FAST,
+    systemPrompt: `Translate this text into {{language}}. Keep the meaning, tone, line breaks and emoji. Copy names, brand names, links, @mentions and #hashtags exactly as they are. Write the way a native speaker would, not word for word. Return ONLY the translation, nothing else.`,
+  },
 };

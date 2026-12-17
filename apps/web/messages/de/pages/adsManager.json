@@ -1,0 +1,99 @@
+{
+  "loading": "Anzeigen werden geladen…",
+  "title": "Werbekampagnen",
+  "search": "Nach Name suchen",
+  "gate": {
+    "title": "Marke auswählen",
+    "description": "Werbekonten gehören zu einer Marke. Wähle eine aus, um ihre Anzeigen zu sehen."
+  },
+  "filters": {
+    "login": "Facebook-Login",
+    "account": "Werbekonto",
+    "range": "Ergebnisse aus",
+    "status": "Status"
+  },
+  "ranges": {
+    "today": "Heute",
+    "yesterday": "Gestern",
+    "last_7d": "Letzte 7 Tage",
+    "last_14d": "Letzte 14 Tage",
+    "last_30d": "Letzte 30 Tage",
+    "last_90d": "Letzte 90 Tage"
+  },
+  "statuses": {
+    "all": "Alle",
+    "active": "Aktiv",
+    "paused": "Pausiert"
+  },
+  "levels": {
+    "campaign": "Kampagnen",
+    "adset": "Anzeigengruppen",
+    "ad": "Anzeigen"
+  },
+  "columns": {
+    "name": "Name",
+    "status": "Status",
+    "budget": "Budget",
+    "spend": "Ausgaben",
+    "impressions": "Impressionen",
+    "clicks": "Klicks",
+    "ctr": "CTR",
+    "conversions": "Conversions",
+    "roas": "ROAS"
+  },
+  "budget": {
+    "daily": "{amount} pro Tag",
+    "lifetime": "{amount} insgesamt",
+    "onAdSets": "Auf Anzeigengruppen festgelegt",
+    "onCampaign": "Auf Kampagne festgelegt"
+  },
+  "facts": {
+    "objective": "Ziel",
+    "optimization": "Optimiert für",
+    "starts": "Beginnt",
+    "ends": "Endet",
+    "costPerClick": "Kosten pro Klick",
+    "costPerConversion": "Kosten pro Conversion",
+    "headline": "Überschrift",
+    "text": "Text",
+    "link": "Link"
+  },
+  "openAdSets": "Anzeigengruppen in {name} öffnen",
+  "openAds": "Anzeigen in {name} öffnen",
+  "viewAdSets": "Anzeigengruppen ansehen",
+  "viewAds": "Anzeigen ansehen",
+  "openInMeta": "Im Meta Werbeanzeigenmanager öffnen",
+  "creativeAlt": "Creative für {name}",
+  "connect": {
+    "title": "Verbinde Facebook, um deine Anzeigen zu sehen",
+    "description": "Deine Kampagnen, Budgets und Ergebnisse erscheinen hier, sobald Facebook verbunden ist.",
+    "action": "Facebook verbinden"
+  },
+  "permission": {
+    "title": "Facebook ist verbunden, aber ohne Zugriff auf Anzeigen",
+    "description": "Verbinde dich erneut und erlaube den Zugriff auf Anzeigen, um deine Kampagnen hier zu sehen.",
+    "action": "Facebook erneut verbinden"
+  },
+  "editNotice": {
+    "title": "Facebook erneut verbinden, um zu bearbeiten",
+    "description": "Du kannst deine Anzeigen ansehen, aber diese Verbindung ist zu alt, um zu bestätigen, dass du sie ändern darfst."
+  },
+  "noAccounts": {
+    "title": "Keine Werbekonten bei diesem Facebook-Login",
+    "description": "Bitte in Meta um Zugriff auf das Werbekonto und aktualisiere dann diese Seite."
+  },
+  "empty": {
+    "campaign": "Noch keine Kampagnen in diesem Werbekonto",
+    "adset": "Noch keine Anzeigengruppen in dieser Kampagne",
+    "ad": "Noch keine Anzeigen in dieser Anzeigengruppe",
+    "filtered": "Nichts passt zu deiner Suche oder deinen Filtern"
+  },
+  "errors": {
+    "credentials": "Deine verbundenen Konten konnten nicht geladen werden",
+    "accounts": "Deine Werbekonten konnten nicht geladen werden",
+    "accountsHelp": "Versuche es erneut. Wenn es weiterhin fehlschlägt, verbinde Facebook erneut.",
+    "list": "Diese Liste konnte nicht geladen werden",
+    "results": "Ergebnisse konnten nicht geladen werden. Deine Anzeigen sind weiterhin unten aufgeführt.",
+    "retry": "Erneut versuchen"
+  }
+}

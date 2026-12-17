@@ -95,6 +95,7 @@ export class MediumController {
   @RequiredScopes(ApiKeyScope.ADMIN)
   async verify(
     @Req() request: Request,
+    @CurrentUser() user: User,
     @Body() createCredentialVerifyDto: CreateCredentialVerifyDto,
   ) {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
@@ -115,6 +116,7 @@ export class MediumController {
         this.credentialsService,
         state,
         CredentialPlatform.MEDIUM,
+        user,
       );
       if (claim?.alreadyConnected) {
         return serializeSingle(request, CredentialSerializer, claim.credential);

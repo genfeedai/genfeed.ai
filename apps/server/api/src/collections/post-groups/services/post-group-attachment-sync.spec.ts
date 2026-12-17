@@ -4,11 +4,15 @@ import type {
   SchedulerTx,
 } from '@api/collections/post-groups/services/post-group.types';
 import { planAttachmentPosts } from '@api/collections/post-groups/services/post-group-attachment-posts.util';
-import { syncReleaseAttachmentPosts } from '@api/collections/post-groups/services/post-group-attachment-sync';
+import {
+  syncAttachmentPostsAfterUpdate,
+  syncReleaseAttachmentPosts,
+} from '@api/collections/post-groups/services/post-group-attachment-sync';
 import {
   createPostTable,
   type PostTableRow as Row,
 } from '@api/collections/post-groups/services/post-group-attachment-sync.testing';
+import type { PostGroupPersistenceService } from '@api/collections/post-groups/services/post-group-persistence.service';
 import {
   CredentialPlatform,
   PostVisibility,
@@ -446,5 +450,80 @@ describe('planAttachmentPosts', () => {
         targetAttachments: [{ body: 'a', kind: ReleaseAttachmentKind.COMMENT }],
       }),
     ).toThrow(BadRequestException);
+  });
+});
+
+describe('syncAttachmentPostsAfterUpdate', () => {
+  const PAIR = {
+    release: [
+      {
+        body: 'Make yours: genfeed.ai/christmas',
+        kind: ReleaseAttachmentKind.THREAD,
+      },
+    ],
+    target: [
+      {
+        body: 'https://genfeed.ai/christmas',
+        kind: ReleaseAttachmentKind.COMMENT,
+      },
+    ],
+  };
+
+  function run(
+    table: ReturnType<typeof createPostTable>,
+    input: Parameters<typeof syncAttachmentPostsAfterUpdate>[1]['input'],
+    target: SchedulerPostTarget,
+  ) {
+    return syncAttachmentPostsAfterUpdate(table as unknown as SchedulerTx, {
+      editableStates: EDITABLE_STATES,
+      groupId: 'group-1',
+      input,
+      organizationId: 'org-1',
+      persistenceService: {
+        getGroupOrThrow: async () => makeGroup({ attachments: PAIR.release }),
+        getTargets: async () => [target],
+      } as unknown as PostGroupPersistenceService,
+      userId: 'user-1',
+    });
+  }
+
+  it('refuses release replies that repeat the link of a channel reply, and queues nothing', async () => {
+    const table = createPostTable();
+
+    await expect(
+      run(
+        table,
+        { attachments: PAIR.release },
+        makeTarget({ targetAttachments: PAIR.target }),
+      ),
+    ).rejects.toThrow(BadRequestException);
+    expect(childrenOf(table)).toHaveLength(0);
+  });
+
+  it('still moves a release that already holds such a pair', async () => {
+    const table = createPostTable();
+
+    await run(
+      table,
+      { scheduledDate: SCHEDULED_AT.toISOString() },
+      makeTarget({ targetAttachments: PAIR.target }),
+    );
+
+    expect(childrenOf(table)).toHaveLength(2);
+  });
+
+  it('does not hold a published channel against an edit of the others', async () => {
+    const table = createPostTable();
+
+    await run(
+      table,
+      { attachments: PAIR.release },
+      makeTarget({
+        targetAttachments: PAIR.target,
+        targetExecutionState: TargetExecutionState.PUBLISHED,
+      }),
+    );
+
+    expect(childrenOf(table)).toHaveLength(0);
   });
 });

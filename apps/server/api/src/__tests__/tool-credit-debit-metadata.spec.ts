@@ -60,6 +60,7 @@ const TOOLS_BY_FILE: Record<string, readonly string[]> = {
   'agent-generation-settings-tool-handler.service.ts': ['enhance_prompt'],
   'agent-media-text-generation.service.ts': ['generate_content'],
   'agent-repurpose-tool-handler.service.ts': ['repurpose_post'],
+  'agent-translate-post-tool-handler.service.ts': ['translate_post'],
   'agent-thread-tool-handler.service.ts': ['draft_thread'],
   'agent-x-actions-tool-handler.service.ts': [
     'fetch_x_posts',

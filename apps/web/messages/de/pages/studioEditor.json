@@ -56,5 +56,46 @@
     "unsaved": "Nicht gespeicherte Änderungen"
   },
   "untitled": "Unbenanntes Projekt",
-  "videoEdit": "Videobearbeitung"
+  "videoEdit": "Videobearbeitung",
+  "finish": {
+    "title": "Dieses Video fertigstellen",
+    "description": "Jede Vorschau nutzt dein Video, dein Skript und deine Marke.",
+    "preview": "Vorschau",
+    "play": "Vorschau abspielen",
+    "pause": "Vorschau pausieren",
+    "styles": "Stil",
+    "loadingWords": "Wörter aus deinem Video werden geladen",
+    "noWords": "Braucht Sprache im Video",
+    "hookLabel": "Hook-Text",
+    "hookHelp": "Aus deinem Skript. Bearbeite ihn oder probiere einen anderen.",
+    "tryAnother": "Anderen probieren",
+    "export": "Video exportieren",
+    "open": "Im Editor öffnen",
+    "exportStarted": "Export gestartet. Das fertige Video erscheint in deiner Bibliothek.",
+    "exportFailed": "Das Video konnte nicht exportiert werden. Versuche es erneut.",
+    "openFailed": "Der Editor konnte nicht geöffnet werden. Versuche es erneut.",
+    "wordsFailed": "Die Wörter in diesem Video konnten nicht gelesen werden, daher sind keine Untertitel verfügbar.",
+    "wordsEmpty": "In diesem Video wurde keine Sprache gefunden, daher sind keine Untertitel verfügbar.",
+    "retry": "Erneut versuchen",
+    "loadFailed": "Dieses Avatar-Video konnte nicht geladen werden.",
+    "projectName": "Avatar-Video",
+    "styleOptions": {
+      "original": {
+        "title": "Original",
+        "description": "Dein Video, wie es ist"
+      },
+      "clean": {
+        "title": "Klar",
+        "description": "Untertitel im Takt deiner Worte"
+      },
+      "hook": {
+        "title": "Hook",
+        "description": "Eine Titelkarte und Untertitel"
+      },
+      "punch": {
+        "title": "Wucht",
+        "description": "Ein großes Wort nach dem anderen"
+      }
+    }
+  }
 }

@@ -56,6 +56,7 @@
       "publishNow": "Publish now",
       "remix": "Remix",
       "repurpose": "Repurpose",
+      "translate": "Translate",
       "schedule": "Schedule",
       "scheduling": "Scheduling…",
       "threadLengthOption": "{count} tweets",
@@ -378,6 +379,7 @@
         "deletePost": "Delete post",
         "createRemix": "Create remix",
         "repurposeToAnotherChannel": "Repurpose to another channel",
+        "translatePost": "Translate",
         "openOnPlatform": "Open on platform"
       },
       "tableActions": {
@@ -388,7 +390,8 @@
         "editPost": "Edit Post",
         "delete": "Delete",
         "createRemix": "Create Remix",
-        "repurposeToAnotherChannel": "Repurpose to another channel"
+        "repurposeToAnotherChannel": "Repurpose to another channel",
+        "translatePost": "Translate"
       },
       "columns": {
         "viewIngredient": "View ingredient",

@@ -39,6 +39,7 @@ describe('native apps catalog (#5502)', () => {
       'library',
       'publishing',
       'analytics',
+      'ads',
     ]);
     expect(CORE_APP_IDS).toEqual(['agent', ...DASHBOARD_APP_IDS, 'playground']);
     for (const coreAppId of CORE_APP_IDS) {
@@ -50,6 +51,7 @@ describe('native apps catalog (#5502)', () => {
     ['workspace', true],
     ['discovery', true],
     ['analytics', true],
+    ['ads', true],
     ['agent', true],
     ['playground', true],
     ['studio', false],

@@ -20,6 +20,10 @@ import {
   type PausedXAdsCampaignDraftResult,
   PausedXAdsCampaignDraftService,
 } from '@api/collections/content-runs/services/paused-x-ads-campaign-draft.service';
+import {
+  declaredSpecialAdCategories,
+  hasSameSpecialAdCategories,
+} from '@api/services/integrations/meta-ads/utils/meta-campaign.util';
 import { ContentRunStatus } from '@genfeedai/contracts';
 import {
   BrandRemixAdPlatform,
@@ -136,6 +140,17 @@ export class BrandRemixRunPaidDraftService {
           `A paused ${targetPlatform === 'x' ? 'X Ads' : 'Meta'} draft already exists for another destination or variant.`,
         );
       }
+      if (
+        targetPlatform === BrandRemixAdPlatform.META &&
+        !hasSameSpecialAdCategories(
+          config.paidDraft.specialAdCategories,
+          input.specialAdCategories,
+        )
+      ) {
+        throw new ConflictException(
+          'A paused Meta draft already exists with another special ad category.',
+        );
+      }
       return {
         brandContext,
         brandId,
@@ -226,6 +241,16 @@ export class BrandRemixRunPaidDraftService {
           'An existing tweet id is required to prepare a paused X Ads draft.',
         title: 'Missing source tweet',
       });
+    }
+    if (config.draft.target.platform === BrandRemixAdPlatform.META) {
+      if (!input.specialAdCategories) {
+        throw new BadRequestException({
+          detail:
+            'State the special ad category of this campaign, or NONE if no category applies.',
+          title: 'Missing special ad category',
+        });
+      }
+      declaredSpecialAdCategories(input.specialAdCategories);
     }
   }
 
@@ -384,6 +409,10 @@ export class BrandRemixRunPaidDraftService {
           : undefined,
       sourceTweetId:
         params.targetPlatform === 'x' ? params.input.sourceTweetId : undefined,
+      specialAdCategories:
+        params.targetPlatform === 'meta'
+          ? params.input.specialAdCategories
+          : undefined,
       variantId: params.selectedVariant.id,
     };
     if (params.targetPlatform === 'meta' && !operation.linkUrl) {
@@ -421,7 +450,13 @@ export class BrandRemixRunPaidDraftService {
         params.input.destination.credentialId &&
       params.config.paidDraftOperation.adAccountId ===
         params.input.destination.adAccountId &&
-      params.config.paidDraftOperation.variantId === params.selectedVariant.id;
+      params.config.paidDraftOperation.variantId ===
+        params.selectedVariant.id &&
+      (params.targetPlatform !== 'meta' ||
+        hasSameSpecialAdCategories(
+          params.config.paidDraftOperation.specialAdCategories,
+          params.input.specialAdCategories,
+        ));
     const claimAge =
       this.runtime.now().getTime() -
       new Date(params.config.paidDraftOperation.claimedAt).getTime();
@@ -437,7 +472,7 @@ export class BrandRemixRunPaidDraftService {
         };
       }
       throw new ConflictException(
-        `Resume the existing ${params.targetPlatformLabel} draft destination and variant until its recovery lease expires.`,
+        `Resume the existing ${params.targetPlatformLabel} draft with the same destination, variant and settings until its recovery lease expires.`,
       );
     }
     const claimedConfig = brandRemixRunConfigSchema.parse({
@@ -495,6 +530,9 @@ export class BrandRemixRunPaidDraftService {
             linkUrl: params.claimedConfig.paidDraftOperation?.linkUrl as string,
             organizationId: params.organizationId,
             runId: params.runId,
+            // A claim stored before the category was asked for only matches an input of NONE.
+            specialAdCategories: params.claimedConfig.paidDraftOperation
+              ?.specialAdCategories ?? ['NONE'],
             userId: params.userId,
             variant: params.selectedVariant,
           });

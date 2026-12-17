@@ -249,7 +249,7 @@ function realVerify(sim: Simulation, world: World): Verify {
       service,
       STATE,
       CredentialPlatform.TWITTER,
-      { organizationId: ORG, userId: USER },
+      { id: USER, organizationId: ORG, userId: USER },
     );
     if (!claim) {
       world.outcomes.set(actor, settled(world, 'invalid'));

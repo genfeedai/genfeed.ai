@@ -5,6 +5,7 @@ import type {
   ModelCategory,
   RouterPriority,
 } from '../..';
+import type { AvatarDelivery } from '../../constants/heygen-avatar-engines.constant';
 import type { ImageEditSize } from '../../constants/image-edit-models.constant';
 import type { AgentGenerationQuoteUnavailableReason } from '../ai/agent-generation-quote.interface';
 import type { IBaseEntity, IIngredient, IQueryParams } from '../index';
@@ -176,6 +177,18 @@ export interface StudioPlaygroundSettings {
   editPrimaryId?: string;
   action?: string;
   aspectRatio: string;
+  /**
+   * The narration the user listened to first. It drives the render only while
+   * the script and voice still match. Avatar only.
+   */
+  avatarAudio?: {
+    ingredientId: string;
+    script: string;
+    url: string;
+    voiceId: string;
+  };
+  /** How the avatar speaks and moves. Avatar only. */
+  avatarDelivery?: AvatarDelivery;
   /** Public URL of the chosen portrait, posted as `photoUrl`. */
   avatarPhotoUrl?: string;
   avatarRef?: HeyGenAvatarRef;
@@ -221,6 +234,7 @@ export interface StudioPlaygroundRecipe {
   imageEdit?: ImageEditingRecipe;
   action?: string;
   aspectRatio?: string;
+  avatarDelivery?: AvatarDelivery;
   blacklist: string[];
   /**
    * Undefined means the source this recipe was built from does not know the

@@ -2,11 +2,18 @@ import type {
   BrandRemixDraftEdits,
   BrandRemixSourceSelector,
 } from '@genfeedai/contracts/api-types/contracts/brand-remix-run.contract';
+import {
+  META_SPECIAL_AD_CATEGORIES,
+  type MetaSpecialAdCategory,
+} from '@genfeedai/contracts/constants/meta-special-ad-category.constant';
 import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
+  ArrayMinSize,
+  ArrayUnique,
   IsArray,
+  IsIn,
   IsInt,
   IsObject,
   IsOptional,
@@ -81,6 +88,20 @@ export class PreparePausedMetaCampaignDraftDto {
   @IsOptional()
   @IsString()
   sourceTweetId?: string;
+
+  @ApiProperty({
+    description:
+      "Meta only: the special ad categories a person states for the campaign, or ['NONE']. Required when the run targets Meta.",
+    enum: META_SPECIAL_AD_CATEGORIES,
+    isArray: true,
+    required: false,
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayUnique()
+  @IsIn(META_SPECIAL_AD_CATEGORIES, { each: true })
+  specialAdCategories?: MetaSpecialAdCategory[];
 
   @ApiProperty({ required: false })
   @IsOptional()

@@ -1,7 +1,33 @@
 import type { CreateCampaignParams } from '@api/services/integrations/meta-ads/interfaces/meta-ads.interface';
 import type { buildMetaBudget } from '@api/services/integrations/meta-ads/utils/meta-budget.util';
+import type { MetaSpecialAdCategory } from '@genfeedai/contracts/constants/meta-special-ad-category.constant';
 import { META_CAMPAIGN_OBJECTIVES } from '@genfeedai/integrations';
 import { BadRequestException } from '@nestjs/common';
+import { readMetaBudget } from './meta-budget.util';
+
+/** The categories to send to Meta for what a person stated; `NONE` sends none. */
+export function declaredSpecialAdCategories(
+  stated: MetaSpecialAdCategory[],
+): MetaSpecialAdCategory[] {
+  if (!stated.includes('NONE')) return stated;
+  if (stated.length > 1)
+    throw new BadRequestException(
+      'NONE cannot be combined with a special ad category.',
+    );
+  return [];
+}
+
+/** Meta reports an undeclared campaign as missing, `[]` or `['NONE']`. */
+export function hasSameSpecialAdCategories(
+  left: readonly string[] | undefined,
+  right: readonly string[] | undefined,
+): boolean {
+  const key = (categories: readonly string[] = []) =>
+    [...new Set(categories.filter((category) => category !== 'NONE'))]
+      .sort()
+      .join(',');
+  return key(left) === key(right);
+}
 
 export function buildMetaCampaign(
   params: CreateCampaignParams,
@@ -25,9 +51,40 @@ export function buildMetaCampaign(
     ...budget,
   };
 
+  if (params.specialAdCategories?.length && params.specialAdCategoryCountries) {
+    data.special_ad_category_country = JSON.stringify(
+      params.specialAdCategoryCountries,
+    );
+  }
+
   if (Object.keys(budget).length === 0) {
     data.is_adset_budget_sharing_enabled = false;
   }
 
   return data;
+}
+
+export type MetaGraphCampaign = {
+  id: string;
+  name: string;
+  objective: string;
+  status: string;
+  daily_budget?: string;
+  lifetime_budget?: string;
+  special_ad_categories?: string[];
+  start_time?: string;
+  stop_time?: string;
+};
+export function readMetaCampaign(campaign: MetaGraphCampaign, offset: number) {
+  return {
+    dailyBudget: readMetaBudget(campaign.daily_budget, offset),
+    id: campaign.id,
+    lifetimeBudget: readMetaBudget(campaign.lifetime_budget, offset),
+    name: campaign.name,
+    objective: campaign.objective,
+    specialAdCategories: campaign.special_ad_categories,
+    startTime: campaign.start_time,
+    status: campaign.status,
+    stopTime: campaign.stop_time,
+  };
 }

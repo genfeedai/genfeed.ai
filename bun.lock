@@ -686,6 +686,7 @@
         "next-themes": "0.4.6",
         "papaparse": "5.7.2",
         "posthog-js": "1.458.5",
+        "qrcode.react": "4.2.0",
         "react": "19.3.1",
         "react-dom": "19.3.1",
         "react-dropzone": "20.2.1",
@@ -802,7 +803,7 @@
     },
     "packages/cli": {
       "name": "@genfeedai/cli",
-      "version": "0.9.0",
+      "version": "0.9.1",
       "bin": {
         "genfeed": "dist/index.js",
         "gf": "dist/index.js",

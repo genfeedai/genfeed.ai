@@ -270,6 +270,7 @@ const EXPECTED_SYSTEM_WORKFLOW_IDS: readonly string[] = [
   'agent.tool.track_post_link',
   'agent.tool.transfer_agent_conversation',
   'agent.tool.transform_media',
+  'agent.tool.translate_post',
   'agent.tool.trash_assets',
   'agent.tool.update_goal',
   'agent.tool.update_newsletter_draft',

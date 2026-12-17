@@ -9,32 +9,37 @@ const palette = [
 ];
 
 /** A frame whose left part is `main` and whose right part is `side`. */
-function frame(main: string, side?: string, sideShare = 0.5): Promise<Buffer> {
+async function frame(
+  main: string,
+  side?: string,
+  sideShare = 0.5,
+  time = '0.00s',
+) {
   const width = 100;
   const sideWidth = Math.round(width * sideShare);
   const base = sharp({
     create: { width, height: 100, channels: 3, background: main },
   });
-  return (
-    side
-      ? base.composite([
-          {
-            input: {
-              create: {
-                width: sideWidth,
-                height: 100,
-                channels: 3,
-                background: side,
-              },
+  const bytes = await (side
+    ? base.composite([
+        {
+          input: {
+            create: {
+              width: sideWidth,
+              height: 100,
+              channels: 3,
+              background: side,
             },
-            left: width - sideWidth,
-            top: 0,
           },
-        ])
-      : base
+          left: width - sideWidth,
+          top: 0,
+        },
+      ])
+    : base
   )
     .png()
     .toBuffer();
+  return { bytes, time };
 }
 
 const files = { processImage: fakeProcessImage };
@@ -66,13 +71,13 @@ describe('checkFramePalette', () => {
   it('names a dominant colour outside the palette and the frame it is in', async () => {
     const frames = [
       await frame('#112233'),
-      await frame('#112233', '#2EC4B6', 0.4),
+      await frame('#112233', '#2EC4B6', 0.4, '4.97s'),
       await frame('#112233'),
     ];
     expect(await checkFramePalette(frames, palette, files)).toEqual({
       status: 'failed',
       issues: [
-        'Colour #2EC4B6 covers 40% of the middle frame and is outside the approved palette (closest: Primary #112233).',
+        'Colour #2EC4B6 covers 40% of the frame at 4.97s and is outside the approved palette (closest: Primary #112233).',
       ],
     });
   });
@@ -92,7 +97,11 @@ describe('checkFramePalette', () => {
       issues: [],
     });
     expect(
-      await checkFramePalette([Buffer.from('not an image')], palette, files),
+      await checkFramePalette(
+        [{ bytes: Buffer.from('not an image'), time: '0.00s' }],
+        palette,
+        files,
+      ),
     ).toEqual({ status: 'not_checked', issues: [] });
   });
 

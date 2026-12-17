@@ -1,4 +1,3 @@
-import fs from 'node:fs';
 import { PlatformSettingsService } from '@api/collections/platform-settings/services/platform-settings.service';
 import { ApiKeyHelperService } from '@api/services/api-key/api-key-helper.service';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
@@ -11,13 +10,6 @@ import { LoggerService } from '@libs/logger/logger.service';
 import { Test, TestingModule } from '@nestjs/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('node:fs', () => ({
-  createReadStream: vi.fn().mockReturnValue('mock-stream'),
-  default: {
-    createReadStream: vi.fn().mockReturnValue('mock-stream'),
-  },
-}));
-
 vi.mock('@elevenlabs/elevenlabs-js', () => ({
   ElevenLabsClient: vi.fn(),
 }));
@@ -28,7 +20,6 @@ describe('ElevenLabsService', () => {
   let voicesSearchMock: ReturnType<typeof vi.fn>;
   let voicesAddMock: ReturnType<typeof vi.fn>;
   let voicesDeleteMock: ReturnType<typeof vi.fn>;
-  let forcedAlignmentMock: ReturnType<typeof vi.fn>;
   let filesClientMock: Record<string, ReturnType<typeof vi.fn>>;
   let logger: MockLogger;
 
@@ -37,7 +28,6 @@ describe('ElevenLabsService', () => {
     voicesSearchMock = vi.fn();
     voicesAddMock = vi.fn();
     voicesDeleteMock = vi.fn();
-    forcedAlignmentMock = vi.fn();
     filesClientMock = {
       uploadToS3: vi.fn().mockResolvedValue({
         duration: 5,
@@ -50,7 +40,6 @@ describe('ElevenLabsService', () => {
       ElevenLabsClient as unknown as ReturnType<typeof vi.fn>
     ).mockImplementation(function ElevenLabsClientMock() {
       return {
-        forcedAlignment: { create: forcedAlignmentMock },
         textToSpeech: { convertWithTimestamps: ttsConvertMock },
         voices: {
           delete: voicesDeleteMock,
@@ -288,50 +277,6 @@ describe('ElevenLabsService', () => {
       await expect(
         service.deleteVoice('invalid', 'customer-key'),
       ).rejects.toThrow('Voice not found');
-    });
-  });
-
-  describe('forcedAlignment', () => {
-    it('should align audio file and return SRT content', async () => {
-      forcedAlignmentMock.mockResolvedValue({
-        words: [
-          { end: 1, start: 0, text: 'hello' },
-          { end: 2, start: 1, text: 'world' },
-        ],
-      });
-      (fs.createReadStream as ReturnType<typeof vi.fn>).mockReturnValue(
-        'stream',
-      );
-
-      const srt = await service.forcedAlignment(
-        '/tmp/audio.mp3',
-        'hello world',
-        undefined,
-        undefined,
-        'customer-key',
-      );
-
-      expect(forcedAlignmentMock).toHaveBeenCalledWith({
-        file: 'stream',
-        text: 'hello world',
-      });
-      expect(srt).toContain('hello');
-      expect(srt).toContain('world');
-      expect(srt).toContain('-->');
-    });
-
-    it('should propagate alignment errors', async () => {
-      forcedAlignmentMock.mockRejectedValue(new Error('Alignment failed'));
-
-      await expect(
-        service.forcedAlignment(
-          '/tmp/audio.mp3',
-          'text',
-          undefined,
-          undefined,
-          'customer-key',
-        ),
-      ).rejects.toThrow('Alignment failed');
     });
   });
 });

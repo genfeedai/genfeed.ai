@@ -59,6 +59,15 @@ describe('AgentAvatarTwinToolHandler', () => {
 
   it.each([
     [
+      'an external recording without permission',
+      () =>
+        handler.start(
+          { subject: 'external', videoId: 'video', name: 'Guest' },
+          ctx,
+        ),
+      'Provide the guest’s name and confirm permission to clone their face and voice.',
+    ],
+    [
       'a start without a video',
       () => handler.start({}, ctx),
       'videoId is required for operation digital_twin.',

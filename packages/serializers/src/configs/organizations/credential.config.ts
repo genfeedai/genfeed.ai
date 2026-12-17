@@ -1,4 +1,5 @@
 import {
+  computeAdsCapability,
   computeDirectMessageCapability,
   computeNeedsAccountSelection,
   credentialAttributes,
@@ -24,6 +25,7 @@ const baseRelationships = {
 
 export const credentialSerializerConfig = {
   attributeDerivations: {
+    adsCapability: computeAdsCapability,
     directMessageCapability: computeDirectMessageCapability,
     needsAccountSelection: computeNeedsAccountSelection,
   },

@@ -1685,6 +1685,18 @@
     "repurposeHint": "Crea un borrador de «{label}» para otro canal. Nada se publica ni se programa automáticamente.",
     "thisPost": "esta publicación"
   },
+  "modalPostTranslate": {
+    "title": "Traducir publicación",
+    "languages": "Idiomas",
+    "cancel": "Cancelar",
+    "submit": "{count, plural, =0 {Crear borradores} one {Crear borrador} other {Crear # borradores}}",
+    "hint": "Crea un borrador de «{label}» en cada idioma que elijas. Los hilos se traducen completos. Nada se publica ni se programa automáticamente.",
+    "thisPost": "esta publicación",
+    "cost": "{credits, plural, one {# crédito} other {# créditos}} por idioma por cada {characters, number} caracteres. Solo pagas por los borradores guardados.",
+    "created": "{count, plural, one {Borrador traducido creado} other {# borradores traducidos creados}}",
+    "partial": "{count, plural, one {Borrador traducido creado} other {# borradores traducidos creados}}. Sin traducir y sin coste: {languages}",
+    "failed": "No se pudo traducir la publicación"
+  },
   "modalBlacklist": {
     "label": "Etiqueta",
     "enterDisplayLabel": "Introduce la etiqueta visible",

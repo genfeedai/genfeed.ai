@@ -9,5 +9,5 @@
   },
   "exclude": ["node_modules", "dist"],
   "extends": "../tsconfig.json",
-  "include": ["src/**/*"]
+  "include": ["remotion-fonts.d.ts", "src/**/*"]
 }

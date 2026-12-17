@@ -50,6 +50,7 @@ import {
   persistPendingToolConfirmation,
   verifyPendingToolConfirmation,
 } from '@api/services/agent-orchestrator/tools/agent-tool-pending-confirmation.util';
+import { AgentTranslatePostToolHandler } from '@api/services/agent-orchestrator/tools/agent-translate-post-tool-handler.service';
 import { AutonomousPublishPolicyService } from '@api/services/autonomous-publishing/autonomous-publish-policy.service';
 import { BrandCopyCheckService } from '@api/services/brand-copy-check/brand-copy-check.service';
 import { CacheService } from '@api/services/cache/cache.service';
@@ -122,6 +123,8 @@ export class AgentPublishToolHandler {
     private readonly turboRunService?: TurboRunService,
     @Optional()
     private readonly brandCopyCheckService?: BrandCopyCheckService,
+    @Optional()
+    private readonly translatePostHandler?: AgentTranslatePostToolHandler,
   ) {}
 
   async recordExternalPublication(
@@ -972,5 +975,20 @@ export class AgentPublishToolHandler {
       });
     }
     return this.repurposeHandler.repurposePost(params, ctx);
+  }
+
+  /** Translate an existing post or thread into one draft per language. */
+  translatePost(
+    params: Record<string, unknown>,
+    ctx: ToolExecutionContext,
+  ): Promise<AgentToolResult> {
+    if (!this.translatePostHandler) {
+      return Promise.resolve({
+        creditsUsed: 0,
+        error: 'Post translation is not available on this deployment.',
+        success: false,
+      });
+    }
+    return this.translatePostHandler.translatePost(params, ctx);
   }
 }

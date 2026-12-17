@@ -16,6 +16,7 @@ import { PlatformSettingsModule } from '@api/collections/platform-settings/platf
 import { PromptsModule } from '@api/collections/prompts/prompts.module';
 import { AvatarVideoController } from '@api/collections/videos/controllers/avatar-video.controller';
 import { BatchInterpolationController } from '@api/collections/videos/controllers/batch-interpolation.controller';
+import { AvatarSpeechService } from '@api/collections/videos/services/avatar-speech.service';
 import { AvatarVideoBillingService } from '@api/collections/videos/services/avatar-video-billing.service';
 import { AvatarVideoGenerationService } from '@api/collections/videos/services/avatar-video-generation.service';
 import { AvatarVideoLifecycleService } from '@api/collections/videos/services/avatar-video-lifecycle.service';
@@ -38,9 +39,11 @@ import { HeyGenModule } from '@api/services/integrations/heygen/heygen.module';
 import { ManagedInferenceRuntimeModule } from '@api/services/integrations/managed-inference-runtime/managed-inference-runtime.module';
 import { ReplicateModule } from '@api/services/integrations/replicate/replicate.module';
 import { MediaUrlsModule } from '@api/services/media-urls/media-urls.module';
+import { MediaVendorCostModule } from '@api/services/media-vendor-cost/media-vendor-cost.module';
 import { NotificationsPublisherModule } from '@api/services/notifications/publisher/notifications-publisher.module';
 import { PromptBuilderModule } from '@api/services/prompt-builder/prompt-builder.module';
 import { RouterModule } from '@api/services/router/router.module';
+import { WhisperModule } from '@api/services/whisper/whisper.module';
 import { FailedGenerationModule } from '@api/shared/services/failed-generation/failed-generation.module';
 import { ConfigModule } from '@libs/config/config.module';
 import { Module } from '@nestjs/common';
@@ -78,18 +81,21 @@ import { Module } from '@nestjs/common';
     FilesClientModule,
     ManagedInferenceRuntimeModule,
     HeyGenModule,
+    MediaVendorCostModule,
     NotificationsPublisherModule,
     OrganizationSettingsModule,
     PromptBuilderModule,
     ReplicateModule,
     RouterModule,
     VoicesModule,
+    WhisperModule,
 
     // Utility modules
     ByokModule,
     FailedGenerationModule,
   ],
   providers: [
+    AvatarSpeechService,
     AvatarVideoGenerationService,
     AvatarVideoBillingService,
     AvatarVideoLifecycleService,

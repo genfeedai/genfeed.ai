@@ -187,18 +187,24 @@ export interface PreparedProviderUpload {
 }
 
 /**
- * Media info extracted from post
+ * What media a post carries, known without any media URL
  */
-export interface MediaInfo {
+export interface MediaShape {
   ingredientIds: string[];
-  mediaUrls: string[];
-  /** Alt text per media URL, in the same order; `undefined` where there is none. */
-  altTexts?: Array<string | undefined>;
   isImagePost: boolean;
   isCarousel: boolean;
   /** The post carries a PDF from the Library rather than an image or video. */
   isDocumentPost?: boolean;
   hasIngredients: boolean;
+}
+
+/**
+ * Media info extracted from post
+ */
+export interface MediaInfo extends MediaShape {
+  mediaUrls: string[];
+  /** Alt text per media URL, in the same order; `undefined` where there is none. */
+  altTexts?: Array<string | undefined>;
 }
 
 export type ThreadChild = {

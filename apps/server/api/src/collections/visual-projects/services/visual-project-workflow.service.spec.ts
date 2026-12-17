@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from 'node:util';
+import { VisualProjectAuthoringService } from '@api/collections/visual-projects/services/visual-project-authoring.service';
 import { VisualProjectWorkflowService } from '@api/collections/visual-projects/services/visual-project-workflow.service';
 import {
   buildVisualProjectFailureWorkflowDefinition,
@@ -363,6 +364,49 @@ describe('visual workflow durable provider receipts', () => {
     expect(authoring.call).not.toHaveBeenCalled();
     expect(revision.diagnostics).toContain('renderer_output_invalid');
     expect(billing.settle).toHaveBeenCalledOnce();
+  });
+  it('repairs a piece that stands still with the measured time range and exports the repaired one', async () => {
+    const { run, revision, authoring, renderer, assets } = fixture();
+    const frozen = 'Nothing moves from 2.0s to 6.5s.';
+    const reply = (content: unknown) => ({
+      model: 'openai/test',
+      choices: [{ message: { content: JSON.stringify(content) } }],
+      usage: { prompt_tokens: 5, completion_tokens: 10, cost: 0.1 },
+    });
+    const verdict = { isAccepted: true, issues: [] };
+    authoring.call
+      .mockResolvedValueOnce(reply({ sourceCode: 'first' }))
+      .mockResolvedValueOnce(reply(verdict))
+      .mockResolvedValueOnce(reply({ sourceCode: 'repaired' }))
+      .mockResolvedValueOnce(reply(verdict));
+    Object.assign(authoring, {
+      inspection: vi.fn(async (current: VisualRevision) => ({
+        brief: current.prompt,
+        logo: null,
+        motionIssues: current.sourceCode === 'first' ? [frozen] : [],
+        palette: { status: 'not_checked', issues: [] },
+      })),
+      inspectionParameters: vi.fn().mockResolvedValue({}),
+      parseInspection: VisualProjectAuthoringService.prototype.parseInspection,
+    });
+    Object.assign(assets, {
+      previews: vi.fn().mockResolvedValue([]),
+      commit: vi.fn().mockResolvedValue([]),
+    });
+    renderer.execute.mockResolvedValue({
+      receipt: { status: 'completed', computeSeconds: 0 },
+      result: { media: [], diagnostics: [] },
+    });
+    expect(await run()).toMatchObject({ status: 'completed' });
+    expect(authoring.authorParameters).toHaveBeenLastCalledWith(
+      expect.anything(),
+      [frozen],
+    );
+    expect(renderer.execute).toHaveBeenLastCalledWith(
+      expect.objectContaining({ mode: 'export', sourceCode: 'repaired' }),
+      expect.any(Function),
+    );
+    expect(revision.sourceCode).toBe('repaired');
   });
   it('charges a confirmed provider response even when its JSON cannot be parsed', async () => {
     const { run, revision, authoring, billing } = fixture();

@@ -7,6 +7,8 @@ describe('HeyGenVoiceCatalogService', () => {
   const heygen = {
     getPersonalVoices: vi.fn(),
     getPublicVoices: vi.fn(),
+    lookupPublicConnection: vi.fn(),
+    savedConnection: HeyGenService.prototype.savedConnection,
   };
   let service: HeyGenVoiceCatalogService;
 
@@ -32,6 +34,15 @@ describe('HeyGenVoiceCatalogService', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     heygen.getPersonalVoices.mockResolvedValue([]);
+    heygen.lookupPublicConnection.mockResolvedValue({
+      apiKey: 'own-key',
+      binding: {
+        credentialVersionId: 'cred-1',
+        kind: 'byok',
+        organizationId: 'org-1',
+        provider: 'heygen',
+      },
+    });
     service = new HeyGenVoiceCatalogService(
       asPrismaService({ externalVoice: { findMany } }),
       heygen as unknown as HeyGenService,
@@ -47,7 +58,8 @@ describe('HeyGenVoiceCatalogService', () => {
     expect(voices).toEqual([
       {
         connection: {
-          kind: 'platform',
+          credentialVersionId: 'cred-1',
+          kind: 'byok',
           organizationId: 'org-1',
           provider: 'heygen',
         },
@@ -69,6 +81,14 @@ describe('HeyGenVoiceCatalogService', () => {
         }),
       }),
     );
+  });
+
+  it('lists no stock voices when no connection can speak them', async () => {
+    findMany.mockResolvedValue([row('a')]);
+    heygen.lookupPublicConnection.mockResolvedValue(undefined);
+    heygen.getPublicVoices.mockResolvedValue([]);
+
+    await expect(service.getVoices('org-1')).resolves.toEqual([]);
   });
 
   it('appends the workspace voices after the stock ones and re-indexes', async () => {

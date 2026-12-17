@@ -755,7 +755,9 @@ describe('VideoStitchService', () => {
       );
       await fixture.service.waitForCompletion(handle);
 
-      expect(fixture.eventsNamed('whisper')).toEqual([[handle.outputId]]);
+      expect(fixture.eventsNamed('whisper')).toEqual([
+        [handle.outputId, { s3Key: `ingredients/videos/${handle.outputId}` }],
+      ]);
       expect(fixture.queued.at(-1)).toMatchObject({
         params: {
           captionContent: 'caption content',
@@ -784,7 +786,9 @@ describe('VideoStitchService', () => {
 
       await fixture.service.waitForCompletion(handle);
 
-      expect(fixture.eventsNamed('whisper')).toEqual([[handle.outputId]]);
+      expect(fixture.eventsNamed('whisper')).toEqual([
+        [handle.outputId, { s3Key: `ingredients/videos/${handle.outputId}` }],
+      ]);
       expect(fixture.queued.at(-1)).toMatchObject({
         params: {
           captionContent: 'caption content',

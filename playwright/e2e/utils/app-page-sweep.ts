@@ -156,6 +156,9 @@ export const protectedRouteBuckets: RouteBucket[] = [
   routeBucket('protected newsletter', protectedRoutes, (route) =>
     /^\/test-org\/brand-1\/newsletter(\/|$)/.test(route),
   ),
+  routeBucket('protected ads', protectedRoutes, (route) =>
+    /^\/test-org\/brand-1\/ads(\/|$)/.test(route),
+  ),
   routeBucket('protected automation', protectedRoutes, (route) =>
     route.startsWith('/test-org/brand-1/automation'),
   ),

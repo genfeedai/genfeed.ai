@@ -27,11 +27,21 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@ui/primitives/dropdown-menu';
-import { List, Plus, RefreshCw, Trash2, UsersRound } from 'lucide-react';
+import {
+  List,
+  Megaphone,
+  Plus,
+  RefreshCw,
+  Trash2,
+  UsersRound,
+} from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
+import { AdsResearchWatchlistModal } from '@/features/research/ads/AdsResearchWatchlistModal';
+import type { AdsResearchWatchlistApi } from '@/features/research/ads/useAdsResearchWatchlist';
 import FollowSourceModal from '@/features/trends/following/FollowSourceModal';
 
 function SourceRow({
@@ -158,10 +168,12 @@ export default function DeskSourcesMenu({
   brandId,
   onSourcesChanged,
   sources: suppliedSources,
+  watchlist,
 }: {
   brandId: string;
   onSourcesChanged: () => Promise<void>;
   sources: ISocialSource[];
+  watchlist?: AdsResearchWatchlistApi;
 }) {
   // Connected timelines are managed under Following and the brand's own
   // accounts under its connected accounts; neither is a discovery source.
@@ -174,6 +186,7 @@ export default function DeskSourcesMenu({
   const notifications = useMemo(() => NotificationsService.getInstance(), []);
   const [isFollowOpen, setIsFollowOpen] = useState(false);
   const [isManageOpen, setIsManageOpen] = useState(false);
+  const [isWatchlistOpen, setIsWatchlistOpen] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const getSocialSourcesService = useAuthedService((token: string) =>
     SocialSourcesService.getInstance(token),
@@ -292,8 +305,44 @@ export default function DeskSourcesMenu({
             <RefreshCw className="size-4" />
             {translateDesk('sourcesMenu.syncAll')}
           </DropdownMenuItem>
+          {watchlist ? (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={() => setIsWatchlistOpen(true)}>
+                <Megaphone className="size-4" />
+                <span className="flex-1">
+                  {translateDesk('sourcesMenu.watchCompetitors')}
+                </span>
+                {watchlist.advertisers.length > 0 ? (
+                  <Badge variant="secondary">
+                    {watchlist.advertisers.length}
+                  </Badge>
+                ) : null}
+              </DropdownMenuItem>
+            </>
+          ) : null}
         </DropdownMenuContent>
       </DropdownMenu>
+
+      {watchlist ? (
+        <AdsResearchWatchlistModal
+          advertisers={watchlist.advertisers}
+          isAdding={watchlist.isAdding}
+          isLoading={watchlist.isLoading}
+          isOpen={isWatchlistOpen}
+          readiness={watchlist.readiness}
+          scansLeft={watchlist.scanStatus?.remaining ?? null}
+          scanStatus={watchlist.scanStatus}
+          suggestions={watchlist.suggestions}
+          onAdd={watchlist.addAdvertiser}
+          onOpenChange={setIsWatchlistOpen}
+          onPoll={watchlist.pollAdvertiser}
+          onRemove={watchlist.removeAdvertiser}
+          {...(watchlist.addError ? { addError: watchlist.addError } : {})}
+          {...(watchlist.busyId ? { busyId: watchlist.busyId } : {})}
+          {...(watchlist.loadError ? { loadError: watchlist.loadError } : {})}
+        />
+      ) : null}
 
       <FollowSourceModal
         brandId={brandId}

@@ -92,6 +92,49 @@ describe('AdsGatewayRequestContextService', () => {
     },
   );
 
+  it('uses the connected Page and brand for Library drafts', async () => {
+    const row = {
+      accessToken: EncryptionUtil.encrypt('token'),
+      grantedScopes: ['ads_management'],
+      grantedScopesCapturedAt: new Date(),
+    };
+    credentialsService.findOne.mockResolvedValue(row);
+    await expect(service.metaDraftContext(user, credentialId)).rejects.toThrow(
+      'Facebook Page',
+    );
+    credentialsService.findOne.mockResolvedValue({
+      ...row,
+      brandId: 'brand',
+      externalId: 'page',
+    });
+    expect(await service.metaDraftContext(user, credentialId)).toMatchObject({
+      accessToken: 'token',
+      brandId: 'brand',
+      pageId: 'page',
+    });
+  });
+  it('requires a captured ads_management grant only for Meta writes', async () => {
+    const scope = { adAccountId: 'act_1', credentialId };
+    const row = {
+      accessToken: EncryptionUtil.encrypt('token'),
+      grantedScopes: ['ads_read'],
+      grantedScopesCapturedAt: new Date(),
+    };
+    credentialsService.findOne.mockResolvedValue(row);
+    await expect(
+      service.createAdapterContext(user, AdsPlatform.META, scope),
+    ).resolves.toMatchObject({ accessToken: 'token' });
+    await expect(
+      service.createAdapterContext(user, AdsPlatform.META, scope, 'write'),
+    ).rejects.toMatchObject({
+      response: { code: 'META_ADS_MANAGEMENT_REQUIRED' },
+    });
+    row.grantedScopes.push('ads_management');
+    await expect(
+      service.createAdapterContext(user, AdsPlatform.META, scope, 'write'),
+    ).resolves.toMatchObject({ accessToken: 'token' });
+  });
+
   it('refuses a credential of another organization', async () => {
     const otherOrgCredentialId = testId('credential', 2);
     const rows = [
@@ -119,6 +162,9 @@ describe('AdsGatewayRequestContextService', () => {
         adAccountId: 'act-123',
         credentialId: otherOrgCredentialId,
       }),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
+    await expect(
+      service.metaDraftContext(user, otherOrgCredentialId),
     ).rejects.toBeInstanceOf(UnauthorizedException);
     await expect(
       service.createAdapterContext(user, AdsPlatform.META, {

@@ -18,16 +18,24 @@ interface StoredCredential {
   id: string;
   isConnected: boolean;
   oauthState: string;
+  organizationId: string;
   platform: CredentialPlatform;
+  userId: string;
 }
+
+const caller = { id: 'user-1', organizationId: 'org-1', userId: 'user-1' };
 
 /** An in-memory credential table keyed by the pending OAuth state. */
 function credentialStore(rows: StoredCredential[]) {
   const table = new Map(rows.map((row) => [row.id, { ...row }]));
   const store: Store = {
-    findPendingOAuthCredential: async (state, platform) => {
+    findPendingOAuthCredential: async (state, platform, scope) => {
       const row = [...table.values()].find(
-        (item) => item.oauthState === state && item.platform === platform,
+        (item) =>
+          item.oauthState === state &&
+          item.platform === platform &&
+          item.organizationId === scope.organizationId &&
+          item.userId === scope.userId,
       );
       // Only the fields the callback reads; the rest of the row is not used.
       return row ? (row as unknown as PendingCredential) : null;
@@ -50,7 +58,9 @@ function pendingTwitter(overrides: Partial<StoredCredential> = {}) {
     id: 'cred-1',
     isConnected: false,
     oauthState: 'opaque-state',
+    organizationId: 'org-1',
     platform: CredentialPlatform.TWITTER,
+    userId: 'user-1',
     ...overrides,
   };
 }
@@ -79,7 +89,12 @@ describe('throwIfOAuthCallbackError', () => {
       const { store, table } = credentialStore([pendingTwitter()]);
 
       await expect(
-        throwIfOAuthCallbackError(store, dto, CredentialPlatform.TWITTER),
+        throwIfOAuthCallbackError(
+          store,
+          dto,
+          CredentialPlatform.TWITTER,
+          caller,
+        ),
       ).resolves.toBeUndefined();
 
       expect(table.get('cred-1')?.oauthState).toBe('opaque-state');
@@ -110,6 +125,7 @@ describe('throwIfOAuthCallbackError', () => {
             store,
             { error, state: 'opaque-state' },
             platform,
+            caller,
           ),
         ),
       ).toEqual({ status: HttpStatus.BAD_REQUEST, title });
@@ -128,6 +144,7 @@ describe('throwIfOAuthCallbackError', () => {
           store,
           { error: 'access_denied', state: 'opaque-state' },
           CredentialPlatform.TWITTER,
+          caller,
         ),
       ),
     ).toEqual({
@@ -140,8 +157,8 @@ describe('throwIfOAuthCallbackError', () => {
   it('does not mark a credential that connected after the lookup', async () => {
     const { store, table } = credentialStore([pendingTwitter()]);
     const lookup = store.findPendingOAuthCredential;
-    store.findPendingOAuthCredential = async (state, platform) => {
-      const found = await lookup(state, platform);
+    store.findPendingOAuthCredential = async (state, platform, scope) => {
+      const found = await lookup(state, platform, scope);
       // Another request completes the connection right after this lookup.
       const row = table.get('cred-1');
       if (row) {
@@ -155,6 +172,7 @@ describe('throwIfOAuthCallbackError', () => {
         store,
         { error: 'server_error', state: 'opaque-state' },
         CredentialPlatform.TWITTER,
+        caller,
       ),
     );
 
@@ -172,12 +190,31 @@ describe('throwIfOAuthCallbackError', () => {
           store,
           { error: 'access_denied', state: 'opaque-state' },
           CredentialPlatform.TWITTER,
+          caller,
         ),
       ),
     ).toEqual({
       status: HttpStatus.BAD_REQUEST,
       title: 'Authorization denied',
     });
+    expect(table.get('cred-1')?.oauthState).toBe('opaque-state');
+  });
+
+  it.each([
+    ['another user', { userId: 'user-2' }],
+    ['another organization', { organizationId: 'org-2' }],
+  ])('leaves the pending credential of %s untouched', async (_owner, owner) => {
+    const { store, table } = credentialStore([pendingTwitter(owner)]);
+
+    await callbackFailure(
+      throwIfOAuthCallbackError(
+        store,
+        { error: 'access_denied', state: 'opaque-state' },
+        CredentialPlatform.TWITTER,
+        caller,
+      ),
+    );
+
     expect(table.get('cred-1')?.oauthState).toBe('opaque-state');
   });
 
@@ -190,6 +227,7 @@ describe('throwIfOAuthCallbackError', () => {
           store,
           { error: 'access_denied' },
           CredentialPlatform.TWITTER,
+          caller,
         ),
       ),
     ).toEqual({ status: HttpStatus.BAD_REQUEST, title: 'Invalid payload' });

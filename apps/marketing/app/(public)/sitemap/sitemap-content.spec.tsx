@@ -29,7 +29,7 @@ const DIRECTORY_EXEMPT = new Set<string>([
   '/custom-models',
   '/founder-content',
   '/instagram',
-  '/launch-content',
+  '/launch',
   '/linkedin',
   '/llms-full.txt',
   '/llms.txt',

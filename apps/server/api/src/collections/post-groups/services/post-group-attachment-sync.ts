@@ -3,6 +3,7 @@ import type {
   SchedulerPostTarget,
   SchedulerTx,
 } from '@api/collections/post-groups/services/post-group.types';
+import { assertNoRepeatedLinks } from '@api/collections/post-groups/services/post-group-attachment-links.util';
 import {
   ATTACHMENT_POST_LABEL_SUFFIXES,
   attachmentPostLabel,
@@ -11,7 +12,9 @@ import {
   planAttachmentPosts,
   readStoredAttachments,
 } from '@api/collections/post-groups/services/post-group-attachment-posts.util';
+import type { PostGroupPersistenceService } from '@api/collections/post-groups/services/post-group-persistence.service';
 import { scopedWhere } from '@api/index';
+import type { UpdateReleaseGroupInput } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import { traced } from '@libs/tracing/traced';
 
 type SyncReleaseAttachmentPostsParams = {
@@ -146,5 +149,86 @@ export const syncReleaseAttachmentPosts = traced(
         });
       }
     }
+  },
+);
+
+type SyncAttachmentPostsAfterUpdateParams = {
+  editableStates: ReadonlySet<string>;
+  groupId: string;
+  input: Pick<
+    UpdateReleaseGroupInput,
+    'attachments' | 'scheduledDate' | 'status' | 'timezone'
+  >;
+  organizationId: string;
+  persistenceService: PostGroupPersistenceService;
+  /** Only this target was edited; absent means the whole release was. */
+  targetId?: string;
+  userId: string;
+};
+
+/**
+ * The publish worker sends child posts, not the release's attachment JSON, so
+ * an edit that adds a first comment, or moves the post to SCHEDULED, has to
+ * reach the child posts too.
+ */
+export const syncAttachmentPostsAfterUpdate = traced(
+  'syncAttachmentPostsAfterUpdate',
+  async (
+    tx: SchedulerTx,
+    params: SyncAttachmentPostsAfterUpdateParams,
+  ): Promise<void> => {
+    const {
+      editableStates,
+      groupId,
+      input,
+      organizationId,
+      persistenceService,
+    } = params;
+    if (
+      input.attachments === undefined &&
+      input.scheduledDate === undefined &&
+      input.status === undefined &&
+      input.timezone === undefined
+    ) {
+      return;
+    }
+
+    const group = await persistenceService.getGroupOrThrow(
+      tx,
+      organizationId,
+      groupId,
+    );
+    const targets = params.targetId
+      ? [
+          await persistenceService.getTargetOrThrow(
+            tx,
+            organizationId,
+            groupId,
+            params.targetId,
+          ),
+        ]
+      : await persistenceService.getTargets(tx, organizationId, groupId);
+
+    if (input.attachments !== undefined) {
+      const releaseAttachments = readStoredAttachments(group.attachments);
+      for (const target of targets) {
+        if (!editableStates.has(target.targetExecutionState)) {
+          continue;
+        }
+        assertNoRepeatedLinks({
+          platform: target.platform,
+          releaseAttachments,
+          targetAttachments: readStoredAttachments(target.targetAttachments),
+        });
+      }
+    }
+
+    await syncReleaseAttachmentPosts(tx, {
+      editableStates,
+      group,
+      organizationId,
+      targets,
+      userId: params.userId,
+    });
   },
 );

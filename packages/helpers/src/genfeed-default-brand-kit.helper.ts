@@ -1,6 +1,7 @@
 import {
   GENFEED_DEFAULT_KIT_AVOID_RULES,
   GENFEED_DEFAULT_KIT_EVIDENCE_ID,
+  GENFEED_DEFAULT_KIT_ID,
   GENFEED_DEFAULT_KIT_LABEL,
   GENFEED_DEFAULT_KIT_MANDATORY_RULES,
   GENFEED_DEFAULT_KIT_PALETTE,
@@ -136,6 +137,11 @@ export function buildGenfeedDefaultKitDraft(
   return { ...draft, generationRules: buildGenfeedDefaultKitRules() };
 }
 
+/** Copies keep the version they were seeded from, so any version counts. */
+function isDefaultKitSourceId(sourceId: string | undefined): boolean {
+  return sourceId?.startsWith(`${GENFEED_DEFAULT_KIT_ID}@`) ?? false;
+}
+
 /** True while a draft still carries the Genfeed default marker. */
 export function isGenfeedDefaultKitDraft(
   content: IBrandKitDraft | null | undefined,
@@ -144,8 +150,7 @@ export function isGenfeedDefaultKitDraft(
     Array.isArray(content?.evidence) &&
     content.evidence.some(
       (entry) =>
-        entry?.sourceType === 'system' &&
-        entry.sourceId === GENFEED_DEFAULT_KIT_SOURCE_ID,
+        entry?.sourceType === 'system' && isDefaultKitSourceId(entry.sourceId),
     )
   );
 }
@@ -160,7 +165,7 @@ export function stripGenfeedDefaultKit(
   const stripped: IBrandKitDraft = {
     ...content,
     evidence: content.evidence.filter(
-      (entry) => entry?.sourceId !== GENFEED_DEFAULT_KIT_SOURCE_ID,
+      (entry) => !isDefaultKitSourceId(entry?.sourceId),
     ),
     sourceType: 'manual',
   };

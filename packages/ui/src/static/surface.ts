@@ -56,12 +56,12 @@ export const staticSurfaceClassNames = {
 
 export const staticSurfaceCss = `
 .gf-ui {
-  /* Brand typography contract. "Satoshi" resolves wherever a real
-     @font-face{font-family:"Satoshi"} is present (the MCP setup page inlines it);
+  /* Brand typography contract. "DM Sans" resolves wherever a real
+     @font-face{font-family:"DM Sans"} is present (the MCP setup page inlines it);
      otherwise it falls through to the system sans stack. This is the single knob
      that keeps every static-surface consumer on the product's sans, not Georgia. */
-  --gf-font-sans: "Satoshi", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --gf-font-serif: "Zodiak", Georgia, "Times New Roman", serif;
+  --gf-font-sans: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --gf-font-serif: "Fraunces", Georgia, "Times New Roman", serif;
   color-scheme: light dark;
 ${lightThemeVariables}
   --gf-platform-youtube: #ff0000;

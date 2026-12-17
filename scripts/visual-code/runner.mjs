@@ -14,9 +14,13 @@ process.stdout.write = (...args) => process.stderr.write(...args);
 const timeout = setTimeout(() => process.exit(124), DEADLINE_MS);
 try {
   const input = validateInput(await readFrame(process.stdin));
-  const media = await renderVisualComposition(input);
+  const rendered = await renderVisualComposition(input);
   output(
-    encodeFrame({ rendererVersion: RENDERER_VERSION, media, diagnostics: [] }),
+    encodeFrame({
+      rendererVersion: RENDERER_VERSION,
+      ...rendered,
+      diagnostics: [],
+    }),
   );
 } catch (error) {
   const diagnostic = error instanceof Error ? error.message : 'Render failed';
