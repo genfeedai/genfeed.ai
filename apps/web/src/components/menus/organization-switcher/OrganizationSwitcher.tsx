@@ -25,7 +25,12 @@ import {
 } from '@ui/menus/switchers/switcher-trigger.classes';
 import { BrandAvatar } from '@ui/primitives/brand-avatar';
 import { Button } from '@ui/primitives/button';
-import { Dialog, DialogContent, DialogTitle } from '@ui/primitives/dialog';
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogTitle,
+} from '@ui/primitives/dialog';
 import { SHELL_CHROME_FOCUS_CLASS } from '@ui-constants/shell-chrome.constant';
 import { ChevronsUpDown, Plug, Settings } from 'lucide-react';
 import dynamic from 'next/dynamic';
@@ -297,7 +302,9 @@ export default function OrganizationSwitcher({
       {requestedInBrowser && !canCreateHere && (
         <Dialog open onOpenChange={handleOpenChange}>
           <DialogContent size="sm" aria-describedby={undefined}>
-            <DialogTitle>{translate('createUnavailable')}</DialogTitle>
+            <DialogBody>
+              <DialogTitle>{translate('createUnavailable')}</DialogTitle>
+            </DialogBody>
           </DialogContent>
         </Dialog>
       )}
