@@ -161,6 +161,26 @@ export const REPLICATE_VARIANT_SELECTORS: Readonly<
   'luma/reframe-image': [
     field('model', identity('photon-flash-1', 'photon-1')),
   ],
+  // Public schema and billingConfig, 2026-12-17: billed per image by mode and
+  // output size. `megapixels` sets the size unless the request sends
+  // `aspect_ratio: custom`, `precision: high`, a mask or a style image, which
+  // our generation builders never send.
+  'prunaai/p-image-2': [
+    field('mode', identity('quality', 'speed', 'cost', 'max')),
+    field(
+      'megapixels',
+      {
+        '0.25': '0.25MP',
+        '0.5': '0.5MP',
+        '1': '1MP',
+        '2': '2MP',
+        '4': '4MP',
+        '8': '8MP',
+      },
+      'target resolution',
+      'target_resolution',
+    ),
+  ],
   'prunaai/p-video': [field('draft', { false: 'base', true: 'draft' })],
   // Public schema and billingConfig, 2026-11-24: 480p, 768p, 1080p, 2k and 4k
   // tiers per mode; 1080p, 2k and 4k generate at 768p and upscale.

@@ -26,6 +26,7 @@ import { Injectable } from '@nestjs/common';
  */
 const NON_PUBLISHING_PLATFORMS = [
   CredentialPlatform.GOOGLE_ADS,
+  CredentialPlatform.TIKTOK_ADS,
   CredentialPlatform.X_ADS,
   CredentialPlatform.LINKEDIN_ADS,
   CredentialPlatform.GOOGLE_SEARCH_CONSOLE,

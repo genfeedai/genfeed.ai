@@ -23,8 +23,7 @@ import type {
 } from '@api/services/integrations/tiktok-ads/interfaces/tiktok-ads.interface';
 import {
   isTikTokAdsAuthorizationError,
-  TIKTOK_ADS_INVALID_ACCESS_TOKEN_CODE,
-  TikTokAdsAuthorizationError,
+  toTikTokAdsApiError,
 } from '@api/services/integrations/tiktok-ads/utils/tiktok-ads-authorization.error';
 import { splitDateRange } from '@api/services/integrations/tiktok-ads/utils/tiktok-ads-date-range.util';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -70,20 +69,18 @@ export class TikTokAdsService {
     private readonly logger: LoggerService,
   ) {}
 
-  async getAdAccounts(accessToken: string): Promise<TikTokAdAccount[]> {
+  async getAdAccounts(
+    accessToken: string,
+    advertiserIds: string[],
+  ): Promise<TikTokAdAccount[]> {
     const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
 
     try {
-      const { list } = await this.makeRequest<{
-        list: Array<{ advertiser_id: string }> | null;
-      }>(accessToken, 'oauth2/advertiser/get', {});
-
-      // That list only holds IDs and names; the rest is on advertiser/info.
       const accounts = await this.getByIds<TikTokAdvertiserRow>(
         accessToken,
         'advertiser/info',
         'advertiser_ids',
-        (list ?? []).map((advertiser) => advertiser.advertiser_id),
+        advertiserIds,
         ADVERTISER_INFO_BATCH_SIZE,
       );
 
@@ -658,16 +655,11 @@ export class TikTokAdsService {
   }
 
   private validateResponse<T>(response: TikTokApiResponse<T>): void {
-    if (response.code === TIKTOK_ADS_INVALID_ACCESS_TOKEN_CODE) {
-      throw new TikTokAdsAuthorizationError(
+    if (response.code !== 0) {
+      throw toTikTokAdsApiError(
         response.code,
         response.message,
         response.request_id,
-      );
-    }
-    if (response.code !== 0) {
-      throw new Error(
-        `TikTok API error ${response.code}: ${response.message} (request_id: ${response.request_id})`,
       );
     }
   }

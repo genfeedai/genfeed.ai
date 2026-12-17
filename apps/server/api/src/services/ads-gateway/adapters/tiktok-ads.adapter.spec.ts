@@ -1,7 +1,7 @@
 import { TikTokAdsAdapter } from '@api/services/ads-gateway/adapters/tiktok-ads.adapter';
 import { TikTokAdsService } from '@api/services/integrations/tiktok-ads/services/tiktok-ads.service';
+import { TikTokAdsOAuthService } from '@api/services/integrations/tiktok-ads/services/tiktok-ads-oauth.service';
 import type { AdsAdapterContext } from '@genfeedai/contracts/interfaces';
-import { LoggerService } from '@libs/logger/logger.service';
 import { BadRequestException } from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
 
@@ -13,10 +13,6 @@ describe('TikTokAdsAdapter', () => {
     createCampaign: ReturnType<typeof vi.fn>;
     pauseCampaign: ReturnType<typeof vi.fn>;
     updateCampaign: ReturnType<typeof vi.fn>;
-  };
-  let loggerService: {
-    error: ReturnType<typeof vi.fn>;
-    log: ReturnType<typeof vi.fn>;
   };
 
   const mockCtx: AdsAdapterContext = {
@@ -34,13 +30,12 @@ describe('TikTokAdsAdapter', () => {
       pauseCampaign: vi.fn(),
       updateCampaign: vi.fn(),
     };
-    loggerService = { error: vi.fn(), log: vi.fn() };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         TikTokAdsAdapter,
         { provide: TikTokAdsService, useValue: tiktokAdsService },
-        { provide: LoggerService, useValue: loggerService },
+        { provide: TikTokAdsOAuthService, useValue: {} },
       ],
     }).compile();
 
