@@ -149,7 +149,6 @@ export class CreditsUtilsService implements ICreditsUtilsService {
         userId,
       });
 
-      // Get organization to verify it exists
       const organization = await this.prisma.organization.findFirst({
         where: { id: organizationId, isDeleted: false },
         select: { id: true },
