@@ -1,4 +1,4 @@
-import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { PostSpacingService } from './post-spacing.service';
 
 const scope = { organizationId: 'org', allowedBrandIds: ['brand'] };
@@ -18,7 +18,7 @@ function setup() {
   };
   return {
     prisma,
-    service: new PostSpacingService(prisma as unknown as PrismaService),
+    service: new PostSpacingService(asPrismaService(prisma)),
   };
 }
 
