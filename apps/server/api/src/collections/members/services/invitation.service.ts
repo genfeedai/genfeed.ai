@@ -1,4 +1,5 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { verifySeatAdmission } from '@api/collections/members/services/seat-admission';
 import { AccessBootstrapCacheService } from '@api/common/services/access-bootstrap-cache.service';
 import { claimWarmupWorkspace } from '@api/endpoints/admin/warmup-accounts/warmup-workspace';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
@@ -464,6 +465,8 @@ export class InvitationService {
         invitation.organizationId,
         user.id,
       );
+
+      await verifySeatAdmission(tx, invitation.organizationId, member.id);
 
       const acceptedInvitation = await tx.invitation.update({
         data: { acceptedByUserId: user.id },

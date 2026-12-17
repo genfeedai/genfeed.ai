@@ -11,6 +11,7 @@ import { CacheService } from '@api/services/cache/cache.service';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
 import { OrganizationCategory } from '@genfeedai/contracts';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import { getTenantContext } from '@libs/prisma/tenant-context';
 
 describe('UserSetupService', () => {
   let service: UserSetupService;
@@ -399,6 +400,7 @@ describe('UserSetupService', () => {
         .mockResolvedValueOnce(inactiveMember);
       mockMembersService.patch.mockImplementation(async () => {
         await Promise.resolve();
+        expect(getTenantContext()?.organizationId).toBe(orgId);
         events.push('member-reactivated');
         return reactivatedMember;
       });
