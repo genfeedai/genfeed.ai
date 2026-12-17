@@ -108,7 +108,10 @@ describe('AgentCreativeDecisionInbox', () => {
         onAnswer={onAnswer}
       />,
     );
-    fireEvent.keyDown(inbox, { key: 'Enter' });
+    expect(screen.getByText(sampleDecisions[0].title)).toBeInTheDocument();
+    const selected = screen.getByRole('radio', { checked: true });
+    expect(selected).toHaveTextContent('Variation 2');
+    fireEvent.keyDown(selected, { key: 'Enter' });
     expect(onAnswer).toHaveBeenCalledWith({
       decisionId: 'dec-1',
       optionId: 'opt-2',
@@ -144,7 +147,7 @@ describe('AgentCreativeDecisionInbox', () => {
       />,
     );
     const inbox = screen.getByTestId('agent-creative-decision-inbox');
-    expect(inbox).not.toHaveTextContent('1-11');
+    expect(inbox).toHaveTextContent('1-9');
     for (const key of ['9', 'ArrowDown', 'ArrowDown', 'Enter'])
       fireEvent.keyDown(inbox, { key });
     expect(onAnswer).toHaveBeenCalledWith({

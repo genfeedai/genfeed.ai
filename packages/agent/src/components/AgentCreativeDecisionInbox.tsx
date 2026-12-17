@@ -256,7 +256,10 @@ export function AgentCreativeDecisionInbox({
     if (
       event.key === 'Enter' &&
       resolvedOption &&
-      !(event.target instanceof Element && event.target.closest('button'))
+      !(
+        event.target instanceof Element &&
+        event.target.closest('button:not([role="radio"])')
+      )
     ) {
       event.preventDefault();
       void submitAnswer(resolvedOption.id);

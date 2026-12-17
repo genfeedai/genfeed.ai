@@ -14,7 +14,6 @@ import {
 import { isRecord } from '@genfeedai/contracts/constants/type-guards.constant';
 import type {
   DesktopCliAgentEvent,
-  IDesktopCliAgentMcpOutput,
   IDesktopCliAgentPermissionResponse,
   IDesktopCliAgentRuntimeCapabilities,
   IDesktopCliAgentTurnEvent,
@@ -25,10 +24,8 @@ import type {
 import type { IAgentExternalTurnInput } from '@genfeedai/contracts/interfaces/ai/agent-external-turn.interface';
 import type { AgentUiAction } from '@genfeedai/contracts/interfaces/ai/agent-ui-action.interface';
 import {
-  buildMcpOutputKey,
   getContentSpecialist,
   type LocalControlPlaneServer,
-  type McpGatewayTurnHandle,
   resolveProviderFeatures,
 } from '@genfeedai/local-server';
 import { AcpPermissionBroker } from './acp/acp-permission-broker';
@@ -40,6 +37,10 @@ import {
   StreamJsonCliProviderAdapter,
 } from './acp/local-agent-provider.adapter';
 import { removeStaleClaudeMcpConfigs } from './cli-agent-args.util';
+import {
+  bindCliAgentGateway,
+  type CliAgentGateway,
+} from './cli-agent-gateway.util';
 import { buildCliAgentLaunchEnvironment } from './cli-agent-launch-environment.util';
 import { CliAgentModelCatalog } from './cli-agent-model-catalog';
 import {
@@ -166,12 +167,10 @@ interface ActiveCliTurn {
   cardsSent: number;
   emit: (event: DesktopCliAgentEvent) => void;
   /** Structured MCP outputs intercepted inline by the local gateway. */
-  gatewayOutputs: IDesktopCliAgentMcpOutput[];
-  gatewayOutputKeys: Set<string>;
+  gatewayHandle: CliAgentGateway;
   idleTimer: NodeJS.Timeout | null;
   isFinished: boolean;
   request: IDesktopCliAgentTurnRequest;
-  revokeGateway: () => void;
   runtime: DesktopCliAgentRuntimeDefinition;
   startedAt: string;
   threadId: string;
@@ -600,22 +599,14 @@ export class DesktopCliAgentRuntimeService {
 
     let activeTurn: ActiveCliTurn | null = null;
     const startedAt = this.now().toISOString();
-    const gatewayOutputs: IDesktopCliAgentMcpOutput[] = [];
-    const gatewayOutputKeys = new Set<string>();
     const localControlPlane = this.options.localControlPlane;
-    const gatewayHandle = this.bindLocalControlPlaneForTurn({
-      gatewayOutputKeys,
-      gatewayOutputs,
-      emit: params.emit,
-      getActiveTurn: () => activeTurn,
-      mcpEndpoint,
-      request,
-      resumeSessionId: params.resumeSessionId,
-      startedAt,
-      threadId: params.threadId,
-      token: params.token,
-      workspaceFolder: params.workspaceFolder,
-    });
+    const gatewayHandle = bindCliAgentGateway(
+      localControlPlane,
+      { ...params, mcpEndpoint, startedAt },
+      () => {
+        if (activeTurn) void this.queueCardsRead(activeTurn);
+      },
+    );
 
     params.emit({ phase: 'launching', type: 'startup-phase' });
     let handle: Awaited<ReturnType<LocalAgentProviderAdapter['executeTurn']>>;
@@ -710,8 +701,6 @@ export class DesktopCliAgentRuntimeService {
       adapter,
       emit: params.emit,
       gatewayHandle,
-      gatewayOutputKeys,
-      gatewayOutputs,
       handle,
       request,
       resumeSessionId: params.resumeSessionId,
@@ -721,67 +710,11 @@ export class DesktopCliAgentRuntimeService {
     });
   }
 
-  private bindLocalControlPlaneForTurn(params: {
-    gatewayOutputKeys: Set<string>;
-    gatewayOutputs: IDesktopCliAgentMcpOutput[];
-    emit: (event: DesktopCliAgentEvent) => void;
-    getActiveTurn: () => ActiveCliTurn | null;
-    mcpEndpoint: string;
-    request: IDesktopCliAgentTurnRequest;
-    resumeSessionId: string | null;
-    startedAt: string;
-    threadId: string;
-    token: string;
-    workspaceFolder: string | null;
-  }): McpGatewayTurnHandle {
-    const localControlPlane = this.options.localControlPlane;
-    localControlPlane.recordRunStart({
-      model: params.request.model ?? null,
-      runtimeKey: params.request.runtimeKey,
-      sessionId: params.resumeSessionId,
-      specialistRole: params.request.specialistRole ?? null,
-      startedAt: params.startedAt,
-      threadId: params.threadId,
-      turnId: params.request.turnId,
-      workspaceFolder: params.workspaceFolder,
-    });
-    return localControlPlane.bindTurn({
-      brandId: params.request.brandId ?? null,
-      onOutputs: (outputs) => {
-        const previousCount = params.gatewayOutputs.length;
-        for (const output of outputs) {
-          const key = buildMcpOutputKey(output);
-          if (!params.gatewayOutputKeys.has(key)) {
-            params.gatewayOutputKeys.add(key);
-            params.gatewayOutputs.push(output);
-          }
-        }
-        if (params.gatewayOutputs.length > previousCount) {
-          params.emit({
-            type: 'mcp-outputs',
-            mcpOutputs: [...params.gatewayOutputs],
-          });
-        }
-        const currentTurn = params.getActiveTurn();
-        if (currentTurn) {
-          void this.queueCardsRead(currentTurn);
-        }
-      },
-      threadId: params.threadId,
-      turnId: params.request.turnId,
-      upstreamEndpoint: params.mcpEndpoint,
-      upstreamToken: params.token,
-      workspaceFolder: params.workspaceFolder,
-    });
-  }
-
   private registerActiveTurn(params: {
     isCurrent: () => boolean;
     adapter: LocalAgentProviderAdapter;
     emit: (event: DesktopCliAgentEvent) => void;
-    gatewayHandle: McpGatewayTurnHandle;
-    gatewayOutputKeys: Set<string>;
-    gatewayOutputs: IDesktopCliAgentMcpOutput[];
+    gatewayHandle: CliAgentGateway;
     handle: Awaited<ReturnType<LocalAgentProviderAdapter['executeTurn']>>;
     request: IDesktopCliAgentTurnRequest;
     resumeSessionId: string | null;
@@ -795,14 +728,12 @@ export class DesktopCliAgentRuntimeService {
       cardsRead: Promise.resolve(),
       cardsSent: 0,
       emit: params.emit,
-      gatewayOutputKeys: params.gatewayOutputKeys,
-      gatewayOutputs: params.gatewayOutputs,
+      gatewayHandle: params.gatewayHandle,
       idleTimer: null,
       isCardsReadOk: true,
       isCardsReadQueued: false,
       isFinished: false,
       request: params.request,
-      revokeGateway: params.gatewayHandle.revoke,
       runtime: params.runtime,
       startedAt: params.startedAt,
       threadId: params.threadId,
@@ -943,7 +874,7 @@ export class DesktopCliAgentRuntimeService {
     }
 
     turn.isFinished = true;
-    if (turn.isCurrent()) turn.revokeGateway();
+    if (turn.isCurrent()) turn.gatewayHandle.revoke();
     if (turn.turnTimer) clearTimeout(turn.turnTimer);
     if (turn.idleTimer) clearTimeout(turn.idleTimer);
     this.turns.delete(turn.request.turnId);
@@ -1010,16 +941,9 @@ export class DesktopCliAgentRuntimeService {
       );
     }
 
-    const mergedOutputs: IDesktopCliAgentMcpOutput[] = [...turn.gatewayOutputs];
-    const seenOutputKeys = new Set(turn.gatewayOutputKeys);
-    for (const output of outcome.mcpOutputs ?? []) {
-      const key = buildMcpOutputKey(output);
-      if (!seenOutputKeys.has(key)) {
-        seenOutputKeys.add(key);
-        mergedOutputs.push(output);
-      }
-    }
-
+    const mergedOutputs = turn.gatewayHandle.mergeOutputs(
+      outcome.mcpOutputs ?? [],
+    );
     turn.emit({
       isPersisted,
       ...(mergedOutputs.length > 0 ? { mcpOutputs: mergedOutputs } : {}),
