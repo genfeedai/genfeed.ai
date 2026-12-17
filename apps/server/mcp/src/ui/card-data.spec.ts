@@ -588,6 +588,19 @@ describe('MCP Apps card contract', () => {
     ).toBe(false);
   });
 
+  it('converts release HTML before limiting the card without editing the publication', () => {
+    const body = 'a'.repeat(4000);
+    const baseContent = `<p>Q&amp;A</p><img src="https://example.com/image.png"><p>${body}</p>`;
+    const release = {
+      attributes: { baseContent, status: 'PUBLISHED' },
+      id: 'release-1',
+    };
+    const view = buildCardView('get_scheduled_release', release);
+
+    expect(view?.cards[0].description).toBe(`Q&A\n\n${body.slice(0, 3995)}`);
+    expect(release.attributes.baseContent).toBe(baseContent);
+  });
+
   it('summarizes a scheduled release with its channels and state', () => {
     const view = buildCardView('get_scheduled_release', {
       baseContent: 'Launch day',

@@ -813,6 +813,26 @@ function readMoreButton() {
   );
 }
 
+it('shows plain release text in the preview and after Read more', async () => {
+  const body = 'Release details. '.repeat(40).trim();
+  const description = `News & updates\n\n${body}\n\nEnd of release.`;
+  result('get_scheduled_release', {
+    baseContent: `<p>News &amp; updates</p><img src="https://example.com/image.png"><p>${body}</p><p>End of release.</p>`,
+    id: 'release-1',
+    status: 'PUBLISHED',
+  });
+  expect(document.querySelector('#cards .description')?.textContent).toBe(
+    `${description.slice(0, 280)}…`,
+  );
+  readMoreButton()?.click();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(
+    [...document.querySelectorAll('#cards .description')].map(
+      (node) => node.textContent,
+    ),
+  ).toContain(description);
+});
+
 it('cuts a long post in its card and opens all of it from "Read more"', async () => {
   overflowText();
   const description = `${'A long line of the post. '.repeat(60)}The very end.`;

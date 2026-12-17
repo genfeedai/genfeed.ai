@@ -560,7 +560,10 @@ function buildReleaseView(resource: Record<string, unknown>): McpCardView {
     ],
     {
       date: text(data, 'scheduledAt', 'publishedAt'),
-      description: text(data, 'baseContent').slice(0, 4000),
+      description: stripHtmlToPlainText(text(data, 'baseContent')).slice(
+        0,
+        4000,
+      ),
       id: text(data, 'id'),
       status: words(text(data, 'status')),
     },
