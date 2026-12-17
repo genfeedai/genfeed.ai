@@ -448,13 +448,19 @@ export class AgentMediaTransformService {
       return scoped.error;
     }
 
+    // A thread works in one brand, so it may only dub that brand's videos. A
+    // key's own brand limit still applies on top.
+    const keyBrandIds = ctx.apiKeyContext?.allowedBrandIds;
+    const threadBrandId = ctx.validatedScope?.brandId;
+    const allowedBrandIds = threadBrandId
+      ? [threadBrandId].filter((id) => keyBrandIds?.includes(id) ?? true)
+      : keyBrandIds;
+
     try {
       const response = await this.translationGateway.translateVideo({
         body: { languages },
         principal: {
-          ...(ctx.apiKeyContext?.allowedBrandIds
-            ? { allowedBrandIds: ctx.apiKeyContext.allowedBrandIds }
-            : {}),
+          ...(allowedBrandIds ? { allowedBrandIds } : {}),
           brandId: scoped.context.brandId,
           organizationId: ctx.organizationId,
           userId: ctx.userId,

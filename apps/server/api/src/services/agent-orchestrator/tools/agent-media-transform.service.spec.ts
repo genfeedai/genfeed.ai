@@ -466,6 +466,29 @@ describe('AgentMediaTransformService translate', () => {
   });
 
   it.each([
+    ['no key limit', undefined, ['brand-1']],
+    ['a key that covers the brand', ['brand-1', 'brand-2'], ['brand-1']],
+    ['a key that does not cover the brand', ['brand-2'], []],
+  ])(
+    'keeps a thread on videos of its own brand with %s',
+    async (_label, keyBrandIds, allowedBrandIds) => {
+      const { service, translationGateway } = createService();
+
+      await service.transformMedia(call, {
+        ...context,
+        ...(keyBrandIds
+          ? { apiKeyContext: { allowedBrandIds: keyBrandIds } }
+          : {}),
+        validatedScope: { brandId: 'brand-1' },
+      } as typeof context);
+
+      expect(
+        translationGateway.translateVideo.mock.calls[0]?.[0].principal,
+      ).toMatchObject({ allowedBrandIds });
+    },
+  );
+
+  it.each([
     [
       'no video',
       { languages: ['de'] },
