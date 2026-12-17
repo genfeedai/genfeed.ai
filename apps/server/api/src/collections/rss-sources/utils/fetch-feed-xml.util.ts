@@ -1,4 +1,5 @@
 import { safeFetch } from '@libs/security/destination-guard';
+import { traced } from '@libs/tracing/traced';
 
 const DEFAULT_TIMEOUT_MS = 15_000;
 const MAX_FEED_BYTES = 5 * 1024 * 1024;
@@ -29,20 +30,23 @@ async function readBoundedText(
   }
 }
 
-export async function fetchFeedXml(
-  feedUrl: string,
-  timeoutMs: number = DEFAULT_TIMEOUT_MS,
-): Promise<string> {
-  const response = await safeFetch(feedUrl, {
-    headers: {
-      Accept:
-        'application/rss+xml, application/atom+xml, application/xml, text/xml',
-    },
-    signal: AbortSignal.timeout(timeoutMs),
-  });
-  if (!response.ok) {
-    await response.body?.cancel();
-    throw new Error(`Feed request failed with status ${response.status}.`);
-  }
-  return readBoundedText(response, MAX_FEED_BYTES);
-}
+export const fetchFeedXml = traced(
+  'fetchFeedXml',
+  async (
+    feedUrl: string,
+    timeoutMs: number = DEFAULT_TIMEOUT_MS,
+  ): Promise<string> => {
+    const response = await safeFetch(feedUrl, {
+      headers: {
+        Accept:
+          'application/rss+xml, application/atom+xml, application/xml, text/xml',
+      },
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (!response.ok) {
+      await response.body?.cancel();
+      throw new Error(`Feed request failed with status ${response.status}.`);
+    }
+    return readBoundedText(response, MAX_FEED_BYTES);
+  },
+);
