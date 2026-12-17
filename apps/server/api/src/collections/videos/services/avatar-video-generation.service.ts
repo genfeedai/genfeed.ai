@@ -626,9 +626,12 @@ export class AvatarVideoGenerationService {
         HttpStatus.BAD_REQUEST,
       );
     if (params.audioIngredientId)
-      identity.audioUrl = await this.referenceService.resolveAudioIngredient(
-        params.audioIngredientId,
-        context.organizationId,
+      Object.assign(
+        identity,
+        await this.referenceService.resolveAudioIngredient(
+          params.audioIngredientId,
+          context.organizationId,
+        ),
       );
     if (
       (params.avatarRef || params.avatarId || identity.avatarRef) &&
@@ -708,6 +711,7 @@ export class AvatarVideoGenerationService {
       return {
         audioDuration: 0,
         audioUrl: resolvedIdentity.audioUrl,
+        wordTimings: resolvedIdentity.wordTimings,
       };
     }
 

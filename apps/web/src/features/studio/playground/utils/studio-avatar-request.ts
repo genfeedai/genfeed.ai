@@ -8,6 +8,8 @@ import {
 } from '@genfeedai/contracts/constants';
 import type { HeyGenAvatarVideoRequest } from '@genfeedai/contracts/interfaces';
 import type { StudioPlaygroundSettings } from '@genfeedai/contracts/interfaces/studio/studio-playground.interface';
+import type { GenerateVoiceParams } from '@services/ingredients/voices.service';
+import { resolveSpeechVoiceProvider } from '@/features/studio/playground/utils/studio-voice-selection';
 
 /** The words an avatar speaks: the script field, else the prompt itself. */
 export function resolveStudioAvatarScript(
@@ -15,6 +17,37 @@ export function resolveStudioAvatarScript(
   promptText: string | undefined,
 ): string {
   return speech?.trim() || promptText?.trim() || '';
+}
+
+/** The narration request "Listen first" submits and prices, if it can speak. */
+export function buildStudioAvatarSpeechRequest(
+  settings: Pick<
+    StudioPlaygroundSettings,
+    'prioritize' | 'voiceId' | 'voiceRef'
+  >,
+  script: string,
+): GenerateVoiceParams | null {
+  const voiceProvider = resolveSpeechVoiceProvider(settings.voiceRef);
+  if (!script || !settings.voiceId || !voiceProvider) return null;
+  return {
+    autoSelectModel: true,
+    prioritize: settings.prioritize,
+    speed: 1,
+    text: script,
+    voiceId: settings.voiceId,
+    voiceProvider,
+  };
+}
+
+/** The narration heard first, unless the script or voice changed since. */
+export function resolveStudioAvatarAudio(
+  settings: Pick<StudioPlaygroundSettings, 'avatarAudio' | 'voiceId'>,
+  script: string,
+): StudioPlaygroundSettings['avatarAudio'] {
+  const audio = settings.avatarAudio;
+  return audio?.script === script && audio.voiceId === settings.voiceId
+    ? audio
+    : undefined;
 }
 
 /**
@@ -53,6 +86,7 @@ export function buildStudioAvatarRequest(
         settings.avatarDelivery ?? DEFAULT_AVATAR_DELIVERY
       ]
     : undefined;
+  const audio = resolveStudioAvatarAudio(settings, script);
 
   return {
     aspectRatio: resolveAvatarVideoAspectRatio({
@@ -67,10 +101,15 @@ export function buildStudioAvatarRequest(
     photoUrl: settings.avatarRef ? undefined : settings.avatarPhotoUrl,
     avatarRef: settings.avatarRef,
     useIdentity: true,
-    voiceRef: settings.voiceRef,
-    voiceProvider: settings.voiceRef?.provider,
     text: script,
-    voiceId: settings.voiceId,
+    // The API takes saved audio or a voice, never both.
+    ...(audio
+      ? { audioIngredientId: audio.ingredientId }
+      : {
+          voiceId: settings.voiceId,
+          voiceProvider: settings.voiceRef?.provider,
+          voiceRef: settings.voiceRef,
+        }),
     // Auto routes among the engines the look supports.
     ...(modelKey
       ? { autoSelectModel: false, model: modelKey }

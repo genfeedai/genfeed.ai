@@ -2444,6 +2444,35 @@ describe('AvatarVideoGenerationService', () => {
       });
     });
 
+    it('keeps the word times of a narration the user approved first', async () => {
+      const h = createService();
+      h.ingredientsService.findOne.mockResolvedValue({
+        category: IngredientCategory.VOICE,
+        cdnUrl: 'https://cdn.example.com/narration.mp3',
+        id: 'narration-1',
+        metadata: { duration: 1 },
+        providerData: {
+          speechWordTimings: [
+            [0, 0.4],
+            [0.5, 1],
+          ],
+        },
+        status: IngredientStatus.GENERATED,
+      });
+
+      await expect(
+        generate(h, { audioIngredientId: 'narration-1' }),
+      ).resolves.toEqual({
+        generationEntry: 'studio',
+        speechText: 'Founder update',
+        speechWordTimings: [
+          [0, 0.4],
+          [0.5, 1],
+        ],
+      });
+      expect(h.elevenlabsService.generateAndUploadAudio).not.toHaveBeenCalled();
+    });
+
     it('stores only the script for a HeyGen voice', async () => {
       await expect(
         generate(createService(), { heygenVoiceId: 'voice-1' }),

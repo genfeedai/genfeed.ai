@@ -177,6 +177,16 @@ export interface StudioPlaygroundSettings {
   editPrimaryId?: string;
   action?: string;
   aspectRatio: string;
+  /**
+   * The narration the user listened to first. It drives the render only while
+   * the script and voice still match. Avatar only.
+   */
+  avatarAudio?: {
+    ingredientId: string;
+    script: string;
+    url: string;
+    voiceId: string;
+  };
   /** How the avatar speaks and moves. Avatar only. */
   avatarDelivery?: AvatarDelivery;
   /** Public URL of the chosen portrait, posted as `photoUrl`. */

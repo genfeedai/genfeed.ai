@@ -121,6 +121,7 @@ export * from './billing/model-pricing.interface';
 export * from './billing/model-provider-offer.interface';
 export * from './billing/pricing.interface';
 export * from './billing/referral.interface';
+export * from './billing/speech-generation-quote.interface';
 export * from './billing/subscription.interface';
 export type {
   ITopbarBalanceSegment,
