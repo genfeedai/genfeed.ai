@@ -11,7 +11,7 @@ vi.mock('@/contexts/theme-context', () => ({
   useMobileTheme: useMobileThemeMock,
 }));
 
-import Settings from '@/app/(protected)/settings';
+import Settings from '@/app/(protected)/(tabs)/settings';
 
 describe('mobile Settings', () => {
   beforeEach(() => {
