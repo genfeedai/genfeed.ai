@@ -587,6 +587,21 @@ describe('LoginPage', () => {
     });
   });
 
+  it('starts Google for a mobile sign-in and keeps the PKCE continuation', async () => {
+    const callback =
+      '/oauth/cli?desktop=1&return_to=genfeed%3A%2F%2Fauth&code_challenge=c&state=s';
+    window.history.replaceState({}, '', '/login?provider=google');
+    render(<LoginBetterAuth callbackURL={callback} />);
+    await waitFor(() =>
+      expect(authClientMocks.social).toHaveBeenCalledWith(
+        expect.objectContaining({
+          provider: 'google',
+          callbackURL: absoluteCallback(callback),
+        }),
+      ),
+    );
+  });
+
   it('ignores an off-site embedding callback', () => {
     render(<LoginBetterAuth callbackURL="https://evil.example/steal" />);
 

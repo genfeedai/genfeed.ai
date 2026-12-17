@@ -48,6 +48,11 @@ export class ExchangeDesktopAuthCodeDto {
   @IsBoolean()
   @IsOptional()
   sessionOnly?: boolean;
+
+  /** Mobile uses a normal user session and never needs a persistent API key. */
+  @IsBoolean()
+  @IsOptional()
+  mobileSession?: boolean;
 }
 
 export class DesktopAuthCodeStatusDto {

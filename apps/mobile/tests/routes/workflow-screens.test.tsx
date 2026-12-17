@@ -43,10 +43,10 @@ vi.mock('@/services/api/posts.service', () => ({
 }));
 
 import TabsLayout from '@/app/(protected)/(tabs)/_layout';
-import Generate from '@/app/(protected)/(tabs)/generate';
-import Review from '@/app/(protected)/(tabs)/review';
 import Schedule from '@/app/(protected)/(tabs)/schedule';
 import BatchReview from '@/app/(protected)/batch/[approvalId]';
+import Generate from '@/app/(protected)/generate';
+import Review from '@/app/(protected)/review';
 import { postsService } from '@/services/api/posts.service';
 import { reviewInboxService } from '@/services/api/review-inbox.service';
 
@@ -264,7 +264,7 @@ describe('ProtectedLayout', () => {
   it('gives each main screen a tab', () => {
     render(<TabsLayout />);
 
-    for (const title of ['Review', 'Create', 'Schedule', 'Library']) {
+    for (const title of ['Agent', 'Library', 'Calendar', 'Apps']) {
       expect(screen.getByText(title)).toBeTruthy();
     }
   });

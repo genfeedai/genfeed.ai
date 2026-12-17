@@ -1,8 +1,8 @@
 # Genfeed Mobile (`@genfeedai/mobile`)
 
-The Expo app opens the Library after sign-in. Browse images and videos, inspect asset details, view analytics and change appearance in Settings. Better Auth session cookies are stored with Expo Secure Store. On a physical device the app requests notification permission and attempts to register the Expo push token.
+The Expo app opens Agent after sign-in. Library shows generated assets and Calendar groups upcoming and recent posts by day. Apps contains Create, Review, Analytics, links to web tools, appearance and sign-out. Web links open in the device browser.
 
-[Review and publishing](https://github.com/genfeedai/genfeed.ai/issues/6311) are planned. Use the web app to approve or schedule posts. The mobile app has no approval queue or offline publishing flow.
+Google sign-in uses the hosted login and a PKCE exchange. Better Auth session cookies are stored with Expo Secure Store. On a physical device the app requests notification permission and attempts to register the Expo push token.
 
 ## Development
 

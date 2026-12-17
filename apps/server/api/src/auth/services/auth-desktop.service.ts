@@ -293,7 +293,7 @@ export class AuthDesktopService {
           userName: record.userName,
         };
 
-        if (dto.sessionOnly) {
+        if (dto.sessionOnly || dto.mobileSession) {
           return { response: { ...exchanged, token: '' } };
         }
 

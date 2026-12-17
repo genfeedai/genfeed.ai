@@ -33,6 +33,9 @@ export default function ProtectedLayout() {
         name="batch/[approvalId]"
         options={{ title: 'Review posts' }}
       />
+      <Stack.Screen name="review" options={{ title: 'Review' }} />
+      <Stack.Screen name="generate" options={{ title: 'Create' }} />
+      <Stack.Screen name="analytics" options={{ title: 'Analytics' }} />
       <Stack.Screen name="ingredient/[id]" options={{ title: 'Details' }} />
     </Stack>
   );

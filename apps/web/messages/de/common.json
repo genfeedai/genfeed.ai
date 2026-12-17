@@ -1973,6 +1973,7 @@
       "actions": {
         "copied": "Kopiert",
         "copy": "Kopieren",
+        "openMobile": "Genfeed öffnen",
         "tryAgain": "Erneut versuchen"
       },
       "awaiting": {

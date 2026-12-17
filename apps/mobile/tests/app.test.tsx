@@ -47,7 +47,7 @@ describe('App Routes Export Components', () => {
   });
 
   it('exports default analytics component', () => {
-    expectDefaultComponentExport('app/(protected)/(tabs)/analytics.tsx');
+    expectDefaultComponentExport('app/(protected)/analytics.tsx');
   });
 
   it('exports default settings component', () => {
@@ -55,8 +55,9 @@ describe('App Routes Export Components', () => {
   });
 
   it.each([
-    '(tabs)/generate',
-    '(tabs)/review',
+    '(tabs)/agent',
+    'generate',
+    'review',
     'batch/[approvalId]',
     '(tabs)/schedule',
   ])('exports default %s component', (route) => {

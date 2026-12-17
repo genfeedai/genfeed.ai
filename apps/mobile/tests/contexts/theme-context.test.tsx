@@ -25,7 +25,7 @@ function ThemeProbe() {
     <>
       <Text>{`${preference}:${resolvedTheme}`}</Text>
       <button type="button" onClick={() => setPreference('light')}>
-        Choose light
+        <Text>Choose light</Text>
       </button>
     </>
   );
@@ -45,7 +45,7 @@ describe('MobileThemeProvider', () => {
       isSignedIn: false,
       refreshSession: vi.fn(),
       signInWithEmail: vi.fn(),
-      signInWithGoogleIdToken: vi.fn(),
+      signInWithGoogle: vi.fn(),
       signOut: vi.fn(),
       user: null,
     });
@@ -119,7 +119,7 @@ describe('MobileThemeProvider', () => {
       isSignedIn: true,
       refreshSession: vi.fn(),
       signInWithEmail: vi.fn(),
-      signInWithGoogleIdToken: vi.fn(),
+      signInWithGoogle: vi.fn(),
       signOut: vi.fn(),
       user: {
         email: 'qa@genfeed.ai',
@@ -170,7 +170,7 @@ describe('MobileThemeProvider', () => {
       isSignedIn: true,
       refreshSession: vi.fn(),
       signInWithEmail: vi.fn(),
-      signInWithGoogleIdToken: vi.fn(),
+      signInWithGoogle: vi.fn(),
       signOut: vi.fn(),
       user: {
         email: 'qa@genfeed.ai',
@@ -211,7 +211,7 @@ describe('MobileThemeProvider', () => {
       isSignedIn: true,
       refreshSession: vi.fn(),
       signInWithEmail: vi.fn(),
-      signInWithGoogleIdToken: vi.fn(),
+      signInWithGoogle: vi.fn(),
       signOut: vi.fn(),
       user: {
         email: 'qa@genfeed.ai',

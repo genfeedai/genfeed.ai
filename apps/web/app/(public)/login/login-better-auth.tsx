@@ -21,6 +21,7 @@ import {
   type FormEvent,
   type MouseEvent,
   useEffect,
+  useEffectEvent,
   useReducer,
   useRef,
   useState,
@@ -189,9 +190,26 @@ export default function LoginBetterAuth({
       }
     : {};
 
-  // use-effect-audit: ignore abortable request
+  const startGoogle = useEffectEvent(() => handleSocialSignIn('google'));
+  const startedMobileLogin = useRef(false);
+  const mobileGoogle =
+    searchParams.get('provider') === 'google' &&
+    callbackURL.startsWith(`${APP_ROUTES.OAUTH_CLI}?`) &&
+    new URLSearchParams(callbackURL.split('?')[1]).get('return_to') ===
+      'genfeed://auth';
+
+  // use-effect-audit: ignore synchronize the native sign-in handoff and unsubscribe from desktop session changes
   useEffect(() => {
     if (!isDesktop) {
+      if (
+        mobileGoogle &&
+        !isActionsDisabled &&
+        isGoogleSignInAvailable &&
+        !startedMobileLogin.current
+      ) {
+        startedMobileLogin.current = true;
+        void startGoogle();
+      }
       return;
     }
 
@@ -268,7 +286,13 @@ export default function LoginBetterAuth({
         unsubscribe();
       }
     };
-  }, [authCallbackURL, isDesktop]);
+  }, [
+    authCallbackURL,
+    isDesktop,
+    mobileGoogle,
+    isActionsDisabled,
+    isGoogleSignInAvailable,
+  ]);
 
   async function handleDesktopLogin() {
     const bridge = getDesktopBridge();

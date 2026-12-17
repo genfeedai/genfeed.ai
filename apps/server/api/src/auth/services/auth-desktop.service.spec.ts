@@ -476,6 +476,20 @@ describe('AuthDesktopService', () => {
     expect(logger.error).toHaveBeenCalled();
   });
 
+  it('issues an ordinary mobile session without a persistent API key', async () => {
+    mockGetIsSuperAdmin.mockReturnValue(false);
+    const { apiKeysService, service } = buildService();
+    const { code } = await createAuthorization(service);
+    const result = await service.exchangeCode({
+      code,
+      codeVerifier,
+      mobileSession: true,
+      state,
+    });
+    expect(result).toMatchObject({ session: desktopCookie, token: '' });
+    expect(apiKeysService.createWithKey).not.toHaveBeenCalled();
+  });
+
   it('returns only the session, with no API key, for a super admin session-only exchange', async () => {
     mockGetIsSuperAdmin.mockReturnValue(true);
     const { apiKeysService, betterAuthService, service } = buildService();
