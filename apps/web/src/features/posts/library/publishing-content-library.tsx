@@ -28,7 +28,6 @@ import {
   useCollectionScope,
 } from '@hooks/navigation/use-collection-scope/use-collection-scope';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
-import type { TableColumn } from '@props/ui/display/table.props';
 import { ArticlesService } from '@services/content/articles.service';
 import { NewslettersService } from '@services/content/newsletters.service';
 import { PostsService } from '@services/content/posts.service';
@@ -78,8 +77,6 @@ import {
 import PublishingContentLibraryToolbar, {
   PublishingContentLibrarySearch,
 } from '@/features/posts/library/publishing-content-library-toolbar';
-import PublishingContentStatus from '@/features/posts/library/publishing-content-status';
-import PublishingPostHoverPreview from '@/features/posts/library/publishing-post-hover-preview';
 import {
   type PublishingContentCollections,
   usePublishingInFlightOverlay,
@@ -95,6 +92,7 @@ import {
 } from '@/features/posts/shared/release-status.helpers';
 import PublishingContentBoard from './publishing-content-board';
 import PublishingViewToggle from './publishing-view-toggle';
+import { usePublishingContentColumns } from './use-publishing-content-columns';
 import { usePublishingRowRefresh } from './use-publishing-row-refresh';
 
 // Posts that never went out can be deleted straight from the row.
@@ -108,8 +106,6 @@ const EMPTY_COLLECTIONS: PublishingContentCollections = {
 };
 
 export default function PublishingContentLibrary() {
-  const translateText = useTranslations('pages.posts.contentLibrary');
-
   const translate = useTranslations('pages.posts.list.collection');
   const emptyT = useTranslations('ui.emptyStates.posts');
   const { brandId, isReady, organizationId, pageScope } = useCollectionScope();
@@ -754,47 +750,7 @@ export default function PublishingContentLibrary() {
     />
   );
 
-  const columns: TableColumn<PublishingContentLibraryItem>[] = [
-    {
-      className: 'w-full md:w-auto',
-      header: translateText('content'),
-      key: 'title',
-      sortable: false,
-      render: (item) => (
-        <PublishingPostHoverPreview
-          post={postsById.get(item.id)}
-          release={item.release}
-        >
-          {renderIdentity(item)}
-          <div className="mt-2 flex flex-wrap items-center gap-2 md:hidden">
-            <PublishingContentStatus
-              isInboxDelivery={item.isInboxDelivery}
-              publishedAt={item.publishedAt}
-              scheduledAt={item.scheduledAt}
-              status={item.status}
-            />
-          </div>
-        </PublishingPostHoverPreview>
-      ),
-    },
-    {
-      // Wide enough that the row's hover actions, which sit over the right
-      // edge, never cover the badge.
-      className: 'hidden md:table-cell md:w-80',
-      header: translateText('status'),
-      key: 'status',
-      // One column: the badge says where the post is; hovering it says when
-      // it went out or when it goes out.
-      render: (item) => (
-        <PublishingContentStatus
-          isInboxDelivery={item.isInboxDelivery}
-          publishedAt={item.publishedAt}
-          scheduledAt={item.scheduledAt}
-          status={item.status}
-        />
-      ),
-    },
-  ];
+  const columns = usePublishingContentColumns(postsById, renderIdentity);
 
   // use-effect-audit: ignore registers the toolbar nodes with the page shell
   useEffect(() => {

@@ -1,9 +1,16 @@
 'use client';
 
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import {
+  ButtonSize,
+  ButtonVariant,
+  CardGap,
+  CardPadding,
+} from '@genfeedai/contracts';
 import { ITEMS_PER_PAGE } from '@genfeedai/contracts/constants';
 import type { IPost } from '@genfeedai/contracts/interfaces';
+import Card from '@ui/card/Card';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { useTranslations } from 'next-intl';
 import { type ReactNode, useState } from 'react';
 import { usePublishingContentTime } from '../hooks/use-publishing-content-time/use-publishing-content-time';
@@ -107,9 +114,11 @@ export default function PublishingContentBoard({
               </span>
             </h2>
             {cards.slice(0, limit).map((item) => (
-              <article
+              <Card
+                as="article"
                 key={`${item.type}:${item.id}`}
-                className="space-y-2 rounded-lg border border-border bg-card p-3"
+                padding={CardPadding.SM}
+                gap={CardGap.SM}
               >
                 <PublishingPostHoverPreview
                   post={postsById.get(item.id)}
@@ -119,15 +128,15 @@ export default function PublishingContentBoard({
                 </PublishingPostHoverPreview>
                 <div className="flex items-center justify-between gap-1">
                   {key === 'attention' ? (
-                    <span className="text-xs text-destructive">
+                    <InlineMessage as="span" tone="error" size="xs">
                       {formatPublishingContentStatus(item.status)}
-                    </span>
+                    </InlineMessage>
                   ) : (
                     <CardTime item={item} />
                   )}
                   <div className="ml-auto">{renderActions(item)}</div>
                 </div>
-              </article>
+              </Card>
             ))}
             {cards.length > limit && (
               <Button
