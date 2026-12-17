@@ -1,5 +1,7 @@
+import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import type { MembersService } from '@api/collections/members/services/members.service';
 import { VideosTranslateController } from '@api/collections/videos/controllers/transformations/translate/videos-translate.controller';
+import type { VideoTranslationService } from '@api/collections/videos/services/video-translation.service';
 import { CREDITS_KEY } from '@api/helpers/decorators/credits/credits.decorator';
 import { CreditsGuard } from '@api/helpers/guards/credits/credits.guard';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
@@ -13,6 +15,7 @@ import {
   PATH_METADATA,
 } from '@nestjs/common/constants';
 import { Reflector } from '@nestjs/core';
+import type { Request } from 'express';
 
 const handler = VideosTranslateController.prototype.translateVideo;
 
@@ -42,6 +45,31 @@ function admit(role: MemberRole): Promise<boolean> {
 }
 
 describe('VideosTranslateController', () => {
+  it('names the started videos whose provider answer was lost', async () => {
+    const controller = new VideosTranslateController({
+      translateVideo: async () => ({
+        unconfirmedIds: ['dubbed-fr'],
+        videos: [
+          { id: 'dubbed-de', language: 'de' },
+          { id: 'dubbed-fr', language: 'fr' },
+        ],
+      }),
+    } as unknown as VideoTranslationService);
+
+    const response = await controller.translateVideo(
+      { originalUrl: '/videos/video-1/translate' } as Request,
+      {} as AuthenticatedUser,
+      'video-1',
+      { languages: ['de', 'fr'] },
+    );
+
+    expect(response.data.map(({ id }) => id)).toEqual([
+      'dubbed-de',
+      'dubbed-fr',
+    ]);
+    expect(response.meta).toEqual({ unconfirmedIds: ['dubbed-fr'] });
+  });
+
   it('serves POST /videos/:videoId/translate', () => {
     expect(Reflect.getMetadata(PATH_METADATA, VideosTranslateController)).toBe(
       'videos',

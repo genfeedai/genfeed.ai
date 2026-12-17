@@ -10,6 +10,7 @@ const sentKeys: string[] = [];
 const notices: string[] = [];
 let accepted: string[] = [];
 let refusal: Error | null = null;
+let unconfirmed: string[] = [];
 
 vi.mock('next-intl', () => {
   const translate = (key: string, values?: Record<string, unknown>) =>
@@ -52,6 +53,7 @@ describe('useVideoTranslation', () => {
     notices.length = 0;
     accepted = ['de', 'fr'];
     refusal = null;
+    unconfirmed = [];
     vi.mocked(useIngredientServices).mockReturnValue({
       getVideosService: async () => ({
         postTranslate: async (
@@ -63,10 +65,13 @@ describe('useVideoTranslation', () => {
           if (refusal) {
             throw refusal;
           }
-          return accepted.map((language) => ({
-            id: `video-${language}`,
-            language,
-          }));
+          return {
+            unconfirmedIds: unconfirmed.map((language) => `video-${language}`),
+            versions: accepted.map((language) => ({
+              id: `video-${language}`,
+              language,
+            })),
+          };
         },
       }),
     } as unknown as ReturnType<typeof useIngredientServices>);
@@ -134,6 +139,55 @@ describe('useVideoTranslation', () => {
     expect(otherPicks).not.toBe(first);
     expect(otherRetry).toBe(otherPicks);
     expect(afterSuccess).not.toBe(otherPicks);
+  });
+
+  it('returns to the first key after other picks were sent in between', async () => {
+    refusal = new Error('Network error');
+    const { result } = renderHook(() => useVideoTranslation());
+
+    act(() => result.current.handleTranslate(video));
+    await act(() => result.current.executeTranslate(['de', 'fr']));
+    refusal = null;
+    await act(() => result.current.executeTranslate(['de']));
+    act(() => result.current.handleTranslate(video));
+    await act(() => result.current.executeTranslate(['de', 'fr']));
+
+    const [lost, otherPicks, again] = sentKeys;
+    expect(otherPicks).not.toBe(lost);
+    expect(again).toBe(lost);
+  });
+
+  it('warns not to restart a language the provider never answered for', async () => {
+    unconfirmed = ['fr'];
+    let refreshes = 0;
+    const { result } = renderHook(() =>
+      useVideoTranslation({
+        onRefresh: () => {
+          refreshes += 1;
+        },
+      }),
+    );
+
+    act(() => result.current.handleTranslate(video));
+    await act(() => result.current.executeTranslate(['de', 'fr']));
+
+    expect(notices).toEqual([
+      'success: started 1',
+      'warning: unconfirmed French',
+    ]);
+    expect(refreshes).toBe(1);
+  });
+
+  it('claims no started translation when none was confirmed', async () => {
+    accepted = ['fr'];
+    unconfirmed = ['fr'];
+    const { result } = renderHook(() => useVideoTranslation());
+
+    act(() => result.current.handleTranslate(video));
+    await act(() => result.current.executeTranslate(['fr']));
+
+    expect(notices).toEqual(['warning: unconfirmed French']);
+    expect(result.current.translateIngredient).toBeNull();
   });
 
   it('refuses an image', () => {

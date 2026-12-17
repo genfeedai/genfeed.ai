@@ -3006,6 +3006,43 @@ describe('AgentToolExecutorService', () => {
     expect(postsService.create).not.toHaveBeenCalled();
   });
 
+  // An agent turn reaches the executor without the /agent-tools controller, so
+  // the scope has to hold here too.
+  it.each([
+    [
+      'its own key context',
+      {
+        apiKeyContext: { isApiKey: true, scopes: [ApiKeyScope.POSTS_DRAFT] },
+      },
+    ],
+    [
+      'only the principal that started the turn',
+      {
+        initiatingPrincipal: {
+          isApiKey: true,
+          organizationId: testId('org'),
+          scopes: [ApiKeyScope.POSTS_DRAFT],
+          userId: testId('user'),
+        },
+      },
+    ],
+  ])(
+    'refuses to translate a video for a posting key carried as %s',
+    async (_label, identity) => {
+      const { service } = createService();
+
+      await expect(
+        service.executeTool(
+          'transform_media',
+          { languages: ['es'], operation: 'translate', videoId: 'video-1' },
+          { ...scopedContext(testId('brandvideo')), ...identity },
+        ),
+      ).rejects.toMatchObject({
+        response: expect.objectContaining({ code: 'API_KEY_SCOPE_REQUIRED' }),
+      });
+    },
+  );
+
   it('creates a scheduled canonical release without publishing it early', async () => {
     const {
       credentialsService,

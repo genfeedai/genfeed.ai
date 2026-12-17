@@ -38,11 +38,11 @@ export class VideosTranslateController {
     @Param('videoId') videoId: string,
     @Body() body: TranslateVideoDto,
   ): Promise<JsonApiCollectionResponse> {
-    const { videos } = await this.videoTranslationService.translateVideo(
-      user,
-      videoId,
-      body,
-    );
-    return serializeCollection(request, VideoSerializer, { docs: videos });
+    const { unconfirmedIds, videos } =
+      await this.videoTranslationService.translateVideo(user, videoId, body);
+    return {
+      ...serializeCollection(request, VideoSerializer, { docs: videos }),
+      meta: { unconfirmedIds },
+    };
   }
 }

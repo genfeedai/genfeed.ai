@@ -218,14 +218,21 @@ export class VideosService extends IngredientsService<Video> {
       .then((res) => this.mapOne(res.data));
   }
 
-  /** Resolves with the versions that started, one per accepted language. */
+  /**
+   * Resolves with the versions that started, one per accepted language.
+   * `unconfirmedIds` names those the provider never answered for: they may
+   * still be rendering, so sending their language again can pay twice.
+   */
   public async postTranslate(
     id: string,
     body: { idempotencyKey?: string; languages: ContentLanguage[] },
   ) {
     return await this.instance
       .post<JsonApiResponseDocument>(buildResourcePath(id, 'translate'), body)
-      .then((res) => this.mapMany(res.data));
+      .then(async (res) => ({
+        unconfirmedIds: res.data.meta?.unconfirmedIds as string[],
+        versions: await this.mapMany(res.data),
+      }));
   }
 
   public async postTrim(id: string, startTime: number, endTime: number) {

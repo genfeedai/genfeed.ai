@@ -214,17 +214,22 @@ describe('VideosService', () => {
             id: `video_${language}`,
             type: 'video',
           })),
+          meta: { unconfirmedIds: ['video_fr'] },
         },
       });
 
-      const versions = await service.postTranslate('video_1', {
-        languages: ['de', 'fr'],
-      });
+      const { unconfirmedIds, versions } = await service.postTranslate(
+        'video_1',
+        {
+          languages: ['de', 'fr'],
+        },
+      );
 
       expect(versions.map(({ id, language }) => [id, language])).toEqual([
         ['video_de', 'de'],
         ['video_fr', 'fr'],
       ]);
+      expect(unconfirmedIds).toEqual(['video_fr']);
       expect(http.post.mock.calls[0]).toEqual([
         '/video_1/translate',
         { languages: ['de', 'fr'] },

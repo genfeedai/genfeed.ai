@@ -14,16 +14,12 @@ interface UseVideoTranslationOptions {
   onRefresh?: () => void | Promise<void>;
 }
 
-interface TranslationSubmission {
-  idempotencyKey: string;
-  picks: string;
-}
-
 /**
  * Holds the video being translated and sends the picked languages once the
  * person confirms. Each language arrives as its own linked version. When
- * nothing could start, the video stays held so the picks can be sent again,
- * under the same key in case the first request did reach the server.
+ * nothing could start, the video stays held so the picks can be sent again.
+ * Every set of picks keeps its own key until the server answers it, in case a
+ * request whose answer was lost did reach the server.
  */
 export function useVideoTranslation({
   onRefresh,
@@ -33,7 +29,7 @@ export function useVideoTranslation({
   const { getVideosService } = useIngredientServices();
   const { isAwaitingVersions, refreshWhenVersionsReady } =
     useVideoVersionRefresh({ onRefresh });
-  const failedSubmissionRef = useRef<TranslationSubmission | null>(null);
+  const unansweredKeysRef = useRef(new Map<string, string>());
   const [translateIngredient, setTranslateIngredient] =
     useState<IIngredient | null>(null);
 
@@ -61,36 +57,51 @@ export function useVideoTranslation({
       const { id } = translateIngredient;
       const url = `POST /videos/${id}/translate`;
       const picks = [id, ...[...languages].sort()].join(',');
-      const submission =
-        failedSubmissionRef.current?.picks === picks
-          ? failedSubmissionRef.current
-          : { idempotencyKey: crypto.randomUUID(), picks };
-      failedSubmissionRef.current = submission;
+      const unansweredKeys = unansweredKeysRef.current;
+      const idempotencyKey = unansweredKeys.get(picks) ?? crypto.randomUUID();
+      unansweredKeys.set(picks, idempotencyKey);
 
       try {
         const service = (await getVideosService()) as VideosService;
-        const versions = await service.postTranslate(id, {
-          idempotencyKey: submission.idempotencyKey,
+        const { unconfirmedIds, versions } = await service.postTranslate(id, {
+          idempotencyKey,
           languages,
         });
-        failedSubmissionRef.current = null;
+        unansweredKeys.delete(picks);
         logger.info(`${url} success`);
 
-        const started = new Set(versions.map((version) => version.language));
-        const refused = languages.filter((language) => !started.has(language));
-        if (refused.length > 0) {
-          const names = new Intl.DisplayNames([locale], { type: 'language' });
-          notifications.warning(
-            translate('partial', {
-              count: versions.length,
-              languages: new Intl.ListFormat(locale).format(
-                refused.map((language) => names.of(language) ?? language),
-              ),
-            }),
+        const languageNames = new Intl.DisplayNames([locale], {
+          type: 'language',
+        });
+        const listLanguages = (codes: ContentLanguage[]) =>
+          new Intl.ListFormat(locale).format(
+            codes.map((code) => languageNames.of(code) ?? code),
           );
-        } else {
-          notifications.success(
-            translate('started', { count: versions.length }),
+        const languagesOf = (items: typeof versions) =>
+          languages.filter((language) =>
+            items.some((version) => version.language === language),
+          );
+        const started = languagesOf(versions);
+        const refused = languages.filter(
+          (language) => !started.includes(language),
+        );
+        const unconfirmed = languagesOf(
+          versions.filter(({ id: versionId }) =>
+            unconfirmedIds.includes(versionId),
+          ),
+        );
+        const count = versions.length - unconfirmedIds.length;
+
+        if (refused.length > 0) {
+          notifications.warning(
+            translate('partial', { count, languages: listLanguages(refused) }),
+          );
+        } else if (count > 0) {
+          notifications.success(translate('started', { count }));
+        }
+        if (unconfirmed.length > 0) {
+          notifications.warning(
+            translate('unconfirmed', { languages: listLanguages(unconfirmed) }),
           );
         }
 

@@ -2,6 +2,7 @@ import { BrandAccessService } from '@api/authorization/brand-access/brand-access
 import { mergeRequestedSkillSlugs } from '@api/collections/skills/utils/requested-skill-slugs.util';
 import { VisualProjectsService } from '@api/collections/visual-projects/services/visual-projects.service';
 import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
+import { assertApiKeyVideoTranslationScope } from '@api/helpers/utils/auth/api-key-baseline-scope.util';
 import {
   type AgentApiKeyContext,
   assertApiKeyAgentPublishingScope as assertScope,
@@ -567,6 +568,11 @@ export class AgentToolExecutorService implements OnModuleInit {
       }
     }
     assertScope(context.apiKeyContext ?? {}, toolName, parameters);
+    assertApiKeyVideoTranslationScope(
+      context.apiKeyContext ?? context.initiatingPrincipal ?? {},
+      toolName,
+      parameters,
+    );
     ({ context, parameters } = moveUndeclaredBrandArgument(toolName, {
       context,
       parameters,

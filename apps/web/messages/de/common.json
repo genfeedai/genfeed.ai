@@ -3818,7 +3818,8 @@
       "languages": "Sprachen",
       "notVideo": "Nur Videos können übersetzt werden",
       "partial": "{count, plural, one {Übersetzung gestartet} other {# Übersetzungen gestartet}}. Nicht übersetzt, nicht berechnet: {languages}",
-      "started": "{count, plural, one {Übersetzung gestartet. Sie erscheint als Version.} other {# Übersetzungen gestartet. Sie erscheinen als Versionen.}}"
+      "started": "{count, plural, one {Übersetzung gestartet. Sie erscheint als Version.} other {# Übersetzungen gestartet. Sie erscheinen als Versionen.}}",
+      "unconfirmed": "HeyGen hat noch nicht geantwortet für: {languages}. Das Rendern läuft möglicherweise noch, starten Sie es daher nicht erneut. Fertige Videos erscheinen als Versionen."
     },
     "upscale": {
       "confirmAction": "{cost, plural, one {Hochskalieren · # Credit} other {Hochskalieren · # Credits}}",

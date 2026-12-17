@@ -3818,7 +3818,8 @@
       "languages": "Langues",
       "notVideo": "Seules les vidéos peuvent être traduites",
       "partial": "{count, plural, one {Traduction lancée} other {# traductions lancées}}. Non traduit, non facturé : {languages}",
-      "started": "{count, plural, one {Traduction lancée. Elle apparaîtra comme version.} other {# traductions lancées. Elles apparaîtront comme versions.}}"
+      "started": "{count, plural, one {Traduction lancée. Elle apparaîtra comme version.} other {# traductions lancées. Elles apparaîtront comme versions.}}",
+      "unconfirmed": "HeyGen n’a pas encore répondu pour : {languages}. Le rendu est peut-être en cours, ne le relancez pas. Les vidéos terminées apparaîtront comme versions."
     },
     "upscale": {
       "confirmAction": "{cost, plural, one {Agrandir · # crédit} other {Agrandir · # crédits}}",

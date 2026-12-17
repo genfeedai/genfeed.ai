@@ -344,7 +344,9 @@ and do not send the same language again.
 
 An API key needs the `videos:create` scope to translate. On the REST route, send the same
 `idempotencyKey` when you retry a request whose answer was lost: the first result comes back
-and no second job starts.
+and no second job starts. The key protects you for one hour. After that, the same request starts
+a new job that HeyGen bills, so look for the translated video in the Library before you retry.
+Videos HeyGen gave no answer for are listed in the response's `meta.unconfirmedIds`.
 
 ## Digital twin
 
