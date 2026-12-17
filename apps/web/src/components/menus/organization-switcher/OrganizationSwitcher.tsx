@@ -2,7 +2,8 @@
 
 import { useAccessState } from '@genfeedai/contexts/providers/access-state/access-state.provider';
 import { useRoutedOrganization } from '@genfeedai/contexts/user/organization-context/organization-context';
-import { ButtonVariant } from '@genfeedai/contracts';
+import { useOptionalUser } from '@genfeedai/contexts/user/user-context/user-context';
+import { ButtonVariant, PlatformRole } from '@genfeedai/contracts';
 import {
   APP_ROUTES,
   CONNECTORS_MODAL_PARAM,
@@ -30,8 +31,8 @@ import dynamic from 'next/dynamic';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useAdminInBrowser } from '@/components/shell/use-admin-in-browser';
 import { useSubscription } from '@/hooks/data/subscription/use-subscription/use-subscription';
+import { useIsDesktopClient } from '@/hooks/ui/use-is-desktop-client/use-is-desktop-client';
 import { getDesktopBridge } from '@/lib/desktop/runtime';
 
 const CREATE_PARAM = 'createOrganization';
@@ -61,7 +62,12 @@ export default function OrganizationSwitcher({
   );
   const { isSubscriptionActive } = useSubscription();
   const { isLoading: isAccessLoading, isSuperAdmin } = useAccessState();
-  const isAdminInBrowser = useAdminInBrowser(isSuperAdmin);
+  // Like the Admin rail entry, desktop may offer a browser handoff when
+  // the proxy cannot establish the caller's IP for privileged requests.
+  const isDesktop = useIsDesktopClient();
+  const platformRole = useOptionalUser()?.currentUser?.platformRole;
+  const isAdminInBrowser =
+    isDesktop && platformRole === PlatformRole.SUPERADMIN && !isSuperAdmin;
   const pathname = usePathname() ?? APP_ROUTES.ROOT;
   const { prefetch, push } = useRouter();
   const searchString = useSearchParams()?.toString() ?? '';
