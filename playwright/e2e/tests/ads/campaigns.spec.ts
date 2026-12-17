@@ -113,6 +113,7 @@ async function mockAdsManager(
       ? [
           {
             adsCapability,
+            adsEditCapability: adsCapability,
             id: 'facebook-login',
             isConnected: true,
             label: 'Demo Facebook',
@@ -173,6 +174,8 @@ async function attachScreenshot(
 }
 
 test.describe('ads campaigns @core', () => {
+  test.use({ memberRole: 'admin' });
+
   test.use({ navigateOnSetup: false });
 
   test('opens a campaign down to its ads, with results at each level', async ({
@@ -223,6 +226,77 @@ test.describe('ads campaigns @core', () => {
       ),
     ).toEqual([]);
     expect(writes).toEqual([]);
+    await expectNoErrorOverlay(page);
+  });
+
+  test('edits a budget and pauses a campaign, each after a confirmation', async ({
+    authenticatedPage: page,
+  }, testInfo) => {
+    await mockAdsManager(page, 'ok');
+    const changes: unknown[] = [];
+    let summer = { ...LISTS.campaigns[0] };
+    // Registered last, so it answers for the campaigns alone.
+    await page.route(
+      createPlaywrightMockApiRoutePattern('ads/meta/campaigns.*'),
+      async (route) => {
+        const request = route.request();
+        if (request.method() === 'PUT') {
+          const { adAccountId, credentialId, ...change } =
+            request.postDataJSON();
+          changes.push({ adAccountId, change, credentialId });
+          summer = { ...summer, ...change };
+          await route.fulfill({
+            json: { applied: change, id: 'campaign-1', record: summer },
+          });
+          return;
+        }
+        await route.fulfill({ json: [summer, LISTS.campaigns[1]] });
+      },
+    );
+    await assertRouteLoads(page, brandPath('/ads/campaigns'));
+    const row = page.getByRole('row', { name: /Summer sale/ });
+    await row.getByText('Active', { exact: true }).click();
+    await expect(
+      page.getByRole('button', { exact: true, name: 'Pause' }),
+    ).toBeVisible();
+    await attachScreenshot(page, testInfo, 'ads-actions');
+
+    await page.getByRole('button', { exact: true, name: 'Edit' }).click();
+    const editor = page.getByRole('dialog', { name: 'Edit Summer sale' });
+    await editor.getByLabel(/Daily budget/).fill('40');
+    await attachScreenshot(page, testInfo, 'ads-edit');
+    await editor.getByRole('button', { name: 'Review changes' }).click();
+    await expect(
+      page.getByText('Daily budget: €25.00 to €40.00.'),
+    ).toBeVisible();
+    await attachScreenshot(page, testInfo, 'ads-edit-confirm');
+
+    // Going back keeps the edit, and nothing has been sent.
+    await page.getByRole('button', { exact: true, name: 'Back' }).click();
+    await expect(editor.getByLabel(/Daily budget/)).toHaveValue('40');
+    expect(changes).toEqual([]);
+    await editor.getByRole('button', { name: 'Review changes' }).click();
+    await page.getByRole('button', { name: 'Save changes' }).click();
+    await expect(editor).toBeHidden();
+    await expect(row).toContainText('€40.00 a day');
+
+    await page.getByRole('button', { exact: true, name: 'Pause' }).click();
+    await expect(page.getByText('Pause Summer sale?')).toBeVisible();
+    await attachScreenshot(page, testInfo, 'ads-pause-confirm');
+    await page
+      .getByRole('dialog', { name: 'Pause Summer sale?' })
+      .getByRole('button', { exact: true, name: 'Pause' })
+      .click();
+    await expect(row).toContainText('Paused');
+
+    const account = {
+      adAccountId: 'act_demo',
+      credentialId: 'facebook-login',
+    };
+    expect(changes).toEqual([
+      { ...account, change: { dailyBudget: 40 } },
+      { ...account, change: { status: 'PAUSED' } },
+    ]);
     await expectNoErrorOverlay(page);
   });
 

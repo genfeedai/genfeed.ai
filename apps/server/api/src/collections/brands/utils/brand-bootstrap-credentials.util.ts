@@ -1,6 +1,7 @@
 import { fromPrismaCredentialPlatform } from '@genfeedai/contracts';
 import {
   resolveAdsCapability,
+  resolveAdsEditCapability,
   resolveDirectMessageCapability,
 } from '@genfeedai/helpers';
 import { Prisma } from '@genfeedai/prisma';
@@ -79,6 +80,7 @@ function toBootstrapCredential(
   return {
     ...embedded,
     adsCapability: grant && resolveAdsCapability(grant),
+    adsEditCapability: grant && resolveAdsEditCapability(grant),
     directMessageCapability: grant && resolveDirectMessageCapability(grant),
     platform,
   };

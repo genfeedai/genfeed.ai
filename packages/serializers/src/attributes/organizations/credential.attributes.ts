@@ -7,6 +7,7 @@ import type {
 import {
   createEntityAttributes,
   resolveAdsCapability,
+  resolveAdsEditCapability,
   resolveDirectMessageCapability,
 } from '@genfeedai/helpers';
 
@@ -99,6 +100,14 @@ export function computeAdsCapability(
   return grant && resolveAdsCapability(grant);
 }
 
+/** Ads edit capability, derived here for the same reason. */
+export function computeAdsEditCapability(
+  record: Record<string, unknown>,
+): AdsCapability | undefined {
+  const grant = readScopeGrant(record);
+  return grant && resolveAdsEditCapability(grant);
+}
+
 const publicFields = [
   'organizationId',
   'brandId',
@@ -111,6 +120,7 @@ const publicFields = [
   'needsAccountSelection',
   'directMessageCapability',
   'adsCapability',
+  'adsEditCapability',
   'accessTokenExpiry',
   'label',
   'description',

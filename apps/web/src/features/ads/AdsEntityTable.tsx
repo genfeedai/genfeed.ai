@@ -38,6 +38,7 @@ export default function AdsEntityTable({
   level,
   onRetry,
   rows,
+  writeScope,
 }: AdsEntityTableProps) {
   const translate = useTranslations('pages.adsManager');
   const locale = useLocale();
@@ -154,6 +155,7 @@ export default function AdsEntityTable({
             drillDownHref={getDrillDownHref(row)}
             level={level}
             row={row}
+            writeScope={writeScope}
           />
         ),
       }}

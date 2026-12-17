@@ -1,9 +1,10 @@
 'use client';
 
 import { useBrand } from '@contexts/user/brand-context/brand-context';
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import { ButtonSize, ButtonVariant, MemberRole } from '@genfeedai/contracts';
 import { AdsPlatform } from '@genfeedai/contracts/interfaces';
 import { toConnectedAccount } from '@genfeedai/helpers/publisher/connected-account.helper';
+import type { AdsAccountScope } from '@services/ads/ads-gateway.types';
 import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
 import SearchField from '@ui/content/search-field/SearchField';
 import { accountFilterOption } from '@ui/display/connected-account/account-filter-option';
@@ -38,6 +39,7 @@ import {
   useAdsManagerData,
 } from '@/features/ads/use-ads-manager-data';
 import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
+import { useUserRole } from '@/hooks/auth/use-user-role/use-user-role';
 
 /** The campaigns, ad sets and ads a brand already runs, with their results. */
 export default function AdsCampaignsPage() {
@@ -73,19 +75,25 @@ export default function AdsCampaignsPage() {
     : undefined;
   const accounts = useAdAccounts(login);
   const account = pickAdAccount(accounts.data ?? [], location.account);
+  const scope: AdsAccountScope | undefined =
+    login && account
+      ? {
+          adAccountId: account.id,
+          credentialId: login.id,
+          platform: AdsPlatform.META,
+        }
+      : undefined;
+  // The API refuses changes from anyone else, so they are not offered.
+  const role = useUserRole();
+  const canManage = role === MemberRole.OWNER || role === MemberRole.ADMIN;
+  const editCapability = login?.adsEditCapability;
+  const writeScope = canManage && editCapability === 'ok' ? scope : undefined;
   const { adSetName, campaignName, list, results, rows } = useAdsManagerData({
     adSetId: location.adset,
     campaignId: location.campaign,
     datePreset,
     level,
-    scope:
-      login && account
-        ? {
-            adAccountId: account.id,
-            credentialId: login.id,
-            platform: AdsPlatform.META,
-          }
-        : undefined,
+    scope,
   });
   const visibleRows = filterEntityRows(rows, { search, status });
 
@@ -225,6 +233,7 @@ export default function AdsCampaignsPage() {
           level={level}
           onRetry={() => void list.refetch()}
           rows={visibleRows}
+          writeScope={writeScope}
         />
       </>
     );
@@ -322,8 +331,16 @@ export default function AdsCampaignsPage() {
       titleVisibility="sr-only"
     >
       <div className="space-y-4">
-        {login?.adsCapability === 'unknown' ? (
-          <AdsConnectionNotice credential={login} kind="editNotice" />
+        {login &&
+        canManage &&
+        login.adsCapability !== 'reconnect' &&
+        (editCapability === 'unknown' || editCapability === 'reconnect') ? (
+          <AdsConnectionNotice
+            credential={login}
+            kind={
+              editCapability === 'unknown' ? 'editNotice' : 'editPermission'
+            }
+          />
         ) : null}
         {renderBody()}
       </div>

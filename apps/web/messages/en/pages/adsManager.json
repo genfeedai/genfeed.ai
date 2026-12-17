@@ -78,6 +78,53 @@
     "title": "Reconnect Facebook to edit",
     "description": "You can view your ads, but this connection is too old to confirm that you can change them."
   },
+  "editPermission": {
+    "title": "Facebook is connected, but can’t change ads",
+    "description": "You can view your ads. Reconnect and allow managing ads to edit or pause them here."
+  },
+  "actions": {
+    "edit": "Edit",
+    "pause": "Pause"
+  },
+  "pause": {
+    "title": "Pause {name}?",
+    "campaign": "Its ad sets and ads stop running right away. To turn it back on, use Meta Ads Manager.",
+    "adset": "Its ads stop running right away. To turn it back on, use Meta Ads Manager.",
+    "ad": "It stops running right away. To turn it back on, use Meta Ads Manager.",
+    "confirm": "Pause",
+    "cancel": "Keep as is",
+    "success": "{name} is paused",
+    "error": "Could not confirm that {name} was paused. Check its status before trying again."
+  },
+  "edit": {
+    "title": "Edit {name}",
+    "description": "Changes apply to the live ad account.",
+    "name": "Name",
+    "dailyBudget": "Daily budget ({currency})",
+    "lifetimeBudget": "Lifetime budget ({currency})",
+    "endTime": "End date",
+    "timezone": "Time zone of the ad account: {timezone}",
+    "cancel": "Cancel",
+    "save": "Review changes",
+    "success": "{name} is updated",
+    "error": "Could not confirm that the changes were saved. Check them before trying again.",
+    "invalid": {
+      "name": "Enter a name",
+      "budget": "Enter an amount above zero",
+      "endMissing": "Choose an end date",
+      "endPast": "Choose a date in the future"
+    },
+    "confirm": {
+      "title": "Save changes to {name}?",
+      "name": "New name: {value}.",
+      "dailyBudget": "Daily budget: {from} to {to}.",
+      "lifetimeBudget": "Lifetime budget: {from} to {to}.",
+      "endTime": "New end date: {value}.",
+      "live": "This applies right away.",
+      "save": "Save changes",
+      "cancel": "Back"
+    }
+  },
   "noAccounts": {
     "title": "No ad accounts on this Facebook login",
     "description": "Ask for access to the ad account in Meta, then refresh this page."
