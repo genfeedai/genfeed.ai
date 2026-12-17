@@ -127,6 +127,14 @@ async function installDesktopBridge(
         listSpecialists: async () => [],
       }),
       agentRuntime: tolerant({
+        listCapabilities: async () => [
+          {
+            runtimeKey: 'local/claude-cli',
+            features: { supportsWorkspaceFolder: true },
+            models: [],
+            configOptions: [],
+          },
+        ],
         chooseWorkspaceFolder: async () => {
           calls.chosen += 1;
           return '/Users/me/Genfeed/Koro';
@@ -273,7 +281,7 @@ test.describe('Local agent work on this computer', () => {
     await mockLocalThread(page);
 
     await page.goto(`${ORG}/agent/${THREAD_ID}?view=full`);
-    await assertNoErrorBoundaryFallback(page);
+    await assertNoErrorBoundaryFallback(page, page.url());
 
     const bar = page.getByTestId('agent-desktop-runtime-bar');
     await bar.getByRole('button', { name: 'Choose a project folder' }).click();
@@ -293,7 +301,7 @@ test.describe('Local agent work on this computer', () => {
     await mockLocalThread(page);
 
     await page.goto(`${ORG}/agent/${THREAD_ID}?view=full`);
-    await assertNoErrorBoundaryFallback(page);
+    await assertNoErrorBoundaryFallback(page, page.url());
 
     await page
       .getByRole('button', { name: 'Tools on this computer, 1 missing' })
@@ -314,7 +322,7 @@ test.describe('Local agent work on this computer', () => {
     await mockLocalThread(page);
 
     await page.goto(`${ORG}/agent/${THREAD_ID}?view=full`);
-    await assertNoErrorBoundaryFallback(page);
+    await assertNoErrorBoundaryFallback(page, page.url());
 
     const card = page.getByTestId('local-run-card');
     await expect(card).toBeVisible();
@@ -340,7 +348,7 @@ test.describe('Local agent work on this computer', () => {
     await mockLocalThread(page);
 
     await page.goto(`${ORG}/agent/${THREAD_ID}?view=full`);
-    await assertNoErrorBoundaryFallback(page);
+    await assertNoErrorBoundaryFallback(page, page.url());
 
     await expect(
       page.getByText(`Done. The Reel is at ${OUTPUT}.`),
