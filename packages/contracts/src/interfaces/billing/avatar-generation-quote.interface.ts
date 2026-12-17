@@ -1,5 +1,10 @@
 import type { RouterPriority } from '../..';
-import type { HeyGenAvatarRef } from '../integrations/heygen.interface';
+import type { AvatarVideoAspectRatio } from '../../constants/avatar-video-aspect-ratio.constant';
+import type { HeyGenAvatar6Resolution } from '../../constants/heygen-avatar-engines.constant';
+import type {
+  HeyGenAvatarMotion,
+  HeyGenAvatarRef,
+} from '../integrations/heygen.interface';
 import type { IBrandAgentConfig } from '../organization/brand.interface';
 
 /**
@@ -23,6 +28,12 @@ export interface HeyGenAvatarVideoRequest {
   model?: string;
   autoSelectModel?: boolean;
   prioritize?: RouterPriority;
+  /** Omitted renders are portrait. */
+  aspectRatio?: AvatarVideoAspectRatio;
+  /** Avatar 6 engines only. */
+  resolution?: HeyGenAvatar6Resolution;
+  /** Avatar 6 engines only. */
+  motion?: HeyGenAvatarMotion;
 }
 
 /**

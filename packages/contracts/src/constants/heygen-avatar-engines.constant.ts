@@ -1,4 +1,7 @@
-import type { HeyGenAvatarRef } from '../interfaces/integrations/heygen.interface';
+import type {
+  HeyGenAvatarMotion,
+  HeyGenAvatarRef,
+} from '../interfaces/integrations/heygen.interface';
 import { MODEL_KEYS } from './model-keys.constant';
 
 /**
@@ -40,6 +43,46 @@ export const HEYGEN_AVATAR_MOTION_PROMPT_MAX_LENGTH = 1200;
 /** HeyGen's default for Avatar 6, and what a render without a choice uses. */
 export const HEYGEN_AVATAR_6_DEFAULT_RESOLUTION: HeyGenAvatar6Resolution =
   '1080p';
+
+/** How a person speaks and moves on camera, as offered when making the video. */
+export const AVATAR_DELIVERIES = [
+  'natural',
+  'calm',
+  'energetic',
+  'direct',
+] as const;
+export type AvatarDelivery = (typeof AVATAR_DELIVERIES)[number];
+
+export const DEFAULT_AVATAR_DELIVERY: AvatarDelivery = 'natural';
+
+/**
+ * The motion direction each delivery sends to Avatar 6. `natural` sends none,
+ * so the render keeps HeyGen's own motion and may use any engine.
+ */
+export const AVATAR_DELIVERY_MOTIONS: Readonly<
+  Record<AvatarDelivery, HeyGenAvatarMotion | undefined>
+> = {
+  natural: undefined,
+  calm: {
+    expressiveness: 'less',
+    prompt:
+      'Speaks calmly with a relaxed face and steady posture. Small, slow hand gestures, soft nods, long pauses between movements.',
+  },
+  energetic: {
+    expressiveness: 'default',
+    prompt:
+      'Speaks with energy and conviction. Leans in, uses open hand gestures that land on key words, raises the eyebrows and smiles when the point lands.',
+  },
+  direct: {
+    expressiveness: 'default',
+    prompt:
+      'Looks straight into the camera the whole time, as if talking to one person. Upright posture, head still, few short and deliberate hand gestures.',
+  },
+};
+
+export function isAvatarDelivery(value: unknown): value is AvatarDelivery {
+  return AVATAR_DELIVERIES.some((delivery) => delivery === value);
+}
 
 export const HEYGEN_AVATAR_ENGINE_MODEL_KEYS: Readonly<
   Record<HeyGenAvatarEngine, string>

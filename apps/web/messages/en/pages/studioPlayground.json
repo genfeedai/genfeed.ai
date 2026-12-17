@@ -1,4 +1,16 @@
 {
+  "avatarDelivery": {
+    "delivery": "Delivery",
+    "resolution": "Video resolution",
+    "aspectRatio": "Video format",
+    "needsAvatar6": "Delivery style and 2K need an avatar that supports Avatar 6.",
+    "options": {
+      "natural": "Natural",
+      "calm": "Calm",
+      "energetic": "Energetic",
+      "direct": "Direct to camera"
+    }
+  },
   "editImage": {
     "fluxResolution": "FLUX resolution",
     "fluxAspectRatio": "FLUX aspect ratio",

@@ -1,4 +1,16 @@
 {
+  "avatarDelivery": {
+    "delivery": "Interprétation",
+    "resolution": "Résolution de la vidéo",
+    "aspectRatio": "Format de la vidéo",
+    "needsAvatar6": "Le style d’interprétation et la 2K nécessitent un avatar compatible avec Avatar 6.",
+    "options": {
+      "natural": "Naturel",
+      "calm": "Calme",
+      "energetic": "Énergique",
+      "direct": "Face caméra"
+    }
+  },
   "editImage": {
     "fluxResolution": "Résolution FLUX",
     "fluxAspectRatio": "Format d’image FLUX",

@@ -610,6 +610,7 @@ describe('useStudioGeneration avatar submits', () => {
     });
 
     expect(mockHeyGenGenerate).toHaveBeenCalledWith({
+      aspectRatio: '9:16',
       autoSelectModel: true,
       photoUrl: 'https://cdn.genfeed.test/portrait.png',
       prioritize: avatarSettings.prioritize,
