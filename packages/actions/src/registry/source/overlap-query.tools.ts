@@ -84,7 +84,7 @@ export const OVERLAP_QUERY_TOOLS: SourceTool[] = [
   {
     creditCost: 0,
     description:
-      'Get recent news stories for a brand, best first: the RSS feeds it follows plus a news search on its niche (its keywords, hashtags, categories or description). Each story has a title, link, source, date and the niche terms it matches. Read-only; to react to one, draft a post from its title and link. A brand with no niche gets its feeds only and a note saying what to fill in.',
+      'Get recent news stories for a brand, best first: the RSS feeds it follows plus a news search on its niche (its keywords, hashtags, categories or description). Each story has a title, link, source, date and the niche terms it matches. Read-only; to react to one, draft a post from its title and link. While its own feeds have no story, built-in publisher feeds for its niche fill in. A brand with no niche gets stories by date and a note saying what to fill in.',
     name: 'get_news',
     parameters: {
       properties: {
