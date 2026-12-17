@@ -1195,6 +1195,32 @@ export const CURATED_MEDIA_MODELS = [
     providerCostUsd: 0.05,
   },
   /**
+   * HeyGen Video Translation (`POST /v3/video-translations`). Verified against
+   * HeyGen's `POST /v3/pricing/estimate` (1-5 s at $0.01667/s, tapering to
+   * $0.8167 at 60 s) and a live 5.24 s Spanish translation charged $0.0833
+   * (2026-12-17). Seeded at the 1-5 s ceiling ($0.0167/s, 6 credits/s, 28 for
+   * a 5 s clip) so platform-key translations never under-bill short clips.
+   */
+  {
+    category: ModelCategory.VIDEO_EDIT,
+    cost: 28,
+    costPerUnit: 6,
+    costTier: CostTier.LOW,
+    qualityTier: QualityTier.HIGH,
+    speedTier: SpeedTier.MEDIUM,
+    description:
+      'HeyGen Video Translation — dubs speech and lip-syncs an existing video into another language. 6 credits per second, 28 for a 5 s clip.',
+    isDefault: false,
+    isHighlighted: false,
+    key: MODEL_KEYS.HEYGEN_VIDEO_TRANSLATION,
+    label: 'HeyGen Video Translation',
+    lifecycle: ModelLifecycle.AVAILABLE,
+    pricingType: PricingType.PER_SECOND,
+    provider: ModelProvider.HEYGEN,
+    providerConfig: { name: 'video-translation', owner: 'heygen' },
+    providerCostUsd: 0.0167,
+  },
+  /**
    * HeyGen Voice (`heygen-voice-1`) on the synchronous
    * `POST /v3/models/audio/tts`. Unlike every other row, `providerCostUsd` is
    * USD per **1,000 characters** ($30 per 1M at HeyGen's list price), so

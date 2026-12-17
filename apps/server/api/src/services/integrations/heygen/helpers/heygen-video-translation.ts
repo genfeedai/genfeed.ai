@@ -5,13 +5,14 @@ import { z } from 'zod';
 
 /**
  * HeyGen Video Translation: a source video dubbed and lip-synced into another
- * language. Shapes come from HeyGen's public API reference
- * (`POST /v3/video-translations`, `GET /v3/video-translations/{id}`). One
- * request may name several languages and returns one id per language; we send
- * one language per request, so a failure or a charge belongs to one output.
+ * language. Shapes come from HeyGen's v3 API (`POST /v3/video-translations`,
+ * `GET /v3/video-translations/{id}`, `GET /v3/video-translations/languages`,
+ * verified 2026-12-17). One request may name several languages and returns one
+ * id per language; we send one language per request, so a failure or a charge
+ * belongs to one output.
  *
- * The reference does not state a price, how long the finished URL lives, or a
- * limit on the length, size or resolution of the source.
+ * The reference does not state how long the finished URL lives, or a limit on
+ * the length, size or resolution of the source.
  */
 export const HEYGEN_VIDEO_TRANSLATION_PATH = '/v3/video-translations';
 
@@ -38,7 +39,11 @@ const translationListSchema = z.object({
   next_token: z.string().nullish(),
 });
 
-/** HeyGen takes language names, not codes. Names without a region are not premium. */
+/**
+ * HeyGen takes language names, not codes. Verified against
+ * `GET /v3/video-translations/languages` (2026-12-17): HeyGen has no bare
+ * `Chinese` entry and expects a dialect such as `Chinese (Mandarin, Simplified)`.
+ */
 const HEYGEN_LANGUAGE_NAMES: Readonly<Record<ContentLanguage, string>> = {
   ar: 'Arabic',
   de: 'German',
@@ -53,7 +58,7 @@ const HEYGEN_LANGUAGE_NAMES: Readonly<Record<ContentLanguage, string>> = {
   pl: 'Polish',
   pt: 'Portuguese',
   tr: 'Turkish',
-  zh: 'Chinese',
+  zh: 'Chinese (Mandarin, Simplified)',
 };
 
 export interface HeyGenVideoTranslationBody {

@@ -167,6 +167,45 @@ function avatar6Openapi(): SchemaFixture['openapi'] {
   };
 }
 
+/**
+ * Video translation (`POST /v3/video-translations`): one per-second rate and
+ * no pricing selector (all supported languages price identically).
+ */
+const VIDEO_TRANSLATION_OPENAPI: SchemaFixture['openapi'] = {
+  components: {
+    schemas: {
+      Input: {
+        properties: {
+          callback_id: { type: 'string' },
+          duration: {
+            description: 'Clip seconds HeyGen bills for the translation.',
+            minimum: 0,
+            type: 'number',
+          },
+          output_languages: {
+            items: { type: 'string' },
+            minItems: 1,
+            type: 'array',
+          },
+          video: {
+            properties: {
+              type: { const: 'url', type: 'string' },
+              url: { format: 'uri', type: 'string' },
+            },
+            required: ['type', 'url'],
+            type: 'object',
+          },
+        },
+        required: ['output_languages', 'video'],
+        title: 'Input',
+        type: 'object',
+      },
+      Output: AVATAR_VIDEO_OUTPUT,
+    },
+  },
+  openapi: '3.1.0',
+};
+
 export const HEYGEN_SCHEMA_FIXTURES: Readonly<Record<string, SchemaFixture>> = {
   'heygen/avatar': {
     openapi: PHOTO_ANIMATION_OPENAPI,
@@ -191,5 +230,9 @@ export const HEYGEN_SCHEMA_FIXTURES: Readonly<Record<string, SchemaFixture>> = {
   'heygen/heygen-voice-1': {
     openapi: SPEECH_OPENAPI,
     schemaFamily: 'heygen-speech-v1',
+  },
+  'heygen/video-translation': {
+    openapi: VIDEO_TRANSLATION_OPENAPI,
+    schemaFamily: 'heygen-video-translation-v3',
   },
 };

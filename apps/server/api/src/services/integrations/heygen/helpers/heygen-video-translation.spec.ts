@@ -24,6 +24,13 @@ describe('HeyGen Video Translation helper', () => {
       output_languages: ['Spanish'],
       video: { type: 'url', url: 'https://cdn.test/source.mp4' },
     });
+    expect(
+      buildHeyGenVideoTranslationBody({
+        language: 'zh',
+        requestId: 'output-2',
+        videoUrl: 'https://cdn.test/source.mp4',
+      }).output_languages,
+    ).toEqual(['Chinese (Mandarin, Simplified)']);
   });
 
   it('has a distinct name for every content language', () => {
