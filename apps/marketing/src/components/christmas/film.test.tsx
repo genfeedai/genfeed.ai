@@ -555,6 +555,20 @@ describe('Christmas film', () => {
     },
   );
 
+  it('follows one family from their photo to watching the film', () => {
+    const { container } = render(<FilmOffer locale="en" />);
+    const pictures = Array.from(
+      container.querySelectorAll('ol li img'),
+      (img) => decodeURIComponent(img.getAttribute('src') ?? ''),
+    );
+    expect(pictures).toEqual([
+      expect.stringContaining('/photos/family.webp'),
+      expect.stringContaining('/characters/family.webp'),
+      expect.stringContaining('/story-v2.webp'),
+      expect.stringContaining('/watch-v2.webp'),
+    ]);
+  });
+
   it('opens with the photo proof and keeps the questionnaire one tap away', () => {
     const { container } = render(
       <FilmOffer locale="en" recipient="grandparents" />,

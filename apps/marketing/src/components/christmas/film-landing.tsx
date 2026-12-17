@@ -91,11 +91,11 @@ const STEPS: { body: FilmPhrase; image: string; title: FilmPhrase }[] = [
   { body: 'step1Body', image: film('photos/family.webp'), title: 'step1Title' },
   {
     body: 'step2Body',
-    image: film('posters/cp-market.webp'),
+    image: film('characters/family.webp'),
     title: 'step2Title',
   },
-  { body: 'step3Body', image: scene('grand-kitchen'), title: 'step3Title' },
-  { body: 'step4Body', image: scene('family-morning'), title: 'step4Title' },
+  { body: 'step3Body', image: film('story-v2.webp'), title: 'step3Title' },
+  { body: 'step4Body', image: film('watch-v2.webp'), title: 'step4Title' },
 ];
 
 /** A longer film has more scenes, so its strip shows more frames. */
@@ -465,7 +465,7 @@ export function FilmOffer({ locale, recipient }: FilmLandingProps) {
               <div className="relative aspect-[4/3] bg-card">
                 <Image
                   alt=""
-                  className="object-cover object-top"
+                  className="object-cover"
                   fill
                   sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
                   src={image}

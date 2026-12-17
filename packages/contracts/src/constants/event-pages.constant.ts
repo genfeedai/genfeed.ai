@@ -98,7 +98,7 @@ export interface EventFilmConfig {
 /** Story length and price; the same for every event. */
 export const FILM_TIER_DETAILS: EventFilmConfig['tiers'] = {
   classic: { seconds: 90, scenes: 12, prices: { eur: 3990, usd: 3999 } },
-  extended: { seconds: 120, scenes: 16, prices: { eur: 5490, usd: 5499 } },
+  extended: { seconds: 120, scenes: 16, prices: { eur: 4990, usd: 4999 } },
   keepsake: { seconds: 180, scenes: 24, prices: { eur: 5990, usd: 5999 } },
 };
 

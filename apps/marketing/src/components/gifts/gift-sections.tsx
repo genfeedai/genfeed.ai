@@ -3,12 +3,18 @@ import type { GiftLink } from '@data/gift-pages';
 import type { GiftSlug } from '@data/gift-palette';
 import type { GiftOrder } from '@data/gift-paths';
 import { ButtonSize, CardPadding, CardVariant } from '@genfeedai/contracts';
-import { FILM_TIERS, filmSceneCount } from '@genfeedai/contracts/constants';
+import {
+  EVENT_PAGES,
+  FILM_TIERS,
+  filmSceneCount,
+  getEventCurrency,
+} from '@genfeedai/contracts/constants';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import Card from '@ui/card/Card';
 import { focusRingClassName } from '@ui/primitives/focus-ring';
 import { Heading } from '@ui/typography/heading';
 import { Text } from '@ui/typography/text';
+import { formatPrice } from '@web-components/christmas/christmas-format';
 import { FilmCastCompare } from '@web-components/christmas/film-cast-compare';
 import { filmCopy } from '@web-components/christmas/film-copy';
 import { FilmStart } from '@web-components/christmas/film-start';
@@ -269,7 +275,8 @@ export function GiftSteps({ steps }: { steps: GiftSection<'steps'> }) {
             {hasImages && image && (
               <div className="relative aspect-[4/3]">
                 <GiftPicture
-                  sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                  className={index < 2 ? 'object-[50%_25%]' : undefined}
+                  sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
                   src={image}
                 />
               </div>
@@ -391,9 +398,12 @@ export function GiftTiers({
   order?: GiftOrder;
   tiers: GiftSection<'tiers'>;
 }) {
+  const film =
+    order && tiers.items.length === FILM_TIERS.length
+      ? EVENT_PAGES[order.slug].film
+      : undefined;
   const hasStrips =
-    tiers.items.length === FILM_TIERS.length &&
-    frames.length >= Math.max(...FILM_TIERS.map(stillCount));
+    film && frames.length >= Math.max(...FILM_TIERS.map(stillCount));
   return (
     <Section description={tiers.description} title={tiers.title}>
       <ul
@@ -437,7 +447,16 @@ export function GiftTiers({
                 {description}
               </Text>
             )}
-            <Price>{price}</Price>
+            <Price>
+              {order && film
+                ? formatPrice(
+                    film.tiers[FILM_TIERS[index]].prices[
+                      getEventCurrency(order.locale)
+                    ],
+                    order.locale,
+                  )
+                : price}
+            </Price>
             <ul className="mt-6 space-y-3 border-t border-border pt-6 text-sm">
               {features.map((feature) => (
                 <li className="flex gap-3" key={feature}>
@@ -484,9 +503,9 @@ export function GiftAddOns({ addOns }: { addOns: GiftSection<'addOns'> }) {
             variant={CardVariant.BORDERED}
           >
             {hasImages && image && (
-              <div className="relative aspect-square">
+              <div className="relative aspect-[4/3]">
                 <GiftPicture
-                  sizes="(max-width: 640px) 100vw, 33vw"
+                  sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
                   src={image}
                 />
               </div>
