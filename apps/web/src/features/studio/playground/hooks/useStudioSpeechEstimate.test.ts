@@ -1,5 +1,6 @@
 import { VoiceProvider } from '@genfeedai/contracts';
 import { AgentGenerationQuoteUnavailableReason } from '@genfeedai/contracts/interfaces';
+import { createQueryWrapper } from '@hooks/tests/query-wrapper';
 import type { GenerateVoiceParams } from '@services/ingredients/voices.service';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -42,6 +43,8 @@ const quoted = (credits: number, billingMode = 'platform') => ({
 
 async function settle(): Promise<void> {
   await act(() => vi.advanceTimersByTimeAsync(STUDIO_ESTIMATE_DEBOUNCE_MS + 1));
+  // The read starts once the settled script has rendered.
+  await act(() => vi.advanceTimersByTimeAsync(1));
 }
 
 describe('useStudioSpeechEstimate', () => {
@@ -54,7 +57,9 @@ describe('useStudioSpeechEstimate', () => {
 
   it('prices the narration, carrying an own-key quote through', async () => {
     mockQuote.mockResolvedValue(quoted(0, 'byok'));
-    const { result } = renderHook(() => useStudioSpeechEstimate(speech));
+    const { result } = renderHook(() => useStudioSpeechEstimate(speech), {
+      wrapper: createQueryWrapper(),
+    });
     expect(result.current).toEqual({ credits: null, status: 'loading' });
 
     await settle();
@@ -67,7 +72,9 @@ describe('useStudioSpeechEstimate', () => {
   });
 
   it('never asks for a price without something to speak', async () => {
-    const { result } = renderHook(() => useStudioSpeechEstimate(null));
+    const { result } = renderHook(() => useStudioSpeechEstimate(null), {
+      wrapper: createQueryWrapper(),
+    });
     await settle();
 
     expect(result.current.unavailableReason).toBe(
@@ -78,7 +85,9 @@ describe('useStudioSpeechEstimate', () => {
 
   it('reports a failed price check as an error', async () => {
     mockQuote.mockRejectedValue(new Error('down'));
-    const { result } = renderHook(() => useStudioSpeechEstimate(speech));
+    const { result } = renderHook(() => useStudioSpeechEstimate(speech), {
+      wrapper: createQueryWrapper(),
+    });
     await settle();
 
     expect(result.current).toEqual({
@@ -102,7 +111,7 @@ describe('useStudioSpeechEstimate', () => {
       mockQuote.mockResolvedValueOnce(quoted(9));
       const { result, rerender } = renderHook(
         ({ request }) => useStudioSpeechEstimate(request),
-        { initialProps: { request: speech } },
+        { initialProps: { request: speech }, wrapper: createQueryWrapper() },
       );
       await settle();
 

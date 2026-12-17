@@ -1,105 +1,56 @@
 'use client';
 
-import {
-  AgentGenerationQuoteUnavailableReason,
-  type SpeechGenerationQuote,
-} from '@genfeedai/contracts/interfaces';
+import { AgentGenerationQuoteUnavailableReason } from '@genfeedai/contracts/interfaces';
 import type { StudioGenerationCostEstimate } from '@genfeedai/contracts/interfaces/studio/studio-playground.interface';
-import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
-import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
-import { EnvironmentService } from '@services/core/environment.service';
-import { logger } from '@services/core/logger.service';
+import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import {
   type GenerateVoiceParams,
   VoicesService,
 } from '@services/ingredients/voices.service';
-import { useEffect, useRef, useState } from 'react';
 import { STUDIO_ESTIMATE_DEBOUNCE_MS } from '@/features/studio/playground/hooks/useStudioGenerationEstimate';
-
-interface SpeechEstimateRecord {
-  fingerprint: string;
-  ownerEpoch: number;
-  quote: SpeechGenerationQuote | null;
-}
+import { useDebounce } from '@/hooks/utils/use-debounce/use-debounce';
 
 /**
  * What speaking a script costs, read from `POST /voices/generate/quote` for
- * the body the request would submit. Debounced and abortable like the other
- * Studio estimates; `request: null` means there is nothing to speak yet.
+ * the body the request would submit. Waits for a pause in typing, like the
+ * other Studio estimates; `request: null` means there is nothing to speak yet.
  */
 export function useStudioSpeechEstimate(
   request: GenerateVoiceParams | null,
 ): StudioGenerationCostEstimate {
-  const getVoicesService = useAuthedService((token: string) =>
-    VoicesService.getInstance(token),
-  );
-  const { orgId, userId, sessionId } = useAuthIdentity();
-  const [record, setRecord] = useState<SpeechEstimateRecord | null>(null);
-  // The quote is org-funded (BYOK or platform), so the scope is part of it.
-  const fingerprint = request
-    ? JSON.stringify([
-        userId ?? null,
-        orgId ?? null,
-        sessionId ?? null,
-        EnvironmentService.apiEndpoint,
-        request,
-      ])
-    : null;
-  const ownerRef = useRef({ fingerprint, epoch: 0 });
-  if (ownerRef.current.fingerprint !== fingerprint)
-    ownerRef.current = { fingerprint, epoch: ownerRef.current.epoch + 1 };
-  const owner = ownerRef.current;
+  const body = request ? JSON.stringify(request) : null;
+  const settledBody = useDebounce(body, STUDIO_ESTIMATE_DEBOUNCE_MS);
+  const isSettled = body === settledBody;
+  const { data: quote, isError } = useAuthedQuery({
+    enabled: body !== null && isSettled,
+    queryFn: (service: VoicesService, signal) => {
+      if (!request) throw new Error('There is no narration to price');
+      return service.quoteSpeech(request, signal);
+    },
+    queryKey: ['studio-speech-estimate', body],
+    retry: false,
+    service: (token: string) => VoicesService.getInstance(token),
+    // A price shown before spending is always checked again.
+    staleTime: 0,
+  });
 
-  // use-effect-audit: ignore abortable request
-  useEffect(() => {
-    if (!fingerprint) return;
-    const [, , , , body]: [
-      unknown,
-      unknown,
-      unknown,
-      unknown,
-      GenerateVoiceParams,
-    ] = JSON.parse(fingerprint);
-    const controller = new AbortController();
-    const canApply = () =>
-      !controller.signal.aborted && ownerRef.current === owner;
-    const timer = setTimeout(() => {
-      void (async () => {
-        try {
-          if (!canApply()) return;
-          const service = await getVoicesService();
-          if (!canApply()) return;
-          const quote = await service.quoteSpeech(body, controller.signal);
-          if (canApply())
-            setRecord({ fingerprint, ownerEpoch: owner.epoch, quote });
-        } catch (error: unknown) {
-          if (!canApply()) return;
-          logger.error('Studio speech estimate failed', error);
-          setRecord({ fingerprint, ownerEpoch: owner.epoch, quote: null });
-        }
-      })();
-    }, STUDIO_ESTIMATE_DEBOUNCE_MS);
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [fingerprint, getVoicesService, owner]);
-
-  if (!fingerprint)
+  if (body === null)
     return {
       credits: null,
       status: 'unavailable',
       unavailableReason:
         AgentGenerationQuoteUnavailableReason.INSUFFICIENT_INPUT,
     };
-  if (record?.fingerprint !== fingerprint || record.ownerEpoch !== owner.epoch)
-    return { credits: null, status: 'loading' };
-  if (!record.quote)
+  if (isSettled && isError)
     return {
       credits: null,
       status: 'unavailable',
       unavailableReason: AgentGenerationQuoteUnavailableReason.ERROR,
     };
-  const { billingMode, credits } = record.quote;
-  return { billingMode, credits, status: 'estimated' };
+  if (!isSettled || !quote) return { credits: null, status: 'loading' };
+  return {
+    billingMode: quote.billingMode,
+    credits: quote.credits,
+    status: 'estimated',
+  };
 }

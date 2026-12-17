@@ -7,6 +7,7 @@ import { VoicesService } from '@services/ingredients/voices.service';
 import MediaPlayer from '@ui/media-player/MediaPlayer';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
+import { MetaLine } from '@ui/typography/meta-line';
 import { useTranslations } from 'next-intl';
 import { type ReactElement, useState } from 'react';
 import { useStudioSpeechEstimate } from '@/features/studio/playground/hooks/useStudioSpeechEstimate';
@@ -103,8 +104,10 @@ export default function StudioAvatarAudioControls({
         />
       ) : null}
       <InlineMessage size="xs" tone="muted">
-        {price}
-        {audio ? ` · ${translate('approved')}` : null}
+        <MetaLine
+          isInline
+          items={[price, audio ? translate('approved') : null]}
+        />
       </InlineMessage>
       {hasFailed ? (
         <InlineMessage size="xs" tone="error">
