@@ -190,7 +190,7 @@ function BatchReviewContent({ approvalId }: { approvalId: string }) {
       style={styles.container}
     >
       <Text style={styles.meta}>
-        {STATUS_COPY[batch.status]} Times are in your phone's time zone.
+        {STATUS_COPY[batch.status]} Times are in your phone’s time zone.
       </Text>
       {problem ? <InlineNotice message={problem.message} tone="error" /> : null}
       {batch.posts.map((post, position) => (

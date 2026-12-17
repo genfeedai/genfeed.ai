@@ -167,7 +167,7 @@ export default function Schedule() {
           tone="error"
         />
       ) : null}
-      <Text style={styles.meta}>Times are in your phone's time zone.</Text>
+      <Text style={styles.meta}>Times are in your phone’s time zone.</Text>
       <ScheduleSection
         emptyMessage={`Nothing is scheduled in the next ${UPCOMING_DAYS} days.`}
         posts={upcoming}

@@ -29,7 +29,7 @@ export function MediaPreview({ kind, url }: MediaPreviewProps) {
 
   if (!url?.startsWith('https://')) {
     return kind ? (
-      <Text style={styles.missing}>The {kind} can't be shown here.</Text>
+      <Text style={styles.missing}>The {kind} can’t be shown here.</Text>
     ) : null;
   }
 
