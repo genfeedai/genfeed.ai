@@ -18,7 +18,8 @@ export const APP_CATALOG_CATEGORY_IDS = [
  * Presentation per organization module, shared by Apps and the Modules
  * settings page: category and the designed thumbnail. Set
  * `thumbnailSrc` on an entry to swap its tile for real artwork; nothing else
- * changes. Publishing and Analytics are core apps, never listed in Apps.
+ * changes. Core apps (Publishing, Analytics, Ads, Discovery, Messages) are
+ * never listed as installable entries in Apps.
  */
 export const APP_CATALOG: Record<
   OrganizationModuleId | NativeSecondaryAppId,

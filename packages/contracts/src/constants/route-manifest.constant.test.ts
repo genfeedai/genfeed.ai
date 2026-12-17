@@ -27,6 +27,28 @@ describe('route manifest apps', () => {
 
     expect(outside).toEqual([]);
   });
+
+  it('places messages in daily core apps and playground in secondary apps', () => {
+    expect(
+      ROUTE_MANIFEST_APPS.filter((app) => app.group === 'daily').map(
+        (app) => app.id,
+      ),
+    ).toEqual([
+      'agent',
+      'workspace',
+      'discovery',
+      'library',
+      'publishing',
+      'analytics',
+      'ads',
+      'messages',
+    ]);
+    expect(
+      ROUTE_MANIFEST_APPS.filter((app) => app.group === 'app').map(
+        (app) => app.id,
+      ),
+    ).toContain('playground');
+  });
 });
 
 describe('route manifest admin', () => {

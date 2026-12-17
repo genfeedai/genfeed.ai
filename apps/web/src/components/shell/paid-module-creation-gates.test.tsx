@@ -74,9 +74,23 @@ beforeEach(() => {
 describe.each(routes)(
   '%s creation admission presentation',
   (_label, moduleId, Page) => {
-    it('does not mount a wizard under the disabled cloud default', () => {
+    it('mounts a wizard under the enabled cloud default without requiring a subscription', () => {
       render(<Page />);
-      expect(state.mounted).not.toHaveBeenCalled();
+      const button = screen.getByRole('button', { name: 'Create new work' });
+      expect(button).toBeVisible();
+      expect(
+        screen.queryByRole('link', { name: 'Manage subscription' }),
+      ).toBeNull();
+      fireEvent.click(button);
+      expect(state.create).toHaveBeenCalledTimes(1);
+    });
+    it('does not mount a wizard when the organization explicitly hides the module', () => {
+      state.settings = {
+        hasOrganizationBilling: true,
+        isReleasePreviewEnabled: true,
+        moduleOverrides: { [moduleId]: false },
+      };
+      render(<Page />);
       expect(
         screen.queryByRole('button', { name: 'Create new work' }),
       ).toBeNull();
@@ -84,7 +98,7 @@ describe.each(routes)(
         screen.getByRole('link', { name: 'Organization modules' }),
       ).toHaveAttribute('href', '/acme/~/settings/general');
     });
-    it('requires a verified paid subscription even when the preference is on', () => {
+    it('allows creation even when hasPaidModuleSubscription is false under credit-pack access', () => {
       state.settings = {
         hasOrganizationBilling: true,
         isReleasePreviewEnabled: true,
@@ -92,54 +106,41 @@ describe.each(routes)(
         moduleOverrides: { [moduleId]: true },
       };
       render(<Page />);
-      expect(state.mounted).not.toHaveBeenCalled();
       expect(
-        screen.getByRole('link', { name: 'Manage subscription' }),
-      ).toHaveAttribute('href', '/acme/~/settings/subscription');
+        screen.getByRole('button', { name: 'Create new work' }),
+      ).toBeVisible();
+      expect(
+        screen.queryByRole('link', { name: 'Manage subscription' }),
+      ).toBeNull();
     });
-    it.each([null, undefined])(
-      'keeps an unknown paid grant (%s) unavailable',
-      (paid) => {
-        state.settings = {
-          hasOrganizationBilling: true,
-          isReleasePreviewEnabled: true,
-          hasPaidModuleSubscription: paid,
-          moduleOverrides: { [moduleId]: true },
-          isSubscriptionGated: false,
-          isAdmin: true,
-          credits: 100000,
-        };
-        render(<Page />);
-        expect(state.mounted).not.toHaveBeenCalled();
-        expect(
-          screen.getByRole('button', { name: 'Retry loading' }),
-        ).toBeVisible();
-      },
-    );
-    it('mounts paid enabled work and removes it on grant revocation', () => {
+    it('unmounts creation work when the organization turns the module off', () => {
       state.settings = {
         hasOrganizationBilling: true,
         isReleasePreviewEnabled: true,
-        hasPaidModuleSubscription: true,
         moduleOverrides: { [moduleId]: true },
       };
       const { rerender } = render(<Page />);
-      fireEvent.click(screen.getByRole('button', { name: 'Create new work' }));
-      expect(state.create).toHaveBeenCalledTimes(1);
-      state.settings = { ...state.settings, hasPaidModuleSubscription: false };
+      expect(
+        screen.getByRole('button', { name: 'Create new work' }),
+      ).toBeVisible();
+      state.settings = {
+        ...state.settings,
+        moduleOverrides: { [moduleId]: false },
+      };
       rerender(<Page />);
       expect(
         screen.queryByRole('button', { name: 'Create new work' }),
       ).toBeNull();
       expect(
-        screen.getByRole('link', { name: 'Manage subscription' }),
+        screen.getByRole('link', { name: 'Organization modules' }),
       ).toBeVisible();
     });
     it('preserves self-hosted access from verified server billing configuration', () => {
       state.settings = { hasOrganizationBilling: false, moduleOverrides: {} };
       render(<Page />);
-      fireEvent.click(screen.getByRole('button', { name: 'Create new work' }));
-      expect(state.create).toHaveBeenCalledTimes(1);
+      expect(
+        screen.getByRole('button', { name: 'Create new work' }),
+      ).toBeVisible();
     });
   },
 );

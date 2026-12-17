@@ -43,7 +43,7 @@ export type DashboardAppId = (typeof DASHBOARD_APP_IDS)[number];
 export const CORE_APP_IDS = [
   'agent',
   ...DASHBOARD_APP_IDS,
-  'playground',
+  'messages',
 ] as const;
 
 export type CoreAppId = (typeof CORE_APP_IDS)[number];
@@ -60,6 +60,12 @@ export const NATIVE_APP_CONTEXTUAL_ENTRIES = [
 ] as const satisfies readonly NativeAppContextualEntry[];
 
 export const NATIVE_SECONDARY_APPS = {
+  playground: {
+    label: 'Playground',
+    organizationModuleId: 'playground',
+    purpose: 'Generate images, video, audio and text in one prompt canvas.',
+    contextualEntries: [],
+  },
   newsletter: {
     label: 'Newsletter',
     organizationModuleId: 'publishing',
@@ -97,15 +103,9 @@ export const NATIVE_SECONDARY_APPS = {
     contextualEntries: ['edit'],
   },
   automation: {
-    label: 'Automation',
+    label: 'Workflows',
     organizationModuleId: 'automation',
-    purpose: 'Run workflows, agents and programs on your content.',
-    contextualEntries: [],
-  },
-  messages: {
-    label: 'Messages',
-    organizationModuleId: 'messages',
-    purpose: 'Answer DMs, replies and comments in one inbox.',
+    purpose: 'Build and run repeatable multi-step workflows on your content.',
     contextualEntries: [],
   },
 } as const satisfies Record<NativeSecondaryAppId, NativeAppCatalogEntry>;

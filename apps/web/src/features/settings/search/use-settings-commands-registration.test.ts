@@ -202,6 +202,18 @@ describe('useSettingsCommandsRegistration', () => {
     expect(ids.some((id) => id.startsWith('settings-catalog:brand:'))).toBe(
       true,
     );
+    expect(ids).toContain('settings-catalog:brand:/agent/scheduled');
+    const commands = mockRegisterCommands.mock.calls.at(-1)?.[0] as {
+      id: string;
+      keywords?: string[];
+    }[];
+    const agentsCommand = commands.find(
+      (command) =>
+        command.id === 'settings-catalog:organization:/settings/agents',
+    );
+    expect(agentsCommand?.keywords).toEqual(
+      expect.arrayContaining(['automation', 'workflows', 'scheduled']),
+    );
   });
 
   it('falls back to the selected brand organization when the route has no confirmed org', () => {

@@ -59,7 +59,7 @@ describe('resolveAvailableRailApps dashboard order', () => {
       'publishing',
       'analytics',
       'ads',
-      'playground',
+      'messages',
     ]);
   });
 
@@ -73,42 +73,62 @@ describe('resolveAvailableRailApps dashboard order', () => {
     ],
     ['access is unresolved', null, {}, true],
     [
-      'Studio is off',
+      'Messages is off',
       { isAllowed: true, reason: null },
-      { studio: false },
+      { messages: false },
       false,
     ],
   ] as const)(
-    'handles Playground without an installation when %s',
+    'handles Messages without an installation when %s',
     (_label, access, flags, expected) => {
       const ids = resolveAvailableRailApps({
         flags,
         installedAppIds: [],
-        moduleAccess: access ? { playground: access } : null,
+        moduleAccess: access ? { messages: access } : null,
         modulePreferences: undefined,
         releaseVisibility: {},
       }).map((app) => app.id);
 
-      expect(ids.includes('playground')).toBe(expected);
+      expect(ids.includes('messages')).toBe(expected);
     },
   );
 
-  it('hides Playground once the organization turns the module off', () => {
+  it('hides Messages once the organization turns the module off', () => {
     const ids = resolveAvailableRailApps({
       flags: {},
       installedAppIds: [],
-      moduleAccess: { playground: { isAllowed: false, reason: 'disabled' } },
+      moduleAccess: { messages: { isAllowed: false, reason: 'disabled' } },
       modulePreferences: resolveOrganizationModulePreferences(
         {
           hasOrganizationBilling: true,
-          moduleOverrides: { playground: false },
+          moduleOverrides: { messages: false },
         },
-        {},
+        { release_messages: true },
       ),
       releaseVisibility: {},
     }).map((app) => app.id);
 
-    expect(ids).not.toContain('playground');
+    expect(ids).not.toContain('messages');
+  });
+
+  it('keeps Playground as an installable secondary app gated by organization access', () => {
+    expect(
+      resolveAvailableRailApps({
+        flags: {},
+        installedAppIds: [],
+        moduleAccess: { playground: ALLOWED },
+        modulePreferences: undefined,
+      }).map((app) => app.id),
+    ).not.toContain('playground');
+
+    expect(
+      resolveAvailableRailApps({
+        flags: {},
+        installedAppIds: ['playground'],
+        moduleAccess: { playground: ALLOWED },
+        modulePreferences: undefined,
+      }).map((app) => app.id),
+    ).toContain('playground');
   });
 
   it('keeps Trends in the rail for an organization without the paid plan, so it opens the locked page', () => {

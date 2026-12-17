@@ -41,7 +41,7 @@ describe('native apps catalog (#5502)', () => {
       'analytics',
       'ads',
     ]);
-    expect(CORE_APP_IDS).toEqual(['agent', ...DASHBOARD_APP_IDS, 'playground']);
+    expect(CORE_APP_IDS).toEqual(['agent', ...DASHBOARD_APP_IDS, 'messages']);
     for (const coreAppId of CORE_APP_IDS) {
       expect(isNativeSecondaryAppId(coreAppId)).toBe(false);
     }
@@ -53,7 +53,8 @@ describe('native apps catalog (#5502)', () => {
     ['analytics', true],
     ['ads', true],
     ['agent', true],
-    ['playground', true],
+    ['messages', true],
+    ['playground', false],
     ['studio', false],
   ])('answers whether %s is a core app: %s', (appId, expected) => {
     expect(isCoreAppId(appId)).toBe(expected);
@@ -63,6 +64,8 @@ describe('native apps catalog (#5502)', () => {
     for (const appId of NATIVE_SECONDARY_APP_IDS) {
       expect(NATIVE_SECONDARY_APPS[appId].label).toMatch(/^[A-Z][a-z]+$/);
     }
+    expect(NATIVE_SECONDARY_APPS.playground.label).toBe('Playground');
+    expect(NATIVE_SECONDARY_APPS.automation.label).toBe('Workflows');
   });
 
   it('governs each app by its organization module', () => {
@@ -203,13 +206,14 @@ describe('normalizeInstalledAppIds', () => {
     expect(
       normalizeInstalledAppIds([
         'turbo',
-        'playground',
+        'messages',
         'studio',
         7,
         'turbo',
+        'playground',
         'clipper',
       ]),
-    ).toEqual(['turbo', 'clipper']);
+    ).toEqual(['turbo', 'playground', 'clipper']);
     expect(normalizeInstalledAppIds(null)).toEqual([]);
   });
 });
@@ -249,23 +253,23 @@ describe('rail app order', () => {
 });
 
 describe('resolveHomeAppId', () => {
-  const availableAppIds = ['workspace', 'agent', 'playground'];
+  const availableAppIds = ['workspace', 'agent', 'messages'];
 
   it('prefers the member choice, then Agent, falling back to Workspace if Agent is unavailable', () => {
     expect(DEFAULT_HOME_APP_ID).toBe('agent');
     expect(
-      resolveHomeAppId({ availableAppIds, userHomeAppId: 'playground' }),
-    ).toBe('playground');
+      resolveHomeAppId({ availableAppIds, userHomeAppId: 'messages' }),
+    ).toBe('messages');
     expect(resolveHomeAppId({ availableAppIds, userHomeAppId: null })).toBe(
       DEFAULT_HOME_APP_ID,
     );
     expect(resolveHomeAppId({ availableAppIds })).toBe(DEFAULT_HOME_APP_ID);
     expect(
-      resolveHomeAppId({ availableAppIds: ['workspace', 'playground'] }),
+      resolveHomeAppId({ availableAppIds: ['workspace', 'messages'] }),
     ).toBe('workspace');
-    expect(
-      resolveHomeAppId({ availableAppIds: ['library', 'playground'] }),
-    ).toBe('library');
+    expect(resolveHomeAppId({ availableAppIds: ['library', 'messages'] })).toBe(
+      'library',
+    );
   });
 
   it('skips a choice that is unavailable or unknown', () => {

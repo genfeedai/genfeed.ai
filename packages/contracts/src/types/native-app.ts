@@ -4,13 +4,13 @@
  * Consumers import these through `constants/native-apps.constant`.
  */
 export type NativeSecondaryAppId =
+  | 'playground'
   | 'storyboard'
   | 'turbo'
   | 'motion'
   | 'clipper'
   | 'editor'
   | 'automation'
-  | 'messages'
   | 'newsletter';
 
 export type NativeAppContextualEntry = 'edit' | 'clip';
