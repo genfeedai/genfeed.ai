@@ -223,7 +223,7 @@ export class WorkflowMediaProviderPlanService {
 
   /**
    * Replaces the internal media URLs of a prepared provider input with fresh
-   * grants, immediately before the provider call. Preparation keeps the stable
+   * grants, at dispatch and before the output exists. Preparation keeps the stable
    * canonical URL because the prepared input is hashed between quote and
    * dispatch; a grant changes with its expiry. Unchanged when authorized
    * delivery is off.
@@ -875,7 +875,7 @@ export class WorkflowMediaProviderPlanService {
             throw new Error('Authorized media delivery is unavailable');
           // Ownership is proven now; the prepared input keeps the stable
           // canonical URL because it is hashed between quote and dispatch.
-          // `authorizeProviderInput` mints the grant just before the call.
+          // `authorizeProviderInput` mints the grant at dispatch.
           const authorizedUrl = (
             await this.mediaIssuer.issueServerPublish(organizationId, [
               ingredientId,

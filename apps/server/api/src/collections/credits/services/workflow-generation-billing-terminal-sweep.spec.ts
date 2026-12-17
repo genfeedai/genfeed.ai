@@ -1,5 +1,7 @@
 import type { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import { WorkflowGenerationBillingService } from '@api/collections/credits/services/workflow-generation-billing.service';
+import { applyWorkflowOperationEvidence } from '@api/helpers/utils/credits/workflow-generation-evidence.util';
+import { workflowFundingFixture } from '@api/helpers/utils/credits/workflow-generation-funding.fixture';
 import { CreditReservationStatus } from '@genfeedai/contracts';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
@@ -9,9 +11,11 @@ const now = new Date('2026-10-26T10:00:00.000Z');
 const old = new Date('2026-10-26T09:00:00.000Z');
 
 interface Hold {
+  amount?: number;
   createdAt: Date;
   id: string;
   isDeleted: boolean;
+  metadata?: unknown;
   organizationId: string;
   status: CreditReservationStatus;
   workloadId: string | null;
@@ -55,6 +59,8 @@ describe('WorkflowGenerationBillingService.reconcileTerminalExecutions', () => {
   let executions: Execution[];
   let failingCloses: Set<string>;
   let errors: Array<{ context: unknown; message: string }>;
+  let unsettledCloses: Set<string>;
+  let warnings: Array<{ context: unknown; message: string }>;
   let service: WorkflowGenerationBillingService;
 
   const statusOf = (id: string) => holds.find((row) => row.id === id)?.status;
@@ -64,10 +70,29 @@ describe('WorkflowGenerationBillingService.reconcileTerminalExecutions', () => {
     executions = [];
     failingCloses = new Set();
     errors = [];
+    unsettledCloses = new Set();
+    warnings = [];
 
     service = new WorkflowGenerationBillingService(
       asPrismaService({
         creditReservation: {
+          findFirst: async ({
+            where,
+          }: {
+            where: {
+              id: string;
+              isDeleted: boolean;
+              organizationId: string;
+              status: string;
+            };
+          }) =>
+            holds.find(
+              (row) =>
+                row.id === where.id &&
+                row.isDeleted === where.isDeleted &&
+                row.organizationId === where.organizationId &&
+                row.status === where.status,
+            ) ?? null,
           findMany: async ({
             cursor,
             skip = 0,
@@ -125,6 +150,9 @@ describe('WorkflowGenerationBillingService.reconcileTerminalExecutions', () => {
         error: (message: string, _error: unknown, context: unknown) => {
           errors.push({ context, message });
         },
+        warn: (message: string, context: unknown) => {
+          warnings.push({ context, message });
+        },
       }),
     );
 
@@ -134,6 +162,7 @@ describe('WorkflowGenerationBillingService.reconcileTerminalExecutions', () => {
       if (failingCloses.has(executionId)) {
         throw new Error('Unable to start a transaction');
       }
+      if (unsettledCloses.has(executionId)) return;
       for (const row of holds) {
         if (
           row.workloadId === executionId &&
@@ -198,6 +227,58 @@ describe('WorkflowGenerationBillingService.reconcileTerminalExecutions', () => {
       {
         context: { executionId: 'exec-1', organizationId: 'org-a' },
         message: 'Workflow hold terminal close failed',
+      },
+    ]);
+  });
+
+  it('keeps and reports a hold whose operation may have reached its provider', async () => {
+    const funding = workflowFundingFixture('exec-1');
+    const [{ operationId }, other] = funding.manifest.allocations;
+    const claimed = applyWorkflowOperationEvidence(
+      funding,
+      { claimId: 'claim-1', operationId, phase: 'claimed' },
+      old,
+    );
+    const workflowFunding = applyWorkflowOperationEvidence(
+      claimed,
+      {
+        intentId: operationId,
+        observedAt: old.toISOString(),
+        operationId,
+        phase: 'submission-intent',
+      },
+      old,
+    );
+    holds = [
+      hold('h1', 'exec-1', { amount: 6, metadata: { workflowFunding } }),
+      hold('h2', 'exec-2'),
+    ];
+    executions = [
+      execution('exec-1', 'FAILED'),
+      execution('exec-2', 'COMPLETED'),
+    ];
+    unsettledCloses.add('exec-1');
+
+    // Only the settled hold counts, so a stuck one never uses up the limit.
+    await expect(service.reconcileTerminalExecutions(now, 1)).resolves.toBe(1);
+
+    expect([statusOf('h1'), statusOf('h2')]).toEqual([
+      CreditReservationStatus.RESERVED,
+      CreditReservationStatus.SETTLED,
+    ]);
+    expect(warnings).toEqual([
+      {
+        context: {
+          amount: 6,
+          executionId: 'exec-1',
+          operations: [
+            { operationId, phase: 'submission-intent' },
+            { operationId: other.operationId, phase: 'unclaimed' },
+          ],
+          organizationId: 'org-a',
+          reservationId: 'h1',
+        },
+        message: 'Workflow hold of a terminal execution cannot settle',
       },
     ]);
   });

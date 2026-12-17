@@ -604,9 +604,9 @@ export class WorkflowGenerationBillingService {
           workloadType: WORKFLOW_GENERATION_WORKLOAD_TYPE,
         },
       });
-      for (const { organizationId, workloadId } of holds) {
+      for (const { id, organizationId, workloadId } of holds) {
         if (!workloadId || closed >= limit) continue;
-        closed += await this.closeIfTerminal(workloadId, organizationId);
+        closed += await this.closeIfTerminal(id, workloadId, organizationId);
       }
       if (holds.length < TERMINAL_CLOSE_PAGE_SIZE) break;
       cursor = holds[holds.length - 1].id;
@@ -615,6 +615,7 @@ export class WorkflowGenerationBillingService {
   }
 
   private async closeIfTerminal(
+    reservationId: string,
     executionId: string,
     organizationId: string,
   ): Promise<number> {
@@ -632,7 +633,12 @@ export class WorkflowGenerationBillingService {
       });
       if (!execution) return 0;
       await this.closeExecution(executionId, organizationId);
-      return 1;
+      const isUnsettled = await this.reportUnsettledHold(
+        reservationId,
+        executionId,
+        organizationId,
+      );
+      return isUnsettled ? 0 : 1;
     } catch (error: unknown) {
       this.logger.error('Workflow hold terminal close failed', error, {
         executionId,
@@ -640,6 +646,40 @@ export class WorkflowGenerationBillingService {
       });
       return 0;
     }
+  }
+
+  /**
+   * An operation that may have reached its provider keeps the whole hold until
+   * its outcome is proven. Nothing else reports that, so name what it waits on.
+   */
+  private async reportUnsettledHold(
+    reservationId: string,
+    executionId: string,
+    organizationId: string,
+  ): Promise<boolean> {
+    const hold = await this.prisma.creditReservation.findFirst({
+      select: { amount: true, metadata: true },
+      where: {
+        id: reservationId,
+        isDeleted: false,
+        organizationId,
+        status: CreditReservationStatus.RESERVED,
+      },
+    });
+    if (!hold) return false;
+    const metadata = z.record(z.string(), z.unknown()).parse(hold.metadata);
+    const { operations } = fundingSchema.parse(metadata.workflowFunding);
+    this.logger.warn('Workflow hold of a terminal execution cannot settle', {
+      amount: Number(hold.amount),
+      executionId,
+      operations: operations.map(({ operationId, phase }) => ({
+        operationId,
+        phase,
+      })),
+      organizationId,
+      reservationId,
+    });
+    return true;
   }
 
   /** Reattaches preparing/orphan holds and closes tombstones without inventing provider failure. */
