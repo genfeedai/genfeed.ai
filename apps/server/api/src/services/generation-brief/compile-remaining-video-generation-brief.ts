@@ -301,6 +301,7 @@ export function compileRemainingVideoGenerationBrief(
     modelKey === MODEL_KEYS.FAL_GOOGLE_GEMINI_OMNI_FLASH ||
     modelKey === MODEL_KEYS.HEYGEN_VIDEO ||
     modelKey === MODEL_KEYS.FAL_HEYGEN_VIDEO ||
+    modelKey === MODEL_KEYS.FAL_META_MUSE_VIDEO_2 ||
     modelKey === MODEL_KEYS.HIGGSFIELD_GENJUTSU;
   // Kling 4.0 caps start, end and reference images together.
   const countsAllFrames = KLING_V4_MODEL_KEYS.has(modelKey);

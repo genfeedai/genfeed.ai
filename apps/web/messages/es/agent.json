@@ -785,7 +785,7 @@
     "ariaLabel": "Bandeja de decisiones creativas",
     "confirm": "Confirmar",
     "dismiss": "Descartar",
-    "keysHint": "{current}/{total} · Teclas 1-{optionsCount} + Enter",
+    "keysHint": "{current}/{total} · Teclas 1-{optionsCount} · ↑/↓ + Enter",
     "kindApproval": "Aprobación",
     "kindPublishConfirm": "Confirmación de publicación",
     "kindStoryboardApproval": "Aprobación de storyboard",
@@ -853,6 +853,7 @@
   },
   "studioThread": {
     "fork": "Bifurcar",
+    "forkFailed": "No se pudo bifurcar esta conversación.",
     "forkTitle": "{title} (rama)",
     "forkWithCount": "Bifurcar ({count})",
     "parentThread": "Principal",

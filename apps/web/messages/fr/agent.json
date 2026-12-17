@@ -785,7 +785,7 @@
     "ariaLabel": "Boîte de décisions créatives",
     "confirm": "Confirmer",
     "dismiss": "Ignorer",
-    "keysHint": "{current}/{total} · Touches 1-{optionsCount} + Entrée",
+    "keysHint": "{current}/{total} · Touches 1-{optionsCount} · ↑/↓ + Entrée",
     "kindApproval": "Validation",
     "kindPublishConfirm": "Validation de publication",
     "kindStoryboardApproval": "Validation du storyboard",
@@ -853,6 +853,7 @@
   },
   "studioThread": {
     "fork": "Dupliquer",
+    "forkFailed": "Impossible de créer une branche de cette conversation.",
     "forkTitle": "{title} (branche)",
     "forkWithCount": "Dupliquer ({count})",
     "parentThread": "Parent",

@@ -59,7 +59,7 @@ export class UpdateNewsletterSettingsDto {
   @IsOptional()
   @IsBoolean()
   @ApiPropertyOptional({
-    description: '"Sent with Genfeed" footer link. Paid plans may turn it off.',
+    description: '"Sent with Genfeed" footer link. Enabled by default.',
   })
   readonly isAttributionEnabled?: boolean;
 

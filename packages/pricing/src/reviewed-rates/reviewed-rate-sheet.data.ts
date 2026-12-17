@@ -5934,6 +5934,53 @@ export const REVIEWED_RATE_SHEET_ENTRIES: readonly ReviewedRateSheetEntry[] = [
     verifiedAt: '2026-12-14T00:00:00.000Z',
   },
   {
+    // The page banner says "50% off until Jan 1" without a second price; $0.08
+    // matches Meta's own list price. Recheck all three rows after 2027-01-01.
+    endpoint: 'meta/muse-video-2/text-to-video',
+    provider: 'fal',
+    rates: [
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.08,
+        when: { resolution: '720p' },
+        isPerOutput: true,
+      },
+    ],
+    sourceUrl: 'https://fal.ai/models/meta/muse-video-2/text-to-video',
+    verifiedAt: '2026-12-17T00:00:00.000Z',
+  },
+  {
+    endpoint: 'meta/muse-video-2/image-to-video',
+    provider: 'fal',
+    rates: [
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.08,
+        when: { resolution: '720p' },
+        isPerOutput: true,
+      },
+    ],
+    sourceUrl: 'https://fal.ai/models/meta/muse-video-2/image-to-video',
+    verifiedAt: '2026-12-17T00:00:00.000Z',
+  },
+  {
+    endpoint: 'meta/muse-video-2/reference-to-video',
+    provider: 'fal',
+    rates: [
+      {
+        component: 'output',
+        unit: 'second',
+        unitPriceUsd: 0.08,
+        when: { resolution: '720p' },
+        isPerOutput: true,
+      },
+    ],
+    sourceUrl: 'https://fal.ai/models/meta/muse-video-2/reference-to-video',
+    verifiedAt: '2026-12-17T00:00:00.000Z',
+  },
+  {
     endpoint: 'minimax/h3/image-to-video',
     provider: 'fal',
     rates: [

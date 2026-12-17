@@ -45,6 +45,7 @@ describe('AgentNewsToolHandler', () => {
 
     expect(read).toHaveBeenCalledWith({
       brandId: 'brand-1',
+      includeBuiltInFeeds: true,
       organizationId: 'org-1',
       timeframe: '7d',
     });

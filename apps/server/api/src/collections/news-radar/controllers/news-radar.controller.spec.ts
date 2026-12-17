@@ -27,6 +27,7 @@ describe('NewsRadarController', () => {
     await controller.getNewsRadar(user, Timeframe.H24);
     expect(radar.read).toHaveBeenCalledWith({
       brandId: 'brand-1',
+      includeBuiltInFeeds: true,
       organizationId: 'org-1',
       timeframe: Timeframe.H24,
     });

@@ -1,8 +1,12 @@
-import { fireEvent, render } from '@testing-library/react';
+import '@testing-library/jest-dom/vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import NewsletterSettingsPage from '@/features/newsletter/settings/NewsletterSettingsPage';
 
 const mocks = vi.hoisted(() => ({
+  error: vi.fn(),
   settings: undefined as Record<string, unknown> | undefined,
+  success: vi.fn(),
+  updateSettings: vi.fn(),
 }));
 
 vi.mock('@hooks/navigation/use-collection-scope/use-collection-scope', () => ({
@@ -17,14 +21,15 @@ vi.mock('next-intl', async () => {
 });
 vi.mock('@services/core/notifications.service', () => ({
   NotificationsService: {
-    getInstance: () => ({ error: vi.fn(), success: vi.fn() }),
+    getInstance: () => ({ error: mocks.error, success: mocks.success }),
   },
 }));
 vi.mock('@/features/newsletter/hooks/use-newsletter-module', () => ({
   NEWSLETTER_QUERY_KEY: 'newsletter',
-  useNewsletterService: () => async () => null,
+  useNewsletterService: () => async () => ({
+    updateSettings: mocks.updateSettings,
+  }),
   useNewsletterSettings: () => ({ data: mocks.settings }),
-  useNewsletterUsage: () => ({ data: { plan: 'free' } }),
 }));
 
 function savedSettings(overrides: Record<string, unknown> = {}) {
@@ -43,6 +48,11 @@ function savedSettings(overrides: Record<string, unknown> = {}) {
 }
 
 describe('NewsletterSettingsPage', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.updateSettings.mockResolvedValue(savedSettings());
+  });
+
   afterEach(() => {
     mocks.settings = undefined;
   });
@@ -71,5 +81,51 @@ describe('NewsletterSettingsPage', () => {
     rerender(<NewsletterSettingsPage />);
 
     expect(senderName()).toHaveValue('Moonrise Weekly, typing');
+  });
+
+  it('allows turning off the Genfeed attribution footer without a paid plan', async () => {
+    mocks.settings = savedSettings({
+      isAttributionEnabled: true,
+      postalAddress: '123 Main St, Austin, TX',
+    });
+    render(<NewsletterSettingsPage />);
+
+    const toggle = screen.getByRole('switch', {
+      name: /Show "Sent with Genfeed"/,
+    });
+    expect(toggle).toBeEnabled();
+    fireEvent.click(toggle);
+    fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
+
+    await waitFor(() =>
+      expect(mocks.updateSettings).toHaveBeenCalledWith(
+        'brand-1',
+        expect.objectContaining({
+          isAttributionEnabled: false,
+          postalAddress: '123 Main St, Austin, TX',
+        }),
+      ),
+    );
+  });
+
+  it('shows a notice until a postal address is entered', () => {
+    mocks.settings = savedSettings({ postalAddress: null });
+    render(<NewsletterSettingsPage />);
+
+    expect(
+      screen.getByText(
+        'Add a postal address before sending test emails or issues.',
+      ),
+    ).toBeVisible();
+
+    fireEvent.change(screen.getByLabelText('Postal address'), {
+      target: { value: '123 Main St, Austin, TX' },
+    });
+
+    expect(
+      screen.queryByText(
+        'Add a postal address before sending test emails or issues.',
+      ),
+    ).not.toBeInTheDocument();
   });
 });

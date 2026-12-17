@@ -92,6 +92,78 @@ describe('AgentCreativeDecisionInbox', () => {
     await waitFor(() => expect(onWithdraw).toHaveBeenCalledWith('dec-2'));
   });
 
+  it('keeps the reviewed decision when a newer one arrives', () => {
+    const onAnswer = vi.fn();
+    const { rerender } = render(
+      <AgentCreativeDecisionInbox
+        decisions={[sampleDecisions[0]]}
+        onAnswer={onAnswer}
+      />,
+    );
+    const inbox = screen.getByTestId('agent-creative-decision-inbox');
+    fireEvent.keyDown(inbox, { key: '2' });
+    rerender(
+      <AgentCreativeDecisionInbox
+        decisions={[...sampleDecisions].reverse()}
+        onAnswer={onAnswer}
+      />,
+    );
+    expect(screen.getByText(sampleDecisions[0].title)).toBeInTheDocument();
+    const selected = screen.getByRole('radio', { checked: true });
+    expect(selected).toHaveTextContent('Variation 2');
+    fireEvent.keyDown(selected, { key: 'Enter' });
+    expect(onAnswer).toHaveBeenCalledWith({
+      decisionId: 'dec-1',
+      optionId: 'opt-2',
+    });
+  });
+
+  it('leaves Enter on Dismiss to native button activation', () => {
+    const onAnswer = vi.fn();
+    render(
+      <AgentCreativeDecisionInbox
+        decisions={sampleDecisions}
+        onAnswer={onAnswer}
+      />,
+    );
+    expect(
+      fireEvent.keyDown(screen.getByRole('button', { name: 'Dismiss' }), {
+        key: 'Enter',
+      }),
+    ).toBe(true);
+    expect(onAnswer).not.toHaveBeenCalled();
+  });
+
+  it('selects beyond nine with arrow keys and advertises only valid digits', async () => {
+    const onAnswer = vi.fn();
+    const options = Array.from({ length: 11 }, (_, i) => ({
+      id: String(i + 1),
+      label: `Choice ${i + 1}`,
+    }));
+    render(
+      <AgentCreativeDecisionInbox
+        decisions={[{ ...sampleDecisions[0], options }]}
+        onAnswer={onAnswer}
+      />,
+    );
+    const inbox = screen.getByTestId('agent-creative-decision-inbox');
+    expect(inbox).toHaveTextContent('1-9');
+    const radios = screen.getAllByRole('radio');
+    radios[0].focus();
+    fireEvent.keyDown(radios[0], { key: '9' });
+    expect(radios[8]).toHaveFocus();
+    for (const index of [9, 10]) {
+      fireEvent.keyDown(radios[index - 1], { key: 'ArrowDown' });
+      await waitFor(() => expect(radios[index]).toHaveFocus());
+      expect(radios[index]).toBeChecked();
+    }
+    fireEvent.keyDown(radios[10], { key: 'Enter' });
+    expect(onAnswer).toHaveBeenCalledWith({
+      decisionId: 'dec-1',
+      optionId: '11',
+    });
+  });
+
   it('requires a reason before submitting an option marked requireReason', async () => {
     const onAnswer = vi.fn().mockResolvedValue(undefined);
 

@@ -240,7 +240,10 @@ describe('LocalControlPlaneServer hardening', () => {
     const { server } = await startServer(async () => ({
       body: new ReadableStream<Uint8Array>({
         async start(controller) {
-          controller.enqueue(encoder.encode(firstFrame));
+          controller.enqueue(
+            encoder.encode(firstFrame + secondFrame.slice(0, -2)),
+          );
+          controller.enqueue(encoder.encode('\r\n\r\n'));
           await secondFrameGate;
           controller.enqueue(encoder.encode(secondFrame));
           controller.close();
@@ -291,7 +294,9 @@ describe('LocalControlPlaneServer hardening', () => {
       'notifications/progress',
     );
 
+    const beforeEof = [...seen];
     releaseSecondFrame();
+    expect(beforeEof).toEqual(['img-7']);
     let rest = '';
     for (;;) {
       const next = await reader.read();
@@ -352,6 +357,14 @@ describe('LocalControlPlaneServer hardening', () => {
 
     expect((await slow.result).status).toBe(401);
     expect(server.getThreadLineage('parent-1').childForks).toHaveLength(0);
+  });
+
+  it('does not publish a local-only branch without an authoritative child', async () => {
+    const { server } = await startServer();
+    await expect(
+      server.forkThread({ parentThreadId: 'parent' }),
+    ).rejects.toThrow();
+    expect(server.getThreadLineage('parent').childForks).toEqual([]);
   });
 
   it('rejects a fork or delegation that reuses an unrelated thread id', async () => {
@@ -422,6 +435,35 @@ describe('LocalControlPlaneServer hardening', () => {
       return payload.result;
     }
 
+    it('keeps the parent brand and requires a catalog workflow for delegated work', async () => {
+      const { server, address } = await startServer();
+      const owner = server.bindTurn({
+        threadId: 'lead',
+        turnId: 'lead-turn',
+        brandId: 'brand-a',
+        upstreamEndpoint: UPSTREAM_ENDPOINT,
+        upstreamToken: 'gf_secret',
+      });
+      const delegate = (fields: Record<string, string>) =>
+        callStudio(owner, address, 'delegate_content_task', {
+          brief: 'Brief',
+          title: 'Title',
+          role: 'visual_thumbnail',
+          ...fields,
+        });
+      expect((await delegate({ brandId: 'brand-b' })).isError).toBe(true);
+      expect(
+        (await delegate({ workflowSlug: 'missing-workflow' })).isError,
+      ).toBe(true);
+      expect(server.listDelegations()).toEqual([]);
+      expect((await delegate({})).structuredContent).toMatchObject({
+        delegation: {
+          brandId: 'brand-a',
+          workflowSlug: 'youtube-thumbnail-variations',
+        },
+      });
+    });
+
     it('keeps delegation status and cancel scoped to the calling parent thread', async () => {
       const { address, server } = await startServer();
       const owner = server.bindTurn({
@@ -476,6 +518,51 @@ describe('LocalControlPlaneServer hardening', () => {
       );
       expect(ownCancel.isError).toBeUndefined();
       expect(server.getDelegation(delegation.taskId)?.status).toBe('cancelled');
+    });
+
+    it('resumes only the requesting turn with answers and withdrawals', async () => {
+      const { server, address } = await startServer();
+      const bind = (turnId: string) =>
+        server.bindTurn({
+          threadId: 'thread',
+          turnId,
+          upstreamEndpoint: UPSTREAM_ENDPOINT,
+          upstreamToken: 'gf_secret',
+        });
+      const owner = bind('owner');
+      const other = bind('other');
+      const request = async () => {
+        await callStudio(owner, address, 'studio_request_decision', {
+          kind: 'variation_pick',
+          title: 'Pick',
+          options: [{ id: 'a', label: 'A' }],
+        });
+        return server.listDecisions('pending')[0].decisionId;
+      };
+      const decisionId = await request();
+      const status = (id: string) =>
+        callStudio(owner, address, 'studio_decision_status', {
+          decisionId: id,
+        });
+      expect((await status(decisionId)).structuredContent).toMatchObject({
+        decision: { status: 'pending' },
+      });
+      server.answerDecision({ decisionId, optionId: 'a', reason: 'Best' });
+      expect((await status(decisionId)).structuredContent).toMatchObject({
+        decision: { status: 'answered', selectedOptionId: 'a', reason: 'Best' },
+      });
+      expect(
+        (
+          await callStudio(other, address, 'studio_decision_status', {
+            decisionId,
+          })
+        ).isError,
+      ).toBe(true);
+      const next = await request();
+      server.withdrawDecision(next, 'Stop');
+      expect((await status(next)).structuredContent).toMatchObject({
+        decision: { status: 'withdrawn', reason: 'Stop' },
+      });
     });
 
     it('rejects decision requests with duplicate option ids', async () => {

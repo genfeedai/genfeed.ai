@@ -471,6 +471,31 @@ describe('DesktopCloudService agent threads', () => {
     expect(await service.getLocalTurnCards('thread-1', 'turn-1')).toEqual([]);
   });
 
+  it('branches through the selected API with the chosen turn and title', async () => {
+    const service = new DesktopCloudService(environment, () => session);
+    globalThis.fetch = (async (
+      input: RequestInfo | URL,
+      init?: RequestInit,
+    ) => {
+      expect(String(input)).toBe(
+        'https://api.genfeed.ai/v1/agent/threads/parent/branches',
+      );
+      expect(init?.method).toBe('POST');
+      expect(JSON.parse(String(init?.body))).toEqual({
+        sourceTurnId: 'turn-1',
+        title: 'Option B',
+      });
+      return Response.json({ data: { id: 'child' } });
+    }) as typeof fetch;
+    expect(
+      await service.branchAgentThread({
+        parentThreadId: 'parent',
+        sourceTurnId: 'turn-1',
+        title: 'Option B',
+      }),
+    ).toBe('child');
+  });
+
   it('creates CLI runtime threads and appends external turns', async () => {
     const requests: Array<{ body?: unknown; method?: string; url: string }> =
       [];

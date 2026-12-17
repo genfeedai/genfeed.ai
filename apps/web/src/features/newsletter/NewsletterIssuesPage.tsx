@@ -1,5 +1,6 @@
 'use client';
 
+import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useCollectionScope } from '@hooks/navigation/use-collection-scope/use-collection-scope';
@@ -10,7 +11,7 @@ import Pagination from '@ui/navigation/pagination/Pagination';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
-import { FileText } from 'lucide-react';
+import { FileText, PenLine } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -39,9 +40,12 @@ export default function NewsletterIssuesPage() {
       label={translate('issues')}
       icon={FileText}
       right={
-        <Link href={href(APP_ROUTES.NEWSLETTER.WRITE)}>
-          {translate('writeIssue')}
-        </Link>
+        <Button asChild size={ButtonSize.SM} variant={ButtonVariant.DEFAULT}>
+          <Link href={href(APP_ROUTES.NEWSLETTER.WRITE)}>
+            <PenLine className="size-4" />
+            {translate('writeIssue')}
+          </Link>
+        </Button>
       }
     >
       {issues.isLoading ? (
@@ -77,10 +81,21 @@ export default function NewsletterIssuesPage() {
       ) : (
         <div className="space-y-3 py-12 text-center">
           <h2 className="text-lg font-semibold">{translate('firstIssue')}</h2>
-          <p>{translate('firstIssueDescription')}</p>
-          <Link href={href(APP_ROUTES.NEWSLETTER.WRITE)}>
-            {translate('writeIssue')}
-          </Link>
+          <p className="text-sm text-muted-foreground">
+            {translate('firstIssueDescription')}
+          </p>
+          <div className="pt-2">
+            <Button
+              asChild
+              size={ButtonSize.SM}
+              variant={ButtonVariant.DEFAULT}
+            >
+              <Link href={href(APP_ROUTES.NEWSLETTER.WRITE)}>
+                <PenLine className="size-4" />
+                {translate('writeIssue')}
+              </Link>
+            </Button>
+          </div>
         </div>
       )}
       {issues.data && issues.data.totalPages > 1 ? (

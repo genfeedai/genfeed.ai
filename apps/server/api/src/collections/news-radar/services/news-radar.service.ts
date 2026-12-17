@@ -3,7 +3,11 @@ import type {
   NewsCandidate,
   NewsRadarInput,
 } from '@api/collections/news-radar/interfaces/news-radar.interfaces';
-import { rankNews } from '@api/collections/news-radar/utils/news-radar.util';
+import { BuiltInNewsFeedsService } from '@api/collections/news-radar/services/built-in-news-feeds.service';
+import {
+  rankNews,
+  toNewsSummary,
+} from '@api/collections/news-radar/utils/news-radar.util';
 import { TrendBrandNicheService } from '@api/collections/trends/services/modules/trend-brand-niche.service';
 import { TIMEFRAME_HOURS } from '@api/collections/trends/utils/brand-niche.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
@@ -25,14 +29,13 @@ const MAX_FEED_ITEMS = 200;
 const MAX_NEWS_ITEMS = 60;
 /** Each topic is one more news search. */
 const MAX_TOPIC_SEARCHES = 3;
-/** A feed may carry the whole story as its summary; a card and a prompt do not. */
-const MAX_SUMMARY_LENGTH = 1000;
 /** The same search serves every brand with that term for an hour. */
 const SEARCH_CACHE_SECONDS = 3600;
 
 /**
  * The news one brand should react to: its RSS feeds plus a news search per
- * niche term, joined, deduplicated and ranked on the niche. Read-only; nothing
+ * niche term, joined, deduplicated and ranked on the niche. While its own feeds
+ * have no story, built-in feeds for the niche can fill in. Read-only; nothing
  * here drafts or spends.
  */
 @Traced()
@@ -40,6 +43,7 @@ const SEARCH_CACHE_SECONDS = 3600;
 export class NewsRadarService {
   constructor(
     private readonly brandNiche: TrendBrandNicheService,
+    private readonly builtInFeeds: BuiltInNewsFeedsService,
     private readonly cacheService: CacheService,
     private readonly logger: LoggerService,
     private readonly newsService: NewsService,
@@ -66,7 +70,14 @@ export class NewsRadarService {
       this.readFeedItems(organizationId, brandId, since),
       ...searchTerms.map((term) => this.search(term, timeframe, since)),
     ]);
-    const items = rankNews([...feedItems, ...searches.flat()], matchTerms);
+    const builtInItems =
+      input.includeBuiltInFeeds && feedItems.length === 0
+        ? await this.builtInFeeds.read(matchTerms, since)
+        : [];
+    const items = rankNews(
+      [...feedItems, ...searches.flat(), ...builtInItems],
+      matchTerms,
+    );
     return {
       items: items.slice(0, MAX_NEWS_ITEMS),
       summary: {
@@ -123,8 +134,7 @@ export class NewsRadarService {
       origin: 'rss',
       publishedAt: (row.publishedAt ?? row.createdAt).toISOString(),
       sourceName: row.rssSource.label,
-      summary:
-        htmlToText(row.summary).slice(0, MAX_SUMMARY_LENGTH) || undefined,
+      summary: toNewsSummary(row.summary),
       title: htmlToText(row.title),
       url: row.url,
     }));

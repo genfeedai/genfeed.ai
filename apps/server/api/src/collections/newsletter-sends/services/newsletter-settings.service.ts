@@ -1,10 +1,9 @@
 import type { UpdateNewsletterSettingsDto } from '@api/collections/newsletter-sends/dto/update-newsletter-settings.dto';
-import { NewsletterUsageService } from '@api/collections/newsletter-sends/services/newsletter-usage.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import type { NewsletterSettings } from '@genfeedai/prisma';
 import { Traced } from '@libs/tracing/traced';
-import { ForbiddenException, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 
 /** Defaults a brand gets before it saves any newsletter settings. */
 export type NewsletterSettingsView = Omit<
@@ -15,10 +14,7 @@ export type NewsletterSettingsView = Omit<
 @Traced()
 @Injectable()
 export class NewsletterSettingsService {
-  constructor(
-    private readonly prisma: PrismaService,
-    private readonly usage: NewsletterUsageService,
-  ) {}
+  constructor(private readonly prisma: PrismaService) {}
 
   /** The brand's settings, or unsaved defaults. Caller has checked brand access. */
   async get(
@@ -51,15 +47,6 @@ export class NewsletterSettingsService {
     brandId: string,
     dto: UpdateNewsletterSettingsDto,
   ): Promise<NewsletterSettings> {
-    if (
-      dto.isAttributionEnabled === false &&
-      !(await this.usage.canRemoveAttribution(organizationId))
-    ) {
-      throw new ForbiddenException({
-        code: 'NEWSLETTER_ATTRIBUTION_PLAN',
-        message: 'Removing "Sent with Genfeed" needs a paid plan.',
-      });
-    }
     const data = {
       footerText: dto.footerText,
       isAttributionEnabled: dto.isAttributionEnabled,

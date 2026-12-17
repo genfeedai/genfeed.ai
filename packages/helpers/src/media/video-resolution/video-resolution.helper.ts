@@ -64,6 +64,11 @@ export const videoModelResolutions: VideoModelResolution[] = [
     ],
   },
   {
+    default: '720p',
+    model: MODEL_KEYS.FAL_META_MUSE_VIDEO_2,
+    resolutions: [{ label: '720p', value: '720p' }],
+  },
+  {
     default: '768P',
     model: MODEL_KEYS.FAL_MINIMAX_H3_MAX,
     resolutions: [

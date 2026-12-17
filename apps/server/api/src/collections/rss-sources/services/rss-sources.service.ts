@@ -15,6 +15,7 @@ import {
   type StoredRssSourceRow,
   toCredentialPlatform,
 } from '@api/collections/rss-sources/services/rss-source-persistence.helpers';
+import { fetchFeedXml } from '@api/collections/rss-sources/utils/fetch-feed-xml.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { scopedWhere } from '@api/index';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -36,7 +37,6 @@ import {
 } from '@genfeedai/contracts/api-types/contracts/rss-sources.contract';
 import type { ChannelTargetInput } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import { toPrismaJson } from '@genfeedai/prisma';
-import { safeFetch } from '@libs/security/destination-guard';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable } from '@nestjs/common';
 
@@ -68,34 +68,6 @@ export type RssItemClaim = RssItemWorkflowRequest & {
 };
 
 export type RssItemRelease = RssItemClaim & { releaseId: string };
-
-const MAX_FEED_BYTES = 5 * 1024 * 1024;
-
-async function readBoundedText(
-  response: Response,
-  maxBytes: number,
-): Promise<string> {
-  const reader = response.body?.getReader();
-  if (!reader) {
-    return '';
-  }
-
-  const decoder = new TextDecoder();
-  let received = 0;
-  let text = '';
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) {
-      return text + decoder.decode();
-    }
-    received += value.byteLength;
-    if (received > maxBytes) {
-      await reader.cancel();
-      throw new Error('Feed exceeds the 5 MB size limit.');
-    }
-    text += decoder.decode(value, { stream: true });
-  }
-}
 
 @Traced()
 @Injectable()
@@ -222,7 +194,7 @@ export class RssSourcesService {
   ): Promise<{ items: RssItemWorkflowRequest[] }> {
     const source = await this.requireRow(request.sourceId, request);
     const channels = parseStoredTargetChannels(source.targetChannels);
-    const xml = await this.fetchFeedXml(source.feedUrl);
+    const xml = await fetchFeedXml(source.feedUrl);
     const items = parseRssFeed(xml);
     const signatures = await this.loadSignatures(
       channels,
@@ -550,21 +522,6 @@ export class RssSourcesService {
       }),
     });
     return rows as StoredPostingSignatureRow[];
-  }
-
-  private async fetchFeedXml(feedUrl: string): Promise<string> {
-    const response = await safeFetch(feedUrl, {
-      headers: {
-        Accept:
-          'application/rss+xml, application/atom+xml, application/xml, text/xml',
-      },
-      signal: AbortSignal.timeout(15_000),
-    });
-    if (!response.ok) {
-      await response.body?.cancel();
-      throw new Error(`Feed request failed with status ${response.status}.`);
-    }
-    return readBoundedText(response, MAX_FEED_BYTES);
   }
 
   private async requireRow(

@@ -57,6 +57,7 @@ export class AgentNewsToolHandler {
       Timeframe.D7;
     const radar = await this.newsRadar.read({
       brandId: brand.id,
+      includeBuiltInFeeds: true,
       organizationId: ctx.organizationId,
       timeframe,
     });
@@ -84,10 +85,10 @@ export class AgentNewsToolHandler {
   private describeGap(radar: INewsRadar, label: string): string | undefined {
     const { feedCount, nicheTerms } = radar.summary;
     if (nicheTerms.length === 0) {
-      return `${label} has no niche to rank news on, so only its RSS feeds are read. Add keywords, hashtags or categories in its Trends preferences, or a brand description.`;
+      return `${label} has no niche to rank news on, so stories are listed by date. Add keywords, hashtags or categories in its Trends preferences, or a brand description.`;
     }
     if (radar.items.length === 0 && feedCount === 0) {
-      return `${label} follows no RSS feed and no story matched its niche (${nicheTerms.join(', ')}). Add RSS feeds to its sources.`;
+      return `${label} follows no RSS feed, and no story was found for its niche (${nicheTerms.join(', ')}) in this window. Try a longer one, or add RSS feeds to its sources.`;
     }
     return undefined;
   }

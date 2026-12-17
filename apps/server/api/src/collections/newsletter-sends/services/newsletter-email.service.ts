@@ -25,6 +25,10 @@ import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { NotificationsService } from '@api/services/notifications/notifications.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { NEWSLETTER_ATTRIBUTION_SOURCE } from '@genfeedai/contracts/constants';
+import type {
+  EmailBatchDeliveryResult,
+  IEmailDeliveryRequest,
+} from '@genfeedai/contracts/interfaces';
 import { ConfigService } from '@libs/config/config.service';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable } from '@nestjs/common';
@@ -61,14 +65,17 @@ export interface NewsletterIssueSource {
   content: string | null;
 }
 
-export interface NewsletterDeliveryInput {
+export interface NewsletterDeliveryMessage {
   to: string;
   subject: string;
   html: string;
   text: string;
-  idempotencyKey: string;
   look: NewsletterBrandLook;
   unsubscribeUrl?: string;
+}
+
+export interface NewsletterDeliveryInput extends NewsletterDeliveryMessage {
+  idempotencyKey: string;
 }
 
 /**
@@ -211,12 +218,30 @@ export class NewsletterEmailService {
 
   /** Send one rendered email; returns the provider message id. */
   async deliver(input: NewsletterDeliveryInput): Promise<string> {
+    return this.notifications.deliverEmail({
+      ...this.deliveryMessage(input),
+      idempotencyKey: input.idempotencyKey,
+    });
+  }
+
+  async deliverBatch(
+    idempotencyKey: string,
+    inputs: NewsletterDeliveryMessage[],
+  ): Promise<EmailBatchDeliveryResult[]> {
+    return this.notifications.deliverEmailBatch({
+      idempotencyKey,
+      messages: inputs.map((input) => this.deliveryMessage(input)),
+    });
+  }
+
+  private deliveryMessage(
+    input: NewsletterDeliveryMessage,
+  ): IEmailDeliveryRequest {
     this.assertSender(input.look, input.text);
     const replyTo = input.look.settings.replyTo?.trim();
-    return this.notifications.deliverEmail({
+    return {
       fromName: input.look.fromName,
       html: input.html,
-      idempotencyKey: input.idempotencyKey,
       subject: input.subject,
       text: input.text,
       to: input.to,
@@ -229,7 +254,7 @@ export class NewsletterEmailService {
             },
           }
         : {}),
-    });
+    };
   }
 
   /** Fill a template for one subscriber, with no click tracking. */
