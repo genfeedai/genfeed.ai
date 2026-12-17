@@ -13,6 +13,7 @@ import { resolveTextDispatchByokProvider } from '@api/services/byok/text-dispatc
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { ElevenLabsService } from '@api/services/integrations/elevenlabs/services/elevenlabs.service';
 import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
+import { MediaUrlService } from '@api/services/media-urls/media-url.service';
 import { SharedService } from '@api/shared/services/shared/shared.service';
 import {
   ByokProvider,
@@ -98,6 +99,7 @@ export class MediaLocalizationService {
     private readonly replicate: ReplicateService,
     private readonly elevenlabs: ElevenLabsService,
     private readonly byok: ByokService,
+    private readonly mediaUrls: MediaUrlService,
   ) {}
 
   async separateDialogue(
@@ -182,7 +184,7 @@ export class MediaLocalizationService {
       )
         throw new Error('Separated background could not be stored');
       const measured = await this.files.extractMetadataFromUrl(
-        uploaded.publicUrl,
+        this.mediaUrls.buildUrlFromAbsolute(uploaded.publicUrl),
       );
       if (
         !measured.duration ||
@@ -538,7 +540,7 @@ export class MediaLocalizationService {
           { languageCode: language },
         );
         const measured = await this.files.extractMetadataFromUrl(
-          generated.audioUrl,
+          this.mediaUrls.buildUrlFromAbsolute(generated.audioUrl),
         );
         const speechDuration = measured.duration;
         if (!speechDuration || !Number.isFinite(speechDuration))
@@ -620,7 +622,7 @@ export class MediaLocalizationService {
       durationSeconds: duration,
       outputKey: `${id}.wav`,
       segments: localized.map((segment) => ({
-        audioUrl: segment.audioUrl,
+        audioUrl: this.mediaUrls.buildUrlFromAbsolute(segment.audioUrl),
         startSeconds: segment.start,
         endSeconds: segment.end,
       })),
