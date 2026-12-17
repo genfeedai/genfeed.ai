@@ -40,7 +40,7 @@ export default function AdsEntityActions({
   const getService = useAuthedService((token: string) =>
     AdsGatewayService.getInstance(token),
   );
-  const entityKey = `${scope.platform}:${scope.credentialId}:${scope.adAccountId}:${level}:${row.id}`;
+  const entityKey = `${scope.platform}:${scope.credentialId}:${scope.adAccountId}:${scope.loginCustomerId ?? ''}:${level}:${row.id}`;
   const [editingKey, setEditingKey] = useState<string>();
   const isEditing = editingKey === entityKey;
 
@@ -79,7 +79,9 @@ export default function AdsEntityActions({
       cancelLabel: translate('pause.cancel'),
       confirmLabel: translate('pause.confirm'),
       label: translate('pause.title', { name: targetName }),
-      message: translate(`pause.${targetLevel}`),
+      message: translate(`pause.${targetLevel}`, {
+        manager: translate(`managers.${targetScope.platform}`),
+      }),
       onConfirm: async () => {
         try {
           await update(targetScope, targetLevel, targetId, {
@@ -101,7 +103,7 @@ export default function AdsEntityActions({
     });
   }
 
-  if (!canEditEntity(row)) return null;
+  if (!canEditEntity(row, scope.platform, level)) return null;
 
   return (
     <>
@@ -112,7 +114,7 @@ export default function AdsEntityActions({
         size={ButtonSize.SM}
         variant={ButtonVariant.SECONDARY}
       />
-      {canPauseEntity(row) ? (
+      {canPauseEntity(row, scope.platform, level) ? (
         <Button
           icon={<Pause aria-hidden="true" className="size-3.5" />}
           label={translate('actions.pause')}

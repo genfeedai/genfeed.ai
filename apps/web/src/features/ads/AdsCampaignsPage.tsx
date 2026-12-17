@@ -26,12 +26,15 @@ import {
   ADS_DATE_RANGES,
   ADS_STATUS_FILTERS,
   buildAdsManagerQuery,
+  canEditAdsLogin,
+  canEditLevel,
   DEFAULT_ADS_DATE_RANGE,
   filterEntityRows,
   getAdsLevel,
-  getMetaLogins,
+  getAdsLogins,
+  getCredentialAdsPlatform,
   pickAdAccount,
-  pickMetaLogin,
+  pickAdsLogin,
 } from '@/features/ads/ads-manager.helpers';
 import type { AdsManagerLocation } from '@/features/ads/props/ads-manager.props';
 import {
@@ -69,25 +72,37 @@ export default function AdsCampaignsPage() {
   const level = getAdsLevel(location);
 
   const areLoginsReady = isReady && isBrandScopeResolved && !credentialsLoading;
-  const logins = getMetaLogins(credentials);
+  const logins = getAdsLogins(credentials);
   const login = areLoginsReady
-    ? pickMetaLogin(logins, location.credential)
+    ? pickAdsLogin(logins, location.credential)
     : undefined;
-  const accounts = useAdAccounts(login);
+  const platform = login ? getCredentialAdsPlatform(login) : undefined;
+  const accounts = useAdAccounts(login, platform);
   const account = pickAdAccount(accounts.data ?? [], location.account);
   const scope: AdsAccountScope | undefined =
-    login && account
+    login && platform && account
       ? {
           adAccountId: account.id,
           credentialId: login.id,
-          platform: AdsPlatform.META,
+          ...(account.loginCustomerId
+            ? { loginCustomerId: account.loginCustomerId }
+            : {}),
+          platform,
         }
       : undefined;
   // The API refuses changes from anyone else, so they are not offered.
   const role = useUserRole();
   const canManage = role === MemberRole.OWNER || role === MemberRole.ADMIN;
   const editCapability = login?.adsEditCapability;
-  const writeScope = canManage && editCapability === 'ok' ? scope : undefined;
+  const writeScope =
+    scope &&
+    login &&
+    platform &&
+    canManage &&
+    canEditAdsLogin(login, platform) &&
+    canEditLevel(platform, level)
+      ? scope
+      : undefined;
   const { adSetName, campaignName, list, results, rows } = useAdsManagerData({
     adSetId: location.adset,
     campaignId: location.campaign,
@@ -139,7 +154,7 @@ export default function AdsCampaignsPage() {
       );
     if (!areLoginsReady)
       return <InlineMessage tone="muted">{translate('loading')}</InlineMessage>;
-    if (!login)
+    if (!login || !platform)
       return (
         <EmptyState
           action={{
@@ -152,7 +167,8 @@ export default function AdsCampaignsPage() {
           title={translate('connect.title')}
         />
       );
-    if (login.adsCapability === 'reconnect')
+    const platformName = translate(`platforms.${platform}`);
+    if (platform === AdsPlatform.META && login.adsCapability === 'reconnect')
       return <AdsConnectionNotice credential={login} kind="permission" />;
     if (accounts.isLoading)
       return <InlineMessage tone="muted">{translate('loading')}</InlineMessage>;
@@ -163,7 +179,9 @@ export default function AdsCampaignsPage() {
             label: translate('errors.retry'),
             onClick: () => void accounts.refetch(),
           }}
-          description={translate('errors.accountsHelp')}
+          description={translate('errors.accountsHelp', {
+            platform: platformName,
+          })}
           icon={Megaphone}
           surface="card"
           title={translate('errors.accounts')}
@@ -172,10 +190,12 @@ export default function AdsCampaignsPage() {
     if (!account)
       return (
         <EmptyState
-          description={translate('noAccounts.description')}
+          description={translate('noAccounts.description', {
+            platform: platformName,
+          })}
           icon={Megaphone}
           surface="card"
-          title={translate('noAccounts.title')}
+          title={translate('noAccounts.title', { platform: platformName })}
         />
       );
 
@@ -230,7 +250,7 @@ export default function AdsCampaignsPage() {
           isFiltered={Boolean(search) || status !== 'all'}
           isListLoading={list.isLoading}
           isResultsLoading={results.isLoading}
-          key={`${login?.id ?? ''}:${account.id}:${level}:${location.campaign ?? ''}:${location.adset ?? ''}`}
+          key={`${login?.id ?? ''}:${account.id}:${account.loginCustomerId ?? ''}:${level}:${location.campaign ?? ''}:${location.adset ?? ''}`}
           level={level}
           onRetry={() => void list.refetch()}
           rows={visibleRows}
@@ -333,6 +353,7 @@ export default function AdsCampaignsPage() {
     >
       <div className="space-y-4">
         {login &&
+        platform === AdsPlatform.META &&
         canManage &&
         login.adsCapability !== 'reconnect' &&
         (editCapability === 'unknown' || editCapability === 'reconnect') ? (

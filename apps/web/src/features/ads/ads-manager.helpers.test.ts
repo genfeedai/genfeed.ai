@@ -2,22 +2,26 @@ import { AdsPlatform } from '@genfeedai/contracts/interfaces';
 import { describe, expect, it } from 'vitest';
 import {
   buildAdsManagerQuery,
+  canEditAdsLogin,
   canEditEndDate,
   canEditEntity,
+  canEditLevel,
   canPauseEntity,
   filterEntityRows,
   formatAdMoney,
   formatMetaConstant,
-  getMetaManagerUrl,
+  getAdsLogins,
+  getAdsManagerUrl,
+  getCredentialAdsPlatform,
   pickAdAccount,
-  pickMetaLogin,
+  pickAdsLogin,
   reviewEntityDraft,
   sumResults,
   toEntityDraft,
   toEntityRows,
 } from '@/features/ads/ads-manager.helpers';
 
-type Logins = Parameters<typeof pickMetaLogin>[0];
+type Logins = Parameters<typeof pickAdsLogin>[0];
 type Accounts = Parameters<typeof pickAdAccount>[0];
 
 const insights = (spend: number, impressions: number, clicks: number) => ({
@@ -63,23 +67,56 @@ describe('buildAdsManagerQuery', () => {
 });
 
 describe('default choices', () => {
+  it('maps each supported ad connection to its gateway platform', () => {
+    const credentials = [
+      { id: 'fb', isConnected: true, isDeleted: false, platform: 'facebook' },
+      { id: 'g', isConnected: true, isDeleted: false, platform: 'google_ads' },
+      { id: 't', isConnected: true, isDeleted: false, platform: 'tiktok_ads' },
+      { id: 'x', isConnected: true, isDeleted: false, platform: 'x_ads' },
+      {
+        id: 'li',
+        isConnected: true,
+        isDeleted: false,
+        platform: 'linkedin_ads',
+      },
+      { id: 'ig', isConnected: true, isDeleted: false, platform: 'instagram' },
+      { id: 'off', isConnected: false, isDeleted: false, platform: 'x_ads' },
+    ] as Logins;
+
+    const logins = getAdsLogins(credentials);
+    expect(logins.map((item) => item.id)).toEqual(['fb', 'g', 't', 'x', 'li']);
+    expect(logins.map((item) => getCredentialAdsPlatform(item))).toEqual([
+      AdsPlatform.META,
+      AdsPlatform.GOOGLE,
+      AdsPlatform.TIKTOK,
+      AdsPlatform.X,
+      AdsPlatform.LINKEDIN,
+    ]);
+  });
+
   it('prefers a login that may read ads, unless another was chosen', () => {
     const logins = [
       { adsCapability: 'reconnect', id: 'old' },
       { adsCapability: 'ok', id: 'good' },
     ] as Logins;
-    expect(pickMetaLogin(logins)?.id).toBe('good');
-    expect(pickMetaLogin(logins, 'old')?.id).toBe('old');
-    expect(pickMetaLogin(logins, 'gone')?.id).toBe('good');
+    expect(pickAdsLogin(logins)?.id).toBe('good');
+    expect(pickAdsLogin(logins, 'old')?.id).toBe('old');
+    expect(pickAdsLogin(logins, 'gone')?.id).toBe('good');
   });
 
-  it('prefers an ad account in good standing', () => {
+  it('prefers an active ad account across Meta, Google, TikTok, X and LinkedIn', () => {
     const accounts = [
       { id: 'closed', status: '101' },
       { id: 'open', status: '1' },
     ] as Accounts;
     expect(pickAdAccount(accounts)?.id).toBe('open');
     expect(pickAdAccount(accounts, 'closed')?.id).toBe('closed');
+    expect(
+      pickAdAccount([
+        { id: 'off', status: 'DISABLED' },
+        { id: 'tt', status: 'STATUS_ENABLE' },
+      ] as Accounts)?.id,
+    ).toBe('tt');
     expect(pickAdAccount([])).toBeUndefined();
   });
 });
@@ -98,16 +135,19 @@ describe('rows', () => {
     ]);
   });
 
-  it('counts an item stopped by its parent as paused', () => {
+  it('counts provider active and paused statuses across platforms', () => {
     const rows = [
       row('1', 'CAMPAIGN_PAUSED'),
       row('2', 'ACTIVE'),
       row('3', 'WITH_ISSUES'),
+      row('4', 'ENABLED'),
+      row('5', 'ENABLE'),
+      row('6', 'DISABLE'),
     ];
     const ids = (status: string, search = '') =>
       filterEntityRows(rows, { search, status }).map(({ id }) => id);
-    expect(ids('paused')).toEqual(['1']);
-    expect(ids('active')).toEqual(['2']);
+    expect(ids('paused')).toEqual(['1', '6']);
+    expect(ids('active')).toEqual(['2', '4', '5']);
     expect(ids('all', ' AD 3 ')).toEqual(['3']);
   });
 });
@@ -154,30 +194,80 @@ describe('formatting', () => {
     expect(formatMetaConstant('OUTCOME_SALES')).toBe('Sales');
   });
 
-  it('opens the same item in Meta', () => {
-    expect(getMetaManagerUrl('adset', 'act_12', '34')).toBe(
+  it('opens the same item in each ad platform manager', () => {
+    expect(getAdsManagerUrl(AdsPlatform.META, 'adset', 'act_12', '34')).toBe(
       'https://adsmanager.facebook.com/adsmanager/manage/adsets?act=12&selected_adset_ids=34',
+    );
+    expect(getAdsManagerUrl(AdsPlatform.GOOGLE, 'campaign', '123', '9')).toBe(
+      'https://ads.google.com/',
+    );
+    expect(getAdsManagerUrl(AdsPlatform.TIKTOK, 'campaign', '456', '9')).toBe(
+      'https://ads.tiktok.com/i18n/manage/campaign?aadvid=456',
+    );
+    expect(getAdsManagerUrl(AdsPlatform.X, 'campaign', '789', '9')).toBe(
+      'https://ads.x.com/campaigns/789',
+    );
+    expect(getAdsManagerUrl(AdsPlatform.LINKEDIN, 'campaign', '555', '9')).toBe(
+      'https://www.linkedin.com/campaignmanager/accounts/555/campaigns',
     );
   });
 });
 
 describe('what can be changed', () => {
-  it('pauses anything not paused itself, and leaves finished items alone', () => {
+  it('pauses anything not paused itself or a draft, and leaves finished items alone', () => {
     const answers = (status: string) => [
       canEditEntity(row('1', status)),
       canPauseEntity(row('1', status)),
     ];
     expect(answers('ACTIVE')).toEqual([true, true]);
+    expect(answers('ENABLED')).toEqual([true, true]);
+    expect(answers('ENABLE')).toEqual([true, true]);
     expect(answers('CAMPAIGN_PAUSED')).toEqual([true, true]);
     expect(answers('PAUSED')).toEqual([true, false]);
+    expect(answers('DISABLE')).toEqual([true, false]);
+    expect(answers('DRAFT')).toEqual([true, false]);
     expect(answers('ARCHIVED')).toEqual([false, false]);
     expect(answers('DELETED')).toEqual([false, false]);
+    expect(answers('REMOVED')).toEqual([false, false]);
+    expect(answers('CANCELED')).toEqual([false, false]);
+    expect(answers('COMPLETED')).toEqual([false, false]);
   });
 
-  it('offers an end date only on ad sets in a known time zone', () => {
-    expect(canEditEndDate('adset', 'Europe/Paris')).toBe(true);
-    expect(canEditEndDate('adset', '')).toBe(false);
-    expect(canEditEndDate('campaign', 'Europe/Paris')).toBe(false);
+  it('edits all levels on Meta and campaigns only on Google, TikTok, X and LinkedIn', () => {
+    expect(canEditLevel(AdsPlatform.META, 'adset')).toBe(true);
+    expect(canEditLevel(AdsPlatform.META, 'ad')).toBe(true);
+    for (const platform of [
+      AdsPlatform.GOOGLE,
+      AdsPlatform.TIKTOK,
+      AdsPlatform.X,
+      AdsPlatform.LINKEDIN,
+    ]) {
+      expect(canEditLevel(platform, 'campaign')).toBe(true);
+      expect(canEditLevel(platform, 'adset')).toBe(false);
+      expect(canEditLevel(platform, 'ad')).toBe(false);
+    }
+    expect(
+      canEditAdsLogin(
+        { adsEditCapability: 'reconnect' } as Logins[number],
+        AdsPlatform.META,
+      ),
+    ).toBe(false);
+    expect(canEditAdsLogin({} as Logins[number], AdsPlatform.GOOGLE)).toBe(
+      true,
+    );
+  });
+
+  it('offers an end date only on Meta ad sets in a known time zone', () => {
+    expect(canEditEndDate('adset', 'Europe/Paris', AdsPlatform.META)).toBe(
+      true,
+    );
+    expect(canEditEndDate('adset', '', AdsPlatform.META)).toBe(false);
+    expect(canEditEndDate('campaign', 'Europe/Paris', AdsPlatform.META)).toBe(
+      false,
+    );
+    expect(canEditEndDate('adset', 'Europe/Paris', AdsPlatform.GOOGLE)).toBe(
+      false,
+    );
   });
 });
 

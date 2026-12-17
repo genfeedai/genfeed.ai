@@ -176,6 +176,7 @@ describe('AdsCampaignsPage', () => {
         currency: 'EUR',
         id: 'act_1',
         name: 'Demo shop',
+        platform: 'meta',
         status: '1',
         timezone: 'Europe/Paris',
       },
@@ -238,11 +239,11 @@ describe('AdsCampaignsPage', () => {
     expect(await summer.findByText('€10.00')).toBeInTheDocument();
   });
 
-  it('offers to connect Facebook when there is no login', async () => {
+  it('offers to connect an ad platform when there is no login', async () => {
     state.brand.credentials = [{ ...login, platform: 'twitter' }];
     show();
     fireEvent.click(
-      await screen.findByRole('button', { name: 'Connect Facebook' }),
+      await screen.findByRole('button', { name: 'Connect an ad account' }),
     );
     expect(state.push).toHaveBeenCalledWith('/connectors/socials');
   });
@@ -275,7 +276,7 @@ describe('AdsCampaignsPage', () => {
     state.gateway.listAccounts.mockResolvedValue([]);
     show();
     expect(
-      await screen.findByText('No ad accounts on this Facebook login'),
+      await screen.findByText('No ad accounts on this Meta connection'),
     ).toBeInTheDocument();
   });
 
@@ -429,6 +430,7 @@ describe('AdsCampaignsPage', () => {
         currency: 'EUR',
         id: 'act_1',
         name: 'Shop A',
+        platform: 'meta',
         status: '1',
         timezone: 'Europe/Paris',
       },
@@ -436,6 +438,7 @@ describe('AdsCampaignsPage', () => {
         currency: 'EUR',
         id: 'act_2',
         name: 'Shop B',
+        platform: 'meta',
         status: '1',
         timezone: 'Europe/Paris',
       },
@@ -469,6 +472,211 @@ describe('AdsCampaignsPage', () => {
     state.query = 'account=act_2';
     view.rerender(renderTree());
     expect(await screen.findByText('Winter')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Pause' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('edits and pauses a Google Ads campaign with loginCustomerId and keeps ad groups read-only', async () => {
+    state.brand.credentials = [
+      {
+        id: 'cred-google',
+        isConnected: true,
+        isDeleted: false,
+        platform: 'google_ads',
+      },
+    ];
+    state.gateway.listAccounts.mockResolvedValue([
+      {
+        currency: 'USD',
+        id: '3333333333',
+        loginCustomerId: '2222222222',
+        name: 'Managed Google Shop',
+        platform: 'google',
+        status: 'ACTIVE',
+        timezone: 'America/New_York',
+      },
+    ]);
+    state.gateway.listCampaigns.mockResolvedValue([
+      { dailyBudget: 50, id: 'g1', name: 'Search Brand', status: 'ENABLED' },
+    ]);
+    state.gateway.listAdSets.mockResolvedValue([
+      { campaignId: 'g1', id: 'ag1', name: 'Exact Match', status: 'ENABLED' },
+    ]);
+
+    const expectedScope = {
+      adAccountId: '3333333333',
+      credentialId: 'cred-google',
+      loginCustomerId: '2222222222',
+      platform: 'google',
+    };
+
+    const view = show();
+    expect(await screen.findByText('Search Brand')).toBeInTheDocument();
+    expect(state.gateway.listAccounts).toHaveBeenCalledWith(
+      'google',
+      'cred-google',
+      expect.any(AbortSignal),
+    );
+    expect(state.gateway.listCampaigns).toHaveBeenCalledWith(
+      expectedScope,
+      expect.any(AbortSignal),
+    );
+
+    fireEvent.click((await rowNamed('Search Brand')).getByText('Enabled'));
+    expect(
+      await screen.findByRole('link', { name: 'Open in Google Ads' }),
+    ).toHaveAttribute('href', 'https://ads.google.com/');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    fireEvent.change(screen.getByLabelText(/Daily budget/), {
+      target: { value: '75' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Review changes' }));
+    expect(state.openConfirm.mock.lastCall?.[0].message).toBe(
+      'Daily budget: $50.00 to $75.00. This applies right away.',
+    );
+    await confirm();
+    expect(state.gateway.updateCampaign).toHaveBeenCalledWith(
+      expectedScope,
+      'g1',
+      { dailyBudget: 75 },
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
+    expect(state.openConfirm.mock.lastCall?.[0].message).toContain(
+      'Google Ads',
+    );
+    await confirm();
+    expect(state.gateway.updateCampaign).toHaveBeenCalledWith(
+      expectedScope,
+      'g1',
+      { status: 'PAUSED' },
+    );
+
+    view.unmount();
+    show('campaign=g1');
+    fireEvent.click((await rowNamed('Exact Match')).getByText('Enabled'));
+    expect(
+      await screen.findByRole('link', { name: 'Open in Google Ads' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Edit' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Pause' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it.each([
+    {
+      accountId: 'tt-1',
+      campaignStatus: 'ENABLE',
+      credentialPlatform: 'tiktok_ads',
+      expectedManager: 'TikTok Ads Manager',
+      gatewayPlatform: 'tiktok',
+      statusText: 'Enable',
+    },
+    {
+      accountId: 'x-1',
+      campaignStatus: 'ACTIVE',
+      credentialPlatform: 'x_ads',
+      expectedManager: 'X Ads',
+      gatewayPlatform: 'x',
+      statusText: 'Active',
+    },
+    {
+      accountId: 'li-1',
+      campaignStatus: 'ACTIVE',
+      credentialPlatform: 'linkedin_ads',
+      expectedManager: 'LinkedIn Campaign Manager',
+      gatewayPlatform: 'linkedin',
+      statusText: 'Active',
+    },
+  ])(
+    'pauses a $gatewayPlatform campaign after confirmation naming $expectedManager',
+    async ({
+      accountId,
+      campaignStatus,
+      credentialPlatform,
+      expectedManager,
+      gatewayPlatform,
+      statusText,
+    }) => {
+      state.brand.credentials = [
+        {
+          id: `cred-${gatewayPlatform}`,
+          isConnected: true,
+          isDeleted: false,
+          platform: credentialPlatform,
+        },
+      ];
+      state.gateway.listAccounts.mockResolvedValue([
+        {
+          currency: 'USD',
+          id: accountId,
+          name: `${expectedManager} Account`,
+          platform: gatewayPlatform,
+          status: 'ACTIVE',
+          timezone: 'UTC',
+        },
+      ]);
+      state.gateway.listCampaigns.mockResolvedValue([
+        {
+          dailyBudget: 30,
+          id: 'camp-1',
+          name: 'Spring Push',
+          status: campaignStatus,
+        },
+      ]);
+
+      show();
+      fireEvent.click((await rowNamed('Spring Push')).getByText(statusText));
+      fireEvent.click(await screen.findByRole('button', { name: 'Pause' }));
+      expect(state.openConfirm.mock.lastCall?.[0].message).toContain(
+        expectedManager,
+      );
+      await confirm();
+      expect(state.gateway.updateCampaign).toHaveBeenCalledWith(
+        {
+          adAccountId: accountId,
+          credentialId: `cred-${gatewayPlatform}`,
+          platform: gatewayPlatform,
+        },
+        'camp-1',
+        { status: 'PAUSED' },
+      );
+    },
+  );
+
+  it('allows editing a LinkedIn draft without offering Pause', async () => {
+    state.brand.credentials = [
+      {
+        id: 'cred-linkedin',
+        isConnected: true,
+        isDeleted: false,
+        platform: 'linkedin_ads',
+      },
+    ];
+    state.gateway.listAccounts.mockResolvedValue([
+      {
+        currency: 'USD',
+        id: 'li-1',
+        name: 'LinkedIn Org',
+        platform: 'linkedin',
+        status: 'ACTIVE',
+        timezone: 'UTC',
+      },
+    ]);
+    state.gateway.listCampaigns.mockResolvedValue([
+      { dailyBudget: 40, id: 'draft-1', name: 'Draft Launch', status: 'DRAFT' },
+    ]);
+
+    show();
+    fireEvent.click((await rowNamed('Draft Launch')).getByText('Draft'));
+    expect(
+      await screen.findByRole('button', { name: 'Edit' }),
+    ).toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: 'Pause' }),
     ).not.toBeInTheDocument();

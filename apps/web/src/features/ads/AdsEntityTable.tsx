@@ -144,7 +144,7 @@ export default function AdsEntityTable({
       }
       isLoading={isListLoading}
       items={rows}
-      key={`${account.id}:${level}`}
+      key={`${account.platform}:${account.id}:${account.loginCustomerId ?? ''}:${level}`}
       rowSidebar={{
         getId: (row) => row.id,
         getSubtitle: (row) => formatMetaConstant(row.status),

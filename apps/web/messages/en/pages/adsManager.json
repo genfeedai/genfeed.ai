@@ -7,10 +7,24 @@
     "description": "Ad accounts belong to a brand. Pick one to see its ads."
   },
   "filters": {
-    "login": "Facebook login",
+    "login": "Ad connection",
     "account": "Ad account",
     "range": "Results from",
     "status": "Status"
+  },
+  "platforms": {
+    "meta": "Meta",
+    "google": "Google Ads",
+    "tiktok": "TikTok Ads",
+    "x": "X Ads",
+    "linkedin": "LinkedIn Ads"
+  },
+  "managers": {
+    "meta": "Meta Ads Manager",
+    "google": "Google Ads",
+    "tiktok": "TikTok Ads Manager",
+    "x": "X Ads",
+    "linkedin": "LinkedIn Campaign Manager"
   },
   "ranges": {
     "today": "Today",
@@ -62,12 +76,12 @@
   "openAds": "Open ads in {name}",
   "viewAdSets": "View ad sets",
   "viewAds": "View ads",
-  "openInMeta": "Open in Meta Ads Manager",
+  "openInPlatform": "Open in {manager}",
   "creativeAlt": "Creative for {name}",
   "connect": {
-    "title": "Connect Facebook to see your ads",
-    "description": "Your campaigns, budgets and results show up here once Facebook is connected.",
-    "action": "Connect Facebook"
+    "title": "Connect an ad platform to see your ads",
+    "description": "Your campaigns, budgets and results show up here once an ad platform is connected.",
+    "action": "Connect an ad account"
   },
   "permission": {
     "title": "Facebook is connected, but without ads access",
@@ -88,9 +102,9 @@
   },
   "pause": {
     "title": "Pause {name}?",
-    "campaign": "Its ad sets and ads stop running right away. To turn it back on, use Meta Ads Manager.",
-    "adset": "Its ads stop running right away. To turn it back on, use Meta Ads Manager.",
-    "ad": "It stops running right away. To turn it back on, use Meta Ads Manager.",
+    "campaign": "Its ad sets and ads stop running right away. To turn it back on, use {manager}.",
+    "adset": "Its ads stop running right away. To turn it back on, use {manager}.",
+    "ad": "It stops running right away. To turn it back on, use {manager}.",
     "confirm": "Pause",
     "cancel": "Keep as is",
     "success": "{name} is paused",
@@ -126,8 +140,8 @@
     }
   },
   "noAccounts": {
-    "title": "No ad accounts on this Facebook login",
-    "description": "Ask for access to the ad account in Meta, then refresh this page."
+    "title": "No ad accounts on this {platform} connection",
+    "description": "Ask for access to the ad account in {platform}, then refresh this page."
   },
   "empty": {
     "campaign": "No campaigns in this ad account yet",
@@ -138,7 +152,7 @@
   "errors": {
     "credentials": "Could not load your connected accounts",
     "accounts": "Could not load your ad accounts",
-    "accountsHelp": "Try again. If it keeps failing, reconnect Facebook.",
+    "accountsHelp": "Try again. If it keeps failing, reconnect {platform}.",
     "list": "Could not load this list",
     "results": "Could not load results. Your ads are still listed below.",
     "retry": "Try again"

@@ -5,4 +5,6 @@ export interface AdsAccountScope {
   platform: AdsPlatform;
   credentialId: string;
   adAccountId: string;
+  /** Google Ads: manager account id required as `login-customer-id` for this client account. */
+  loginCustomerId?: string;
 }

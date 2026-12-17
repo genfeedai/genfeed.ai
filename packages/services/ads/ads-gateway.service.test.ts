@@ -121,4 +121,40 @@ describe('AdsGatewayService client', () => {
       },
     ]);
   });
+
+  it('forwards loginCustomerId on Google Ads reads and writes', async () => {
+    const service = gatewayApi();
+    const googleAccount = {
+      adAccountId: '3333333333',
+      credentialId: 'cred-google',
+      loginCustomerId: '2222222222',
+      platform: AdsPlatform.GOOGLE,
+    };
+    await expect(service.listCampaigns(googleAccount)).resolves.toEqual([
+      {
+        method: 'get',
+        path: '/ads/google/campaigns',
+        query: {
+          adAccountId: '3333333333',
+          credentialId: 'cred-google',
+          loginCustomerId: '2222222222',
+        },
+      },
+    ]);
+    await expect(
+      service.updateCampaign(googleAccount, '99', { status: 'PAUSED' }),
+    ).resolves.toEqual([
+      {
+        body: {
+          adAccountId: '3333333333',
+          credentialId: 'cred-google',
+          loginCustomerId: '2222222222',
+          status: 'PAUSED',
+        },
+        method: 'put',
+        path: '/ads/google/campaigns/99',
+        query: {},
+      },
+    ]);
+  });
 });

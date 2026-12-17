@@ -7,10 +7,24 @@
     "description": "Las cuentas publicitarias pertenecen a una marca. Elige una para ver sus anuncios."
   },
   "filters": {
-    "login": "Acceso de Facebook",
+    "login": "Conexión publicitaria",
     "account": "Cuenta publicitaria",
     "range": "Resultados de",
     "status": "Estado"
+  },
+  "platforms": {
+    "meta": "Meta",
+    "google": "Google Ads",
+    "tiktok": "TikTok Ads",
+    "x": "X Ads",
+    "linkedin": "LinkedIn Ads"
+  },
+  "managers": {
+    "meta": "el administrador de anuncios de Meta",
+    "google": "Google Ads",
+    "tiktok": "TikTok Ads Manager",
+    "x": "X Ads",
+    "linkedin": "LinkedIn Campaign Manager"
   },
   "ranges": {
     "today": "Hoy",
@@ -62,12 +76,12 @@
   "openAds": "Abrir los anuncios de {name}",
   "viewAdSets": "Ver conjuntos",
   "viewAds": "Ver anuncios",
-  "openInMeta": "Abrir en el administrador de anuncios de Meta",
+  "openInPlatform": "Abrir en {manager}",
   "creativeAlt": "Creatividad de {name}",
   "connect": {
-    "title": "Conecta Facebook para ver tus anuncios",
-    "description": "Tus campañas, presupuestos y resultados aparecerán aquí cuando conectes Facebook.",
-    "action": "Conectar Facebook"
+    "title": "Conecta una plataforma publicitaria para ver tus anuncios",
+    "description": "Tus campañas, presupuestos y resultados aparecerán aquí cuando conectes una plataforma publicitaria.",
+    "action": "Conectar una cuenta publicitaria"
   },
   "permission": {
     "title": "Facebook está conectado, pero sin acceso a los anuncios",
@@ -88,9 +102,9 @@
   },
   "pause": {
     "title": "¿Pausar {name}?",
-    "campaign": "Sus conjuntos y anuncios dejan de mostrarse de inmediato. Para volver a activarla, usa el administrador de anuncios de Meta.",
-    "adset": "Sus anuncios dejan de mostrarse de inmediato. Para volver a activarlo, usa el administrador de anuncios de Meta.",
-    "ad": "Deja de mostrarse de inmediato. Para volver a activarlo, usa el administrador de anuncios de Meta.",
+    "campaign": "Sus conjuntos y anuncios dejan de mostrarse de inmediato. Para volver a activarla, usa {manager}.",
+    "adset": "Sus anuncios dejan de mostrarse de inmediato. Para volver a activarlo, usa {manager}.",
+    "ad": "Deja de mostrarse de inmediato. Para volver a activarlo, usa {manager}.",
     "confirm": "Pausar",
     "cancel": "Dejar como está",
     "success": "{name} está en pausa",
@@ -126,8 +140,8 @@
     }
   },
   "noAccounts": {
-    "title": "No hay cuentas publicitarias en este acceso de Facebook",
-    "description": "Pide acceso a la cuenta publicitaria en Meta y actualiza esta página."
+    "title": "No hay cuentas publicitarias en esta conexión de {platform}",
+    "description": "Pide acceso a la cuenta publicitaria en {platform} y actualiza esta página."
   },
   "empty": {
     "campaign": "Aún no hay campañas en esta cuenta publicitaria",
@@ -138,7 +152,7 @@
   "errors": {
     "credentials": "No se pudieron cargar tus cuentas conectadas",
     "accounts": "No se pudieron cargar tus cuentas publicitarias",
-    "accountsHelp": "Inténtalo de nuevo. Si sigue fallando, vuelve a conectar Facebook.",
+    "accountsHelp": "Inténtalo de nuevo. Si sigue fallando, vuelve a conectar {platform}.",
     "list": "No se pudo cargar esta lista",
     "results": "No se pudieron cargar los resultados. Tus anuncios siguen en la lista.",
     "retry": "Reintentar"

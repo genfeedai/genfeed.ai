@@ -7,10 +7,24 @@
     "description": "Les comptes publicitaires appartiennent à une marque. Choisissez-en une pour voir ses publicités."
   },
   "filters": {
-    "login": "Connexion Facebook",
+    "login": "Connexion publicitaire",
     "account": "Compte publicitaire",
     "range": "Résultats sur",
     "status": "Statut"
+  },
+  "platforms": {
+    "meta": "Meta",
+    "google": "Google Ads",
+    "tiktok": "TikTok Ads",
+    "x": "X Ads",
+    "linkedin": "LinkedIn Ads"
+  },
+  "managers": {
+    "meta": "le Gestionnaire de publicités Meta",
+    "google": "Google Ads",
+    "tiktok": "TikTok Ads Manager",
+    "x": "X Ads",
+    "linkedin": "LinkedIn Campaign Manager"
   },
   "ranges": {
     "today": "Aujourd’hui",
@@ -62,12 +76,12 @@
   "openAds": "Ouvrir les publicités de {name}",
   "viewAdSets": "Voir les ensembles",
   "viewAds": "Voir les publicités",
-  "openInMeta": "Ouvrir dans le Gestionnaire de publicités Meta",
+  "openInPlatform": "Ouvrir dans {manager}",
   "creativeAlt": "Visuel de {name}",
   "connect": {
-    "title": "Connectez Facebook pour voir vos publicités",
-    "description": "Vos campagnes, budgets et résultats apparaîtront ici une fois Facebook connecté.",
-    "action": "Connecter Facebook"
+    "title": "Connectez une plateforme publicitaire pour voir vos publicités",
+    "description": "Vos campagnes, budgets et résultats apparaîtront ici une fois une plateforme publicitaire connectée.",
+    "action": "Connecter un compte publicitaire"
   },
   "permission": {
     "title": "Facebook est connecté, mais sans accès aux publicités",
@@ -88,9 +102,9 @@
   },
   "pause": {
     "title": "Mettre {name} en pause ?",
-    "campaign": "Ses ensembles et publicités s’arrêtent immédiatement. Pour la réactiver, utilisez le Gestionnaire de publicités Meta.",
-    "adset": "Ses publicités s’arrêtent immédiatement. Pour le réactiver, utilisez le Gestionnaire de publicités Meta.",
-    "ad": "Elle s’arrête immédiatement. Pour la réactiver, utilisez le Gestionnaire de publicités Meta.",
+    "campaign": "Ses ensembles et publicités s’arrêtent immédiatement. Pour la réactiver, utilisez {manager}.",
+    "adset": "Ses publicités s’arrêtent immédiatement. Pour le réactiver, utilisez {manager}.",
+    "ad": "Elle s’arrête immédiatement. Pour la réactiver, utilisez {manager}.",
     "confirm": "Mettre en pause",
     "cancel": "Ne rien changer",
     "success": "{name} est en pause",
@@ -126,8 +140,8 @@
     }
   },
   "noAccounts": {
-    "title": "Aucun compte publicitaire sur cette connexion Facebook",
-    "description": "Demandez l’accès au compte publicitaire dans Meta, puis actualisez cette page."
+    "title": "Aucun compte publicitaire sur cette connexion {platform}",
+    "description": "Demandez l’accès au compte publicitaire dans {platform}, puis actualisez cette page."
   },
   "empty": {
     "campaign": "Aucune campagne dans ce compte publicitaire",
@@ -138,7 +152,7 @@
   "errors": {
     "credentials": "Impossible de charger vos comptes connectés",
     "accounts": "Impossible de charger vos comptes publicitaires",
-    "accountsHelp": "Réessayez. Si le problème persiste, reconnectez Facebook.",
+    "accountsHelp": "Réessayez. Si le problème persiste, reconnectez {platform}.",
     "list": "Impossible de charger cette liste",
     "results": "Impossible de charger les résultats. Vos publicités restent listées ci-dessous.",
     "retry": "Réessayer"
