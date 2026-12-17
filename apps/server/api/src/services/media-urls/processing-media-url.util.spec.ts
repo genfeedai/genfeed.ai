@@ -1,6 +1,7 @@
 import {
   resolveAssetProcessingUrl,
   resolveIngredientProcessingUrl,
+  resolveLibraryMediaUrl,
 } from '@api/services/media-urls/processing-media-url.util';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -82,6 +83,48 @@ describe('resolveIngredientProcessingUrl', () => {
         'org-1',
         'asset-1',
         'x',
+      ),
+    ).rejects.toThrow('The source has no authorized media URL');
+  });
+});
+
+describe('resolveLibraryMediaUrl', () => {
+  const deps = {
+    authorizedMediaUrls: issuer('https://signed.test/a'),
+    configService: {
+      ingredientsEndpoint: 'https://cdn.test/ingredients',
+      isAuthorizedMediaDeliveryEnabled: true,
+    },
+  };
+
+  it.each(['images', 'videos', 'voices'])(
+    'signs a stable /%s URL',
+    async (category) => {
+      await expect(
+        resolveLibraryMediaUrl(
+          deps,
+          'org-1',
+          `https://cdn.test/ingredients/${category}/asset-1`,
+        ),
+      ).resolves.toBe('https://signed.test/a');
+    },
+  );
+
+  it.each([
+    'https://cdn.test/ingredients/videos/stored-file?Signature=abc',
+    'https://cdn.test/ingredients/videos/asset-1/thumbnail',
+    'https://cdn.test.evil.example/ingredients/videos/asset-1',
+    'https://elsewhere.example/videos/asset-1',
+  ])('returns %s unchanged', async (url) => {
+    await expect(resolveLibraryMediaUrl(deps, 'org-1', url)).resolves.toBe(url);
+  });
+
+  it('refuses a Library URL the organization has no grant for', async () => {
+    await expect(
+      resolveLibraryMediaUrl(
+        deps,
+        'org-1',
+        'https://cdn.test/ingredients/videos/foreign',
       ),
     ).rejects.toThrow('The source has no authorized media URL');
   });

@@ -1,18 +1,21 @@
 import type { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
+import { WorkflowEngineExecutorHelperService } from '@api/collections/workflows/services/workflow-engine-executor-helper.service';
 import { WorkflowInputAssetResolverService } from '@api/collections/workflows/services/workflow-input-asset-resolver.service';
-import type { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
+import { IngredientCategory } from '@genfeedai/contracts';
 import { asConfigService } from '@libs/config/config.mock';
 
 const LIBRARY = [
   { category: 'IMAGE', id: 'image-1', organizationId: 'org-1' },
   { category: 'IMAGE', id: 'image-2', organizationId: 'org-1' },
   { category: 'VIDEO', id: 'video-1', organizationId: 'org-1' },
+  { category: 'GIF', id: 'gif-1', organizationId: 'org-1' },
+  { category: 'VIDEO_EDIT', id: 'edit-1', organizationId: 'org-1' },
+  { category: 'VOICE', id: 'voice-1', organizationId: 'org-1' },
   { category: 'IMAGE', id: 'image-other-tenant', organizationId: 'org-2' },
 ];
 
 /** A Library that returns rows in storage order, not request order. */
-function setup({ isAuthorized = true } = {}) {
-  const issued: { ids: string[]; organizationId: string }[] = [];
+function setup() {
   const ingredientsService = {
     findByIds: vi.fn(async (ids: string[], organizationId: string) =>
       LIBRARY.filter(
@@ -20,24 +23,16 @@ function setup({ isAuthorized = true } = {}) {
       ).reverse(),
     ),
   };
-  const authorizedMediaUrls = {
-    issueServerPublish: async (
-      organizationId: string,
-      ids: readonly string[],
-    ) => {
-      issued.push({ ids: [...ids], organizationId });
-      return new Map(ids.map((id) => [id, `https://signed.example/${id}`]));
-    },
-  };
   const service = new WorkflowInputAssetResolverService(
     ingredientsService as unknown as IngredientsService,
-    asConfigService({
-      ingredientsEndpoint: 'https://cdn.example/ingredients',
-      isAuthorizedMediaDeliveryEnabled: isAuthorized,
-    }),
-    authorizedMediaUrls as unknown as AuthorizedMediaUrlService,
+    new WorkflowEngineExecutorHelperService(
+      asConfigService({
+        ingredientsEndpoint: 'https://cdn.example/ingredients',
+        isAuthorizedMediaDeliveryEnabled: true,
+      }),
+    ),
   );
-  return { issued, service };
+  return { service };
 }
 
 const image = (value: unknown, inputKey = 'sourceImage') => ({
@@ -47,52 +42,86 @@ const image = (value: unknown, inputKey = 'sourceImage') => ({
 });
 
 describe('WorkflowInputAssetResolverService', () => {
-  it('returns one URL per input in input order from one scoped grant', async () => {
-    const { issued, service } = setup();
+  it('returns one stable URL per input in input order, named after the Library id', async () => {
+    const { service } = setup();
 
     await expect(
       service.resolveMany(
         [
           image(' image-2 '),
           image('https://elsewhere.example/a.png'),
-          image('image-1'),
+          { inputKey: 'referenceVideo', type: 'video', value: 'video-1' },
           image('image-2'),
         ],
         'org-1',
       ),
     ).resolves.toEqual([
-      'https://signed.example/image-2',
+      'https://cdn.example/ingredients/images/image-2',
       'https://elsewhere.example/a.png',
-      'https://signed.example/image-1',
-      'https://signed.example/image-2',
-    ]);
-    expect(issued).toEqual([
-      { ids: ['image-2', 'image-1'], organizationId: 'org-1' },
+      'https://cdn.example/ingredients/videos/video-1',
+      'https://cdn.example/ingredients/images/image-2',
     ]);
   });
 
-  it('uses the public ingredients endpoint without authorized delivery', async () => {
-    const { issued, service } = setup({ isAuthorized: false });
+  it('resolves an upload to a URL the workflow nodes trace back to its Library record', async () => {
+    const { service } = setup();
+    const findOneSelect = vi.fn(async ({ id }: { id: string }) =>
+      id === 'video-1'
+        ? {
+            brandId: 'brand-1',
+            category: 'VIDEO',
+            // Uploads are stored under a uuid that is not the Library id.
+            s3Key: 'ingredients/videos/3f2c9a1e-7d4b-4c55-9a0e-1b2c3d4e5f60',
+            status: 'UPLOADED',
+          }
+        : null,
+    );
+    const helper = new WorkflowEngineExecutorHelperService(
+      asConfigService({ isAuthorizedMediaDeliveryEnabled: true }),
+      undefined,
+      undefined,
+      { findOneSelect } as unknown as IngredientsService,
+    );
+
+    const [url] = await service.resolveMany(
+      [{ inputKey: 'referenceVideo', type: 'video', value: 'video-1' }],
+      'org-1',
+    );
 
     await expect(
-      service.resolveMany([image('image-1')], 'org-1'),
-    ).resolves.toEqual(['https://cdn.example/ingredients/images/image-1']);
-    expect(issued).toEqual([]);
+      helper.requireMediaAsset(url, 'org-1', [IngredientCategory.VIDEO]),
+    ).resolves.toMatchObject({ brandId: 'brand-1', id: 'video-1' });
   });
+
+  it.each([
+    ['image', 'gif-1', 'images'],
+    ['video', 'edit-1', 'videos'],
+    ['audio', 'voice-1', 'voices'],
+  ] as const)(
+    'names an %s input %s under /%s, where nodes look for it',
+    async (type, value, segment) => {
+      const { service } = setup();
+
+      await expect(
+        service.resolveMany([{ inputKey: 'media', type, value }], 'org-1'),
+      ).resolves.toEqual([
+        `https://cdn.example/ingredients/${segment}/${value}`,
+      ]);
+    },
+  );
 
   it.each([
     ['another organization', 'image-other-tenant'],
     ['another media type', 'video-1'],
     ['nothing', 'missing'],
-  ])('refuses an id that names %s and issues no URL', async (_, id) => {
-    const { issued, service } = setup();
+  ])('refuses an id that names %s', async (_, id) => {
+    const { service } = setup();
 
     await expect(
       service.resolveMany([image('image-1'), image(id)], 'org-1'),
     ).rejects.toThrow(
       `Input sourceImage needs a image from your Library: ${id} is not one`,
     );
-    expect(issued).toEqual([]);
   });
 
   it('reports the first invalid input in input order', async () => {

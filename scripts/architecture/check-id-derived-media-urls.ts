@@ -118,7 +118,7 @@ export const ID_DERIVED_MEDIA_URL_ALLOWANCES: IdDerivedMediaUrlAllowance[] = [
     reason: STABLE_INPUT,
   },
   {
-    count: 3,
+    count: 1,
     file: 'apps/server/api/src/collections/workflows/services/workflow-engine-executor-helper.service.ts',
     reason: `${STABLE_INPUT} Reference builders resolve to canonical URLs on purpose.`,
   },
