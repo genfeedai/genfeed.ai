@@ -48,9 +48,10 @@ import {
 } from '@ui/dropdowns/generation-setup/generation-setup.store';
 import { create } from 'zustand';
 import {
-  mirrorActiveThreadStatus,
-  watchSnoozedThreads,
-} from './agent-chat.store.thread-subscriptions';
+  resolveActiveThreadPatch,
+  resolveSnoozePatch,
+  type ThreadWaitState,
+} from './agent-chat.store.thread-status';
 
 export type { PendingAcpPermission };
 
@@ -227,7 +228,7 @@ export const CONVERSATION_CACHE_LIMIT = 20;
  */
 export const CONVERSATION_CACHE_FRESHNESS_MS = 20_000;
 
-interface AgentChatState extends AgentChatAcpOutputState {
+interface AgentChatState extends AgentChatAcpOutputState, ThreadWaitState {
   /**
    * Runtime picked for the next new thread (e.g. `local/claude-cli` in
    * Genfeed Desktop). Applied when that thread is created.
@@ -258,15 +259,6 @@ interface AgentChatState extends AgentChatAcpOutputState {
   socketConnectionState: AgentSocketConnectionState;
   stream: AgentStreamState;
   composerSeed: AgentComposerSeed | null;
-  snoozedThreadIds: ReadonlySet<string>;
-  threadUiBusyById: Record<string, boolean>;
-  /**
-   * Ui-action runs per thread, by run id. Written only from the thread's
-   * projection (snapshot hydration) and each run's own events (its ack,
-   * `agent:done` / `agent:error`, or the completion watchdog settling it), so
-   * cards derive the same state after a remount or a thread switch.
-   */
-  uiActionRunsByThread: Record<string, Record<string, AgentThreadUiActionRun>>;
   /**
    * The card view of `uiActionRunsByThread`, by `getAgentUiActionStateKey`,
    * derived with the same rule as the server (`deriveAgentUiActionStates`).
@@ -1558,7 +1550,10 @@ export function createAgentChatStore(options: { ephemeral?: boolean } = {}) {
     workEvents: [],
   }));
 
-  watchSnoozedThreads(store);
+  store.subscribe((next, previous) => {
+    const patch = resolveSnoozePatch(next, previous);
+    if (patch) store.setState(patch);
+  });
 
   return Object.assign(store, {
     disposeStreamTokens: discardPendingStreamTokens,
@@ -1567,4 +1562,7 @@ export function createAgentChatStore(options: { ephemeral?: boolean } = {}) {
 
 export const useAgentChatStore = createAgentChatStore();
 
-mirrorActiveThreadStatus(useAgentChatStore);
+useAgentChatStore.subscribe((next, previous) => {
+  const patch = resolveActiveThreadPatch(next, previous);
+  if (patch) useAgentChatStore.setState(patch);
+});
