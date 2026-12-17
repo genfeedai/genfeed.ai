@@ -48,20 +48,29 @@ vi.mock('@ui/lazy/masonry/LazyMasonry', () => ({
   LazyMasonryVideo: ({
     isSelected,
     onClickIngredient,
+    onOpenFullSize,
     video,
   }: {
     isSelected?: boolean;
+    onOpenFullSize?: (ingredient: { id: string }) => void;
     onClickIngredient?: (ingredient: { id: string }) => void;
     video: { id: string };
   }) => {
     seenVideos.push(video);
     return (
-      <button
-        type="button"
-        onClick={() => onClickIngredient?.(video)}
-        data-selected={String(Boolean(isSelected))}
-        data-testid={`video-tile-${video.id}`}
-      />
+      <>
+        {onOpenFullSize && (
+          <button type="button" onClick={() => onOpenFullSize(video)}>
+            Preview video
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => onClickIngredient?.(video)}
+          data-selected={String(Boolean(isSelected))}
+          data-testid={`video-tile-${video.id}`}
+        />
+      </>
     );
   },
 }));
@@ -110,6 +119,24 @@ describe('IngredientsMediaGrid', () => {
       value: 1280,
       writable: true,
     });
+  });
+
+  it('opens the selected video full size without opening the inspector', () => {
+    const preview = vi.fn();
+    const inspect = vi.fn();
+    render(
+      <IngredientsMediaGrid
+        {...baseProps}
+        items={items}
+        onClickIngredient={inspect}
+        onOpenFullSize={preview}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Preview video' }));
+    expect(preview).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'video-1' }),
+    );
+    expect(inspect).not.toHaveBeenCalled();
   });
 
   it('renders the empty state label', () => {

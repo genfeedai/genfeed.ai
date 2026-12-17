@@ -1,26 +1,22 @@
 'use client';
 
-import {
-  ButtonSize,
-  ButtonVariant,
-  PostVisibility,
-} from '@genfeedai/contracts';
+import { PostVisibility } from '@genfeedai/contracts';
 import type { IPostPlatformConfig } from '@genfeedai/contracts/interfaces';
 import { toDateTimeLocalInput } from '@genfeedai/helpers/formatting/timezone/timezone.helper';
 import InsetSurface from '@ui/display/inset-surface/InsetSurface';
 import { Alert } from '@ui/primitives/alert';
-import { Button } from '@ui/primitives/button';
 import { Checkbox } from '@ui/primitives/checkbox';
 import FormControl from '@ui/primitives/field';
 import { Input } from '@ui/primitives/input';
+import { InputGroup } from '@ui/primitives/input-group';
 import { SelectField } from '@ui/primitives/select';
 import { Textarea } from '@ui/primitives/textarea';
 import { resolvePlatformLabel } from '@ui-constants/platform-char-limit.constant';
-import { Sparkles } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import PostCharacterUsage from '@/components/posts/character-usage/PostCharacterUsage';
 import ModalPostPlatformInstagram from './ModalPostPlatformInstagram';
 import ModalPostPlatformTitleField from './ModalPostPlatformTitleField';
+import PostFieldAiButton from './PostFieldAiButton';
 import { platformColors, platformIcons } from './platform-map.constants';
 
 type Props = {
@@ -163,46 +159,46 @@ export default function ModalPostPlatformCard({
 
       <FormControl
         htmlFor={descriptionId}
-        label={
-          <span className="flex w-full items-center justify-between gap-2">
-            <span>{isTwitter ? 'Tweet' : 'Description'}</span>
-            <Button
-              variant={ButtonVariant.GHOST}
-              size={ButtonSize.XS}
-              onClick={() =>
-                handleGenerateContent(
-                  config.credentialId,
-                  config.platform,
-                  'description',
-                )
-              }
-              isDisabled={!isEnabled || isLoading || isGeneratingDesc}
-              isLoading={isGeneratingDesc}
-              icon={<Sparkles className="size-3.5" />}
-              label={isGeneratingDesc ? 'Generating…' : 'Generate'}
-            />
-          </span>
-        }
+        label={isTwitter ? 'Tweet' : 'Description'}
       >
-        <Textarea
-          className={isTwitter ? 'h-20' : 'h-24'}
-          value={config.description}
-          onChange={(event) => {
-            if (!isEnabled) {
-              return;
+        <InputGroup className="relative h-auto flex-col items-stretch [&>*+*]:border-l-0">
+          <Textarea
+            id={descriptionId}
+            variant="bare"
+            className={
+              isTwitter ? 'h-20 px-3 py-2 pr-11' : 'h-24 px-3 py-2 pr-11'
             }
+            value={config.description}
+            onChange={(event) => {
+              if (!isEnabled) {
+                return;
+              }
 
-            updatePlatformConfig(config.credentialId, {
-              description: event.target.value,
-            });
-          }}
-          placeholder={
-            isTwitter
-              ? "What's happening?"
-              : globalDescription || 'Enter description'
-          }
-          disabled={!isEnabled || isLoading}
-        />
+              updatePlatformConfig(config.credentialId, {
+                description: event.target.value,
+              });
+            }}
+            placeholder={
+              isTwitter
+                ? "What's happening?"
+                : globalDescription || 'Enter description'
+            }
+            disabled={!isEnabled || isLoading || isGeneratingDesc}
+          />
+          <PostFieldAiButton
+            field="caption"
+            value={config.description}
+            isDisabled={!isEnabled || isLoading}
+            isLoading={isGeneratingDesc}
+            onClick={() =>
+              handleGenerateContent(
+                config.credentialId,
+                config.platform,
+                'description',
+              )
+            }
+          />
+        </InputGroup>
       </FormControl>
 
       <PostCharacterUsage items={characterUsageItems} />

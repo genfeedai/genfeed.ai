@@ -566,12 +566,14 @@ export function useModalPostBatch(props: ModalPostBatchProps) {
       firstIngredient.category,
       isCarousel,
     );
-    const snapshots = (credentials ?? []).map((credential) => ({
-      externalHandle: credential.externalHandle,
-      id: credential.id,
-      isValid: isCredentialValid(credential),
-      platform: credential.platform,
-    }));
+    const snapshots = (credentials ?? [])
+      .filter((credential) => credential.isConnected)
+      .map((credential) => ({
+        externalHandle: credential.externalHandle,
+        id: credential.id,
+        isValid: isCredentialValid(credential),
+        platform: credential.platform,
+      }));
     const configs = syncPlatformConfigs({
       credentials: snapshots,
       hasUserEdited: !isNewSession && hasUserEditedPlatforms.current,

@@ -499,9 +499,15 @@ describe('IngredientInspectorRail', () => {
         onOpenPreview={onOpenPreview}
       />,
     );
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Open full-size preview' }),
-    );
+    const preview = screen.getByRole('button', {
+      name: 'Open full-size preview',
+    });
+    const publish = screen.getByRole('checkbox', { name: 'publish-action' });
+    expect(
+      preview.compareDocumentPosition(publish) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    fireEvent.click(preview);
     expect(onOpenPreview).toHaveBeenCalledOnce();
   });
 

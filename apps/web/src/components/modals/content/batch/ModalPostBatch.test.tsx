@@ -219,6 +219,33 @@ describe('ModalPostBatch', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('omits disconnected accounts while keeping the connected account selectable', async () => {
+    render(
+      <ModalPostBatch
+        {...defaultProps}
+        ingredient={createIngredientFixture({
+          category: IngredientCategory.VIDEO,
+          id: 'video',
+        })}
+        credentials={['removed', 'active'].map(
+          (id) =>
+            ({
+              id,
+              externalHandle: id,
+              isConnected: id === 'active',
+              platform: CredentialPlatform.INSTAGRAM,
+              accessTokenExpiry: null,
+            }) as ICredential,
+        )}
+      />,
+    );
+    expect(
+      await screen.findByRole('switch', { name: /Publish to @active/ }),
+    ).toBeChecked();
+    expect(screen.queryByText('@removed')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Reconnect/ })).toBeNull();
+  });
+
   it.each([
     ['unknown Instagram expiry', CredentialPlatform.INSTAGRAM, undefined, true],
     ['invalid Instagram expiry', CredentialPlatform.INSTAGRAM, 'invalid', true],
@@ -227,12 +254,6 @@ describe('ModalPostBatch', () => {
       CredentialPlatform.INSTAGRAM,
       '2000-01-01T00:00:00Z',
       true,
-    ],
-    [
-      'disconnected Instagram account',
-      CredentialPlatform.INSTAGRAM,
-      null,
-      false,
     ],
     ['missing TikTok expiry', CredentialPlatform.TIKTOK, null, true],
   ])(

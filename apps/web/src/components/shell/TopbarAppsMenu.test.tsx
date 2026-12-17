@@ -187,9 +187,19 @@ describe('TopbarAppsMenu', () => {
       configurable: true,
       value: {
         app: {
-          detectEditingTools: vi.fn().mockResolvedValue({
-            tools: [{ key: 'genfeed-cli', status: 'found' }],
-          }),
+          detectEditingTools: async () => {
+            const { detectDesktopEditingTools } = await import(
+              '../../../../desktop/src/main/editing-tools.util'
+            );
+            return detectDesktopEditingTools({
+              forceRefresh: true,
+              probe: {
+                findExecutable: async (candidate) =>
+                  candidate === 'genfeed' ? '/usr/local/bin/genfeed' : null,
+                readVersion: async () => '1.0.0',
+              },
+            });
+          },
         },
       },
     });

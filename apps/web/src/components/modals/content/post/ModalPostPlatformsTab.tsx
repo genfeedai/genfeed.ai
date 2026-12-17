@@ -87,6 +87,7 @@ export default function ModalPostPlatformsTab({
   const [expandedCredentialId, setExpandedCredentialId] = useState<
     string | null
   >(null);
+  const [saveLabel, setSaveLabel] = useState('');
   const [selectedSetId, setSelectedSetId] = useState<string | undefined>();
   const {
     createSet,
@@ -160,6 +161,7 @@ export default function ModalPostPlatformsTab({
       const setGenerating =
         field === 'label' ? setGeneratingTitleFor : setGeneratingDescFor;
 
+      cleanupSubscription();
       timeoutRef.current = setTimeout(() => {
         logger.error(`Post content generation timed out for ${promptId}`);
         setGenerating(null);
@@ -179,7 +181,6 @@ export default function ModalPostPlatformsTab({
         },
       );
 
-      cleanupSubscription();
       subscriptionRef.current = subscribe(event, handler);
     },
     [cleanupSubscription, subscribe, updatePlatformConfig],
@@ -191,7 +192,17 @@ export default function ModalPostPlatformsTab({
       platform: string,
       field: 'title' | 'description',
     ) => {
+      const channel = platformConfigs.find(
+        (config) => config.credentialId === credentialId,
+      );
+      if (!channel) return;
       const isTitle = field === 'title';
+      const original = isTitle
+        ? channel.label?.trim() ||
+          globalLabel?.trim() ||
+          channel.description?.trim() ||
+          globalDescription?.trim()
+        : channel.description?.trim() || globalDescription?.trim();
       const setGenerating = isTitle
         ? setGeneratingTitleFor
         : setGeneratingDescFor;
@@ -221,7 +232,7 @@ export default function ModalPostPlatformsTab({
           new Prompt({
             category: promptCategory,
             isSkipEnhancement: false,
-            original: isTitle ? globalLabel || '' : globalDescription || '',
+            original: original || ingredient?.promptText?.trim() || '',
             systemPromptKey,
             useRAG: true, // Enable RAG if context bases exist
           }),
@@ -239,13 +250,20 @@ export default function ModalPostPlatformsTab({
         setGenerating(null);
       }
     },
-    [globalLabel, globalDescription, getPromptsService, listenForSocket],
+    [
+      globalLabel,
+      globalDescription,
+      getPromptsService,
+      listenForSocket,
+      platformConfigs,
+      ingredient?.promptText,
+    ],
   );
 
   const handleSelectSet = useCallback(
     async (id: string) => {
-      setSelectedSetId(id);
       const expanded = await expandSet(id);
+      setSelectedSetId(id);
       applyEnabledCredentialIds?.(
         expanded.map((target) => target.credentialId),
       );
@@ -267,7 +285,7 @@ export default function ModalPostPlatformsTab({
       if (enabled.length === 0) {
         return;
       }
-      await createSet({
+      const saved = await createSet({
         label,
         targets: enabled.flatMap((config, order) => {
           const platform = parsePlatform(config.platform);
@@ -287,6 +305,8 @@ export default function ModalPostPlatformsTab({
           ];
         }),
       });
+      setSelectedSetId(saved.id);
+      setSaveLabel('');
     },
     [createSet, platformConfigs],
   );
@@ -340,7 +360,9 @@ export default function ModalPostPlatformsTab({
       <div className="space-y-2">
         <ModalPostPlatformCard
           config={config}
-          isLoading={isLoading}
+          isLoading={
+            isLoading || Boolean(generatingTitleFor || generatingDescFor)
+          }
           isEnabled={Boolean(config.credentialId) && config.enabled}
           isTwitter={config.platform === CredentialPlatform.TWITTER}
           isYoutube={config.platform === CredentialPlatform.YOUTUBE}
@@ -380,11 +402,17 @@ export default function ModalPostPlatformsTab({
           expandError={expandError ?? undefined}
           isExpanding={isExpanding}
           isSaving={isSaving}
+          saveLabel={saveLabel}
+          onSaveLabelChange={setSaveLabel}
           onSaveCurrent={(label) => {
-            void handleSaveCurrent(label);
+            void handleSaveCurrent(label).catch((error) =>
+              logger.error('Could not save posting set', error),
+            );
           }}
           onSelectSet={(id) => {
-            void handleSelectSet(id);
+            void handleSelectSet(id).catch((error) =>
+              logger.error('Could not apply posting set', error),
+            );
           }}
           saveError={saveError ?? undefined}
           selectedSetId={selectedSetId}

@@ -2,8 +2,6 @@
 
 import { useBrand } from '@genfeedai/contexts/user/brand-context/brand-context';
 import {
-  ButtonSize,
-  ButtonVariant,
   IngredientCategory,
   PromptCategory,
   SystemPromptKey,
@@ -15,18 +13,17 @@ import type { ModalPostSetupTabProps } from '@genfeedai/props/modals/modal.props
 import { PromptsService } from '@genfeedai/services/content/prompts.service';
 import { logger } from '@genfeedai/services/core/logger.service';
 import { NotificationsService } from '@genfeedai/services/core/notifications.service';
-import { Button } from '@ui/primitives/button';
 import FormDateTimePicker from '@ui/primitives/date-time-picker';
 import FormControl from '@ui/primitives/field';
 import { InputGroup, InputGroupInput } from '@ui/primitives/input-group';
 import { Textarea } from '@ui/primitives/textarea';
-import { Sparkles } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
 import { resolvePublishingTimezone } from '@/components/modals/content/batch/batch-platform-sync';
 import PostCharacterUsage from '@/components/posts/character-usage/PostCharacterUsage';
 import { buildPostCharacterUsageItems } from '@/components/posts/character-usage/post-character-usage.util';
 import { useWebsocketPrompt } from '@/hooks/utils/use-websocket-prompt/use-websocket-prompt';
+import PostFieldAiButton from './PostFieldAiButton';
 
 /**
  * Left column of the schedule modal: the shared title and caption every
@@ -52,8 +49,6 @@ export default function ModalPostSetupTab({
   const { brandId, credentials } = useBrand();
   const globalLabel = form.watch('globalLabel');
   const globalDescription = form.watch('globalDescription');
-  const hasTitleValue = Boolean(globalLabel?.trim());
-  const hasDescriptionValue = Boolean(globalDescription?.trim());
   const characterUsageItems = useMemo(
     () =>
       buildPostCharacterUsageItems(
@@ -195,13 +190,6 @@ export default function ModalPostSetupTab({
     notificationsService,
   ]);
 
-  const titleActionLabel = hasTitleValue
-    ? translate('enhanceTitle')
-    : translate('generateTitle');
-  const descriptionActionLabel = hasDescriptionValue
-    ? translate('enhanceCaption')
-    : translate('generateCaption');
-
   return (
     <>
       <FormControl
@@ -220,18 +208,12 @@ export default function ModalPostSetupTab({
             isDisabled={isLoading || isGeneratingTitle}
             className="px-3"
           />
-          <Button
-            type="button"
-            ariaLabel={titleActionLabel}
-            tooltip={titleActionLabel}
-            icon={<Sparkles aria-hidden="true" className="size-3.5" />}
-            isDisabled={isLoading || isGeneratingTitle}
+          <PostFieldAiButton
+            field="title"
+            value={globalLabel}
+            isDisabled={isLoading}
             isLoading={isGeneratingTitle}
             onClick={handleGenerateTitle}
-            size={ButtonSize.ICON}
-            variant={ButtonVariant.DEFAULT}
-            withWrapper={false}
-            className="size-7 shrink-0"
           />
         </InputGroup>
       </FormControl>
@@ -250,18 +232,12 @@ export default function ModalPostSetupTab({
             isRequired={true}
             isDisabled={isLoading || isGenerating}
           />
-          <Button
-            type="button"
-            ariaLabel={descriptionActionLabel}
-            tooltip={descriptionActionLabel}
-            icon={<Sparkles aria-hidden="true" className="size-3.5" />}
-            isDisabled={isLoading || isGenerating}
+          <PostFieldAiButton
+            field="caption"
+            value={globalDescription}
+            isDisabled={isLoading}
             isLoading={isGenerating}
             onClick={handleGenerateDescription}
-            size={ButtonSize.ICON}
-            variant={ButtonVariant.DEFAULT}
-            withWrapper={false}
-            className="absolute right-1.5 bottom-1.5 size-7 shrink-0"
           />
         </InputGroup>
       </FormControl>
