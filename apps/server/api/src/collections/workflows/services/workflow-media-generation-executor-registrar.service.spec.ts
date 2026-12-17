@@ -233,7 +233,7 @@ describe('WorkflowMediaGenerationExecutorRegistrarService', () => {
     );
   });
 
-  it('mints fresh media grants for the run scope right before the Replicate call', async () => {
+  it('mints fresh media grants for the run scope and sends them to Replicate', async () => {
     const createAndLinkProcessingOutput = vi.fn(
       async (
         args: Parameters<
@@ -374,6 +374,60 @@ describe('WorkflowMediaGenerationExecutorRegistrarService', () => {
       );
     },
   );
+
+  it('creates no reframe output when its media cannot be found', async () => {
+    const outputs: unknown[] = [];
+    const helper = {
+      buildMediaIngredientUrl: (id: string) => `https://api.test/images/${id}`,
+      createAndLinkProcessingOutput: async (
+        args: Parameters<
+          WorkflowEngineExecutorHelperService['createAndLinkProcessingOutput']
+        >[0],
+      ) => {
+        outputs.push(args.output);
+        await args.runProvider('ingredient-1', 'continuation-1');
+        return { ingredientId: 'ingredient-1', metadataId: 'metadata-1' };
+      },
+      extractIngredientId: () => 'source-1',
+      readConfigString: () => undefined,
+      resolveBrandIdFromInputOrFail: async () => 'brand-1',
+      resolveMediaOutputCategory: () => 'IMAGE',
+      wrapEngineExecutor,
+    } as unknown as WorkflowEngineExecutorHelperService;
+    const engine = new WorkflowEngine();
+    new WorkflowMediaGenerationExecutorRegistrarService(
+      helper,
+      { log: vi.fn() } as never,
+      {
+        authorizeProviderInput: async () => {
+          throw new Error('Media is unavailable');
+        },
+      } as unknown as WorkflowMediaProviderPlanService,
+      undefined,
+      { runModel: async () => 'p-1' } as never,
+    ).register(engine);
+
+    await expect(
+      getActionExecutor(engine, 'reframe')?.(
+        {
+          config: { targetAspectRatio: '9:16' },
+          id: 'reframe-1',
+          inputs: [],
+          label: 'Reframe',
+          type: 'reframe',
+        },
+        new Map([['media', 'https://api.test/images/source-1']]),
+        {
+          organizationId: 'org-1',
+          runId: 'run-1',
+          userId: 'user-1',
+          workflowId: 'workflow-1',
+          workflowVersionId: 'version-1',
+        },
+      ),
+    ).rejects.toThrow('Media is unavailable');
+    expect(outputs).toEqual([]);
+  });
 
   it('preserves compiled negative prompts and canonical provenance in the workflow result and persisted output', async () => {
     const createAndLinkProcessingOutput = vi.fn(

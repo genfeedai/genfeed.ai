@@ -1,12 +1,9 @@
-import { Redirect, Tabs } from 'expo-router';
-import { Button } from 'react-native';
+import { Redirect, Stack } from 'expo-router';
 import { useMobileAuth } from '@/contexts/auth-context';
 import { useMobileTheme } from '@/contexts/theme-context';
 
-function SignOutButton() {
-  const { signOut } = useMobileAuth();
-  return <Button title="Sign out" onPress={() => signOut()} />;
-}
+// Keeps the tabs underneath a detail screen that a link opened directly.
+export const unstable_settings = { anchor: '(tabs)' };
 
 export default function ProtectedLayout() {
   const { isLoaded, isSignedIn } = useMobileAuth();
@@ -20,25 +17,23 @@ export default function ProtectedLayout() {
     return <Redirect href="/login" />;
   }
 
+  // Detail screens sit above the tabs. The native tab bar cannot select a
+  // hidden tab, so a detail screen registered as one closes as it opens.
   return (
-    <Tabs
+    <Stack
       screenOptions={{
-        headerRight: () => <SignOutButton />,
-        headerStyle: {
-          backgroundColor: colors.bgSecondary,
-        },
+        contentStyle: { backgroundColor: colors.bgSecondary },
+        headerBackButtonDisplayMode: 'minimal',
+        headerStyle: { backgroundColor: colors.bgSecondary },
         headerTintColor: colors.textPrimary,
-        tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors.textSubtle,
-        tabBarStyle: {
-          backgroundColor: colors.bgSecondary,
-          borderTopColor: colors.bgTertiary,
-        },
       }}
     >
-      <Tabs.Screen name="content" options={{ title: 'Library' }} />
-      <Tabs.Screen name="analytics" options={{ title: 'Analytics' }} />
-      <Tabs.Screen name="settings" options={{ title: 'Settings' }} />
-    </Tabs>
+      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      <Stack.Screen
+        name="batch/[approvalId]"
+        options={{ title: 'Review posts' }}
+      />
+      <Stack.Screen name="ingredient/[id]" options={{ title: 'Details' }} />
+    </Stack>
   );
 }

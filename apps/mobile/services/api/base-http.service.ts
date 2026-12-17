@@ -22,10 +22,13 @@ export interface RequestOptions {
 }
 
 export class ApiRequestError extends Error {
+  /** The stable reason the API gives, such as `insufficient_credits`. */
+  readonly code: string | null;
   readonly status: number;
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, code: string | null = null) {
     super(message);
+    this.code = code;
     this.name = 'ApiRequestError';
     this.status = status;
   }
@@ -86,6 +89,15 @@ function readErrorDetail(payload: unknown): string | null {
   return null;
 }
 
+function readErrorCode(payload: unknown): string | null {
+  if (!isRecord(payload) || !Array.isArray(payload.errors)) {
+    return null;
+  }
+
+  const first: unknown = payload.errors[0];
+  return isRecord(first) && typeof first.code === 'string' ? first.code : null;
+}
+
 function messageForStatus(
   status: number,
   statusText: string,
@@ -141,6 +153,7 @@ export async function apiRequest<T>(
     throw new ApiRequestError(
       response.status,
       messageForStatus(response.status, response.statusText, payload),
+      readErrorCode(payload),
     );
   }
 

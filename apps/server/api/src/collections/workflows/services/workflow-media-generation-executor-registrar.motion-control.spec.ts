@@ -73,6 +73,7 @@ const wrapEngineExecutor =
 function fixture(
   options: {
     byokKey?: string;
+    lookupFails?: boolean;
     providerFails?: boolean;
     withReplicate?: boolean;
   } = {},
@@ -101,10 +102,10 @@ function fixture(
     wrapEngineExecutor,
   } as unknown as WorkflowEngineExecutorHelperService;
   const plan = {
-    authorizeProviderInput: async (input: Record<string, unknown>) => ({
-      ...input,
-      video: 'https://signed.test/video-1',
-    }),
+    authorizeProviderInput: async (input: Record<string, unknown>) => {
+      if (options.lookupFails) throw new Error('Media is unavailable');
+      return { ...input, video: 'https://signed.test/video-1' };
+    },
     prepareMotionControl: async () => prepared,
   } as unknown as WorkflowMediaProviderPlanService;
   const engine = new WorkflowEngine();
@@ -175,6 +176,14 @@ describe('motion control executor registration', () => {
     const f = fixture({ providerFails: true });
 
     await expect(run(f.engine)).rejects.toThrow('Replicate is unavailable');
+    expect(f.providerCalls).toEqual([]);
+  });
+
+  it('creates no output when its media cannot be found', async () => {
+    const f = fixture({ lookupFails: true });
+
+    await expect(run(f.engine)).rejects.toThrow('Media is unavailable');
+    expect(f.outputs).toEqual([]);
     expect(f.providerCalls).toEqual([]);
   });
 

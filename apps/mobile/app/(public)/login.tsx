@@ -6,6 +6,7 @@ import { useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -25,6 +26,14 @@ export default function Login() {
     useMobileAuth();
   const router = useRouter();
   const extra = Constants.expoConfig?.extra ?? {};
+  const platformClientId = Platform.select<unknown>({
+    android: extra.googleOAuthAndroidClientId,
+    default: extra.googleOAuthWebClientId,
+    ios: extra.googleOAuthIosClientId,
+  });
+  // Google rejects the request unless this build carries its own client id.
+  const hasGoogleSignIn =
+    typeof platformClientId === 'string' && platformClientId !== '';
   const [googleRequest, , promptGoogleAsync] = Google.useIdTokenAuthRequest({
     androidClientId:
       typeof extra.googleOAuthAndroidClientId === 'string'
@@ -57,7 +66,7 @@ export default function Login() {
     try {
       setIsLoading(true);
       await signInWithEmail({ email, password });
-      router.replace('/content');
+      router.replace('/review');
     } catch (err: unknown) {
       const error = err as { errors?: { message: string }[]; message?: string };
       Alert.alert(
@@ -114,7 +123,7 @@ export default function Login() {
         idToken,
         nonce,
       });
-      router.replace('/content');
+      router.replace('/review');
     } catch (err: unknown) {
       const error = err as { message?: string };
       Alert.alert(
@@ -134,26 +143,32 @@ export default function Login() {
       </View>
 
       <View style={styles.form}>
-        <Pressable
-          disabled={isGoogleLoading || !googleRequest}
-          onPress={handleGoogleSignIn}
-          style={[
-            styles.googleButton,
-            isGoogleLoading && styles.signInButtonDisabled,
-          ]}
-        >
-          {isGoogleLoading ? (
-            <ActivityIndicator color={colors.textPrimary} size="small" />
-          ) : (
-            <Text style={styles.googleButtonText}>Continue with Google</Text>
-          )}
-        </Pressable>
+        {hasGoogleSignIn ? (
+          <>
+            <Pressable
+              disabled={isGoogleLoading || !googleRequest}
+              onPress={handleGoogleSignIn}
+              style={[
+                styles.googleButton,
+                isGoogleLoading && styles.signInButtonDisabled,
+              ]}
+            >
+              {isGoogleLoading ? (
+                <ActivityIndicator color={colors.textPrimary} size="small" />
+              ) : (
+                <Text style={styles.googleButtonText}>
+                  Continue with Google
+                </Text>
+              )}
+            </Pressable>
 
-        <View style={styles.divider}>
-          <View style={styles.dividerLine} />
-          <Text style={styles.dividerText}>or</Text>
-          <View style={styles.dividerLine} />
-        </View>
+            <View style={styles.divider}>
+              <View style={styles.dividerLine} />
+              <Text style={styles.dividerText}>or</Text>
+              <View style={styles.dividerLine} />
+            </View>
+          </>
+        ) : null}
 
         <View style={styles.inputContainer}>
           <Text style={styles.inputLabel}>Email</Text>

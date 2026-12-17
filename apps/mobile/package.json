@@ -1,5 +1,6 @@
 {
   "dependencies": {
+    "@genfeedai/helpers": "workspace:*",
     "@genfeedai/ui": "workspace:*",
     "@react-native-async-storage/async-storage": "3.1.1",
     "@react-native-community/netinfo": "12.0.1",
@@ -7,6 +8,7 @@
     "expo": "58.1.2",
     "expo-auth-session": "^58.0.20",
     "expo-constants": "58.0.16",
+    "expo-crypto": "58.0.9",
     "expo-device": "58.0.5",
     "expo-font": "58.0.12",
     "expo-image": "58.0.19",
@@ -20,7 +22,7 @@
     "expo-system-ui": "58.0.7",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "react-native": "0.89.0",
+    "react-native": "0.88.2",
     "react-native-gesture-handler": "3.5.1",
     "react-native-reanimated": "4.8.1",
     "react-native-safe-area-context": "5.11.1",
@@ -48,7 +50,7 @@
   "scripts": {
     "android": "expo start --android",
     "cache:clear": "rm -rf node_modules .expo .expo-shared .next dist build",
-    "deps:update": "bunx npm-check-updates -u --reject typescript,jsdom && bun install",
+    "deps:update": "bunx npm-check-updates -u --reject typescript,jsdom,react-native && bun install",
     "ios": "expo start --ios",
     "lint": "bunx expo lint",
     "lint:fix": "bunx expo lint --fix",

@@ -9,15 +9,19 @@ describe('getNotificationRoute', () => {
     expect(getNotificationRoute({ type: 'content_ready' })).toBeNull();
   });
 
-  it('routes analytics updates and drops approval notifications', () => {
+  it('routes analytics updates and sends approvals to the review screen', () => {
     expect(getNotificationRoute({ type: 'analytics_update' })).toEqual({
       path: '/analytics',
     });
     expect(
       getNotificationRoute({ approvalId: 'appr_1', type: 'approval_request' }),
-    ).toBeNull();
-    expect(getNotificationRoute({ type: 'approval_reminder' })).toBeNull();
-    expect(getNotificationRoute({ type: 'approval_decision' })).toBeNull();
+    ).toEqual({ path: '/review' });
+    expect(getNotificationRoute({ type: 'approval_reminder' })).toEqual({
+      path: '/review',
+    });
+    expect(getNotificationRoute({ type: 'approval_decision' })).toEqual({
+      path: '/review',
+    });
   });
 
   it('routes growth desk topics by type or topic field', () => {
@@ -31,7 +35,7 @@ describe('getNotificationRoute', () => {
       path: '/analytics',
     });
     expect(getNotificationRoute({ topic: 'publishing.status' })).toEqual({
-      path: '/content',
+      path: '/schedule',
     });
     expect(getNotificationRoute({ topic: 'trends.summary' })).toEqual({
       path: '/analytics',

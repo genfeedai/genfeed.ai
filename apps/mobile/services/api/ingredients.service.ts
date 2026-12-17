@@ -1,3 +1,4 @@
+import type { IngredientFormat } from '@genfeedai/contracts';
 import { isRecord } from '@genfeedai/contracts/constants/type-guards.constant';
 import type {
   IArticle,
@@ -27,6 +28,11 @@ export interface IngredientsQueryOptions {
   category?: LibraryCategory;
   limit?: number;
   page?: number;
+}
+
+export interface CreateImageInput {
+  format: IngredientFormat;
+  text: string;
 }
 
 const LIST_ENDPOINTS: Record<LibraryCategory, string> = {
@@ -111,6 +117,30 @@ class IngredientsService {
       LIST_ENDPOINTS[category],
       { params: scopeParams(scope, options) },
     ).then((response) => ({ data: libraryItemsFromResponse(response) }));
+  }
+
+  /** Starts a generation and returns the id of the image being made. */
+  async createImage(
+    token: string,
+    scope: RequestScope,
+    input: CreateImageInput,
+  ): Promise<string> {
+    const response = await apiRequest<
+      JsonApiSingleResponse<Partial<IIngredient>>
+    >(token, LIST_ENDPOINTS.image, {
+      body: {
+        brandId: scope.brandId,
+        format: input.format,
+        organizationId: scope.organizationId,
+        text: input.text,
+      },
+      method: 'POST',
+    });
+    if (!response.data?.id) {
+      throw new Error('The new image was not returned.');
+    }
+
+    return response.data.id;
   }
 
   findOne(
