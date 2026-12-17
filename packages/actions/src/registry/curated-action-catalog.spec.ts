@@ -373,6 +373,7 @@ describe('curated action catalog', () => {
       'media',
       'platform',
       'publishMode',
+      'scheduledDate',
       'settings',
       'visibility',
     ]);
