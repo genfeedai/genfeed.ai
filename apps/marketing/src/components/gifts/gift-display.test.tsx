@@ -133,6 +133,23 @@ describe('event page', () => {
     expect(html).toContain(`https://cdn.genfeed.ai${video}`);
   });
 
+  it('uses checkout prices even if the published three-tier copy is stale', () => {
+    const tiers = {
+      ...filled.tiers,
+      items: ['Classic', 'Extended', 'Keepsake'].map((name) => ({
+        ...filled.tiers.items[0],
+        name,
+        price: '$54.99',
+      })),
+    };
+    const html = render('/valentines-day', [
+      occasion('valentines-day', [], { ...filled, tiers }),
+    ]);
+    expect(html).not.toContain('$54.99');
+    for (const price of ['$39.99', '$49.99', '$59.99'])
+      expect(html).toContain(price);
+  });
+
   it('keeps prices off the page in a language that cannot order', () => {
     const occasions = [occasion('valentines-day', [], filled, { he: filled })];
     const html = render('/he/valentines-day', occasions);
@@ -222,17 +239,11 @@ describe('event page', () => {
     expect(html).toContain(encodeURIComponent('/assets/sample/letter.jpg'));
   });
 
-  it('links nowhere but to gift pages and the site', () => {
+  it('keeps navigation within the occasion and the site', () => {
     const html = render('/wedding', [occasion('wedding', [], filled)]);
     const targets = [...html.matchAll(/href="([^"]+)"/g)].map(([, to]) => to);
     expect(new Set(targets)).toEqual(
-      new Set([
-        '/',
-        '/gifts',
-        '/wedding/partner',
-        '/wedding/start',
-        '#recipients',
-      ]),
+      new Set(['/', '/wedding/partner', '/wedding/start', '#recipients']),
     );
   });
 });

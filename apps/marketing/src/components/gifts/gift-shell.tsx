@@ -1,4 +1,4 @@
-import { type GiftPage, giftHub } from '@data/gift-pages';
+import type { GiftPage } from '@data/gift-pages';
 import { giftTheme } from '@data/gift-palette';
 import type { GiftLocale } from '@data/gift-paths';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
@@ -27,10 +27,8 @@ export interface GiftShellProps {
  */
 export function GiftShell({ children, isOrder = false, page }: GiftShellProps) {
   const { kind, languages, locale, parent, path, slug, title } = page;
-  const hub = giftHub(locale);
   const trail = [
     { path: '/', title: 'Genfeed' },
-    ...(kind === 'hub' ? [] : [hub]),
     ...(kind === 'recipient' && parent ? [parent] : []),
     ...(isOrder ? [{ path, title }] : []),
   ];

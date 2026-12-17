@@ -1,5 +1,5 @@
 import { upcomingDates } from '@data/gift-calendar';
-import { type GiftPage, giftHub } from '@data/gift-pages';
+import type { GiftPage } from '@data/gift-pages';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { EVENT_PAGES } from '@genfeedai/contracts/constants';
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
@@ -221,15 +221,6 @@ export function GiftEvent({ now, page }: GiftEventProps) {
         </section>
       )}
       {guarantee && <GiftGuarantee guarantee={guarantee} order={order} />}
-      <div className="container mx-auto flex justify-center px-6 py-14">
-        <Button
-          asChild
-          size={ButtonSize.PUBLIC}
-          variant={ButtonVariant.SECONDARY}
-        >
-          <a href={giftHub(locale).path}>{labels.allGifts}</a>
-        </Button>
-      </div>
       {order && <GiftStartBar {...order} />}
     </>
   );
