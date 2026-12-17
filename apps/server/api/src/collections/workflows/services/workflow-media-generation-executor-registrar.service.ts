@@ -691,6 +691,14 @@ export class WorkflowMediaGenerationExecutorRegistrarService {
       params.nodeType,
       params.context.organizationId,
     );
+    // Only the stable Library URL can be signed by the id in it. A signed URL
+    // names the stored file instead, and is already fetchable.
+    const isStableLibraryUrl =
+      parentIngredientId !== undefined &&
+      this.helper.buildMediaIngredientUrl(
+        parentIngredientId,
+        outputCategory,
+      ) === params.mediaUrl;
     const pendingOutput = await this.helper.createAndLinkProcessingOutput({
       continuation: {
         actionId: params.nodeType,
@@ -710,13 +718,17 @@ export class WorkflowMediaGenerationExecutorRegistrarService {
       },
       resultUrl: (ingredientId) =>
         this.helper.buildMediaIngredientUrl(ingredientId, outputCategory),
-      runProvider: (_ingredientId, continuationId) =>
-        replicateService.runModel(
+      runProvider: async (_ingredientId, continuationId) => {
+        const input = params.buildInput(isVideo, inputKey);
+        return replicateService.runModel(
           model,
-          params.buildInput(isVideo, inputKey),
+          isStableLibraryUrl
+            ? await this.authorizeInput(input, params.context, brandId)
+            : input,
           undefined,
           continuationId,
-        ),
+        );
+      },
     });
 
     return params.buildReturn(pendingOutput.ingredientId, outputCategory);

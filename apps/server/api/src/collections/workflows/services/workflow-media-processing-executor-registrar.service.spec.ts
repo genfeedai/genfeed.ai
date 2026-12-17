@@ -32,6 +32,16 @@ const wrapEngineExecutor =
       })
     ).data;
 
+/** Issues one URL per id that names the organization and the id. */
+function signingIssuer(): AuthorizedMediaUrlService {
+  return {
+    issueServerPublish: async (organizationId: string, ids: string[]) =>
+      new Map(
+        ids.map((id) => [id, `https://signed.test/${organizationId}/${id}`]),
+      ),
+  } as unknown as AuthorizedMediaUrlService;
+}
+
 function getActionExecutor(
   engine: WorkflowEngine,
   actionId: string,
@@ -520,9 +530,34 @@ describe('WorkflowMediaProcessingExecutorRegistrarService', () => {
     workflowId: 'workflow-1',
     workflowVersionId: 'version-1',
   };
-  it.each(['9:16', '16:9'])(
-    'passes the chosen engine and shared speech to the %s avatar',
-    async (aspectRatio) => {
+  it.each([
+    {
+      aspectRatio: '9:16',
+      isSigned: false,
+      photo: 'https://cdn/image.png',
+      sent: 'https://cdn/image.png',
+    },
+    {
+      aspectRatio: '16:9',
+      isSigned: false,
+      photo: 'wide-photo',
+      sent: 'https://cdn/images/wide-photo',
+    },
+    {
+      aspectRatio: '9:16',
+      isSigned: true,
+      photo: 'https://cdn/images/library-photo',
+      sent: 'https://signed.test/org-1/library-photo',
+    },
+    {
+      aspectRatio: '9:16',
+      isSigned: true,
+      photo: 'https://cdn/images/stored-file?Signature=abc',
+      sent: 'https://cdn/images/stored-file?Signature=abc',
+    },
+  ])(
+    'passes the chosen engine and shared speech to the $aspectRatio avatar with photo $photo',
+    async ({ aspectRatio, isSigned, photo, sent }) => {
       const helper = {
         createProviderContinuation: async () => ({
           continuationId: 'continuation',
@@ -560,9 +595,20 @@ describe('WorkflowMediaProcessingExecutorRegistrarService', () => {
         helper as unknown as WorkflowEngineExecutorHelperService,
         asConfigService({
           ingredientsEndpoint: 'https://cdn',
-          isAuthorizedMediaDeliveryEnabled: false,
+          isAuthorizedMediaDeliveryEnabled: isSigned,
         }),
         avatar as unknown as AvatarVideoGenerationService,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        signingIssuer(),
       ).register(engine);
       await getActionExecutor(engine, 'aiAvatarVideo')?.(
         {
@@ -575,10 +621,7 @@ describe('WorkflowMediaProcessingExecutorRegistrarService', () => {
         new Map([
           ['script', 'Hello'],
           ['audioUrl', 'https://cdn/musics/speech-1'],
-          [
-            'photoUrl',
-            aspectRatio === '16:9' ? 'wide-photo' : 'https://cdn/image.png',
-          ],
+          ['photoUrl', photo],
           ['model', 'heygen/heygen-avatar-6-turbo'],
         ]),
         context,
@@ -587,10 +630,7 @@ describe('WorkflowMediaProcessingExecutorRegistrarService', () => {
         aspectRatio,
         model: 'heygen/heygen-avatar-6-turbo',
         audioIngredientId: 'speech-1',
-        photoUrl:
-          aspectRatio === '16:9'
-            ? 'https://cdn/images/wide-photo'
-            : 'https://cdn/image.png',
+        photoUrl: sent,
       });
     },
   );
@@ -708,6 +748,7 @@ describe('WorkflowMediaProcessingExecutorRegistrarService', () => {
     };
 
     function createVideoQaHarness(options?: {
+      isAuthorizedMediaDeliveryEnabled?: boolean;
       requireMediaAsset?: ReturnType<typeof vi.fn>;
     }) {
       const requireMediaAsset =
@@ -761,7 +802,11 @@ describe('WorkflowMediaProcessingExecutorRegistrarService', () => {
       const engine = new WorkflowEngine();
       new WorkflowMediaProcessingExecutorRegistrarService(
         helper,
-        { get: vi.fn() } as never,
+        asConfigService({
+          ingredientsEndpoint: 'https://cdn.example/ingredients',
+          isAuthorizedMediaDeliveryEnabled:
+            options?.isAuthorizedMediaDeliveryEnabled ?? false,
+        }),
         undefined,
         undefined,
         undefined,
@@ -772,6 +817,8 @@ describe('WorkflowMediaProcessingExecutorRegistrarService', () => {
         undefined,
         undefined,
         continuityResolver as never,
+        undefined,
+        signingIssuer(),
       ).register(engine);
 
       return { continuityResolver, engine, files, requireMediaAsset };
@@ -812,6 +859,46 @@ describe('WorkflowMediaProcessingExecutorRegistrarService', () => {
           productReferenceUrls: ['https://cdn.test/product-1.png'],
         }),
       );
+    });
+
+    it('inspects Library media through signed URLs and leaves other URLs alone', async () => {
+      const { continuityResolver, engine, files } = createVideoQaHarness({
+        isAuthorizedMediaDeliveryEnabled: true,
+      });
+
+      const output = await getActionExecutor(engine, 'videoQa')?.(
+        {
+          config: {
+            characterReferenceUrls: [
+              'https://cdn.example/ingredients/images/character-1',
+            ],
+            isContinuityQaEnabled: true,
+            productReferenceUrls: ['https://shop.example/product.png'],
+          },
+          id: 'video-qa-1',
+          inputs: [],
+          label: 'Segment 1 Continuity QA',
+          type: 'videoQa',
+        },
+        new Map([['video', 'https://cdn.example/ingredients/videos/clip-1']]),
+        executionContext,
+      );
+
+      expect(files.inspectVideoQa).toHaveBeenCalledWith(
+        expect.objectContaining({
+          videoUrl: 'https://signed.test/org-1/clip-1',
+        }),
+      );
+      expect(continuityResolver.resolve).toHaveBeenCalledWith(
+        expect.objectContaining({
+          characterReferenceUrls: ['https://signed.test/org-1/character-1'],
+          productReferenceUrls: ['https://shop.example/product.png'],
+        }),
+      );
+      // The next node gets the stable URL, not a grant that expires.
+      expect(output).toMatchObject({
+        video: 'https://cdn.example/ingredients/videos/clip-1',
+      });
     });
 
     it('skips with canonical_references_unavailable when locked refs cannot be resolved', async () => {
