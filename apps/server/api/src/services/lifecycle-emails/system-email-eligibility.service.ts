@@ -281,6 +281,7 @@ export class SystemEmailEligibilityService {
           notIn: [
             CredentialPlatform.GOOGLE_ADS,
             CredentialPlatform.X_ADS,
+            CredentialPlatform.LINKEDIN_ADS,
             CredentialPlatform.GOOGLE_SEARCH_CONSOLE,
           ],
         },
