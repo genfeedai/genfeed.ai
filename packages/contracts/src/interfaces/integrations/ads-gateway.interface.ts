@@ -170,8 +170,6 @@ export interface AdsAdapterContext {
   accessTokenSecret?: string;
   refreshToken?: string;
   adAccountId: string;
-  /** The provider account this credential was connected with. */
-  connectedAccountId?: string;
   loginCustomerId?: string;
   developerToken?: string;
 }

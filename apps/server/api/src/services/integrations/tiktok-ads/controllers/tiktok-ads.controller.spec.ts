@@ -1,251 +1,474 @@
-import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
+import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import type { BrandsService } from '@api/collections/brands/services/brands.service';
-import type { CredentialsService } from '@api/collections/credentials/services/credentials.service';
-import { API_KEY_SCOPES_KEY } from '@api/helpers/guards/api-key/api-key.guard';
-import { ValidationPipe } from '@api/helpers/pipes/validation.pipe';
+import type {
+  CredentialsService,
+  OAuthCredentialScope,
+} from '@api/collections/credentials/services/credentials.service';
+import {
+  buildPendingOAuthFilter,
+  claimedPendingOAuthFilter,
+} from '@api/collections/credentials/utils/oauth-verify-claim.util';
 import { TikTokAdsController } from '@api/services/integrations/tiktok-ads/controllers/tiktok-ads.controller';
-import { TikTokAdsConnectDto } from '@api/services/integrations/tiktok-ads/dto/tiktok-ads-connect.dto';
-import { TikTokAdsService } from '@api/services/integrations/tiktok-ads/services/tiktok-ads.service';
+import type { TikTokAdAccount } from '@api/services/integrations/tiktok-ads/interfaces/tiktok-ads.interface';
+import type { TikTokAdsService } from '@api/services/integrations/tiktok-ads/services/tiktok-ads.service';
+import type { TikTokAdsOAuthService } from '@api/services/integrations/tiktok-ads/services/tiktok-ads-oauth.service';
+import { TikTokAdsApiError } from '@api/services/integrations/tiktok-ads/utils/tiktok-ads-authorization.error';
 import {
-  ApiKeyConnectErrorCode,
-  ApiKeyScope,
   CredentialPlatform,
+  toPrismaCredentialPlatform,
 } from '@genfeedai/contracts';
-import { testId } from '@helpers/testing/test-id.helper';
 import { createMockLogger } from '@libs/logger/logger.mock';
-import type { HttpService } from '@nestjs/axios';
 import {
-  type ArgumentMetadata,
-  BadRequestException,
-  HttpException,
+  type HttpException,
+  HttpStatus,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 import type { Request } from 'express';
-import { of, throwError } from 'rxjs';
-import { describe, expect, it, vi } from 'vitest';
 
-const TOKEN = 'business-api-token';
-const ADVERTISER_ID = '7000000000000000001';
-const brand = { id: testId('brand'), organizationId: testId('org') };
-const user = {
-  organizationId: brand.organizationId,
-  userId: testId('user'),
-} as unknown as User;
-const request = {
-  originalUrl: '/services/tiktok-ads/connect',
-} as unknown as Request;
+interface StoredCredential {
+  accessToken?: string;
+  brandId: string;
+  externalId?: string;
+  externalName?: string;
+  id: string;
+  isConnected: boolean;
+  oauthState: string | null;
+  organizationId: string;
+  platform: string;
+  updatedAt: Date;
+  userId: string;
+}
 
-type Row = Record<string, unknown>;
+// Both lie past the integers a number holds exactly.
+const FIRST_ID = '7000000000000000001';
+const SECOND_ID = '7000000000000000002';
+const request = {} as Request;
+const owner = {
+  id: 'user-a',
+  organizationId: 'org-a',
+  userId: 'user-a',
+} as AuthenticatedUser;
 
-/** TikTok's answer for a token: which advertisers it may read, or an error. */
-function createHarness(
-  provider: { code?: number; isOffline?: boolean; visible?: string[] } = {},
-) {
-  const { code = 0, isOffline = false, visible = [ADVERTISER_ID] } = provider;
-  const http = {
-    get: (_url: string, { params }: { params: Record<string, string> }) => {
-      if (isOffline) return throwError(() => new Error('socket hang up'));
-      const ids = JSON.parse(params.advertiser_ids ?? '[]') as string[];
-      const list = visible
-        .filter((id) => ids.includes(id))
-        .map((id) => ({
-          advertiser_id: id,
-          currency: 'EUR',
-          name: 'Example advertiser',
-          status: 'STATUS_ENABLE',
-          timezone: 'Europe/Paris',
-        }));
-      return of({
-        data: {
-          code,
-          data: code === 0 ? { list } : {},
-          message: code === 0 ? 'OK' : 'Refused',
-          request_id: 'r-1',
-        },
-      });
-    },
+function createAccount(
+  advertiserId: string,
+  advertiserName: string,
+): TikTokAdAccount {
+  return { advertiserId, advertiserName } as TikTokAdAccount;
+}
+
+/** A credential table, a brand table and a TikTok that answers as told. */
+function createHarness() {
+  const rows: StoredCredential[] = [];
+  const tikTok = {
+    accounts: [
+      createAccount(SECOND_ID, 'Second'),
+      createAccount(FIRST_ID, 'First'),
+      createAccount('6000000000000000000', 'Not authorized'),
+    ],
+    authorizedIds: [SECOND_ID, FIRST_ID],
+    configurationError: undefined as Error | undefined,
+    redeemedCodes: [] as string[],
+    refusal: undefined as Error | undefined,
   };
-  const rows: Row[] = [];
-  const credentials = {
-    createPendingForBrand: async (
-      owner: typeof brand,
+  const brands = [
+    { id: 'brand-a', isDeleted: false, organizationId: 'org-a' },
+    { id: 'brand-gone', isDeleted: true, organizationId: 'org-a' },
+    { id: 'brand-b', isDeleted: false, organizationId: 'org-b' },
+  ];
+
+  // Understands the same conditions the real lookups send to the database.
+  const matches = <T extends object>(row: T, filter: object) =>
+    Object.entries(filter).every(([key, condition]) => {
+      const value = (row as Record<string, unknown>)[key];
+      if (Array.isArray(condition?.in)) {
+        return condition.in.includes(value);
+      }
+      return condition?.gte instanceof Date
+        ? (value as Date) >= condition.gte
+        : value === condition;
+    });
+
+  const findPending = (
+    state: string,
+    platform: CredentialPlatform,
+    scope: OAuthCredentialScope,
+  ) => {
+    const filter = buildPendingOAuthFilter(state, platform, scope);
+    return filter
+      ? rows.find((candidate) => matches(candidate, filter))
+      : undefined;
+  };
+
+  const brandsService = {
+    findOne: async (filter: object) =>
+      brands.find((brand) => matches(brand, filter)) ?? null,
+  } as unknown as BrandsService;
+
+  const credentialsService = {
+    beginOAuthForBrand: async (
+      brand: { id: string; organizationId: string },
       userId: string,
       platform: CredentialPlatform,
-      fields: Row,
     ) => {
-      const row: Row = {
-        ...fields,
-        brandId: owner.id,
-        id: testId('credential'),
+      const credential: StoredCredential = {
+        brandId: brand.id,
+        id: `credential-${rows.length + 1}`,
         isConnected: false,
-        organizationId: owner.organizationId,
+        oauthState: `state-${rows.length + 1}`,
+        organizationId: brand.organizationId,
         platform,
+        updatedAt: new Date(),
         userId,
       };
-      rows.push(row);
-      return row;
+      rows.push(credential);
+      return { credential, state: credential.oauthState };
     },
-    updateExternalProfile: async (
+    claimPendingOAuthCredential: async (
+      state: string,
+      platform: CredentialPlatform,
+      scope: OAuthCredentialScope,
+    ) => {
+      const filter = buildPendingOAuthFilter(state, platform, scope);
+      const row = findPending(state, platform, scope);
+      if (filter && row) {
+        row.oauthState = claimedPendingOAuthFilter(filter).oauthState;
+      }
+      return row ?? null;
+    },
+    connectAccount: async (
       id: string,
       organizationId: string,
       profile: { id: string; name: string },
+      connection: Partial<StoredCredential>,
     ) => {
-      const row = rows.find(
-        (item) => item.id === id && item.organizationId === organizationId,
+      const row = rows.find((candidate) =>
+        matches(candidate, { id, organizationId }),
       );
-      if (!row) throw new Error('Credential not found');
-      return Object.assign(row, {
+      if (!row) {
+        throw new Error('credential not found');
+      }
+      return Object.assign(row, connection, {
         externalId: profile.id,
         externalName: profile.name,
         isConnected: true,
       });
     },
-  };
-  const brands = {
-    findOne: async (where: typeof brand) =>
-      where.id === brand.id && where.organizationId === brand.organizationId
-        ? brand
-        : null,
-  };
-  const logger = createMockLogger();
+    findOne: async (filter: object) =>
+      rows.find((row) => matches(row, filter)) ?? null,
+    findPendingOAuthCredential: async (
+      state: string,
+      platform: CredentialPlatform,
+      scope: OAuthCredentialScope,
+    ) => findPending(state, platform, scope) ?? null,
+    patchAll: async (filter: object, patch: Partial<StoredCredential>) => {
+      const matched = rows.filter((row) => matches(row, filter));
+      for (const row of matched) {
+        Object.assign(row, patch);
+      }
+      return { modifiedCount: matched.length };
+    },
+  } as unknown as CredentialsService;
+
+  const oauthService = {
+    exchangeAuthCodeForAccessToken: async (code: string) => {
+      tikTok.redeemedCodes.push(code);
+      if (tikTok.refusal) {
+        throw tikTok.refusal;
+      }
+      return 'member-token';
+    },
+    generateAuthUrl: (state: string) =>
+      `https://business-api.tiktok.com/portal/auth?state=${state}`,
+    listAuthorizedAdvertiserIds: async () => tikTok.authorizedIds,
+    requireConfigured: () => {
+      if (tikTok.configurationError) {
+        throw tikTok.configurationError;
+      }
+    },
+  } as unknown as TikTokAdsOAuthService;
+
+  const adsService = {
+    getAdAccounts: async (_token: string, ids: string[]) =>
+      tikTok.accounts.filter(({ advertiserId }) => ids.includes(advertiserId)),
+  } as unknown as TikTokAdsService;
+
   const controller = new TikTokAdsController(
-    brands as unknown as BrandsService,
-    credentials as unknown as CredentialsService,
-    new TikTokAdsService(http as unknown as HttpService, logger),
+    brandsService,
+    credentialsService,
+    oauthService,
+    adsService,
+    createMockLogger(),
   );
-  const connect = (body: Partial<TikTokAdsConnectDto> = {}, caller = user) =>
-    controller.connect(request, caller, {
-      accessToken: TOKEN,
-      advertiserId: ADVERTISER_ID,
-      brandId: brand.id,
-      ...body,
-    });
-  const refusal = async (
-    ...args: Parameters<typeof connect>
-  ): Promise<{ body: string; status: number }> => {
-    const error: unknown = await connect(...args).then(
-      () => undefined,
-      (reason: unknown) => reason,
-    );
-    if (!(error instanceof HttpException)) {
-      throw new Error('Expected the connect to be refused');
-    }
-    return {
-      body: JSON.stringify(error.getResponse()),
-      status: error.getStatus(),
-    };
+
+  return { controller, tikTok, rows };
+}
+
+async function failureOf(call: Promise<unknown>) {
+  const error = (await call.then(
+    () => {
+      throw new Error('expected the call to fail');
+    },
+    (caught: unknown) => caught,
+  )) as HttpException;
+  return {
+    response: error.getResponse() as { detail?: string; title?: string },
+    status: error.getStatus(),
   };
-  return { connect, logger, refusal, rows };
 }
 
 describe('TikTokAdsController', () => {
-  it('stores the verified advertiser on its own ads credential', async () => {
-    const { connect, rows } = createHarness();
+  describe('connect', () => {
+    it('answers with the authorization URL of a pending ads connection', async () => {
+      const { controller, rows } = createHarness();
 
-    const response = await connect({ accessToken: ` ${TOKEN} ` });
+      const result = await controller.connect(request, owner, {
+        brandId: 'brand-a',
+      });
 
-    expect(rows).toEqual([
-      expect.objectContaining({
-        accessToken: TOKEN,
-        brandId: brand.id,
-        externalId: ADVERTISER_ID,
-        externalName: 'Example advertiser',
-        organizationId: brand.organizationId,
-        platform: CredentialPlatform.TIKTOK_ADS,
-        userId: user.userId,
-      }),
-    ]);
-    expect(JSON.stringify(response)).toContain(ADVERTISER_ID);
-    expect(JSON.stringify(response)).not.toContain(TOKEN);
-  });
-
-  it.each([40102, 40104, 40105])(
-    'asks for a new token when TikTok answers %i, and stores nothing',
-    async (code) => {
-      const { logger, refusal, rows } = createHarness({ code });
-
-      const { body, status } = await refusal();
-
-      expect(status).toBe(400);
-      expect(body).toContain(ApiKeyConnectErrorCode.KEY_REJECTED);
-      expect(rows).toEqual([]);
-      const logged = [logger.error, logger.warn, logger.log].flatMap(
-        (method) => vi.mocked(method).mock.calls,
+      expect(JSON.stringify(result)).toContain(
+        'https://business-api.tiktok.com/portal/auth?state=state-1',
       );
-      expect(JSON.stringify(logged)).not.toContain(TOKEN);
-    },
-  );
+      expect(rows).toEqual([
+        expect.objectContaining({
+          brandId: 'brand-a',
+          isConnected: false,
+          organizationId: 'org-a',
+          platform: CredentialPlatform.TIKTOK_ADS,
+        }),
+      ]);
+    });
 
-  it.each([
-    ['refuses the advertiser', { code: 40001 }],
-    ['leaves the advertiser out', { visible: ['7000000000000000002'] }],
-  ])(
-    'names the advertiser as the problem when TikTok %s',
-    async (_case, provider) => {
-      const { refusal, rows } = createHarness(provider);
+    it.each([
+      ['another organization', 'brand-b', owner],
+      ['a deleted brand', 'brand-gone', owner],
+      [
+        'a brand outside the caller allow-list',
+        'brand-a',
+        { ...owner, allowedBrandIds: ['brand-c'] } as AuthenticatedUser,
+      ],
+    ])('refuses %s', async (_label, brandId, user) => {
+      const { controller, rows } = createHarness();
 
-      const { body, status } = await refusal();
+      const failure = await failureOf(
+        controller.connect(request, user, { brandId }),
+      );
 
-      expect(status).toBe(400);
-      expect(body).toContain('cannot read that TikTok advertiser');
+      expect(failure.status).toBe(HttpStatus.BAD_REQUEST);
+      expect(failure.response.detail).toBe(
+        'You do not have access to this brand',
+      );
       expect(rows).toEqual([]);
-    },
-  );
+    });
 
-  it('does not blame the token when TikTok is unreachable', async () => {
-    const { refusal, rows } = createHarness({ isOffline: true });
+    it('leaves no pending row when the deployment has no TikTok app', async () => {
+      const { controller, tikTok, rows } = createHarness();
+      tikTok.configurationError = new ServiceUnavailableException('missing');
 
-    const { body, status } = await refusal();
+      const failure = await failureOf(
+        controller.connect(request, owner, { brandId: 'brand-a' }),
+      );
 
-    expect(status).toBe(500);
-    expect(body).not.toContain(ApiKeyConnectErrorCode.KEY_REJECTED);
-    expect(rows).toEqual([]);
+      expect(failure.status).toBe(HttpStatus.SERVICE_UNAVAILABLE);
+      expect(rows).toEqual([]);
+    });
   });
 
-  it.each([
-    ['a brand of another organization', { brandId: testId('brand', 2) }, user],
-    [
-      'a brand outside the caller API key',
-      {},
-      { ...user, allowedBrandIds: [testId('brand', 2)] } as unknown as User,
-    ],
-    ['a blank token', { accessToken: '   ' }, user],
-  ])('refuses %s', async (_case, body, caller) => {
-    const { refusal, rows } = createHarness();
+  describe('verify', () => {
+    async function createPending() {
+      const harness = createHarness();
+      await harness.controller.connect(request, owner, { brandId: 'brand-a' });
+      const [row] = harness.rows;
+      if (!row) {
+        throw new Error('no pending row');
+      }
+      return { ...harness, row };
+    }
 
-    expect((await refusal(body, caller)).status).toBe(400);
-    expect(rows).toEqual([]);
+    it('stores the token on the pending credential, under the lowest account id', async () => {
+      const { controller, row } = await createPending();
+
+      const result = await controller.verify(request, owner, {
+        code: 'code',
+        state: 'state-1',
+      });
+
+      expect(row).toMatchObject({
+        accessToken: 'member-token',
+        externalId: FIRST_ID,
+        externalName: 'First',
+        isConnected: true,
+        organizationId: 'org-a',
+      });
+      expect(JSON.stringify(result)).not.toContain('member-token');
+    });
+
+    it('never redeems a code for another organization', async () => {
+      const { controller, tikTok, row } = await createPending();
+
+      const failure = await failureOf(
+        controller.verify(
+          request,
+          { ...owner, organizationId: 'org-b' } as AuthenticatedUser,
+          { code: 'code', state: 'state-1' },
+        ),
+      );
+
+      expect(failure.status).toBe(HttpStatus.BAD_REQUEST);
+      expect(tikTok.redeemedCodes).toEqual([]);
+      expect(row.isConnected).toBe(false);
+    });
+
+    it.each([
+      ['an approval', { code: 'code', state: 'state-1' }],
+      ['a refusal', { error: 'access_denied', state: 'state-1' }],
+      [
+        'a refusal with a padded state',
+        { error: 'access_denied', state: ' state-1 ' },
+      ],
+    ])(
+      'leaves the row alone when a key limited to another brand sends %s',
+      async (_label, body) => {
+        const { controller, tikTok, row } = await createPending();
+        const before = { ...row };
+
+        const failure = await failureOf(
+          controller.verify(
+            request,
+            { ...owner, allowedBrandIds: ['brand-c'] } as AuthenticatedUser,
+            body,
+          ),
+        );
+
+        expect(failure.status).toBe(HttpStatus.BAD_REQUEST);
+        expect(tikTok.redeemedCodes).toEqual([]);
+        expect(row).toEqual(before);
+      },
+    );
+
+    it.each([
+      ['organization', { organizationId: 'org-b' }],
+      ['user', { id: 'user-b', userId: 'user-b' }],
+    ])(
+      'leaves the row alone when another %s sends a refusal',
+      async (_label, caller) => {
+        const { controller, row } = await createPending();
+        const before = { ...row };
+
+        const failure = await failureOf(
+          controller.verify(
+            request,
+            { ...owner, ...caller } as AuthenticatedUser,
+            { error: 'access_denied', state: 'state-1' },
+          ),
+        );
+
+        expect(failure.status).toBe(HttpStatus.BAD_REQUEST);
+        expect(row).toEqual(before);
+      },
+    );
+
+    it.each(['state-1', ' state-1 '])(
+      'records the refusal of the person who started it, for state "%s"',
+      async (state) => {
+        const { controller, row } = await createPending();
+
+        const failure = await failureOf(
+          controller.verify(request, owner, {
+            error: 'access_denied',
+            state,
+          }),
+        );
+
+        expect(failure.status).toBe(HttpStatus.BAD_REQUEST);
+        expect(row.isConnected).toBe(false);
+        expect(row.oauthState).not.toBe('state-1');
+      },
+    );
+
+    it('hides a settled connection from a key limited to another brand', async () => {
+      const { controller } = await createPending();
+      const callback = { code: 'code', state: 'state-1' };
+      await controller.verify(request, owner, callback);
+
+      const failure = await failureOf(
+        controller.verify(
+          request,
+          { ...owner, allowedBrandIds: ['brand-c'] } as AuthenticatedUser,
+          callback,
+        ),
+      );
+
+      expect(failure.response.detail).toBe('TikTok Ads credential not found');
+    });
+
+    it('connects for a key limited to the brand of the connection', async () => {
+      const { controller, row } = await createPending();
+
+      await controller.verify(
+        request,
+        { ...owner, allowedBrandIds: ['brand-a'] } as AuthenticatedUser,
+        { code: 'code', state: 'state-1' },
+      );
+
+      expect(row.isConnected).toBe(true);
+    });
+
+    it('asks to connect again when TikTok refuses the code', async () => {
+      const { controller, row, tikTok } = await createPending();
+      tikTok.refusal = new TikTokAdsApiError(
+        40110,
+        'Auth code is expired',
+        'request-1',
+      );
+
+      const failure = await failureOf(
+        controller.verify(request, owner, { code: 'code', state: 'state-1' }),
+      );
+
+      expect(failure).toMatchObject({
+        response: { title: 'TikTok authorization failed' },
+        status: HttpStatus.BAD_REQUEST,
+      });
+      expect(row.isConnected).toBe(false);
+      expect(row.accessToken).toBeUndefined();
+    });
+
+    it('connects nothing for a member without an ad account', async () => {
+      const { controller, tikTok, row } = await createPending();
+      tikTok.authorizedIds = [];
+
+      const failure = await failureOf(
+        controller.verify(request, owner, { code: 'code', state: 'state-1' }),
+      );
+
+      expect(failure).toMatchObject({
+        response: { title: 'No TikTok ad account to connect' },
+        status: HttpStatus.BAD_REQUEST,
+      });
+      expect(row.isConnected).toBe(false);
+    });
+
+    it.each([{ code: 'code' }, { state: 'state-1' }])(
+      'refuses an incomplete callback %j',
+      async (body) => {
+        const { controller, tikTok } = await createPending();
+
+        const failure = await failureOf(
+          controller.verify(request, owner, body),
+        );
+
+        expect(failure.status).toBe(HttpStatus.BAD_REQUEST);
+        expect(tikTok.redeemedCodes).toEqual([]);
+      },
+    );
   });
 
-  it('keeps the connect behind the admin scope', () => {
-    expect(
-      Reflect.getMetadata(
-        API_KEY_SCOPES_KEY,
-        TikTokAdsController.prototype.connect,
-      ),
-    ).toEqual([ApiKeyScope.ADMIN]);
-  });
-
-  it.each([
-    { advertiserId: 'act-1' },
-    { advertiserId: undefined },
-    { accessToken: undefined },
-    { accessToken: 'x'.repeat(501) },
-    { brandId: 'not-an-id' },
-  ])('refuses the malformed body %o', async (change) => {
-    const body = {
-      accessToken: TOKEN,
-      advertiserId: ADVERTISER_ID,
-      brandId: brand.id,
-    };
-    const run = (value: unknown) =>
-      new ValidationPipe().transform(value, {
-        metatype: TikTokAdsConnectDto,
-        type: 'body',
-      } as ArgumentMetadata);
-
-    await expect(run(body)).resolves.toMatchObject(body);
-    await expect(run({ ...body, ...change })).rejects.toBeInstanceOf(
-      BadRequestException,
+  it('is stored under its own database platform', () => {
+    expect(toPrismaCredentialPlatform(CredentialPlatform.TIKTOK_ADS)).toBe(
+      'TIKTOK_ADS',
+    );
+    expect(toPrismaCredentialPlatform(CredentialPlatform.TIKTOK)).toBe(
+      'TIKTOK',
     );
   });
 });

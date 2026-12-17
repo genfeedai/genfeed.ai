@@ -5,7 +5,10 @@ import {
   GenerateArticleImageDto,
   GenerateArticleVideoDto,
 } from '@api/collections/articles/dto/article-transformation-bodies.dto';
-import { CreateCredentialVerifyDto } from '@api/collections/credentials/dto/create-credential.dto';
+import {
+  ConnectCredentialDto,
+  CreateCredentialVerifyDto,
+} from '@api/collections/credentials/dto/create-credential.dto';
 import { ImagesResizeController } from '@api/collections/images/controllers/transformations/images-resize.controller';
 import { ResizeImageBodyDto } from '@api/collections/images/dto/resize-image-body.dto';
 import { IngredientExportsController } from '@api/collections/ingredients/controllers/ingredient-exports.controller';
@@ -41,7 +44,6 @@ import { SnapchatController } from '@api/services/integrations/snapchat/controll
 import { ThreadsController } from '@api/services/integrations/threads/controllers/threads.controller';
 import { TiktokController } from '@api/services/integrations/tiktok/controllers/tiktok.controller';
 import { TikTokAdsController } from '@api/services/integrations/tiktok-ads/controllers/tiktok-ads.controller';
-import { TikTokAdsConnectDto } from '@api/services/integrations/tiktok-ads/dto/tiktok-ads-connect.dto';
 import { TwitterController } from '@api/services/integrations/twitter/controllers/twitter.controller';
 import { WordpressController } from '@api/services/integrations/wordpress/controllers/wordpress.controller';
 import { XAdsController } from '@api/services/integrations/x-ads/controllers/x-ads.controller';
@@ -226,7 +228,13 @@ const BODY_BINDINGS: ReadonlyArray<
     'TikTokAdsController.connect',
     TikTokAdsController,
     'connect',
-    TikTokAdsConnectDto,
+    ConnectCredentialDto,
+  ],
+  [
+    'TikTokAdsController.verify',
+    TikTokAdsController,
+    'verify',
+    CreateCredentialVerifyDto,
   ],
   [
     'TwitterController.verify',

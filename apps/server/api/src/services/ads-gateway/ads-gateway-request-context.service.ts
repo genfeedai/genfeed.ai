@@ -30,7 +30,6 @@ interface AdsCredentialAuth {
   pageId?: string;
   accessToken: string;
   accessTokenSecret?: string;
-  connectedAccountId?: string;
   /** Google Ads: the manager a client account was reached through. */
   loginCustomerId?: string;
 }
@@ -113,7 +112,6 @@ export class AdsGatewayRequestContextService {
       {
         accessToken: true,
         accessTokenSecret: true,
-        externalId: true,
         externalParentId: true,
         brandId: true,
         externalId: true,
@@ -157,7 +155,6 @@ export class AdsGatewayRequestContextService {
       accessTokenSecret: credential.accessTokenSecret
         ? EncryptionUtil.decrypt(credential.accessTokenSecret)
         : undefined,
-      connectedAccountId: credential.externalId ?? undefined,
       loginCustomerId: credential.externalParentId ?? undefined,
     };
   }

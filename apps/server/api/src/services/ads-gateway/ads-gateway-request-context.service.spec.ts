@@ -207,7 +207,6 @@ describe('AdsGatewayRequestContextService', () => {
     );
     await expect(read(credentialId)).resolves.toMatchObject({
       accessToken: 'ads-token',
-      connectedAccountId: 'advertiser-1',
     });
   });
 

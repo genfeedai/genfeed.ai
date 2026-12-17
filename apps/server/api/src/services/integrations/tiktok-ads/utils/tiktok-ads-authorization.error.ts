@@ -4,9 +4,6 @@
  */
 const INVALID_ACCESS_TOKEN_CODES: readonly number[] = [40102, 40104, 40105];
 
-/** Codes for a working token that may not act on the requested advertiser. */
-const ADVERTISER_DENIED_CODES: readonly number[] = [40001, 40106];
-
 /** A failure TikTok reported itself, as opposed to a transport error. */
 export class TikTokAdsApiError extends Error {
   readonly code: number;
@@ -36,13 +33,6 @@ export function toTikTokAdsApiError(
   return INVALID_ACCESS_TOKEN_CODES.includes(code)
     ? new TikTokAdsAuthorizationError(code, message, requestId)
     : new TikTokAdsApiError(code, message, requestId);
-}
-
-export function isTikTokAdvertiserDeniedError(error: unknown): boolean {
-  return (
-    error instanceof TikTokAdsApiError &&
-    ADVERTISER_DENIED_CODES.includes(error.code)
-  );
 }
 
 export function isTikTokAdsAuthorizationError(
