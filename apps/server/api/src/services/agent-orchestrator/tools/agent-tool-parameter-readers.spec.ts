@@ -7,7 +7,7 @@ import {
   AdsChannel,
   AdsPlatform,
   adsChannelValues,
-  adsPlatformValues,
+  adsResearchPlatformValues,
 } from '@genfeedai/contracts/interfaces';
 import { describe, expect, it } from 'vitest';
 
@@ -18,7 +18,7 @@ import { describe, expect, it } from 'vitest';
  * the `AdsPlatform` product-channel enum.
  */
 describe('readAdsPlatform', () => {
-  it.each(adsPlatformValues)('accepts %s', (platform) => {
+  it.each(adsResearchPlatformValues)('accepts %s', (platform) => {
     expect(readAdsPlatform(platform)).toBe(platform);
   });
 

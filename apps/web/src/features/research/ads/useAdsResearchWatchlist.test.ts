@@ -8,7 +8,7 @@ const watched = [
     advertiserName: 'Arcads',
     freshnessState: 'fresh' as const,
     id: 'watched-1',
-    platform: AdsPlatform.META,
+    platform: AdsPlatform.META as const,
   },
 ];
 

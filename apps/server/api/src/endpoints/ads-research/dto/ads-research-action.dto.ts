@@ -1,5 +1,9 @@
 import { IsEntityId } from '@api/helpers/validation/entity-id.validator';
-import { AdsChannel, AdsPlatform } from '@genfeedai/contracts/interfaces';
+import {
+  AdsChannel,
+  type AdsResearchPlatform,
+  adsResearchPlatformValues,
+} from '@genfeedai/contracts/interfaces';
 import {
   IsBoolean,
   IsEnum,
@@ -44,8 +48,8 @@ export class AdsResearchActionDto {
   objective?: string;
 
   @IsOptional()
-  @IsEnum(AdsPlatform)
-  platform?: AdsPlatform;
+  @IsIn(adsResearchPlatformValues)
+  platform?: AdsResearchPlatform;
 
   @IsOptional()
   @IsEnum(AdsChannel)

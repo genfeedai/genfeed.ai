@@ -43,6 +43,7 @@ describe('ads-campaign-status.util', () => {
       [AdsPlatform.META, 'PAUSED'],
       [AdsPlatform.GOOGLE, 'PAUSED'],
       [AdsPlatform.X, 'PAUSED'],
+      [AdsPlatform.LINKEDIN, 'PAUSED'],
       [AdsPlatform.TIKTOK, 'DISABLE'],
     ] as Array<[AdsPlatform, string]>)(
       'maps %s to its provider paused value',

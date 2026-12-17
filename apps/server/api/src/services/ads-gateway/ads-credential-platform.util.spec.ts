@@ -8,6 +8,7 @@ describe('mapAdsCredentialPlatform', () => {
     [AdsPlatform.GOOGLE, CredentialPlatform.GOOGLE_ADS],
     [AdsPlatform.TIKTOK, CredentialPlatform.TIKTOK],
     [AdsPlatform.X, CredentialPlatform.X_ADS],
+    [AdsPlatform.LINKEDIN, CredentialPlatform.LINKEDIN_ADS],
   ] as const)('maps %s to its exact credential platform', (ads, credential) => {
     expect(mapAdsCredentialPlatform(ads)).toBe(credential);
   });
