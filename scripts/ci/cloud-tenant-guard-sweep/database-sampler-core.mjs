@@ -162,7 +162,12 @@ export async function runDatabaseSampler(
   data,
   pool,
   port,
-  { now = Date.now } = {},
+  {
+    now = Date.now,
+    setIntervalImpl = setInterval,
+    clearIntervalImpl = clearInterval,
+    processTarget = process,
+  } = {},
 ) {
   validateSamplerData(data);
   const state = new Int32Array(data.control);
@@ -182,6 +187,8 @@ export async function runDatabaseSampler(
     producer: 'database',
     pool,
     now,
+    setIntervalImpl,
+    clearIntervalImpl,
     write: stream.write,
     close: () => {
       metadata = stream.close();
@@ -198,7 +205,7 @@ export async function runDatabaseSampler(
     Atomics.store(state, SAMPLER_SLOTS.exit, 2);
     Atomics.notify(state, SAMPLER_SLOTS.exit);
   };
-  process.once('exit', (code) => {
+  processTarget.once('exit', (code) => {
     Atomics.store(
       state,
       SAMPLER_SLOTS.exit,
@@ -246,7 +253,7 @@ export async function runDatabaseSampler(
       port.close();
     } catch {
       failed();
-      process.exitCode = 1;
+      processTarget.exitCode = 1;
       port.close();
     }
   };
@@ -273,11 +280,18 @@ export async function startDatabaseSampler(data) {
 export async function createSamplerController(worker, data, options = {}) {
   exact(
     options,
-    ['monotonicNow', 'wait'].filter((key) => Object.hasOwn(options, key)),
+    ['monotonicNow', 'wait', 'now'].filter((key) =>
+      Object.hasOwn(options, key),
+    ),
   );
   const monotonicNow = options.monotonicNow ?? (() => performance.now()),
-    wait = options.wait ?? Atomics.wait;
-  if (typeof monotonicNow !== 'function' || typeof wait !== 'function')
+    wait = options.wait ?? Atomics.wait,
+    now = options.now ?? Date.now;
+  if (
+    typeof monotonicNow !== 'function' ||
+    typeof wait !== 'function' ||
+    typeof now !== 'function'
+  )
     throw failure();
   validateSamplerData(data);
   const state = new Int32Array(data.control);
@@ -285,30 +299,35 @@ export async function createSamplerController(worker, data, options = {}) {
     stopped = false;
   const readyObservedAt = await new Promise((resolve, reject) => {
     const rejectFixed = () => {
+      worker.removeListener('error', rejectFixed);
+      worker.removeListener('exit', rejectFixed);
+      worker.removeListener('message', onReady);
       Atomics.store(state, SAMPLER_SLOTS.fatal, 1);
       reject(failure());
     };
-    worker.once('error', rejectFixed);
-    worker.once('exit', rejectFixed);
-    worker.once('message', (message) => {
+    const onReady = (message) => {
       try {
         exact(message, ['type', 'version', 'runNonce', 'readyAt']);
         safe(message.readyAt);
+        const observed = now();
         if (
           message.type !== 'ready' ||
           message.version !== 1 ||
           message.runNonce !== data.runNonce ||
           Atomics.load(state, SAMPLER_SLOTS.ready) !== 1 ||
-          message.readyAt > Date.now()
+          message.readyAt > observed
         )
           throw failure();
         worker.removeListener('error', rejectFixed);
         worker.removeListener('exit', rejectFixed);
-        resolve(Date.now());
+        resolve(observed);
       } catch {
         rejectFixed();
       }
-    });
+    };
+    worker.once('error', rejectFixed);
+    worker.once('exit', rejectFixed);
+    worker.once('message', onReady);
   });
   worker.on('error', () => {
     Atomics.store(state, SAMPLER_SLOTS.fatal, 1);
@@ -325,7 +344,7 @@ export async function createSamplerController(worker, data, options = {}) {
     stop() {
       if (stopped) return receipt;
       stopped = true;
-      const stopRequestedAt = Date.now(),
+      const stopRequestedAt = now(),
         deadline = monotonicNow() + 2000;
       Atomics.store(state, SAMPLER_SLOTS.stop, 1);
       worker.postMessage({ type: 'stop', stopRequestedAt });
@@ -351,7 +370,7 @@ export async function createSamplerController(worker, data, options = {}) {
       receipt = {
         readyObservedAt,
         stopRequestedAt,
-        stopCompletedAt: Date.now(),
+        stopCompletedAt: now(),
         state:
           status === 1 && !timedOut && !Atomics.load(state, SAMPLER_SLOTS.fatal)
             ? 'complete'
@@ -473,8 +492,8 @@ function parseProducer(buffer, producer, binding) {
       )
         throw failure();
       if (record.connectionGenerationBefore < lastGeneration) throw failure();
-      lastGeneration = record.connectionGenerationAfter;
       if (record.outcome !== 'busy') {
+        lastGeneration = record.connectionGenerationAfter;
         if (record.start < lastQueryEnd) throw failure();
         lastQueryEnd = record.end;
       }
