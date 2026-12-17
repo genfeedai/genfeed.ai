@@ -93,6 +93,35 @@ describe('checked-in Replicate variant selectors', () => {
       }),
     ).toMatchObject({ status: 'ok', selectors: { model_variant: 'video_in' } });
   });
+  it('prices P-Image-2 by mode and megapixels, and refuses an unlisted size', () => {
+    const pImage2 = mapped('prunaai/p-image-2');
+    const priceOf = (input: Record<string, unknown>) => {
+      const resolved = resolveVariantSelectors(pImage2.variantRules ?? [], {
+        input,
+        kind: 'dispatch',
+      });
+      if (resolved.status !== 'ok') return resolved.status;
+      return pImage2.rates
+        .filter((rate) =>
+          Object.entries(rate.when ?? {}).every(
+            ([key, value]) => resolved.selectors[key] === value,
+          ),
+        )
+        .map((rate) => [rate.unit, rate.unitPriceUsd]);
+    };
+    expect(pImage2.rates).toHaveLength(24);
+    // The page quotes cheaper tiers per thousand images.
+    expect(priceOf({ prompt: 'a lamp' })).toEqual([['output', 0.004]]);
+    expect(priceOf({ megapixels: 0.25, mode: 'cost' })).toEqual([
+      ['output', 0.0005],
+    ]);
+    expect(priceOf({ megapixels: 8, mode: 'max' })).toEqual([
+      ['output', 0.035],
+    ]);
+    expect(priceOf({ megapixels: 3 })).not.toEqual([['output', 0.004]]);
+    expect(typeof priceOf({ megapixels: 3 })).toBe('string');
+  });
+
   it('freezes Ideogram 4.5 when its source images are a nullable array defaulting to null', () => {
     const fixture = REPLICATE_VARIANT_FIXTURES['ideogram-ai/ideogram-4-5'];
     if (!fixture) throw new Error('Missing evidence ideogram-ai/ideogram-4-5');
