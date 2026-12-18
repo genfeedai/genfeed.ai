@@ -161,40 +161,14 @@ export class PostLinkTrackingService {
       if (handle) capture.author = { handle };
       if (urn) {
         capture.externalId = urn;
-        // A URL alone is not authorship. Only a provider-confirmed member post enters collection.
-        const accounts = await this.prisma.credential.findMany({
-          where: {
-            organizationId: scope.organizationId,
-            brandId: scope.brandId,
-            platform: CredentialPlatform.LINKEDIN,
-            isConnected: true,
-            isDeleted: false,
-            grantedScopes: { has: LINKEDIN_MEMBER_POST_ANALYTICS_SCOPE },
-          },
-          select: { id: true, externalId: true },
-          take: 2,
-        });
-        const account = accounts.length === 1 ? accounts[0] : undefined;
-        if (account?.externalId) {
-          const page = await this.linkedin
-            .listPublishVerificationPage(
-              scope.organizationId,
-              scope.brandId,
-              account.id,
-              account.externalId,
-            )
-            .catch(() => null);
-          const item = page?.items.find(
-            (entry) => entry.id === urn && !entry.isReply,
-          );
-          if (item) {
-            capture.author = { externalId: account.externalId };
-            capture.publicationDate = item.createdAt.toISOString();
-            capture.description = item.text || capture.description;
-            return recordExternalPublicationWrite(this.prisma, capture, scope, {
-              origin: 'source-post',
-            });
-          }
+        const verified = await this.verifyLinkedInPost(urn, scope);
+        if (verified) {
+          capture.author = { externalId: verified.externalId };
+          capture.publicationDate = verified.item.createdAt.toISOString();
+          capture.description = verified.item.text || capture.description;
+          return recordExternalPublicationWrite(this.prisma, capture, scope, {
+            origin: 'source-post',
+          });
         }
       }
     }
@@ -202,6 +176,39 @@ export class PostLinkTrackingService {
       origin: 'link',
       ...(thread ? { thread } : {}),
     });
+  }
+
+  /** A pasted URL alone cannot establish authorship for collection. */
+  private async verifyLinkedInPost(
+    urn: string,
+    scope: ExtensionPublicationCaptureScope,
+  ) {
+    const accounts = await this.prisma.credential.findMany({
+      where: {
+        organizationId: scope.organizationId,
+        brandId: scope.brandId,
+        platform: CredentialPlatform.LINKEDIN,
+        isConnected: true,
+        isDeleted: false,
+        grantedScopes: { has: LINKEDIN_MEMBER_POST_ANALYTICS_SCOPE },
+      },
+      select: { id: true, externalId: true },
+      take: 2,
+    });
+    const account = accounts.length === 1 ? accounts[0] : undefined;
+    if (!account?.externalId) return null;
+    const page = await this.linkedin
+      .listPublishVerificationPage(
+        scope.organizationId,
+        scope.brandId,
+        account.id,
+        account.externalId,
+      )
+      .catch(() => null);
+    const item = page?.items.find(
+      (entry) => entry.id === urn && !entry.isReply,
+    );
+    return item ? { item, externalId: account.externalId } : null;
   }
 
   /**

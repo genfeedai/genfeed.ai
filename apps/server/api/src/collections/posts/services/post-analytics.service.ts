@@ -486,17 +486,6 @@ export class PostAnalyticsService extends BaseService<
       where: scopedWhere(organizationId, { postId }),
     });
 
-    const docs = allDocs as unknown as Array<{
-      platform: string;
-      engagementRate: number;
-      totalComments: number;
-      totalLikes: number;
-      totalSaves: number;
-      totalShares: number;
-      totalViews: number;
-    }>;
-
-    // Group in memory
     const platformMap = new Map<
       string,
       {
@@ -509,7 +498,7 @@ export class PostAnalyticsService extends BaseService<
       }
     >();
 
-    for (const doc of docs) {
+    for (const doc of allDocs) {
       const existing = platformMap.get(doc.platform);
       if (existing) {
         // Take max values for totals

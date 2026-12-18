@@ -311,6 +311,24 @@ export class ToolRegistryService implements OnModuleInit {
     );
   }
 
+  private resolveAuthorizedCall(name: string, args: Record<string, unknown>) {
+    const canonicalTool = getToolByName(name);
+    if (!canonicalTool?.surfaces.mcp) {
+      throw new Error(`Unknown tool: ${name}`);
+    }
+
+    if (canonicalTool.requiredRole) {
+      McpAuthGuard.checkToolRole(this.requestRole, canonicalTool.requiredRole);
+    }
+
+    return resolveAuthorizedMcpCatalogCall(
+      name,
+      args,
+      this.requestRole,
+      this.requestAccessMode,
+    );
+  }
+
   private async runToolCall(params: ToolCallParams) {
     // Creating a brand from a URL is admin work that runs an agent tool, so it
     // is routed before the merged tool is resolved.
@@ -328,24 +346,7 @@ export class ToolRegistryService implements OnModuleInit {
           message: unavailableInConnectorMessage(this.requestAccessMode, name),
         });
       }
-      const canonicalTool = getToolByName(name);
-      if (!canonicalTool?.surfaces.mcp) {
-        throw new Error(`Unknown tool: ${name}`);
-      }
-
-      if (canonicalTool.requiredRole) {
-        McpAuthGuard.checkToolRole(
-          this.requestRole,
-          canonicalTool.requiredRole,
-        );
-      }
-
-      const catalogCall = resolveAuthorizedMcpCatalogCall(
-        name,
-        args,
-        this.requestRole,
-        this.requestAccessMode,
-      );
+      const catalogCall = this.resolveAuthorizedCall(name, args);
       if (catalogCall) {
         name = catalogCall.executionName;
         args = catalogCall.arguments;
