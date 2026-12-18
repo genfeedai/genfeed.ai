@@ -21,7 +21,12 @@ export interface BetterAuthServerTokenFailure {
   error?: string;
   /** No further attempt follows, so this failure is the exchange's outcome. */
   isFinal: boolean;
-  reason: 'http' | 'missing-token' | 'network' | 'prerender-ended';
+  reason:
+    | 'http'
+    | 'missing-token'
+    | 'network'
+    | 'prerender-ended'
+    | 'suspended';
   status?: number;
 }
 
@@ -46,6 +51,13 @@ const TOKEN_REQUEST_TIMEOUT_MS = 3_000;
  * restarting API task to recover.
  */
 const TOKEN_RETRY_DELAY_MS = 250;
+/**
+ * An exchange still failing after this long did not spend the time waiting: its
+ * own timers end it inside 7 seconds. The server instance was suspended with
+ * the request open, which happens once no live request keeps it running, and
+ * the deadline fired when it resumed (APP-GENFEED-AI-32, 27 seconds and up).
+ */
+const TOKEN_EXCHANGE_SUSPENDED_MS = 10_000;
 const SYSTEM_ERROR_CODE_PATTERN = /^[A-Z][A-Z0-9_]{1,63}$/;
 
 /**
@@ -155,14 +167,22 @@ function isRetryable(failure: TokenAttemptFailure): boolean {
 
 /**
  * True when a failure says nothing about the session: a network error, a
- * timeout, a 5xx, or a prerender that ended. False for a refused session (4xx)
+ * timeout, a 5xx, a prerender that ended or a suspended instance. False for a refused session (4xx)
  * or a response without a token. Callers that hold a session cookie keep the
  * user signed in on a transient failure and redirect only on a rejection.
  */
 export function isTransientBetterAuthTokenFailure(
   failure: BetterAuthServerTokenFailure,
 ): boolean {
-  return failure.reason === 'prerender-ended' || isRetryable(failure);
+  return isAbandoned(failure) || isRetryable(failure);
+}
+
+/**
+ * The render that started the request is gone, so nobody waits on its retry.
+ * Callers that joined it from a live request ask for themselves instead.
+ */
+function isAbandoned(failure: TokenAttemptFailure): boolean {
+  return failure.reason === 'prerender-ended' || failure.reason === 'suspended';
 }
 
 async function requestToken(
@@ -248,7 +268,8 @@ function wait(ms: number): Promise<void> {
  * A caller that joined a shared request which then failed transiently asks once
  * for itself, through its own request even when another render has started a
  * replacement meanwhile. The request may have started inside a prerender or
- * prefetch that ended first, which kills its fetch for everyone waiting on it.
+ * prefetch that ended first, which kills its fetch for everyone waiting on it,
+ * or on an instance that was suspended before the answer arrived.
  */
 export async function getBetterAuthServerToken(
   cookieHeader: string,
@@ -324,18 +345,22 @@ async function fetchServerToken(
   options: BetterAuthServerTokenOptions,
   entry: ServerTokenCacheEntry,
 ): Promise<string | null> {
+  const startedAt = Date.now();
   for (let attempt = 1; attempt <= TOKEN_ATTEMPTS; attempt += 1) {
-    const result = await requestToken(cookieHeader, attempt, options.tokenUrl);
-    if (typeof result === 'string') {
-      return result;
+    const answer = await requestToken(cookieHeader, attempt, options.tokenUrl);
+    if (typeof answer === 'string') {
+      return answer;
     }
 
-    const isPrerenderEnded = result.reason === 'prerender-ended';
-    const willRetry =
-      !isPrerenderEnded && isRetryable(result) && attempt < TOKEN_ATTEMPTS;
+    const wasSuspended =
+      answer.reason === 'network' &&
+      Date.now() - startedAt > TOKEN_EXCHANGE_SUSPENDED_MS;
+    const result: TokenAttemptFailure = wasSuspended
+      ? { ...answer, reason: 'suspended' }
+      : answer;
+    const willRetry = isRetryable(result) && attempt < TOKEN_ATTEMPTS;
     reportFailure(options, { ...result, isFinal: !willRetry });
-    if (isPrerenderEnded) {
-      // Callers that joined from a live request still deserve a token.
+    if (isAbandoned(result)) {
       entry.hasTransientFailure = true;
       return null;
     }

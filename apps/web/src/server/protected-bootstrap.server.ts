@@ -70,10 +70,11 @@ export const isPlaywrightAdminIpDenied = cache(async (): Promise<boolean> => {
 });
 
 /**
- * A 401/403 is a signed-out visitor and a prerender that ended first cut its
- * own fetch off; anything else is a fault. Only the attempt that ends the
- * exchange is its outcome: a retried one stays in the logs and reaches Sentry
- * only when the retry fails too.
+ * A 401/403 is a signed-out visitor, a prerender that ended first cut its own
+ * fetch off, and a suspended instance had no visitor left waiting; anything
+ * else is a fault. Only the attempt that ends the exchange is its outcome: a
+ * retried one stays in the logs and reaches Sentry only when the retry fails
+ * too.
  */
 export function isReportableTokenExchangeFailure(
   failure: BetterAuthServerTokenFailure,
@@ -81,6 +82,7 @@ export function isReportableTokenExchangeFailure(
   return (
     failure.isFinal &&
     failure.reason !== 'prerender-ended' &&
+    failure.reason !== 'suspended' &&
     (failure.reason !== 'http' || (failure.status ?? 0) >= 429)
   );
 }
