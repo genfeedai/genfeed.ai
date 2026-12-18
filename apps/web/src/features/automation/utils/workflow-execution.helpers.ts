@@ -48,7 +48,7 @@ export function formatExecutionRelativeTime(
  * engine counter. Estimates are flagged so the table can mark them.
  */
 export function getExecutionCredits(
-  execution: IWorkflowExecution,
+  execution: Partial<Pick<IWorkflowExecution, 'accounting' | 'creditsUsed'>>,
 ): ExecutionCreditsSummary {
   const accounting = execution.accounting;
   if (accounting) {

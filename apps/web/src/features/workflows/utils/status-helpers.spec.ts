@@ -7,7 +7,6 @@ import { describe, expect, it } from 'vitest';
 import {
   formatLifecycleLabel,
   getLifecycleBadgeVariant,
-  getStatusBorderColor,
   getStatusColor,
   isNonDefaultWorkflowLifecycle,
 } from '@/features/workflows/utils/status-helpers';
@@ -35,29 +34,6 @@ describe('getStatusColor', () => {
     ));
   it('default', () =>
     expect(getStatusColor(WorkflowExecutionStatus.PENDING)).toContain('muted'));
-});
-
-describe('getStatusBorderColor', () => {
-  it('completed', () =>
-    expect(getStatusBorderColor(WorkflowExecutionStatus.COMPLETED)).toContain(
-      'border-success',
-    ));
-  it('failed', () =>
-    expect(getStatusBorderColor(WorkflowExecutionStatus.FAILED)).toContain(
-      'border-destructive',
-    ));
-  it('running', () =>
-    expect(getStatusBorderColor(WorkflowExecutionStatus.RUNNING)).toContain(
-      'border-warning',
-    ));
-  it('cancelled', () =>
-    expect(getStatusBorderColor(WorkflowExecutionStatus.CANCELLED)).toContain(
-      'border-border',
-    ));
-  it('default', () =>
-    expect(getStatusBorderColor(WorkflowExecutionStatus.PENDING)).toContain(
-      'border',
-    ));
 });
 
 describe('getLifecycleBadgeVariant', () => {

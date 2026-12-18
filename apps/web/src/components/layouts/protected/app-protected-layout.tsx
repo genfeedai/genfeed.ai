@@ -52,7 +52,7 @@ import {
 import type { SidebarNavPanel } from '@/props/navigation/menu.props';
 import ProtectedProviders from '@/providers/protected-providers/protected-providers';
 import {
-  extractStoryboardRunId,
+  extractRunId,
   truncateBreadcrumbLabel,
 } from './app-protected-layout.breadcrumb';
 import AssetGateGuard from './asset-gate-guard';
@@ -454,8 +454,8 @@ function AppLayoutWithDynamicMenu({
         };
       }
     }
-    const storyboardRunId = extractStoryboardRunId(rawPathname);
-    if (storyboardRunId && breadcrumbLeaf?.key === storyboardRunId) {
+    const runId = extractRunId(rawPathname);
+    if (runId && breadcrumbLeaf?.key === runId) {
       return {
         ...breadcrumb,
         leafLabel: truncateBreadcrumbLabel(breadcrumbLeaf.label),

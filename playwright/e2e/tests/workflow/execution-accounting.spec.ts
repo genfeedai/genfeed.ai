@@ -28,7 +28,7 @@ test.describe('Workflow accounting display', () => {
     await mockNodeTypes(authenticatedPage, testNodeTypes);
   });
   for (const actualCredits of [0.27, 0, null]) {
-    test(`shows ${actualCredits === null ? 'unavailable with known subtotal' : `net cost ${actualCredits} and refund`}`, async ({
+    test(`shows ${actualCredits === null ? 'the known cost while the total is unresolved' : `net cost ${actualCredits}`}`, async ({
       authenticatedPage,
     }, testInfo) => {
       const accounting = {
@@ -79,8 +79,9 @@ test.describe('Workflow accounting display', () => {
             contentType: 'application/json',
             body: JSON.stringify({
               data: buildExecutionJsonApiResource('exec-accounting', {
+                workflow: { id: testWorkflows[0].id, label: 'Image run' },
                 workflowId: testWorkflows[0].id,
-                status: 'completed',
+                status: 'COMPLETED',
                 createdAt: '2026-09-05T09:00:00Z',
                 startedAt: '2026-09-05T09:00:00Z',
                 completedAt: '2026-09-05T09:00:10Z',
@@ -89,7 +90,7 @@ test.describe('Workflow accounting display', () => {
                   {
                     nodeId: 'image',
                     nodeType: 'imageGen',
-                    status: 'completed',
+                    status: 'COMPLETED',
                     startedAt: '2026-09-05T09:00:00Z',
                   },
                 ],
@@ -100,69 +101,37 @@ test.describe('Workflow accounting display', () => {
       await new WorkflowPage(authenticatedPage).gotoExecutionById(
         'exec-accounting',
       );
+      const runFacts = authenticatedPage
+        .getByTestId('record-fact-line')
+        .first();
+      const knownCredits = formatCreditCost(accounting.knownActualCredits);
+      await expect(runFacts).toContainText(
+        `Estimated credits${formatCreditCost(accounting.estimatedCredits)}`,
+      );
+      if (accounting.knownActualCredits > 0)
+        await expect(runFacts).toContainText(`Credits used${knownCredits}`);
+      else await expect(runFacts).not.toContainText('Credits used');
+
+      await authenticatedPage
+        .getByRole('button', { name: 'Details: Image' })
+        .click();
+      const stepFacts = authenticatedPage
+        .getByTestId('record-fact-line')
+        .filter({ hasText: 'Provider' });
+      await expect(stepFacts).toContainText('Modelexample-model');
+      await expect(stepFacts).toContainText('Providerreplicate');
+      // Missing figures are left out, never shown as a placeholder.
       await expect(
-        authenticatedPage.getByText('Actual credits', { exact: true }),
-      ).toBeVisible();
-      if (actualCredits === null)
-        await expect(
-          authenticatedPage.getByText(
-            `Known subtotal: ${formatCreditCost(accounting.knownActualCredits)}`,
-          ),
-        ).toBeVisible();
-      else
-        await expect(
-          authenticatedPage.getByText(
-            `Variance: ${formatCreditCost(accounting.varianceCredits)}`,
-          ),
-        ).toBeVisible();
-      if (actualCredits !== null)
-        await expect(
-          authenticatedPage.getByText('Provider cost (USD): $0.125000', {
-            exact: true,
-          }),
-        ).toBeVisible();
-      await authenticatedPage.getByRole('button', { name: /imageGen/ }).click();
-      await expect(
-        authenticatedPage.getByText(
-          actualCredits === null
-            ? 'replicate / example-model: Unavailable'
-            : 'replicate / example-model: $0.125000',
-          { exact: true },
-        ),
-      ).toBeVisible();
-      await expect(
-        authenticatedPage.getByText(
-          'Model: example-model · Provider: replicate',
-        ),
-      ).toBeVisible();
-      await expect(
-        authenticatedPage.getByText(
-          'Refunded credits: 0.03 · Reserved credits: 0',
-        ),
-      ).toBeVisible();
+        authenticatedPage.getByRole('main').getByText(/unavailable|variance/i),
+      ).toHaveCount(0);
       await authenticatedPage.screenshot({
         path: testInfo.outputPath('accounting-desktop.png'),
         fullPage: true,
       });
       await authenticatedPage.setViewportSize({ width: 390, height: 844 });
-      await authenticatedPage.evaluate(
-        () =>
-          new Promise<void>((resolve) =>
-            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-          ),
-      );
-      await authenticatedPage
-        .getByText('Actual credits', { exact: true })
-        .scrollIntoViewIfNeeded();
-      await authenticatedPage.evaluate(
-        () =>
-          new Promise<void>((resolve) =>
-            requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-          ),
-      );
-      await expect(
-        authenticatedPage.getByText('Actual credits', { exact: true }),
-      ).toBeVisible();
+      await runFacts.scrollIntoViewIfNeeded();
+      await expect(runFacts).toBeVisible();
+      await expect(stepFacts).toBeVisible();
       await authenticatedPage.screenshot({
         path: testInfo.outputPath('accounting.png'),
         fullPage: true,

@@ -66,12 +66,12 @@ test.describe('Workflow Execution', () => {
       authenticatedPage,
       `automation/runs/${execution.id}`,
     );
-    // "Node Execution Log" only renders once `ExecutionDetailPage` has
+    // "Steps" only renders once `ExecutionDetailPage` has
     // loaded and mapped the execution successfully (not the loading,
     // error, or not-found branches) — a real signal, unlike the generic
     // app-shell `<main>`.
     await expect(
-      authenticatedPage.getByRole('heading', { name: 'Node Execution Log' }),
+      authenticatedPage.getByRole('heading', { name: 'Steps' }),
     ).toBeVisible();
   });
 
@@ -98,19 +98,20 @@ test.describe('Workflow Execution', () => {
       `automation/runs/${completedExec.id}`,
     );
 
-    // `ExecutionSummaryBar` renders the status as a status Badge ("Completed")
-    // — assert the real displayed status, not just the "Node Execution Log"
-    // section title, which renders identically regardless of which execution
-    // loaded. The workspace inspector panel renders a same-named badge too, so
-    // the first match is the summary bar.
+    // Assert the real displayed status, not just the "Steps" section title,
+    // which renders identically regardless of which execution loaded. Every
+    // finished step carries a same-named badge, so the first match is the
+    // run's own badge in the page header.
     await expect(
       authenticatedPage.getByText('Completed', { exact: true }).first(),
     ).toBeVisible();
 
-    // Expand the last ("publish") node and assert its real output —
+    // Open the details of the last ("publish") step and assert its real output —
     // `testWorkflowExecutions[0].results` (`nodesCompleted`, `outputUrl`) —
     // rendered, not just the section being present with no content.
-    await authenticatedPage.getByRole('button', { name: /publish/i }).click();
+    await authenticatedPage
+      .getByRole('button', { name: 'Details: Publish' })
+      .click();
     await expect(
       authenticatedPage.getByText(String(completedExec.results.outputUrl)),
     ).toBeVisible();
@@ -169,12 +170,11 @@ test.describe('Workflow Execution', () => {
       authenticatedPage.getByText('Failed', { exact: true }).first(),
     ).toBeVisible();
 
-    // The global "Execution Error" alert (`ExecutionDetailPage.tsx`) is
-    // always visible for a failed execution — not gated behind expanding a
-    // node — and carries the real fixture error text.
+    // The failure notice is always visible for a failed run — not gated
+    // behind opening a step — and names the step and the fixture error text.
     const errorAlert = authenticatedPage
       .getByRole('alert')
-      .filter({ hasText: 'Execution Error' });
+      .filter({ hasText: 'This run stopped at Publish' });
     await expect(errorAlert).toBeVisible();
     await expect(
       errorAlert.getByText(String(failedExec.results.error)),
@@ -204,21 +204,23 @@ test.describe('Workflow Execution', () => {
       `automation/runs/${execution.id}`,
     );
 
-    // "Node Execution Log" renders whether or not there are any node
-    // results (the empty state is "No node results recorded" under the same
-    // heading) — assert the fixture's 5 logs actually produced 5 rendered
-    // node rows, not the empty state.
+    // "Steps" renders whether or not there are any step results — assert the
+    // fixture's 5 logs actually produced 5 rendered steps (4 "generate" and a
+    // final "publish"), not the empty state.
     await expect(
-      authenticatedPage.getByText('No node results recorded'),
+      authenticatedPage.getByText('No steps recorded yet'),
     ).toHaveCount(0);
-    const nodeButtons = authenticatedPage.getByRole('button', {
-      name: /\(node-\d+\)/,
-    });
-    await expect(nodeButtons).toHaveCount(execution.logs.length);
+    const main = authenticatedPage.getByRole('main');
+    await expect(main.getByText('Generate', { exact: true })).toHaveCount(
+      execution.logs.length - 1,
+    );
+    await expect(main.getByText('Publish', { exact: true })).toHaveCount(1);
 
-    // Expand the last ("publish") node and assert its real output —
+    // Open the details of the last ("publish") step and assert its real output —
     // `testWorkflowExecutions[0].results` — rendered.
-    await authenticatedPage.getByRole('button', { name: /publish/i }).click();
+    await authenticatedPage
+      .getByRole('button', { name: 'Details: Publish' })
+      .click();
     await expect(
       authenticatedPage.getByText(String(execution.results.outputUrl)),
     ).toBeVisible();

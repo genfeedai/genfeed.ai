@@ -17,7 +17,7 @@ import {
   formatExecutionDuration,
   formatExecutionRelativeTime,
   getExecutionStatusLabel,
-} from './workflow-execution.helpers';
+} from '@/features/automation/utils/workflow-execution.helpers';
 
 export default function WorkflowExecutionCard({
   execution,
