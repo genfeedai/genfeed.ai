@@ -972,20 +972,13 @@ export class AvatarVideoGenerationService {
   private async findBrandForContext(
     context: AvatarVideoGenerationContext,
   ): Promise<BrandDocument> {
-    const brand = context.brandId
-      ? await this.brandsService.findOne(
-          {
-            id: context.brandId,
-            organizationId: context.organizationId,
-          },
-          'none',
-        )
-      : await this.brandsService.findOne(
-          {
-            organizationId: context.organizationId,
-          },
-          'none',
-        );
+    const brand = await this.brandsService.findOne(
+      {
+        organizationId: context.organizationId,
+        ...(context.brandId ? { id: context.brandId } : {}),
+      },
+      'none',
+    );
 
     if (!brand) {
       throw new HttpException(
