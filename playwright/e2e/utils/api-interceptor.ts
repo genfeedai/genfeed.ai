@@ -11,6 +11,7 @@ import {
   WorkflowExecutionStatus,
   WorkflowExecutionTrigger,
 } from '@genfeedai/contracts';
+import type { ChannelVideoStatus } from '@genfeedai/contracts/api-types/contracts/channel-video.contract';
 import {
   APP_ROUTES,
   DEFAULT_PLATFORM_FLAGS,
@@ -3004,6 +3005,20 @@ export async function setupApiMocks(
       contentType: 'application/json',
       status: 200,
     });
+  });
+
+  // How one video measures up to one account's limits (#13626). The
+  // collection fallback has no `diagnostics`; by default the video complies.
+  await routeApi('/credentials/*/video-conversion/*', async (r) => {
+    const status: ChannelVideoStatus = {
+      assetId: new URL(r.request().url()).pathname.split('/').at(-1) ?? '',
+      conversion: null,
+      diagnostics: [],
+      isAutoConvertEnabled: false,
+      isAvailable: true,
+      isConvertible: false,
+    };
+    await r.fulfill({ json: status });
   });
 
   await routeApi('/agent/credits**', async (r) => {
