@@ -132,6 +132,7 @@ export interface MasonryChildrenProps extends MasonryBaseProps {
   getItemKey?: never;
   renderItem?: never;
   getItemAspectRatio?: never;
+  getItemSpan?: never;
   overscanPx?: never;
   pinnedKeys?: never;
   virtualizeThreshold?: never;
@@ -146,6 +147,8 @@ export interface VirtualizedMasonryProps<T = unknown> extends MasonryBaseProps {
     item: T,
     index: number,
   ) => number | string | null | undefined;
+  /** Columns an item takes: two for a landscape video, one otherwise. */
+  getItemSpan?: (item: T, index: number) => number;
   overscanPx?: number;
   pinnedKeys?: ReadonlySet<string>;
   virtualizeThreshold?: number;

@@ -12,6 +12,7 @@ import type {
   IVideo,
 } from '@genfeedai/contracts/interfaces';
 import { formatDuration } from '@genfeedai/helpers/video-duration.helper';
+import { getMediaMasonrySpan } from '@genfeedai/hooks/ui/use-masonry-grid/masonry-windowing.util';
 import { Image as IngredientImage } from '@genfeedai/models/ingredients/image.model';
 import { Video } from '@genfeedai/models/ingredients/video.model';
 import { getIngredientRecovery } from '@genfeedai/utils/media/ingredient-recovery.util';
@@ -236,6 +237,7 @@ export default function StudioPlaygroundCard({
 
   const isVideo = VIDEO_TYPES.has(job.type);
   const isAudio = AUDIO_TYPES.has(job.type);
+  const masonrySpan = getMediaMasonrySpan(isVideo, `${width} / ${height}`);
   const isReadyAudio = mediaState === 'ready' && Boolean(job.url) && isAudio;
   const ingredientMetadata = job.ingredient?.metadata;
   const videoDuration =
@@ -559,6 +561,7 @@ export default function StudioPlaygroundCard({
         data-asset-media-state={mediaState}
         data-motion={isSelected ? 'allow' : undefined}
         data-selected={isSelected ? 'true' : 'false'}
+        data-masonry-span={masonrySpan}
         data-testid={`studio-asset-${job.id}`}
         onClick={handleCardActivate}
       >
@@ -627,6 +630,7 @@ export default function StudioPlaygroundCard({
       data-asset-media-state={mediaState}
       data-motion={isSelected ? 'allow' : undefined}
       data-selected={isSelected ? 'true' : 'false'}
+      data-masonry-span={masonrySpan}
       data-testid={`studio-asset-${job.id}`}
       onClick={handleCardActivate}
     >

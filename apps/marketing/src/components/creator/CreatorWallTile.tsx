@@ -10,6 +10,7 @@ import {
   postTitle,
   toPlainPostText,
 } from '@genfeedai/helpers/content/public-post.helper';
+import { getMediaMasonrySpan } from '@genfeedai/hooks/ui/use-masonry-grid/masonry-windowing.util';
 import type { CreatorWallTileProps } from '@props/content/creator.props';
 import { Badge } from '@ui/primitives/badge';
 import { focusRingClassName } from '@ui/primitives/focus-ring';
@@ -161,7 +162,14 @@ export default function CreatorWallTile({
         className={`absolute inset-0 z-[1] rounded-lg ${focusRingClassName}`}
         href={creatorPostPath(handle, post.id)}
       />
-      <span className={pictureClass}>
+      <span
+        className={pictureClass}
+        data-masonry-span={
+          isCropped
+            ? undefined
+            : getMediaMasonrySpan(lead.kind === 'video', aspectRatio)
+        }
+      >
         {lead.kind === 'video' ? (
           isCropped ? (
             <video

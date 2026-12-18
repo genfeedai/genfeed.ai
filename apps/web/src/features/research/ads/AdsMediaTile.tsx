@@ -2,6 +2,7 @@
 
 import { ButtonVariant, CardGap, CardPadding } from '@genfeedai/contracts';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
+import { getMediaMasonrySpan } from '@genfeedai/hooks/ui/use-masonry-grid/masonry-windowing.util';
 import { getPlatformIcon } from '@helpers/ui/platform-icon/platform-icon.helper';
 import type { CollectionOverflowAction } from '@props/ui/collection/collection.props';
 import Card from '@ui/card/Card';
@@ -84,6 +85,10 @@ export default function AdsMediaTile({
       <span className="relative block">
         <span
           className="relative block w-full overflow-hidden bg-muted"
+          data-masonry-span={getMediaMasonrySpan(
+            Boolean(media.isVideo),
+            naturalAspect,
+          )}
           style={{ aspectRatio: naturalAspect ?? '4 / 5' }}
         >
           <Image

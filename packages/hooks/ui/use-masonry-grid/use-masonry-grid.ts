@@ -12,7 +12,13 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
-import { parseAspectRatio } from './masonry-windowing.util';
+import {
+  clampMasonrySpan,
+  getSpannedWidth,
+  parseAspectRatio,
+  placeMasonryTiles,
+  resolveSpannedColumnCount,
+} from './masonry-windowing.util';
 import { resolveSettledContainerWidth } from './settled-container-width.util';
 
 function subscribeNever(): () => void {
@@ -35,6 +41,7 @@ interface MasonryItem {
 interface ILayoutFrame {
   height: number;
   positions: IItemPosition[];
+  spans: number[];
   width: number;
 }
 
@@ -61,6 +68,14 @@ function readPreSizedAspectRatio(item: HTMLElement): number | null {
       .querySelector<HTMLElement>(':scope > [data-masonry-aspect-ratio]')
       ?.getAttribute('data-masonry-aspect-ratio');
   return parseAspectRatio(direct);
+}
+
+/** Columns a tile asks for, from the marker on it or on its content. */
+function readMasonrySpan(item: HTMLElement): number {
+  const marked = item.dataset.masonrySpan
+    ? item
+    : item.querySelector<HTMLElement>('[data-masonry-span]');
+  return Number(marked?.dataset.masonrySpan) || 1;
 }
 
 function lerp(from: number, to: number, progress: number): number {
@@ -183,23 +198,29 @@ export function useMasonryGrid<T extends MasonryItem>(
   // browser lays out once instead of once per tile.
   const measureLayout = useCallback(
     (masonryItems: HTMLElement[], containerWidth: number): ILayoutFrame => {
-      const columnCount = getColumnCount(containerWidth) ?? 1;
+      const spans = masonryItems.map(readMasonrySpan);
+      const columnCount = resolveSpannedColumnCount(
+        getColumnCount(containerWidth) ?? 1,
+        spans,
+      );
       const itemWidth =
         (containerWidth - (columnCount - 1) * gap) / columnCount;
-      const columnHeights: number[] = new Array(columnCount).fill(0);
+      const tileWidths = spans.map((span) =>
+        getSpannedWidth(itemWidth, gap, clampMasonrySpan(span, columnCount)),
+      );
 
       // Measure at the target width, not at wherever a running transition has
       // got to: a tile's height follows its width (aspect-ratio media), so a
       // height read mid-transition packs the next tile into the wrong slot.
-      const targetWidth = `${itemWidth}px`;
-      for (const item of masonryItems) {
+      masonryItems.forEach((item, index) => {
+        const targetWidth = `${tileWidths[index]}px`;
         if (item.style.width !== targetWidth) {
           item.style.transition = 'none';
           item.style.width = targetWidth;
         }
-      }
+      });
 
-      const itemHeights = masonryItems.map((item) => {
+      const itemHeights = masonryItems.map((item, index) => {
         const measured =
           item.getBoundingClientRect().height ||
           item.offsetHeight ||
@@ -208,28 +229,28 @@ export function useMasonryGrid<T extends MasonryItem>(
           return measured;
         }
         const ratio = readPreSizedAspectRatio(item);
-        return ratio ? itemWidth / ratio : 0;
+        return ratio ? tileWidths[index] / ratio : 0;
       });
 
-      const positions: IItemPosition[] = [];
-
-      itemHeights.forEach((itemHeight, index) => {
-        // First row: maintain horizontal ordering, subsequent: find shortest column
-        const targetColumn =
-          index < columnCount
-            ? index
-            : columnHeights.indexOf(Math.min(...columnHeights));
-
-        const x = targetColumn * (itemWidth + gap);
-        const y = columnHeights[targetColumn];
-
-        positions.push({ height: itemHeight, width: itemWidth, x, y });
-        columnHeights[targetColumn] += itemHeight + gap;
+      const { height, placements } = placeMasonryTiles({
+        columnCount,
+        gap,
+        itemWidth,
+        tiles: itemHeights.map((tileHeight, index) => ({
+          height: tileHeight,
+          span: spans[index],
+        })),
       });
 
       return {
-        height: Math.max(Math.max(...columnHeights) - gap, 0),
-        positions,
+        height,
+        positions: placements.map(({ column, y }, index) => ({
+          height: itemHeights[index],
+          width: tileWidths[index],
+          x: column * (itemWidth + gap),
+          y,
+        })),
+        spans,
         width: containerWidth,
       };
     },
@@ -274,7 +295,11 @@ export function useMasonryGrid<T extends MasonryItem>(
       previousLayout?.isPacked &&
       previousLayout.frame.width === containerWidth &&
       previousLayout.items.length === masonryItems.length &&
-      masonryItems.every((item, index) => item === previousLayout.items[index])
+      masonryItems.every(
+        (item, index) =>
+          item === previousLayout.items[index] &&
+          readMasonrySpan(item) === previousLayout.frame.spans[index],
+      )
     ) {
       const hasHeightChanged = masonryItems.some((item, index) => {
         const measuredHeight =
@@ -458,7 +483,7 @@ export function useMasonryGrid<T extends MasonryItem>(
       });
       container.style.height = `${height}px`;
       layoutFrameRef.current = {
-        frame: { height, positions, width: currentWidth },
+        frame: { height, positions, spans: to.spans, width: currentWidth },
         isPacked: isSettled,
         items,
       };
@@ -658,7 +683,22 @@ export function useMasonryGrid<T extends MasonryItem>(
       }
     }
 
+    // A tile can learn that it holds a landscape video after it mounts, and
+    // its height alone does not always say so.
+    const spanObserver = new MutationObserver(() => {
+      if (transitionRef.current) {
+        hasDeferredTileResizeRef.current = true;
+        return;
+      }
+      scheduleLayout(50);
+    });
+    spanObserver.observe(container, {
+      attributeFilter: ['data-masonry-span'],
+      subtree: true,
+    });
+
     return () => {
+      spanObserver.disconnect();
       isResizeFrameScheduled = false;
       if (resizeObserverFrameRef.current !== null) {
         cancelAnimationFrame(resizeObserverFrameRef.current);

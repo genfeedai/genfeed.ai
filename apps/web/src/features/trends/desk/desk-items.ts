@@ -13,6 +13,7 @@ import {
   getSourcePostRemixAvailability,
   getTrendRemixAvailability,
 } from '@/features/trends/shared/remix-availability';
+import { getSafeExternalUrl } from '@/features/trends/shared/safe-external-url';
 
 const FALLBACK_SUFFIX_PATTERN = /-fallback-[1-9]\d*$/;
 
@@ -126,6 +127,23 @@ export function toDeskItemFromTrend(item: TrendContentItem): DiscoveryDeskItem {
   };
 }
 
+const VIDEO_FILE_PATTERN = /\.(?:m3u8|mov|mp4|webm)(?:[?#]|$)/i;
+
+/** The slides of a multi-image post; a video or a single image has none. */
+function getSlideUrls(post: ISourcePost): string[] | undefined {
+  if (normalizeSourcePostContentType(post.contentType) === 'video') {
+    return undefined;
+  }
+  const urls = [
+    ...new Set(
+      (post.mediaUrls ?? [])
+        .filter((url) => !VIDEO_FILE_PATTERN.test(url))
+        .flatMap((url) => getSafeExternalUrl(url) ?? []),
+    ),
+  ];
+  return urls.length > 1 ? urls : undefined;
+}
+
 /**
  * URL and extension imports surface under `imported`. Followed creators stay
  * under `following`. Neither is a generated output.
@@ -157,6 +175,7 @@ export function toDeskItemFromSourcePost(
     kind: 'source_post',
     matchedTrends: [],
     mediaUrl: post.mediaUrls?.[0],
+    mediaUrls: getSlideUrls(post),
     metrics,
     platform: post.platform,
     publishedAt: post.publishedAt ?? undefined,

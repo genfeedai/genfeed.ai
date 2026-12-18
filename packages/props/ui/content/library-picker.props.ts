@@ -6,8 +6,8 @@ export interface LibraryGridItem {
   /** Short type label shown under the title, for example "image". */
   kind: string;
   thumbnailUrl?: string | null;
-  /** Width over height of the media. A tile without one is square. */
-  aspectRatio?: number;
+  /** CSS aspect ratio of the media. A tile without one is square. */
+  aspectRatio?: number | string;
 }
 
 export interface LibraryGridProps {

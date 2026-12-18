@@ -188,14 +188,14 @@ function isOffscreenWindow(
 
 function pruneMeasuredHeights(
   cache: Map<string, number>,
-  activeWidthBucket: number,
+  activeWidthBuckets: ReadonlySet<number>,
 ): void {
   if (cache.size <= MAX_HEIGHT_CACHE_ENTRIES) {
     return;
   }
-  const activeSegment = `@${activeWidthBucket}@`;
+  const activeSegments = [...activeWidthBuckets].map((width) => `@${width}@`);
   for (const key of cache.keys()) {
-    if (!key.includes(activeSegment)) {
+    if (!activeSegments.some((segment) => key.includes(segment))) {
       cache.delete(key);
     }
   }
@@ -436,7 +436,15 @@ class MasonryViewportStoreImpl implements MasonryViewportStore {
       return false;
     }
     this.measuredHeights.set(key, height);
-    pruneMeasuredHeights(this.measuredHeights, Math.round(width));
+    // A wall holds one-column and two-column tiles at once.
+    const activeWidths = new Set([Math.round(width)]);
+    for (const tile of this.observedItems.keys()) {
+      const tileWidth = Math.round(Number.parseFloat(tile.style.width));
+      if (tileWidth > 0) {
+        activeWidths.add(tileWidth);
+      }
+    }
+    pruneMeasuredHeights(this.measuredHeights, activeWidths);
     return true;
   }
 

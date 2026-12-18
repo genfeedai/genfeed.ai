@@ -10,13 +10,16 @@ function isPositiveFinite(value: unknown): value is number {
 /**
  * Resolves a CSS `aspect-ratio` string (e.g. `"1080 / 1920"`) from stored
  * ingredient dimensions so the tile reserves its final height before media
- * bytes or lazy tile chunks load.
+ * bytes or lazy tile chunks load. Pass the metadata when the caller holds a
+ * fresher copy than the record.
  */
 export function resolveIngredientAspectRatio(
   ingredient: IIngredient,
+  ingredientMetadata: IIngredient['metadata'] | null = ingredient.metadata,
 ): string | undefined {
-  const metadata = ingredient.metadata as
+  const metadata = ingredientMetadata as
     | { aspectRatio?: unknown; height?: unknown; width?: unknown }
+    | null
     | undefined;
   if (isPositiveFinite(metadata?.width) && isPositiveFinite(metadata?.height)) {
     return `${metadata.width} / ${metadata.height}`;

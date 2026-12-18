@@ -1,6 +1,7 @@
 'use client';
 
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
+import { getMediaMasonrySpan } from '@genfeedai/hooks/ui/use-masonry-grid/masonry-windowing.util';
 import { getPlatformIcon } from '@helpers/ui/platform-icon/platform-icon.helper';
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import Image from 'next/image';
@@ -95,6 +96,11 @@ export default function DeskMediaPreview({
         !isNativeAspect && 'aspect-video',
         className,
       )}
+      data-masonry-span={
+        isNativeAspect
+          ? getMediaMasonrySpan(item.contentType === 'video', aspectRatio)
+          : undefined
+      }
       style={aspectRatio ? { aspectRatio } : undefined}
     >
       {thumbnail && failedThumbnail !== thumbnail ? (
