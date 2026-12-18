@@ -12,6 +12,7 @@ import { SegmentedControl } from '@ui/primitives/segmented-control';
 import { RefreshCw, Unlink } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
+import ChannelVideoSettingToggle from '@/components/channel-video/ChannelVideoSettingToggle';
 import AccountCell from '@/features/brands/components/integrations/AccountCell';
 import AccountHistoryImportPanel from '@/features/brands/components/integrations/AccountHistoryImportPanel';
 import AccountStatusBadge from '@/features/brands/components/integrations/AccountStatusBadge';
@@ -61,10 +62,13 @@ function AccountSettingsSections({
 
       <div className="min-h-0 overflow-y-auto">
         {activeSection === 'postingTimes' ? (
-          <CredentialPostingTimesEditor
-            credentialId={connection.credentialId}
-            initialTimes={connection.postingTimes}
-          />
+          <div className="flex flex-col gap-4">
+            <CredentialPostingTimesEditor
+              credentialId={connection.credentialId}
+              initialTimes={connection.postingTimes}
+            />
+            <ChannelVideoSettingToggle credentialId={connection.credentialId} />
+          </div>
         ) : null}
         {activeSection === 'import' ? (
           <AccountHistoryImportPanel

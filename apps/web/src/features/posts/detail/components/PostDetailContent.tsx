@@ -16,6 +16,7 @@ import type { PostsService } from '@services/content/posts.service';
 import type { NotificationsService } from '@services/core/notifications.service';
 import type React from 'react';
 import { useMemo, useState } from 'react';
+import ChannelVideoAlerts from '@/components/channel-video/ChannelVideoAlerts';
 import PostComposerActions from '@/features/posts/components/composer-actions/PostComposerActions';
 import type { TweetTone } from '@/features/posts/components/composer-actions/PostComposerActions.props';
 import ThreadPreviewPanel from '@/features/posts/components/posts/preview/thread-preview-panel/ThreadPreviewPanel';
@@ -260,6 +261,15 @@ export default function PostDetailContent({
 
   return (
     <div className="flex flex-1 flex-col gap-4">
+      {post.credentialId && post.platform ? (
+        <ChannelVideoAlerts
+          channels={[
+            { credentialId: post.credentialId, platform: post.platform },
+          ]}
+          isReadOnly={!isComposing}
+          media={selectedIngredients}
+        />
+      ) : null}
       <PostDetailPostList
         post={post}
         sortedChildren={threadChildren}

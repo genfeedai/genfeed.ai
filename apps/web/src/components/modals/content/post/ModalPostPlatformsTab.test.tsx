@@ -13,6 +13,7 @@ import type {
   IIngredient,
   IPostPlatformConfig,
 } from '@genfeedai/contracts/interfaces';
+import type { ChannelVideoAlertsProps } from '@genfeedai/props/publisher/channel-video.props';
 import {
   fireEvent,
   render,
@@ -25,6 +26,15 @@ import { describe, expect, it, vi } from 'vitest';
 import ModalPostPlatformsTab, {
   buildComposerPreviewTargets,
 } from '@/components/modals/content/post/ModalPostPlatformsTab';
+
+vi.mock('@/components/channel-video/ChannelVideoAlerts', () => ({
+  default: ({ channels, media }: ChannelVideoAlertsProps) =>
+    media.map((item) =>
+      channels.map(({ credentialId }) => (
+        <p key={credentialId}>{`checks ${item.id} for ${credentialId}`}</p>
+      )),
+    ),
+}));
 
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
@@ -172,6 +182,40 @@ describe('ModalPostPlatformsTab', () => {
         targets: [expect.objectContaining({ credentialId: 'cred-instagram' })],
       }),
     );
+  });
+
+  it('checks the video for the selected channels only', () => {
+    render(
+      <ModalPostPlatformsTab
+        credentials={[]}
+        isConnecting={false}
+        onConnect={vi.fn()}
+        form={createFormStub()}
+        ingredients={[
+          { category: IngredientCategory.VIDEO, id: 'video-1' } as IIngredient,
+        ]}
+        platformConfigs={[
+          platformConfig(),
+          platformConfig({
+            credentialId: 'cred-twitter',
+            enabled: false,
+            platform: CredentialPlatform.TWITTER,
+          }),
+        ]}
+        isLoading={false}
+        togglePlatform={vi.fn()}
+        updatePlatformConfig={vi.fn()}
+        getMinDateTime={() => TEST_MIN_DATE}
+        scheduleTimezone="UTC"
+      />,
+    );
+
+    expect(
+      screen.getByText('checks video-1 for cred-instagram'),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByText('checks video-1 for cred-twitter'),
+    ).not.toBeInTheDocument();
   });
 
   it('calls togglePlatform once when enabling a connected platform', () => {
