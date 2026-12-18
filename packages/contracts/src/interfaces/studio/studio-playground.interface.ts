@@ -191,6 +191,7 @@ export interface StudioPlaygroundSettings {
   avatarDelivery?: AvatarDelivery;
   /** Public URL of the chosen portrait, posted as `photoUrl`. */
   avatarPhotoUrl?: string;
+  avatarSceneUrl?: string;
   avatarRef?: HeyGenAvatarRef;
   voiceRef?: NonNullable<IBrandAgentConfig['defaultVoiceRef']>;
   blacklist: string[];

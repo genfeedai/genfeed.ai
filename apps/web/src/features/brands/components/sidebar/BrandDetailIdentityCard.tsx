@@ -34,6 +34,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
+import AvatarScenes from '@/features/avatar-scenes/AvatarScenes';
 import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
 import { useVoiceCatalog } from '@/features/library/voices/hooks/use-voice-catalog';
 import { useAvatarImages } from '@/hooks/data/ingredients/use-avatar-images/use-avatar-images';
@@ -325,6 +326,16 @@ export default function BrandDetailIdentityCard({
           onAvatarChange={setSelectedAvatarId}
         />
 
+        {selectedAvatarId ? (
+          <AvatarScenes
+            key={selectedAvatarId}
+            brandId={brandId}
+            presenter={selectedAvatarId}
+            scenes={brand.agentConfig?.avatarScenes}
+            onRefresh={onRefreshBrand}
+            playgroundHref={libraryHref(APP_ROUTES.STUDIO.PLAYGROUND)}
+          />
+        ) : null}
         {heygen.error ? (
           <InlineMessage size="xs" tone="muted">
             {heygen.error}

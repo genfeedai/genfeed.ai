@@ -29,6 +29,22 @@ vi.mock(
       mocks.identities(params),
   }),
 );
+vi.mock('@hooks/auth/use-authed-query/use-authed-query', () => ({
+  useAuthedQuery: () => ({
+    data: [
+      {
+        id: 'scene-1',
+        ingredientUrl: 'https://assets.test/office.jpg',
+        metadataLabel: 'Office',
+      },
+    ],
+    isLoading: false,
+    isError: false,
+  }),
+}));
+vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
+  useAuthedService: () => vi.fn(),
+}));
 vi.mock('next/navigation', () => ({
   usePathname: () => '/studio',
   useSearchParams: () => new URLSearchParams(),
@@ -152,6 +168,42 @@ describe('Studio identity catalog recovery', () => {
     });
   });
 
+  it('applies only the selected scene to a speaking presenter', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    mocks.brand.mockReturnValue({
+      selectedBrand: {
+        id: 'brand-1',
+        agentConfig: {
+          avatarScenes: [{ presenter: 'avatar-1', ingredientId: 'scene-1' }],
+        },
+      },
+    });
+    mocks.identities.mockReturnValue({
+      ...identities,
+      avatarOptions: [
+        { ...identities.avatarOptions[0], ingredientId: 'avatar-1' },
+      ],
+    });
+    render(
+      <StudioIdentityFields
+        settings={{
+          ...settings,
+          avatarPhotoUrl: 'https://assets.test/photo.jpg',
+          speech: 'Welcome',
+          voiceId: 'voice-1',
+          voiceRef: identities.voiceOptions[0].voiceRef,
+        }}
+        type="avatar"
+        onChange={onChange}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: 'Change scene' }));
+    await user.click(screen.getByRole('button', { name: 'Office' }));
+    expect(onChange.mock.calls).toEqual([
+      [{ avatarSceneUrl: 'https://assets.test/office.jpg' }],
+    ]);
+  });
   it('keeps avatar and voice on separate tabs and moves to Voice after an avatar is picked', async () => {
     const user = userEvent.setup();
     const onChange = vi.fn();

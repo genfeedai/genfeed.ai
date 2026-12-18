@@ -54,11 +54,14 @@ export function buildStudioSettingsPatchFromHandoff(
     patch.resolution = payload.resolution;
   }
   if (payload.avatarRef) {
+    patch.avatarSceneUrl = undefined;
     patch.avatarRef = payload.avatarRef;
     patch.avatarPhotoUrl = undefined;
   }
   if (payload.voiceRef) patch.voiceRef = payload.voiceRef;
   if (payload.avatarPhotoUrl && !payload.avatarRef) {
+    patch.avatarSceneUrl = undefined;
+    patch.avatarRef = undefined;
     patch.avatarPhotoUrl = payload.avatarPhotoUrl;
   }
   if (payload.voiceId) {

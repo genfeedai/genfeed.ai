@@ -76,6 +76,9 @@ export interface BrandAgentPlatformOverride {
 }
 
 export interface BrandAgentConfig {
+  /** Scene mutations are patch commands and are never stored. */
+  avatarSceneChange?: never;
+  avatarScenes?: { presenter: string; ingredientId: string }[];
   autoPublish?: BrandAgentAutoPublish;
   defaultAvatarIngredientId?: string;
   defaultAvatarRef?: HeyGenAvatarRef | null;

@@ -7,6 +7,7 @@ import {
   buildStudioAvatarSpeechRequest,
 } from './studio-avatar-request';
 import { getDefaultStudioPlaygroundSettings } from './studio-playground-settings';
+import { sanitizeStudioPlaygroundSettings } from './studio-playground-storage';
 
 const look = (supportedEngines: string[]) =>
   ({ avatarType: 'digital_twin', supportedEngines }) as HeyGenAvatarRef;
@@ -100,6 +101,39 @@ describe('narration heard first', () => {
     voiceRef,
   };
 
+  it('quotes and renders the scene instead of the native look, reusing the saved take after reloading', () => {
+    const avatarSceneUrl = 'https://assets.test/scene.jpg';
+    const draft = sanitizeStudioPlaygroundSettings('avatar', {
+      ...heard,
+      avatarSceneUrl,
+      avatarRef: {
+        ...look(['heygen-avatar-6']),
+        source: 'heygen-look',
+        lookId: 'native',
+        connection: {},
+      },
+    });
+    expect(draft.avatarRef?.lookId).toBe('native');
+    const request = buildStudioAvatarRequest(draft, 'Hello', '');
+    expect(request).toMatchObject({
+      photoUrl: avatarSceneUrl,
+      text: 'Hello',
+      audioIngredientId: 'narration-1',
+    });
+    expect(request.avatarRef).toBeUndefined();
+    expect(request.motion).toBeUndefined();
+    expect(
+      buildStudioAvatarRequest(
+        { ...draft, avatarSceneUrl: undefined },
+        'Hello',
+        '',
+      ).avatarRef,
+    ).toEqual(draft.avatarRef);
+    expect(buildStudioAvatarRequest(draft, 'New text', '')).toMatchObject({
+      voiceId: 'voice-1',
+      photoUrl: avatarSceneUrl,
+    });
+  });
   it('renders the exact audio that was heard, without a voice the API refuses beside it', () => {
     const request = buildStudioAvatarRequest(heard, 'Hello', '');
 

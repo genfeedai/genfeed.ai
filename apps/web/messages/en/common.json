@@ -1,4 +1,20 @@
 {
+  "avatarScenes": {
+    "change": "Change scene",
+    "title": "Presenter scenes",
+    "original": "Original portrait",
+    "error": "Could not update scenes. Please try again.",
+    "empty": "Add a generated or uploaded portrait from the Library.",
+    "loading": "Loading scenes…",
+    "selected": "Selected",
+    "unavailable": "Unavailable",
+    "remove": "Remove scene",
+    "cancel": "Cancel",
+    "add": "Add from Library",
+    "generate": "Generate scene in Studio",
+    "guidance": "Attach a presenter reference for the first scene. Studio uses a saved portrait for later edits. Add the finished image from the Library.",
+    "prompt": "Create a front-facing presenter portrait in a new setting. Use the attached presenter reference and preserve the face."
+  },
   "draftFeedback": {
     "older": "Show older links",
     "title": "Guest feedback",

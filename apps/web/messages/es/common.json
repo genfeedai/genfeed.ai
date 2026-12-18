@@ -1,4 +1,20 @@
 {
+  "avatarScenes": {
+    "change": "Cambiar escena",
+    "title": "Escenas del presentador",
+    "original": "Retrato original",
+    "error": "No se pudieron actualizar las escenas. Inténtalo de nuevo.",
+    "empty": "Añade un retrato generado o subido desde la biblioteca.",
+    "loading": "Cargando escenas…",
+    "selected": "Seleccionado",
+    "unavailable": "No disponible",
+    "remove": "Eliminar escena",
+    "cancel": "Cancelar",
+    "add": "Añadir desde la biblioteca",
+    "generate": "Generar escena en Studio",
+    "guidance": "Adjunta una referencia del presentador para la primera escena. Studio utiliza un retrato guardado para las siguientes ediciones. Añade la imagen final desde la biblioteca.",
+    "prompt": "Crea un retrato frontal del presentador en otro entorno. Usa la referencia adjunta y conserva el rostro."
+  },
   "draftFeedback": {
     "older": "Mostrar enlaces anteriores",
     "title": "Comentarios de invitados",

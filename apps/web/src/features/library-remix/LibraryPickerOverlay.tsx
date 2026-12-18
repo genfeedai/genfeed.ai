@@ -35,6 +35,8 @@ import {
 } from './use-library-picker';
 
 type LibraryPickerOverlayProps = {
+  readonly imagesOnly?: boolean;
+  readonly brandId?: string;
   readonly onSelect: (reference: AgentArtifactReference) => void;
 };
 
@@ -83,6 +85,8 @@ function toGridItem(ingredient: IIngredient): LibraryGridItem {
 }
 
 export default function LibraryPickerOverlay({
+  imagesOnly,
+  brandId,
   onSelect,
 }: LibraryPickerOverlayProps) {
   const translate = useTranslations('ui.libraryPicker');
@@ -97,7 +101,7 @@ export default function LibraryPickerOverlay({
     selectionFailure,
     setCategory,
     state,
-  } = useLibraryPicker({ onSelect });
+  } = useLibraryPicker({ onSelect, brandId });
   const managementHref = href(APP_ROUTES.LIBRARY.ROOT);
   const gridItems = useMemo(
     () => (state.status === 'ready' ? state.items.map(toGridItem) : []),
@@ -107,15 +111,19 @@ export default function LibraryPickerOverlay({
   return (
     <div className="flex min-h-0 flex-col">
       <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-3">
-        <SegmentedControl
-          ariaLabel="Library media type"
-          onValueChange={setCategory}
-          options={LIBRARY_PICKER_CATEGORIES.map((candidate) => ({
-            label: candidate.label,
-            value: candidate.key,
-          }))}
-          value={category}
-        />
+        {imagesOnly ? (
+          <span>{translate('choosePortrait')}</span>
+        ) : (
+          <SegmentedControl
+            ariaLabel="Library media type"
+            onValueChange={setCategory}
+            options={LIBRARY_PICKER_CATEGORIES.map((candidate) => ({
+              label: candidate.label,
+              value: candidate.key,
+            }))}
+            value={category}
+          />
+        )}
         <Link
           className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           href={managementHref}

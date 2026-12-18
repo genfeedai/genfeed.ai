@@ -1,4 +1,20 @@
 {
+  "avatarScenes": {
+    "change": "Changer de scène",
+    "title": "Scènes de présentation",
+    "original": "Portrait original",
+    "error": "Impossible de mettre à jour les scènes. Réessayez.",
+    "empty": "Ajoutez un portrait généré ou importé depuis la bibliothèque.",
+    "loading": "Chargement des scènes…",
+    "selected": "Sélectionné",
+    "unavailable": "Indisponible",
+    "remove": "Supprimer la scène",
+    "cancel": "Annuler",
+    "add": "Ajouter depuis la bibliothèque",
+    "generate": "Créer une scène dans Studio",
+    "guidance": "Joignez une photo de référence pour la première scène. Studio utilise ensuite un portrait enregistré. Ajoutez l’image finale depuis la bibliothèque.",
+    "prompt": "Créez un portrait de face dans un nouveau décor. Conservez le visage de la personne sur la photo jointe."
+  },
   "draftFeedback": {
     "older": "Afficher les liens plus anciens",
     "title": "Avis externe",

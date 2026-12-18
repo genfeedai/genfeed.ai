@@ -21,6 +21,7 @@ import { Text } from '@ui/typography/text';
 import { Check, Mic, UserRound } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { type ReactElement, useEffect, useRef, useState } from 'react';
+import AvatarScenes from '@/features/avatar-scenes/AvatarScenes';
 import StudioIdentityVoiceRow from '@/features/studio/playground/components/StudioIdentityVoiceRow';
 import {
   type StudioIdentityOption,
@@ -265,6 +266,7 @@ export default function StudioIdentityFields({
       Boolean(selectedVoiceOption) &&
       !isVoiceGenderCompatible(option.gender, selectedVoiceOption?.gender);
     onChange({
+      avatarSceneUrl: undefined,
       avatarRef: option.avatarRef,
       avatarPhotoUrl: option.avatarRef ? undefined : option.value,
       ...(isVoiceMismatched ? { voiceRef: undefined, voiceId: undefined } : {}),
@@ -513,155 +515,175 @@ export default function StudioIdentityFields({
     </Button>
   );
 
+  const presenter = settings.avatarRef
+    ? heyGenAvatarValue(settings.avatarRef)
+    : (selectedAvatarOption?.ingredientId ??
+      (settings.avatarPhotoUrl &&
+      settings.avatarPhotoUrl === brandDefaults?.defaultAvatarPhotoUrl
+        ? brandDefaults.defaultAvatarIngredientId
+        : undefined));
   return (
-    <Popover open={isOpen} onOpenChange={handleOpenChange}>
-      <PopoverTrigger asChild>
-        <Button
-          ariaLabel="Identity"
+    <>
+      <Popover open={isOpen} onOpenChange={handleOpenChange}>
+        <PopoverTrigger asChild>
+          <Button
+            ariaLabel="Identity"
+            className={cn(
+              'min-w-0 max-w-full gap-1.5 px-2.5 text-xs font-medium',
+              SHELL_CONTROL_HEIGHT_CLASS,
+            )}
+            isDisabled={isDisabled}
+            size={ButtonSize.SM}
+            textTransform="none"
+            title={
+              missingMessage ??
+              [avatarName, voiceName].filter(Boolean).join(' · ')
+            }
+            variant={ButtonVariant.GHOST}
+            withWrapper={false}
+          >
+            {isAvatarType ? (
+              <span className="flex min-w-0 items-center gap-1.5">
+                {hasAvatar ? (
+                  avatarThumbnail
+                ) : (
+                  <UserRound className="size-3.5 shrink-0 text-warning" />
+                )}
+                {/* ui-guard-allow:inline-message-hand-built -- tab trigger label, tinted only while the avatar is missing */}
+                <span
+                  className={cn(
+                    'max-w-32 truncate',
+                    !hasAvatar && 'text-warning',
+                  )}
+                >
+                  {avatarName ?? translate('identityTabAvatar')}
+                </span>
+                <span className="h-4 w-px shrink-0 bg-border" />
+              </span>
+            ) : null}
+            <span className="flex min-w-0 items-center gap-1.5">
+              <Mic
+                className={cn('size-3.5 shrink-0', !hasVoice && 'text-warning')}
+              />
+              {/* ui-guard-allow:inline-message-hand-built -- tab trigger label, tinted only while the voice is missing */}
+              <span
+                className={cn('max-w-32 truncate', !hasVoice && 'text-warning')}
+              >
+                {voiceName ?? translate('identityTabVoice')}
+              </span>
+            </span>
+          </Button>
+        </PopoverTrigger>
+        <PopoverPanelContent
+          align="start"
           className={cn(
-            'min-w-0 max-w-full gap-1.5 px-2.5 text-xs font-medium',
-            SHELL_CONTROL_HEIGHT_CLASS,
+            'flex max-h-[min(640px,var(--radix-popover-content-available-height,75vh))] flex-col overflow-hidden p-0',
+            isAvatarType
+              ? 'w-[min(760px,calc(100vw-2rem))]'
+              : 'w-[min(560px,calc(100vw-2rem))]',
           )}
-          isDisabled={isDisabled}
-          size={ButtonSize.SM}
-          textTransform="none"
-          title={
-            missingMessage ??
-            [avatarName, voiceName].filter(Boolean).join(' · ')
-          }
-          variant={ButtonVariant.GHOST}
-          withWrapper={false}
+          side="top"
         >
           {isAvatarType ? (
-            <span className="flex min-w-0 items-center gap-1.5">
-              {hasAvatar ? (
-                avatarThumbnail
-              ) : (
-                <UserRound className="size-3.5 shrink-0 text-warning" />
-              )}
-              {/* ui-guard-allow:inline-message-hand-built -- tab trigger label, tinted only while the avatar is missing */}
-              <span
-                className={cn(
-                  'max-w-32 truncate',
-                  !hasAvatar && 'text-warning',
+            <div className="flex min-h-0 flex-1">
+              <aside className="hidden w-48 shrink-0 flex-col gap-2.5 border-r border-border p-3 sm:flex">
+                <Text as="p" variant="eyebrow">
+                  {translate('identityPairing')}
+                </Text>
+                {pairingSlot(
+                  'avatar',
+                  translate('identityTabAvatar'),
+                  avatarName,
+                  <Avatar
+                    className="aspect-[4/3]"
+                    fallback={
+                      <UserRound className="size-5 text-muted-foreground" />
+                    }
+                    shape="square"
+                    size="fill"
+                    src={selectedAvatarOption?.preview}
+                  />,
                 )}
-              >
-                {avatarName ?? translate('identityTabAvatar')}
-              </span>
-              <span className="h-4 w-px shrink-0 bg-border" />
-            </span>
-          ) : null}
-          <span className="flex min-w-0 items-center gap-1.5">
-            <Mic
-              className={cn('size-3.5 shrink-0', !hasVoice && 'text-warning')}
-            />
-            {/* ui-guard-allow:inline-message-hand-built -- tab trigger label, tinted only while the voice is missing */}
-            <span
-              className={cn('max-w-32 truncate', !hasVoice && 'text-warning')}
-            >
-              {voiceName ?? translate('identityTabVoice')}
-            </span>
-          </span>
-        </Button>
-      </PopoverTrigger>
-      <PopoverPanelContent
-        align="start"
-        className={cn(
-          'flex max-h-[min(640px,var(--radix-popover-content-available-height,75vh))] flex-col overflow-hidden p-0',
-          isAvatarType
-            ? 'w-[min(760px,calc(100vw-2rem))]'
-            : 'w-[min(560px,calc(100vw-2rem))]',
-        )}
-        side="top"
-      >
-        {isAvatarType ? (
-          <div className="flex min-h-0 flex-1">
-            <aside className="hidden w-48 shrink-0 flex-col gap-2.5 border-r border-border p-3 sm:flex">
-              <Text as="p" variant="eyebrow">
-                {translate('identityPairing')}
-              </Text>
-              {pairingSlot(
-                'avatar',
-                translate('identityTabAvatar'),
-                avatarName,
-                <Avatar
-                  className="aspect-[4/3]"
-                  fallback={
-                    <UserRound className="size-5 text-muted-foreground" />
-                  }
-                  shape="square"
-                  size="fill"
-                  src={selectedAvatarOption?.preview}
-                />,
-              )}
-              {pairingSlot(
-                'voice',
-                translate('identityTabVoice'),
-                voiceName,
-                null,
-              )}
-            </aside>
-            <div className="flex min-w-0 flex-1 flex-col">
-              <SegmentedControl
-                ariaLabel={translate('identityTabsAria')}
-                className="mx-3 mt-3"
-                onValueChange={changeTab}
-                options={[
-                  {
-                    badge: tabBadge(hasAvatar),
-                    label: translate('identityTabAvatar'),
-                    value: 'avatar',
-                  },
-                  {
-                    badge: tabBadge(hasVoice),
-                    label: translate('identityTabVoice'),
-                    value: 'voice',
-                  },
-                ]}
-                value={activeTab}
-              />
-              <div className="mt-2 min-h-0 flex-1 overflow-y-auto px-3 pb-3">
-                <div className="sticky top-0 z-10 bg-muted pb-3">
-                  {searchInput}
+                {pairingSlot(
+                  'voice',
+                  translate('identityTabVoice'),
+                  voiceName,
+                  null,
+                )}
+              </aside>
+              <div className="flex min-w-0 flex-1 flex-col">
+                <SegmentedControl
+                  ariaLabel={translate('identityTabsAria')}
+                  className="mx-3 mt-3"
+                  onValueChange={changeTab}
+                  options={[
+                    {
+                      badge: tabBadge(hasAvatar),
+                      label: translate('identityTabAvatar'),
+                      value: 'avatar',
+                    },
+                    {
+                      badge: tabBadge(hasVoice),
+                      label: translate('identityTabVoice'),
+                      value: 'voice',
+                    },
+                  ]}
+                  value={activeTab}
+                />
+                <div className="mt-2 min-h-0 flex-1 overflow-y-auto px-3 pb-3">
+                  <div className="sticky top-0 z-10 bg-muted pb-3">
+                    {searchInput}
+                  </div>
+                  {errorNotice}
+                  {activeTab === 'avatar' ? avatarGrid : voiceList}
                 </div>
-                {errorNotice}
-                {activeTab === 'avatar' ? avatarGrid : voiceList}
               </div>
             </div>
-          </div>
-        ) : (
-          <div className="flex min-h-0 flex-1 flex-col">
-            <div className="shrink-0 p-3 pb-2">{searchInput}</div>
-            <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
-              {errorNotice}
-              {voiceList}
+          ) : (
+            <div className="flex min-h-0 flex-1 flex-col">
+              <div className="shrink-0 p-3 pb-2">{searchInput}</div>
+              <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
+                {errorNotice}
+                {voiceList}
+              </div>
             </div>
+          )}
+          <div className="flex shrink-0 items-center gap-3 border-t border-border px-3 py-2.5">
+            <InlineMessage
+              className="min-w-0 flex-1 truncate"
+              role="none"
+              size="xs"
+              tone={isComplete ? 'muted' : 'warning'}
+            >
+              {missingMessage ??
+                (isAvatarType
+                  ? translate('identityPairSummary', {
+                      avatar: avatarName ?? '',
+                      voice: voiceName ?? '',
+                    })
+                  : voiceName)}
+            </InlineMessage>
+            <Button
+              isDisabled={!isComplete}
+              label={translate('identityDone')}
+              onClick={() => setIsOpen(false)}
+              size={ButtonSize.SM}
+              variant={ButtonVariant.DEFAULT}
+            />
           </div>
-        )}
-        <div className="flex shrink-0 items-center gap-3 border-t border-border px-3 py-2.5">
-          <InlineMessage
-            className="min-w-0 flex-1 truncate"
-            role="none"
-            size="xs"
-            tone={isComplete ? 'muted' : 'warning'}
-          >
-            {missingMessage ??
-              (isAvatarType
-                ? translate('identityPairSummary', {
-                    avatar: avatarName ?? '',
-                    voice: voiceName ?? '',
-                  })
-                : voiceName)}
-          </InlineMessage>
-          <Button
-            isDisabled={!isComplete}
-            label={translate('identityDone')}
-            onClick={() => setIsOpen(false)}
-            size={ButtonSize.SM}
-            variant={ButtonVariant.DEFAULT}
-          />
-        </div>
-      </PopoverPanelContent>
-    </Popover>
+        </PopoverPanelContent>
+      </Popover>
+      {isAvatarType && presenter && selectedBrand?.id ? (
+        <AvatarScenes
+          key={presenter}
+          brandId={selectedBrand.id}
+          presenter={presenter}
+          scenes={brandDefaults?.avatarScenes}
+          isDisabled={isDisabled}
+          selected={settings.avatarSceneUrl}
+          onSelect={(avatarSceneUrl) => onChange({ avatarSceneUrl })}
+        />
+      ) : null}
+    </>
   );
 }
