@@ -1,0 +1,186 @@
+import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
+import {
+  settleIngredientGeneration,
+  settleSharedIngredientGeneration,
+  transitionIngredientStatus,
+} from '@api/collections/ingredients/utils/ingredient-status-transition.util';
+import { MetadataService } from '@api/collections/metadata/services/metadata.service';
+import { PostLifecycleService } from '@api/post-lifecycle/post-lifecycle.service';
+import { readChannelVideoPlatform } from '@api/services/channel-video/channel-video.constants';
+import type { IChannelVideoCompletion } from '@api/services/channel-video/channel-video.types';
+import {
+  formatMediaReadinessBlockers,
+  readBlockingDiagnostics,
+} from '@api/services/media-readiness/media-readiness.evaluator';
+import { MediaReadinessService } from '@api/services/media-readiness/media-readiness.service';
+import { scopedWhere } from '@api/tenancy/scoped-where';
+import {
+  type CredentialPlatform,
+  IngredientStatus,
+  Status,
+  TargetExecutionState,
+} from '@genfeedai/contracts';
+import { mediaProbeSchema } from '@genfeedai/contracts/api-types/contracts';
+import { LoggerService } from '@libs/logger/logger.service';
+import { PrismaService } from '@libs/prisma/prisma.service';
+import { Traced } from '@libs/tracing/traced';
+import { Injectable } from '@nestjs/common';
+
+const ENCODE_FAILURE_REASON = 'The video file could not be re-encoded.';
+const CONVERSION_FAILED_CODE = 'media_conversion_failed';
+
+/**
+ * Settles a channel copy when its encode ends (#13626). A copy counts as ready
+ * only after it passes the same readiness check as any other file; otherwise
+ * the posts waiting for it are paused with the reason.
+ */
+@Traced()
+@Injectable()
+export class ChannelVideoCompletionService {
+  constructor(
+    private readonly ingredientsService: IngredientsService,
+    private readonly mediaReadinessService: MediaReadinessService,
+    private readonly metadataService: MetadataService,
+    private readonly postLifecycleService: PostLifecycleService,
+    private readonly prisma: PrismaService,
+    private readonly loggerService: LoggerService,
+  ) {}
+
+  /** @returns false when the ingredient is not a channel copy. */
+  async handleCompletion(event: IChannelVideoCompletion): Promise<boolean> {
+    const { ingredientId, organizationId } = event;
+    const copy = await this.prisma.ingredient.findFirst({
+      select: {
+        generationSource: true,
+        metadataId: true,
+        parentId: true,
+        sourceActionId: true,
+      },
+      where: scopedWhere(organizationId, { id: ingredientId }),
+    });
+    const platform = copy && readChannelVideoPlatform(copy);
+    if (!platform) {
+      return false;
+    }
+
+    if (event.status === Status.FAILED) {
+      await this.fail(event);
+      return true;
+    }
+    // The shared variant counts a redelivered event as settled, so a check
+    // that was cut short runs again.
+    const isSettled = await settleSharedIngredientGeneration(
+      this.ingredientsService,
+      { id: ingredientId, organizationId, to: IngredientStatus.GENERATED },
+    );
+    if (isSettled) {
+      await this.verify(event, platform, copy.metadataId);
+    }
+    return true;
+  }
+
+  private async fail(event: IChannelVideoCompletion): Promise<void> {
+    const { ingredientId, organizationId } = event;
+    this.loggerService.error('Channel video conversion failed', event.error, {
+      copyId: ingredientId,
+      organizationId,
+    });
+    const isSettled = await settleIngredientGeneration(
+      this.ingredientsService,
+      {
+        data: { generationError: ENCODE_FAILURE_REASON },
+        id: ingredientId,
+        organizationId,
+        to: IngredientStatus.FAILED,
+      },
+    );
+    if (isSettled) {
+      await this.pausePosts(
+        organizationId,
+        ingredientId,
+        ENCODE_FAILURE_REASON,
+      );
+    }
+  }
+
+  private async verify(
+    event: IChannelVideoCompletion,
+    platform: CredentialPlatform,
+    metadataId: string | null,
+  ): Promise<void> {
+    const { ingredientId, organizationId } = event;
+    // Also measures the new file and stores the result on the copy. A file that
+    // cannot be reached yet is checked again when the post is delivered.
+    const report = await this.mediaReadinessService.evaluatePublishReadiness({
+      assetIds: [ingredientId],
+      organizationId,
+      platforms: [platform],
+    });
+    await this.saveMeasurements(organizationId, ingredientId, metadataId);
+
+    const blockers = readBlockingDiagnostics(report);
+    if (blockers.length === 0) {
+      return;
+    }
+    const reason = `The converted copy still does not fit the channel. ${formatMediaReadinessBlockers(blockers)}`;
+    await transitionIngredientStatus(this.ingredientsService, {
+      data: { generationError: reason },
+      from: IngredientStatus.GENERATED,
+      id: ingredientId,
+      organizationId,
+      to: IngredientStatus.REJECTED,
+    });
+    await this.pausePosts(organizationId, ingredientId, reason);
+  }
+
+  private async saveMeasurements(
+    organizationId: string,
+    copyId: string,
+    metadataId: string | null,
+  ): Promise<void> {
+    const copy = await this.prisma.ingredient.findFirst({
+      select: { mediaProbe: true },
+      where: scopedWhere(organizationId, { id: copyId }),
+    });
+    const probe = mediaProbeSchema.safeParse(copy?.mediaProbe);
+    if (!metadataId || !probe.success) {
+      return;
+    }
+    const { durationSeconds, height, sizeBytes, width } = probe.data;
+    await this.metadataService.patch(metadataId, {
+      ...(durationSeconds ? { duration: durationSeconds } : {}),
+      ...(sizeBytes ? { size: sizeBytes } : {}),
+      ...(height ? { height } : {}),
+      ...(width ? { width } : {}),
+    });
+  }
+
+  /** Posts already scheduled with the copy stop, and say why. */
+  private async pausePosts(
+    organizationId: string,
+    copyId: string,
+    reason: string,
+  ): Promise<void> {
+    const posts = await this.prisma.post.findMany({
+      select: { id: true },
+      where: scopedWhere(organizationId, {
+        ingredientLinks: { some: { ingredientId: copyId } },
+        targetExecutionState: TargetExecutionState.SCHEDULED,
+      }),
+    });
+    for (const post of posts) {
+      await this.postLifecycleService.transition({
+        error: {
+          code: CONVERSION_FAILED_CODE,
+          isRetryable: false,
+          message: `The video could not be converted for this channel. ${reason}`,
+        },
+        guard: { priorExecutionStates: [TargetExecutionState.SCHEDULED] },
+        nextState: TargetExecutionState.PAUSED,
+        organizationId,
+        postId: post.id,
+        reason: CONVERSION_FAILED_CODE,
+      });
+    }
+  }
+}

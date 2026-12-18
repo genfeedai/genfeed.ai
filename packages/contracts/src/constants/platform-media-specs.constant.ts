@@ -95,6 +95,7 @@ export const PLATFORM_MEDIA_SPECS: readonly PlatformMediaSpec[] = [
     defaultSeverity: 'error',
     documentationUrl:
       'https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/media',
+    isConversionEnabled: true,
     kind: 'video',
     maxDurationSeconds: 15 * 60,
     maxFileSizeBytes: 300 * MEGABYTE,

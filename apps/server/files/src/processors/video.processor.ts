@@ -60,6 +60,8 @@ export class VideoProcessor extends WorkerHost {
     switch (job.name) {
       case JOB_TYPES.MERGE_VIDEOS:
         return await this.handleMerge(job);
+      case JOB_TYPES.CONVERT_FOR_CHANNEL:
+        return await this.handleChannelConversion(job);
       case JOB_TYPES.RESIZE_VIDEO:
         return await this.handleResize(job);
       case JOB_TYPES.ADD_CAPTIONS:
@@ -254,6 +256,58 @@ export class VideoProcessor extends WorkerHost {
       );
       await this.publishFinalFailure(job, message);
       throw error;
+    }
+  }
+
+  async handleChannelConversion(job: Job<VideoJobData>): Promise<JobResult> {
+    const { ingredientId, params, metadata, userId, room } = job.data;
+    this.logger.log(`Processing channel conversion job for ${ingredientId}`);
+
+    try {
+      const target = params.channelVideoTarget;
+      if (!target) {
+        throw new Error('Channel conversion job has no target limits');
+      }
+      const tempPath = this.ffmpegService.getTempPath(
+        'channel-video',
+        ingredientId,
+      );
+      const inputPath = path.join(tempPath, 'input.mp4');
+      const outputPath = path.join(tempPath, 'output.mp4');
+
+      await this.downloadInput(params, inputPath);
+      await this.ffmpegService.convertForChannel(
+        inputPath,
+        outputPath,
+        target,
+        this.createProgressCallback(metadata.websocketUrl, userId, room),
+      );
+
+      const { s3Key, url } = await this.uploadAndEmitSuccess(
+        outputPath,
+        ingredientId,
+        'videos',
+        'video/mp4',
+        metadata.websocketUrl,
+        userId,
+        room,
+      );
+      await this.publishProcessed(job.data, { outputPath, s3Key, url });
+
+      return { outputPath, s3Key, success: true };
+    } catch (error: unknown) {
+      const message = getErrorMessage(error);
+      this.logger.error(`Channel conversion job failed: ${message}`);
+      await this.webSocketService.emitError(
+        metadata.websocketUrl,
+        message,
+        userId,
+        room,
+      );
+      await this.publishFinalFailure(job, message);
+      throw error;
+    } finally {
+      await this.ffmpegService.removeTempDir('channel-video', ingredientId);
     }
   }
 

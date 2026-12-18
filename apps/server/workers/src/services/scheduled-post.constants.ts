@@ -56,6 +56,9 @@ export const SCHEDULED_POST_SWEEP_PAGE_SIZE = 100;
  */
 export const SCHEDULED_POST_SWEEP_MAX_POSTS = 2000;
 
+/** The post waits for the converted copy of its video (#13626). */
+export const PUBLISH_MEDIA_CONVERTING_CODE = 'media_converting';
+
 /** A sweep lock not renewed within this window is taken to belong to a dead run. */
 export const SCHEDULED_POST_SWEEP_LOCK_TTL_MS = 2 * 60 * 1000;
 

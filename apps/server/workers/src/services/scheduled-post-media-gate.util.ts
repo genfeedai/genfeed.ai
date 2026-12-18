@@ -4,6 +4,7 @@ import { toValidationMedia } from '@api/collections/posts/services/channel-targe
 import {
   formatMediaReadinessBlockers,
   readBlockingDiagnostics,
+  readConvertingDiagnostics,
   readUncheckedRequiredDiagnostics,
   readWarningDiagnostics,
 } from '@api/services/media-readiness/media-readiness.evaluator';
@@ -39,6 +40,8 @@ export type MediaGateOutcome = {
   blockers: MediaReadinessDiagnostic[];
   /** The failing check's code, for the channel target error. */
   code: string;
+  /** Channel copies whose conversion is still running. */
+  converting: MediaReadinessDiagnostic[];
   /** Operator-facing reason, empty when nothing blocks. */
   message: string;
   /** Media the probe could not reach, on a platform that needs it measured. */
@@ -105,6 +108,7 @@ export function readMediaGateOutcome(
   return {
     blockers,
     code: blockers[0]?.code ?? 'media_not_ready',
+    converting: readConvertingDiagnostics(report),
     message: formatMediaReadinessBlockers(blockers),
     unchecked: readUncheckedRequiredDiagnostics(report),
     warnings: readWarningDiagnostics(report),

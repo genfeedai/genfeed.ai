@@ -48,6 +48,7 @@ class MockFFmpegService {
   addWatermark = vi.fn();
   trimVideo = vi.fn().mockResolvedValue(undefined);
   compressVideo = vi.fn();
+  convertForChannel = vi.fn().mockResolvedValue('output.mp4');
   adjustVolume = vi.fn();
   addSubtitle = vi.fn();
   generatePreview = vi.fn();
@@ -528,6 +529,50 @@ describe('VideoProcessor', () => {
         1920,
         expect.any(Function),
       );
+    });
+  });
+
+  // ==========================================================================
+  // handleChannelConversion
+  // ==========================================================================
+  describe('handleChannelConversion', () => {
+    const channelVideoTarget = {
+      audioBitrate: 128_000,
+      maxVideoBitrate: 20_000_000,
+      maxWidth: 1920,
+    };
+
+    it('encodes to the requested limits and stores the copy', async () => {
+      const data = createMockJobData({
+        params: { channelVideoTarget, s3Key: 'ingredients/videos/source' },
+      });
+
+      const result = await processor.process(
+        createMockJob(JOB_TYPES.CONVERT_FOR_CHANNEL, data),
+      );
+
+      expect(ffmpegService.convertForChannel).toHaveBeenCalledWith(
+        expect.stringContaining('input.mp4'),
+        expect.stringContaining('output.mp4'),
+        channelVideoTarget,
+        expect.any(Function),
+      );
+      expect(result).toMatchObject({ success: true });
+      expect(s3Service.uploadFile).toHaveBeenCalled();
+    });
+
+    it('fails without storing anything when the encode fails', async () => {
+      ffmpegService.convertForChannel.mockRejectedValueOnce(
+        new Error('encode failed'),
+      );
+      const data = createMockJobData({
+        params: { channelVideoTarget, s3Key: 'ingredients/videos/source' },
+      });
+
+      await expect(
+        processor.process(createMockJob(JOB_TYPES.CONVERT_FOR_CHANNEL, data)),
+      ).rejects.toThrow('encode failed');
+      expect(s3Service.uploadFile).not.toHaveBeenCalled();
     });
   });
 

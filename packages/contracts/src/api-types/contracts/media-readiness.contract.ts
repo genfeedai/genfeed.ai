@@ -102,6 +102,12 @@ export const platformMediaSpecSchema = z.object({
   defaultSeverity: publishingDiagnosticSeveritySchema,
   /** Provider documentation page the limits below were transcribed from. */
   documentationUrl: z.string().url(),
+  /**
+   * Whether an over-limit video may be converted to fit this entry. Set only
+   * after every limit was re-read in the provider documentation: the converter
+   * treats these values as the target, not just as a warning threshold.
+   */
+  isConversionEnabled: z.boolean().optional(),
   kind: mediaReadinessKindSchema,
   maxDurationSeconds: z.number().positive().optional(),
   maxFileSizeBytes: z.number().int().positive().optional(),

@@ -1,5 +1,6 @@
 import type { PostEntity } from '@api/collections/posts/entities/post.entity';
 import { TargetExecutionState } from '@genfeedai/contracts';
+import { PublishError } from '@genfeedai/contracts/interfaces';
 import { isRecord } from '@genfeedai/utils/data/extract.util';
 import {
   createChannelTargetError,
@@ -7,6 +8,7 @@ import {
   isRetryablePublishError,
 } from '@workers/crons/posts/post-publish-error.util';
 import {
+  PUBLISH_MEDIA_CONVERTING_CODE,
   PUBLISH_OUTCOME_UNCONFIRMED_CODE,
   PUBLISH_OUTCOME_UNVERIFIED_CODE,
   PUBLISH_TOKEN_REFRESHED_CODE,
@@ -24,11 +26,21 @@ import type {
 } from '@workers/services/scheduler-publish-state.service';
 
 /**
- * What a retry does beyond going back to SCHEDULED: wait out a rate limit, or
- * run again at once after the token was refreshed. Neither spends the retry
- * budget.
+ * What a retry does beyond going back to SCHEDULED: wait out a rate limit, wait
+ * for a converted copy, or run again at once after the token was refreshed. None
+ * of them spends the retry budget.
  */
-export type RetryPlan = RateLimitPlan | { kind: 'refreshed' };
+export type RetryPlan =
+  | RateLimitPlan
+  | { kind: 'converting' }
+  | { kind: 'refreshed' };
+
+function isConvertingError(error: unknown): boolean {
+  return (
+    error instanceof PublishError &&
+    error.providerCode === PUBLISH_MEDIA_CONVERTING_CODE
+  );
+}
 
 /**
  * Whether a failed publish goes back to SCHEDULED, and what it says. A failure
@@ -36,7 +48,8 @@ export type RetryPlan = RateLimitPlan | { kind: 'refreshed' };
  * reset and never spends the retry budget; any other retryable failure spends
  * one of `maxAttempts`. An ambiguous outcome counts as retryable so it reaches
  * the soft retry that verifies it. A refreshed token retries at once and, like
- * a rate limit, spends nothing.
+ * a rate limit, spends nothing. So does a wait for a converted copy, which ends
+ * when the copy is ready or its conversion fails or times out.
  */
 export function decideRetry(
   post: PostEntity,
@@ -55,6 +68,14 @@ export function decideRetry(
       errorMessage: failure.message,
       isRetryable: true,
       plan: recovery,
+    };
+  }
+  if (isConvertingError(failure.error)) {
+    return {
+      canRetry: true,
+      errorMessage: failure.message,
+      isRetryable: true,
+      plan: { kind: 'converting' },
     };
   }
   const rateLimit = planRateLimitedRetry(post, failure);
@@ -90,6 +111,8 @@ export function buildRetryWrite(
 } {
   const waiting = plan?.kind === 'wait' ? plan : null;
   const isRefreshed = plan?.kind === 'refreshed';
+  const isBudgetKept =
+    waiting !== null || isRefreshed || plan?.kind === 'converting';
   return {
     guard: workflowExecutionId
       ? {
@@ -108,7 +131,7 @@ export function buildRetryWrite(
       lastAttemptAt: isRefreshed
         ? new Date(Date.now() - SCHEDULED_POST_RETRY_BACKOFF_SECONDS * 1000)
         : (waiting?.lastAttemptAt ?? new Date()),
-      retryCount: (post.retryCount || 0) + (waiting || isRefreshed ? 0 : 1),
+      retryCount: (post.retryCount || 0) + (isBudgetKept ? 0 : 1),
       ...(workflowExecutionId ? { workflowExecutionId } : {}),
     },
   };
@@ -116,6 +139,7 @@ export function buildRetryWrite(
 
 /** Codes that say the worker is still waiting, not what the provider answered. */
 const WAITING_ERROR_CODES: ReadonlySet<string> = new Set([
+  PUBLISH_MEDIA_CONVERTING_CODE,
   PUBLISH_OUTCOME_UNCONFIRMED_CODE,
   PUBLISH_OUTCOME_UNVERIFIED_CODE,
   PUBLISH_TOKEN_REFRESHED_CODE,

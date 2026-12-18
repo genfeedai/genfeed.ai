@@ -54,6 +54,7 @@ import { AgentTranslatePostToolHandler } from '@api/services/agent-orchestrator/
 import { AutonomousPublishPolicyService } from '@api/services/autonomous-publishing/autonomous-publish-policy.service';
 import { BrandCopyCheckService } from '@api/services/brand-copy-check/brand-copy-check.service';
 import { CacheService } from '@api/services/cache/cache.service';
+import { ChannelVideoService } from '@api/services/channel-video/channel-video.service';
 import { MediaReadinessService } from '@api/services/media-readiness/media-readiness.service';
 import { TurboRunService } from '@api/services/turbo-run/turbo-run.service';
 import {
@@ -125,6 +126,8 @@ export class AgentPublishToolHandler {
     private readonly brandCopyCheckService?: BrandCopyCheckService,
     @Optional()
     private readonly translatePostHandler?: AgentTranslatePostToolHandler,
+    @Optional()
+    private readonly channelVideoService?: ChannelVideoService,
   ) {}
 
   async recordExternalPublication(
@@ -246,10 +249,12 @@ export class AgentPublishToolHandler {
 
     const mediaGate = await resolveAgentPublishMediaGate({
       contentId,
+      converter: this.channelVideoService,
       gate: this.mediaReadinessService,
       media,
       organizationId: ctx.organizationId,
       platforms: createdPlatforms,
+      targets: resolvedTargets.targets,
     });
     if (mediaGate.blockedResult) {
       return mediaGate.blockedResult;

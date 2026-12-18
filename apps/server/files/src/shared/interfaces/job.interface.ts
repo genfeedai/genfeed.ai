@@ -6,6 +6,7 @@ import type {
 import type {
   ClipperReferenceFrameSet,
   ICaptionBurnStyle,
+  IChannelVideoTarget,
   IEditorRenderCorrelation,
   IEditorRenderJobParams,
 } from '@genfeedai/contracts/interfaces';
@@ -107,6 +108,9 @@ export interface VideoProcessingParams {
   editorSourceStorageKeys?: IEditorRenderJobParams['sourceStorageKeys'];
   snapshot?: IEditorRenderJobParams['snapshot'];
   editorRender?: IEditorRenderCorrelation;
+
+  // Channel conversion params
+  channelVideoTarget?: IChannelVideoTarget;
 
   // Resize params
   width?: number;

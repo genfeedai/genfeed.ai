@@ -1,3 +1,4 @@
+import { CHANNEL_VIDEO_GENERATION_SOURCE } from '@api/services/channel-video/channel-video.constants';
 import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { MediaReadinessService } from '@api/services/media-readiness/media-readiness.service';
 import type { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
@@ -121,6 +122,39 @@ describe('MediaReadinessService', () => {
     });
     expect(report.diagnostics).toEqual([]);
   });
+
+  it.each([
+    { code: 'media_converting', isBlocked: false, status: 'PROCESSING' },
+    { code: 'media_conversion_failed', isBlocked: true, status: 'FAILED' },
+  ])(
+    'reports a $status channel copy without probing its missing file',
+    async ({ code, isBlocked, status }) => {
+      const { probeMediaFromUrl, service } = makeHarness([
+        {
+          category: IngredientCategory.VIDEO,
+          cdnUrl: null,
+          fileSize: null,
+          generationError: 'The encoder stopped.',
+          generationSource: CHANNEL_VIDEO_GENERATION_SOURCE,
+          id: 'copy-1',
+          mediaProbe: null,
+          status,
+        },
+      ]);
+
+      const report = await service.evaluatePublishReadiness({
+        assetIds: ['copy-1'],
+        organizationId: 'org-1',
+        platforms: [CredentialPlatform.INSTAGRAM],
+      });
+
+      expect(report.isBlocked).toBe(isBlocked);
+      expect(report.diagnostics.map((diagnostic) => diagnostic.code)).toEqual([
+        code,
+      ]);
+      expect(probeMediaFromUrl).not.toHaveBeenCalled();
+    },
+  );
 
   it('reuses persisted probe metadata instead of probing again', async () => {
     const { probeMediaFromUrl, service, updateMany } = makeHarness([

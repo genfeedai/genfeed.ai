@@ -35,6 +35,7 @@ import {
   withMediaWarningProvenance,
   withMediaWarnings,
 } from '@api/publish-approvals/publish-approval-media-gate';
+import { prepareApprovalMedia } from '@api/publish-approvals/publish-approval-media-preparer';
 import {
   ACTIVE_APPROVAL_STATUSES,
   reuseApproval,
@@ -51,6 +52,7 @@ import {
   isYoutubePlatform,
 } from '@api/publish-approvals/youtube-member-approval';
 import type { ServerLogger, ServerPrisma } from '@api/server.dependencies';
+import type { IPublishApprovalMediaPreparer } from '@api/services/channel-video/channel-video.types';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import {
   PersistedReviewDecision,
@@ -104,6 +106,7 @@ export class PublishApprovalsService {
     private readonly mediaReadinessGate?: IMediaReadinessGate,
     /** Holds back posts whose brand receipt is not cleared (#5786). */
     private readonly publishHold?: IPublishApprovalHold,
+    private readonly mediaPreparer?: IPublishApprovalMediaPreparer,
   ) {}
 
   /** Refuses the post's author approving it when someone else could (#8602). */
@@ -192,7 +195,7 @@ export class PublishApprovalsService {
   ): Promise<IPublishApproval> {
     const client = params.transaction ?? this.prisma;
     const input = this.contractCodec.parseCreateInput(params.body);
-    const post = await this.getPostOrThrow(
+    let post = await this.getPostOrThrow(
       params.organizationId,
       input.postId,
       client,
@@ -205,6 +208,14 @@ export class PublishApprovalsService {
       throw new ConflictException('Publish approval context version is stale.');
     }
     this.contractCodec.assertScheduleIntent(post, input.scheduleIntent);
+    const destinations = this.contractCodec.canonicalDestinations(post);
+    post = await prepareApprovalMedia({
+      client,
+      destinations,
+      post,
+      preparer: this.mediaPreparer,
+      request: params,
+    });
 
     const versionPin =
       await this.artifactReferenceService.createOrReuseVersionPin({
@@ -219,7 +230,6 @@ export class PublishApprovalsService {
         transaction: params.transaction,
       });
 
-    const destinations = this.contractCodec.canonicalDestinations(post);
     const mediaWarnings = await assertApprovalMediaReady({
       destinations,
       gate: this.mediaReadinessGate,

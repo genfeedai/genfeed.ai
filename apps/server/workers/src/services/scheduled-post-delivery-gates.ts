@@ -46,6 +46,7 @@ import {
   type QuotaCheckResult,
 } from '@workers/crons/posts/post-publish-error.util';
 import { createPostLinkShortener } from '@workers/services/post-link-shortener.factory';
+import { PUBLISH_MEDIA_CONVERTING_CODE } from '@workers/services/scheduled-post.constants';
 import { readPostString } from '@workers/services/scheduled-post.utils';
 import type {
   DeliveryGateFailure,
@@ -506,6 +507,13 @@ export class ScheduledPostDeliveryGates {
       });
     }
     if (outcome.blockers.length === 0) {
+      if (outcome.converting.length > 0) {
+        throw new PublishError(
+          PublishErrorKind.RETRY_LATER,
+          'The converted copy of the video is still being made; the post goes out when it is ready.',
+          { providerCode: PUBLISH_MEDIA_CONVERTING_CODE },
+        );
+      }
       if (
         outcome.unchecked.length > 0 &&
         (post.retryCount ?? 0) < MAX_UNCHECKED_MEDIA_HOLDS

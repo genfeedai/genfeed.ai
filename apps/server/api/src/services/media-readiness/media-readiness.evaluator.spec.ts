@@ -3,6 +3,7 @@ import {
   formatMediaReadinessBlockers,
   hasPlatformMediaSpecs,
   readBlockingDiagnostics,
+  readConvertingDiagnostics,
   readUncheckedRequiredDiagnostics,
   readWarningDiagnostics,
 } from '@api/services/media-readiness/media-readiness.evaluator';
@@ -58,6 +59,43 @@ function asset(
 }
 
 describe('evaluateMediaReadiness', () => {
+  it('reports a copy still being converted without blocking it', () => {
+    const report = evaluateMediaReadiness({
+      assets: [
+        {
+          assetId: 'copy-1',
+          conversion: { state: 'processing' },
+          kind: 'video',
+          probe: null,
+        },
+      ],
+      platforms: [CredentialPlatform.INSTAGRAM],
+    });
+
+    expect(report.isBlocked).toBe(false);
+    expect(readConvertingDiagnostics(report)).toHaveLength(1);
+    expect(readUncheckedRequiredDiagnostics(report)).toEqual([]);
+  });
+
+  it('blocks a copy whose conversion failed and gives the reason', () => {
+    const report = evaluateMediaReadiness({
+      assets: [
+        {
+          assetId: 'copy-1',
+          conversion: { reason: 'No usable file.', state: 'failed' },
+          kind: 'video',
+          probe: null,
+        },
+      ],
+      platforms: [CredentialPlatform.INSTAGRAM],
+    });
+
+    expect(report.isBlocked).toBe(true);
+    expect(
+      formatMediaReadinessBlockers(readBlockingDiagnostics(report)),
+    ).toContain('No usable file.');
+  });
+
   it('passes a compliant reel with no diagnostics', () => {
     const report = evaluateMediaReadiness({
       assets: [asset('video')],

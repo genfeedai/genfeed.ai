@@ -81,6 +81,8 @@ describe('Credentials split controllers', () => {
     'replacePostingTimes',
     'addPostingTime',
     'removePostingTime',
+    'updateVideoConversionSetting',
+    'convertVideo',
   ] as const)(
     'preserves posting configuration API-key scopes on %s',
     (methodName) => {

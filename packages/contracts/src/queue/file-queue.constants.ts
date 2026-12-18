@@ -16,6 +16,7 @@ export const FILE_JOB_TYPES = {
   CLEANUP_TEMP_FILES: 'cleanup-temp-files',
   CLIP_MEDIA: 'clip-media',
   CLIP_TRIM: 'clip-trim',
+  CONVERT_FOR_CHANNEL: 'convert-for-channel',
   CONVERT_TO_PORTRAIT: 'convert-to-portrait',
   CREATE_CLIPS: 'create-clips',
   DOWNLOAD_FILE: 'download-file',

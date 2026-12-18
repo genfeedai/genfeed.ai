@@ -32,6 +32,7 @@ export * from './channel-capabilities.contract';
 export * from './channel-caption.contract';
 export * from './channel-hashtags.contract';
 export * from './channel-repurpose.contract';
+export * from './channel-video.contract';
 export * from './clipper-highlight-detection.contract';
 export * from './content-geo-optimization.contract';
 export * from './content-intelligence-generation.contract';

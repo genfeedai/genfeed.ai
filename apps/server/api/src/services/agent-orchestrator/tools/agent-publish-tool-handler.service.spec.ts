@@ -181,6 +181,9 @@ function createHandler(
     createManualReviewTurboRun: vi.fn().mockResolvedValue({ id: 'review' }),
   };
   const logger = { error: vi.fn(), log: vi.fn(), warn: vi.fn() };
+  const channelVideoService = {
+    usesConvertedCopy: vi.fn().mockResolvedValue(false),
+  };
   const handler = new AgentPublishToolHandler(
     postGroupsService as never,
     postsService as never,
@@ -203,10 +206,13 @@ function createHandler(
     autonomousPolicy as never,
     turboRunService as never,
     undefined,
+    undefined,
+    channelVideoService as never,
   );
 
   return {
     autonomousPolicy,
+    channelVideoService,
     turboRunService,
     agentPublishAuditsService,
     agentScopeContextService,
@@ -686,6 +692,67 @@ describe('AgentPublishToolHandler per-channel review', () => {
 
       expect(h.postGroupsService.publishNow.mock.calls.length > 0).toBe(
         isPublished,
+      );
+    },
+  );
+
+  it.each([
+    { convertingAccounts: ['cred-1', 'cred-2'], isSuccess: true },
+    { convertingAccounts: ['cred-1'], isSuccess: false },
+  ])(
+    'follows the convert setting of every target account: $convertingAccounts',
+    async ({ convertingAccounts, isSuccess }) => {
+      const h = createHandler();
+      h.ingredientsService.findOne.mockResolvedValue({
+        brandId: 'brand-1',
+        category: IngredientCategory.VIDEO,
+        id: 'ingredient-1',
+      });
+      h.credentialsService.find.mockResolvedValue([
+        { id: 'cred-1', isConnected: true, platform: 'INSTAGRAM' },
+        { id: 'cred-2', isConnected: true, platform: 'INSTAGRAM' },
+      ]);
+      h.mediaReadinessService.evaluatePublishReadiness.mockResolvedValue({
+        checkedAt: '2026-12-18T10:00:00.000Z',
+        diagnostics: [
+          {
+            actual: '43.7Mbps',
+            assetId: 'ingredient-1',
+            code: 'media_video_bitrate_above_maximum',
+            kind: 'video',
+            limit: 'maximum 25Mbps',
+            message: 'instagram: Video bitrate 43.7Mbps is too high.',
+            platform: CredentialPlatform.INSTAGRAM,
+            property: 'videoBitrate',
+            severity: 'error',
+          },
+        ],
+        isBlocked: true,
+      });
+      h.channelVideoService.usesConvertedCopy.mockImplementation(
+        async ({ credentialId }: { credentialId: string }) =>
+          convertingAccounts.includes(credentialId),
+      );
+
+      const result = await h.handler.createPost(
+        {
+          caption: 'Launch post',
+          contentId: 'ingredient-1',
+          sourceActionId: 'action-1',
+          targets: ['cred-1', 'cred-2'].map((credentialId) => ({
+            credentialId,
+            platform: 'instagram',
+            visibility: PostVisibility.PUBLIC,
+          })),
+        },
+        confirmedContext('brand-1'),
+      );
+
+      expect(result.success).toBe(isSuccess);
+      expect(h.postGroupsService.create.mock.calls.length > 0).toBe(isSuccess);
+      expect(JSON.stringify(result)).toContain('43.7Mbps');
+      expect(JSON.stringify(result).includes('A converted copy')).toBe(
+        isSuccess,
       );
     },
   );

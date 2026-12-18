@@ -502,6 +502,52 @@ describe('ScheduledPostDeliveryService', () => {
     });
   });
 
+  it('waits for a converted copy without spending the retry budget', async () => {
+    mocks.mediaReadinessService.evaluatePublishReadiness.mockResolvedValue({
+      checkedAt: '2026-12-18T10:00:00.000Z',
+      diagnostics: [
+        {
+          actual: null,
+          assetId: 'copy-1',
+          code: 'media_converting',
+          kind: 'video',
+          limit: null,
+          message: 'instagram: The converted copy is still being made.',
+          platform: CredentialPlatform.INSTAGRAM,
+          property: 'asset',
+          severity: 'warning',
+        },
+      ],
+      isBlocked: false,
+    });
+    const publish = mockSuccessfulPublisher(mocks, {
+      platform: CredentialPlatform.INSTAGRAM,
+    });
+
+    await executeDelivery(
+      mocks,
+      createScheduledPost({
+        ingredients: [{ id: 'copy-1' }],
+        platform: CredentialPlatform.INSTAGRAM,
+        retryCount: 2,
+      }),
+      'scheduled_sweep',
+    );
+
+    expect(publish).not.toHaveBeenCalled();
+    const write =
+      mocks.schedulerPublishStateService.transitionPost.mock.calls.at(-1)?.[1];
+    expect(write).toMatchObject({
+      error: {
+        code: 'media_converting',
+        isRetryable: true,
+        message: expect.stringContaining('converted copy'),
+      },
+      executionState: TargetExecutionState.SCHEDULED,
+    });
+    expect(JSON.stringify(write)).not.toContain('"retryCount":3');
+  });
+
   it('gates the assets of immediate thread children too', async () => {
     mockSuccessfulPublisher(mocks);
     const post = createScheduledPost({

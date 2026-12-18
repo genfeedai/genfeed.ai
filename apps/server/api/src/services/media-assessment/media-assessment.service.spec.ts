@@ -1,4 +1,5 @@
 import type { PlatformSettingsService } from '@api/collections/platform-settings/services/platform-settings.service';
+import { CHANNEL_VIDEO_GENERATION_SOURCE } from '@api/services/channel-video/channel-video.constants';
 import {
   MediaAssessmentService,
   toPolicyMediaAssessment,
@@ -80,7 +81,11 @@ function makeHarness(options: {
   /** Explicit ingredient rows by id, for derived-asset chains. */
   ingredientRows?: Record<
     string,
-    { generationHarness?: unknown; parentId?: string | null }
+    {
+      generationHarness?: unknown;
+      generationSource?: string;
+      parentId?: string | null;
+    }
   >;
   categories?: Record<string, string>;
   textDecisions?: Record<string, unknown>[];
@@ -136,6 +141,7 @@ function makeHarness(options: {
                     explicit?.generationHarness ??
                     options.generationHarness ??
                     null,
+                  generationSource: explicit?.generationSource ?? null,
                   id,
                   parentId: explicit?.parentId ?? null,
                 },
@@ -199,6 +205,28 @@ describe('MediaAssessmentService', () => {
       expect(policy.reason).toContain('Brand enhancement failed');
     },
   );
+
+  it('covers a channel copy with the assessment of its original', async () => {
+    const assess = async (generationSource?: string) => {
+      const { service } = makeHarness({
+        config: { OPENAI_API_KEY: 'key' },
+        ingredientRows: {
+          'asset-1': { generationSource, parentId: 'original' },
+          original: {},
+        },
+        moderations: [moderationRow('original', 0)],
+        perceptions: [perceptionRow('original')],
+      });
+      const { reasons } = await service.assessPublishMedia(REQUEST);
+      return reasons.map((reason) => reason.assetId);
+    };
+
+    // The copy has no assessment of its own; any other derived asset needs one.
+    expect(await assess(CHANNEL_VIDEO_GENERATION_SOURCE)).not.toContain(
+      'asset-1',
+    );
+    expect(await assess()).toContain('asset-1');
+  });
 
   it('refuses auto-publish for an asset derived from a failed-enhancement original', async () => {
     const { service } = makeHarness({

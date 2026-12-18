@@ -28,6 +28,8 @@ import type {
 
 /** Raised when the probe, not the file, is at fault. */
 const MEDIA_PROBE_UNAVAILABLE_CODE = 'media_probe_unavailable';
+/** The attached file is a channel copy that is still being converted. */
+const MEDIA_CONVERTING_CODE = 'media_converting';
 
 type DiagnosticDraft = {
   actual: string;
@@ -417,10 +419,56 @@ const PROBE_FAILURE_DRAFTS: Record<MediaProbeFailure, DiagnosticDraft> = {
   },
 };
 
+/**
+ * A copy without a file yet has no limits to check. Severity is fixed here
+ * rather than taken from the spec: it describes the state of the copy, not a
+ * platform limit. Approval accepts a running conversion; delivery waits for it
+ * (`readConvertingDiagnostics`) and never sends the original instead.
+ */
+function conversionDiagnostics(
+  asset: IMediaReadinessAsset,
+  platform: CredentialPlatform,
+): MediaReadinessDiagnostic[] {
+  const base = {
+    assetId: asset.assetId,
+    kind: asset.kind,
+    limit: 'finished conversion',
+    platform,
+    property: 'asset',
+  } as const;
+  if (asset.conversion?.state === 'processing') {
+    return [
+      {
+        ...base,
+        actual: 'converting',
+        code: MEDIA_CONVERTING_CODE,
+        message: `${platform}: This post uses a converted copy of the video. The conversion is still running.`,
+        severity: 'warning',
+      },
+    ];
+  }
+  if (asset.conversion?.state === 'failed') {
+    return [
+      {
+        ...base,
+        actual: 'conversion failed',
+        code: 'media_conversion_failed',
+        message: `${platform}: The video could not be converted: ${asset.conversion.reason ?? 'unknown error'}`,
+        severity: 'error',
+      },
+    ];
+  }
+  return [];
+}
+
 function evaluateAssetForPlatform(
   asset: IMediaReadinessAsset,
   platform: CredentialPlatform,
 ): MediaReadinessDiagnostic[] {
+  if (asset.conversion && asset.conversion.state !== 'ready') {
+    return conversionDiagnostics(asset, platform);
+  }
+
   const spec = getPlatformMediaSpec(platform, asset.kind);
   if (!spec) {
     // No seeded spec for this platform and media kind: nothing deterministic
@@ -529,6 +577,15 @@ export function readUncheckedRequiredDiagnostics(
       code === MEDIA_PROBE_UNAVAILABLE_CODE &&
       kind !== null &&
       getPlatformMediaSpec(platform, kind)?.severities.measurement === 'error',
+  );
+}
+
+/** Copies whose conversion has not finished: delivery must wait for them. */
+export function readConvertingDiagnostics(
+  report: MediaReadinessReport,
+): MediaReadinessDiagnostic[] {
+  return report.diagnostics.filter(
+    ({ code }) => code === MEDIA_CONVERTING_CODE,
   );
 }
 

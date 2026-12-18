@@ -1,4 +1,5 @@
 import { PlatformSettingsService } from '@api/collections/platform-settings/services/platform-settings.service';
+import { CHANNEL_VIDEO_GENERATION_SOURCE } from '@api/services/channel-video/channel-video.constants';
 import { resolveVisionGateMode } from '@api/services/media-assessment/media-gate.settings';
 import { MAX_VISION_ATTEMPTS } from '@api/services/media-assessment/media-vision-evaluation.service';
 import {
@@ -390,6 +391,7 @@ export class MediaAssessmentService implements IMediaPublishGate {
       select: {
         category: true,
         generationHarness: true,
+        generationSource: true,
         id: true,
         parentId: true,
       },
@@ -419,9 +421,19 @@ export class MediaAssessmentService implements IMediaPublishGate {
         });
       }
     }
-    return rows
-      .filter((row) => resolveMediaKind(row.category) !== null)
-      .map((row) => row.id);
+    // A channel copy is the same video re-encoded, so the original's assessment
+    // is the one that covers it.
+    return [
+      ...new Set(
+        rows
+          .filter((row) => resolveMediaKind(row.category) !== null)
+          .map((row) =>
+            row.generationSource === CHANNEL_VIDEO_GENERATION_SOURCE
+              ? (row.parentId ?? row.id)
+              : row.id,
+          ),
+      ),
+    ];
   }
 
   /**

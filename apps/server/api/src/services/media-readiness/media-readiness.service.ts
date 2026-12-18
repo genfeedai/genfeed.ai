@@ -1,3 +1,4 @@
+import { readChannelVideoConversion } from '@api/services/channel-video/channel-video.constants';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { resolveMediaKind } from '@api/services/media-readiness/media-kind.util';
 import {
@@ -15,6 +16,7 @@ import {
 } from '@genfeedai/contracts/api-types/contracts';
 import type {
   IMediaReadinessAsset,
+  IMediaReadinessConversion,
   IMediaReadinessGate,
   IMediaReadinessRequest,
 } from '@genfeedai/contracts/interfaces';
@@ -51,6 +53,7 @@ type ProbeOutcome = Pick<IMediaReadinessAsset, 'probe' | 'probeFailure'>;
 
 type ProbeableAsset = {
   assetId: string;
+  conversion?: IMediaReadinessConversion;
   fileSize: number | null;
   kind: MediaReadinessKind;
   persistedProbe: MediaProbe | null;
@@ -105,11 +108,14 @@ export class MediaReadinessService implements IMediaReadinessGate {
     const loaded = await this.loadAssets(request.organizationId, assetIds);
     const assets: IMediaReadinessAsset[] = [];
     for (const candidate of loaded.candidates) {
-      assets.push({
-        assetId: candidate.assetId,
-        kind: candidate.kind,
-        ...(await this.resolveProbe(request.organizationId, candidate)),
-      });
+      const { assetId, conversion, kind } = candidate;
+      // A copy without a file yet must not be probed: the outcome would read
+      // as an outage rather than as a conversion that is still running.
+      const outcome =
+        conversion && conversion.state !== 'ready'
+          ? { probe: null }
+          : await this.resolveProbe(request.organizationId, candidate);
+      assets.push({ assetId, conversion, kind, ...outcome });
     }
 
     return evaluateMediaReadiness({
@@ -128,8 +134,11 @@ export class MediaReadinessService implements IMediaReadinessGate {
         category: true,
         cdnUrl: true,
         fileSize: true,
+        generationError: true,
+        generationSource: true,
         id: true,
         mediaProbe: true,
+        status: true,
       },
       where: scopedWhere(organizationId, { id: { in: [...assetIds] } }),
     });
@@ -147,6 +156,7 @@ export class MediaReadinessService implements IMediaReadinessGate {
       return [
         {
           assetId: row.id,
+          conversion: readChannelVideoConversion(row),
           fileSize: row.fileSize ?? null,
           kind,
           persistedProbe: this.parsePersistedProbe(row.id, row.mediaProbe),

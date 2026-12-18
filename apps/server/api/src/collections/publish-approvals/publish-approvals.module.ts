@@ -4,6 +4,8 @@ import { AgentArtifactReferenceService, SERVER_TOKENS } from '@api/index';
 import { BrandPublishPolicyModule } from '@api/services/brand-publish-policy/brand-publish-policy.module';
 import { BrandPublishPolicyService } from '@api/services/brand-publish-policy/brand-publish-policy.service';
 import { BrandedPublishHoldService } from '@api/services/branded-text-generation/branded-publish-hold.service';
+import { ChannelVideoModule } from '@api/services/channel-video/channel-video.module';
+import { ChannelVideoService } from '@api/services/channel-video/channel-video.service';
 import { MediaAssessmentModule } from '@api/services/media-assessment/media-assessment.module';
 import { MediaAssessmentService } from '@api/services/media-assessment/media-assessment.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -13,7 +15,11 @@ import { Module } from '@nestjs/common';
 @Module({
   controllers: [PublishApprovalsController],
   exports: [PublishApprovalsService],
-  imports: [BrandPublishPolicyModule, MediaAssessmentModule],
+  imports: [
+    BrandPublishPolicyModule,
+    ChannelVideoModule,
+    MediaAssessmentModule,
+  ],
   providers: [
     AgentArtifactReferenceService,
     { provide: SERVER_TOKENS.logger, useExisting: LoggerService },
@@ -25,6 +31,7 @@ import { Module } from '@nestjs/common';
         LoggerService,
         MediaAssessmentService,
         BrandPublishPolicyService,
+        ChannelVideoService,
       ],
       provide: PublishApprovalsService,
       useFactory: (
@@ -33,6 +40,7 @@ import { Module } from '@nestjs/common';
         logger: LoggerService,
         mediaGate: MediaAssessmentService,
         brandPublishPolicy: BrandPublishPolicyService,
+        channelVideoService: ChannelVideoService,
       ) =>
         new PublishApprovalsService(
           prisma,
@@ -40,6 +48,7 @@ import { Module } from '@nestjs/common';
           logger,
           mediaGate,
           new BrandedPublishHoldService(prisma, brandPublishPolicy),
+          channelVideoService,
         ),
     },
   ],

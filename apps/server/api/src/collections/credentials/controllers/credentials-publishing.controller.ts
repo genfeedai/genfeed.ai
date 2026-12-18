@@ -1,5 +1,6 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { AssessAccountHealthDto } from '@api/collections/credentials/dto/assess-account-health.dto';
+import { UpdateChannelVideoSettingDto } from '@api/collections/credentials/dto/channel-video-setting.dto';
 import {
   CredentialPostingTimeDto,
   NextPostingSlotQueryDto,
@@ -13,6 +14,7 @@ import { CredentialPublishingOperationsService } from '@api/collections/credenti
 import { CredentialPublishingReadinessService } from '@api/collections/credentials/services/credential-publishing-readiness.service';
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
+import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -24,7 +26,12 @@ import {
   API_KEY_POSTING_CONFIGURATION_SCOPES,
 } from '@api/helpers/utils/auth/api-key-publishing-scope.util';
 import { serializeCollection } from '@api/helpers/utils/response/response.util';
-import { ApiKeyScope } from '@genfeedai/contracts';
+import { ChannelVideoService } from '@api/services/channel-video/channel-video.service';
+import { ApiKeyScope, MemberRole } from '@genfeedai/contracts';
+import type {
+  ChannelVideoSetting,
+  ChannelVideoStatus,
+} from '@genfeedai/contracts/api-types/contracts';
 import type {
   AccountHealthSummary,
   ContentSurface,
@@ -47,6 +54,14 @@ import {
 } from '@nestjs/common';
 import { ApiOperation } from '@nestjs/swagger';
 import type { Request } from 'express';
+
+/** Everyone but the read-only roles. */
+const WRITE_ROLES = [
+  MemberRole.OWNER,
+  MemberRole.ADMIN,
+  MemberRole.CREATOR,
+  MemberRole.USER,
+] as const;
 
 function toContentSurface(surface: unknown): ContentSurface {
   const value = typeof surface === 'string' ? surface : '';
@@ -73,6 +88,7 @@ export class CredentialsPublishingController {
   constructor(
     private readonly accountHealthService: AccountHealthService,
     private readonly accountPublishingContextService: AccountPublishingContextService,
+    private readonly channelVideoService: ChannelVideoService,
     private readonly credentialPostingTimesService: CredentialPostingTimesService,
     private readonly credentialPublishingOperationsService: CredentialPublishingOperationsService,
     private readonly credentialPublishingReadinessService: CredentialPublishingReadinessService,
@@ -191,6 +207,86 @@ export class CredentialsPublishingController {
       dto,
     );
     return { times };
+  }
+
+  @TenantReadPolicy('selected')
+  @RequiredScopes(...API_KEY_CONNECTED_ACCOUNT_READ_SCOPES)
+  @Get(':credentialId/video-conversion')
+  @LogMethod({ logEnd: false, logError: true, logStart: true })
+  @ApiOperation({
+    operationId: 'CredentialsController.getVideoConversionSetting',
+    summary: 'getVideoConversionSetting',
+  })
+  async getVideoConversionSetting(
+    @Param('credentialId') credentialId: string,
+    @CurrentUser() user: User,
+  ): Promise<ChannelVideoSetting> {
+    return this.channelVideoService.getSetting(
+      resolveTenantReadScope(user).organizationId,
+      credentialId,
+    );
+  }
+
+  @Put(':credentialId/video-conversion')
+  @RolesDecorator(...WRITE_ROLES)
+  @RequiredScopes(...API_KEY_POSTING_CONFIGURATION_SCOPES)
+  @LogMethod({ logEnd: false, logError: true, logStart: true })
+  @ApiOperation({
+    operationId: 'CredentialsController.updateVideoConversionSetting',
+    summary: 'updateVideoConversionSetting',
+  })
+  async updateVideoConversionSetting(
+    @Param('credentialId') credentialId: string,
+    @Body() dto: UpdateChannelVideoSettingDto,
+    @CurrentUser() user: User,
+  ): Promise<ChannelVideoSetting> {
+    return this.channelVideoService.updateSetting(
+      user.organizationId,
+      credentialId,
+      dto.isAutoConvertEnabled,
+    );
+  }
+
+  /** Measures the video when it has no stored probe yet, so it writes. */
+  @TenantReadPolicy('mutating')
+  @RequiredScopes(...API_KEY_CONNECTED_ACCOUNT_READ_SCOPES)
+  @Get(':credentialId/video-conversion/:assetId')
+  @LogMethod({ logEnd: false, logError: true, logStart: true })
+  @ApiOperation({
+    operationId: 'CredentialsController.getVideoConversion',
+    summary: 'getVideoConversion',
+  })
+  async getVideoConversion(
+    @Param('credentialId') credentialId: string,
+    @Param('assetId') assetId: string,
+    @CurrentUser() user: User,
+  ): Promise<ChannelVideoStatus> {
+    return this.channelVideoService.getStatus({
+      assetId,
+      credentialId,
+      organizationId: user.organizationId,
+    });
+  }
+
+  @Post(':credentialId/video-conversion/:assetId')
+  @RolesDecorator(...WRITE_ROLES)
+  @RequiredScopes(...API_KEY_POSTING_CONFIGURATION_SCOPES)
+  @LogMethod({ logEnd: false, logError: true, logStart: true })
+  @ApiOperation({
+    operationId: 'CredentialsController.convertVideo',
+    summary: 'convertVideo',
+  })
+  async convertVideo(
+    @Param('credentialId') credentialId: string,
+    @Param('assetId') assetId: string,
+    @CurrentUser() user: User,
+  ): Promise<ChannelVideoStatus> {
+    return this.channelVideoService.convert({
+      assetId,
+      credentialId,
+      organizationId: user.organizationId,
+      userId: user.userId,
+    });
   }
 
   @TenantReadPolicy('selected')

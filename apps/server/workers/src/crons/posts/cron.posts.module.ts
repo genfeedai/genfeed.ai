@@ -20,6 +20,8 @@ import {
 import { BrandPublishPolicyModule } from '@api/services/brand-publish-policy/brand-publish-policy.module';
 import { BrandPublishPolicyService } from '@api/services/brand-publish-policy/brand-publish-policy.service';
 import { BrandedPublishHoldService } from '@api/services/branded-text-generation/branded-publish-hold.service';
+import { ChannelVideoModule } from '@api/services/channel-video/channel-video.module';
+import { ChannelVideoService } from '@api/services/channel-video/channel-video.service';
 import { EmailMediaModule } from '@api/services/email-media/email-media.module';
 import { PublishersModule } from '@api/services/integrations/publishers/publishers.module';
 import { MediaAssessmentModule } from '@api/services/media-assessment/media-assessment.module';
@@ -55,6 +57,7 @@ import { ThreadCommentDeliveryService } from '@workers/services/thread-comment-d
   imports: [
     BrandAccessModule,
     BrandPublishPolicyModule,
+    ChannelVideoModule,
     forwardRef(() => ActivitiesModule),
     forwardRef(() => CredentialsModule),
     forwardRef(() => CreditsModule),
@@ -141,6 +144,7 @@ import { ThreadCommentDeliveryService } from '@workers/services/thread-comment-d
         LoggerService,
         MediaAssessmentService,
         BrandPublishPolicyService,
+        ChannelVideoService,
       ],
       provide: PublishApprovalsService,
       useFactory: (
@@ -149,6 +153,7 @@ import { ThreadCommentDeliveryService } from '@workers/services/thread-comment-d
         logger: LoggerService,
         mediaGate: MediaAssessmentService,
         brandPublishPolicy: BrandPublishPolicyService,
+        channelVideoService: ChannelVideoService,
       ) =>
         new PublishApprovalsService(
           prisma,
@@ -156,6 +161,7 @@ import { ThreadCommentDeliveryService } from '@workers/services/thread-comment-d
           logger,
           mediaGate,
           new BrandedPublishHoldService(prisma, brandPublishPolicy),
+          channelVideoService,
         ),
     },
   ],

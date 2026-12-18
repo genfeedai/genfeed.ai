@@ -5,6 +5,7 @@ import type { AccountPublishingContextService } from '@api/collections/credentia
 import type { CredentialPostingTimesService } from '@api/collections/credentials/services/credential-posting-times.service';
 import type { CredentialPublishingOperationsService } from '@api/collections/credentials/services/credential-publishing-operations.service';
 import type { CredentialPublishingReadinessService } from '@api/collections/credentials/services/credential-publishing-readiness.service';
+import type { ChannelVideoService } from '@api/services/channel-video/channel-video.service';
 import { testId } from '@helpers/testing/test-id.helper';
 
 interface PostingTime {
@@ -67,6 +68,31 @@ describe('CredentialsPublishingController', () => {
     const accountPublishingContextService = {
       resolve: async (input: Record<string, unknown>) => input,
     };
+    // The stored setting, as the service keeps it per organization and account.
+    const autoConvert = new Set<string>();
+    const readSetting = (organization: string, credential: string) => ({
+      isAutoConvertEnabled: autoConvert.has(`${organization}:${credential}`),
+      isAvailable: true,
+    });
+    const channelVideoService = {
+      convert: async (input: Record<string, unknown>) => ({ converted: input }),
+      getSetting: async (organization: string, credential: string) =>
+        readSetting(organization, credential),
+      getStatus: async (input: {
+        credentialId: string;
+        organizationId: string;
+      }) => readSetting(input.organizationId, input.credentialId),
+      updateSetting: async (
+        organization: string,
+        credential: string,
+        isEnabled: boolean,
+      ) => {
+        const key = `${organization}:${credential}`;
+        if (isEnabled) autoConvert.add(key);
+        else autoConvert.delete(key);
+        return readSetting(organization, credential);
+      },
+    };
     const credentialPostingTimesService = {
       add: async (
         organization: string,
@@ -127,6 +153,7 @@ describe('CredentialsPublishingController', () => {
     controller = new CredentialsPublishingController(
       accountHealthService as unknown as AccountHealthService,
       accountPublishingContextService as unknown as AccountPublishingContextService,
+      channelVideoService as unknown as ChannelVideoService,
       credentialPostingTimesService as unknown as CredentialPostingTimesService,
       credentialPublishingOperationsService as unknown as CredentialPublishingOperationsService,
       credentialPublishingReadinessService as unknown as CredentialPublishingReadinessService,
@@ -258,6 +285,40 @@ describe('CredentialsPublishingController', () => {
         attributes: { organizationId },
         id: credentialId,
         type: 'quota-status',
+      },
+    });
+  });
+
+  it('shows the composer and the settings page one stored convert setting', async () => {
+    await controller.updateVideoConversionSetting(
+      credentialId,
+      { isAutoConvertEnabled: true },
+      user,
+    );
+
+    await expect(
+      controller.getVideoConversionSetting(credentialId, user),
+    ).resolves.toMatchObject({ isAutoConvertEnabled: true });
+    await expect(
+      controller.getVideoConversion(credentialId, 'video-1', user),
+    ).resolves.toMatchObject({ isAutoConvertEnabled: true });
+    await expect(
+      controller.getVideoConversionSetting(
+        credentialId,
+        sessionUser(otherOrganizationId),
+      ),
+    ).resolves.toMatchObject({ isAutoConvertEnabled: false });
+  });
+
+  it('converts a video for the caller organization and user', async () => {
+    await expect(
+      controller.convertVideo(credentialId, 'video-1', user),
+    ).resolves.toEqual({
+      converted: {
+        assetId: 'video-1',
+        credentialId,
+        organizationId,
+        userId,
       },
     });
   });
