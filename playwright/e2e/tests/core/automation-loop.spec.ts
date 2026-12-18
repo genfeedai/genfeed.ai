@@ -144,7 +144,7 @@ test.describe('Core Automation Loop', () => {
     ).toBeVisible();
   });
 
-  test('execution history and failed execution detail stay inspectable', async ({
+  test('run history and failed execution detail stay inspectable', async ({
     automationPage,
   }) => {
     const workflowPage = new WorkflowPage(automationPage);
@@ -160,8 +160,10 @@ test.describe('Core Automation Loop', () => {
 
     await expect(automationPage).toHaveURL(/\/automation\/runs\/exec-003/);
     await expect(
-      automationPage.getByRole('button', { name: 'Resume Execution' }),
+      automationPage.getByRole('button', { name: 'Resume run' }),
     ).toBeVisible();
-    await expect(automationPage.getByText('Node Execution Log')).toBeVisible();
+    await expect(
+      automationPage.getByRole('heading', { name: 'Steps' }),
+    ).toBeVisible();
   });
 });

@@ -4,17 +4,14 @@ import { expect } from '@playwright/test';
 import { brandPath, WORKFLOW_TEMPLATES_ROUTE } from '../utils/app-chrome';
 
 /**
- * Visible executions-list chrome. The page title is `sr-only`
- * ("Execution History"); the live surface is the Runs table or empty state.
+ * Visible runs-list chrome: the Runs table or its empty state.
  */
 export function executionsHistoryLocator(page: Page): Locator {
   return page
     .getByRole('link', { name: 'View Details' })
     .or(page.getByRole('columnheader', { name: /^Workflow$/i }))
-    .or(page.getByRole('heading', { name: /no executions yet/i }))
     .or(page.getByText(/no runs yet/i))
-    .or(page.getByText('Runs'))
-    .or(page.getByText('Open Automations'));
+    .or(page.getByText('Runs'));
 }
 
 /**

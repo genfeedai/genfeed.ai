@@ -80,7 +80,7 @@ test.describe('Workflow Execution Runs', () => {
     }
   });
 
-  test('filters execution history from the search box', async ({
+  test('filters run history from the search box', async ({
     authenticatedPage,
   }) => {
     await authenticatedPage.goto(brandPath(APP_ROUTES.AUTOMATION.RUNS));
