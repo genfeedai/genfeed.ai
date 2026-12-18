@@ -2450,7 +2450,7 @@
       "columnStarted": "Started",
       "columnStatus": "Status",
       "creditsSuffix": "credits",
-      "empty": "No workflow executions yet.",
+      "empty": "No runs yet.",
       "noNodeResults": "No node results recorded yet.",
       "unavailableWorkflow": "Workflow unavailable",
       "recentRuns": "Recent runs",

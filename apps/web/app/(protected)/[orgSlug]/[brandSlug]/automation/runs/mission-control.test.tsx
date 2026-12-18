@@ -120,7 +120,7 @@ describe('MissionControl', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Workflow executions could not be loaded.',
     );
-    expect(screen.queryByText('No workflow executions yet.')).toBeNull();
+    expect(screen.queryByText('No runs yet.')).toBeNull();
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     });
@@ -139,6 +139,6 @@ describe('MissionControl', () => {
     });
     fireEvent.click(clearButtons[clearButtons.length - 1]);
     expect(screen.getByPlaceholderText('Search runs')).toHaveValue('');
-    expect(screen.getByText('No workflow executions yet.')).toBeInTheDocument();
+    expect(screen.getByText('No runs yet.')).toBeInTheDocument();
   });
 });

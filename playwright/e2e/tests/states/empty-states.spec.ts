@@ -142,7 +142,7 @@ test.describe('App surfaces — empty data states', () => {
     await assertHealthy(authenticatedPage, route);
   });
 
-  test('empty workflow executions renders its zero state', async ({
+  test('empty automation runs renders its zero state', async ({
     authenticatedPage,
   }) => {
     await mockEmptyCollection(authenticatedPage, '**/executions**');

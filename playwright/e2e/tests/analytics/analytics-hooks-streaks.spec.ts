@@ -39,7 +39,7 @@ test.describe('Analytics — Hooks & Streaks', () => {
     const grid = authenticatedPage.getByTestId('streaks-heatmap');
     await expect(grid.getByRole('img')).toHaveCount(90);
     await expect(
-      authenticatedPage.getByRole('link', { name: /create content now/i }),
+      authenticatedPage.getByRole('link', { name: /create content/i }),
     ).toHaveCount(0);
     await expect
       .poll(() =>
