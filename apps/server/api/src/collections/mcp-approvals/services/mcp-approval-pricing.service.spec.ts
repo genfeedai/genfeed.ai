@@ -377,14 +377,14 @@ describe('avatar approval estimates', () => {
   it('uses the saved narration and selected engine without charging BYOK for speech or script', async () => {
     quote.mockResolvedValueOnce({
       billingMode: 'byok',
-      modelKey: 'heygen/avatar',
+      modelKey: 'heygen/heygen-avatar-6-turbo',
       estimatedSeconds: null,
       credits: 0,
     });
     const inputs = {
       photoIngredientId: 'photo',
       audioIngredientId: 'audio',
-      model: 'heygen/avatar',
+      model: 'heygen/heygen-avatar-6-turbo',
     };
     const evidence = await pricing.prepare(
       'generate',

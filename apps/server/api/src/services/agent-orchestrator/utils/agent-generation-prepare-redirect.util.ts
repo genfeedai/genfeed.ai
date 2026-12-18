@@ -186,6 +186,9 @@ export function getGenerationPreparationRedirect(
   options: GenerationRedirectOptions = {},
 ): GenerationRedirect | null {
   const normalized = normalizeRequestedAgentToolName(toolName);
+  if (normalized === 'generate_as_identity' && allowedTools.has(normalized)) {
+    return null;
+  }
   const hasVisualGenerationSurface =
     allowedTools.has('prepare_generation') ||
     allowedTools.has(MEDIA_GENERATION_TOOL_NAME);

@@ -94,10 +94,14 @@ export const MEDIA_GENERATION_TYPE_PARAMETERS: Readonly<
     'isVerbatim',
     'voiceId',
   ]),
-  // The talking-head render of the saved identity (default avatar + voice).
+  // Explicit portrait and narration override the saved identity per render.
   avatar: new Set([
     ...SHARED_PARAMETERS,
     'aspectRatio',
+    'audioIngredientId',
+    'model',
+    'motion',
+    'photoIngredientId',
     'isVerbatim',
     'voiceId',
   ]),

@@ -1,4 +1,8 @@
 import type { SourceTool } from '../../../interfaces/source-tool.interface';
+import {
+  AVATAR_INPUTS,
+  AVATAR_MODEL_DESCRIPTION,
+} from '../schemas/avatar-inputs.schema';
 
 export const AGENT_IDENTITY_TOOLS: SourceTool[] = [
   {
@@ -6,10 +10,16 @@ export const AGENT_IDENTITY_TOOLS: SourceTool[] = [
     // generation endpoint per avatar video duration (issue #482).
     creditCost: 100,
     description:
-      "Generate an avatar video using the user's identity (default avatar photo + cloned voice from org settings). Provide topic to have Genfeed write the script in the brand voice, or text only for words the user wrote themselves; text is spoken verbatim. Uses HeyGen photo avatar API. Credits are billed by the avatar video generation endpoint.",
+      'Generate an avatar video with saved defaults or an explicit Library portrait and voice. For saved narration pass audioIngredientId alone as the speech source. Provide topic to have Genfeed write the script in the brand voice, or text only for words the user wrote themselves; text is spoken verbatim. Uses HeyGen photo avatar API. Credits are billed by the avatar video generation endpoint.',
     name: 'generate_as_identity',
     parameters: {
       properties: {
+        ...AVATAR_INPUTS,
+        model: { description: AVATAR_MODEL_DESCRIPTION, type: 'string' },
+        voiceId: {
+          description: 'Saved cloned voice ID instead of the default voice.',
+          type: 'string',
+        },
         aspectRatio: {
           description:
             'Explicit output format. Overrides the platform default: 9:16 portrait, 16:9 landscape, 1:1 square.',

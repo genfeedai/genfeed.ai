@@ -759,6 +759,19 @@ describe('AgentTurnRoundRunnerService generate recovery', () => {
     });
   });
 
+  it('routes an allowed identity call with its Library portrait and narration intact', async () => {
+    const args = { photoIngredientId: 'portrait', audioIngredientId: 'audio' };
+    await round({
+      allowed: ['generate', 'generate_as_identity'],
+      args,
+      name: 'generate_as_identity',
+    });
+    expect(executeTool.mock.calls[0].slice(0, 2)).toEqual([
+      'generate_as_identity',
+      args,
+    ]);
+  });
+
   it('recovers a legacy per-kind name onto generate with the type and prompt filled from aliases', async () => {
     await round({
       allowed: ['generate'],

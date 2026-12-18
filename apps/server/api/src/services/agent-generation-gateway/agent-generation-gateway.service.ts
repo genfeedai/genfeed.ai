@@ -274,6 +274,7 @@ export class AgentGenerationGatewayService implements IAgentGenerationGateway {
                 elevenlabsVoiceId: dto.elevenlabsVoiceId,
                 heygenVoiceId: dto.heygenVoiceId,
                 model: dto.model,
+                motion: dto.motion,
                 photoUrl: dto.photoUrl,
                 prioritize: dto.prioritize,
                 text: dto.text ?? '',

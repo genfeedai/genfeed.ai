@@ -736,8 +736,8 @@ export class AgentMediaAssetGenerationService {
     params: Record<string, unknown>,
     ctx: ToolExecutionContext,
   ): Promise<AgentToolResult> {
-    const text = params.text as string;
-    if (!text) {
+    const text = typeof params.text === 'string' ? params.text : undefined;
+    if (!text && !params.audioIngredientId) {
       return { creditsUsed: 0, error: 'text is required', success: false };
     }
     // The identity (avatar photo and voice) is read from this brand, so it is
@@ -759,8 +759,7 @@ export class AgentMediaAssetGenerationService {
       creditsUsed: 0,
       data: {
         id,
-        message:
-          'Avatar video generation started using your identity (avatar + cloned voice).',
+        message: 'Avatar video generation started.',
         status: 'processing',
       },
       isBillingDelegated: true,
@@ -775,7 +774,9 @@ export class AgentMediaAssetGenerationService {
                   label: 'View Library',
                 },
               ],
-              description: `Avatar video generating: "${text.substring(0, 80)}"`,
+              description: text
+                ? `Avatar video generating: "${text.substring(0, 80)}"`
+                : 'Generating an avatar video with saved narration.',
               id: `identity-gen-${id}`,
               title: 'Identity video generating',
               type: 'content_preview_card',
