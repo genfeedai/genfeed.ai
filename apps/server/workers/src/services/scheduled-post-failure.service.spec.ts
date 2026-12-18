@@ -147,6 +147,71 @@ describe('ScheduledPostFailureService', () => {
         }),
       );
     });
+
+    it.each([
+      [
+        'a typed cause',
+        { code: 'provider_unavailable' },
+        'provider_unavailable',
+      ],
+      ['a code we did not assign', { code: 'raw_provider_code' }, 'unknown'],
+      ['no stored error', undefined, 'unknown'],
+    ])(
+      'reports spent retries with %s and no provider text',
+      async (_name, targetError, cause) => {
+        const { service, state } = createHarness();
+        const failed = {
+          ...post(),
+          targetError: targetError && {
+            ...targetError,
+            message: 'raw provider response',
+          },
+        } as unknown as PostEntity;
+
+        await service.notifyTerminalFailure(
+          failed,
+          'publish_retries_exhausted',
+          'Provider publish retries exhausted. Last error: raw provider response',
+        );
+
+        expect(state.activities).toHaveLength(1);
+        const [error, report] = vi.mocked(Sentry.captureException).mock
+          .calls[0];
+        expect((error as Error).message).toBe(
+          `Provider publish retries exhausted (${cause})`,
+        );
+        expect(report).toMatchObject({
+          fingerprint: [
+            'scheduled-post-publish-failed',
+            'publish_retries_exhausted',
+            cause,
+          ],
+          tags: { 'publish.cause': cause },
+        });
+        expect(JSON.stringify(report)).not.toContain('raw provider response');
+      },
+    );
+
+    it('reports each cause of spent retries separately', async () => {
+      const { service } = createHarness();
+
+      for (const code of ['provider_unavailable', 'outcome_unknown']) {
+        await service.notifyTerminalFailure(
+          { ...post(), targetError: { code } } as unknown as PostEntity,
+          'publish_retries_exhausted',
+          'Provider publish retries exhausted',
+        );
+      }
+
+      expect(
+        vi
+          .mocked(Sentry.captureException)
+          .mock.calls.map(([error]) => (error as Error).message),
+      ).toEqual([
+        'Provider publish retries exhausted (provider_unavailable)',
+        'Provider publish retries exhausted (outcome_unknown)',
+      ]);
+    });
   });
 
   describe('notifyPublishFailed', () => {
