@@ -99,6 +99,7 @@ import {
   ConflictException,
   Injectable,
 } from '@nestjs/common';
+import { applyAvatarSceneChange } from '../utils/avatar-scene.util';
 
 export type {
   BrandRelocationActingUser,
@@ -675,6 +676,16 @@ export class BrandsService extends BaseService<
     const storedConfig = (existing as Record<string, unknown>).agentConfig;
     const currentConfig = isMergeableRecord(storedConfig) ? storedConfig : {};
     const updatedConfig = { ...currentConfig };
+    delete normalizedConfig.avatarSceneChange;
+    if ('avatarSceneChange' in agentConfig && agentConfig.avatarSceneChange) {
+      updatedConfig.avatarScenes = await applyAvatarSceneChange(
+        this.prisma,
+        orgId,
+        brandId,
+        currentConfig.avatarScenes,
+        agentConfig.avatarSceneChange,
+      );
+    }
     const incomingSchedule = isMergeableRecord(agentConfig.schedule)
       ? agentConfig.schedule
       : null;

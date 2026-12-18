@@ -58,6 +58,10 @@ vi.mock('@/hooks/data/integrations/use-heygen-catalog', () => ({
   useHeyGenCatalog: () => mockUseHeyGenCatalog(),
 }));
 
+vi.mock('@hooks/auth/use-authed-query/use-authed-query', () => ({
+  useAuthedQuery: () => ({ data: [], isLoading: false, isError: false }),
+}));
+
 vi.mock('@hooks/auth/use-authed-service/use-authed-service', () => ({
   useAuthedService: () => async () => ({
     updateAgentConfig: updateAgentConfigMock,
@@ -470,6 +474,36 @@ describe('BrandDetailIdentityCard.tsx', () => {
     );
   });
 
+  it('removes only the chosen presenter scene without saving different defaults', async () => {
+    mockDefaults();
+    render(
+      <BrandDetailIdentityCard
+        {...props}
+        brand={
+          {
+            ...props.brand,
+            agentConfig: {
+              defaultAvatarIngredientId: 'avatar-1',
+              avatarScenes: [
+                { presenter: 'avatar-1', ingredientId: 'portrait-1' },
+                { presenter: 'avatar-2', ingredientId: 'portrait-2' },
+              ],
+            },
+          } as BrandDetailIdentityCardProps['brand']
+        }
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Remove scene' }));
+    await waitFor(() =>
+      expect(updateAgentConfigMock).toHaveBeenCalledWith('brand-1', {
+        avatarSceneChange: {
+          action: 'remove',
+          ingredientId: 'portrait-1',
+          presenter: 'avatar-1',
+        },
+      }),
+    );
+  });
   it('clears the avatar default back to the organization fallback', async () => {
     mockDefaults();
     mockUseAvatarImages.mockReturnValue({

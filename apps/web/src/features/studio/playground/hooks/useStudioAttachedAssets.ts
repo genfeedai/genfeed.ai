@@ -94,7 +94,7 @@ export function useStudioAttachedAssets({
   );
   referencePreviewUrlRef.current = resolveStudioReferencePreviewUrl({
     assets: attachedAssets,
-    avatarPreview: settings.avatarRef?.preview,
+    avatarPreview: settings.avatarSceneUrl ?? settings.avatarRef?.preview,
     type,
   });
 

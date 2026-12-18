@@ -237,6 +237,7 @@ export interface IBrandEffectiveSkillSelection {
 }
 
 export interface IBrandAgentConfig {
+  avatarScenes?: { presenter: string; ingredientId: string }[];
   defaultModel?: string;
   defaultVoiceId?: string | null;
   defaultVoiceRef?: {

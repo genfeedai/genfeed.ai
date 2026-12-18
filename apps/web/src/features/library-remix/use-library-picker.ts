@@ -128,13 +128,15 @@ function mergeItems(
  * in the background; "Load more" appends the next pages locally.
  */
 export function useLibraryPicker(params: {
+  readonly brandId?: string;
   readonly onSelect: (
     reference: LibraryArtifactReference,
     record: IIngredient,
   ) => void;
 }): UseLibraryPickerResult {
   const { onSelect } = params;
-  const { brandId, isReady, organizationId } = useBrand();
+  const { brandId: activeBrandId, isReady, organizationId } = useBrand();
+  const brandId = params.brandId ?? activeBrandId;
   const [category, setCategory] = useState<LibraryPickerCategory>('images');
   const [morePages, setMorePages] = useState<LibraryPickerMorePages | null>(
     null,

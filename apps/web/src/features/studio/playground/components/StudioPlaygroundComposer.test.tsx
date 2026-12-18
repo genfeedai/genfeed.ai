@@ -1230,6 +1230,31 @@ describe('StudioPlaygroundComposer', () => {
       expect(screen.getByLabelText('Loading estimate…')).toBeVisible();
     });
 
+    it.each(['loading', 'unavailable'])(
+      'holds scene changes while the price is %s',
+      (status) => {
+        avatarEstimateMocks.resolve.mockReturnValue({
+          credits: null,
+          status,
+          unavailableReason: 'ERROR',
+        });
+        render(
+          <StudioPlaygroundComposer
+            {...baseProps}
+            prompt="Say hello"
+            settings={{
+              ...settings,
+              ...avatarIdentity,
+              avatarSceneUrl: 'https://assets.test/scene.jpg',
+            }}
+            type="avatar"
+          />,
+        );
+        expect(
+          screen.getByRole('button', { name: 'Generate' }),
+        ).toHaveAttribute('aria-disabled', 'true');
+      },
+    );
     it('never blocks Generate on a failed avatar price check', () => {
       avatarEstimateMocks.resolve.mockReturnValue({
         credits: null,

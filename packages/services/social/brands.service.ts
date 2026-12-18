@@ -250,6 +250,11 @@ export class BrandsService extends BaseService<Brand> {
       defaultModel?: string;
       defaultVoiceId?: string | null;
       defaultVoiceRef?: DefaultVoiceRef | null;
+      avatarSceneChange?: {
+        presenter: string;
+        ingredientId: string;
+        action: 'add' | 'remove';
+      };
       defaultAvatarPhotoUrl?: string | null;
       defaultAvatarIngredientId?: string | null;
       defaultAvatarRef?:
