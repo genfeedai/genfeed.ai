@@ -196,8 +196,10 @@ describe('TurboRunService approval version pins', () => {
     service = module.get(TurboRunService);
   });
 
-  it('pins the canonical Post before recording approval', async () => {
+  it('links the news source and scheduled revision to the published receipt', async () => {
     const item = {
+      opportunitySourceUrl: 'https://example.com/coffee',
+      opportunitySourceType: 'event',
       id: 'item-1',
       format: ContentFormat.IMAGE,
       postId: 'post-1',
@@ -277,6 +279,32 @@ describe('TurboRunService approval version pins', () => {
     expect(reviewLocks.run.mock.invocationCallOrder[0]).toBeLessThan(
       prisma.$transaction.mock.invocationCallOrder[0] ?? 0,
     );
+
+    turboRunDelegate.findFirst.mockResolvedValue(
+      createTurboRunRecord(persistedItems),
+    );
+    postDelegate.findMany.mockResolvedValue([
+      {
+        ...postLifecycleService.transition.mock.calls[0][0].mutation,
+        id: item.postId,
+        externalId: 'tweet-1',
+        publishedAt: new Date(item.scheduledDate),
+        publishApproval: {
+          ...persistedItems[0].publishApproval,
+          postId: item.postId,
+          status: 'published',
+        },
+        status: 'public',
+      },
+    ]);
+    const published = await service.getTurboRun('run-1', 'org-1');
+    expect(published.items[0]).toMatchObject({
+      opportunitySourceUrl: item.opportunitySourceUrl,
+      scheduledDate: item.scheduledDate,
+      versionPinId: 'pin-1',
+      postExternalId: 'tweet-1',
+      publishApproval: { id: 'approval-1', status: 'published' },
+    });
   });
 
   it('attributes request-changes decisions to the canonical reviewer', async () => {
