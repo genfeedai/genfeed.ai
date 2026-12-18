@@ -6,7 +6,7 @@ import Spinner from '@ui/primitives/spinner';
 import { MetaLine } from '@ui/typography/meta-line';
 import { Text } from '@ui/typography/text';
 import Image from 'next/image';
-import { useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import LoginPage from '~components/pages/LoginPage';
 import { BrandSelector } from '~components/settings/BrandSelector';
 import { OutlierScoreSettings } from '~components/settings/OutlierScoreSettings';
@@ -26,15 +26,23 @@ initializeErrorTracking('popup');
 function PopupContent() {
   const [windowId, setWindowId] = useState<number>();
   const [panelError, setPanelError] = useState(false);
-  // Resolve before the click so sidePanel.open retains the user gesture.
-  useEffect(() => {
-    void chrome.windows
-      .getCurrent()
-      .then((current) => {
+  // Resolve the host window when the popup mounts so open() runs in the click gesture.
+  const bindPopupWindow = useCallback((node: HTMLDivElement | null) => {
+    if (!node) return;
+    let mounted = true;
+    void chrome.windows.getCurrent().then(
+      (current) => {
+        if (!mounted) return;
         if (current.id === undefined) setPanelError(true);
         else setWindowId(current.id);
-      })
-      .catch(() => setPanelError(true));
+      },
+      () => {
+        if (mounted) setPanelError(true);
+      },
+    );
+    return () => {
+      mounted = false;
+    };
   }, []);
 
   function handleOpenSidePanel() {
@@ -114,7 +122,7 @@ function PopupContent() {
   }
 
   return (
-    <div className="w-80 bg-muted text-foreground gf-app">
+    <div ref={bindPopupWindow} className="w-80 bg-muted text-foreground gf-app">
       <div className="p-4">
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-2">
