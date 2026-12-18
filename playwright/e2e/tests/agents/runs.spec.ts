@@ -26,7 +26,7 @@ test.describe('Workflow Execution Runs', () => {
 
     await expect(authenticatedPage).toHaveURL(/automation\/runs/);
     await expect(
-      authenticatedPage.getByRole('heading', { name: 'Runs' }),
+      authenticatedPage.getByRole('heading', { exact: true, name: 'Runs' }),
     ).toBeAttached();
     await expect(
       authenticatedPage.getByRole('heading', { name: 'Recent Runs' }),
