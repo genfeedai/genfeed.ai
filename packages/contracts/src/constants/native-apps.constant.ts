@@ -2,15 +2,20 @@ import type {
   NativeAppAvailabilityInput,
   NativeAppCatalogEntry,
 } from '../interfaces/ui/native-app.interface';
-import type {
-  NativeAppContextualEntry,
-  NativeSecondaryAppId,
+import {
+  NATIVE_SECONDARY_APP_IDS,
+  type NativeAppContextualEntry,
+  type NativeSecondaryAppId,
 } from '../types/native-app';
 
 import { isPlatformFlagOn } from './feature-flags.constant';
 import { ORGANIZATION_MODULES } from './organization-modules.constant';
 
-export type { NativeAppContextualEntry, NativeSecondaryAppId };
+export {
+  NATIVE_SECONDARY_APP_IDS,
+  type NativeAppContextualEntry,
+  type NativeSecondaryAppId,
+};
 
 /**
  * Apps model for the unified navigation (#5502).
@@ -26,7 +31,7 @@ export type { NativeAppContextualEntry, NativeSecondaryAppId };
  */
 /**
  * The web app's dashboard (#9901): Workspace, Trends (Discovery), Library,
- * Publishing, Analytics and Ads. The rail always offers them first and in this
+ * Publishing and Analytics. The rail always offers them first and in this
  * order; every other app is an app beyond the dashboard.
  */
 export const DASHBOARD_APP_IDS = [
@@ -35,7 +40,6 @@ export const DASHBOARD_APP_IDS = [
   'library',
   'publishing',
   'analytics',
-  'ads',
 ] as const;
 
 export type DashboardAppId = (typeof DASHBOARD_APP_IDS)[number];
@@ -108,11 +112,13 @@ export const NATIVE_SECONDARY_APPS = {
     purpose: 'Build and run repeatable multi-step workflows on your content.',
     contextualEntries: [],
   },
+  ads: {
+    label: 'Ads',
+    organizationModuleId: 'ads',
+    purpose: 'Manage ad campaigns and track their performance.',
+    contextualEntries: [],
+  },
 } as const satisfies Record<NativeSecondaryAppId, NativeAppCatalogEntry>;
-
-export const NATIVE_SECONDARY_APP_IDS = Object.keys(
-  NATIVE_SECONDARY_APPS,
-) as NativeSecondaryAppId[];
 
 export function isNativeSecondaryAppId(
   value: unknown,

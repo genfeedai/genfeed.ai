@@ -231,6 +231,7 @@ const LAUNCHER_APP_IDS = [
   'clipper',
   'editor',
   'automation',
+  'ads',
 ];
 
 const CORE_APP_IDS = [
@@ -240,7 +241,6 @@ const CORE_APP_IDS = [
   'library',
   'publishing',
   'analytics',
-  'ads',
   'messages',
 ];
 
@@ -308,7 +308,6 @@ describe('AppRail', () => {
       'Go to Library',
       'Go to Publishing',
       'Go to Analytics',
-      'Go to Ads',
       'Go to Messages',
       'Go to Playground',
       'Go to Newsletter',
@@ -318,10 +317,11 @@ describe('AppRail', () => {
       'Go to Clipper',
       'Go to Editor',
       'Go to Automation',
+      'Go to Ads',
     ]);
     expect(registered[3].shortcut).toEqual(['G', '4']);
     expect(registered[5].shortcut).toEqual(['G', '6']);
-    expect(registered[7].shortcut).toEqual(['G', '8']);
+    expect(registered[6].shortcut).toEqual(['G', '7']);
     act(() => {
       registered[3].action();
     });
@@ -648,7 +648,6 @@ describe('AppRail', () => {
       'Library',
       'Publishing',
       'Analytics',
-      'Ads',
       'Messages',
     ];
     expect(
@@ -693,7 +692,6 @@ describe('AppRail', () => {
       'app-rail-item-library',
       'app-rail-item-publishing',
       'app-rail-item-analytics',
-      'app-rail-item-ads',
       'app-rail-item-messages',
       'app-rail-item-storyboard',
     ]);
@@ -725,7 +723,6 @@ describe('AppRail', () => {
       'app-rail-item-library',
       'app-rail-item-publishing',
       'app-rail-item-analytics',
-      'app-rail-item-ads',
       'app-rail-item-messages',
     ]);
   });
@@ -961,10 +958,10 @@ describe('AppRail', () => {
       'Go to Library',
       'Go to Publishing',
       'Go to Analytics',
-      'Go to Ads',
       'Go to Messages',
       'Go to Newsletter',
       'Go to Automation',
+      'Go to Ads',
     ]);
   });
 
@@ -1095,16 +1092,24 @@ describe('AppRail', () => {
     const rail = (flags: Record<string, boolean>) => (
       <AppRail
         orgSlug="acme"
-        modulePreferences={resolveOrganizationModulePreferences(
-          customer,
-          flags,
-        )}
+        installedAppIds={['ads']}
+        pinnedAppIds={['ads']}
+        moduleAccess={{
+          ads: resolveOrganizationModulePresentationAccess(
+            customer,
+            'ads',
+            flags,
+          ),
+        }}
       />
     );
     const { rerender } = render(rail(RELEASED_FLAGS));
     expect(screen.queryByRole('link', { name: 'Ads' })).toBeNull();
     rerender(rail({ ...RELEASED_FLAGS, release_ads: true }));
-    expect(screen.getByRole('link', { name: 'Ads' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Ads' })).toHaveAttribute(
+      'href',
+      '/acme/~/ads/campaigns',
+    );
   });
 
   it('keeps the Agent app on the rail while settings load and for a customer with nothing released', () => {
@@ -1173,6 +1178,7 @@ describe('AppRail', () => {
     featureFlags.clipper = false;
     featureFlags.editor = false;
     featureFlags.automation = false;
+    featureFlags.ads = false;
     featureFlags.messages = false;
     featureFlags.discovery = false;
 
@@ -2006,7 +2012,6 @@ describe('AppRail', () => {
         'library',
         'publishing',
         'analytics',
-        'ads',
         'playground',
       ]);
     });
@@ -2177,7 +2182,9 @@ describe('AppRail', () => {
         );
 
         expect(screen.queryByRole('button', { name: /^More/ })).toBeNull();
-        expect(screen.getAllByTestId(/^app-rail-item-/)).toHaveLength(9);
+        expect(screen.getAllByTestId(/^app-rail-item-/)).toHaveLength(
+          CORE_APP_IDS.length + 1,
+        );
       });
 
       it('marks More active while the open app waits inside it', () => {
@@ -2260,7 +2267,6 @@ describe('AppRail', () => {
         'discovery',
         'library',
         'publishing',
-        'ads',
         'messages',
       ]);
     });
@@ -2283,11 +2289,10 @@ describe('AppRail', () => {
         'publishing',
         'library',
         'analytics',
-        'ads',
         'messages',
       ]);
       expect(screen.getByRole('status')).toHaveTextContent(
-        'Library moved to position 5 of 8.',
+        'Library moved to position 5 of 7.',
       );
     });
 
@@ -2334,7 +2339,6 @@ describe('AppRail', () => {
         'discovery',
         'publishing',
         'analytics',
-        'ads',
         'messages',
       ]);
       expect(screen.queryByTestId('app-rail-item-menu')).toBeNull();

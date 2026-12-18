@@ -1361,6 +1361,13 @@
       "automate": "Exécutez des workflows et des programmes sur votre contenu."
     },
     "catalog": {
+      "ads": {
+        "description": "Gérez vos campagnes publicitaires.",
+        "summary": "Consultez les résultats des comptes publicitaires connectés et modifiez les campagnes si vous en avez le droit.",
+        "highlightOne": "Analysez les performances des campagnes",
+        "highlightTwo": "Consultez les ensembles de publicités et les publicités",
+        "highlightThree": "Modifiez ou suspendez les campagnes"
+      },
       "playground": {
         "description": "Générez images, vidéos, audio et texte à partir d’un prompt.",
         "summary": "Votre canevas ouvert pour la génération ponctuelle. Écrivez un prompt, choisissez un modèle et affinez le résultat jusqu’à ce qu’il convienne. Tout ce que vous créez est enregistré dans votre Bibliothèque.",

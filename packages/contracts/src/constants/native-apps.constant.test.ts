@@ -39,7 +39,6 @@ describe('native apps catalog (#5502)', () => {
       'library',
       'publishing',
       'analytics',
-      'ads',
     ]);
     expect(CORE_APP_IDS).toEqual(['agent', ...DASHBOARD_APP_IDS, 'messages']);
     for (const coreAppId of CORE_APP_IDS) {
@@ -51,13 +50,19 @@ describe('native apps catalog (#5502)', () => {
     ['workspace', true],
     ['discovery', true],
     ['analytics', true],
-    ['ads', true],
+    ['ads', false],
     ['agent', true],
     ['messages', true],
     ['playground', false],
     ['studio', false],
   ])('answers whether %s is a core app: %s', (appId, expected) => {
     expect(isCoreAppId(appId)).toBe(expected);
+  });
+
+  it('accepts Ads as an installed app and keeps the member order', () => {
+    expect(
+      normalizeInstalledAppIds(['ads', 'editor', 'ads', 'messages']),
+    ).toEqual(['ads', 'editor']);
   });
 
   it('names every secondary app with one word', () => {

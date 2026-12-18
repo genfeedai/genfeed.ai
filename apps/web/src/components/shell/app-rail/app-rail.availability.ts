@@ -101,7 +101,7 @@ export function resolveOrganizationApps({
 
 /**
  * Whether the organization has an app beyond the core set (Workspace, Trends,
- * Library, Publishing, Analytics, Ads, Agent and Messages). The Apps link and the Modules
+ * Library, Publishing, Analytics, Agent and Messages). The Apps link and the Modules
  * settings page exist for choosing among those apps, so they show only then.
  */
 export function hasAppsBeyondDashboard(

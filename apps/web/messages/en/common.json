@@ -3527,6 +3527,13 @@
       "automate": "Run workflows and programs on your content."
     },
     "catalog": {
+      "ads": {
+        "description": "Manage ad campaigns.",
+        "summary": "Check performance across connected ad accounts and update campaigns when you have permission.",
+        "highlightOne": "Review campaign performance",
+        "highlightTwo": "Inspect ad sets and ads",
+        "highlightThree": "Edit or pause campaigns"
+      },
       "playground": {
         "description": "Generate images, video, audio and text from a prompt.",
         "summary": "Your open canvas for one-off generation. Write a prompt, pick a model and refine the result until it fits. Everything you make is saved to your Library.",

@@ -19,6 +19,9 @@ describe('resolveAnalyticsApp', () => {
   it.each([
     ['/acme/default/agent', 'agent'],
     ['/acme/~/agent', 'agent'],
+    ['/acme/~/ads/campaigns', 'ads'],
+    ['/acme/default/ads/campaigns', 'ads'],
+    ['/acme/default/discovery/ads', 'discovery'],
     ['/acme/default/clipper/abc123', 'clipper'],
     ['/acme/default/publishing/calendar', 'publishing'],
     ['/acme/default/newsletter/issues/saved-issue', 'newsletter'],

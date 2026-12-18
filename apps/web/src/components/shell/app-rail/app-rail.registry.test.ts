@@ -37,7 +37,6 @@ describe('app rail registry', () => {
       'library',
       'publishing',
       'analytics',
-      'ads',
       'messages',
       'playground',
       'newsletter',
@@ -47,10 +46,11 @@ describe('app rail registry', () => {
       'clipper',
       'editor',
       'automation',
+      'ads',
     ]);
     expect(APP_RAIL_REGISTRY.map((app) => app.group)).toEqual([
-      ...Array(8).fill('daily'),
-      ...Array(8).fill('app'),
+      ...Array(7).fill('daily'),
+      ...Array(9).fill('app'),
     ]);
     expect(APP_RAIL_REGISTRY.map((app) => app.id)).not.toContain('studio');
     expect(ADMIN_RAIL_APP.group).toBe('admin');

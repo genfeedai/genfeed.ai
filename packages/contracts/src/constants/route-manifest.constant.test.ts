@@ -40,14 +40,13 @@ describe('route manifest apps', () => {
       'library',
       'publishing',
       'analytics',
-      'ads',
       'messages',
     ]);
     expect(
       ROUTE_MANIFEST_APPS.filter((app) => app.group === 'app').map(
         (app) => app.id,
       ),
-    ).toContain('playground');
+    ).toEqual(expect.arrayContaining(['playground', 'ads']));
   });
 });
 
