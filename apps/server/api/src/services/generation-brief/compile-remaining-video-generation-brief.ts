@@ -39,6 +39,7 @@ const SEEDANCE_REPLICATE_MODEL_KEYS: ReadonlySet<string> = new Set([
 const MUTUALLY_EXCLUSIVE_FRAMES_AND_REFERENCES_MODEL_KEYS: ReadonlySet<string> =
   new Set([
     ...SEEDANCE_REPLICATE_MODEL_KEYS,
+    MODEL_KEYS.FAL_BYTEDANCE_SEEDANCE_2_6,
     MODEL_KEYS.REPLICATE_ALIBABA_HAPPYWAN,
   ]);
 
@@ -262,11 +263,11 @@ export function compileRemainingVideoGenerationBrief(
     );
   }
 
-  // Replicate's Seedance and HappyWan models run either frames
-  // (`image`/`first_frame_image`, `last_frame_image`) or references
-  // (`reference_images`, `reference_videos`), never both. A lone start image
-  // rides the first-frame field; once references are present it becomes one of
-  // them. Only a last frame has no reference form.
+  // Replicate's Seedance and HappyWan models, and Seedance 2.6 on fal, run
+  // either frames (`image`/`first_frame_image`, `last_frame_image`) or
+  // references (`reference_images`, `reference_videos`), never both. A lone
+  // start image rides the first-frame field; once references are present it
+  // becomes one of them. Only a last frame has no reference form.
   if (MUTUALLY_EXCLUSIVE_FRAMES_AND_REFERENCES_MODEL_KEYS.has(modelKey)) {
     const hasReferences =
       videoReferenceAssetIds.length > 0 || extraReferenceAssetIds.length > 0;

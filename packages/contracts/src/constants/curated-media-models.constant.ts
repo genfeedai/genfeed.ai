@@ -426,6 +426,35 @@ export const CURATED_MEDIA_MODELS = [
     providerCostUsd: 0.197,
   },
   /**
+   * fal price (2026-12-18): $0.0226 per 1,000 tokens at 720p, where tokens are
+   * width x height x seconds x 24 / 1024, so $0.48816/s at 16:9. The resolution
+   * quote raises 1080p and 4K. Text, image and reference endpoints match.
+   * Credits are ceil(usd / 0.003): 5 s = $2.44; `minCost` is a 4 s clip.
+   */
+  {
+    category: ModelCategory.VIDEO,
+    cost: 814,
+    costPerUnit: 163,
+    costTier: CostTier.HIGH,
+    qualityTier: QualityTier.ULTRA,
+    speedTier: SpeedTier.SLOW,
+    description:
+      'ByteDance Seedance 2.6 via fal — 4–30 second video up to 4K with native audio from text, first and last frames, or up to 30 reference images.',
+    endpoint: 'bytedance/seedance-2.6/text-to-video',
+    isDefault: false,
+    isHighlighted: true,
+    key: MODEL_KEYS.FAL_BYTEDANCE_SEEDANCE_2_6,
+    label: 'Seedance 2.6',
+    minCost: 651,
+    pricingType: PricingType.PER_SECOND,
+    provider: ModelProvider.FAL,
+    providerConfig: {
+      name: 'seedance-2.6/text-to-video',
+      owner: 'bytedance',
+    },
+    providerCostUsd: 0.48816,
+  },
+  /**
    * fal price (2026-12-17): $0.08/s at 720p, the only resolution, which is
    * also Meta's own list price. Text, image and reference endpoints match.
    * Credits are ceil(usd / 0.003): 5 s = $0.40; `minCost` is a 4 s clip.

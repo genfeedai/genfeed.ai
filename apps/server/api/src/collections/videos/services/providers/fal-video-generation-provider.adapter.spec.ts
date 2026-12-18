@@ -736,3 +736,112 @@ describe('Muse Video 2 on fal', () => {
     });
   });
 });
+
+describe('Seedance 2.6 on fal', () => {
+  const dispatch = (
+    promptParams: Record<string, unknown>,
+    overrides: { imageUrl?: string } = {},
+  ) =>
+    prepareFalVideoDispatch({
+      duration: 5,
+      height: 720,
+      model: MODEL_KEYS.FAL_BYTEDANCE_SEEDANCE_2_6,
+      modelEndpoint: 'bytedance/seedance-2.6/text-to-video',
+      prompt: 'a whale passes a train window',
+      promptParams,
+      width: 1280,
+      ...overrides,
+    });
+
+  it('sends text with a string duration and a fixed resolution', () => {
+    expect(dispatch({ duration: 30, resolution: '4K', seed: 7 })).toEqual({
+      endpoint: 'bytedance/seedance-2.6/text-to-video',
+      input: {
+        aspect_ratio: '16:9',
+        duration: '30',
+        generate_audio: true,
+        prompt: 'a whale passes a train window',
+        resolution: '4k',
+      },
+    });
+    expect(
+      dispatch({ generate_audio: false, resolution: '480p' }).input,
+    ).toMatchObject({
+      duration: '5',
+      generate_audio: false,
+      resolution: '720p',
+    });
+  });
+
+  it('sends first and last frames to the image endpoint', () => {
+    const plan = dispatch({
+      aspect_ratio: '9:16',
+      end_image_url: 'https://cdn.test/end.png',
+      image_url: 'https://cdn.test/start.png',
+      image_urls: ['https://cdn.test/start.png'],
+    });
+
+    expect(plan.endpoint).toBe('bytedance/seedance-2.6/image-to-video');
+    expect(plan.input).toMatchObject({
+      aspect_ratio: 'auto',
+      end_image_url: 'https://cdn.test/end.png',
+      image_url: 'https://cdn.test/start.png',
+    });
+    expect(plan.input).not.toHaveProperty('image_urls');
+  });
+
+  it('uses the request image as the first frame when nothing else names one', () => {
+    expect(
+      dispatch({}, { imageUrl: 'https://cdn.test/start.png' }),
+    ).toMatchObject({
+      endpoint: 'bytedance/seedance-2.6/image-to-video',
+      input: { image_url: 'https://cdn.test/start.png' },
+    });
+  });
+
+  it('sends reference images, even a single one, to the reference endpoint', () => {
+    expect(
+      dispatch(
+        {
+          aspect_ratio: '9:16',
+          image_urls: ['https://cdn.test/a.png', 'https://cdn.test/b.png'],
+        },
+        { imageUrl: 'https://cdn.test/a.png' },
+      ),
+    ).toMatchObject({
+      endpoint: 'bytedance/seedance-2.6/reference-to-video',
+      input: {
+        aspect_ratio: '9:16',
+        image_urls: ['https://cdn.test/a.png', 'https://cdn.test/b.png'],
+      },
+    });
+    expect(
+      dispatch(
+        { image_urls: ['https://cdn.test/a.png'] },
+        { imageUrl: 'https://cdn.test/a.png' },
+      ),
+    ).toMatchObject({
+      endpoint: 'bytedance/seedance-2.6/reference-to-video',
+      input: { image_urls: ['https://cdn.test/a.png'] },
+    });
+  });
+
+  it.each([
+    ['a video reference', { video_urls: ['https://cdn.test/a.mp4'] }],
+    ['an audio reference', { audio_urls: ['https://cdn.test/a.mp3'] }],
+    [
+      'a last frame without a first frame',
+      { end_image_url: 'https://cdn.test/end.png' },
+    ],
+    [
+      'a last frame with several images',
+      {
+        end_image_url: 'https://cdn.test/end.png',
+        image_url: 'https://cdn.test/a.png',
+        image_urls: ['https://cdn.test/b.png'],
+      },
+    ],
+  ])('refuses %s instead of dropping it', (_label, promptParams) => {
+    expect(() => dispatch(promptParams)).toThrow(BadRequestException);
+  });
+});

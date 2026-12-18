@@ -5,9 +5,10 @@ from the workers service every day at 07:00 UTC. The job uses the workers
 process `FAL_API_KEY`: Genfeed SaaS supplies its platform worker key; Community
 operators may configure their own key in the deployment environment.
 
-Synchronization refreshes only the Fal endpoints already in the model
-registry. Fal lists more than a thousand endpoints, so the job never drafts new
-ones. To list a new Fal model, run Fetch now for its endpoint
+Synchronization refreshes the Fal endpoints already in the model registry. It
+also drafts active image and video endpoints that Fal updated in the last 7
+days, at most 25 per run. A draft stays inactive until an operator approves it.
+To list another Fal model, or one sooner, run Fetch now for its endpoint
 (`genfeed admin models fetch fal <endpoint> --category <category>`), then approve
 it (`genfeed admin models approve <key>`). Endpoints are requested ten at a
 time, the most Fal accepts with OpenAPI expansion. An endpoint Fal cannot

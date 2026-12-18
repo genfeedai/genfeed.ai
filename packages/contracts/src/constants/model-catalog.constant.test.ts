@@ -330,6 +330,7 @@ describe('UNIFIED_MODEL_CATALOG', () => {
     expect(recommendedUltra.map((entry) => entry.key).sort()).toEqual(
       [
         MODEL_KEYS.ELEVENLABS_V4,
+        MODEL_KEYS.FAL_BYTEDANCE_SEEDANCE_2_6,
         MODEL_KEYS.FAL_GPT_IMAGE_2_6_SUNBURST,
         MODEL_KEYS.FAL_KLING_V4_5_PREVIEW,
         MODEL_KEYS.FAL_LYRIA3_PRO,
@@ -634,6 +635,31 @@ describe('UNIFIED_MODEL_CATALOG', () => {
       pricingType: 'per-second',
       provider: ModelProvider.FAL,
       providerCostUsd: 0.08,
+    });
+    expect(row?.durations?.at(0)).toBe(4);
+    expect(row?.durations?.at(-1)).toBe(30);
+  });
+
+  it('activates Seedance 2.6 with its exact fal endpoint and price', () => {
+    const row = UNIFIED_MODEL_CATALOG.find(
+      (entry) => entry.key === MODEL_KEYS.FAL_BYTEDANCE_SEEDANCE_2_6,
+    );
+
+    expect(row).toMatchObject({
+      cost: 814,
+      costPerUnit: 163,
+      defaultDuration: 5,
+      endpoint: 'bytedance/seedance-2.6/text-to-video',
+      hasEndFrame: true,
+      isActive: true,
+      isDefault: false,
+      key: 'fal/bytedance/seedance-2.6/text-to-video',
+      label: 'Seedance 2.6',
+      maxReferences: 30,
+      minCost: 651,
+      pricingType: 'per-second',
+      provider: ModelProvider.FAL,
+      providerCostUsd: 0.48816,
     });
     expect(row?.durations?.at(0)).toBe(4);
     expect(row?.durations?.at(-1)).toBe(30);
