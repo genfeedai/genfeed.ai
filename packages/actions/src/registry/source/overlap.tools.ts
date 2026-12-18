@@ -17,6 +17,40 @@ import {
 import { PUBLISH_TARGET_SCHEMA } from './schemas/publish-target.schema';
 import { WORKFLOW_CONTROL_TOOLS } from './workflow-control.tools';
 
+// The workflow compiler validates each object branch independently. Keep the
+// prompt branch in sync with the advertised fields without accepting narration.
+function generationParameters(
+  schema: SourceTool['parameters'],
+): SourceTool['parameters'] {
+  const { audioIngredientId, ...promptFields } = schema.properties;
+  return {
+    ...schema,
+    required: ['type'],
+    oneOf: [
+      {
+        type: 'object',
+        additionalProperties: false,
+        properties: promptFields,
+        required: ['type', 'prompt'],
+      },
+      {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          type: { type: 'string', const: 'avatar' },
+          brandId: schema.properties.brandId,
+          aspectRatio: schema.properties.aspectRatio,
+          model: schema.properties.model,
+          photoIngredientId: schema.properties.photoIngredientId,
+          motion: schema.properties.motion,
+          audioIngredientId,
+        },
+        required: ['type', 'audioIngredientId'],
+      },
+    ],
+  };
+}
+
 export const OVERLAP_TOOLS: SourceTool[] = [
   {
     creditCost: 0,
@@ -163,7 +197,7 @@ export const OVERLAP_TOOLS: SourceTool[] = [
     mcpDescription:
       'Generate image, video, avatar, voice (TTS) or music. Rejects fields for other types. Use model keys from get_generation_options or omit for routing. Results include generationHarness exact submitted prompt and structuredPrompt; do not reconstruct. Optional structuredPrompt locks specific slots per type. Requires resolved model-specific quote and confirmation for image/video; bills the prepared request. Video runs exactly the model, duration and resolution passed; for a cheaper first look, send draft-sized settings (a fast model, lowest resolution, shortest length) with isDraft true, then the full settings once the draft is approved. Unresolved quotes never mean free generation. Type avatar uses saved defaults unless photoIngredientId or voiceId overrides them. Supply a topic in prompt, exact words with isVerbatim true, or audioIngredientId alone for saved narration.',
     name: 'generate',
-    parameters: {
+    parameters: generationParameters({
       properties: {
         type: {
           description: 'Asset to generate.',
@@ -391,16 +425,8 @@ export const OVERLAP_TOOLS: SourceTool[] = [
           type: 'object',
         },
       },
-      required: ['type'],
-      oneOf: [
-        { required: ['prompt'] },
-        {
-          properties: { type: { const: 'avatar' } },
-          required: ['audioIngredientId'],
-        },
-      ],
       type: 'object',
-    },
+    }),
     requiredRole: 'user',
   },
   ...OVERLAP_QUERY_TOOLS,
