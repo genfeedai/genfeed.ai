@@ -36,6 +36,7 @@ import {
   reopenRetryableFailedNodes,
   restorePersistedGraphBranches,
 } from '@api/collections/workflows/utils/workflow-node-retry-eligibility.util';
+import { WorkflowFundingAdmissionClosedException } from '@api/exceptions/business-logic.exception';
 import { workflowGenerationOperationId } from '@api/helpers/utils/credits/workflow-generation-evidence.util';
 import { readHttpExceptionDetail } from '@api/helpers/utils/error-response/http-exception-detail.util';
 import { getActionDefinition } from '@genfeedai/actions';
@@ -481,7 +482,16 @@ export class WorkflowNodeGraphRunnerService {
     state: GraphExecutionState,
     node: ExecutableNode,
   ): Promise<ClaimedGraphNode | GraphNodeStep> {
-    const durable = await this.claimDurableNode(state, node);
+    const durable = await this.claimDurableNode(state, node).catch(
+      (error: unknown) => {
+        // Closed funding stays closed: throwing would make callback recovery
+        // replay this pass forever. Other claim failures still need that retry.
+        if (error instanceof WorkflowFundingAdmissionClosedException) {
+          return this.failGraphPass(state, error.message);
+        }
+        throw error;
+      },
+    );
     if ('kind' in durable) return durable;
     const claim = claimNodeOnce(this.nodeClaims, state.executionId, node.id);
     if (claim.action === 'skip' && claim.record) {

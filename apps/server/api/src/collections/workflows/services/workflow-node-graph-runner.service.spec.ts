@@ -2,6 +2,7 @@ import { WorkflowExecutionGraphService } from '@api/collections/workflows/servic
 import type { TriggerEvent } from '@api/collections/workflows/services/workflow-executor.types';
 import { WorkflowNodeClaimLeaseLostError } from '@api/collections/workflows/services/workflow-node-claim.service';
 import { WorkflowNodeGraphRunnerService } from '@api/collections/workflows/services/workflow-node-graph-runner.service';
+import { WorkflowFundingAdmissionClosedException } from '@api/exceptions/business-logic.exception';
 import {
   createExecutableActionNode,
   type ExecutableNode,
@@ -466,6 +467,40 @@ describe('WorkflowNodeGraphRunnerService — lost-lease catch path (#4307)', () 
     );
     expect(result.error).toContain('Post held for review');
     expect(result.error).not.toContain('Conflict Exception');
+  });
+
+  it('ends the pass as failed, without running the node, when the run no longer admits funded work', async () => {
+    nodeClaimService.tryClaim.mockRejectedValue(
+      new WorkflowFundingAdmissionClosedException(),
+    );
+    const executed: string[] = [];
+    engineAdapter.executeNode.mockImplementation(
+      async (current: ExecutableNode) => {
+        executed.push(current.id);
+      },
+    );
+
+    const result = await runner.executeNodeGraph(
+      workflow,
+      triggerEvent,
+      'execution-1',
+      { startedAt: new Date(), workflowLabel: 'Publish' },
+    );
+
+    expect(result.status).toBe('failed');
+    expect(result.error).toBe('Workflow funding admission is closed');
+    expect(executed).toEqual([]);
+  });
+
+  it('still rejects when claiming a node fails for a reason a retry can clear', async () => {
+    nodeClaimService.tryClaim.mockRejectedValue(new Error('connection lost'));
+
+    await expect(
+      runner.executeNodeGraph(workflow, triggerEvent, 'execution-1', {
+        startedAt: new Date(),
+        workflowLabel: 'Publish',
+      }),
+    ).rejects.toThrow('connection lost');
   });
 
   it('executes independent ready DAG branches concurrently up to maxConcurrency before running their join node', async () => {

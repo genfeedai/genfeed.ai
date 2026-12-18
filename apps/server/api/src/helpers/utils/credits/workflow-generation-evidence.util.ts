@@ -1,4 +1,7 @@
-import { BusinessLogicException } from '@api/exceptions/business-logic.exception';
+import {
+  BusinessLogicException,
+  WorkflowFundingAdmissionClosedException,
+} from '@api/exceptions/business-logic.exception';
 import { quoteSnapshotHash } from '@api/helpers/utils/credits/quote-snapshot.util';
 import {
   workflowGenerationOperationEvidenceSchema as evidenceSchema,
@@ -75,7 +78,7 @@ export function assertWorkflowDispatchOpen(
     plan.dispatchClosed ||
     new Date(plan.expiresAt) <= now
   )
-    throw new BusinessLogicException('Workflow funding admission is closed');
+    throw new WorkflowFundingAdmissionClosedException();
 }
 
 function terminal(evidence: WorkflowGenerationOperationEvidence): boolean {

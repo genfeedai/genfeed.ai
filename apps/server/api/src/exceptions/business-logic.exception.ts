@@ -87,6 +87,20 @@ export class UnsettleableReservationException extends BusinessLogicException {
   }
 }
 
+/**
+ * The run's funding no longer admits new work: dispatch was closed, the plan is
+ * not funded, or it expired. Retrying the same run cannot change the answer.
+ */
+export class WorkflowFundingAdmissionClosedException extends BusinessLogicException {
+  constructor() {
+    super(
+      'Workflow funding admission is closed',
+      undefined,
+      'WORKFLOW_FUNDING_ADMISSION_CLOSED',
+    );
+  }
+}
+
 export class CreditGrantBillingAccountMismatchException extends BusinessLogicException {
   constructor(
     expectedBillingAccountId: string,
