@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { NewsletterProviderEventsService } from '@api/collections/newsletter-sends/services/newsletter-provider-events.service';
+import { retryTransactionStart } from '@api/collections/workflows/utils/serializable-retry.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { writeNotificationOutbox } from '@api/services/activity-recording/notification-outbox.writer';
 import {
@@ -85,57 +86,60 @@ export class EmailPerformanceService {
     );
     const text = input.text?.replaceAll('{{emailActionUrl}}', trackingUrl);
     const key = `system-email/${input.organizationId}/${input.userId}/${input.idempotencyKey}`;
-    const delivery = await this.prisma.$transaction(async (tx) => {
-      const outbox = await writeNotificationOutbox(
-        tx,
-        {
-          actorUserId: input.userId,
-          deduplicationKey: key,
-          eventKey: `email.${input.templateKey}`,
-          occurredAt: new Date(),
-          organizationId: input.organizationId,
-          payload: {
-            html,
-            lifecycleDeliveryId: input.lifecycleDeliveryId ?? null,
-            policyData: input.policyData ?? null,
-            subject: input.subject,
-            text: text ?? null,
-          },
-          sourceId: input.idempotencyKey,
-          sourceType: 'system_email',
-        },
-        [
+    // Nothing else recovers a system email whose outbox row was never written.
+    const delivery = await retryTransactionStart(() =>
+      this.prisma.$transaction(async (tx) => {
+        const outbox = await writeNotificationOutbox(
+          tx,
           {
-            channel: 'email',
-            idempotencyKey: key,
-            nextAttemptAt: input.dueAt ?? new Date(),
-            provider: 'resend',
-            topic: input.topic,
-            userId: input.userId,
+            actorUserId: input.userId,
+            deduplicationKey: key,
+            eventKey: `email.${input.templateKey}`,
+            occurredAt: new Date(),
+            organizationId: input.organizationId,
+            payload: {
+              html,
+              lifecycleDeliveryId: input.lifecycleDeliveryId ?? null,
+              policyData: input.policyData ?? null,
+              subject: input.subject,
+              text: text ?? null,
+            },
+            sourceId: input.idempotencyKey,
+            sourceType: 'system_email',
           },
-        ],
-      );
-      const [deliveryId] = outbox.deliveryIds;
-      if (!deliveryId) {
-        throw new Error('System email delivery was not recorded');
-      }
-      const row = { id: deliveryId };
-      // tenant-scope-ignore: delivery ID is created within this organization-scoped transaction.
-      await tx.emailMessage.upsert({
-        where: { deliveryId: row.id },
-        update: {},
-        create: {
-          deliveryId: row.id,
-          organizationId: input.organizationId,
-          userId: input.userId,
-          templateKey: input.templateKey,
-          goal: input.goal,
-          destinationUrl,
-          clickTokenHash: emailIdentityHash(token),
-        },
-      });
-      return row;
-    });
+          [
+            {
+              channel: 'email',
+              idempotencyKey: key,
+              nextAttemptAt: input.dueAt ?? new Date(),
+              provider: 'resend',
+              topic: input.topic,
+              userId: input.userId,
+            },
+          ],
+        );
+        const [deliveryId] = outbox.deliveryIds;
+        if (!deliveryId) {
+          throw new Error('System email delivery was not recorded');
+        }
+        const row = { id: deliveryId };
+        // tenant-scope-ignore: delivery ID is created within this organization-scoped transaction.
+        await tx.emailMessage.upsert({
+          where: { deliveryId: row.id },
+          update: {},
+          create: {
+            deliveryId: row.id,
+            organizationId: input.organizationId,
+            userId: input.userId,
+            templateKey: input.templateKey,
+            goal: input.goal,
+            destinationUrl,
+            clickTokenHash: emailIdentityHash(token),
+          },
+        });
+        return row;
+      }),
+    );
     try {
       await this.queue.enqueue(delivery.id);
     } catch {

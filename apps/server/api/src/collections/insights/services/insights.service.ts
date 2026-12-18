@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { PerformanceSummaryService } from '@api/collections/content-performance/services/performance-summary.service';
 import { GetForecastDto } from '@api/collections/insights/dto/forecast.dto';
 import { PredictViralDto } from '@api/collections/insights/dto/predict-viral.dto';
@@ -11,6 +12,7 @@ import { WorkflowExecutionQueueService } from '@api/collections/workflows/servic
 import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
 import { OrganizationModuleAccessService } from '@api/common/organization-modules/organization-module-access.service';
 import { DEFAULT_TEXT_MODEL } from '@api/constants/default-text-model.constant';
+import { insightDraftsTokenLimit } from '@api/constants/text-generation-limits.constant';
 import { HandleErrors } from '@api/helpers/decorators/error-handler.decorator';
 import {
   calculateSettledTextCredits,
@@ -50,6 +52,14 @@ import type { ZodType } from 'zod';
 const INSIGHT_GROUNDING_BRAND_LIMIT = 3;
 
 const INSIGHTS_TEXT_MODEL = LLM_DEFAULTS.planning;
+
+const generatedInsight = generatedInsightsSchema.shape.insights.element;
+const insightDrafts = generatedInsight
+  .omit({ type: true })
+  .extend({
+    category: generatedInsight.shape.type,
+  })
+  .array();
 
 type InsightData = {
   actionableSteps?: string[];
@@ -112,10 +122,11 @@ export class InsightsService implements OnModuleInit {
     );
     this.workflowRunner.registerAction(
       INSIGHT_GENERATION_ACTION_IDS.PERSIST,
-      ({ input }) =>
+      ({ input, provenance }) =>
         this.persistGeneratedInsights(
+          provenance.executionId,
           input.plan as InsightGenerationPlan,
-          input.generated as { drafts?: InsightData[] },
+          input.generated as { drafts?: unknown } | undefined,
         ),
     );
     this.workflowRunner.registerWorkflow(
@@ -589,7 +600,7 @@ to act on it, and the metrics it relates to.`;
 
     const result = await this.completeStructured(
       prompt,
-      2048,
+      insightDraftsTokenLimit(plan.missingCount),
       generatedInsightsSchema,
       GENERATED_INSIGHTS_SCHEMA_NAME,
       plan.organizationId,
@@ -611,38 +622,53 @@ to act on it, and the metrics it relates to.`;
   }
 
   private async persistGeneratedInsights(
+    executionId: string,
     plan: InsightGenerationPlan,
-    generated: { drafts?: InsightData[] },
+    generated: { drafts?: unknown } | undefined,
   ): Promise<PersistedInsightGeneration> {
-    const savedInsightIds: string[] = [];
-    for (const insightData of generated.drafts ?? []) {
-      const expiresAt = new Date();
-      expiresAt.setDate(expiresAt.getDate() + 7);
-
-      const payload = {
-        ...insightData,
-        expiresAt: expiresAt.toISOString(),
-        isDismissed: false,
-        isRead: false,
-      } satisfies InsightData;
-
-      const insight = await this.prisma.insight.create({
+    const parsed = insightDrafts.safeParse(generated?.drafts);
+    if (!parsed.success) {
+      throw new LlmStructuredOutputError(
+        GENERATED_INSIGHTS_SCHEMA_NAME,
+        parsed.error.issues.slice(0, 5).map(({ code, path }) => ({
+          code,
+          path: ['drafts', ...path].join('.'),
+          message: 'Invalid insight draft',
+        })),
+      );
+    }
+    const expiresAt = new Date();
+    expiresAt.setDate(expiresAt.getDate() + 7);
+    // Replaying the same workflow must not recreate or overwrite a read or dismissed insight.
+    const rows = parsed.data
+      .slice(0, plan.missingCount)
+      .map((draft, index) => ({
+        id: createHash('sha256')
+          .update(JSON.stringify([plan.organizationId, executionId, index]))
+          .digest('hex'),
+        category: draft.category,
         data: {
-          category: payload.category,
-          data: payload,
-          expiresAt,
+          ...draft,
+          expiresAt: expiresAt.toISOString(),
           isDismissed: false,
           isRead: false,
-          organizationId: plan.organizationId,
         },
-      });
-
-      savedInsightIds.push(insight.id);
-    }
-
+        expiresAt,
+        isDismissed: false,
+        isRead: false,
+        organizationId: plan.organizationId,
+      }));
+    const persisted = rows.length
+      ? (
+          await this.prisma.insight.createMany({
+            data: rows,
+            skipDuplicates: true,
+          })
+        ).count
+      : 0;
     return {
-      insightIds: [...plan.existingIds, ...savedInsightIds],
-      persisted: savedInsightIds.length,
+      insightIds: [...plan.existingIds, ...rows.map((row) => row.id)],
+      persisted,
     };
   }
 

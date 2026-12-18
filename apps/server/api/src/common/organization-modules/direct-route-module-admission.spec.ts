@@ -365,24 +365,34 @@ describe('direct product route module admission inventory', () => {
     expect(assertAccess).not.toHaveBeenCalled();
   });
 
-  it('marks inbox read and campaign pause as saved-data recovery rather than new work', async () => {
+  it.each(['markConversationRead', 'markAllConversationsRead'] as const)(
+    'requires messages write access for %s',
+    async (action) => {
+      const assertAccess = vi.fn().mockResolvedValue(undefined);
+      const guard = new OrganizationModuleGuard(reflector, {
+        assertAccess,
+      } as never);
+      await guard.canActivate(
+        context(
+          SocialInboxController,
+          SocialInboxController.prototype[action],
+          'PATCH',
+        ),
+      );
+      expect(assertAccess).toHaveBeenCalledWith(
+        'org-1',
+        'messages',
+        'write',
+        expect.any(Object),
+      );
+    },
+  );
+
+  it('keeps campaign pause available for recovery', async () => {
     const assertAccess = vi.fn().mockResolvedValue(undefined);
     const guard = new OrganizationModuleGuard(reflector, {
       assertAccess,
     } as never);
-    await guard.canActivate(
-      context(
-        SocialInboxController,
-        SocialInboxController.prototype.markConversationRead,
-        'PATCH',
-      ),
-    );
-    expect(assertAccess).toHaveBeenLastCalledWith(
-      'org-1',
-      'messages',
-      'read',
-      expect.any(Object),
-    );
     await guard.canActivate(
       context(CampaignsController, CampaignsController.prototype.pause, 'POST'),
     );

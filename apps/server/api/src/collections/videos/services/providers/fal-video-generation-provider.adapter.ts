@@ -22,7 +22,7 @@ import {
   FalSchemaFamily,
 } from '@api/services/integrations/fal/services/fal-contract';
 import type { ModelProvider } from '@genfeedai/contracts';
-import { ASPECT_RATIOS } from '@genfeedai/contracts/constants';
+import { ASPECT_RATIOS, MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable } from '@nestjs/common';
 
@@ -31,6 +31,22 @@ const SEEDANCE_MODEL_PATTERN =
 const SEEDANCE_2_5_REFERENCE_TO_VIDEO_PATTERN =
   /^bytedance\/seedance-2\.5\/(?:us\/)?reference-to-video$/;
 
+const SEEDANCE_2_6_TEXT_ENDPOINT = getFalEndpointFromModelKey(
+  MODEL_KEYS.FAL_BYTEDANCE_SEEDANCE_2_6,
+);
+const SEEDANCE_2_6_VERSION = SEEDANCE_2_6_TEXT_ENDPOINT.slice(
+  0,
+  SEEDANCE_2_6_TEXT_ENDPOINT.lastIndexOf('/'),
+);
+const SEEDANCE_2_6_RESOLUTIONS = ['720p', '1080p', '4k'];
+const SEEDANCE_2_6_UNSUPPORTED_MEDIA_FIELDS = [
+  'base_video',
+  'video_url',
+  'video_urls',
+  'reference_video_urls',
+  'audio_urls',
+  'reference_audio_urls',
+];
 const GEMINI_OMNI_FLASH_VERSION = 'google/gemini-omni-flash/v1.2';
 const GEMINI_OMNI_FLASH_ENDPOINT = `${GEMINI_OMNI_FLASH_VERSION}/text-to-video`;
 const GEMINI_OMNI_FLASH_RESOLUTIONS = ['360p', '720p', '1080p', '4k'];
@@ -46,7 +62,7 @@ function httpsUrls(value: unknown): string[] {
   );
 }
 
-function closestMuseAspectRatio(
+function closestVideoAspectRatio(
   width: number | undefined,
   height: number | undefined,
 ): (typeof ASPECT_RATIOS.MUSE_VIDEO_2)[number] {
@@ -88,12 +104,99 @@ function optionalBoolean(value: unknown): boolean | undefined {
   return typeof value === 'boolean' ? value : undefined;
 }
 
+function rejectSeedance26Input(detail: string): never {
+  throw new BadRequestException({
+    detail,
+    title: 'Unsupported Seedance 2.6 input',
+  });
+}
+
+function prepareSeedance26Dispatch(
+  params: DispatchVideoGenerationParams,
+): PreparedFalVideoDispatch {
+  const { promptParams } = params;
+  if (
+    SEEDANCE_2_6_UNSUPPORTED_MEDIA_FIELDS.some(
+      (field) => httpsUrls(promptParams[field]).length > 0,
+    )
+  )
+    rejectSeedance26Input(
+      'Seedance 2.6 accepts text and images here, not video or audio references.',
+    );
+  const references = [
+    ...httpsUrls(promptParams.reference_images),
+    ...httpsUrls(promptParams.image_urls),
+  ];
+  // `imageUrl` is the request's first image, whatever its role.
+  const frames = [
+    ...httpsUrls(promptParams.image),
+    ...httpsUrls(promptParams.image_url),
+    ...httpsUrls(params.imageUrl).filter((url) => !references.includes(url)),
+  ];
+  const images = [...new Set([...frames, ...references])];
+  const [endImage] = httpsUrls(promptParams.end_image_url);
+  const requestedAspectRatio = optionalString(promptParams.aspect_ratio);
+  const requestedResolution = optionalString(
+    promptParams.resolution,
+  )?.toLowerCase();
+  const input = {
+    // fal takes whole seconds as a string. Always sent: its own default
+    // (`auto`) lets the model pick the length, and so the price.
+    duration: String(
+      optionalNumber(promptParams.duration) ?? params.duration ?? 5,
+    ),
+    generate_audio:
+      optionalBoolean(promptParams.generate_audio) ??
+      optionalBoolean(promptParams.audio) ??
+      true,
+    prompt: optionalString(promptParams.prompt) ?? params.prompt,
+    // Always sent: the reviewed rate is per resolution.
+    resolution: SEEDANCE_2_6_RESOLUTIONS.includes(requestedResolution ?? '')
+      ? requestedResolution
+      : '720p',
+  };
+  if (endImage && frames.length === 0)
+    rejectSeedance26Input(
+      'Seedance 2.6 needs a first frame with a last frame.',
+    );
+  if (endImage && images.length > 1)
+    rejectSeedance26Input(
+      'Seedance 2.6 cannot combine a last frame with reference images.',
+    );
+  // A lone reference still is not an opening frame.
+  if (frames.length > 0 && images.length === 1)
+    return {
+      endpoint: `${SEEDANCE_2_6_VERSION}/image-to-video`,
+      input: {
+        ...input,
+        // The frame sets the shape; the endpoint accepts only `auto`.
+        aspect_ratio: 'auto',
+        image_url: images[0],
+        ...(endImage ? { end_image_url: endImage } : {}),
+      },
+    };
+  const aspectRatio =
+    ASPECT_RATIOS.SEEDANCE.find((ratio) => ratio === requestedAspectRatio) ??
+    closestVideoAspectRatio(params.width, params.height);
+  if (images.length > 0)
+    return {
+      endpoint: `${SEEDANCE_2_6_VERSION}/reference-to-video`,
+      input: { ...input, aspect_ratio: aspectRatio, image_urls: images },
+    };
+  return {
+    endpoint: SEEDANCE_2_6_TEXT_ENDPOINT,
+    input: { ...input, aspect_ratio: aspectRatio },
+  };
+}
+
 export function prepareFalVideoDispatch(
   params: DispatchVideoGenerationParams,
 ): PreparedFalVideoDispatch {
   const endpoint = getFalEndpointFromModelKey(
     params.modelEndpoint ?? params.model,
   );
+  if (endpoint === SEEDANCE_2_6_TEXT_ENDPOINT)
+    return prepareSeedance26Dispatch(params);
   if (
     SEEDANCE_MODEL_PATTERN.test(endpoint) &&
     params.modelSchemaFamily &&
@@ -351,7 +454,7 @@ export function prepareFalVideoDispatch(
       aspect_ratio:
         ASPECT_RATIOS.MUSE_VIDEO_2.find(
           (ratio) => ratio === requestedAspectRatio,
-        ) ?? closestMuseAspectRatio(params.width, params.height),
+        ) ?? closestVideoAspectRatio(params.width, params.height),
       duration: optionalNumber(params.promptParams.duration) ?? params.duration,
       prompt: optionalString(params.promptParams.prompt) ?? params.prompt,
       resolution: '720p',

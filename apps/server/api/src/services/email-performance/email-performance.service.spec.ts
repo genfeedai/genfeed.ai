@@ -152,6 +152,65 @@ describe('EmailPerformanceService durable delivery', () => {
     );
   });
 
+  describe('when the database cannot start the transaction', () => {
+    const startFailure = () =>
+      Object.assign(
+        new Error(
+          'Transaction API error: Unable to start a transaction in the given time.',
+        ),
+        { code: 'P2028' },
+      );
+    const lifecycleEmail = {
+      userId: 'user-1',
+      organizationId: 'org-1',
+      topic: 'lifecycle.onboarding',
+      templateKey: 'setup-reminder',
+      subject: 'Finish setup',
+      html: '<a href="{{emailActionUrl}}">Continue</a>',
+      destinationUrl: 'https://app.example.test/assets',
+      goal: 'generate_content',
+      idempotencyKey: 'lifecycle:lifecycle-1',
+    } as const;
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('still records and queues the email once a connection frees up', async () => {
+      const f = fixture();
+      f.prisma.$transaction
+        .mockRejectedValueOnce(startFailure())
+        .mockRejectedValueOnce(startFailure());
+
+      const queued = f.service.queueEmail(lifecycleEmail);
+      await Promise.all([
+        expect(queued).resolves.toBe('delivery-1'),
+        vi.runAllTimersAsync(),
+      ]);
+
+      expect(f.prisma.emailMessage.upsert).toHaveBeenCalledTimes(1);
+      expect(f.queue.enqueue.mock.calls).toEqual([['delivery-1']]);
+    });
+
+    it('does not replay a transaction whose commit outcome is unknown', async () => {
+      const f = fixture();
+      f.prisma.$transaction.mockRejectedValueOnce(
+        Object.assign(
+          new Error('Transaction API error: Transaction already closed'),
+          { code: 'P2028' },
+        ),
+      );
+
+      await expect(f.service.queueEmail(lifecycleEmail)).rejects.toThrow(
+        'Transaction already closed',
+      );
+      expect(f.queue.enqueue).not.toHaveBeenCalled();
+    });
+  });
+
   it('records provider acceptance only after the provider acknowledges and updates legacy lifecycle state', async () => {
     const f = fixture();
     f.notifications.deliverEmail.mockImplementation(async () => {

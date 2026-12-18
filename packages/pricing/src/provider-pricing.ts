@@ -162,6 +162,13 @@ export function getVideoGenerationResolutionCreditMultiplier(
   if (modelKey === 'fal/kling/v4.5-preview/text-to-video') {
     return normalizedResolution === '480p' ? 0.049 / 0.197 : 1;
   }
+  // Seedance 2.6 on fal bills pixels at a per-resolution token rate and is
+  // seeded at 720p: 1080p has 2.25x the pixels and 4K has 9x.
+  if (modelKey === 'fal/bytedance/seedance-2.6/text-to-video') {
+    if (normalizedResolution === '1080p') return (2.25 * 0.0248) / 0.0226;
+    if (normalizedResolution === '4k') return (9 * 0.01) / 0.0226;
+    return 1;
+  }
   if (modelKey === 'fal/minimax/h3-max/text-to-video') {
     if (normalizedResolution === '480p') return 0.05 / 0.08;
     if (normalizedResolution === '1080p') return 0.16 / 0.08;

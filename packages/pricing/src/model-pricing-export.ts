@@ -19,7 +19,7 @@ export function exportModelPricingCsv(report: AdminModelPricingReport): string {
   const columns = [
     'Retrieved at',
     'Source',
-    'Configured generation margin multiplier',
+    'Applied margin multiplier',
     'Model',
     'Provider',
     'Category',
@@ -56,7 +56,7 @@ export function exportModelPricingCsv(report: AdminModelPricingReport): string {
   const rows = report.rows.map((row) => [
     report.retrievedAt,
     report.source,
-    report.marginMultiplierGeneration,
+    row.marginMultiplier,
     row.key,
     row.provider,
     row.category,

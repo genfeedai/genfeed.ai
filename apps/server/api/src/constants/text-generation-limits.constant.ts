@@ -28,3 +28,11 @@ export const TEXT_GENERATION_LIMITS = {
   scriptDraft: 3000,
   tweetReply: withReasoningAllowance(300),
 } as const;
+
+/** A title, a description, the steps and the metrics, as JSON. */
+const INSIGHT_DRAFT_TOKENS = 300;
+
+/** A batch is one JSON document, so a cut-off answer loses every insight. */
+export function insightDraftsTokenLimit(insightCount: number): number {
+  return withReasoningAllowance(insightCount * INSIGHT_DRAFT_TOKENS);
+}

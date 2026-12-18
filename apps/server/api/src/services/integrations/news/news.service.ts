@@ -9,6 +9,8 @@ import { HttpService } from '@nestjs/axios';
 import { Injectable } from '@nestjs/common';
 import { firstValueFrom } from 'rxjs';
 
+const NEWS_API_ENDPOINT = 'https://newsapi.org/v2/everything';
+const NEWS_API_ROOT = /^https:\/\/newsapi\.org\/v2\/?$/i;
 const NEWS_SEARCH_PAGE_SIZE = 20;
 /** The News API keeps withdrawn stories in results under this title. */
 const REMOVED_STORY_TITLE = '[Removed]';
@@ -40,10 +42,10 @@ export class NewsService {
     private readonly configService: ConfigService,
     private readonly httpService: HttpService,
   ) {
-    this.apiKey = this.configService.get('NEWS_API_KEY') ?? '';
-    this.apiUrl =
-      this.configService.get('NEWS_API_URL') ||
-      'https://newsapi.org/v2/everything';
+    const key = this.configService.get('NEWS_API_KEY')?.trim() ?? '';
+    this.apiKey = key.toLowerCase().includes('your_news_api_key') ? '' : key;
+    const url = this.configService.get('NEWS_API_URL')?.trim();
+    this.apiUrl = !url || NEWS_API_ROOT.test(url) ? NEWS_API_ENDPOINT : url;
   }
 
   /** False on an install without a News API key: searches then return nothing. */

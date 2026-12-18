@@ -190,6 +190,19 @@ describe('workspace shell trusted registry', () => {
     });
   });
 
+  it('links a run back to Runs and Automation', () => {
+    expect(
+      resolveWorkspaceShellRoute('/acme/moonrise/automation/runs/run-1')
+        ?.breadcrumb,
+    ).toEqual({
+      leafLabel: 'Run',
+      parentHref: '/automation/runs',
+      parentLabel: 'Runs',
+      rootHref: '/automation/overview',
+      rootLabel: 'Automation',
+    });
+  });
+
   it('keeps Publish Campaigns nested under Publishing', () => {
     expect(
       resolveWorkspaceShellRoute('/acme/moonrise/publishing/campaigns/cmp-1')

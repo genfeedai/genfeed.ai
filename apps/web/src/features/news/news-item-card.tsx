@@ -1,18 +1,21 @@
 'use client';
 
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import { ButtonSize, ButtonVariant, CardPadding } from '@genfeedai/contracts';
 import { createPublishingApprovalsRoute } from '@genfeedai/contracts/constants';
 import type { NewsDraftKind } from '@genfeedai/contracts/interfaces';
 import { getRelativeTime } from '@helpers/formatting/date/date.helper';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import Card from '@ui/card/Card';
+import { MASONRY_MEDIA_HOVER_CLASS } from '@ui/masonry/shared/masonry-hover-motion';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { MetaLine } from '@ui/typography/meta-line';
 import { Text } from '@ui/typography/text';
 import { FileText, ImageIcon, PenLine } from 'lucide-react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
+import { useState } from 'react';
 import type { NewsItemCardProps } from '@/features/news/news.types';
 import { getSafeExternalUrl } from '@/features/trends/shared/safe-external-url';
 
@@ -41,25 +44,48 @@ export default function NewsItemCard({
   const translate = useTranslations('ui.discovery.news');
   const { href } = useOrgUrl();
   const sourceUrl = getSafeExternalUrl(item.url);
+  const imageUrl = getSafeExternalUrl(item.imageUrl);
+  const [failedImage, setFailedImage] = useState<string | null>(null);
+  const headline = (
+    <>
+      {imageUrl?.startsWith('https://') && imageUrl !== failedImage ? (
+        <span className="-mx-3 -mt-3 mb-3 block overflow-hidden">
+          <Image
+            alt=""
+            className={`h-auto max-h-96 w-full object-cover ${MASONRY_MEDIA_HOVER_CLASS}`}
+            data-motion="allow"
+            height={450}
+            width={800}
+            onError={() => setFailedImage(imageUrl)}
+            referrerPolicy="no-referrer"
+            src={imageUrl}
+            unoptimized
+          />
+        </span>
+      ) : null}
+      {item.title}
+    </>
+  );
 
   return (
     <Card
       as="article"
-      className="h-full"
+      className="overflow-hidden"
+      padding={CardPadding.SM}
       isHeaderInside
       isLabelWrapped
       label={
         sourceUrl ? (
           <a
-            className="hover:underline"
+            className="group/tile block hover:underline"
             href={sourceUrl}
             rel="noopener noreferrer"
             target="_blank"
           >
-            {item.title}
+            {headline}
           </a>
         ) : (
-          item.title
+          headline
         )
       }
       actions={

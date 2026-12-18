@@ -51,11 +51,17 @@ const listed = (id: string, prompt: string, completion: string) => ({
 });
 
 /** One registry with contracts and price observations, all in memory. */
-function harness(rows: Row[]) {
+function harness(rows: Row[], agentMargin = 2) {
   const contracts: Row[] = [];
   const observations: Row[] = [];
   const writes: Row[] = [];
   const prisma = {
+    platformSetting: {
+      findFirst: async () => ({
+        marginMultiplierAgentChat: agentMargin,
+        marginMultiplierGeneration: 1.5,
+      }),
+    },
     model: {
       findMany: async () => rows.map((item) => ({ ...item })),
       updateMany: async ({ where, data }: { where: Row; data: Row }) => {
@@ -137,6 +143,19 @@ function respondWith(payload: unknown, status = 200) {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('OpenRouter watcher price check on known rows', () => {
+  it.each([
+    [2.5, false],
+    [1.8, true],
+  ] as const)(
+    'checks a doubled token price against the %s× agent setting',
+    async (margin, urgent) => {
+      respondWith({ data: [listed('acme/known', '0.000002', '0.000004')] });
+      const h = harness([row()], margin);
+      const summary = await h.service.discoverOpenRouterModels();
+      expect(summary.report.priceChanges[0]?.isUrgent).toBe(urgent);
+    },
+  );
+
   it('writes and reports nothing when the catalogue matches the approved rate', async () => {
     respondWith({ data: [listed('acme/known', '0.000001', '0.000004')] });
     const h = harness([row()]);

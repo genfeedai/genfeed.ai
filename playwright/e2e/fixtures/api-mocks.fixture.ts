@@ -344,6 +344,11 @@ function normalizeExecution(
       execution.status === 'FAILED'
         ? String(execution.results.error || 'Execution failed')
         : undefined,
+    // The API names the step a failed run stopped at; resuming needs it.
+    failedNodeId:
+      execution.status === 'FAILED'
+        ? `node-${execution.logs.length}`
+        : undefined,
     id: execution.id,
     metadata: {
       creditsUsed: creditsForMockExecutionStatus(execution.status),

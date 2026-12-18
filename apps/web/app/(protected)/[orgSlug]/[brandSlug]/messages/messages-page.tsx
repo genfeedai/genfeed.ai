@@ -1,6 +1,7 @@
 'use client';
 
 import { useAgentDock } from '@contexts/ui/agent-dock-context';
+import { useCurrentUser } from '@contexts/user/user-context/user-context';
 import { useAgentChatStore } from '@genfeedai/agent';
 import { AgentOAuthConnectMenu } from '@genfeedai/agent/components/AgentOAuthConnectMenu';
 import { useBrand } from '@genfeedai/contexts/user/brand-context/brand-context';
@@ -11,6 +12,7 @@ import {
   CardGap,
   CardPadding,
   ComponentSize,
+  MemberRole,
   Platform,
   SocialConversationType,
 } from '@genfeedai/contracts';
@@ -119,7 +121,15 @@ export default function MessagesPage() {
     'messages',
     platformFlags,
   );
-  const canWrite = Boolean(scopedOrganizationId && moduleAccess.isAllowed);
+  const { memberRole } = useCurrentUser();
+  const canWrite = Boolean(
+    scopedOrganizationId &&
+      moduleAccess.isAllowed &&
+      memberRole &&
+      memberRole !== MemberRole.ANALYTICS &&
+      memberRole !== MemberRole.SUPPORT,
+  );
+
   const writeBlockedReason = canWrite
     ? undefined
     : settingsLoading
@@ -137,7 +147,9 @@ export default function MessagesPage() {
             ? translateModules('subscriptionTitle', {
                 module: translateModules('modules.messages.label'),
               })
-            : translateModules('unavailable');
+            : moduleAccess.isAllowed && scopedOrganizationId
+              ? translate('conversation.readOnly')
+              : translateModules('unavailable');
   const blockedHelp =
     !moduleAccess.isAllowed && moduleAccess.reason === 'disabled'
       ? translateModules('disabledHelp')
@@ -327,6 +339,7 @@ export default function MessagesPage() {
     selectConversation,
     setMessagePage,
   } = useMessagesConversations({
+    canWrite,
     getMessagesService,
     // The actions hook owns the notice, but it is created after this one.
     onSyncResult: (event) => syncResultHandlerRef.current?.(event),

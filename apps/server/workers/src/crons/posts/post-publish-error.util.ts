@@ -84,6 +84,23 @@ function codeForKind(kind: PublishErrorKind): string {
   }
 }
 
+const PUBLISH_CAUSE_CATEGORIES: ReadonlySet<string> = new Set(
+  Object.values(PublishErrorKind).map(codeForKind),
+);
+
+/**
+ * Why a post whose retries are spent kept failing: the typed code of its last
+ * attempt, or `unknown`. Only our own codes pass, never provider text.
+ */
+export function readPublishCauseCategory(post: PostEntity): string {
+  const { targetError } = post as unknown as { targetError?: unknown };
+  return isRecord(targetError) &&
+    typeof targetError.code === 'string' &&
+    PUBLISH_CAUSE_CATEGORIES.has(targetError.code)
+    ? targetError.code
+    : 'unknown';
+}
+
 export function getPublishErrorCode(error: unknown): string {
   const kind = readPublishErrorKind(error);
   if (kind) {

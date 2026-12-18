@@ -43,6 +43,7 @@ export const MESSAGES_PREFETCH_INTENT_MS = 120;
 const MESSAGES_THREAD_PAGE_SIZE = 50;
 
 export function useMessagesConversations({
+  canWrite,
   getMessagesService,
   onSyncResult,
   onUnreadStateChange,
@@ -592,6 +593,7 @@ export function useMessagesConversations({
   // use-effect-audit: ignore abortable request
   useEffect(() => {
     if (
+      !canWrite ||
       !selectedId ||
       selectedUnreadCount <= 0 ||
       acknowledgeableSequence === undefined
@@ -632,6 +634,7 @@ export function useMessagesConversations({
     return () => controller.abort();
   }, [
     acknowledgeableSequence,
+    canWrite,
     getMessagesService,
     onUnreadStateChange,
     selectedId,

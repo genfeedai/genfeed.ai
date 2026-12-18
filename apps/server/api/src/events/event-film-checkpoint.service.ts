@@ -1,16 +1,19 @@
+import { ProviderGenerationFailedError } from '@api/collections/ingredients/errors/provider-generation-failed.error';
 import { classifyEventFailure } from '@api/events/event-failure-kind.util';
 import type {
   FilmOrder,
   FilmResult,
 } from '@api/events/event-film-media.service';
 import type { FilmAction } from '@api/events/event-film-workflow';
-import { ReplicateProviderError } from '@api/services/integrations/replicate/errors/replicate-provider.error';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { EventFilmItem } from '@genfeedai/prisma';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable } from '@nestjs/common';
 
 export type FilmStep = Parameters<FilmAction>[0];
+
+/** Steps whose stored id is a paid provider job, not a render of our own. */
+const PROVIDER_JOB_ACTIONS = new Set(['imageGen', 'videoGen']);
 
 @Traced()
 @Injectable()
@@ -36,7 +39,6 @@ export class EventFilmCheckpointService {
       update: {},
     });
     if (item.failureKind) throw new Error('Film step failed');
-    let waits = 0;
     while (!item.completedAt) {
       const where = { id: item.id };
       try {
@@ -63,14 +65,6 @@ export class EventFilmCheckpointService {
           return row;
         });
       } catch (error) {
-        if (
-          error instanceof ReplicateProviderError &&
-          error.isRetryable &&
-          waits++ < 10
-        ) {
-          await new Promise((resolve) => setTimeout(resolve, 15000));
-          continue;
-        }
         const reason = classifyEventFailure(
           error instanceof Error ? error.message : String(error),
         );
@@ -78,7 +72,16 @@ export class EventFilmCheckpointService {
           reason === 'photo' || item.attempts >= 1 ? reason : null;
         item = await this.prisma.eventFilmItem.update({
           where: { ...where, completedAt: null },
-          data: { attempts: { increment: 1 }, failureKind, predictionId: null },
+          data: {
+            attempts: { increment: 1 },
+            failureKind,
+            // A provider job that has not ended without an output is resumed.
+            predictionId:
+              PROVIDER_JOB_ACTIONS.has(step.action) &&
+              !(error instanceof ProviderGenerationFailedError)
+                ? item.predictionId
+                : null,
+          },
         });
         if (failureKind) throw error;
       }

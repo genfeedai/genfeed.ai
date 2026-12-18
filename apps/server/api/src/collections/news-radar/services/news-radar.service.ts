@@ -70,12 +70,20 @@ export class NewsRadarService {
       this.readFeedItems(organizationId, brandId, since),
       ...searchTerms.map((term) => this.search(term, timeframe, since)),
     ]);
-    const builtInItems =
-      input.includeBuiltInFeeds && feedItems.length === 0
-        ? await this.builtInFeeds.read(matchTerms, since)
-        : [];
+    const builtInItems = input.includeBuiltInFeeds
+      ? await this.discoveryStories(
+          matchTerms,
+          since,
+          feedItems.length === 0,
+          searches.includes(null),
+        )
+      : [];
     const items = rankNews(
-      [...feedItems, ...searches.flat(), ...builtInItems],
+      [
+        ...feedItems,
+        ...searches.flatMap((result) => result ?? []),
+        ...builtInItems,
+      ],
       matchTerms,
     );
     return {
@@ -86,6 +94,17 @@ export class NewsRadarService {
         totalItems: items.length,
       },
     };
+  }
+
+  private async discoveryStories(
+    terms: string[],
+    since: Date,
+    fillPage: boolean,
+    searchUnavailable: boolean,
+  ): Promise<NewsCandidate[]> {
+    if (searchUnavailable)
+      return this.builtInFeeds.search(terms, since, fillPage);
+    return fillPage ? this.builtInFeeds.read(terms, since) : [];
   }
 
   /** A feed saved without a brand belongs to every brand of the organization. */
@@ -140,13 +159,13 @@ export class NewsRadarService {
     }));
   }
 
-  /** A failed search leaves the feeds readable and is asked again next time. */
+  /** null means unavailable. A successful empty query is still cacheable. */
   private async search(
     term: string,
     timeframe: Timeframe,
     since: Date,
-  ): Promise<NewsCandidate[]> {
-    if (!this.newsService.isConfigured) return [];
+  ): Promise<NewsCandidate[] | null> {
+    if (!this.newsService.isConfigured) return null;
     const termKey = createHash('sha256').update(term).digest('hex');
     const key = `news-radar:search:${timeframe}:${termKey}`;
     let articles = await this.cacheService.get<NewsSearchArticle[]>(key);
@@ -158,7 +177,7 @@ export class NewsRadarService {
           message: error instanceof Error ? error.message : String(error),
           service: NewsRadarService.name,
         });
-        return [];
+        return null;
       }
       await this.cacheService.set(key, articles, { ttl: SEARCH_CACHE_SECONDS });
     }

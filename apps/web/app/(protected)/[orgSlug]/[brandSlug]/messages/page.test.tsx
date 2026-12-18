@@ -86,6 +86,7 @@ const mocks = vi.hoisted(() => ({
   getService: vi.fn(),
   href: vi.fn((path: string) => `/acme/demo${path}`),
   listMessagesPage: vi.fn(),
+  memberRole: 'user',
   markAllRead: vi.fn(),
   markRead: vi.fn(),
   realtimeConnectionState: 'connected' as 'connected' | 'offline',
@@ -456,6 +457,10 @@ const messages = [
   },
 ];
 
+vi.mock('@contexts/user/user-context/user-context', () => ({
+  useCurrentUser: () => ({ memberRole: mocks.memberRole }),
+}));
+
 describe('SocialMessagesPage', () => {
   beforeEach(() => {
     // Radix menus need pointer capture and scrollIntoView, which jsdom lacks.
@@ -463,6 +468,7 @@ describe('SocialMessagesPage', () => {
     Element.prototype.releasePointerCapture = vi.fn();
     Element.prototype.scrollIntoView = vi.fn();
     vi.clearAllMocks();
+    mocks.memberRole = 'user';
     mocks.brandContext.settings = {
       hasOrganizationBilling: false,
       moduleOverrides: {},
@@ -596,6 +602,21 @@ describe('SocialMessagesPage', () => {
         }),
       ).toBeNull();
       expect(screen.getByRole('button', { name: 'Approve' })).toBeDisabled();
+    },
+  );
+
+  it.each(['analytics', 'support'])(
+    'lets %s browse without acknowledging shared messages',
+    async (role) => {
+      mocks.memberRole = role;
+      render(<SocialMessagesPage />);
+      expect(
+        await screen.findByText('Here is a drafted answer.'),
+      ).toBeInTheDocument();
+      expect(
+        await screen.findByRole('button', { name: 'Mark all read' }),
+      ).toBeDisabled();
+      expect(mocks.markRead).not.toHaveBeenCalled();
     },
   );
 

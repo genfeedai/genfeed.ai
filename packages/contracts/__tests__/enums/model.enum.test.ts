@@ -11,8 +11,8 @@ import {
 
 describe('model.enum', () => {
   describe('ModelKey', () => {
-    it('should have 181 members', () => {
-      expect(Object.values(MODEL_KEYS)).toHaveLength(181);
+    it('should have 182 members', () => {
+      expect(Object.values(MODEL_KEYS)).toHaveLength(182);
     });
 
     it('should have correct values', () => {

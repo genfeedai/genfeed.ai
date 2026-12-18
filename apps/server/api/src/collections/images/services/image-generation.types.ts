@@ -162,6 +162,40 @@ export interface ImageGenerationProviderRequest {
   onProviderSubmissionStarted?: () => unknown;
 }
 
+/**
+ * What the Replicate adapter reads. It carries no organization, user or credit
+ * state, so a caller that funds the job another way can dispatch through it.
+ */
+export type ReplicateImageGenerationRequest = Pick<
+  ImageGenerationProviderRequest,
+  | 'abortSignal'
+  | 'apiKeyOverride'
+  | 'compiledDispatch'
+  | 'isRoutedOffer'
+  | 'model'
+  | 'modelEndpoint'
+  | 'onExternalJobCreated'
+  | 'onProviderOutput'
+  | 'onProviderSubmissionStarted'
+  | 'outputs'
+  | 'providerInput'
+  | 'routedInput'
+> & {
+  /**
+   * The caller stores the external id and waits for the output itself, so the
+   * job is submitted without a completion webhook and returned at once.
+   */
+  isCompletionAwaitedByCaller?: boolean;
+};
+
+export interface WaitForReplicatePredictionOptions {
+  apiKeyOverride?: string;
+  onProviderOutput?: (output: unknown) => Promise<void>;
+  predictionId: string;
+  signal?: AbortSignal;
+  timeoutMs: number;
+}
+
 export type ImageGenerationProviderResult = {
   externalId: string;
   kind: 'external-id';

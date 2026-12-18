@@ -38,25 +38,6 @@ export function getStatusColor(status: WorkflowNodeResultStatus): string {
 }
 
 /**
- * Returns Tailwind CSS classes for execution status border (for cards)
- */
-export function getStatusBorderColor(status: WorkflowNodeResultStatus): string {
-  switch (status) {
-    case WorkflowExecutionStatus.COMPLETED:
-      return 'border-success/20 bg-success/10';
-    case WorkflowExecutionStatus.FAILED:
-      return 'border-destructive/20 bg-destructive/10';
-    case WorkflowExecutionStatus.RUNNING:
-      return 'border-warning/20 bg-warning/10';
-    case WorkflowExecutionStatus.CANCELLED:
-    case WORKFLOW_NODE_RESULT_SKIPPED:
-      return 'border-border bg-muted';
-    default:
-      return 'border-border bg-card';
-  }
-}
-
-/**
  * Returns Tailwind CSS classes for lifecycle status badge.
  *
  * `workflows.lifecycle` is a `String` column, so these labels stay lowercase.

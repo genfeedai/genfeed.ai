@@ -8,7 +8,7 @@ import type {
 const NON_NEGATIVE_INTEGER_PATTERN = /^(0|[1-9]\d*)$/;
 const DECIMAL_NUMBER_PATTERN = /^\d+(?:\.\d+)?$/;
 const SEEDANCE_FAL_MODEL_URL_PREFIX_PATTERN =
-  /^https:\/\/fal\.ai\/models\/bytedance\/seedance-2\.[05]\//;
+  /^https:\/\/fal\.ai\/models\/bytedance\/seedance-2\.[056]\//;
 const SHA256_HEX_PATTERN = /^[a-f0-9]{64}$/;
 
 export interface WorkflowMediaInputProjection {

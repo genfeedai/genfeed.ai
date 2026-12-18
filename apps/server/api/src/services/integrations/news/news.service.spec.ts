@@ -6,7 +6,7 @@ import { of, throwError } from 'rxjs';
 
 const API_URL = 'https://news.test/everything';
 
-async function createService(apiKey: string | undefined) {
+async function createService(apiKey: string | undefined, apiUrl = API_URL) {
   const httpService = {
     get: vi.fn().mockReturnValue(of({ data: { articles: [] } })),
   };
@@ -17,7 +17,7 @@ async function createService(apiKey: string | undefined) {
         provide: ConfigService,
         useValue: {
           get: vi.fn((key: string) =>
-            key === 'NEWS_API_KEY' ? apiKey : API_URL,
+            key === 'NEWS_API_KEY' ? apiKey : apiUrl,
           ),
         },
       },
@@ -79,6 +79,27 @@ describe('NewsService', () => {
       },
     });
   });
+
+  it('uses the article endpoint when configured with the NewsAPI version root', async () => {
+    const { httpService, service } = await createService(
+      'key-1',
+      'https://newsapi.org/v2',
+    );
+    await service.searchNews('crypto');
+    expect(httpService.get.mock.calls[0]?.[0]).toBe(
+      'https://newsapi.org/v2/everything',
+    );
+  });
+
+  it.each(['   ', 'your_news_api_key', 'replace_your_news_api_key_here'])(
+    'rejects unusable credentials (%s)',
+    async (key) => {
+      const { service, httpService } = await createService(key);
+      expect(service.isConfigured).toBe(false);
+      await expect(service.searchNews('crypto')).resolves.toEqual([]);
+      expect(httpService.get).not.toHaveBeenCalled();
+    },
+  );
 
   it('asks the provider nothing without a key', async () => {
     const { httpService, service } = await createService(undefined);

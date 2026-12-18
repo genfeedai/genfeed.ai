@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { ProviderGenerationFailedError } from '@api/collections/ingredients/errors/provider-generation-failed.error';
 import { EventCheckoutService } from '@api/events/event-checkout.service';
 import { EventFilmCheckpointService } from '@api/events/event-film-checkpoint.service';
 import { EventFilmEmailService } from '@api/events/event-film-email.service';
@@ -15,7 +16,15 @@ import { EventFilmsService } from '@api/events/event-films.service';
 import { EventFulfilmentService } from '@api/events/event-fulfilment.service';
 import { EventOrderLinkService } from '@api/events/event-order-link.service';
 import { fakeFilesClient } from '@api/services/files-microservice/client/image-process.fixture';
-import { CHRISTMAS_FILM, FILM_TIERS } from '@genfeedai/contracts/constants';
+import { createMediaGenerationService } from '@api/services/media-generation/media-generation.testing';
+import { createReplicateServiceMock } from '@api/services/media-generation/replicate-service.testing';
+import {
+  CHRISTMAS_FILM,
+  EVENT_PAGES,
+  EVENT_SLUGS,
+  FILM_TIERS,
+  MODEL_KEYS,
+} from '@genfeedai/contracts/constants';
 import { EDITOR_RENDERER_VERSION } from '@genfeedai/contracts/interfaces';
 import { PrismaClient } from '@genfeedai/prisma';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
@@ -26,9 +35,14 @@ import { afterAll, describe, expect, it, vi } from 'vitest';
 const mediaStore = new Map<string, Buffer>();
 vi.mock('@libs/security/bounded-download', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@libs/security/bounded-download')>()),
-  downloadBounded: async (url: string) => ({
-    data: mediaStore.get(new URL(url).pathname.slice(1)),
-  }),
+  downloadBounded: async (url: string) => {
+    const { hostname, pathname } = new URL(url);
+    return {
+      data: mediaStore.get(
+        hostname === 'media.test' ? 'provider-output' : pathname.slice(1),
+      ),
+    };
+  },
 }));
 vi.mock('@api/collections/workflows/utils/story-audio', () => ({
   fitScore: async () => Buffer.from('score'),
@@ -187,7 +201,7 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
       'clip',
       async (item, onSubmitted) => {
         if (item.predictionId === 'in-flight')
-          throw new Error('provider failed');
+          throw new ProviderGenerationFailedError('in-flight', 'it failed');
         expect(item.attempts).toBe(1);
         expect(item.predictionId).toBeNull();
         await onSubmitted('second');
@@ -213,6 +227,83 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
         .costCents,
     ).toBe(47);
   });
+  it.each(EVENT_SLUGS)(
+    'makes the %s film preview through the shared generation service',
+    async (slug) => {
+      const { film } = EVENT_PAGES[slug];
+      const order = await prisma.eventOrder.create({
+        data: {
+          email: `${slug}${email}`,
+          expiresAt: new Date(Date.now() + 86_400_000),
+          sourceKey: '',
+          film: {
+            create: {
+              answers: { answers: [], descriptions: ['red hair', 'blue eyes'] },
+              catalogCommit: 'test',
+              filmType: film.types[0],
+              names: ['Noa', 'Mia'],
+              recipient: film.recipients[0],
+              sourceKeys: [],
+              tier: 'classic',
+            },
+          },
+          slug,
+          status: 'draft',
+          tokenHash: randomUUID(),
+        },
+      });
+      mediaStore.set(
+        'provider-output',
+        await sharp({
+          create: { width: 50, height: 60, channels: 3, background: 'blue' },
+        })
+          .jpeg()
+          .toBuffer(),
+      );
+      const replicate = createReplicateServiceMock();
+      const storage = {
+        ...files,
+        ...fakeFilesClient,
+        uploadToS3: async (
+          key: string,
+          type: string,
+          { data }: { data: Buffer },
+        ) => {
+          const s3Key = `ingredients/${type}/${key}`;
+          mediaStore.set(s3Key, data);
+          return { s3Key };
+        },
+      };
+      await new EventFilmFulfilmentService(
+        db,
+        new EventFilmMediaService(
+          new EventFilmCheckpointService(db),
+          createMediaGenerationService(replicate.service),
+          storage as never,
+          {} as never,
+          {} as never,
+          { ingredientsEndpoint: 'https://test.invalid' } as never,
+        ),
+        { send: async () => undefined } as never,
+        storage as never,
+        {
+          error: (_msg: string, err: unknown) => {
+            throw err;
+          },
+        } as never,
+      ).advance(order.id);
+
+      const cover = await prisma.eventFilmItem.findFirstOrThrow({
+        where: { kind: 'cover', orderId: order.id },
+      });
+      expect(cover.storageKey).toContain('.jpg');
+      expect(replicate.state.submissions).toMatchObject([
+        { isCompletionWebhookEnabled: false, predictionId: cover.predictionId },
+      ]);
+      // Later specs sweep every order in the table.
+      await prisma.eventOrder.delete({ where: { id: order.id } });
+    },
+  );
   it('auto-approves a paid review only after its deadline and blocks edits afterward', async () => {
     const { token } = await preview(`approval${email}`);
     const order = await prisma.eventOrder.findFirstOrThrow({
@@ -267,6 +358,8 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
       })
         .jpeg()
         .toBuffer();
+      mediaStore.set('provider-output', image);
+      const replicate = createReplicateServiceMock();
       const seen: string[] = [];
       const count = CHRISTMAS_FILM.tiers[tier].scenes;
       const script = JSON.stringify({
@@ -291,10 +384,12 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
       };
       const media = new EventFilmMediaService(
         new EventFilmCheckpointService(db),
-        {
-          generate: async () => ({ data: image }),
-          animate: async () => Buffer.from('clip'),
-        } as never,
+        createMediaGenerationService(replicate.service, {
+          textToSpeech: async (_voice: string, text: string) => {
+            seen.push(text);
+            return { audioBase64: Buffer.alloc(32000).toString('base64') };
+          },
+        } as never),
         storage as never,
         {
           chatCompletion: async ({
@@ -312,13 +407,6 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
           }),
         } as never,
         {
-          textToSpeech: async (_voice: string, text: string) => {
-            seen.push(text);
-            return { audioBase64: Buffer.alloc(32000).toString('base64') };
-          },
-        } as never,
-        { getApiKey: () => '' } as never,
-        {
           processVideo: async ({ id }: { id: string }) => ({ jobId: id }),
           waitForJob: async (id: string) => ({
             s3Key: `ingredients/videos/${id}.mp4`,
@@ -333,7 +421,6 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
           }),
         } as never,
         { ingredientsEndpoint: 'https://test.invalid' } as never,
-        {} as never,
       );
       const sent: string[] = [];
       const worker = () =>
@@ -408,9 +495,24 @@ describe.skipIf(!connectionString)('anonymous film orders', () => {
       const rows = await prisma.eventFilmItem.findMany({
         where: { orderId: id },
       });
-      expect(rows.filter((row) => row.kind === 'clip')).toHaveLength(
-        Math.ceil(count / 3),
-      );
+      const clips = rows.filter((row) => row.kind === 'clip');
+      expect(clips).toHaveLength(Math.ceil(count / 3));
+      // Every still and clip came from the shared service; stills one at a time.
+      expect(
+        replicate.state.submissions.filter(
+          ({ model }) => model === MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4_FLASH,
+        ),
+      ).toHaveLength(clips.length);
+      expect(
+        replicate.state.peakInFlight[
+          MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_PRO
+        ],
+      ).toBe(1);
+      expect(
+        replicate.state.submissions.some(
+          ({ isCompletionWebhookEnabled }) => isCompletionWebhookEnabled,
+        ),
+      ).toBe(false);
       expect(
         (await prisma.eventOrder.findUniqueOrThrow({ where: { id } }))
           .costCents,

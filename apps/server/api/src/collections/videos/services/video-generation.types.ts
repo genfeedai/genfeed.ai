@@ -15,6 +15,23 @@ export interface PreparedFalVideoDispatch {
   input: Record<string, unknown>;
 }
 
+/**
+ * What the Replicate adapter reads. It carries no organization, user or credit
+ * state, so a caller that funds the job another way can dispatch through it.
+ */
+export type ReplicateVideoGenerationParams = Pick<
+  DispatchVideoGenerationParams,
+  | 'apiKeyOverride'
+  | 'model'
+  | 'modelEndpoint'
+  | 'modelInputSchema'
+  | 'onProviderSubmissionStarted'
+  | 'promptParams'
+> & {
+  /** The caller waits for the output itself, so no completion webhook is set. */
+  isCompletionAwaitedByCaller?: boolean;
+};
+
 export interface DispatchVideoGenerationParams {
   isRoutedOffer?: boolean;
   abortSignal?: AbortSignal;

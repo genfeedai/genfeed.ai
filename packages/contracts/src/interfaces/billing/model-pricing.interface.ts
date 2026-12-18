@@ -200,6 +200,8 @@ export interface AdminModelPricingRow {
   inputCostPerMillionTokens: number | null;
   outputCostPerMillionTokens: number | null;
   effectiveUnitCredits: number | null;
+  /** Sell/cost ratio for this row’s billing path. */
+  marginMultiplier: number | null;
   effectiveSampleCredits: number | null;
   sampleDuration: number | null;
   dimensions: Record<string, unknown>;

@@ -127,7 +127,7 @@ test.describe('Workflows', () => {
     ).toBeVisible();
   });
 
-  test('automation runs route renders execution history shell', async ({
+  test('automation runs route renders the run history shell', async ({
     authenticatedPage,
   }) => {
     const executionsPath = brandPath(APP_ROUTES.AUTOMATION.RUNS);

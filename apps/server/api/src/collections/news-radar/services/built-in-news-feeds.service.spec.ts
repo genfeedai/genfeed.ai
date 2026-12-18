@@ -85,6 +85,46 @@ describe('BuiltInNewsFeedsService', () => {
     );
   });
 
+  it('searches niche and general titles and summaries without returning unrelated or stale hits', async () => {
+    safeFetch.mockImplementation(async (url: string) => {
+      const title =
+        url === CRYPTO_NEWS_FEEDS[0]?.url ? 'Crypto markets' : 'Other';
+      const hours = url === GENERAL_NEWS_FEEDS[1]?.url ? 48 : 1;
+      return new Response(
+        feedXml(title, hours, url).replace(
+          'Body',
+          GENERAL_NEWS_FEEDS.slice(0, 2).some((feed) => feed.url === url)
+            ? 'Crypto policy'
+            : 'Body',
+        ),
+      );
+    });
+    const stories = await service.search(
+      ['crypto joe rogan', 'crypto'],
+      SINCE,
+      false,
+    );
+    expect(stories).toEqual([
+      expect.objectContaining({
+        origin: 'search',
+        sourceName: 'CoinDesk',
+        matchedTerms: ['crypto'],
+      }),
+      expect.objectContaining({
+        origin: 'search',
+        sourceName: 'BBC News',
+        matchedTerms: ['crypto'],
+      }),
+    ]);
+  });
+
+  it('retains niche stories as RSS when local search has no matches and the page needs filling', async () => {
+    answer(CRYPTO_NEWS_FEEDS, 1);
+    const stories = await service.search(['crypto'], SINCE, true);
+    expect(stories).toHaveLength(CRYPTO_NEWS_FEEDS.length);
+    expect(stories.every((item) => item.origin === 'rss')).toBe(true);
+  });
+
   it('leaves out a story dated in the future', async () => {
     answer([...CRYPTO_NEWS_FEEDS, ...GENERAL_NEWS_FEEDS], -5);
     expect(await service.read(['crypto'], SINCE)).toEqual([]);

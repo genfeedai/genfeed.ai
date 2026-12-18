@@ -1,7 +1,7 @@
 import { BrandOsRevisionsService } from '@api/collections/brands/services/brand-os-revisions.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { AgentContextAssemblyService } from '@api/services/agent-context-assembly/agent-context-assembly.service';
-import { BRAND_CONTEXT_CHARACTER_BUDGET } from '@api/services/agent-context-assembly/brand-context-budget.util';
+import { brandContextBudgetForModel } from '@api/services/agent-context-assembly/brand-context-budget.util';
 import { PlanPerformanceContextService } from '@api/services/content-engine/plan-performance-context.service';
 import { briefFallbackNotice } from '@api/services/harness/harness-brief.util';
 import { HarnessGenerationService } from '@api/services/harness/harness-generation.service';
@@ -32,6 +32,15 @@ export interface StudioProposalsRequest {
   surface: StudioProposalSurface;
   userId: string;
 }
+
+/**
+ * Context window of `LLM_DEFAULTS.creativeAgent` (Claude Sonnet 5.5). It sets
+ * how long a brand's required rules may be before proposals are refused.
+ */
+const STUDIO_PROPOSALS_MODEL_CONTEXT_TOKENS = 1_000_000;
+const STUDIO_PROPOSALS_BRIEF_CHARACTER_BUDGET = brandContextBudgetForModel(
+  STUDIO_PROPOSALS_MODEL_CONTEXT_TOKENS,
+);
 
 const STUDIO_PROPOSALS_BRAND_CONTEXT_UNAVAILABLE =
   'Brand context could not be loaded for these proposals, so nothing was drafted. Try again.';
@@ -179,7 +188,7 @@ export class StudioProposalsService {
       userId,
     });
     const formatted = this.harnessGenerationService
-      .formatBriefWithinBudget(brief, BRAND_CONTEXT_CHARACTER_BUDGET)
+      .formatBriefWithinBudget(brief, STUDIO_PROPOSALS_BRIEF_CHARACTER_BUDGET)
       .trim();
     // The three refusals read the same to the member; the log names which one
     // fired so a recurrence can be attributed without the brand's content.
@@ -187,12 +196,13 @@ export class StudioProposalsService {
       ? 'brief_missing'
       : !formatted
         ? 'brief_empty'
-        : formatted.length > BRAND_CONTEXT_CHARACTER_BUDGET
+        : formatted.length > STUDIO_PROPOSALS_BRIEF_CHARACTER_BUDGET
           ? 'brief_over_budget'
           : null;
     if (unavailableReason) {
       this.logger.warn(`${this.constructor.name} harness brief unavailable`, {
         brandId,
+        characterBudget: STUDIO_PROPOSALS_BRIEF_CHARACTER_BUDGET,
         formattedLength: formatted.length,
         organizationId,
         reason: unavailableReason,
