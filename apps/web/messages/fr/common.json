@@ -2434,7 +2434,16 @@
       "approve": "Approuver",
       "approveError": "Échec de l'approbation de l'élément",
       "approvePost": "Approuver la publication",
-      "workflowFailed": "L'exécution du workflow a échoué."
+      "pastRun": "Exécution passée",
+      "markResolved": "Marquer comme résolue",
+      "resolveError": "Impossible de marquer cette exécution comme résolue.",
+      "showMore": "Afficher {count} de plus",
+      "showLess": "Afficher moins",
+      "allReviews": "Voir toutes les validations",
+      "saveFailed": "Le résultat n’a pas pu être enregistré. Vérifiez la bibliothèque.",
+      "checkConnection": "Vérifiez la connexion au fournisseur et ses autorisations.",
+      "checkCredits": "Vérifiez le solde de crédits de l’espace de travail.",
+      "workflowFailed": "Vérifiez les données d’entrée et les paramètres du workflow."
     },
     "credentials": {
       "addBrand": "Ajouter une marque",

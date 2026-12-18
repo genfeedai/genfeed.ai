@@ -2434,7 +2434,16 @@
       "approve": "Genehmigen",
       "approveError": "Das Element konnte nicht genehmigt werden",
       "approvePost": "Beitrag genehmigen",
-      "workflowFailed": "Die Workflow-Ausführung ist fehlgeschlagen."
+      "pastRun": "Früherer Lauf",
+      "markResolved": "Als behoben markieren",
+      "resolveError": "Dieser Lauf konnte nicht als behoben markiert werden.",
+      "showMore": "{count} weitere anzeigen",
+      "showLess": "Weniger anzeigen",
+      "allReviews": "Alle Prüfungen anzeigen",
+      "saveFailed": "Das Ergebnis konnte nicht gespeichert werden. Prüfe die Bibliothek.",
+      "checkConnection": "Prüfe die Verbindung zum Anbieter und die Berechtigungen.",
+      "checkCredits": "Prüfe das Guthaben des Arbeitsbereichs.",
+      "workflowFailed": "Prüfe die Eingaben und Einstellungen des Workflows."
     },
     "credentials": {
       "addBrand": "Marke hinzufügen",
