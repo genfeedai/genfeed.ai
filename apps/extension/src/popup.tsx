@@ -6,7 +6,7 @@ import Spinner from '@ui/primitives/spinner';
 import { MetaLine } from '@ui/typography/meta-line';
 import { Text } from '@ui/typography/text';
 import Image from 'next/image';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import LoginPage from '~components/pages/LoginPage';
 import { BrandSelector } from '~components/settings/BrandSelector';
 import { OutlierScoreSettings } from '~components/settings/OutlierScoreSettings';
@@ -23,17 +23,31 @@ import { InlineMessage } from '@ui/primitives/inline-message';
 
 initializeErrorTracking('popup');
 
-function handleOpenSidePanel() {
-  chrome.sidePanel
-    .open({ windowId: chrome.windows.WINDOW_ID_CURRENT })
-    .then(() => window.close())
-    .catch(() => {
-      // Fallback: if sidePanel.open is not available, notify the user
-      logger.error('Failed to open side panel');
-    });
-}
-
 function PopupContent() {
+  const [windowId, setWindowId] = useState<number>();
+  const [panelError, setPanelError] = useState(false);
+  // Resolve before the click so sidePanel.open retains the user gesture.
+  useEffect(() => {
+    void chrome.windows
+      .getCurrent()
+      .then((current) => {
+        if (current.id === undefined) setPanelError(true);
+        else setWindowId(current.id);
+      })
+      .catch(() => setPanelError(true));
+  }, []);
+
+  function handleOpenSidePanel() {
+    if (windowId === undefined) return;
+    chrome.sidePanel
+      .open({ windowId })
+      .then(() => window.close())
+      .catch((error) => {
+        logger.error('Failed to open side panel', error);
+        setPanelError(true);
+      });
+  }
+
   const { isLoaded, signOut } = useAuth();
   const workspace = useWorkspace();
   const authState =
@@ -152,6 +166,7 @@ function PopupContent() {
           <Button
             type="button"
             variant={ButtonVariant.DEFAULT}
+            disabled={windowId === undefined}
             onClick={handleOpenSidePanel}
           >
             <svg
@@ -170,6 +185,11 @@ function PopupContent() {
             </svg>
             Open Side Panel
           </Button>
+          {panelError ? (
+            <InlineMessage tone="muted">
+              Could not open the side panel. Reopen Genfeed and try again.
+            </InlineMessage>
+          ) : null}
         </div>
       </div>
     </div>
@@ -178,17 +198,6 @@ function PopupContent() {
 
 export default function IndexPopup() {
   const isThemeReady = useExtensionTheme();
-
-  // use-effect-audit: ignore registers a beforeunload listener
-  useEffect(() => {
-    function handleBeforeUnload(e: BeforeUnloadEvent) {
-      e.preventDefault();
-      e.returnValue = '';
-    }
-
-    window.addEventListener('beforeunload', handleBeforeUnload);
-    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
-  }, []);
 
   return isThemeReady ? <PopupContent /> : null;
 }

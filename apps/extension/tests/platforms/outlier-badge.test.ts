@@ -32,6 +32,26 @@ function pill(host: HTMLElement): HTMLButtonElement {
 }
 
 describe('createOutlierBadge', () => {
+  it('uses four distinct performance colors and matches the detail card', () => {
+    const colors = new Set<string>();
+    for (const [tier, ratio] of [
+      ['below', 0.5],
+      ['above', 1],
+      ['outlier', 3],
+      ['breakout', 10],
+    ] as const) {
+      const data = { ...input, score: { ...READY, ratio, tier } };
+      const button = pill(createOutlierBadge(data));
+      const tag =
+        buildOutlierCard(data).querySelector<HTMLElement>('[data-tier]');
+      expect(button.style.backgroundColor).toBeTruthy();
+      expect(tag?.style.backgroundColor).toBe(button.style.backgroundColor);
+      expect(button.dataset.tier).toBe(tier);
+      colors.add(button.style.backgroundColor);
+    }
+    expect(colors.size).toBe(4);
+  });
+
   it('names the multiple on a button', () => {
     const button = pill(createOutlierBadge(input));
 

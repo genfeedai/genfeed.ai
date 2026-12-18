@@ -4,6 +4,9 @@ import { HttpRequestError } from '~services/http-request-error';
 
 const mocks = vi.hoisted(() => ({
   publication: vi.fn().mockResolvedValue({ success: false, error: 'Rejected' }),
+  updated: undefined as
+    | undefined
+    | ((id: number, info: object, tab: object) => Promise<void>),
   opensPanelOnClick: true,
   workspaceBrand: 'brand-1' as string | null,
   execute: vi.fn(),
@@ -70,7 +73,11 @@ beforeAll(async () => {
     },
     tabs: {
       create: vi.fn().mockResolvedValue({ id: 4 }),
-      onUpdated: { addListener: vi.fn() },
+      onUpdated: {
+        addListener: (listener: typeof mocks.updated) => {
+          mocks.updated = listener;
+        },
+      },
       query: vi
         .fn()
         .mockResolvedValue([{ id: 1, url: 'https://x.com/author/status/123' }]),
@@ -79,6 +86,19 @@ beforeAll(async () => {
   await import('../src/background');
   backgroundListener = mocks.addListener.mock.calls[0]?.[0];
   expect(backgroundListener).toBeTypeOf('function');
+});
+
+it('finishes an auth tab refresh when the popup is closed', async () => {
+  vi.mocked(chrome.runtime.sendMessage).mockRejectedValueOnce(
+    new Error('Could not establish connection. Receiving end does not exist.'),
+  );
+  await expect(
+    mocks.updated?.(
+      4,
+      { status: 'complete' },
+      { url: 'https://app.genfeed.ai/' },
+    ),
+  ).resolves.toBeUndefined();
 });
 
 it('leaves toolbar clicks available to the brand and score popup', () => {

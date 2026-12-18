@@ -19,11 +19,21 @@ const NEW_POST_HOURS = 48;
 
 const TREND_ICON = `<svg stroke="currentColor" fill="none" stroke-width="2.4" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="m22 7-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/></svg>`;
 
-const TIER_TOKENS_CSS = `
-  :host { --amber: #f59e0b; --amber-text: #1f1300; --hot-from: #f97316; --hot-to: #ef4444; }
-`;
+const TIER_COLORS = {
+  below: ['#be123c', '#fff'],
+  above: ['#047857', '#fff'],
+  outlier: ['#fbbf24', '#1f1300'],
+  breakout: ['#6d28d9', '#fff'],
+} as const;
 
-const BADGE_CSS = `${TIER_TOKENS_CSS}
+function applyTier(node: HTMLElement, tier: keyof typeof TIER_COLORS): void {
+  node.dataset.tier = tier;
+  const [background, foreground] = TIER_COLORS[tier];
+  node.style.backgroundColor = background;
+  node.style.color = foreground;
+}
+
+const BADGE_CSS = `
   :host { all: initial; display: inline-flex; font-family: ${GENFEED_FONT_STACK}; }
   .pill {
     box-sizing: border-box; display: inline-flex; align-items: center; gap: 4px;
@@ -34,14 +44,14 @@ const BADGE_CSS = `${TIER_TOKENS_CSS}
     cursor: pointer; white-space: nowrap; transition: filter 0.15s;
   }
   .pill:hover { filter: brightness(1.12); }
+  .pill[data-tier="below"] svg { transform: scaleY(-1); }
+  .pill[data-tier] { box-shadow: 0 0 0 1px #ffffff50, 0 1px 5px #0007; }
   .pill:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .pill svg { display: block; width: 13px; height: 13px; flex: none; }
-  .pill[data-tier="outlier"] { background: var(--amber); color: var(--amber-text); }
-  .pill[data-tier="breakout"] { background: linear-gradient(135deg, var(--hot-from), var(--hot-to)); }
   .pill[data-state="new"], .pill[data-state="nodata"] { font-weight: 600; }
 `;
 
-const CARD_CSS = `${TIER_TOKENS_CSS}
+const CARD_CSS = `
   :host { all: initial; position: fixed; z-index: 2147483647; font-family: ${GENFEED_FONT_STACK}; }
   .card {
     box-sizing: border-box; width: ${CARD_WIDTH_PX}px; padding: 14px 16px 16px;
@@ -57,10 +67,8 @@ const CARD_CSS = `${TIER_TOKENS_CSS}
   .head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
   .big { font-size: 30px; line-height: 34px; font-weight: 800; font-variant-numeric: tabular-nums; }
   .tier { padding: 2px 8px; border-radius: 9999px; border: 1px solid var(--border); background: var(--hover); font-size: 12px; font-weight: 700; }
-  .tier[data-tier="outlier"] { background: var(--amber); color: var(--amber-text); border-color: transparent; }
-  .tier[data-tier="breakout"] { background: linear-gradient(135deg, var(--hot-from), var(--hot-to)); color: #fff; border-color: transparent; }
   .sub { margin: 2px 0 12px; color: var(--muted); font-size: 13px; }
-  .scale { position: relative; height: 8px; border-radius: 9999px; background: linear-gradient(90deg, var(--border) 0 47.7%, var(--amber) 47.7% 100%); }
+  .scale { position: relative; height: 8px; border-radius: 9999px; background: linear-gradient(90deg, ${TIER_COLORS.above[0]} 0 47.7%, ${TIER_COLORS.outlier[0]} 47.7% 100%); }
   .dot { position: absolute; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; box-sizing: border-box; border-radius: 50%; border: 3px solid var(--text); background: var(--card); }
   .ticks { position: relative; height: 16px; margin-top: 6px; color: var(--muted); font-size: 11px; font-weight: 600; }
   .ticks span { position: absolute; transform: translateX(-50%); }
@@ -250,7 +258,7 @@ export function buildOutlierCard(input: OutlierBadgeInput): HTMLElement {
   const sub = element('p', 'sub');
   if (score.state === 'ready' && score.ratio !== null && score.tier) {
     const tier = element('span', 'tier', TIER_LABEL[score.tier]);
-    tier.dataset.tier = score.tier;
+    applyTier(tier, score.tier);
     head.append(tier);
     sub.textContent =
       score.ratio >= 1
@@ -341,7 +349,7 @@ export function createOutlierBadge(input: OutlierBadgeInput): HTMLDivElement {
   pill.type = 'button';
   pill.dataset.state = input.score.state;
   if (input.score.tier) {
-    pill.dataset.tier = input.score.tier;
+    applyTier(pill, input.score.tier);
   }
   pill.setAttribute('aria-label', pillLabel(input.score, input.noun));
   if (input.score.state === 'ready') {

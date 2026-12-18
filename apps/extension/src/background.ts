@@ -1673,10 +1673,22 @@ async function handleRelayToContent(
 }
 
 // Listen for tab updates to sync authentication state
-chrome.tabs.onUpdated.addListener((_tabId, changeInfo, tab) => {
+chrome.tabs.onUpdated.addListener(async (_tabId, changeInfo, tab) => {
   if (changeInfo.status === 'complete' && tab.url) {
     if (isGenfeedAuthUrl(tab.url)) {
-      chrome.runtime.sendMessage({ event: 'checkAuth' });
+      // A closed popup or panel has no receiver. It loads auth on next open.
+      try {
+        await chrome.runtime.sendMessage({ event: 'checkAuth' });
+      } catch (error) {
+        if (
+          !(
+            error instanceof Error &&
+            error.message.includes('Receiving end does not exist')
+          )
+        ) {
+          logger.error('Failed to notify extension about auth change', error);
+        }
+      }
     }
   }
 });
