@@ -1,5 +1,5 @@
 import type { IIngredient } from '@genfeedai/contracts/interfaces';
-import { resolveIngredientAspectRatio } from '@genfeedai/utils/media/ingredient-aspect-ratio.util';
+import { resolveIngredientAspectRatio } from '@utils/media/ingredient-aspect-ratio.util';
 import { describe, expect, it } from 'vitest';
 
 function buildIngredient(fields: Record<string, unknown>): IIngredient {
