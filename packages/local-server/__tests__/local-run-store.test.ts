@@ -137,6 +137,19 @@ describe('LocalRunStore', () => {
       expect(run?.status).toBe('failed');
       expect(run?.errorCode).toBe('process-interrupted');
       expect(run?.completedAt).not.toBeNull();
+      expect(reopened.retireOrphanedRuns()).toBe(0);
+      expect(reopened.listRunEvents('turn-orphaned')).toMatchObject([
+        { kind: 'run.started' },
+        {
+          createdAt: run?.completedAt,
+          kind: 'run.failed',
+          payload: {
+            errorCode: 'process-interrupted',
+            errorMessage: run?.errorMessage,
+          },
+          threadId: 'thread-crash',
+        },
+      ]);
     } finally {
       reopened.close();
     }
