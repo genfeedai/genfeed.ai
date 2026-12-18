@@ -904,4 +904,38 @@ describe('AgentChatInput', () => {
 
     expect(field).toHaveFocus();
   });
+
+  it.each([0, 1, 2, 3])(
+    'leaves focus in a field entered %i frames after it mounts',
+    (framesBeforeFocus) => {
+      vi.useFakeTimers({
+        toFake: ['requestAnimationFrame', 'cancelAnimationFrame'],
+      });
+      const advanceFrames = (count: number) => {
+        for (let frame = 0; frame < count; frame += 1) {
+          act(() => {
+            vi.advanceTimersToNextFrame();
+          });
+        }
+      };
+      try {
+        render(
+          <>
+            <input aria-label="Clip title" />
+            <AgentChatInput onSend={vi.fn()} />
+          </>,
+        );
+        expect(screen.getAllByRole('textbox')).toHaveLength(2);
+        const field = screen.getByLabelText('Clip title');
+
+        advanceFrames(framesBeforeFocus);
+        field.focus();
+        advanceFrames(4);
+
+        expect(field).toHaveFocus();
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
 });

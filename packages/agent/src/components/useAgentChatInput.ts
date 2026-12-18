@@ -553,9 +553,12 @@ export function useAgentChatInput({
     // Autofocus on every mount and scope change (new conversation, thread
     // switch) — typing should never require clicking the composer first. The
     // composer can mount long after the page, so a field in use keeps focus.
+    // `commands.focus` waits another frame, in which a field can gain focus, so
+    // focus the view in the same frame as the check. The caret is at the end.
     const focusFrame = window.requestAnimationFrame(() => {
       if (!editor.isDestroyed && !isTypingOutside(editor.view.dom)) {
-        editor.commands.focus('end');
+        editor.view.focus();
+        editor.commands.scrollIntoView();
       }
     });
 
