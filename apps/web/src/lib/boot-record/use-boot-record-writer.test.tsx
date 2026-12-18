@@ -8,6 +8,7 @@ import {
 } from '@/lib/boot-record/boot-record';
 import { createBootRecord } from '@/lib/boot-record/boot-record.fixture';
 import { useBootRecordWriter } from '@/lib/boot-record/use-boot-record-writer';
+import type { BootRailSnapshot } from '@/props/layout/boot-record.props';
 
 vi.mock(
   '@genfeedai/contexts/user/organization-context/organization-context',
@@ -32,6 +33,7 @@ const rail = {
     {},
   ),
 };
+const railWhileLoading: BootRailSnapshot = { ...rail, moduleAccess: null };
 
 describe('useBootRecordWriter', () => {
   beforeEach(() => {
@@ -42,7 +44,7 @@ describe('useBootRecordWriter', () => {
   it('stores the rail once its module settings have loaded', () => {
     const { rerender } = renderHook(
       (current) => useBootRecordWriter('acme', current),
-      { initialProps: { ...rail, moduleAccess: null } },
+      { initialProps: railWhileLoading },
     );
     expect(readBootRecordText()).toBeNull();
 
