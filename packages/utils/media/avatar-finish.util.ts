@@ -52,7 +52,14 @@ const EDGE_PUNCTUATION = /^[^\p{L}\p{N}$€£#@]+|[^\p{L}\p{N}%$€£]+$/gu;
 
 const HEX_COLOR = /^#[0-9a-f]{6}$/iu;
 
-const ZOOM = { clean: 1, hook: 1.04, original: 1, punch: 1.25 } as const;
+const ZOOM = {
+  clean: 1,
+  hook: 1.04,
+  original: 1,
+  punch: 1.25,
+  split: 1,
+  showcase: 1,
+} as const;
 
 interface TimedWord {
   endFrame: number;
@@ -243,7 +250,7 @@ function captionClips(
   words: readonly TimedWord[],
   brand: AvatarFinishBrand | undefined,
   scale: number,
-  isPortrait: boolean,
+  captionY: number,
 ): IEditorClip[] {
   const colors = captionColors(brand);
   const font = fontStyle(pickFont(brand, FontFamily.MONTSERRAT_BOLD));
@@ -265,7 +272,7 @@ function captionClips(
         highlightColor: colors.highlight,
         layout: 'caption',
         padding: Math.round(18 * scale),
-        position: { x: 50, y: isPortrait ? 80 : 86 },
+        position: { x: 50, y: captionY },
         text: chunk.map(({ text }) => text).join(' '),
         wordStartFrames: chunk.map(
           ({ startFrame }) => startFrame - first.startFrame,
@@ -390,21 +397,59 @@ export function buildAvatarFinishProject({
   brand,
   hook,
   style,
+  shots = [],
   video,
   words,
 }: AvatarFinishInput): AvatarFinishProject {
-  const { height, width } = video;
+  const withShots =
+    (style === 'split' || style === 'showcase') && shots.length > 0;
+  const { height, width } = withShots ? { height: 1920, width: 1080 } : video;
   const totalFrames = Math.max(1, Math.round(video.durationSeconds * FPS));
   const scale = Math.min(width, height) / BASE_SHORT_SIDE;
   const timed = toFrames(words, totalFrames);
   const zoom = ZOOM[style];
 
+  const cutaways: IEditorClip[] = [];
+  if (withShots) {
+    let startFrame = 0;
+    while (startFrame < totalFrames) {
+      const shot = shots[cutaways.length % shots.length];
+      if (!shot) break;
+      const durationFrames = Math.min(
+        totalFrames - startFrame,
+        Math.max(1, Math.floor(Math.min(4, shot.durationSeconds ?? 4) * FPS)),
+      );
+      cutaways.push({
+        id: `shot-${cutaways.length + 1}`,
+        ingredientId: shot.id,
+        ingredientUrl: shot.url,
+        durationFrames,
+        startFrame,
+        sourceStartFrame: 0,
+        sourceEndFrame: durationFrames,
+        effects: [],
+        volume: 0,
+        placement: style === 'split' ? 'top' : 'fill',
+        ...(shot.durationSeconds === undefined
+          ? { mediaType: 'image' as const }
+          : {}),
+      });
+      startFrame += durationFrames;
+    }
+  }
+  const captionY = withShots
+    ? style === 'split'
+      ? 50
+      : 55
+    : height > width
+      ? 80
+      : 86;
   const captions =
     style === 'original'
       ? []
       : style === 'punch'
         ? punchClips(timed, brand, scale, width)
-        : captionClips(timed, brand, scale, height > width);
+        : captionClips(timed, brand, scale, captionY);
   const title = style === 'hook' ? hook?.trim() : undefined;
 
   return {
@@ -422,6 +467,9 @@ export function buildAvatarFinishProject({
     },
     totalDurationFrames: totalFrames,
     tracks: [
+      ...(withShots
+        ? [track('b-roll', EditorTrackType.VIDEO, 'B-roll', cutaways)]
+        : []),
       track('video', EditorTrackType.VIDEO, 'Video', [
         {
           durationFrames: totalFrames,
@@ -433,6 +481,12 @@ export function buildAvatarFinishProject({
           sourceStartFrame: 0,
           startFrame: 0,
           volume: 100,
+          ...(withShots
+            ? {
+                placement:
+                  style === 'split' ? ('bottom' as const) : ('corner' as const),
+              }
+            : {}),
           ...(zoom > 1 ? { zoom } : {}),
         },
       ]),

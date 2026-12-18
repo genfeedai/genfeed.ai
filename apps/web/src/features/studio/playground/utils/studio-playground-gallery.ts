@@ -1,6 +1,7 @@
 import { IngredientCategory } from '@genfeedai/contracts';
 import { MAX_PAGE_SIZE } from '@genfeedai/contracts/constants';
 import type { StudioPlaygroundJob } from '@genfeedai/contracts/interfaces/studio/studio-playground.interface';
+import { isAvatarSourceImageIngredient } from '@genfeedai/helpers/media/ingredient-type.helper';
 import type { Ingredient } from '@genfeedai/models/content/ingredient.model';
 import type { IngredientsService } from '@services/content/ingredients.service';
 import {
@@ -39,32 +40,21 @@ export function resolveFocusedStudioJobs(
 
 export type { StudioPlaygroundFilter };
 
-/**
- * Persisted output categories for the active results filter. Avatar generation
- * produces a video ingredient, so Avatar and Video intentionally share the
- * same stored category. `all` also loads GIFs made from a Generate video.
- */
 export function resolveStudioGalleryCategories(
   filter: StudioPlaygroundFilter,
 ): readonly IngredientCategory[] {
   if (filter === 'all') {
     return Array.from(
       new Set([
-        ...STUDIO_PLAYGROUND_TYPES.map((type) =>
-          type === 'avatar'
-            ? IngredientCategory.VIDEO
-            : getStudioPlaygroundTypeConfig(type).ingredientCategory,
+        ...STUDIO_PLAYGROUND_TYPES.map(
+          (type) => getStudioPlaygroundTypeConfig(type).ingredientCategory,
         ),
         IngredientCategory.GIF,
       ]),
     );
   }
 
-  return [
-    filter === 'avatar'
-      ? IngredientCategory.VIDEO
-      : getStudioPlaygroundTypeConfig(filter).ingredientCategory,
-  ];
+  return [getStudioPlaygroundTypeConfig(filter).ingredientCategory];
 }
 
 const GALLERY_HANDLED_STATUSES = [408, 429, 500, 502, 503, 504] as const;
@@ -99,8 +89,7 @@ export function buildStudioGalleryQuery(
 }
 
 /**
- * One page of 24 ingredients per output category. All is five requests, not
- * one request whose limit is 24 times the category count.
+ * Request one page per category to stay within the API page limit.
  */
 export async function loadStudioGalleryIngredients(
   service: Pick<IngredientsService, 'findAllPage'>,
@@ -111,7 +100,7 @@ export async function loadStudioGalleryIngredients(
   if (!brandId) return [];
   const categories = resolveStudioGalleryCategories(filter);
   signal.throwIfAborted();
-  // These independent reads are bounded to the five persisted categories.
+  // These independent reads are bounded to the persisted categories.
   // Publish only after every page succeeds, in category order, so a failure
   // cannot expose partial history and network timing cannot affect deduping.
   const results = await Promise.all(
@@ -131,7 +120,8 @@ export async function loadStudioGalleryIngredients(
   const collected = new Map<string, Ingredient>();
   for (const result of results) {
     for (const ingredient of result.items.slice(0, STUDIO_GALLERY_PAGE_SIZE))
-      collected.set(ingredient.id, ingredient);
+      if (!isAvatarSourceImageIngredient(ingredient))
+        collected.set(ingredient.id, ingredient);
   }
   return [...collected.values()].slice(
     0,

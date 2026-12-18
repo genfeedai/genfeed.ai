@@ -227,3 +227,34 @@ describe('buildAvatarHookOptions', () => {
     expect(buildAvatarHookOptions([])).toEqual([]);
   });
 });
+
+it.each(['split', 'showcase'] as const)(
+  'builds a complete muted %s cutaway track behind the presenter',
+  (style) => {
+    const project = build({
+      style,
+      shots: [
+        { id: 'one', url: 'one.mp4', durationSeconds: 2 },
+        { id: 'two', url: 'two.png' },
+      ],
+    });
+    const shots = clips(project, 'b-roll');
+    expect(
+      shots.map((clip) => [clip.startFrame, clip.durationFrames, clip.volume]),
+    ).toEqual([
+      [0, 60, 0],
+      [60, 120, 0],
+      [180, 60, 0],
+      [240, 60, 0],
+    ]);
+    expect(shots[1]?.mediaType).toBe('image');
+    expect(shots[0]?.placement).toBe(style === 'split' ? 'top' : 'fill');
+    expect(clips(project, 'video')[0]).toMatchObject({
+      volume: 100,
+      placement: style === 'split' ? 'bottom' : 'corner',
+    });
+    expect(clips(project, 'captions')[0]?.textOverlay?.position.y).toBe(
+      style === 'split' ? 50 : 55,
+    );
+  },
+);

@@ -23,7 +23,7 @@ vi.mock('@genfeedai/hooks/navigation/use-org-url', () => ({
 }));
 
 vi.mock('next-intl', async () => {
-  const { translateFromCatalog } = await import('@ui/tests/next-intl.stub');
+  const { translateFromCatalog } = await import('@/../tests/next-intl.stub');
   return { useLocale: () => 'en', useTranslations: translateFromCatalog };
 });
 
@@ -157,6 +157,21 @@ describe('IngredientDetailVideo', () => {
 
   const childIngredients: IIngredient[] = [];
 
+  it('opens the scoped finish step for a rendered avatar', () => {
+    render(
+      <IngredientDetailVideo
+        video={{
+          ...video,
+          category: IngredientCategory.AVATAR,
+          metadataExtension: 'mp4',
+        }}
+        childIngredients={[]}
+      />,
+    );
+    expect(
+      screen.getByRole('link', { name: /Finish this video/ }),
+    ).toHaveAttribute('href', '/acme/brand-slug/editor?avatar=video-1');
+  });
   it('should render without crashing', () => {
     render(
       <IngredientDetailVideo

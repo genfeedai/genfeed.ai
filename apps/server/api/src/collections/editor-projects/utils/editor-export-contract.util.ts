@@ -575,6 +575,13 @@ function readClip(
       value.stillMotion === 'contain' || value.stillMotion === 'cover'
         ? value.stillMotion
         : undefined,
+    placement:
+      value.placement === 'top' ||
+      value.placement === 'bottom' ||
+      value.placement === 'corner' ||
+      value.placement === 'fill'
+        ? value.placement
+        : undefined,
     zoom: isZoom(value.zoom) ? value.zoom : undefined,
   };
 }
