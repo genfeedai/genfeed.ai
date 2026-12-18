@@ -26,13 +26,35 @@ function build(
 const names = (tools: McpToolOutput[]): string[] =>
   tools.map((tool) => tool.name).sort();
 
+const known = new Set<string>(CURATED_ACTION_CATALOG.map(({ name }) => name));
+
+function referencedTools(description: string) {
+  // Action names and fields also use snake_case. Explicit calls must resolve
+  // even when a typo means the name has never appeared in the catalog.
+  const refs = new Set(
+    (description.match(/\b[a-z][a-z0-9_]*_[a-z0-9_]+\b/g) ?? []).filter(
+      (word) => known.has(word),
+    ),
+  );
+  for (const [, name] of description.matchAll(
+    /\b(?:call|invoke|poll|run)\s+`?([a-z][a-z0-9_]*_[a-z0-9_]+)\b/gi,
+  ))
+    refs.add(name);
+  return refs;
+}
+
+it('checks unknown calls while allowing action and parameter names', () => {
+  expect([
+    ...referencedTools(
+      'Use plan_video with video_sfx. Then call get_nonexistent_scan_status.',
+    ),
+  ]).toEqual(['get_nonexistent_scan_status']);
+});
+
 describe('ToolRegistryService real catalog listing', () => {
   it.each(['standard', 'claude', 'admin'] as const)(
     'describes costs and references only available tools on %s',
     (mode) => {
-      const known = new Set<string>(
-        CURATED_ACTION_CATALOG.map(({ name }) => name),
-      );
       for (const role of ['user', 'admin', 'superadmin'] as const) {
         const tools = build(role, mode).getTools();
         const available = new Set(names(tools));
@@ -41,11 +63,8 @@ describe('ToolRegistryService real catalog listing', () => {
           expect(description.trim().length, label).toBeGreaterThanOrEqual(
             MIN_DESCRIPTION_LENGTH,
           );
-          for (const word of description.match(
-            /\b[a-z][a-z0-9_]*_[a-z0-9_]+\b/g,
-          ) ?? []) {
-            if (known.has(word)) expect(available, label).toContain(word);
-          }
+          for (const word of referencedTools(description))
+            expect(available, label).toContain(word);
           expect.soft(description, label).toMatch(/Costs? |Variable cost: /);
         }
       }
