@@ -22,7 +22,7 @@ import {
   FalSchemaFamily,
 } from '@api/services/integrations/fal/services/fal-contract';
 import type { ModelProvider } from '@genfeedai/contracts';
-import { ASPECT_RATIOS } from '@genfeedai/contracts/constants';
+import { ASPECT_RATIOS, MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable } from '@nestjs/common';
 
@@ -31,8 +31,13 @@ const SEEDANCE_MODEL_PATTERN =
 const SEEDANCE_2_5_REFERENCE_TO_VIDEO_PATTERN =
   /^bytedance\/seedance-2\.5\/(?:us\/)?reference-to-video$/;
 
-const SEEDANCE_2_6_VERSION = 'bytedance/seedance-2.6';
-const SEEDANCE_2_6_TEXT_ENDPOINT = `${SEEDANCE_2_6_VERSION}/text-to-video`;
+const SEEDANCE_2_6_TEXT_ENDPOINT = getFalEndpointFromModelKey(
+  MODEL_KEYS.FAL_BYTEDANCE_SEEDANCE_2_6,
+);
+const SEEDANCE_2_6_VERSION = SEEDANCE_2_6_TEXT_ENDPOINT.slice(
+  0,
+  SEEDANCE_2_6_TEXT_ENDPOINT.lastIndexOf('/'),
+);
 const SEEDANCE_2_6_RESOLUTIONS = ['720p', '1080p', '4k'];
 const SEEDANCE_2_6_UNSUPPORTED_MEDIA_FIELDS = [
   'base_video',

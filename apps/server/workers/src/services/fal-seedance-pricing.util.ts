@@ -1,3 +1,4 @@
+import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import type {
   ReviewedProviderRate,
   ReviewedVariantRule,
@@ -33,6 +34,10 @@ interface SeedanceTokenTerms {
 // API observations must still match the dated base below; a changed observation
 // cannot silently re-verify these reviewed conditional terms.
 const TERMS_VERIFIED_AT = '2026-10-09T22:07:02.989Z';
+const SEEDANCE_2_6_FAMILY = MODEL_KEYS.FAL_BYTEDANCE_SEEDANCE_2_6.slice(
+  'fal/'.length,
+  MODEL_KEYS.FAL_BYTEDANCE_SEEDANCE_2_6.lastIndexOf('/'),
+);
 const TERMS: Readonly<Record<string, SeedanceTokenTerms>> = {
   'bytedance/seedance-2.0': {
     base: 0.014,
@@ -71,7 +76,7 @@ const TERMS: Readonly<Record<string, SeedanceTokenTerms>> = {
     denominator: 1000,
     resolutionRates: { '480p': 0.02568, '720p': 0.02568, '1080p': 0.02808 },
   },
-  'bytedance/seedance-2.6': {
+  [SEEDANCE_2_6_FAMILY]: {
     base: 0.0226,
     denominator: 1000,
     resolutionRates: { '720p': 0.0226, '1080p': 0.0248, '4k': 0.01 },
