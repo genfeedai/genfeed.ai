@@ -66,6 +66,17 @@ describe('StreaksPage', () => {
     ).toBeInTheDocument();
   });
 
+  it('keeps the calendar without claiming completion when milestones are unavailable', () => {
+    mockStreak({ isLoading: false, streak: null });
+    render(<StreaksPage />);
+    expect(screen.queryByText('Done')).not.toBeInTheDocument();
+    expect(screen.getByTestId('streaks-heatmap')).toBeVisible();
+    expect(
+      screen.getByRole('group', { name: /creation heatmap/i })
+        .nextElementSibling,
+    ).toBeNull();
+  });
+
   it('renders the loaded streak counts and milestone list', () => {
     mockStreak({
       calendar: {},
