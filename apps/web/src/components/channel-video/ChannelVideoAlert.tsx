@@ -85,13 +85,16 @@ export default function ChannelVideoAlert({
     />
   );
   const alwaysCheckbox = (
-    <Checkbox
-      isChecked={data.isAutoConvertEnabled}
-      isDisabled={isSavingSetting}
-      label={translate('always', { channel })}
-      name={`always-convert-${credentialId}-${assetId}`}
-      onChange={(event) => void saveSetting(event.target.checked)}
-    />
+    <div className="mt-2 text-foreground">
+      <Checkbox
+        className="border-muted-foreground bg-background"
+        isChecked={data.isAutoConvertEnabled}
+        isDisabled={isSavingSetting}
+        label={translate('always', { channel })}
+        name={`always-convert-${credentialId}-${assetId}`}
+        onChange={(event) => void saveSetting(event.target.checked)}
+      />
+    </div>
   );
 
   if (conversion?.state === 'processing') {
