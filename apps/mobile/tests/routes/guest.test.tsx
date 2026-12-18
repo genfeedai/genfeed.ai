@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
 import { beforeEach, expect, it, vi } from 'vitest';
 import Agent from '@/app/(protected)/(tabs)/agent';
@@ -22,6 +23,7 @@ const workspace = {
   },
 };
 beforeEach(() => {
+  Object.assign(Constants.expoConfig?.extra ?? {}, { guestTrialEnabled: true });
   vi.clearAllMocks();
   vi.mocked(useRouter).mockReturnValue({ ...useRouter(), replace });
   vi.mocked(useMobileAuth).mockReturnValue({
@@ -193,4 +195,18 @@ it('keeps the guest conversation separate from the image prompt across sign-in',
   expect(screen.getByDisplayValue('Plan my week')).toBeTruthy();
   expect(tryImage).not.toHaveBeenCalled();
   expect(apiRequest).not.toHaveBeenCalled();
+});
+
+it('does not offer a free generation while the device trial is held', () => {
+  Object.assign(Constants.expoConfig?.extra ?? {}, {
+    guestTrialEnabled: false,
+  });
+  render(
+    <GuestProvider>
+      <Guest />
+    </GuestProvider>,
+  );
+  fireEvent.click(screen.getByText('Create'));
+  expect(screen.queryByText('Generate free image')).toBeNull();
+  expect(screen.getByText('Continue to sign in')).toBeTruthy();
 });

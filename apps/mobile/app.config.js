@@ -28,6 +28,7 @@ export default {
     },
 
     extra: {
+      guestTrialEnabled: false,
       // Public environment variables (accessible in app)
       apiUrl: process.env.EXPO_PUBLIC_API_URL || 'https://api.genfeed.ai',
       debug: process.env.EXPO_PUBLIC_DEBUG === 'true',

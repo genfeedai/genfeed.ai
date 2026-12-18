@@ -1,5 +1,8 @@
 import type { NativeThemeColors } from '@genfeedai/ui/semantic/mobile';
 import { Image } from 'expo-image';
+import { useFocusEffect } from 'expo-router';
+import { useVideoPlayer, VideoView } from 'expo-video';
+import { useCallback } from 'react';
 import { Linking, Pressable, StyleSheet, Text } from 'react-native';
 import { borderRadius } from '@/constants';
 import { useThemedStyles } from '@/hooks/use-themed-styles';
@@ -24,6 +27,20 @@ function kindFromUrl(url: string): MediaKind | null {
   return VIDEO_EXTENSION.test(path) ? 'video' : null;
 }
 
+function VideoPreview({ url }: { url: string }) {
+  const player = useVideoPlayer(url);
+  const styles = useThemedStyles(createStyles);
+  useFocusEffect(useCallback(() => () => player.pause(), [player]));
+  return (
+    <VideoView
+      style={styles.image}
+      player={player}
+      nativeControls
+      contentFit="contain"
+    />
+  );
+}
+
 export function MediaPreview({ kind, url }: MediaPreviewProps) {
   const styles = useThemedStyles(createStyles);
 
@@ -34,7 +51,12 @@ export function MediaPreview({ kind, url }: MediaPreviewProps) {
   }
 
   const mediaKind = kind ?? kindFromUrl(url);
-  if (mediaKind === 'image') {
+  if (
+    mediaKind === 'video' &&
+    !IMAGE_EXTENSION.test(url.split(QUERY_OR_HASH)[0])
+  )
+    return <VideoPreview url={url} />;
+  if (mediaKind === 'image' || mediaKind === 'video') {
     return (
       <Image
         accessibilityLabel="Attached image"

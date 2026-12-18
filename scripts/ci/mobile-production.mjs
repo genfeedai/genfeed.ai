@@ -1,9 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
+import config from '../../apps/mobile/app.config.js';
+
 const BUILD_ID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 
-export async function verifyProductionApi(request = fetch) {
+export async function verifyProductionApi(
+  request = fetch,
+  trialEnabled = config.expo.extra.guestTrialEnabled,
+) {
   async function get(path) {
     const response = await request(`https://api.genfeed.ai/v1/${path}`, {
       redirect: 'error',
@@ -17,8 +22,14 @@ export async function verifyProductionApi(request = fetch) {
   if (health.service !== 'api' || health.status !== 'ready')
     throw new Error('Production API is not ready');
   const spec = await get('openapi.json');
-  if (!spec.paths?.['/v1/public/guest-images']?.post?.responses)
-    throw new Error('Production guest image endpoint is missing');
+  const required = ['agent/threads/turns', 'images', 'videos', 'posts'];
+  if (trialEnabled) required.push('public/guest-images');
+  if (!spec.paths?.['/v1/auth/bootstrap']?.get?.responses)
+    throw new Error('Production auth bootstrap endpoint is missing');
+  for (const route of required) {
+    if (!spec.paths?.[`/v1/${route}`]?.post?.responses)
+      throw new Error(`Production ${route} endpoint is missing`);
+  }
 }
 
 export function submissionId(builds, projectId, sha) {

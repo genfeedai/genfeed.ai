@@ -2,6 +2,7 @@ import type { NativeThemeColors } from '@genfeedai/ui/semantic/mobile';
 import { Image } from 'expo-image';
 import { useLocalSearchParams } from 'expo-router';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { MediaPreview } from '@/components/MediaPreview';
 import { ErrorScreen, LoadingScreen } from '@/components/ScreenStates';
 import { borderRadius } from '@/constants';
 import { useIngredient } from '@/hooks/use-ingredients';
@@ -138,7 +139,9 @@ export default function IngredientDetail() {
       style={styles.container}
       contentContainerStyle={styles.contentContainer}
     >
-      {thumbnail ? (
+      {thumbnail && category === 'video' ? (
+        <MediaPreview kind="video" url={thumbnail} />
+      ) : thumbnail ? (
         <View style={styles.imageContainer}>
           <Image
             source={{ uri: thumbnail }}

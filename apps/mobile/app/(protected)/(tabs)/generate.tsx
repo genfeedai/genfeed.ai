@@ -21,15 +21,16 @@ import { createWorkflowScreenStyles } from '@/components/workflow-screen.styles'
 import { useGuest } from '@/contexts/guest-context';
 import { useStudio } from '@/contexts/studio-context';
 import { useMobileTheme } from '@/contexts/theme-context';
-import type { ImageGenerationState } from '@/hooks/use-image-generation';
+import type { MediaGenerationState } from '@/hooks/use-media-generation';
 import { usePostDraft } from '@/hooks/use-post-draft';
 import { useThemedStyles } from '@/hooks/use-themed-styles';
 import { libraryMediaUrl } from '@/utils/library-item';
 
-type CreateMode = 'image' | 'post';
+type CreateMode = 'image' | 'video' | 'post';
 
 const MODES = [
   { label: 'Image', value: 'image' },
+  { label: 'Video', value: 'video' },
   { label: 'Post', value: 'post' },
 ] as const;
 
@@ -49,7 +50,13 @@ const PLATFORMS = [
 
 const MAX_PROMPT_LENGTH = 10_000;
 
-function ImageResult({ state }: { state: ImageGenerationState }) {
+function MediaResult({
+  state,
+  kind,
+}: {
+  kind: 'image' | 'video';
+  state: MediaGenerationState;
+}) {
   const { colors } = useMobileTheme();
   const styles = useThemedStyles(createWorkflowScreenStyles);
 
@@ -62,7 +69,7 @@ function ImageResult({ state }: { state: ImageGenerationState }) {
         <View style={styles.card}>
           <ActivityIndicator color={colors.primary} />
           <Text style={styles.body}>
-            Making your image. You can leave this screen; it will be in your
+            Making your {kind}. You can leave this screen; it will be in your
             Library.
           </Text>
         </View>
@@ -70,9 +77,9 @@ function ImageResult({ state }: { state: ImageGenerationState }) {
     case 'ready':
       return (
         <View style={styles.card}>
-          <MediaPreview kind="image" url={libraryMediaUrl(state.item)} />
+          <MediaPreview kind={kind} url={libraryMediaUrl(state.item)} />
           <Link
-            href={`/ingredient/${state.imageId}?category=image`}
+            href={`/ingredient/${state.mediaId}?category=${kind}`}
             style={styles.link}
           >
             <Text>Open in Library</Text>
@@ -81,12 +88,12 @@ function ImageResult({ state }: { state: ImageGenerationState }) {
       );
     case 'delayed':
       return (
-        <InlineNotice message="This is taking longer than usual. The image will show up in your Library when it is done." />
+        <InlineNotice message="This is taking longer than usual. The result will show up in your Library when it is done." />
       );
     case 'unconfirmed':
       return (
         <InlineNotice
-          message="The connection dropped, so we can't tell if the image was started. Check your Library before you try again, or you may pay twice."
+          message="The connection dropped, so we can't tell if generation started. Check your Library before you try again, or you may pay twice."
           tone="error"
         />
       );
@@ -166,6 +173,8 @@ export default function Generate() {
   const [format, setFormat] = useState<IngredientFormat>(
     IngredientFormat.PORTRAIT,
   );
+  const [kind, setKind] = useState<'image' | 'video'>('image');
+  const label = kind === 'image' ? 'Image' : 'Video';
   const [filters, setFilters] = useState(false);
   const selected = jobs.find((job) => job.id === page);
   const text = prompt.trim();
@@ -184,8 +193,14 @@ export default function Generate() {
         </Pressable>
         {selected ? (
           <>
-            <Text style={styles.sectionTitle}>Image generation</Text>
-            <ImageResult state={selected.state} />
+            <Text style={styles.sectionTitle}>
+              {selected.input.category === 'video' ? 'Video' : 'Image'}{' '}
+              generation
+            </Text>
+            <MediaResult
+              kind={selected.input.category}
+              state={selected.state}
+            />
             <Text selectable style={styles.body}>
               {selected.input.text}
             </Text>
@@ -193,6 +208,7 @@ export default function Generate() {
             <ActionButton label="Create another" onPress={gallery} />
             <Pressable
               onPress={() => {
+                setKind(selected.input.category);
                 setPrompt(selected.input.text);
                 setFormat(selected.input.format);
                 gallery();
@@ -212,7 +228,9 @@ export default function Generate() {
               <Text numberOfLines={2} style={styles.title}>
                 {job.input.text}
               </Text>
-              <Text style={styles.meta}>{job.state.phase}</Text>
+              <Text style={styles.meta}>
+                {job.input.category} / {job.state.phase}
+              </Text>
             </Pressable>
           ))
         )}
@@ -235,7 +253,7 @@ export default function Generate() {
           <Text style={styles.title}>
             {page === 'post'
               ? 'Post draft'
-              : `Image, ${FORMATS.find((f) => f.value === format)?.label}`}
+              : `${label}, ${FORMATS.find((f) => f.value === format)?.label}`}
           </Text>
           <Pressable
             accessibilityRole="button"
@@ -249,14 +267,15 @@ export default function Generate() {
             <ChoiceChips
               label="What to create"
               options={MODES}
-              value={page === 'post' ? 'post' : 'image'}
-              onChange={(v: CreateMode) =>
-                setPage(v === 'post' ? 'post' : 'gallery')
-              }
+              value={page === 'post' ? 'post' : kind}
+              onChange={(v: CreateMode) => {
+                if (v !== 'post') setKind(v);
+                setPage(v === 'post' ? 'post' : 'gallery');
+              }}
             />
             {page !== 'post' && (
               <ChoiceChips
-                label="Image format"
+                label={label + ' format'}
                 onChange={setFormat}
                 options={FORMATS}
                 value={format}
@@ -274,34 +293,45 @@ export default function Generate() {
         </View>
         {page !== 'post' && (
           <>
-            {preview.imageUrl && (
+            {kind === 'image' && preview.imageUrl && (
               <Image
                 source={{ uri: preview.imageUrl }}
                 style={{ width: '100%', aspectRatio: 1, borderRadius: 18 }}
               />
             )}
-            <ImagePresets disabled={false} onPick={setPrompt} />
+            <ImagePresets
+              kind={kind}
+              key={kind}
+              disabled={false}
+              onPick={setPrompt}
+            />
           </>
         )}
       </ScrollView>
       {page !== 'post' && (
         <View style={{ padding: 14, gap: 8 }}>
           <TextInput
-            accessibilityLabel="Image prompt"
+            accessibilityLabel={label + ' prompt'}
             multiline
             maxLength={MAX_PROMPT_LENGTH}
-            placeholder="Describe an image…"
+            placeholder={
+              kind === 'image' ? 'Describe an image…' : 'Describe a video…'
+            }
             placeholderTextColor={c.textMuted}
             style={[styles.input, { minHeight: 54, maxHeight: 110 }]}
             value={prompt}
             onChangeText={setPrompt}
           />
           <ActionButton
-            label="Generate image · uses credits"
+            label={
+              kind === 'image'
+                ? 'Generate image (uses credits)'
+                : 'Generate 5s video (uses credits)'
+            }
             isDisabled={!text}
             onPress={() => {
               if (text) {
-                setPage(generate({ text, format }));
+                setPage(generate({ category: kind, text, format }));
                 setPrompt('');
               }
             }}

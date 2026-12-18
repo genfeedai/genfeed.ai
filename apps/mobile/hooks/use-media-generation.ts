@@ -4,20 +4,20 @@ import { useMobileAuth } from '@/contexts/auth-context';
 import { useRequestSignal } from '@/hooks/use-async-data';
 import { ApiRequestError } from '@/services/api/base-http.service';
 import {
-  type CreateImageInput,
+  type CreateMediaInput,
   ingredientsService,
   type LibraryItem,
 } from '@/services/api/ingredients.service';
 import { loadRequestScope } from '@/services/api/request-scope';
 
-export const IMAGE_POLL_INTERVAL_MS = 3_000;
+export const MEDIA_POLL_INTERVAL_MS = 3_000;
 /** About five minutes of checking before the Library takes over. */
-export const IMAGE_POLL_ATTEMPTS = 100;
+export const MEDIA_POLL_ATTEMPTS = 100;
 
-export type ImageGenerationState =
+export type MediaGenerationState =
   | { phase: 'idle' | 'starting' | 'unconfirmed' }
-  | { imageId: string; phase: 'delayed' | 'generating' }
-  | { imageId: string; item: LibraryItem; phase: 'ready' }
+  | { mediaId: string; phase: 'delayed' | 'generating' }
+  | { mediaId: string; item: LibraryItem; phase: 'ready' }
   | { message: string; phase: 'failed' };
 
 const READY_STATUSES = new Set<string>([
@@ -44,24 +44,24 @@ function isPermanentRefusal(error: unknown): boolean {
 function errorMessage(error: unknown): string {
   return error instanceof Error
     ? error.message
-    : 'The image could not be started.';
+    : 'The generation could not be started.';
 }
 
-export interface ImageJob {
+export interface MediaJob {
   id: number;
-  input: CreateImageInput;
-  state: ImageGenerationState;
+  input: CreateMediaInput;
+  state: MediaGenerationState;
 }
-type Update = (state: ImageGenerationState) => void;
-export function useImageGeneration() {
+type Update = (state: MediaGenerationState) => void;
+export function useMediaGeneration() {
   const { getToken } = useMobileAuth();
-  const [jobs, setJobs] = useState<ImageJob[]>([]);
+  const [jobs, setJobs] = useState<MediaJob[]>([]);
   const pending = useRef(new Map<string, number>());
   const sequence = useRef(0);
   const getSession = useRequestSignal('share');
   const start = useCallback(
     async (
-      input: CreateImageInput,
+      input: CreateMediaInput,
       setState: Update,
       signal: AbortSignal,
     ): Promise<string | null> => {
@@ -75,7 +75,7 @@ export function useImageGeneration() {
         if (signal.aborted) return null;
 
         try {
-          return await ingredientsService.createImage(token, scope, input);
+          return await ingredientsService.createMedia(token, scope, input);
         } catch (error) {
           if (error instanceof ApiRequestError && error.status < 500) {
             throw error;
@@ -93,14 +93,18 @@ export function useImageGeneration() {
     [getToken],
   );
 
-  const readImage = useCallback(
-    async (token: string, imageId: string): Promise<LibraryItem | null> => {
+  const readMedia = useCallback(
+    async (
+      token: string,
+      mediaId: string,
+      category: CreateMediaInput['category'],
+    ): Promise<LibraryItem | null> => {
       const scope = await loadRequestScope(token);
       const { data } = await ingredientsService.findOne(
         token,
         scope,
-        imageId,
-        'image',
+        mediaId,
+        category,
       );
       return data.kind === 'media' ? data.item : null;
     },
@@ -109,12 +113,13 @@ export function useImageGeneration() {
 
   const follow = useCallback(
     async (
-      imageId: string,
+      mediaId: string,
+      category: CreateMediaInput['category'],
       setState: Update,
       signal: AbortSignal,
     ): Promise<void> => {
-      for (let attempt = 0; attempt < IMAGE_POLL_ATTEMPTS; attempt += 1) {
-        await wait(IMAGE_POLL_INTERVAL_MS);
+      for (let attempt = 0; attempt < MEDIA_POLL_ATTEMPTS; attempt += 1) {
+        await wait(MEDIA_POLL_INTERVAL_MS);
         // Signing out ends the session, and nobody is left to show it to.
         if (signal.aborted) return;
         const token = await getToken().catch(() => null);
@@ -123,14 +128,14 @@ export function useImageGeneration() {
         }
 
         try {
-          const item = await readImage(token, imageId);
+          const item = await readMedia(token, mediaId, category);
           if (item?.status && READY_STATUSES.has(item.status)) {
-            setState({ imageId, item, phase: 'ready' });
+            setState({ mediaId, item, phase: 'ready' });
             return;
           }
           if (item?.status === IngredientStatus.FAILED) {
             setState({
-              message: 'The image could not be generated. Try another prompt.',
+              message: 'Generation failed. Try another prompt.',
               phase: 'failed',
             });
             return;
@@ -142,13 +147,17 @@ export function useImageGeneration() {
         }
       }
 
-      setState({ imageId, phase: 'delayed' });
+      setState({ mediaId, phase: 'delayed' });
     },
-    [getToken, readImage],
+    [getToken, readMedia],
   );
 
-  function generate(input: CreateImageInput) {
-    const key = JSON.stringify([input.format, input.text.trim()]);
+  function generate(input: CreateMediaInput) {
+    const key = JSON.stringify([
+      input.category,
+      input.format,
+      input.text.trim(),
+    ]);
     const existing = pending.current.get(key);
     if (existing !== undefined) return existing;
     const id = ++sequence.current;
@@ -161,10 +170,10 @@ export function useImageGeneration() {
     async function run() {
       try {
         const signal = getSession();
-        const imageId = await start(input, update, signal);
-        if (imageId && !signal.aborted) {
-          update({ imageId, phase: 'generating' });
-          await follow(imageId, update, signal);
+        const mediaId = await start(input, update, signal);
+        if (mediaId && !signal.aborted) {
+          update({ mediaId, phase: 'generating' });
+          await follow(mediaId, input.category, update, signal);
         }
       } finally {
         pending.current.delete(key);

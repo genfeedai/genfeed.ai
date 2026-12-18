@@ -218,8 +218,15 @@ for (const [file, content] of [
 test('TestFlight rejects unhealthy or incomplete production deployments without generating an image', async () => {
   const { verifyProductionApi } = await import('./mobile-production.mjs');
   const ready = { service: 'api', status: 'ready' };
+  const post = { post: { responses: { 201: {} } } };
   const published = {
-    paths: { '/v1/public/guest-images': { post: { responses: { 200: {} } } } },
+    paths: {
+      '/v1/auth/bootstrap': { get: { responses: { 200: {} } } },
+      '/v1/agent/threads/turns': post,
+      '/v1/images': post,
+      '/v1/videos': post,
+      '/v1/posts': post,
+    },
   };
   const api = (health, spec) => async (url, options) => {
     assert.equal(options.method, undefined);
@@ -227,7 +234,18 @@ test('TestFlight rejects unhealthy or incomplete production deployments without 
   };
   await assert.rejects(verifyProductionApi(api({}, published)), /not ready/);
   await assert.rejects(verifyProductionApi(api(ready, {})), /missing/);
-  await verifyProductionApi(api(ready, published));
+  await verifyProductionApi(api(ready, published), false);
+  await assert.rejects(
+    verifyProductionApi(api(ready, published), true),
+    /guest-images/,
+  );
+  published.paths['/v1/public/guest-images'] = post;
+  await verifyProductionApi(api(ready, published), true);
+  delete published.paths['/v1/videos'];
+  await assert.rejects(
+    verifyProductionApi(api(ready, published), false),
+    /videos/,
+  );
 });
 
 test('only the single matching finished iOS store build can be submitted', async () => {

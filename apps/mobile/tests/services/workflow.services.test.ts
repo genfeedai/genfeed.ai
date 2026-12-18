@@ -49,7 +49,8 @@ describe('create, review and schedule requests', () => {
     respond({ data: { attributes: {}, id: 'img-1', type: 'image' } });
 
     await expect(
-      ingredientsService.createImage('token', scope, {
+      ingredientsService.createMedia('token', scope, {
+        category: 'image',
         format: IngredientFormat.PORTRAIT,
         text: 'A red bike',
       }),
@@ -61,6 +62,27 @@ describe('create, review and schedule requests', () => {
     expect(lastRequest().url.pathname).toBe('/v1/images');
   });
 
+  it('creates a short video under the active brand', async () => {
+    respond({ data: { id: 'vid-1', type: 'video', attributes: {} } });
+    await expect(
+      ingredientsService.createMedia('token', scope, {
+        category: 'video',
+        format: IngredientFormat.PORTRAIT,
+        text: 'Winter',
+      }),
+    ).resolves.toBe('vid-1');
+    expect(lastRequest().url.pathname).toBe('/v1/videos');
+    expect(lastRequest()).toMatchObject({
+      method: 'POST',
+      body: {
+        ...scope,
+        category: 'VIDEO',
+        text: 'Winter',
+        duration: 5,
+        format: 'portrait',
+      },
+    });
+  });
   it('reads scheduled posts for one brand and one window', async () => {
     respond({
       data: [{ attributes: { label: 'Launch' }, id: 'post-1', type: 'post' }],

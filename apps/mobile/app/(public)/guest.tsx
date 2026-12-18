@@ -1,3 +1,4 @@
+import Constants from 'expo-constants';
 import { Image } from 'expo-image';
 import { Redirect, useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
@@ -28,7 +29,10 @@ export default function Guest() {
   const styles = useThemedStyles(createWorkflowScreenStyles);
   const router = useRouter();
   const [busy, setBusy] = useState(false);
-  const [blocked, setBlocked] = useState(Platform.OS !== 'ios');
+  const [blocked, setBlocked] = useState(
+    Platform.OS !== 'ios' ||
+      Constants.expoConfig?.extra?.guestTrialEnabled !== true,
+  );
   const [error, setError] = useState('');
   if (isSignedIn) return <Redirect href="/welcome" />;
   async function generate() {
@@ -164,7 +168,7 @@ export default function Guest() {
               <>
                 <ActionButton label="Continue to sign in" onPress={login} />
                 <Text style={styles.meta}>
-                  Continue with your prompt. Generating another image uses
+                  Your prompt will be saved while you sign in. Generation uses
                   credits.
                 </Text>
               </>

@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: 'DeviceCheck trial verified in production. Build and upload iOS to TestFlight.'
+        description: 'Build and upload iOS to TestFlight. Confirm any enabled guest trial was verified.'
         type: boolean
         required: true
         default: false
@@ -42,6 +42,8 @@ jobs:
       - name: Verify mobile
         run: |
           bunx turbo run build --filter=@genfeedai/mobile^...
+          bun run --cwd apps/mobile lint
+          bun run --cwd apps/mobile type-check
           bun run --cwd apps/mobile test
 
       - uses: expo/expo-github-action@5273c2136bd09c2a341fe3340d3e767ce5a13015 # 9.0.2
