@@ -451,8 +451,19 @@ describe('AgentGenerationGatewayService decorator parity', () => {
 
     const request = { creditsConfig: { amount: 1, reservationId: 'pool-1' } };
 
-    await descriptor.handle({ dto: {}, request, user } as never);
+    const dto = {
+      photoIngredientId: 'portrait',
+      audioIngredientId: 'audio',
+      motion: { expressiveness: 'less' },
+      model: 'heygen/heygen-avatar-6-turbo',
+      useIdentity: true,
+    };
+    await descriptor.handle({ dto, request, user } as never);
 
+    expect(generateAvatarVideo.mock.calls[0][0]).toMatchObject({
+      ...dto,
+      text: '',
+    });
     expect(descriptor.creditsConfig).toBeUndefined();
     expect(descriptor.hasCreditsInterceptor).toBeFalsy();
     expect(generateAvatarVideo.mock.calls.map(([, ctx]) => ctx)).toEqual([

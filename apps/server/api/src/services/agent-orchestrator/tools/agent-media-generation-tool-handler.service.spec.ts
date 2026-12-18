@@ -1,5 +1,6 @@
 import { AiActionType } from '@api/endpoints/ai-actions/dto/ai-action.dto';
 import { PersistedVideoGenerationException } from '@api/helpers/exceptions/persisted-video-generation/persisted-video-generation.exception';
+import { AgentGenerationScopeService } from '@api/services/agent-orchestrator/tools/agent-generation-scope.service';
 import { AgentMediaAssetGenerationService } from '@api/services/agent-orchestrator/tools/agent-media-asset-generation.service';
 import { resolveGenerationReferences } from '@api/services/agent-orchestrator/tools/agent-media-generation-references';
 import { AgentMediaGenerationToolHandler } from '@api/services/agent-orchestrator/tools/agent-media-generation-tool-handler.service';
@@ -15,7 +16,7 @@ import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
 import { HttpException, HttpStatus } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 
-function createHandler() {
+function createHandler(scope?: AgentGenerationScopeService) {
   const aiActionsService = {
     execute: vi.fn(),
   };
@@ -60,6 +61,9 @@ function createHandler() {
     onboardingHandler as never,
     brandsService as never,
     testMediaTaskModel(),
+    undefined,
+    undefined,
+    scope,
   );
   const handler = new AgentMediaGenerationToolHandler(
     new AgentMediaTextGenerationService(
@@ -433,6 +437,78 @@ describe('AgentMediaGenerationToolHandler generateAsIdentity script', () => {
 });
 
 describe('AgentMediaGenerationToolHandler avatar brand scope', () => {
+  it('uses the selected portrait and saved narration without a script or synthesized voice', async () => {
+    const { gateway, handler } = createHandler();
+    gateway.generateAvatarVideo.mockResolvedValue({ data: { id: 'video-1' } });
+    const options = {
+      aspectRatio: '16:9',
+      photoIngredientId: 'portrait',
+      audioIngredientId: 'audio',
+      model: 'heygen/heygen-avatar-6-turbo',
+      motion: { expressiveness: 'less', prompt: 'Smile' },
+    };
+    const result = await handler.generate(
+      { type: 'avatar', ...options },
+      context,
+    );
+    expect(result).toMatchObject({
+      success: true,
+      data: { kind: 'video', id: 'video-1' },
+    });
+    expect(result.nextActions).toMatchObject([
+      { description: expect.stringContaining('saved narration') },
+    ]);
+    expect(gateway.generateAvatarVideo.mock.calls[0][0].body).toEqual({
+      ...options,
+      useIdentity: true,
+    });
+  });
+
+  it.each([
+    { audioIngredientId: 'audio', voiceId: 'clone' },
+    { audioIngredientId: 'audio', prompt: 'words' },
+    { audioIngredientId: 'audio', isVerbatim: true },
+    { photoIngredientId: ' ', prompt: 'words' },
+    { photoIngredientId: null, prompt: 'words' },
+    {
+      model: 'heygen/avatar-v',
+      photoIngredientId: 'portrait',
+      prompt: 'words',
+    },
+    { model: 'unknown', prompt: 'words' },
+    { motion: { expressiveness: 'high' }, prompt: 'words' },
+    { motion: { prompt: 'nod' }, model: 'heygen/avatar-iv', prompt: 'words' },
+    { aspectRatio: '4:5', prompt: 'words' },
+  ])(
+    'refuses invalid avatar inputs before script generation: %j',
+    async (options) => {
+      const { handler, gateway } = createHandler();
+      expect(
+        await handler.generate({ type: 'avatar', ...options }, context),
+      ).toMatchObject({ success: false, creditsUsed: 0 });
+      expect(gateway.generateAvatarVideo).not.toHaveBeenCalled();
+    },
+  );
+
+  it('rejects a foreign brand before forwarding Library inputs', async () => {
+    const scope = new AgentGenerationScopeService({
+      findOneSelect: async ({ organizationId }: { organizationId: string }) =>
+        organizationId === 'other-organization' ? { id: 'foreign' } : null,
+    } as never);
+    const { gateway, handler } = createHandler(scope);
+    const result = await handler.generate(
+      {
+        type: 'avatar',
+        brandId: 'foreign',
+        audioIngredientId: 'audio',
+        photoIngredientId: 'portrait',
+      },
+      { organizationId: 'organization-1', userId: 'user-1' },
+    );
+    expect(result).toMatchObject({ success: false, creditsUsed: 0 });
+    expect(gateway.generateAvatarVideo).not.toHaveBeenCalled();
+  });
+
   it('renders the identity of the brand the call names when the context has none', async () => {
     const { gateway, handler } = createHandler();
     gateway.generateAvatarVideo.mockResolvedValue({ data: { id: 'video-1' } });
@@ -440,6 +516,8 @@ describe('AgentMediaGenerationToolHandler avatar brand scope', () => {
     await handler.generate(
       {
         brandId: 'brand-2',
+        photoIngredientId: 'portrait',
+        voiceId: 'clone',
         isVerbatim: true,
         prompt: 'Hello there',
         type: 'avatar',
@@ -449,6 +527,12 @@ describe('AgentMediaGenerationToolHandler avatar brand scope', () => {
 
     expect(gateway.generateAvatarVideo).toHaveBeenCalledWith(
       expect.objectContaining({
+        body: expect.objectContaining({
+          photoIngredientId: 'portrait',
+          clonedVoiceId: 'clone',
+          text: 'Hello there',
+          useIdentity: true,
+        }),
         principal: {
           brandId: 'brand-2',
           organizationId: 'organization-1',
