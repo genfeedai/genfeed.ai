@@ -124,6 +124,7 @@ export class McpApprovalPricingService {
     const quote = await this.avatars.quote(
       {
         ...buildIdentityAvatarVideoBody(text, args, context),
+        text,
         photoIngredientId: this.string(args.photoIngredientId),
         audioIngredientId,
         model: this.string(args.model),
