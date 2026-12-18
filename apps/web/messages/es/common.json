@@ -2938,7 +2938,6 @@
       "columnStatus": "Estado",
       "creditsSuffix": "créditos",
       "empty": "Aún no hay ejecuciones de flujos de trabajo.",
-      "noNodeResults": "Aún no se han registrado resultados de nodos.",
       "unavailableWorkflow": "Flujo de trabajo no disponible",
       "recentRuns": "Ejecuciones recientes",
       "emptyFiltered": "Ninguna ejecución de flujo de trabajo coincide con tu búsqueda.",

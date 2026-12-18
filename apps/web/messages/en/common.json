@@ -2447,7 +2447,6 @@
       "columnStatus": "Status",
       "creditsSuffix": "credits",
       "empty": "No runs yet.",
-      "noNodeResults": "No node results recorded yet.",
       "unavailableWorkflow": "Workflow unavailable",
       "recentRuns": "Recent runs",
       "emptyFiltered": "No workflow executions match your search.",

@@ -2938,7 +2938,6 @@
       "columnStatus": "Status",
       "creditsSuffix": "Credits",
       "empty": "Noch keine Workflow-Ausführungen.",
-      "noNodeResults": "Noch keine Knotenergebnisse erfasst.",
       "unavailableWorkflow": "Workflow nicht verfügbar",
       "recentRuns": "Letzte Läufe",
       "emptyFiltered": "Keine Workflow-Ausführungen entsprechen Ihrer Suche.",

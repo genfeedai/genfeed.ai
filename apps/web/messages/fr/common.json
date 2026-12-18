@@ -2938,7 +2938,6 @@
       "columnStatus": "Statut",
       "creditsSuffix": "crédits",
       "empty": "Aucune exécution de workflow pour l'instant.",
-      "noNodeResults": "Aucun résultat de nœud enregistré pour l'instant.",
       "unavailableWorkflow": "Workflow indisponible",
       "recentRuns": "Exécutions récentes",
       "emptyFiltered": "Aucune exécution de workflow ne correspond à votre recherche.",

@@ -167,8 +167,6 @@
     "apps/web/src/features/workflows/nodes/input/CloudVideoInputNode.tsx": 14,
     "apps/web/src/features/workflows/nodes/input/UrlInputSection.tsx": 5,
     "apps/web/src/features/workflows/nodes/UnknownWorkflowNode.tsx": 3,
-    "apps/web/src/features/workflows/pages/executions/ExecutionDetailHeader.tsx": 4,
-    "apps/web/src/features/workflows/pages/executions/ExecutionSummaryBar.tsx": 1,
     "apps/web/src/features/workflows/workspace/WorkflowPickerOverlay.tsx": 8,
     "apps/web/src/features/workflows/workspace/WorkflowSurfaceInspector.tsx": 23,
     "apps/web/src/features/workspace-overview/workspace-overview-surface-adapters.tsx": 4,
