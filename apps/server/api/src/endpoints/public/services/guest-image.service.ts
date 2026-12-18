@@ -34,7 +34,7 @@ const parameters = new SSMClient({
   maxAttempts: 2,
 });
 
-export async function readDeviceCheckKey() {
+export const readDeviceCheckKey = traced('readDeviceCheckKey', async () => {
   if (!isCloudDeployment()) {
     return credentials.parse(
       JSON.parse(
@@ -53,7 +53,7 @@ export async function readDeviceCheckKey() {
     throw new Error('DeviceCheck unavailable');
   }
   return credentials.parse(JSON.parse(Parameter.Value));
-}
+});
 
 async function deviceCheck(deviceToken: string) {
   const key = await readDeviceCheckKey();
