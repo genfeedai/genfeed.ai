@@ -8,12 +8,15 @@ import {
 } from './guest-image.service';
 
 const send = vi.hoisted(() => vi.fn());
-vi.mock('@aws-sdk/client-ssm', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@aws-sdk/client-ssm')>()),
-  SSMClient: class {
-    send = send;
-  },
-}));
+const ssmWithFakeSend = vi.hoisted(
+  () => async (importOriginal: <T>() => Promise<T>) => ({
+    ...(await importOriginal<typeof import('@aws-sdk/client-ssm')>()),
+    SSMClient: class {
+      send = send;
+    },
+  }),
+);
+vi.mock('@aws-sdk/client-ssm', ssmWithFakeSend);
 
 afterEach(() => {
   send.mockReset();
@@ -69,12 +72,7 @@ it('refuses the trial when the key client cannot load, and tries the load again'
   );
   expect(send).not.toHaveBeenCalled();
 
-  vi.doMock('@aws-sdk/client-ssm', () => ({
-    GetParameterCommand: class {},
-    SSMClient: class {
-      send = send;
-    },
-  }));
+  vi.doMock('@aws-sdk/client-ssm', ssmWithFakeSend);
   send.mockResolvedValue({ Parameter: undefined });
   await expect(service.generate('device', 'flowers')).rejects.toThrow(
     unavailable,
