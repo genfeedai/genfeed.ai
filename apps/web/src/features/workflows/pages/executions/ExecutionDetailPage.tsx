@@ -1,123 +1,141 @@
 'use client';
+
+import { useRegisterBreadcrumbLeaf } from '@genfeedai/contexts/ui/breadcrumb-leaf-context';
 import {
+  ButtonSize,
   ButtonVariant,
+  formatEnumLabel,
+  isTerminalWorkflowExecutionStatus,
   WorkflowExecutionStatus,
-  type WorkflowNodeResultStatus,
 } from '@genfeedai/contracts';
-import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import { APP_ROUTES, formatCreditCost } from '@genfeedai/contracts/constants';
 import { getWorkflowExecutionLabel } from '@genfeedai/helpers/automation/workflow-execution.helper';
-import { Pre } from '@genfeedai/ui';
+import type { CollectionOverflowAction } from '@genfeedai/props/ui/collection/collection.props';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
+import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import {
   getJsonApiErrorMember,
   getJsonApiErrorMessage,
 } from '@services/core/json-api-error-message';
 import { logger } from '@services/core/logger.service';
-import { SkeletonCard } from '@ui/display/skeleton/skeleton';
-import { Alert, AlertDescription, AlertTitle } from '@ui/primitives/alert';
+import { NotificationsService } from '@services/core/notifications.service';
+import CollectionItemActions from '@ui/collection/CollectionItemActions';
+import CollectionList from '@ui/collection/CollectionList';
+import CollectionSection from '@ui/collection/CollectionSection';
+import Container from '@ui/layout/container/Container';
+import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
+import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { EmptyState } from '@ui/primitives/empty-state';
+import { Skeleton } from '@ui/primitives/skeleton';
+import DateText from '@ui/time/DateText';
+import { ArrowLeft, Download, Play, Workflow } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
+import RecordFactLine from '@/components/record-detail/RecordFactLine';
+import {
+  formatExecutionDuration,
+  getExecutionCredits,
+  getExecutionStatusLabel,
+} from '@/features/automation/utils/workflow-execution.helpers';
 import type {
-  ExecutionNodeResult,
-  ExecutionResult,
-} from '@/features/workflows/services/workflow-api';
+  ExecutionDetailFrameProps,
+  ExecutionDetailPageProps,
+} from '@/features/workflows/props/execution-detail.props';
+import type { ExecutionResult } from '@/features/workflows/services/workflow-api';
 import { createWorkflowApiService } from '@/features/workflows/services/workflow-api';
 import { getExecutionEtaDisplayState } from '@/features/workflows/utils/eta-display';
-import ExecutionDetailHeader from './ExecutionDetailHeader';
-import ExecutionNodeResultItem from './ExecutionNodeResultItem';
-import ExecutionSummaryBar from './ExecutionSummaryBar';
+import {
+  getElapsedMs,
+  getExecutionStepLabel,
+  getStepIdLabel,
+  sortExecutionSteps,
+} from '@/features/workflows/utils/execution-steps';
+import ExecutionFailureNotice from './ExecutionFailureNotice';
+import ExecutionStepRow from './ExecutionStepRow';
 
-interface ExecutionLogsProps {
-  executionId: string;
+const ACTIVE_RUN_REFRESH_MS = 5_000;
+
+function ExecutionDetailFrame({
+  children,
+  controls,
+  label,
+}: ExecutionDetailFrameProps) {
+  const translate = useTranslations('common.automation.workflows.runDetail');
+  const { href } = useOrgUrl();
+
+  return (
+    <Container
+      label={label}
+      left={
+        <Button
+          asChild
+          size={ButtonSize.SM}
+          variant={ButtonVariant.SECONDARY}
+          withWrapper={false}
+        >
+          <Link href={href(APP_ROUTES.AUTOMATION.RUNS)}>
+            <ArrowLeft aria-hidden="true" className="size-4" />
+            {translate('backToRuns')}
+          </Link>
+        </Button>
+      }
+      right={controls}
+    >
+      {children}
+    </Container>
+  );
 }
 
-interface NodeResult {
-  nodeId: string;
-  nodeLabel: string;
-  status: WorkflowNodeResultStatus;
-  error?: string;
-  output?: Record<string, unknown>;
-  startedAt: string;
-  completedAt?: string;
-  retryCount: number;
-  creditsUsed: number;
+function getFailedStepName(execution: ExecutionResult): string | null {
+  const { failedNodeId } = execution;
+  if (!failedNodeId) {
+    return null;
+  }
+  const failedStep = execution.nodeResults.find(
+    (step) => step.nodeId === failedNodeId,
+  );
+  return failedStep
+    ? getExecutionStepLabel(failedStep).title
+    : getStepIdLabel(failedNodeId);
 }
 
-interface ExecutionDetail {
-  accounting?: ExecutionResult['accounting'];
-  runId: string;
-  workflowId: string;
-  workflowLabel: string;
-  status: WorkflowExecutionStatus;
-  nodeResults: NodeResult[];
-  totalCreditsUsed: number;
-  startedAt: string;
-  completedAt?: string;
-  error?: string;
-  durationMs?: number;
-  metadata?: ExecutionResult['metadata'];
+function downloadExecution(execution: ExecutionResult): void {
+  const url = URL.createObjectURL(
+    new Blob([JSON.stringify(execution, null, 2)], {
+      type: 'application/json',
+    }),
+  );
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = `run-${execution.id}.json`;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(url);
 }
 
-const NODE_ROW_SKELETON_KEYS = [
-  'node-row-skeleton-1',
-  'node-row-skeleton-2',
-  'node-row-skeleton-3',
-];
-
-/**
- * Execution Detail Page - Shows detailed logs for a specific run
- */
-function mapNodeResult(node: ExecutionNodeResult): NodeResult {
-  return {
-    completedAt: node.completedAt,
-    creditsUsed: node.creditsUsed ?? 0,
-    error: node.error,
-    nodeId: node.nodeId,
-    nodeLabel: node.nodeType,
-    output: node.output,
-    retryCount: node.retryCount ?? 0,
-    startedAt: node.startedAt || new Date().toISOString(),
-    status: node.status || WorkflowExecutionStatus.PENDING,
-  };
-}
-
-function mapExecution(result: ExecutionResult): ExecutionDetail {
-  const workflowLabel = getWorkflowExecutionLabel(result);
-
-  return {
-    accounting: result.accounting,
-    completedAt: result.completedAt,
-    durationMs: result.durationMs,
-    error: result.error,
-    metadata: result.metadata,
-    nodeResults: (result.nodeResults || []).map(mapNodeResult),
-    runId: result.id,
-    startedAt: result.startedAt || result.createdAt,
-    status: result.status || WorkflowExecutionStatus.PENDING,
-    totalCreditsUsed: result.creditsUsed ?? 0,
-    workflowId: result.workflowId,
-    workflowLabel,
-  };
-}
-
+/** One workflow run: what happened, what it cost, and what to do next. */
 export default function ExecutionDetailPage({
   executionId: runId,
-}: ExecutionLogsProps) {
-  const translate = useTranslations('common.automation.workflows.executions');
+}: ExecutionDetailPageProps) {
+  const translate = useTranslations('common.automation.workflows.runDetail');
+  const translateStatus = useTranslations(
+    'common.automation.workflowExecutions',
+  );
   const { href } = useOrgUrl();
-  const [expandedNodes, setExpandedNodes] = useState<Set<string>>(new Set());
+  const getService = useAuthedService(createWorkflowApiService);
+  const [isResuming, setIsResuming] = useState(false);
 
-  // Cached per run: coming back to a run paints its log at once while it
-  // refreshes. A 404 resolves to null (the not-found state), not an error.
+  // Cached per run: coming back to a run paints it at once while it refreshes.
+  // A 404 resolves to null (the not-found state), not an error.
   const executionQuery = useAuthedQuery({
     enabled: Boolean(runId),
-    queryFn: async (service) => {
+    queryFn: async (service): Promise<ExecutionResult | null> => {
       try {
-        return mapExecution(await service.getExecution(runId));
+        return await service.getExecution(runId);
       } catch (err) {
         if (getJsonApiErrorMember(err)?.status === 404) {
           return null;
@@ -127,175 +145,240 @@ export default function ExecutionDetailPage({
       }
     },
     queryKey: ['workflow-execution', runId],
+    refetchInterval: (query) => {
+      const status = query.state.data?.status;
+      const isActive =
+        status !== undefined && !isTerminalWorkflowExecutionStatus(status);
+      return isResuming || isActive ? ACTIVE_RUN_REFRESH_MS : false;
+    },
     service: createWorkflowApiService,
   });
   const execution = executionQuery.data ?? null;
-  const isLoading = Boolean(runId) && executionQuery.isPending;
-  const error = executionQuery.isError
-    ? getJsonApiErrorMessage(
-        executionQuery.error,
-        'Failed to load execution details',
+  const label = execution
+    ? getWorkflowExecutionLabel(
+        execution,
+        translateStatus('unavailableWorkflow'),
       )
-    : null;
+    : undefined;
+  useRegisterBreadcrumbLeaf(runId, label);
 
-  const toggleNodeExpand = (nodeId: string): void => {
-    setExpandedNodes((prev) => {
-      const next = new Set(prev);
-      if (next.has(nodeId)) {
-        next.delete(nodeId);
-      } else {
-        next.add(nodeId);
-      }
-      return next;
-    });
-  };
-
-  if (isLoading) {
+  if (runId && executionQuery.isPending) {
     return (
-      <div className="min-h-screen bg-background">
-        <div className="flex items-center justify-end gap-4 px-6 pt-4">
-          <Link
-            href={href(APP_ROUTES.AUTOMATION.RUNS)}
-            className="text-sm text-muted-foreground hover:text-foreground"
-          >
-            {translate('allExecutions')}
-          </Link>
-        </div>
-        <div className="mx-auto grid max-w-5xl gap-3 px-6 py-8">
-          <SkeletonCard
-            label={translate('loadingLogs')}
-            showDescription={false}
-            showImage={false}
-          />
-          {NODE_ROW_SKELETON_KEYS.map((key) => (
-            <SkeletonCard
-              key={key}
-              label={translate('loadingNodeResult')}
-              showActions={false}
-              showDescription={false}
-              showImage={false}
-            />
-          ))}
-        </div>
-      </div>
-    );
-  }
-
-  if (error && !execution) {
-    return (
-      <div className="flex min-h-screen flex-col items-center justify-center">
-        <h2 className="mb-4 text-2xl font-semibold">
-          {translate('failedToLoad')}
-        </h2>
-        <p className="mb-6 text-muted-foreground">{error}</p>
-        <Link
-          href={href(APP_ROUTES.AUTOMATION.RUNS)}
-          className=" bg-primary px-6 py-3 text-primary-foreground hover:bg-primary/90"
+      <ExecutionDetailFrame>
+        <div
+          aria-label={translate('loading')}
+          className="space-y-6"
+          role="status"
         >
-          {translate('backToHistory')}
-        </Link>
-      </div>
+          <Skeleton className="h-5 w-2/3" />
+          <Skeleton className="h-48 w-full" />
+        </div>
+      </ExecutionDetailFrame>
     );
   }
 
   if (!execution) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center">
-        <h2 className="mb-4 text-2xl font-semibold">{translate('notFound')}</h2>
-        <p className="mb-6 text-muted-foreground">
-          {translate('notFoundDescription')}
-        </p>
-        <Link
-          href={href(APP_ROUTES.AUTOMATION.RUNS)}
-          className=" bg-primary px-6 py-3 text-primary-foreground hover:bg-primary/90"
-        >
-          {translate('backToHistory')}
-        </Link>
-      </div>
+      <ExecutionDetailFrame>
+        <EmptyState
+          description={
+            executionQuery.isError
+              ? getJsonApiErrorMessage(
+                  executionQuery.error,
+                  translate('failedToLoad'),
+                )
+              : translate('notFoundDescription')
+          }
+          title={
+            executionQuery.isError
+              ? translate('failedToLoad')
+              : translate('notFound')
+          }
+        />
+      </ExecutionDetailFrame>
     );
   }
 
-  const startedAt = new Date(execution.startedAt);
-  const completedAt = execution.completedAt
-    ? new Date(execution.completedAt)
-    : null;
-  const duration = completedAt
-    ? Math.round((completedAt.getTime() - startedAt.getTime()) / 1000)
-    : null;
-  const etaDisplay = getExecutionEtaDisplayState({
+  const isSystemAction = execution.metadata?.isSystemAction === true;
+  const isFailed = execution.status === WorkflowExecutionStatus.FAILED;
+  const isResumable =
+    isFailed && !isSystemAction && Boolean(execution.failedNodeId);
+  const workflowHref = isSystemAction
+    ? null
+    : href(
+        `${APP_ROUTES.AUTOMATION.WORKFLOWS}/${execution.workflowId}?execution=${execution.id}`,
+      );
+
+  const handleResume = async (): Promise<void> => {
+    setIsResuming(true);
+    try {
+      const service = await getService();
+      await service.resumeExecution(execution.workflowId, execution.id);
+    } catch (err) {
+      NotificationsService.getInstance().error(
+        getJsonApiErrorMessage(err, translate('resumeFailed')),
+      );
+    } finally {
+      await executionQuery.refetch();
+      setIsResuming(false);
+    }
+  };
+
+  const downloadAction: CollectionOverflowAction = {
+    icon: <Download aria-hidden="true" className="size-4" />,
+    id: 'download',
+    label: translate('downloadJson'),
+    onSelect: () => downloadExecution(execution),
+  };
+  const overflow: CollectionOverflowAction[] =
+    isResumable && workflowHref
+      ? [
+          {
+            href: workflowHref,
+            icon: <Workflow aria-hidden="true" className="size-4" />,
+            id: 'workflow',
+            label: translate('viewWorkflow'),
+          },
+          downloadAction,
+        ]
+      : [downloadAction];
+
+  let primary = null;
+  if (isResumable) {
+    primary = (
+      <Button
+        icon={<Play aria-hidden="true" className="size-4" />}
+        isLoading={isResuming}
+        label={translate('resume')}
+        onClick={() => void handleResume()}
+        size={ButtonSize.SM}
+        variant={ButtonVariant.DEFAULT}
+        withWrapper={false}
+      />
+    );
+  } else if (workflowHref) {
+    primary = (
+      <Button
+        asChild
+        size={ButtonSize.SM}
+        variant={ButtonVariant.SECONDARY}
+        withWrapper={false}
+      >
+        <Link href={workflowHref}>{translate('viewWorkflow')}</Link>
+      </Button>
+    );
+  }
+
+  const steps = sortExecutionSteps(execution.nodeResults ?? []);
+  const completedSteps = steps.filter(
+    (step) => step.status === WorkflowExecutionStatus.COMPLETED,
+  ).length;
+  const isActive = !isTerminalWorkflowExecutionStatus(execution.status);
+  const eta = getExecutionEtaDisplayState({
     durationMs: execution.durationMs,
     eta: execution.metadata?.eta,
     status: execution.status,
   });
+  const durationMs =
+    execution.durationMs ||
+    getElapsedMs(execution.startedAt, execution.completedAt);
+  const credits = getExecutionCredits(execution);
+  const estimatedCredits = execution.accounting?.estimatedCredits;
 
   return (
-    <div className="min-h-screen bg-background">
-      <ExecutionDetailHeader
-        runId={execution.runId}
-        workflowLabel={execution.workflowLabel}
-        status={execution.status}
-        executionsHref={href(APP_ROUTES.AUTOMATION.RUNS)}
-        workflowHref={
-          execution.metadata?.isSystemAction === true
-            ? null
-            : href(
-                `${APP_ROUTES.AUTOMATION.WORKFLOWS}/${execution.workflowId}?execution=${execution.runId}`,
-              )
-        }
-      />
+    <ExecutionDetailFrame
+      controls={
+        <SubbarControls
+          primaryAction={
+            <div className="flex items-center gap-2">
+              <Badge status={execution.status.toLowerCase()}>
+                {getExecutionStatusLabel(execution.status, translateStatus)}
+              </Badge>
+              <CollectionItemActions overflow={overflow} primary={primary} />
+            </div>
+          }
+        />
+      }
+      label={label}
+    >
+      <div className="space-y-6">
+        {isFailed ? (
+          <ExecutionFailureNotice
+            completedSteps={completedSteps}
+            error={execution.error}
+            isResumable={isResumable}
+            stepName={getFailedStepName(execution)}
+          />
+        ) : null}
 
-      <ExecutionSummaryBar
-        accounting={execution.accounting}
-        status={execution.status}
-        startedAt={startedAt}
-        duration={duration}
-        totalCreditsUsed={execution.totalCreditsUsed}
-        etaDisplay={etaDisplay}
-      />
+        <RecordFactLine
+          facts={[
+            {
+              id: 'started',
+              label: translate('started'),
+              value: execution.startedAt ? (
+                <DateText value={execution.startedAt} />
+              ) : undefined,
+            },
+            {
+              id: 'duration',
+              label: translate('duration'),
+              value:
+                !isActive && durationMs
+                  ? formatExecutionDuration(durationMs)
+                  : undefined,
+            },
+            {
+              id: 'current-step',
+              label: translate('currentStep'),
+              value: isActive ? eta.phaseLabel : undefined,
+            },
+            {
+              id: 'time-left',
+              label: translate('timeLeft'),
+              value: eta.etaLabel,
+            },
+            {
+              id: 'trigger',
+              label: translate('trigger'),
+              value: formatEnumLabel(execution.trigger),
+            },
+            {
+              id: 'credits',
+              label: translate('creditsUsed'),
+              value:
+                !credits.isEstimate && credits.value > 0
+                  ? formatCreditCost(credits.value)
+                  : undefined,
+            },
+            {
+              id: 'estimate',
+              label: translate('creditsEstimated'),
+              value: estimatedCredits
+                ? formatCreditCost(estimatedCredits)
+                : undefined,
+            },
+          ]}
+        />
 
-      {/* Node Results */}
-      <main className="mx-auto max-w-5xl px-6 py-8">
-        <h2 className="mb-4 text-lg font-semibold">
-          {translate('nodeExecutionLog')}
-        </h2>
-
-        {execution.nodeResults.length === 0 ? (
-          <EmptyState title={translate('noNodeResults')} />
-        ) : (
-          <div className="space-y-3">
-            {execution.nodeResults.map((result) => (
-              <ExecutionNodeResultItem
-                key={result.nodeId}
-                result={result}
-                accounting={execution.accounting?.nodes.find(
-                  (node) => node.nodeId === result.nodeId,
-                )}
-                isExpanded={expandedNodes.has(result.nodeId)}
-                onToggle={toggleNodeExpand}
-              />
-            ))}
-          </div>
-        )}
-
-        {/* Global Error */}
-        {execution.error && (
-          <Alert className="mt-6" variant="destructive">
-            <AlertTitle>{translate('errorTitle')}</AlertTitle>
-            <AlertDescription>
-              <Pre variant="ghost" size="md" className="text-destructive">
-                {execution.error}
-              </Pre>
-            </AlertDescription>
-          </Alert>
-        )}
-
-        {/* Download Logs */}
-        <div className="mt-8 flex justify-end">
-          <Button variant={ButtonVariant.SECONDARY}>
-            {translate('downloadLogsJson')}
-          </Button>
-        </div>
-      </main>
-    </div>
+        <CollectionSection title={translate('steps')}>
+          {steps.length === 0 ? (
+            <EmptyState title={translate('noSteps')} />
+          ) : (
+            <CollectionList>
+              {steps.map((step) => (
+                <ExecutionStepRow
+                  accounting={execution.accounting?.nodes.find(
+                    (node) => node.nodeId === step.nodeId,
+                  )}
+                  key={step.nodeId}
+                  step={step}
+                />
+              ))}
+            </CollectionList>
+          )}
+        </CollectionSection>
+      </div>
+    </ExecutionDetailFrame>
   );
 }

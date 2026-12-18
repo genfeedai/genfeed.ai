@@ -1168,7 +1168,22 @@ describe('AppProtectedLayout', () => {
     });
   });
 
-  describe('storyboard run breadcrumb', () => {
+  describe('run breadcrumb', () => {
+    it('shows the workflow name the automation run page publishes as the leaf', () => {
+      mockPathname.value = '/org-123/brand-123/automation/runs/run-1';
+
+      render(
+        <AppProtectedLayout>
+          <RunTitle label="Daily digest" />
+        </AppProtectedLayout>,
+      );
+
+      const layoutProps = appLayoutSpy.mock.lastCall?.[0] as {
+        breadcrumb?: { leafLabel: string };
+      };
+      expect(layoutProps.breadcrumb?.leafLabel).toBe('Daily digest');
+    });
+
     it('shows the run title the page publishes as the leaf', () => {
       mockPathname.value = '/org-123/brand-123/storyboard/run-1';
 

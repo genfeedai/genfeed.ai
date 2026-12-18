@@ -1,7 +1,7 @@
 import { normalizeProtectedPathname } from '@/lib/navigation/operator-shell';
 
 const AGENT_CONVERSATION_PATH_PATTERN = /^\/agent\/([^/]+)\/?$/;
-const STORYBOARD_RUN_PATH_PATTERN = /^\/storyboard\/([^/]+)\/?$/;
+const RUN_PATH_PATTERN = /^\/(?:storyboard|automation\/runs)\/([^/]+)\/?$/;
 
 const AGENT_CONVERSATION_ID_EXCLUSIONS = new Set(['journey', 'new', 'threads']);
 
@@ -23,13 +23,16 @@ export function extractAgentConversationId(
   return conversationId;
 }
 
-/** The run id of a `/storyboard/:runId` detail route, else `null`. */
-export function extractStoryboardRunId(pathname: string | null): string | null {
+/**
+ * The run id of a `/storyboard/:runId` or `/automation/runs/:runId` detail
+ * route, else `null`.
+ */
+export function extractRunId(pathname: string | null): string | null {
   if (!pathname) {
     return null;
   }
   const normalized = normalizeProtectedPathname(pathname);
-  const runId = normalized.match(STORYBOARD_RUN_PATH_PATTERN)?.[1];
+  const runId = normalized.match(RUN_PATH_PATTERN)?.[1];
   if (!runId) {
     return null;
   }

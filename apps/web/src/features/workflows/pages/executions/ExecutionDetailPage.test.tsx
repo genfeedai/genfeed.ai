@@ -3,13 +3,16 @@ import {
   queryClientWrapper,
 } from '@app-tests/query-client.harness';
 import '@testing-library/jest-dom/vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ExecutionDetailPage from './ExecutionDetailPage';
 
 const mocks = vi.hoisted(() => ({
   getExecution: vi.fn(),
   getService: vi.fn(),
+  notifyError: vi.fn(),
+  resumeExecution: vi.fn(),
   href: vi.fn((path: string) => `/demo/FUDNEWS${path}`),
 }));
 
@@ -30,6 +33,12 @@ vi.mock('@services/core/logger.service', () => ({
   logger: { error: vi.fn(), info: vi.fn() },
 }));
 
+vi.mock('@services/core/notifications.service', () => ({
+  NotificationsService: {
+    getInstance: () => ({ error: mocks.notifyError }),
+  },
+}));
+
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@/../tests/next-intl.stub');
 
@@ -46,156 +55,254 @@ vi.mock('next/link', () => ({
   }) => <a href={href}>{children}</a>,
 }));
 
+const completedRun = {
+  completedAt: '2026-08-19T09:05:00.000Z',
+  createdAt: '2026-08-19T09:00:00.000Z',
+  creditsUsed: 3,
+  id: 'exec-1',
+  nodeResults: [],
+  progress: 100,
+  startedAt: '2026-08-19T09:00:00.000Z',
+  status: 'COMPLETED',
+  trigger: 'manual',
+  updatedAt: '2026-08-19T09:05:00.000Z',
+  workflow: { id: 'wf-1', label: 'Daily digest' },
+  workflowId: 'wf-1',
+};
+
+const engineError =
+  'Invalid `prisma.workflowNodeClaim.findFirst()` invocation:\n\ncurrent transaction is aborted';
+
+const failedRun = {
+  ...completedRun,
+  accounting: {
+    actualCredits: null,
+    actualProviderCostMicros: null,
+    estimate: null,
+    estimatedCredits: 3,
+    estimatedProviderCostMicros: null,
+    knownActualCredits: 65,
+    knownProviderCostMicros: 430000,
+    nodes: [],
+    varianceCredits: null,
+    varianceProviderCostMicros: null,
+  },
+  error: engineError,
+  failedNodeId: 'portrait',
+  nodeResults: [
+    {
+      error: engineError,
+      nodeId: 'portrait',
+      nodeType: 'aiAvatarVideo',
+      startedAt: '2026-08-19T09:02:00.000Z',
+      status: 'FAILED',
+    },
+    {
+      completedAt: '2026-08-19T09:01:00.000Z',
+      nodeId: 'speech',
+      nodeType: 'textToSpeech',
+      output: { audioUrl: 'https://cdn.example.com/speech.mp3' },
+      startedAt: '2026-08-19T09:00:00.000Z',
+      status: 'COMPLETED',
+    },
+  ],
+  status: 'FAILED',
+};
+
+function renderRun(executionId = 'exec-1', client = createTestQueryClient()) {
+  return render(<ExecutionDetailPage executionId={executionId} />, {
+    wrapper: queryClientWrapper(client),
+  });
+}
+
 describe('ExecutionDetailPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.getExecution.mockResolvedValue({
-      completedAt: '2026-08-19T09:05:00.000Z',
-      createdAt: '2026-08-19T09:00:00.000Z',
-      creditsUsed: 3,
-      id: 'exec-1',
-      nodeResults: [],
-      startedAt: '2026-08-19T09:00:00.000Z',
-      status: 'completed',
-      workflow: { id: 'wf-1', label: 'Daily digest' },
-      workflowId: 'wf-1',
+    mocks.getExecution.mockResolvedValue(completedRun);
+    mocks.resumeExecution.mockResolvedValue({
+      message: 'Resumed',
+      runId: 'exec-1',
+      status: 'RUNNING',
     });
     mocks.getService.mockResolvedValue({
       getExecution: mocks.getExecution,
+      resumeExecution: mocks.resumeExecution,
     });
   });
 
-  it('keeps the all-executions link mounted while the run is still loading', async () => {
+  it('keeps the link back to Runs while the run is still loading', async () => {
     let resolveExecution: (value: unknown) => void = () => {};
     mocks.getExecution.mockReturnValue(
       new Promise((resolve) => {
         resolveExecution = resolve;
       }),
     );
+    renderRun();
 
-    render(<ExecutionDetailPage executionId="exec-1" />, {
-      wrapper: queryClientWrapper(),
-    });
-
+    expect(screen.getByRole('link', { name: 'Runs' })).toHaveAttribute(
+      'href',
+      '/demo/FUDNEWS/automation/runs',
+    );
     expect(
-      screen.getByRole('link', { name: 'All executions' }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('status', { name: 'Loading execution logs' }),
+      screen.getByRole('status', { name: 'Loading run' }),
     ).toBeInTheDocument();
 
-    resolveExecution({
-      completedAt: '2026-08-19T09:05:00.000Z',
-      createdAt: '2026-08-19T09:00:00.000Z',
-      creditsUsed: 3,
-      id: 'exec-1',
-      nodeResults: [],
-      startedAt: '2026-08-19T09:00:00.000Z',
-      status: 'completed',
-      workflow: { id: 'wf-1', label: 'Daily digest' },
-      workflowId: 'wf-1',
-    });
-    await waitFor(() => {
-      expect(
-        screen.queryByRole('status', { name: 'Loading execution logs' }),
-      ).toBeNull();
-    });
+    resolveExecution(completedRun);
+    expect(await screen.findByText('Daily digest')).toBeInTheDocument();
+    expect(screen.queryByRole('status', { name: 'Loading run' })).toBeNull();
   });
 
-  it('uses a human fallback for privileged system run details without definition links', async () => {
+  it('offers no workflow link or resume for a system run', async () => {
     mocks.getExecution.mockResolvedValue({
+      ...failedRun,
       id: 'system-run',
-      workflowId: 'hidden',
-      nodeResults: [],
-      createdAt: '2026-08-19T09:00:00.000Z',
-      status: 'failed',
       metadata: { isSystemAction: true },
+      workflow: undefined,
     });
-    render(<ExecutionDetailPage executionId="system-run" />, {
-      wrapper: queryClientWrapper(),
-    });
-    expect(
-      await screen.findByText('Untitled workflow execution system-run'),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByRole('link', { name: 'View Workflow' }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole('button', { name: 'Resume Execution' }),
-    ).not.toBeInTheDocument();
+    renderRun('system-run');
+
+    expect(await screen.findByText('Workflow unavailable')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'View workflow' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Resume run' })).toBeNull();
   });
 
-  it('shows the missing-run state for a JSON:API 404 and keeps the history link', async () => {
+  it('shows the missing-run state for a JSON:API 404', async () => {
     mocks.getExecution.mockRejectedValue({
       errors: [{ status: '404', detail: 'Execution not found' }],
     });
-    render(<ExecutionDetailPage executionId="missing-exec" />, {
-      wrapper: queryClientWrapper(),
-    });
+    renderRun('missing-exec');
 
-    expect(
-      await screen.findByRole('heading', { name: 'Execution Not Found' }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole('link', { name: 'Back to History' }),
-    ).toHaveAttribute('href', '/demo/FUDNEWS/automation/runs');
-    expect(
-      screen.queryByText('Invalid JSON:API document: expected resource data'),
-    ).not.toBeInTheDocument();
+    expect(await screen.findByText('Run not found')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Runs' })).toBeInTheDocument();
   });
 
   it('keeps permission denial visible rather than calling the run missing', async () => {
     mocks.getExecution.mockRejectedValue({
       errors: [{ status: '403', detail: 'Access denied' }],
     });
-    render(<ExecutionDetailPage executionId="denied-exec" />, {
-      wrapper: queryClientWrapper(),
-    });
+    renderRun('denied-exec');
 
     expect(await screen.findByText('Access denied')).toBeInTheDocument();
     expect(
-      screen.getByRole('heading', { name: 'Execution Failed To Load' }),
+      screen.getByText('This run could not be loaded'),
     ).toBeInTheDocument();
-    expect(
-      screen.queryByRole('heading', { name: 'Execution Not Found' }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText('Run not found')).toBeNull();
   });
 
-  it('renders the execution header once the run has loaded', async () => {
-    render(<ExecutionDetailPage executionId="exec-1" />, {
-      wrapper: queryClientWrapper(),
-    });
+  it('links a finished run to its workflow and offers no resume', async () => {
+    renderRun();
+
+    expect(
+      await screen.findByRole('link', { name: 'View workflow' }),
+    ).toHaveAttribute(
+      'href',
+      '/demo/FUDNEWS/automation/workflows/wf-1?execution=exec-1',
+    );
+    expect(screen.queryByRole('button', { name: 'Resume run' })).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('says where a failed run stopped and keeps the engine error behind a disclosure', async () => {
+    mocks.getExecution.mockResolvedValue(failedRun);
+    renderRun();
+
+    const alert = (
+      await screen.findByText('This run stopped at Portrait')
+    ).closest('[role="alert"]') as HTMLElement;
+    expect(alert).toHaveTextContent(
+      '1 step finished. Resuming continues from the step that failed.',
+    );
+    expect(alert).not.toHaveTextContent('prisma');
+
+    await userEvent.click(
+      within(alert).getByRole('button', { name: 'Error details' }),
+    );
+    expect(alert).toHaveTextContent('current transaction is aborted');
+  });
+
+  it('lists readable steps in run order and leaves unknown facts out', async () => {
+    mocks.getExecution.mockResolvedValue(failedRun);
+    const { container } = renderRun();
+
+    const speech = await screen.findByText('Speech');
+    const portrait = screen.getByText('Portrait');
+    expect(
+      speech.compareDocumentPosition(portrait) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(screen.getByText('AI Avatar Video')).toBeInTheDocument();
+    expect(container).toHaveTextContent('Text To Speech');
+    expect(screen.getByText('65')).toBeInTheDocument();
+    expect(container).not.toHaveTextContent('Unavailable');
+    expect(container).not.toHaveTextContent('Variance');
+  });
+
+  it('resumes a failed run and repaints it with its new status', async () => {
+    mocks.getExecution.mockResolvedValue(failedRun);
+    renderRun();
+    const resume = await screen.findByRole('button', { name: 'Resume run' });
+
+    mocks.getExecution.mockResolvedValue(completedRun);
+    await userEvent.click(resume);
 
     await waitFor(() => {
-      expect(
-        screen.getByText('Daily digest execution exec-1'),
-      ).toBeInTheDocument();
+      expect(screen.queryByText('This run stopped at Portrait')).toBeNull();
+    });
+    expect(mocks.resumeExecution).toHaveBeenCalledWith('wf-1', 'exec-1');
+    expect(screen.getByText('Completed')).toBeInTheDocument();
+  });
+
+  it('reports a refused resume and keeps the run resumable', async () => {
+    mocks.getExecution.mockResolvedValue(failedRun);
+    mocks.resumeExecution.mockRejectedValue({
+      errors: [{ status: '402', detail: 'Not enough credits' }],
+    });
+    renderRun();
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Resume run' }),
+    );
+
+    await waitFor(() => {
+      expect(mocks.notifyError).toHaveBeenCalledWith('Not enough credits');
     });
     expect(
-      screen.getAllByRole('link', { name: 'All executions' }).length,
-    ).toBeGreaterThan(0);
+      await screen.findByRole('button', { name: 'Resume run' }),
+    ).toBeEnabled();
+  });
+
+  it('downloads the run as JSON', async () => {
+    const createObjectURL = vi.fn((_: Blob) => 'blob:run');
+    vi.stubGlobal(
+      'URL',
+      Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() }),
+    );
+    const click = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => {});
+    renderRun();
+    await screen.findByText('Daily digest');
+
+    await userEvent.click(screen.getByRole('button', { name: /more/i }));
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: 'Download JSON' }),
+    );
+
+    expect(click).toHaveBeenCalled();
+    const blob = createObjectURL.mock.calls[0]?.[0] as Blob;
+    expect(JSON.parse(await blob.text())).toMatchObject({ id: 'exec-1' });
+    click.mockRestore();
   });
 
   it('paints a run it already loaded straight away when you come back', async () => {
     const client = createTestQueryClient();
-    const firstVisit = render(<ExecutionDetailPage executionId="exec-1" />, {
-      wrapper: queryClientWrapper(client),
-    });
-    expect(
-      await screen.findByText('Daily digest execution exec-1'),
-    ).toBeInTheDocument();
+    const firstVisit = renderRun('exec-1', client);
+    expect(await screen.findByText('Daily digest')).toBeInTheDocument();
     firstVisit.unmount();
 
     mocks.getExecution.mockReturnValue(new Promise(() => {}));
-    render(<ExecutionDetailPage executionId="exec-1" />, {
-      wrapper: queryClientWrapper(client),
-    });
+    renderRun('exec-1', client);
 
-    expect(
-      screen.getByText('Daily digest execution exec-1'),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByRole('status', { name: 'Loading execution logs' }),
-    ).toBeNull();
+    expect(screen.getByText('Daily digest')).toBeInTheDocument();
+    expect(screen.queryByRole('status', { name: 'Loading run' })).toBeNull();
   });
 });
