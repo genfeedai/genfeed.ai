@@ -733,29 +733,81 @@ describe('scheduled Automation admission', () => {
     ).toHaveBeenCalledTimes(1);
   });
 
-  it('logs unavailable admission without creating an execution or disabling the saved schedule', async () => {
+  it('fails the fire on unavailable admission without creating an execution or disabling the saved schedule', async () => {
     const {
       moduleAccess,
       service,
       prisma,
       workflowExecutorService,
       queueService,
-      logger,
     } = scheduledFixture();
     moduleAccess.assertAccess.mockRejectedValueOnce(
       new HttpException('Module access unavailable', 503),
     );
-    await service.executeScheduledWorkflow('wf-1', 'job-1');
+    await expect(
+      service.executeScheduledWorkflow('wf-1', 'job-1'),
+    ).rejects.toThrow('Module access unavailable');
     expect(prisma.workflow.update).not.toHaveBeenCalled();
     expect(
       workflowExecutorService.executeManualWorkflowDocument,
     ).not.toHaveBeenCalled();
     expect(queueService.removeWorkflowScheduler).not.toHaveBeenCalled();
-    expect(logger.error).toHaveBeenCalledWith(
-      expect.stringContaining('Failed to execute'),
-      expect.any(HttpException),
-      'WorkflowSchedulerService',
-    );
+  });
+
+  describe('write conflict before dispatch (#13558)', () => {
+    const conflict = () =>
+      Object.assign(new Error('write conflict'), { code: 'P2034' });
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('recovers the same fire and dispatches it once', async () => {
+      const { service, prisma, workflowExecutorService } = scheduledFixture();
+      prisma.workflow.update.mockRejectedValueOnce(conflict());
+
+      const fire = service.executeScheduledWorkflow('wf-1', 'job-1');
+      await vi.runAllTimersAsync();
+      await fire;
+
+      expect(
+        workflowExecutorService.executeManualWorkflowDocument,
+      ).toHaveBeenCalledTimes(1);
+    });
+
+    it('fails the fire without dispatching when conflicts persist', async () => {
+      const { service, prisma, workflowExecutorService } = scheduledFixture();
+      prisma.workflow.update.mockRejectedValue(conflict());
+
+      const fire = expect(
+        service.executeScheduledWorkflow('wf-1', 'job-1'),
+      ).rejects.toMatchObject({ code: 'P2034' });
+      await vi.runAllTimersAsync();
+      await fire;
+
+      expect(
+        workflowExecutorService.executeManualWorkflowDocument,
+      ).not.toHaveBeenCalled();
+    });
+
+    it('does not repeat a write whose outcome is unknown', async () => {
+      const { service, prisma, workflowExecutorService } = scheduledFixture();
+      prisma.workflow.update.mockRejectedValue(
+        new Error('Connection terminated unexpectedly'),
+      );
+
+      await expect(
+        service.executeScheduledWorkflow('wf-1', 'job-1'),
+      ).rejects.toThrow('Connection terminated');
+
+      expect(prisma.workflow.update).toHaveBeenCalledTimes(1);
+      expect(
+        workflowExecutorService.executeManualWorkflowDocument,
+      ).not.toHaveBeenCalled();
+    });
   });
 });
 
@@ -1151,18 +1203,15 @@ describe('WorkflowSchedulerService — scheduled run actor', () => {
     const created = fixture();
     created.prisma.member.findFirst.mockRejectedValue(new Error('db down'));
 
-    await created.service.executeScheduledWorkflow('wf-1', 'fire-1');
+    await expect(
+      created.service.executeScheduledWorkflow('wf-1', 'fire-1'),
+    ).rejects.toThrow('db down');
 
     expect(
       created.workflowExecutorService.executeManualWorkflowDocument,
     ).not.toHaveBeenCalled();
     expect(created.prisma.workflow.update).not.toHaveBeenCalled();
     expect(created.queueService.removeWorkflowScheduler).not.toHaveBeenCalled();
-    expect(created.logger.error).toHaveBeenCalledWith(
-      expect.stringContaining('Failed to execute'),
-      expect.any(Error),
-      'WorkflowSchedulerService',
-    );
   });
 
   describe('self-hosted single tenant', () => {
