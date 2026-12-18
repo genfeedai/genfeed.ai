@@ -11,6 +11,7 @@ export type NativeSecondaryAppId =
   | 'clipper'
   | 'editor'
   | 'automation'
-  | 'newsletter';
+  | 'newsletter'
+  | 'ads';
 
 export type NativeAppContextualEntry = 'edit' | 'clip';

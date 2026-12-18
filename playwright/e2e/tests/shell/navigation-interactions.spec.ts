@@ -331,7 +331,6 @@ test.describe('Shell — navigation interactions', () => {
         'Library',
         'Publishing',
         'Analytics',
-        'Ads',
         'Messages',
       ]);
     await expect(rail.getByRole('link', { name: 'Discovery' })).toHaveCount(0);

@@ -58,7 +58,6 @@ describe('resolveAvailableRailApps dashboard order', () => {
       'library',
       'publishing',
       'analytics',
-      'ads',
       'messages',
     ]);
   });

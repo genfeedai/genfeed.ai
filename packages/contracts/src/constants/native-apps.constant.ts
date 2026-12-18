@@ -26,7 +26,7 @@ export type { NativeAppContextualEntry, NativeSecondaryAppId };
  */
 /**
  * The web app's dashboard (#9901): Workspace, Trends (Discovery), Library,
- * Publishing, Analytics and Ads. The rail always offers them first and in this
+ * Publishing and Analytics. The rail always offers them first and in this
  * order; every other app is an app beyond the dashboard.
  */
 export const DASHBOARD_APP_IDS = [
@@ -35,7 +35,6 @@ export const DASHBOARD_APP_IDS = [
   'library',
   'publishing',
   'analytics',
-  'ads',
 ] as const;
 
 export type DashboardAppId = (typeof DASHBOARD_APP_IDS)[number];
@@ -106,6 +105,12 @@ export const NATIVE_SECONDARY_APPS = {
     label: 'Workflows',
     organizationModuleId: 'automation',
     purpose: 'Build and run repeatable multi-step workflows on your content.',
+    contextualEntries: [],
+  },
+  ads: {
+    label: 'Ads',
+    organizationModuleId: 'ads',
+    purpose: 'Manage ad campaigns and track their performance.',
     contextualEntries: [],
   },
 } as const satisfies Record<NativeSecondaryAppId, NativeAppCatalogEntry>;

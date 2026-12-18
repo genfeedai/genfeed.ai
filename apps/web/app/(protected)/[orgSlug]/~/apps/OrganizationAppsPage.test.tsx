@@ -252,7 +252,7 @@ describe('OrganizationAppsPage (#7842)', () => {
     };
     render(<OrganizationAppsPage />);
 
-    expect(screen.getAllByTestId(/^apps-app-(?!detail)/)).toHaveLength(8);
+    expect(screen.getAllByTestId(/^apps-app-(?!detail)/)).toHaveLength(9);
   });
 
   it('opens an installed app and installs one that is not installed', async () => {
@@ -495,10 +495,14 @@ describe('OrganizationAppsPage (#7842)', () => {
     };
     render(<OrganizationAppsPage />);
     const rows = screen.getAllByTestId(/^apps-app-(?!detail)/);
-    expect(rows).toHaveLength(8);
+    expect(rows).toHaveLength(9);
     for (const row of rows) {
       await user.click(within(row).getByRole('button', { name: /^Select / }));
-      if (row.dataset.testid === 'apps-app-newsletter') {
+      if (row.dataset.testid === 'apps-app-ads') {
+        expect(
+          within(detail()).getByText('Review campaign performance'),
+        ).toBeVisible();
+      } else if (row.dataset.testid === 'apps-app-newsletter') {
         expect(within(detail()).queryByRole('img')).toBeNull();
         expect(
           within(detail()).getByText(

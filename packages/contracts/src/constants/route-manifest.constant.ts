@@ -75,15 +75,6 @@ export const ROUTE_MANIFEST_APPS: readonly RouteManifestApp[] = [
     organizationModule: 'analytics',
   },
   {
-    rootPath: '/ads',
-    bareRootRedirect: '/ads/campaigns',
-    flag: 'ads',
-    group: 'daily',
-    homePath: '/ads/campaigns',
-    id: 'ads',
-    organizationModule: 'ads',
-  },
-  {
     rootPath: '/messages',
     flag: 'messages',
     group: 'daily',
@@ -165,6 +156,15 @@ export const ROUTE_MANIFEST_APPS: readonly RouteManifestApp[] = [
     homePath: '/automation/overview',
     id: 'automation',
     organizationModule: 'automation',
+  },
+  {
+    rootPath: '/ads',
+    bareRootRedirect: '/ads/campaigns',
+    flag: 'ads',
+    group: 'app',
+    homePath: '/ads/campaigns',
+    id: 'ads',
+    organizationModule: 'ads',
   },
 ];
 

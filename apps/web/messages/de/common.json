@@ -1358,6 +1358,13 @@
       "automate": "Führen Sie Workflows und Programme für Ihre Inhalte aus."
     },
     "catalog": {
+      "ads": {
+        "description": "Werbekampagnen verwalten.",
+        "summary": "Prüfe die Ergebnisse der verbundenen Werbekonten und aktualisiere Kampagnen, wenn du dazu berechtigt bist.",
+        "highlightOne": "Kampagnenergebnisse prüfen",
+        "highlightTwo": "Anzeigengruppen und Anzeigen ansehen",
+        "highlightThree": "Kampagnen bearbeiten oder pausieren"
+      },
       "playground": {
         "description": "Bilder, Videos, Audio und Text aus einem Prompt erzeugen.",
         "summary": "Ihre offene Fläche für einzelne Generierungen. Schreiben Sie einen Prompt, wählen Sie ein Modell und verfeinern Sie das Ergebnis, bis es passt. Alles, was Sie erstellen, wird in Ihrer Bibliothek gespeichert.",

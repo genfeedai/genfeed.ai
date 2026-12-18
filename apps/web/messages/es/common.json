@@ -1358,6 +1358,13 @@
       "automate": "Ejecuta flujos de trabajo y programas sobre tu contenido."
     },
     "catalog": {
+      "ads": {
+        "description": "Gestiona campañas publicitarias.",
+        "summary": "Consulta los resultados de las cuentas publicitarias conectadas y actualiza las campañas si tienes permiso.",
+        "highlightOne": "Revisa el rendimiento de las campañas",
+        "highlightTwo": "Consulta los conjuntos de anuncios y los anuncios",
+        "highlightThree": "Edita o pausa campañas"
+      },
       "playground": {
         "description": "Genera imágenes, vídeo, audio y texto a partir de un prompt.",
         "summary": "Tu lienzo abierto para generaciones puntuales. Escribe un prompt, elige un modelo y perfecciona el resultado hasta que encaje. Todo lo que creas se guarda en tu Biblioteca.",
