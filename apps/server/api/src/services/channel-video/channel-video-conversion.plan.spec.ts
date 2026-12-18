@@ -109,11 +109,11 @@ describe('planChannelVideoConversion', () => {
     };
     const decide = (probe: MediaProbe, current = spec) => {
       const blocker = (code: string, property: 'aspectRatio' | 'width') => ({
-        actual: null,
+        actual: '1px',
         assetId: 'video-1',
         code,
         kind: 'video' as const,
-        limit: null,
+        limit: '2px',
         message: code,
         platform: INSTAGRAM,
         property,

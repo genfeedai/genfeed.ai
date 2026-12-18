@@ -139,7 +139,7 @@ function makeHarness(
     ingredient: {
       // Newest first, as the service orders its copies.
       findFirst: async ({ where }: { where: Where }) =>
-        rows.toReversed().find((item) => matches(item, where)) ?? null,
+        [...rows].reverse().find((item) => matches(item, where)) ?? null,
       findMany: async ({ where }: { where: Where }) =>
         rows.filter((item) => matches(item, where)),
       updateMany: updateMany(rows),
