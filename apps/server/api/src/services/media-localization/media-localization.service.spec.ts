@@ -2,6 +2,7 @@ import { generateKeyPairSync } from 'node:crypto';
 import { DEFAULT_TEXT_MODEL } from '@api/constants/default-text-model.constant';
 import { MediaLocalizationService } from '@api/services/media-localization/media-localization.service';
 import { MediaUrlService } from '@api/services/media-urls/media-url.service';
+import { metadataTableWorld } from '@api-test/fixtures/metadata-row.world';
 import { ByokProvider, IngredientStatus } from '@genfeedai/contracts';
 import type { MediaUrlConfig } from '@libs/media/media-url.util';
 
@@ -35,7 +36,7 @@ function harness(
     patch: vi.fn().mockResolvedValue({}),
     patchAll: vi.fn().mockResolvedValue({ modifiedCount: 1 }),
   };
-  const metadata = { patch: vi.fn().mockResolvedValue({}) };
+  const metadata = metadataTableWorld();
   const shared = {
     createMediaDocumentsInternal: vi.fn().mockResolvedValue({
       ingredientData: { id: 'audio' },

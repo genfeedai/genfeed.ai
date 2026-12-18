@@ -8,6 +8,7 @@ import { UploadValidationPipe } from '@api/helpers/pipes/upload-validation/uploa
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
 import { SharedService } from '@api/shared/services/shared/shared.service';
+import { metadataTableWorld } from '@api-test/fixtures/metadata-row.world';
 import { IngredientOrigin } from '@genfeedai/contracts';
 import { testId } from '@helpers/testing/test-id.helper';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -73,6 +74,8 @@ describe('VideosUploadController', () => {
       uploadToS3: vi.fn().mockResolvedValue({
         duration: 60,
         height: 1080,
+        publicUrl: 'https://cdn.example/videos/upload.mp4',
+        s3Key: 'videos/upload.mp4',
         size: 10 * 1024 * 1024,
         width: 1920,
       }),
@@ -146,6 +149,17 @@ describe('VideosUploadController', () => {
       );
       expect(filesClientService.uploadToS3).toHaveBeenCalled();
       expect(result).toBeDefined();
+    });
+
+    it('stores only the media fields of the upload on metadata', async () => {
+      const metadata = metadataTableWorld();
+      mockServices.metadataService.patch.mockImplementationOnce(metadata.patch);
+
+      await controller.createUpload(mockReq, mockUser, mockFile);
+
+      expect([...metadata.rows.values()]).toEqual([
+        { duration: 60, height: 1080, size: 10 * 1024 * 1024, width: 1920 },
+      ]);
     });
 
     it('should throw error when file is missing', () => {

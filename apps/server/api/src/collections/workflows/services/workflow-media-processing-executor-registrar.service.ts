@@ -3,6 +3,7 @@ import { CaptionsService } from '@api/collections/captions/services/captions.ser
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import { MetadataEntity } from '@api/collections/metadata/entities/metadata.entity';
 import { MetadataService } from '@api/collections/metadata/services/metadata.service';
+import { toStoredMediaMetadata } from '@api/collections/metadata/utils/stored-media-metadata.util';
 import { MusicsService } from '@api/collections/musics/services/musics.service';
 import { AvatarVideoGenerationService } from '@api/collections/videos/services/avatar-video-generation.service';
 import { VideoQaContinuityResolverService } from '@api/collections/workflows/services/video-qa-continuity-resolver.service';
@@ -231,8 +232,6 @@ export class WorkflowMediaProcessingExecutorRegistrarService {
         pending.metadataId,
         new MetadataEntity({
           height: dimensions?.height ?? uploaded.height,
-          publicUrl: uploaded.publicUrl,
-          s3Key: uploaded.s3Key,
           width: dimensions?.width ?? uploaded.width,
         }),
       );
@@ -536,7 +535,7 @@ export class WorkflowMediaProcessingExecutorRegistrarService {
         });
         await metadataService.patch(
           metadataData.id,
-          new MetadataEntity(uploaded),
+          new MetadataEntity(toStoredMediaMetadata(uploaded)),
         );
 
         return {
@@ -674,11 +673,7 @@ export class WorkflowMediaProcessingExecutorRegistrarService {
         });
         await this.helper.patchMetadata(
           pending.metadataId,
-          new MetadataEntity({
-            duration: result.duration,
-            publicUrl: result.publicUrl,
-            s3Key: result.s3Key,
-          }),
+          new MetadataEntity({ duration: result.duration }),
         );
         await this.helper.completeOutput(
           pending.ingredientId,

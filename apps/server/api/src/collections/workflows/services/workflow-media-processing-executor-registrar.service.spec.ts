@@ -2,6 +2,7 @@ import type { AvatarVideoGenerationService } from '@api/collections/videos/servi
 import { WorkflowEngineExecutorHelperService } from '@api/collections/workflows/services/workflow-engine-executor-helper.service';
 import { WorkflowMediaProcessingExecutorRegistrarService } from '@api/collections/workflows/services/workflow-media-processing-executor-registrar.service';
 import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
+import { metadataTableWorld } from '@api-test/fixtures/metadata-row.world';
 import {
   createExecutableActionNode,
   type INodeExecutor,
@@ -273,6 +274,7 @@ describe('WorkflowMediaProcessingExecutorRegistrarService videoFrameExtract', ()
   const sourceUrl = 'https://media.example/videos/video-1';
 
   function setup(upload: () => Promise<Record<string, unknown>>) {
+    const metadata = metadataTableWorld();
     const statuses = new Map<string, string>();
     const helper = {
       buildImageIngredientUrl: (id: string) =>
@@ -298,7 +300,7 @@ describe('WorkflowMediaProcessingExecutorRegistrarService videoFrameExtract', ()
         key: string,
         fallback: number,
       ) => (typeof source[key] === 'number' ? source[key] : fallback),
-      patchMetadata: async () => undefined,
+      patchMetadata: metadata.patch,
       readConfigString: (source: Record<string, unknown>, key: string) =>
         typeof source[key] === 'string' ? source[key] : undefined,
       requireMediaAsset: async (_value: unknown, organizationId: string) => {
@@ -339,7 +341,7 @@ describe('WorkflowMediaProcessingExecutorRegistrarService videoFrameExtract', ()
         new Map<string, unknown>([['video', sourceUrl]]),
         { ...context, organizationId },
       );
-    return { files, run, statuses };
+    return { files, metadata, run, statuses };
   }
   const stored = async () => ({
     height: 1920,
@@ -352,7 +354,7 @@ describe('WorkflowMediaProcessingExecutorRegistrarService videoFrameExtract', ()
     [{ timestampSeconds: 0 }, 0],
     [{ selectionMode: 'last' }, 7.95],
   ])('saves the frame picked by %o as a Library image', async (config, at) => {
-    const { files, run, statuses } = setup(stored);
+    const { files, metadata, run, statuses } = setup(stored);
     const image = 'https://media.example/images/frame-of-video-1-brand-1';
     await expect(run(config)).resolves.toEqual({
       image,
@@ -365,6 +367,9 @@ describe('WorkflowMediaProcessingExecutorRegistrarService videoFrameExtract', ()
       { type: 'url', url: `https://media.example/thumbnails/video-1-${at}` },
     );
     expect(statuses.get('frame-of-video-1-brand-1')).toBe('GENERATED');
+    expect(metadata.rows).toEqual(
+      new Map([['metadata-1', { height: 1920, width: 1080 }]]),
+    );
   });
 
   it('marks the frame failed when it cannot be stored', async () => {
