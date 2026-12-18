@@ -56,6 +56,10 @@ import Popup from '../src/popup';
 
 beforeEach(() => {
   vi.clearAllMocks();
+  Object.assign(chrome, {
+    windows: { WINDOW_ID_CURRENT: -2, getCurrent: async () => ({ id: 47 }) },
+    sidePanel: { open: vi.fn().mockResolvedValue(undefined) },
+  });
   mocks.isLoaded = true;
   mocks.workspace = {
     status: 'ready',
@@ -68,6 +72,19 @@ beforeEach(() => {
   };
 });
 describe('verified popup workspace', () => {
+  it('opens the panel in the actual browser window before closing', async () => {
+    const close = vi.spyOn(window, 'close').mockImplementation(() => undefined);
+    try {
+      render(<Popup />);
+      const open = screen.getByRole('button', { name: 'Open Side Panel' });
+      await waitFor(() => expect(open).toBeEnabled());
+      fireEvent.click(open);
+      await waitFor(() => expect(close).toHaveBeenCalled());
+      expect(chrome.sidePanel.open).toHaveBeenCalledWith({ windowId: 47 });
+    } finally {
+      close.mockRestore();
+    }
+  });
   it('displays verified account and workspace with the side panel CTA', () => {
     render(<Popup />);
     expect(
