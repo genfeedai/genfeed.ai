@@ -7,6 +7,7 @@ import type { NewsCandidate } from '@api/collections/news-radar/interfaces/news-
 import { selectBuiltInNewsFeeds } from '@api/collections/news-radar/utils/built-in-news-feeds.util';
 import { toNewsSummary } from '@api/collections/news-radar/utils/news-radar.util';
 import { fetchFeedXml } from '@api/collections/rss-sources/utils/fetch-feed-xml.util';
+import { matchedNicheTerms } from '@api/collections/trends/utils/brand-niche.util';
 import { CacheService } from '@api/services/cache/cache.service';
 import { htmlToText } from '@api/shared/utils/html-to-text/html-to-text.util';
 import { parseRssFeed } from '@genfeedai/contracts/api-types/contracts/rss-sources.contract';
@@ -38,6 +39,35 @@ export class BuiltInNewsFeedsService {
     return stories.length > 0 || feeds === GENERAL_NEWS_FEEDS
       ? stories
       : this.readFeeds(GENERAL_NEWS_FEEDS, since);
+  }
+
+  /** Search public headlines locally. Never send brand terms to publishers. */
+  async search(
+    terms: string[],
+    since: Date,
+    fillPage: boolean,
+  ): Promise<NewsCandidate[]> {
+    const feeds = selectBuiltInNewsFeeds(terms);
+    const extra = GENERAL_NEWS_FEEDS.filter(
+      (general) => !feeds.some((feed) => feed.url === general.url),
+    );
+    const [niche, general] = await Promise.all([
+      this.readFeeds(feeds, since),
+      this.readFeeds(extra, since),
+    ]);
+    const results: NewsCandidate[] = [];
+    for (const story of [...niche, ...general]) {
+      const matchedTerms = matchedNicheTerms(
+        { title: story.title, description: story.summary },
+        terms,
+      );
+      if (matchedTerms.length > 0) {
+        results.push({ ...story, matchedTerms, origin: 'search' });
+      } else if (fillPage && (niche.length === 0 || niche.includes(story))) {
+        results.push(story);
+      }
+    }
+    return results;
   }
 
   private async readFeeds(
