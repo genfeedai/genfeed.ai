@@ -2256,6 +2256,63 @@ describe('ScheduledPostDeliveryService', () => {
     ).not.toHaveBeenCalled();
   });
 
+  it('never sends a delivered Dev.to draft again on a later run', async () => {
+    const publish = mockSuccessfulPublisher(mocks, {
+      externalId: '4100001',
+      isProviderDraft: true,
+      platform: CredentialPlatform.DEV_TO,
+      url: 'https://dev.to/example/article-temp-slug-1',
+    });
+    mocks.credentialsService.findOne.mockResolvedValue({
+      id: 'cred-1',
+      platform: CredentialPlatform.DEV_TO,
+    });
+    const post = createScheduledPost({
+      platform: CredentialPlatform.DEV_TO,
+      targetSettings: { saveAsDraft: true },
+    });
+
+    await executeDelivery(mocks, post, 'scheduled_sweep');
+
+    // The second run reads the state the first one stored, through the filter
+    // the delivery action passes to the database.
+    const stored =
+      mocks.schedulerPublishStateService.transitionPost.mock.calls.at(-1)?.[1];
+    mocks.prisma.post.findFirst
+      .mockReset()
+      .mockImplementation(
+        async ({
+          where,
+        }: {
+          where: { targetExecutionState: { in: string[] } };
+        }) =>
+          where.targetExecutionState.in.includes(stored.executionState)
+            ? post
+            : null,
+      );
+    const action = mocks.registeredActions.get(
+      SCHEDULED_POST_ACTION_IDS.DELIVER,
+    );
+    await expect(
+      action?.({
+        input: {
+          claim: { isAlreadyPublished: false },
+          request: {
+            organizationId: 'org-1',
+            postId: 'post-1',
+            source: 'scheduled_sweep',
+          },
+        },
+        provenance: {
+          executionId: 'execution-2',
+          workflowId: 'workflow-1',
+          workflowLabel: 'Scheduled Post Publishing',
+        },
+      }),
+    ).rejects.toThrow('no longer publishable');
+    expect(publish).toHaveBeenCalledTimes(1);
+  });
+
   it('marks a TikTok app workflow delivery as a native-app handoff', async () => {
     const publish = mockSuccessfulPublisher(mocks, {
       executionState: TargetExecutionState.PUBLISHING,
