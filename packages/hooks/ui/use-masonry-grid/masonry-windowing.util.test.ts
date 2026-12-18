@@ -1,10 +1,13 @@
 import {
   canInterpolateMasonryLayouts,
   getMeasuredHeightCacheKey,
+  getMediaMasonrySpan,
   interpolateMasonryLayout,
   packMasonryItems,
   parseAspectRatio,
+  placeMasonryTiles,
   resolveMasonryColumnCount,
+  resolveSpannedColumnCount,
   selectVisibleMasonryItems,
 } from '@hooks/ui/use-masonry-grid/masonry-windowing.util';
 import { describe, expect, it } from 'vitest';
@@ -183,6 +186,107 @@ describe('masonry-windowing.util', () => {
       });
       expect(zeroWidth.positions).toEqual([]);
       expect(zeroWidth.totalHeight).toBe(0);
+    });
+  });
+
+  describe('landscape video span', () => {
+    const single = (height: number) => ({ height, span: 1 });
+    const landscape = (height: number) => ({ height, span: 2 });
+
+    it('gives two columns to a landscape video only', () => {
+      expect(getMediaMasonrySpan(true, '16 / 9')).toBe(2);
+      expect(getMediaMasonrySpan(true, 1.5)).toBe(2);
+      expect(getMediaMasonrySpan(true, '9 / 16')).toBe(1);
+      expect(getMediaMasonrySpan(true, '1 / 1')).toBe(1);
+      expect(getMediaMasonrySpan(true, undefined)).toBe(1);
+      expect(getMediaMasonrySpan(false, '16 / 9')).toBe(1);
+    });
+
+    it('adds a column to an odd wall only when single tiles cannot fill it', () => {
+      expect(resolveSpannedColumnCount(5, [2, 2, 2, 2])).toBe(6);
+      expect(resolveSpannedColumnCount(5, [2, 2, 1])).toBe(5);
+      expect(resolveSpannedColumnCount(4, [2, 2, 2])).toBe(4);
+      expect(resolveSpannedColumnCount(1, [2, 2, 2])).toBe(1);
+      expect(resolveSpannedColumnCount(5, [1, 1, 1])).toBe(5);
+    });
+
+    it('places a landscape tile across two level columns', () => {
+      const { height, placements } = placeMasonryTiles({
+        columnCount: 4,
+        gap: 10,
+        itemWidth: 100,
+        tiles: [landscape(120), single(150), single(90), single(50)],
+      });
+
+      expect(placements).toEqual([
+        { column: 0, y: 0 },
+        { column: 2, y: 0 },
+        { column: 3, y: 0 },
+        { column: 3, y: 100 },
+      ]);
+      expect(height).toBe(150);
+    });
+
+    it('holds a landscape tile until the columns under it are level', () => {
+      const { placements } = placeMasonryTiles({
+        columnCount: 2,
+        gap: 0,
+        itemWidth: 100,
+        tiles: [single(200), single(50), landscape(120), single(140)],
+      });
+
+      // Placing it at once would leave a 150px hole in the second column.
+      expect(placements[3]).toEqual({ column: 1, y: 50 });
+      expect(placements[2]).toEqual({ column: 0, y: 200 });
+    });
+
+    it('never overlaps tiles or drops one in a mixed wall', () => {
+      const ratios = ['9 / 16', '16 / 9', '1 / 1', '16 / 9', '4 / 5'];
+      const items: TestTile[] = Array.from({ length: 100 }, (_, index) => ({
+        aspectRatio: ratios[index % ratios.length],
+        id: `tile-${index}`,
+      }));
+      const layout = packMasonryItems({
+        columnCount: 5,
+        containerWidth: 1232,
+        gap: 8,
+        getAspectRatio: (item) => item.aspectRatio,
+        getItemId: (item) => item.id,
+        getSpan: (item) => getMediaMasonrySpan(true, item.aspectRatio),
+        items,
+      });
+
+      expect(layout.positions).toHaveLength(100);
+      expect(layout.positions[1].width).toBe(layout.itemWidth * 2 + 8);
+      expect(layout.positions[1].height).toBeCloseTo(
+        (layout.positions[1].width * 9) / 16,
+      );
+      for (const a of layout.positions) {
+        expect(a.x + a.width).toBeLessThanOrEqual(1232.01);
+        for (const b of layout.positions) {
+          const isOverlapping =
+            a.index < b.index &&
+            a.x < b.x + b.width - 0.01 &&
+            b.x < a.x + a.width - 0.01 &&
+            a.y < b.y + b.height - 0.01 &&
+            b.y < a.y + a.height - 0.01;
+          expect(isOverlapping).toBe(false);
+        }
+      }
+    });
+
+    it('keeps a landscape tile at one column on a one-column wall', () => {
+      const layout = packMasonryItems({
+        columnCount: 1,
+        containerWidth: 300,
+        gap: 8,
+        getAspectRatio: () => '16 / 9',
+        getItemId: (item) => item.id,
+        getSpan: () => 2,
+        items: [{ id: 'only' }],
+      });
+
+      expect(layout.positions[0].width).toBe(300);
     });
   });
 

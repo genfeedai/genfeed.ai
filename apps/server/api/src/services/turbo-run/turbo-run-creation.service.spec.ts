@@ -136,6 +136,26 @@ describe('TurboRunCreationService manual review Post linking', () => {
     expect(postsService.create).not.toHaveBeenCalled();
   });
 
+  it('stores the source story link on the review item', async () => {
+    const result = await service.createManualReviewTurboRun(
+      {
+        ...dto,
+        items: [
+          {
+            ...dto.items[0],
+            opportunitySourceUrl: 'https://example.com/coffee',
+          },
+        ],
+      },
+      'user-1',
+      'org-1',
+    );
+
+    expect(result).toMatchObject({
+      items: [{ opportunitySourceUrl: 'https://example.com/coffee' }],
+    });
+  });
+
   it('rejects a Post outside the requested organization or brand', async () => {
     prisma.post.findMany.mockResolvedValue([]);
 

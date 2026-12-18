@@ -82,6 +82,12 @@ describe('SocialInboxController RBAC', () => {
         SocialInboxController.prototype.markConversationRead,
       ),
     ).toBeUndefined();
+    expect(
+      Reflect.getMetadata(
+        'roles',
+        SocialInboxController.prototype.markAllConversationsRead,
+      ),
+    ).toBeUndefined();
   });
 
   it('should require owner, admin, or creator role for createDraft', () => {

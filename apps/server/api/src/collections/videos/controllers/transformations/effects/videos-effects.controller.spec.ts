@@ -35,6 +35,7 @@ import {
   type IngredientWorldRow,
   ingredientRowWorld,
 } from '@api-test/fixtures/ingredient-row.world';
+import { metadataTableWorld } from '@api-test/fixtures/metadata-row.world';
 import {
   IngredientRelationKind,
   IngredientStatus,
@@ -74,6 +75,7 @@ interface Harness {
   ingredients: IngredientWorldRow[];
   issuedUrls: Array<{ ids: string[]; organizationId: string }>;
   jobs: Array<Record<string, unknown>>;
+  metadata: Map<string, Record<string, unknown>>;
   published: Array<{ eventType: string; id: string }>;
 }
 
@@ -99,6 +101,7 @@ function makeHarness(options: {
     ingredients: [],
     issuedUrls: [],
     jobs: [],
+    metadata: new Map(),
     published: [],
   };
 
@@ -126,7 +129,11 @@ function makeHarness(options: {
     },
   };
   const filesClientService = {
-    uploadToS3: async (id: string) => ({ s3Key: `videos/${id}.mp4` }),
+    uploadToS3: async (id: string) => ({
+      duration: 8,
+      publicUrl: `https://cdn.example/videos/${id}.mp4`,
+      s3Key: `videos/${id}.mp4`,
+    }),
   };
   const ingredientsService = {
     patch: async (id: string, update: Record<string, unknown>) => {
@@ -198,7 +205,7 @@ function makeHarness(options: {
     filesClientService as unknown as FilesClientService,
     ingredientsService as unknown as IngredientsService,
     loggerService,
-    { patch: async () => undefined } as unknown as MetadataService,
+    metadataTableWorld(harness.metadata) as unknown as MetadataService,
     sharedService as unknown as SharedService,
     videosService as unknown as VideosService,
     websocketService as unknown as NotificationsPublisherService,
@@ -248,6 +255,9 @@ describe('VideosEffectsController', () => {
         transformations: [TransformationCategory.REVERSED],
       },
     ]);
+    expect(harness.metadata).toEqual(
+      new Map([['metadata-1', { duration: 8 }]]),
+    );
   });
 
   it('keeps a reversal the user cancelled while it ran failed and silent (#9735)', async () => {

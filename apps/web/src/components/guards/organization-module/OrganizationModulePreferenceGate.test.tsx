@@ -59,7 +59,6 @@ vi.mock('next-intl', async () => {
             retry: 'Retry loading',
             loadFailed: 'Could not load module settings. Try again.',
             modules: {
-              agent: { label: 'Agent' },
               playground: { label: 'Playground' },
               storyboard: { label: 'Storyboard' },
               turbo: { label: 'Turbo' },
@@ -157,27 +156,21 @@ describe('credit-based module creation gate', () => {
     expect(state.created).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
-  it.each([
-    ['storyboard', 'Storyboard'],
-    ['agent', 'Agent'],
-  ] as const)(
-    'shows %s as not released on cloud, and opens it on release preview',
-    (moduleId, label) => {
-      render(view(moduleId));
-      expect(state.created).not.toHaveBeenCalled();
-      expect(screen.getByRole('status')).toHaveTextContent(
-        `${label} is not released yet`,
-      );
-      expect(screen.queryByRole('link')).not.toBeInTheDocument();
-    },
-  );
-  it.each(['playground', 'storyboard', 'agent'] as const)(
+  it('shows Storyboard as not released on cloud', () => {
+    render(view('storyboard'));
+    expect(state.created).not.toHaveBeenCalled();
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Storyboard is not released yet',
+    );
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+  });
+  it.each(['playground', 'storyboard'] as const)(
     'mounts %s on release preview when enabled and on self-hosted',
     (moduleId) => {
       state.settings = {
         hasOrganizationBilling: true,
         isReleasePreviewEnabled: true,
-        moduleOverrides: moduleId === 'agent' ? {} : { [moduleId]: true },
+        moduleOverrides: { [moduleId]: true },
       };
       const { unmount } = render(view(moduleId));
       expect(state.created).toHaveBeenCalledTimes(1);
@@ -188,15 +181,6 @@ describe('credit-based module creation gate', () => {
       expect(state.created).toHaveBeenCalledTimes(1);
     },
   );
-  it('keeps Agent open for an organization that turned the module switches off', () => {
-    state.settings = {
-      hasOrganizationBilling: true,
-      isReleasePreviewEnabled: true,
-      moduleOverrides: { playground: false, storyboard: false },
-    };
-    render(view('agent'));
-    expect(state.created).toHaveBeenCalledTimes(1);
-  });
   it('uses explicit self-hosted runtime defaults', () => {
     state.settings = { hasOrganizationBilling: false, moduleOverrides: {} };
     render(view('editor'));

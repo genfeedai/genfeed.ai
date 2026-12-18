@@ -4,6 +4,7 @@ import { IngredientsService } from '@api/collections/ingredients/services/ingred
 import { settleSharedIngredientGeneration } from '@api/collections/ingredients/utils/ingredient-status-transition.util';
 import { MetadataEntity } from '@api/collections/metadata/entities/metadata.entity';
 import { MetadataService } from '@api/collections/metadata/services/metadata.service';
+import { toStoredMediaMetadata } from '@api/collections/metadata/utils/stored-media-metadata.util';
 import { VideoRepostVariantDto } from '@api/collections/videos/dto/video-repost-variant.dto';
 import { VideosService } from '@api/collections/videos/services/videos.service';
 import { discardVideoOutput } from '@api/collections/videos/utils/video-processing-result.util';
@@ -155,7 +156,7 @@ export class VideosEffectsController {
 
         await this.metadataService.patch(
           metadataData.id,
-          new MetadataEntity(meta),
+          new MetadataEntity(toStoredMediaMetadata(meta)),
         );
         const isSettled = await settleSharedIngredientGeneration(
           this.ingredientsService,
@@ -259,7 +260,7 @@ export class VideosEffectsController {
 
           await this.metadataService.patch(
             metadataData.id,
-            new MetadataEntity(meta),
+            new MetadataEntity(toStoredMediaMetadata(meta)),
           );
           const isSettled = await settleSharedIngredientGeneration(
             this.ingredientsService,
@@ -401,7 +402,7 @@ export class VideosEffectsController {
 
           await this.metadataService.patch(
             metadataData.id,
-            new MetadataEntity(meta),
+            new MetadataEntity(toStoredMediaMetadata(meta)),
           );
           const isSettled = await settleSharedIngredientGeneration(
             this.ingredientsService,

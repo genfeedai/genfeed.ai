@@ -41,6 +41,7 @@ import type { FilesClientService } from '@api/services/files-microservice/client
 import type { FileQueueService } from '@api/services/files-microservice/queue/file-queue.service';
 import type { SharedService } from '@api/shared/services/shared/shared.service';
 import { ingredientRowWorld } from '@api-test/fixtures/ingredient-row.world';
+import { metadataTableWorld } from '@api-test/fixtures/metadata-row.world';
 import {
   AssetScope,
   IngredientCategory,
@@ -140,7 +141,13 @@ describe('VideosGifController', () => {
         file: { path: string },
       ) => {
         uploads.set(`${folder}/${key}`, file.path);
-        return { s3Key: `ingredients/${folder}/${key}.gif` };
+        const s3Key = `ingredients/${folder}/${key}.gif`;
+        return {
+          height: 270,
+          publicUrl: `https://cdn.example/${s3Key}`,
+          s3Key,
+          width: 480,
+        };
       },
     } as unknown as FilesClientService;
     const ingredientsService = {
@@ -157,9 +164,7 @@ describe('VideosGifController', () => {
       },
     } as unknown as IngredientsService;
     const metadataService = {
-      patch: async (id: string, data: Row) => {
-        Object.assign(metadata.get(id) ?? {}, data);
-      },
+      patch: metadataTableWorld(metadata).patch,
     } as unknown as MetadataService;
     const shared = {
       createMediaDocuments: async (owner: User, data: Row) => {
@@ -243,9 +248,9 @@ describe('VideosGifController', () => {
     await controller.createGif(req, user, 'video-1');
 
     jobs.get('job-1')?.settle?.resolve({
-      height: 270,
       outputPath: '/tmp/video-1.gif',
-      width: 480,
+      s3Key: 'ingredients/gifs/gif-1',
+      success: true,
     });
     await settle();
 
@@ -254,8 +259,10 @@ describe('VideosGifController', () => {
       s3Key: 'ingredients/gifs/gif-1.gif',
       status: IngredientStatus.GENERATED,
     });
-    expect(metadata.get('metadata-1')).toMatchObject({
+    expect(errors).toEqual([]);
+    expect(metadata.get('metadata-1')).toEqual({
       height: 270,
+      id: 'metadata-1',
       width: 480,
     });
   });
@@ -268,9 +275,9 @@ describe('VideosGifController', () => {
     });
 
     jobs.get('job-1')?.settle?.resolve({
-      height: 270,
       outputPath: '/tmp/video-1.gif',
-      width: 480,
+      s3Key: 'ingredients/gifs/gif-1',
+      success: true,
     });
     await settle();
 

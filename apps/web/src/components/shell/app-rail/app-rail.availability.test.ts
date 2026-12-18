@@ -86,7 +86,6 @@ describe('resolveAvailableRailApps dashboard order', () => {
         installedAppIds: [],
         moduleAccess: access ? { messages: access } : null,
         modulePreferences: undefined,
-        releaseVisibility: {},
       }).map((app) => app.id);
 
       expect(ids.includes('messages')).toBe(expected);
@@ -105,7 +104,6 @@ describe('resolveAvailableRailApps dashboard order', () => {
         },
         { release_messages: true },
       ),
-      releaseVisibility: {},
     }).map((app) => app.id);
 
     expect(ids).not.toContain('messages');

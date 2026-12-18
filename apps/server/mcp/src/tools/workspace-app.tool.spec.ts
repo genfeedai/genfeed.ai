@@ -180,7 +180,12 @@ describe('handleWorkspaceAppTool', () => {
 
   it('returns ready Turbo items and pending approvals for the selected brand', async () => {
     const client = buildClient();
-    const ready = { id: 'ready', status: TurboRunItemStatus.COMPLETED };
+    const ready = {
+      id: 'ready',
+      opportunitySourceUrl: 'https://example.com/coffee',
+      postUrl: 'https://x.com/genfeed/status/1',
+      status: TurboRunItemStatus.COMPLETED,
+    };
     client.getReviewRun.mockResolvedValue({
       id: 'batch-1',
       attributes: {

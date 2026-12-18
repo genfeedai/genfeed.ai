@@ -358,7 +358,8 @@ export class TasksController extends BaseCRUDController<
     updateDto: UpdateTaskDto,
   ): Promise<JsonApiSingleResponse> {
     const { reviewState, reason, ...rest } = updateDto;
-    if (Object.keys(rest).length > 0) {
+    // Fields the request left out still arrive as own `undefined` properties.
+    if (Object.values(rest).some((value) => value !== undefined)) {
       throw new BadRequestException(
         'A reviewState transition cannot be combined with other field updates.',
       );

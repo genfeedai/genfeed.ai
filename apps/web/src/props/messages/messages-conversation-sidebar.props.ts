@@ -43,12 +43,18 @@ export interface MessagesConversationSidebarProps {
   brandFilter: string;
   brandOptions: readonly MessagesBrandFilterOption[];
   busyAction: string | null;
+  /** Unique social platforms connected in the current brand scope for quick-filter buttons. */
+  connectedPlatforms?: readonly SocialPlatform[];
   conversations: SocialConversationModel[];
   conversationType: MessagesSurface;
   credentialId: string;
   defaultBrandFilter: string;
   hasConnectedAccounts: boolean;
   hasSyncableAccounts: boolean;
+  /** True when the latest sync run reported at least one failure. */
+  hasSyncIssue?: boolean;
+  /** True when the latest sync run has status details to inspect in the Sync Health modal. */
+  hasSyncStatus?: boolean;
   isAccountsLoading: boolean;
   isLoading: boolean;
   onAutomationStateChange: (value: SocialAutomationState | 'all') => void;
@@ -56,8 +62,10 @@ export interface MessagesConversationSidebarProps {
   onClearFilters: () => void;
   onConversationTypeChange: (conversationType: MessagesSurface) => void;
   onCredentialIdChange: (credentialId: string) => void;
+  onMarkAllRead?: () => void;
   onNextPage: () => void;
   onOAuthConnect?: (platform: string) => void | Promise<void>;
+  onOpenSyncHealth?: () => void;
   onPlatformChange: (platform: SocialPlatform | 'all') => void;
   /** A row's pointer or focus intent to open it; null when it leaves the row. */
   onPrefetch: (conversationId: string | null) => void;

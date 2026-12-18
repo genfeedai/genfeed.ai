@@ -561,6 +561,7 @@ export class TurboRunCreationService {
           ingredientId: reviewItem.ingredientId,
           mediaUrl: reviewItem.mediaUrl,
           opportunitySourceType: reviewItem.opportunitySourceType,
+          opportunitySourceUrl: reviewItem.opportunitySourceUrl,
           opportunityTopic: reviewItem.opportunityTopic,
           platform: reviewItem.platform,
           postId,

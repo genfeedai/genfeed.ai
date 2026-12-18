@@ -5,6 +5,7 @@ declare module '@genfeedai/contracts/interfaces' {
     gateOverallScore?: number;
     gateReasons?: string[];
     opportunitySourceType?: 'trend' | 'event' | 'evergreen';
+    opportunitySourceUrl?: string;
     opportunityTopic?: string;
   }
 }

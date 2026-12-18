@@ -4,11 +4,12 @@ import { OrganizationsService } from '@api/collections/organizations/services/or
 import { TaskCountersService } from '@api/collections/task-counters/services/task-counters.service';
 import { TasksController } from '@api/collections/tasks/controllers/tasks.controller';
 import { CreateTaskDto } from '@api/collections/tasks/dto/create-task.dto';
-import type { UpdateTaskDto } from '@api/collections/tasks/dto/update-task.dto';
+import { UpdateTaskDto } from '@api/collections/tasks/dto/update-task.dto';
 import type { TaskDocument } from '@api/collections/tasks/schemas/task.schema';
 import { TaskReviewAccessService } from '@api/collections/tasks/services/task-review-access.service';
 import { TasksService } from '@api/collections/tasks/services/tasks.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
+import { ValidationPipe } from '@api/helpers/pipes/validation.pipe';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
 import { MemberRole } from '@genfeedai/contracts';
 import { TaskSerializer } from '@genfeedai/serializers';
@@ -472,6 +473,51 @@ describe('TasksController', () => {
         ).rejects.toThrow(ForbiddenException);
         expect(tasksService.patch).not.toHaveBeenCalled();
       });
+    });
+
+    // The global pipe hands the controller a class instance on which fields
+    // UpdateTaskDto declares itself exist as `undefined` when left out.
+    describe('a body that went through the global validation pipe', () => {
+      const parse = async (body: Record<string, unknown>) =>
+        (await new ValidationPipe().transform(body, {
+          metatype: UpdateTaskDto,
+          type: 'body',
+        })) as UpdateTaskDto;
+
+      it.each([
+        ['approved', 'approve', undefined],
+        ['changes_requested', 'requestChanges', 'tighten the hook'],
+        ['dismissed', 'dismiss', undefined],
+        ['dismissed', 'dismiss', 'no longer needed'],
+      ] as const)(
+        'accepts reviewState=%s through %s (reason: %s)',
+        async (reviewState, action, reason) => {
+          tasksService[action].mockResolvedValue(task);
+          const body = await parse({ reviewState, ...(reason && { reason }) });
+
+          const result = await controller.patch(
+            mockRequest,
+            mockUser,
+            taskId,
+            body,
+          );
+
+          expect('data' in result ? result.data : result).toEqual(task);
+          expect(tasksService[action]).toHaveBeenCalledOnce();
+        },
+      );
+
+      it.each([{ title: 'also renaming' }, { isDeleted: false }])(
+        'still rejects a transition combined with %o',
+        async (extra) => {
+          const body = await parse({ reviewState: 'dismissed', ...extra });
+
+          await expect(
+            controller.patch(mockRequest, mockUser, taskId, body),
+          ).rejects.toThrow(BadRequestException);
+          expect(tasksService.dismiss).not.toHaveBeenCalled();
+        },
+      );
     });
 
     it('rejects a reviewState transition mixed with other fields', async () => {

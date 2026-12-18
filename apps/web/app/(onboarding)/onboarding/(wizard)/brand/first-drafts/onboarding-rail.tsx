@@ -18,8 +18,7 @@ import { useAvailableRailApps } from '@/components/shell/use-available-rail-apps
 export default function OnboardingRail() {
   const t = useTranslations('pages.onboarding.firstDrafts');
   const { brandSlug, orgSlug } = useOrgUrl();
-  const { moduleAccess, modulePreferences, releaseVisibility } =
-    useAvailableRailApps();
+  const { moduleAccess, modulePreferences } = useAvailableRailApps();
 
   if (!orgSlug) return null;
 
@@ -45,7 +44,6 @@ export default function OnboardingRail() {
         moduleAccess={moduleAccess}
         modulePreferences={modulePreferences}
         orgSlug={orgSlug}
-        releaseVisibility={releaseVisibility}
         surface="desktop"
       />
     </aside>

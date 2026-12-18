@@ -250,6 +250,7 @@ export class NewsDraftService {
           {
             ...item,
             opportunitySourceType: 'event',
+            opportunitySourceUrl: dto.url,
             opportunityTopic: dto.title,
             sourceActionId: dto.requestKey,
             sourceWorkflowName: NEWS_WORKFLOW_NAME,

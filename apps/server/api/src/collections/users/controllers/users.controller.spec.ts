@@ -5,12 +5,14 @@ import type { OrganizationsService } from '@api/collections/organizations/servic
 import type { SettingsService } from '@api/collections/settings/services/settings.service';
 import { UsersController } from '@api/collections/users/controllers/users.controller';
 import { UsersRelationshipsController } from '@api/collections/users/controllers/users-relationships.controller';
+import { UpdateUserDto } from '@api/collections/users/dto/update-user.dto';
 import { UserOnboardingCompletionService } from '@api/collections/users/services/user-onboarding-completion.service';
 import type { UsersService } from '@api/collections/users/services/users.service';
 import type { AccessBootstrapCacheService } from '@api/common/services/access-bootstrap-cache.service';
 import type { BetterAuthIdentityCacheService } from '@api/common/services/better-auth-identity-cache.service';
 import type { RequestContextCacheService } from '@api/common/services/request-context-cache.service';
 import { UserAccessCacheService } from '@api/common/services/user-access-cache.service';
+import { ValidationPipe } from '@api/helpers/pipes/validation.pipe';
 import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { brandAccessFixture } from '@api/shared/testing/brand-access.fixture';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
@@ -1239,6 +1241,64 @@ describe('UsersController', () => {
         accessBootstrapCacheService.invalidateForUser,
       ).toHaveBeenCalledWith(userId);
       expect(result).toBeDefined();
+    });
+  });
+
+  // The global pipe hands the controller a class instance on which fields
+  // UpdateUserDto declares itself exist as `undefined` when left out.
+  describe('updateMe with a body from the global validation pipe', () => {
+    const parse = async (body: Record<string, unknown>) =>
+      (await new ValidationPipe().transform(body, {
+        metatype: UpdateUserDto,
+        type: 'body',
+      })) as UpdateUserDto;
+
+    it('updates the profile when no brand selection was sent', async () => {
+      usersService.patch.mockResolvedValue({
+        firstName: 'Updated',
+        id: userId,
+      });
+
+      const result = await controller.updateMe(
+        mockRequest,
+        mockUser,
+        await parse({ firstName: 'Updated' }),
+      );
+
+      expect(result).toBeDefined();
+      expect(usersService.patch).toHaveBeenCalledWith(
+        userId,
+        expect.objectContaining({ firstName: 'Updated' }),
+      );
+      expect(brandsService.selectBrandForUser).not.toHaveBeenCalled();
+    });
+
+    it('writes no profile fields when only a brand was selected', async () => {
+      const selectedBrandId = testId('selected-brand');
+      brandsService.selectBrandForUser.mockResolvedValue({
+        id: selectedBrandId,
+        label: 'Selected Brand',
+      });
+      usersService.findOne.mockResolvedValue({ id: userId });
+
+      await controller.updateMe(
+        mockRequest,
+        mockUser,
+        await parse({ selectedBrandId }),
+      );
+
+      expect(brandsService.selectBrandForUser).toHaveBeenCalledOnce();
+      expect(usersService.patch).not.toHaveBeenCalled();
+    });
+
+    it('still rejects clearing the brand selection', async () => {
+      await expect(
+        controller.updateMe(
+          mockRequest,
+          mockUser,
+          await parse({ selectedBrandId: null }),
+        ),
+      ).rejects.toThrow(BadRequestException);
     });
   });
 

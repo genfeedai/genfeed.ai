@@ -11,12 +11,14 @@ describe('ReviewPanelItem', () => {
         | 'gateOverallScore'
         | 'gateReasons'
         | 'opportunitySourceType'
+        | 'opportunitySourceUrl'
         | 'opportunityTopic'
       >
     >().toEqualTypeOf<{
       gateOverallScore?: number;
       gateReasons?: string[];
       opportunitySourceType?: 'trend' | 'event' | 'evergreen';
+      opportunitySourceUrl?: string;
       opportunityTopic?: string;
     }>();
   });

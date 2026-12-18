@@ -140,6 +140,7 @@ describe('getBetterAuthServerToken', () => {
     [{ reason: 'network' as const }, true],
     [{ reason: 'http' as const, status: 503 }, true],
     [{ reason: 'prerender-ended' as const }, true],
+    [{ reason: 'suspended' as const }, true],
     [{ reason: 'http' as const, status: 401 }, false],
     [{ reason: 'http' as const, status: 403 }, false],
     [{ reason: 'missing-token' as const, status: 200 }, false],
@@ -343,6 +344,84 @@ describe('getBetterAuthServerToken', () => {
     expect(onFailure.mock.calls.map(([failure]) => failure)).toEqual([
       { attempt: 1, isFinal: true, reason: 'prerender-ended' },
     ]);
+  });
+
+  describe('when its server instance was suspended mid-request', () => {
+    const timedOut = new DOMException('timed out', 'TimeoutError');
+
+    /** Holds the first `/token` request open until the instance resumes. */
+    function suspendFirstRequest(): {
+      fetchMock: ReturnType<typeof vi.fn>;
+      resumeAfter: (ms: number) => void;
+    } {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      let rejectRequest: (error: Error) => void = () => undefined;
+      const fetchMock = vi
+        .fn()
+        .mockImplementationOnce(
+          () =>
+            new Promise<Response>((_resolve, reject) => {
+              rejectRequest = reject;
+            }),
+        )
+        .mockImplementation(async () => Response.json({ token: 'live' }));
+      vi.stubGlobal('fetch', fetchMock);
+      return {
+        fetchMock,
+        resumeAfter: (ms) => {
+          vi.setSystemTime(Date.now() + ms);
+          rejectRequest(timedOut);
+        },
+      };
+    }
+
+    it('stops, and reports the suspension instead of a network failure', async () => {
+      const { fetchMock, resumeAfter } = suspendFirstRequest();
+      const failures: BetterAuthServerTokenFailure[] = [];
+
+      const token = getBetterAuthServerToken('session=abc', {
+        onFailure: (failure) => failures.push(failure),
+      });
+      await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+      resumeAfter(27_000);
+
+      await expect(token).resolves.toBeNull();
+      expect(failures).toEqual([
+        {
+          attempt: 1,
+          code: 'ETIMEDOUT',
+          error: 'timed out',
+          isFinal: true,
+          reason: 'suspended',
+        },
+      ]);
+    });
+
+    it('lets a live request that joined it ask for itself', async () => {
+      const { fetchMock, resumeAfter } = suspendFirstRequest();
+      const digests = holdCookieDigests();
+
+      const suspended = getBetterAuthServerToken('session=abc');
+      digests.release(1);
+      await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+      const live = getBetterAuthServerToken('session=abc');
+      digests.release(2);
+      resumeAfter(27_000);
+      await vi.waitFor(() => digests.release(3));
+
+      await expect(suspended).resolves.toBeNull();
+      await expect(live).resolves.toBe('live');
+    });
+
+    it('still retries a timeout that stayed inside its own limits', async () => {
+      const { fetchMock, resumeAfter } = suspendFirstRequest();
+
+      const token = getBetterAuthServerToken('session=abc');
+      await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+      resumeAfter(3_000);
+
+      await expect(token).resolves.toBe('live');
+    });
   });
 
   it('asks for itself when the shared request it joined was cut off by its prerender', async () => {

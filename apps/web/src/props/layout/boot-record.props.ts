@@ -15,7 +15,6 @@ export interface BootRailSnapshot
     | 'isAssetGateLocked'
     | 'moduleAccess'
     | 'modulePreferences'
-    | 'releaseVisibility'
     | 'showAdmin'
   > {
   /** The platform flags the rail resolved its apps with. */

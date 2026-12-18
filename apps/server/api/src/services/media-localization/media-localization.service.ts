@@ -195,11 +195,7 @@ export class MediaLocalizationService {
         );
       await this.metadata.patch(
         metadataData.id,
-        new MetadataEntity({
-          ...uploaded,
-          duration: measured.duration,
-          hasAudio: true,
-        }),
+        new MetadataEntity({ duration: measured.duration, hasAudio: true }),
       );
       await this.settleGenerated(id, request.organizationId, {
         s3Key: uploaded.s3Key,
@@ -650,7 +646,7 @@ export class MediaLocalizationService {
     };
     await this.metadata.patch(
       metadataData.id,
-      new MetadataEntity({ ...assembled, duration, hasAudio: true }),
+      new MetadataEntity({ duration, hasAudio: true }),
     );
     await this.settleGenerated(id, request.organizationId, {
       s3Key: assembled.s3Key,

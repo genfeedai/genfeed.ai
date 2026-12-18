@@ -32,6 +32,26 @@ describe('dropNonBrowserRuntimeEvent', () => {
     expect(dropNonBrowserRuntimeEvent(event)).toBeNull();
   });
 
+  it('drops a failed connection raised inside a wallet extension script', () => {
+    // Sentry rewrites the extension origin to `app://`; early errors keep it.
+    for (const filename of [
+      'app:///scripts/inpage.js',
+      'chrome-extension://nkbihfbeogaeaoehlefnkodbefgpgknn/scripts/inpage.js',
+    ]) {
+      expect(
+        dropNonBrowserRuntimeEvent(eventWithFrames([filename])),
+      ).toBeNull();
+    }
+  });
+
+  it('keeps an error from a site file that only resembles the wallet script', () => {
+    const event = eventWithFrames([
+      'app:///_next/static/chunks/scripts/inpage.js',
+    ]);
+
+    expect(dropNonBrowserRuntimeEvent(event)).toBe(event);
+  });
+
   it('drops third-party doubleclick fetch noise and ad-wrapper frames', () => {
     const doubleclickEvent = {
       exception: {

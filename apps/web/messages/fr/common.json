@@ -942,10 +942,6 @@
       "unavailable": "Les paramètres des modules sont indisponibles. Rechargez avant d'effectuer des modifications.",
       "retry": "Réessayer le chargement",
       "modules": {
-        "agent": {
-          "label": "Agent",
-          "description": "Discutez avec votre agent sur une page entière."
-        },
         "playground": {
           "label": "Playground",
           "description": "Générez et affinez des images, vidéos, audios et textes avec des crédits."
@@ -3250,7 +3246,10 @@
       "needsReview": "À examiner",
       "needsReviewCompact": "À examiner",
       "readOnly": "Lecture seule",
-      "review": "Examiner"
+      "review": "Examiner",
+      "openExternal": "Ouvrir",
+      "readSynced": "Lecture synchronisée",
+      "replyingToPost": "En réponse à la publication"
     },
     "dmReconnect": {
       "action": "Reconnecter X",
@@ -3260,7 +3259,8 @@
     },
     "empty": {
       "chooseBrandToConnect": "Choisissez une marque dans les filtres de conversation avant de connecter un compte.",
-      "noMessages": "Aucun message dans ce fil pour l'instant."
+      "noMessages": "Aucun message dans ce fil pour l'instant.",
+      "connectAccountsBody": "Les commentaires et messages privés de vos réseaux connectés apparaîtront dans la liste des conversations."
     },
     "pagination": {
       "conversationPage": "Page {page} sur {pages}",
@@ -3288,7 +3288,8 @@
         "linkedin": "LinkedIn",
         "tiktok": "TikTok",
         "twitter": "X / Twitter",
-        "youtube": "YouTube"
+        "youtube": "YouTube",
+        "threads": "Threads"
       },
       "previousPage": "Page précédente des conversations",
       "searchAria": "Rechercher dans les conversations sociales",
@@ -3310,10 +3311,21 @@
         "resolved": "Résolues",
         "review": "À examiner",
         "unread": "Non lues"
-      }
+      },
+      "markAllRead": "Tout marquer comme lu",
+      "syncIssuesAria": "Voir les erreurs de synchronisation",
+      "syncIssuesTooltip": "Erreurs de synchronisation",
+      "syncStatusAria": "Voir l’état de synchronisation",
+      "syncStatusTooltip": "État de synchronisation"
     },
     "title": "Messages",
-    "unreadBadge": "{count, plural, one {# conversation non lue} other {# conversations non lues}}"
+    "unreadBadge": "{count, plural, one {# conversation non lue} other {# conversations non lues}}",
+    "syncHealth": {
+      "description": "Dernier état de synchronisation de vos réseaux connectés.",
+      "done": "Fermer",
+      "syncNow": "Synchroniser",
+      "title": "État de synchronisation des canaux"
+    }
   },
   "modelProviderContract": {
     "discoveredAtLabel": "Découvert :",
@@ -3487,15 +3499,16 @@
       "readOn": "Lu le",
       "versions": "{count} versions",
       "videoBadge": "Vidéo",
+      "reelBadge": "Reel",
+      "carousel": "Images de {title}",
+      "previousSlide": "Image précédente",
+      "nextSlide": "Image suivante",
       "followingReason": "Source que vous suivez",
       "savedReason": "Référence enregistrée",
       "topicReason": "Sujet de marque : {topic}",
       "brandReason": "Recherche liée à la marque",
       "published": "Publié",
-      "observed": "Observé",
-      "dateUnavailable": "date indisponible",
-      "timeUnavailable": "heure indisponible",
-      "metricsUnavailable": "Mesures indisponibles"
+      "observed": "Observé"
     },
     "desk": {
       "filters": {

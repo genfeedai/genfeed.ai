@@ -6,6 +6,7 @@ import type {
 } from '@genfeedai/contracts/interfaces';
 
 import type { TrendContentItem } from '@props/trends/trends-page.props';
+import type { ReactNode } from 'react';
 
 type DiscoveryDeskItemKind = 'trend' | 'source_post' | 'viral_video' | 'ad';
 
@@ -51,6 +52,8 @@ export interface DiscoveryDeskItem {
   text?: string;
   thumbnailUrl?: string;
   mediaUrl?: string;
+  /** Every image of a multi-image post, in order. Unset for a single one. */
+  mediaUrls?: string[];
   /** A saved copy of a TikTok or Instagram clip, once a paid user has played it. */
   playbackUrl?: string;
   sourceUrl?: string;
@@ -109,6 +112,12 @@ export interface DeskLightCardProps {
   onToggleSaveAd?: (items: AdsResearchItem[]) => void;
   onToggleSelect: (key: string) => void;
   savedMutating?: boolean;
+}
+
+export interface DeskCarouselSlidesProps {
+  /** The first slide: the tile's own preview. */
+  children: ReactNode;
+  urls: string[];
 }
 
 export interface DeskSelectionBarProps {

@@ -2,6 +2,7 @@
 
 import { ButtonVariant } from '@genfeedai/contracts';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
+import { getMediaMasonrySpan } from '@genfeedai/hooks/ui/use-masonry-grid/masonry-windowing.util';
 import type {
   LibraryGridItem,
   LibraryGridProps,
@@ -75,6 +76,10 @@ function LibraryTile({
     >
       <div
         className="relative w-full overflow-hidden bg-background"
+        data-masonry-span={getMediaMasonrySpan(
+          isVideoKind(item.kind),
+          item.aspectRatio,
+        )}
         style={{ aspectRatio: item.aspectRatio ?? 1 }}
       >
         {renderPreview?.(item) ??

@@ -1601,10 +1601,6 @@
       "unavailable": "Module settings are unavailable. Reload before making changes.",
       "retry": "Retry loading",
       "modules": {
-        "agent": {
-          "label": "Agent",
-          "description": "Chat with your agent on a full page."
-        },
         "playground": {
           "label": "Playground",
           "description": "Generate and refine images, videos, audio and text using credits."
@@ -2766,7 +2762,10 @@
       "needsReview": "Needs Review",
       "needsReviewCompact": "Needs review",
       "readOnly": "Read only",
-      "review": "Review"
+      "review": "Review",
+      "openExternal": "Open",
+      "readSynced": "Read synced",
+      "replyingToPost": "Replying to post"
     },
     "dmReconnect": {
       "action": "Reconnect X",
@@ -2776,7 +2775,8 @@
     },
     "empty": {
       "chooseBrandToConnect": "Choose a brand in the conversation filters before connecting an account.",
-      "noMessages": "No messages in this thread yet."
+      "noMessages": "No messages in this thread yet.",
+      "connectAccountsBody": "Comments and direct messages from your connected social channels will appear in the conversation list."
     },
     "pagination": {
       "conversationPage": "Page {page} of {pages}",
@@ -2804,7 +2804,8 @@
         "linkedin": "LinkedIn",
         "tiktok": "TikTok",
         "twitter": "X / Twitter",
-        "youtube": "YouTube"
+        "youtube": "YouTube",
+        "threads": "Threads"
       },
       "previousPage": "Previous conversations page",
       "searchAria": "Search social conversations",
@@ -2826,10 +2827,21 @@
         "resolved": "Resolved",
         "review": "Review",
         "unread": "Unread"
-      }
+      },
+      "markAllRead": "Mark all read",
+      "syncIssuesAria": "View sync issues",
+      "syncIssuesTooltip": "Channel sync issues",
+      "syncStatusAria": "View channel sync status",
+      "syncStatusTooltip": "Channel sync status"
     },
     "title": "Messages",
-    "unreadBadge": "{count, plural, one {# unread conversation} other {# unread conversations}}"
+    "unreadBadge": "{count, plural, one {# unread conversation} other {# unread conversations}}",
+    "syncHealth": {
+      "description": "Latest sync status across your connected social channels.",
+      "done": "Done",
+      "syncNow": "Sync now",
+      "title": "Channel sync health"
+    }
   },
   "modelProviderContract": {
     "discoveredAtLabel": "Discovered:",
@@ -3003,15 +3015,16 @@
       "readOn": "Read",
       "versions": "{count} versions",
       "videoBadge": "Video",
+      "reelBadge": "Reel",
+      "carousel": "Images in {title}",
+      "previousSlide": "Previous image",
+      "nextSlide": "Next image",
       "followingReason": "From a source you follow",
       "savedReason": "Saved reference",
       "topicReason": "Brand topic: {topic}",
       "brandReason": "Brand-relevant research",
       "published": "Published",
-      "observed": "Observed",
-      "dateUnavailable": "date unavailable",
-      "timeUnavailable": "time unavailable",
-      "metricsUnavailable": "Measurements unavailable"
+      "observed": "Observed"
     },
     "desk": {
       "filters": {

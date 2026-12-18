@@ -19,7 +19,10 @@ import { SocialInboxActionService } from '@api/collections/social-inbox/services
 import { SocialInboxFacebookIngestionService } from '@api/collections/social-inbox/services/social-inbox-facebook-ingestion.service';
 import { SocialInboxIngestionService } from '@api/collections/social-inbox/services/social-inbox-ingestion.service';
 import { SocialInboxQueryService } from '@api/collections/social-inbox/services/social-inbox-query.service';
-import { SocialInboxReadStateService } from '@api/collections/social-inbox/services/social-inbox-read-state.service';
+import {
+  type MarkAllConversationsReadFilter,
+  SocialInboxReadStateService,
+} from '@api/collections/social-inbox/services/social-inbox-read-state.service';
 import { SocialInboxThreadsIngestionService } from '@api/collections/social-inbox/services/social-inbox-threads-ingestion.service';
 import type {
   SocialInboxAgentContextRecord,
@@ -86,6 +89,13 @@ export class SocialInboxService {
       conversationId,
       seenInboundSequence,
     );
+  }
+
+  markAllConversationsRead(
+    scope: SocialInboxScope,
+    filter: MarkAllConversationsReadFilter = {},
+  ): Promise<SocialInboxUnreadCount> {
+    return this.readStateService.markAllConversationsRead(scope, filter);
   }
 
   listMessages(

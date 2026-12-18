@@ -45,13 +45,13 @@ const navigation = vi.hoisted(() => ({
   pathname: '/acme/~/agent/thread-1',
   searchParams: new URLSearchParams(),
 }));
-// Organization settings the shell reads to decide whether the Agent app is
-// released; a cloud organization without release preview has not got it.
+// Organization settings the shell reads; cloud with release preview by default.
 const organization = vi.hoisted(() => ({
   settings: {
     hasOrganizationBilling: true,
     isReleasePreviewEnabled: true,
   } as { hasOrganizationBilling: boolean; isReleasePreviewEnabled?: boolean },
+  settingsLoading: false,
 }));
 const router = vi.hoisted(() => ({
   back: vi.fn(),
@@ -286,7 +286,7 @@ vi.mock('@contexts/user/brand-context/brand-context', () => ({
     ],
     organizationId: 'org-1',
     settings: organization.settings,
-    settingsLoading: false,
+    settingsLoading: organization.settingsLoading,
   }),
 }));
 
@@ -695,6 +695,7 @@ describe('UniversalWorkspaceShell', () => {
       hasOrganizationBilling: true,
       isReleasePreviewEnabled: true,
     };
+    organization.settingsLoading = false;
     agentState.activeThreadId = 'thread-1';
     agentState.threads[0].brandId = 'brand-1';
     agentState.threads[0].contextVersion = 3;
@@ -2189,7 +2190,7 @@ describe('UniversalWorkspaceShell', () => {
       );
     });
 
-    it('keeps the dock and hides Open full page while the Agent app is not released', async () => {
+    it('offers Open full page to a cloud organization with nothing released', async () => {
       organization.settings = {
         hasOrganizationBilling: true,
         isReleasePreviewEnabled: false,
@@ -2201,8 +2202,20 @@ describe('UniversalWorkspaceShell', () => {
 
       expect(screen.getByRole('button', { name: 'New thread' })).toBeVisible();
       expect(
-        screen.queryByRole('button', { name: 'Open full page' }),
-      ).toBeNull();
+        screen.getByRole('button', { name: 'Open full page' }),
+      ).toBeVisible();
+    });
+
+    it('offers Open full page while organization settings load', async () => {
+      organization.settingsLoading = true;
+      navigation.pathname = '/acme/moonrise/workspace';
+      renderWithDock();
+      await waitFor(() => expect(dock?.isAvailable).toBe(true));
+      act(() => dock?.open());
+
+      expect(
+        screen.getByRole('button', { name: 'Open full page' }),
+      ).toBeVisible();
     });
 
     it('attaches a record to the dock draft with its brand and opens the dock', async () => {

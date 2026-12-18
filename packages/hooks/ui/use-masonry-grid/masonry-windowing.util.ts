@@ -4,6 +4,13 @@ const ASPECT_RATIO_PAIR_PATTERN =
 const DEFAULT_ESTIMATED_ASPECT_RATIO = 4 / 5;
 const WIDTH_TOLERANCE_PX = 1.5;
 
+/** Columns a landscape video takes, so it is not the smallest tile on the wall. */
+const LANDSCAPE_VIDEO_SPAN = 2;
+/** Height step a spanned tile may bridge, as a share of one column's width. */
+const SPAN_LEVEL_TOLERANCE = 0.4;
+/** A spanned tile waits for level columns for this many tiles per column. */
+const SPAN_MAX_WAIT_PER_COLUMN = 2;
+
 export interface MasonryColumnConfig {
   desktop: number;
   mobile: number;
@@ -29,6 +36,28 @@ export interface PackedMasonryLayout {
   width: number;
 }
 
+interface MasonryTileSize {
+  height: number;
+  span: number;
+}
+
+interface MasonryTilePlacement {
+  column: number;
+  y: number;
+}
+
+interface PlaceMasonryTilesParams {
+  columnCount: number;
+  gap: number;
+  itemWidth: number;
+  tiles: readonly MasonryTileSize[];
+}
+
+interface MasonryPlacementResult {
+  height: number;
+  placements: MasonryTilePlacement[];
+}
+
 interface PackMasonryItemsParams<T> {
   columnCount: number;
   containerWidth: number;
@@ -39,6 +68,8 @@ interface PackMasonryItemsParams<T> {
     index: number,
   ) => number | string | null | undefined;
   getItemId: (item: T, index: number) => string;
+  /** Columns an item takes; one when omitted. */
+  getSpan?: (item: T, index: number) => number;
   items: readonly T[];
   measuredHeights?: ReadonlyMap<string, number>;
 }
@@ -141,12 +172,136 @@ function findShortestColumn(columnHeights: readonly number[]): number {
   return shortestIndex;
 }
 
+/** Columns a media tile takes: landscape videos get two, everything else one. */
+export function getMediaMasonrySpan(
+  isVideo: boolean,
+  aspectRatio: number | string | null | undefined,
+): number {
+  const ratio = parseAspectRatio(aspectRatio);
+  return isVideo && ratio !== null && ratio > 1 ? LANDSCAPE_VIDEO_SPAN : 1;
+}
+
+/** Width of a tile that covers `span` columns and the gaps between them. */
+export function getSpannedWidth(
+  itemWidth: number,
+  gap: number,
+  span: number,
+): number {
+  return itemWidth * span + gap * (span - 1);
+}
+
+/** A tile never takes more columns than the wall has. */
+export function clampMasonrySpan(span: number, columnCount: number): number {
+  return columnCount >= LANDSCAPE_VIDEO_SPAN && span >= LANDSCAPE_VIDEO_SPAN
+    ? LANDSCAPE_VIDEO_SPAN
+    : 1;
+}
+
+/**
+ * Two-column tiles leave one column of an odd wall empty unless single tiles
+ * fill it. A wall with too few of them gets one more column.
+ */
+export function resolveSpannedColumnCount(
+  columnCount: number,
+  spans: readonly number[],
+): number {
+  if (columnCount < 3 || columnCount % 2 === 0) {
+    return columnCount;
+  }
+  const spannedCount = spans.filter(
+    (span) => span >= LANDSCAPE_VIDEO_SPAN,
+  ).length;
+  const singleCount = spans.length - spannedCount;
+  return singleCount * 2 < spannedCount ? columnCount + 1 : columnCount;
+}
+
+/**
+ * Places tiles in source order. The first row runs left to right, then each
+ * tile goes to the shortest column (leftmost tie-break).
+ *
+ * A spanned tile goes to the highest two neighbouring columns that are close
+ * to level. When none are, it waits while the next single tiles level them, so
+ * it does not leave a hole above itself. The wait is bounded.
+ */
+export function placeMasonryTiles({
+  columnCount,
+  gap,
+  itemWidth,
+  tiles,
+}: PlaceMasonryTilesParams): MasonryPlacementResult {
+  const columnHeights = new Array<number>(columnCount).fill(0);
+  const isColumnUsed = new Array<boolean>(columnCount).fill(false);
+  const placements = new Array<MasonryTilePlacement>(tiles.length);
+  const waiting: { index: number; skipped: number }[] = [];
+  const tolerance = itemWidth * SPAN_LEVEL_TOLERANCE;
+  const maxSkipped = columnCount * SPAN_MAX_WAIT_PER_COLUMN;
+
+  const findColumnPair = (isForced: boolean): MasonryTilePlacement | null => {
+    let best: MasonryTilePlacement | null = null;
+    let bestStep = 0;
+    for (let column = 0; column < columnCount - 1; column++) {
+      const y = Math.max(columnHeights[column], columnHeights[column + 1]);
+      const step = Math.abs(columnHeights[column] - columnHeights[column + 1]);
+      if (!isForced && step > tolerance) {
+        continue;
+      }
+      if (!best || y < best.y || (y === best.y && step < bestStep)) {
+        best = { column, y };
+        bestStep = step;
+      }
+    }
+    return best;
+  };
+
+  const placeWaiting = (isForced: boolean): void => {
+    while (waiting.length > 0) {
+      const { index, skipped } = waiting[0];
+      const pair = findColumnPair(isForced || skipped >= maxSkipped);
+      if (!pair) {
+        return;
+      }
+      waiting.shift();
+      placements[index] = pair;
+      const bottom = pair.y + tiles[index].height + gap;
+      columnHeights[pair.column] = bottom;
+      columnHeights[pair.column + 1] = bottom;
+      isColumnUsed[pair.column] = true;
+      isColumnUsed[pair.column + 1] = true;
+    }
+  };
+
+  for (let index = 0; index < tiles.length; index++) {
+    const tile = tiles[index];
+    if (clampMasonrySpan(tile.span, columnCount) > 1) {
+      waiting.push({ index, skipped: 0 });
+      placeWaiting(false);
+      continue;
+    }
+
+    const unusedColumn = isColumnUsed.indexOf(false);
+    const column =
+      unusedColumn === -1 ? findShortestColumn(columnHeights) : unusedColumn;
+    placements[index] = { column, y: columnHeights[column] };
+    columnHeights[column] += tile.height + gap;
+    isColumnUsed[column] = true;
+    for (const entry of waiting) {
+      entry.skipped += 1;
+    }
+    placeWaiting(false);
+  }
+  placeWaiting(true);
+
+  return {
+    height: Math.max(Math.max(...columnHeights) - gap, 0),
+    placements,
+  };
+}
+
 /**
  * Deterministically packs masonry items into `(x, y, width, height)` positions
  * in O(N) time without touching the DOM.
  *
- * The first row preserves left-to-right ordering; subsequent items pack into
- * the shortest column (leftmost tie-break), matching `useMasonryGrid`.
+ * Placement is shared with `useMasonryGrid` through `placeMasonryTiles`.
  */
 export function packMasonryItems<T>({
   columnCount,
@@ -155,10 +310,15 @@ export function packMasonryItems<T>({
   gap,
   getAspectRatio,
   getItemId,
+  getSpan,
   items,
   measuredHeights,
 }: PackMasonryItemsParams<T>): PackedMasonryLayout {
-  const safeColumnCount = Math.max(1, Math.floor(columnCount));
+  const spans = items.map((item, index) => getSpan?.(item, index) ?? 1);
+  const safeColumnCount = resolveSpannedColumnCount(
+    Math.max(1, Math.floor(columnCount)),
+    spans,
+  );
   if (items.length === 0 || containerWidth <= 0) {
     return {
       columnCount: safeColumnCount,
@@ -178,16 +338,14 @@ export function packMasonryItems<T>({
       ? defaultAspectRatio
       : DEFAULT_ESTIMATED_ASPECT_RATIO;
 
-  const columnHeights = new Array<number>(safeColumnCount).fill(0);
-  const positions = new Array<PositionedMasonryItem>(items.length);
-
-  for (let index = 0; index < items.length; index++) {
-    const item = items[index];
+  const tiles = items.map((item, index) => {
+    const span = clampMasonrySpan(spans[index], safeColumnCount);
+    const width = getSpannedWidth(itemWidth, gap, span);
     const id = getItemId(item, index);
     const parsedRatio = parseAspectRatio(getAspectRatio?.(item, index));
     const aspectRatioKey = formatAspectRatioKey(parsedRatio);
     const measuredHeight = measuredHeights?.get(
-      getMeasuredHeightCacheKey(id, itemWidth, aspectRatioKey),
+      getMeasuredHeightCacheKey(id, width, aspectRatioKey),
     );
 
     let height: number;
@@ -198,42 +356,41 @@ export function packMasonryItems<T>({
     ) {
       height = measuredHeight;
     } else if (parsedRatio !== null) {
-      height = itemWidth / parsedRatio;
+      height = width / parsedRatio;
     } else {
-      height = itemWidth / fallbackRatio;
+      height = width / fallbackRatio;
     }
 
-    const targetColumn =
-      index < safeColumnCount ? index : findShortestColumn(columnHeights);
-    const x = targetColumn * (itemWidth + gap);
-    const y = columnHeights[targetColumn];
+    return { aspectRatioKey, height, id, span, width };
+  });
 
-    positions[index] = {
-      aspectRatioKey,
-      column: targetColumn,
-      height,
-      id,
-      index,
-      width: itemWidth,
-      x,
-      y,
-    };
-
-    columnHeights[targetColumn] = y + height + gap;
-  }
-
-  let maxColumnHeight = 0;
-  for (let i = 0; i < columnHeights.length; i++) {
-    if (columnHeights[i] > maxColumnHeight) {
-      maxColumnHeight = columnHeights[i];
-    }
-  }
+  const { height: totalHeight, placements } = placeMasonryTiles({
+    columnCount: safeColumnCount,
+    gap,
+    itemWidth,
+    tiles,
+  });
+  const positions = tiles.map<PositionedMasonryItem>(
+    ({ aspectRatioKey, height, id, width }, index) => {
+      const { column, y } = placements[index];
+      return {
+        aspectRatioKey,
+        column,
+        height,
+        id,
+        index,
+        width,
+        x: column * (itemWidth + gap),
+        y,
+      };
+    },
+  );
 
   return {
     columnCount: safeColumnCount,
     itemWidth,
     positions,
-    totalHeight: Math.max(maxColumnHeight - gap, 0),
+    totalHeight,
     width: containerWidth,
   };
 }

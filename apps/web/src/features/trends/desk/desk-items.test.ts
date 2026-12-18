@@ -180,6 +180,33 @@ describe('toDeskItemFromSourcePost', () => {
     });
   });
 
+  it('keeps every image of a multi-image post, and no slides otherwise', () => {
+    const urls = [
+      'https://cdn.example.com/1.jpg',
+      'https://cdn.example.com/2.jpg',
+    ];
+    const slides = (overrides: Parameters<typeof makeSourcePost>[0]) =>
+      toDeskItemFromSourcePost(makeSourcePost(overrides)).mediaUrls;
+
+    expect(slides({ contentType: 'image', mediaUrls: urls })).toEqual(urls);
+    expect(
+      slides({ contentType: 'image', mediaUrls: [urls[0]] }),
+    ).toBeUndefined();
+    expect(slides({ contentType: 'reel', mediaUrls: urls })).toBeUndefined();
+    expect(
+      slides({
+        contentType: 'image',
+        mediaUrls: [urls[0], 'javascript:alert(1)'],
+      }),
+    ).toBeUndefined();
+    expect(
+      slides({
+        contentType: 'image',
+        mediaUrls: [...urls, 'https://cdn.example.com/3.mp4?sig=1'],
+      }),
+    ).toEqual(urls);
+  });
+
   it('carries the author avatar and name so the card can show who posted', () => {
     const result = toDeskItemFromSourcePost(
       makeSourcePost({

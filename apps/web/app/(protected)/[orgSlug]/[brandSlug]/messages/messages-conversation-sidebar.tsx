@@ -5,6 +5,7 @@ import {
   Platform,
   SocialConversationType,
 } from '@genfeedai/contracts';
+import type { SocialPlatform } from '@genfeedai/contracts/interfaces';
 import { formatElapsedTime } from '@genfeedai/helpers/formatting/date/date.helper';
 import type { SocialConversationModel } from '@genfeedai/models/social/social-conversation.model';
 import {
@@ -20,9 +21,15 @@ import { Avatar } from '@ui/primitives/avatar';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
+import { Toggle } from '@ui/primitives/toggle';
 import { MetaLine } from '@ui/typography/meta-line';
 import { Text } from '@ui/typography/text';
-import { MessageSquare, RefreshCw } from 'lucide-react';
+import {
+  AlertTriangle,
+  CheckCheck,
+  MessageSquare,
+  RefreshCw,
+} from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { memo, useMemo } from 'react';
 import type {
@@ -217,12 +224,15 @@ export function MessagesConversationSidebar({
   brandFilter,
   brandOptions,
   busyAction,
+  connectedPlatforms,
   conversations,
   conversationType,
   credentialId,
   defaultBrandFilter,
   hasConnectedAccounts,
   hasSyncableAccounts,
+  hasSyncIssue,
+  hasSyncStatus,
   isAccountsLoading,
   isLoading,
   onAutomationStateChange,
@@ -230,8 +240,10 @@ export function MessagesConversationSidebar({
   onClearFilters,
   onConversationTypeChange,
   onCredentialIdChange,
+  onMarkAllRead,
   onNextPage,
   onOAuthConnect,
+  onOpenSyncHealth,
   onPlatformChange,
   onPrefetch,
   onPreviousPage,
@@ -284,20 +296,24 @@ export function MessagesConversationSidebar({
     hasSyncableAccounts && conversations.length > 0 ? (
       <Button
         ariaLabel={syncLabel}
-        className="size-8 shrink-0 rounded-md border border-border bg-foreground/5 text-muted-foreground hover:bg-foreground/5 hover:text-foreground"
-        icon={<RefreshCw className="size-4" />}
+        className="shrink-0"
+        icon={<RefreshCw className="size-3.5" />}
         isDisabled={
           Boolean(writeBlockedReason) ||
           (Boolean(busyAction) && busyAction !== 'sync')
         }
         isLoading={busyAction === 'sync'}
-        size={ButtonSize.ICON}
+        size={ButtonSize.MICRO}
         tooltip={writeBlockedReason ?? syncLabel}
-        variant={ButtonVariant.UNSTYLED}
+        variant={ButtonVariant.SECONDARY}
         withWrapper={false}
         onClick={onSync}
       />
     ) : null;
+  const hasUnreadConversations = conversations.some(
+    (conversation) => conversation.unreadCount > 0,
+  );
+  const quickPlatforms: readonly SocialPlatform[] = connectedPlatforms ?? [];
   const emptyStateTitle = !hasConnectedAccounts
     ? 'Connect your social accounts'
     : conversationType === 'all'
@@ -331,27 +347,24 @@ export function MessagesConversationSidebar({
             ? translate('sidebar.views.unread')
             : null;
   const filterAction = (
-    <div className="flex items-center gap-1">
-      <MessagesFilterMenu
-        accounts={accounts}
-        automationState={automationState}
-        brandFilter={brandFilter}
-        brandOptions={brandOptions}
-        conversationType={conversationType}
-        credentialId={credentialId}
-        defaultBrandFilter={defaultBrandFilter}
-        platform={platform}
-        view={view}
-        onAutomationStateChange={onAutomationStateChange}
-        onBrandFilterChange={onBrandFilterChange}
-        onClear={onClearFilters}
-        onConversationTypeChange={onConversationTypeChange}
-        onCredentialIdChange={onCredentialIdChange}
-        onPlatformChange={onPlatformChange}
-        onViewChange={onViewChange}
-      />
-      {syncAction}
-    </div>
+    <MessagesFilterMenu
+      accounts={accounts}
+      automationState={automationState}
+      brandFilter={brandFilter}
+      brandOptions={brandOptions}
+      conversationType={conversationType}
+      credentialId={credentialId}
+      defaultBrandFilter={defaultBrandFilter}
+      platform={platform}
+      view={view}
+      onAutomationStateChange={onAutomationStateChange}
+      onBrandFilterChange={onBrandFilterChange}
+      onClear={onClearFilters}
+      onConversationTypeChange={onConversationTypeChange}
+      onCredentialIdChange={onCredentialIdChange}
+      onPlatformChange={onPlatformChange}
+      onViewChange={onViewChange}
+    />
   );
 
   return (
@@ -359,13 +372,55 @@ export function MessagesConversationSidebar({
       aria-label={translate('sidebar.navAria')}
       className="flex h-full min-h-0 flex-col pt-1"
     >
-      <div className="flex items-center justify-between px-3 py-1.5">
-        <Text variant="eyebrow">{translate('title')}</Text>
-        {pagination.total > 0 ? (
-          <span className="text-2xs tabular-nums text-muted-foreground">
-            {pagination.total}
-          </span>
-        ) : null}
+      <div className="flex items-center justify-between gap-2 px-3 py-1.5">
+        <div className="flex items-center gap-1.5">
+          <Text variant="eyebrow">{translate('title')}</Text>
+          {pagination.total > 0 ? (
+            <span className="text-2xs tabular-nums text-muted-foreground">
+              {pagination.total}
+            </span>
+          ) : null}
+        </div>
+        <div className="flex items-center gap-1">
+          {onMarkAllRead && hasUnreadConversations ? (
+            <Button
+              ariaLabel={translate('sidebar.markAllRead')}
+              icon={<CheckCheck className="size-3.5" />}
+              isDisabled={
+                Boolean(writeBlockedReason) ||
+                (Boolean(busyAction) && busyAction !== 'mark-all-read')
+              }
+              isLoading={busyAction === 'mark-all-read'}
+              onClick={onMarkAllRead}
+              size={ButtonSize.MICRO}
+              tooltip={writeBlockedReason ?? translate('sidebar.markAllRead')}
+              variant={ButtonVariant.GHOST}
+              withWrapper={false}
+            />
+          ) : null}
+          {hasSyncStatus && onOpenSyncHealth ? (
+            <Button
+              ariaLabel={
+                hasSyncIssue
+                  ? translate('sidebar.syncIssuesAria')
+                  : translate('sidebar.syncStatusAria')
+              }
+              icon={<AlertTriangle className="size-3.5" />}
+              onClick={onOpenSyncHealth}
+              size={ButtonSize.MICRO}
+              tooltip={
+                hasSyncIssue
+                  ? translate('sidebar.syncIssuesTooltip')
+                  : translate('sidebar.syncStatusTooltip')
+              }
+              variant={
+                hasSyncIssue ? ButtonVariant.WARNING : ButtonVariant.GHOST
+              }
+              withWrapper={false}
+            />
+          ) : null}
+          {syncAction}
+        </div>
       </div>
       <ConversationSidebarSearch
         action={filterAction}
@@ -374,6 +429,62 @@ export function MessagesConversationSidebar({
         value={search}
         onChange={onSearchChange}
       />
+      {quickPlatforms.length > 0 ? (
+        <div
+          className="flex items-center justify-between gap-1.5 border-b border-border px-3 pb-2"
+          data-testid="messages-platform-filter-bar"
+        >
+          <div className="flex min-w-0 items-center gap-1 overflow-x-auto scrollbar-none">
+            <Toggle
+              onPressedChange={() => onPlatformChange('all')}
+              pressed={platform === 'all'}
+              size="sm"
+              variant="outline"
+            >
+              {translate('sidebar.platforms.all')}
+            </Toggle>
+            {quickPlatforms.map((connectedPlatform) => {
+              const isActive = platform === connectedPlatform;
+              return (
+                <Toggle
+                  aria-label={translate(
+                    `sidebar.platforms.${connectedPlatform}`,
+                  )}
+                  key={connectedPlatform}
+                  onPressedChange={(pressed) =>
+                    onPlatformChange(pressed ? connectedPlatform : 'all')
+                  }
+                  pressed={isActive}
+                  size="sm"
+                  title={translate(`sidebar.platforms.${connectedPlatform}`)}
+                  variant="outline"
+                >
+                  <PlatformBadge
+                    platform={connectedPlatform}
+                    showLabel={false}
+                    variant="solid"
+                  />
+                </Toggle>
+              );
+            })}
+          </div>
+          <Toggle
+            className="shrink-0 gap-1.5"
+            onPressedChange={(pressed) =>
+              onViewChange(pressed ? 'unread' : 'inbox')
+            }
+            pressed={view === 'unread'}
+            size="sm"
+            variant="outline"
+          >
+            <span
+              aria-hidden="true"
+              className="size-1.5 rounded-full bg-info"
+            />
+            {translate('sidebar.views.unread')}
+          </Toggle>
+        </div>
+      ) : null}
       <div
         aria-busy={isLoading}
         className={cn(
