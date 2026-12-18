@@ -371,4 +371,28 @@ describe('Playwright API mocks', () => {
       },
     });
   });
+
+  it('answers one workflow run as a single resource with a status', () => {
+    expect(
+      buildUnhandledApiMockBody(
+        'https://api.genfeed.ai/v1/workflow-executions/run-1',
+      ),
+    ).toMatchObject({
+      data: {
+        attributes: { nodeResults: [], progress: 100, status: 'COMPLETED' },
+        id: 'run-1',
+        type: 'workflow-execution',
+      },
+    });
+  });
+
+  it.each([
+    '/workflow-executions',
+    '/workflow-executions?limit=20',
+    '/workflow-executions/admin/failures',
+  ])('keeps the collection fallback for %s', (path) => {
+    expect(
+      buildUnhandledApiMockBody(`https://api.genfeed.ai/v1${path}`),
+    ).toEqual({ data: [], meta: { totalCount: 0 } });
+  });
 });

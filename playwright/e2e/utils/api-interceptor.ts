@@ -8,6 +8,8 @@ import {
   Platform,
   SubscriptionStatus,
   TargetAnalyticsCollectionState,
+  WorkflowExecutionStatus,
+  WorkflowExecutionTrigger,
 } from '@genfeedai/contracts';
 import {
   APP_ROUTES,
@@ -44,6 +46,7 @@ import type {
   ITrendHashtag,
   ITrendSound,
   IUnitEconomicsReport,
+  IWorkflowExecution,
   IXGrowthReport,
   LinkResults,
   OrganizationCreditUsageResponse,
@@ -2579,6 +2582,30 @@ export function buildUnhandledApiMockBody(url: string): unknown {
       usage: [],
     };
     return wrapInJsonApi(detail, 'model-detail', id);
+  }
+
+  // WorkflowExecutionsController.findOne serializes one resource. The generic
+  // empty collection deserializes to [] and the run page reads run.status.
+  const executionMatch = pathname.match(/\/workflow-executions\/([^/]+)\/?$/);
+  if (executionMatch) {
+    const id = decodeURIComponent(executionMatch[1] ?? '');
+    const now = new Date().toISOString();
+    const execution: Omit<IWorkflowExecution, 'id'> = {
+      completedAt: now,
+      createdAt: now,
+      inputValues: {},
+      nodeResults: [],
+      organizationId: 'mock-org-id-e2e-test',
+      progress: 100,
+      startedAt: now,
+      status: WorkflowExecutionStatus.COMPLETED,
+      trigger: WorkflowExecutionTrigger.MANUAL,
+      updatedAt: now,
+      userId: 'mock-user-id-e2e-test',
+      workflow: { id: 'mock-workflow', label: 'Mock Workflow' },
+      workflowId: 'mock-workflow',
+    };
+    return wrapInJsonApi(execution, 'workflow-execution', id);
   }
 
   // SocialSourcesController.getFeed returns its result raw, not JSON:API.
