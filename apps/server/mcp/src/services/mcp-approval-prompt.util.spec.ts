@@ -135,6 +135,16 @@ describe('readApprovalPromptRound', () => {
 });
 
 describe('approvalPromptMessage', () => {
+  it('keeps the rate and duration qualification beside the estimated total', () => {
+    const pricingSummary =
+      '13 credits per second of avatar video. Final cost depends on rendered duration.';
+    expect(
+      approvalPromptMessage(
+        { estimatedCredits: 392, pricingSummary, toolName: 'generate' },
+        { type: 'avatar' },
+      ),
+    ).toContain(`It uses about 392 credits. ${pricingSummary}`);
+  });
   it.each([
     [
       { estimatedCredits: 100, toolName: 'generate' },

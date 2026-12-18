@@ -693,7 +693,9 @@ function buildApprovalView(
         data.canApproveInCard === true,
         data.canResolveApproval === true || data.canApproveInCard === true,
       ),
-      description: 'This action needs your approval before it runs.',
+      description:
+        text(data, 'pricingSummary') ||
+        'This action needs your approval before it runs.',
       id: approvalId,
       linkLabel: 'Review in Genfeed',
       status: 'pending_approval',

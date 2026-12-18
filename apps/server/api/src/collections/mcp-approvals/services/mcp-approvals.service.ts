@@ -4,7 +4,7 @@ import { CreateMcpApprovalDto } from '@api/collections/mcp-approvals/dto/create-
 import { UpdateMcpApprovalDto } from '@api/collections/mcp-approvals/dto/update-mcp-approval.dto';
 import {
   approvalGenerationQuote,
-  readMcpApprovalPricing,
+  hasApprovalPricing,
 } from '@api/collections/mcp-approvals/schemas/mcp-approval-pricing.schema';
 import { McpApprovalPricingService } from '@api/collections/mcp-approvals/services/mcp-approval-pricing.service';
 import { expireStaleMcpApprovals } from '@api/collections/mcp-approvals/utils/mcp-approval-expiry.util';
@@ -113,7 +113,9 @@ export class McpApprovalsService extends BaseService<
     await expireStaleMcpApprovals(this.prisma.mcpApproval, organizationId);
     const needsGenerationQuote =
       toolName === 'generate' &&
-      (args.type === 'image' || args.type === 'video');
+      (args.type === 'image' ||
+        args.type === 'video' ||
+        args.type === 'avatar');
     const idempotencyKey = buildLogicalWriteKey({
       arguments: args,
       organizationId,
@@ -150,7 +152,7 @@ export class McpApprovalsService extends BaseService<
     if (existing) {
       if (
         needsGenerationQuote &&
-        !readMcpApprovalPricing(existing.pricingQuote)
+        !hasApprovalPricing(args.type, existing.pricingQuote)
       ) {
         throw new BadRequestException(
           'This generation approval has no verified quote. Decline it and request fresh consent with a supported model and complete settings.',
@@ -206,7 +208,7 @@ export class McpApprovalsService extends BaseService<
         if (concurrent) {
           if (
             needsGenerationQuote &&
-            !readMcpApprovalPricing(concurrent.pricingQuote)
+            !hasApprovalPricing(args.type, concurrent.pricingQuote)
           ) {
             throw new BadRequestException(
               'The concurrent generation approval has no verified quote. Request fresh consent.',
@@ -367,6 +369,9 @@ export class McpApprovalsService extends BaseService<
     const quote = approvalGenerationQuote(approval.pricingQuote);
     return {
       id: approval.id,
+      ...(quote?.pricingSummary
+        ? { pricingSummary: quote.pricingSummary }
+        : {}),
       estimatedCredits: quote?.credits ?? null,
       modelKey: quote?.modelKey ?? null,
       quoteStatus: quote ? 'available' : 'unavailable',

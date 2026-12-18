@@ -433,6 +433,32 @@ describe('ToolRegistryService', () => {
     );
   });
 
+  it('shows both the frozen avatar total and the rendered-duration rate', async () => {
+    const pricingSummary =
+      'About 30 seconds at roughly 13 credits per second of avatar video. Final cost depends on rendered duration.';
+    clientService.createApproval.mockResolvedValueOnce({
+      generationQuote: {
+        credits: 392,
+        isAvailable: true,
+        modelKey: 'heygen/avatar',
+        pricingSummary,
+      },
+      id: 'apr-1',
+      status: 'PENDING',
+      toolName: 'generate',
+    });
+    const result = await service.handleToolCall({
+      arguments: { brandId: 'brand-1', prompt: 'Launch week', type: 'avatar' },
+      name: 'generate',
+    });
+    expect(result).toMatchObject({
+      structuredContent: { estimatedCredits: 392, pricingSummary },
+    });
+    expect(JSON.stringify(result.content)).toContain(
+      `Estimated cost: 392 credits. ${pricingSummary}`,
+    );
+  });
+
   it('handleToolCall generate avatar queues for approval and names the per-second price', async () => {
     const result = await service.handleToolCall({
       arguments: { brandId: 'brand-1', prompt: 'Launch week', type: 'avatar' },
