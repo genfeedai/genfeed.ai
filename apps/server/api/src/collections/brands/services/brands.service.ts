@@ -677,7 +677,7 @@ export class BrandsService extends BaseService<
     const currentConfig = isMergeableRecord(storedConfig) ? storedConfig : {};
     const updatedConfig = { ...currentConfig };
     delete normalizedConfig.avatarSceneChange;
-    if ('avatarSceneChange' in agentConfig && agentConfig.avatarSceneChange) {
+    if (agentConfig.avatarSceneChange) {
       updatedConfig.avatarScenes = await applyAvatarSceneChange(
         this.prisma,
         orgId,
