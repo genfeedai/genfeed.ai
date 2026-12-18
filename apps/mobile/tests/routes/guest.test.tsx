@@ -1,0 +1,137 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useRouter } from 'expo-router';
+import { beforeEach, expect, it, vi } from 'vitest';
+import Welcome from '@/app/(protected)/welcome';
+import Guest from '@/app/(public)/guest';
+import { useMobileAuth } from '@/contexts/auth-context';
+import { GuestProvider } from '@/contexts/guest-context';
+import { apiRequest } from '@/services/api/base-http.service';
+import { tryImage } from '@/services/guest-image.service';
+
+vi.mock('react-native-safe-area-context', () => ({ SafeAreaView: 'div' }));
+vi.mock('@/services/guest-image.service', () => ({ tryImage: vi.fn() }));
+vi.mock('@/services/api/base-http.service', () => ({ apiRequest: vi.fn() }));
+const replace = vi.fn();
+const token = async () => 'session';
+const workspace = {
+  access: {
+    brandId: 'brand',
+    organizationId: 'org',
+    isOnboardingCompleted: false,
+    creditsBalance: 12,
+  },
+};
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.mocked(useRouter).mockReturnValue({ ...useRouter(), replace });
+  vi.mocked(useMobileAuth).mockReturnValue({
+    ...useMobileAuth(),
+    isSignedIn: false,
+    getToken: token,
+  });
+});
+it('uses a preset for a single free preview with no paid request', async () => {
+  vi.mocked(tryImage).mockResolvedValue({
+    status: 'ready',
+    imageUrl: 'https://fal.media/image',
+  });
+  render(
+    <GuestProvider>
+      <Guest />
+    </GuestProvider>,
+  );
+  fireEvent.click(screen.getByText('Founder story'));
+  expect(
+    screen.getByPlaceholderText('Describe an image…').getAttribute('value'),
+  ).toContain('founder');
+  fireEvent.click(screen.getByText('Generate free image'));
+  expect(await screen.findByText('Your first image')).toBeTruthy();
+  expect(screen.queryByText('Generate free image')).toBeNull();
+  expect(apiRequest).not.toHaveBeenCalled();
+});
+it('requires login after a redeemed trial', async () => {
+  vi.mocked(tryImage).mockResolvedValue({ status: 'used' });
+  render(
+    <GuestProvider>
+      <Guest />
+    </GuestProvider>,
+  );
+  fireEvent.click(screen.getByText('Product launch'));
+  fireEvent.click(screen.getByText('Generate free image'));
+  expect(await screen.findByText('Continue to sign in')).toBeTruthy();
+  expect(screen.queryByText('Generate free image')).toBeNull();
+});
+it('skips setup for a returning account without writing data', async () => {
+  vi.mocked(apiRequest).mockResolvedValueOnce({
+    access: { isOnboardingCompleted: true },
+  });
+  render(<Welcome />);
+  await waitFor(() => expect(replace).toHaveBeenCalledWith('/agent'));
+  expect(apiRequest).toHaveBeenCalledTimes(1);
+});
+it('restores existing drafts and writes completion only on confirmation', async () => {
+  vi.mocked(apiRequest)
+    .mockResolvedValueOnce(workspace)
+    .mockResolvedValueOnce({
+      result: {
+        drafts: [{ postId: 'a', platform: 'instagram', text: 'My campaign' }],
+      },
+    })
+    .mockResolvedValueOnce({});
+  render(<Welcome />);
+  fireEvent.click(await screen.findByText('Continue'));
+  expect(await screen.findByText('My campaign')).toBeTruthy();
+  expect(apiRequest).toHaveBeenLastCalledWith(
+    'session',
+    'onboarding/brands/brand/drafts',
+  );
+  fireEvent.click(screen.getByText('Finish setup'));
+  await waitFor(() => expect(replace).toHaveBeenCalledWith('/agent'));
+  expect(apiRequest).toHaveBeenLastCalledWith('session', 'users/me', {
+    method: 'PATCH',
+    body: { isOnboardingCompleted: true },
+  });
+});
+it('prefills the native brand form and requires a separate action to generate', async () => {
+  vi.mocked(apiRequest)
+    .mockResolvedValueOnce(workspace)
+    .mockResolvedValueOnce(null)
+    .mockResolvedValueOnce({
+      status: 'scanned',
+      summary: { description: 'Design tools' },
+    })
+    .mockResolvedValueOnce({
+      drafts: [{ postId: 'a', platform: 'linkedin', text: 'Launch day' }],
+    });
+  render(<Welcome />);
+  fireEvent.change(await screen.findByPlaceholderText('example.com'), {
+    target: { value: 'example.com' },
+  });
+  fireEvent.click(screen.getByText('Scan website'));
+  expect(await screen.findByDisplayValue('Design tools')).toBeTruthy();
+  expect(apiRequest).toHaveBeenLastCalledWith(
+    'session',
+    'onboarding/brands/brand/scan',
+    { method: 'POST', body: { url: 'https://example.com' } },
+  );
+  fireEvent.change(screen.getByPlaceholderText('Describe your audience'), {
+    target: { value: 'Designers' },
+  });
+  fireEvent.click(screen.getByText('Casual'));
+  fireEvent.click(screen.getByText('Create first drafts'));
+  expect(await screen.findByText('Launch day')).toBeTruthy();
+  expect(apiRequest).toHaveBeenLastCalledWith(
+    'session',
+    'onboarding/brands/brand/drafts',
+    {
+      method: 'POST',
+      body: {
+        context: {
+          offer: 'Design tools',
+          audience: 'Designers',
+          tone: 'casual',
+        },
+      },
+    },
+  );
+});

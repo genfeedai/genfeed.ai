@@ -47,9 +47,12 @@ import { YoutubePublicProvider } from '@api/services/source-collector/providers/
 import { HttpModule } from '@nestjs/axios';
 import { Module } from '@nestjs/common';
 import { APP_INTERCEPTOR } from '@nestjs/core';
+import { GuestImageController } from './controllers/images/guest-image.controller';
+import { GuestImageService } from './services/guest-image.service';
 
 @Module({
   controllers: [
+    GuestImageController,
     PublicArticlesController,
     PublicBenchmarkArenaController,
     PublicBrandReachController,
@@ -91,6 +94,7 @@ import { APP_INTERCEPTOR } from '@nestjs/core';
     WorkflowsModule,
   ],
   providers: [
+    GuestImageService,
     // Global, like every APP_INTERCEPTOR; it acts only on the public controllers.
     { provide: APP_INTERCEPTOR, useClass: PublicCacheControlInterceptor },
     PublicMediaService,

@@ -1,4 +1,5 @@
 import { IngredientFormat, Platform } from '@genfeedai/contracts';
+import { Image } from 'expo-image';
 import { Link } from 'expo-router';
 import { useState } from 'react';
 import {
@@ -10,9 +11,11 @@ import {
 } from 'react-native';
 import { ActionButton } from '@/components/ActionButton';
 import { ChoiceChips } from '@/components/ChoiceChips';
+import { ImagePresets } from '@/components/ImagePresets';
 import { InlineNotice } from '@/components/InlineNotice';
 import { MediaPreview } from '@/components/MediaPreview';
 import { createWorkflowScreenStyles } from '@/components/workflow-screen.styles';
+import { useGuest } from '@/contexts/guest-context';
 import { useMobileTheme } from '@/contexts/theme-context';
 import {
   type ImageGenerationState,
@@ -95,7 +98,8 @@ function ImageForm() {
   const { colors } = useMobileTheme();
   const styles = useThemedStyles(createWorkflowScreenStyles);
   const { generate, isBusy, state } = useImageGeneration();
-  const [prompt, setPrompt] = useState('');
+  const { preview } = useGuest();
+  const [prompt, setPrompt] = useState(preview.prompt);
   const [format, setFormat] = useState<IngredientFormat>(
     IngredientFormat.PORTRAIT,
   );
@@ -103,6 +107,19 @@ function ImageForm() {
 
   return (
     <View style={styles.section}>
+      {preview.imageUrl && (
+        <View style={styles.section}>
+          <Text style={styles.title}>Guest preview</Text>
+          <Image
+            source={{ uri: preview.imageUrl }}
+            style={{ width: '100%', aspectRatio: 1, borderRadius: 18 }}
+          />
+          <Text style={styles.meta}>
+            This preview is temporary. Generating a new image uses credits.
+          </Text>
+        </View>
+      )}
+      <ImagePresets disabled={isBusy} onPick={setPrompt} />
       <TextInput
         accessibilityLabel="Image prompt"
         editable={!isBusy}

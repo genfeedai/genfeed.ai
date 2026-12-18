@@ -44,7 +44,7 @@ export default {
 
     ios: {
       associatedDomains: ['applinks:genfeed.ai'],
-      buildNumber: '2',
+      buildNumber: '3',
       bundleIdentifier: 'ai.genfeed.mobile',
       infoPlist: {
         // HTTPS only, which Apple exempts from export-compliance paperwork.

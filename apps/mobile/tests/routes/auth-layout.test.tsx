@@ -7,7 +7,7 @@ import Index from '@/app/index';
 import { useMobileAuth } from '@/contexts/auth-context';
 
 describe('Auth route behavior', () => {
-  it('redirects signed-out users from the index route to login', () => {
+  it('redirects signed-out users from the index route to guest creation', () => {
     vi.mocked(useMobileAuth).mockReturnValue({
       getToken: vi.fn(),
       isLoaded: true,
@@ -21,11 +21,11 @@ describe('Auth route behavior', () => {
     render(<Index />);
 
     expect(screen.getByTestId('redirect').getAttribute('data-href')).toBe(
-      '/login',
+      '/guest',
     );
   });
 
-  it('redirects signed-in users from the index route to the agent', () => {
+  it('redirects signed-in users from the index route through onboarding status', () => {
     vi.mocked(useMobileAuth).mockReturnValue({
       getToken: vi.fn(),
       isLoaded: true,
@@ -45,7 +45,7 @@ describe('Auth route behavior', () => {
     render(<Index />);
 
     expect(screen.getByTestId('redirect').getAttribute('data-href')).toBe(
-      '/agent',
+      '/welcome',
     );
   });
 

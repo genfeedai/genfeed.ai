@@ -1,5 +1,5 @@
 import type { NativeThemeColors } from '@genfeedai/ui/semantic/mobile';
-import { useRouter } from 'expo-router';
+import { Redirect, useRouter } from 'expo-router';
 import { useState } from 'react';
 import {
   ActivityIndicator,
@@ -19,13 +19,15 @@ import { useThemedStyles } from '@/hooks/use-themed-styles';
 export default function Login() {
   const { colors } = useMobileTheme();
   const styles = useThemedStyles(createStyles);
-  const { isLoaded, signInWithEmail, signInWithGoogle } = useMobileAuth();
+  const { isLoaded, isSignedIn, signInWithEmail, signInWithGoogle } =
+    useMobileAuth();
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
 
+  if (isSignedIn) return <Redirect href="/welcome" />;
   const handleSignIn = async () => {
     if (!isLoaded || isLoading) {
       return;
@@ -34,7 +36,6 @@ export default function Login() {
     try {
       setIsLoading(true);
       await signInWithEmail({ email, password });
-      router.replace('/agent');
     } catch (err: unknown) {
       const error = err as { errors?: { message: string }[]; message?: string };
       Alert.alert(
@@ -50,7 +51,7 @@ export default function Login() {
     if (!isLoaded || isGoogleLoading || isLoading) return;
     setIsGoogleLoading(true);
     try {
-      if (await signInWithGoogle()) router.replace('/agent');
+      await signInWithGoogle();
     } catch (error) {
       Alert.alert(
         'Google sign-in failed',
@@ -63,6 +64,17 @@ export default function Login() {
 
   return (
     <View style={styles.container}>
+      <Pressable
+        accessibilityRole="button"
+        disabled={isLoading || isGoogleLoading}
+        onPress={() =>
+          router.canGoBack() ? router.back() : router.replace('/guest')
+        }
+      >
+        <Text style={{ color: colors.textMuted, paddingVertical: 16 }}>
+          Back to guest mode
+        </Text>
+      </Pressable>
       <View style={styles.header}>
         <Image
           source={require('../../assets/images/icon.png')}
