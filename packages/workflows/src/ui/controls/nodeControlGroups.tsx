@@ -1,5 +1,6 @@
 'use client';
 
+import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import type {
   AnnotationShapeData,
   CameraMovement,
@@ -244,6 +245,10 @@ export function useMotionControlGroups({
 
   const isTransfer = (values: Record<string, unknown>) =>
     values.mode === 'video_transfer';
+  // Kling 4 edits the video itself and has no input for these two options.
+  const isMotionTransferModel = (values: Record<string, unknown>) =>
+    isTransfer(values) &&
+    data.model === MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V3_MOTION_CONTROL;
   const transfer: ControlGroup = {
     description: translate('motion.transferGroupDescription'),
     fields: [
@@ -259,7 +264,7 @@ export function useMotionControlGroups({
       },
       {
         id: 'characterOrientation',
-        isVisible: isTransfer,
+        isVisible: isMotionTransferModel,
         kind: 'select',
         label: translate('motion.characterOrientation'),
         options: [
@@ -275,7 +280,7 @@ export function useMotionControlGroups({
       },
       {
         id: 'keepOriginalSound',
-        isVisible: isTransfer,
+        isVisible: isMotionTransferModel,
         kind: 'switch',
         label: translate('motion.keepOriginalSound'),
       },

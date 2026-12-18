@@ -93,6 +93,11 @@ describe('supported source pages', () => {
     ['https://www.youtube.com/watch?v=abc123', true],
     ['https://www.youtube.com/shorts/abcdefg', true],
     ['https://www.youtube.com/', false],
+    ['https://www.linkedin.com/feed/', false],
+    ['https://www.threads.net/@ada', false],
+    ['https://www.instagram.com/reels/', false],
+    ['https://www.tiktok.com/@ada', false],
+    ['https://notthreads.com/@ada/post/123', false],
     ['https://example.com/article', false],
   ])('%s -> %s', (href, expected) => {
     stubLocation(href);
@@ -101,6 +106,29 @@ describe('supported source pages', () => {
 });
 
 describe('visible Save source action', () => {
+  it.each([
+    ['linkedin', 'www.linkedin.com/posts/ada-123'],
+    ['linkedin', 'www.linkedin.com/feed/update/urn:li:activity:123/'],
+    ['linkedin', 'linkedin.com/pulse/story-123/'],
+    ['threads', 'www.threads.com/@ada/post/abc_1'],
+    ['threads', 'www.threads.net/t/a-b/'],
+    ['instagram', 'www.instagram.com/p/ABC/'],
+    ['instagram', 'instagram.com/reel/ABC/'],
+    ['instagram', 'www.instagram.com/reels/ABC/'],
+    ['tiktok', 'www.tiktok.com/@ada/video/123'],
+    ['tiktok', 'www.tiktok.com/@ada/photo/123'],
+  ])(
+    'offers the %s save action on %s and hides it on navigation home',
+    (name, path) => {
+      stubLocation(`https://${path}?tracking=1`);
+      const row = createSourceMenuItem(platform(name));
+      expect(isSourcePage()).toBe(true);
+      expect(row?.isAvailable?.()).toBe(true);
+      stubLocation(`https://${path.split('/')[0]}/`);
+      expect(row?.isAvailable?.()).toBe(false);
+    },
+  );
+
   it('adds one labelled button on a supported page and saves only on click', async () => {
     stubLocation('https://x.com/author/status/123');
     mocks.sendMessage.mockResolvedValue({
@@ -129,10 +157,67 @@ describe('visible Save source action', () => {
     );
   });
 
+  it('re-enables the button immediately after an error so the user can retry while keeping the error message', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    stubLocation('https://x.com/author/status/123');
+    mocks.sendMessage
+      .mockResolvedValueOnce({ error: 'Offline', success: false })
+      .mockResolvedValueOnce({
+        data: { deduplicated: false, source: { id: 'csource00000001' } },
+        success: true,
+      });
+
+    attachSourceButton(platform('twitter'));
+    const button = document
+      .querySelector('[data-genfeed-source]')
+      ?.shadowRoot?.querySelector('button') as HTMLButtonElement;
+
+    button.click();
+    await vi.waitFor(() => expect(button.title).toBe('Offline'));
+    expect(button.disabled).toBe(false);
+
+    // Retry immediately before the 3000ms reset window expires.
+    button.click();
+    await vi.waitFor(() => expect(mocks.sendMessage).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() =>
+      expect(button.title).toBe('Saved for later. Nothing was generated.'),
+    );
+    expect(button.disabled).toBe(true);
+
+    // Success display holds for 3000ms, then resets.
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(button.disabled).toBe(false);
+    expect(button.title).toBe('Save source for later');
+  });
+
+  it('never starts two concurrent captures while a save is already in flight', async () => {
+    let resolveSave: ((value: unknown) => void) | undefined;
+    stubLocation('https://x.com/author/status/123');
+    mocks.sendMessage.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveSave = resolve;
+        }),
+    );
+
+    attachSourceButton(platform('twitter'));
+    const button = document
+      .querySelector('[data-genfeed-source]')
+      ?.shadowRoot?.querySelector('button') as HTMLButtonElement;
+
+    button.click();
+    expect(button.disabled).toBe(true);
+    button.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(mocks.sendMessage).toHaveBeenCalledTimes(1);
+
+    resolveSave?.({ error: 'Temporary failure', success: false });
+    await vi.waitFor(() => expect(button.disabled).toBe(false));
+  });
+
   it('does not appear on unsupported networks or pages', () => {
     stubLocation('https://x.com/home');
     attachSourceButton(platform('twitter'));
-    stubLocation('https://www.linkedin.com/feed/update/1');
+    stubLocation('https://www.linkedin.com/feed/');
     attachSourceButton(platform('linkedin'));
     expect(document.querySelector('[data-genfeed-source]')).toBeNull();
   });
@@ -145,7 +230,7 @@ describe('visible Save source action', () => {
     expect(row?.isAvailable?.()).toBe(true);
     stubLocation('https://x.com/home');
     expect(row?.isAvailable?.()).toBe(false);
-    expect(createSourceMenuItem(platform('linkedin'))).toBeNull();
+    expect(createSourceMenuItem(platform('facebook'))).toBeNull();
     expect(createSourceMenuItem(null)).toBeNull();
   });
 

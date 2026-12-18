@@ -62,4 +62,29 @@ describe('credential serializer platform contract', () => {
       expect(output.data).not.toHaveProperty('attributes.grantedScopes');
     },
   );
+
+  it.each([
+    { edit: 'ok', grantedScopes: ['ads_read', 'ads_management'], read: 'ok' },
+    { edit: 'reconnect', grantedScopes: ['ads_read'], read: 'ok' },
+    {
+      edit: 'reconnect',
+      grantedScopes: ['pages_show_list'],
+      read: 'reconnect',
+    },
+  ])(
+    'derives Facebook ads read $read and edit $edit without exposing the scope list',
+    ({ edit, grantedScopes, read }) => {
+      const output = CredentialSerializer.serialize({
+        grantedScopes,
+        grantedScopesCapturedAt: '2026-12-01T00:00:00.000Z',
+        id: 'credential-facebook',
+        platform: 'FACEBOOK',
+      });
+
+      expect(output.data).toMatchObject({
+        attributes: { adsCapability: read, adsEditCapability: edit },
+      });
+      expect(output.data).not.toHaveProperty('attributes.grantedScopes');
+    },
+  );
 });

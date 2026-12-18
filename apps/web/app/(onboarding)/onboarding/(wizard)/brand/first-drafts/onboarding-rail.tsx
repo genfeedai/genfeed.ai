@@ -2,7 +2,6 @@
 
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { AccessStateProvider } from '@providers/access-state/access-state.provider';
-import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { AppRail } from '@/components/shell/app-rail/AppRail';
 import RailAccount, {
@@ -18,10 +17,8 @@ import { useAvailableRailApps } from '@/components/shell/use-available-rail-apps
  */
 export default function OnboardingRail() {
   const t = useTranslations('pages.onboarding.firstDrafts');
-  const pathname = usePathname();
   const { brandSlug, orgSlug } = useOrgUrl();
-  const { moduleAccess, modulePreferences, releaseVisibility } =
-    useAvailableRailApps();
+  const { moduleAccess, modulePreferences } = useAvailableRailApps();
 
   if (!orgSlug) return null;
 
@@ -33,7 +30,9 @@ export default function OnboardingRail() {
     >
       <AppRail
         brandSlug={brandSlug || undefined}
-        currentPath={pathname}
+        // Onboarding runs inside the Agent focus thread, so Agent is active
+        // on the rail while every other app stays locked until setup finishes.
+        currentPath={`/${orgSlug}/~/agent`}
         footer={
           // The rail items read the access state (which apps the workspace has).
           <AccessStateProvider>
@@ -45,7 +44,6 @@ export default function OnboardingRail() {
         moduleAccess={moduleAccess}
         modulePreferences={modulePreferences}
         orgSlug={orgSlug}
-        releaseVisibility={releaseVisibility}
         surface="desktop"
       />
     </aside>

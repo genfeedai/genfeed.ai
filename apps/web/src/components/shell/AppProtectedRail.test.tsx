@@ -121,6 +121,7 @@ vi.mock('@genfeedai/contracts/constants', async () => ({
   )),
   ...(await import('@genfeedai/contracts/constants/release-items.constant')),
   ...(await import('@genfeedai/contracts/constants/route-manifest.constant')),
+  ...(await import('@genfeedai/contracts/constants/routes.constant')),
   APP_DISPLAY_LABELS: {
     admin: 'Admin',
     agent: 'Agent',
@@ -132,44 +133,6 @@ vi.mock('@genfeedai/contracts/constants', async () => ({
     publishing: 'Publishing',
     workspace: 'Workspace',
   },
-  APP_ROUTE_PREFIXES: {
-    ADMIN: '/admin',
-    SETTINGS: '/settings',
-    WORKSPACE: '/workspace',
-  },
-  APP_ROUTES: {
-    AGENT: {
-      JOURNEY: '/agent/journey',
-      NEW: '/agent/new',
-      ROOT: '/agent',
-    },
-    CONNECTORS: {
-      AGENTS: '/connectors/agents',
-      API_KEYS: '/connectors/api-keys',
-      CHANNELS: '/settings/profile',
-      PROVIDERS: '/connectors/providers',
-      ROOT: '/connectors',
-      WEBHOOKS: '/connectors/webhooks',
-    },
-    LIBRARY: { ASSETS: '/library/assets' },
-    LOGIN: '/login',
-    LOGOUT: '/logout',
-    OAUTH: '/oauth',
-    SETTINGS: {
-      BRANDS: '/settings/brands',
-      PUBLISHING: '/settings/publishing',
-    },
-    SIGN_UP: '/signup',
-    APPS: { ROOT: '/apps' },
-    WORKSPACE: {
-      ACTIVITY: '/workspace/activity',
-      OVERVIEW: '/workspace/overview',
-    },
-  },
-  createBrandAppRoute: (orgSlug: string, brandSlug: string, routePath = '/') =>
-    `/${orgSlug}/${brandSlug}${routePath.startsWith('/') ? routePath : `/${routePath}`}`,
-  createOrganizationAppRoute: (orgSlug: string, routePath = '/') =>
-    `/${orgSlug}/~${routePath.startsWith('/') ? routePath : `/${routePath}`}`,
 }));
 
 vi.mock('@hooks/navigation/use-org-url', () => ({
@@ -397,9 +360,8 @@ describe('AppProtectedRail', () => {
       expect.objectContaining({
         surface: 'drawer',
         pinnedAppIds: ['playground'],
-        releaseVisibility: expect.objectContaining({ agent: false }),
         modulePreferences: expect.objectContaining({
-          playground: true,
+          playground: false,
           storyboard: false,
           publishing: true,
           analytics: true,
@@ -426,7 +388,7 @@ describe('AppProtectedRail', () => {
       expect.objectContaining({
         installedAppIds: ['playground', 'turbo'],
         moduleAccess: expect.objectContaining({
-          playground: { isAllowed: true, reason: null },
+          playground: { isAllowed: false, reason: 'disabled' },
           clipper: { isAllowed: false, reason: 'unreleased' },
         }),
       }),
@@ -451,10 +413,6 @@ describe('AppProtectedRail', () => {
     render(<AppProtectedRail orgSlug="acme" />);
     expect(appRailSpy).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        releaseVisibility: expect.objectContaining({
-          agent: true,
-          storyboard: true,
-        }),
         moduleAccess: expect.objectContaining({
           clipper: { isAllowed: true, reason: null },
         }),

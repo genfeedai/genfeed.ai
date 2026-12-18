@@ -1,4 +1,10 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import PostDetailThreadFooter, {
   type PostDetailThreadFooterProps,
@@ -17,7 +23,21 @@ vi.mock('next-intl', () => ({
 }));
 
 vi.mock('@/components/editors/LazyRichTextEditor', () => ({
-  default: () => null,
+  default: ({
+    onChange,
+    placeholder,
+    value,
+  }: {
+    onChange: (value: string) => void;
+    placeholder?: string;
+    value: string;
+  }) => (
+    <textarea
+      onChange={(event) => onChange(event.target.value)}
+      placeholder={placeholder}
+      value={value}
+    />
+  ),
 }));
 
 function buildProps(
@@ -47,7 +67,10 @@ function buildProps(
   };
 }
 
-const replyBox = () => screen.getByLabelText('Next post in the thread');
+const replyBox = () =>
+  within(
+    screen.getByRole('group', { name: 'Next post in the thread' }),
+  ).getByRole('textbox');
 const addButton = () => screen.getByRole('button', { name: /Add reply/ });
 
 describe('PostDetailThreadFooter reply composer', () => {
@@ -66,11 +89,15 @@ describe('PostDetailThreadFooter reply composer', () => {
     const handleAddReply = vi.fn().mockResolvedValue(undefined);
     render(<PostDetailThreadFooter {...buildProps({ handleAddReply })} />);
 
-    fireEvent.change(replyBox(), { target: { value: '  Second thought  ' } });
+    fireEvent.change(replyBox(), {
+      target: { value: '<p>Second <strong>thought</strong></p>' },
+    });
     fireEvent.click(addButton());
 
     await waitFor(() => expect(replyBox()).toHaveValue(''));
-    expect(handleAddReply).toHaveBeenCalledWith('Second thought');
+    expect(handleAddReply).toHaveBeenCalledWith(
+      '<p>Second <strong>thought</strong></p>',
+    );
   });
 
   it('submits with Cmd+Enter', async () => {
@@ -95,6 +122,20 @@ describe('PostDetailThreadFooter reply composer', () => {
     await waitFor(() => expect(handleAddReply).toHaveBeenCalled());
     await waitFor(() => expect(addButton()).not.toBeDisabled());
     expect(replyBox()).toHaveValue('Keep me');
+  });
+
+  it('keeps the button disabled while the editor holds only empty paragraphs', () => {
+    render(<PostDetailThreadFooter {...buildProps()} />);
+
+    fireEvent.change(replyBox(), { target: { value: '<p></p><p> </p>' } });
+
+    expect(addButton()).toBeDisabled();
+  });
+
+  it('carries the number the next post gets in the thread', () => {
+    render(<PostDetailThreadFooter {...buildProps({ nextPosition: 3 })} />);
+
+    expect(screen.getByText('3')).toBeVisible();
   });
 
   it('blocks a reply over the X limit', () => {

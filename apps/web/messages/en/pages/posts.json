@@ -15,6 +15,7 @@
       "reviewLink": "Open review queue",
       "scheduled": "Scheduled"
     },
+    "showMore": "Show more",
     "dropBlocked": "That release can't be moved right now",
     "dropMissingSchedule": "That release has no scheduled date to move to",
     "dropRefused": "That column can't be changed by dragging a card",
@@ -56,6 +57,7 @@
       "publishNow": "Publish now",
       "remix": "Remix",
       "repurpose": "Repurpose",
+      "translate": "Translate",
       "schedule": "Schedule",
       "scheduling": "Scheduling…",
       "threadLengthOption": "{count} tweets",
@@ -146,6 +148,17 @@
       "title": "How should this reach TikTok?"
     },
     "cardBody": {
+      "impressions": "Impressions",
+      "reach": "Members reached",
+      "reactions": "Reactions",
+      "comments": "Comments",
+      "reshares": "Reshares",
+      "saves": "Saves",
+      "sends": "Sends",
+      "clicks": "Link clicks",
+      "followersGained": "Followers gained",
+      "profileViews": "Profile views",
+      "upvoteRatio": "Upvote ratio",
       "publishedOn": "Published {date}",
       "title": "Title",
       "enterPostTitle": "Enter post title",
@@ -378,6 +391,7 @@
         "deletePost": "Delete post",
         "createRemix": "Create remix",
         "repurposeToAnotherChannel": "Repurpose to another channel",
+        "translatePost": "Translate",
         "openOnPlatform": "Open on platform"
       },
       "tableActions": {
@@ -388,7 +402,8 @@
         "editPost": "Edit Post",
         "delete": "Delete",
         "createRemix": "Create Remix",
-        "repurposeToAnotherChannel": "Repurpose to another channel"
+        "repurposeToAnotherChannel": "Repurpose to another channel",
+        "translatePost": "Translate"
       },
       "columns": {
         "viewIngredient": "View ingredient",

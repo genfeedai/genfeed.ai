@@ -86,6 +86,7 @@ export const ORGANIZATION_CATCH_ALL_PAGE = '/:orgSlug/~/:orgRootApp/*segments?';
  * expansions stay in the list below.
  */
 export const ORGANIZATION_APP_CATCH_ALL_PAGES = Object.freeze([
+  '/:orgSlug/~/ads/*segments?',
   '/:orgSlug/~/library/*segments?',
   '/:orgSlug/~/publishing/*segments?',
   '/:orgSlug/~/publishing/campaigns/*segments?',
@@ -93,6 +94,8 @@ export const ORGANIZATION_APP_CATCH_ALL_PAGES = Object.freeze([
 ] as const);
 
 export const ORGANIZATION_CATCH_ALL_EXPANSIONS = Object.freeze([
+  '/:orgSlug/~/ads',
+  '/:orgSlug/~/ads/campaigns',
   '/:orgSlug/~/newsletter',
   '/:orgSlug/~/newsletter/issues',
   '/:orgSlug/~/newsletter/issues/:id',
@@ -176,6 +179,7 @@ export const PUBLIC_ROUTE_CLASSIFICATION_REGISTRY = Object.freeze([
   // service worker renders /~offline after failed navigation.
   ...classifyPublicRoutes('app', 'system', ['/~offline'] as const),
   ...classifyPublicRoutes('app', 'transactional', [
+    '/draft-feedback',
     '/managed-credits/success',
   ] as const),
   ...classifyPublicRoutes('website', 'marketing', [
@@ -224,8 +228,11 @@ export const PUBLIC_ROUTE_CLASSIFICATION_REGISTRY = Object.freeze([
     '/gemini',
     '/gemini/:channel',
     '/gift-pages/:language/:occasion/*path?',
+    '/gift-pages/:language/:occasion/film/:token',
+    '/gift-pages/:language/:occasion/start',
     '/hermes',
     '/hermes/:channel',
+    '/grow-your-audience',
     '/grok',
     '/grok/:channel',
     '/grok-bot',
@@ -234,7 +241,7 @@ export const PUBLIC_ROUTE_CLASSIFICATION_REGISTRY = Object.freeze([
     '/instagram',
     '/integrations',
     '/integrations/:slug',
-    '/launch-content',
+    '/launch',
     '/linkedin',
     '/locales/:locale',
     '/locales/:locale/:client',
@@ -267,6 +274,7 @@ export const PUBLIC_ROUTE_CLASSIFICATION_REGISTRY = Object.freeze([
     '/products/:slug',
     '/research',
     '/self-hosted',
+    '/show-up-every-day',
     '/sitemap',
     '/skills',
     '/turbo',

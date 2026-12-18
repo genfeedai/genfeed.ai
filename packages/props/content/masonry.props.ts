@@ -71,6 +71,8 @@ interface BaseMasonryProps<T extends IIngredient = IIngredient> {
   onEditIngredient?: (ingredient: T) => void;
   onShareIngredient?: (ingredient: T) => void;
   onSeeDetails?: (ingredient: T) => void;
+  /** Opens the asset in the full-size preview lightbox directly from the tile. */
+  onOpenFullSize?: (ingredient: T) => void;
   /** Put this asset's title into edit mode (the inspector owns the field). */
   onRename?: (ingredient: T) => void;
   onConvertToVideo?: (ingredient: T) => void;
@@ -130,6 +132,7 @@ export interface MasonryChildrenProps extends MasonryBaseProps {
   getItemKey?: never;
   renderItem?: never;
   getItemAspectRatio?: never;
+  getItemSpan?: never;
   overscanPx?: never;
   pinnedKeys?: never;
   virtualizeThreshold?: never;
@@ -144,6 +147,8 @@ export interface VirtualizedMasonryProps<T = unknown> extends MasonryBaseProps {
     item: T,
     index: number,
   ) => number | string | null | undefined;
+  /** Columns an item takes: two for a landscape video, one otherwise. */
+  getItemSpan?: (item: T, index: number) => number;
   overscanPx?: number;
   pinnedKeys?: ReadonlySet<string>;
   virtualizeThreshold?: number;

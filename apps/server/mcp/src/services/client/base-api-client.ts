@@ -10,6 +10,10 @@ import {
   UNATTRIBUTED_FORWARDED_HEADER,
   UNATTRIBUTED_FORWARDED_VALUE,
 } from '@genfeedai/contracts/constants';
+import {
+  deserializeResource,
+  type JsonApiResponseDocument,
+} from '@genfeedai/helpers/data/json-api/json-api.helper';
 import type { LoggerService } from '@libs/logger/logger.service';
 import type { ConfigService } from '@mcp/config/config.service';
 import { resolveApiBaseUrl } from '@mcp/shared/utils/api-url.util';
@@ -52,7 +56,7 @@ function readCauseCode(error: ApiError): string | undefined {
     : undefined;
 }
 
-function readRetryAfterSeconds(error: ApiError): number | undefined {
+export function readRetryAfterSeconds(error: ApiError): number | undefined {
   const headers = error.response?.headers;
   if (!isHeaderRecord(headers)) return undefined;
   const fromGetter =
@@ -346,6 +350,14 @@ export class BaseApiClient {
   /** `data.data` → `data` → `{}`. */
   unwrapObject<T = Record<string, unknown>>(response: AxiosResponse): T {
     return (response.data?.data || response.data || {}) as T;
+  }
+
+  /**
+   * A JSON:API resource as one plain object, with its related records (kept in
+   * `included` on the wire) read into place.
+   */
+  unwrapResource<T>(response: AxiosResponse<JsonApiResponseDocument>): T {
+    return deserializeResource<T>(response.data);
   }
 
   /** `data.data.attributes` → `data.data` → `{}`. */

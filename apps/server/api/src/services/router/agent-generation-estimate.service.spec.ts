@@ -3,6 +3,7 @@ import { resolveIdeaGenerationParams } from '@api/collections/turbo-projects/ser
 import { testModelCreditQuote } from '@api/helpers/utils/credits/model-billable-quote.fixture';
 import { AgentGenerationEstimateService } from '@api/services/router/agent-generation-estimate.service';
 import { EstimateGenerationCreditsDto } from '@api/services/router/dto/estimate-generation-credits.dto';
+import { testMediaTaskModel } from '@api/services/router/media-task-model.fixture';
 import { ModelCategory } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { AgentGenerationQuoteUnavailableReason } from '@genfeedai/contracts/interfaces';
@@ -30,6 +31,7 @@ describe('AgentGenerationEstimateService', () => {
       findOne: async () => validateModelForOrg(),
     } as never),
     { buildPrompt: vi.fn() } as never,
+    testMediaTaskModel(),
   );
   const input = {
     category: ModelCategory.IMAGE as const,
@@ -506,15 +508,18 @@ describe('AgentGenerationEstimateService', () => {
       modelKey: model.key,
     });
     expect(await validate(dto)).toEqual([]);
-    expect(
-      (
-        await validate(
-          Object.assign(new EstimateGenerationCreditsDto(), {
-            category: 'image',
-          }),
-        )
-      ).some((error) => error.property === 'prompt'),
-    ).toBe(true);
+    const withoutPrompt = (autoSelectModel?: boolean) =>
+      validate(
+        Object.assign(new EstimateGenerationCreditsDto(), {
+          autoSelectModel,
+          category: 'image',
+        }),
+      );
+    // Auto ranks on the prompt; a saved default needs none.
+    expect((await withoutPrompt(true)).map((error) => error.property)).toEqual([
+      'prompt',
+    ]);
+    expect(await withoutPrompt()).toEqual([]);
   });
   it('resolves an Auto image edit through the edit default and quotes the admission quality selector', async () => {
     resolveModelKey.mockResolvedValue({ key: 'ideogram-ai/ideogram-4-5' });

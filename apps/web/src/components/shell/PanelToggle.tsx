@@ -15,6 +15,7 @@ type PanelToggleProps = {
   /** Overlaid on the icon, e.g. the unread dot. */
   readonly badge?: ReactNode;
   readonly icon: ReactNode;
+  readonly isDisabled?: boolean;
   readonly isPressed: boolean;
   readonly label: string;
   readonly onToggle: () => void;
@@ -30,6 +31,7 @@ export default function PanelToggle({
   ariaKeyShortcuts,
   badge,
   icon,
+  isDisabled = false,
   isPressed,
   label,
   onToggle,
@@ -38,7 +40,7 @@ export default function PanelToggle({
   return (
     // ui-guard-allow:selection-button -- discloses a panel (aria-expanded) and shows it open; not a choice group
     <Button
-      aria-controls={ariaControls}
+      aria-controls={isDisabled ? undefined : ariaControls}
       aria-expanded={isPressed}
       aria-keyshortcuts={ariaKeyShortcuts}
       ariaLabel={label}
@@ -49,12 +51,14 @@ export default function PanelToggle({
       )}
       data-active={isPressed ? 'true' : 'false'}
       data-testid={testId}
+      isDisabled={isDisabled}
       onClick={onToggle}
       size={ButtonSize.ICON}
       tooltip={label}
       type="button"
       variant={isPressed ? ButtonVariant.SECONDARY : ButtonVariant.GHOST}
-      withWrapper={false}
+      withWrapper={isDisabled}
+      wrapperClassName="cursor-default"
     >
       {icon}
       {badge}

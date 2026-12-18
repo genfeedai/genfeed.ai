@@ -18,6 +18,7 @@ import { createPortal } from 'react-dom';
 import ArticleCompareSlider from './article-compare-slider';
 import { hasArticleExperience } from './article-experience-slugs';
 import ArticleGenerationBlock from './article-generation-block';
+import type { ArticleReferral } from './article-generations';
 import { splitArticleBody } from './article-generations';
 
 /** Only one article has a lab; the rest never download it. */
@@ -119,7 +120,8 @@ export default function ArticleContent({
   sections = [],
   sectionsLabel = 'Article sections',
   slug,
-}: ArticleContentProps): React.ReactElement {
+  referralCode,
+}: ArticleContentProps & ArticleReferral): React.ReactElement {
   const containerRef = useRef<HTMLDivElement>(null);
   const [actions, setActions] = useState<CodeBlockAction[]>([]);
 
@@ -140,6 +142,31 @@ export default function ArticleContent({
     if (!container || !sanitizedHtml) {
       return;
     }
+
+    // Keep fragment navigation working even when clipboard access is denied.
+    const copySectionLink = (event: MouseEvent) => {
+      if (
+        !(event.target instanceof Element) ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey
+      )
+        return;
+      const link = event.target.closest<HTMLAnchorElement>(
+        'a.gen-heading-anchor[href^="#"]',
+      );
+      const canonical = document.querySelector<HTMLLinkElement>(
+        'link[rel="canonical"]',
+      );
+      if (link?.hash && canonical?.href) {
+        const url = new URL(canonical.href);
+        url.search = '';
+        url.hash = link.hash;
+        void copyText(url.href).catch(() => false);
+      }
+    };
+    container.addEventListener('click', copySectionLink);
 
     const mounted = [...container.querySelectorAll('pre')].map(
       (pre, index): CodeBlockAction => {
@@ -173,6 +200,7 @@ export default function ArticleContent({
     setActions(mounted);
 
     return () => {
+      container.removeEventListener('click', copySectionLink);
       for (const action of mounted) {
         const wrapper = action.mount.parentElement;
         action.mount.remove();
@@ -249,6 +277,7 @@ export default function ArticleContent({
             return generation ? (
               <ArticleGenerationBlock
                 generation={generation}
+                referralCode={referralCode}
                 key={segment.key}
               />
             ) : null;

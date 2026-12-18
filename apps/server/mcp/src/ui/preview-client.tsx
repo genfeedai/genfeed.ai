@@ -8,7 +8,6 @@ import {
   formatPlatformLabel,
 } from '@genfeedai/contracts';
 import type {
-  McpApprovalDecision,
   McpCard,
   McpCardAction,
   McpCardMedia,
@@ -18,6 +17,7 @@ import type {
 import type {
   BrandListProps,
   CardPreviewProps,
+  CardPromptRequest,
   FollowUpState,
   ImagePreview,
   MediaPreviewProps,
@@ -55,9 +55,15 @@ import {
   PendingPreview,
   presentStatus,
   ReloadPreviewButton,
+  StatusCheckLine,
   StatusText,
 } from '@mcp/ui/card-parts';
 import { cards } from '@mcp/ui/card-preview-data';
+import {
+  CardPreviewDialog,
+  hasPromptDialogTrigger,
+  mediaPromptDetails,
+} from '@mcp/ui/card-preview-dialog';
 import { ScheduleReviewDetails } from '@mcp/ui/card-schedule-review-details';
 import {
   Description,
@@ -75,17 +81,25 @@ import {
 } from '@mcp/ui/card-urls';
 import { VersionSplit, VersionsReview } from '@mcp/ui/card-versions';
 import {
+  persistFollowUps,
+  persistResolvedApprovals,
+  restoreFollowUps,
+  restoreResolvedApprovals,
+} from '@mcp/ui/card-widget-state';
+import {
   hasShowableMedia,
   jobStatusCall,
   mergeFresh,
   readFreshCard,
   useMediaFailure,
 } from '@mcp/ui/use-card-media';
+import { useCardPages } from '@mcp/ui/use-card-pages';
 import uiMessages from '@preview-messages/ui';
 import Card from '@ui/card/Card';
 import PlatformBadge from '@ui/display/platform-badge/PlatformBadge';
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import MediaPlayer from '@ui/media-player/MediaPlayer';
+import PaginationStepper from '@ui/navigation/pagination/PaginationStepper';
 import PlatformPreview from '@ui/posts/platform-preview/PlatformPreview';
 import { Badge } from '@ui/primitives/badge';
 import { BrandAvatar } from '@ui/primitives/brand-avatar';
@@ -95,103 +109,24 @@ import {
   DefinitionList,
   DefinitionTerm,
 } from '@ui/primitives/definition-list';
-import {
-  Dialog,
-  DialogBody,
-  DialogClose,
-  DialogContent,
-  DialogTitle,
-} from '@ui/primitives/dialog';
 import { EmptyState } from '@ui/primitives/empty-state';
 import { Skeleton } from '@ui/primitives/skeleton';
 import Spinner from '@ui/primitives/spinner';
 import { Heading } from '@ui/typography/heading';
 import { MetaLine } from '@ui/typography/meta-line';
 import { Text } from '@ui/typography/text';
-import { BookOpen, ExternalLink, Maximize2, Music } from 'lucide-react';
+import {
+  BookOpen,
+  ExternalLink,
+  FileText,
+  Maximize2,
+  Music,
+} from 'lucide-react';
 import Image from 'next/image';
 import { NextIntlClientProvider } from 'next-intl';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { createRoot } from 'react-dom/client';
-import { z } from 'zod';
-
-const persistedFollowUps = z
-  .array(
-    z.object({
-      cardId: z.string().max(200),
-      prompt: z.string().max(600),
-      label: z.string().max(40),
-      status: z.enum(['pending', 'accepted', 'unknown']),
-    }),
-  )
-  .max(24);
-
-function restoreFollowUps(): Map<string, FollowUpState> {
-  const parsed = persistedFollowUps.safeParse(
-    record(record(Reflect.get(window, 'openai')).widgetState).genfeedFollowUps,
-  );
-  return new Map(
-    parsed.success
-      ? parsed.data.map(({ cardId, ...state }) => [
-          cardId,
-          {
-            ...state,
-            status: state.status === 'pending' ? 'unknown' : state.status,
-          },
-        ])
-      : [],
-  );
-}
-
-/** Merges into the host's saved widget state, where the host keeps one. */
-function writeWidgetState(patch: Record<string, unknown>) {
-  const host = record(Reflect.get(window, 'openai'));
-  if (typeof host.setWidgetState !== 'function') return;
-  try {
-    host.setWidgetState({ ...record(host.widgetState), ...patch });
-  } catch {
-    // Widget persistence is optional; the live card still keeps its lock.
-  }
-}
-
-function persistFollowUps(states: Map<string, FollowUpState>) {
-  writeWidgetState({
-    genfeedFollowUps: [...states]
-      .filter(([, state]) => state.status !== 'failed')
-      .slice(-24)
-      .map(([cardId, state]) => ({ cardId, ...state })),
-  });
-}
-
-const persistedApprovals = z
-  .record(
-    z.string().max(200),
-    z.enum(['approve', 'decline', 'request_changes']),
-  )
-  .refine((answers) => Object.keys(answers).length <= 24);
-
-/**
- * Approvals this card already answered, so a reopened conversation shows the
- * outcome instead of live buttons. Only hosts that keep widget state remember.
- */
-function restoreResolvedApprovals(): Record<string, McpApprovalDecision> {
-  const parsed = persistedApprovals.safeParse(
-    record(record(Reflect.get(window, 'openai')).widgetState)
-      .genfeedResolvedApprovals,
-  );
-  return parsed.success ? parsed.data : {};
-}
-
-function persistResolvedApprovals(
-  answers: Record<string, McpApprovalDecision>,
-) {
-  writeWidgetState({
-    genfeedResolvedApprovals: Object.fromEntries(
-      Object.entries(answers).slice(-24),
-    ),
-  });
-}
 
 /** How long the card waits on an answer before it says the outcome is unknown. */
 const APPROVAL_ANSWER_TIMEOUT_MS = 10 * 60 * 1000;
@@ -230,6 +165,7 @@ function readView(result: unknown): McpCardView | undefined {
     title: text(view.title) || 'Genfeed content',
     isCountHidden: view.isCountHidden === true,
     isApproval: view.isApproval === true,
+    isStatusCheck: view.isStatusCheck === true,
     total:
       typeof view.total === 'number' && Number.isFinite(view.total)
         ? Math.max(0, view.total)
@@ -401,6 +337,7 @@ function usePendingCard(
 function readFirstCard(result: unknown): McpCard | undefined {
   return readView(result)?.cards[0];
 }
+
 function MediaPreview({
   item,
   bridge,
@@ -516,6 +453,7 @@ function CardPreview({
   item,
   bridge,
   openImage,
+  openPrompt,
   openArticle,
   selectedId,
   resolvedApprovals,
@@ -531,6 +469,7 @@ function CardPreview({
   const [failedCoverId, setFailedCoverId] = useState<string | null>(null);
   const {
     hasError: failed,
+    retryVersion,
     isReloading,
     onError: onMediaError,
     onReload,
@@ -624,6 +563,7 @@ function CardPreview({
           </Heading>
         )}
         <PlatformPreview
+          key={retryVersion}
           className="min-w-0"
           isPublished={current.status.toLowerCase() === 'published'}
           target={{
@@ -665,6 +605,21 @@ function CardPreview({
             ) : undefined
           }
           showValidation={false}
+          // A person approving a post must see all of it, so a review never
+          // cuts the caption.
+          onReadMore={
+            current.scheduleReview
+              ? undefined
+              : (trigger) =>
+                  openArticle(
+                    title ??
+                      (current.platform
+                        ? `${platformName(current.platform)} post`
+                        : 'Post'),
+                    current.description,
+                    trigger,
+                  )
+          }
           renderMedia={(mediaItem) =>
             mediaUrl(mediaItem.url, bridge.origins) ||
             (mediaItem.kind === 'image' &&
@@ -741,10 +696,17 @@ function CardPreview({
       </article>
     );
   }
-  if (current.kind === 'audio' && !current.isPending && !isJobFailed)
+  if (current.kind === 'audio' && !current.isPending && !isJobFailed) {
+    const audioPrompt = mediaPromptDetails(current);
+    const showAudioPrompt = hasPromptDialogTrigger(current) && audioPrompt;
     return (
-      <article className="media-card min-w-0">
-        <Card data-testid="preview-card" padding={CardPadding.NONE}>
+      <article className="media-card flex min-w-0 flex-col">
+        <Card
+          data-testid="preview-card"
+          padding={CardPadding.NONE}
+          className="h-full"
+          bodyClassName="flex-1"
+        >
           <div className="relative">
             <MediaPlayer
               variant="tile"
@@ -761,14 +723,30 @@ function CardPreview({
               }
               className="w-full"
             />
-            {link && (
-              <div className="absolute top-1.5 right-1.5">
-                <IconAction
-                  bridge={bridge}
-                  icon={<ExternalLink aria-hidden="true" />}
-                  label="Open audio"
-                  url={link}
-                />
+            {(showAudioPrompt || link) && (
+              <div className="absolute top-1.5 right-1.5 flex items-center gap-1">
+                {showAudioPrompt && (
+                  <IconAction
+                    bridge={bridge}
+                    icon={<FileText aria-hidden="true" />}
+                    label={`View prompt for ${current.title || 'Audio'}`}
+                    onClick={(trigger) =>
+                      openPrompt({
+                        prompt: audioPrompt,
+                        title: `${current.title || 'Audio'} prompt`,
+                        trigger,
+                      })
+                    }
+                  />
+                )}
+                {link && (
+                  <IconAction
+                    bridge={bridge}
+                    icon={<ExternalLink aria-hidden="true" />}
+                    label="Open audio"
+                    url={link}
+                  />
+                )}
               </div>
             )}
           </div>
@@ -776,8 +754,15 @@ function CardPreview({
         {failedNotice}
       </article>
     );
+  }
   const isArticle = current.kind === 'article';
   const article = current.body || current.description;
+  const promptDetails = isMedia ? mediaPromptDetails(current) : undefined;
+  const showPromptAction =
+    isMedia &&
+    !current.isPending &&
+    hasPromptDialogTrigger(current) &&
+    Boolean(promptDetails);
   const headerControls = (
     <div className="flex h-5 items-center gap-1">
       {current.isPending ? (
@@ -793,6 +778,20 @@ function CardPreview({
           label="Read the full article"
           onClick={(trigger) =>
             openArticle(current.title || 'Article', article, trigger)
+          }
+        />
+      ) : null}
+      {showPromptAction && promptDetails ? (
+        <IconAction
+          bridge={bridge}
+          icon={<FileText aria-hidden="true" />}
+          label={`View prompt for ${current.title || current.kind}`}
+          onClick={(trigger) =>
+            openPrompt({
+              prompt: promptDetails,
+              title: `${current.title || 'Media'} prompt`,
+              trigger,
+            })
           }
         />
       ) : null}
@@ -815,13 +814,17 @@ function CardPreview({
     </div>
   );
   return (
-    <article className={`${isMedia ? 'media-card' : 'content-card'} min-w-0`}>
+    <article
+      className={`${isMedia ? 'media-card flex flex-col' : 'content-card'} min-w-0`}
+    >
       <Card
         data-testid="preview-card"
         label={title}
         labelAs="h2"
         isLabelWrapped
         gap={CardGap.SM}
+        className={isMedia ? 'h-full' : undefined}
+        bodyClassName={isMedia ? 'flex-1' : undefined}
         icon={
           !isMedia && current.platform ? (
             <PlatformBadge
@@ -906,13 +909,15 @@ function CardPreview({
           </Text>
         )}
         {isMedia && !current.isPending && !failed && !isJobFailed ? (
-          <FollowUpButtons
-            actions={current.actions}
-            isDisabled={Boolean(isActionPending)}
-            state={followUpState}
-            onAction={onAction}
-            title={title ?? ''}
-          />
+          <div className="mt-auto">
+            <FollowUpButtons
+              actions={current.actions}
+              isDisabled={Boolean(isActionPending)}
+              state={followUpState}
+              onAction={onAction}
+              title={title ?? ''}
+            />
+          </div>
         ) : null}
       </Card>
     </article>
@@ -979,6 +984,7 @@ function Preview({ result, notice, bridge }: PreviewProps) {
   const [leftOutPosts, setLeftOutPosts] = useState<Record<string, number[]>>(
     {},
   );
+  const [isCheckOpen, setIsCheckOpen] = useState(false);
   const isSelectingRef = useRef(false);
   const resultView = useMemo(() => readView(result), [result]);
   const view = switched ?? resultView;
@@ -987,7 +993,10 @@ function Preview({ result, notice, bridge }: PreviewProps) {
   const closeButton = useRef<HTMLButtonElement | null>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: A new tool result closes the previous media dialog.
   useEffect(() => {
-    if (image && bridge.displayModes.includes('fullscreen'))
+    if (
+      (image?.src || image?.content) &&
+      bridge.displayModes.includes('fullscreen')
+    )
       bridge
         .request('ui/request-display-mode', { mode: 'inline' })
         .catch(() => undefined);
@@ -995,6 +1004,7 @@ function Preview({ result, notice, bridge }: PreviewProps) {
     setSwitched(undefined);
     setSwitchError('');
     setSelectedBrandId('');
+    setIsCheckOpen(false);
     setResolvedApprovals(restoreResolvedApprovals());
     setLeftOutPosts({});
     bridge.resize();
@@ -1238,12 +1248,22 @@ function Preview({ result, notice, bridge }: PreviewProps) {
       });
   }
   function openImage(src: string, title: string, trigger: HTMLElement) {
+    const matched = view?.cards.find(
+      (entry) =>
+        trustedImageUrl(entry.url, bridge.origins) === src ||
+        trustedImageUrl(entry.thumbnailUrl, bridge.origins) === src,
+    );
+    const prompt = matched ? mediaPromptDetails(matched) : undefined;
     returnFocus.current = trigger;
-    setImage({ src, title, trigger });
+    setImage({ src, title, trigger, prompt });
     if (bridge.displayModes.includes('fullscreen'))
       bridge
         .request('ui/request-display-mode', { mode: 'fullscreen' })
         .catch(() => undefined);
+  }
+  function openPrompt({ title, trigger, prompt }: CardPromptRequest) {
+    returnFocus.current = trigger;
+    setImage({ title, trigger, prompt });
   }
   function openArticle(title: string, content: string, trigger: HTMLElement) {
     returnFocus.current = trigger;
@@ -1254,8 +1274,9 @@ function Preview({ result, notice, bridge }: PreviewProps) {
         .catch(() => undefined);
   }
   function closeImage() {
+    const shouldRestoreInline = Boolean(image?.src || image?.content);
     setImage(null);
-    if (bridge.displayModes.includes('fullscreen'))
+    if (shouldRestoreInline && bridge.displayModes.includes('fullscreen'))
       bridge
         .request('ui/request-display-mode', { mode: 'inline' })
         .catch(() => undefined);
@@ -1274,6 +1295,25 @@ function Preview({ result, notice, bridge }: PreviewProps) {
     view.cards.length > 0 &&
     view.cards.every((item) =>
       item.actions?.some((action) => action.kind === 'select_brand'),
+    );
+  const { cards, pager } = useCardPages({
+    view,
+    isBrandList,
+    onTurn: () => bridge.resize(),
+  });
+  const checkedCard =
+    view?.isStatusCheck && !isCheckOpen ? view.cards[0] : undefined;
+  if (checkedCard)
+    return (
+      <div className="px-3 py-2">
+        <StatusCheckLine
+          current={checkedCard}
+          onShowPreview={() => {
+            flushSync(() => setIsCheckOpen(true));
+            bridge.resize();
+          }}
+        />
+      </div>
     );
   return (
     <>
@@ -1384,6 +1424,7 @@ function Preview({ result, notice, bridge }: PreviewProps) {
                   onUpdate={onUpdate}
                   bridge={bridge}
                   openImage={openImage}
+                  openPrompt={openPrompt}
                   openArticle={openArticle}
                   followUpState={followUps.get(version.id)}
                   isActionPending={Boolean(pendingBrandId)}
@@ -1453,7 +1494,7 @@ function Preview({ result, notice, bridge }: PreviewProps) {
               </section>
             ))
           ) : (
-            view?.cards.map((item) => (
+            cards.map((item) => (
               <CardBoundary
                 key={
                   item.id ||
@@ -1465,6 +1506,7 @@ function Preview({ result, notice, bridge }: PreviewProps) {
                   item={item}
                   bridge={bridge}
                   openImage={openImage}
+                  openPrompt={openPrompt}
                   openArticle={openArticle}
                   selectedId={selectedBrandId}
                   resolvedApprovals={resolvedApprovals}
@@ -1478,63 +1520,19 @@ function Preview({ result, notice, bridge }: PreviewProps) {
             ))
           )}
         </div>
+        {pager && <PaginationStepper className="mt-3" {...pager} />}
         <Text as="footer" size="xs" color="muted" id="footer" className="mt-3">
           {view && view.layout !== 'calendar' && view.total > view.cards.length
             ? `Showing ${view.cards.length} of ${view.total}. Ask for more or narrow your search.`
             : ''}
         </Text>
       </div>
-      <Dialog
-        open={image !== null}
-        onOpenChange={(open) => {
-          if (!open) closeImage();
-        }}
-      >
-        <DialogContent
-          aria-modal="true"
-          showCloseButton={false}
-          className={image?.content ? 'reader max-w-3xl' : 'lightbox max-w-4xl'}
-          onOpenAutoFocus={(event) => {
-            event.preventDefault();
-            closeButton.current?.focus();
-          }}
-          onCloseAutoFocus={(event) => {
-            event.preventDefault();
-            returnFocus.current?.focus();
-          }}
-        >
-          <DialogTitle>{image?.title || 'Generated image'}</DialogTitle>
-          <DialogBody>
-            {image?.content ? (
-              <Text
-                as="p"
-                size="sm"
-                className="whitespace-pre-wrap break-words leading-relaxed"
-              >
-                {image.content}
-              </Text>
-            ) : image?.src ? (
-              <Image
-                src={image.src}
-                alt={image.title}
-                width={0}
-                height={0}
-                className="h-auto max-h-[75vh] w-auto max-w-full object-contain"
-              />
-            ) : null}
-          </DialogBody>
-          <DialogClose asChild>
-            <Button
-              ref={closeButton}
-              withWrapper={false}
-              variant={ButtonVariant.SECONDARY}
-              className="close"
-            >
-              Close
-            </Button>
-          </DialogClose>
-        </DialogContent>
-      </Dialog>
+      <CardPreviewDialog
+        preview={image}
+        closeButton={closeButton}
+        returnFocus={returnFocus}
+        onClose={closeImage}
+      />
     </>
   );
 }

@@ -59,6 +59,7 @@ export interface TurboRunItemFull extends TurboRunItem {
   gateOverallScore?: number;
   gateReasons?: string[];
   opportunitySourceType?: 'trend' | 'event' | 'evergreen';
+  opportunitySourceUrl?: string;
   opportunityTopic?: string;
   creativeVersion?: string;
   hookVersion?: string;

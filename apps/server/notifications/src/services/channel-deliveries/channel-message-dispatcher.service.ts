@@ -229,9 +229,11 @@ export class ChannelMessageDispatcherService {
         break;
       case 'ingestion_health': {
         const card = readPayloadRecord(payload, 'card');
+        const prompt = readPayloadString(payload, 'prompt');
         return this.discordService.sendAlertNotification({
           color: typeof card?.color === 'number' ? card.color : 0xef4444,
           description: String(card?.description ?? ''),
+          ...(prompt ? { prompt } : {}),
           title: String(card?.title ?? 'Genfeed alert'),
         });
       }

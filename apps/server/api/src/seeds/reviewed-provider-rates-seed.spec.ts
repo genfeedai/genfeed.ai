@@ -968,6 +968,29 @@ describe('direct-provider (HeyGen, ElevenLabs) rate sheet entries', () => {
         status: 'priced',
       });
     });
+
+    it('seeds video translation and prices it per second with no selector', async () => {
+      const { create, profile } = await seededProfile(
+        'heygen/video-translation',
+      );
+      expect(create).toMatchObject({
+        endpoint: 'heygen/video-translation',
+        provider: 'heygen',
+        reviewStatus: 'approved',
+        schemaFamily: 'heygen-video-translation-v3',
+      });
+      expect(profile.requiredSelectorKeys).toEqual([]);
+
+      // $0.0167/s at 3.33x: 5 s is 28 credits, 12 s is 67.
+      expect(quote(profile, 'heygen/video-translation', 5)).toMatchObject({
+        snapshot: { costSource: 'reviewed-provider', credits: 28 },
+        status: 'priced',
+      });
+      expect(quote(profile, 'heygen/video-translation', 12)).toMatchObject({
+        snapshot: { credits: 67 },
+        status: 'priced',
+      });
+    });
   });
 
   it.each([

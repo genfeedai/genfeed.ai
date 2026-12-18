@@ -7,6 +7,7 @@ import type {
   ModelScanProvider,
   ModelScanReport,
 } from '@genfeedai/contracts/interfaces';
+import { promptCodeBlockRoom } from '@notifications/services/discord/operator-card.util';
 
 const PROVIDER_NAMES: Record<ModelScanProvider, string> = {
   beatapi: 'BeatAPI',
@@ -20,15 +21,9 @@ const COLOR_URGENT = 0xef4444;
 const COLOR_ATTENTION = 0xffa500;
 const COLOR_INFO = 0x5865f2;
 
-// Discord caps one message at 6,000 characters across every embed part. The
-// groups get a fixed share, the fix prompt gets what is left, and a margin
-// covers field names, the title and the footer.
-const MESSAGE_LIMIT = 6000;
-const DESCRIPTION_LIMIT = 4096;
 const GROUP_VALUE_LIMIT = 450;
 const GROUP_MAX_LINES = 4;
-const MESSAGE_MARGIN = 400;
-const CODE_FENCE = '```';
+const CODE_FENCE_OVERHEAD = 8; // "```\n" + "\n```"
 const FOOTER_APPROVED_RATE =
   'The approved rate keeps charging until an operator approves a change.';
 const FOOTER_NEW_MODELS_ONLY =
@@ -240,19 +235,11 @@ export function modelScanFixPromptInput(
   return { adminUrl, items, provider, scope: 'scan-run' };
 }
 
-/** The prompt in a code block, cut to fit `limit` characters in all. */
-function codeBlock(prompt: string, limit: number): string {
-  const safe = prompt.replaceAll(CODE_FENCE, "'''").trim();
-  const room = Math.max(limit - CODE_FENCE.length * 2 - 2, 0);
-  const body = safe.length > room ? `${safe.slice(0, room - 3)}...` : safe;
-  return `${CODE_FENCE}\n${body}\n${CODE_FENCE}`;
-}
-
 /**
  * The one Discord card for a provider scan: price changes first (urgent ones on
  * top), then removed, new, unreadable and data errors, each only when it has
- * rows, then the Fix it prompt in a code block. Returns null when the run found
- * nothing, so no card is sent.
+ * rows, plus the Fix it prompt rendered via the shared operator card builder.
+ * Returns null when the run found nothing, so no card is sent.
  *
  * `promptFor(maxItems)` returns the fix prompt listing at most that many
  * models. The card keeps the longest one that fits Discord's message limit.
@@ -308,21 +295,14 @@ export function buildModelScanCard(
     'rows',
   );
 
+  const title = `Model scan: ${PROVIDER_NAMES[report.provider]}`;
   const summary = summarize(report);
   const footer = footerFor(report);
-  const used =
-    summary.length +
-    footer.length +
-    fields.reduce((total, field) => total + field.value.length, 0) +
-    MESSAGE_MARGIN;
-  const room = Math.min(
-    MESSAGE_LIMIT - used,
-    DESCRIPTION_LIMIT - summary.length - 1,
-  );
+  const room = promptCodeBlockRoom({ fields, footer, summary, title });
   let prompt = '';
   for (let maxItems = countItems(report); maxItems >= 0; maxItems -= 1) {
     prompt = options.promptFor(maxItems);
-    if (prompt.length + CODE_FENCE.length * 2 + 2 <= room) break;
+    if (prompt.length + CODE_FENCE_OVERHEAD <= room) break;
   }
 
   return {
@@ -332,7 +312,8 @@ export function buildModelScanCard(
     color,
     fields,
     footer,
-    summary: `${summary}\n${codeBlock(prompt, room)}`,
-    title: `Model scan: ${PROVIDER_NAMES[report.provider]}`,
+    prompt,
+    summary,
+    title,
   };
 }

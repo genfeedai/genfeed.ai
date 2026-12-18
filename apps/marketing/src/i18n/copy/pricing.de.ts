@@ -92,8 +92,7 @@ export const buildPricingCopyDe: PricingCopyBuilder = (t) => {
       ],
       relatedTitle: 'Weiterlesen',
       signUp: 'Starten',
-      title:
-        'Testen Sie es mit Ihrer Marke, zahlen Sie, wenn Sie veröffentlichen.',
+      title: `Richten Sie Ihre Marke kostenlos ein und starten Sie mit ${t.usd(t.starterPayUsd)}.`,
     },
     doneWithYou: {
       cta: 'Gespräch buchen',
@@ -152,7 +151,7 @@ export const buildPricingCopyDe: PricingCopyBuilder = (t) => {
     },
     trialOffer,
     jsonLd: {
-      description: `Testen Sie Genfeed mit Ihrer Marke und zahlen Sie, wenn Sie veröffentlichen, mit Credits ab ${t.usd(t.paygMinPurchase)}. ${proWithPrice} bringt alle Apps und monatliche Credits mit. ${scaleWithPrice} bringt unbegrenzte Plätze und Kunden-Workspaces für Agenturen mit. Gemeinsam mit Ihnen kostet ab ${t.usd(t.doneWithYouMonthlyPrice)}/Monat bei 3 Monaten Mindestlaufzeit, wir betreuen Ihre Inhalte gemeinsam mit Ihnen.`,
+      description: `Richten Sie Ihre Marke kostenlos ein und starten Sie mit ${t.usd(t.starterPayUsd)}. ${proWithPrice} bringt alle Apps und monatliche Credits mit. ${scaleWithPrice} bringt unbegrenzte Plätze und Kunden-Workspaces für Agenturen mit. Gemeinsam mit Ihnen kostet ab ${t.usd(t.doneWithYouMonthlyPrice)}/Monat bei 3 Monaten Mindestlaufzeit, wir betreuen Ihre Inhalte gemeinsam mit Ihnen.`,
       name: 'Genfeed Preise',
       offers: {
         enterprise:
@@ -168,7 +167,7 @@ export const buildPricingCopyDe: PricingCopyBuilder = (t) => {
     },
     meta: {
       description: `${proWithPrice} für Creator, ${teamWithPrice} für kleine Teams, ${scaleWithPrice} für Agenturen, Gemeinsam mit Ihnen ab ${t.usd(t.doneWithYouMonthlyPrice)}/Monat, nach einem Gespräch.`,
-      title: 'Preise: Pro, Scale, Gemeinsam mit Ihnen und Nutzungsbasiert',
+      title: 'Preise: Creator, Pro, Team, Scale und Nutzungsbasiert',
     },
     outputs: {
       creditsRange: (credits, maxCredits) =>
@@ -180,11 +179,11 @@ export const buildPricingCopyDe: PricingCopyBuilder = (t) => {
         'Bild (4K)',
         'Kurzvideo (8 Sek.)',
         'Avatar-Clip (4 Sek.)',
-        'Sprachaufnahme',
+        'Sprachaufnahme (1.000 Zeichen)',
         'Artikel / SEO-Beitrag',
       ],
-      note: `Die Bildpreise gelten für FLUX.3. Andere Modelle werden je Modell zum Preis des Anbieters plus ${t.generationMarkupPercent} % berechnet, und Studio zeigt vor dem Start die genauen Credits an.`,
-      perMinute: '/Min.',
+      note: `Die Bildpreise gelten für FLUX.3, die Videopreise für Veo 3 ohne und mit Ton. Andere Modelle werden je Modell zum Preis des Anbieters plus ${t.generationMarkupPercent} % berechnet, und Studio zeigt vor dem Start die genauen Credits an.`,
+      pricedByLength: 'Nach Länge berechnet',
       title: 'Was Ergebnisse kosten',
     },
     planCtas: {

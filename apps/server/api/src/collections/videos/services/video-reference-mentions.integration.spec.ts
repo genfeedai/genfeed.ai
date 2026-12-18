@@ -45,6 +45,8 @@ import { ReplicateService } from '@api/services/integrations/replicate/services/
 import { MediaGenerationReceiptsService } from '@api/services/media-generation-receipts/media-generation-receipts.service';
 import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
 import { PromptBuilderService } from '@api/services/prompt-builder/prompt-builder.service';
+import { testMediaTaskModel } from '@api/services/router/media-task-model.fixture';
+import { MediaTaskModelService } from '@api/services/router/media-task-model.service';
 import { RouterService } from '@api/services/router/router.service';
 import { FailedGenerationService } from '@api/shared/services/failed-generation/failed-generation.service';
 import { PollUntilService } from '@api/shared/services/poll-until/poll-until.service';
@@ -358,6 +360,7 @@ async function fixture(preparedText: string) {
       { provide: PersonasService, useValue: personas },
       { provide: PromptBuilderService, useValue: promptBuilder },
       { provide: PromptsService, useValue: prompts },
+      { provide: MediaTaskModelService, useValue: testMediaTaskModel() },
       {
         provide: RouterService,
         useValue: {

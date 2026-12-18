@@ -15,6 +15,7 @@
       "reviewLink": "Abrir la cola de revisión",
       "scheduled": "Programada"
     },
+    "showMore": "Mostrar más",
     "dropBlocked": "Esa publicación no se puede mover ahora mismo",
     "dropMissingSchedule": "Esa publicación no tiene una fecha programada a la que moverla",
     "dropRefused": "Esa columna no se puede cambiar arrastrando una tarjeta",
@@ -56,6 +57,7 @@
       "publishNow": "Publicar ahora",
       "remix": "Remezclar",
       "repurpose": "Reutilizar",
+      "translate": "Traducir",
       "schedule": "Programar",
       "scheduling": "Programando…",
       "threadLengthOption": "{count} tuits",
@@ -146,6 +148,17 @@
       "title": "¿Cómo debería llegar esto a TikTok?"
     },
     "cardBody": {
+      "impressions": "Impresiones",
+      "reach": "Miembros alcanzados",
+      "reactions": "Reacciones",
+      "comments": "Comentarios",
+      "reshares": "Publicaciones compartidas",
+      "saves": "Guardados",
+      "sends": "Envíos",
+      "clicks": "Clics en el enlace",
+      "followersGained": "Seguidores ganados",
+      "profileViews": "Visitas al perfil",
+      "upvoteRatio": "Porcentaje de votos positivos",
       "publishedOn": "Publicada el {date}",
       "title": "Título",
       "enterPostTitle": "Introduce el título de la publicación",
@@ -378,6 +391,7 @@
         "deletePost": "Eliminar publicación",
         "createRemix": "Crear remix",
         "repurposeToAnotherChannel": "Reutilizar en otro canal",
+        "translatePost": "Traducir",
         "openOnPlatform": "Abrir en la plataforma"
       },
       "tableActions": {
@@ -388,7 +402,8 @@
         "editPost": "Editar publicación",
         "delete": "Eliminar",
         "createRemix": "Crear remix",
-        "repurposeToAnotherChannel": "Reutilizar en otro canal"
+        "repurposeToAnotherChannel": "Reutilizar en otro canal",
+        "translatePost": "Traducir"
       },
       "columns": {
         "viewIngredient": "Ver elemento",

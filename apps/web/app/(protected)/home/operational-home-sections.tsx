@@ -28,10 +28,11 @@ import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useCollectionScope } from '@hooks/navigation/use-collection-scope/use-collection-scope';
 import type { OverviewBootstrapPayload } from '@services/auth/auth.service';
+import { WorkflowExecutionsService } from '@services/automation/workflow-executions.service';
 import { ReleaseGroupsService } from '@services/content/release-groups.service';
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
-import { TurboRunsService } from '@services/turbo/turbo-runs.service';
+
 import { MetricSummary } from '@ui/card/metric-card/MetricCard';
 import PlatformBadge from '@ui/display/platform-badge/PlatformBadge';
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
@@ -44,19 +45,24 @@ import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import DateText from '@ui/time/DateText';
 import { Text } from '@ui/typography/text';
-import { ArrowRight, Check, RefreshCw, TriangleAlert } from 'lucide-react';
+import { ArrowRight, RefreshCw, TriangleAlert } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
 import { WorkspaceSurface } from '@/components/overview/WorkspaceSurface';
 import AccountCell from '@/features/brands/components/integrations/AccountCell';
+import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
 import type {
   NeedsYouItem,
   OperationalHomeSectionsProps,
   PublishingSurfaceProps,
   ReviewInboxItem,
 } from '@/features/home/props/operational-home-sections.props';
+import {
+  failureMessageKey,
+  getExecutionTimestamp,
+} from '@/features/home/workflow-run-presentation';
 import WorkspaceActivitySurface from '@/features/home/workspace-activity-surface';
 import {
   EmptyLine,
@@ -70,6 +76,7 @@ import {
   badgeVariantForTone,
   releaseStatusBadge,
 } from '@/features/posts/shared/release-status.helpers';
+import { useIsSuperAdmin } from '@/hooks/auth/use-is-super-admin/use-is-super-admin';
 import { useOverviewBootstrap } from '@/hooks/data/overview/use-overview-bootstrap';
 import { useWorkflowExecutions } from '@/hooks/data/workflow-executions/use-workflow-executions';
 import OpenRunButton from './open-run-button';
@@ -123,27 +130,15 @@ function buildNeedsYouItems({
       type: 'credential',
     }));
   const blockingItems = [...failedItems, ...credentialItems];
-  // Blockers lead, so the five rows shown always include what turned the
-  // queue red. `recentItems` is a sample; `readyCount` counts every completed
-  // item still waiting on a decision.
-  const allItems = [...blockingItems, ...reviewItems];
+  // The bootstrap samples reviews. The full inbox can contain more.
 
   return {
     hasBlockingItem: blockingItems.length > 0,
-    items: allItems.slice(0, NEEDS_YOU_LIMIT),
+    items: [...blockingItems, ...reviewItems],
     total:
       blockingItems.length +
       Math.max(reviewInbox.readyCount, reviewItems.length),
   };
-}
-
-function getExecutionTimestamp(execution: IWorkflowExecution): string {
-  return (
-    execution.updatedAt ??
-    execution.completedAt ??
-    execution.startedAt ??
-    execution.createdAt
-  );
 }
 
 function formatScheduleDayLabel(date: Date, index: number): string {
@@ -160,7 +155,8 @@ function NeedsYouSurface({
   failedExecutions,
   isError,
   isLoading,
-  onApprove,
+
+  onResolve,
   onRetry,
   orgSlug,
   reviewInbox,
@@ -170,13 +166,16 @@ function NeedsYouSurface({
   failedExecutions: IWorkflowExecution[];
   isError: boolean;
   isLoading: boolean;
-  onApprove: (item: ReviewInboxItem) => Promise<void>;
+
+  onResolve?: (id: string) => Promise<void>;
   onRetry: () => Promise<void>;
   orgSlug: string;
   reviewInbox: OverviewBootstrapPayload['reviewInbox'];
 }) {
   const translate = useTranslations('common');
-  const [approvingItemId, setApprovingItemId] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState(false);
+  const [resolvingId, setResolvingId] = useState<string | null>(null);
+
   const brandSetupHref = createOrganizationAppRoute(
     orgSlug,
     APP_ROUTES.SETTINGS.BRANDS,
@@ -203,9 +202,7 @@ function NeedsYouSurface({
           `${APP_ROUTES.AUTOMATION.RUNS}/${encodeURIComponent(executionId)}`,
         )
       : brandSetupHref;
-  const credentialsHref = brandSlug
-    ? createBrandAppRoute(orgSlug, brandSlug, APP_ROUTES.SETTINGS.PROFILE)
-    : brandSetupHref;
+  const credentialsHref = useConnectorsModalHref()('socials');
   const {
     hasBlockingItem,
     items: needsYouItems,
@@ -218,15 +215,9 @@ function NeedsYouSurface({
   const hasAttention =
     !isLoading && !isError && Boolean(brandSlug) && needsYouTotal > 0;
 
-  const handleApprove = async (item: ReviewInboxItem) => {
-    setApprovingItemId(item.id);
-    try {
-      await onApprove(item);
-    } finally {
-      setApprovingItemId(null);
-    }
-  };
-
+  const visibleItems = expanded
+    ? needsYouItems
+    : needsYouItems.slice(0, NEEDS_YOU_LIMIT);
   return (
     <WorkspaceSurface
       data-testid="operational-home-needs-you"
@@ -248,9 +239,13 @@ function NeedsYouSurface({
               data-testid="operational-home-needs-you-alert"
             />
           ) : null}
-          <SurfaceTitleLink href={reviewHref}>
-            {translate('home.approvals.title')}
-          </SurfaceTitleLink>
+          {hasBlockingItem ? (
+            translate('home.approvals.title')
+          ) : (
+            <SurfaceTitleLink href={reviewHref}>
+              {translate('home.approvals.title')}
+            </SurfaceTitleLink>
+          )}
           {hasAttention ? (
             <>
               <Badge
@@ -278,16 +273,15 @@ function NeedsYouSurface({
       ) : null}
       {!brandSlug ? (
         <EmptyLine description={translate('home.approvals.addBrand')} />
-      ) : needsYouItems.length === 0 ? (
+      ) : needsYouTotal === 0 ? (
         isError ? null : (
           <EmptyLine description={translate('home.approvals.empty')} />
         )
       ) : (
         <div>
-          {needsYouItems.map((needsYouItem) => {
+          {visibleItems.map((needsYouItem) => {
             if (needsYouItem.type === 'review') {
               const { item } = needsYouItem;
-              const isApproving = approvingItemId === item.id;
 
               return (
                 <PublishingPostHoverPreview
@@ -369,26 +363,12 @@ function NeedsYouSurface({
                       </Link>
                     }
                     trailing={
-                      <div className="flex items-center gap-2">
-                        <Badge casing="normal" variant="secondary">
-                          {translate('home.approvals.readyToReview')}
-                        </Badge>
-                        <Button
-                          ariaLabel={translate('home.approvals.approve')}
-                          className="size-8"
-                          disabled={isApproving}
-                          isLoading={isApproving}
-                          onClick={() => {
-                            void handleApprove(item);
-                          }}
-                          size={ButtonSize.ICON}
-                          tooltip={translate('home.approvals.approvePost')}
-                          variant={ButtonVariant.GHOST}
-                          withWrapper={false}
-                        >
-                          <Check aria-hidden="true" className="size-4" />
-                        </Button>
-                      </div>
+                      <Link
+                        href={reviewItemHref(item)}
+                        className="text-sm font-medium hover:underline"
+                      >
+                        {translate('home.approvals.readyToReview')}
+                      </Link>
                     }
                   />
                 </PublishingPostHoverPreview>
@@ -402,16 +382,35 @@ function NeedsYouSurface({
                 <ListRow
                   data-testid="operational-home-needs-you-row"
                   density="compact"
-                  description={
-                    execution.error?.trim() ||
-                    translate('home.approvals.workflowFailed')
-                  }
+                  description={translate(failureMessageKey(execution))}
                   key={needsYouItem.key}
                   meta={
-                    <DateText
-                      emptyLabel={translate('home.timeUnavailable')}
-                      value={getExecutionTimestamp(execution)}
-                    />
+                    <>
+                      <span>{translate('home.approvals.pastRun')}</span>
+                      <DateText
+                        emptyLabel={translate('home.timeUnavailable')}
+                        value={getExecutionTimestamp(execution)}
+                      />
+                      {onResolve ? (
+                        <Button
+                          disabled={resolvingId !== null}
+                          isLoading={resolvingId === execution.id}
+                          onClick={async () => {
+                            setResolvingId(execution.id);
+                            try {
+                              await onResolve(execution.id);
+                            } finally {
+                              setResolvingId(null);
+                            }
+                          }}
+                          size={ButtonSize.SM}
+                          variant={ButtonVariant.GHOST}
+                          withWrapper={false}
+                        >
+                          {translate('home.approvals.markResolved')}
+                        </Button>
+                      ) : null}
+                    </>
                   }
                   title={getWorkflowExecutionLabel(
                     execution,
@@ -461,6 +460,34 @@ function NeedsYouSurface({
               />
             );
           })}
+          {needsYouTotal > needsYouItems.length ||
+          needsYouItems.length > NEEDS_YOU_LIMIT ? (
+            <div className="flex flex-wrap items-center gap-2 px-4 py-2">
+              {needsYouItems.length > NEEDS_YOU_LIMIT ? (
+                <Button
+                  aria-expanded={expanded}
+                  onClick={() => setExpanded(!expanded)}
+                  size={ButtonSize.SM}
+                  variant={ButtonVariant.GHOST}
+                  withWrapper={false}
+                >
+                  {expanded
+                    ? translate('home.approvals.showLess')
+                    : translate('home.approvals.showMore', {
+                        count: needsYouItems.length - NEEDS_YOU_LIMIT,
+                      })}
+                </Button>
+              ) : null}
+              {needsYouTotal > needsYouItems.length ? (
+                <Link
+                  className="text-sm font-medium hover:underline"
+                  href={reviewHref}
+                >
+                  {translate('home.approvals.allReviews')}
+                </Link>
+              ) : null}
+            </div>
+          ) : null}
         </div>
       )}
     </WorkspaceSurface>
@@ -705,24 +732,16 @@ function CredentialHealthSurface({
   isError,
   isLoading,
   onRetry,
-  orgSlug,
 }: {
   brandSlug?: string;
   credentials: ICredential[];
   isError: boolean;
   isLoading: boolean;
   onRetry: () => Promise<void>;
-  orgSlug: string;
 }) {
   const translate = useTranslations('common');
   const translateSocial = useTranslations('pages.brandSocialMedia');
-  const brandSetupHref = createOrganizationAppRoute(
-    orgSlug,
-    APP_ROUTES.SETTINGS.BRANDS,
-  );
-  const settingsHref = brandSlug
-    ? createBrandAppRoute(orgSlug, brandSlug, APP_ROUTES.SETTINGS.PROFILE)
-    : brandSetupHref;
+  const accountsHref = useConnectorsModalHref()('socials');
 
   return (
     <WorkspaceSurface
@@ -733,7 +752,7 @@ function CredentialHealthSurface({
       density="compact"
       flush
       title={
-        <SurfaceTitleLink href={settingsHref}>
+        <SurfaceTitleLink href={accountsHref}>
           {translate('home.credentials.title')}
         </SurfaceTitleLink>
       }
@@ -752,7 +771,7 @@ function CredentialHealthSurface({
             {translate('home.credentials.empty')}
           </p>
           <Button asChild size={ButtonSize.SM} variant={ButtonVariant.DEFAULT}>
-            <Link href={settingsHref}>
+            <Link href={accountsHref}>
               {brandSlug
                 ? translateSocial('connectAccount')
                 : translate('home.credentials.addBrand')}
@@ -818,11 +837,23 @@ export default function OperationalHomeSections({
   const areExecutionsLoading = Boolean(brandId) && isWorkflowExecutionsLoading;
   const publishing = useHomePublications(organizationId, brandId);
   const notifications = useMemo(() => NotificationsService.getInstance(), []);
-  const getTurboRunsService = useAuthedService((token: string) =>
-    TurboRunsService.getInstance(token),
+  const isSuperAdmin = useIsSuperAdmin();
+  const getExecutionsService = useAuthedService((token: string) =>
+    WorkflowExecutionsService.getInstance(token),
   );
+  const handleResolve = async (id: string) => {
+    try {
+      const service = await getExecutionsService();
+      await service.setAdminFailureResolved(id, true);
+      await refreshExecutions();
+    } catch {
+      notifications.error(translate('home.approvals.resolveError'));
+    }
+  };
   const failedExecutions = executions.filter(
-    (execution) => execution.status === WorkflowExecutionStatus.FAILED,
+    (execution) =>
+      execution.status === WorkflowExecutionStatus.FAILED &&
+      !execution.failureResolvedAt,
   );
   // Abandoned OAuth attempts (no identity, never connected) are not accounts;
   // the integrations page hides them and so must every home surface.
@@ -837,22 +868,6 @@ export default function OperationalHomeSections({
   const refreshOperationalState = useCallback(async () => {
     await Promise.all([refresh(), refreshExecutions(), refreshBrands()]);
   }, [refresh, refreshExecutions, refreshBrands]);
-  const handleApproveReviewItem = useCallback(
-    async (item: ReviewInboxItem) => {
-      try {
-        const service = await getTurboRunsService();
-        await service.itemAction(item.turboRunId, {
-          action: 'approve',
-          itemIds: [item.id],
-        });
-        await refresh();
-      } catch (error) {
-        logger.error('Approve review item failed', error);
-        notifications.error(translate('home.approvals.approveError'));
-      }
-    },
-    [getTurboRunsService, notifications, refresh, translate],
-  );
   // Workspace Activity is the operator surface for this feed.
   const activityHref = brandSlug
     ? createBrandAppRoute(orgSlug, brandSlug, APP_ROUTES.WORKSPACE.ACTIVITY)
@@ -871,7 +886,8 @@ export default function OperationalHomeSections({
           isError || isWorkflowExecutionsError || Boolean(credentialsError)
         }
         isLoading={isLoading || areExecutionsLoading || credentialsLoading}
-        onApprove={handleApproveReviewItem}
+        key={brandId}
+        onResolve={isSuperAdmin ? handleResolve : undefined}
         onRetry={refreshOperationalState}
         orgSlug={orgSlug}
         reviewInbox={reviewInbox}
@@ -893,7 +909,6 @@ export default function OperationalHomeSections({
           isError={Boolean(credentialsError)}
           isLoading={credentialsLoading}
           onRetry={refreshBrands}
-          orgSlug={orgSlug}
         />
       </div>
 

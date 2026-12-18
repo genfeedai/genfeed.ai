@@ -260,6 +260,16 @@ export class CreateOrganizationSettingDto {
   @IsBoolean()
   @IsOptional()
   @ApiProperty({
+    default: true,
+    description:
+      'Swaps the links in published posts for tracked short links. On by default; a post can override it.',
+    required: false,
+  })
+  readonly isLinkTrackingEnabled?: boolean;
+
+  @IsBoolean()
+  @IsOptional()
+  @ApiProperty({
     default: false,
     description:
       'Paid provider reading of branded visuals (#6727). Off by default; owners and admins may change it.',
@@ -691,6 +701,47 @@ export class CreateOrganizationSettingDto {
     required: false,
   })
   readonly defaultMusicModel?: string;
+
+  @IsString()
+  @IsOptional()
+  @ApiProperty({
+    description: 'Text model that writes new copy for the organization',
+    nullable: true,
+    required: false,
+    type: String,
+  })
+  readonly defaultCopywritingModel?: string | null;
+
+  @IsString()
+  @IsOptional()
+  @ApiProperty({
+    description: 'Text model that rewrites existing copy for the organization',
+    nullable: true,
+    required: false,
+    type: String,
+  })
+  readonly defaultRewritingModel?: string | null;
+
+  @IsString()
+  @IsOptional()
+  @ApiProperty({
+    description:
+      'Image model that changes an existing image for the organization',
+    nullable: true,
+    required: false,
+    type: String,
+  })
+  readonly defaultImageEditModel?: string | null;
+
+  @IsString()
+  @IsOptional()
+  @ApiProperty({
+    description: 'Speech model that speaks for the organization',
+    nullable: true,
+    required: false,
+    type: String,
+  })
+  readonly defaultVoiceModel?: string | null;
 
   @ValidateNested()
   @Type(() => AgentPolicyDto)

@@ -26,10 +26,19 @@ describe('MetaAdsService - Write Operations', () => {
 
   const mockAxiosResponse = <T>(data: T) => of(axiosResponse(data));
 
+  let accountCurrency: string;
+
   beforeEach(async () => {
+    accountCurrency = 'USD';
     const mockHttpService = {
       delete: vi.fn(),
-      get: vi.fn(),
+      get: vi.fn((url: string) =>
+        mockAxiosResponse(
+          url.endsWith('/act_123456789')
+            ? { currency: accountCurrency }
+            : { account_id: '123456789' },
+        ),
+      ),
       post: vi.fn(),
     };
 
@@ -55,6 +64,59 @@ describe('MetaAdsService - Write Operations', () => {
 
   afterEach(() => {
     vi.clearAllMocks();
+  });
+
+  describe('budgets in a currency without a minor unit', () => {
+    const sentParams = () =>
+      httpService.post.mock.calls[0]?.[2]?.params as Record<string, unknown>;
+
+    beforeEach(() => {
+      accountCurrency = 'JPY';
+      httpService.post.mockReturnValue(mockAxiosResponse({ id: 'new' }));
+    });
+
+    it('creates a campaign with the amount that was asked for', async () => {
+      await service.createCampaign(mockAccessToken, mockAdAccountId, {
+        dailyBudget: 1500,
+        name: 'Tokyo',
+        objective: 'OUTCOME_TRAFFIC',
+      });
+      expect(sentParams().daily_budget).toBe(1500);
+    });
+
+    it('updates a campaign with the amount that was asked for', async () => {
+      await service.updateCampaign(mockAccessToken, '120001', {
+        lifetimeBudget: 90000,
+      });
+      expect(sentParams().lifetime_budget).toBe(90000);
+    });
+
+    it('creates an ad set with the amount that was asked for', async () => {
+      await service.createAdSet(mockAccessToken, mockAdAccountId, {
+        billingEvent: 'IMPRESSIONS',
+        campaignId: '120001',
+        dailyBudget: 1500,
+        name: 'Tokyo',
+        optimizationGoal: 'LINK_CLICKS',
+        targeting: {},
+      });
+      expect(sentParams().daily_budget).toBe(1500);
+    });
+
+    it('updates an ad set with the amount that was asked for', async () => {
+      await service.updateAdSet(mockAccessToken, '130001', {
+        dailyBudget: 1500,
+      });
+      expect(sentParams().daily_budget).toBe(1500);
+    });
+
+    it('sends nothing when Meta does not say which currency applies', async () => {
+      accountCurrency = '';
+      await expect(
+        service.updateCampaign(mockAccessToken, '120001', { dailyBudget: 10 }),
+      ).rejects.toThrow('currency');
+      expect(httpService.post.mock.calls).toEqual([]);
+    });
   });
 
   describe('createCampaign', () => {
@@ -156,19 +218,13 @@ describe('MetaAdsService - Write Operations', () => {
       );
     });
 
-    it('should use custom status when provided', async () => {
-      httpService.post.mockReturnValue(mockAxiosResponse({ id: '120005' }));
-
-      await service.createCampaign(mockAccessToken, mockAdAccountId, {
-        ...defaultParams,
-        status: 'ACTIVE',
-      });
-
-      const params = httpService.post.mock.calls[0][2]?.params as Record<
-        string,
-        unknown
-      >;
-      expect(params.status).toBe('ACTIVE');
+    it('refuses active creation', async () => {
+      await expect(
+        service.createCampaign(mockAccessToken, mockAdAccountId, {
+          ...defaultParams,
+          status: 'ACTIVE',
+        }),
+      ).rejects.toThrow('PAUSED');
     });
 
     it('should default to empty special ad categories', async () => {
@@ -216,18 +272,13 @@ describe('MetaAdsService - Write Operations', () => {
       expect(params.name).toBe('New Name');
     });
 
-    it('should update campaign status', async () => {
-      httpService.post.mockReturnValue(mockAxiosResponse({ success: true }));
-
-      await service.updateCampaign(mockAccessToken, '120001', {
-        status: 'ACTIVE',
-      });
-
-      const params = httpService.post.mock.calls[0][2]?.params as Record<
-        string,
-        unknown
-      >;
-      expect(params.status).toBe('ACTIVE');
+    it('rejects activation on both update paths', async () => {
+      await expect(
+        service.updateCampaign(mockAccessToken, '1', { status: 'ACTIVE' }),
+      ).rejects.toThrow('PAUSED');
+      await expect(
+        service.updateAdSet(mockAccessToken, '2', { status: 'ACTIVE' }),
+      ).rejects.toThrow('PAUSED');
     });
 
     it('should convert budget to cents on update', async () => {

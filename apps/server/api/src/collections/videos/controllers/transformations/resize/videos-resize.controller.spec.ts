@@ -42,6 +42,7 @@ import { FileQueueService } from '@api/services/files-microservice/queue/file-qu
 import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
 import { SharedService } from '@api/shared/services/shared/shared.service';
 import { ingredientRowWorld } from '@api-test/fixtures/ingredient-row.world';
+import { metadataTableWorld } from '@api-test/fixtures/metadata-row.world';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -305,8 +306,12 @@ describe('VideosResizeController', () => {
 
   it('publishes VIDEO_RESIZED after the resized ingredient is generated', async () => {
     mockServices.videosService.findOne.mockResolvedValue(mockVideo);
+    const metadata = metadataTableWorld();
+    mockServices.metadataService.patch.mockImplementationOnce(metadata.patch);
     mockServices.filesClientService.uploadToS3.mockResolvedValue({
       height: 1080,
+      publicUrl: 'https://cdn.example/videos/resized.mp4',
+      s3Key: 'videos/resized.mp4',
       width: 1920,
     });
     const resizeParams: IResizeBodyParams = { height: 1080, width: 1920 };
@@ -340,9 +345,13 @@ describe('VideosResizeController', () => {
       id: ingredientId,
       isDeleted: false,
       organizationId,
+      s3Key: 'videos/resized.mp4',
       status: IngredientStatus.GENERATED,
       transformations: [TransformationCategory.RESIZED],
     });
+    expect(metadata.rows).toEqual(
+      new Map([[metadataId, { height: 1080, width: 1920 }]]),
+    );
   });
 
   it('keeps a resize the user cancelled while it ran failed and silent (#9735)', async () => {

@@ -34,10 +34,12 @@ export const PLATFORM_DISPLAY_LABELS: Readonly<
   [Platform.PRODUCT_HUNT]: 'Product Hunt',
   [Platform.RESTREAM]: 'Restream',
   [Platform.TIKTOK]: 'TikTok',
+  [Platform.TIKTOK_ADS]: 'TikTok Ads',
   [Platform.TWITTER]: 'X',
   [Platform.WHATSAPP]: 'WhatsApp',
   [Platform.WORDPRESS]: 'WordPress',
   [Platform.X_ADS]: 'X Ads',
+  [Platform.LINKEDIN_ADS]: 'LinkedIn Ads',
   [Platform.YOUTUBE]: 'YouTube',
 };
 
@@ -69,12 +71,14 @@ const PLATFORM_COMPACT_LABELS: Readonly<Record<Platform, string>> = {
   [Platform.TELEGRAM]: 'TG',
   [Platform.THREADS]: 'TH',
   [Platform.TIKTOK]: 'TT',
+  [Platform.TIKTOK_ADS]: 'TTA',
   [Platform.TWITCH]: 'TW',
   [Platform.TWITTER]: 'X',
   [Platform.UNIPILE]: 'UP',
   [Platform.WHATSAPP]: 'WA',
   [Platform.WORDPRESS]: 'WP',
   [Platform.X_ADS]: 'XA',
+  [Platform.LINKEDIN_ADS]: 'LIA',
   [Platform.YOUTUBE]: 'YT',
 };
 
@@ -86,7 +90,9 @@ const NON_ORGANIC_PLATFORMS: ReadonlySet<Platform> = new Set([
   Platform.GOOGLE_ADS,
   Platform.GOOGLE_SEARCH_CONSOLE,
   Platform.RESTREAM,
+  Platform.TIKTOK_ADS,
   Platform.X_ADS,
+  Platform.LINKEDIN_ADS,
 ]);
 
 /** True when an account on this platform can be an organic posting destination. */

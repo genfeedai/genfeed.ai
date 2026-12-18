@@ -1,4 +1,5 @@
 import { filmInputs } from '@api/events/event-film-catalog';
+import { filmCutoff } from '@api/events/event-film-config';
 import { EventFilmEmailService } from '@api/events/event-film-email.service';
 import {
   EventFilmMediaService,
@@ -10,7 +11,6 @@ import { storySchema } from '@api/events/event-film-story';
 import { runFilmWorkflow } from '@api/events/event-film-workflow';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import { CHRISTMAS_FILM } from '@genfeedai/contracts/constants';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import {
@@ -131,7 +131,7 @@ export class EventFilmFulfilmentService
           data: {
             emailPhase: phase,
             ...(phase === 'preview' && !film.unsubscribedAt
-              ? { reminderAt: nextFilmReminder(now, 0) }
+              ? { reminderAt: nextFilmReminder(order.slug, now, 0) }
               : {}),
             nextRunAt: phase === 'review' ? film.reviewUntil : null,
             ...(phase === 'ready'
@@ -164,7 +164,7 @@ export class EventFilmFulfilmentService
       const reviewUntil =
         phase === 'review'
           ? (film.reviewUntil ??
-            filmReviewUntil(order.paidAt ?? new Date(), new Date()))
+            filmReviewUntil(order.slug, order.paidAt ?? new Date(), new Date()))
           : film.reviewUntil;
       const finished = phase === 'ready' || phase === 'failed';
       await this.prisma.eventFilm.update({
@@ -201,10 +201,7 @@ export class EventFilmFulfilmentService
       return 'preview';
     }
     if (film.phase === 'script') {
-      if (
-        order.paidAt &&
-        order.paidAt.getTime() > Date.parse(CHRISTMAS_FILM.cutoff)
-      ) {
+      if (order.paidAt && order.paidAt.getTime() > filmCutoff(order.slug)) {
         await run('story-film-poster', { ...inputs, printable: 1 });
       }
       await run('story-film-script', inputs);

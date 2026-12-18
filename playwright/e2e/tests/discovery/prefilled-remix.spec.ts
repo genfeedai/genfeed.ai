@@ -21,6 +21,10 @@ const SEEDED_HOOK = 'Outcome-led relevance hook.';
 const SEEDED_STRUCTURE =
   'Lead with a clear outcome, support it with proof, then close with a brand-specific action.';
 
+// Same 4:5 shape as the tile's placeholder, so loading it moves nothing.
+const AD_PICTURE =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="500"><rect width="400" height="500" fill="#345"/></svg>';
+
 type RemixPlatform = 'meta' | 'tiktok';
 
 interface RemixFixtureOptions {
@@ -604,6 +608,16 @@ test.describe('Discovery prefilled remix handoff', () => {
       title: 'Durable Meta winner',
       usagePolicy: 'remix_allowed',
     };
+    // A picture that fails turns its tile into a much shorter text tile, which
+    // moves the hover-only Save button out from under the pointer.
+    for (const url of [
+      'https://source.example/ad.jpg',
+      'https://files.example/copied-ad.jpg',
+    ]) {
+      await authenticatedPage.route(url, (route) =>
+        route.fulfill({ body: AD_PICTURE, contentType: 'image/svg+xml' }),
+      );
+    }
     const savedAttributes = {
       body: 'Saved body copy',
       brandId: 'brand-1',
@@ -1100,6 +1114,8 @@ test.describe('Discovery prefilled remix handoff', () => {
     await expect.poll(() => approved).toBe(true);
 
     await authenticatedPage.goto(`${BRAND_BASE}/storyboard/run-meta-paid-1`);
+    await panel.getByRole('combobox', { name: 'Special ad category' }).click();
+    await authenticatedPage.getByRole('option', { name: /^None/ }).click();
     await panel
       .getByRole('button', { name: 'Prepare paused Meta draft' })
       .click();
@@ -1122,6 +1138,7 @@ test.describe('Discovery prefilled remix handoff', () => {
         adAccountId: 'act_123',
         credentialId: 'credential-meta-1',
       },
+      specialAdCategories: ['NONE'],
     });
   });
 

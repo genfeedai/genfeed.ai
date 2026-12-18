@@ -16,6 +16,7 @@ import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
 import { resolveTenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.context';
+import { brandRestrictionWhere } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
 import { extractRequestContext } from '@api/helpers/utils/auth/auth.util';
 import {
   MetaAdsOptimizationConfigDto,
@@ -278,6 +279,7 @@ export class MetaAdsOptimizationController {
         organizationId: organizationId,
         platform: CredentialPlatform.FACEBOOK,
         userId: userId,
+        ...brandRestrictionWhere(user),
       },
       { accessToken: true },
     );

@@ -168,7 +168,7 @@ export const useCases: UseCase[] = [
         description: 'Schedule to TikTok, YouTube Shorts and Instagram Reels',
         example: 'One video, scheduled to three platforms',
         step: 3,
-        title: 'Publish everywhere',
+        title: 'Publish to your channels',
       },
       {
         description:
@@ -321,10 +321,10 @@ export const useCases: UseCase[] = [
         title: 'Generate content',
       },
       {
-        description: 'Post product content across all social channels',
-        example: 'Instagram Shop + TikTok Shop + Facebook Ads',
+        description: 'Post product content across your connected channels',
+        example: 'Instagram + TikTok + Facebook Page',
         step: 3,
-        title: 'Publish everywhere',
+        title: 'Publish to your channels',
       },
       {
         description:
@@ -438,7 +438,7 @@ export const useCases: UseCase[] = [
     ],
     pricing: {
       recommended: 'payg',
-      why: `Try it on your brand, then pay per output with credits from $10.`,
+      why: 'Set up your brand free, then pay per output with credits from $10.',
     },
     relatedLink: {
       description: 'Calling Genfeed from your own code?',

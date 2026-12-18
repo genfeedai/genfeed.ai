@@ -1,4 +1,5 @@
 import { PostLinkTrackingService } from '@api/collections/posts/services/post-link-tracking.service';
+import { LinkedInService } from '@api/services/integrations/linkedin/services/linkedin.service';
 import { TwitterService } from '@api/services/integrations/twitter/services/twitter.service';
 import { YoutubeMetadataService } from '@api/services/integrations/youtube/services/modules/youtube-metadata.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -73,15 +74,22 @@ async function fixture() {
       publishedAt: new Date('2026-01-01T00:00:00.000Z'),
     }),
   };
+  const linkedin = {
+    listPublishVerificationPage: vi
+      .fn()
+      .mockResolvedValue({ items: [], nextCursor: null }),
+  };
   const module = await Test.createTestingModule({
     providers: [
       PostLinkTrackingService,
+      { provide: LinkedInService, useValue: linkedin },
       { provide: PrismaService, useValue: prisma },
       { provide: TwitterService, useValue: twitter },
       { provide: YoutubeMetadataService, useValue: youtube },
     ],
   }).compile();
   return {
+    linkedin,
     service: module.get(PostLinkTrackingService),
     prisma,
     tx,
@@ -91,6 +99,32 @@ async function fixture() {
 }
 
 describe('post link import', () => {
+  it('tracks a member URN only after the scoped account confirms authorship', async () => {
+    const f = await fixture();
+    f.linkedin.listPublishVerificationPage.mockResolvedValue({
+      items: [
+        {
+          id: 'urn:li:share:123',
+          text: 'My post',
+          createdAt: new Date('2026-01-01'),
+          isReply: false,
+        },
+      ],
+    });
+    const result = await f.service.trackLink(
+      { ...input, url: 'https://linkedin.com/feed/update/urn:li:share:123' },
+      scope,
+    );
+    expect(result).toMatchObject({
+      analyticsAvailability: 'eligible',
+      credentialId: credential.id,
+    });
+    expect(f.tx.credential.findMany.mock.calls[0][0].where).toMatchObject({
+      organizationId: scope.organizationId,
+      brandId: scope.brandId,
+      grantedScopes: { has: 'r_member_postAnalytics' },
+    });
+  });
   it('links an owned X post, preserves import provenance, schedules analytics and replays idempotently', async () => {
     const f = await fixture();
     expect(await f.service.trackLink(input, scope)).toMatchObject({

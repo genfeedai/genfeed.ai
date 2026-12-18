@@ -35,7 +35,6 @@ export default function ProvidersActionBar({
   return (
     <>
       <Card
-        className="provider-card opacity-0"
         padding={CardPadding.LG}
         gap={CardGap.LG}
         bodyClassName="md:flex-row md:items-center md:justify-between"
@@ -111,7 +110,7 @@ export default function ProvidersActionBar({
         </div>
       </Card>
 
-      <div className="provider-card opacity-0 flex items-center justify-between gap-4 pt-2">
+      <div className="flex items-center justify-between gap-4 pt-2">
         <Button
           variant={ButtonVariant.SECONDARY}
           size={ButtonSize.SM}
@@ -123,7 +122,7 @@ export default function ProvidersActionBar({
         </Button>
 
         <Badge
-          className="step-badge shrink-0"
+          className="shrink-0"
           icon={<Sparkles />}
           shape="pill"
           size="xl"

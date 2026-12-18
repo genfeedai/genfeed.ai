@@ -440,8 +440,63 @@ describe('generation-setup.store', () => {
           1,
         ),
       ).toEqual({
-        setupByScope: { 'agent:thread-1:image': setup, [SCOPE]: setup },
+        setupByScope: {
+          'agent:thread-1:image': setup,
+          [SCOPE]: { ...setup, sources: {} },
+        },
       });
+    });
+
+    it('releases the Auto that Studio stored as a pick, and keeps a real pick', async () => {
+      const picked: GenerationSetup = {
+        sources: { modelKey: 'user', outputs: 'user' },
+        values: { ...DEFAULTS, modelKey: 'studio/picked' },
+      };
+      const auto: GenerationSetup = {
+        sources: { modelKey: 'user', outputs: 'user' },
+        values: { ...DEFAULTS, modelKey: '' },
+      };
+      const migrate = useGenerationSetupStore.persist.getOptions().migrate;
+
+      expect(
+        await migrate?.(
+          { setupByScope: { 'studio:image': auto, 'studio:video': picked } },
+          3,
+        ),
+      ).toEqual({
+        setupByScope: {
+          'studio:image': { ...auto, sources: { outputs: 'user' } },
+          'studio:video': picked,
+        },
+      });
+    });
+
+    it('returns a never-chosen square avatar to portrait 1080p, and only once', async () => {
+      const avatar: GenerationSetup = {
+        sources: { aspectRatio: 'user', outputs: 'user' },
+        values: { ...DEFAULTS, resolution: '1K', type: 'avatar' },
+      };
+      const image: GenerationSetup = {
+        sources: { aspectRatio: 'user' },
+        values: DEFAULTS,
+      };
+      const setupByScope = { 'studio:avatar': avatar, 'studio:image': image };
+      const migrate = useGenerationSetupStore.persist.getOptions().migrate;
+
+      expect(await migrate?.({ setupByScope }, 4)).toEqual({
+        setupByScope: {
+          'studio:avatar': {
+            sources: { outputs: 'user' },
+            values: {
+              ...avatar.values,
+              aspectRatio: '9:16',
+              resolution: '1080p',
+            },
+          },
+          'studio:image': image,
+        },
+      });
+      expect(await migrate?.({ setupByScope }, 5)).toEqual({ setupByScope });
     });
 
     it('backfills brandingMode to off for a scope that relied on enhance-off to suppress branding (#4676)', async () => {
@@ -508,6 +563,20 @@ describe('generation-setup.store', () => {
       expect(stored.values).not.toHaveProperty('action');
       expect(stored.sources).not.toHaveProperty('subject');
       expect(stored.values.aspectRatio).toBe('9:16');
+    });
+
+    it('keeps the headline out of storage but remembers the logo switch', () => {
+      setGenerationSetupField(SCOPE, 'brandLayerHeadline', 'Hi', DEFAULTS);
+      setGenerationSetupField(SCOPE, 'brandLayerLogo', true, DEFAULTS);
+
+      const persistedScopes = readPersisted()?.state?.setupByScope as Record<
+        string,
+        GenerationSetup
+      >;
+      const stored = persistedScopes[SCOPE];
+      expect(stored.values).not.toHaveProperty('brandLayerHeadline');
+      expect(stored.sources).not.toHaveProperty('brandLayerHeadline');
+      expect(stored.values.brandLayerLogo).toBe(true);
     });
 
     it('persists setupByScope only, never the runtime-only reasons', () => {

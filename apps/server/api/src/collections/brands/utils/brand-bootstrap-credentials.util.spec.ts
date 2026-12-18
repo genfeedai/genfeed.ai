@@ -52,6 +52,24 @@ describe('mapBootstrapCredentials', () => {
     });
   });
 
+  it('embeds the Facebook ads verdict instead of the raw scope list', () => {
+    const [credential] = mapBootstrapCredentials([
+      {
+        grantedScopes: ['pages_show_list'],
+        grantedScopesCapturedAt: new Date('2026-12-01T00:00:00.000Z'),
+        id: 'credential-facebook',
+        platform: 'FACEBOOK',
+      },
+    ]);
+
+    expect(credential).toEqual({
+      adsCapability: 'reconnect',
+      adsEditCapability: 'reconnect',
+      id: 'credential-facebook',
+      platform: 'facebook',
+    });
+  });
+
   it('leaves the DM verdict unset for platforms without DM scopes', () => {
     const [credential] = mapBootstrapCredentials([
       {

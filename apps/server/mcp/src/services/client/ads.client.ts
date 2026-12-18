@@ -1,6 +1,14 @@
+import {
+  AdsPlatform,
+  type AdsUpdateResult,
+  type UnifiedAd,
+  type UnifiedAdSet,
+  type UnifiedCampaign,
+  type UpdateAdSetInput,
+} from '@genfeedai/contracts/interfaces';
 import { redactTokenShapes } from '@genfeedai/helpers/security/redact-sensitive-value.helper';
 import { McpUpstreamError } from '@mcp/tools/mcp-tool-error';
-import type { BaseApiClient } from './base-api-client';
+import { type BaseApiClient, readRetryAfterSeconds } from './base-api-client';
 import type {
   AdsDiscoverParams,
   AdsGatewayInsightsParams,
@@ -15,8 +23,23 @@ const SECRET_ASSIGNMENTS_PATTERN =
 const JWTS_PATTERN =
   /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g;
 
-type AdsListProvider = 'Meta' | 'Google Ads';
-type AdsListErrorClass = 'auth' | 'internal' | 'provider';
+type AdsProvider = 'Google Ads' | 'LinkedIn' | 'Meta' | 'TikTok' | 'X';
+type AdsErrorClass = 'auth' | 'internal' | 'provider';
+
+const GATEWAY_PROVIDERS: Record<AdsPlatform, AdsProvider> = {
+  [AdsPlatform.GOOGLE]: 'Google Ads',
+  [AdsPlatform.LINKEDIN]: 'LinkedIn',
+  [AdsPlatform.META]: 'Meta',
+  [AdsPlatform.TIKTOK]: 'TikTok',
+  [AdsPlatform.X]: 'X',
+};
+
+const ADS_READ_REFUSED_MESSAGE =
+  'This connection cannot read ad accounts. Reading them needs the ads:read scope and an owner, admin or analytics role in the organization. Reconnect the Genfeed connector through the standard /mcp endpoint to grant ads:read, or ask an owner to change your role.';
+
+/** The API's own role and scope checks, which no ad account connection fixes. */
+const ACCESS_REFUSED_DETAIL =
+  /^required roles:|^this api key needs the \S+ scope|^insufficient permissions$|^user is not a member of organization/i;
 
 const NOT_CONNECTED_DETAIL =
   /credential not found|not connected|not authori[sz]ed|please connect|connect your|missing credential|\bno credential\b|\bforbidden\b/i;
@@ -31,43 +54,66 @@ const UNSAFE_DETAIL =
   /<!doctype|<html\b|<body\b|<script\b|\bat\s+\S+\s+\(|node_modules/i;
 
 /**
- * Missing Meta/Google credentials arrive as 401/403 or a connect/credential
- * detail. Other failures are labeled auth, provider, or internal. Only a short
- * sanitized API detail is appended — never tokens, HTML, or stack traces.
+ * A role or scope refusal is named as one. Missing credentials arrive as
+ * 401/403 or a connect/credential detail. Other failures are labeled auth,
+ * provider, or internal. Only a short sanitized API detail is appended — never
+ * tokens, HTML, or stack traces.
  */
-function describeAdsListFailure(
-  provider: AdsListProvider,
+function describeAdsFailure(
+  provider: AdsProvider,
   fallback: string,
   error: ApiError,
 ): string {
   const status = readAdsHttpStatus(error);
   const detail = readSafeAdsDetail(error);
 
+  if (isAdsAccessRefused(detail)) {
+    return ADS_READ_REFUSED_MESSAGE;
+  }
+
   if (isAdsNotConnected(status, detail)) {
     const message = `${provider} account is not connected or not authorized.`;
     return detail ? `${message} ${detail}` : message;
   }
 
-  const errorClass = classifyAdsListError(status, detail);
+  const errorClass = classifyAdsError(status, detail);
   const classified = `${fallback} (${errorClass})`;
   return detail ? `${classified}: ${detail}` : classified;
 }
 
-function adsListOnError(
-  provider: AdsListProvider,
+function adsOnError(
+  provider: AdsProvider,
   fallback: string,
 ): (error: ApiError) => never {
   return (error: ApiError) => {
-    const message = describeAdsListFailure(provider, fallback, error);
+    const message = describeAdsFailure(provider, fallback, error);
     const status = readAdsHttpStatus(error);
-    // An account that is not connected, or a role that may not list it, is the
+    const detail = readSafeAdsDetail(error);
+    // An account that is not connected, or a role that may not read it, is the
     // caller's to fix. Carrying a 4xx status lets the tool layer log it as a
     // refusal; a bare Error was logged as a server fault.
-    if (isAdsNotConnected(status, readSafeAdsDetail(error))) {
-      throw new McpUpstreamError(message, { status: status ?? 403 });
-    }
-    throw new Error(message);
+    const isCallerFault =
+      isAdsAccessRefused(detail) || isAdsNotConnected(status, detail);
+    throw new McpUpstreamError(message, {
+      retryAfterSeconds: readRetryAfterSeconds(error),
+      status: status ?? (isCallerFault ? 403 : undefined),
+    });
   };
+}
+
+function metaWriteError(error: ApiError): never {
+  const detail = readSafeAdsDetail(error);
+  const status = readAdsHttpStatus(error);
+  const message = detail?.includes('ads_management')
+    ? 'Reconnect Meta and grant ads_management to change ads.'
+    : status === 403
+      ? 'Meta ads changes require an owner or admin with admin scope.'
+      : (detail ?? 'Meta ad change failed.');
+  throw new McpUpstreamError(message, { status });
+}
+
+function isAdsAccessRefused(detail: string | undefined): boolean {
+  return detail !== undefined && ACCESS_REFUSED_DETAIL.test(detail);
 }
 
 function isAdsNotConnected(
@@ -81,10 +127,10 @@ function isAdsNotConnected(
   return detail !== undefined && NOT_CONNECTED_DETAIL.test(detail);
 }
 
-function classifyAdsListError(
+function classifyAdsError(
   status: number | undefined,
   detail: string | undefined,
-): AdsListErrorClass {
+): AdsErrorClass {
   if (detail !== undefined && AUTH_DETAIL.test(detail)) {
     return 'auth';
   }
@@ -178,6 +224,44 @@ function firstAdsDetail(error: ApiError): string | undefined {
 export class AdsClient {
   constructor(private readonly base: BaseApiClient) {}
 
+  createMetaDraft(input: Record<string, unknown>) {
+    return this.base.request(
+      'creating paused Meta ads',
+      async (http) =>
+        this.base.unwrapData(
+          await http.post('/ads/meta/library-drafts', input, {
+            timeout: 180_000,
+          }),
+        ),
+      metaWriteError,
+      { hasSensitiveErrorDetails: true },
+    );
+  }
+
+  updateMetaEntity(
+    collection: 'campaigns' | 'adsets' | 'ads',
+    id: string,
+    changes: Record<string, unknown>,
+  ) {
+    return this.base.request(
+      'editing Meta ads',
+      async (http) =>
+        this.base.unwrapData<
+          AdsUpdateResult<
+            UnifiedCampaign | UnifiedAdSet | UnifiedAd,
+            UpdateAdSetInput
+          >
+        >(
+          await http.put(
+            `/ads/meta/${collection}/${encodeURIComponent(id)}`,
+            changes,
+          ),
+        ),
+      metaWriteError,
+      { hasSensitiveErrorDetails: true },
+    );
+  }
+
   // ── Meta Ads ──
 
   listMetaAdAccounts(): Promise<unknown[]> {
@@ -185,7 +269,7 @@ export class AdsClient {
       'listing Meta ad accounts',
       async (http) =>
         this.base.unwrapList(await http.get('/services/meta-ads/accounts')),
-      adsListOnError('Meta', 'Failed to list Meta ad accounts'),
+      adsOnError('Meta', 'Failed to list Meta ad accounts'),
     );
   }
 
@@ -202,7 +286,7 @@ export class AdsClient {
             params: { adAccountId, limit, status },
           }),
         ),
-      this.base.failWith('Failed to list Meta campaigns'),
+      adsOnError('Meta', 'Failed to list Meta campaigns'),
     );
   }
 
@@ -221,7 +305,7 @@ export class AdsClient {
             { params: { datePreset, since, until } },
           ),
         ),
-      this.base.failWith('Failed to get Meta campaign insights'),
+      adsOnError('Meta', 'Failed to get Meta campaign insights'),
     );
   }
 
@@ -234,7 +318,7 @@ export class AdsClient {
             params: { datePreset },
           }),
         ),
-      this.base.failWith('Failed to get Meta ad set insights'),
+      adsOnError('Meta', 'Failed to get Meta ad set insights'),
     );
   }
 
@@ -247,7 +331,7 @@ export class AdsClient {
             params: { datePreset },
           }),
         ),
-      this.base.failWith('Failed to get Meta ad insights'),
+      adsOnError('Meta', 'Failed to get Meta ad insights'),
     );
   }
 
@@ -260,7 +344,7 @@ export class AdsClient {
             params: { adAccountId, limit },
           }),
         ),
-      this.base.failWith('Failed to list Meta ad creatives'),
+      adsOnError('Meta', 'Failed to list Meta ad creatives'),
     );
   }
 
@@ -276,7 +360,7 @@ export class AdsClient {
             params: { campaignIds: campaignIds.join(','), datePreset },
           }),
         ),
-      this.base.failWith('Failed to compare Meta campaigns'),
+      adsOnError('Meta', 'Failed to compare Meta campaigns'),
     );
   }
 
@@ -293,7 +377,7 @@ export class AdsClient {
             params: { adAccountId, limit, metric },
           }),
         ),
-      this.base.failWith('Failed to get Meta top performers'),
+      adsOnError('Meta', 'Failed to get Meta top performers'),
     );
   }
 
@@ -304,7 +388,7 @@ export class AdsClient {
       'listing Google Ads customers',
       async (http) =>
         this.base.unwrapList(await http.get('/services/google-ads/customers')),
-      adsListOnError('Google Ads', 'Failed to list Google Ads customers'),
+      adsOnError('Google Ads', 'Failed to list Google Ads customers'),
     );
   }
 
@@ -322,7 +406,7 @@ export class AdsClient {
             params: { customerId, limit, loginCustomerId, status },
           }),
         ),
-      this.base.failWith('Failed to list Google Ads campaigns'),
+      adsOnError('Google Ads', 'Failed to list Google Ads campaigns'),
     );
   }
 
@@ -351,7 +435,7 @@ export class AdsClient {
             },
           ),
         ),
-      this.base.failWith('Failed to get Google Ads campaign metrics'),
+      adsOnError('Google Ads', 'Failed to get Google Ads campaign metrics'),
     );
   }
 
@@ -373,7 +457,7 @@ export class AdsClient {
             },
           ),
         ),
-      this.base.failWith('Failed to get Google Ads ad group insights'),
+      adsOnError('Google Ads', 'Failed to get Google Ads ad group insights'),
     );
   }
 
@@ -392,7 +476,7 @@ export class AdsClient {
             params: { customerId, endDate, limit, loginCustomerId, startDate },
           }),
         ),
-      this.base.failWith('Failed to get Google Ads keyword performance'),
+      adsOnError('Google Ads', 'Failed to get Google Ads keyword performance'),
     );
   }
 
@@ -418,7 +502,7 @@ export class AdsClient {
             },
           }),
         ),
-      this.base.failWith('Failed to get Google Ads search terms'),
+      adsOnError('Google Ads', 'Failed to get Google Ads search terms'),
     );
   }
 
@@ -431,7 +515,7 @@ export class AdsClient {
         this.base.unwrapList(
           await http.get('/ads/tiktok/accounts', { params: { credentialId } }),
         ),
-      this.base.failWith('Failed to list TikTok ad accounts'),
+      adsOnError('TikTok', 'Failed to list TikTok ad accounts'),
     );
   }
 
@@ -447,7 +531,7 @@ export class AdsClient {
             params: { adAccountId, credentialId },
           }),
         ),
-      this.base.failWith('Failed to list TikTok campaigns'),
+      adsOnError('TikTok', 'Failed to list TikTok campaigns'),
     );
   }
 
@@ -467,7 +551,7 @@ export class AdsClient {
             params: { adAccountId, credentialId, datePreset, since, until },
           }),
         ),
-      this.base.failWith('Failed to get TikTok campaign insights'),
+      adsOnError('TikTok', 'Failed to get TikTok campaign insights'),
     );
   }
 
@@ -486,7 +570,7 @@ export class AdsClient {
             params: { adAccountId, credentialId, datePreset, limit, metric },
           }),
         ),
-      this.base.failWith('Failed to get TikTok top performers'),
+      adsOnError('TikTok', 'Failed to get TikTok top performers'),
     );
   }
 
@@ -503,7 +587,7 @@ export class AdsClient {
             params: { adAccountId, campaignId, credentialId },
           }),
         ),
-      this.base.failWith('Failed to list TikTok ad groups'),
+      adsOnError('TikTok', 'Failed to list TikTok ad groups'),
     );
   }
 
@@ -520,7 +604,7 @@ export class AdsClient {
             params: { adAccountId, adSetId: adGroupId, credentialId },
           }),
         ),
-      this.base.failWith('Failed to list TikTok ads'),
+      adsOnError('TikTok', 'Failed to list TikTok ads'),
     );
   }
 
@@ -536,7 +620,10 @@ export class AdsClient {
             { params: this.toGatewayQuery(params) },
           ),
         ),
-      this.base.failWith('Failed to get ad set insights'),
+      adsOnError(
+        GATEWAY_PROVIDERS[params.platform],
+        'Failed to get ad set insights',
+      ),
     );
   }
 
@@ -550,7 +637,10 @@ export class AdsClient {
             { params: this.toGatewayQuery(params) },
           ),
         ),
-      this.base.failWith('Failed to get ad insights'),
+      adsOnError(
+        GATEWAY_PROVIDERS[params.platform],
+        'Failed to get ad insights',
+      ),
     );
   }
 

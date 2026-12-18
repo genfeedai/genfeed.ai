@@ -1,4 +1,5 @@
 import { IsEntityId } from '@api/helpers/validation/entity-id.validator';
+import { AGENT_LOCAL_TURN_ID_PATTERN } from '@genfeedai/contracts/constants';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   ArrayMaxSize,
@@ -9,9 +10,23 @@ import {
   IsObject,
   IsOptional,
   IsString,
+  Matches,
   MaxLength,
   Min,
 } from 'class-validator';
+
+export class BranchAgentThreadDto {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Matches(AGENT_LOCAL_TURN_ID_PATTERN)
+  sourceTurnId?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  title?: string;
+}
 
 const WORK_OBJECT_ACTIONS = [
   'view',

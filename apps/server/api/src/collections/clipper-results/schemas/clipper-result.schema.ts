@@ -57,7 +57,16 @@ export interface ClipperResultDocument extends ClipperResultRecord {
   ingredientId?: string | null;
   libraryLinkStatus?: ClipperLibraryLinkStatus | null;
   libraryLinkError?: string | null;
-  framing?: ClipRawCutFramingContract;
+  framing?:
+    | ClipRawCutFramingContract
+    | {
+        aspectRatio: '9:16';
+        height: 1920;
+        strategy: 'center-crop';
+        subjectSafety: 'center-only';
+        version: 1;
+        width: 1080;
+      };
   mediaValidation?: ClipRawCutMediaValidationContract;
   [key: string]: unknown;
 }

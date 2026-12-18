@@ -105,7 +105,7 @@ export const SYSTEM_MODEL_PINS: readonly SystemModelPin[] = [
     route: 'OpenRouter',
     status: SystemModelPinStatus.CURRENT,
     usedBy:
-      'Articles, newsletters, post drafts, captions, scripts, brand remix, AI influencer captions',
+      'Articles, newsletters, post drafts, threads, hooks, captions, scripts, brand remix, AI influencer captions',
   },
   {
     area: 'Text',
@@ -488,6 +488,21 @@ export const SYSTEM_MODEL_PINS: readonly SystemModelPin[] = [
     status: SystemModelPinStatus.REVIEW,
     usedBy:
       'Caption generation, media perception, ad dialogue check, localization',
+  },
+  {
+    area: 'Audio and vision',
+    checkedAgainst: 'Replicate model page and version schema',
+    id: 'whisperx',
+    modelKey: 'victor-upmeet/whisperx',
+    modelLabel: 'WhisperX',
+    note: 'Pinned by a version hash (655845d6190e…). Used because the pinned Whisper version returns no word times. It returns segments without words for a language it cannot align, and the call then fails.',
+    operation: 'Word timings for avatar videos',
+    pinnedIn:
+      'apps/server/api/src/services/integrations/replicate/services/replicate.service.ts',
+    provider: ModelProvider.REPLICATE,
+    route: 'Replicate',
+    status: SystemModelPinStatus.CURRENT,
+    usedBy: 'Avatar videos without stored speech timings',
   },
   {
     area: 'Audio and vision',

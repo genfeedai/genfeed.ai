@@ -134,8 +134,8 @@ describe('PausedXAdsCampaignDraftService', () => {
     xAdsService.getFundingInstruments.mockResolvedValue([
       {
         currency: 'USD',
-        entityStatus: 'ACTIVE',
         id: 'funding-1',
+        isAbleToFund: true,
         type: 'CREDIT_CARD',
       },
     ]);
@@ -308,6 +308,21 @@ describe('PausedXAdsCampaignDraftService', () => {
     );
 
     expect(xAdsService.createCampaign).not.toHaveBeenCalled();
+  });
+
+  it('rejects when no funding instrument can pay', async () => {
+    xAdsService.getFundingInstruments.mockResolvedValue([
+      {
+        currency: 'USD',
+        id: 'funding-expired',
+        isAbleToFund: false,
+        type: 'CREDIT_CARD',
+      },
+    ]);
+
+    await expect(service.prepare(input)).rejects.toThrow(
+      'no available funding instrument',
+    );
   });
 
   it('rejects a Tweet id that is not the approved remix post external id', async () => {

@@ -4,6 +4,7 @@ import {
   getAppProductsByGroup,
 } from '@data/app-products.data';
 import { CardGap, CardPadding } from '@genfeedai/contracts';
+import { cdnAsset } from '@helpers/media/cdn/cdn.helper';
 import Card from '@ui/card/Card';
 import { Heading } from '@ui/typography/heading';
 import { Text } from '@ui/typography/text';
@@ -42,7 +43,7 @@ export default function ProductsHubContent() {
           <AppProductScreenshot
             alt="The Genfeed Playground with the prompt bar open and generated images in the canvas"
             isPriority
-            src="/products/playground.webp"
+            src={cdnAsset('/assets/site/products/playground.webp')}
           />
         }
         title="Genfeed products"

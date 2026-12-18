@@ -92,8 +92,14 @@ export const MCP_ANALYTICS_TOOLS: SourceTool[] = [
     name: 'get_linkedin_analytics',
     parameters: {
       properties: {
+        brandId: {
+          type: 'string',
+          description:
+            'Supply with a Genfeed post ID for the latest stored LinkedIn member statistics, including unavailable reasons. This snapshot is independent of timeRange.',
+        },
         contentId: {
-          description: 'ID of the content to get LinkedIn analytics for',
+          description:
+            'Performance record ID, or a Genfeed post ID when brandId is provided.',
           type: 'string',
         },
         timeRange: {

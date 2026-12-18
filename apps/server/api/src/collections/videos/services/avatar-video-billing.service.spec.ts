@@ -671,7 +671,7 @@ describe('AvatarVideoBillingService.resolveFunding', () => {
   describe('saved Genfeed voice', () => {
     const savedVoice = {
       externalVoiceId: null,
-      provider: VoiceProvider.GENFEED_AI,
+      voiceProvider: VoiceProvider.GENFEED_AI,
       sampleAudioUrl: 'https://cdn.example/reference.wav',
     };
 
@@ -706,5 +706,87 @@ describe('AvatarVideoBillingService.resolveFunding', () => {
       );
       expect(funding).toMatchObject({ billingMode: 'platform', credits: 65 });
     });
+  });
+});
+
+describe('AvatarVideoBillingService.fundVideoTranslation', () => {
+  const holdForService = vi.fn();
+  const quoteSnapshotByKey = vi.fn();
+  const findFirst = vi.fn();
+  const probeMediaFromUrl = vi.fn();
+  const service = new AvatarVideoBillingService(
+    {} as CreditsUtilsService,
+    { holdForService } as unknown as GenerationBillingService,
+    { quoteSnapshotByKey } as unknown as ModelCreditQuoteService,
+    createMockLogger(),
+    {} as AvatarVideoModelService,
+    {} as ByokService,
+    {} as HeyGenService,
+    asPrismaService({ ingredient: { findFirst } }),
+    { probeMediaFromUrl } as unknown as FilesClientService,
+  );
+  const input = {
+    organizationId: 'org-1',
+    useCustomerKey: false,
+    userId: 'user-1',
+    videoId: 'video-1',
+    videoUrl: 'https://cdn.test/source.mp4',
+  };
+
+  beforeEach(() => {
+    holdForService
+      .mockReset()
+      .mockImplementation(async ({ credits }: { credits: number }) => ({
+        creditsConfig: { amount: credits },
+      }));
+    quoteSnapshotByKey.mockReset().mockResolvedValue(photoAnimationSnapshot(5));
+    findFirst.mockReset().mockResolvedValue({ metadata: { duration: 4.2 } });
+    probeMediaFromUrl.mockReset();
+  });
+
+  it('charges nothing on an own key and leaves a receipt for recovery', async () => {
+    const funded = await service.fundVideoTranslation({
+      ...input,
+      useCustomerKey: true,
+    });
+
+    expect(funded.funding).toMatchObject({ billingMode: 'byok', credits: 0 });
+    expect(funded.request.creditsConfig).toMatchObject({
+      amount: 0,
+      isByokBypass: true,
+      settlement: 'completion',
+    });
+    expect(holdForService).not.toHaveBeenCalled();
+  });
+
+  it('prices the measured length, rounded up, on the translation rate', async () => {
+    const funded = await service.fundVideoTranslation(input);
+
+    expect(quoteSnapshotByKey.mock.calls[0]?.[0]).toBe(
+      MODEL_KEYS.HEYGEN_VIDEO_TRANSLATION,
+    );
+    expect(funded.funding.durationQuote?.estimatedSeconds).toBe(5);
+    expect(funded.funding.credits).toBeGreaterThan(0);
+  });
+
+  it('refuses a video whose length cannot be measured', async () => {
+    findFirst.mockResolvedValue({ metadata: { duration: null } });
+    probeMediaFromUrl.mockRejectedValue(new Error('probe failed'));
+
+    await expect(service.fundVideoTranslation(input)).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    expect(holdForService).not.toHaveBeenCalled();
+  });
+
+  it('refuses the render when no translation rate is reviewed', async () => {
+    quoteSnapshotByKey.mockRejectedValue(
+      new ServiceUnavailableException('Exact model tariff is unavailable'),
+    );
+
+    await expect(service.fundVideoTranslation(input)).rejects.toBeInstanceOf(
+      ServiceUnavailableException,
+    );
+    expect(holdForService).not.toHaveBeenCalled();
   });
 });

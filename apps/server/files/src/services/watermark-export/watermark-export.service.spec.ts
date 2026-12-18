@@ -575,4 +575,152 @@ describe('WatermarkExportService', () => {
     });
     await expect(service.render(request)).resolves.toHaveProperty('url');
   });
+
+  describe('brand layer on a still', () => {
+    const solid = (background: string, width: number, height: number) =>
+      sharp({ create: { width, height, channels: 4, background } })
+        .png()
+        .toBuffer();
+    /** A picture that is black on top and white at the bottom. */
+    const halves = async () =>
+      sharp(await solid('#000000', 400, 300))
+        .composite([
+          { input: await solid('#ffffff', 400, 150), left: 0, top: 150 },
+        ])
+        .png()
+        .toBuffer();
+
+    async function renderLogo(position: 'top-right' | 'bottom-right') {
+      const harness = setup();
+      vi.mocked(harness.storage.download).mockImplementation(
+        async (key, target) => {
+          const file =
+            key === 'logos/on-dark'
+              ? await solid('#00ff00', 40, 40)
+              : key === 'logos/on-light'
+                ? await solid('#ff0000', 40, 40)
+                : await halves();
+          await writeFile(target, file);
+        },
+      );
+      await harness.service.render({
+        category: 'images',
+        layers: [
+          {
+            lightLogoStorageKey: 'logos/on-light',
+            logoStorageKey: 'logos/on-dark',
+            opacity: 1,
+            position,
+            sizeRatio: 0.1,
+          },
+        ],
+        storageKey: request.storageKey,
+      });
+      const { data, info } = await sharp(harness.getExported())
+        .raw()
+        .toBuffer({ resolveWithObject: true });
+      // 400px wide: a 40px mark, 8px in from the corner.
+      const x = 400 - 8 - 20;
+      const y = position === 'top-right' ? 8 + 20 : 300 - 8 - 20;
+      const offset = (y * info.width + x) * info.channels;
+      return [...data.subarray(offset, offset + 3)];
+    }
+
+    it('keeps the default logo file where the picture is dark', async () => {
+      expect(await renderLogo('top-right')).toEqual([0, 255, 0]);
+    });
+
+    it('uses the logo drawn for light backgrounds where the picture is light', async () => {
+      expect(await renderLogo('bottom-right')).toEqual([255, 0, 0]);
+    });
+
+    it.each([
+      ['calm', 24],
+      ['bottom', 276],
+    ] as const)(
+      'moves a mark off the edge a %s title sits on',
+      async (placement, titleEdgeY) => {
+        const { getExported, service, storage } = setup();
+        vi.mocked(storage.download).mockImplementation(async (key, target) => {
+          await writeFile(
+            target,
+            key === 'logos/mark'
+              ? await solid('#00ff00', 40, 40)
+              : await solid('#202020', 400, 300),
+          );
+        });
+        await service.render({
+          category: 'images',
+          layers: [
+            {
+              logoStorageKey: 'logos/mark',
+              opacity: 1,
+              position: placement === 'calm' ? 'top-right' : 'bottom-right',
+              sizeRatio: 0.1,
+            },
+          ],
+          storageKey: request.storageKey,
+          title: { style: { placement }, text: 'Ship it' },
+        });
+        const { data, info } = await sharp(getExported())
+          .raw()
+          .toBuffer({ resolveWithObject: true });
+        const isMarkAt = (y: number) => {
+          const offset = (y * info.width + 372) * info.channels;
+          return (data[offset + 1] ?? 0) > 240 && (data[offset] ?? 255) < 10;
+        };
+        expect(isMarkAt(titleEdgeY)).toBe(false);
+        expect(isMarkAt(300 - titleEdgeY)).toBe(true);
+      },
+    );
+
+    it('lays an exact title over a still with no other layer', async () => {
+      const { getExported, service } = setup();
+      const plain = await original();
+      const result = await service.render({
+        category: 'images',
+        layers: [],
+        storageKey: request.storageKey,
+        title: { style: { color: '#FFFFFF' }, text: 'Ship it' },
+      });
+      const exported = getExported();
+      expect(await sharp(exported).metadata()).toMatchObject({
+        height: 300,
+        width: 400,
+      });
+      const bright = (await sharp(exported).greyscale().raw().toBuffer()).some(
+        (value) => value > 200,
+      );
+      expect(bright).toBe(true);
+      expect(
+        (await sharp(plain).greyscale().raw().toBuffer()).some(
+          (value) => value > 200,
+        ),
+      ).toBe(false);
+      const other = await service.render({
+        category: 'images',
+        layers: [],
+        storageKey: request.storageKey,
+        title: { text: 'Ship it today' },
+      });
+      expect(other.storageKey).not.toBe(result.storageKey);
+    });
+
+    it.each([
+      [{ layers: [] }, 'one or two watermark layers'],
+      [{ layers: [], title: { text: '   ' } }, 'A title must contain'],
+      [{ layers: [], title: { text: 'a\nb' } }, 'A title must contain'],
+      [{ layers: [], title: { text: 'a'.repeat(121) } }, 'A title must'],
+      [
+        { category: 'videos' as const, layers: [], title: { text: 'Hi' } },
+        'only be laid over an image',
+      ],
+    ])('rejects an unusable title request %#', async (change, message) => {
+      const { service, storage } = setup();
+      await expect(service.render({ ...request, ...change })).rejects.toThrow(
+        message,
+      );
+      expect(storage.download).not.toHaveBeenCalled();
+    });
+  });
 });

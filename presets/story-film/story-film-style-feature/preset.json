@@ -1,0 +1,9 @@
+{
+  "key": "story-film-style-feature",
+  "label": "Animated feature",
+  "type": "video",
+  "description": "Warm 3D animation in natural colours that follow the story.",
+  "cover": "https://cdn.genfeed.ai/assets/cards/presets/story-film-style-feature.webp",
+  "prompt": "A frame from a warm 3D-animated feature film. Redesign every person as an animated character: simplified rounded face, larger expressive eyes, small soft nose, smooth stylized skin, gently exaggerated proportions and soft stylized 3D shading, with fine hair and knitted-fabric detail. Soft cinematic lighting that suits the time and place of the scene, shallow depth of field, rich natural colours drawn from the setting.",
+  "values": {}
+}

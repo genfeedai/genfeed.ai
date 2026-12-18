@@ -119,18 +119,21 @@ export default function LibraryOverview({
   ];
 
   const cards: OverviewCard[] = [
-    {
-      color: 'bg-categorical-emerald/10 text-categorical-emerald',
-      cta: translate('cards.review.cta'),
-      description:
-        needsReview > 0
-          ? translate('cards.review.pending', { count: needsReview })
-          : translate('cards.review.empty'),
-      href: href(createLibraryShelfRoute(LibraryShelf.NEEDS_REVIEW)),
-      icon: ClipboardCheck,
-      id: 'needs-review',
-      label: translate('cards.review.label'),
-    },
+    ...(needsReview > 0
+      ? [
+          {
+            color: 'bg-categorical-emerald/10 text-categorical-emerald',
+            cta: translate('cards.review.cta'),
+            description: translate('cards.review.pending', {
+              count: needsReview,
+            }),
+            href: href(createLibraryShelfRoute(LibraryShelf.NEEDS_REVIEW)),
+            icon: ClipboardCheck,
+            id: 'needs-review',
+            label: translate('cards.review.label'),
+          },
+        ]
+      : []),
     ...(failed > 0
       ? [
           {

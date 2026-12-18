@@ -4,7 +4,6 @@ const presetKinds = [
   'image',
   'image-edit',
   'video',
-  'storyboard',
   'ad',
   'playbook',
   'cinematic-short',

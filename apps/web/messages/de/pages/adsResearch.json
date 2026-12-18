@@ -60,7 +60,7 @@
     "title": "Beobachtete Wettbewerber",
     "watchCompetitor": "Wettbewerber beobachten",
     "suggestions": {
-      "description": "In Ihrer Markenstrategie genannt. Beobachten Sie sie, um mit dem Sammeln ihrer laufenden Anzeigen zu beginnen.",
+      "description": "In Ihrer Markenstrategie genannt. Beobachten Sie sie und klicken Sie dann auf „Poll now“, um ihre laufenden Anzeigen zu sammeln.",
       "title": "Aus Ihrer Marke vorgeschlagen",
       "watch": "{name} beobachten",
       "watchAll": "Alle beobachten"
@@ -154,8 +154,8 @@
   "scans": {
     "ads": {
       "firstVisit": {
-        "description": "Wählen Sie einen Wettbewerber, und wir sammeln die Anzeigen, die er gerade schaltet. Speichern und remixen Sie, was wir finden, so oft Sie möchten.",
-        "title": "Setzen Sie Ihren Scan bei einem Wettbewerber ein"
+        "description": "Wählen Sie einen Wettbewerber zum Beobachten. Klicken Sie dann in Ihrer Wettbewerberliste auf „Poll now“, um seine laufenden Anzeigen zu sammeln. Das verbraucht einen Scan.",
+        "title": "Beobachten Sie Ihren ersten Wettbewerber"
       }
     },
     "badge": {

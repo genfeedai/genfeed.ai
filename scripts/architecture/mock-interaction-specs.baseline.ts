@@ -166,7 +166,6 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/api/src/collections/workflows/services/workflow-lip-sync-executor-registrar.service.spec.ts',
   'apps/server/api/src/collections/workflows/services/workflow-media-generation-executor-registrar.service.spec.ts',
   'apps/server/api/src/collections/workflows/services/workflow-media-generation-executor-registrar.upscale.spec.ts',
-  'apps/server/api/src/collections/workflows/services/workflow-media-processing-executor-registrar.service.spec.ts',
   'apps/server/api/src/collections/workflows/services/workflow-platform-seed-reconcile.scheduled.spec.ts',
   'apps/server/api/src/collections/workflows/services/workflow-review-gate.service.spec.ts',
   // keep: The call is the behaviour: it registers and removes BullMQ job schedulers and binds the schedule to its principal; no returned value shows either.
@@ -230,7 +229,6 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/files/src/services/youtube/youtube.service.spec.ts',
   'apps/server/mcp/src/services/tool-registry.alias.spec.ts',
   'apps/server/mcp/src/services/tool-registry.campaign.spec.ts',
-  'apps/server/mcp/src/tools/scheduler.tool.spec.ts',
   // keep: Security guard: which terminal sockets are rejected, accepted or sent events, by origin and token.
   'apps/server/notifications/src/services/terminal/terminal.gateway.spec.ts',
   'apps/server/slack/src/services/__tests__/slack-bot-manager.service.spec.ts',
@@ -319,7 +317,6 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   // keep: The logger's output is the behaviour: what reaches the console and Sentry, with which tags and fingerprint.
   'packages/services/core/logger.service.test.ts',
   'packages/storage/src/local-storage.provider.spec.ts',
-  'apps/web/src/components/guards/organization-module/OrganizationModulePreferenceGate.test.tsx',
   'apps/web/src/components/modals/content/post/PostDraftGenerator.test.tsx',
   // keep: Renders nothing; the behaviour is when it subscribes to live balance events and refreshes the balances.
   'apps/web/src/components/topbars/credits-bar/CreditsLiveSync.test.tsx',

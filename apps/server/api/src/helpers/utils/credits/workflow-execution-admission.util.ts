@@ -15,8 +15,10 @@ export async function lockWorkflowExecutionFunding(
   executionId: string,
   organizationId: string,
 ): Promise<WorkflowExecutionGenerationBilling | null> {
+  // Parallel claims already hold KEY SHARE through their execution FK.
+  // Serialize funding writers without upgrading past sibling FK locks.
   await tx.$queryRaw(
-    Prisma.sql`SELECT "id" FROM "workflow_executions" WHERE "id" = ${executionId} AND "organizationId" = ${organizationId} AND "isDeleted" = false FOR UPDATE`,
+    Prisma.sql`SELECT "id" FROM "workflow_executions" WHERE "id" = ${executionId} AND "organizationId" = ${organizationId} AND "isDeleted" = false FOR NO KEY UPDATE`,
   );
   const execution = await tx.workflowExecution.findFirst({
     where: { id: executionId, organizationId, isDeleted: false },

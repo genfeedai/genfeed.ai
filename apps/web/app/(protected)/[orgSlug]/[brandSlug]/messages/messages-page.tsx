@@ -8,6 +8,8 @@ import { getBrandEntityId } from '@genfeedai/contexts/user/brand-context/brand-c
 import {
   ButtonSize,
   ButtonVariant,
+  CardGap,
+  CardPadding,
   ComponentSize,
   Platform,
   SocialConversationType,
@@ -22,13 +24,14 @@ import {
 import type {
   SocialConversationStatus,
   SocialInboxSyncRealtimeEvent,
+  SocialPlatform,
 } from '@genfeedai/contracts/interfaces';
 import type { SocialMessageModel } from '@genfeedai/models/social/social-message.model';
-import { cn } from '@helpers/formatting/cn/cn.util';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { replaceSearchParams } from '@hooks/ui/use-selected-id-param/use-selected-id-param';
 import { SocialMessagesService } from '@services/social/messages.service';
+import Card from '@ui/card/Card';
 import CardIcon from '@ui/card/icon/CardIcon';
 import PlatformBadge from '@ui/display/platform-badge/PlatformBadge';
 import LazyLoadingFallback from '@ui/loading/fallback/LazyLoadingFallback';
@@ -37,17 +40,16 @@ import { Alert, AlertActions, AlertDescription } from '@ui/primitives/alert';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
+import { MetaLine } from '@ui/typography/meta-line';
 import { Text } from '@ui/typography/text';
 import {
-  Check,
   CircleCheck,
+  ExternalLink,
   Flag,
-  LinkIcon,
   LockKeyhole,
   MessageSquare,
   RotateCcw,
   Sparkles,
-  X,
   Zap,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -68,11 +70,10 @@ import {
   getParticipantLabel,
   MessagesConversationSidebar,
 } from './messages-conversation-sidebar';
+import MessagesMessageBubble from './messages-message-bubble';
 import {
   ALL_BRANDS_FILTER,
-  formatMessageTime,
   getDirectMessageReconnectAccounts,
-  getMessageProvenanceSummary,
   MESSAGE_CREDENTIAL_PLATFORMS,
   parseMessagesInboxView,
   parseMessagesSurface,
@@ -82,125 +83,18 @@ import {
 } from './messages-page.helpers';
 import MessagesReplyComposer from './messages-reply-composer';
 import { useMessagesSurfaceAdapter } from './messages-surface-adapter';
+import MessagesSyncHealthModal from './messages-sync-health-modal';
 import { useMessagesActions } from './use-messages-actions';
 import { useMessagesConversations } from './use-messages-conversations';
 import { useMessagesInboxFilters } from './use-messages-inbox-filters';
+
+const LEADING_AT_PATTERN = /^@/;
 
 function StatusPill({ status }: { status: string }) {
   return (
     <Badge variant={STATUS_VARIANTS[status] ?? 'secondary'}>
       {STATUS_LABELS[status] ?? status}
     </Badge>
-  );
-}
-
-function MessageBubble({
-  busyAction,
-  canAttachReference,
-  canWrite,
-  isReferenced,
-  message,
-  onApproveDraft,
-  onRejectDraft,
-  onToggleReference,
-}: {
-  busyAction: string | null;
-  canAttachReference?: boolean;
-  canWrite: boolean;
-  isReferenced?: boolean;
-  message: SocialMessageModel;
-  onApproveDraft: (messageId: string) => void;
-  onRejectDraft: (messageId: string) => void;
-  /** Only offered where an agent conversation can consume the reference. */
-  onToggleReference?: (message: SocialMessageModel) => void;
-}) {
-  const translate = useTranslations('common.messages');
-  const isOutbound = message.direction === 'outbound';
-  const isDraft = isOutbound && message.status === 'draft';
-  const provenanceSummary = getMessageProvenanceSummary(message);
-  // A delivered message needs no status word; only a draft or a failure does.
-  const showStatus = message.status !== 'sent' && message.status !== 'received';
-
-  return (
-    <div className={cn('flex', isOutbound ? 'justify-end' : 'justify-start')}>
-      {/* ui-guard-allow:hand-built-card -- a chat bubble, aligned by direction; not a content card */}
-      <div
-        className={cn(
-          'max-w-[78%] rounded border px-3 py-2',
-          isOutbound
-            ? 'border-primary/20 bg-primary/10 text-foreground'
-            : 'border-border bg-tertiary text-foreground',
-        )}
-      >
-        <Text
-          as="div"
-          variant="eyebrow"
-          className="mb-1 flex items-center gap-2"
-        >
-          <span>{isOutbound ? 'Manager' : message.senderName || 'Sender'}</span>
-          <span>{formatMessageTime(message.createdAt)}</span>
-          {showStatus ? <span>{message.status}</span> : null}
-        </Text>
-        <p className="whitespace-pre-wrap text-sm leading-relaxed">
-          {message.body}
-        </p>
-        {provenanceSummary ? (
-          <p className="mt-2 text-2xs text-muted-foreground">
-            {provenanceSummary}
-          </p>
-        ) : null}
-        {isDraft ? (
-          <div className="mt-3 flex flex-wrap justify-end gap-2">
-            <Button
-              ariaLabel={translate('actions.approve')}
-              icon={<Check className="size-4" />}
-              isDisabled={!canWrite || Boolean(busyAction)}
-              isLoading={busyAction === `approve:${message.id}`}
-              onClick={() => onApproveDraft(message.id)}
-              size={ButtonSize.ICON}
-              tooltip={translate('actions.approve')}
-              variant={ButtonVariant.DEFAULT}
-              withWrapper={false}
-            />
-            <Button
-              ariaLabel={translate('actions.reject')}
-              icon={<X className="size-4" />}
-              isDisabled={!canWrite || Boolean(busyAction)}
-              isLoading={busyAction === `reject:${message.id}`}
-              onClick={() => onRejectDraft(message.id)}
-              size={ButtonSize.ICON}
-              tooltip={translate('actions.reject')}
-              variant={ButtonVariant.GHOST}
-              withWrapper={false}
-            />
-          </div>
-        ) : null}
-        {onToggleReference ? (
-          <div className="mt-2 flex justify-end">
-            <Button
-              ariaLabel={
-                isReferenced
-                  ? translate('agent.removeMessage')
-                  : translate('agent.attachMessage')
-              }
-              icon={<LinkIcon className="size-3.5" />}
-              isDisabled={!canAttachReference}
-              onClick={() => onToggleReference(message)}
-              size={ButtonSize.ICON}
-              tooltip={
-                isReferenced
-                  ? translate('agent.removeMessage')
-                  : translate('agent.askMessage')
-              }
-              variant={
-                isReferenced ? ButtonVariant.SECONDARY : ButtonVariant.GHOST
-              }
-              withWrapper={false}
-            />
-          </div>
-        ) : null}
-      </div>
-    </div>
   );
 }
 
@@ -342,6 +236,39 @@ export default function MessagesPage() {
     [filteredAccounts, filters.credentialId],
   );
   const hasConnectedAccounts = connectedAccounts.length > 0;
+  const connectedPlatforms = useMemo(() => {
+    const seen = new Set<SocialPlatform>();
+    const list: SocialPlatform[] = [];
+    for (const credential of connectedAccounts) {
+      const normalized = String(
+        credential.platform,
+      ).toLowerCase() as SocialPlatform;
+      if (normalized !== Platform.UNIPILE && !seen.has(normalized)) {
+        seen.add(normalized);
+        list.push(normalized);
+      }
+    }
+    return list;
+  }, [connectedAccounts]);
+  const markAllReadFilter = useMemo(
+    () => ({
+      ...(filters.brandFilter === ALL_BRANDS_FILTER
+        ? { allBrands: true }
+        : { brandId: filters.brandFilter }),
+      ...(filters.platform !== 'all' ? { platform: filters.platform } : {}),
+      ...(filters.conversationType !== 'all'
+        ? { conversationType: filters.conversationType }
+        : {}),
+      ...(filters.credentialId ? { credentialId: filters.credentialId } : {}),
+    }),
+    [
+      filters.brandFilter,
+      filters.conversationType,
+      filters.credentialId,
+      filters.platform,
+    ],
+  );
+  const [isSyncHealthOpen, setIsSyncHealthOpen] = useState(false);
   const hasSyncableAccounts = syncCredentials.some((credential) => {
     const platform = String(credential.platform).toLowerCase() as Platform;
     return (
@@ -460,6 +387,7 @@ export default function MessagesPage() {
     handleAction,
     handleApproveDraft,
     handleDraftChange,
+    handleMarkAllRead,
     handleSuggestedReply,
     handleRejectDraft,
     handleStatusChange,
@@ -469,8 +397,11 @@ export default function MessagesPage() {
     handleToggleMessageReference,
     isConversationReferenced,
     isMessageReferenced,
-    notice,
+    notice: actionNotice,
     references,
+    syncError,
+    syncEvents,
+    syncNotice,
   } = useMessagesActions({
     canAttachReferences,
     canWrite,
@@ -478,6 +409,7 @@ export default function MessagesPage() {
     getMessagesService,
     isRealtimeConnected,
     loadConversations,
+    markAllReadFilter,
     onInboxReadStateChange: refreshInboxIndicators,
     onLoadError: setLoadError,
     refreshSelectedThread,
@@ -488,7 +420,12 @@ export default function MessagesPage() {
 
   syncResultHandlerRef.current = handleSyncResult;
 
-  const error = actionError ?? loadError;
+  const hasSyncIssue =
+    Boolean(syncError) ||
+    syncEvents.some((event) => event.kind === 'sync-failed');
+  const hasSyncStatus = Boolean(
+    syncError || syncNotice || syncEvents.length > 0,
+  );
 
   const automationHref = useMemo(() => {
     if (!selectedConversation) {
@@ -544,8 +481,9 @@ export default function MessagesPage() {
     selectedConversation?.conversationType === SocialConversationType.DM;
   const isTikTokReadOnly = selectedConversation?.platform === Platform.TIKTOK;
   const isReadOnly = !canWrite || isTikTokReadOnly;
-  // While the reply bar is up it carries the action status and failures.
-  const isComposerVisible = Boolean(selectedConversation) && !isReadOnly;
+  // The composer reports action outcomes; without one the page has to.
+  const hasComposer = Boolean(selectedConversation) && !isReadOnly;
+  const pageError = loadError ?? (hasComposer ? null : actionError);
 
   const availability = !canWrite
     ? {
@@ -608,12 +546,15 @@ export default function MessagesPage() {
       brandFilter={filters.brandFilter}
       brandOptions={brandOptions}
       busyAction={busyAction}
+      connectedPlatforms={connectedPlatforms}
       conversations={conversations}
       conversationType={filters.conversationType}
       credentialId={filters.credentialId}
       defaultBrandFilter={routeBrandId ?? ALL_BRANDS_FILTER}
       hasConnectedAccounts={hasConnectedAccounts}
       hasSyncableAccounts={hasSyncableAccounts}
+      hasSyncIssue={hasSyncIssue}
+      hasSyncStatus={hasSyncStatus}
       isAccountsLoading={isAccountsLoading}
       isLoading={isLoadingConversations}
       onAutomationStateChange={filters.setAutomationState}
@@ -621,7 +562,9 @@ export default function MessagesPage() {
       onClearFilters={handleClearFilters}
       onConversationTypeChange={handleConversationTypeChange}
       onCredentialIdChange={filters.setCredentialId}
+      onMarkAllRead={handleMarkAllRead}
       onNextPage={() => filters.stepConversationPage(1)}
+      onOpenSyncHealth={() => setIsSyncHealthOpen(true)}
       onPlatformChange={filters.setPlatform}
       onPrefetch={prefetchConversation}
       onPreviousPage={() => filters.stepConversationPage(-1)}
@@ -686,20 +629,24 @@ export default function MessagesPage() {
       {workspaceNavPanel?.portalTargets.map((target, index) =>
         createPortal(conversationNavPanel, target, `messages-nav-${index}`),
       )}
-      {isComposerVisible ? null : (
-        <>
-          {error ? (
-            <Alert className="mx-4 mt-3 shrink-0" variant="destructive">
-              {error}
-            </Alert>
-          ) : null}
-          {notice ? (
-            <Alert className="mx-4 mt-3 shrink-0" variant="success">
-              {notice}
-            </Alert>
-          ) : null}
-        </>
-      )}
+      {pageError ? (
+        <Alert className="mx-4 mt-3 shrink-0" variant="destructive">
+          {pageError}
+        </Alert>
+      ) : !hasComposer && actionNotice ? (
+        <InlineMessage className="mx-4 mt-3 shrink-0" size="xs">
+          {actionNotice}
+        </InlineMessage>
+      ) : null}
+      <MessagesSyncHealthModal
+        isOpen={isSyncHealthOpen}
+        isSyncing={busyAction === 'sync'}
+        onClose={() => setIsSyncHealthOpen(false)}
+        onSync={handleSync}
+        syncError={syncError}
+        syncEvents={syncEvents}
+        syncNotice={syncNotice}
+      />
 
       <div
         className="flex min-h-0 flex-1 overflow-hidden"
@@ -736,20 +683,27 @@ export default function MessagesPage() {
                           {translate('conversation.review')}
                         </Badge>
                       ) : null}
+                      {isDmThread &&
+                      selectedConversation.platform === Platform.INSTAGRAM ? (
+                        <Badge variant="secondary">
+                          {translate('conversation.readSynced')}
+                        </Badge>
+                      ) : null}
                     </div>
-                    <h2 className="truncate text-base font-semibold text-foreground">
-                      {getParticipantLabel(selectedConversation)}
-                    </h2>
-                    <p className="mt-1 text-xs font-medium text-primary/70">
-                      {isDmThread ? 'Direct message' : 'Comment'}
-                    </p>
-                    {isDmThread ? null : (
-                      <p className="mt-1 truncate text-xs text-gray-800">
-                        {selectedConversation.sourceContentTitle ||
-                          selectedConversation.sourceContentUrl ||
-                          selectedConversation.externalConversationId}
-                      </p>
-                    )}
+                    <div className="flex flex-wrap items-baseline gap-2">
+                      <h2 className="truncate text-base font-semibold text-foreground">
+                        {getParticipantLabel(selectedConversation)}
+                      </h2>
+                      <MetaLine
+                        items={[
+                          selectedConversation.participantHandle
+                            ? `@${selectedConversation.participantHandle.replace(LEADING_AT_PATTERN, '')}`
+                            : null,
+                          isDmThread ? 'Direct message' : 'Comment',
+                        ]}
+                        size="xs"
+                      />
+                    </div>
                   </div>
                   <div className="flex flex-wrap gap-1">
                     {isAgentDockAvailable ? (
@@ -832,6 +786,43 @@ export default function MessagesPage() {
               </div>
 
               <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 py-4">
+                {!isDmThread &&
+                (selectedConversation.sourceContentTitle ||
+                  selectedConversation.sourceContentUrl) ? (
+                  <Card
+                    className="flex flex-row items-start justify-between"
+                    gap={CardGap.SM}
+                    padding={CardPadding.SM}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <Text variant="eyebrow" className="mb-0.5">
+                        {translate('conversation.replyingToPost')}
+                      </Text>
+                      <p className="line-clamp-2 text-xs text-muted-foreground">
+                        {selectedConversation.sourceContentTitle ||
+                          selectedConversation.sourceContentUrl}
+                      </p>
+                    </div>
+                    {selectedConversation.sourceContentUrl ? (
+                      <Button
+                        asChild
+                        className="shrink-0"
+                        size={ButtonSize.XS}
+                        variant={ButtonVariant.SECONDARY}
+                        withWrapper={false}
+                      >
+                        <a
+                          href={selectedConversation.sourceContentUrl}
+                          rel="noreferrer"
+                          target="_blank"
+                        >
+                          {translate('conversation.openExternal')}
+                          <ExternalLink className="size-3.5" />
+                        </a>
+                      </Button>
+                    ) : null}
+                  </Card>
+                ) : null}
                 {isLoadingMessages ? (
                   <LazyLoadingFallback variant="minimal" />
                 ) : messages.length === 0 ? (
@@ -840,7 +831,7 @@ export default function MessagesPage() {
                   </div>
                 ) : (
                   messages.map((message) => (
-                    <MessageBubble
+                    <MessagesMessageBubble
                       busyAction={busyAction}
                       canAttachReference={canAttachReferences}
                       isReferenced={isMessageReferenced(message)}
@@ -901,8 +892,8 @@ export default function MessagesPage() {
                   availability={availability}
                   busyAction={busyAction}
                   draft={draft}
-                  error={error}
-                  notice={notice}
+                  error={actionError}
+                  notice={actionNotice}
                   onAction={handleAction}
                   onDraftChange={handleDraftChange}
                   onSuggestedReply={handleSuggestedReply}
@@ -926,8 +917,7 @@ export default function MessagesPage() {
                 </p>
                 {hasConnectedAccounts ? null : (
                   <p className="max-w-sm text-xs leading-5 text-muted-foreground">
-                    Comments and direct messages from your connected social
-                    channels will appear in the conversation list.
+                    {translate('empty.connectAccountsBody')}
                   </p>
                 )}
               </div>

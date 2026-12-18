@@ -31,6 +31,7 @@ import { isEntityId } from '@api/helpers/validation/entity-id.validator';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
+import { MediaTaskModelService } from '@api/services/router/media-task-model.service';
 import { RateLimit } from '@api/shared/decorators/rate-limit/rate-limit.decorator';
 import { SharedService } from '@api/shared/services/shared/shared.service';
 import { PopulatePatterns } from '@api/shared/utils/populate/populate.util';
@@ -80,6 +81,7 @@ export class ImagesOperationsController {
     private readonly tagsService: TagsService,
     private readonly imageGenerationService: ImageGenerationService,
     private readonly mediaIssuer: AuthorizedMediaUrlService,
+    private readonly mediaTaskModel: MediaTaskModelService,
   ) {}
 
   @Post()
@@ -108,7 +110,11 @@ export class ImagesOperationsController {
   ): Promise<JsonApiSingleResponse> {
     return this.imageGenerationService.generateImage(
       user,
-      createImageDto,
+      await this.mediaTaskModel.withPersonalDefault(
+        'image',
+        user,
+        createImageDto,
+      ),
       request,
     );
   }
@@ -137,7 +143,12 @@ export class ImagesOperationsController {
     @Body() dto: EditImageDto,
     @CurrentUser() user: User,
   ): Promise<JsonApiSingleResponse> {
-    return this.imageGenerationService.editImage(user, id, dto, request);
+    return this.imageGenerationService.editImage(
+      user,
+      id,
+      await this.mediaTaskModel.withPersonalEditDefault(user, dto),
+      request,
+    );
   }
 
   /**

@@ -6,6 +6,7 @@ import { createInitialWorkflowNodeState } from '@api/collections/workflows/utils
 import type { WorkflowAdmissionAvailableSourceV1 } from '@api/collections/workflows/workflow-generation-admission.interface';
 import { workflowAdmissionAvailableSourceSchema } from '@api/collections/workflows/workflow-generation-admission.schema';
 import { BusinessLogicException } from '@api/exceptions/business-logic.exception';
+import { ValidationException } from '@api/exceptions/validation.exception';
 import { quoteSnapshotHash } from '@api/helpers/utils/credits/quote-snapshot.util';
 import type { Prisma } from '@genfeedai/prisma';
 import type { ExecutableWorkflow } from '@genfeedai/workflows';
@@ -411,4 +412,87 @@ describe('WorkflowGenerationAdmissionPlanService', () => {
       expect(authored.get('fed-media')).toBeUndefined();
     },
   );
+
+  describe('a motion control image from an earlier step', () => {
+    const motion = {
+      id: 'motion',
+      type: 'genfeedAction',
+      label: 'Motion',
+      config: { actionId: 'motionControl', parameters: {} },
+      inputs: [],
+      isLocked: false,
+      cachedOutput: undefined,
+    };
+    const imageEdge = (source: string, targetHandle = 'image') => ({
+      id: 'image-edge',
+      source,
+      target: 'motion',
+      sourceHandle: undefined,
+      targetHandle,
+    });
+    const pendingFor = async (source: WorkflowAdmissionAvailableSourceV1) => {
+      const { billingPlan, service } = makeService({ source });
+      await service.fundExecution('execution-1', 'org');
+      return new Map(
+        billingPlan.prepareAllocation.mock.calls.map(([call]) => [
+          call.node.id,
+          call.isImagePending,
+        ]),
+      );
+    };
+
+    it('is marked pending only while the step that makes it has not run', async () => {
+      const fed = await pendingFor(available(motion, [imageEdge('media')]));
+      expect(fed.get('motion')).toBe(true);
+      expect(fed.get('media')).toBe(false);
+
+      // No image edge, or an edge from a step that already finished.
+      for (const edges of [
+        [],
+        [imageEdge('media', 'prompt')],
+        [imageEdge('input')],
+      ]) {
+        const known = await pendingFor(available(motion, edges));
+        expect(known.get('motion')).toBe(false);
+      }
+    });
+
+    it('is not pending when it is a workflow input left empty', async () => {
+      const emptyInput = { ...motion, id: 'empty', type: 'workflowInput' };
+      const full = available(motion, [imageEdge('media')]);
+      const workflow = {
+        ...full.workflow,
+        edges: full.workflow.edges.map((edge) =>
+          edge.id === 'image-edge' ? { ...edge, source: 'empty' } : edge,
+        ),
+        nodes: [...full.workflow.nodes, { ...emptyInput, config: {} }],
+      };
+      const { sourceHash: _sourceHash, ...rest } = full;
+      const body = {
+        ...rest,
+        selectedNodeIds: topologicalSort(workflow.nodes, workflow.edges),
+        workflow: projectWorkflowAdmissionExecutable(workflow),
+      };
+      const source = workflowAdmissionAvailableSourceSchema.parse({
+        ...body,
+        sourceHash: quoteSnapshotHash(body),
+      });
+
+      expect((await pendingFor(source)).get('motion')).toBe(false);
+    });
+  });
+
+  it('names the field problem that stops a media node from being admitted', async () => {
+    const { billingPlan, generationBilling, service } = makeService({
+      source: available(),
+    });
+    billingPlan.prepareAllocation.mockRejectedValue(
+      new ValidationException('Connect the character image.', 'image'),
+    );
+
+    await expect(service.fundExecution('execution-1', 'org')).rejects.toThrow(
+      'Connect the character image.',
+    );
+    expect(generationBilling.prepareFunding).not.toHaveBeenCalled();
+  });
 });

@@ -211,7 +211,7 @@ describe('RedditController', () => {
     });
 
     it('should exchange code for tokens and update credential', async () => {
-      const result = await controller.verify(mockRequest, dto);
+      const result = await controller.verify(mockRequest, mockUser, dto);
       expect(credentialsService.patch).toHaveBeenCalledWith(
         credentialId,
         expect.objectContaining({
@@ -239,14 +239,14 @@ describe('RedditController', () => {
     });
 
     it('should throw BAD_REQUEST when code is missing', async () => {
-      await expect(controller.verify(mockRequest, { state })).rejects.toThrow(
-        HttpException,
-      );
+      await expect(
+        controller.verify(mockRequest, mockUser, { state }),
+      ).rejects.toThrow(HttpException);
     });
 
     it('should throw BAD_REQUEST when state is missing', async () => {
       await expect(
-        controller.verify(mockRequest, { code: 'abc' }),
+        controller.verify(mockRequest, mockUser, { code: 'abc' }),
       ).rejects.toThrow(HttpException);
     });
 
@@ -255,13 +255,13 @@ describe('RedditController', () => {
         null,
       );
       credentialsService.findOne.mockResolvedValueOnce(null);
-      await expect(controller.verify(mockRequest, dto)).rejects.toThrow(
-        HttpException,
-      );
+      await expect(
+        controller.verify(mockRequest, mockUser, dto),
+      ).rejects.toThrow(HttpException);
     });
 
     it('should set accessTokenExpiry from expires_in', async () => {
-      await controller.verify(mockRequest, dto);
+      await controller.verify(mockRequest, mockUser, dto);
       const patchCall = credentialsService.patch.mock.calls[0] as [
         string,
         Record<string, unknown>,
@@ -270,7 +270,7 @@ describe('RedditController', () => {
     });
 
     it('should fetch Reddit profile after token exchange', async () => {
-      await controller.verify(mockRequest, dto);
+      await controller.verify(mockRequest, mockUser, dto);
       expect(httpService.get).toHaveBeenCalledWith(
         expect.stringContaining('/api/v1/me'),
         expect.objectContaining({
@@ -285,9 +285,9 @@ describe('RedditController', () => {
       httpService.post.mockReturnValueOnce(
         of({ data: { error: 'invalid_grant' } }),
       );
-      await expect(controller.verify(mockRequest, dto)).rejects.toThrow(
-        HttpException,
-      );
+      await expect(
+        controller.verify(mockRequest, mockUser, dto),
+      ).rejects.toThrow(HttpException);
     });
   });
 });

@@ -1,12 +1,18 @@
 import { PostsAnalyticsController } from '@api/collections/posts/controllers/analytics/posts-analytics.controller';
 import { ContentMentionsController } from '@api/collections/posts/controllers/content-mentions.controller';
+import {
+  DraftFeedbackController,
+  GuestFeedbackController,
+} from '@api/collections/posts/controllers/operations/draft-feedback.controller';
 import { PostsAccountGenerationRetryController } from '@api/collections/posts/controllers/operations/posts-account-generation-retry.controller';
 import { PostsGenerationController } from '@api/collections/posts/controllers/operations/posts-generation.controller';
+import { PostsLinkPreviewController } from '@api/collections/posts/controllers/operations/posts-link-preview.controller';
 import { PostsOperationsController } from '@api/collections/posts/controllers/operations/posts-operations.controller';
 import { PostsPlatformEditController } from '@api/collections/posts/controllers/operations/posts-platform-edit.controller';
 import { PostsRemovalController } from '@api/collections/posts/controllers/operations/posts-removal.controller';
 import { PostsRetryController } from '@api/collections/posts/controllers/operations/posts-retry.controller';
 import { PostsThreadDraftController } from '@api/collections/posts/controllers/operations/posts-thread-draft.controller';
+import { PostsTranslationController } from '@api/collections/posts/controllers/operations/posts-translation.controller';
 import { PostsController } from '@api/collections/posts/controllers/posts.controller';
 import { PostsModule } from '@api/collections/posts/posts.module';
 import { API_KEY_SCOPES_KEY } from '@api/helpers/guards/api-key/api-key.guard';
@@ -45,11 +51,14 @@ describe('Posts split controllers', () => {
 
   it.each([
     PostsAccountGenerationRetryController,
+    PostsLinkPreviewController,
     PostsOperationsController,
     PostsPlatformEditController,
     PostsRemovalController,
     PostsRetryController,
+    DraftFeedbackController,
     PostsThreadDraftController,
+    PostsTranslationController,
   ])('preserves the shared posts role guard on %s', (controllerClass) => {
     expect(Reflect.getMetadata(GUARDS_METADATA, controllerClass)).toContain(
       RolesGuard,
@@ -60,11 +69,15 @@ describe('Posts split controllers', () => {
     expect(
       Reflect.getMetadata(MODULE_METADATA.CONTROLLERS, PostsModule),
     ).toEqual([
+      DraftFeedbackController,
+      GuestFeedbackController,
       ContentMentionsController,
       PostsAnalyticsController,
       PostsGenerationController,
       PostsAccountGenerationRetryController,
+      PostsLinkPreviewController,
       PostsThreadDraftController,
+      PostsTranslationController,
       PostsOperationsController,
       PostsPlatformEditController,
       PostsRemovalController,

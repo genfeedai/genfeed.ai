@@ -503,7 +503,7 @@ export function usePostSignupRouting(): PostSignupRoutingState {
             createBrandAppRoute(
               organization.slug,
               brand.slug,
-              '/settings/brand-kit',
+              APP_ROUTES.SETTINGS.BRAND_KIT,
             ),
           );
           return;
@@ -644,13 +644,13 @@ export function usePostSignupRouting(): PostSignupRoutingState {
           );
           const token = await resolveAuthToken(getToken);
           if (!token) {
-            redirectTo('/onboarding/providers');
+            redirectTo(APP_ROUTES.ONBOARDING.PROVIDERS);
             return;
           }
 
           const paygPriceId = EnvironmentService.plans.payg;
           if (!paygPriceId) {
-            redirectTo('/onboarding/providers');
+            redirectTo(APP_ROUTES.ONBOARDING.PROVIDERS);
             return;
           }
 
@@ -681,7 +681,7 @@ export function usePostSignupRouting(): PostSignupRoutingState {
           );
         }
 
-        redirectTo('/onboarding/providers');
+        redirectTo(APP_ROUTES.ONBOARDING.PROVIDERS);
         return;
       }
 
@@ -712,7 +712,7 @@ export function usePostSignupRouting(): PostSignupRoutingState {
       }
 
       logger.error('Post-signup routing failed unexpectedly', error);
-      window.location.href = '/onboarding/brand';
+      window.location.href = APP_ROUTES.ONBOARDING.BRAND;
     });
 
     return () => {

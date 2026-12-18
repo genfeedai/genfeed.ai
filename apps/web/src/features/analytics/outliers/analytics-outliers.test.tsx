@@ -181,7 +181,9 @@ describe('AnalyticsOutliers', () => {
         isContributor: true,
         isPinnedUnknown: false,
         isPromotedUnknown: false,
-        logicalPostId: 'contributor-post',
+        logicalPostId: 'internal-contributor',
+        platform: 'instagram',
+        contentType: 'reel',
         views: 1200,
       },
     ]);
@@ -201,7 +203,8 @@ describe('AnalyticsOutliers', () => {
       docs: [
         {
           id: 'p1',
-          logicalPostId: 'post-breakout',
+          logicalPostId: 'internal-id',
+          contentType: 'video',
           platform: 'tiktok',
           views: 300000,
           medianViews: 30000,
@@ -224,7 +227,7 @@ describe('AnalyticsOutliers', () => {
     );
 
     await waitFor(() =>
-      expect(screen.getByText('post-breakout')).toBeInTheDocument(),
+      expect(screen.getByText('TikTok · Video')).toBeInTheDocument(),
     );
     expect(screen.getByText('10x')).toBeInTheDocument();
     expect(screen.getByText('breakout')).toBeInTheDocument();
@@ -250,7 +253,8 @@ describe('AnalyticsOutliers', () => {
           accountType: 'credential',
           brandId: 'brand-1',
           id: 'p1',
-          logicalPostId: 'reel-winner',
+          logicalPostId: 'internal-id',
+          contentType: 'video',
           platform: 'instagram',
           views: 90000,
           outlierRatio: 6,
@@ -277,11 +281,15 @@ describe('AnalyticsOutliers', () => {
     );
 
     await waitFor(() =>
-      expect(screen.getByText('reel-winner')).toBeInTheDocument(),
+      expect(screen.getByText('Instagram · Video')).toBeInTheDocument(),
     );
     fireEvent.click(screen.getByRole('button', { name: 'repurpose' }));
     expect(mocks.openPostRepurposeModal).toHaveBeenCalledWith(
-      { id: 'source-post-1', label: 'reel-winner', platform: 'instagram' },
+      {
+        id: 'source-post-1',
+        label: 'Instagram · Video',
+        platform: 'instagram',
+      },
       expect.any(Function),
     );
     // Opening the picker copies nothing; the save waits for a platform.
@@ -407,7 +415,8 @@ describe('AnalyticsOutliers', () => {
           accountType: 'credential',
           brandId: 'brand-1',
           id: 'p1',
-          logicalPostId: 'reel-winner',
+          logicalPostId: 'internal-id',
+          contentType: 'video',
           platform: 'instagram',
           postId: null,
           sourcePostId: 'source-post-1',
@@ -428,7 +437,7 @@ describe('AnalyticsOutliers', () => {
     );
 
     await waitFor(() =>
-      expect(screen.getByText('reel-winner')).toBeInTheDocument(),
+      expect(screen.getByText('Instagram · Video')).toBeInTheDocument(),
     );
     fireEvent.click(screen.getByRole('button', { name: 'repurpose' }));
     const onSubmit = mocks.openPostRepurposeModal.mock.calls[0][1];
@@ -447,7 +456,8 @@ describe('AnalyticsOutliers', () => {
           accountType: 'social_source',
           brandId: 'brand-1',
           id: 'p1',
-          logicalPostId: 'competitor-reel',
+          logicalPostId: 'internal-id',
+          contentType: 'video',
           platform: 'instagram',
           postId: null,
           sourcePostId: 'source-post-2',
@@ -465,7 +475,7 @@ describe('AnalyticsOutliers', () => {
     );
 
     await waitFor(() =>
-      expect(screen.getByText('competitor-reel')).toBeInTheDocument(),
+      expect(screen.getByText('Instagram · Video')).toBeInTheDocument(),
     );
     expect(screen.getByRole('button', { name: 'remix' })).toBeInTheDocument();
     expect(
@@ -513,7 +523,8 @@ describe('AnalyticsOutliers', () => {
       docs: [
         {
           id: 'p1',
-          logicalPostId: 'post-breakout',
+          logicalPostId: 'internal-id',
+          contentType: 'video',
           platform: 'tiktok',
           views: 300000,
           medianViews: 30000,
@@ -538,7 +549,9 @@ describe('AnalyticsOutliers', () => {
       </ContextSidebarProvider>,
     );
 
-    const nameLink = await screen.findByRole('link', { name: 'post-breakout' });
+    const nameLink = await screen.findByRole('link', {
+      name: 'TikTok · Video',
+    });
     expect(nameLink).toHaveAttribute(
       'href',
       '/org/brand/publishing/posts/post-1',
@@ -549,7 +562,7 @@ describe('AnalyticsOutliers', () => {
     const panel = await screen.findByTestId('outlier-baseline-panel');
     expect(screen.getByTestId('rail')).toContainElement(panel);
     await waitFor(() =>
-      expect(screen.getByText(/contributor-post/)).toBeInTheDocument(),
+      expect(screen.getByText(/Instagram · Reel/)).toBeInTheDocument(),
     );
     expect(mocks.getSnapshot).toHaveBeenCalledWith(
       'snap-1',
@@ -577,7 +590,8 @@ describe('AnalyticsOutliers', () => {
         {
           ...doc,
           id: 'p1',
-          logicalPostId: 'youtube-post',
+          logicalPostId: 'internal-id',
+          contentType: 'video',
           platform: 'youtube',
           postId: 'post-1',
         },
@@ -601,7 +615,7 @@ describe('AnalyticsOutliers', () => {
       </ContextSidebarProvider>,
     );
 
-    await screen.findByRole('link', { name: 'youtube-post' });
+    await screen.findByRole('link', { name: 'YouTube · Video' });
     expect(screen.getAllByText('calculatedByGenfeed')).toHaveLength(1);
 
     fireEvent.click(screen.getByText('YouTube'));
@@ -675,7 +689,8 @@ describe('AnalyticsOutliers', () => {
         {
           baselineSnapshotId: 'snap-1',
           id: 'p1',
-          logicalPostId: 'cached-post',
+          logicalPostId: 'internal-id',
+          contentType: 'video',
           outlierRatio: 4,
           outlierTier: 'breakout',
           platform: 'tiktok',
@@ -690,7 +705,7 @@ describe('AnalyticsOutliers', () => {
         <AnalyticsOutliers />
       </AnalyticsProvider>,
     );
-    await screen.findByText('cached-post');
+    await screen.findByText('TikTok · Video');
     firstVisit.unmount();
 
     mocks.listPosts.mockReturnValue(new Promise(() => {}));
@@ -700,6 +715,6 @@ describe('AnalyticsOutliers', () => {
       </AnalyticsProvider>,
     );
 
-    expect(screen.getByText('cached-post')).toBeInTheDocument();
+    expect(screen.getByText('TikTok · Video')).toBeInTheDocument();
   });
 });

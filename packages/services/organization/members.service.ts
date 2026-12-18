@@ -13,6 +13,16 @@ import {
   type JsonApiResponseDocument,
 } from '@services/core/base.service';
 
+export interface SeatRetention {
+  effectiveAt: string;
+  limit: number;
+  memberIds: string[];
+  members: {
+    id: string;
+    role: { key: string };
+    user: { name: string | null; handle: string };
+  }[];
+}
 export class MembersService extends BaseService<Member> {
   constructor(token: string) {
     super(API_ENDPOINTS.MEMBERS, token, Member);
@@ -20,6 +30,26 @@ export class MembersService extends BaseService<Member> {
 
   public static getInstance(token: string): MembersService {
     return BaseService.getDataServiceInstance(MembersService, token);
+  }
+
+  async getSeatRetention() {
+    return (
+      (await this.instance.get<SeatRetention | null>('/me/seat-retention'))
+        .data || null
+    );
+  }
+
+  async saveSeatRetention(
+    choice: Pick<SeatRetention, 'effectiveAt' | 'memberIds'>,
+  ) {
+    return (
+      (
+        await this.instance.put<SeatRetention | null>(
+          '/me/seat-retention',
+          choice,
+        )
+      ).data || null
+    );
   }
 
   public async listInvitations(

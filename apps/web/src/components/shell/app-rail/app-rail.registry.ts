@@ -29,6 +29,7 @@ import {
   LayoutGrid,
   LibraryBig,
   MailCheck,
+  Megaphone,
   MessageSquare,
   Newspaper,
   Radar,
@@ -61,6 +62,7 @@ function createScopedAppRoute({
 const APP_RAIL_ICONS: Readonly<Record<RouteManifestAppId, IconComponent>> = {
   agent: BotMessageSquare,
   analytics: ChartPie,
+  ads: Megaphone,
   automation: Workflow,
   clipper: GalleryHorizontalStart,
   discovery: Radar,
@@ -94,7 +96,6 @@ export const APP_RAIL_REGISTRY: readonly AppRailItemConfig[] =
     route: createScopedAppRoute({ brandPath: app.homePath }),
     isBrandAware: app.isBrandAware,
     organizationModule: app.organizationModule,
-    releaseItemId: app.releaseItemId,
     visibilityFlagKey: app.flag,
   }));
 
@@ -112,7 +113,7 @@ export function getRailAppRoute(
 }
 
 export const ADMIN_RAIL_APP: AppRailItemConfig = {
-  activePathRoots: ['/admin'],
+  activePathRoots: [APP_ROUTES.ADMIN.ROOT],
   description: 'admin.description',
   icon: ShieldCheck,
   group: 'admin',
@@ -134,7 +135,7 @@ export const ADMIN_RAIL_BACK_APP: AppRailItemConfig = {
   icon: ArrowLeft,
   id: 'admin-back',
   label: 'adminBack.label',
-  route: createScopedAppRoute({ brandPath: '/workspace/overview' }),
+  route: createScopedAppRoute({ brandPath: APP_ROUTES.WORKSPACE.OVERVIEW }),
 };
 
 /**

@@ -7,6 +7,7 @@ import type {
   ScheduledStatus,
 } from '@/features/automation/props/scheduled.props';
 import type { WorkflowSummary } from '@/features/workflows/services/workflow-api.types';
+import { isPausedForLowCredits } from '../agents/agent-credit-pause';
 
 export const SCHEDULED_KINDS: readonly ScheduledKind[] = [
   'conversation',
@@ -50,11 +51,12 @@ export function toWorkflowScheduledItem(
  * agent reads as paused first.
  */
 export function toAgentScheduledItem(strategy: AgentStrategy): ScheduledItem {
-  const status: ScheduledStatus = !strategy.isActive
-    ? 'paused'
-    : strategy.consecutiveFailures > 0
-      ? 'failed'
-      : 'active';
+  const status: ScheduledStatus =
+    !strategy.isActive || isPausedForLowCredits(strategy)
+      ? 'paused'
+      : strategy.consecutiveFailures > 0
+        ? 'failed'
+        : 'active';
 
   return {
     cadence: { frequency: strategy.runFrequency, kind: 'frequency' },

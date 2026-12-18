@@ -15,7 +15,14 @@ import { resolveAuthToken } from '@helpers/auth/auth.helper';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { useDocumentVisibility } from '@hooks/ui/use-document-visibility/use-document-visibility';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { ANALYTICS_EVENTS, captureAnalyticsEvent } from '@/lib/analytics';
 import type {
   AvatarProvider,
@@ -35,6 +42,7 @@ import type {
 } from '@/props/studio/clipper-api.props';
 import { ClipperApiService } from './services/clipper-api.service';
 import { buildGenerateClipsPayload } from './utils/build-generate-clips-payload';
+import { loadClipperProject } from './utils/load-clipper-project';
 
 /** Debounce for new-project form autosave; a save lands well inside 2 s. */
 export const CLIPPER_DRAFT_AUTOSAVE_DELAY_MS = 800;
@@ -194,18 +202,22 @@ export function resolveClipperStepFromStatus(status?: string): ClipperStep {
 
 export function useStudioClipperPage(options?: { projectId?: string }) {
   const projectIdFromRoute = options?.projectId;
-  const { getToken } = useAuthIdentity();
+  const { getToken, orgId, userId } = useAuthIdentity();
   const { selectedBrand, settings } = useBrand();
   const router = useRouter();
   const { href } = useOrgUrl();
 
-  const resolveToken = useCallback(async (): Promise<string> => {
-    return (await resolveAuthToken(getToken)) ?? '';
-  }, [getToken]);
-
   const clipsService = useMemo(
-    () => new ClipperApiService(resolveToken),
-    [resolveToken],
+    () =>
+      new ClipperApiService(
+        async () => (await resolveAuthToken(getToken)) ?? '',
+      ),
+    [getToken],
+  );
+  // A token refresh changes the client, but only route or account changes
+  // should replace the reviewer's unsaved edits with the stored project.
+  const loadProject = useEffectEvent((id: string, signal: AbortSignal) =>
+    loadClipperProject(clipsService, id, signal),
   );
 
   const goToProject = useCallback(
@@ -318,9 +330,14 @@ export function useStudioClipperPage(options?: { projectId?: string }) {
     identityDefaults.voiceId,
     voiceId,
   ]);
+  const projectRoute = useMemo(
+    () => ({ orgId, projectId: projectIdFromRoute, userId }),
+    [orgId, projectIdFromRoute, userId],
+  );
   // use-effect-audit: ignore loads the saved project named in the route, aborting on cleanup
   useEffect(() => {
-    if (!projectIdFromRoute) {
+    const { projectId } = projectRoute;
+    if (!projectId) {
       setIsHydrating(false);
       return;
     }
@@ -329,24 +346,8 @@ export function useStudioClipperPage(options?: { projectId?: string }) {
     let cancelled = false;
     setIsHydrating(true);
 
-    void (async () => {
-      const [data, hookApproval] = await Promise.all([
-        clipsService.getProject(projectIdFromRoute, abortController.signal),
-        clipsService.getHookApproval(
-          projectIdFromRoute,
-          abortController.signal,
-        ),
-      ]);
-      const highlightsResponse =
-        data.status === 'analyzed'
-          ? await clipsService.getHighlights(
-              projectIdFromRoute,
-              abortController.signal,
-            )
-          : null;
-      return [data, hookApproval, highlightsResponse] as const;
-    })()
-      .then(([data, hookApproval, highlightsResponse]) => {
+    void loadProject(projectId, abortController.signal)
+      .then(({ data, hookApproval, highlightsResponse }) => {
         if (cancelled) {
           return;
         }
@@ -378,7 +379,7 @@ export function useStudioClipperPage(options?: { projectId?: string }) {
             clips: [],
             highlights: [],
             mode,
-            projectId: projectIdFromRoute,
+            projectId,
             name: data.name,
             sourceVideoUrl: data.sourceVideoUrl ?? restored.youtubeUrl,
             transcriptText: data.transcriptText,
@@ -396,7 +397,7 @@ export function useStudioClipperPage(options?: { projectId?: string }) {
           highlights,
           hookApproval,
           mode,
-          projectId: projectIdFromRoute,
+          projectId,
           name: data.name,
           sourceVideoUrl: data.sourceVideoUrl,
           transcriptText: data.transcriptText,
@@ -433,7 +434,7 @@ export function useStudioClipperPage(options?: { projectId?: string }) {
       cancelled = true;
       abortController.abort();
     };
-  }, [clipsService, projectIdFromRoute]);
+  }, [projectRoute]);
 
   const setSourceFile = useCallback((file: File | null) => {
     setSourceFileState(file);

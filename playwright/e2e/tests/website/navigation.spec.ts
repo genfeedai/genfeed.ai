@@ -25,14 +25,19 @@ test.describe('Website Navigation', () => {
     isMobile,
   }) => {
     test.skip(Boolean(isMobile), 'the picture menu is the desktop menu');
-    await page
-      .getByRole('button', { name: /product/i })
-      .first()
-      .hover();
     const row = page
       .getByRole('banner')
       .getByRole('link', { name: /^Publishing/ });
-    await expect(row).toBeVisible();
+    // The menu opens on pointer entry, which only counts once the page's
+    // scripts run, so leave and enter again until it does.
+    await expect(async () => {
+      await page.mouse.move(0, 0);
+      await page
+        .getByRole('button', { name: /product/i })
+        .first()
+        .hover();
+      await expect(row).toBeVisible({ timeout: 1_000 });
+    }).toPass({ timeout: 15_000 });
     const image = row.locator('img');
     await expect(image).toHaveAttribute(
       'src',

@@ -174,7 +174,7 @@ const ROUTE_CONTEXT_MAP: Record<string, PageContextConfig> = {
       },
     ],
   },
-  '/automation': {
+  [APP_ROUTES.AUTOMATION.ROOT]: {
     placeholder: 'Ask about automations...',
     suggestedActions: [
       {

@@ -22,6 +22,7 @@ import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { testModelCreditQuote } from '@api/helpers/utils/credits/model-billable-quote.fixture';
 import { VideoGenerationPollSchedulerService } from '@api/queues/video-provider-poll/video-generation-poll-scheduler.service';
 import { assertRedactedVideoGenerationBriefEvidence } from '@api/services/generation-brief/redact-generation-brief-evidence';
+import { testMediaTaskModel } from '@api/services/router/media-task-model.fixture';
 import { personasServiceStub } from '@api/shared/testing/personas-service.stub';
 import {
   IngredientCategory,
@@ -110,9 +111,6 @@ describe('VideoGenerationService', () => {
         secondaryColor: '#000',
         text: 'text',
       }),
-    };
-    const organizationSettingsService = {
-      findOne: vi.fn().mockResolvedValue(null),
     };
     const modelRegistrationService = {
       validateModelForOrg: vi
@@ -282,7 +280,7 @@ describe('VideoGenerationService', () => {
       ingredientsService as never,
       loggerService,
       modelRegistrationService as never,
-      organizationSettingsService as never,
+      testMediaTaskModel(),
       personas,
       promptBuilderService as never,
       promptsService as never,
@@ -377,6 +375,7 @@ describe('VideoGenerationService', () => {
       promptsService,
       replicateService,
       replicatePollQueueService,
+      routerService,
       service,
       creditsService,
       sharedService,
@@ -554,7 +553,7 @@ describe('VideoGenerationService', () => {
           baseDto({ model: COMPILED_MODEL_MINIMAX, sourceVideoId: 'source' }),
           buildRequest(),
         ),
-      ).rejects.toThrow('Source-video editing requires Kling 4.0 or Flash');
+      ).rejects.toThrow('Source-video editing requires a supported edit model');
       expect(sharedService.createMediaDocuments).not.toHaveBeenCalled();
       expect(replicateService.generateTextToVideo).not.toHaveBeenCalled();
     });
@@ -630,6 +629,35 @@ describe('VideoGenerationService', () => {
     ).rejects.toMatchObject({ response: { code: 'MISSING_DIALOGUE' } });
     expect(sharedService.createMediaDocuments).not.toHaveBeenCalled();
     expect(replicateService.generateTextToVideo).not.toHaveBeenCalled();
+  });
+
+  it('stores why Auto chose the model, and nothing when the request named it', async () => {
+    const { routerService, service, sharedService } = createService();
+    const autoModel = { prioritize: 'balanced', reasons: ['past_results'] };
+    routerService.selectModel.mockResolvedValue({
+      autoModel,
+      reason: 'better recent results',
+      selectedModel: NON_BATCH_MODEL,
+    });
+
+    await service.generateVideo(
+      buildUser(),
+      baseDto({ autoSelectModel: true, model: undefined }),
+      buildRequest(),
+    );
+    await service.generateVideo(
+      buildUser(),
+      baseDto({ model: NON_BATCH_MODEL }),
+      buildRequest(),
+    );
+
+    const receipts = sharedService.createMediaDocuments.mock.calls.map(
+      ([, input]) => input.generationHarness,
+    );
+    expect(receipts.map((receipt) => receipt.autoModel)).toEqual([
+      autoModel,
+      undefined,
+    ]);
   });
 
   it('enhances once and stores the exact prompt sent to the video provider', async () => {

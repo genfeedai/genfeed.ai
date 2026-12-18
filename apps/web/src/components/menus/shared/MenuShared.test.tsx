@@ -438,6 +438,20 @@ describe('MenuShared', () => {
     expect(screen.getByText('Inbox (2)')).toBeInTheDocument();
   });
 
+  it('does not advertise the task shortcut on the New post button', () => {
+    render(
+      <MenuShared
+        config={{
+          items: [],
+          logoHref: '/',
+          primaryAction: { label: 'New post', onClick: vi.fn() },
+        }}
+      />,
+    );
+    expect(screen.getByRole('button', { name: 'New post' })).toBeVisible();
+    expect(screen.queryByText('⌘⇧N')).toBeNull();
+  });
+
   it('renders the primary action CTA before navigation items', () => {
     const primaryConfig: MenuShellConfig = {
       items: [

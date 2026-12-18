@@ -28,7 +28,7 @@ vi.mock('@/features/posts/detail/components/PublishedPostPerformance', () => ({
 
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
-  return { useTranslations: translateFromCatalog };
+  return { useLocale: () => 'en', useTranslations: translateFromCatalog };
 });
 
 const mockUsePostDetail = vi.fn();
@@ -51,6 +51,10 @@ vi.mock(
   }),
 );
 
+vi.mock('@/features/connectors/modal/use-connectors-modal', () => ({
+  useConnectorsModalHref: () => (section: string) => `?connectors=${section}`,
+}));
+
 vi.mock('@hooks/navigation/use-org-url', () => ({
   useOrgUrl: () => ({ href: (path: string) => path }),
 }));
@@ -60,6 +64,7 @@ vi.mock(
   () => ({
     usePostRemixModal: () => ({ openPostRemixModal: vi.fn() }),
     usePostRepurposeModal: () => ({ openPostRepurposeModal: vi.fn() }),
+    usePostTranslateModal: () => ({ openPostTranslateModal: vi.fn() }),
   }),
 );
 
@@ -96,18 +101,34 @@ vi.mock(
   }),
 );
 vi.mock('@/components/editors/LazyRichTextEditor', () => ({
-  default: () => null,
+  default: ({
+    onChange,
+    placeholder,
+    value,
+  }: {
+    onChange: (value: string) => void;
+    placeholder?: string;
+    value: string;
+  }) => (
+    <textarea
+      onChange={(event) => onChange(event.target.value)}
+      placeholder={placeholder}
+      value={value}
+    />
+  ),
 }));
 
 vi.mock(
   '@/features/posts/components/posts/post-detail-sidebar/PostDetailSidebar',
   () => ({
     default: ({
+      connectChannelHref,
       headerAction,
       onTikTokReadinessChange,
       preview,
       publishedPage,
     }: {
+      connectChannelHref?: string;
       headerAction?: ReactNode;
       onTikTokReadinessChange?: (isReady: boolean) => void;
       preview?: ReactNode;
@@ -115,6 +136,7 @@ vi.mock(
     }) => (
       <div data-testid="post-sidebar">
         {headerAction}
+        <a href={connectChannelHref}>Connect a channel</a>
         {preview}
         {publishedPage ? (
           <>
@@ -148,13 +170,18 @@ vi.mock(
 );
 
 vi.mock('@/components/previews/TargetPreview', () => ({
-  default: ({ presentation, release }: TargetPreviewProps) => (
+  default: ({ presentation, release, replies }: TargetPreviewProps) => (
     <div
       data-testid="target-preview"
       data-content={release.baseContent}
+      data-first-comment={release.attachments?.[0]?.body}
       data-presentation={presentation}
+      data-replies={JSON.stringify(replies?.map((reply) => reply.caption))}
     />
   ),
+}));
+vi.mock('@/components/previews/use-link-previews', () => ({
+  useLinkPreviews: () => ({}),
 }));
 
 function buildPost(overrides: Partial<IPost> = {}): IPost {
@@ -282,7 +309,9 @@ describe('PostDetail', () => {
     );
     render(<PostDetail postId="post-1" scope={PageScope.PUBLISHING} />);
     await user.type(
-      screen.getByRole('textbox', { name: 'Next post in the thread' }),
+      within(
+        screen.getByRole('group', { name: 'Next post in the thread' }),
+      ).getByRole('textbox'),
       'My reply',
     );
     await user.click(screen.getByRole('button', { name: /Add reply/ }));
@@ -938,6 +967,14 @@ describe('PostDetail standalone composer', () => {
     expect(patch).toHaveBeenCalledWith('post-1', { isHiddenFromProfile: true });
   });
 
+  it('opens the Connectors modal from the sidebar connect-a-channel link', () => {
+    render(<PostDetail postId="post-1" scope={PageScope.PUBLISHING} />);
+
+    expect(
+      screen.getByRole('link', { name: 'Connect a channel' }),
+    ).toHaveAttribute('href', '?connectors=socials');
+  });
+
   it('does not hand the sidebar a published page for a draft', () => {
     mockUsePostDetail.mockReturnValue(buildHookData());
     render(<PostDetail postId="post-1" scope={PageScope.PUBLISHING} />);
@@ -965,9 +1002,9 @@ describe('PostDetail standalone composer', () => {
     const previews = within(screen.getByTestId('post-sidebar')).getAllByTestId(
       'target-preview',
     );
-    expect(previews).toHaveLength(2);
+    expect(previews).toHaveLength(1);
     expect(previews[0]).toHaveAttribute('data-content', '');
-    expect(previews[1]).toHaveAttribute('data-content', 'Updated reply');
+    expect(previews[0]).toHaveAttribute('data-replies', '["Updated reply"]');
   });
 
   it('shows a first comment under the post as a comment, never as a second post', () => {
@@ -985,9 +1022,12 @@ describe('PostDetail standalone composer', () => {
     );
     render(<PostDetail postId="post-1" scope={PageScope.PUBLISHING} />);
     const sidebar = within(screen.getByTestId('post-sidebar'));
-    expect(sidebar.getAllByTestId('target-preview')).toHaveLength(1);
-    expect(sidebar.getByText('First comment')).toBeVisible();
-    expect(sidebar.getByText('#closeup #glam #beauty')).toBeVisible();
+    const preview = sidebar.getByTestId('target-preview');
+    expect(preview).toHaveAttribute(
+      'data-first-comment',
+      '#closeup #glam #beauty',
+    );
+    expect(preview).toHaveAttribute('data-replies', '[]');
   });
 
   it('keeps unresolved platform state inside the inspector preview', () => {

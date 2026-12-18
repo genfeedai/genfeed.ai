@@ -11,6 +11,9 @@ const mockGetHighlights = vi.fn();
 const mockGetHookApproval = vi.fn();
 const mockGetProject = vi.fn();
 const mockGetToken = vi.fn();
+const mockGenerateClips = vi.fn();
+let tokenReader = mockGetToken;
+let orgId = 'org-1';
 const mockPush = vi.fn();
 const mockSaveDraft = vi.fn();
 const mockRetrySource = vi.fn();
@@ -24,7 +27,7 @@ vi.mock('@contexts/user/brand-context/brand-context', () => ({
 }));
 
 vi.mock('@genfeedai/hooks/auth/use-auth-identity/use-auth-identity', () => ({
-  useAuthIdentity: () => ({ getToken: mockGetToken }),
+  useAuthIdentity: () => ({ getToken: tokenReader, orgId }),
 }));
 
 vi.mock('@hooks/navigation/use-org-url', () => ({
@@ -52,6 +55,8 @@ vi.mock('@/lib/analytics', () => ({
 vi.mock('./services/clipper-api.service', () => ({
   ClipperApiService: class {
     analyzeVideo = mockAnalyzeVideo;
+    generateClips = mockGenerateClips;
+    getClipperResults = async () => [];
     getHighlights = mockGetHighlights;
     getHookApproval = mockGetHookApproval;
     getProject = mockGetProject;
@@ -75,6 +80,8 @@ import {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  orgId = 'org-1';
+  tokenReader = mockGetToken;
   mockSaveDraft.mockResolvedValue(undefined);
   mockRetrySource.mockResolvedValue({ status: 'queued' });
   mockAnalyzeVideo.mockResolvedValue({
@@ -114,6 +121,79 @@ describe('review route transition', () => {
     );
     expect(result.current.project).toBeNull();
     expect(result.current.step).toBe('input');
+  });
+
+  it('submits the reviewed title and script once after polling and a session refresh', async () => {
+    mockGetProject
+      .mockResolvedValueOnce({ status: 'analyzing' })
+      .mockResolvedValue({ status: 'analyzed' });
+    mockGetHookApproval.mockResolvedValue(null);
+    mockGetHighlights.mockResolvedValue({
+      highlights: [
+        { id: 'h1', title: 'The Hook', summary: 'Original summary' },
+      ],
+      status: 'analyzed',
+    });
+    const { result, rerender } = renderHook(() =>
+      useStudioClipperPage({ projectId: 'project-1' }),
+    );
+    await waitFor(() =>
+      expect(result.current.editedHighlights[0]?.title).toBe('The Hook'),
+    );
+    act(() => {
+      result.current.updateHighlightTitle('h1', 'Edited Hook Title');
+      result.current.updateHighlightScript('h1', 'Edited hook script');
+    });
+    await act(async () => {
+      tokenReader = vi.fn();
+      rerender();
+    });
+    act(() => {
+      result.current.setAvatarId('avatar');
+      result.current.setVoiceId('voice');
+    });
+    await act(async () => {
+      await result.current.handleGenerate();
+    });
+    expect(mockGenerateClips.mock.calls).toEqual([
+      [
+        'project-1',
+        expect.objectContaining({
+          editedHighlights: [
+            {
+              id: 'h1',
+              title: 'Edited Hook Title',
+              script: 'Edited hook script',
+              summary: 'Original summary',
+            },
+          ],
+          selectedHighlightIds: ['h1'],
+        }),
+      ],
+    ]);
+  });
+
+  it('reloads the same project route when the active organization changes', async () => {
+    mockGetProject.mockResolvedValue({ status: 'analyzed' });
+    mockGetHookApproval.mockResolvedValue(null);
+    mockGetHighlights
+      .mockResolvedValueOnce({
+        highlights: [{ id: 'h1', title: 'First review' }],
+      })
+      .mockResolvedValueOnce({
+        highlights: [{ id: 'h2', title: 'Second review' }],
+      });
+    const { result, rerender } = renderHook(() =>
+      useStudioClipperPage({ projectId: 'project-1' }),
+    );
+    await waitFor(() =>
+      expect(result.current.editedHighlights[0]?.title).toBe('First review'),
+    );
+    orgId = 'org-2';
+    rerender();
+    await waitFor(() =>
+      expect(result.current.editedHighlights[0]?.title).toBe('Second review'),
+    );
   });
 
   it('does not expose review controls until analyzed highlights are hydrated', async () => {

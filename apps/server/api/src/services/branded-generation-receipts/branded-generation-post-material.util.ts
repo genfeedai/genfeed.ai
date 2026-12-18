@@ -23,7 +23,6 @@ const ingredientSelect = {
   id: true,
   organizationId: true,
   brandId: true,
-  isDeleted: true,
   category: true,
   s3Key: true,
   version: true,
@@ -222,7 +221,6 @@ export function describeBrandedPostMaterialLayout(
       if (
         !role ||
         !ingredient.s3Key ||
-        ingredient.isDeleted ||
         ingredient.organizationId !== actor.organizationId ||
         ingredient.brandId !== actor.brandId
       )

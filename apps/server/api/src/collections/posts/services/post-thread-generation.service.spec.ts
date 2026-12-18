@@ -78,6 +78,8 @@ describe('PostThreadGenerationService', () => {
     emit: vi.fn().mockResolvedValue(undefined),
   };
 
+  const dispatch = { modelKey: 'openai/saved' };
+
   beforeEach(async () => {
     vi.clearAllMocks();
     activitiesService.record.mockResolvedValue(activity);
@@ -121,6 +123,7 @@ describe('PostThreadGenerationService', () => {
       originalPost,
       { count: 3, tone: TweetTone.CASUAL },
       identity,
+      dispatch,
     );
 
     expect(replies).toEqual({ posts: ['Reply one', 'Reply two'] });
@@ -134,6 +137,7 @@ describe('PostThreadGenerationService', () => {
       { ...originalPost, brandId: 'brand-of-post' } as PostDocument,
       { count: 3 },
       identity,
+      dispatch,
     );
 
     expect(harnessService.resolveTextBrief).toHaveBeenCalledWith(
@@ -165,6 +169,7 @@ describe('PostThreadGenerationService', () => {
         originalPost,
         { count: 3 },
         identity,
+        dispatch,
       );
 
       const prompt = promptBuilderService.buildPrompt.mock.calls[0]?.[1]
@@ -180,6 +185,7 @@ describe('PostThreadGenerationService', () => {
         childPosts,
         { count: 3, tone: TweetTone.PROFESSIONAL },
         identity,
+        dispatch,
       );
 
       for (const [, patch] of postsService.patch.mock.calls) {
@@ -202,6 +208,7 @@ describe('PostThreadGenerationService', () => {
         childPosts,
         { count: 3, tone: TweetTone.PROFESSIONAL },
         identity,
+        dispatch,
       );
 
       for (const [, patch] of postsService.patch.mock.calls) {
@@ -214,7 +221,7 @@ describe('PostThreadGenerationService', () => {
     harnessService.formatBrief.mockReturnValue('   ');
 
     await expect(
-      service.draftThread(originalPost, { count: 3 }, identity),
+      service.draftThread(originalPost, { count: 3 }, identity, dispatch),
     ).rejects.toThrow(ServiceUnavailableException);
     expect(replicateService.generateTextCompletionSync).not.toHaveBeenCalled();
   });
@@ -228,6 +235,7 @@ describe('PostThreadGenerationService', () => {
       originalPost,
       { count: 3 },
       identity,
+      dispatch,
     );
 
     expect(replies).toEqual({ posts: ['Reply one'] });
@@ -239,6 +247,7 @@ describe('PostThreadGenerationService', () => {
       childPosts,
       { count: 3, tone: TweetTone.PROFESSIONAL },
       identity,
+      dispatch,
     );
 
     expect(postsService.patch).toHaveBeenNthCalledWith(
@@ -289,11 +298,11 @@ describe('PostThreadGenerationService', () => {
       childPosts,
       { count: 3, tone: TweetTone.PROFESSIONAL },
       identity,
-      'org-openrouter-key',
+      { ...dispatch, byokApiKey: 'org-openrouter-key' },
     );
 
     expect(replicateService.generateTextCompletionSync).toHaveBeenCalledWith(
-      expect.any(String),
+      dispatch.modelKey,
       expect.any(Object),
       'org-openrouter-key',
     );
@@ -305,6 +314,7 @@ describe('PostThreadGenerationService', () => {
       childPosts,
       { count: 3, tone: TweetTone.PROFESSIONAL },
       identity,
+      dispatch,
     );
 
     expect(replicateService.generateTextCompletionSync).toHaveBeenCalledWith(
@@ -324,6 +334,7 @@ describe('PostThreadGenerationService', () => {
       childPosts,
       { count: 3, tone: TweetTone.PROFESSIONAL },
       identity,
+      dispatch,
     );
 
     expect(postsService.patch).toHaveBeenCalledWith(
@@ -355,6 +366,7 @@ describe('PostThreadGenerationService', () => {
       childPosts,
       { count: 3, tone: TweetTone.PROFESSIONAL },
       identity,
+      dispatch,
     );
 
     expect(postsService.patch).toHaveBeenCalledWith(childPosts[0].id, {
@@ -397,6 +409,7 @@ describe('PostThreadGenerationService', () => {
       cleanupChildren,
       { count: 4, tone: TweetTone.PROFESSIONAL },
       identity,
+      dispatch,
     );
 
     expect(postsService.patch).toHaveBeenCalledWith(cleanupChildren[1].id, {
@@ -422,6 +435,7 @@ describe('PostThreadGenerationService', () => {
       childPosts,
       { count: 3, tone: TweetTone.PROFESSIONAL },
       identity,
+      dispatch,
     );
 
     expect(postsService.patch).not.toHaveBeenCalledWith(
@@ -453,6 +467,7 @@ describe('PostThreadGenerationService', () => {
       positionedChildren,
       { count: 4, tone: TweetTone.PROFESSIONAL },
       identity,
+      dispatch,
     );
 
     expect(postsService.patch).toHaveBeenNthCalledWith(
@@ -490,6 +505,7 @@ describe('PostThreadGenerationService', () => {
       childPosts,
       { count: 3, tone: TweetTone.PROFESSIONAL },
       identity,
+      dispatch,
     );
 
     expect(postsService.patch).toHaveBeenNthCalledWith(1, childPosts[0].id, {
@@ -516,6 +532,7 @@ describe('PostThreadGenerationService', () => {
       childPosts,
       { count: 3, tone: TweetTone.PROFESSIONAL },
       identity,
+      dispatch,
     );
 
     expect(activitiesService.update).not.toHaveBeenCalled();
@@ -540,6 +557,7 @@ describe('PostThreadGenerationService', () => {
       childPosts,
       { count: 3, tone: TweetTone.PROFESSIONAL },
       identity,
+      dispatch,
     );
 
     expect(postsService.patch).toHaveBeenCalledWith(childPosts[0].id, {

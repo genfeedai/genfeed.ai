@@ -1,0 +1,20 @@
+{
+  "_source": "https://fal.ai/models/meta/muse-video-2/video-to-video",
+  "_verifiedAt": "2026-12-17",
+  "properties": {
+    "duration": {
+      "description": "Output clip length in whole seconds.",
+      "minimum": 4,
+      "maximum": 30
+    },
+    "reference_images": {
+      "description": "Up to 20 images referenced as @Image1..@Image20."
+    },
+    "reference_videos": {
+      "description": "Up to 5 source/reference videos (4-30 seconds each and 30 seconds in total, 300-4553px per side, max 300MB)."
+    },
+    "start_image": {
+      "description": "Optional starting frame image (min 300px, aspect ratio between 2:5 and 5:2)."
+    }
+  }
+}

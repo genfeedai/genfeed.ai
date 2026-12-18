@@ -17,6 +17,7 @@ import {
   DUPLICATE_CONTENT_PROVIDER_CODE,
   type IChannelTargetError,
   PublishError,
+  REPLY_RESTRICTED_PROVIDER_CODE,
   readPublishErrorKind,
 } from '@genfeedai/contracts/interfaces';
 import { isRecord } from '@genfeedai/utils/data/extract.util';
@@ -86,11 +87,15 @@ function codeForKind(kind: PublishErrorKind): string {
 export function getPublishErrorCode(error: unknown): string {
   const kind = readPublishErrorKind(error);
   if (kind) {
-    return kind === PublishErrorKind.CONTENT_REJECTED &&
-      isRecord(error) &&
-      error.providerCode === DUPLICATE_CONTENT_PROVIDER_CODE
-      ? DUPLICATE_CONTENT_PROVIDER_CODE
-      : codeForKind(kind);
+    if (kind === PublishErrorKind.CONTENT_REJECTED && isRecord(error)) {
+      if (error.providerCode === DUPLICATE_CONTENT_PROVIDER_CODE) {
+        return DUPLICATE_CONTENT_PROVIDER_CODE;
+      }
+      if (error.providerCode === REPLY_RESTRICTED_PROVIDER_CODE) {
+        return REPLY_RESTRICTED_PROVIDER_CODE;
+      }
+    }
+    return codeForKind(kind);
   }
   const rawCode =
     isRecord(error) && 'code' in error
@@ -296,5 +301,8 @@ export function logPublishFailure(
  * It is told by the failure alert and is not an alert for the team.
  */
 export function isOwnerActionablePublishCode(errorCode: string): boolean {
-  return errorCode === DUPLICATE_CONTENT_PROVIDER_CODE;
+  return (
+    errorCode === DUPLICATE_CONTENT_PROVIDER_CODE ||
+    errorCode === REPLY_RESTRICTED_PROVIDER_CODE
+  );
 }

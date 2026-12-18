@@ -1,10 +1,14 @@
 import type {
+  IEmailBatchDeliveryRequest,
+  IEmailBatchDeliveryResponse,
   IEmailDeliveryErrorResponse,
   IEmailDeliveryRequest,
   IEmailDeliveryResponse,
   IEmailDeliveryStatusResponse,
 } from '@genfeedai/contracts/interfaces';
+import { EMAIL_BATCH_LIMIT } from '@genfeedai/contracts/interfaces';
 import {
+  BadRequestException,
   Body,
   Controller,
   Get,
@@ -29,6 +33,29 @@ export class EmailDeliveriesController {
   @Get()
   status(): IEmailDeliveryStatusResponse {
     return { isConfigured: this.resendService.isConfigured() };
+  }
+
+  @HttpCode(HttpStatus.OK)
+  @Post('batch')
+  deliverBatch(
+    @Body() payload: IEmailBatchDeliveryRequest,
+  ): Promise<IEmailBatchDeliveryResponse> {
+    if (
+      !Array.isArray(payload?.messages) ||
+      !payload.messages.length ||
+      payload.messages.length > EMAIL_BATCH_LIMIT ||
+      typeof payload.idempotencyKey !== 'string' ||
+      !payload.idempotencyKey.trim() ||
+      payload.messages.some(
+        (message) =>
+          typeof message?.to !== 'string' ||
+          typeof message.subject !== 'string' ||
+          typeof message.html !== 'string',
+      )
+    ) {
+      throw new BadRequestException('Invalid email batch');
+    }
+    return this.resendService.sendEmailBatch(payload);
   }
 
   @HttpCode(HttpStatus.OK)

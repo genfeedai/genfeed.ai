@@ -22,7 +22,8 @@ export const AGENT_OTHER_TOOLS: SourceTool[] = [
           type: 'string',
         },
         language: {
-          description: 'Target language for translate action',
+          description:
+            'Language to translate into. Required for the translate action.',
           type: 'string',
         },
         text: {

@@ -14,8 +14,21 @@ import {
   buildAdsResearchExplanation,
   mapConnectedResearchItem,
   normalizeAdsResearchPlatform,
+  resolveAdsItemLongevity,
+  resolveAdsItemObservedAt,
+  resolveAdsItemVersionCount,
 } from '@api/endpoints/ads-research/ads-research-presentation.util';
+import {
+  normalizeAdsResearchFilters,
+  toAdsDatePreset,
+  toAdsGatewayMetric,
+  toAdsPatternPlatform,
+} from '@api/endpoints/ads-research/ads-research-query.util';
 import { reconnectOnAuthorizationFailure } from '@api/endpoints/ads-research/ads-research-reconnect.util';
+import {
+  type BrandRestrictedCaller,
+  brandRestrictionWhere,
+} from '@api/helpers/utils/auth/api-key-brand-restriction.util';
 import { resolveOptionalProvider } from '@api/helpers/utils/module-ref/resolve-optional-provider.util';
 import { isEntityId } from '@api/helpers/validation/entity-id.validator';
 import { mapAdsCredentialPlatform } from '@api/services/ads-gateway/ads-credential-platform.util';
@@ -37,7 +50,6 @@ import type {
   AdsResearchDetail,
   AdsResearchFilters,
   AdsResearchItem,
-  AdsResearchLongevity,
   AdsResearchMetric,
   AdsResearchPlatform,
   AdsResearchResponse,
@@ -48,7 +60,6 @@ import type {
 import type { PaidCreativeProvider } from '@genfeedai/integrations/ads';
 import {
   isPaidCreativeResearchSource,
-  resolvePaidCreativeLongevity,
   resolvePaidCreativeSourceLabel,
   resolvePaidCreativeUsagePolicy,
 } from '@genfeedai/integrations/ads';
@@ -108,8 +119,9 @@ export class AdsResearchService {
   async listAds(
     organizationId: string,
     filters: AdsResearchFilters,
+    caller?: BrandRestrictedCaller,
   ): Promise<AdsResearchResponse> {
-    const normalized = this.normalizeFilters(filters);
+    const normalized = normalizeAdsResearchFilters(filters);
     const publicAds =
       normalized.source === 'my_accounts'
         ? []
@@ -117,7 +129,7 @@ export class AdsResearchService {
     const connectedAds =
       normalized.source === 'public'
         ? []
-        : await this.getConnectedAds(organizationId, normalized);
+        : await this.getConnectedAds(organizationId, normalized, caller);
 
     return {
       connectedAds,
@@ -136,6 +148,7 @@ export class AdsResearchService {
   async getAdDetail(
     organizationId: string,
     params: DetailContext,
+    caller?: BrandRestrictedCaller,
   ): Promise<AdsResearchDetail> {
     if (params.source === 'public') {
       const item = await this.getPublicAdDetail(
@@ -156,14 +169,18 @@ export class AdsResearchService {
       );
     }
 
-    const detail = await this.getConnectedAdDetail(organizationId, {
-      adAccountId: params.adAccountId,
-      adId: params.id,
-      channel: params.channel,
-      credentialId: params.credentialId,
-      loginCustomerId: params.loginCustomerId,
-      platform: params.platform,
-    });
+    const detail = await this.getConnectedAdDetail(
+      organizationId,
+      {
+        adAccountId: params.adAccountId,
+        adId: params.id,
+        channel: params.channel,
+        credentialId: params.credentialId,
+        loginCustomerId: params.loginCustomerId,
+        platform: params.platform,
+      },
+      caller,
+    );
 
     if (!detail) {
       throw new BadRequestException(`Connected ad ${params.id} was not found`);
@@ -175,17 +192,22 @@ export class AdsResearchService {
   async generateAdPack(
     organizationId: string,
     input: Omit<RemixWorkflowInput, 'organizationId'>,
+    caller?: BrandRestrictedCaller,
   ): Promise<AdPack> {
-    const ad = await this.getAdDetail(organizationId, {
-      adAccountId: input.adAccountId,
-      brandId: input.brandId,
-      channel: input.channel,
-      credentialId: input.credentialId,
-      id: input.adId,
-      loginCustomerId: input.loginCustomerId,
-      platform: input.platform,
-      source: input.source,
-    });
+    const ad = await this.getAdDetail(
+      organizationId,
+      {
+        adAccountId: input.adAccountId,
+        brandId: input.brandId,
+        channel: input.channel,
+        credentialId: input.credentialId,
+        id: input.adId,
+        loginCustomerId: input.loginCustomerId,
+        platform: input.platform,
+        source: input.source,
+      },
+      caller,
+    );
 
     this.assertRemixAllowed(ad);
 
@@ -207,17 +229,22 @@ export class AdsResearchService {
 
   async createRemixWorkflow(
     input: RemixWorkflowInput,
+    caller?: BrandRestrictedCaller,
   ): Promise<AdsResearchWorkflowResult> {
-    const ad = await this.getAdDetail(input.organizationId, {
-      adAccountId: input.adAccountId,
-      brandId: input.brandId,
-      channel: input.channel,
-      credentialId: input.credentialId,
-      id: input.adId,
-      loginCustomerId: input.loginCustomerId,
-      platform: input.platform,
-      source: input.source,
-    });
+    const ad = await this.getAdDetail(
+      input.organizationId,
+      {
+        adAccountId: input.adAccountId,
+        brandId: input.brandId,
+        channel: input.channel,
+        credentialId: input.credentialId,
+        id: input.adId,
+        loginCustomerId: input.loginCustomerId,
+        platform: input.platform,
+        source: input.source,
+      },
+      caller,
+    );
     this.assertRemixAllowed(ad);
     const harness = await this.resolveAdHarnessNotes(
       input.organizationId,
@@ -271,32 +298,41 @@ export class AdsResearchService {
 
   async prepareCampaignForReview(
     input: LaunchPrepInput,
+    caller?: BrandRestrictedCaller,
   ): Promise<CampaignLaunchPrep> {
-    const adPack = await this.generateAdPack(input.organizationId, {
-      userId: input.userId,
-      adAccountId: input.adAccountId,
-      adId: input.adId,
-      brandId: input.brandId,
-      brandName: input.brandName,
-      channel: input.channel,
-      credentialId: input.credentialId,
-      industry: input.industry,
-      loginCustomerId: input.loginCustomerId,
-      objective: input.objective,
-      platform: input.platform,
-      source: input.source,
-    });
+    const adPack = await this.generateAdPack(
+      input.organizationId,
+      {
+        userId: input.userId,
+        adAccountId: input.adAccountId,
+        adId: input.adId,
+        brandId: input.brandId,
+        brandName: input.brandName,
+        channel: input.channel,
+        credentialId: input.credentialId,
+        industry: input.industry,
+        loginCustomerId: input.loginCustomerId,
+        objective: input.objective,
+        platform: input.platform,
+        source: input.source,
+      },
+      caller,
+    );
 
-    const detail = await this.getAdDetail(input.organizationId, {
-      adAccountId: input.adAccountId,
-      brandId: input.brandId,
-      channel: input.channel,
-      credentialId: input.credentialId,
-      id: input.adId,
-      loginCustomerId: input.loginCustomerId,
-      platform: input.platform,
-      source: input.source,
-    });
+    const detail = await this.getAdDetail(
+      input.organizationId,
+      {
+        adAccountId: input.adAccountId,
+        brandId: input.brandId,
+        channel: input.channel,
+        credentialId: input.credentialId,
+        id: input.adId,
+        loginCustomerId: input.loginCustomerId,
+        platform: input.platform,
+        source: input.source,
+      },
+      caller,
+    );
 
     const objectives = resolveAdsLaunchObjectives(
       detail.platform,
@@ -307,7 +343,7 @@ export class AdsResearchService {
     let workflowName: string | undefined;
 
     if (input.createWorkflow) {
-      const workflow = await this.createRemixWorkflow(input);
+      const workflow = await this.createRemixWorkflow(input, caller);
       workflowId = workflow.workflowId;
       workflowName = workflow.workflowName;
     }
@@ -366,7 +402,7 @@ export class AdsResearchService {
       brandId: filters.brandId,
       industry: filters.industry,
       limit: filters.limit,
-      metric: this.mapMetric(filters.metric),
+      metric: toAdsGatewayMetric(filters.metric),
       organizationId,
       scope: 'public',
     });
@@ -417,26 +453,32 @@ export class AdsResearchService {
   private async getConnectedAds(
     organizationId: string,
     filters: AdsResearchFilters,
+    caller: BrandRestrictedCaller | undefined,
   ): Promise<AdsResearchItem[]> {
     if (!filters.platform || !filters.credentialId || !filters.adAccountId) {
-      return this.discoverConnectedAds(organizationId, filters);
+      return this.discoverConnectedAds(organizationId, filters, caller);
     }
 
-    return this.loadConnectedAdsForAccount(organizationId, {
-      adAccountId: filters.adAccountId,
-      channel: filters.channel,
-      credentialId: filters.credentialId,
-      limit: filters.limit,
-      loginCustomerId: filters.loginCustomerId,
-      metric: filters.metric,
-      platform: filters.platform,
-      timeframe: filters.timeframe,
-    });
+    return this.loadConnectedAdsForAccount(
+      organizationId,
+      {
+        adAccountId: filters.adAccountId,
+        channel: filters.channel,
+        credentialId: filters.credentialId,
+        limit: filters.limit,
+        loginCustomerId: filters.loginCustomerId,
+        metric: filters.metric,
+        platform: filters.platform,
+        timeframe: filters.timeframe,
+      },
+      caller,
+    );
   }
 
   private async discoverConnectedAds(
     organizationId: string,
     filters: AdsResearchFilters,
+    caller: BrandRestrictedCaller | undefined,
   ): Promise<AdsResearchItem[]> {
     if (!filters.brandId) {
       return [];
@@ -464,12 +506,16 @@ export class AdsResearchService {
           continue;
         }
         try {
-          const context = await this.buildContext(organizationId, {
-            adAccountId: filters.adAccountId || credential.externalId || '',
-            credentialId: credential.id,
-            loginCustomerId: filters.loginCustomerId,
-            platform,
-          });
+          const context = await this.buildContext(
+            organizationId,
+            {
+              adAccountId: filters.adAccountId || credential.externalId || '',
+              credentialId: credential.id,
+              loginCustomerId: filters.loginCustomerId,
+              platform,
+            },
+            caller,
+          );
           const adapter = this.adsGatewayService.getAdapter(platform);
           const accounts = filters.adAccountId
             ? [{ id: filters.adAccountId, status: 'ACTIVE' }]
@@ -495,6 +541,7 @@ export class AdsResearchService {
                 platform,
                 timeframe: filters.timeframe,
               },
+              caller,
             );
             items.push(...loaded);
             if (items.length >= limit) {
@@ -527,20 +574,25 @@ export class AdsResearchService {
       platform: AdsResearchPlatform;
       timeframe?: AdsResearchFilters['timeframe'];
     },
+    caller: BrandRestrictedCaller | undefined,
   ): Promise<AdsResearchItem[]> {
-    const context = await this.buildContext(organizationId, {
-      adAccountId: filters.adAccountId,
-      credentialId: filters.credentialId,
-      loginCustomerId: filters.loginCustomerId,
-      platform: filters.platform,
-    });
+    const context = await this.buildContext(
+      organizationId,
+      {
+        adAccountId: filters.adAccountId,
+        credentialId: filters.credentialId,
+        loginCustomerId: filters.loginCustomerId,
+        platform: filters.platform,
+      },
+      caller,
+    );
     const adapter = this.adsGatewayService.getAdapter(filters.platform);
     const [ads, topPerformers] = await Promise.all([
       adapter.listAds(context),
       adapter.getTopPerformers(context, {
-        datePreset: this.mapDatePreset(filters.timeframe),
+        datePreset: toAdsDatePreset(filters.timeframe),
         limit: filters.limit,
-        metric: this.mapMetric(filters.metric),
+        metric: toAdsGatewayMetric(filters.metric),
       }),
     ]);
 
@@ -582,13 +634,18 @@ export class AdsResearchService {
       channel?: AdsChannel;
       loginCustomerId?: string;
     },
+    caller: BrandRestrictedCaller | undefined,
   ): Promise<AdsResearchDetail | null> {
-    const context = await this.buildContext(organizationId, {
-      adAccountId: params.adAccountId,
-      credentialId: params.credentialId,
-      loginCustomerId: params.loginCustomerId,
-      platform: params.platform,
-    });
+    const context = await this.buildContext(
+      organizationId,
+      {
+        adAccountId: params.adAccountId,
+        credentialId: params.credentialId,
+        loginCustomerId: params.loginCustomerId,
+        platform: params.platform,
+      },
+      caller,
+    );
     const adapter = this.adsGatewayService.getAdapter(params.platform);
     const [ads, topPerformers] = await Promise.all([
       adapter.listAds(context),
@@ -687,6 +744,7 @@ export class AdsResearchService {
       industry: item.industry as string | undefined,
       landingPageUrl: item.landingPageUrl as string | undefined,
       lastSeenAt: item.presentationEndDate as string | undefined,
+      longevity: resolveAdsItemLongevity(item),
       metricLabel: 'Performance score',
       metrics: {
         clicks: parseAdsResearchNumber(item.clicks),
@@ -702,6 +760,7 @@ export class AdsResearchService {
         spend: parseAdsResearchNumber(item.spend),
       },
       metricValue: parseAdsResearchNumber(item.performanceScore),
+      observedAt: resolveAdsItemObservedAt(item),
       patternSummary: patterns,
       platform,
       previewUrl: imageUrls[0] || videoUrls[0],
@@ -716,31 +775,9 @@ export class AdsResearchService {
         (item.headlineText as string | undefined) ||
         'Top performing ad',
       usagePolicy: 'remix_allowed',
+      versionCount: resolveAdsItemVersionCount(item),
       videoUrls,
     };
-  }
-
-  /**
-   * Turn the run dates an archive published into a persistence score. This is
-   * the only performance-shaped number a competitor row ever carries: archives
-   * disclose how long an advertiser kept paying for a creative, never how it
-   * performed, and a long-lived ad is the honest proxy for a winning one.
-   */
-  private resolveItemLongevity(
-    item: AdPerformanceDocument,
-  ): AdsResearchLongevity | undefined {
-    return (
-      resolvePaidCreativeLongevity(
-        {
-          isHalted: item.isHalted === true,
-          presentationEndDate: item.presentationEndDate as string | undefined,
-          presentationStartDate: item.presentationStartDate as
-            | string
-            | undefined,
-        },
-        new Date(),
-      ) ?? undefined
-    );
   }
 
   /**
@@ -785,7 +822,7 @@ export class AdsResearchService {
           platform,
         })
       : [];
-    const longevity = this.resolveItemLongevity(item);
+    const longevity = resolveAdsItemLongevity(item);
     const longevityNote = longevity
       ? ` It has been running for ${longevity.daysLive} day${
           longevity.daysLive === 1 ? '' : 's'
@@ -818,6 +855,7 @@ export class AdsResearchService {
       metricLabel: 'Estimated reach',
       metricValue: parseAdsResearchNumber(item.estimatedReach),
       metrics: {},
+      observedAt: resolveAdsItemObservedAt(item),
       patternSummary,
       platform,
       previewUrl: imageUrls[0] || videoUrls[0],
@@ -831,6 +869,7 @@ export class AdsResearchService {
           `${advertiserLabel} ad`
         : `${advertiserLabel} disclosure`,
       usagePolicy,
+      versionCount: resolveAdsItemVersionCount(item),
       videoUrls,
     };
   }
@@ -842,7 +881,7 @@ export class AdsResearchService {
   }) {
     const patterns = await this.creativePatternsService.findRanked({
       organizationId: params.organizationId,
-      platform: this.toPatternPlatform(params.platform),
+      platform: toAdsPatternPlatform(params.platform),
       scope: 'public',
     });
 
@@ -909,51 +948,6 @@ export class AdsResearchService {
     return resolveOptionalProvider(this.moduleRef, HarnessGenerationService);
   }
 
-  private normalizeFilters(filters: AdsResearchFilters): AdsResearchFilters {
-    return {
-      ...filters,
-      channel: filters.channel || AdsChannel.ALL,
-      limit: filters.limit ? Math.min(filters.limit, 24) : 12,
-      metric: filters.metric || 'performanceScore',
-      source: filters.source || 'all',
-      timeframe: filters.timeframe || 'last_30_days',
-    };
-  }
-
-  private toPatternPlatform(platform: AdsResearchPlatform): string {
-    switch (platform) {
-      case AdsPlatform.META:
-        return 'facebook';
-      case AdsPlatform.TIKTOK:
-        return 'tiktok';
-      case AdsPlatform.X:
-        return 'x_ads';
-      case AdsPlatform.GOOGLE:
-        return 'google_ads';
-    }
-  }
-
-  private mapMetric(metric?: AdsResearchMetric): string {
-    if (!metric || metric === 'spendEfficiency') {
-      return 'performanceScore';
-    }
-
-    return metric;
-  }
-
-  private mapDatePreset(timeframe?: AdsResearchFilters['timeframe']): string {
-    switch (timeframe) {
-      case 'last_7_days':
-        return 'last_7d';
-      case 'last_90_days':
-        return 'last_90d';
-      case 'all_time':
-        return 'maximum';
-      default:
-        return 'last_30d';
-    }
-  }
-
   private async buildContext(
     organizationId: string,
     params: {
@@ -962,6 +956,7 @@ export class AdsResearchService {
       adAccountId: string;
       loginCustomerId?: string;
     },
+    caller: BrandRestrictedCaller | undefined,
   ): Promise<AdsAdapterContext> {
     if (!isEntityId(params.credentialId)) {
       throw new BadRequestException('credentialId is invalid');
@@ -976,6 +971,7 @@ export class AdsResearchService {
         platform: toPrismaCredentialPlatform(
           mapAdsCredentialPlatform(params.platform),
         ),
+        ...brandRestrictionWhere(caller),
       },
       { accessToken: true, accessTokenSecret: true },
     );

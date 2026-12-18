@@ -2,6 +2,7 @@ import {
   getToolByName,
   getToolsForSurface,
   isToolAllowedInMcpAccessMode,
+  McpToolInputError,
   type McpToolOutput,
   toMcpTools,
 } from '@genfeedai/actions';
@@ -14,7 +15,7 @@ import {
   type McpAccessMode,
   type McpRole,
 } from '@genfeedai/mcp-kit';
-import { SATOSHI_FONT_RESOURCE_PATH } from '@genfeedai/ui/static/font';
+import { DM_SANS_FONT_RESOURCE_PATH } from '@genfeedai/ui/static/font';
 import { readKnowledgeSearchReceipts } from '@genfeedai/utils/knowledge/knowledge-receipt.util';
 import { LoggerService } from '@libs/logger/logger.service';
 import { ConfigService } from '@mcp/config/config.service';
@@ -60,7 +61,10 @@ import { firstPaymentRefusal } from '@mcp/services/mcp-first-payment-refusal.uti
 import type { McpLocalTurn } from '@mcp/services/mcp-local-turn.util';
 import { toNativeMcpMediaResult } from '@mcp/services/mcp-media-result.util';
 import { runInNamedOrganization } from '@mcp/services/mcp-organization-call.util';
-import { unconfirmedResult } from '@mcp/services/mcp-policy-preview.util';
+import {
+  readConversationConfirmation,
+  unconfirmedResult,
+} from '@mcp/services/mcp-policy-preview.util';
 import { describeToolArguments } from '@mcp/services/mcp-request-event.util';
 import {
   agentGuideResource,
@@ -126,6 +130,7 @@ import {
 import {
   handleBrandSettingsTool,
   handleChannelSettingsTool,
+  handleContentAgentTool,
   handleOrganizationSettingsTool,
 } from '@mcp/tools/owner-settings.tool';
 import { handlePresetTool, PRESET_TOOL_NAMES } from '@mcp/tools/presets.tool';
@@ -170,6 +175,11 @@ import {
 } from '@mcp/ui/card-data';
 import { dataToolResult } from '@mcp/ui/card-text';
 import { Injectable, type OnModuleInit, Optional } from '@nestjs/common';
+import {
+  type McpPermissions,
+  permissionDenial,
+  visibleTools,
+} from './mcp-permissions';
 
 interface ToolCallParams {
   name: string;
@@ -233,6 +243,7 @@ export class ToolRegistryService implements OnModuleInit {
     // Tickets for the card to answer over HTTPS instead of a host tool call
     // (#13248); absent unless the flag is on and the caller used an API key.
     @Optional() private readonly cardDirectAnswers?: CardDirectAnswers,
+    @Optional() private readonly permissions?: McpPermissions,
   ) {}
 
   /** What a call awaiting the person's yes reads. A getter: es2022 field initialisers run before parameter properties. */
@@ -254,20 +265,21 @@ export class ToolRegistryService implements OnModuleInit {
   }
 
   /**
-   * Every tool a role may invoke on an endpoint. Every connection lists the
-   * whole catalog, so this is what `tools/list` and the REST mirror advertise.
+   * Every tool a role may invoke on an endpoint. Narrow the catalog to the request grant on both transports.
    * `handleToolCall` still gates each call by role.
    */
   getToolsForRole(
     role: McpRole,
     accessMode: McpAccessMode = this.requestAccessMode,
+    permissions = this.permissions,
   ): McpToolOutput[] {
-    return filterToolsByRole(
+    const tools = filterToolsByRole(
       toMcpTools(getToolsForSurface('mcp'))
         .filter((tool) => isToolAllowedInMcpAccessMode(accessMode, tool.name))
         .map(withCardMetadata),
       role,
     );
+    return permissions ? visibleTools(tools, permissions, accessMode) : tools;
   }
 
   /** The tools this connection lists. */
@@ -300,6 +312,29 @@ export class ToolRegistryService implements OnModuleInit {
     );
   }
 
+  private resolveAuthorizedCall(name: string, args: Record<string, unknown>) {
+    const canonicalTool = getToolByName(name);
+    if (!canonicalTool?.surfaces.mcp) {
+      // A tool that exists but is not offered over MCP gets the same answer as
+      // one that does not exist, so the reply never reveals a hidden tool.
+      throw new McpToolInputError(
+        `Unknown tool: ${name}. Call find_tools to list the tools this connection offers.`,
+        'name',
+      );
+    }
+
+    if (canonicalTool.requiredRole) {
+      McpAuthGuard.checkToolRole(this.requestRole, canonicalTool.requiredRole);
+    }
+
+    return resolveAuthorizedMcpCatalogCall(
+      name,
+      args,
+      this.requestRole,
+      this.requestAccessMode,
+    );
+  }
+
   private async runToolCall(params: ToolCallParams) {
     // Creating a brand from a URL is admin work that runs an agent tool, so it
     // is routed before the merged tool is resolved.
@@ -317,29 +352,16 @@ export class ToolRegistryService implements OnModuleInit {
           message: unavailableInConnectorMessage(this.requestAccessMode, name),
         });
       }
-      const canonicalTool = getToolByName(name);
-      if (!canonicalTool?.surfaces.mcp) {
-        throw new Error(`Unknown tool: ${name}`);
-      }
-
-      if (canonicalTool.requiredRole) {
-        McpAuthGuard.checkToolRole(
-          this.requestRole,
-          canonicalTool.requiredRole,
-        );
-      }
-
-      const catalogCall = resolveAuthorizedMcpCatalogCall(
-        name,
-        args,
-        this.requestRole,
-        this.requestAccessMode,
-      );
+      const catalogCall = this.resolveAuthorizedCall(name, args);
       if (catalogCall) {
         name = catalogCall.executionName;
         args = catalogCall.arguments;
       }
 
+      if (this.permissions) {
+        const denial = permissionDenial(name, this.permissions);
+        if (denial) return mcpToolErrorResult(denial);
+      }
       // The resolver runs the deferred action; it must not be gated as a write.
       if (name === 'resolve_approval') {
         return await this.approvals.resolve(args ?? {});
@@ -388,15 +410,20 @@ export class ToolRegistryService implements OnModuleInit {
         this.approvals.canAnswerInCard();
       // Publishing is confirmed with the person in the conversation, never queued on
       // the web: without `confirmed: true` nothing runs and the agent is told to ask.
+      // A brand that requires a person's own approval is the exception: there the
+      // flag does not count and the call waits for Approve, as YouTube calls do. It
+      // is checked before anything runs, since a refused create leaves a release.
+      let isMemberApprovalCall = isYoutubeCall;
       if (!isYoutubeCall && requiresMcpAgentConfirmation(name, args)) {
-        if (args?.confirmed !== true && !isCardReview) {
-          return unconfirmedResult(this.preview, name, args, prepared.invalid);
-        }
-        if (args?.confirmed === true) {
-          const { confirmed: _confirmed, ...confirmedArgs } = args;
-          args = confirmedArgs;
-          isConversationConfirmed = true;
-        }
+        const confirmation = await readConversationConfirmation(
+          this.preview,
+          name,
+          args,
+          { invalid: prepared.invalid, isCardReview },
+        );
+        if (confirmation.result) return confirmation.result;
+        ({ args, isConversationConfirmed, isMemberApprovalCall } =
+          confirmation);
       }
       if (isCardReview && isConversationConfirmed) {
         const card = await this.approvals.supersedeReviewCard(name, args ?? {});
@@ -404,14 +431,14 @@ export class ToolRegistryService implements OnModuleInit {
       }
 
       if (
-        isYoutubeCall ||
+        isMemberApprovalCall ||
         (isCardReview && !isConversationConfirmed) ||
         (await requiresMcpToolApproval(this.clientService, name, args))
       ) {
         const queued = await this.approvals.queue(
           name,
           args ?? {},
-          isCardReview,
+          isCardReview && !isMemberApprovalCall,
           prepared.invalid,
         );
         return (
@@ -431,7 +458,7 @@ export class ToolRegistryService implements OnModuleInit {
           : await this.executeTool(name, toolArgs);
         return withOmittedReleases(done, prepared.invalid);
       } catch (error: unknown) {
-        return await this.approvals.queueYoutubeRefusal(
+        return await this.approvals.queueMemberApprovalRefusal(
           error,
           name,
           toolArgs,
@@ -471,6 +498,7 @@ export class ToolRegistryService implements OnModuleInit {
     if (name === 'manage_organization_settings') return 'owner-settings';
     if (name === 'manage_brand_settings') return 'brand-settings';
     if (name === 'manage_channel_settings') return 'channel-settings';
+    if (name === 'manage_content_agent') return 'content-agent';
     if (WORKFLOW_STATUS_TOOL_NAMES.has(name)) return 'workflow-status';
     if (AGENT_EXECUTOR_TOOL_NAMES.has(name)) return 'agent-executor';
     if (ONBOARDING_TOOL_NAMES.has(name)) return 'onboarding';
@@ -610,6 +638,8 @@ export class ToolRegistryService implements OnModuleInit {
         return handleBrandKitTool(this.clientService.brandKit, args);
       case 'brand-settings':
         return handleBrandSettingsTool(this.clientService.ownerSettings, args);
+      case 'content-agent':
+        return handleContentAgentTool(this.clientService.ownerSettings, args);
       case 'channel-settings':
         return handleChannelSettingsTool(
           this.clientService.ownerSettings,
@@ -764,7 +794,7 @@ export class ToolRegistryService implements OnModuleInit {
                     'GENFEEDAI_MICROSERVICES_FILES_URL',
                   ) || '',
                 ],
-                `${new URL(SATOSHI_FONT_RESOURCE_PATH, getPublicMcpUrl()).href}?v=${MCP_CARD_RESOURCE_HASH}`,
+                `${new URL(DM_SANS_FONT_RESOURCE_PATH, getPublicMcpUrl()).href}?v=${MCP_CARD_RESOURCE_HASH}`,
                 // The card POSTs its answer to this server (#13248).
                 isCardDirectAnswerEnabled(this.configService)
                   ? [new URL(getPublicMcpUrl()).origin]

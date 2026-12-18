@@ -59,6 +59,7 @@ import { useUserRole } from '@/hooks/auth/use-user-role/use-user-role';
 import { useOrganizationRoles } from '@/hooks/data/organization/use-organization-roles/use-organization-roles';
 import { useTableSort } from '@/hooks/ui/use-table-sort/use-table-sort';
 import MemberDetails from './member-details';
+import SeatRetentionPanel from './seat-retention-panel';
 
 function formatInvitationStatus(status: IMemberInvitation['status']): string {
   if (!status) {
@@ -131,7 +132,8 @@ function MembersListContent() {
     'seats',
     settings?.subscriptionTier,
   );
-  const isTeamSubscriptionLocked = seatLimit === 1 && upgradeTier !== null;
+  const isTeamSubscriptionLocked =
+    seatLimit === 1 && (settings?.seatsLimit ?? 1) <= 1 && upgradeTier !== null;
   const canManageInvitations =
     userRole === MemberRole.OWNER || userRole === MemberRole.ADMIN;
 
@@ -483,6 +485,13 @@ function MembersListContent() {
         />
       ) : (
         <>
+          {userRole === MemberRole.OWNER && organizationId && (
+            <SeatRetentionPanel
+              key={organizationId}
+              organizationId={organizationId}
+              getService={getMembersService}
+            />
+          )}
           <AppTable<Member>
             items={members}
             columns={columns}

@@ -1,4 +1,24 @@
 {
+  "draftFeedback": {
+    "older": "Show older links",
+    "title": "Guest feedback",
+    "thanks": "Feedback sent. Thank you.",
+    "notice": "Review the saved draft text and send one note. Feedback cannot approve or publish this post.",
+    "note": "Your feedback",
+    "unavailable": "Could not use this link. It may have expired, been used or been revoked, or the draft may have changed.",
+    "submit": "Send feedback",
+    "open": "View draft text",
+    "help": "Anyone with this link can read the saved text and send one note. Editing the post invalidates the link. Copy it before closing.",
+    "expiry": "Link lifetime",
+    "days": "{count, plural, one {# day} other {# days}}",
+    "create": "Create link",
+    "link": "Copy feedback link",
+    "error": "Could not update feedback. Check your access and try again.",
+    "version": "Draft saved {date}",
+    "revoked": "Revoked",
+    "until": "Expires {date}",
+    "revoke": "Revoke"
+  },
   "organicSearch": {
     "aiSearch": "Google AI Overviews and AI Mode",
     "archive": "Download daily history (CSV)",
@@ -191,7 +211,8 @@
     "agent": {
       "input_requested": "Agent is waiting on your answer",
       "review_changed": "Agent review updated",
-      "review_expired": "Agent review expired"
+      "review_expired": "Agent review expired",
+      "paused_low_credits": "Agent paused: not enough credits"
     },
     "social": {
       "replies": "New replies to your posts"
@@ -467,6 +488,7 @@
         "mediaInvite": "Need images, video or audio?",
         "mediaInviteAction": "Connect all tools",
         "tiles": {
+          "ads": "Ads",
           "analytics": "Analytics",
           "articles": "Articles",
           "brands": "Brands",
@@ -504,6 +526,7 @@
       "actions": {
         "copied": "Copied",
         "copy": "Copy",
+        "openMobile": "Open Genfeed",
         "tryAgain": "Try again"
       },
       "awaiting": {
@@ -686,6 +709,7 @@
     "merge": "Merge"
   },
   "sidebar": {
+    "newPost": "New post",
     "clearBrandSelection": "Clear brand selection",
     "collapse": "Collapse sidebar",
     "expand": "Expand sidebar",
@@ -859,6 +883,7 @@
           "write": "Write"
         },
         "resources": {
+          "ads": "Ad accounts",
           "analytics": "Analytics",
           "articles": "Articles",
           "brands": "Brands and brand context",
@@ -1247,6 +1272,24 @@
         "label": "Rail",
         "reset": "Reset rail to default"
       },
+      "defaultModels": {
+        "title": "Default models",
+        "description": "Only for you. Each task starts on the model you pick here, in every brand. Work that runs on a schedule keeps the brand’s models.",
+        "inherit": "Use the brand or organization default",
+        "retired": "Retired",
+        "retiredHelp": "This model is no longer available. Pick another one.",
+        "saveError": "Could not save the model",
+        "copywriting": "Copywriting",
+        "copywritingDescription": "Posts, captions, articles, scripts, threads and hooks.",
+        "rewriting": "Rewriting and edits",
+        "rewritingDescription": "Shortens, fixes or changes existing text.",
+        "image": "Image",
+        "imageEdit": "Image edits",
+        "video": "Video",
+        "imageToVideo": "Image-to-Video",
+        "voice": "Voice",
+        "music": "Music"
+      },
       "mcpApproval": {
         "cardTitle": "MCP approvals",
         "label": "Require approval for MCP requests",
@@ -1558,10 +1601,6 @@
       "unavailable": "Module settings are unavailable. Reload before making changes.",
       "retry": "Retry loading",
       "modules": {
-        "agent": {
-          "label": "Agent",
-          "description": "Chat with your agent on a full page."
-        },
         "playground": {
           "label": "Playground",
           "description": "Generate and refine images, videos, audio and text using credits."
@@ -1577,6 +1616,10 @@
         "analytics": {
           "label": "Analytics",
           "description": "Track performance and insights."
+        },
+        "ads": {
+          "label": "Ads",
+          "description": "See and manage the ads you run."
         },
         "motion": {
           "label": "Motion",
@@ -1704,6 +1747,7 @@
       "readyForReview": "Ready for review",
       "recent": "Recent",
       "resolved": "Resolved",
+      "snoozed": "Snoozed",
       "working": "Working"
     },
     "handoff": {
@@ -1793,6 +1837,8 @@
     "steerFailed": "Could not send. Try again.",
     "steerPlaceholder": "Tell this thread what to change",
     "threads": "Threads",
+    "unsnooze": "Unsnooze",
+    "waitForGeneration": "Wait for generation",
     "untitled": "Untitled"
   },
   "contextSidebar": {
@@ -1812,6 +1858,7 @@
     "details": "Details",
     "label": "Side panel",
     "newThread": "New thread",
+    "contextUnavailable": "No sidebar available on this page.",
     "openContext": "Open context",
     "openFullPage": "Open full page",
     "chat": "Chat",
@@ -1903,7 +1950,16 @@
       "approve": "Approve",
       "approveError": "Failed to approve the item",
       "approvePost": "Approve post",
-      "workflowFailed": "Workflow execution failed."
+      "pastRun": "Past run",
+      "markResolved": "Mark resolved",
+      "resolveError": "Could not mark this run as resolved.",
+      "showMore": "Show {count} more",
+      "showLess": "Show less",
+      "allReviews": "View all reviews",
+      "saveFailed": "The result could not be saved. Check the library for missing output.",
+      "checkConnection": "Check the provider connection and its permissions.",
+      "checkCredits": "Check the workspace credit balance.",
+      "workflowFailed": "Check the workflow inputs and settings."
     },
     "credentials": {
       "addBrand": "Add a brand",
@@ -2018,8 +2074,10 @@
       "status": {
         "lastRunFailed": "Last run failed",
         "paused": "Paused",
-        "pausedAfterFailures": "Paused after {count, plural, one {# failed run} other {# failed runs}}"
-      }
+        "pausedAfterFailures": "Paused after {count, plural, one {# failed run} other {# failed runs}}",
+        "pausedLowCredits": "Paused: not enough credits (needs {threshold})"
+      },
+      "topUp": "Add credits"
     },
     "scheduled": {
       "title": "Scheduled",
@@ -2113,6 +2171,24 @@
       }
     },
     "agentDetail": {
+      "dailyVideos": {
+        "budget": "Daily budget",
+        "count": "Videos per day",
+        "countOff": "Off",
+        "off": "Turn on daily videos to get new ones to approve every day, based on your brand, news and trends.",
+        "on": "Every video waits for your approval. The budget covers everything this agent makes, so a small one means fewer videos that day.",
+        "saveError": "Could not save the daily video plan",
+        "saved": "Daily video plan saved",
+        "style": "Style",
+        "styles": {
+          "cinematic": "Cinematic",
+          "news_explainer": "News explainer",
+          "none": "Agent decides",
+          "product_demo": "Product demo",
+          "ugc": "User-generated (UGC)"
+        },
+        "title": "Daily videos"
+      },
       "activate": "Activate",
       "activityDailyReport": "Daily report",
       "activityExecution": "Execution — {status}",
@@ -2147,6 +2223,9 @@
       "loadingContent": "Loading agent content…",
       "loadingReport": "Loading the latest report…",
       "needsYouFailures": "{count, plural, one {# consecutive run failed} other {# consecutive runs failed}}.",
+      "needsYouLowCredits": "Paused until your organization has at least {threshold} credits. The agent restarts by itself at its next run after you add credits.",
+      "pausedLowCredits": "Paused: not enough credits",
+      "topUp": "Add credits",
       "needsYouPendingReview": "{count, plural, one {# post is} other {# posts are}} awaiting review.",
       "needsYouTitle": "Needs you",
       "noRecommendations": "No allocation recommendations yet.",
@@ -2367,7 +2446,7 @@
       "columnStarted": "Started",
       "columnStatus": "Status",
       "creditsSuffix": "credits",
-      "empty": "No workflow executions yet.",
+      "empty": "No runs yet.",
       "noNodeResults": "No node results recorded yet.",
       "unavailableWorkflow": "Workflow unavailable",
       "recentRuns": "Recent runs",
@@ -2385,6 +2464,7 @@
       "statsTotal": "Total",
       "statsActive": "Active",
       "statsCompleted": "Completed",
+      "statsCancelled": "Cancelled",
       "statsFailed": "Failed",
       "statsCredits": "Credits",
       "statsDegraded": "Statistics may be outdated; retrying.",
@@ -2411,6 +2491,9 @@
       "title": "Run workflow"
     },
     "workflows": {
+      "bot": {
+        "backToAutomation": "Back to automation"
+      },
       "actions": {
         "archive": "Archive",
         "delete": "Delete",
@@ -2679,7 +2762,10 @@
       "needsReview": "Needs Review",
       "needsReviewCompact": "Needs review",
       "readOnly": "Read only",
-      "review": "Review"
+      "review": "Review",
+      "openExternal": "Open",
+      "readSynced": "Read synced",
+      "replyingToPost": "Replying to post"
     },
     "dmReconnect": {
       "action": "Reconnect X",
@@ -2689,7 +2775,8 @@
     },
     "empty": {
       "chooseBrandToConnect": "Choose a brand in the conversation filters before connecting an account.",
-      "noMessages": "No messages in this thread yet."
+      "noMessages": "No messages in this thread yet.",
+      "connectAccountsBody": "Comments and direct messages from your connected social channels will appear in the conversation list."
     },
     "pagination": {
       "conversationPage": "Page {page} of {pages}",
@@ -2717,7 +2804,8 @@
         "linkedin": "LinkedIn",
         "tiktok": "TikTok",
         "twitter": "X / Twitter",
-        "youtube": "YouTube"
+        "youtube": "YouTube",
+        "threads": "Threads"
       },
       "previousPage": "Previous conversations page",
       "searchAria": "Search social conversations",
@@ -2739,10 +2827,21 @@
         "resolved": "Resolved",
         "review": "Review",
         "unread": "Unread"
-      }
+      },
+      "markAllRead": "Mark all read",
+      "syncIssuesAria": "View sync issues",
+      "syncIssuesTooltip": "Channel sync issues",
+      "syncStatusAria": "View channel sync status",
+      "syncStatusTooltip": "Channel sync status"
     },
     "title": "Messages",
-    "unreadBadge": "{count, plural, one {# unread conversation} other {# unread conversations}}"
+    "unreadBadge": "{count, plural, one {# unread conversation} other {# unread conversations}}",
+    "syncHealth": {
+      "description": "Latest sync status across your connected social channels.",
+      "done": "Done",
+      "syncNow": "Sync now",
+      "title": "Channel sync health"
+    }
   },
   "modelProviderContract": {
     "discoveredAtLabel": "Discovered:",
@@ -2876,13 +2975,17 @@
     "card": {
       "actions": {
         "copyPrompt": "Copy prompt",
+        "disclosureOnly": "Disclosure-only ad — cannot be remixed",
+        "inspectAd": "Inspect {title}",
         "openSource": "Open source",
         "remix": "Remix",
         "remixUnavailable": "Remix unavailable",
+        "saveAd": "Save ad",
         "saveBrief": "Save brief",
         "savingBrief": "Saving brief…",
         "selectedAsContext": "Selected for context",
         "sendToAgent": "Ask Agent",
+        "unsaveAd": "Remove saved ad",
         "useAsContext": "Use as context"
       },
       "notifications": {
@@ -2907,19 +3010,35 @@
       },
       "rank": "Rank #{rank}",
       "velocityPerHour": "{value}/h",
+      "paidBadge": "Paid",
+      "provenBadge": "Proven",
+      "readOn": "Read",
+      "versions": "{count} versions",
       "videoBadge": "Video",
+      "reelBadge": "Reel",
+      "carousel": "Images in {title}",
+      "previousSlide": "Previous image",
+      "nextSlide": "Next image",
       "followingReason": "From a source you follow",
       "savedReason": "Saved reference",
       "topicReason": "Brand topic: {topic}",
       "brandReason": "Brand-relevant research",
       "published": "Published",
-      "observed": "Observed",
-      "dateUnavailable": "date unavailable",
-      "timeUnavailable": "time unavailable",
-      "metricsUnavailable": "Measurements unavailable"
+      "observed": "Observed"
     },
     "desk": {
       "filters": {
+        "origin": "Paid / Organic",
+        "origins": {
+          "all": "All",
+          "organic": "Organic",
+          "paid": "Paid"
+        },
+        "proven": "Proven",
+        "provenOptions": {
+          "all": "All",
+          "proven": "Proven ({days}d+ or {versions}+ versions)"
+        },
         "source": "Source",
         "menu": "Filters",
         "clear": "Clear filters",
@@ -2938,11 +3057,12 @@
           "velocity": "Velocity",
           "virality": "Virality",
           "recency": "Recency",
-          "engagement": "Engagement"
+          "engagement": "Engagement",
+          "days_running": "Days running"
         }
       },
       "title": "Discovery",
-      "searchPlaceholder": "Search the Desk",
+      "searchPlaceholder": "Search signals",
       "signalsLoading": "Loading",
       "signalsCount": "{count} signals",
       "viewToggle": {
@@ -2990,6 +3110,7 @@
         "followSource": "Follow source",
         "manageSources": "Manage sources",
         "syncAll": "Sync all",
+        "watchCompetitors": "Watch competitors",
         "manageSourcesDescription": "{count, plural, one {# source followed for this brand.} other {# sources followed for this brand.}}",
         "noSourcesFollowed": "No sources followed yet.",
         "list": "List",
@@ -3021,6 +3142,7 @@
         "all": "All",
         "trends": "Public trends",
         "imported": "Imported",
+        "ads": "Competitor ads",
         "outliers": "Outliers"
       },
       "forYou": "For you",
@@ -3234,6 +3356,7 @@
       "upscale": "Upscale",
       "extend": "Extend video",
       "editor": "Open Editor",
+      "finishVideo": "Finish this video",
       "availability": {
         "sourceUnavailable": "This source is unavailable in the current workspace and brand.",
         "modelUnavailable": "A supported model is unavailable. Refresh models before continuing.",
@@ -3263,6 +3386,17 @@
       "trimStartHint": "A new opening, the same payoff",
       "zoom": "Slight zoom",
       "zoomHint": "Crop in about 5% from the centre"
+    },
+    "translate": {
+      "confirmAction": "{count, plural, =0 {Translate} one {Translate · # language} other {Translate · # languages}}",
+      "description": "The voice is dubbed and the lips are matched. Each language becomes its own version of this video. It runs on your connected HeyGen account, which HeyGen bills.",
+      "dialogLabel": "Translate video",
+      "failed": "The video could not be translated",
+      "languages": "Languages",
+      "notVideo": "Only videos can be translated",
+      "partial": "{count, plural, one {Translation started} other {# translations started}}. Not translated, not charged: {languages}",
+      "started": "{count, plural, one {Translation started. It will appear as a version.} other {# translations started. They will appear as versions.}}",
+      "unconfirmed": "HeyGen has not answered yet for: {languages}. It may still be rendering, so don’t start it again. Finished videos appear as versions."
     },
     "upscale": {
       "confirmAction": "{cost, plural, one {Upscale · # credit} other {Upscale · # credits}}",
@@ -3296,6 +3430,8 @@
     "openCount": "Open notifications, {count} unread",
     "close": "Close notifications",
     "closeCount": "Close notifications, {count} unread",
+    "showRead": "Show read notifications",
+    "hideRead": "Hide read notifications",
     "readAll": "Mark all read",
     "markRead": "Mark read",
     "retry": "Retry",
@@ -3353,6 +3489,14 @@
     "insufficientCredits": "Not enough credits to rewrite the remaining items.",
     "cancelled": "Rewrite stopped. {count, plural, =0 {No captions were rewritten.} one {# caption was rewritten.} other {# captions were rewritten.}}"
   },
+  "seatRetention": {
+    "title": "Access after cancellation",
+    "help": "Keep up to {count} accounts from {date}, including one owner. Leave all unchecked to keep the longest-standing owner first, then other owners, admins and members.",
+    "owner": "Owner",
+    "save": "Save selection",
+    "saved": "Selection saved.",
+    "error": "Could not save. Reload and try again."
+  },
   "apps": {
     "title": "Apps",
     "breadcrumbLabel": "Breadcrumb",
@@ -3383,6 +3527,13 @@
       "automate": "Run workflows and programs on your content."
     },
     "catalog": {
+      "ads": {
+        "description": "Manage ad campaigns.",
+        "summary": "Check performance across connected ad accounts and update campaigns when you have permission.",
+        "highlightOne": "Review campaign performance",
+        "highlightTwo": "Inspect ad sets and ads",
+        "highlightThree": "Edit or pause campaigns"
+      },
       "playground": {
         "description": "Generate images, video, audio and text from a prompt.",
         "summary": "Your open canvas for one-off generation. Write a prompt, pick a model and refine the result until it fits. Everything you make is saved to your Library.",
@@ -3515,6 +3666,7 @@
     "connectors": "Connectors",
     "help": "Help",
     "settings": "Settings",
+    "searchConnectors": "Search connectors",
     "searchSettings": "Search settings",
     "noSettingsMatch": "No settings match “{query}”.",
     "organizationSettings": "Organization settings",
@@ -3575,6 +3727,10 @@
     "analytics": {
       "label": "Analytics",
       "description": "Measure results."
+    },
+    "ads": {
+      "label": "Ads",
+      "description": "Run your ads."
     },
     "automation": {
       "label": "Automation",
@@ -3764,6 +3920,8 @@
     }
   },
   "menu": {
+    "agentPolicies": "Agent policies",
+    "agentConnections": "Agent connections",
     "overview": "Overview",
     "inbox": "Inbox",
     "tasks": "Tasks",
@@ -3774,6 +3932,7 @@
     "hooks": "Hooks",
     "insights": "Insights",
     "newsletter": "Newsletter",
+    "shortLinks": "Short links",
     "outliers": "Outliers",
     "performanceLab": "Performance Lab",
     "posts": "Posts",

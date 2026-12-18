@@ -86,15 +86,11 @@ export function syncPlatformConfigs(input: {
     const accounts = input.credentials.filter(
       (item) => item.platform === platform,
     );
-    const destinations = accounts.length ? accounts : [undefined];
-    return destinations.map((credential, index) => {
-      const kept =
-        input.hasUserEdited && credential
-          ? input.previous.find(
-              (config) => config.credentialId === credential.id,
-            )
-          : undefined;
-      const isCredentialValid = credential ? credential.isValid : undefined;
+    return accounts.map((credential, index) => {
+      const kept = input.hasUserEdited
+        ? input.previous.find((config) => config.credentialId === credential.id)
+        : undefined;
+      const isCredentialValid = credential.isValid;
       const defaultCategory =
         platform === CredentialPlatform.INSTAGRAM
           ? input.isImage
@@ -104,17 +100,17 @@ export function syncPlatformConfigs(input: {
       // Keep the original first-account default. Additional accounts require
       // an explicit selection so opening Schedule never widens the audience.
       const enabled = Boolean(
-        credential?.isValid &&
+        credential.isValid &&
           (input.hasUserEdited ? kept?.enabled : index === 0),
       );
 
       return {
         category: kept?.category ?? defaultCategory,
-        credentialId: credential?.id ?? '',
+        credentialId: credential.id,
         customScheduledDate: kept?.customScheduledDate ?? '',
         description: kept?.description ?? '',
         enabled,
-        handle: credential?.externalHandle ?? '',
+        handle: credential.externalHandle ?? '',
         isCredentialValid,
         isShareToFeedSelected: kept?.isShareToFeedSelected ?? false,
         isStory: kept?.isStory ?? false,

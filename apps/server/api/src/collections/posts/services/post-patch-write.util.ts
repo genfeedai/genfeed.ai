@@ -246,6 +246,7 @@ export async function preparePostPatchWrite(
       personaId: dto.personaId,
       tags,
     },
+    id,
   );
   const dtoRecord = dto as unknown as Record<string, unknown>;
 

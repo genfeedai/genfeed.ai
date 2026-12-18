@@ -44,6 +44,7 @@ type Props = {
     isAddingTextOverlay: boolean;
     isConvertingToVideo: boolean;
   };
+  onReload: () => Promise<void>;
   onShareVideo: () => void;
   onTrimVideo: () => void;
   onUpdateSharing: (field: string, value: boolean | string) => Promise<void>;
@@ -60,6 +61,7 @@ export default function IngredientDetailBody({
   isUpdating,
   handlers,
   loadingStates,
+  onReload,
   onShareVideo,
   onTrimVideo,
   onUpdateSharing,
@@ -77,6 +79,7 @@ export default function IngredientDetailBody({
             video={ingredient}
             childIngredients={childIngredients}
             credentials={credentials}
+            onReload={onReload}
             onShareVideo={
               onShareVideo as IngredientDetailVideoProps['onShareVideo']
             }

@@ -562,6 +562,37 @@ describe('release targets and their connected account', () => {
     },
   ] as unknown as ICredential[];
 
+  it('gets the release avatar from its target post even without a selected brand', () => {
+    const [item] = createPublishingContentLibraryItems({
+      articles: [],
+      newsletters: [],
+      releases: [release],
+      posts: [
+        {
+          id: 'post-1',
+          credential: {
+            ...credentials[0],
+            externalAvatar: 'https://example.test/portrait.jpg',
+          },
+        } as IPost,
+      ],
+    });
+    expect(item?.accounts?.[0]?.avatarUrl).toBe(
+      'https://example.test/portrait.jpg',
+    );
+    expect(item?.accounts?.[0]?.platform).toBe('instagram');
+  });
+
+  it('resolves a standalone post by credential ID', () => {
+    const [item] = createPublishingContentLibraryItems({
+      articles: [],
+      newsletters: [],
+      credentials,
+      posts: [{ id: 'post-1', credentialId: 'credential-1' } as IPost],
+    });
+    expect(item?.accounts?.[0]?.handle).toBe('koro');
+  });
+
   it('gives each target the connected account the list does not carry', () => {
     const [item] = createPublishingContentLibraryItems({
       articles: [],

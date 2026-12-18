@@ -1,4 +1,8 @@
 import type { AgentAutonomyMode, AgentType } from '../..';
+import type { AgentVideoPreset } from '../../constants/agent-video-preset.constant';
+
+/** Why a switched-on agent is waiting instead of running. */
+export type AgentStrategyPauseReason = 'insufficient_credits';
 
 export interface IAgentStrategy {
   id: string;
@@ -19,14 +23,18 @@ export interface IAgentStrategy {
   postsPerWeek?: number;
   publishingCeilingPerWeek?: number;
   readyDraftReserve?: number;
+  videoPreset?: AgentVideoPreset | null;
+  videosPerDay?: number;
   dailyCreditBudget: number;
   minCreditThreshold?: number;
   weeklyCreditBudget: number;
   creditsUsedToday: number;
   dailyCreditsUsed?: number;
   creditsUsedThisWeek: number;
-  autoPublishConfidenceThreshold?: number;
   requiresManualReactivation?: boolean;
+  /** Set by the scheduler; cleared when the agent runs again. */
+  pauseReason?: AgentStrategyPauseReason | null;
+  pausedAt?: string | null;
   lastRunAt?: string;
   nextRunAt?: string;
   runHistory?: IAgentStrategyRunHistoryItem[];
@@ -40,6 +48,8 @@ export interface ICreateAgentStrategyDto {
   postsPerWeek?: number;
   publishingCeilingPerWeek?: number;
   readyDraftReserve?: number;
+  videoPreset?: AgentVideoPreset | null;
+  videosPerDay?: number;
   label: string;
   agentType?: AgentType;
   autonomyMode?: AgentAutonomyMode;
@@ -51,7 +61,6 @@ export interface ICreateAgentStrategyDto {
   minCreditThreshold?: number;
   model?: string;
   qualityTier?: 'budget' | 'balanced' | 'high_quality';
-  autoPublishConfidenceThreshold?: number;
   isActive?: boolean;
 }
 

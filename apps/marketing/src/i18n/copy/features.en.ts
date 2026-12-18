@@ -30,7 +30,7 @@ export const FEATURES_COPY_EN: FeaturesCopy = {
     },
     {
       description:
-        'Post performance in one view, and your top posts come back as examples for the next brief.',
+        'Post performance in one view. Promote your top posts into brand memory to guide future briefs.',
       title: 'See what worked',
     },
   ],

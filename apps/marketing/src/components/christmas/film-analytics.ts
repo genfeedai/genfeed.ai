@@ -1,3 +1,4 @@
+import { CONSENT_CHANGE_EVENT } from '@ui/shell/consent';
 import { WEBSITE_ANALYTICS_EVENTS } from '@website-src/analytics/analytics-events';
 import {
   type FilmFunnelProperties,
@@ -66,6 +67,16 @@ export function useFilmAnalytics(
     if (blocked && (changed || last.current?.blocked !== blocked))
       track('validation_blocked', blocked);
     last.current = { step, blocked };
+
+    // The form ref owns this listener for the currently visible step. A
+    // consent change must never replay actions taken on previous steps.
+    if (started.current || isPrivate) return;
+    const onConsentChange = () => {
+      if (!started.current) track('step_viewed');
+    };
+    window.addEventListener(CONSENT_CHANGE_EVENT, onConsentChange);
+    return () =>
+      window.removeEventListener(CONSENT_CHANGE_EVENT, onConsentChange);
   }
   return { track, observe };
 }

@@ -5,10 +5,12 @@ import {
 import type {
   DiscordChannelTestFailure,
   DiscordTestChannel,
+  EmailBatchDeliveryResult,
   IChannelDeliveryRequest,
   IChannelDeliveryResponse,
   IDiscordChannelTestResult,
   IDiscordTransportStatus,
+  IEmailBatchDeliveryRequest,
   IEmailDeliveryErrorResponse,
   IEmailDeliveryRequest,
   IEmailDeliveryResponse,
@@ -16,6 +18,7 @@ import type {
   IPushDeliveryRequest,
   IPushDeliveryResponse,
 } from '@genfeedai/contracts/interfaces';
+import { EMAIL_BATCH_CONTENT_TYPE } from '@genfeedai/contracts/interfaces';
 import { ConfigService } from '@libs/config/config.service';
 import type {
   SystemEvent,
@@ -388,6 +391,40 @@ export class NotificationsService {
   }
 
   async deliverEmail(payload: IEmailDeliveryRequest): Promise<string> {
+    return this.requestEmail(payload, (value) =>
+      this.isEmailDeliveryResponse(value) ? value.emailId : null,
+    );
+  }
+
+  async deliverEmailBatch(
+    payload: IEmailBatchDeliveryRequest,
+  ): Promise<EmailBatchDeliveryResult[]> {
+    return this.requestEmail(payload, (value) => {
+      if (!value || typeof value !== 'object') return null;
+      const results: unknown = Reflect.get(value, 'results');
+      if (!Array.isArray(results) || results.length !== payload.messages.length)
+        return null;
+      const parsed: EmailBatchDeliveryResult[] = [];
+      for (const result of results) {
+        if (this.isEmailDeliveryResponse(result))
+          parsed.push({ emailId: result.emailId });
+        else if (
+          result &&
+          typeof result.message === 'string' &&
+          typeof result.retryable === 'boolean'
+        ) {
+          parsed.push({ message: result.message, retryable: result.retryable });
+        } else return null;
+      }
+      return parsed;
+    });
+  }
+
+  private async requestEmail<T>(
+    payload: IEmailDeliveryRequest | IEmailBatchDeliveryRequest,
+    read: (value: unknown) => T | null,
+  ): Promise<T> {
+    const batch = 'messages' in payload;
     let explicitRetryability: boolean | undefined;
     let statusCode: number | undefined;
 
@@ -412,14 +449,19 @@ export class NotificationsService {
         throw new Error('Notifications service URL must use HTTP or HTTPS');
       }
 
-      const deliveryUrl = new URL('v1/internal/email-deliveries', baseUrl);
+      const deliveryUrl = new URL(
+        `v1/internal/email-deliveries${batch ? '/batch' : ''}`,
+        baseUrl,
+      );
       const response = await safeFetch(
         deliveryUrl,
         {
           body: JSON.stringify(payload),
           headers: {
             Authorization: `Bearer ${internalApiKey}`,
-            'Content-Type': 'application/json',
+            'Content-Type': batch
+              ? EMAIL_BATCH_CONTENT_TYPE
+              : 'application/json',
           },
           method: 'POST',
           signal: AbortSignal.timeout(
@@ -442,14 +484,16 @@ export class NotificationsService {
         );
       }
 
-      const responseBody: unknown = await response.json();
-      if (!this.isEmailDeliveryResponse(responseBody)) {
+      // An unreadable acknowledgement is ambiguous, not a rejection.
+      if (batch) explicitRetryability = true;
+      const responseBody = read(await response.json());
+      if (responseBody === null) {
         throw new Error(
           'Notifications service returned an invalid delivery response',
         );
       }
 
-      return responseBody.emailId;
+      return responseBody;
     } catch (error: unknown) {
       this.logger.error(
         `${this.constructorName} synchronous email delivery failed`,

@@ -1,7 +1,7 @@
 {
   "approvalGate": {
     "title": "Tú tienes la última palabra",
-    "description": "Mientras esta barrera esté activa, no se publica nada sin tu aprobación. Activar la publicación automática la elimina: lo aprobado se publica automáticamente."
+    "description": "Los flujos y los agentes de contenido esperan tu aprobación en Genfeed antes de publicar. Si activas la publicación automática, publican sin ella."
   },
   "page": {
     "brandNotFound": "Marca no encontrada.",
@@ -16,17 +16,14 @@
     "eGWeekdaysAt9am": "p. ej. días laborables a las 9:00 → 0 9 * * 1-5",
     "timezone": "Zona horaria",
     "selectTimezone": "Elegir zona horaria",
-    "publishApprovedOutputsAutomaticallyWhen": "Publica automáticamente los resultados aprobados cuando la confianza supera el umbral.",
+    "publishApprovedOutputsAutomatically": "Permite que los flujos y los agentes de contenido publiquen sin tu aprobación.",
     "autoPublish": "Publicación automática",
-    "n01ScaleHigherMeans": "Escala de 0 a 1. Cuanto más alto, menos resultados se publican sin revisión: solo los de mayor confianza.",
-    "confidenceThreshold": "Umbral de confianza",
     "weekdaysAt9": "Días laborables a las 9:00",
     "everyDayAt9": "Todos los días a las 9:00",
     "everyDayAtNoon": "Todos los días a mediodía",
     "everyDayAt6Pm": "Todos los días a las 18:00",
     "mondaysAt9": "Los lunes a las 9:00",
-    "twiceDaily": "Dos veces al día (9:00 y 18:00)",
-    "invalidConfidenceThreshold": "Introduce un número entre 0 y 1."
+    "twiceDaily": "Dos veces al día (9:00 y 18:00)"
   },
   "postingSets": {
     "postingSets": "Conjuntos de publicación",

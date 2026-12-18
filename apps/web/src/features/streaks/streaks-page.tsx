@@ -1,55 +1,22 @@
 'use client';
 
-import { useAnalyticsContext } from '@contexts/analytics/analytics-context';
-import {
-  ButtonVariant,
-  CardPadding,
-  CardTone,
-  CardVariant,
-} from '@genfeedai/contracts';
-import { APP_ROUTES } from '@genfeedai/contracts/constants';
-import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { CardPadding, CardTone, CardVariant } from '@genfeedai/contracts';
 import { STREAK_CELEBRATION_EVENT } from '@services/engagement/streak-events';
 import Card from '@ui/card/Card';
 import MetricCard from '@ui/card/metric-card/MetricCard';
 import { MetricCardGrid } from '@ui/dashboard/MetricCardGrid';
 import { Badge } from '@ui/primitives/badge';
-import { Button } from '@ui/primitives/button';
 import { Skeleton } from '@ui/primitives/skeleton';
-import { Flame, Gift, ShieldCheck, Sparkles } from 'lucide-react';
-import Link from 'next/link';
+import { Flame, Gift, ShieldCheck } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import CreationHeatmap from '@/components/analytics/creation-heatmap/CreationHeatmap';
-import { useIsAppAvailable } from '@/components/shell/use-available-rail-apps';
 import StreakCelebrationBurst from '@/features/streaks/components/feedback/streak-celebration/StreakCelebrationBurst';
 import { rewardLabel } from '@/features/streaks/reward-label';
 import { useStreak } from '@/hooks/data/streaks/use-streak/use-streak';
 
 export default function StreaksPage() {
-  const { href } = useOrgUrl();
   const { calendar, isLoading, streak } = useStreak();
-  const { setToolbarNode } = useAnalyticsContext();
   const [isCelebrating, setIsCelebrating] = useState(false);
-  const isAgentAvailable = useIsAppAvailable('agent');
-  const createHref = href(APP_ROUTES.AGENT.NEW);
-
-  // use-effect-audit: ignore registers the toolbar with the page shell
-  useEffect(() => {
-    if (!isAgentAvailable) {
-      return;
-    }
-    setToolbarNode(
-      <Button asChild variant={ButtonVariant.DEFAULT}>
-        {/* One-off generation is Agent-first. */}
-        <Link href={createHref}>
-          <Sparkles className="size-4" />
-          Create content now
-        </Link>
-      </Button>,
-    );
-    return () => setToolbarNode(null);
-  }, [createHref, isAgentAvailable, setToolbarNode]);
-
   // use-effect-audit: ignore subscribes to browser events
   useEffect(() => {
     const handleCelebration = (_event: Event) => {
@@ -75,6 +42,11 @@ export default function StreaksPage() {
   const milestoneStates = streak?.milestoneStates ?? [];
   const badgeMilestones = streak?.badgeMilestones ?? [];
 
+  const showMilestones =
+    isLoading || badgeMilestones.length > 0 || milestoneStates.length > 0;
+  const completed =
+    milestoneStates.length > 0 &&
+    milestoneStates.every((milestone) => milestone.isAchieved);
   const heroTitle =
     streak?.status === 'broken_recently'
       ? `Your ${streak.lastBrokenStreak ?? 0}-day streak ended.`
@@ -84,12 +56,7 @@ export default function StreaksPage() {
 
   return (
     <div className="flex w-full flex-col gap-6">
-      <Card
-        variant={CardVariant.INSET}
-        padding={CardPadding.XL}
-        as="section"
-        className="relative overflow-hidden"
-      >
+      <section className="relative overflow-hidden">
         <StreakCelebrationBurst isVisible={isCelebrating} />
         <h1 className="sr-only">{heroTitle}</h1>
 
@@ -97,31 +64,43 @@ export default function StreaksPage() {
           <MetricCard
             isLoading={isLoading}
             label="Current streak"
-            size="md"
+            appearance="inline"
+            size="sm"
             value={currentStreak}
           />
           <MetricCard
             isLoading={isLoading}
             label="Longest streak"
-            size="md"
+            appearance="inline"
+            size="sm"
             value={longestStreak}
           />
           <MetricCard
             isLoading={isLoading}
             label="Freezes"
-            size="md"
+            appearance="inline"
+            size="sm"
             value={streakFreezes}
           />
           <MetricCard
             isLoading={isLoading}
             label="Next milestone"
-            size="md"
-            value={nextMilestone ? `${nextMilestone.days}` : 'Done'}
+            appearance="inline"
+            size="sm"
+            value={
+              nextMilestone ? `${nextMilestone.days}` : completed ? 'Done' : '—'
+            }
           />
         </MetricCardGrid>
-      </Card>
+      </section>
 
-      <section className="grid gap-4 lg:grid-cols-[1.4fr_0.9fr]">
+      <section
+        className={
+          showMilestones
+            ? 'grid items-start gap-4 lg:grid-cols-[1.4fr_0.9fr]'
+            : 'w-full'
+        }
+      >
         <Card
           padding={CardPadding.LG}
           aria-label="Creation heatmap, last 90 days"
@@ -130,83 +109,85 @@ export default function StreaksPage() {
           <CreationHeatmap calendar={calendar} isLoading={isLoading} />
         </Card>
 
-        <Card padding={CardPadding.LG}>
-          {isLoading ? (
-            <div
-              className="space-y-3"
-              data-testid="streaks-milestones-skeleton"
-            >
-              <Skeleton className="h-16 rounded-card" />
-              <Skeleton className="h-16 rounded-card" />
-              <Skeleton className="h-16 rounded-card" />
-            </div>
-          ) : (
-            <>
-              {badgeMilestones.length > 0 && (
-                <div className="mb-4 flex flex-wrap gap-2">
-                  {badgeMilestones.map((milestone) => (
-                    <Badge key={milestone} variant="success">
-                      <Gift className="size-3.5" />
-                      {milestone}-day badge
-                    </Badge>
+        {showMilestones && (
+          <Card padding={CardPadding.LG}>
+            {isLoading ? (
+              <div
+                className="space-y-3"
+                data-testid="streaks-milestones-skeleton"
+              >
+                <Skeleton className="h-16 rounded-card" />
+                <Skeleton className="h-16 rounded-card" />
+                <Skeleton className="h-16 rounded-card" />
+              </div>
+            ) : (
+              <>
+                {badgeMilestones.length > 0 && (
+                  <div className="mb-4 flex flex-wrap gap-2">
+                    {badgeMilestones.map((milestone) => (
+                      <Badge key={milestone} variant="success">
+                        <Gift className="size-3.5" />
+                        {milestone}-day badge
+                      </Badge>
+                    ))}
+                  </div>
+                )}
+
+                <div className="space-y-3">
+                  {milestoneStates.map((milestone) => (
+                    <Card
+                      key={milestone.days}
+                      variant={CardVariant.INSET}
+                      tone={
+                        milestone.isAchieved
+                          ? CardTone.SUCCESS
+                          : milestone.isNext
+                            ? CardTone.WARNING
+                            : undefined
+                      }
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="text-lg font-semibold text-foreground">
+                              {milestone.days} days
+                            </span>
+                            {milestone.days === 7 ? (
+                              <ShieldCheck className="size-4 text-muted-foreground" />
+                            ) : milestone.rewardCredits > 0 ? (
+                              <Gift className="size-4 text-muted-foreground" />
+                            ) : (
+                              <Flame className="size-4 text-muted-foreground" />
+                            )}
+                          </div>
+                          <p className="mt-1 text-sm text-foreground/70">
+                            {rewardLabel(milestone)}
+                          </p>
+                        </div>
+
+                        <Badge
+                          variant={
+                            milestone.isAchieved
+                              ? 'success'
+                              : milestone.isNext
+                                ? 'warning'
+                                : 'secondary'
+                          }
+                        >
+                          {milestone.isAchieved
+                            ? 'Unlocked'
+                            : milestone.isNext
+                              ? 'Next'
+                              : 'Locked'}
+                        </Badge>
+                      </div>
+                    </Card>
                   ))}
                 </div>
-              )}
-
-              <div className="space-y-3">
-                {milestoneStates.map((milestone) => (
-                  <Card
-                    key={milestone.days}
-                    variant={CardVariant.INSET}
-                    tone={
-                      milestone.isAchieved
-                        ? CardTone.SUCCESS
-                        : milestone.isNext
-                          ? CardTone.WARNING
-                          : undefined
-                    }
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="text-lg font-semibold text-foreground">
-                            {milestone.days} days
-                          </span>
-                          {milestone.days === 7 ? (
-                            <ShieldCheck className="size-4 text-muted-foreground" />
-                          ) : milestone.rewardCredits > 0 ? (
-                            <Gift className="size-4 text-muted-foreground" />
-                          ) : (
-                            <Flame className="size-4 text-muted-foreground" />
-                          )}
-                        </div>
-                        <p className="mt-1 text-sm text-foreground/70">
-                          {rewardLabel(milestone)}
-                        </p>
-                      </div>
-
-                      <Badge
-                        variant={
-                          milestone.isAchieved
-                            ? 'success'
-                            : milestone.isNext
-                              ? 'warning'
-                              : 'secondary'
-                        }
-                      >
-                        {milestone.isAchieved
-                          ? 'Unlocked'
-                          : milestone.isNext
-                            ? 'Next'
-                            : 'Locked'}
-                      </Badge>
-                    </div>
-                  </Card>
-                ))}
-              </div>
-            </>
-          )}
-        </Card>
+              </>
+            )}
+          </Card>
+        )}
       </section>
     </div>
   );

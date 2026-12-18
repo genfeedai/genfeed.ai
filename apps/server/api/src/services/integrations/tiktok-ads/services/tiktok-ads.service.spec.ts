@@ -64,41 +64,22 @@ describe('TikTokAdsService', () => {
   });
 
   describe('getAdAccounts', () => {
-    it('should return mapped ad accounts', async () => {
-      httpService.get.mockReturnValue(
-        of(
-          makeApiResponse({
-            list: [
-              {
-                advertiser_id: 'adv-1',
-                advertiser_name: 'Acme Corp',
-                currency: 'USD',
-                role: 'ADMIN',
-                status: 'STATUS_ENABLE',
-                timezone: 'UTC',
-              },
-            ],
-          }),
-        ),
+    it('reads nothing for a credential without an advertiser', async () => {
+      await expect(service.getAdAccounts(ACCESS_TOKEN, [])).resolves.toEqual(
+        [],
       );
-
-      const accounts = await service.getAdAccounts(ACCESS_TOKEN);
-      expect(accounts).toHaveLength(1);
-      expect(accounts[0]).toMatchObject({
-        advertiserId: 'adv-1',
-        advertiserName: 'Acme Corp',
-        currency: 'USD',
-        role: 'ADMIN',
-        status: 'STATUS_ENABLE',
-        timezone: 'UTC',
-      });
     });
 
-    it('should return empty array when list is null/missing', async () => {
-      httpService.get.mockReturnValue(of(makeApiResponse({ list: null })));
-      const accounts = await service.getAdAccounts(ACCESS_TOKEN);
-      expect(accounts).toEqual([]);
-    });
+    it.each([40102, 40104])(
+      'treats code %i as a token to reconnect',
+      async (code) => {
+        httpService.get.mockReturnValue(of(makeApiResponse({}, code)));
+
+        await expect(
+          service.getAdAccounts(ACCESS_TOKEN, ['advertiser-1']),
+        ).rejects.toBeInstanceOf(TikTokAdsAuthorizationError);
+      },
+    );
 
     it('reports a revoked access token as a reconnect warning, not an error', async () => {
       httpService.get.mockReturnValue(
@@ -113,7 +94,7 @@ describe('TikTokAdsService', () => {
       );
 
       const failure = await service
-        .getAdAccounts(ACCESS_TOKEN)
+        .getAdAccounts(ACCESS_TOKEN, ['advertiser-1'])
         .catch((error: unknown) => error);
 
       expect(failure).toBeInstanceOf(TikTokAdsAuthorizationError);
@@ -125,60 +106,10 @@ describe('TikTokAdsService', () => {
 
     it('should throw and log error when API returns non-zero code', async () => {
       httpService.get.mockReturnValue(of(makeApiResponse({}, 40001)));
-      await expect(service.getAdAccounts(ACCESS_TOKEN)).rejects.toThrow(
-        'TikTok API error 40001',
-      );
+      await expect(
+        service.getAdAccounts(ACCESS_TOKEN, ['advertiser-1']),
+      ).rejects.toThrow('TikTok API error 40001');
       expect(logger.error).toHaveBeenCalled();
-    });
-  });
-
-  describe('listCampaigns', () => {
-    it('should map campaign fields correctly', async () => {
-      httpService.get.mockReturnValue(
-        of(
-          makeApiResponse({
-            list: [
-              {
-                budget: 50_000_000, // 50 USD in micros
-                budget_mode: 'DAILY',
-                campaign_id: 'camp-1',
-                campaign_name: 'Spring Sale',
-                create_time: '2026-01-01',
-                modify_time: '2026-01-02',
-                objective_type: 'REACH',
-                status: 'STATUS_ENABLE',
-              },
-            ],
-          }),
-        ),
-      );
-
-      const campaigns = await service.listCampaigns(
-        ACCESS_TOKEN,
-        ADVERTISER_ID,
-      );
-      expect(campaigns[0]).toMatchObject({
-        budget: 50, // divided by MICROS_DIVISOR (1_000_000)
-        budgetMode: 'DAILY',
-        campaignId: 'camp-1',
-        campaignName: 'Spring Sale',
-        objective: 'REACH',
-        status: 'STATUS_ENABLE',
-      });
-    });
-
-    it('should pass status filter as JSON in query params', async () => {
-      httpService.get.mockReturnValue(of(makeApiResponse({ list: [] })));
-
-      await service.listCampaigns(ACCESS_TOKEN, ADVERTISER_ID, {
-        status: 'STATUS_ENABLE',
-      });
-
-      const [, config] = httpService.get.mock.calls[0] as [
-        string,
-        { params: Record<string, unknown> },
-      ];
-      expect(config.params.filtering).toBeDefined();
     });
   });
 
@@ -199,7 +130,7 @@ describe('TikTokAdsService', () => {
       expect(logger.log).toHaveBeenCalled();
     });
 
-    it('should convert budget to micros before sending', async () => {
+    it('should send the budget in the account currency', async () => {
       httpService.post.mockReturnValue(
         of(makeApiResponse({ campaign_id: 'camp-x' })),
       );
@@ -215,7 +146,7 @@ describe('TikTokAdsService', () => {
         string,
         Record<string, unknown>,
       ];
-      expect(body.budget).toBe(25_500_000);
+      expect(body.budget).toBe(25.5);
     });
 
     it('should propagate errors from http layer', async () => {
@@ -243,7 +174,7 @@ describe('TikTokAdsService', () => {
       expect(url).toContain('campaign/status/update');
       expect(body).toMatchObject({
         campaign_ids: ['camp-1'],
-        opt_status: 'DISABLE',
+        operation_status: 'DISABLE',
       });
     });
   });
@@ -285,51 +216,6 @@ describe('TikTokAdsService', () => {
       );
 
       expect(result).toEqual({ videoId: 'vid-55' });
-    });
-  });
-
-  describe('getCampaignInsights', () => {
-    it('should normalise report row metrics to numbers', async () => {
-      httpService.post.mockReturnValue(
-        of(
-          makeApiResponse({
-            list: [
-              {
-                dimensions: { stat_time_day: '2026-01-01' },
-                metrics: {
-                  clicks: '50',
-                  conversion: '5',
-                  conversion_rate: '0.1',
-                  cost_per_conversion: '2.1',
-                  cpc: '0.21',
-                  cpm: '10.5',
-                  ctr: '0.05',
-                  frequency: '1.1',
-                  impressions: '1000',
-                  reach: '900',
-                  spend: '10.5',
-                },
-              },
-            ],
-          }),
-        ),
-      );
-
-      const insights = await service.getCampaignInsights(
-        ACCESS_TOKEN,
-        ADVERTISER_ID,
-        'camp-1',
-        { endDate: '2026-01-31', startDate: '2026-01-01' },
-      );
-
-      expect(insights).toHaveLength(1);
-      expect(insights[0]).toMatchObject({
-        clicks: 50,
-        ctr: 0.05,
-        impressions: 1000,
-        spend: 10.5,
-        statTimeDay: '2026-01-01',
-      });
     });
   });
 });

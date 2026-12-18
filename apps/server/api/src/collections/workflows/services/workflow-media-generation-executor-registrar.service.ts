@@ -100,6 +100,11 @@ export class WorkflowMediaGenerationExecutorRegistrarService {
             context.organizationId,
             ByokProvider.REPLICATE,
           );
+      const input = await this.authorizeInput(
+        prepared.input,
+        context,
+        prepared.output.brandId,
+      );
       const pendingOutput = await this.dispatchFundedMedia(funded, () =>
         this.helper.createAndLinkProcessingOutput({
           continuation: {
@@ -115,11 +120,7 @@ export class WorkflowMediaGenerationExecutorRegistrarService {
           runProvider: async (_ingredientId, continuationId) =>
             replicateService.runModel(
               model,
-              await this.authorizeInput(
-                prepared.input,
-                context,
-                prepared.output.brandId,
-              ),
+              input,
               byok?.apiKey,
               continuationId,
             ),
@@ -172,6 +173,13 @@ export class WorkflowMediaGenerationExecutorRegistrarService {
         }
         const falVideo = this.falVideo;
         const finalization = this.falOutputFinalization;
+        // The plan's `input` is the dispatch input, so one grant set serves
+        // both fields.
+        const input = await this.authorizeInput(
+          prepared.input,
+          context,
+          prepared.output.brandId,
+        );
         const pending = await this.dispatchFundedMedia(funded, () =>
           this.helper.createAndLinkProcessingOutput({
             continuation: {
@@ -184,13 +192,6 @@ export class WorkflowMediaGenerationExecutorRegistrarService {
             output: prepared.output,
             resultUrl: (id) => this.helper.buildVideoIngredientUrl(id),
             runProvider: async () => {
-              // The plan's `input` is the dispatch input, so one grant set
-              // serves both fields.
-              const input = await this.authorizeInput(
-                prepared.input,
-                context,
-                prepared.output.brandId,
-              );
               const result = await falVideo.generate({
                 apiKeyOverride: funded.credential?.apiKey,
                 model: prepared.model,
@@ -241,6 +242,11 @@ export class WorkflowMediaGenerationExecutorRegistrarService {
             context.organizationId,
             ByokProvider.REPLICATE,
           );
+      const input = await this.authorizeInput(
+        prepared.input,
+        context,
+        prepared.output.brandId,
+      );
       const pendingOutput = await this.dispatchFundedMedia(funded, () =>
         this.helper.createAndLinkProcessingOutput({
           continuation: {
@@ -256,11 +262,7 @@ export class WorkflowMediaGenerationExecutorRegistrarService {
           runProvider: async (_ingredientId, continuationId) =>
             replicateService.runModel(
               model,
-              await this.authorizeInput(
-                prepared.input,
-                context,
-                prepared.output.brandId,
-              ),
+              input,
               byok?.apiKey,
               continuationId,
             ),
@@ -313,6 +315,11 @@ export class WorkflowMediaGenerationExecutorRegistrarService {
             context.organizationId,
             ByokProvider.REPLICATE,
           );
+      const input = await this.authorizeInput(
+        prepared.input,
+        context,
+        prepared.output.brandId,
+      );
       const pendingOutput = await this.dispatchFundedMedia(funded, () =>
         this.helper.createAndLinkProcessingOutput({
           continuation: {
@@ -328,11 +335,7 @@ export class WorkflowMediaGenerationExecutorRegistrarService {
           runProvider: async (_ingredientId, continuationId) =>
             replicateService.runModel(
               model,
-              await this.authorizeInput(
-                prepared.input,
-                context,
-                prepared.output.brandId,
-              ),
+              input,
               byok?.apiKey,
               continuationId,
             ),
@@ -457,7 +460,11 @@ export class WorkflowMediaGenerationExecutorRegistrarService {
         await this.helper.patchMetadata(
           pendingOutput.metadataId,
           new MetadataEntity({
-            ...result.uploadResult,
+            hasAudio: true,
+            size:
+              typeof result.uploadResult.size === 'number'
+                ? result.uploadResult.size
+                : 0,
             duration: result.duration,
             result: result.audioUrl,
           }),
@@ -465,6 +472,9 @@ export class WorkflowMediaGenerationExecutorRegistrarService {
         await this.helper.completeOutput(
           pendingOutput.ingredientId,
           context.organizationId,
+          typeof result.uploadResult.s3Key === 'string'
+            ? { s3Key: result.uploadResult.s3Key }
+            : {},
         );
 
         return {
@@ -684,6 +694,18 @@ export class WorkflowMediaGenerationExecutorRegistrarService {
       params.nodeType,
       params.context.organizationId,
     );
+    // Only the stable Library URL can be signed by the id in it. A signed URL
+    // names the stored file instead, and is already fetchable.
+    const isStableLibraryUrl =
+      parentIngredientId !== undefined &&
+      this.helper.buildMediaIngredientUrl(
+        parentIngredientId,
+        outputCategory,
+      ) === params.mediaUrl;
+    const unsignedInput = params.buildInput(isVideo, inputKey);
+    const input = isStableLibraryUrl
+      ? await this.authorizeInput(unsignedInput, params.context, brandId)
+      : unsignedInput;
     const pendingOutput = await this.helper.createAndLinkProcessingOutput({
       continuation: {
         actionId: params.nodeType,
@@ -704,20 +726,17 @@ export class WorkflowMediaGenerationExecutorRegistrarService {
       resultUrl: (ingredientId) =>
         this.helper.buildMediaIngredientUrl(ingredientId, outputCategory),
       runProvider: (_ingredientId, continuationId) =>
-        replicateService.runModel(
-          model,
-          params.buildInput(isVideo, inputKey),
-          undefined,
-          continuationId,
-        ),
+        replicateService.runModel(model, input, undefined, continuationId),
     });
 
     return params.buildReturn(pendingOutput.ingredientId, outputCategory);
   }
 
   /**
-   * Provider input with its internal media URLs replaced by fresh grants,
-   * minted immediately before the call (see `authorizeProviderInput`).
+   * Provider input with its internal media URLs replaced by fresh grants (see
+   * `authorizeProviderInput`). Call it before `createAndLinkProcessingOutput`:
+   * that records the submission intent, and a lookup that fails after it looks
+   * like a possible provider submission, so its credit hold is never returned.
    */
   private authorizeInput(
     input: Record<string, unknown>,

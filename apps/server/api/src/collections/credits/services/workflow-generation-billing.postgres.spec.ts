@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import { WorkflowGenerationBillingService } from '@api/collections/credits/services/workflow-generation-billing.service';
+import { WorkflowNodeClaimService } from '@api/collections/workflows/services/workflow-node-claim.service';
 import { quoteSnapshotHash } from '@api/helpers/utils/credits/quote-snapshot.util';
 import { workflowExecutionGenerationBillingSchema } from '@api/helpers/utils/credits/workflow-generation-billing.schema';
 import {
@@ -10,6 +11,7 @@ import {
 } from '@api/helpers/utils/credits/workflow-generation-evidence.util';
 import { workflowFundingFixture } from '@api/helpers/utils/credits/workflow-generation-funding.fixture';
 import type { WorkflowExecutionGenerationBilling } from '@genfeedai/contracts/interfaces/billing';
+import { sleep } from '@genfeedai/helpers/async/sleep';
 import { type Prisma, PrismaClient } from '@genfeedai/prisma';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
@@ -143,8 +145,14 @@ describe.skipIf(!connectionString)(
       );
       await pool.query(`CREATE TABLE "${schema}"."workflow_executions" (
       "id" text PRIMARY KEY, "organizationId" text NOT NULL, "isDeleted" boolean NOT NULL DEFAULT false,
-      "userId" text NOT NULL, "workflowVersionId" text NOT NULL, "status" text NOT NULL, "generationBilling" jsonb, "updatedAt" timestamp(3) NOT NULL DEFAULT now()
+      "userId" text NOT NULL, "workflowVersionId" text NOT NULL, "status" text NOT NULL, "generationAdmissionSource" jsonb, "generationBilling" jsonb, "result" jsonb, "updatedAt" timestamp(3) NOT NULL DEFAULT now()
     )`);
+      await pool.query(`CREATE TABLE "${schema}"."workflow_node_claims" (
+        "id" text PRIMARY KEY, "executionId" text NOT NULL REFERENCES "${schema}"."workflow_executions" ("id") ON DELETE CASCADE,
+        "organizationId" text NOT NULL, "nodeId" text NOT NULL, "status" text NOT NULL,
+        "createdAt" timestamp(3) NOT NULL DEFAULT now(), "output" jsonb, "error" text, "leaseOwnerId" text, "leaseExpiresAt" timestamp(3), "updatedAt" timestamp(3) NOT NULL,
+        UNIQUE ("executionId", "nodeId")
+      )`);
       await pool.query(`CREATE TABLE "${schema}"."credit_reservations" (
       "id" text PRIMARY KEY, "billingAccountId" text NOT NULL, "organizationId" text NOT NULL,
       "actorUserId" text, "brandId" text, "amount" double precision NOT NULL, "settledAmount" double precision,
@@ -191,6 +199,118 @@ describe.skipIf(!connectionString)(
         }
       ).workflowFunding;
     }
+
+    it('admits parallel claims on one funded execution without deadlock retries or lost evidence', async () => {
+      const executionId = 'parallel-claims';
+      const plan = await insertFundedExecution(pool, schema, executionId);
+      const claims = new WorkflowNodeClaimService(
+        asPrismaService(prisma),
+        createMockLogger(),
+      );
+      const billing = billingService();
+      const gate = transactionGate();
+      const leases = new Set<string>();
+      const results = await Promise.all(
+        plan.manifest.allocations.map(({ nodeId }) =>
+          claims.tryClaim(
+            { executionId, nodeId, organizationId: 'org-a' },
+            async (tx, lease) => {
+              // Both FK checks must hold their key-share locks before either admission.
+              leases.add(lease.leaseOwnerId);
+              if (leases.size === plan.manifest.allocations.length) gate.open();
+              await gate.promise;
+              await billing.admitClaimedNode(
+                tx,
+                executionId,
+                'org-a',
+                nodeId,
+                lease.leaseOwnerId,
+              );
+            },
+          ),
+        ),
+      );
+      const saved = await savedFunding(plan);
+      expect(saved.operations).toEqual(
+        results.map((result, index) => {
+          if (result.action !== 'claimed')
+            throw new Error('Expected a new claim');
+          return expect.objectContaining({
+            operationId: plan.manifest.allocations[index].operationId,
+            phase: 'claimed',
+            claimId: result.lease.leaseOwnerId,
+          });
+        }),
+      );
+      expect(leases.size).toBe(plan.manifest.allocations.length);
+    });
+
+    it('funds every execution of an hourly burst although their transactions conflict', async () => {
+      const plans = Array.from({ length: 40 }, (_, index) =>
+        workflowFundingFixture(`burst-${String(index).padStart(3, '0')}`),
+      );
+      // Real rows carry kilobytes, so their heap pages are full and each update
+      // writes the primary-key index page that the whole burst has read.
+      await pool.query(
+        `INSERT INTO "${schema}"."workflow_executions"
+        ("id", "organizationId", "userId", "workflowVersionId", "status", "result")
+        SELECT unnest($1::text[]), 'org-a', 'user-a', 'version-a', 'RUNNING', to_jsonb(repeat('x', 1500))`,
+        [plans.map((plan) => plan.manifest.executionId)],
+      );
+      const url = new URL(connectionString ?? '');
+      url.searchParams.set('options', `-c search_path=${schema}`);
+      const burstClient = new PrismaClient({
+        adapter: new PrismaPg(
+          { connectionString: url.toString(), max: 20 },
+          { schema },
+        ),
+      });
+      // A networked database keeps each transaction open longer than loopback.
+      const networkedClient = burstClient.$extends({
+        query: {
+          workflowExecution: {
+            async updateMany({ args, query }) {
+              await sleep(50);
+              return query(args);
+            },
+          },
+        },
+      });
+      // The wallet hold comes after the funding row commits and is not under test.
+      const reachedWallet = new Error('funding row committed');
+      const service = new WorkflowGenerationBillingService(
+        asPrismaService(networkedClient),
+        {
+          findReservationForWorkload: async () => {
+            throw reachedWallet;
+          },
+        } as unknown as CreditsUtilsService,
+        createMockLogger(),
+      );
+      try {
+        const outcomes = await Promise.allSettled(
+          plans.map((plan) => service.prepareFunding(plan.manifest)),
+        );
+        expect(
+          outcomes.filter(
+            (outcome) =>
+              outcome.status !== 'rejected' || outcome.reason !== reachedWallet,
+          ),
+        ).toEqual([]);
+        const { rows } = await pool.query(
+          `SELECT "id", "generationBilling"->'manifest'->>'executionId' AS "fundedId"
+          FROM "${schema}"."workflow_executions" WHERE "id" LIKE 'burst-%' ORDER BY "id"`,
+        );
+        expect(rows).toEqual(
+          plans.map(({ manifest: { executionId } }) => ({
+            id: executionId,
+            fundedId: executionId,
+          })),
+        );
+      } finally {
+        await burstClient.$disconnect();
+      }
+    }, 60_000);
 
     it('persists a motion control allocation with its reference evidence and fences it like any media node', async () => {
       const executionId = 'motion-control';

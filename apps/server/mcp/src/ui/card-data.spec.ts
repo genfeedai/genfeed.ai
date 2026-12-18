@@ -588,6 +588,19 @@ describe('MCP Apps card contract', () => {
     ).toBe(false);
   });
 
+  it('converts release HTML before limiting the card without editing the publication', () => {
+    const body = 'a'.repeat(4000);
+    const baseContent = `<p>Q&amp;A</p><img src="https://example.com/image.png"><p>${body}</p>`;
+    const release = {
+      attributes: { baseContent, status: 'PUBLISHED' },
+      id: 'release-1',
+    };
+    const view = buildCardView('get_scheduled_release', release);
+
+    expect(view?.cards[0].description).toBe(`Q&A\n\n${body.slice(0, 3995)}`);
+    expect(release.attributes.baseContent).toBe(baseContent);
+  });
+
   it('summarizes a scheduled release with its channels and state', () => {
     const view = buildCardView('get_scheduled_release', {
       baseContent: 'Launch day',
@@ -621,6 +634,35 @@ describe('MCP Apps card contract', () => {
       },
       { label: 'Brand', value: 'Acme' },
       { label: 'Timezone', value: 'Europe/Amsterdam' },
+    ]);
+  });
+
+  it('lists every queued reply of a release once, with the channel it is for', () => {
+    const view = buildCardView('get_scheduled_release', {
+      attachments: [
+        { body: 'Make yours', kind: 'thread', platform: null },
+        { body: 'Only here', kind: 'comment', platform: 'linkedin' },
+        { body: 'Footer', kind: 'signature' },
+      ],
+      id: 'release-1',
+      targets: [
+        {
+          attachments: [
+            { body: 'genfeed.ai', kind: 'comment' },
+            { body: 'Make yours', kind: 'thread' },
+            { body: 'Only here', kind: 'comment' },
+          ],
+          platform: 'twitter',
+        },
+      ],
+      title: 'Launch',
+    });
+
+    expect(view?.cards[0].facts?.slice(1)).toEqual([
+      { label: 'Thread post (all channels)', value: 'Make yours' },
+      { label: 'Comment (linkedin)', value: 'Only here' },
+      { label: 'Comment (twitter)', value: 'genfeed.ai' },
+      { label: 'Comment (twitter)', value: 'Only here' },
     ]);
   });
 
@@ -1670,17 +1712,65 @@ describe('generated media cards', () => {
     status: 'FAILED',
   };
 
-  it('shows the structured prompt as readable sections on a failed card', () => {
+  it('puts the structured prompt in promptFacts without polluting inline facts', () => {
     const [item] =
       buildCardView('get_assets', { assets: [failedVideo] })?.cards ?? [];
 
-    expect(item.facts).toEqual([
+    expect(item.promptFacts).toEqual([
       { label: 'Subject', value: 'a creator in a festive sweater' },
       { label: 'Camera', value: 'handheld phone selfie, 24mm' },
       { label: 'Camera movement', value: 'gentle sway' },
       { label: 'Style & mood', value: 'authentic UGC, warm' },
     ]);
+    expect(item.facts).toBeUndefined();
     expect(item.description).toBe('');
+  });
+
+  it('preserves long structured prompt sections in full alongside unrelated metadata', () => {
+    const longScene = `${'Quiet modern studio office with natural daylight. '.repeat(20)}End of scene.`;
+    const [item] =
+      buildCardView('get_assets', {
+        assets: [
+          {
+            category: 'IMAGE',
+            description: 'Approved campaign hero',
+            generationHarness: {
+              autoModel: { prioritize: 'cost', reasons: ['priority'] },
+              structuredPrompt: {
+                action: 'Pausing mid-review before publishing',
+                assetType: 'image',
+                avoid: ['clutter', 'watermark'],
+                intent: 'Show the confidence of a marketer',
+                scene: longScene,
+                subject: 'A composed woman in a charcoal blazer',
+              },
+              vocabulary: [{ heard: 'from above', termId: 'high-angle-shot' }],
+            },
+            id: 'img-long-1',
+            status: 'GENERATED',
+            url: 'https://cdn.genfeed.ai/img-long-1.png',
+          },
+        ],
+      })?.cards ?? [];
+
+    expect(item.promptFacts).toEqual([
+      { label: 'Intent', value: 'Show the confidence of a marketer' },
+      { label: 'Subject', value: 'A composed woman in a charcoal blazer' },
+      { label: 'Action', value: 'Pausing mid-review before publishing' },
+      { label: 'Scene', value: longScene },
+      { label: 'Avoid', value: 'clutter, watermark' },
+    ]);
+    expect(item.facts).toEqual([
+      {
+        label: 'Production terms',
+        value: expect.stringMatching(/^"from above" → high-angle shot: ./),
+      },
+      {
+        label: 'Why Auto chose this model',
+        value: 'best fit for lowest cost',
+      },
+    ]);
+    expect(item.description).toBe('Approved campaign hero');
   });
 
   it('explains production terms and still shows the prompt without sections', () => {
@@ -1703,6 +1793,25 @@ describe('generated media cards', () => {
       },
     ]);
     expect(item.description).toContain('A lively authentic creator selfie');
+  });
+
+  it('says why Auto chose the model', () => {
+    const [item] =
+      buildCardView('get_assets', {
+        assets: [
+          {
+            ...failedVideo,
+            generationHarness: {
+              autoModel: { prioritize: 'cost', reasons: ['priority'] },
+            },
+          },
+        ],
+      })?.cards ?? [];
+
+    expect(item.facts).toContainEqual({
+      label: 'Why Auto chose this model',
+      value: 'best fit for lowest cost',
+    });
   });
 
   it('titles a card by its kind when the label only repeats the prompt', () => {

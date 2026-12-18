@@ -2,6 +2,7 @@ import { ApiKeyScope } from '@genfeedai/contracts';
 import {
   API_KEY_SCOPE_PRESETS,
   MCP_CLAUDE_SCOPE_CEILING,
+  MCP_MODULE_SCOPES,
 } from '@genfeedai/contracts/constants';
 import type { McpResourceIdentifierResolution } from '@genfeedai/contracts/interfaces';
 
@@ -72,13 +73,16 @@ export function resolveMcpAccessModeForResource(
 }
 
 /**
- * Scopes only the standard endpoint grants, on top of the `mcp` preset. Each
- * one is a write the API still checks against the live owner or admin role.
+ * Scopes only the standard endpoint grants, on top of the `mcp` preset. The API
+ * still checks each one against the live role: owner or admin for the writes,
+ * and owner, admin or analytics for `ads:read`.
  */
 export const MCP_STANDARD_OPT_IN_SCOPES: readonly string[] = [
   ApiKeyScope.BRAND_KIT_WRITE,
   ApiKeyScope.ORGANIZATION_SETTINGS_WRITE,
   ApiKeyScope.BRAND_SETTINGS_WRITE,
+  ApiKeyScope.ADS_READ,
+  ...MCP_MODULE_SCOPES,
 ];
 
 export function getMcpSupportedScopes(

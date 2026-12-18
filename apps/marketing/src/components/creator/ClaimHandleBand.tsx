@@ -15,6 +15,7 @@ import { Button } from '@ui/primitives/button';
 import Field from '@ui/primitives/field';
 import { Form } from '@ui/primitives/form';
 import { Input } from '@ui/primitives/input';
+import { useEarlyInput } from '@web-hooks/ui/use-early-input';
 import { type FormEvent, useState } from 'react';
 
 /** Where "Claim handle" goes: sign-up, carrying the handle to the brand. */
@@ -32,6 +33,7 @@ export default function ClaimHandleBand({
   id = 'claim-handle',
 }: ClaimHandleBandProps): React.ReactElement {
   const [value, setValue] = useState('');
+  const handleRef = useEarlyInput(setValue);
   const [error, setError] = useState<string | undefined>(undefined);
   const handle = parseClaimHandle(value);
 
@@ -64,6 +66,7 @@ export default function ClaimHandleBand({
         <Form aria-label="Claim your handle" onSubmit={handleSubmit}>
           <Field error={error} label="Your handle">
             <Input
+              ref={handleRef}
               autoCapitalize="none"
               autoComplete="off"
               maxLength={BRAND_HANDLE_MAX_LENGTH + 1}

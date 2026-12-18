@@ -20,8 +20,8 @@ import type {
 
 /**
  * Product apps on the rail, in rail order: Agent first (the default home),
- * then the dashboard (Workspace, Trends, Library, Publishing, Analytics), then
- * Playground and the secondary apps a member opens from the launcher.
+ * then the dashboard (Workspace, Trends, Library, Publishing, Analytics),
+ * then Messages and the secondary apps a member opens from the launcher.
  */
 export const ROUTE_MANIFEST_APPS: readonly RouteManifestApp[] = [
   {
@@ -31,7 +31,6 @@ export const ROUTE_MANIFEST_APPS: readonly RouteManifestApp[] = [
     homePath: '/agent',
     id: 'agent',
     isBrandAware: true,
-    releaseItemId: 'agent',
   },
   {
     rootPath: '/workspace',
@@ -75,12 +74,20 @@ export const ROUTE_MANIFEST_APPS: readonly RouteManifestApp[] = [
     id: 'analytics',
     organizationModule: 'analytics',
   },
+  {
+    rootPath: '/messages',
+    flag: 'messages',
+    group: 'daily',
+    homePath: '/messages',
+    id: 'messages',
+    organizationModule: 'messages',
+  },
   // Studio apps need a brand. Their org routes pick the member's last-used
   // brand, or hand one-off generation to Agent when there is none.
   {
     rootPath: '/playground',
     flag: 'studio',
-    group: 'daily',
+    group: 'app',
     homePath: '/playground',
     id: 'playground',
     isBrandAware: true,
@@ -151,12 +158,13 @@ export const ROUTE_MANIFEST_APPS: readonly RouteManifestApp[] = [
     organizationModule: 'automation',
   },
   {
-    rootPath: '/messages',
-    flag: 'messages',
+    rootPath: '/ads',
+    bareRootRedirect: '/ads/campaigns',
+    flag: 'ads',
     group: 'app',
-    homePath: '/messages',
-    id: 'messages',
-    organizationModule: 'messages',
+    homePath: '/ads/campaigns',
+    id: 'ads',
+    organizationModule: 'ads',
   },
 ];
 
@@ -801,6 +809,7 @@ export const ROUTE_MANIFEST_GROUPS: readonly RouteManifestGroup[] = [
       { path: '/analytics/overview', help: 'analyticsOverview' },
       { path: '/analytics/accounts', help: 'analyticsAccounts' },
       { path: '/analytics/accounts/:id', title: 'Account' },
+      { path: '/analytics/links', help: 'analyticsLinks' },
       { path: '/analytics/outliers', help: 'analyticsOutliers' },
       { path: '/analytics/brands/:id', title: 'Brand Details' },
     ],
@@ -887,6 +896,21 @@ export const ROUTE_MANIFEST_GROUPS: readonly RouteManifestGroup[] = [
     pages: ['/agent/journey'],
   },
   {
+    scopes: ['brand'],
+    surfaceKey: 'automation',
+    mode: 'canvas',
+    productClass: 'control-plane',
+    telemetryClass: 'product',
+    fallback: '/agent',
+    switcherItems: ['agent'],
+    pages: [
+      {
+        path: '/agent/scheduled',
+        title: 'Scheduled Jobs',
+      },
+    ],
+  },
+  {
     scopes: ['organization'],
     surfaceKey: 'organization-settings',
     mode: 'canvas',
@@ -943,6 +967,16 @@ export const ROUTE_MANIFEST_GROUPS: readonly RouteManifestGroup[] = [
       { path: '/library/voices', scopes: ['brand'], title: 'Assets' },
       { path: '/library/captions', scopes: ['brand'], title: 'Assets' },
     ],
+  },
+  {
+    scopes: ['organization', 'brand'],
+    surfaceKey: 'ads',
+    mode: 'canvas',
+    productClass: 'control-plane',
+    telemetryClass: 'product',
+    fallback: '/ads/campaigns',
+    switcherItems: ['ads'],
+    pages: ['/ads', '/ads/campaigns'],
   },
   {
     scopes: ['organization', 'brand'],
@@ -1170,6 +1204,7 @@ export const ROUTE_MANIFEST_GROUPS: readonly RouteManifestGroup[] = [
       { path: '/analytics/insights', help: 'analyticsInsights' },
       { path: '/analytics/hooks', help: 'analyticsHooks' },
       '/analytics/breakouts',
+      { path: '/analytics/links', help: 'analyticsLinks' },
       { path: '/analytics/outliers', help: 'analyticsOutliers' },
       { path: '/analytics/performance-lab', help: 'analyticsPerformanceLab' },
       { path: '/analytics/streaks', help: 'analyticsStreaks' },

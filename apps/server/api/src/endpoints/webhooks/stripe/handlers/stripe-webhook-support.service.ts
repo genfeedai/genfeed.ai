@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
+import { SeatRetentionService } from '@api/collections/members/services/seat-retention.service';
 import { OrganizationSettingsService } from '@api/collections/organization-settings/services/organization-settings.service';
 import { UsersService } from '@api/collections/users/services/users.service';
 import { AccessBootstrapCacheService } from '@api/common/services/access-bootstrap-cache.service';
@@ -26,6 +27,7 @@ import type {
 import { StripePaymentRevenueReferenceService } from '@api/services/integrations/stripe/services/stripe-payment-revenue-reference.service';
 import { selectSoftwareSubscriptionItem } from '@api/services/integrations/stripe/services/stripe-software-item.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { isCloudDeployment } from '@genfeedai/config';
 import {
   ActivityKey,
   type ActivitySource,
@@ -48,6 +50,10 @@ import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { Inject, Injectable } from '@nestjs/common';
+import type {
+  PurchasedCreditsReference,
+  SubscriptionCreditGrantLookup,
+} from './stripe-credit-reference.types';
 
 const ONE_YEAR_MS = 365 * 24 * 60 * 60 * 1000;
 const CHECKOUT_SESSION_NAMESPACE = 'stripe-checkout-session';
@@ -104,22 +110,6 @@ export type BillingRevenueAdjustmentInput = {
   source: BillingRevenueSource.REFUND | BillingRevenueSource.DISPUTE;
 };
 
-type PurchasedCreditsReference = {
-  actorUserId?: string;
-  referenceId: string;
-  referenceType: string;
-};
-
-type SubscriptionCreditGrantLookup = {
-  legacyInvoiceReference?: PurchasedCreditsReference;
-  legacyPeriod?: {
-    end: Date;
-    source: string;
-    start: Date;
-  };
-  reference: PurchasedCreditsReference;
-};
-
 /**
  * Shared side-effect helpers used by the per-concern Stripe webhook handlers.
  * Each helper is the single definition of a block that was previously
@@ -145,6 +135,8 @@ export class StripeWebhookSupportService {
     private readonly usersService: UsersService,
     private readonly requestContextCacheService: RequestContextCacheService,
     private readonly accessBootstrapCacheService: AccessBootstrapCacheService,
+    @Inject(SeatRetentionService)
+    private readonly retention: Pick<SeatRetentionService, 'apply'>,
     private readonly paymentReferences: StripePaymentRevenueReferenceService,
   ) {}
 
@@ -961,29 +953,27 @@ export class StripeWebhookSupportService {
     organizationId: string,
     tier: SubscriptionTier,
     url: string,
+    endedSubscriptionId?: string,
   ): Promise<void> {
     try {
-      const orgSetting = await this.organizationSettingsService.findOneSelect(
-        { organizationId: organizationId },
-        { id: true },
-      );
-
-      if (!orgSetting) {
-        this.loggerService.warn(
-          `${url} org settings not found for tier update`,
-          {
-            organizationId,
-            tier,
-          },
+      if (isCloudDeployment()) {
+        await this.retention.apply(organizationId, tier, endedSubscriptionId);
+      } else {
+        const orgSetting = await this.organizationSettingsService.findOneSelect(
+          { organizationId },
+          { id: true },
         );
-        return;
+        if (!orgSetting) {
+          this.loggerService.warn(
+            `${url} org settings not found for tier update`,
+            { organizationId, tier },
+          );
+          return;
+        }
+        await this.organizationSettingsService.patch(orgSetting.id.toString(), {
+          subscriptionTier: tier,
+        });
       }
-
-      // The tier no longer rewrites the organization's models: they are
-      // computed from the catalog and the organization's own overrides.
-      await this.organizationSettingsService.patch(orgSetting.id.toString(), {
-        subscriptionTier: tier,
-      });
       await this.invalidateOrganizationCaches(organizationId);
 
       this.loggerService.log(`${url} organization tier updated`, {
@@ -995,6 +985,7 @@ export class StripeWebhookSupportService {
         `${url} failed to update org tier/models`,
         error,
       );
+      if (isCloudDeployment()) throw error;
     }
   }
 }

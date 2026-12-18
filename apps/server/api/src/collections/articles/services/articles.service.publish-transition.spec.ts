@@ -1,3 +1,4 @@
+import { testTextTaskModel } from '@api/services/text-task-model/text-task-model.fixture';
 import { describe, expect, it, vi } from 'vitest';
 
 // See articles.service.cache.spec.ts — `@genfeedai/prisma` re-exports the
@@ -107,6 +108,7 @@ describe('ArticlesService publish-state transition', () => {
       new ArticleVersionService(logger),
       new ArticleInsightsService(logger, configService),
       new ArticleRemixService(logger),
+      testTextTaskModel(),
       notificationsService,
       organizationSettingsService,
       undefined, // articlesContentService

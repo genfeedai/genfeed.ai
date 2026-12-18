@@ -5,6 +5,7 @@ import {
 } from '@api/collections/brands/controllers/brand-access.helpers';
 import { UpdateBrandSettingsDto } from '@api/collections/brands/dto/update-brand-settings.dto';
 import { BrandsService } from '@api/collections/brands/services/brands.service';
+import { DefaultModelFieldsService } from '@api/collections/models/services/default-model-fields.service';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
@@ -33,6 +34,7 @@ export class BrandSettingsController {
   constructor(
     private readonly brandsService: BrandsService,
     private readonly roles: RolesGuard,
+    private readonly defaultModelFields: DefaultModelFieldsService,
   ) {}
 
   @Patch()
@@ -52,12 +54,17 @@ export class BrandSettingsController {
       request,
       ApiKeyScope.BRAND_SETTINGS_WRITE,
     );
-    await verifyBrandAccess(this.brandsService, brandId, user);
+    const stored = await verifyBrandAccess(this.brandsService, brandId, user);
     await assertBrandHandleAvailable(this.brandsService, {
       brandId,
       isSuperAdmin: getIsSuperAdmin(user, request),
       slug: dto.slug,
       user,
+    });
+    await this.defaultModelFields.validate({
+      changes: dto,
+      organizationId: stored.organizationId,
+      stored,
     });
     const brand = await this.brandsService.patch(brandId, { ...dto });
     return serializeSingle(request, BrandSerializer, brand);

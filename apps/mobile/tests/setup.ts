@@ -9,14 +9,27 @@ type PrimitiveProps = {
   children?: ReactNode;
 } & Record<string, unknown>;
 
-function createPrimitive(tagName: string) {
-  return function Primitive({
-    children,
-    style: _style,
-    ...props
-  }: PrimitiveProps) {
-    return React.createElement(tagName, props, children);
-  };
+function renderPrimitive(
+  tagName: string,
+  { children, style: _style, ...props }: PrimitiveProps,
+) {
+  return React.createElement(tagName, props, children);
+}
+
+function MockDiv(props: PrimitiveProps) {
+  return renderPrimitive('div', props);
+}
+
+function MockSpan(props: PrimitiveProps) {
+  return renderPrimitive('span', props);
+}
+
+function MockImg(props: PrimitiveProps) {
+  return renderPrimitive('img', props);
+}
+
+function MockAnchor(props: PrimitiveProps) {
+  return renderPrimitive('a', props);
 }
 
 function MockButton({
@@ -105,12 +118,14 @@ class MockAnimatedValue {
   }
 }
 
-const MockView = createPrimitive('div');
-const MockText = createPrimitive('span');
-const MockScrollView = createPrimitive('div');
-const MockSafeAreaView = createPrimitive('div');
-const MockImage = createPrimitive('img');
-const MockActivityIndicator = createPrimitive('div');
+const MockView = MockDiv;
+const MockText = MockSpan;
+function MockScrollView({ children }: PrimitiveProps) {
+  return React.createElement('div', null, children);
+}
+const MockSafeAreaView = MockDiv;
+const MockImage = MockImg;
+const MockActivityIndicator = MockDiv;
 
 function TabsContainer({
   children,
@@ -136,28 +151,31 @@ const MockTabs = Object.assign(TabsContainer, {
   }: {
     name: string;
     options?: {
-      tabBarIcon?: () => ReactNode;
+      tabBarIcon?: (props: { color: string; size: number }) => ReactNode;
       title?: string;
     };
   }) {
     return React.createElement(
       'div',
       { 'data-testid': `tab-screen-${name}` },
-      options?.tabBarIcon?.(),
+      options?.tabBarIcon?.({ color: 'black', size: 24 }),
       options?.title ?? name,
     );
   },
 });
 
-const MockStack = Object.assign(createPrimitive('div'), {
-  Screen({ name }: { name?: string }) {
-    return React.createElement(
-      'div',
-      { 'data-testid': name ? `stack-screen-${name}` : 'stack-screen' },
-      name ?? null,
-    );
+const MockStack = Object.assign(
+  (props: PrimitiveProps) => renderPrimitive('div', props),
+  {
+    Screen({ name }: { name?: string }) {
+      return React.createElement(
+        'div',
+        { 'data-testid': name ? `stack-screen-${name}` : 'stack-screen' },
+        name ?? null,
+      );
+    },
   },
-});
+);
 
 // Mock Expo modules
 vi.mock('expo-router', () => ({
@@ -169,13 +187,13 @@ vi.mock('expo-router', () => ({
     colors: {},
     dark: false,
   },
-  Link: createPrimitive('a'),
+  Link: MockAnchor,
   Redirect: ({ href }: { href: string }) =>
     React.createElement('div', {
       'data-href': href,
       'data-testid': 'redirect',
     }),
-  Slot: createPrimitive('div'),
+  Slot: MockDiv,
   Stack: MockStack,
   Tabs: MockTabs,
   ThemeProvider: ({
@@ -193,12 +211,27 @@ vi.mock('expo-router', () => ({
       },
       children,
     ),
+  useFocusEffect: vi.fn(),
   useLocalSearchParams: vi.fn(() => ({})),
   useRouter: vi.fn(() => ({
     back: vi.fn(),
     push: vi.fn(),
     replace: vi.fn(),
   })),
+}));
+
+vi.mock('expo-image', () => ({
+  Image: ({ source }: { source?: { uri?: string } }) =>
+    React.createElement('img', { alt: '', src: source?.uri }),
+}));
+
+vi.mock('expo-symbols', () => ({
+  SymbolView: ({ name }: { name: string }) =>
+    React.createElement('i', { 'data-symbol': name }),
+}));
+
+vi.mock('expo-crypto', () => ({
+  randomUUID: vi.fn(() => globalThis.crypto.randomUUID()),
 }));
 
 vi.mock('expo-status-bar', () => ({
@@ -218,14 +251,6 @@ vi.mock('@react-native-async-storage/async-storage', () => ({
     getItem: vi.fn(),
     setItem: vi.fn(),
   },
-}));
-
-vi.mock('expo-auth-session/providers/google', () => ({
-  useIdTokenAuthRequest: vi.fn(() => [
-    { clientId: 'google-client' },
-    null,
-    vi.fn().mockResolvedValue({ type: 'cancel' }),
-  ]),
 }));
 
 vi.mock('expo-splash-screen', () => ({
@@ -285,7 +310,7 @@ vi.mock('@/contexts/auth-context', () => ({
     isSignedIn: false,
     refreshSession: vi.fn(),
     signInWithEmail: vi.fn(),
-    signInWithGoogleIdToken: vi.fn(),
+    signInWithGoogle: vi.fn(),
     signOut: vi.fn(),
     user: null,
   })),
@@ -310,6 +335,10 @@ vi.mock('react-native', () => {
     },
     Button: MockButton,
     Image: MockImage,
+    KeyboardAvoidingView: MockView,
+    Linking: {
+      openURL: vi.fn().mockResolvedValue(true),
+    },
     Platform: {
       OS: 'ios',
       select: vi.fn(
@@ -317,6 +346,7 @@ vi.mock('react-native', () => {
       ),
     },
     Pressable: MockPressable,
+    RefreshControl: MockDiv,
     SafeAreaView: MockSafeAreaView,
     ScrollView: MockScrollView,
     StyleSheet: {

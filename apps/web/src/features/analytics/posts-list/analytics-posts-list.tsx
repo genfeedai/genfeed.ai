@@ -5,6 +5,7 @@ import {
   useAnalyticsSearch,
   useAnalyticsToolbar,
 } from '@contexts/analytics/analytics-context';
+import { useBrand } from '@contexts/user/brand-context/brand-context';
 import {
   AnalyticsMetric,
   ButtonSize,
@@ -17,7 +18,7 @@ import { stripHtmlToPlainText } from '@helpers/security/strip-html.helper';
 import { getDateRangeWithDefaults } from '@helpers/utils/date-range.util';
 import { useSyncedState } from '@hooks/utils/use-synced-state/use-synced-state';
 import SearchField from '@ui/content/search-field/SearchField';
-import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
+
 import Pagination from '@ui/navigation/pagination/Pagination';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
@@ -96,6 +97,7 @@ export default function AnalyticsPostsList() {
   // Winners have no source scope, so the filter only applies to all posts.
   const source = isWinnersView ? undefined : parsePostsSource(filters.source);
   const translateWinners = useTranslations('pages.analytics.winners');
+  const reporting = useTranslations('pages.analytics.reporting');
   const translateSource = useTranslations('pages.analytics.sourceFilter');
 
   const setFocusedPost = useCallback(
@@ -128,14 +130,17 @@ export default function AnalyticsPostsList() {
     platform: platform === 'all' ? undefined : platform,
   });
 
+  const { credentials, selectedBrand } = useBrand();
   const rankedItems: AnalyticsPostGridItem[] = useMemo(() => {
     const normalizedSearch = search.trim().toLowerCase();
     return topPosts.reduce<AnalyticsPostGridItem[]>((acc, post, index) => {
-      const label = post.label || stripHtmlToPlainText(post.description);
+      const content = stripHtmlToPlainText(post.description);
+      const label = stripHtmlToPlainText(post.label) || content;
       if (
         normalizedSearch &&
         post.postId.toLowerCase() !== normalizedSearch &&
         post.contentPostId?.toLowerCase() !== normalizedSearch &&
+        !content.toLowerCase().includes(normalizedSearch) &&
         !label.toLowerCase().includes(normalizedSearch) &&
         !(post.brandName || '').toLowerCase().includes(normalizedSearch) &&
         !post.platform.toLowerCase().includes(normalizedSearch)
@@ -143,6 +148,16 @@ export default function AnalyticsPostsList() {
         return acc;
       }
       acc.push({
+        avatarUrl:
+          (post.credentialId
+            ? credentials?.find((account) => account.id === post.credentialId)
+                ?.externalAvatar
+            : undefined) ||
+          post.brandLogo ||
+          (brandId && selectedBrand?.id === brandId
+            ? selectedBrand.logoUrl
+            : undefined),
+        content,
         brandName: post.brandName || 'Unknown brand',
         engagementRate: post.engagementRate || 0,
         ingredientUrl: post.ingredientUrl,
@@ -166,7 +181,7 @@ export default function AnalyticsPostsList() {
       });
       return acc;
     }, []);
-  }, [search, topPosts, performanceQuery]);
+  }, [brandId, credentials, selectedBrand, performanceQuery, search, topPosts]);
 
   const pagination = useClientPagination(rankedItems, {
     pageSize: POSTS_PAGE_SIZE,
@@ -234,11 +249,11 @@ export default function AnalyticsPostsList() {
     ];
 
     return (
-      <FilterMenu
+      <AnalyticsReportingFilters
         facets={facets}
-        isAttached
         onClear={() => {
           setFilter('show', undefined);
+          setFilter('metric', undefined);
           setFilter('source', undefined);
         }}
       />
@@ -298,7 +313,7 @@ export default function AnalyticsPostsList() {
 
   return (
     <>
-      <AnalyticsReportingFilters />
+      <p className="text-xs text-muted-foreground">{reporting('postPeriod')}</p>
       {isTrackModalOpen && brandId ? (
         <TrackPostLinkModal
           key={brandId}

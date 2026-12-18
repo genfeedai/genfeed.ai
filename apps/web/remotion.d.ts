@@ -33,6 +33,17 @@ declare module '@remotion/player' {
       clickToPlay?: boolean;
     } & React.RefAttributes<PlayerRef>,
   ): React.ReactElement;
+
+  export function Thumbnail<Props extends Record<string, unknown>>(props: {
+    component: ComponentType<Props>;
+    durationInFrames: number;
+    compositionWidth: number;
+    compositionHeight: number;
+    fps: number;
+    frameToDisplay: number;
+    style?: React.CSSProperties;
+    inputProps?: Props;
+  }): React.ReactElement;
 }
 
 declare module 'remotion' {

@@ -4,8 +4,8 @@ import {
   parsePlatformFlags,
   resolvePlatformFlags,
 } from './feature-flags.constant';
+import { SEASONAL_PRESET_DATA } from './generated/preset-catalog';
 import { PRESET_CATALOG } from './preset-catalog.constant';
-import { SEASONAL_PRESET_DATA } from './preset-catalog.generated';
 import { resolveSeasonalPresetCollections } from './seasonal-presets.constant';
 
 const enabled = { ...DEFAULT_PLATFORM_FLAGS, seasonal_christmas: true };

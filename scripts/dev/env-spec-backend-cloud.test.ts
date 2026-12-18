@@ -61,6 +61,8 @@ describe('env-spec backend cloud flag', () => {
       'THREADS_API_VERSION',
       'THREADS_GRAPH_URL',
       'THREADS_REDIRECT_URI',
+      'TIKTOK_ADS_APP_ID',
+      'TIKTOK_ADS_APP_SECRET',
       'YOUTUBE_API_KEY',
     ];
 

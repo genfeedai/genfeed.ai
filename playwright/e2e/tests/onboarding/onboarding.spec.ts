@@ -10,32 +10,47 @@ test.describe('Output-first onboarding', () => {
   }) => {
     const { draftRequests } = await setupOnboardingFirstDraftsMocks(page);
     await page.reload();
+    const composer = page.getByTestId('onboarding-composer');
     await expect(
-      page.getByRole('textbox', { name: 'Website or social profile' }),
-    ).toBeVisible();
+      composer.getByRole('textbox', { name: 'Website or social profile' }),
+    ).toHaveValue('https://genfeed.ai');
+    await expect(
+      composer.getByTestId('onboarding-brand-submit'),
+    ).toHaveAccessibleName('Build my campaign');
     expect(draftRequests).toHaveLength(0);
-    await page.getByRole('button', { name: 'Build my campaign' }).click();
+    await page
+      .getByTestId('agent-input-request-drawer')
+      .getByRole('button', { name: 'Scan https://genfeed.ai' })
+      .click();
     for (const platform of ['twitter', 'instagram', 'linkedin'])
       await expect(page.getByText(`Round 1 ${platform} draft`)).toBeVisible();
     await expect(page.getByTestId('preview-account-header')).toHaveCount(3);
     await expect(
-      page.getByRole('button', { name: 'Your first posts' }),
-    ).toHaveAttribute('aria-current', 'step');
-    await expect(page.getByRole('button', { name: /edit/i })).toHaveCount(0);
+      page.getByRole('button', { name: 'Edit inline', exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByText('You sell An AI studio for content to Solo founders.'),
+    ).toBeVisible();
     await page.reload();
     await expect(page.getByText('Round 1 twitter draft')).toBeVisible();
     expect(draftRequests).toHaveLength(1);
-    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    const continueButton = page.getByRole('button', {
+      name: 'Continue',
+      exact: true,
+    });
+    await continueButton.click();
     for (const platform of ['instagram', 'tiktok', 'twitter', 'linkedin'])
       await expect(page.getByTestId(`connect-row-${platform}`)).toBeVisible();
     await expect(
-      page.getByRole('button', { name: 'Connect your channels' }),
-    ).toHaveAttribute('aria-current', 'step');
-    await page.getByRole('button', { name: 'Back', exact: true }).click();
+      page.getByRole('button', { name: 'See all channels' }),
+    ).toBeVisible();
+    await page
+      .getByTestId('onboarding-topbar')
+      .getByTestId('onboarding-back')
+      .click();
+    await expect(continueButton).toBeVisible();
+    await expect(page.getByTestId('connect-row-twitter')).toHaveCount(0);
     await expect(page.getByText('Round 1 twitter draft')).toBeVisible();
-    await expect(
-      page.getByRole('button', { name: 'Your first posts' }),
-    ).toHaveAttribute('aria-current', 'step');
     expect(draftRequests).toHaveLength(1);
   });
 
@@ -44,7 +59,10 @@ test.describe('Output-first onboarding', () => {
   }) => {
     const { draftRequests } = await setupOnboardingFirstDraftsMocks(page);
     await page.reload();
-    await page.getByRole('button', { name: 'Connect your accounts' }).click();
+    await page
+      .getByTestId('onboarding-composer')
+      .getByRole('button', { name: 'Connect your accounts' })
+      .click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
     await page.route('https://mock-oauth.example.com/**', (route) =>
@@ -67,7 +85,7 @@ test.describe('Output-first onboarding', () => {
   }) => {
     await setupOnboardingFirstDraftsMocks(page);
     await page.reload();
-    await page.getByRole('button', { name: 'Build my campaign' }).click();
+    await page.getByTestId('onboarding-brand-submit').click();
     await expect(page.getByText('Round 1 twitter draft')).toBeVisible();
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
     await expect(page.getByTestId('connect-row-twitter')).toBeVisible();
@@ -77,20 +95,20 @@ test.describe('Output-first onboarding', () => {
     );
   });
 
-  test('comes back to the step it was left on', async ({
+  test('restores the channels after a reload', async ({
     onboardingPage: page,
   }) => {
     const { draftRequests } = await setupOnboardingFirstDraftsMocks(page);
     await page.reload();
-    await page.getByRole('button', { name: 'Build my campaign' }).click();
+    await page.getByTestId('onboarding-brand-submit').click();
     await expect(page.getByText('Round 1 twitter draft')).toBeVisible();
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
     await expect(page.getByTestId('connect-row-twitter')).toBeVisible();
     await page.reload();
     await expect(page.getByTestId('connect-row-twitter')).toBeVisible();
     await expect(
-      page.getByRole('button', { name: 'Connect your channels' }),
-    ).toHaveAttribute('aria-current', 'step');
+      page.getByRole('button', { name: 'See all channels' }),
+    ).toBeVisible();
     expect(draftRequests).toHaveLength(1);
   });
 
@@ -98,15 +116,18 @@ test.describe('Output-first onboarding', () => {
     personalEmailOnboardingPage: page,
   }) => {
     await setupOnboardingFirstDraftsMocks(page, { isScanFailing: true });
-    await page.getByRole('textbox').fill('https://instagram.com/brand');
-    await page.getByRole('button', { name: 'Build my campaign' }).click();
-    await expect(
-      page.getByText("We couldn't read that link", { exact: false }),
-    ).toBeVisible();
     await page
+      .getByRole('textbox', { name: 'Website or social profile' })
+      .fill('https://instagram.com/brand');
+    await page.getByTestId('onboarding-brand-submit').click();
+    const contextForm = page
+      .locator('form')
+      .filter({ hasText: "We couldn't read that link" });
+    await expect(contextForm).toBeVisible();
+    await contextForm
       .getByPlaceholder('Founders who ship fast')
       .fill('Indie founders');
-    await page.getByRole('button', { name: 'Redo Posts' }).click();
+    await contextForm.getByRole('button', { name: 'Redo Posts' }).click();
     await expect(page.getByText('Round 1 twitter draft')).toBeVisible();
   });
 
@@ -115,8 +136,16 @@ test.describe('Output-first onboarding', () => {
   }) => {
     await setupOnboardingFirstDraftsMocks(page);
     await page.reload();
+    const topbar = page.getByTestId('onboarding-topbar');
+    await expect(topbar.getByText('Agent', { exact: true })).toBeVisible();
+    await expect(topbar.locator('[aria-current="step"]')).toHaveCount(0);
+    await expect(topbar).toHaveCSS('height', '48px');
     const rail = page.getByTestId('onboarding-rail');
     await expect(rail).toBeVisible();
+    await expect(rail.getByTestId('app-rail-item-agent')).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
     // The app's top bar is 48px and the rail starts beneath it.
     const railBox = await rail.boundingBox();
     expect(railBox?.y).toBe(48);
@@ -167,7 +196,9 @@ test.describe('Output-first onboarding', () => {
     await expect(page.getByRole('dialog')).toContainText('better content');
     await page.getByRole('button', { name: 'Keep reviewing' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    await expect(page.getByRole('textbox')).toBeVisible();
+    await expect(
+      page.getByRole('textbox', { name: 'Website or social profile' }),
+    ).toBeVisible();
   });
 
   test('accepts brand context without a website', async ({
@@ -176,19 +207,23 @@ test.describe('Output-first onboarding', () => {
     const { draftRequests } = await setupOnboardingFirstDraftsMocks(page);
     const { answerRequests } = await setupOnboardingInterviewMocks(page);
     await page.reload();
-    await page
-      .getByRole('button', { name: 'Tell us about your brand' })
+    const drawer = page.getByTestId('agent-input-request-drawer');
+    await drawer
+      .getByRole('button', { name: "I don't have a website yet" })
       .click();
-    await page.getByRole('button', { name: 'Start brand interview' }).click();
-    await expect(page.getByRole('textbox')).toHaveCount(0);
-    for (const answer of [
-      'A software product',
-      'Solo founders',
-      'Friendly',
-      'Find customers',
-      'Three times a week',
-    ]) {
-      await page.getByRole('button', { name: answer, exact: true }).click();
+    const freeText = page
+      .getByTestId('onboarding-composer')
+      .getByRole('textbox');
+    for (const [question, answer] of [
+      ['What does your brand do?', 'A software product'],
+      ['Who is your audience?', 'Solo founders'],
+      ['How should your brand sound?', 'Friendly'],
+      ['What should your content achieve?', 'Find customers'],
+      ['How often would you like to post?', 'Three times a week'],
+    ] as const) {
+      await expect(page.getByText(question, { exact: true })).toBeVisible();
+      await expect(freeText).toBeEditable();
+      await drawer.getByRole('button', { name: answer, exact: true }).click();
     }
     await expect(page.getByText('Round 1 twitter draft')).toBeVisible();
     expect(answerRequests.map(({ fieldKey }) => fieldKey)).toEqual([
@@ -205,8 +240,10 @@ test.describe('Output-first onboarding', () => {
     personalEmailOnboardingPage: page,
   }) => {
     const { draftRequests } = await setupOnboardingFirstDraftsMocks(page);
-    await page.getByRole('textbox').fill('na');
-    await page.getByRole('button', { name: 'Build my campaign' }).click();
+    await page
+      .getByRole('textbox', { name: 'Website or social profile' })
+      .fill('na');
+    await page.getByTestId('onboarding-brand-submit').click();
     await expect(
       page.getByText('doesn’t look like a web address', { exact: false }),
     ).toBeVisible();

@@ -37,6 +37,14 @@ const platformCases: [BrandRemixTarget, CredentialPlatform][] = [
     CredentialPlatform.INSTAGRAM,
   ],
   [
+    { kind: 'organic', platform: BrandRemixOrganicPlatform.LINKEDIN },
+    CredentialPlatform.LINKEDIN,
+  ],
+  [
+    { kind: 'organic', platform: BrandRemixOrganicPlatform.THREADS },
+    CredentialPlatform.THREADS,
+  ],
+  [
     { kind: 'organic', platform: BrandRemixOrganicPlatform.YOUTUBE },
     CredentialPlatform.YOUTUBE,
   ],
@@ -62,7 +70,7 @@ const platformCases: [BrandRemixTarget, CredentialPlatform][] = [
   ],
   [
     { kind: 'paid', platform: BrandRemixAdPlatform.TIKTOK },
-    CredentialPlatform.TIKTOK,
+    CredentialPlatform.TIKTOK_ADS,
   ],
 ];
 

@@ -98,6 +98,10 @@ const PARAMETER_DOCUMENTATION = new Map([
   ],
   ['Image only. Number of variants.', 'Image variant count.'],
   [
+    "Image only. Off by default. Asks the model for a clean picture, then lays the brand kit's own logo file and an exact headline in the brand font over a copy. The job returns the clean picture; once delivered, generationHarness.brandLayer names the copy's ingredientId. Put the headline here, not in prompt.",
+    'Image: lay kit logo and exact brand-font headline over a copy; off by default. Job returns clean picture; generationHarness.brandLayer.ingredientId names the copy. Headline goes here, not prompt.',
+  ],
+  [
     'Image or video only. Asset/ingredient ids or URLs used as character or style references, not the start frame. Max 10 for images, 8 for video.',
     'Image/video character/style reference IDs or URLs, not start frame. Max image 10, video 8.',
   ],

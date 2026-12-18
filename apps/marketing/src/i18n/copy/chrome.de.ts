@@ -210,7 +210,7 @@ export const CHROME_COPY_DE: ChromeCopy = {
         label: 'Vorlagen',
       },
       publishing: {
-        description: 'Prüfen, planen und überall veröffentlichen',
+        description: 'Prüfen, planen und auf Ihren Kanälen veröffentlichen',
         label: 'Veröffentlichung',
       },
       storyboard: {

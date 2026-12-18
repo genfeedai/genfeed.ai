@@ -33,6 +33,7 @@ import { VideosGifController } from '@api/collections/videos/controllers/transfo
 import { VideosLipSyncController } from '@api/collections/videos/controllers/transformations/lip-sync/videos-lip-sync.controller';
 import { VideosReframeController } from '@api/collections/videos/controllers/transformations/reframe/videos-reframe.controller';
 import { VideosResizeController } from '@api/collections/videos/controllers/transformations/resize/videos-resize.controller';
+import { VideosTranslateController } from '@api/collections/videos/controllers/transformations/translate/videos-translate.controller';
 import { VideosUpscaleController } from '@api/collections/videos/controllers/transformations/upscale/videos-upscale.controller';
 import { WorkflowExecutionsController } from '@api/collections/workflow-executions/controllers/workflow-executions.controller';
 import {
@@ -43,6 +44,8 @@ import { OrganizationModuleGuard } from '@api/common/organization-modules/organi
 import { OrganizationModuleAccessService } from '@api/common/organization-modules/organization-module-access.service';
 import { MCPController } from '@api/endpoints/mcp/mcp.controller';
 import { SubscriptionGuard } from '@api/helpers/guards/subscription/subscription.guard';
+import { AdsGatewayController } from '@api/services/ads-gateway/ads-gateway.controller';
+import { AdsGatewayWriteController } from '@api/services/ads-gateway/ads-gateway-write.controller';
 import { ContentOptimizationController } from '@api/services/content-optimization/content-optimization.controller';
 import { type ExecutionContext, RequestMethod } from '@nestjs/common';
 import { GUARDS_METADATA, METHOD_METADATA } from '@nestjs/common/constants';
@@ -64,6 +67,7 @@ vi.mock('@genfeedai/config', async (original) => ({
 
 const creditVideoSurfaces = [
   { controller: VideosExtendController, moduleId: 'playground' },
+  { controller: VideosTranslateController, moduleId: 'playground' },
   { controller: VideosUpscaleController, moduleId: 'playground' },
   { controller: VideosReframeController, moduleId: 'playground' },
   { controller: VideosLipSyncController, moduleId: 'playground' },
@@ -99,6 +103,8 @@ const surfaces = [
   { controller: ImagesResizeController, moduleId: 'playground' },
   { controller: NewslettersController, moduleId: 'publishing' },
   { controller: AdWatchedAdvertisersController, moduleId: 'discovery' },
+  { controller: AdsGatewayController, moduleId: 'ads' },
+  { controller: AdsGatewayWriteController, moduleId: 'ads' },
 ] as const;
 
 const reflector = new Reflector();
@@ -141,7 +147,7 @@ describe('direct product route module admission inventory', () => {
   );
 
   it.each(surfaces)(
-    '$controller.name denies new work before route effects for unresolved settings and admits it for unreleased modules, except Discovery without a subscription',
+    '$controller.name denies new work before route effects for unresolved settings and admits it for unreleased modules under credit-pack access',
     async ({ controller }) => {
       const prisma = {
         organization: {
@@ -194,16 +200,7 @@ describe('direct product route module admission inventory', () => {
               id: 'org-1',
               settings: { id: 'settings-1' },
             });
-            if (policy?.moduleId === 'discovery') {
-              await expect(guard.canActivate(request)).rejects.toMatchObject({
-                response: expect.objectContaining({
-                  code: 'ORGANIZATION_MODULE_SUBSCRIPTION_REQUIRED',
-                }),
-                status: 403,
-              });
-            } else {
-              await expect(guard.canActivate(request)).resolves.toBe(true);
-            }
+            await expect(guard.canActivate(request)).resolves.toBe(true);
           } else {
             await expect(guard.canActivate(request)).resolves.toBe(true);
           }

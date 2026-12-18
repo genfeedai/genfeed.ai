@@ -2,8 +2,12 @@ import type {
   IChannelTarget,
   ICredential,
   IReleaseGroup,
+  IReleaseMediaReference,
 } from '@genfeedai/contracts/interfaces';
-import type { PlatformPreviewProps } from '@genfeedai/props/components/platform-preview.props';
+import type {
+  PlatformPreviewLinkCard,
+  PlatformPreviewProps,
+} from '@genfeedai/props/components/platform-preview.props';
 
 /**
  * The slice of a release group a preview renderer needs. `attachments` is
@@ -24,6 +28,14 @@ export type TargetPreviewCredential = Pick<
 > &
   Partial<Pick<ICredential, 'brand' | 'externalId'>>;
 
+/** A later post of the thread, shown as a reply under the first one. */
+export interface TargetPreviewReply {
+  id: string;
+  /** Plain text. */
+  caption: string;
+  media: IReleaseMediaReference[];
+}
+
 export interface TargetPreviewProps {
   release: TargetPreviewRelease;
   target: IChannelTarget;
@@ -35,6 +47,9 @@ export interface TargetPreviewProps {
    * button, and only for a real connected account (one with a handle).
    */
   hasAccountLinks?: boolean;
+  /** The card each link in the text shares, keyed by link. */
+  linkPreviews?: Readonly<Record<string, PlatformPreviewLinkCard | undefined>>;
+  replies?: TargetPreviewReply[];
   /** `compact` is the flat card for a narrow side panel: author, media, text. */
   presentation?: PlatformPreviewProps['presentation'];
 }

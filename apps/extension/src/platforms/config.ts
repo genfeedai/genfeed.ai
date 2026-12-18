@@ -6,14 +6,13 @@ const POSTS_PATH_ID_PATTERN = /\/posts\/([^/]+)/;
 const POSTS_PATH_ID_NO_QUERY_PATTERN = /\/posts\/([^/?]+)/;
 const MARKETPLACE_ITEM_ID_PATTERN = /\/marketplace\/item\/([^/]+)/;
 const INSTAGRAM_POST_ID_PATTERN = /\/p\/([^/]+)/;
-const INSTAGRAM_REEL_ID_PATTERN = /\/reel\/([^/]+)/;
+const INSTAGRAM_REEL_ID_PATTERN = /\/reels?\/([^/]+)/;
 const LINKEDIN_ACTIVITY_ID_PATTERN = /activity:(\d+)/;
-const LINKEDIN_FEED_UPDATE_ID_PATTERN = /\/feed\/update\/([^/]+)/;
+const LINKEDIN_POST_PATH = /^\/(?:feed\/update|posts|pulse)\/([^/]+)\/?$/;
 const REDDIT_COMMENTS_ID_PATTERN = /\/comments\/([a-z0-9]+)\//;
 const TIKTOK_VIDEO_AUTHOR_PATTERN = /@([^/]+)\/video/;
-const TIKTOK_VIDEO_ID_PATTERN = /\/video\/(\d+)/;
-const TIKTOK_AUTHOR_VIDEO_ID_PATTERN = /@[^/]+\/video\/(\d+)/;
-const THREADS_POST_ID_PATTERN = /\/post\/([^/?#]+)/;
+const TIKTOK_POST_ID_PATTERN = /\/(?:video|photo)\/(\d+)/;
+const THREADS_POST_ID_PATTERN = /\/(?:post|t)\/([^/?#]+)/;
 
 interface MediaReplyConfig {
   // File input that takes the media once it exists, or after the button is clicked
@@ -197,7 +196,9 @@ export const platforms: Record<string, PlatformConfig> = {
 
   instagram: {
     constructPostUrl: (postId: string) =>
-      SocialUrlHelper.buildInstagramUrl(postId),
+      window.location.pathname.match(INSTAGRAM_REEL_ID_PATTERN)?.[1] === postId
+        ? `https://www.instagram.com/reel/${postId}/`
+        : SocialUrlHelper.buildInstagramUrl(postId),
     extractPostId: (_element) => {
       // Instagram post IDs are in the URL
       const match = window.location.pathname.match(INSTAGRAM_POST_ID_PATTERN);
@@ -225,13 +226,15 @@ export const platforms: Record<string, PlatformConfig> = {
       replyTextarea: 'textarea[placeholder*="comment"]',
       submitButton: 'button[type="submit"]',
       postAuthor: ['._aacl'],
-      postText: ['._a9zs'],
+      postText: ['article h1', '._a9zs', 'h1'],
     },
   },
 
   linkedin: {
     constructPostUrl: (postId: string) =>
-      SocialUrlHelper.buildLinkedInUrl(postId),
+      window.location.pathname.match(LINKEDIN_POST_PATH)?.[1] === postId
+        ? `https://www.linkedin.com${window.location.pathname}`
+        : SocialUrlHelper.buildLinkedInUrl(postId),
     extractPostId: (element) => {
       // LinkedIn post IDs are in the data-urn attribute
       if (element) {
@@ -248,9 +251,7 @@ export const platforms: Record<string, PlatformConfig> = {
       }
 
       // Try URL
-      const match = window.location.pathname.match(
-        LINKEDIN_FEED_UPDATE_ID_PATTERN,
-      );
+      const match = window.location.pathname.match(LINKEDIN_POST_PATH);
       if (match) {
         return match[1];
       }
@@ -369,6 +370,11 @@ export const platforms: Record<string, PlatformConfig> = {
 
   tiktok: {
     constructPostUrl: (postId: string) => {
+      if (
+        window.location.pathname.endsWith(`/photo/${postId}`) ||
+        window.location.pathname.endsWith(`/photo/${postId}/`)
+      )
+        return `https://www.tiktok.com${window.location.pathname}`;
       // Extract username from current URL if available
       const usernameMatch = window.location.pathname.match(
         TIKTOK_VIDEO_AUTHOR_PATTERN,
@@ -378,28 +384,18 @@ export const platforms: Record<string, PlatformConfig> = {
       }
       return SocialUrlHelper.buildTikTokUrl(postId);
     },
-    extractPostId: (_element) => {
-      // TikTok video IDs are in the URL
-      const match = window.location.pathname.match(TIKTOK_VIDEO_ID_PATTERN);
-      if (match) {
-        return match[1];
-      }
-
-      // Try @username/video format
-      const altMatch = window.location.pathname.match(
-        TIKTOK_AUTHOR_VIDEO_ID_PATTERN,
-      );
-      if (altMatch) {
-        return altMatch[1];
-      }
-
-      return null;
-    },
+    extractPostId: () =>
+      window.location.pathname.match(TIKTOK_POST_ID_PATTERN)?.[1] ?? null,
     hostnames: ['tiktok.com', 'www.tiktok.com'],
     name: 'TikTok',
     platform: Platform.TIKTOK,
     selectors: {
       actionsContainer: 'div[data-e2e="comment-actions"]',
+      postAuthor: [
+        '[data-e2e="browse-username"]',
+        '[data-e2e="video-author-uniqueid"]',
+      ],
+      postText: ['[data-e2e="browse-video-desc"]', '[data-e2e="video-desc"]'],
       postContainer: 'div[data-e2e="comment-item"]',
       postIdentifier: 'div[data-e2e="comment-item"]',
       replyTextarea: 'div[contenteditable="true"]',
@@ -426,6 +422,8 @@ export const platforms: Record<string, PlatformConfig> = {
     platform: Platform.THREADS,
     selectors: {
       actionsContainer: '[role="group"]',
+      postAuthor: ['a[href^="/@"]'],
+      postText: ['span[dir="auto"]:not(a *, button *)'],
       postContainer: 'div[data-pressable-container="true"]',
       postIdentifier: 'div[data-pressable-container="true"]',
       replyTextarea: 'div[contenteditable="true"][role="textbox"]',

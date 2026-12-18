@@ -5,7 +5,7 @@
  *
  * Starts `apps/web` with the hermetic Playwright auth bypass, intercepts
  * mock CDN media with local placeholder images, and writes frames to
- * apps/marketing/public/products/.
+ * apps/marketing/.marketing-assets/site/products/.
  *
  * Usage: bun run website:capture-products
  *        bun run home:capture-screens   (homepage set, 2x, to
@@ -28,7 +28,10 @@ const captureSet: ConvertedSet = requestedSet === 'home' ? 'home' : 'website';
 
 const SET_CONFIG: Record<ConvertedSet, { dir: string; quality: number }> = {
   home: { dir: 'apps/marketing/.home-screens', quality: 82 },
-  website: { dir: 'apps/marketing/public/products', quality: 86 },
+  website: {
+    dir: 'apps/marketing/.marketing-assets/site/products',
+    quality: 86,
+  },
 };
 
 const child = spawn(

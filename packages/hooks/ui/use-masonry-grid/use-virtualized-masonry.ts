@@ -55,6 +55,7 @@ interface UseVirtualizedMasonryOptions<T> extends IMasonryGridOptions {
     index: number,
   ) => number | string | null | undefined;
   getItemId: (item: T, index: number) => string;
+  getSpan?: (item: T, index: number) => number;
   items: readonly T[];
   overscanPx?: number;
   pinnedKeys?: ReadonlySet<string>;
@@ -89,6 +90,7 @@ interface PackConfig<T> {
     index: number,
   ) => number | string | null | undefined;
   getItemId: (item: T, index: number) => string;
+  getSpan?: (item: T, index: number) => number;
   items: readonly T[];
   measuredHeights: ReadonlyMap<string, number>;
   minColumnWidth?: number;
@@ -113,6 +115,7 @@ function packAtWidth<T>(
     gap: config.gap,
     getAspectRatio: config.getAspectRatio,
     getItemId: config.getItemId,
+    getSpan: config.getSpan,
     items: config.items,
     measuredHeights: config.measuredHeights,
   });
@@ -212,6 +215,7 @@ export function useVirtualizedMasonry<T>({
   gap = DEFAULT_GAP,
   getAspectRatio,
   getItemId,
+  getSpan,
   items,
   minColumnWidth,
   overscanPx = DEFAULT_OVERSCAN_PX,
@@ -281,6 +285,7 @@ export function useVirtualizedMasonry<T>({
       gap,
       getAspectRatio,
       getItemId,
+      getSpan,
       items,
       measuredHeights: store.getMeasuredHeights(snapshot.measurementVersion),
       minColumnWidth,
@@ -292,6 +297,7 @@ export function useVirtualizedMasonry<T>({
       gap,
       getAspectRatio,
       getItemId,
+      getSpan,
       items,
       minColumnWidth,
       snapshot.measurementVersion,

@@ -24,6 +24,8 @@ import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { ConflictException, Injectable } from '@nestjs/common';
 
+type BranchCutoff = Pick<AgentMessageDocument, 'createdAt' | 'id'>;
+
 export interface AddMessageDto {
   /** Stable server identity for idempotent queue redelivery. */
   id?: string;
@@ -427,10 +429,31 @@ export class AgentMessagesService extends BaseService<
     }) as Promise<AgentMessageDocument[]>;
   }
 
+  async findBranchCutoff(
+    threadId: string,
+    organizationId: string,
+    turnId: string,
+  ): Promise<BranchCutoff> {
+    const reply = await this.delegate.findFirst({
+      where: scopedWhere(organizationId, {
+        threadId,
+        role: 'assistant',
+        metadata: { path: ['externalRuntime', 'turnId'], equals: turnId },
+      }),
+      select: { createdAt: true, id: true },
+    });
+    if (!reply)
+      throw new NotFoundException({
+        message: 'Completed source turn not found.',
+      });
+    return reply;
+  }
+
   async copyMessages(
     sourceRoomId: string,
     targetRoomId: string,
     organizationId: string,
+    cutoff?: BranchCutoff,
   ): Promise<void> {
     let cursor: { id: string } | undefined;
 
@@ -439,7 +462,17 @@ export class AgentMessagesService extends BaseService<
         ...(cursor ? { cursor, skip: 1 } : {}),
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
         take: DEFAULT_AGENT_MESSAGE_BACKLOG_LIMIT,
-        where: scopedWhere(organizationId, { threadId: sourceRoomId }),
+        where: scopedWhere(organizationId, {
+          threadId: sourceRoomId,
+          ...(cutoff
+            ? {
+                OR: [
+                  { createdAt: { lt: cutoff.createdAt } },
+                  { createdAt: cutoff.createdAt, id: { lte: cutoff.id } },
+                ],
+              }
+            : {}),
+        }),
       });
 
       if (docs.length === 0) {

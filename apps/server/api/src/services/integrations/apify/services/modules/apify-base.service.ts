@@ -663,6 +663,7 @@ export class ApifyBaseService {
 
     const now = Date.now();
     const window = Math.floor(now / ApifyBaseService.ALERT_WINDOW_MS);
+    const retryAt = new Date(suspension.suspendedUntilMs).toISOString();
     try {
       await this.activityRecorder.dispatch({
         deduplicationKey: `apify-account-limit/hosted/${window}`,
@@ -674,9 +675,27 @@ export class ApifyBaseService {
               payload: {
                 card: {
                   color: 0xef4444,
-                  description: `Apify rejected the hosted token (${suspension.reason}). Trends, reply-bot X search, warm-up research and the Instagram/TikTok scrapers are paused and retry from ${new Date(suspension.suspendedUntilMs).toISOString()}. Raise the monthly usage limit or upgrade the plan in the Apify console (Billing).`,
+                  description: `Apify rejected the hosted token (${suspension.reason}). Trends, reply-bot X search, warm-up research and the Instagram/TikTok scrapers are paused and retry from ${retryAt}. Raise the monthly usage limit or upgrade the plan in the Apify console (Billing).`,
                   title: 'Apify is out of budget',
                 },
+                prompt: [
+                  '# Fix Apify out-of-budget suspension',
+                  '',
+                  'Repository: genfeedai/genfeed.ai.',
+                  '',
+                  '## Context',
+                  `- Reason: ${suspension.reason}`,
+                  `- Automatic retry after: ${retryAt}`,
+                  '- Affected: trends, reply-bot X search, warm-up research, Instagram/TikTok scrapers',
+                  '',
+                  '## Verify',
+                  '1. Inspect recent Apify actor runs and usage to see which actor or job drove the spend spike.',
+                  '2. Check whether any scraper loop or high-volume retry is burning budget unexpectedly.',
+                  '3. Summarize what caused the limit hit and whether the operator should raise the Apify billing limit or throttle a job.',
+                  '',
+                  '## Rules',
+                  '- Read first, prepare second. Wait for the operator to confirm before any production write or billing change.',
+                ].join('\n'),
               },
               type: 'discord',
             },

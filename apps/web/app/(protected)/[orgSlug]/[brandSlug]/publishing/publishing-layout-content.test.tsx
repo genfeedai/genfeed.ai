@@ -7,7 +7,6 @@ import type {
   ModalPostProps,
 } from '@props/modals/modal.props';
 import { act, render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import { useEffect } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import PublishingLayoutContent from './publishing-layout-content';
@@ -21,7 +20,6 @@ const modalCallbacks = vi.hoisted(() => ({
   newsletter: undefined as ModalNewsletterProps['onCreated'] | undefined,
   post: undefined as ModalPostProps | undefined,
 }));
-const openModalMock = vi.fn();
 const pushMock = vi.fn();
 const hrefMock = vi.fn((path: string) => `/acme/main${path}`);
 
@@ -55,12 +53,6 @@ vi.mock('@contexts/user/brand-context/brand-context', () => ({
     credentials: brandMock.credentials,
     selectedBrand: { id: 'brand-1', label: brandMock.label },
   })),
-}));
-
-vi.mock('@helpers/ui/modal/modal.helper', () => ({
-  // Referenced lazily: vi.mock is hoisted above the const declarations above,
-  // so reading openModalMock eagerly here hits the temporal dead zone.
-  openModal: (...args: unknown[]) => openModalMock(...args),
 }));
 
 vi.mock('@/components/lazy/modal/LazyModal', () => ({
@@ -136,7 +128,6 @@ describe('PublishingLayoutContent', () => {
     brandMock.label = 'Acme Creator';
     brandMock.credentials = [];
     modalCallbacks.post = undefined;
-    openModalMock.mockReset();
     pushMock.mockReset();
     hrefMock.mockClear();
     usePathnameMock.mockReturnValue('/publishing/posts');
@@ -146,7 +137,15 @@ describe('PublishingLayoutContent', () => {
     );
   });
 
-  it('puts existing search left and the "..." menu, refresh, filters, New post on the right', () => {
+  it('keeps the Approvals heading when reviewing a specific item', () => {
+    sidebarNavigation.pageLabel = 'Item';
+    usePathnameMock.mockReturnValue('/acme/main/publishing/approvals/run/item');
+    render(<PublishingLayoutContent>Review</PublishingLayoutContent>);
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Approvals' }),
+    ).toBeVisible();
+  });
+  it('puts existing search left and the "..." menu, refresh and filters on the right', () => {
     render(
       <PublishingLayoutContent>
         <ToolbarFixture />
@@ -161,7 +160,6 @@ describe('PublishingLayoutContent', () => {
       screen.getByRole('button', { name: 'More actions' }),
       screen.getByRole('button', { name: /refresh/i }),
       screen.getByRole('button', { name: 'Filter posts' }),
-      screen.getByRole('button', { name: /new post/i }),
     ];
     for (let index = 1; index < controls.length; index++) {
       expect(
@@ -206,7 +204,7 @@ describe('PublishingLayoutContent', () => {
   it.each([
     '/acme/moonrise/publishing/campaigns/campaign-1/calendar',
     '/acme/~/publishing/campaigns/campaign-1/calendar',
-  ])('leaves modal ownership to the campaign calendar at %s', (pathname) => {
+  ])('leaves article ownership to the campaign calendar at %s', (pathname) => {
     usePathnameMock.mockReturnValue(pathname);
     render(
       <PublishingLayoutContent>
@@ -214,9 +212,20 @@ describe('PublishingLayoutContent', () => {
       </PublishingLayoutContent>,
     );
     expect(modalCallbacks.articleMount).not.toHaveBeenCalled();
+    expect(modalCallbacks.post?.isComposer).toBe(true);
   });
 
-  it('renders one New post button and leaves filters to the posts list', () => {
+  it.each(['/acme/~/publishing/overview', '/acme/main/publishing/overview'])(
+    'keeps %s focused on monitoring',
+    (pathname) => {
+      usePathnameMock.mockReturnValue(pathname);
+      render(<PublishingLayoutContent>Overview</PublishingLayoutContent>);
+      expect(screen.getByRole('button', { name: /refresh/i })).toBeVisible();
+      expect(screen.queryByRole('button', { name: /new post/i })).toBeNull();
+    },
+  );
+
+  it('leaves New post to the sidebar and filters to the posts list', () => {
     render(
       <PublishingLayoutContent>
         <div>child content</div>
@@ -225,8 +234,8 @@ describe('PublishingLayoutContent', () => {
 
     expect(screen.getByText('child content')).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: /new post/i }),
-    ).toBeInTheDocument();
+      screen.queryByRole('button', { name: /new post/i }),
+    ).not.toBeInTheDocument();
     expect(
       screen.queryByRole('link', { name: /new post/i }),
     ).not.toBeInTheDocument();
@@ -235,21 +244,21 @@ describe('PublishingLayoutContent', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('opens the unified composer without a format menu', async () => {
-    const user = userEvent.setup();
-    render(
-      <PublishingLayoutContent>
-        <div>posts</div>
-      </PublishingLayoutContent>,
-    );
-
-    await user.click(screen.getByRole('button', { name: /new post/i }));
-
-    expect(openModalMock).toHaveBeenCalledTimes(1);
-    expect(openModalMock).toHaveBeenCalledWith('modal-post-compose');
-    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
-    expect(screen.queryByRole('menuitem')).not.toBeInTheDocument();
-    expect(pushMock).not.toHaveBeenCalled();
+  it.each([
+    'overview',
+    'posts',
+    'calendar',
+    'approvals',
+    'posts/123',
+    'batches/123',
+    'campaigns',
+    'newsletter',
+  ])('hosts the sidebar composer without a toolbar CTA on %s', (route) => {
+    usePathnameMock.mockReturnValue(`/acme/main/publishing/${route}`);
+    render(<PublishingLayoutContent>Publishing</PublishingLayoutContent>);
+    expect(screen.queryByRole('button', { name: /new post/i })).toBeNull();
+    expect(modalCallbacks.post?.modalId).toBe('modal-post-compose');
+    expect(modalCallbacks.post?.isComposer).toBe(true);
   });
 
   it('mounts the composer with every connected account as a destination', () => {

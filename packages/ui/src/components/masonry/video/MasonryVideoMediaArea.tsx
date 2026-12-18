@@ -2,6 +2,7 @@
 
 import type { IMetadata, IVideo } from '@genfeedai/contracts/interfaces';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
+import { resolveIngredientAspectRatio } from '@genfeedai/utils/media/ingredient-aspect-ratio.util';
 import VideoPlayer from '@ui/display/video-player/VideoPlayer';
 import DropdownStatus from '@ui/dropdowns/status/DropdownStatus';
 import ExpiredVideoNotice from '@ui/masonry/shared/ExpiredVideoNotice';
@@ -36,50 +37,6 @@ type MasonryVideoMediaAreaProps = {
   onReprompt?: (video: IVideo) => void;
 };
 
-const ASPECT_RATIO_PAIR_PATTERN =
-  /^\s*(\d+(?:\.\d+)?)\s*[:/]\s*(\d+(?:\.\d+)?)\s*$/;
-
-function isPositiveFinite(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value) && value > 0;
-}
-
-function getAspectRatioStyle(
-  metadata: IMetadata | null,
-  video: IVideo,
-): React.CSSProperties {
-  if (isPositiveFinite(metadata?.width) && isPositiveFinite(metadata?.height)) {
-    return { aspectRatio: `${metadata.width} / ${metadata.height}` };
-  }
-
-  const record = video as unknown as {
-    aspectRatio?: unknown;
-    height?: unknown;
-    width?: unknown;
-  };
-  if (isPositiveFinite(record.width) && isPositiveFinite(record.height)) {
-    return { aspectRatio: `${record.width} / ${record.height}` };
-  }
-
-  const rawRatio =
-    (metadata as { aspectRatio?: unknown } | null)?.aspectRatio ??
-    record.aspectRatio;
-  if (isPositiveFinite(rawRatio)) {
-    return { aspectRatio: `${rawRatio}` };
-  }
-  if (typeof rawRatio === 'string') {
-    const match = ASPECT_RATIO_PAIR_PATTERN.exec(rawRatio);
-    if (match) {
-      const width = Number(match[1]);
-      const height = Number(match[2]);
-      if (isPositiveFinite(width) && isPositiveFinite(height)) {
-        return { aspectRatio: `${width} / ${height}` };
-      }
-    }
-  }
-
-  return { aspectRatio: '9 / 16' };
-}
-
 export default function MasonryVideoMediaArea({
   accessibleLabel,
   video,
@@ -112,7 +69,9 @@ export default function MasonryVideoMediaArea({
     className: 'cursor-pointer relative w-full',
     draggable: isDragEnabled && hasUpdateParent,
     onDragStartCapture: handleMediaDragStart,
-    style: getAspectRatioStyle(metadata, video),
+    style: {
+      aspectRatio: resolveIngredientAspectRatio(video, metadata) ?? '9 / 16',
+    },
     onClick: () => {
       if (!isFleetNsfwLocked) {
         onClickIngredient?.(video);

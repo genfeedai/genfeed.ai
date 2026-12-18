@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { isRecord } from '@genfeedai/contracts/constants/type-guards.constant';
+import { WORKFLOW_CATALOG_DATA } from '@genfeedai/contracts/constants/workflow-catalog.generated';
 import type {
   ContentSpecialistRole,
   DesktopCreativeDecisionKind,
@@ -131,17 +132,33 @@ export class LocalRunStore {
     reason = 'Local control plane restarted before turn finished.',
   ): number {
     const timestamp = this.now().toISOString();
-    const stmt = this.db.prepare(`
-      UPDATE local_runs
-      SET status = 'failed',
-          error_code = 'process-interrupted',
-          error_message = ?,
-          completed_at = COALESCE(completed_at, ?),
-          updated_at = ?
-      WHERE status = 'running'
-    `);
-    const info = stmt.run(reason, timestamp, timestamp);
-    return Number(info.changes);
+    const errorCode = 'process-interrupted';
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      this.db
+        .prepare(`
+          INSERT INTO local_run_events (turn_id, thread_id, kind, payload_json, created_at)
+          SELECT turn_id, thread_id, 'run.failed', ?, COALESCE(completed_at, ?)
+          FROM local_runs WHERE status = 'running'
+        `)
+        .run(JSON.stringify({ errorCode, errorMessage: reason }), timestamp);
+      const info = this.db
+        .prepare(`
+          UPDATE local_runs
+          SET status = 'failed',
+              error_code = ?,
+              error_message = ?,
+              completed_at = COALESCE(completed_at, ?),
+              updated_at = ?
+          WHERE status = 'running'
+        `)
+        .run(errorCode, reason, timestamp, timestamp);
+      this.db.exec('COMMIT');
+      return Number(info.changes);
+    } catch (error) {
+      this.db.exec('ROLLBACK');
+      throw error;
+    }
   }
 
   recordRunStart(input: RecordRunStartInput): LocalRunRecord {
@@ -406,12 +423,14 @@ export class LocalRunStore {
     // A session id and model belong to one runtime. When the runtime changes,
     // keep only values the caller supplied for the new runtime instead of
     // silently inheriting the previous runtime's session/model.
-    const modelAssignment = isRuntimeChange
-      ? 'excluded.active_model'
-      : 'COALESCE(excluded.active_model, local_thread_bindings.active_model)';
-    const sessionAssignment = isRuntimeChange
-      ? 'excluded.active_session_id'
-      : 'COALESCE(excluded.active_session_id, local_thread_bindings.active_session_id)';
+    const modelAssignment =
+      isRuntimeChange || input.activeModel !== undefined
+        ? 'excluded.active_model'
+        : 'COALESCE(excluded.active_model, local_thread_bindings.active_model)';
+    const sessionAssignment =
+      isRuntimeChange || input.activeSessionId !== undefined
+        ? 'excluded.active_session_id'
+        : 'COALESCE(excluded.active_session_id, local_thread_bindings.active_session_id)';
     this.db
       .prepare(`
         INSERT INTO local_thread_bindings (
@@ -440,8 +459,7 @@ export class LocalRunStore {
   }
 
   /**
-   * A caller-supplied child thread id must be new (or already a child of the
-   * same parent). Reusing an id that belongs to another thread would let a
+   * A child thread id must be new. Reusing an existing id would let a
    * fork/delegation rebind, and later read or cancel, an unrelated thread.
    */
   private assertChildThreadIdAvailable(
@@ -461,25 +479,16 @@ export class LocalRunStore {
     if (!isRecord(existing)) {
       return;
     }
-    const existingParent = readNullableStringField(
-      existing,
-      'parent_thread_id',
-    );
-    if (existingParent !== parentThreadId) {
-      throw new Error(
-        `Child thread id ${childThreadId} is already bound to another thread.`,
-      );
-    }
+    throw new Error('Child thread id is already bound to a thread.');
   }
 
   forkThread(
-    input: IDesktopLocalThreadForkRequest,
+    input: IDesktopLocalThreadForkRequest & { childThreadId: string },
   ): IDesktopLocalThreadForkRecord {
     const createdAt = this.now().toISOString();
     const forkId = `fork_${crypto.randomBytes(10).toString('base64url')}`;
-    const childThreadId =
-      input.childThreadId?.trim() ||
-      `fork-thread-${crypto.randomBytes(8).toString('base64url')}`;
+    const childThreadId = input.childThreadId.trim();
+    if (!childThreadId) throw new Error('A child thread id is required.');
     this.assertChildThreadIdAvailable(input.parentThreadId, childThreadId);
     const title = input.title?.trim() || 'Variation branch';
     const parentLineage = this.getThreadLineage(input.parentThreadId);
@@ -572,9 +581,13 @@ export class LocalRunStore {
     this.assertChildThreadIdAvailable(input.parentThreadId, childThreadId);
     const runtimeKey = input.runtimeKey ?? specialist.defaultRuntimeKey;
     const workflowSlug =
-      input.workflowSlug !== undefined
-        ? input.workflowSlug
-        : specialist.defaultWorkflowSlug;
+      input.workflowSlug?.trim() || specialist.defaultWorkflowSlug;
+    if (
+      workflowSlug &&
+      !WORKFLOW_CATALOG_DATA.some((entry) => entry.key === workflowSlug)
+    ) {
+      throw new Error('Unknown catalog workflow.');
+    }
 
     this.db
       .prepare(`
@@ -626,6 +639,23 @@ export class LocalRunStore {
       return null;
     }
     const timestamp = this.now().toISOString();
+    if (input.childThreadId) {
+      const delegation = this.getDelegation(input.taskId);
+      if (!delegation) return null;
+      const child = this.getThreadLineage(input.childThreadId);
+      if (
+        input.childThreadId === delegation.parentThreadId ||
+        (child.parentThreadId &&
+          child.parentThreadId !== delegation.parentThreadId)
+      ) {
+        throw new Error('Invalid delegation child thread.');
+      }
+      this.upsertThreadBinding({
+        threadId: input.childThreadId,
+        parentThreadId: delegation.parentThreadId,
+        specialistRole: delegation.role,
+      });
+    }
     const isTerminal =
       input.status === 'completed' ||
       input.status === 'failed' ||

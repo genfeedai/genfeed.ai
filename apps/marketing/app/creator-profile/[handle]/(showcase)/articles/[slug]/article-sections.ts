@@ -106,14 +106,19 @@ export function buildArticleSections(sanitizedHtml: string): ArticleSections {
       const existingId = attributes.match(ID_ATTRIBUTE_PATTERN)?.[2];
       const baseId =
         slugifyHeading(existingId ?? '') || slugifyHeading(label) || 'section';
-      const seen = usedIds.get(baseId) ?? 0;
-      usedIds.set(baseId, seen + 1);
-      const id = seen === 0 ? baseId : `${baseId}-${seen + 1}`;
+      let id = baseId;
+      let suffix = usedIds.get(baseId) ?? 1;
+      while (usedIds.has(id)) {
+        suffix += 1;
+        id = `${baseId}-${suffix}`;
+      }
+      usedIds.set(baseId, suffix);
+      if (id !== baseId) usedIds.set(id, 1);
       const level = rawLevel === '2' ? 2 : 3;
       sections.push({ id, label, level });
 
       const keptAttributes = attributes.replace(ID_ATTRIBUTE_PATTERN, '');
-      return `<h${level} id="${id}" class="scroll-mt-24"${keptAttributes}>${inner}<a class="gen-heading-anchor" href="#${id}" aria-hidden="true" tabindex="-1">#</a></h${level}>`;
+      return `<h${level} id="${id}" class="scroll-mt-24"${keptAttributes}>${inner}<a class="gen-heading-anchor" href="#${id}" aria-label="Copy link to section ${id}">#</a></h${level}>`;
     },
   );
 

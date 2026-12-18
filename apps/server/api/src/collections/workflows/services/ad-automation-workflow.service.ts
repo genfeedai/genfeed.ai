@@ -11,8 +11,10 @@ import { AdPerformanceService } from '@api/collections/ad-performance/services/a
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { scopedWhere } from '@api/index';
 import { GoogleAdsService } from '@api/services/integrations/google-ads/services/google-ads.service';
+import { GoogleAdsAccountsService } from '@api/services/integrations/google-ads/services/google-ads-accounts.service';
 import { MetaAdsService } from '@api/services/integrations/meta-ads/services/meta-ads.service';
 import { TikTokAdsService } from '@api/services/integrations/tiktok-ads/services/tiktok-ads.service';
+import { TikTokAdsOAuthService } from '@api/services/integrations/tiktok-ads/services/tiktok-ads-oauth.service';
 import { CredentialPlatform } from '@genfeedai/contracts';
 import {
   type NormalizedAdPerformanceRecord,
@@ -82,7 +84,9 @@ export class AdAutomationWorkflowService {
     private readonly auditLogService: AdOptimizationAuditLogsService,
     private readonly metaAdsService: MetaAdsService,
     private readonly googleAdsService: GoogleAdsService,
+    private readonly googleAdsAccountsService: GoogleAdsAccountsService,
     private readonly tikTokAdsService: TikTokAdsService,
+    private readonly tikTokAdsOAuthService: TikTokAdsOAuthService,
   ) {}
 
   async discoverCredentials(
@@ -215,32 +219,34 @@ export class AdAutomationWorkflowService {
         CredentialPlatform.GOOGLE_ADS,
       );
       const accessToken = this.decryptRequired(credential.accessToken);
-      const customers =
-        await this.googleAdsService.listAccessibleCustomers(accessToken);
-      for (const customer of customers.filter((item) => !item.isManager)) {
+      const accounts =
+        await this.googleAdsAccountsService.listSelectable(accessToken);
+      for (const account of accounts) {
+        const loginCustomerId =
+          account.managerId ?? credential.externalParentId ?? undefined;
         const campaigns = await this.googleAdsService.listCampaigns(
           accessToken,
-          customer.id,
-          undefined,
-          reference.externalHandle,
+          account.id,
+          { isRemovedIncluded: true },
+          loginCustomerId,
         );
         for (const campaign of campaigns) {
           const metrics = await this.googleAdsService.getCampaignMetrics(
             accessToken,
-            customer.id,
+            account.id,
             campaign.id,
             {
               dateRange: { endDate, startDate },
               limit: 1000,
               segmentByDate: true,
             },
-            reference.externalHandle,
+            loginCustomerId,
           );
           rows.push({
-            accountId: customer.id,
+            accountId: account.id,
             brandId: reference.brandId,
             credentialId: reference.credentialId,
-            currency: customer.currencyCode,
+            currency: account.currencyCode,
             metrics,
           });
         }
@@ -283,10 +289,17 @@ export class AdAutomationWorkflowService {
       const credential = await this.resolveCredential(
         organizationId,
         reference.credentialId,
-        CredentialPlatform.TIKTOK,
+        CredentialPlatform.TIKTOK_ADS,
       );
       const accessToken = this.decryptRequired(credential.accessToken);
-      const accounts = await this.tikTokAdsService.getAdAccounts(accessToken);
+      const advertiserIds =
+        await this.tikTokAdsOAuthService.listAuthorizedAdvertiserIds(
+          accessToken,
+        );
+      const accounts = await this.tikTokAdsService.getAdAccounts(
+        accessToken,
+        advertiserIds,
+      );
       for (const account of accounts) {
         const campaigns = await this.tikTokAdsService.listCampaigns(
           accessToken,
@@ -773,10 +786,14 @@ export class AdAutomationWorkflowService {
   private readPlatform(value: unknown): CredentialPlatform {
     if (
       value === CredentialPlatform.FACEBOOK ||
-      value === CredentialPlatform.GOOGLE_ADS ||
-      value === CredentialPlatform.TIKTOK
+      value === CredentialPlatform.GOOGLE_ADS
     ) {
       return value;
+    }
+    // Seeded sync workflows name the ad network; its ad accounts live on their
+    // own credential, apart from the organic TikTok login.
+    if (value === CredentialPlatform.TIKTOK) {
+      return CredentialPlatform.TIKTOK_ADS;
     }
     throw new Error('Ad credential discovery requires a supported platform');
   }

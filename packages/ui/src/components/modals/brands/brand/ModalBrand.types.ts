@@ -87,7 +87,7 @@ export function isAccessTokenExpired(
  */
 export type AccountConnectionStatusInput = Pick<
   BrandDetailSocialConnection,
-  'accessTokenExpiry' | 'externalId' | 'isConnected'
+  'accountHealth' | 'accessTokenExpiry' | 'externalId' | 'isConnected'
 >;
 
 /**
@@ -116,7 +116,10 @@ export function getAccountConnectionStatus(
     return 'needsReconnect';
   }
 
-  if (connection.isConnected === false) {
+  if (
+    connection.accountHealth?.reconnect?.isAvailable ||
+    connection.isConnected === false
+  ) {
     return 'needsReconnect';
   }
 

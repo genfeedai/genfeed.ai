@@ -12,7 +12,7 @@ connected channels. Work in Genfeed or connect the AI agent you already use.
 
 **If Genfeed is useful, [star it on GitHub](https://github.com/genfeedai/genfeed.ai) ⭐ so others can find it.**
 
-![A prompt typed in Genfeed Playground, a real image generated with FLUX 1 Schnell, then approved](docs/assets/readme/generation.gif)
+![A prompt typed in Genfeed Playground, a real image generated with FLUX 1 Schnell, then approved](https://cdn.genfeed.ai/assets/docs/readme/generation.gif)
 
 _One real generation on a self-hosted instance: prompt, generate, approve. About 20 seconds, unedited apart from trimming._
 
@@ -146,23 +146,24 @@ Docs index for agents: https://docs.genfeed.ai/llms.txt
 Already on the hosted product? Skip installation and authorize with browser OAuth.
 Every client, Claude included, uses `https://mcp.genfeed.ai/mcp`.
 
-The standard MCP preset is approval-first: an agent can generate, draft, and schedule, but
-publishing waits for a human. What each surface exposes and why is in
+API keys made with the MCP preset can generate, draft, and schedule, but not publish directly.
+An agent you sign in with has to confirm with you in chat before it publishes; a brand can
+require a person to approve every post in Genfeed instead. What each surface exposes and why is in
 [Agent Surface](docs/agent-surface.md).
 
 Captured from the real self-hosted app, v0.2.17, 1440×900 dark theme. The
 posts and the agent conversation are seeded demo content, not a live
 generation. Regenerate with `bun run readme:capture`.
 
-![Agent conversation in Genfeed: a brief for a launch week recap and the agent's drafted X and LinkedIn posts](docs/assets/readme/agent-shell.png)
+![Agent conversation in Genfeed: a brief for a launch week recap and the agent's drafted X and LinkedIn posts](https://cdn.genfeed.ai/assets/docs/readme/agent-shell.png)
 
 _Agent: a brief in, drafts out. Both posts wait in Publishing for approval._
 
-![Publishing posts list with scheduled, draft and published posts across X, LinkedIn, Instagram, TikTok and YouTube](docs/assets/readme/publishing-desk.png)
+![Publishing posts list with scheduled, draft and published posts across X, LinkedIn, Instagram, TikTok and YouTube](https://cdn.genfeed.ai/assets/docs/readme/publishing-desk.png)
 
 _Publish: scheduled, draft and published posts in one list._
 
-![Visual workflow editor showing the Research to Content workflow: Search Knowledge, Generate Post Draft, Collect Workflow Output](docs/assets/readme/automation-workflows.png)
+![Visual workflow editor showing the Research to Content workflow: Search Knowledge, Generate Post Draft, Collect Workflow Output](https://cdn.genfeed.ai/assets/docs/readme/automation-workflows.png)
 
 _Automate: the Research to Content workflow template in the visual editor._
 

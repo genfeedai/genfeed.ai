@@ -101,6 +101,7 @@ function MasonryImageTile({
   onMarkRejected,
   onMarkArchived,
   onSeeDetails,
+  onOpenFullSize,
   onRename,
   onConvertToVideo,
   onUseAsVideoReference,
@@ -341,6 +342,7 @@ function MasonryImageTile({
           onVoteIngredient={onVoteIngredient}
           onPublishIngredient={onPublishIngredient}
           onSeeDetails={onSeeDetails}
+          onOpenFullSize={onOpenFullSize}
           onRename={onRename}
           onShareIngredient={onShareIngredient}
           onToggleFavorite={onToggleFavorite}

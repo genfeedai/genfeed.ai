@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { findAdminRouteContainmentViolations } from './check-hardcoded-app-routes';
+import {
+  findAdminRouteContainmentViolations,
+  findHardcodedAppRoutes,
+} from './check-hardcoded-app-routes';
 
 const ADMIN_FILE =
   'apps/web/app/(protected)/admin/content/example/example-page.tsx';
@@ -59,5 +62,47 @@ describe('admin route containment guard', () => {
         path: '/analytics',
       },
     ]);
+  });
+});
+
+describe('hardcoded app route guard', () => {
+  const findPaths = (source: string) =>
+    findHardcodedAppRoutes(source, 'apps/web/src/example.tsx').map(
+      (violation) => violation.path,
+    );
+
+  it('accepts route constants, builders and non-route paths', () => {
+    expect(
+      findPaths(`
+        const logo = '/images/logo.png';
+        <Link href={href(APP_ROUTES.SETTINGS.ROOT)} />;
+        <Link href={\`\${APP_ROUTES.AGENT.ROOT}/\${id}\`} />;
+        <a href="/">Home</a>;
+        <a href="https://example.com/settings">Docs</a>;
+        value.replace('/a', '/b');
+      `),
+    ).toEqual([]);
+  });
+
+  it('rejects known routes wherever the literal appears', () => {
+    expect(
+      findPaths(`
+        <Link href={orgHref('/settings/brands')} />;
+        <List basePath="/analytics" />;
+        const isAgent = pathname.startsWith('/agent');
+        push(\`/agent/\${id}\`);
+      `),
+    ).toEqual(['/settings/brands', '/analytics', '/agent', '/agent/']);
+  });
+
+  it('rejects links to pages that no route constant names', () => {
+    expect(
+      findPaths(`
+        <Link href={href('/bots')} />;
+        push(href(\`/videos/\${id}\`));
+        router.push(isBrand ? \`/brands/\${id}\` : fallback);
+        const item = { href: '/gone' };
+      `),
+    ).toEqual(['/bots', '/videos/', '/brands/', '/gone']);
   });
 });

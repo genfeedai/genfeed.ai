@@ -54,6 +54,7 @@ describe.skipIf(!connectionString)(
     let reader: Workspace;
     let creator: Workspace;
     let credits: CreditsUtilsService;
+    let ledger: CreditTransactionsService;
 
     function workspace(role: string): Workspace {
       return {
@@ -128,14 +129,9 @@ describe.skipIf(!connectionString)(
       const prismaService = asPrismaService(database());
       const transaction = new TransactionUtil(prismaService, logger);
       const balance = new CreditBalanceService(prismaService, logger);
-      const ledger = new CreditTransactionsService(
-        prismaService,
-        logger,
-        balance,
-        {
-          invalidate: vi.fn().mockResolvedValue(undefined),
-        } as unknown as CacheInvalidationService,
-      );
+      ledger = new CreditTransactionsService(prismaService, logger, balance, {
+        invalidate: vi.fn().mockResolvedValue(undefined),
+      } as unknown as CacheInvalidationService);
       const socket = {
         emit: vi.fn().mockResolvedValue(undefined),
       } as unknown as NotificationsPublisherService;
@@ -210,6 +206,58 @@ describe.skipIf(!connectionString)(
     const refundExpiry = new Date('2030-01-01T00:00:00Z');
 
     describe('a refund of a spend that used earned credits', () => {
+      it('replays aborted ledger transactions without double charging or refunding', async () => {
+        await seedWorkspace(creator, {
+          balance: 10,
+          earnedBalance: 6,
+          paid: true,
+        });
+        const persist = ledger.createTransactionEntry.bind(ledger);
+        const write = vi.spyOn(ledger, 'createTransactionEntry');
+        const { organizationId, userId } = creator;
+        const entries = () =>
+          database().creditTransaction.count({ where: { organizationId } });
+        // Force a rollback after both the balance and the activity have been written.
+        write.mockImplementationOnce(async (...args) => {
+          await persist(...args);
+          throw Object.assign(new Error('TransactionWriteConflict'), {
+            name: 'DriverAdapterError',
+            cause: { originalCode: '40001' },
+          });
+        });
+        await credits.deductCreditsFromOrganization(
+          organizationId,
+          userId,
+          7,
+          'Image generation',
+          ActivitySource.SCRIPT,
+        );
+        expect(await wallet(creator)).toMatchObject({
+          balance: 3,
+          earnedBalance: 3,
+          earnedSpent: 3,
+        });
+        expect(await entries()).toBe(2);
+        write.mockImplementationOnce(async (...args) => {
+          await persist(...args);
+          throw Object.assign(new Error('Write conflict'), { code: 'P2034' });
+        });
+        await credits.refundOrganizationCredits(
+          organizationId,
+          7,
+          'generation-refund',
+          'Generation failed',
+          refundExpiry,
+          { idempotencyKey: 'aborted-refund' },
+        );
+        expect(await wallet(creator)).toMatchObject({
+          balance: 10,
+          earnedBalance: 6,
+          earnedSpent: 0,
+        });
+        expect(await entries()).toBe(3);
+      });
+
       it('restores the earned part, which then survives a plan reset', async () => {
         await seedWorkspace(creator, {
           balance: 10,

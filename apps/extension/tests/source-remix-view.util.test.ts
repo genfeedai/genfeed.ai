@@ -1,10 +1,14 @@
-import { brandRemixRunViewSchema } from '@genfeedai/contracts/api-types/contracts/brand-remix-run.contract';
+import {
+  brandRemixOrganicPlatformValues,
+  brandRemixRunViewSchema,
+} from '@genfeedai/contracts/api-types/contracts/brand-remix-run.contract';
 import { describe, expect, it } from 'vitest';
 import type { BrandRemixRunView } from '../src/models/source-remix.model';
 import {
   failureReason,
   hasOpenQuote,
   quoteSummary,
+  REMIX_TARGET_PLATFORMS,
   remixStage,
   variantProgress,
 } from '../src/utils/source-remix-view.util';
@@ -22,6 +26,12 @@ function quoteOf(run: BrandRemixRunView) {
 const NOW = Date.parse('2026-10-12T10:05:00.000Z');
 const openQuote = remixQuote({
   expiresAt: '2026-10-12T10:20:00.000Z',
+});
+
+it('offers every organic remix destination exactly once', () => {
+  expect(REMIX_TARGET_PLATFORMS.map(({ value }) => value).sort()).toEqual(
+    [...brandRemixOrganicPlatformValues].sort(),
+  );
 });
 
 describe('remix stage', () => {

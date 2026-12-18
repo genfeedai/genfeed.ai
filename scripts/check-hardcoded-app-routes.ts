@@ -1,37 +1,39 @@
 /**
- * Guard: navigation sinks must reference the central `APP_ROUTES` constant tree
- * (and the `createBrandAppRoute` / `createOrganizationAppRoute` builders) rather
- * than hardcoding route-root string literals.
+ * Guard: app routes come from the central `APP_ROUTES` constant tree (and the
+ * `createBrandAppRoute` / `createOrganizationAppRoute` builders), never from
+ * string literals.
  *
  * The canonical route constants live in
- * `packages/contracts/src/constants/routes.constant.ts`. Restating a route as an inline
- * string (`href="/settings/api-keys"`, `push('/workspace/inbox')`) means a
- * later route rename updates the constant but silently leaves the literal behind.
+ * `packages/contracts/src/constants/routes.constant.ts`. Restating a route as a
+ * literal means a later rename updates the constant but leaves a dead link behind.
  *
- * WHAT THIS FLAGS (only navigation sinks — never data/config/comparisons):
- *   - JSX `href` / `to` attributes whose value is a plain string literal (single,
- *     double, or non-interpolated template) beginning with a known route root.
- *   - `push()` / `replace()` / `redirect()` / `assign()` calls whose SOLE argument
- *     is such a string literal.
+ * WHAT THIS FLAGS:
+ *   - Any string or template literal in app source that starts with a known route
+ *     root: links, config objects, path comparisons, defaults. The roots are
+ *     derived from `APP_ROUTES`, so a new route is covered as soon as it exists.
+ *   - Any other literal path given to a navigation sink (`href`/`to`, `push()`,
+ *     `redirect()`, `useOrgUrl()` helpers). It names no known route, so it is
+ *     most likely a link to a page that was removed.
  *   - Playwright `.goto()` calls and shared route-render helpers whose route is
  *     inside a known app-route family, including dynamic descendants.
  *
  * WHAT THIS DELIBERATELY IGNORES:
- *   - `href={APP_ROUTES.X}` / `push(createBrandAppRoute(...))` — already migrated.
- *   - Object-property route data (`href: '/x'` in menu configs) — not a nav sink.
- *   - `String.prototype.replace('/a', '/b')` — two args, so the literal is not the
- *     sole argument and is left untouched.
- *   - `.startsWith('/x')`, `path === '/x'` — path inspection, not navigation.
- *   - Unit tests, story fixtures, and `routes.constant.ts` itself. Playwright E2E
- *     navigation is checked separately because it exercises the production routes.
+ *   - API endpoint paths, which can share a first segment with a page
+ *     (`/settings`, `/agent/threads`). The files that own them are excluded.
+ *   - Unit tests, story fixtures, and `routes.constant.ts` itself.
  */
 
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { globSync } from 'glob';
-import { APP_ROUTES } from '../packages/contracts/src/constants/routes.constant';
+import ts from 'typescript';
+import {
+  APP_ROUTE_PREFIXES,
+  APP_ROUTES,
+} from '../packages/contracts/src/constants/routes.constant';
 
 const QUERY_OR_HASH_PATTERN = /[?#]/;
+const ROUTE_ROOT_PATTERN = /^\/([a-z][\w-]*)(?=[/?#]|$)/i;
 
 const logger = {
   error: (message: string) =>
@@ -41,7 +43,7 @@ const logger = {
 
 const INCLUDE_GLOBS = [
   'apps/web/**/*.{ts,tsx}',
-  'packages/ui/src/**/*.{ts,tsx}',
+  'packages/{agent,contexts,helpers,hooks,ui,utils}/**/*.{ts,tsx}',
 ];
 
 const PLAYWRIGHT_INCLUDE_GLOBS = ['playwright/e2e/**/*.{ts,tsx}'];
@@ -62,68 +64,51 @@ const EXCLUDE_GLOBS = [
   // public website landing pages, NOT the studio APP_ROUTES tree (whose roots
   // differ, e.g. LIBRARY.ROOT = /library). Out of scope here.
   '**/topbars/WebsiteTopbar.tsx',
+  // API endpoints and websocket channels, not pages.
+  'apps/web/src/lib/api/**',
+  'packages/agent/src/services/agent-api/**',
+  'packages/utils/network/websocket.util.ts',
 ];
 
-/**
- * Top-level route roots that have `APP_ROUTES.*` constants. Keep in sync with the
- * keys of `APP_ROUTES` in `packages/contracts/src/constants/routes.constant.ts`.
- */
-const ROUTE_ROOTS = [
-  'admin',
-  'agent',
-  'analytics',
-  'clipper',
-  'compose',
-  'discover',
-  'editor',
-  'library',
-  'login',
-  'logout',
-  'managed-credits',
-  'messages',
-  'motion',
-  'oauth',
-  'onboarding',
-  'automate',
-  'overview',
-  'playground',
-  'posts',
-  'request-access',
-  'settings',
-  'sign-up',
-  'storyboard',
-  'tasks',
-  'turbo',
-  'workflows',
-  'workspace',
-];
+function collectRouteValues(value: unknown): string[] {
+  if (typeof value === 'string') {
+    return [value];
+  }
+  if (!value || typeof value !== 'object') {
+    return [];
+  }
+  return Object.values(value).flatMap(collectRouteValues);
+}
 
-const ROOT_ALTERNATION = ROUTE_ROOTS.join('|');
+const CANONICAL_NON_ROOT_ROUTE_VALUES = [
+  ...new Set([
+    ...collectRouteValues(APP_ROUTES),
+    ...collectRouteValues(APP_ROUTE_PREFIXES),
+  ]),
+].filter((route) => route !== APP_ROUTES.ROOT);
 
-/**
- * A route-root string literal: a `'`, `"`, or backtick-quoted value that starts
- * with `/<root>` and (for template literals) contains no `${` interpolation
- * before the closing quote.
- */
-const ROUTE_LITERAL = `(['"\`])(\\/(?:${ROOT_ALTERNATION})(?:[/?#][^'"\`$]*)?)\\1`;
-
-/**
- * JSX `href` / `to` attribute bound to a route-root literal, either as a bare
- * attribute (`href="/x"`) or a braced expression (`href={'/x'}`).
- */
-const JSX_ATTR_PATTERN = new RegExp(
-  `\\b(?:href|to)=\\{?\\s*${ROUTE_LITERAL}`,
-  'g',
+const ROUTE_ROOTS = new Set(
+  CANONICAL_NON_ROOT_ROUTE_VALUES.map(getRouteRoot).filter(
+    (root): root is string => root !== undefined,
+  ),
 );
 
-/**
- * Navigation call whose SOLE argument is a route-root literal. The trailing `\)`
- * (rather than `,`) excludes two-argument `String.prototype.replace`.
- */
-const NAV_CALL_PATTERN = new RegExp(
-  `(?:push|replace|redirect|assign)\\(\\s*${ROUTE_LITERAL}\\s*\\)`,
-  'g',
-);
+const ROUTE_LITERAL = `(['"\`])(\\/(?:${[...ROUTE_ROOTS].join('|')})(?:[/?#][^'"\`$]*)?)\\1`;
+
+/** First segment of an absolute path, or undefined for anything else. */
+function getRouteRoot(value: string): string | undefined {
+  return ROUTE_ROOT_PATTERN.exec(value)?.[1];
+}
+
+const NAVIGATION_ATTRIBUTES = new Set(['href', 'to']);
+const NAVIGATION_CALLS = new Set([
+  'activeHref',
+  'href',
+  'orgHref',
+  'permanentRedirect',
+  'push',
+  'redirect',
+]);
 
 const PLAYWRIGHT_GOTO_PATTERN = new RegExp(
   `\\.goto\\(\\s*${ROUTE_LITERAL}`,
@@ -134,24 +119,6 @@ const PLAYWRIGHT_ROUTE_HELPER_PATTERN = new RegExp(
   `\\b(?:assertHealthy|assertRouteRenders|goToSettings|navigateTo)\\(\\s*[^,]+,\\s*${ROUTE_LITERAL}`,
   'g',
 );
-
-/**
- * Object-property route data: `href: '/x'` / `to: '/x'` inside menu/tab/card
- * config objects. Only `href`/`to` keys (colon form) — NOT `path:` (used for
- * non-navigation values like cookie paths) — to avoid false positives.
- */
-const OBJECT_PROP_PATTERN = new RegExp(
-  `\\b(?:href|to):\\s*${ROUTE_LITERAL}`,
-  'g',
-);
-
-/**
- * Route-root literals that intentionally remain — no exact `APP_ROUTES` constant
- * exists, or the value is pending a separate fix. Keep this list short and
- * documented; every entry is a deliberate exception, not a TODO to ignore.
- * Currently empty: the admin tab-strip debt it once held has been migrated.
- */
-const ALLOWLISTED_ROUTE_VALUES = new Set<string>([]);
 
 export type Violation = {
   file: string;
@@ -172,36 +139,17 @@ const ADMIN_ESCAPE_PATTERNS = [
   new RegExp(`\\bpathname\\s*(?:===|!==)\\s*${ADMIN_ESCAPE_LITERAL}`, 'g'),
 ];
 
-function collectRouteValues(value: unknown): string[] {
-  if (typeof value === 'string') {
-    return [value];
-  }
-  if (!value || typeof value !== 'object') {
-    return [];
-  }
-  return Object.values(value).flatMap(collectRouteValues);
-}
-
-const CANONICAL_APP_ROUTE_VALUES = new Set(collectRouteValues(APP_ROUTES));
-const CANONICAL_NON_ROOT_ROUTE_VALUES = [...CANONICAL_APP_ROUTE_VALUES].filter(
-  (route) => route !== APP_ROUTES.ROOT,
-);
-
 function collect(
   content: string,
   pattern: RegExp,
   filePath: string,
   rootDir: string,
   violations: Violation[],
-  shouldFlag: (routePath: string) => boolean = () => true,
+  shouldFlag: (routePath: string) => boolean,
 ): void {
   for (const match of content.matchAll(pattern)) {
     const routePath = match[2];
-    if (
-      !routePath ||
-      ALLOWLISTED_ROUTE_VALUES.has(routePath) ||
-      !shouldFlag(routePath)
-    ) {
+    if (!routePath || !shouldFlag(routePath)) {
       continue;
     }
     const index = match.index ?? 0;
@@ -222,16 +170,84 @@ function shouldFlagPlaywrightRoute(routePath: string): boolean {
   );
 }
 
+/** Text of a literal up to its first interpolation, or undefined. */
+function getLiteralText(node: ts.Node): string | undefined {
+  return ts.isStringLiteralLike(node) || ts.isTemplateHead(node)
+    ? node.text
+    : undefined;
+}
+
+function getCalleeName(call: ts.CallExpression): string | undefined {
+  if (ts.isIdentifier(call.expression)) {
+    return call.expression.text;
+  }
+  return ts.isPropertyAccessExpression(call.expression)
+    ? call.expression.name.text
+    : undefined;
+}
+
+/** Whether a literal's value is what a link or navigation call receives. */
+function isNavigationTarget(literal: ts.Node): boolean {
+  let node = ts.isTemplateHead(literal) ? literal.parent : literal;
+  while (
+    ts.isParenthesizedExpression(node.parent) ||
+    ts.isBinaryExpression(node.parent) ||
+    ts.isJsxExpression(node.parent) ||
+    (ts.isConditionalExpression(node.parent) && node.parent.condition !== node)
+  ) {
+    node = node.parent;
+  }
+
+  const { parent } = node;
+  if (ts.isJsxAttribute(parent) || ts.isPropertyAssignment(parent)) {
+    return NAVIGATION_ATTRIBUTES.has(parent.name.getText());
+  }
+  return (
+    ts.isCallExpression(parent) &&
+    parent.arguments[0] === node &&
+    NAVIGATION_CALLS.has(getCalleeName(parent) ?? '')
+  );
+}
+
+export function findHardcodedAppRoutes(
+  content: string,
+  file: string,
+): Violation[] {
+  const sourceFile = ts.createSourceFile(
+    file,
+    content,
+    ts.ScriptTarget.Latest,
+    true,
+    file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+  );
+  const violations: Violation[] = [];
+
+  const visit = (node: ts.Node): void => {
+    const routePath = getLiteralText(node);
+    const root = routePath === undefined ? undefined : getRouteRoot(routePath);
+    if (
+      routePath !== undefined &&
+      root !== undefined &&
+      (ROUTE_ROOTS.has(root) || isNavigationTarget(node))
+    ) {
+      const { line } = sourceFile.getLineAndCharacterOfPosition(
+        node.getStart(sourceFile),
+      );
+      violations.push({ file, line: line + 1, path: routePath });
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sourceFile);
+
+  return violations;
+}
+
 function findViolations(filePath: string, rootDir: string): Violation[] {
   const content = readFileSync(filePath, 'utf8');
-  const violations: Violation[] = [];
-  collect(content, JSX_ATTR_PATTERN, filePath, rootDir, violations);
-  collect(content, NAV_CALL_PATTERN, filePath, rootDir, violations);
-  collect(content, OBJECT_PROP_PATTERN, filePath, rootDir, violations);
-
   const relativeFilePath = path
     .relative(rootDir, filePath)
     .replaceAll('\\', '/');
+  const violations = findHardcodedAppRoutes(content, relativeFilePath);
   if (relativeFilePath.startsWith(ADMIN_SOURCE_PREFIX)) {
     violations.push(
       ...findAdminRouteContainmentViolations(content, relativeFilePath),
@@ -328,7 +344,7 @@ if (isMainModule()) {
 
   if (violations.length > 0) {
     logger.error(
-      'Hardcoded route-root literals found in navigation sinks. Use APP_ROUTES.*' +
+      'Hardcoded app routes found. Use APP_ROUTES.*' +
         ' constants, or createBrandAppRoute / createOrganizationAppRoute for' +
         ' org/brand-scoped links (both from @genfeedai/contracts/constants). Playwright' +
         ' navigation calls must use the same route contract.',
@@ -341,5 +357,5 @@ if (isMainModule()) {
     process.exit(1);
   }
 
-  logger.log('No hardcoded route-root literals found.');
+  logger.log('No hardcoded app routes found.');
 }

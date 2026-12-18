@@ -3,7 +3,10 @@ import { readHttpExceptionDetail } from '@api/helpers/utils/error-response/http-
 import type { AgentOnboardingToolHandler } from '@api/services/agent-orchestrator/tools/agent-onboarding-tool-handler.service';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { IngredientCategory } from '@genfeedai/contracts';
-import { createLibraryAssetRoute } from '@genfeedai/contracts/constants';
+import {
+  APP_ROUTES,
+  createLibraryAssetRoute,
+} from '@genfeedai/contracts/constants';
 import type { AgentToolResult } from '@genfeedai/contracts/interfaces';
 import type { LoggerService } from '@libs/logger/logger.service';
 import { traced } from '@libs/tracing/traced';
@@ -88,7 +91,7 @@ export function buildMediaGenerationIncompleteResult(params: {
               href: createLibraryAssetRoute(category, params.assetId),
               label: 'View Library',
             }
-          : { href: '/library/assets', label: 'Open Library' },
+          : { href: APP_ROUTES.LIBRARY.ASSETS, label: 'Open Library' },
         status: 'failed',
         summaryText: `${assetLabel} was not ready: "${params.promptPreview}". ${params.error}`,
         title: `${assetLabel} not ready`,

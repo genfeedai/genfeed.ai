@@ -1,7 +1,7 @@
 import { formatCompactNumber } from '@helpers/formatting/format/format.helper';
 import MetricCard from '@ui/card/metric-card/MetricCard';
 import { MetricCardGrid } from '@ui/dashboard/MetricCardGrid';
-import { Eye, Heart, Sparkles, TrendingUp } from 'lucide-react';
+import PlatformBadge from '@ui/display/platform-badge/PlatformBadge';
 import { useTranslations } from 'next-intl';
 import type { Props } from '@/features/analytics/props/hook-stat-cards.props';
 
@@ -17,33 +17,35 @@ export default function HookStatCards({
   return (
     <MetricCardGrid columns={4}>
       <MetricCard
-        icon={Eye}
+        appearance="inline"
         isLoading={isLoading}
         analyticsMetric="posts"
         label={translate('postsAnalyzed')}
-        size="md"
+        size="sm"
         value={String(analysisData.totalVideos)}
       />
       <MetricCard
-        icon={Sparkles}
+        appearance="inline"
         isLoading={isLoading}
         label={translate('hookPatterns')}
-        size="md"
+        size="sm"
         value={String(analysisData.hookEffectiveness.length)}
       />
       <MetricCard
-        icon={TrendingUp}
+        appearance="inline"
         isLoading={isLoading}
         label={translate('bestHookAvgEngagement')}
-        size="md"
+        size="sm"
         value={bestHook ? formatCompactNumber(bestHook.avgEngagement) : '-'}
       />
       <MetricCard
-        icon={Heart}
+        appearance="inline"
         isLoading={isLoading}
         label={translate('topPlatform')}
-        size="md"
-        value={topPlatform ? topPlatform.platform.toUpperCase() : '-'}
+        size="sm"
+        value={
+          topPlatform ? <PlatformBadge platform={topPlatform.platform} /> : '-'
+        }
       />
     </MetricCardGrid>
   );

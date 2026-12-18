@@ -9,6 +9,7 @@ import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import { useEffect, useMemo } from 'react';
 import { MobileAuthProvider, useMobileAuth } from '@/contexts/auth-context';
+import { GuestProvider } from '@/contexts/guest-context';
 import { MobileThemeProvider, useMobileTheme } from '@/contexts/theme-context';
 import { notificationsService } from '@/services/notifications.service';
 import { sentryService } from '@/services/sentry.service';
@@ -116,7 +117,9 @@ function ThemedApplication() {
     <NavigationThemeProvider value={navigationTheme}>
       <StatusBar style={resolvedTheme === 'dark' ? 'light' : 'dark'} />
       <AppInitializer />
-      <Slot />
+      <GuestProvider>
+        <Slot />
+      </GuestProvider>
     </NavigationThemeProvider>
   );
 }

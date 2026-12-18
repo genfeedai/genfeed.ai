@@ -1,4 +1,5 @@
 import {
+  type EventSlug,
   FILM_MAX_PETS,
   FILM_PET_SPECIES,
 } from '@genfeedai/contracts/constants';
@@ -10,7 +11,8 @@ export interface FilmPerson {
   name: string;
   age: string;
   role: string;
-  description: string;
+  /** What they look like, when there is no photo to draw them from. */
+  looks: Record<string, string>;
 }
 
 /**
@@ -19,6 +21,8 @@ export interface FilmPerson {
  */
 export interface FilmDraft {
   answers: Record<string, string>;
+  /** The buyer picks who the film is for; otherwise the link named them. */
+  asksRecipient: boolean;
   cast: FilmPerson[];
   email: string;
   extras: FilmPerson[];
@@ -33,11 +37,10 @@ export interface FilmDraft {
  * Facebook's browser, which drops the session when it closes, and a buyer who
  * comes back from the ad a day later should find their answers.
  */
-const KEY = 'genfeed.christmas-film';
-const VERSION = 1;
+const VERSION = 2;
 const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
-const MAX_CAST = 2;
-const MAX_EXTRAS = 6;
+export const MAX_CAST = 2;
+export const MAX_EXTRAS = 6;
 
 /** FNV-1a: the order token is a private link, so only its hash is stored. */
 function hash(text: string): string {
@@ -55,12 +58,14 @@ function hash(text: string): string {
  * its own.
  */
 export function filmDraftKey(
+  slug: EventSlug,
   recipient: string,
   photoOrderToken?: string,
 ): string {
+  const key = `genfeed.${slug}-film`;
   return photoOrderToken
-    ? `${KEY}.order-${hash(photoOrderToken)}`
-    : `${KEY}.${recipient}`;
+    ? `${key}.order-${hash(photoOrderToken)}`
+    : `${key}.${recipient}`;
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -78,9 +83,8 @@ function isAnswers(value: unknown): value is Record<string, string> {
 function isPerson(value: unknown): value is FilmPerson {
   return (
     isObject(value) &&
-    ['id', 'name', 'age', 'role', 'description'].every((field) =>
-      isText(value[field]),
-    )
+    ['id', 'name', 'age', 'role'].every((field) => isText(value[field])) &&
+    isAnswers(value.looks)
   );
 }
 
@@ -111,6 +115,7 @@ function isDraft(value: unknown): value is FilmDraft {
   return (
     isObject(value) &&
     isAnswers(value.answers) &&
+    typeof value.asksRecipient === 'boolean' &&
     isList(value.cast, isPerson, MAX_CAST) &&
     value.cast.length > 0 &&
     isList(value.extras, isPerson, MAX_EXTRAS) &&

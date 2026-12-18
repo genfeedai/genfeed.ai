@@ -6,6 +6,7 @@ import {
 } from '@contexts/analytics/analytics-context';
 import { AnalyticsMetric } from '@genfeedai/contracts';
 import {
+  APP_ROUTES,
   EMPTY_PAGE_TOTALS,
   ITEMS_PER_PAGE,
 } from '@genfeedai/contracts/constants';
@@ -58,7 +59,7 @@ const SORT_OPTIONS = [
 ] as const;
 
 export default function AnalyticsBrandsList({
-  basePath = '/analytics',
+  basePath = APP_ROUTES.ANALYTICS.ROOT,
   isBrandScoped = true,
 }: AnalyticsBrandsListProps) {
   const translate = useTranslations('pages.analytics.brandsList');
@@ -251,6 +252,7 @@ export default function AnalyticsBrandsList({
         ]}
       />
       <Table
+        isPaginated
         ariaLabel={translate('brands')}
         items={brandsData}
         isLoading={isLoading}
@@ -409,7 +411,9 @@ export default function AnalyticsBrandsList({
       <div className="mt-4">
         <AutoPagination
           showTotal
-          totalLabel="brands"
+          totalLabel={
+            totalBrands === 1 ? translate('brand') : translate('brands')
+          }
           totals={
             brandsResponse
               ? {

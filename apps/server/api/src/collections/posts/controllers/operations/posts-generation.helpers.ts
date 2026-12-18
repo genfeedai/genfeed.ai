@@ -1,3 +1,4 @@
+import type { TextDispatch } from '@api/collections/posts/services/text-dispatch.types';
 import type { CreditsGuardRequest } from '@api/helpers/guards/credits/credits.guard';
 import { isTwitterPlatform } from '@genfeedai/contracts';
 import { HttpException, HttpStatus } from '@nestjs/common';
@@ -13,6 +14,18 @@ export function resolveByokApiKeyOverride(
   request: Request,
 ): string | undefined {
   return (request as CreditsGuardRequest).creditsConfig?.byokApiKeyOverride;
+}
+
+/** The model the guard priced and the key it runs on; a route dispatches both. */
+export function resolveTextDispatch(request: Request): TextDispatch {
+  const { creditsConfig } = request as CreditsGuardRequest;
+  if (!creditsConfig?.modelKey) {
+    throw new Error('Text generation reached its route without a priced model');
+  }
+  return {
+    byokApiKey: creditsConfig.byokApiKeyOverride,
+    modelKey: creditsConfig.modelKey,
+  };
 }
 
 const MAX_RECEIPTED_THREAD_POSTS = 9;

@@ -31,6 +31,7 @@ import { z } from 'zod';
 import {
   createVisualCodeAcceptanceFixture,
   seedVisualCodeAcceptanceActor,
+  VISUAL_PREVIEW_FRAMES,
   type VisualCodeAcceptanceActor,
   type VisualCodeAcceptanceFixture,
 } from './visual-code-acceptance.fixture';
@@ -478,7 +479,17 @@ describe('visual-code connected backend and canonical Library acceptance', () =>
     expect(settlements[0]?.amount).toBe(revision.consumedCredits);
     expect(fixture.calls.llm).toEqual(['authoring', 'inspection']);
     expect(fixture.calls.rendererSubmissions).toHaveLength(2);
-    expect(fixture.calls.uploads).toHaveLength(5);
+    const storageRoot = `visual-code/${actor.organizationId}/${actor.brandId}/${revision.id}`;
+    expect(fixture.calls.uploads).toEqual([
+      ...VISUAL_PREVIEW_FRAMES.map(
+        (_, index) => `${storageRoot}/diagnostics/0-${index}.png`,
+      ),
+      `${storageRoot}/outputs/0.mp4`,
+      `${storageRoot}/outputs/1.png`,
+    ]);
+    expect(
+      z.array(z.object({ frame: z.number() })).parse(revision.preview),
+    ).toEqual(VISUAL_PREVIEW_FRAMES.map((frame) => ({ frame })));
     const beforeReplay = await persistedSnapshot(fixture, actor);
     const effects = {
       llm: [...fixture.calls.llm],

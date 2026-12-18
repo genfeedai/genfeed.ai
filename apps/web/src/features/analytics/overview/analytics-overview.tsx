@@ -57,7 +57,7 @@ const AnalyticsAgentDashboard = dynamic(
 
 export default function AnalyticsOverview({
   scope = PageScope.ORGANIZATION,
-  basePath = '/analytics',
+  basePath = APP_ROUTES.ANALYTICS.ROOT,
 }: AnalyticsOverviewProps) {
   const locale = useLocale();
   const translate = useTranslations('pages.analytics.overview');
@@ -113,7 +113,6 @@ export default function AnalyticsOverview({
   if (isEmptyOverview && !isLoading) {
     return (
       <>
-        {search}
         <AnalyticsReportingFilters />
         <EmptyState
           surface="card"
@@ -124,13 +123,13 @@ export default function AnalyticsOverview({
             onClick: () => router.push(connectAccountsHref),
           }}
         />
+        {search}
       </>
     );
   }
 
   return (
     <>
-      {search}
       <AnalyticsAgentDashboard
         agentBlocks={agentBlocks}
         currentUser={currentUser}
@@ -279,6 +278,7 @@ export default function AnalyticsOverview({
           scope={scope}
           topPosts={topPosts}
         />
+        {search}
       </div>
     </>
   );

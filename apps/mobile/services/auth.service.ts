@@ -1,3 +1,5 @@
+import { AuthRequest } from 'expo-auth-session';
+import { randomUUID } from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
 import { API_URL } from '@/services/api/base-http.service';
 
@@ -31,10 +33,6 @@ interface BetterAuthSessionResponse {
 
 interface BetterAuthSignInResponse {
   user?: BetterAuthUserResponse | null;
-}
-
-interface BetterAuthSocialSignInResponse extends BetterAuthSignInResponse {
-  token?: string;
 }
 
 function normalizeUser(
@@ -223,37 +221,66 @@ export const mobileAuthService = {
     return { cookieHeader, user };
   },
 
-  async signInWithGoogleIdToken(input: {
-    accessToken?: string | null;
-    idToken: string;
-    nonce?: string | null;
-  }): Promise<{ cookieHeader: string; user: MobileAuthUser }> {
-    const { cookieHeader, data } =
-      await authFetch<BetterAuthSocialSignInResponse>('/sign-in/social', {
-        body: JSON.stringify({
-          disableRedirect: true,
-          idToken: {
-            accessToken: input.accessToken ?? undefined,
-            nonce: input.nonce ?? undefined,
-            token: input.idToken,
-          },
-          provider: 'google',
-        }),
-        method: 'POST',
-      });
-    const user = normalizeUser(data?.user);
-
-    if (!cookieHeader || !user) {
-      throw new Error(
-        'Google sign in did not return a usable Better Auth session.',
-      );
-    }
-
+  async signInWithGoogle() {
+    const request = new AuthRequest({
+      clientId: 'genfeed-mobile',
+      redirectUri: 'genfeed://auth',
+      state: randomUUID(),
+      usePKCE: true,
+    });
+    const discovery = {
+      authorizationEndpoint: 'https://app.genfeed.ai/oauth/cli',
+    };
+    const config = await request.getAuthRequestConfigAsync();
+    if (!config.codeChallenge || !request.codeVerifier)
+      throw new Error('Could not start secure sign-in.');
+    const params = new URLSearchParams({
+      desktop: '1',
+      return_to: request.redirectUri,
+      state: request.state,
+      code_challenge: config.codeChallenge,
+      code_challenge_method: 'S256',
+    });
+    const url = new URL('https://app.genfeed.ai/login');
+    url.searchParams.set('provider', 'google');
+    url.searchParams.set('callbackUrl', `/oauth/cli?${params.toString()}`);
+    const result = await request.promptAsync(discovery, {
+      url: url.toString(),
+    });
+    if (result.type === 'cancel' || result.type === 'dismiss') return null;
+    if (
+      result.type !== 'success' ||
+      result.params.state !== request.state ||
+      !result.params.code ||
+      result.url.split('?')[0] !== request.redirectUri
+    )
+      throw new Error('Invalid sign-in response. Try again.');
+    const { data } = await authFetch<{
+      session?: { cookieName: string; cookieValue: string };
+    }>('/desktop/exchange', {
+      method: 'POST',
+      body: JSON.stringify({
+        code: result.params.code,
+        codeVerifier: request.codeVerifier,
+        state: request.state,
+        mobileSession: true,
+      }),
+    });
+    if (
+      !data?.session?.cookieValue ||
+      ![
+        'better-auth.session_token',
+        '__Secure-better-auth.session_token',
+      ].includes(data.session.cookieName)
+    )
+      throw new Error('Missing sign-in session.');
+    const cookieHeader = `${data.session.cookieName}=${data.session.cookieValue}`;
+    const user = await this.refreshSession(cookieHeader, () => false);
+    if (!user) throw new Error('Your session expired. Try again.');
     await Promise.all([
       SecureStore.setItemAsync(SESSION_COOKIE_KEY, cookieHeader),
       SecureStore.setItemAsync(USER_KEY, JSON.stringify(user)),
     ]);
-
     return { cookieHeader, user };
   },
 

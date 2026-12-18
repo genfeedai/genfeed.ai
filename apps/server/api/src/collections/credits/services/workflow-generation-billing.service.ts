@@ -2,7 +2,11 @@ import { isCreditTransactionConflict } from '@api/collections/credits/services/c
 import { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import { ReservationEvidenceChangedException } from '@api/collections/credits/services/reservation-evidence-changed.exception';
 import { readWorkflowFalCompletionEvidence } from '@api/collections/credits/services/workflow-fal-completion-evidence.util';
-import { retryTransactionStart } from '@api/collections/workflows/utils/serializable-retry.util';
+import {
+  MAX_SERIALIZABLE_CONFLICT_ATTEMPTS,
+  retryTransactionStart,
+  waitForConflictBackoff,
+} from '@api/collections/workflows/utils/serializable-retry.util';
 import { BusinessLogicException } from '@api/exceptions/business-logic.exception';
 import { quoteSnapshotHash } from '@api/helpers/utils/credits/quote-snapshot.util';
 import {
@@ -56,14 +60,6 @@ import { z } from 'zod';
  */
 const FUNDING_TRANSACTION_MAX_WAIT_MS = 10_000;
 const FUNDING_TRANSACTION_TIMEOUT_MS = 30_000;
-
-/**
- * A write conflict was retried twice with no delay, so runs that started on
- * the same hourly tick lost every try (API-GENFEED-AI-KJ, -KF, -KD). Retries
- * now back off with jitter, over more attempts.
- */
-const FUNDING_CONFLICT_ATTEMPTS = 5;
-const FUNDING_CONFLICT_BACKOFF_MS = 50;
 
 /** Gives the original finalization time to finish before the sweep retries it. */
 const TERMINAL_CLOSE_GRACE_MS = 10 * 60 * 1000;
@@ -604,9 +600,9 @@ export class WorkflowGenerationBillingService {
           workloadType: WORKFLOW_GENERATION_WORKLOAD_TYPE,
         },
       });
-      for (const { organizationId, workloadId } of holds) {
+      for (const { id, organizationId, workloadId } of holds) {
         if (!workloadId || closed >= limit) continue;
-        closed += await this.closeIfTerminal(workloadId, organizationId);
+        closed += await this.closeIfTerminal(id, workloadId, organizationId);
       }
       if (holds.length < TERMINAL_CLOSE_PAGE_SIZE) break;
       cursor = holds[holds.length - 1].id;
@@ -615,6 +611,7 @@ export class WorkflowGenerationBillingService {
   }
 
   private async closeIfTerminal(
+    reservationId: string,
     executionId: string,
     organizationId: string,
   ): Promise<number> {
@@ -632,7 +629,12 @@ export class WorkflowGenerationBillingService {
       });
       if (!execution) return 0;
       await this.closeExecution(executionId, organizationId);
-      return 1;
+      const isUnsettled = await this.reportUnsettledHold(
+        reservationId,
+        executionId,
+        organizationId,
+      );
+      return isUnsettled ? 0 : 1;
     } catch (error: unknown) {
       this.logger.error('Workflow hold terminal close failed', error, {
         executionId,
@@ -640,6 +642,40 @@ export class WorkflowGenerationBillingService {
       });
       return 0;
     }
+  }
+
+  /**
+   * An operation that may have reached its provider keeps the whole hold until
+   * its outcome is proven. Nothing else reports that, so name what it waits on.
+   */
+  private async reportUnsettledHold(
+    reservationId: string,
+    executionId: string,
+    organizationId: string,
+  ): Promise<boolean> {
+    const hold = await this.prisma.creditReservation.findFirst({
+      select: { amount: true, metadata: true },
+      where: {
+        id: reservationId,
+        isDeleted: false,
+        organizationId,
+        status: CreditReservationStatus.RESERVED,
+      },
+    });
+    if (!hold) return false;
+    const metadata = z.record(z.string(), z.unknown()).parse(hold.metadata);
+    const { operations } = fundingSchema.parse(metadata.workflowFunding);
+    this.logger.warn('Workflow hold of a terminal execution cannot settle', {
+      amount: Number(hold.amount),
+      executionId,
+      operations: operations.map(({ operationId, phase }) => ({
+        operationId,
+        phase,
+      })),
+      organizationId,
+      reservationId,
+    });
+    return true;
   }
 
   /** Reattaches preparing/orphan holds and closes tombstones without inventing provider failure. */
@@ -913,19 +949,12 @@ export class WorkflowGenerationBillingService {
         );
       } catch (error: unknown) {
         if (
-          attempt >= FUNDING_CONFLICT_ATTEMPTS ||
+          attempt >= MAX_SERIALIZABLE_CONFLICT_ATTEMPTS ||
           !isCreditTransactionConflict(error)
         )
           throw error;
         this.logger.warn('Retrying workflow funding transaction conflict');
-        // Scheduled workflows start together on the hour, so runs that lost a
-        // conflict and retried at once would collide again on the same tick.
-        await new Promise((resolve) =>
-          setTimeout(
-            resolve,
-            FUNDING_CONFLICT_BACKOFF_MS * attempt * (1 + Math.random()),
-          ),
-        );
+        await waitForConflictBackoff(attempt);
       }
     }
   }

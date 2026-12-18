@@ -97,6 +97,7 @@ export async function handleAnalyticsTool(
       const linkedInAnalytics = await client.getLinkedInAnalytics(
         args.contentId as string,
         (args.timeRange as string) || '7d',
+        ...(typeof args.brandId === 'string' ? [args.brandId] : []),
       );
       return {
         structuredContent: { data: linkedInAnalytics },

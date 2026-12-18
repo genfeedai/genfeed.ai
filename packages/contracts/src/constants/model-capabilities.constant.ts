@@ -46,6 +46,7 @@ export interface VideoModelCapability extends BaseModelCapability {
   draftModelKeys?: readonly string[];
   hasEndFrame?: boolean;
   hasNativeExtend?: boolean;
+  hasSourceVideoEdit?: boolean;
   hasAudioReferences?: boolean;
   maxAudioReferences?: number;
   hasVideoReferences?: boolean;
@@ -715,6 +716,14 @@ export const MODEL_OUTPUT_CAPABILITIES: Record<string, ModelOutputCapability> =
       maxOutputs: 1,
       maxReferences: 1,
     },
+    // Video translation dubs and lip-syncs an existing clip; the source length
+    // sets the billed seconds, so it has no duration of its own to choose.
+    [MODEL_KEYS.HEYGEN_VIDEO_TRANSLATION]: {
+      category: ModelCategory.VIDEO_EDIT,
+      isBatchSupported: false,
+      maxOutputs: 1,
+      maxReferences: 1,
+    },
 
     [MODEL_KEYS.REPLICATE_TOPAZ_IMAGE_UPSCALE]: {
       category: ModelCategory.IMAGE_UPSCALE,
@@ -891,6 +900,7 @@ export const MODEL_OUTPUT_CAPABILITIES: Record<string, ModelOutputCapability> =
       // The page says the first frame, end frame, middle images or base
       // video set the aspect ratio when present.
       hasSourceDerivedAspect: true,
+      hasSourceVideoEdit: true,
       hasVideoReferences: true,
       isBatchSupported: false,
       maxOutputs: 4,
@@ -911,6 +921,7 @@ export const MODEL_OUTPUT_CAPABILITIES: Record<string, ModelOutputCapability> =
       hasDurationEditing: true,
       // The page says the first frame or base video sets the aspect ratio.
       hasSourceDerivedAspect: true,
+      hasSourceVideoEdit: true,
       hasVideoReferences: true,
       isBatchSupported: false,
       maxOutputs: 4,
@@ -1961,6 +1972,29 @@ export const MODEL_OUTPUT_CAPABILITIES: Record<string, ModelOutputCapability> =
       isBatchSupported: false,
       maxOutputs: 4,
       maxReferences: 1,
+    },
+    /**
+     * Meta Muse Video 2 through fal: text, first image, up to 20 reference
+     * images, native continuation (`continue-video`), and video-to-video edits
+     * (`video-to-video`, up to 5 clips). Audio is always generated and 720p is
+     * the only output size.
+     */
+    [MODEL_KEYS.FAL_META_MUSE_VIDEO_2]: {
+      aspectRatios: ASPECT_RATIOS.MUSE_VIDEO_2,
+      category: ModelCategory.VIDEO,
+      defaultAspectRatio: '16:9',
+      defaultDuration: 5,
+      durations: Array.from({ length: 27 }, (_, index) => index + 4),
+      hasDurationEditing: true,
+      hasNativeExtend: true,
+      hasResolutionOptions: true,
+      hasSourceVideoEdit: true,
+      hasSpeech: true,
+      hasVideoReferences: true,
+      isBatchSupported: false,
+      maxOutputs: 1,
+      maxReferences: 20,
+      maxVideoReferences: 5,
     },
     [MODEL_KEYS.FAL_MINIMAX_H3_MAX]: {
       aspectRatios: ASPECT_RATIOS.H3_MAX,

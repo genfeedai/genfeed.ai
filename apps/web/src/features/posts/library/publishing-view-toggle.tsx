@@ -18,6 +18,7 @@ const VIEW_TYPE_TO_MODE: Record<
 };
 
 export interface PublishingViewToggleProps {
+  includeGrid?: boolean;
   activeView: PublishingPostsViewType;
   onViewModeChange: (mode: PublishingPostsViewMode) => void;
 }
@@ -28,6 +29,7 @@ export interface PublishingViewToggleProps {
  */
 export default function PublishingViewToggle({
   activeView,
+  includeGrid = true,
   onViewModeChange,
 }: PublishingViewToggleProps): React.JSX.Element {
   const translate = useTranslations('pages.posts.list.viewToggle');
@@ -36,6 +38,7 @@ export default function PublishingViewToggle({
     <ViewMenu
       activeView={activeView}
       onChange={(nextView) => onViewModeChange(VIEW_TYPE_TO_MODE[nextView])}
+      trigger={includeGrid ? 'icon' : 'label'}
       options={[
         {
           icon: <Rows3 className="size-3.5 shrink-0" />,
@@ -47,11 +50,15 @@ export default function PublishingViewToggle({
           label: translate('board'),
           type: ViewType.KANBAN,
         },
-        {
-          icon: <LayoutGrid className="size-3.5 shrink-0" />,
-          label: translate('grid'),
-          type: ViewType.GRID,
-        },
+        ...(includeGrid
+          ? [
+              {
+                icon: <LayoutGrid className="size-3.5 shrink-0" />,
+                label: translate('grid'),
+                type: ViewType.GRID as const,
+              },
+            ]
+          : []),
       ]}
     />
   );

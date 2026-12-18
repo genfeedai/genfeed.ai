@@ -8,7 +8,6 @@ import {
 type SendResponse = (response?: Record<string, unknown>) => void;
 type FetchDataUrl = (
   url: string,
-  token?: string,
   maxSizeBytes?: number,
 ) => Promise<string | null>;
 

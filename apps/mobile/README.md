@@ -1,8 +1,14 @@
 # Genfeed Mobile (`@genfeedai/mobile`)
 
-The Expo app opens the Library after sign-in. Browse images and videos, inspect asset details, view analytics and change appearance in Settings. Better Auth session cookies are stored with Expo Secure Store. On a physical device the app requests notification permission and attempts to register the Expo push token.
+Guests can draft prompts and use bundled presets. On iPhone the native DeviceCheck module requests a trial image from the public API. The preview and prompt stay in memory across login and are cleared at sign-out. No paid request is replayed. Returning accounts open Agent or resume their guest prompt in Create. New accounts can scan a public brand website, generate first drafts using credits, or skip setup. Apps contains Create, Review, Analytics, appearance and sign-out.
 
-[Review and publishing](https://github.com/genfeedai/genfeed.ai/issues/6311) are planned. Use the web app to approve or schedule posts. The mobile app has no approval queue or offline publishing flow.
+## iPhone image trial
+
+The API requires its existing fal credentials and a JSON object with `teamId`, `keyId` and the DeviceCheck signing key in PEM format as `privateKey`. Hosted production reads the SecureString `/genfeed/devicecheck/production` using the API task role and the default SSM encryption key. Keep it outside the shared production parameter path. Self-hosted servers read a read-only file at `/run/secrets/genfeed-devicecheck.json`. Keep the key out of the app, source control and logs. Before enabling the trial, confirm that DeviceCheck bit 0 is reserved for this promotion across the Apple developer team. The API preserves bit 1. This uses Apple's production DeviceCheck service for TestFlight. The simulator cannot redeem a trial.
+
+The launch limits are five requests per IP per hour and 100 requests per day globally. A nonblocking Redis lock serializes the Apple check, single-image render and redemption across replicas because Apple tokens rotate. Busy or unconfigured servers decline the request. A failed render does not mark the device. A dropped connection after Apple accepts the update can consume the trial without delivering the preview.
+
+Google sign-in uses the hosted login and a PKCE exchange. Better Auth session cookies are stored with Expo Secure Store. On a physical device the app requests notification permission and attempts to register the Expo push token.
 
 ## Development
 

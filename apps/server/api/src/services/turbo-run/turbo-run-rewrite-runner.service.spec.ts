@@ -52,6 +52,7 @@ const data: TurboRewriteJobData = {
   credits: {
     amountPerItem: 2,
     description: 'Turbo rewrite (text model)',
+    modelKey: 'openai/saved',
     source: ActivitySource.POST_ENHANCEMENT,
   },
   itemIds: ['item-1', 'item-2'],
@@ -183,6 +184,9 @@ describe('TurboRunRewriteRunnerService', () => {
       }),
     );
     expect(generation.enhanceDescription).toHaveBeenCalledTimes(2);
+    expect(generation.enhanceDescription.mock.calls[0]?.at(-1)).toMatchObject({
+      modelKey: 'openai/saved',
+    });
     expect(review.applyRewrites).toHaveBeenNthCalledWith(
       1,
       'run-1',

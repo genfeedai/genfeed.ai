@@ -6,6 +6,7 @@ import {
   Activity,
   CheckCircle2,
   CircleAlert,
+  CircleX,
   Coins,
   ListChecks,
 } from 'lucide-react';
@@ -19,7 +20,7 @@ function formatStat(value: number | undefined): string {
   return amount.toLocaleString('en-US');
 }
 
-/** Same KPI cards as the other overviews; five stats on one row at desktop. */
+/** Same KPI cards as the other overviews; six stats on one row at desktop. */
 export default function RunStatsStrip({
   isLoading,
   isStatsDegraded = false,
@@ -32,7 +33,7 @@ export default function RunStatsStrip({
     <div className="mb-6 flex flex-col gap-2">
       <KPISection
         className="mb-0"
-        gridCols={{ desktop: 5, mobile: 2 }}
+        gridCols={{ desktop: 6, mobile: 2 }}
         isLoading={isLoading}
         items={[
           {
@@ -59,6 +60,19 @@ export default function RunStatsStrip({
             icon: CircleAlert,
             label: translate('statsFailed'),
             value: formatStat(stats.failed),
+          },
+          {
+            tone: degradedTone,
+            icon: CircleX,
+            label: translate('statsCancelled'),
+            value: isStatsDegraded
+              ? '—'
+              : formatStat(
+                  Math.max(
+                    0,
+                    stats.total - stats.active - stats.completed - stats.failed,
+                  ),
+                ),
           },
           {
             tone: degradedTone,

@@ -51,14 +51,15 @@ is handled by the app and then verified through
 | Restream | Restream | `restream` | `/oauth/restream` |
 | Fanvue | Fanvue | `fanvue` | `/oauth/fanvue` |
 | Google Ads, YouTube Ads | Google Ads | `google-ads` | `/oauth/google-ads` |
+| TikTok Ads | TikTok Ads | `tiktok-ads` | `/oauth/tiktok-ads` |
 
 Meta Ads reuses the Facebook credential and its ads scopes. YouTube Ads reuses
 the Google Ads credential because YouTube campaigns are managed through Google
 Ads. Google sign-in, YouTube, Google Ads, and Search Console share one Google
 Cloud web client through `GOOGLE_OAUTH_CLIENT_ID` and
 `GOOGLE_OAUTH_CLIENT_SECRET`; each connector still has its own redirect URI.
-TikTok derives its callback from `GENFEEDAI_APP_URL`; every other row uses the
-provider-specific redirect environment key listed below.
+TikTok and TikTok Ads derive their callbacks from `GENFEEDAI_APP_URL`; every
+other row uses the provider-specific redirect environment key listed below.
 
 ## Provider setup
 
@@ -327,6 +328,18 @@ and [testing an app](https://api.fanvue.com/docs/introduction/testing-your-app).
    aliases; the shared client is the canonical credential.
 
 Reference: [Google Ads OAuth](https://developers.google.com/google-ads/api/docs/oauth/overview).
+
+### TikTok Ads
+
+1. Create an app in [TikTok API for Business](https://business-api.tiktok.com/portal).
+   It is a different app from the TikTok for Developers one above, which keeps
+   serving posting and organic analytics.
+2. Register `{APP_ORIGIN}/oauth/tiktok-ads` as the advertiser redirect URL. This
+   value is derived from `GENFEEDAI_APP_URL`.
+3. Request the ad account, campaign, ad group, ad, creative, and reporting
+   permissions, then submit the app. Connecting does not work before TikTok
+   approves it.
+4. Set `TIKTOK_ADS_APP_ID` and `TIKTOK_ADS_APP_SECRET`.
 
 ## Reddit: deferred provider
 

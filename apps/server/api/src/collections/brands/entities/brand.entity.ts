@@ -55,6 +55,10 @@ export class BrandEntity extends BaseEntity implements Brand {
   declare readonly isPromptEnhancementEnabled: BrandDocument['isPromptEnhancementEnabled'];
   declare readonly defaultImageToVideoModel: BrandDocument['defaultImageToVideoModel'];
   declare readonly defaultMusicModel: BrandDocument['defaultMusicModel'];
+  declare readonly defaultCopywritingModel: BrandDocument['defaultCopywritingModel'];
+  declare readonly defaultRewritingModel: BrandDocument['defaultRewritingModel'];
+  declare readonly defaultImageEditModel: BrandDocument['defaultImageEditModel'];
+  declare readonly defaultVoiceModel: BrandDocument['defaultVoiceModel'];
 
   declare readonly referenceImages: BrandDocument['referenceImages'];
   declare readonly agentConfig: BrandDocument['agentConfig'];

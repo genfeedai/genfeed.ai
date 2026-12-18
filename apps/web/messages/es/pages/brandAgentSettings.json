@@ -14,6 +14,24 @@
     "image": "Imagen",
     "imageToVideo": "Imagen a vídeo",
     "music": "Música",
-    "defaultModels": "Modelos predeterminados"
+    "defaultModels": "Modelos predeterminados",
+    "imageEdit": "Edición de imagen",
+    "voice": "Voz",
+    "description": "Elige los modelos con los que crea esta marca. Heredar usa el valor de la organización.",
+    "inherit": "Heredar",
+    "saveError": "No se pudo guardar el modelo",
+    "fromBrand": "Definido por esta marca",
+    "fromOrganization": "Definido por la organización",
+    "fromSystem": "Definido por Genfeed"
+  },
+  "writingModels": {
+    "title": "Modelos de escritura",
+    "description": "Elige los modelos con los que esta marca escribe y edita. Heredar usa el valor predeterminado de la organización.",
+    "copywriting": "Redacción",
+    "copywritingDescription": "Publicaciones, descripciones, artículos, guiones, hilos y ganchos.",
+    "rewriting": "Reescritura y edición",
+    "rewritingDescription": "Acorta, corrige o cambia un texto existente.",
+    "inherit": "Heredar",
+    "saveError": "No se pudo guardar el modelo"
   }
 }

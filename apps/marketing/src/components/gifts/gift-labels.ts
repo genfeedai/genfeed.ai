@@ -22,7 +22,6 @@ export interface GiftLabels {
   whoFor: string;
   /** Button down to the recipient cards. */
   choosePerson: string;
-  allGifts: string;
   languages: string;
   /** Names the slider between a photo and its character. */
   compare: string;
@@ -38,7 +37,6 @@ export const giftLabels: Record<GiftLocale, GiftLabels> = {
     moreOccasions: 'More occasions',
     whoFor: 'Who is it for?',
     choosePerson: 'Choose who it is for',
-    allGifts: 'See all occasions',
     languages: 'Languages',
     compare: 'Compare the photo and the character',
   },
@@ -51,7 +49,6 @@ export const giftLabels: Record<GiftLocale, GiftLabels> = {
     moreOccasions: 'Autres occasions',
     whoFor: 'C’est pour qui ?',
     choosePerson: 'Choisir la personne',
-    allGifts: 'Voir toutes les occasions',
     languages: 'Langues',
     compare: 'Comparer la photo et le personnage',
   },
@@ -64,7 +61,6 @@ export const giftLabels: Record<GiftLocale, GiftLabels> = {
     moreOccasions: 'Weitere Anlässe',
     whoFor: 'Für wen ist es?',
     choosePerson: 'Person auswählen',
-    allGifts: 'Alle Anlässe ansehen',
     languages: 'Sprachen',
     compare: 'Foto und Figur vergleichen',
   },
@@ -77,7 +73,6 @@ export const giftLabels: Record<GiftLocale, GiftLabels> = {
     moreOccasions: 'Más ocasiones',
     whoFor: '¿Para quién es?',
     choosePerson: 'Elegir a la persona',
-    allGifts: 'Ver todas las ocasiones',
     languages: 'Idiomas',
     compare: 'Comparar la foto y el personaje',
   },
@@ -90,7 +85,6 @@ export const giftLabels: Record<GiftLocale, GiftLabels> = {
     moreOccasions: 'עוד אירועים',
     whoFor: 'למי המתנה?',
     choosePerson: 'לבחור למי',
-    allGifts: 'לכל האירועים',
     languages: 'שפות',
     compare: 'השוואה בין התמונה לדמות',
   },
@@ -103,7 +97,6 @@ export const giftLabels: Record<GiftLocale, GiftLabels> = {
     moreOccasions: 'और अवसर',
     whoFor: 'यह किसके लिए है?',
     choosePerson: 'चुनें कि किसके लिए है',
-    allGifts: 'सभी अवसर देखें',
     languages: 'भाषाएँ',
     compare: 'फ़ोटो और किरदार की तुलना करें',
   },
@@ -115,7 +108,6 @@ export const giftLabels: Record<GiftLocale, GiftLabels> = {
     moreOccasions: 'مناسبات أخرى',
     whoFor: 'لمن الهدية؟',
     choosePerson: 'اختر الشخص',
-    allGifts: 'عرض كل المناسبات',
     languages: 'اللغات',
     compare: 'قارن بين الصورة والشخصية',
   },
@@ -128,7 +120,6 @@ export const giftLabels: Record<GiftLocale, GiftLabels> = {
     moreOccasions: 'மேலும் நிகழ்வுகள்',
     whoFor: 'இது யாருக்காக?',
     choosePerson: 'யாருக்கு என்று தேர்ந்தெடுங்கள்',
-    allGifts: 'எல்லா நிகழ்வுகளையும் காண்க',
     languages: 'மொழிகள்',
     compare: 'புகைப்படத்தையும் கதாபாத்திரத்தையும் ஒப்பிடுங்கள்',
   },

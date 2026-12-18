@@ -22,10 +22,14 @@ export default function PublishingContentIdentity({
 }: PublishingContentIdentityProps) {
   return (
     <div className="flex min-w-0 items-center gap-3">
-      {media !== undefined ? (
-        <PublishingContentThumbnail media={media} />
-      ) : null}
-      <PublishingContentChannels accounts={accounts} channels={channels} />
+      <div className="flex shrink-0 flex-col items-center">
+        {media !== undefined ? (
+          <PublishingContentThumbnail media={media} />
+        ) : null}
+        <div className={media !== undefined ? 'relative -mt-2' : undefined}>
+          <PublishingContentChannels accounts={accounts} channels={channels} />
+        </div>
+      </div>
       <div className="min-w-0 max-w-xl">
         <div className="flex min-w-0 items-center gap-2">
           {titleHref ? (
@@ -47,7 +51,7 @@ export default function PublishingContentIdentity({
             </Badge>
           ) : null}
         </div>
-        {summary ? (
+        {summary && summary !== title ? (
           <p className="mt-1 line-clamp-1 text-sm text-foreground/60">
             {summary}
           </p>

@@ -327,6 +327,7 @@ describe('ContentCalendarView', () => {
     const events = options.events as EventInput[];
 
     expect(options.editable).toBe(true);
+    expect(options.dragRevertDuration).toBe(0);
     expect(events[0]?.editable).toBe(true);
     expect(events[1]?.editable).toBe(false);
     // A locked event cannot be dragged, but it is not disabled: it still

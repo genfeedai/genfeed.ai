@@ -22,6 +22,7 @@ import {
 import RelatedLinks from '@web-components/content/RelatedLinks';
 import BookingSection from '@web-components/landing/BookingSection';
 import DoneWithYouScope from '@web-components/landing/DoneWithYouScope';
+import LandingExample from '@web-components/landing/LandingExample';
 import LandingFooter from '@web-components/landing/LandingFooter';
 import { pitchLandingConfigBySlug } from '@web-components/landing/pitch-pages.data';
 import {
@@ -138,7 +139,7 @@ export default function ServiceLandingPage({
           isHeroVisualStacked={config.isAgentFirst}
           title={
             <>
-              {config.heroTitle} <span>{config.heroAccent}</span>.
+              {config.heroTitle} <span>{config.heroAccent}</span>
             </>
           }
           description={config.heroDescription}
@@ -183,7 +184,7 @@ export default function ServiceLandingPage({
                         ? SIGN_UP_OFFER
                         : isBookingPage
                           ? 'Contract per customer'
-                          : 'Self-serve, pay when you publish'}
+                          : 'Self-serve, pay per output'}
                     </span>
                     <span className="border border-border px-3 py-2 text-muted-foreground">
                       {config.priceLabel ??
@@ -230,6 +231,8 @@ export default function ServiceLandingPage({
               </GridFrameRow>
             </GridFrame>
           </WebSection>
+
+          {config.example ? <LandingExample example={config.example} /> : null}
 
           <WebSection maxWidth="xl" className="gsap-section">
             <SectionHeader

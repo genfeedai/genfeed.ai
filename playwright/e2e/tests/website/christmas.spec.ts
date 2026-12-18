@@ -121,9 +121,7 @@ test.describe('Website Christmas page', () => {
         .locator('[data-landing-hero-cta]')
         .getByRole('link', { name: start })
         .click();
-      await expect(page).toHaveURL(
-        new RegExp(`${locale}/christmas/start\\?recipient=partner$`),
-      );
+      await expect(page).toHaveURL(new RegExp(`${locale}/christmas/start$`));
       await expect(page.getByRole('radiogroup')).toBeVisible();
     });
   }
@@ -208,6 +206,36 @@ test.describe('Website Christmas page', () => {
       }).toPass({ timeout: 10000 });
     });
   }
+
+  test('keeps the hero buttons in place when the countdown starts', async ({
+    browser,
+    page,
+  }) => {
+    const viewport = { height: 844, width: 390 };
+    const ctaTop = async (target: Page) => {
+      await target.evaluate(() => document.fonts.ready.then(() => undefined));
+      return target
+        .locator('[data-landing-hero-cta]')
+        .evaluate((cta) => cta.getBoundingClientRect().top + window.scrollY);
+    };
+
+    const serverOnly = await browser.newContext({
+      javaScriptEnabled: false,
+      viewport,
+    });
+    const serverPage = await serverOnly.newPage();
+    await serverPage.goto(
+      new URL('/de/christmas', test.info().project.use.baseURL).href,
+    );
+    const before = await ctaTop(serverPage);
+    await serverOnly.close();
+
+    await page.setViewportSize(viewport);
+    await page.clock.setFixedTime(new Date('2026-12-16T12:00:00Z'));
+    await page.goto('/de/christmas');
+    await expect(page.getByText('Nur noch 7 Tage')).toBeVisible();
+    expect(Math.abs((await ctaTop(page)) - before)).toBeLessThanOrEqual(1);
+  });
 
   test('leads from the film hero to the examples, the versions and the guarantee', async ({
     page,
@@ -329,8 +357,8 @@ test.describe('Website Christmas page', () => {
 
     // Each question is a step in the address: Back returns to the last one,
     // and a reload keeps the answers.
+    // A tap on an answer moves on by itself.
     await recipients.getByRole('radio').nth(1).click();
-    await page.getByRole('button', { name: 'Continue' }).click();
     await expect(page).toHaveURL(/step=2$/);
     await page.reload();
     await expect(page).toHaveURL(/step=2$/);
@@ -341,6 +369,72 @@ test.describe('Website Christmas page', () => {
     ).toBeChecked();
     expect(errors).toEqual([]);
   });
+
+  for (const [locale, start, without] of [
+    ['', 'Create my free poster', 'Continue without a photo'],
+    ['/fr', 'Créer mon affiche gratuite', 'Continuer sans photo'],
+    ['/de', 'Mein kostenloses Plakat gestalten', 'Ohne Foto weiter'],
+    ['/es', 'Crear mi cartel gratis', 'Continuar sin foto'],
+  ] as const) {
+    test(`reaches the free poster by tapping on ${locale}/christmas/start`, async ({
+      page,
+    }) => {
+      const width = 375;
+      await page.setViewportSize({ height: 667, width });
+      await page.goto(`${locale}/christmas/start?recipient=grandparents`);
+
+      const bar = page.locator('[data-film-navigation]').getByRole('button');
+      const names = page.locator('main').getByRole('textbox');
+      // Four story questions, each answered with one tap.
+      for (const step of [2, 3, 4, 5]) {
+        await page.getByRole('radiogroup').getByRole('radio').first().click();
+        await expect(page).toHaveURL(new RegExp(`step=${step}$`));
+      }
+      await names.first().fill('Anna');
+      await names.nth(1).fill('Karl');
+      await bar.last().click();
+      await page.getByRole('button', { name: without }).click();
+      // The photo is optional: age, skin tone and hair stand in for it.
+      const looks = page.getByRole('radiogroup');
+      await expect(looks).toHaveCount(6);
+      for (const look of await looks.all()) {
+        await look.getByRole('radio').first().click();
+      }
+      await bar.last().click();
+
+      await page.locator('input[type="email"]').fill('anna@example.com');
+      const submit = bar.last();
+      await expect(submit).toHaveText(start);
+      await expect(submit).toBeEnabled();
+      const box = await submit.boundingBox();
+      expect(box?.x).toBeGreaterThanOrEqual(0);
+      expect((box?.x ?? 0) + (box?.width ?? width)).toBeLessThanOrEqual(width);
+    });
+  }
+
+  for (const locale of ['', '/fr', '/de', '/es']) {
+    test(`offers only the free poster in the top bar of ${locale}/christmas on a desktop`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ height: 900, width: 1280 });
+      const header = page.locator('header:visible');
+      for (const path of [
+        '/christmas',
+        '/christmas/grandparents',
+        '/christmas/start',
+      ]) {
+        await page.goto(`${locale}${path}`, { waitUntil: 'domcontentloaded' });
+        await expect(header).toHaveCount(1);
+        await expect(header.locator('a[href*="/sign-up"]')).toHaveCount(0);
+      }
+
+      await page.goto(`${locale}/christmas/grandparents`);
+      await page.locator('#film-versions').scrollIntoViewIfNeeded();
+      const poster = header.locator('a[href*="/christmas/start"]');
+      await expect(poster).toBeVisible();
+      await expect(poster).toHaveAttribute('href', /recipient=grandparents/);
+    });
+  }
 
   test('lets the logo sit on the hero and fills the top bar once the page scrolls', async ({
     page,

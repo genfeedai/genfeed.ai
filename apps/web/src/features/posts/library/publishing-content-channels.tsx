@@ -25,13 +25,13 @@ export default function PublishingContentChannels({
           <ConnectedAccountAvatar
             account={account}
             key={account.id}
-            size="lg"
+            size="md"
           />
         ))}
         {accounts.length > MAX_VISIBLE_CHANNELS ? (
           <Avatar
             fallback={`+${accounts.length - MAX_VISIBLE_CHANNELS}`}
-            size="lg"
+            size="md"
           />
         ) : null}
       </div>
@@ -52,7 +52,7 @@ export default function PublishingContentChannels({
             <span
               role="img"
               aria-label={label}
-              className="flex size-9 shrink-0 items-center justify-center rounded-full border border-border bg-background"
+              className="flex size-7 shrink-0 items-center justify-center rounded-full border border-border bg-background"
             >
               <Icon className="size-4" />
             </span>
@@ -60,7 +60,7 @@ export default function PublishingContentChannels({
         );
       })}
       {uniqueChannels.length > MAX_VISIBLE_CHANNELS ? (
-        <span className="flex size-9 items-center justify-center rounded-full border border-border bg-background text-xs">
+        <span className="flex size-7 items-center justify-center rounded-full border border-border bg-background text-xs">
           +{uniqueChannels.length - MAX_VISIBLE_CHANNELS}
         </span>
       ) : null}

@@ -6,9 +6,9 @@ import {
 } from '@api/endpoints/ai-actions/dto/ai-action.dto';
 import { AgentContextAssemblyService } from '@api/services/agent-context-assembly/agent-context-assembly.service';
 import { AgentChatModelRegistryService } from '@api/services/agent-orchestrator/agent-chat-model-registry.service';
+import { ByokService } from '@api/services/byok/byok.service';
 import { HarnessGenerationService } from '@api/services/harness/harness-generation.service';
 import { TextGenerationReceiptService } from '@api/services/harness/text-generation-receipt.service';
-import { ByokService } from '@api/services/byok/byok.service';
 import { OpenRouterService } from '@api/services/integrations/openrouter/services/openrouter.service';
 import { PromptEnhancementService } from '@api/services/prompt-enhancement/prompt-enhancement.service';
 import { ByokProvider } from '@genfeedai/contracts';
@@ -152,6 +152,29 @@ describe('AiActionsService', () => {
         expect(openRouterService.chatCompletion).not.toHaveBeenCalled();
       });
 
+      it('returns YouTube links without tracking parameters', async () => {
+        openRouterService.chatCompletion.mockResolvedValue({
+          ...(completion as object),
+          choices: [
+            {
+              message: {
+                content: 'Watch https://youtu.be/dQw4w9WgXcQ?utm_source=x',
+              },
+            },
+          ],
+        } as never);
+
+        const result = await service.execute(
+          'org_123',
+          { action: AiActionType.REWRITE, content: 'Draft' },
+          actor,
+        );
+
+        expect(result.result).toBe(
+          'Watch https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+        );
+      });
+
       it('leaves analysis actions without the brand brief', async () => {
         await service.execute(
           'org_123',
@@ -293,6 +316,28 @@ describe('AiActionsService', () => {
         (m: { role: string }) => m.role === 'system',
       );
       expect(systemMessage).toBeDefined();
+    });
+
+    it('names the target language in the translate prompt', async () => {
+      byokService.resolveApiKey.mockResolvedValue(undefined);
+      openRouterService.chatCompletion.mockResolvedValue({
+        choices: [{ message: { content: 'Hola' } }],
+        usage: { total_tokens: 50 },
+      } as never);
+
+      await service.execute('org_123', {
+        action: AiActionType.TRANSLATE,
+        content: 'Hello',
+        context: { language: 'Spanish' },
+      });
+
+      const systemPrompt = String(
+        openRouterService.chatCompletion.mock.calls[0][0].messages.find(
+          (message: { role: string }) => message.role === 'system',
+        )?.content,
+      );
+      expect(systemPrompt).toContain('Translate this text into Spanish.');
+      expect(systemPrompt).not.toContain('{{');
     });
 
     it('holds add-hashtags to the limit of the channel it is for', async () => {

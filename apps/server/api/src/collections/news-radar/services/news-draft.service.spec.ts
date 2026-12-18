@@ -124,6 +124,7 @@ describe('NewsDraftService', () => {
         caption: 'Our take',
         format: 'post',
         label: dto.title,
+        opportunitySourceUrl: dto.url,
         opportunityTopic: dto.title,
         platform: Platform.TWITTER,
         postId: 'post-1',
@@ -169,6 +170,7 @@ describe('NewsDraftService', () => {
         format: 'image',
         ingredientId: 'image-1',
         mediaUrl: 'https://cdn.example/ingredients/images/image-1',
+        opportunitySourceUrl: dto.url,
         targetIdempotencyKey: DRAFT_KEY('image'),
       });
     });
@@ -211,7 +213,11 @@ describe('NewsDraftService', () => {
         targetExecutionState: 'draft',
         targetIdempotencyKey: DRAFT_KEY('article'),
       });
-      expect(queued()).toMatchObject({ format: 'article', postId: 'post-1' });
+      expect(queued()).toMatchObject({
+        format: 'article',
+        opportunitySourceUrl: dto.url,
+        postId: 'post-1',
+      });
     });
 
     it('returns the same draft for a repeated click', async () => {

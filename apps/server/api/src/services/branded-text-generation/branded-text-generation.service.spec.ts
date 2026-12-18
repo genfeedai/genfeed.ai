@@ -729,6 +729,20 @@ describe('BrandedTextGenerationService', () => {
       });
     });
 
+    it('saves YouTube links without tracking parameters', async () => {
+      h.openRouter.chatCompletion.mockResolvedValue(
+        completion(
+          'gen-1',
+          'Watch https://youtu.be/dQw4w9WgXcQ?utm_source=x&utm_medium=social',
+        ),
+      );
+      await h.service.generate(h.request);
+
+      expect(h.request.persistText).toHaveBeenCalledWith(
+        'Watch https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+      );
+    });
+
     it('fails an output that exceeds the channel limit', async () => {
       vi.mocked(h.request.acceptText).mockReturnValue(false);
       const outcome = await h.service.generate(h.request);

@@ -648,8 +648,13 @@ export class WorkflowEngineExecutorHelperService {
     return this.buildMediaItemUrl(itemId, itemCategory, source);
   }
 
+  /** The stable, unsigned URL of a Library asset. */
+  buildIngredientUrl(ingredientId: string, segment: string): string {
+    return `${this.configService.ingredientsEndpoint}/${segment}/${ingredientId}`;
+  }
+
   buildMusicIngredientUrl(ingredientId: string): string {
-    return `${this.configService.ingredientsEndpoint}/musics/${ingredientId}`;
+    return this.buildIngredientUrl(ingredientId, 'musics');
   }
 
   buildMediaIngredientUrl(
@@ -664,11 +669,11 @@ export class WorkflowEngineExecutorHelperService {
   }
 
   buildImageIngredientUrl(ingredientId: string): string {
-    return `${this.configService.ingredientsEndpoint}/images/${ingredientId}`;
+    return this.buildIngredientUrl(ingredientId, 'images');
   }
 
   buildVideoIngredientUrl(ingredientId: string): string {
-    return `${this.configService.ingredientsEndpoint}/videos/${ingredientId}`;
+    return this.buildIngredientUrl(ingredientId, 'videos');
   }
 
   buildReferenceAssetUrl(assetId: string): string {

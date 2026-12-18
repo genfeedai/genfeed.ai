@@ -19,6 +19,7 @@ import {
   isGenfeedAuthUrl,
 } from '~services/environment.service';
 import { initializeErrorTracking } from '~services/error-tracking.service';
+import { waitForGeneratedImage } from '~services/generated-image-polling';
 import {
   handleImportedSourceMessage,
   IMPORTED_SOURCE_EVENTS,
@@ -535,13 +536,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
 async function handleShortcutMode(
   type: ExtensionMessage['type'],
   payload:
-    | {
-        author?: string;
-        content?: string;
-        url?: string;
-        platform?: string;
-        captureMode?: CaptureMode;
-      }
+    | Partial<Omit<ExtensionMessage, 'type' | 'sourceCapture'>>
     | undefined,
   sendResponse: SendResponse,
   sender: chrome.runtime.MessageSender,
@@ -576,13 +571,25 @@ async function handleShortcutMode(
       await chrome.sidePanel.open({ tabId: tab.id });
     }
 
-    setTimeout(() => {
-      chrome.runtime
-        .sendMessage({ payload: message, type: 'OPEN_MODE' })
-        .catch(() => {});
-    }, 300);
-
-    sendResponse({ success: true });
+    // A cold panel may still be loading its scripts after sidePanel.open resolves.
+    for (const delay of [0, 100, 250, 500, 1000]) {
+      if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
+      const response = await chrome.runtime
+        .sendMessage({
+          payload: message,
+          type: 'OPEN_MODE',
+          windowId: tab.windowId,
+        })
+        .catch(() => undefined);
+      if (response?.opened) {
+        sendResponse({ success: true });
+        return;
+      }
+    }
+    sendResponse({
+      error: 'The side panel did not respond. Try again.',
+      success: false,
+    });
   } catch (err) {
     logger.error('Shortcut mode error', err);
     sendResponse({ error: 'Failed to open mode', success: false });
@@ -958,12 +965,13 @@ async function generateReplyWithMedia(
       return;
     }
 
-    const { headers, reply, token } = replyResult;
+    const { headers, reply } = replyResult;
 
     const imagePrompt =
       request.imagePrompt ||
       `Create a visually engaging image that complements this reply: "${reply.substring(0, 200)}"`;
 
+    const workspace = await requireWorkspace();
     const imageResponse = await workspaceFetch(`${API_BASE}/images`, {
       body: JSON.stringify({
         height: 1024,
@@ -987,9 +995,9 @@ async function generateReplyWithMedia(
     }
 
     const imageUrl = `${ingredientsEndpoint}/images/${imageData.data.id}`;
-    await new Promise((resolve) => setTimeout(resolve, 2000));
-
-    const imageDataUrl = await fetchBlobAsDataUrl(imageUrl, token);
+    const imageDataUrl = await waitForGeneratedImage(workspace, () =>
+      fetchBlobAsDataUrl(imageUrl),
+    );
 
     if (!imageDataUrl) {
       sendResponse({
@@ -1023,15 +1031,9 @@ async function generateReplyWithMedia(
  */
 async function fetchBlobAsDataUrl(
   url: string,
-  token?: string,
   maxSizeBytes?: number,
 ): Promise<string | null> {
   try {
-    const headers: HeadersInit = {};
-    if (token) {
-      headers.Authorization = `Bearer ${token}`;
-    }
-
     const workspace = await requireWorkspace();
     const response =
       new URL(url).origin === API_ORIGIN
@@ -1070,11 +1072,8 @@ async function fetchBlobAsDataUrl(
 
 const MAX_VIDEO_SIZE_BYTES = 50 * 1024 * 1024; // 50MB
 
-function fetchVideoBlobAsDataUrl(
-  url: string,
-  token?: string,
-): Promise<string | null> {
-  return fetchBlobAsDataUrl(url, token, MAX_VIDEO_SIZE_BYTES);
+function fetchVideoBlobAsDataUrl(url: string): Promise<string | null> {
+  return fetchBlobAsDataUrl(url, MAX_VIDEO_SIZE_BYTES);
 }
 
 async function fetchImageAsDataUrl(
@@ -1086,8 +1085,7 @@ async function fetchImageAsDataUrl(
   }) => void,
 ): Promise<void> {
   try {
-    const token = await authService.getToken();
-    const dataUrl = await fetchBlobAsDataUrl(imageUrl, token || undefined);
+    const dataUrl = await fetchBlobAsDataUrl(imageUrl);
 
     if (dataUrl) {
       sendResponse({ dataUrl, success: true });
@@ -1180,7 +1178,7 @@ async function generateReplyWithVideo(
       return;
     }
 
-    const videoDataUrl = await fetchVideoBlobAsDataUrl(videoUrl, token);
+    const videoDataUrl = await fetchVideoBlobAsDataUrl(videoUrl);
 
     if (!videoDataUrl) {
       sendResponse({

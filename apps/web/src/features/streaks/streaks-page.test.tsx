@@ -53,11 +53,7 @@ describe('StreaksPage', () => {
     render(<StreaksPage />);
 
     const toolbar = mockSetToolbarNode.mock.calls.at(-1)?.[0];
-    expect(toolbar).toBeTruthy();
-    render(toolbar);
-    expect(
-      screen.getByRole('link', { name: 'Create content now' }),
-    ).toHaveAttribute('href', '/acme/brand-x/agent/new');
+    expect(toolbar).toBeFalsy();
     expect(screen.getByText('Current streak')).toBeInTheDocument();
     expect(screen.getByText('Longest streak')).toBeInTheDocument();
     expect(screen.getByText('Freezes')).toBeInTheDocument();
@@ -68,6 +64,17 @@ describe('StreaksPage', () => {
     expect(
       screen.getByTestId('streaks-milestones-skeleton'),
     ).toBeInTheDocument();
+  });
+
+  it('keeps the calendar without claiming completion when milestones are unavailable', () => {
+    mockStreak({ isLoading: false, streak: null });
+    render(<StreaksPage />);
+    expect(screen.queryByText('Done')).not.toBeInTheDocument();
+    expect(screen.getByTestId('streaks-heatmap')).toBeVisible();
+    expect(
+      screen.getByRole('group', { name: /creation heatmap/i })
+        .nextElementSibling,
+    ).toBeNull();
   });
 
   it('renders the loaded streak counts and milestone list', () => {

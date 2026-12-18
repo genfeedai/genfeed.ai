@@ -61,7 +61,10 @@ describe('RawCutClipCompletionService', () => {
   let rawCutClipService: {
     dispatchClip: ReturnType<typeof vi.fn>;
   };
+  const covers = { resolveCoverStyle: vi.fn() };
+  const recap = { queueIfReady: vi.fn() };
   let filesClientService: {
+    watermarkExport: ReturnType<typeof vi.fn>;
     inspectVideoQa: ReturnType<typeof vi.fn>;
   };
 
@@ -102,6 +105,7 @@ describe('RawCutClipCompletionService', () => {
       }),
     };
     filesClientService = {
+      watermarkExport: vi.fn(),
       inspectVideoQa: vi.fn().mockResolvedValue({
         decodeOk: true,
         detectLog: '',
@@ -129,6 +133,8 @@ describe('RawCutClipCompletionService', () => {
       filesClientService as unknown as FilesClientService,
       rawCutClipService as unknown as RawCutClipService,
       createMockLogger(),
+      covers as never,
+      recap as never,
     );
   });
 
@@ -174,6 +180,94 @@ describe('RawCutClipCompletionService', () => {
       },
       [],
       'org-1',
+    );
+  });
+
+  it('crops centered speakers, stamps the scoped mark and masters the marked video with highlighted captions', async () => {
+    clipperProjectsService.findOne.mockResolvedValue({
+      brandId: 'brand',
+      settings: { preset: 'podcast' },
+    });
+    clipperResultsService.findOne
+      .mockResolvedValueOnce(makeClip())
+      .mockResolvedValueOnce(
+        makeClip({ status: 'reframing', providerJobId: 'frame' }),
+      );
+    covers.resolveCoverStyle.mockResolvedValue({
+      signature: { logoStorageKey: 'logos/mark', opacity: 1 },
+    });
+    filesClientService.watermarkExport.mockResolvedValue({
+      storageKey: 'videos/marked',
+      url: 'https://cdn.test/marked',
+    });
+    const event = {
+      ingredientId: 'clip-1',
+      organizationId: 'org-1',
+      status: Status.COMPLETED as const,
+    };
+    await service.handleCompletion({
+      ...event,
+      result: {
+        jobType: 'clip-trim',
+        s3Key: 'videos/trim',
+        url: 'https://cdn.test/trim',
+      },
+    });
+    expect(fileQueueService.processVideo.mock.calls[0][0].params).toEqual({
+      framingMode: 'center-crop',
+      height: 1920,
+      width: 1080,
+      s3Key: 'videos/trim',
+    });
+    await service.handleCompletion({
+      ...event,
+      result: {
+        jobType: 'convert-to-portrait',
+        jobId: 'frame',
+        s3Key: 'videos/portrait',
+        url: 'https://cdn.test/portrait',
+      },
+    });
+    expect(covers.resolveCoverStyle).toHaveBeenCalledWith('brand', 'org-1');
+    expect(filesClientService.watermarkExport).toHaveBeenCalledWith({
+      category: 'videos',
+      storageKey: 'videos/portrait',
+      layers: [
+        {
+          position: 'top-right',
+          logoStorageKey: 'logos/mark',
+          opacity: 1,
+          sizeRatio: 120 / 1080,
+          insetXRatio: 80 / 1080,
+          insetYRatio: 230 / 1080,
+        },
+      ],
+    });
+    const params = fileQueueService.processVideo.mock.calls[1][0].params;
+    expect(params).toMatchObject({
+      s3Key: 'videos/marked',
+      isLoudnormEnabled: true,
+      loudnessTargetLufs: -14,
+      loudnessTruePeakDbtp: -1.5,
+      loudnessLra: 11,
+      captionStyle: {
+        textCase: 'upper',
+        activeWordColor: '#E83B3B',
+        maxWordsPerGroup: 4,
+        bottomAnchorRatio: 0.78,
+      },
+    });
+    const lost = makeClip({
+      videoS3Key: 'videos/marked',
+      status: 'captioning',
+      providerJobId: 'lost',
+    });
+    clipperResultsService.countActiveRawCuts.mockResolvedValue(1);
+    clipperResultsService.findActiveRawCuts.mockResolvedValue([lost]);
+    fileQueueService.getJobStatus.mockRejectedValue(new Error('job expired'));
+    await service.reconcileActiveClips();
+    expect(fileQueueService.processVideo.mock.calls[2][0].params).toEqual(
+      params,
     );
   });
 

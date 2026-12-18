@@ -250,10 +250,23 @@ export interface IVisualSandboxReceipt {
   diagnostic?: string;
   isComputeIndeterminate?: boolean;
 }
+/** Frames, both included, between which the content of a visual never moves. */
+export interface IVisualStillSpan {
+  startFrame: number;
+  endFrame: number;
+}
+/** What the renderer measured about movement while it made a preview. */
+export interface IVisualMotionReport {
+  stillSpans: IVisualStillSpan[];
+  /** Each frame is the first one after a cut. */
+  cuts: number[];
+}
 export interface IVisualSandboxResult {
   rendererVersion: string;
   media: IVisualSandboxMedia[];
   diagnostics: string[];
+  /** Only on a preview that rendered. */
+  motion?: IVisualMotionReport;
 }
 export interface IVisualSandboxExecution {
   receipt: IVisualSandboxReceipt;

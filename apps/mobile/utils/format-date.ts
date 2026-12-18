@@ -96,6 +96,33 @@ export function formatFullDate(dateString: string): string {
   });
 }
 
+/** The calendar day in the phone's time zone, such as "Thu, Dec 17". */
+export function formatDay(dateString: string): string {
+  const date = parseValidDate(dateString);
+  if (!date) {
+    return dateString;
+  }
+
+  return date.toLocaleDateString('en-US', {
+    day: 'numeric',
+    month: 'short',
+    weekday: 'short',
+  });
+}
+
+/** The time in the phone's time zone, such as "9:30 AM". */
+export function formatTime(dateString: string): string {
+  const date = parseValidDate(dateString);
+  if (!date) {
+    return dateString;
+  }
+
+  return date.toLocaleTimeString('en-US', {
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+}
+
 export function formatShortDate(dateString: string): string {
   const date = parseValidDate(dateString);
   if (!date) {

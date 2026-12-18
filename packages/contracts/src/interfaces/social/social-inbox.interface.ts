@@ -75,7 +75,7 @@ export interface SocialConversation {
   status: SocialConversationStatus;
   priority: string;
   unreadCount: number;
-  /** Monotonic inbound-message cursor; a read receipt sends the value it rendered. */
+  /** Monotonic cursor over messages that arrived unread; a read receipt sends the value it rendered. */
   inboundSequence: number;
   needsReview: boolean;
   automationState: SocialAutomationState;

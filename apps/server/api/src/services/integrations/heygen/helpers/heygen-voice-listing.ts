@@ -1,17 +1,5 @@
-import type {
-  HeyGenCatalogVoice,
-  HeyGenConnectionRef,
-} from '@genfeedai/contracts/interfaces';
-
-interface HeyGenVoiceCatalogConnection {
-  apiKey: string;
-  binding: HeyGenConnectionRef;
-}
-
-interface HeyGenPersonalVoiceCredential {
-  apiKey: string;
-  credentialId: string;
-}
+import type { ResolvedHeyGenConnection } from '@api/services/integrations/heygen/heygen-identity.types';
+import type { HeyGenCatalogVoice } from '@genfeedai/contracts/interfaces';
 
 interface HeyGenVoiceListingWarning {
   error: string;
@@ -19,39 +7,28 @@ interface HeyGenVoiceListingWarning {
 
 export interface HeyGenVoiceListing {
   constructorName: string;
-  getPlatformApiKey: () => string;
-  lookupPersonalCredential: (
+  lookupPersonalConnection: (
     organizationId: string,
-  ) => Promise<HeyGenPersonalVoiceCredential | undefined>;
-  platformCredentialVersion: (apiKey: string) => string;
+  ) => Promise<ResolvedHeyGenConnection | undefined>;
+  lookupPublicConnection: (
+    organizationId: string,
+  ) => Promise<ResolvedHeyGenConnection | undefined>;
   readVoiceCatalog: (
-    connection: HeyGenVoiceCatalogConnection,
+    connection: ResolvedHeyGenConnection,
     ownership?: 'public' | 'private',
   ) => Promise<HeyGenCatalogVoice[]>;
   warn: (message: string, context: HeyGenVoiceListingWarning) => void;
 }
 
-/** Stock voices on the platform key, read live (the sync and DB fallback). */
+/** Stock voices, read live (the fallback for an empty voice table). */
 export async function listPublicHeyGenVoices(
   listing: HeyGenVoiceListing,
   organizationId: string,
 ): Promise<HeyGenCatalogVoice[]> {
-  const apiKey = listing.getPlatformApiKey();
-  // No platform key means no stock voices, not a failure: a workspace with
-  // its own key still lists its voices.
-  if (!apiKey) return [];
-  return listing.readVoiceCatalog(
-    {
-      apiKey,
-      binding: {
-        provider: 'heygen',
-        kind: 'platform',
-        organizationId,
-        credentialVersionId: listing.platformCredentialVersion(apiKey),
-      },
-    },
-    'public',
-  );
+  const connection = await listing.lookupPublicConnection(organizationId);
+  // No connection means no stock voices, not a failure.
+  if (!connection) return [];
+  return listing.readVoiceCatalog(connection, 'public');
 }
 
 /** The workspace's own HeyGen voices; empty without an entitled BYOK key. */
@@ -60,22 +37,11 @@ export async function listPersonalHeyGenVoices(
   organizationId: string,
 ): Promise<HeyGenCatalogVoice[]> {
   // Lookup failure is not absence: let a storage error surface.
-  const credential = await listing.lookupPersonalCredential(organizationId);
-  if (!credential) return [];
+  const connection = await listing.lookupPersonalConnection(organizationId);
+  if (!connection) return [];
   // Stock voices stay usable when the workspace's own listing fails.
   try {
-    return await listing.readVoiceCatalog(
-      {
-        apiKey: credential.apiKey,
-        binding: {
-          provider: 'heygen',
-          kind: 'byok',
-          organizationId,
-          credentialVersionId: credential.credentialId,
-        },
-      },
-      'private',
-    );
+    return await listing.readVoiceCatalog(connection, 'private');
   } catch (error: unknown) {
     listing.warn(`${listing.constructorName} personal voices unavailable`, {
       error: error instanceof Error ? error.message : 'unknown',

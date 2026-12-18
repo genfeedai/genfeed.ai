@@ -155,6 +155,8 @@ function SidePanelRoute({
       return (
         <ChatContainer
           mode="remix"
+          initialAuthor={pendingAuthor}
+          initialPlatform={pendingPlatform}
           initialContent={pendingContent}
           initialUrl={pendingUrl}
         />
@@ -232,7 +234,8 @@ function SidePanelContent() {
   const [panelRevision, setPanelRevision] = useState<number | null>(null);
   if (scopeRevision !== null && panelRevision !== scopeRevision) {
     setPanelRevision(scopeRevision);
-    dispatchPanel({ type: 'resetScope' });
+    // An OPEN_MODE can arrive before the first workspace finishes loading.
+    if (panelRevision !== null) dispatchPanel({ type: 'resetScope' });
   }
 
   // A component inside the panel asked for another tab (for example Provider settings).
@@ -247,14 +250,29 @@ function SidePanelContent() {
   // Listen for OPEN_MODE messages from the background/content scripts
   // use-effect-audit: ignore subscribes to chrome.runtime messages
   useEffect(() => {
-    function handleMessage(message: {
-      type?: string;
-      payload?: ExtensionMessage;
-    }) {
-      if (message.type !== 'OPEN_MODE' || !message.payload) {
+    // Runtime messages reach every panel. Only the clicking window can acknowledge a shortcut.
+    let windowId: number | undefined;
+    chrome.windows.getCurrent({}, (current) => {
+      windowId = current.id;
+    });
+    function handleMessage(
+      message: {
+        type?: string;
+        windowId?: number;
+        payload?: ExtensionMessage;
+      },
+      _sender: chrome.runtime.MessageSender,
+      respond?: (response: { opened: boolean }) => void,
+    ) {
+      if (
+        message.type !== 'OPEN_MODE' ||
+        !message.payload ||
+        (message.windowId !== undefined && message.windowId !== windowId)
+      ) {
         return;
       }
       dispatchPanel({ payload: message.payload, type: 'openMode' });
+      respond?.({ opened: true });
     }
 
     chrome.runtime.onMessage.addListener(handleMessage);

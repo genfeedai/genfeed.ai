@@ -113,6 +113,10 @@ export interface IOrganizationSetting extends IBaseEntity {
   defaultImageModel?: string | null;
   defaultImageToVideoModel?: string | null;
   defaultMusicModel?: string | null;
+  defaultCopywritingModel?: string | null;
+  defaultRewritingModel?: string | null;
+  defaultImageEditModel?: string | null;
+  defaultVoiceModel?: string | null;
 
   isByokEnabled?: boolean;
   byokOpenrouterApiKey?: string;
@@ -162,6 +166,8 @@ export interface IOrganizationSetting extends IBaseEntity {
    * visual checks stay unknown. The platform switch is the master kill switch.
    */
   isBrandVisionChecksEnabled?: boolean;
+  /** Published posts swap their links for tracked short links. A post can override it. */
+  isLinkTrackingEnabled?: boolean;
   /**
    * Whether MCP requests that spend credits wait in the approvals queue. On unless an
    * owner or admin turns it off; the organization owns the credit pool, so a member's own

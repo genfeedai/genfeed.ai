@@ -88,12 +88,24 @@ describe('DesktopCliAgentRuntimeService', () => {
   let workDir: string;
   let session: string | null;
 
+  const turnError = () => {
+    const event = events.find((item) => item.event.type === 'error')?.event;
+    return event?.type === 'error' ? event : undefined;
+  };
+  const waitForTerminalEvent = () =>
+    waitFor(() =>
+      events.some(
+        ({ event }) => event.type === 'error' || event.type === 'completed',
+      ),
+    );
+
   const createService = (
     overrides: Partial<
       ConstructorParameters<typeof DesktopCliAgentRuntimeService>[0]
     > = {},
   ) =>
     new DesktopCliAgentRuntimeService({
+      localControlPlane,
       cloud,
       getMcpEndpoint: () => 'https://mcp.genfeed.ai/mcp',
       getSessionToken: () => session,
@@ -115,7 +127,12 @@ describe('DesktopCliAgentRuntimeService', () => {
       ...overrides,
     });
 
-  beforeEach(() => {
+  let localControlPlane: LocalControlPlaneServer;
+  beforeEach(async () => {
+    localControlPlane = new LocalControlPlaneServer({
+      databasePath: ':memory:',
+    });
+    await localControlPlane.start();
     appended = [];
     child = new FakeChild();
     events = [];
@@ -139,8 +156,39 @@ describe('DesktopCliAgentRuntimeService', () => {
     };
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    await localControlPlane.stop();
     fs.rmSync(workDir, { force: true, recursive: true });
+  });
+
+  it('drops a reply when the account changes during the final card read', async () => {
+    const service = createService();
+    const read = Promise.withResolvers<never[]>();
+    const started = Promise.withResolvers<void>();
+    cloud.getLocalTurnCards = () => {
+      started.resolve();
+      return read.promise;
+    };
+    await service.startTurn(
+      {
+        prompt: 'Draft',
+        threadId: 'thread-a',
+        turnId: 'turn-account',
+        runtimeKey: 'local/claude-cli',
+      },
+      (event) => events.push(event),
+    );
+    child.emitLines([
+      { type: 'result', result: 'Private reply', session_id: 'sess-a' },
+    ]);
+    child.close(0);
+    await started.promise;
+    session = 'gf_other';
+    service.dispose();
+    read.resolve([]);
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(appended).toEqual([]);
+    expect(events.some((item) => item.event.type === 'completed')).toBe(false);
   });
 
   it('runs a Claude turn, streams events, and saves it to the Genfeed thread', async () => {
@@ -161,8 +209,9 @@ describe('DesktopCliAgentRuntimeService', () => {
     expect(spawnCalls[0]?.options.cwd).toBe(path.join(workDir, 'workspace'));
     expect(spawnCalls[0]?.args.join(' ')).not.toContain(TOKEN);
     expect(spawnCalls[0]?.options.env?.GENFEED_API_KEY).toBeUndefined();
-    expect(mcpFileDuringRun).toContain(TOKEN);
-    expect(mcpFileDuringRun).toContain('"url":"https://mcp.genfeed.ai/mcp"');
+    expect(mcpFileDuringRun).not.toContain(TOKEN);
+    expect(mcpFileDuringRun).toContain('/mcp/up/genfeed');
+    expect(mcpFileDuringRun).toContain('Bearer gfl_');
     expect(mcpFileDuringRun).toContain('"X-Genfeed-Thread-Id":"thread-1"');
     expect(mcpFileDuringRun).toContain('"X-Genfeed-Turn-Id":"turn-12345678"');
     const systemPrompt =
@@ -216,9 +265,16 @@ describe('DesktopCliAgentRuntimeService', () => {
 
     await waitFor(() => events.some((item) => item.event.type === 'completed'));
 
+    expect(
+      localControlPlane
+        .getEphemeralOutput('turn-12345678')
+        .map((chunk) => chunk.text),
+    ).toContain('ok');
     expect(child.stdinText).toBe('Write a launch post');
     expect(events.every((item) => item.turnId === 'turn-12345678')).toBe(true);
     expect(events.map((item) => item.event.type)).toEqual([
+      'startup-phase',
+      'startup-phase',
       'session',
       'tool-call-started',
       'tool-call-finished',
@@ -577,12 +633,14 @@ describe('DesktopCliAgentRuntimeService', () => {
     ]);
     expect(spawnCalls[0]?.command).toBe('codex');
     expect(spawnCalls[0]?.args).not.toContain('resume');
-    expect(spawnCalls[0]?.options.env?.GENFEED_API_KEY).toBe(TOKEN);
+    expect(spawnCalls[0]?.options.env?.GENFEED_API_KEY).toMatch(/^gfl_/);
+    expect(spawnCalls[0]?.args.join(' ')).toContain('/mcp/up/genfeed');
+    expect(spawnCalls[0]?.args.join(' ')).toContain('/mcp/studio');
     expect(spawnCalls[0]?.args.join(' ')).not.toContain(TOKEN);
     expect(child.stdinText).toContain('You are the Genfeed agent');
     expect(child.stdinText.endsWith('Plan my week')).toBe(true);
     child.close(0);
-    await waitFor(() => events.length > 0);
+    await waitForTerminalEvent();
 
     cloud.getAgentThread = async () =>
       thread({
@@ -641,7 +699,7 @@ describe('DesktopCliAgentRuntimeService', () => {
     const args = spawnCalls[0]?.args ?? [];
     expect(args[args.indexOf('--model') + 1]).toBe('sonnet');
     child.close(0);
-    await waitFor(() => events.length > 0);
+    await waitForTerminalEvent();
   });
 
   it('persists the requested model when Codex does not emit one on the stream', async () => {
@@ -702,14 +760,12 @@ describe('DesktopCliAgentRuntimeService', () => {
     ]);
     child.close(1);
 
-    await waitFor(() => events.length > 0);
-    expect(events[0]?.event).toMatchObject({
+    await waitForTerminalEvent();
+    expect(turnError()).toMatchObject({
       code: 'model-unavailable',
       type: 'error',
     });
-    expect(
-      events[0]?.event.type === 'error' ? events[0].event.message : '',
-    ).toContain('opus-9');
+    expect(turnError().message).toContain('opus-9');
     expect(appended).toEqual([]);
   });
 
@@ -730,14 +786,12 @@ describe('DesktopCliAgentRuntimeService', () => {
       Object.assign(new Error('spawn claude ENOENT'), { code: 'ENOENT' }),
     );
 
-    await waitFor(() => events.length > 0);
-    expect(events[0]?.event).toMatchObject({
+    await waitForTerminalEvent();
+    expect(turnError()).toMatchObject({
       code: 'binary-not-found',
       type: 'error',
     });
-    expect(
-      events[0]?.event.type === 'error' ? events[0].event.message : '',
-    ).toContain('claude auth login');
+    expect(turnError().message).toContain('claude auth login');
     expect(appended).toEqual([]);
     expect(fs.readdirSync(path.join(workDir, 'mcp'))).toEqual([]);
   });
@@ -757,14 +811,12 @@ describe('DesktopCliAgentRuntimeService', () => {
     child.stderr.write('Error: Not logged in. Please run codex login\n');
     child.close(1);
 
-    await waitFor(() => events.length > 0);
-    expect(events[0]?.event).toMatchObject({
+    await waitForTerminalEvent();
+    expect(turnError()).toMatchObject({
       code: 'not-authenticated',
       type: 'error',
     });
-    expect(
-      events[0]?.event.type === 'error' ? events[0].event.message : '',
-    ).toContain('`codex login`');
+    expect(turnError().message).toContain('`codex login`');
   });
 
   it('cancels a running turn by killing the process tree', async () => {
@@ -781,9 +833,9 @@ describe('DesktopCliAgentRuntimeService', () => {
 
     service.cancelTurn('turn-cancel12');
 
-    await waitFor(() => events.length > 0);
+    await waitForTerminalEvent();
     expect(child.killedWith).toEqual(['tree']);
-    expect(events[0]?.event).toEqual({
+    expect(turnError()).toEqual({
       code: 'cancelled',
       message: 'Stopped.',
       type: 'error',
@@ -850,7 +902,7 @@ describe('DesktopCliAgentRuntimeService', () => {
     await pending;
 
     expect(spawnCalls).toEqual([]);
-    expect(events[0]?.event).toMatchObject({ code: 'cancelled' });
+    expect(turnError()).toMatchObject({ code: 'cancelled' });
   });
 
   it('stops turns that go idle', async () => {
@@ -865,8 +917,8 @@ describe('DesktopCliAgentRuntimeService', () => {
       (event) => events.push(event),
     );
 
-    await waitFor(() => events.length > 0);
-    expect(events[0]?.event).toMatchObject({ code: 'timeout', type: 'error' });
+    await waitForTerminalEvent();
+    expect(turnError()).toMatchObject({ code: 'timeout', type: 'error' });
   });
 
   it('still completes when the thread cannot be saved', async () => {
@@ -1409,6 +1461,23 @@ describe('DesktopCliAgentRuntimeService with LocalControlPlaneServer', () => {
         signal: AbortSignal.timeout(5_000),
       });
       expect(gatewayResponse.status).toBe(200);
+      expect(events.map((entry) => entry.event)).toContainEqual(
+        expect.objectContaining({
+          type: 'mcp-outputs',
+          mcpOutputs: [expect.objectContaining({ assetId: 'thumb-1' })],
+        }),
+      );
+      child.emitLines([
+        {
+          type: 'assistant',
+          message: { id: 'm1', content: [{ type: 'text', text: 'Working' }] },
+        },
+      ]);
+      await waitFor(() =>
+        localControlPlane
+          .getEphemeralOutput('turn-gateway-1')
+          .some((chunk) => chunk.text.includes('Working')),
+      );
       expect(seenUpstreamHeaders[0]?.authorization).toBe(`Bearer ${TOKEN}`);
 
       child.emitLines([
@@ -1504,6 +1573,21 @@ describe('DesktopCliAgentRuntimeService with LocalControlPlaneServer', () => {
         localControlPlane,
         platform: 'darwin',
         spawnProcess: (_command, args) => {
+          if (args.includes('--input-format')) {
+            const modelProbe = new FakeChild();
+            modelProbe.emitLines([
+              {
+                response: {
+                  response: {
+                    models: [{ displayName: 'Opus 5.5', value: 'opus' }],
+                  },
+                },
+                type: 'control_response',
+              },
+            ]);
+            modelProbe.close(0);
+            return modelProbe as unknown as ChildProcess;
+          }
           capturedArgs.push(...args);
           return child as unknown as ChildProcess;
         },
@@ -1513,6 +1597,7 @@ describe('DesktopCliAgentRuntimeService with LocalControlPlaneServer', () => {
       const caps = await service.listCapabilities('local/claude-cli');
       expect(caps[0]?.features?.supportsWorkspaceFolder).toBe(true);
       expect(caps[0]?.features?.supportsFork).toBe(true);
+      expect(caps[0]?.models).toEqual([{ id: 'opus', label: 'Opus 5.5' }]);
 
       await service.startTurn(
         {

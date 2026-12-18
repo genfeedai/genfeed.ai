@@ -1,6 +1,7 @@
 'use client';
 
 import { ButtonVariant, ComponentSize } from '@genfeedai/contracts';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import {
   type AuthTokenGetter,
   resolveAuthToken,
@@ -40,9 +41,9 @@ import { redirectToCallback } from './callback-redirect';
 
 const MIN_PORT = 1024;
 const MAX_PORT = 65535;
+const MOBILE_CALLBACK_TARGET = 'genfeed://auth';
 const DESKTOP_CALLBACK_TARGET = 'genfeedai-desktop://auth';
 const DESKTOP_CALLBACK_PROTOCOL = 'genfeedai-desktop:';
-const DESKTOP_REDIRECT_DELAY_MS = 500;
 const DESKTOP_HANDOFF_SETTLE_MS = 1500;
 const DESKTOP_STATUS_POLL_INTERVAL_MS = 2000;
 // Matches the server-side desktop auth code TTL; polling past it is pointless.
@@ -226,6 +227,7 @@ function getDesktopCallbackUrl(
     url.searchParams.set('state', state);
   }
 
+  if (target === MOBILE_CALLBACK_TARGET) return url.toString();
   const email = user?.primaryEmailAddress?.emailAddress;
   const name = [user?.firstName, user?.lastName].filter(Boolean).join(' ');
 
@@ -243,6 +245,7 @@ function getDesktopCallbackUrl(
 }
 
 function isDesktopCallbackTargetValid(value: string | null): boolean {
+  if (value === MOBILE_CALLBACK_TARGET) return true;
   if (!value) {
     return true;
   }
@@ -282,10 +285,12 @@ function CliAuthPageContent() {
   const hasValidDesktopReturnTarget =
     isDesktopCallbackTargetValid(desktopReturnTo);
   const port = validatePort(portParam);
-  const callbackPath = `/oauth/cli${searchParams.toString() ? `?${searchParams.toString()}` : ''}`;
+  const callbackPath = `${APP_ROUTES.OAUTH_CLI}${searchParams.toString() ? `?${searchParams.toString()}` : ''}`;
   const authHref = `/${authIntent === 'signup' ? 'sign-up' : 'login'}?callbackUrl=${encodeURIComponent(callbackPath)}`;
   const callbackHost = isDesktopMode
-    ? DESKTOP_CALLBACK_TARGET
+    ? desktopReturnTo === MOBILE_CALLBACK_TARGET
+      ? MOBILE_CALLBACK_TARGET
+      : DESKTOP_CALLBACK_TARGET
     : `127.0.0.1:${port ?? ''}`;
   const flowScope = JSON.stringify([
     isDesktopMode,
@@ -378,6 +383,10 @@ function CliAuthPageContent() {
 
           const data = (await response.json()) as DesktopAuthorizeResponse;
 
+          if (signal.aborted) {
+            return;
+          }
+
           if (!data.code) {
             setFlowState({
               error:
@@ -395,12 +404,6 @@ function CliAuthPageContent() {
             desktopReturnTo,
             desktopState,
           );
-
-          await sleep(DESKTOP_REDIRECT_DELAY_MS, signal);
-
-          if (signal.aborted) {
-            return;
-          }
 
           try {
             redirectToCallback(callbackUrl);
@@ -605,6 +608,43 @@ function CliAuthPageContent() {
     }
   };
 
+  if (isDesktopMode && desktopReturnTo === MOBILE_CALLBACK_TARGET) {
+    return (
+      <div className="flex min-h-dvh items-center justify-center">
+        {flowState.step === 'success' ? (
+          translate('success.title')
+        ) : flowState.step === 'error' ? (
+          <div role="alert">
+            {translate('error.title')}
+            <Button withWrapper={false} onClick={handleRetry}>
+              {translate('actions.tryAgain')}
+            </Button>
+          </div>
+        ) : flowState.step === 'signing-in' ? (
+          <Link href={authHref}>{translate('signIn.action.login')}</Link>
+        ) : flowState.apiKey ? (
+          <Button
+            withWrapper={false}
+            onClick={() => {
+              if (flowState.apiKey)
+                redirectToCallback(
+                  getDesktopCallbackUrl(
+                    flowState.apiKey,
+                    null,
+                    MOBILE_CALLBACK_TARGET,
+                    desktopState,
+                  ),
+                );
+            }}
+          >
+            {translate('actions.openMobile')}
+          </Button>
+        ) : (
+          <Spinner size={ComponentSize.SM} />
+        )}
+      </div>
+    );
+  }
   return (
     <OAuthConsentLayout
       isWide

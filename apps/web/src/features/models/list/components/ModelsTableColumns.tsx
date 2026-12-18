@@ -237,13 +237,15 @@ function ModelLifecycleControl({
           className="w-full min-w-32"
           title={pricingLockedReason}
         >
-          {isPricingLocked ? (
-            <LockKeyhole
-              aria-hidden="true"
-              className="size-3.5 shrink-0 text-muted-foreground"
-            />
-          ) : null}
-          <SelectValue />
+          <span className="flex min-w-0 items-center gap-2">
+            {isPricingLocked ? (
+              <LockKeyhole
+                aria-hidden="true"
+                className="size-3.5 shrink-0 text-muted-foreground"
+              />
+            ) : null}
+            <SelectValue />
+          </span>
         </SelectTrigger>
         <SelectContent>
           {Object.values(ModelLifecycle).map((value) => (

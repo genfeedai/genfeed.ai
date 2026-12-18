@@ -1,15 +1,24 @@
 'use client';
 
 import { formatPlatformLabel } from '@genfeedai/contracts';
+import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import type {
   PlatformPreviewAuthorRowProps,
+  PlatformPreviewRendererProps,
+  PlatformPreviewReplyProps,
   PlatformPreviewShellProps,
 } from '@genfeedai/props/components/platform-preview.props';
 import Card from '@ui/card/Card';
 import ConnectedAccount from '@ui/display/connected-account/ConnectedAccount';
 import ConnectedAccountAvatar from '@ui/display/connected-account/ConnectedAccountAvatar';
 import { PreviewPresentation } from '@ui/posts/platform-preview/PlatformPreview.context';
-import { renderCaptionEntities } from '@ui/posts/platform-preview/PlatformPreviewCaption';
+import { resolveThreadReply } from '@ui/posts/platform-preview/PlatformPreview.data';
+import CaptionText, {
+  CharacterCounter,
+  LinkPreviewCard,
+  renderCaptionEntities,
+} from '@ui/posts/platform-preview/PlatformPreviewCaption';
+import MediaGrid from '@ui/posts/platform-preview/PlatformPreviewMedia';
 import {
   getAuthorName,
   getPreviewStatus,
@@ -58,25 +67,96 @@ export default function PreviewShell({
           </div>
         </div>
         {children}
-        {target.firstComment?.trim() ? (
-          <div
-            className="mt-3 border-t border-border pt-3"
-            data-testid="preview-first-comment"
-          >
-            <p className="mb-1 text-xs font-medium text-muted-foreground">
-              {translate('firstComment')}
-            </p>
-            <p className="whitespace-pre-wrap text-sm text-foreground">
-              {renderCaptionEntities(target.firstComment)}
-            </p>
-          </div>
-        ) : null}
+        <PreviewReplies target={target} />
       </Card>
     </article>
   );
 }
 
-export function AuthorRow({ target, meta }: PlatformPreviewAuthorRowProps) {
+/**
+ * The rest of the thread and the first comment, shown the way a network shows
+ * them: as replies hanging off the post by a line.
+ */
+function PreviewReplies({ target }: PlatformPreviewRendererProps) {
+  const translate = useTranslations('ui.platformPreview');
+  const replies = target.threadSegments.slice(1);
+  const firstComment = target.firstComment?.trim();
+
+  if (replies.length === 0 && !firstComment) {
+    return null;
+  }
+
+  return (
+    <div className="mt-3" data-testid="preview-replies">
+      <div aria-hidden="true" className="ml-4 h-4 border-l border-border" />
+      <ol>
+        {replies.map((segment, index) => {
+          const reply = resolveThreadReply(target, segment);
+          return (
+            <PreviewReply
+              isLast={index === replies.length - 1 && !firstComment}
+              key={segment.id}
+              label={
+                segment.label ?? translate('threadPost', { count: index + 2 })
+              }
+              target={reply}
+              testId="preview-reply"
+            >
+              <CaptionText target={reply} />
+              <div className="mt-2 empty:hidden">
+                <MediaGrid target={reply} />
+              </div>
+              <LinkPreviewCard target={reply} />
+              <div className="mt-1 flex justify-end empty:hidden">
+                <CharacterCounter state={reply.captionState} />
+              </div>
+            </PreviewReply>
+          );
+        })}
+        {firstComment ? (
+          <PreviewReply
+            isLast
+            label={translate('firstComment')}
+            target={target}
+            testId="preview-first-comment"
+          >
+            <p className="whitespace-pre-wrap break-words text-sm leading-6 text-foreground/90">
+              {renderCaptionEntities(firstComment)}
+            </p>
+          </PreviewReply>
+        ) : null}
+      </ol>
+    </div>
+  );
+}
+
+function PreviewReply({
+  children,
+  isLast,
+  label,
+  target,
+  testId,
+}: PlatformPreviewReplyProps) {
+  return (
+    <li data-testid={testId}>
+      <AuthorRow meta={label} size="md" target={target} />
+      <div
+        className={cn(
+          'ml-4 border-l pb-4 pl-7',
+          isLast ? 'border-transparent pb-0' : 'border-border',
+        )}
+      >
+        {children}
+      </div>
+    </li>
+  );
+}
+
+export function AuthorRow({
+  target,
+  meta,
+  size = 'lg',
+}: PlatformPreviewAuthorRowProps) {
   const { accountLinks } = useContext(PreviewPresentation);
   const hasAuthor = Boolean(
     target.author?.name?.trim() ||
@@ -92,7 +172,7 @@ export function AuthorRow({ target, meta }: PlatformPreviewAuthorRowProps) {
         <ConnectedAccountAvatar
           account={{ platform: target.platform }}
           isDecorative
-          size="lg"
+          size={size}
         />
         <span className="min-w-0 text-left leading-tight">
           <span className="block truncate text-sm font-medium">
@@ -120,7 +200,7 @@ export function AuthorRow({ target, meta }: PlatformPreviewAuthorRowProps) {
       layout="stacked"
       meta={meta}
       nameHref={accountLinks?.nameHref}
-      size="lg"
+      size={size}
     />
   );
 }

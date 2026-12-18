@@ -1,6 +1,8 @@
 import { TurboRunSummaryService } from '@api/services/turbo-run/turbo-run-summary.service';
 import {
   ContentFormat,
+  PersistedReviewDecision,
+  PublishApprovalStatus,
   ReviewDecision,
   TurboRunItemStatus,
   TurboRunStatus,
@@ -134,6 +136,151 @@ describe('TurboRunSummaryService assignee projection', () => {
     expect(summary.items[0]).toMatchObject({
       contentRunId: 'run-1',
       variantId: 'variant-1',
+    });
+  });
+
+  const publishedApproval = {
+    artifactVersionPinId: 'pin-1',
+    id: 'approval-1',
+    postId: 'post-1',
+    status: PublishApprovalStatus.PUBLISHED,
+  };
+
+  it.each([
+    { reason: 'edited', item: { versionPinId: 'pin-2' } },
+    { reason: 'unapproved', item: { reviewDecision: ReviewDecision.UNSET } },
+    { reason: 'unpinned', item: { versionPinId: undefined } },
+    {
+      reason: 'superseded',
+      item: { publishApproval: { ...publishedApproval, id: 'older' } },
+    },
+    {
+      reason: 'invalidated',
+      post: {
+        reviewDecision: null,
+        reviewVersionPinId: null,
+        publishApproval: null,
+      },
+    },
+    {
+      reason: 'queued again',
+      post: {
+        publishApproval: {
+          ...publishedApproval,
+          status: PublishApprovalStatus.QUEUED,
+        },
+      },
+    },
+  ])(
+    'withholds the news receipt when the revision is $reason',
+    async ({ item, post }) => {
+      publishApprovalsService.toPublicInterface.mockImplementation(
+        (value) => value,
+      );
+      prisma.post.findMany.mockResolvedValue([
+        {
+          id: 'post-1',
+          reviewDecision: PersistedReviewDecision.APPROVED,
+          reviewVersionPinId: 'pin-1',
+          publishApproval: publishedApproval,
+          status: 'public',
+          publishedAt: new Date(),
+          externalId: 'tweet-1',
+          url: 'https://x.com/genfeed/status/1',
+          ...post,
+        },
+      ]);
+      const summary = await service.toTurboRunSummary({
+        id: 'run-1',
+        organizationId: 'org-1',
+        createdAt: new Date(),
+        status: TurboRunStatus.COMPLETED,
+        items: [
+          {
+            id: 'item-1',
+            postId: 'post-1',
+            format: ContentFormat.IMAGE,
+            status: TurboRunItemStatus.COMPLETED,
+            opportunitySourceUrl: 'https://example.com/coffee',
+            reviewDecision: ReviewDecision.APPROVED,
+            versionPinId: 'pin-1',
+            ...item,
+          },
+        ],
+      } as never);
+      const revision = summary.items[0];
+      expect(revision?.opportunitySourceUrl).toBe('https://example.com/coffee');
+      expect(revision?.postExternalId).toBeUndefined();
+      expect(revision?.postPublishedAt).toBeUndefined();
+      expect(revision?.postUrl).toBeUndefined();
+      expect(revision?.postStatus).toBeUndefined();
+      expect(revision?.publishApproval?.status).not.toBe(
+        PublishApprovalStatus.PUBLISHED,
+      );
+    },
+  );
+
+  it('reads a news story, its approved draft, receipt and metrics from one item', async () => {
+    publishApprovalsService.toPublicInterface.mockImplementation(
+      (value) => value,
+    );
+    prisma.post.findMany.mockResolvedValue([
+      {
+        publishApproval: publishedApproval,
+        reviewDecision: PersistedReviewDecision.APPROVED,
+        externalId: 'tweet-1',
+        id: 'post-1',
+        publishedAt: new Date('2026-08-19T12:00:00.000Z'),
+        retryCount: 0,
+        reviewVersionPinId: 'pin-1',
+        status: 'PUBLIC',
+        url: 'https://x.com/genfeed/status/1',
+      },
+    ]);
+    prisma.postAnalytics.findMany.mockResolvedValue([
+      {
+        engagementRate: 4,
+        postId: 'post-1',
+        totalComments: 2,
+        totalLikes: 30,
+        totalSaves: 1,
+        totalShares: 5,
+        totalViews: 900,
+      },
+    ]);
+
+    const summary = await service.toTurboRunSummary({
+      brandId: 'brand-1',
+      config: {},
+      createdAt: new Date('2026-08-19T10:00:00.000Z'),
+      id: 'run-1',
+      items: [
+        {
+          format: ContentFormat.IMAGE,
+          id: 'item-1',
+          opportunitySourceType: 'event',
+          opportunitySourceUrl: 'https://example.com/coffee',
+          opportunityTopic: 'Coffee prices fall',
+          postId: 'post-1',
+          versionPinId: 'pin-1',
+          reviewDecision: ReviewDecision.APPROVED,
+          status: TurboRunItemStatus.COMPLETED,
+        },
+      ],
+      organizationId: 'org-1',
+      status: TurboRunStatus.COMPLETED,
+    } as never);
+
+    expect(summary.items[0]).toMatchObject({
+      opportunitySourceUrl: 'https://example.com/coffee',
+      opportunityTopic: 'Coffee prices fall',
+      postExternalId: 'tweet-1',
+      postId: 'post-1',
+      postPublishedAt: '2026-08-19T12:00:00.000Z',
+      postTotalViews: 900,
+      postUrl: 'https://x.com/genfeed/status/1',
+      reviewDecision: ReviewDecision.APPROVED,
+      versionPinId: 'pin-1',
     });
   });
 });

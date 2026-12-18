@@ -1,3 +1,4 @@
+import { cdnAsset } from '@helpers/media/cdn/cdn.helper';
 /**
  * The Genfeed app surfaces, one marketing page each at /products/<slug>.
  *
@@ -45,7 +46,7 @@ export interface AppProduct {
   /** Plain-language definition: the sentence an AI answer would quote. */
   definition: string;
   access: AppProductAccess;
-  /** Real app screenshot, under /public/products. */
+  /** Real app screenshot, on the Genfeed CDN. */
   screenshot: {
     alt: string;
     src: string;
@@ -76,7 +77,7 @@ export const APP_PRODUCT_GROUPS: readonly AppProductGroup[] = [
 
 const screenshot = (slug: string, alt: string) => ({
   alt,
-  src: `/products/${slug}.webp`,
+  src: cdnAsset(`/assets/site/products/${slug}.webp`),
 });
 
 export const appProducts: AppProduct[] = [
@@ -644,11 +645,11 @@ export const appProducts: AppProduct[] = [
     definition:
       'Publishing is the Genfeed app for scheduling and posting content. It takes drafts from every other surface and publishes them to your connected channels from one composer and calendar.',
     description:
-      'Publishing schedules and posts to X, LinkedIn, Instagram, TikTok, YouTube, Facebook, Pinterest, Reddit, Discord and Twitch. Review drafts, schedule ahead.',
+      'Publishing schedules and posts to X, LinkedIn, Instagram, TikTok, YouTube, Facebook, Threads, Bluesky, blogs and chat channels. Review drafts first.',
     faqs: [
       {
         answer:
-          'X, LinkedIn, Instagram, TikTok, YouTube, Facebook, Pinterest, Reddit, Discord and Twitch.',
+          'X, LinkedIn, Instagram, TikTok, YouTube, Facebook, Threads, Bluesky, WordPress, Ghost, Medium, Dev.to, Beehiiv, Discord, Slack and Telegram.',
         question: 'Which platforms can I publish to?',
       },
       {
@@ -665,7 +666,7 @@ export const appProducts: AppProduct[] = [
     group: 'Publish & measure',
     highlights: [
       'Draft, schedule and publish in one place',
-      'Ten major platforms from one composer',
+      'Social, blog and chat channels from one composer',
       'Review what is queued before it goes out',
     ],
     learnMore: { href: '/calendar', label: 'See the content calendar' },
@@ -685,7 +686,7 @@ export const appProducts: AppProduct[] = [
       'publishing',
       'The Genfeed Publishing desk showing draft, scheduled and published posts',
     ),
-    seoTitle: 'Publishing: Schedule and Post to 10+ Platforms',
+    seoTitle: 'Publishing: Schedule and Post to Your Channels',
     slug: 'publishing',
     steps: [
       {
@@ -705,11 +706,11 @@ export const appProducts: AppProduct[] = [
         title: 'Publish',
       },
     ],
-    tagline: 'Review, schedule and publish everywhere',
+    tagline: 'Review, schedule and publish to your channels',
     useCases: [
       {
         description:
-          'Post daily across every platform without the manual work.',
+          'Post daily across your connected channels without the manual work.',
         title: 'Creators',
       },
       {

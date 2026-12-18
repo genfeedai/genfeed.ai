@@ -10,6 +10,12 @@ import type {
   ModelSelectionOptions,
   PromptAnalysis,
 } from '@api/services/router/interfaces/router.interfaces';
+import {
+  explainModelChoice,
+  type RankedModel,
+  rankModels,
+  readNumericCost,
+} from '@api/services/router/model-score.util';
 import { resolveModelStrengths } from '@api/services/router/model-strengths.util';
 import { analyzePrompt } from '@api/services/router/prompt-analysis.util';
 import { GENERAL_PROMPT_FIT } from '@api/services/router/prompt-fit.service';
@@ -22,14 +28,17 @@ import {
 } from '@api/services/router/router-cache.util';
 import {
   NO_OUTCOMES,
-  type OutcomeAdjustments,
   RoutingSignalsService,
 } from '@api/services/router/routing-signals.service';
 import { ModelCategory, ModelLifecycle } from '@genfeedai/contracts';
 import {
   DEFAULT_CONTEXT_EMBEDDING_MODEL,
+  getModelMaxReferences,
   hasEndFrame,
+  hasNativeExtend,
+  hasSourceVideoEdit,
 } from '@genfeedai/contracts/constants';
+import { describeAutoModelChoice } from '@genfeedai/contracts/interfaces';
 import {
   getRuntimeMarginMultiplier,
   quoteModelBillablePricing,
@@ -52,32 +61,6 @@ type BillablePricingProfileResult = Awaited<
 @Injectable()
 export class RouterService {
   /**
-   * Score weights for quality tiers
-   */
-  private static readonly QUALITY_TIER_SCORES: Record<string, number> = {
-    high: 10,
-    standard: 5,
-    ultra: 15,
-  };
-
-  /**
-   * Score weights for quality indicators by tier
-   */
-  private static readonly QUALITY_INDICATOR_SCORES: Record<string, number> = {
-    high: 15,
-    ultra: 25,
-  };
-
-  /**
-   * Score weights for style capabilities
-   */
-  private static readonly STYLE_CAPABILITY_SCORES: Record<string, number> = {
-    artistic: 15,
-    creative: 15,
-    stylized: 20,
-  };
-
-  /**
    * Ranking weights used when a category has no `isDefault` row — the registry
    * still has to yield one deterministic answer.
    */
@@ -97,12 +80,6 @@ export class RouterService {
       ModelCategory.VOICE,
       ModelCategory.AVATAR,
     ]);
-
-  /** Bonus when a prompt-fit classifier names a strength the model has. */
-  private static readonly FIT_STRENGTH_SCORE = 20;
-
-  /** Bonus when a keyword guess names a strength the model has. */
-  private static readonly KEYWORD_STRENGTH_SCORE = 10;
 
   /** Cheaper wins the tiebreak between two models of equal quality. */
   private static readonly COST_TIER_RANKS: Record<string, number> = {
@@ -188,7 +165,7 @@ export class RouterService {
       (model) =>
         (!model.organizationId || model.organizationId === organizationId) &&
         model.isFree !== true &&
-        this.readNumericCost(model) !== null &&
+        readNumericCost(model) !== null &&
         (!model.isDiscovered || model.reviewStatus === 'approved'),
     );
     writeRouterCache(
@@ -430,311 +407,16 @@ export class RouterService {
     );
   }
 
-  /**
-   * Score a model based on prompt analysis and user options
-   * Higher score = better match
-   */
-  private scoreModel(
-    model: ModelDocument,
+  private getAlternatives(
+    runnersUp: readonly RankedModel[],
     analysis: PromptAnalysis,
-    options: ModelSelectionOptions,
-    outcomes: OutcomeAdjustments = NO_OUTCOMES,
-  ): number {
-    let score = 0;
-    const { prioritize = 'balanced' } = options;
-
-    // Image Fastest/Lowest Cost must not be overturned by prompt, quality or
-    // default bonuses. Keep the existing priority tiers and numeric cost fallback.
-    if (
-      options.category === ModelCategory.IMAGE &&
-      (prioritize === 'speed' || prioritize === 'cost')
-    ) {
-      return this.scorePriority(model, prioritize);
-    }
-
-    score += this.scorePriority(model, prioritize);
-    score += this.scoreQualityTier(model, prioritize);
-    score += this.scoreAnalysisMatch(model, analysis);
-    score += this.scoreKeywordMatch(model, analysis);
-    score += this.scoreDimensions(model, options);
-    score += this.scoreFeatures(model, options);
-    score += this.scoreComplexity(model, analysis);
-    score += outcomes.get(String(model.key)) ?? 0;
-    // Default/highlighted badges must not override Lowest Cost — those flags
-    // currently mark quality-biased platform defaults (e.g. nano-banana), not
-    // the cheapest row.
-    if (prioritize !== 'cost') {
-      score += this.scoreModelFlags(model);
-    }
-
-    return score;
-  }
-
-  private scorePriority(model: ModelDocument, prioritize: string): number {
-    if (prioritize === 'speed' && model.speedTier === 'fast') {
-      return 50;
-    }
-    if (prioritize === 'cost') {
-      return this.scoreCostPriority(model);
-    }
-    if (prioritize === 'quality' && model.qualityTier === 'ultra') {
-      return 50;
-    }
-    if (prioritize === 'quality' && model.qualityTier === 'high') {
-      return 30;
-    }
-    return 0;
-  }
-
-  /**
-   * Cost priority: prefer low tiers, then fall back to numeric provider/list
-   * cost so registries with null costTier (common before re-seed) still pick
-   * the cheaper eligible Recommended row. Legacy models stay outside Auto.
-   */
-  private scoreCostPriority(model: ModelDocument): number {
-    if (model.costTier === 'low') {
-      return 50;
-    }
-    if (model.costTier === 'medium') {
-      return 25;
-    }
-    if (model.costTier === 'high') {
-      return 5;
-    }
-
-    const unitCost = this.readNumericCost(model);
-    if (unitCost === null) {
-      return 0;
-    }
-
-    // Cheaper → higher. Map typical image prices ($0.001–$0.50) into ~55–10.
-    // log10 keeps extremes from collapsing the rank table.
-    const scaled = 55 - Math.log10(unitCost * 1000 + 1) * 18;
-    return Math.max(0, Math.min(55, scaled));
-  }
-
-  private readNumericCost(model: ModelDocument): number | null {
-    const candidates: unknown[] = [
-      model.costPerUnit,
-      model.minCost,
-      model.providerCostUsd,
-      model.cost,
-    ];
-
-    for (const value of candidates) {
-      if (typeof value === 'number' && Number.isFinite(value) && value > 0) {
-        return value;
-      }
-      if (typeof value === 'string' && value.trim() !== '') {
-        const parsed = Number(value);
-        if (Number.isFinite(parsed) && parsed > 0) {
-          return parsed;
-        }
-      }
-    }
-
-    return null;
-  }
-
-  private scoreQualityTier(model: ModelDocument, prioritize: string): number {
-    // Quality already scored ultra/high in scorePriority. Balanced is the
-    // category default — quality labels must not override isDefault.
-    if (
-      prioritize === 'quality' ||
-      prioritize === 'balanced' ||
-      !model.qualityTier
-    ) {
-      return 0;
-    }
-    return RouterService.QUALITY_TIER_SCORES[model.qualityTier] || 0;
-  }
-
-  private scoreAnalysisMatch(
-    model: ModelDocument,
-    analysis: PromptAnalysis,
-  ): number {
-    let score = 0;
-
-    // Speed indicator matching
-    if (analysis.hasSpeedIndicators && model.speedTier === 'fast') {
-      score += 25;
-    }
-
-    // Quality indicator matching
-    if (analysis.hasQualityIndicators && model.qualityTier) {
-      score += RouterService.QUALITY_INDICATOR_SCORES[model.qualityTier] || 0;
-    }
-
-    // Style matching
-    if (analysis.hasSpecificStyle && model.capabilities) {
-      for (const capability of model.capabilities) {
-        score += RouterService.STYLE_CAPABILITY_SCORES[capability] || 0;
-      }
-    }
-
-    return score;
-  }
-
-  /**
-   * What the prompt asks for against what the model is strong at. A strength
-   * the classifier named counts double a keyword guess: it read the whole
-   * prompt rather than matching words in it.
-   */
-  private scoreKeywordMatch(
-    model: ModelDocument,
-    analysis: PromptAnalysis,
-  ): number {
-    const strengths = resolveModelStrengths(model);
-    const featureScore = analysis.fit
-      ? RouterService.FIT_STRENGTH_SCORE
-      : RouterService.KEYWORD_STRENGTH_SCORE;
-    let score = 0;
-
-    for (const feature of analysis.detectedFeatures) {
-      if (strengths.includes(feature)) {
-        score += featureScore;
-      }
-    }
-
-    // Keywords match (5 points each)
-    for (const keyword of analysis.keywords) {
-      if (strengths.includes(keyword)) {
-        score += 5;
-      }
-    }
-
-    return score;
-  }
-
-  private scoreDimensions(
-    model: ModelDocument,
-    options: ModelSelectionOptions,
-  ): number {
-    if (!options.dimensions?.width || !model.maxDimensions) {
-      return 0;
-    }
-
-    let score = 0;
-    const requestedWidth = options.dimensions.width;
-    const maxWidth = model.maxDimensions.width;
-
-    // Basic dimension compatibility
-    if (requestedWidth <= maxWidth) {
-      score += 5;
-    } else {
-      score -= 20; // Penalize if model can't handle requested dimensions
-    }
-
-    // Large dimension bonus
-    if (requestedWidth > 2000 && maxWidth >= 4096) {
-      score += 15;
-    }
-
-    return score;
-  }
-
-  private scoreFeatures(
-    model: ModelDocument,
-    options: ModelSelectionOptions,
-  ): number {
-    let score = 0;
-    const supports = model.supportsFeatures || [];
-
-    // Speech requirement (critical)
-    if (options.speech) {
-      score += supports.includes('speech') ? 100 : -1000;
-    }
-
-    // Duration matching for video
-    if (options.duration) {
-      if (options.duration > 30 && supports.includes('long-duration')) {
-        score += 20;
-      }
-      if (options.duration < 15 && supports.includes('short-duration')) {
-        score += 15;
-      }
-    }
-
-    return score;
-  }
-
-  private scoreComplexity(
-    model: ModelDocument,
-    analysis: PromptAnalysis,
-  ): number {
-    if (analysis.complexity === 'complex') {
-      if (model.qualityTier === 'ultra' || model.qualityTier === 'high') {
-        return 10;
-      }
-    }
-    if (analysis.complexity === 'simple') {
-      if (model.speedTier === 'fast') {
-        return 10;
-      }
-    }
-    return 0;
-  }
-
-  private scoreModelFlags(model: ModelDocument): number {
-    let score = 0;
-    if (model.isDefault) {
-      score += 5;
-    }
-    if (model.isHighlighted) {
-      score += 3;
-    }
-    return score;
-  }
-
-  private selectBestModel(
-    models: ModelDocument[],
-    options: ModelSelectionOptions,
-    analysis: PromptAnalysis,
-    outcomes: OutcomeAdjustments,
-  ): ModelDocument | null {
-    if (models.length === 0) {
-      return null;
-    }
-
-    const scoredModels = models.map((model) => ({
-      model,
-      score: this.scoreModel(model, analysis, options, outcomes),
-    }));
-
-    scoredModels.sort((a, b) => b.score - a.score);
-
-    this.logger.debug('Model scoring results', {
-      category: options.category,
-      prioritize: options.prioritize,
-      topModels: scoredModels.slice(0, 5).map((m) => ({
-        costTier: m.model.costTier,
-        key: m.model.key,
-        qualityTier: m.model.qualityTier,
-        score: m.score,
-        speedTier: m.model.speedTier,
-      })),
-    });
-
-    return scoredModels[0].model;
-  }
-
-  private getAlternativesFromModels(
-    selectedModelKey: string,
-    models: ModelDocument[],
-    options: ModelSelectionOptions,
-    analysis: PromptAnalysis,
-    outcomes: OutcomeAdjustments,
   ): Array<{ model: string; reason: string; score: number }> {
-    const otherModels = models.filter((m) => m.key !== selectedModelKey);
-
-    // Score remaining models
-    const scoredModels = otherModels.flatMap((model) => {
+    const alternatives = runnersUp.flatMap(({ model, score }) => {
       const modelKey = this.readString(model.key);
       if (!modelKey) {
         return [];
       }
 
-      const score = this.scoreModel(model, analysis, options, outcomes);
       const reasons: string[] = [];
 
       if (
@@ -762,12 +444,12 @@ export class RouterService {
         {
           model: modelKey,
           reason: reasons.join(', ') || 'alternative option',
-          score,
+          score: score.total,
         },
       ];
     });
 
-    return scoredModels.sort((a, b) => b.score - a.score).slice(0, 2);
+    return alternatives.slice(0, 2);
   }
 
   async selectModel(
@@ -790,18 +472,36 @@ export class RouterService {
         await this.getUsableModels(options.category, options.organizationId),
         options.organizationId,
       );
-      const eligibleModels = enabledModels.filter(
+      const requiresEdit =
+        Boolean(options.requiresSourceVideoEdit) || options.task === 'edit';
+      const requiresNativeExtend = Boolean(options.requiresNativeExtend);
+      const isExtendTask = options.task === 'extend';
+      const baseEligibleModels = enabledModels.filter(
         (model) =>
           (options.eligibleModelKeys === undefined ||
             options.eligibleModelKeys.includes(model.key)) &&
           !options.excludedModelKeys?.includes(model.key) &&
-          (!options.requiresEndFrame || hasEndFrame(model.key)),
+          (!options.requiresEndFrame || hasEndFrame(model.key)) &&
+          (!requiresEdit || hasSourceVideoEdit(model.key)) &&
+          (!requiresNativeExtend || hasNativeExtend(model.key)) &&
+          (!isExtendTask ||
+            hasNativeExtend(model.key) ||
+            getModelMaxReferences(model.key) >= 1),
       );
-      const models = await this.restrictToQuotableModels(
-        eligibleModels,
+      const quotableModels = await this.restrictToQuotableModels(
+        baseEligibleModels,
         options.category,
         options.organizationId,
       );
+      // For extend tasks, prefer native continuation models (e.g. Muse Video 2,
+      // Seedance 2.5) whenever the workspace has at least one quotable native
+      // route enabled; fall back to fabricated-capable models otherwise.
+      const nativeExtendModels = isExtendTask
+        ? quotableModels.filter((model) => hasNativeExtend(model.key))
+        : [];
+      const models =
+        nativeExtendModels.length > 0 ? nativeExtendModels : quotableModels;
+      const eligibleModels = baseEligibleModels;
 
       if (eligibleModels.length > 0 && models.length === 0) {
         throw new ServiceUnavailableException(
@@ -820,35 +520,34 @@ export class RouterService {
         );
       }
 
-      const selectedModel = this.selectBestModel(
-        models,
-        options,
-        analysis,
-        outcomes,
-      );
+      const ranked = rankModels(models, analysis, options, outcomes);
+      const [chosen, ...runnersUp] = ranked;
+      this.logger.debug('Model scoring results', {
+        category: options.category,
+        prioritize: options.prioritize,
+        topModels: ranked.slice(0, 5).map(({ model, score }) => ({
+          costTier: model.costTier,
+          key: model.key,
+          qualityTier: model.qualityTier,
+          score: score.total,
+          speedTier: model.speedTier,
+        })),
+      });
 
-      if (!selectedModel) {
-        throw new NotFoundException(
-          `Could not select model for category ${options.category}`,
-        );
-      }
-
-      // Generate reason based on the selected model
-      const reason = this.generateReason(analysis, selectedModel, options);
+      const selectedModel = chosen.model;
       const selectedModelKey = this.requireString(selectedModel.key, 'key');
-
-      // Get alternatives from the same models list
-      const alternatives = this.getAlternativesFromModels(
-        selectedModelKey,
-        models,
-        options,
+      const autoModel = explainModelChoice(
+        chosen,
+        runnersUp[0],
         analysis,
-        outcomes,
+        options,
       );
+      const alternatives = this.getAlternatives(runnersUp, analysis);
 
       const recommendation: ModelRecommendation = {
         alternatives,
         analysis,
+        autoModel,
         modelDetails: {
           category: this.normalizeModelCategory(
             selectedModel.category,
@@ -859,7 +558,7 @@ export class RouterService {
           key: selectedModelKey,
           provider: this.requireString(selectedModel.provider, 'provider'),
         },
-        reason,
+        reason: describeAutoModelChoice(autoModel),
         selectedModel: selectedModelKey,
       };
 
@@ -881,60 +580,6 @@ export class RouterService {
       });
       throw error;
     }
-  }
-
-  private generateReason(
-    analysis: PromptAnalysis,
-    model: ModelDocument,
-    options: ModelSelectionOptions,
-  ): string {
-    const reasons: string[] = [];
-
-    // Priority-based reason
-    if (options.prioritize === 'quality') {
-      reasons.push('Optimized for quality');
-    } else if (options.prioritize === 'speed') {
-      reasons.push('Optimized for speed');
-    } else if (options.prioritize === 'cost') {
-      reasons.push('Optimized for cost');
-    }
-
-    // Analysis-based reasons
-    if (analysis.fit && analysis.fit.label !== GENERAL_PROMPT_FIT) {
-      reasons.push(`prompt reads as ${analysis.fit.label}`);
-      if (resolveModelStrengths(model).includes(analysis.fit.label)) {
-        reasons.push(`strong at ${analysis.fit.label}`);
-      }
-    }
-
-    if (analysis.hasQualityIndicators) {
-      reasons.push('high-quality prompt detected');
-    }
-
-    if (analysis.complexity === 'complex') {
-      reasons.push('complex scene description');
-    }
-
-    if (!analysis.fit && analysis.detectedFeatures.length > 0) {
-      reasons.push(
-        `supports ${analysis.detectedFeatures.slice(0, 2).join(', ')}`,
-      );
-    }
-
-    // Model capability reasons
-    if (model.speedTier === 'fast') {
-      reasons.push('fast generation');
-    }
-
-    if (model.qualityTier === 'ultra') {
-      reasons.push('ultra quality output');
-    }
-
-    if (options.speech && model.supportsFeatures?.includes('speech')) {
-      reasons.push('speech support');
-    }
-
-    return reasons.join(', ') || 'balanced performance and quality';
   }
 
   /**

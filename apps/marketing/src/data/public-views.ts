@@ -1,5 +1,6 @@
 import { MAX_MEDIA_VIEW_BATCH } from '@genfeedai/contracts/constants';
 import { EnvironmentService } from '@services/core/environment.service';
+import { parseJsonResponse } from '@website-src/api/parse-json-response';
 
 export type PublicViewTarget = 'article' | 'profile';
 
@@ -25,10 +26,10 @@ export async function trackPublicView(
   if (!response.ok) {
     return null;
   }
-  const body = (await response.json()) as {
+  const body = await parseJsonResponse<{
     data?: { views?: unknown } | null;
-  };
-  const views = body.data?.views;
+  }>(response);
+  const views = body?.data?.views;
   return typeof views === 'number' ? views : null;
 }
 
@@ -48,11 +49,11 @@ async function postMediaViews(
   if (!response.ok) {
     return {};
   }
-  const body = (await response.json()) as {
+  const body = await parseJsonResponse<{
     data?: { views?: Record<string, unknown> } | null;
-  };
+  }>(response);
   return Object.fromEntries(
-    Object.entries(body.data?.views ?? {}).filter(
+    Object.entries(body?.data?.views ?? {}).filter(
       (entry): entry is [string, number] => typeof entry[1] === 'number',
     ),
   );

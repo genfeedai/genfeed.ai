@@ -36,7 +36,11 @@ export function handleClipperProjectsTool(
         youtubeUrl: requiredString(a, 'youtubeUrl'),
       });
 
-      return textDataResult('Started clip analysis', result, name);
+      return textDataResult(
+        'Started clip analysis. Poll get_clipper_highlights for review',
+        result,
+        name,
+      );
     },
     create_clipper_project_from_youtube: async (a) => {
       const avatarId = optionalString(a, 'avatarId');
@@ -76,6 +80,13 @@ export function handleClipperProjectsTool(
         requiredString(a, 'projectId'),
       );
 
+      if (result.recap && result.status === 'analyzed') {
+        return textDataResult(
+          'Review the proposed recap and centered speaker crop. After approval, call run_clipper in raw-cut mode with the selected highlight IDs and edits. Read get_clipper_highlights again for the recap',
+          result,
+          name,
+        );
+      }
       return textDataResult('Clip highlights', result, name);
     },
     get_clipper_project: async (a) => {

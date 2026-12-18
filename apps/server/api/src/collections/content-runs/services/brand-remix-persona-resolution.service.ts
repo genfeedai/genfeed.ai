@@ -26,6 +26,8 @@ interface BrandRemixPersonaResolution {
 
 const organicCredentialPlatforms = {
   [BrandRemixOrganicPlatform.INSTAGRAM]: CredentialPlatform.INSTAGRAM,
+  [BrandRemixOrganicPlatform.LINKEDIN]: CredentialPlatform.LINKEDIN,
+  [BrandRemixOrganicPlatform.THREADS]: CredentialPlatform.THREADS,
   [BrandRemixOrganicPlatform.TIKTOK]: CredentialPlatform.TIKTOK,
   [BrandRemixOrganicPlatform.X]: CredentialPlatform.TWITTER,
   [BrandRemixOrganicPlatform.YOUTUBE]: CredentialPlatform.YOUTUBE,

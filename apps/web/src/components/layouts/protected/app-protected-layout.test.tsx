@@ -1742,7 +1742,7 @@ describe('AppProtectedLayout', () => {
     },
   );
 
-  it('shows customers only Overview and Posts in Analytics (#5502)', () => {
+  it('shows customers only Overview, Posts and Short links in Analytics (#5502, #13577)', () => {
     mockPathname.value = '/analytics/overview';
     mockBrandState.settings.hasOrganizationBilling = true;
     mockBrandState.settings.isReleasePreviewEnabled = false;
@@ -1754,7 +1754,11 @@ describe('AppProtectedLayout', () => {
     );
 
     const items: MenuItemConfig[] = appSidebarSpy.mock.lastCall?.[0].items;
-    expect(items.map((item) => item.label)).toEqual(['Overview', 'Posts']);
+    expect(items.map((item) => item.label)).toEqual([
+      'Overview',
+      'Posts',
+      'Short links',
+    ]);
   });
 
   it('lists only the current Studio app in its nav (#5502)', () => {
@@ -1763,6 +1767,7 @@ describe('AppProtectedLayout', () => {
     mockBrandState.settings.hasOrganizationBilling = true;
     // Release preview isolates the nav from the Storyboard release.
     mockBrandState.settings.isReleasePreviewEnabled = true;
+    mockBrandState.settings.moduleOverrides = { storyboard: true };
     render(
       <AppProtectedLayout>
         <div>Existing storyboard</div>

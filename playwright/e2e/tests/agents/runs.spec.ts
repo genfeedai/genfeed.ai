@@ -26,7 +26,7 @@ test.describe('Workflow Execution Runs', () => {
 
     await expect(authenticatedPage).toHaveURL(/automation\/runs/);
     await expect(
-      authenticatedPage.getByRole('heading', { name: 'Workflow Executions' }),
+      authenticatedPage.getByRole('heading', { name: 'Runs' }),
     ).toBeAttached();
     await expect(
       authenticatedPage.getByRole('heading', { name: 'Recent Runs' }),
@@ -87,9 +87,7 @@ test.describe('Workflow Execution Runs', () => {
 
     await expect(authenticatedPage.getByText('Caption draft')).toBeVisible();
 
-    await authenticatedPage
-      .getByPlaceholder('Search workflow executions')
-      .fill('trend');
+    await authenticatedPage.getByPlaceholder('Search runs').fill('trend');
 
     await expect(authenticatedPage.getByText('Trend scan')).toBeVisible();
     await expect(authenticatedPage.getByText('Caption draft')).toBeHidden();

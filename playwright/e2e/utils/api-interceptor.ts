@@ -45,6 +45,7 @@ import type {
   ITrendSound,
   IUnitEconomicsReport,
   IXGrowthReport,
+  LinkResults,
   OrganizationCreditUsageResponse,
   ResearchScanStatus,
   SocialSourcesResponse,
@@ -268,6 +269,8 @@ export function generateMockOrganizationSettings(
     // modules follow their own module switches.
     isReleasePreviewEnabled: true,
     moduleOverrides: {
+      playground: true,
+      storyboard: true,
       motion: true,
       clipper: true,
       turbo: true,
@@ -2213,6 +2216,16 @@ export function buildUnhandledApiMockBody(url: string): unknown {
   }
   if (/^(?:\/v1)?\/referrals\/me\/?$/.test(parsedUrl.pathname)) {
     return buildReferralProgramMockBody();
+  }
+  if (/^(?:\/v1)?\/tracking\/results\/?$/.test(parsedUrl.pathname)) {
+    return {
+      campaigns: [],
+      clicksByDate: [],
+      platforms: [],
+      posts: [],
+      referrers: [],
+      totals: { clicks: 0, uniqueClicks: 0 },
+    } satisfies LinkResults;
   }
   // Newsletter singleton endpoints use reports/raw data or one JSON:API
   // resource. A collection fallback is not the API's empty response contract.

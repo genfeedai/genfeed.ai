@@ -22,13 +22,21 @@ const stats = {
 };
 
 describe('RunStatsStrip', () => {
+  it('accounts for cancellations across all result pages', () => {
+    render(
+      <RunStatsStrip isLoading={false} stats={{ ...stats, total: 1211 }} />,
+    );
+    expect(
+      screen.getByText('Cancelled').closest('[data-testid="metric-card"]'),
+    ).toHaveTextContent('5');
+  });
   it('renders loading placeholders for every execution stat', () => {
     render(<RunStatsStrip isLoading stats={stats} />);
 
     expect(screen.getByText('Total')).toBeVisible();
     expect(screen.getByText('Active')).toBeVisible();
     expect(screen.getByText('Credits')).toBeVisible();
-    expect(document.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(5);
+    expect(document.querySelectorAll('[data-slot="skeleton"]')).toHaveLength(6);
   });
 
   it('renders formatted execution stats', () => {

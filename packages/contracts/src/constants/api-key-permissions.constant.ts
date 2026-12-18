@@ -134,6 +134,13 @@ export const API_KEY_PERMISSION_GROUPS: readonly IApiKeyPermissionGroup[] = [
         writeScopes: [],
       },
       {
+        id: 'ads',
+        label: 'Ads',
+        levels: ['none', 'read'],
+        readScopes: ['ads:read'],
+        writeScopes: [],
+      },
+      {
         id: 'credits',
         label: 'Credits',
         levels: ['none', 'read'],

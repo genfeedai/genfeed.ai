@@ -1,0 +1,160 @@
+{
+  "loading": "Loading ads…",
+  "title": "Ad campaigns",
+  "search": "Search by name",
+  "gate": {
+    "title": "Choose a brand",
+    "description": "Ad accounts belong to a brand. Pick one to see its ads."
+  },
+  "filters": {
+    "login": "Ad connection",
+    "account": "Ad account",
+    "range": "Results from",
+    "status": "Status"
+  },
+  "platforms": {
+    "meta": "Meta",
+    "google": "Google Ads",
+    "tiktok": "TikTok Ads",
+    "x": "X Ads",
+    "linkedin": "LinkedIn Ads"
+  },
+  "managers": {
+    "meta": "Meta Ads Manager",
+    "google": "Google Ads",
+    "tiktok": "TikTok Ads Manager",
+    "x": "X Ads",
+    "linkedin": "LinkedIn Campaign Manager"
+  },
+  "ranges": {
+    "today": "Today",
+    "yesterday": "Yesterday",
+    "last_7d": "Last 7 days",
+    "last_14d": "Last 14 days",
+    "last_30d": "Last 30 days",
+    "last_90d": "Last 90 days"
+  },
+  "statuses": {
+    "all": "All",
+    "active": "Active",
+    "paused": "Paused"
+  },
+  "levels": {
+    "campaign": "Campaigns",
+    "adset": "Ad sets",
+    "ad": "Ads"
+  },
+  "columns": {
+    "name": "Name",
+    "status": "Status",
+    "budget": "Budget",
+    "spend": "Spend",
+    "impressions": "Impressions",
+    "clicks": "Clicks",
+    "ctr": "CTR",
+    "conversions": "Conversions",
+    "roas": "ROAS"
+  },
+  "budget": {
+    "daily": "{amount} a day",
+    "lifetime": "{amount} in total",
+    "onAdSets": "Set on ad sets",
+    "onCampaign": "Set on campaign"
+  },
+  "facts": {
+    "objective": "Objective",
+    "optimization": "Optimized for",
+    "starts": "Starts",
+    "ends": "Ends",
+    "costPerClick": "Cost per click",
+    "costPerConversion": "Cost per conversion",
+    "headline": "Headline",
+    "text": "Text",
+    "link": "Link"
+  },
+  "openAdSets": "Open ad sets in {name}",
+  "openAds": "Open ads in {name}",
+  "viewAdSets": "View ad sets",
+  "viewAds": "View ads",
+  "openInPlatform": "Open in {manager}",
+  "creativeAlt": "Creative for {name}",
+  "connect": {
+    "title": "Connect an ad platform to see your ads",
+    "description": "Your campaigns, budgets and results show up here once an ad platform is connected.",
+    "action": "Connect an ad account"
+  },
+  "permission": {
+    "title": "Facebook is connected, but without ads access",
+    "description": "Reconnect and allow ads access to see your campaigns here.",
+    "action": "Reconnect Facebook"
+  },
+  "editNotice": {
+    "title": "Reconnect Facebook to edit",
+    "description": "You can view your ads, but this connection is too old to confirm that you can change them."
+  },
+  "editPermission": {
+    "title": "Facebook is connected, but can’t change ads",
+    "description": "You can view your ads. Reconnect and allow managing ads to edit or pause them here."
+  },
+  "actions": {
+    "edit": "Edit",
+    "pause": "Pause"
+  },
+  "pause": {
+    "title": "Pause {name}?",
+    "campaign": "Its ad sets and ads stop running right away. To turn it back on, use {manager}.",
+    "adset": "Its ads stop running right away. To turn it back on, use {manager}.",
+    "ad": "It stops running right away. To turn it back on, use {manager}.",
+    "confirm": "Pause",
+    "cancel": "Keep as is",
+    "success": "{name} is paused",
+    "error": "Could not confirm that {name} was paused. Check its status before trying again."
+  },
+  "edit": {
+    "title": "Edit {name}",
+    "description": "Changes apply to the live ad account.",
+    "name": "Name",
+    "dailyBudget": "Daily budget ({currency})",
+    "lifetimeBudget": "Lifetime budget ({currency})",
+    "endTime": "End date",
+    "timezone": "Time zone of the ad account: {timezone}",
+    "cancel": "Cancel",
+    "save": "Review changes",
+    "success": "{name} is updated",
+    "error": "Could not confirm that the changes were saved. Check them before trying again.",
+    "invalid": {
+      "name": "Enter a name",
+      "budget": "Enter an amount above zero",
+      "endMissing": "Choose an end date",
+      "endPast": "Choose a date in the future"
+    },
+    "confirm": {
+      "title": "Save changes to {name}?",
+      "name": "New name: {value}.",
+      "dailyBudget": "Daily budget: {from} to {to}.",
+      "lifetimeBudget": "Lifetime budget: {from} to {to}.",
+      "endTime": "New end date: {value}.",
+      "live": "This applies right away.",
+      "save": "Save changes",
+      "cancel": "Back"
+    }
+  },
+  "noAccounts": {
+    "title": "No ad accounts on this {platform} connection",
+    "description": "Ask for access to the ad account in {platform}, then refresh this page."
+  },
+  "empty": {
+    "campaign": "No campaigns in this ad account yet",
+    "adset": "No ad sets in this campaign yet",
+    "ad": "No ads in this ad set yet",
+    "filtered": "Nothing matches your search or filters"
+  },
+  "errors": {
+    "credentials": "Could not load your connected accounts",
+    "accounts": "Could not load your ad accounts",
+    "accountsHelp": "Try again. If it keeps failing, reconnect {platform}.",
+    "list": "Could not load this list",
+    "results": "Could not load results. Your ads are still listed below.",
+    "retry": "Try again"
+  }
+}

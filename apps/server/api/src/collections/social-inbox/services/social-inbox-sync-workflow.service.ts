@@ -1,3 +1,4 @@
+import { extractProviderErrorMessage } from '@api/collections/social-inbox/services/ingestion/provider-poll-errors.util';
 import { SocialInboxService } from '@api/collections/social-inbox/services/social-inbox.service';
 import { SocialInboxRealtimeService } from '@api/collections/social-inbox/services/social-inbox-realtime.service';
 import {
@@ -20,7 +21,6 @@ import {
 } from '@genfeedai/contracts';
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
 import { Traced } from '@libs/tracing/traced';
-import { getErrorMessage } from '@libs/utils/error/get-error-message.util';
 import { Injectable, type OnModuleInit, Optional } from '@nestjs/common';
 
 const SOCIAL_INBOX_SYNC_SURFACES: ReadonlyArray<
@@ -231,7 +231,7 @@ export class SocialInboxSyncWorkflowService implements OnModuleInit {
       await this.realtime?.emitSyncResult(input.organizationId, {
         ...surface,
         kind: 'sync-failed',
-        message: getErrorMessage(error).slice(0, 200),
+        message: extractProviderErrorMessage(error).slice(0, 200),
       });
       throw error;
     }

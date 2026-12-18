@@ -1,3 +1,4 @@
+import { isTwitterCreditsDepletedError } from '@api/services/integrations/twitter/utils/twitter-api-error.util';
 import type {
   SourceCollectorFailure,
   SourceCollectorFailureReason,
@@ -10,7 +11,7 @@ const UNAUTHORIZED_ERROR_PATTERN =
   /unauthori[sz]ed|invalid token|token expired|no .*token/i;
 const FORBIDDEN_ERROR_PATTERN = /forbidden|access[- ]denied|permission/i;
 const QUOTA_ERROR_PATTERN =
-  /quota|credits? exhausted|payment required|usage cap/i;
+  /quota|credits?[- ]?(?:exhausted|depleted)|payment required|usage cap|spend[- ]cap/i;
 const RATE_LIMIT_ERROR_PATTERN = /rate[- ]limit|too many requests/i;
 
 const ACCESS_REASONS: ReadonlySet<SourceCollectorFailureReason> = new Set([
@@ -90,12 +91,16 @@ export function classifySourceCollectorFailure(
   error: unknown,
 ): SourceCollectorFailure {
   const status = readUpstreamStatus(error);
-  const byStatus =
-    status === undefined
+  const message = error instanceof Error ? error.message : String(error ?? '');
+  const isQuotaError =
+    isTwitterCreditsDepletedError(error) ||
+    (status === 403 && QUOTA_ERROR_PATTERN.test(message));
+  const byStatus = isQuotaError
+    ? 'payment_required'
+    : status === undefined
       ? undefined
       : (REASON_BY_STATUS[status] ??
         (status >= 500 ? 'unavailable' : undefined));
-  const message = error instanceof Error ? error.message : String(error ?? '');
   return {
     provider,
     reason: byStatus ?? reasonFromMessage(message),

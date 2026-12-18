@@ -1,5 +1,3 @@
-import { existsSync } from 'node:fs';
-import { join } from 'node:path';
 import {
   APP_PRODUCT_ACCESS_LABELS,
   APP_PRODUCT_GROUPS,
@@ -18,15 +16,28 @@ import {
   MARKETING_OG_CARDS,
   MARKETING_OG_PATHS,
 } from '@data/marketing-og.data';
-import { ORGANIZATION_MODULE_IDS } from '@genfeedai/contracts/constants';
+import {
+  ORGANIZATION_MODULE_IDS,
+  type OrganizationModuleId,
+} from '@genfeedai/contracts/constants';
 import { describe, expect, it } from 'vitest';
 
+/**
+ * Modules that are built but not released to customers, so the site does not
+ * announce them yet. Releasing one means removing it here and adding its page.
+ */
+const UNANNOUNCED_MODULE_IDS: ReadonlySet<OrganizationModuleId> = new Set([
+  'ads',
+]);
+
 describe('app products', () => {
-  it('has a product page for every organization module plus Agent and Library', () => {
+  it('has a product page for every announced module plus Agent and Library', () => {
     const slugs = new Set(getAllAppProductSlugs());
 
     for (const moduleId of ORGANIZATION_MODULE_IDS) {
-      expect(slugs, moduleId).toContain(moduleId);
+      expect(slugs.has(moduleId), moduleId).toBe(
+        !UNANNOUNCED_MODULE_IDS.has(moduleId),
+      );
     }
     expect(slugs).toContain('agent');
     expect(slugs).toContain('library');
@@ -44,7 +55,9 @@ describe('app products', () => {
       expect(product.useCases.length, product.slug).toBeGreaterThanOrEqual(2);
       expect(product.outputs.length, product.slug).toBeGreaterThanOrEqual(2);
       expect(product.faqs.length, product.slug).toBeGreaterThanOrEqual(3);
-      expect(product.screenshot.src).toBe(`/products/${product.slug}.webp`);
+      expect(product.screenshot.src).toBe(
+        `https://cdn.genfeed.ai/assets/site/products/${product.slug}.webp`,
+      );
       expect(product.screenshot.alt.length).toBeGreaterThan(20);
       expect(APP_PRODUCT_GROUPS).toContain(product.group);
       expect(APP_PRODUCT_ACCESS_LABELS[product.access]).toBeTruthy();
@@ -121,13 +134,6 @@ describe('app product structured data', () => {
 });
 
 describe('app product screenshots', () => {
-  it('ships a real capture for every product', () => {
-    for (const product of appProducts) {
-      const file = join(process.cwd(), 'public', product.screenshot.src);
-      expect(existsSync(file), `${file} is missing`).toBe(true);
-    }
-  });
-
   it('gives the hub and every product page its own OG card', () => {
     for (const path of [
       '/products',

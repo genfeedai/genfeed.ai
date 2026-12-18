@@ -294,14 +294,10 @@ export default function ModelsList({
         <LazyModalModel
           entity={selectedModel}
           onConfirm={() => {
-            // Delay clearing to allow modal close animation to complete
-            setTimeout(() => setSelectedModel(undefined), 150);
+            setSelectedModel(undefined);
             refresh();
           }}
-          onClose={() => {
-            // Delay clearing to allow modal close animation to complete
-            setTimeout(() => setSelectedModel(undefined), 150);
-          }}
+          onClose={() => setSelectedModel(undefined)}
         />
       ) : null}
 

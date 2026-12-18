@@ -36,6 +36,13 @@ describe('MCP server instructions', () => {
       expect(opening).toContain("brand's writing rules");
     });
 
+    it('grounds weekly drafts in measured openings', () => {
+      expect(instructions).toContain(
+        'get_insights(action=overview) with metric hooks',
+      );
+      expect(instructions).toContain('sourcePostIds');
+    });
+
     it('stay under the 4,096 characters Claude Code keeps', () => {
       expect(instructions.length).toBeLessThan(4096);
     });
@@ -47,6 +54,14 @@ describe('MCP server instructions', () => {
     );
     expect(MCP_SERVER_INSTRUCTIONS).toContain('variations: 1');
     expect(MCP_SERVER_INSTRUCTIONS).toContain('Library asset id');
+  });
+
+  it('leaves a running generation to its own card instead of polling for it', () => {
+    expect(MCP_SERVER_INSTRUCTIONS).toContain(
+      'Generation cards update themselves',
+    );
+    expect(MCP_SERVER_INSTRUCTIONS).toContain('only if you need the file');
+    expect(MCP_SERVER_INSTRUCTIONS).not.toContain('until the job finishes');
   });
 
   it('describes Claude capabilities without directing external navigation', () => {

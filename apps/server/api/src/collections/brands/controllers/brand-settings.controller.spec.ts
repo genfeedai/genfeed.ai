@@ -1,4 +1,5 @@
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
+import { DefaultModelFieldsService } from '@api/collections/models/services/default-model-fields.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { RolesGuardRequest } from '@api/helpers/guards/roles/roles.guard';
 import { ForbiddenException } from '@nestjs/common';
@@ -65,6 +66,12 @@ describe('BrandSettingsController', () => {
     controller = new BrandSettingsController(
       brandsService as never,
       roles as never,
+      new DefaultModelFieldsService({
+        findAvailableModels: async () => [
+          { category: 'image', key: 'provider/image' },
+          { category: 'text', key: 'provider/text' },
+        ],
+      } as never),
     );
   });
 
@@ -115,6 +122,25 @@ describe('BrandSettingsController', () => {
     ).rejects.toThrow('taken');
 
     expect(writes).toEqual([]);
+  });
+
+  it('saves nothing when a default model is missing or of another type', async () => {
+    for (const defaultImageModel of ['provider/gone', 'provider/text']) {
+      await expect(
+        controller.update(request, user, 'brand-1', {
+          defaultImageModel,
+          description: 'New',
+        }),
+      ).rejects.toMatchObject({ status: 400 });
+    }
+    expect(writes).toEqual([]);
+
+    await controller.update(request, user, 'brand-1', {
+      defaultImageModel: 'provider/image',
+    });
+    expect(writes).toEqual([
+      'patch brand-1 {"defaultImageModel":"provider/image"}',
+    ]);
   });
 
   it('deletes inside the brand organization, not one taken from the request', async () => {

@@ -16,6 +16,13 @@ Generic ComfyUI helpers are available from the explicit subpath:
 import { ComfyUITemplateRunner } from '@genfeedai/workflows/generation/comfyui';
 ```
 
+## Podcast to Shorts and recap
+
+1. On the full MCP server, call `analyze_clipper_project` with `youtubeUrl` and a name such as `[podcast] Episode 12`. The leading tag selects the podcast preset. For a recording, pass the same name to the Clipper API's Library import or video upload flow.
+2. Poll `get_clipper_highlights` until the project is analyzed. Review the proposed chapters, script and times with the creator. Use footage with the speaker in the center of the frame. The crop stays fixed.
+3. After approval, call `run_clipper` with `mode` set to `raw-cut`, the project ID, selected highlight IDs and edited highlights. Each Short gets highlighted captions, the brand mark when available and a −14 LUFS target.
+4. Check `get_clipper_project` for Shorts and `get_clipper_highlights` for the recap draft. With a brand, the workflow joins the finished Shorts in source order, skipping overlaps. The `recap.ingredientId` identifies the Library video to check for render completion. Nothing is published.
+
 ## Package Boundary
 
 This package is public open-source surface area. It includes:

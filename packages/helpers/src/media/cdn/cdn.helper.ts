@@ -1,5 +1,5 @@
 /**
- * Canonical Genfeed CDN base. Public, immutable brand / marketing / OG assets
+ * Canonical Genfeed CDN base. Public, replaceable brand / marketing / OG assets
  * live here (s3://cdn.genfeed.ai/assets/**) rather than in any app's `public/`
  * folder. A single fixed host is used in every environment on purpose: these
  * assets are identical everywhere, and social crawlers (OG/Twitter cards) need
@@ -9,7 +9,7 @@ export const CDN_BASE_URL = 'https://cdn.genfeed.ai';
 
 /**
  * Static layout of s3://cdn.genfeed.ai/assets. One file per asset, no versions
- * or dates in names (replace the object in place; names cache for a day):
+ * or dates in names (replace the object in place; honor the object cache lifetime):
  *
  *   branding/logo.*          brand marks (baked into emails and JSON-LD: never move)
  *   cards/default.jpg        default card for apps and the console
@@ -22,6 +22,12 @@ export const CDN_BASE_URL = 'https://cdn.genfeed.ai';
  *   site/home/**             homepage hero and output-carousel video + posters
  *   site/auth/**             generated examples beside the login / sign-up forms (video + posters)
  *   site/proof/*             proof screenshots
+ *   og/giants/<scene>.jpg    shared backgrounds for article tiles and website cards
+ *   site/products/*          product screenshots
+ *   branding/agent-logos/*   assistant marks
+ *   docs/*                   documentation screenshots and demos
+ *   app-catalog/*, look-previews/*, storyboard-presets/*, workflow-previews/*
+ *   email/platforms/*        platform marks in trend digests
  *   og/<id>.jpg              link-preview artwork rendered by the website OG routes
  *   og/<id>.mp4              link-preview video (og:video), opens on the same card
  *

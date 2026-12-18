@@ -34,6 +34,7 @@ vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
 it('keeps the brief off until opted in and reads the saved report', async () => {
   render(<DailyCoach />, { wrapper: queryClientWrapper() });
   const time = await screen.findByDisplayValue('22:00');
+  expect(time.closest('section')).not.toHaveClass('p-5');
   expect(screen.queryByText('Measured high')).toBeNull();
   fireEvent.change(time, { target: { value: '19:45' } });
   fireEvent.click(screen.getByText('enable'));

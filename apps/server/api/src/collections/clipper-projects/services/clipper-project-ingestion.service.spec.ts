@@ -488,6 +488,28 @@ describe('ClipperProjectIngestionService', () => {
     ).rejects.toBe(queueError);
   });
 
+  it('opts a tagged episode into reviewed raw cuts under the current brand', async () => {
+    await service.analyzeYoutube(
+      { ...currentUser, brandId: 'brand-1' },
+      {
+        name: '[podcast] December show',
+        youtubeUrl: 'https://youtu.be/dQw4w9WgXcQ',
+      },
+    );
+    expect(clipperProjectsService.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        brandId: 'brand-1',
+        organizationId: 'org-1',
+        settings: expect.objectContaining({
+          mode: 'raw-cut',
+          preset: 'podcast',
+          flow: 'review',
+        }),
+      }),
+    );
+    expect(clipperFactoryWorkflowQueue.enqueue).not.toHaveBeenCalled();
+  });
+
   it('creates and queues analysis with custom values and tenant scope', async () => {
     const analysisIdentity = {
       ...completeIdentity,
@@ -586,6 +608,24 @@ describe('ClipperProjectIngestionService', () => {
       userId: 'legacy-user-1',
       youtubeUrl: 'https://youtu.be/dQw4w9WgXcQ',
       source: expect.objectContaining({ flow: 'review', kind: 'youtube' }),
+    });
+  });
+
+  it('keeps uploaded podcast video behind review and refuses audio-only cuts', async () => {
+    const source = {
+      filename: 'episode.mp4',
+      sizeBytes: 50000,
+      name: '[podcast] Episode',
+    };
+    const user = { ...currentUser, brandId: 'brand' };
+    await expect(
+      service.prepareUpload(user, { ...source, contentType: 'audio/mp4' }),
+    ).rejects.toThrow('require a video');
+    await service.prepareUpload(user, { ...source, contentType: 'video/mp4' });
+    expect(clipperProjectsService.create.mock.calls[0][0]).toMatchObject({
+      brandId: 'brand',
+      settings: { flow: 'review', mode: 'raw-cut', preset: 'podcast' },
+      source: { kind: 'upload', flow: 'review' },
     });
   });
 

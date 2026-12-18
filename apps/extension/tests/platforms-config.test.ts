@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 vi.mock('@genfeedai/contracts', () => ({
   Platform: {
     FACEBOOK: 'facebook',
+    INSTAGRAM: 'instagram',
+    LINKEDIN: 'linkedin',
     REDDIT: 'reddit',
     TIKTOK: 'tiktok',
     THREADS: 'threads',
@@ -73,6 +75,43 @@ describe('extension platform config', () => {
     );
   });
 
+  it.each([
+    [
+      'https://www.instagram.com/reels/abc/',
+      'instagram',
+      'abc',
+      'https://www.instagram.com/reel/abc/',
+    ],
+    [
+      'https://www.linkedin.com/pulse/my-story',
+      'linkedin',
+      'my-story',
+      'https://www.linkedin.com/pulse/my-story',
+    ],
+    [
+      'https://www.linkedin.com/posts/ada-123',
+      'linkedin',
+      'ada-123',
+      'https://www.linkedin.com/posts/ada-123',
+    ],
+    [
+      'https://www.tiktok.com/@ada/photo/12',
+      'tiktok',
+      '12',
+      'https://www.tiktok.com/@ada/photo/12',
+    ],
+    [
+      'https://www.threads.net/t/abc',
+      'threads',
+      'abc',
+      'https://www.threads.com/t/abc',
+    ],
+  ])('links back to the post on %s', (url, platform, id, postUrl) => {
+    stubLocation(url);
+    expect(getPlatformName()).toBe(platform);
+    expect(platforms[platform].extractPostId()).toBe(id);
+    expect(platforms[platform].constructPostUrl(id)).toBe(postUrl);
+  });
   it('detects TikTok video ids from the pathname', () => {
     stubLocation('https://www.tiktok.com/@acme/video/9876543210');
 

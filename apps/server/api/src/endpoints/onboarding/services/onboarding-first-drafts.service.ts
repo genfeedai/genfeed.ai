@@ -810,7 +810,10 @@ export class OnboardingFirstDraftsService {
     voiceEvidence?: string;
   }): Promise<IOnboardingFirstDraft> {
     const requestKey = randomUUID();
-    await this.textCredits.assertAvailable(input.identity);
+    await this.textCredits.assertAvailable(
+      input.identity,
+      PLATFORM_BY_DRAFT[input.platform],
+    );
     // The over-limit retry is a second paid call, and a draft that stopped
     // after the model answered still cost one, so charge what was dispatched.
     let paidCalls = 0;

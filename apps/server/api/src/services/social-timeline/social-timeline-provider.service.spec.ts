@@ -129,6 +129,18 @@ describe('native following adapters', () => {
     });
   });
 
+  it('strips tracking parameters from YouTube links before replying', async () => {
+    mocks.tweet.mockResolvedValue({ data: { id: 'new-post' } });
+    await service.execute(scope, 'credential', 'twitter', {
+      action: 'reply',
+      externalId: 'post',
+      text: 'See https://youtu.be/dQw4w9WgXcQ?utm_source=x',
+    });
+    expect(mocks.tweet.mock.lastCall?.[0]).toMatchObject({
+      text: 'See https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+    });
+  });
+
   it('reads the selected account’s subscriptions and their uploads, rather than its own upload history', async () => {
     youtubeAuth.refreshToken.mockResolvedValue({});
     mocks.subscriptions.list.mockResolvedValue({

@@ -227,10 +227,10 @@ const SOLUTIONS_LINKS: TopbarLinkDefinition[] = [
  * on the CDN named after its key (`assets/site/menu/<key>.webp`).
  */
 const MENU_LOGOS: Partial<Record<TopbarItemKey, string>> = {
-  chatgpt: '/agent-logos/openai.svg',
-  claude: '/agent-logos/claude.svg',
-  codex: '/agent-logos/openai.svg',
-  cursor: '/agent-logos/cursor-mark.svg',
+  chatgpt: cdnAsset('/assets/branding/agent-logos/openai.svg'),
+  claude: cdnAsset('/assets/branding/agent-logos/claude.svg'),
+  codex: cdnAsset('/assets/branding/agent-logos/openai.svg'),
+  cursor: cdnAsset('/assets/branding/agent-logos/cursor-mark.svg'),
 };
 
 function menuArt(key: TopbarItemKey): DropdownItemArt {

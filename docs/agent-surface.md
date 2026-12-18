@@ -238,8 +238,8 @@ through the REST API.
 An agent that manages Genfeed for its owner needs the settings an owner edits in
 the app, so the standard `/mcp` connection can carry two scopes beside
 `brand-kit:write`: `organization-settings:write` and `brand-settings:write`.
-They cover organization settings, brand settings (including delete) and a
-channel's disconnect.
+They cover organization settings, brand settings (including delete), a channel's
+disconnect, and a content agent's daily video plan and pause.
 
 - **Why scopes, not `admin`.** `admin` stays on `/mcp/admin` only. The two scopes
   are issued at consent only to a member who is an owner or admin of an
@@ -250,9 +250,28 @@ channel's disconnect.
   keys, BYOK, the webhook endpoint and secret, and payments stay in the app.
 - **Why confirmation.** Deleting a brand, disconnecting a channel and turning MCP
   approvals off change nothing on the first call; the person agrees in the
-  conversation and the call repeats with `confirmed: true`.
+  conversation and the call repeats with `confirmed: true`. So does starting or
+  raising a content agent's daily spend; lowering it or pausing needs no
+  confirmation.
+- **Why creating and resuming an agent stay in the app.** Both bind the caller as
+  the agent's schedule actor, and an agent bound to a connection's key stops when
+  that key expires or is revoked.
 - **Why they are actions, not tools.** The tool listing is capped at 30 for an
   ordinary caller, so these are actions of `manage_workspace` and `setup_brand`.
+
+### Ad account reads on `/mcp` (decision, 2026-12-16)
+
+API keys act as `user` at most, so an owner's connection was refused by the ads
+read routes, which need an owner, admin or analytics role. The standard `/mcp`
+connection now carries `ads:read`.
+
+- **What it does.** On the Meta, Google and ads gateway read routes only, a key
+  holding `ads:read` is checked on its issuer's live membership role. Every other
+  route keeps the cap, and ad writes are not covered.
+- **What it does not do.** It never replaces a role: a member without one of the
+  three roles is still refused. A connection limited to some brands reads only
+  ad accounts connected to those brands.
+- **Existing connections** keep their scopes and must reconnect to get it.
 
 ## CLI
 

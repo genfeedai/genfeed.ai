@@ -18,7 +18,6 @@ import {
 import type { OnboardingAccessMode } from '@genfeedai/contracts/interfaces';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
-import { useGsapTimeline } from '@hooks/ui/use-gsap-entrance';
 import { AuthService } from '@services/auth/auth.service';
 import { logger } from '@services/core/logger.service';
 import type { InstallReadinessResponse } from '@services/onboarding/onboarding.service';
@@ -39,33 +38,6 @@ import {
   formatSubscriptionTierLabel,
   ONBOARDING_STORAGE_KEYS,
 } from '@/lib/onboarding/onboarding-access.util';
-
-const TIMELINE_STEPS = [
-  {
-    duration: 0.8,
-    from: { opacity: 0, y: 20 },
-    selector: '.step-badge',
-  },
-  {
-    duration: 1,
-    from: { opacity: 0, y: 30 },
-    offset: '-=0.4',
-    selector: '.step-headline',
-  },
-  {
-    duration: 0.8,
-    from: { opacity: 0, y: 20 },
-    offset: '-=0.5',
-    selector: '.step-description',
-  },
-  {
-    duration: 0.6,
-    from: { opacity: 0, y: 30 },
-    offset: '-=0.3',
-    selector: '.summary-card',
-    stagger: 0.08,
-  },
-];
 
 function formatSelectedAccessLabel(
   readiness: InstallReadinessResponse,
@@ -99,7 +71,6 @@ function formatSelectedAccessLabel(
 export default function SummaryContent() {
   const translate = useTranslations('pages.onboarding');
 
-  const sectionRef = useGsapTimeline<HTMLDivElement>({ steps: TIMELINE_STEPS });
   const { currentUser } = useCurrentUser();
   const getUsersService = useAuthedService((token: string) =>
     UsersService.getInstance(token),
@@ -238,19 +209,18 @@ export default function SummaryContent() {
   };
 
   return (
-    <div ref={sectionRef}>
-      <h1 className="step-headline opacity-0 mb-4 text-4xl font-semibold leading-none tracking-tight text-foreground md:text-5xl text-balance">
+    <div>
+      <h1 className="mb-4 text-4xl font-semibold leading-none tracking-tight text-foreground md:text-5xl text-balance">
         {translate('finishWithTheSetupThat')}
       </h1>
 
-      <p className="step-description opacity-0 mb-10 max-w-2xl text-lg text-muted-foreground">
+      <p className="mb-10 max-w-2xl text-lg text-muted-foreground">
         {translate('yourSelfHostedInstallIs')}
       </p>
 
       <div className="space-y-5">
         {readiness.ui.showBilling ? (
           <Card
-            className="summary-card opacity-0"
             gap={CardGap.NONE}
             padding={CardPadding.XL}
             variant={CardVariant.BORDERED}
@@ -296,7 +266,6 @@ export default function SummaryContent() {
         ) : null}
 
         <Card
-          className="summary-card opacity-0"
           gap={CardGap.NONE}
           padding={CardPadding.XL}
           variant={CardVariant.BORDERED}
@@ -395,7 +364,6 @@ export default function SummaryContent() {
 
         <Card
           bodyClassName="md:flex-row md:items-center md:justify-between"
-          className="summary-card opacity-0"
           gap={CardGap.LG}
           padding={CardPadding.XL}
           variant={CardVariant.BORDERED}
@@ -428,7 +396,7 @@ export default function SummaryContent() {
           </div>
         </Card>
 
-        <div className="summary-card opacity-0 flex items-center justify-between gap-4 pt-2">
+        <div className="flex items-center justify-between gap-4 pt-2">
           <Button
             variant={ButtonVariant.SECONDARY}
             size={ButtonSize.SM}
@@ -440,7 +408,7 @@ export default function SummaryContent() {
           </Button>
 
           <Badge
-            className="step-badge shrink-0"
+            className="shrink-0"
             icon={<Sparkles />}
             shape="pill"
             size="xl"

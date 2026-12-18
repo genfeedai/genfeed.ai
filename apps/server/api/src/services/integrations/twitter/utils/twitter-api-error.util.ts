@@ -1,9 +1,16 @@
 import { isObjectLike } from '@genfeedai/utils/data/extract.util';
+import type { ProviderBalanceFailure } from '@libs/logger/sentry-error-reporter';
 
 // X answers 402 CreditsDepleted when the account is out of credits, and a 403
 // problem of type `spend-cap-reached` when its monthly spend cap is used up.
 const CREDITS_DEPLETED_ERROR_PATTERN =
-  /credits?-?depleted|spend-?cap-?reached/i;
+  /credits?-?depleted|spend-?cap-?reached|monthly spend cap/i;
+
+// X answers 403 not-authorized-for-resource when the target post restricts who
+// can reply to or quote it. That is a per-post policy refusal, not a broken
+// OAuth connection or server fault.
+const REPLY_RESTRICTION_ERROR_PATTERN =
+  /only reply to or quote posts|not allowed to reply|cannot reply|reply to this conversation is not allowed|who can reply/i;
 
 function readFiniteNumber(value: unknown): number | undefined {
   if (typeof value === 'number' && Number.isFinite(value)) {
@@ -390,10 +397,120 @@ export function isTwitterCreditsDepletedError(error: unknown): boolean {
   const data = isObjectLike(error.data) ? error.data : undefined;
   const title = typeof data?.title === 'string' ? data.title : '';
   const type = typeof data?.type === 'string' ? data.type : '';
+  const detail = typeof data?.detail === 'string' ? data.detail : '';
+  const message = readMessage(error);
   return (
     readStatus(error) === 402 ||
-    CREDITS_DEPLETED_ERROR_PATTERN.test(`${title} ${type}`)
+    CREDITS_DEPLETED_ERROR_PATTERN.test(`${title} ${type} ${detail} ${message}`)
   );
+}
+
+/**
+ * True when X answered 403 because the target post restricts replies or quotes
+ * (e.g. "You can only reply to or quote posts where you are mentioned or are
+ * the author."). Non-retryable and does not indicate a disconnected account.
+ */
+export function isTwitterReplyRestrictionError(error: unknown): boolean {
+  const status = readStatus(error) ?? readAxiosStatus(error);
+  if (status !== 403) {
+    return false;
+  }
+  const detail = readProviderDetail(error) ?? '';
+  const message = readMessage(error);
+  return REPLY_RESTRICTION_ERROR_PATTERN.test(`${detail} ${message}`);
+}
+
+export type TwitterProviderErrorReason =
+  | 'reply_restricted'
+  | 'spend_cap_reached';
+
+/**
+ * Typed non-retryable upstream failure for expected X/Twitter quota (402/403
+ * spend cap) and policy (403 reply/quote restriction) responses. Preserves
+ * `code`, `status`, `data`, `headers`, and `rateLimit` from the raw SDK error
+ * so downstream mappers continue reading X's problem payload.
+ */
+export class TwitterProviderError extends Error {
+  readonly code?: number;
+  readonly data?: Record<string, unknown>;
+  readonly headers?: Record<string, unknown>;
+  readonly isRetryable = false;
+  readonly providerBalance?: ProviderBalanceFailure;
+  readonly rateLimit?: Record<string, unknown>;
+  readonly reason: TwitterProviderErrorReason;
+  readonly status?: number;
+  readonly statusCode: number;
+
+  constructor(
+    reason: TwitterProviderErrorReason,
+    message: string,
+    options: {
+      cause?: unknown;
+      data?: Record<string, unknown>;
+      headers?: Record<string, unknown>;
+      rateLimit?: Record<string, unknown>;
+      statusCode: number;
+    },
+  ) {
+    super(
+      message,
+      options.cause !== undefined ? { cause: options.cause } : undefined,
+    );
+    this.name = TwitterProviderError.name;
+    this.reason = reason;
+    this.statusCode = options.statusCode;
+    this.status = options.statusCode;
+    this.code = options.statusCode;
+    this.data = options.data;
+    this.headers = options.headers;
+    this.rateLimit = options.rateLimit;
+    if (reason === 'spend_cap_reached') {
+      this.providerBalance = {
+        failure: 'insufficient-credit',
+        provider: 'twitter',
+      };
+    }
+  }
+}
+
+/**
+ * Maps expected X/Twitter 402/403 spend-cap and 403 reply-restriction errors
+ * into a typed {@link TwitterProviderError}. Returns all other errors as-is.
+ */
+export function toTwitterProviderError(error: unknown): Error {
+  if (error instanceof TwitterProviderError) {
+    return error;
+  }
+
+  const data =
+    isObjectLike(error) && isObjectLike(error.data) ? error.data : undefined;
+  const headers =
+    isObjectLike(error) && isObjectLike(error.headers)
+      ? error.headers
+      : undefined;
+  const rateLimit =
+    isObjectLike(error) && isObjectLike(error.rateLimit)
+      ? error.rateLimit
+      : undefined;
+
+  if (isTwitterCreditsDepletedError(error)) {
+    const statusCode = readTwitterHttpStatus(error) ?? 403;
+    return new TwitterProviderError(
+      'spend_cap_reached',
+      describeTwitterPublishError(error),
+      { cause: error, data, headers, rateLimit, statusCode },
+    );
+  }
+
+  if (isTwitterReplyRestrictionError(error)) {
+    return new TwitterProviderError(
+      'reply_restricted',
+      describeTwitterPublishError(error),
+      { cause: error, data, headers, rateLimit, statusCode: 403 },
+    );
+  }
+
+  return error instanceof Error ? error : new Error(String(error));
 }
 
 /**

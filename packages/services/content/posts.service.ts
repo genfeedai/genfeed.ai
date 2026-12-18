@@ -7,12 +7,16 @@ import type {
   CreatePostRequest,
   UpdatePostRequest,
 } from '@genfeedai/contracts/api-types';
+import type { ContentLanguage } from '@genfeedai/contracts/api-types/contracts/content-language.contract';
 import { API_ENDPOINTS } from '@genfeedai/contracts/constants';
 import type {
   AccountPublishingContext,
   GenerateSourcePostVariationsInput,
+  IPostTranslationResult,
   IPostVariationMeta,
   IPostVariationResult,
+  LinkPreview,
+  LinkPreviewResponse,
   PostDraftGenerationInput,
   PostDraftGenerationResult,
   PostPlatformEditResult,
@@ -107,6 +111,15 @@ export class PostsService extends BaseService<
       { isDraft: options.isDraft, prompt, tone },
     );
     return this.mapOne(response.data);
+  }
+
+  /** The card a link shares; null when the page cannot be read. */
+  public async getLinkPreview(url: string): Promise<LinkPreview | null> {
+    const response = await this.instance.get<LinkPreviewResponse>(
+      '/link-preview',
+      { params: { url } },
+    );
+    return response.data.preview;
   }
 
   /** Proposed replies for an X post; nothing is saved until the user adds them. */
@@ -287,6 +300,29 @@ export class PostsService extends BaseService<
   }
 
   /**
+   * Translate a post, or the whole thread it belongs to, into one linked draft
+   * per language.
+   */
+  public async translate(
+    id: string,
+    input: { languages: ContentLanguage[] },
+  ): Promise<IPostTranslationResult> {
+    const response = await this.instance.post<JsonApiResponseDocument>(
+      `/${id}/translations`,
+      input,
+    );
+    const { creditCost, failedLanguages } = response.data.meta as Pick<
+      IPostTranslationResult,
+      'creditCost' | 'failedLanguages'
+    >;
+    return {
+      creditCost,
+      drafts: await this.mapMany(response.data),
+      failedLanguages,
+    };
+  }
+
+  /**
    * Generate a grouped, reviewable set of variations from one authorized
    * owned, followed, or imported source post.
    */
@@ -414,6 +450,34 @@ export class PostsService extends BaseService<
       changes,
     );
     return response.data;
+  }
+
+  async requestFeedback(id: string, hours: number) {
+    return (
+      await this.instance.post<{ token: string; expiresAt: string }>(
+        `/${id}/feedback-links`,
+        { hours },
+      )
+    ).data;
+  }
+
+  async listFeedback(id: string, before?: string) {
+    return (
+      await this.instance.get<
+        {
+          id: string;
+          expiresAt: string;
+          submittedAt: string | null;
+          revokedAt: string | null;
+          feedback: string | null;
+          draftUpdatedAt: string;
+        }[]
+      >(`/${id}/feedback-links`, { params: { before } })
+    ).data;
+  }
+
+  async revokeFeedback(id: string, linkId: string) {
+    await this.instance.delete(`/${id}/feedback-links/${linkId}`);
   }
 
   async duplicate(id: string): Promise<Post> {

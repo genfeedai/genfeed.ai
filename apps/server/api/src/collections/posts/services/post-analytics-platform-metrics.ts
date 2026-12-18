@@ -26,6 +26,11 @@ export interface UpdateTodayAnalyticsMetrics {
   breakoutExposures?: Partial<
     Record<BreakoutExposureMetric, BreakoutExposureEvidence>
   >;
+  redditUpvoteRatio?: number | null;
+  linkedInMemberStatistics?: Record<
+    string,
+    number | string | boolean | undefined
+  >;
   learningMetrics?: LearningMetrics;
   averageWatchTimeSeconds?: number | null;
   clicks?: number | null;
@@ -276,7 +281,11 @@ export interface LinkedInPostMetrics {
   engagementRate?: number;
   reach?: number;
   /** Set when LinkedIn's member statistics were tried; `isAvailable: false` marks them unavailable. */
-  memberStatistics?: { isAvailable: boolean; reason?: string };
+  memberStatistics?: {
+    isAvailable: boolean;
+    reason?: string;
+    [key: string]: number | string | boolean | undefined;
+  };
   mediaType?: 'text' | 'image' | 'video' | 'article' | 'document' | 'mixed';
 }
 
@@ -285,6 +294,9 @@ export function mapLinkedInPostMetrics(
 ): UpdateTodayAnalyticsMetrics {
   return {
     learningMetrics: analytics.learningMetrics,
+    ...(analytics.memberStatistics
+      ? { linkedInMemberStatistics: analytics.memberStatistics }
+      : {}),
     clicks: analytics.clicks ?? null,
     impressions: analytics.impressions ?? null,
     metricAvailability: {
@@ -292,7 +304,10 @@ export function mapLinkedInPostMetrics(
       impressions: analytics.impressions == null ? 'unavailable' : 'observed',
       reach: analytics.reach == null ? 'unavailable' : 'observed',
       saves: analytics.saves == null ? 'unavailable' : 'observed',
-      views: 'observed',
+      views:
+        analytics.views > 0 || analytics.impressions != null
+          ? 'observed'
+          : 'unavailable',
       // A profile without the permission reads "not available", not as a post
       // nobody saw.
       ...(analytics.memberStatistics?.isAvailable === false
@@ -309,11 +324,13 @@ export function mapLinkedInPostMetrics(
 }
 
 export function mapRedditPostMetrics(analytics: {
+  upvoteRatio?: number;
   score: number;
   comments: number;
 }): UpdateTodayAnalyticsMetrics {
   const { OBSERVED, UNAVAILABLE } = AnalyticsMetricAvailability;
   return {
+    redditUpvoteRatio: analytics.upvoteRatio ?? null,
     totalLikes: analytics.score,
     totalComments: analytics.comments,
     totalViews: 0,

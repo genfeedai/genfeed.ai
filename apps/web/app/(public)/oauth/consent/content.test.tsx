@@ -466,7 +466,7 @@ describe('OAuthConsentPage', () => {
     render(<OAuthConsentPage />);
     await screen.findByText('First workspace');
 
-    expect(screen.getAllByRole('listitem')).toHaveLength(11);
+    expect(screen.getAllByRole('listitem')).toHaveLength(12);
     expect(screen.getByText('Drafts').closest('li')).not.toHaveAttribute(
       'aria-disabled',
     );
@@ -540,7 +540,7 @@ describe('OAuthConsentPage', () => {
 
     expect(container.querySelector('img')).toHaveAttribute(
       'src',
-      '/assets/agent-logos/openai.svg',
+      'https://cdn.genfeed.ai/assets/branding/agent-logos/openai.svg',
     );
   });
 
@@ -623,6 +623,33 @@ describe('OAuthConsentPage', () => {
     expect(screen.getByText('Returns to claude.ai')).toBeInTheDocument();
     await screen.findByText('First workspace');
   });
+
+  it.each<[string, string | null, boolean]>([
+    ['https://mcp.genfeed.ai/mcp', null, true],
+    ['https://mcp.genfeed.ai/mcp', 'videos:read', false],
+    ['https://mcp.genfeed.ai/mcp/claude', null, false],
+  ])(
+    'greys out ad account access unless it is granted (%s, %s)',
+    async (resource, scope, expected) => {
+      const params = oauthParams({ resource });
+      if (scope === null) {
+        params.delete('scope');
+      } else {
+        params.set('scope', scope);
+      }
+      useSearchParamsMock.mockReturnValue(params);
+
+      render(<OAuthConsentPage />);
+      await screen.findByText('First workspace');
+
+      const tile = screen.getByText('Ads').closest('li');
+      if (expected) {
+        expect(tile).not.toHaveAttribute('aria-disabled');
+      } else {
+        expect(tile).toHaveAttribute('aria-disabled', 'true');
+      }
+    },
+  );
 
   it.each<[string, string | null, boolean]>([
     ['https://mcp.genfeed.ai/mcp', null, false],

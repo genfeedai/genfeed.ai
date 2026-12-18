@@ -1,12 +1,13 @@
 import type { GiftManifest, GiftSections } from './gift-manifest';
 import type { GiftSlug } from './gift-palette';
-import { GIFT_LANGUAGES, type GiftLocale, giftPath } from './gift-paths';
+import {
+  GIFT_LANGUAGES,
+  type GiftLocale,
+  type GiftOrder,
+  giftOrder,
+  giftPath,
+} from './gift-paths';
 
-/**
- * Events a visitor can order. Prices show for these only, so an event joins
- * the list together with its order flow.
- */
-const ORDERABLE_GIFTS: readonly GiftSlug[] = [];
 /** Remembrance has no season, deadline or countdown. */
 const NEVER_DATED: readonly GiftSlug[] = ['pet-memorial'];
 
@@ -40,12 +41,15 @@ export interface GiftPage {
   title: string;
   subtitle: string;
   example?: string;
+  exampleImage?: string;
   ogImage?: string;
   image?: string;
   dates: string[];
   /** When the event's offer closes, and the words over the countdown. */
   deadline?: { at: string; label: string };
   sections: GiftSections;
+  /** Set when the page's film can be ordered in its language. */
+  order?: GiftOrder;
   /** The home page's own headline and introduction. */
   intro?: { title: string; description: string };
   links: GiftLink[];
@@ -77,10 +81,7 @@ export function giftHub(locale: GiftLocale) {
   return { path: giftPath(locale, 'gifts'), title: hubTitles[locale] };
 }
 
-export function giftPages(
-  { occasions, home }: GiftManifest,
-  orderable: readonly GiftSlug[] = ORDERABLE_GIFTS,
-) {
+export function giftPages({ occasions, home }: GiftManifest) {
   const pages = new Map<string, GiftPage>();
   const variants = new Map<string, Record<string, string>>();
   function add(key: string, page: Omit<GiftPage, 'languages'>) {
@@ -98,6 +99,7 @@ export function giftPages(
       const copy = locales[locale];
       if (!copy) continue;
       const path = giftPath(locale, slug);
+      const order = giftOrder(locale, slug);
       const dates = NEVER_DATED.includes(slug) ? [] : known;
       const children = Object.entries(copy.recipients).map(([key, r]) => {
         const link = {
@@ -113,9 +115,11 @@ export function giftPages(
           kind: 'recipient',
           subtitle: r.prompt,
           example: copy.example,
+          exampleImage: copy.exampleImage,
           locale,
           ogImage: r.ogImage,
           sections: {},
+          order,
           links: [],
           parent: { path, title: copy.title },
         });
@@ -128,6 +132,7 @@ export function giftPages(
         title: copy.title,
         subtitle: copy.description,
         example: copy.example,
+        exampleImage: copy.exampleImage,
         ogImage: copy.ogImage,
         locale,
         dates,
@@ -135,7 +140,8 @@ export function giftPages(
           deadline && copy.deadlineLabel && dates.length
             ? { at: deadline, label: copy.deadlineLabel }
             : undefined,
-        sections: pageSections(copy, orderable.includes(slug)),
+        sections: pageSections(copy, !!order),
+        order,
         links: children,
         parent: hub,
       });
@@ -166,11 +172,37 @@ export function giftPages(
   }
   return pages;
 }
-export function giftPreview(page: GiftPage) {
-  const { title, subtitle, locale } = page;
-  return page.kind === 'recipient' && page.parent
-    ? { title: page.parent.title, subtitle: title, locale }
-    : { title, subtitle, locale };
+/** What a page's social card shows: its event, its headline and its picture. */
+export function giftPreview(
+  page: GiftPage,
+  pages: ReadonlyMap<string, GiftPage>,
+) {
+  const { title, subtitle, locale, sections } = page;
+  if (page.kind === 'recipient' && page.parent) {
+    const event = pages.get(page.parent.path);
+    return {
+      title: page.parent.title,
+      subtitle: title,
+      locale,
+      image: page.image ?? event?.sections.hero?.image,
+    };
+  }
+  if (page.kind === 'hub') {
+    const event = page.links.find((link) => link.image);
+    const offer = event && pages.get(event.path)?.sections.hero?.title;
+    return {
+      title,
+      subtitle: page.intro?.title ?? offer ?? subtitle,
+      locale,
+      image: event?.image,
+    };
+  }
+  return {
+    title,
+    subtitle: sections.hero?.title ?? subtitle,
+    locale,
+    image: sections.hero?.image,
+  };
 }
 
 export function giftSitemap(pages: Map<string, GiftPage>) {

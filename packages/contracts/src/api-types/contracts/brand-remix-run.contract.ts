@@ -15,6 +15,7 @@ import {
 
 import { z } from 'zod';
 import { ContentRunSource, ContentRunStatus } from '../..';
+import { META_SPECIAL_AD_CATEGORIES } from '../../constants/meta-special-ad-category.constant';
 import {
   generationBriefReferenceSchema,
   generationBriefSchema,
@@ -32,6 +33,10 @@ const opaqueIdSchema = z
   .regex(/^[A-Za-z0-9][A-Za-z0-9._:-]{0,254}$/);
 const shortTextSchema = z.string().trim().min(1).max(1_000);
 const longTextSchema = z.string().trim().min(1).max(10_000);
+const metaSpecialAdCategoriesSchema = z
+  .array(z.enum(META_SPECIAL_AD_CATEGORIES))
+  .min(1)
+  .max(META_SPECIAL_AD_CATEGORIES.length);
 const aspectRatioSchema = z.string().regex(/^[1-9]\d{0,3}:[1-9]\d{0,3}$/);
 
 export enum BrandRemixAdPlatform {
@@ -46,6 +51,8 @@ export enum BrandRemixOrganicPlatform {
   INSTAGRAM = 'instagram',
   YOUTUBE = 'youtube',
   X = 'x',
+  LINKEDIN = 'linkedin',
+  THREADS = 'threads',
 }
 
 export const brandRemixAdPlatformValues = [
@@ -60,6 +67,8 @@ export const brandRemixOrganicPlatformValues = [
   BrandRemixOrganicPlatform.INSTAGRAM,
   BrandRemixOrganicPlatform.YOUTUBE,
   BrandRemixOrganicPlatform.X,
+  BrandRemixOrganicPlatform.LINKEDIN,
+  BrandRemixOrganicPlatform.THREADS,
 ] as const;
 
 /** Unique wire labels. Organic TikTok/X share labels with the paid enums. */
@@ -70,6 +79,8 @@ export const brandRemixSourcePlatformValues = [
   BrandRemixAdPlatform.X,
   BrandRemixOrganicPlatform.INSTAGRAM,
   BrandRemixOrganicPlatform.YOUTUBE,
+  BrandRemixOrganicPlatform.LINKEDIN,
+  BrandRemixOrganicPlatform.THREADS,
 ] as const;
 
 export type BrandRemixSourcePlatform =
@@ -569,6 +580,8 @@ export const pausedMetaCampaignDraftSchema = z
     recipeRevision: z.number().int().positive(),
     recipeVersion: z.literal(BRAND_REMIX_RUN_VERSION),
     replayed: z.boolean(),
+    /** Meta only. Missing on drafts made before it was asked: those declared none. */
+    specialAdCategories: metaSpecialAdCategoriesSchema.optional(),
     status: z.literal('PAUSED'),
     variantId: opaqueIdSchema,
     workflowExecutionId: opaqueIdSchema,
@@ -586,6 +599,8 @@ export const pausedMetaCampaignDraftOperationSchema = z
     linkUrl: z.string().url().max(2_048).optional(),
     /** X Ads only: id of an existing tweet to promote. */
     sourceTweetId: opaqueIdSchema.optional(),
+    /** Meta only. Missing on claims made before it was asked: those declared none. */
+    specialAdCategories: metaSpecialAdCategoriesSchema.optional(),
     variantId: opaqueIdSchema,
   })
   .strict();
@@ -728,6 +743,11 @@ export const preparePausedMetaCampaignDraftSchema = z
      * platform is `x` and ignored otherwise.
      */
     sourceTweetId: opaqueIdSchema.optional(),
+    /**
+     * Meta only, and required there: what a person states about the campaign.
+     * `['NONE']` says no category applies.
+     */
+    specialAdCategories: metaSpecialAdCategoriesSchema.optional(),
     variantId: opaqueIdSchema.optional(),
   })
   .strict();

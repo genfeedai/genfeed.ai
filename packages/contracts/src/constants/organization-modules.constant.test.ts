@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   isOrganizationModuleOffered,
+  isOrganizationModuleSwitchedOff,
   ORGANIZATION_MODULE_IDS,
+  ORGANIZATION_MODULES,
   type OrganizationModuleAccessInput,
   parseOrganizationModuleOverrides,
   resolveOrganizationModuleAccess,
@@ -59,12 +61,12 @@ describe('release is presentation only', () => {
     },
   );
 
-  it.each(['automation', 'messages'] as const)(
-    'still requires a paid subscription for %s',
+  it.each(['automation', 'messages', 'discovery'] as const)(
+    'admits new %s work without a paid subscription under usage-based credits',
     (moduleId) => {
       expect(resolveOrganizationModuleAccess({ ...cloud, moduleId })).toEqual({
-        isAllowed: false,
-        reason: 'subscription-required',
+        isAllowed: true,
+        reason: null,
       });
     },
   );
@@ -114,14 +116,20 @@ describe('release is presentation only', () => {
     ).toEqual({ isAllowed: false, reason: 'unreleased' });
   });
 
-  it('offers Playground to every cloud organization and hides Storyboard until released', () => {
+  it('hides Playground and Storyboard by default on cloud while keeping their backend admission open', () => {
     const settings = { hasOrganizationBilling: true, moduleOverrides: {} };
     const unreleased = resolveOrganizationModulePreferences(settings, {});
-    expect(unreleased?.playground).toBe(true);
+    expect(unreleased?.playground).toBe(false);
     expect(unreleased?.storyboard).toBe(false);
     expect(
       resolveOrganizationModulePresentationAccess(settings, 'playground', {}),
+    ).toEqual({ isAllowed: false, reason: 'disabled' });
+    expect(
+      resolveOrganizationModuleAccess({ ...cloud, moduleId: 'playground' }),
     ).toEqual({ isAllowed: true, reason: null });
+    expect(
+      isOrganizationModuleSwitchedOff('playground', { studio: false }),
+    ).toBe(false);
     for (const moduleId of ['storyboard'] as const) {
       expect(
         resolveOrganizationModulePresentationAccess(settings, moduleId, {}),
@@ -134,13 +142,22 @@ describe('release is presentation only', () => {
     const released = resolveOrganizationModulePreferences(settings, {
       release_storyboard: true,
     });
-    expect(released?.playground).toBe(true);
-    expect(released?.storyboard).toBe(true);
+    expect(released?.playground).toBe(false);
+    expect(released?.storyboard).toBe(false);
     expect(
       resolveOrganizationModulePreferences(
-        { ...settings, isReleasePreviewEnabled: true },
+        { ...settings, moduleOverrides: { playground: true } },
         {},
       )?.playground,
+    ).toBe(true);
+    expect(
+      resolveOrganizationModulePreferences(
+        {
+          ...settings,
+          moduleOverrides: { storyboard: true },
+        },
+        { release_storyboard: true },
+      )?.storyboard,
     ).toBe(true);
     expect(
       resolveOrganizationModulePreferences(
@@ -205,10 +222,11 @@ describe('organization module preference display', () => {
         RELEASED,
       ),
     ).toEqual({
-      playground: true,
+      playground: false,
       storyboard: false,
       publishing: true,
       analytics: true,
+      ads: false,
       motion: false,
       clipper: false,
       turbo: false,
@@ -216,6 +234,17 @@ describe('organization module preference display', () => {
       automation: false,
       messages: false,
       discovery: true,
+    });
+    expect(
+      resolveOrganizationModulePreferences(
+        { hasOrganizationBilling: true, moduleOverrides: {} },
+        { ...RELEASED, release_automation: true, release_messages: true },
+      ),
+    ).toMatchObject({
+      automation: true,
+      messages: true,
+      playground: false,
+      storyboard: false,
     });
   });
   it('honors explicit hides, including Playground and Storyboard', () => {
@@ -254,39 +283,25 @@ describe('organization module preference display', () => {
 });
 
 describe('organization module admission', () => {
-  it.each([
-    'playground',
-    'storyboard',
-    'publishing',
-    'analytics',
-    'turbo',
-  ] as const)('admits released %s without a subscription', (moduleId) => {
-    expect(
-      resolveOrganizationModuleAccess({ ...cloud, moduleId }).isAllowed,
-    ).toBe(true);
-  });
-  it('requires a paid subscription for Discovery', () => {
-    expect(
-      resolveOrganizationModuleAccess({ ...cloud, moduleId: 'discovery' }),
-    ).toEqual({ isAllowed: false, reason: 'subscription-required' });
-    expect(
-      resolveOrganizationModuleAccess({
-        ...cloud,
-        moduleId: 'discovery',
-        hasPaidSubscription: true,
-      }).isAllowed,
-    ).toBe(true);
-  });
+  it.each(ORGANIZATION_MODULE_IDS)(
+    'does not require a subscription paywall for %s under credit-pack access',
+    (moduleId) => {
+      expect(ORGANIZATION_MODULES[moduleId].requiresSubscription).toBe(false);
+      expect(
+        resolveOrganizationModuleAccess({ ...cloud, moduleId }).isAllowed,
+      ).toBe(true);
+    },
+  );
   it.each(['automation', 'messages', 'discovery'] as const)(
-    'treats unknown %s entitlement as unavailable',
+    'admits %s writes even when paid subscription status is unknown',
     (moduleId) => {
       expect(
         resolveOrganizationModuleAccess({
           ...cloud,
           moduleId,
           hasPaidSubscription: null,
-        }).reason,
-      ).toBe('unavailable');
+        }),
+      ).toEqual({ isAllowed: true, reason: null });
     },
   );
   it.each(ORGANIZATION_MODULE_IDS)(
@@ -351,7 +366,7 @@ describe('organization module admission', () => {
 
 describe('module presentation', () => {
   it.each(['automation', 'messages', 'discovery'] as const)(
-    'requires a verified paid grant for %s even when shown',
+    'allows %s presentation when shown without a paid subscription',
     (moduleId) => {
       const settings = {
         hasOrganizationBilling: true,
@@ -360,14 +375,14 @@ describe('module presentation', () => {
       };
       expect(
         resolveOrganizationModulePresentationAccess(settings, moduleId, {}),
-      ).toEqual({ isAllowed: false, reason: 'unavailable' });
+      ).toEqual({ isAllowed: true, reason: null });
       expect(
         resolveOrganizationModulePresentationAccess(
           { ...settings, hasPaidModuleSubscription: false },
           moduleId,
           {},
         ),
-      ).toEqual({ isAllowed: false, reason: 'subscription-required' });
+      ).toEqual({ isAllowed: true, reason: null });
       expect(
         resolveOrganizationModulePresentationAccess(
           { ...settings, hasPaidModuleSubscription: true },
@@ -377,18 +392,7 @@ describe('module presentation', () => {
       ).toEqual({ isAllowed: true, reason: null });
     },
   );
-  it('does not accept malformed paid eligibility or overrides', () => {
-    expect(
-      resolveOrganizationModulePresentationAccess(
-        {
-          hasOrganizationBilling: true,
-          moduleOverrides: {},
-          hasPaidModuleSubscription: 'true',
-        },
-        'discovery',
-        RELEASED,
-      ),
-    ).toEqual({ isAllowed: false, reason: 'unavailable' });
+  it('rejects malformed module overrides', () => {
     for (const moduleOverrides of [null, [], 'on', { turbo: 'true' }]) {
       expect(
         resolveOrganizationModulePresentationAccess(
@@ -432,7 +436,7 @@ describe('module presentation', () => {
     ).toEqual({ isAllowed: true, reason: null });
     expect(
       resolveOrganizationModulePresentationAccess(
-        { hasOrganizationBilling: true, moduleOverrides: {} },
+        { hasOrganizationBilling: true, moduleOverrides: { playground: true } },
         'playground',
         {},
       ),

@@ -49,7 +49,7 @@ import {
   VoiceProvider,
 } from '@genfeedai/contracts';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants';
-import { SEASONAL_PRESET_DATA } from '@genfeedai/contracts/constants/preset-catalog.generated';
+import { SEASONAL_PRESET_DATA } from '@genfeedai/contracts/constants/generated/preset-catalog';
 import {
   STUDIO_SYSTEM_PRESETS,
   studioSystemPresetId,
@@ -249,6 +249,11 @@ vi.mock(
       },
   }),
 );
+
+// "Listen first" has its own tests; here it only must not reach the API.
+vi.mock('@/features/studio/playground/hooks/useStudioSpeechEstimate', () => ({
+  useStudioSpeechEstimate: () => ({ credits: null, status: 'loading' }),
+}));
 
 const avatarEstimateMocks = vi.hoisted(() => ({
   resolve: vi.fn(),
@@ -487,6 +492,37 @@ describe('StudioPlaygroundComposer', () => {
         isEnabled: false,
       });
     });
+
+    it.each([
+      ['brand', 'Nano Banana 2 Lite · Set by your brand'],
+      ['organization', 'Nano Banana 2 Lite · Set by your organization'],
+    ] as const)(
+      'names the %s default and keeps its estimate in Auto',
+      (source, text) => {
+        advancedModeMocks.isAdvancedMode = false;
+        const view = (savedModelSource?: typeof source) => (
+          <StudioPlaygroundComposer
+            {...baseProps}
+            models={[{ key: 'banana', label: 'Nano Banana 2 Lite' } as IModel]}
+            prompt="A green apple"
+            savedModelSource={savedModelSource}
+            settings={{ ...settings, modelKey: 'banana' }}
+            type="image"
+          />
+        );
+        const { rerender } = render(view(source));
+        const withDefault = screen.getByTestId(
+          'studio-generation-summary',
+        ).textContent;
+        expect(screen.getByTestId('studio-saved-model').textContent).toBe(text);
+
+        rerender(view());
+        expect(screen.queryByTestId('studio-saved-model')).toBeNull();
+        expect(
+          screen.getByTestId('studio-generation-summary').textContent,
+        ).not.toBe(withDefault);
+      },
+    );
 
     it('has no Reset all button in the bar; Advanced hands Reset to defaults to the Presets panel', () => {
       advancedModeMocks.isAdvancedMode = true;
@@ -844,7 +880,7 @@ describe('StudioPlaygroundComposer', () => {
           {...baseProps}
           onTypeChange={onTypeChange}
           prompt="A product photo"
-          settings={settings}
+          settings={{ ...settings, modelKey: 'studio/preset-model' }}
           type="image"
         />,
       );
@@ -865,7 +901,7 @@ describe('StudioPlaygroundComposer', () => {
           {...baseProps}
           onTypeChange={onTypeChange}
           prompt="A product photo"
-          settings={settings}
+          settings={{ ...settings, modelKey: 'studio/preset-model' }}
           type="image"
         />,
       );
@@ -981,6 +1017,7 @@ describe('StudioPlaygroundComposer', () => {
       );
 
       expect(avatarEstimateMocks.resolve).toHaveBeenLastCalledWith({
+        aspectRatio: '1:1',
         autoSelectModel: true,
         avatarRef: undefined,
         photoUrl: avatarIdentity.avatarPhotoUrl,
@@ -1001,6 +1038,64 @@ describe('StudioPlaygroundComposer', () => {
       expect(
         screen.getByRole('button', { name: 'Generate' }),
       ).not.toHaveAttribute('aria-disabled', 'true');
+    });
+
+    it('quotes the delivery and 2K once the chosen engine is Avatar 6', () => {
+      render(
+        <StudioPlaygroundComposer
+          {...baseProps}
+          models={[
+            {
+              key: MODEL_KEYS.HEYGEN_AVATAR_6,
+              label: 'HeyGen Avatar 6',
+            } as IModel,
+          ]}
+          prompt="Say hello"
+          settings={{
+            ...settings,
+            ...avatarIdentity,
+            aspectRatio: '16:9',
+            avatarDelivery: 'calm',
+            modelKey: MODEL_KEYS.HEYGEN_AVATAR_6,
+            resolution: '2k',
+          }}
+          type="avatar"
+        />,
+      );
+
+      expect(avatarEstimateMocks.resolve).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          aspectRatio: '16:9',
+          motion: expect.objectContaining({ expressiveness: 'less' }),
+          resolution: '2k',
+        }),
+      );
+      expect(screen.getByRole('combobox', { name: 'Delivery' })).toBeEnabled();
+      expect(
+        screen.getByRole('combobox', { name: 'Video resolution' }),
+      ).toBeEnabled();
+    });
+
+    it('keeps the format open and locks delivery and 2K for a photo on Auto', () => {
+      render(
+        <StudioPlaygroundComposer
+          {...baseProps}
+          prompt="Say hello"
+          settings={{ ...settings, ...avatarIdentity, avatarDelivery: 'calm' }}
+          type="avatar"
+        />,
+      );
+
+      expect(screen.getByRole('combobox', { name: 'Delivery' })).toBeDisabled();
+      expect(
+        screen.getByRole('combobox', { name: 'Video resolution' }),
+      ).toBeDisabled();
+      expect(
+        screen.getByRole('combobox', { name: 'Video format' }),
+      ).toBeEnabled();
+      expect(
+        screen.getByText(/Delivery style and 2K need an avatar/),
+      ).toBeVisible();
     });
 
     it('quotes the script field and the chosen Advanced engine', () => {

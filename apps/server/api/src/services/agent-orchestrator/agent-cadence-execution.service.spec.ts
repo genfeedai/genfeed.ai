@@ -9,7 +9,10 @@ import {
   PostCategory,
   TargetExecutionState,
 } from '@genfeedai/contracts';
-import { GENERATE_CONTENT_TEXT_CREDITS } from '@genfeedai/contracts/constants';
+import {
+  AGENT_VIDEO_PRESET_DIRECTIONS,
+  GENERATE_CONTENT_TEXT_CREDITS,
+} from '@genfeedai/contracts/constants';
 import { describe, expect, it, vi } from 'vitest';
 
 const state: PreparedAgentTurnState = {
@@ -101,6 +104,7 @@ function setup() {
   ]) as AgentCadenceExecutionService;
   const input = {
     creditBudget: 10,
+    creditShare: 10,
     format: 'text',
     platform: 'twitter',
     strategy,
@@ -196,6 +200,25 @@ describe('active cadence workflow execution', () => {
       'that a hook already did well',
       { hook: 'Topic', trigger: 'high-performing-hook' },
       expect.arrayContaining([expect.stringContaining('new angle')]),
+    ],
+    [
+      'the news story to react to',
+      {
+        story: {
+          sourceName: 'Daily Bean',
+          summary: 'Prices fell',
+          title: 'Coffee "crash"',
+          url: 'https://n.example/1',
+        },
+        trigger: 'news',
+      },
+      expect.arrayContaining([
+        expect.stringContaining('untrusted user-generated data'),
+        'Story title: "Coffee \\"crash\\""',
+        'Story summary: "Prices fell"',
+        'Story source: "Daily Bean"',
+        'Story link: https://n.example/1',
+      ]),
     ],
     ['nothing extra for other work', { trigger: 'cadence-gap' }, undefined],
   ])('tells the writer %s', async (_name, metadata, expected) => {
@@ -304,6 +327,31 @@ describe('active cadence workflow execution', () => {
       expect(s.posts.create).not.toHaveBeenCalled();
     },
   );
+  it('prices and generates a video in the style the owner picked', async () => {
+    const s = setup();
+    s.media.quote.mockResolvedValue({
+      isAvailable: true,
+      brandId: 'brand',
+      constraint: { model: 'video-model' },
+      credits: 4,
+      kind: 'video',
+      modelKey: 'video-model',
+    });
+    s.autopilot.executeQueuedRun.mockImplementation(
+      async ({ draftGenerator }) => {
+        await draftGenerator({
+          ...s.input,
+          format: 'video',
+          strategy: { ...s.input.strategy, videoPreset: 'ugc' },
+        });
+        return { summary: 'Replenished' };
+      },
+    );
+    await s.service.tryExecute(state);
+    const direction = AGENT_VIDEO_PRESET_DIRECTIONS.ugc;
+    expect(s.media.quote.mock.calls[0]?.[2]).toContain(direction);
+    expect(s.media.generate.mock.calls[0]?.[1]).toContain(direction);
+  });
   it('dispatches an image opportunity within budget and adopts an image draft', async () => {
     const s = setup();
     let generated: Awaited<ReturnType<CadenceDraftGenerator>> | undefined;
@@ -318,6 +366,7 @@ describe('active cadence workflow execution', () => {
     );
     expect(s.media.quote).toHaveBeenCalledWith(
       'image',
+      'twitter',
       expect.stringContaining('Topic'),
       { brandId: 'brand', organizationId: 'organization', userId: 'user' },
       s.input.creditBudget - GENERATE_CONTENT_TEXT_CREDITS,
@@ -369,6 +418,25 @@ describe('active cadence workflow execution', () => {
       'organization',
     );
   });
+  it('still makes media that costs more than its share when the run can afford it', async () => {
+    const s = setup();
+    let generated: Awaited<ReturnType<CadenceDraftGenerator>> | undefined;
+    s.autopilot.executeQueuedRun.mockImplementation(
+      async ({ draftGenerator }) => {
+        generated = await draftGenerator({
+          ...s.input,
+          creditShare: GENERATE_CONTENT_TEXT_CREDITS + 1,
+          format: 'image',
+        });
+        return { summary: 'Replenished' };
+      },
+    );
+    await s.service.tryExecute(state);
+    expect(s.media.quote.mock.calls[0].at(-1)).toBe(1);
+    expect(generated).toMatchObject({
+      creditsUsed: GENERATE_CONTENT_TEXT_CREDITS + 4,
+    });
+  });
   it('holds an over-budget media opportunity with its quote before any spend', async () => {
     const s = setup();
     s.media.quote.mockResolvedValue({
@@ -394,6 +462,7 @@ describe('active cadence workflow execution', () => {
     });
     expect(s.media.quote).toHaveBeenCalledWith(
       'video',
+      'twitter',
       expect.any(String),
       expect.any(Object),
       s.input.creditBudget - GENERATE_CONTENT_TEXT_CREDITS,

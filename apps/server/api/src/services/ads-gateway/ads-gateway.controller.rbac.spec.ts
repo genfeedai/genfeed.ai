@@ -36,6 +36,7 @@ const READ_HANDLERS = [
   'comparePlatforms',
   'getAdAccounts',
   'listCampaigns',
+  'listEntityResults',
   'getCampaignInsights',
   'getAdSetInsights',
   'getAdInsights',
@@ -45,6 +46,9 @@ const READ_HANDLERS = [
 ] as const;
 
 const WRITE_HANDLERS = [
+  'createMetaDraft',
+  'updateAd',
+  'updateAdSet',
   'createCampaign',
   'updateCampaign',
   'createAdSet',
@@ -65,14 +69,18 @@ describe('AdsGatewayController RBAC', () => {
   );
 
   it.each(READ_HANDLERS)(
-    'requires an analytics-read scope for %s',
+    'accepts the ads-read, analytics-read or admin scope for %s',
     (handler) => {
       const metadata = Reflect.getMetadata(
         API_KEY_SCOPES_KEY,
         AdsGatewayController.prototype[handler],
       );
 
-      expect(metadata).toEqual([ApiKeyScope.ANALYTICS_READ, ApiKeyScope.ADMIN]);
+      expect(metadata).toEqual([
+        ApiKeyScope.ADS_READ,
+        ApiKeyScope.ANALYTICS_READ,
+        ApiKeyScope.ADMIN,
+      ]);
     },
   );
 
@@ -161,6 +169,23 @@ const readRoutes: {
     path: ':platform/campaigns',
     invoke: (controller, actor) =>
       controller.listCampaigns(actor, 'meta', credentialId, 'act_1', 'login_1'),
+  },
+  {
+    handler: 'listEntityResults',
+    path: ':platform/results',
+    invoke: (controller, actor) =>
+      controller.listEntityResults(
+        actor,
+        'meta',
+        credentialId,
+        'act_1',
+        'ad',
+        '3',
+        undefined,
+        undefined,
+        undefined,
+        'login_1',
+      ),
   },
   {
     handler: 'getCampaignInsights',
@@ -273,6 +298,7 @@ function ownerFixture(query: Record<string, unknown>, actor = user) {
     .mockReturnValue('decrypted-owner-token');
   const adapter = {
     getAdAccounts: vi.fn().mockResolvedValue('accounts'),
+    listEntityResults: vi.fn().mockResolvedValue('results'),
     listCampaigns: vi.fn().mockResolvedValue('campaigns'),
     getCampaignInsights: vi.fn().mockResolvedValue('campaign-insights'),
     getAdSetInsights: vi.fn().mockResolvedValue('adset-insights'),
@@ -333,11 +359,11 @@ function expectNoOwnerWork(fixture: ReturnType<typeof ownerFixture>) {
 describe('AdsGatewayController owner credential boundaries', () => {
   afterEach(() => vi.restoreAllMocks());
 
-  it('covers exactly the existing nine read methods', () => {
+  it('covers exactly the ten read methods', () => {
     expect(readRoutes.map((route) => route.handler)).toEqual([
       ...READ_HANDLERS,
     ]);
-    expect(new Set(readRoutes.map((route) => route.path)).size).toBe(9);
+    expect(new Set(readRoutes.map((route) => route.path)).size).toBe(10);
   });
 
   it.each(readRoutes)(

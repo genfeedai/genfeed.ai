@@ -71,7 +71,7 @@ describe('buildMediaPromptFromHarness', () => {
       [
         'product on marble table',
         '',
-        'Brand palette: black. Brand look: Prefer distinctive brand-native visuals over generic stock or template looks. Never show competitor logos. This brand is software. Depict the person.',
+        'Brand palette: black. Brand look: Never show competitor logos. This brand is software. Depict the person.',
       ].join('\n'),
     );
     expect(result).not.toMatch(/BAM|Write as|harness|Voice tone|wrapper/);
@@ -158,6 +158,61 @@ describe('video brand look', () => {
     );
   });
 
+  it('keeps only constraints when the wording is kept', () => {
+    expect(
+      buildMediaPromptFromHarness('Founder at a desk', videoBrief, {
+        isWordingKept: true,
+        subjectLock: 'This brand is software. Depict the person.',
+      }),
+    ).toBe(
+      'Founder at a desk\n\nBrand constraints: Never show competitor logos.',
+    );
+  });
+
+  it('keeps the subject lock and cited facts on a still whose wording is kept', () => {
+    expect(
+      buildMediaPromptFromHarness(
+        'Founder at a desk',
+        brief({
+          metadata: { contentType: 'image', objective: 'awareness' },
+          sources: [
+            {
+              content: 'The mascot is a teal heron',
+              id: 'fact-1',
+              kind: 'brand_voice',
+              metadata: { citation: { sourceId: 'source-1' } },
+            },
+          ],
+          visualDirections: ['Moody film grain.'],
+        }),
+        { isWordingKept: true, subjectLock: 'This brand is software.' },
+      ),
+    ).toBe(
+      'Founder at a desk\n\nBrand facts: The mascot is a teal heron. This brand is software.',
+    );
+  });
+
+  it.each([false, true])(
+    'drops copy rules a video model cannot use (wording kept: %s)',
+    (isWordingKept) => {
+      expect(
+        buildMediaPromptFromHarness(
+          'Founder at a desk',
+          brief({
+            guardrails: [
+              'Less swearing',
+              'No F-bombs',
+              'Line break after each sentence',
+              'No emojis or hashtags',
+            ],
+            metadata: { contentType: 'video', objective: 'awareness' },
+          }),
+          { isWordingKept },
+        ),
+      ).toBe('Founder at a desk');
+    },
+  );
+
   it('returns the prompt alone when the brand has no usable look', () => {
     expect(
       buildMediaPromptFromHarness(
@@ -211,6 +266,25 @@ describe('media prompt Knowledge', () => {
     );
     expect(result.match(/teal heron/g)).toHaveLength(1);
     expect(result).not.toContain('Ship the OS');
+  });
+
+  it('ends a long cited fact on its last complete sentence', () => {
+    const first = 'Genfeed makes video, images and posts from one brand.';
+    const [selected] = selectMediaKnowledgeSources(
+      brief({
+        metadata: { contentType: 'image', objective: 'awareness' },
+        sources: [
+          {
+            content: `${first} Customers work from the agent ${'they use '.repeat(40)}.`,
+            id: 'knowledge-long',
+            kind: 'brand_voice',
+            metadata: { citation },
+          },
+        ],
+      }),
+    );
+
+    expect(selected?.content).toBe(first);
   });
 
   it('selects only cited sources, bounded and trimmed as prompted', () => {
@@ -315,7 +389,10 @@ describe('buildMediaEnhancerBrief', () => {
             'Font family: MONTSERRAT_REGULAR',
             'Soft natural light.',
           ],
-          systemDirectives: ['Voice tone: playful.'],
+          systemDirectives: [
+            'Voice tone: playful.',
+            'Prompt guidelines: Prefer active verbs.',
+          ],
         }),
       ),
     ).toBe(

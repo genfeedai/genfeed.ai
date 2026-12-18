@@ -41,6 +41,10 @@ vi.mock('@/hooks/pages/use-brand-detail/use-brand-detail', () => ({
   }),
 }));
 
+vi.mock('@/features/connectors/modal/use-connectors-modal', () => ({
+  useConnectorsModalHref: () => (section: string) => `?connectors=${section}`,
+}));
+
 vi.mock('@hooks/navigation/use-org-url', () => ({
   useOrgUrl: () => ({
     href: mocks.href,
@@ -210,7 +214,7 @@ describe('PlatformHomePage', () => {
     ).toBeInTheDocument();
     expect(
       screen.getByRole('link', { name: 'Open Social settings' }),
-    ).toHaveAttribute('href', '/acme/brand/settings/profile');
+    ).toHaveAttribute('href', '?connectors=socials');
   });
 
   it('composes existing destination links when the platform is connected', () => {
@@ -234,7 +238,7 @@ describe('PlatformHomePage', () => {
     );
     expect(
       screen.getByRole('link', { name: 'Open Connection' }),
-    ).toHaveAttribute('href', '/acme/brand/settings/profile');
+    ).toHaveAttribute('href', '?connectors=socials');
     expect(
       screen.getByRole('link', { name: 'Open Top posts' }),
     ).toHaveAttribute(

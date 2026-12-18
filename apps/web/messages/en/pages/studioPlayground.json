@@ -1,4 +1,28 @@
 {
+  "avatarDelivery": {
+    "delivery": "Delivery",
+    "resolution": "Video resolution",
+    "aspectRatio": "Video format",
+    "needsAvatar6": "Delivery style and 2K need an avatar that supports Avatar 6.",
+    "options": {
+      "natural": "Natural",
+      "calm": "Calm",
+      "energetic": "Energetic",
+      "direct": "Direct to camera"
+    }
+  },
+  "avatarAudio": {
+    "listen": "Listen first",
+    "redo": "Record again",
+    "remove": "Discard audio",
+    "player": "Narration",
+    "approved": "Your video will use this exact audio.",
+    "price": "{credits, plural, one {# credit} other {# credits}}",
+    "ownKey": "Uses your own voice key, no credits",
+    "priceLoading": "Checking price…",
+    "priceUnavailable": "Price unavailable",
+    "failed": "The narration could not be generated. Try again."
+  },
   "editImage": {
     "fluxResolution": "FLUX resolution",
     "fluxAspectRatio": "FLUX aspect ratio",
@@ -113,6 +137,11 @@
     "availableCredits": "{credits} available",
     "balanceLoading": "Loading balance…",
     "balanceUnavailable": "Balance unavailable",
+    "savedModel": {
+      "brand": "{model} · Set by your brand",
+      "organization": "{model} · Set by your organization",
+      "personal": "{model} · Your own choice"
+    },
     "estimateAfterSelection": "Estimate available after model selection",
     "estimateLoading": "Loading estimate…",
     "estimateUnavailable": "Estimate unavailable",
@@ -129,6 +158,10 @@
     },
     "costContextLoading": "Loading cost context…",
     "costContextUnavailable": "Cost context unavailable"
+  },
+  "brandLayer": {
+    "noBrandLogo": "This brand has no logo yet, so the picture was made without one. Add a logo to the brand kit and generate again.",
+    "renderFailed": "The logo or headline could not be added. The clean picture is in your Library."
   },
   "brandReference": {
     "chip": "Brand · {name}",

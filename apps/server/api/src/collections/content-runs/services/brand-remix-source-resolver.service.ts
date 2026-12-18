@@ -42,7 +42,7 @@ import type { ImportedSourceSnapshot } from '@genfeedai/contracts/api-types/cont
 import {
   type AdsResearchDetail,
   isAdsChannel,
-  isAdsPlatform,
+  isAdsResearchPlatform,
 } from '@genfeedai/contracts/interfaces';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
@@ -524,7 +524,7 @@ export class BrandRemixSourceResolverService {
       credentialId: selector.credentialId,
       id: selector.adId,
       loginCustomerId: selector.loginCustomerId,
-      platform: isAdsPlatform(selector.platform)
+      platform: isAdsResearchPlatform(selector.platform)
         ? selector.platform
         : undefined,
       source: 'my_accounts',

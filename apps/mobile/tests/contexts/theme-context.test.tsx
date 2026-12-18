@@ -25,7 +25,7 @@ function ThemeProbe() {
     <>
       <Text>{`${preference}:${resolvedTheme}`}</Text>
       <button type="button" onClick={() => setPreference('light')}>
-        Choose light
+        <Text>Choose light</Text>
       </button>
     </>
   );
@@ -45,10 +45,28 @@ describe('MobileThemeProvider', () => {
       isSignedIn: false,
       refreshSession: vi.fn(),
       signInWithEmail: vi.fn(),
-      signInWithGoogleIdToken: vi.fn(),
+      signInWithGoogle: vi.fn(),
       signOut: vi.fn(),
       user: null,
     });
+  });
+
+  it('follows device changes on a fresh install without saving a forced theme', async () => {
+    const tree = (
+      <MobileThemeProvider>
+        <ThemeProbe />
+      </MobileThemeProvider>
+    );
+    const { rerender } = render(tree);
+    expect(await screen.findByText('system:dark')).toBeTruthy();
+    vi.mocked(useColorScheme).mockReturnValue('light');
+    rerender(
+      <MobileThemeProvider>
+        <ThemeProbe />
+      </MobileThemeProvider>,
+    );
+    expect(screen.getByText('system:light')).toBeTruthy();
+    expect(AsyncStorage.setItem).not.toHaveBeenCalled();
   });
 
   it('does not render or apply a fallback scheme before local preference hydration', async () => {
@@ -119,7 +137,7 @@ describe('MobileThemeProvider', () => {
       isSignedIn: true,
       refreshSession: vi.fn(),
       signInWithEmail: vi.fn(),
-      signInWithGoogleIdToken: vi.fn(),
+      signInWithGoogle: vi.fn(),
       signOut: vi.fn(),
       user: {
         email: 'qa@genfeed.ai',
@@ -170,7 +188,7 @@ describe('MobileThemeProvider', () => {
       isSignedIn: true,
       refreshSession: vi.fn(),
       signInWithEmail: vi.fn(),
-      signInWithGoogleIdToken: vi.fn(),
+      signInWithGoogle: vi.fn(),
       signOut: vi.fn(),
       user: {
         email: 'qa@genfeed.ai',
@@ -211,7 +229,7 @@ describe('MobileThemeProvider', () => {
       isSignedIn: true,
       refreshSession: vi.fn(),
       signInWithEmail: vi.fn(),
-      signInWithGoogleIdToken: vi.fn(),
+      signInWithGoogle: vi.fn(),
       signOut: vi.fn(),
       user: {
         email: 'qa@genfeed.ai',

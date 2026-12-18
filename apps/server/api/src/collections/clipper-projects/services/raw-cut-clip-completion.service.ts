@@ -1,5 +1,12 @@
+import { BrandCoverStyleService } from '@api/collections/brands/services/brand-cover-style.service';
 import { ClipperProjectsService } from '@api/collections/clipper-projects/clipper-projects.service';
 import { ClipperLibraryLinkService } from '@api/collections/clipper-projects/services/clipper-library-link.service';
+import { PodcastRecapService } from '@api/collections/clipper-projects/services/podcast-recap.service';
+import {
+  buildRawCutCaptionParams,
+  buildRawCutCaptionStyle,
+  type RawCutCaptionProfile,
+} from '@api/collections/clipper-projects/services/raw-cut-caption.util';
 import {
   getRawCutCaptionJobId,
   getRawCutFramingJobId,
@@ -8,10 +15,7 @@ import {
 import { ClipperResultsService } from '@api/collections/clipper-results/clipper-results.service';
 import type { ClipperResultDocument } from '@api/collections/clipper-results/schemas/clipper-result.schema';
 import { isTerminalClipStatus } from '@api/collections/clipper-shared/clipper-terminal-contract.util';
-import {
-  applyBrandVideoCaptionRules,
-  buildCaptionBurnStyleFromConfig,
-} from '@api/collections/workflows/utils/caption-burn-style.util';
+import { applyBrandVideoCaptionRules } from '@api/collections/workflows/utils/caption-burn-style.util';
 import { scopedWhere } from '@api/index';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { FileQueueService } from '@api/services/files-microservice/queue/file-queue.service';
@@ -19,12 +23,9 @@ import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { JobState, Status } from '@genfeedai/contracts';
 import { brandVideoRulesV1Schema } from '@genfeedai/contracts/api-types/contracts/brand-video-rules.contract';
 import {
-  type ClipperCaptionStyle,
-  type ClipRawCutFramingContract,
   type ClipRawCutMediaValidationContract,
   type ICaptionBurnStyle,
   type IJobStatusResponse,
-  isClipperCaptionStyle,
 } from '@genfeedai/contracts/interfaces';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
@@ -57,6 +58,8 @@ export class RawCutClipCompletionService {
     private readonly filesClientService: FilesClientService,
     private readonly rawCutClipService: RawCutClipService,
     private readonly logger: LoggerService,
+    private readonly covers: BrandCoverStyleService,
+    private readonly podcastRecap: PodcastRecapService,
     @Optional() private readonly prisma?: PrismaService,
   ) {}
 
@@ -256,6 +259,21 @@ export class RawCutClipCompletionService {
     }
   }
 
+  private async framingParams(clip: ClipperResultDocument, s3Key: string) {
+    const project = await this.clipperProjectsService.findOne(
+      scopedWhere(clip.organizationId, { id: this.requireProjectId(clip) }),
+    );
+    return {
+      framingMode:
+        project?.settings?.preset === 'podcast'
+          ? ('center-crop' as const)
+          : ('contain-blur' as const),
+      height: 1920,
+      s3Key,
+      width: 1080,
+    };
+  }
+
   private async completeTrim(
     clipperResult: ClipperResultDocument,
     event: RawCutVideoCompletionEvent,
@@ -280,12 +298,7 @@ export class RawCutClipCompletionService {
       id: framingJobId,
       ingredientId: clipperResultId,
       organizationId: event.organizationId,
-      params: {
-        framingMode: 'contain-blur',
-        height: 1920,
-        s3Key,
-        width: 1080,
-      },
+      params: await this.framingParams(clipperResult, s3Key),
       room: this.readString(clipperResult.room),
       type: 'convert-to-portrait',
       userId,
@@ -311,18 +324,29 @@ export class RawCutClipCompletionService {
   ): Promise<void> {
     const clipperResultId = this.readId(clipperResult);
     const projectId = this.requireProjectId(clipperResult);
-    const { s3Key, url } = this.readOutput(event.result, 'framing');
+    const framed = this.readOutput(event.result, 'framing');
     const captionSrt = this.readString(clipperResult.captionSrt);
     const userId = event.userId ?? this.readCanonicalUserId(clipperResult);
     const captions = await this.readCaptionSettings(
       projectId,
       event.organizationId,
     );
-    const framing: ClipRawCutFramingContract = {
+    const { s3Key, url } = captions.podcastBrandId
+      ? await this.applyPodcastMark(
+          framed,
+          captions.podcastBrandId,
+          event.organizationId,
+        )
+      : framed;
+    const framing: ClipperResultDocument['framing'] = {
       aspectRatio: '9:16',
       height: 1920,
-      strategy: 'contain-blur',
-      subjectSafety: 'full-source-visible',
+      ...(captions.isPodcast
+        ? ({ strategy: 'center-crop', subjectSafety: 'center-only' } as const)
+        : ({
+            strategy: 'contain-blur',
+            subjectSafety: 'full-source-visible',
+          } as const)),
       version: 1,
       width: 1080,
     };
@@ -374,20 +398,7 @@ export class RawCutClipCompletionService {
       id: getRawCutCaptionJobId(clipperResultId),
       ingredientId: clipperResultId,
       organizationId: event.organizationId,
-      params: {
-        captionContent: captionSrt,
-        captionStyle: captions.style,
-        ...(captions.audio
-          ? {
-              isLoudnormEnabled: true,
-              isVoiceChainEnabled: captions.audio.voiceChain === true,
-              loudnessLra: captions.audio.lra,
-              loudnessTargetLufs: captions.audio.targetLufs,
-              loudnessTruePeakDbtp: captions.audio.truePeakDbtp,
-            }
-          : {}),
-        s3Key,
-      },
+      params: buildRawCutCaptionParams(captions, captionSrt, s3Key),
       room: this.readString(clipperResult.room),
       type: 'add-captions',
       userId,
@@ -406,6 +417,31 @@ export class RawCutClipCompletionService {
       [],
       event.organizationId,
     );
+  }
+
+  private async applyPodcastMark(
+    framed: { s3Key: string; url: string },
+    brandId: string,
+    organizationId: string,
+  ) {
+    const style = await this.covers.resolveCoverStyle(brandId, organizationId);
+    if (!style?.signature) return framed;
+    // The watermark layer measures both insets in canvas widths. Center a
+    // 120px square at (940,290) before the final caption and audio pass.
+    const marked = await this.filesClientService.watermarkExport({
+      category: 'videos',
+      storageKey: framed.s3Key,
+      layers: [
+        {
+          ...style.signature,
+          position: 'top-right',
+          sizeRatio: 120 / 1080,
+          insetXRatio: 80 / 1080,
+          insetYRatio: 230 / 1080,
+        },
+      ],
+    });
+    return { s3Key: marked.storageKey, url: marked.url };
   }
 
   private async completeCaption(
@@ -594,7 +630,7 @@ export class RawCutClipCompletionService {
       id: getRawCutFramingJobId(this.readId(clipperResult)),
       ingredientId: this.readId(clipperResult),
       organizationId: clipperResult.organizationId,
-      params: { framingMode: 'contain-blur', height: 1920, s3Key, width: 1080 },
+      params: await this.framingParams(clipperResult, s3Key),
       room: this.readString(clipperResult.room),
       type: 'convert-to-portrait',
       userId,
@@ -620,16 +656,14 @@ export class RawCutClipCompletionService {
       id: getRawCutCaptionJobId(this.readId(clipperResult)),
       ingredientId: this.readId(clipperResult),
       organizationId: clipperResult.organizationId,
-      params: {
-        captionContent: captionSrt,
-        captionStyle: (
-          await this.readCaptionSettings(
-            this.readProjectId(clipperResult),
-            clipperResult.organizationId,
-          )
-        ).style,
+      params: buildRawCutCaptionParams(
+        await this.readCaptionSettings(
+          this.readProjectId(clipperResult),
+          clipperResult.organizationId,
+        ),
+        captionSrt,
         s3Key,
-      },
+      ),
       room: this.readString(clipperResult.room),
       type: 'add-captions',
       userId,
@@ -667,36 +701,34 @@ export class RawCutClipCompletionService {
   private async readCaptionSettings(
     projectId: string | undefined,
     organizationId: string,
-  ): Promise<{
-    audio?: {
-      lra?: number;
-      targetLufs?: number;
-      truePeakDbtp?: number;
-      voiceChain?: boolean;
-    };
-    isEnabled: boolean;
-    style: ICaptionBurnStyle;
-  }> {
+  ) {
     const project = projectId
       ? await this.clipperProjectsService.findOne({
           id: projectId,
           organizationId,
         })
       : null;
-    const chosen: unknown = project?.settings?.captionStyle;
-    const preset: ClipperCaptionStyle = isClipperCaptionStyle(chosen)
-      ? chosen
-      : 'default';
-    const baseStyle = buildCaptionBurnStyleFromConfig({
-      style: preset === 'default' ? 'dynamic' : preset,
-    });
+    const isPodcast = project?.settings?.preset === 'podcast';
+    const baseStyle = buildRawCutCaptionStyle(
+      project?.settings?.captionStyle,
+      isPodcast,
+    );
     const brandVideo = await this.readBrandVideoIdentity(
       baseStyle,
       project?.brandId,
       organizationId,
     );
     return {
-      ...(brandVideo.audio ? { audio: brandVideo.audio } : {}),
+      isPodcast,
+      podcastBrandId: isPodcast ? project?.brandId : undefined,
+      audio: isPodcast
+        ? {
+            lra: 11,
+            targetLufs: -14,
+            truePeakDbtp: -1.5,
+            voiceChain: brandVideo.audio?.voiceChain,
+          }
+        : brandVideo.audio,
       isEnabled: project?.settings?.addCaptions !== false,
       style: brandVideo.style,
     };
@@ -706,15 +738,7 @@ export class RawCutClipCompletionService {
     baseStyle: ICaptionBurnStyle,
     brandId: string | null | undefined,
     organizationId: string,
-  ): Promise<{
-    audio?: {
-      lra?: number;
-      targetLufs?: number;
-      truePeakDbtp?: number;
-      voiceChain?: boolean;
-    };
-    style: ICaptionBurnStyle;
-  }> {
+  ): Promise<RawCutCaptionProfile> {
     if (!brandId || !this.prisma) {
       return { style: baseStyle };
     }
@@ -769,10 +793,12 @@ export class RawCutClipCompletionService {
     projectId: string,
     organizationId: string,
   ): Promise<void> {
-    await this.clipperProjectsService.reconcileTerminalState(
+    const project = await this.clipperProjectsService.reconcileTerminalState(
       projectId,
       organizationId,
     );
+    if (project?.settings?.preset === 'podcast')
+      await this.podcastRecap.queueIfReady(project);
     await this.clipperResultsService.patch(
       clipperResultId,
       { isProjectReconciliationPending: false },

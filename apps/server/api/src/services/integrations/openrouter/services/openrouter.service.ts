@@ -426,9 +426,16 @@ export class OpenRouterService {
 
       return response.data;
     } catch (error: unknown) {
-      this.loggerService.error(`${this.constructorName}.embeddings failed`, {
-        status: this.getSafeErrorDetails(error).status,
-      });
+      const { status } = this.getSafeErrorDetails(error);
+      if (status === 400) {
+        this.loggerService.warn(`${this.constructorName}.embeddings rejected`, {
+          status,
+        });
+      } else {
+        this.loggerService.error(`${this.constructorName}.embeddings failed`, {
+          status,
+        });
+      }
       throw error;
     }
   }
@@ -443,7 +450,11 @@ export class OpenRouterService {
       const response = await firstValueFrom(
         this.httpService.post(
           this.apiUrl,
-          { ...this.withRetentionPolicy(params), stream: true },
+          {
+            ...this.withRetentionPolicy(params),
+            stream: true,
+            usage: { include: true },
+          },
           {
             headers: {
               Authorization: `Bearer ${apiKey}`,
@@ -715,7 +726,11 @@ export class OpenRouterService {
   private toStreamUsage(
     usage: NonNullable<OpenRouterStreamChunk['usage']>,
   ): OpenRouterChatCompletionResponse['usage'] {
-    const { cost, prompt_tokens_details: details } = usage;
+    const {
+      completion_tokens_details: completionDetails,
+      cost,
+      prompt_tokens_details: details,
+    } = usage;
     return {
       completion_tokens: usage.completion_tokens ?? 0,
       prompt_tokens: usage.prompt_tokens ?? 0,
@@ -724,6 +739,9 @@ export class OpenRouterService {
         ? { cost, cost_source: 'usage' as const }
         : {}),
       ...(details ? { prompt_tokens_details: details } : {}),
+      ...(completionDetails
+        ? { completion_tokens_details: completionDetails }
+        : {}),
     };
   }
 

@@ -251,6 +251,7 @@ vi.mock('@ui/primitives/select', () => ({
 
 const { brandState, orgUrlParams, storeState } = vi.hoisted(() => ({
   brandState: {
+    personalSettings: null as Record<string, unknown> | null,
     // #4670 Open in Studio requires a brand to hand off to — every fixture
     // in this file is scoped to one brand, so this is never blank.
     brandId: 'brand-1',
@@ -275,6 +276,7 @@ const { brandState, orgUrlParams, storeState } = vi.hoisted(() => ({
         externalVoiceId?: string;
         source: 'catalog' | 'cloned';
       } | null;
+      defaultImageModel?: string | null;
       enabledModelIds?: string[];
     } | null,
     settingsLoading: false,
@@ -297,6 +299,12 @@ const { brandState, orgUrlParams, storeState } = vi.hoisted(() => ({
 
 vi.mock('@genfeedai/contexts/user/brand-context/brand-context', () => ({
   useBrand: () => brandState,
+}));
+
+vi.mock('@genfeedai/contexts/user/user-context/user-context', () => ({
+  useOptionalUser: () => ({
+    currentUser: { settings: brandState.personalSettings },
+  }),
 }));
 
 // Overrides the package-wide `next/navigation` mock (tests/setup.ts) with a
@@ -695,6 +703,7 @@ describe('GenerationActionCard', () => {
       slug: 'test-brand',
     };
     brandState.settings = null;
+    brandState.personalSettings = null;
     brandState.settingsLoading = false;
     orgUrlParams.brandSlug = 'test-brand';
     orgUrlParams.orgSlug = 'test-org';
@@ -1894,6 +1903,106 @@ describe('GenerationActionCard', () => {
         (call) => call[0].modelKey === model.key,
       ),
     ).toBe(true);
+  });
+
+  it('starts on the saved default model, and Auto still routes', async () => {
+    const saved = createModel({
+      key: MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA,
+      label: 'Nano Banana',
+    });
+    const other = createModel({
+      key: MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_SCHNELL,
+      label: 'FLUX',
+    });
+    brandState.organizationId = 'org_demo';
+    brandState.settings = {
+      defaultImageModel: saved.key,
+      enabledModelIds: [saved.key, other.key],
+    };
+    const estimateGenerationCredits = vi.fn().mockResolvedValue({
+      credits: 5,
+      isAvailable: true,
+      modelKey: saved.key,
+    });
+    renderGenerationActionCard(
+      <GenerationActionCard
+        action={{
+          generationParams: { prompt: 'Portrait' },
+          generationType: 'image',
+          id: 'saved-default',
+          title: 'Image',
+          type: 'generation_action_card',
+        }}
+        apiService={createApiServiceMock({
+          estimateGenerationCredits,
+          models: [saved, other],
+        })}
+      />,
+    );
+
+    await waitFor(() =>
+      expect(capturedModelSelectorPopoverProps.values).toEqual([saved.key]),
+    );
+    await waitFor(() => expect(estimateGenerationCredits).toHaveBeenCalled());
+    expect(
+      estimateGenerationCredits.mock.calls.map(([input]) => input.modelKey),
+    ).toEqual([saved.key]);
+
+    act(() => {
+      capturedModelSelectorPopoverProps.onChange?.('model', [
+        AUTO_MODEL_OPTION_VALUE,
+      ]);
+    });
+    await waitFor(() =>
+      expect(estimateGenerationCredits.mock.lastCall?.[0]).toMatchObject({
+        autoSelectModel: true,
+        modelKey: undefined,
+      }),
+    );
+  });
+
+  it("starts on and quotes the member's own default over the organization's", async () => {
+    const organizationModel = createModel({
+      key: MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA,
+      label: 'Nano Banana',
+    });
+    const mine = createModel({
+      key: MODEL_KEYS.REPLICATE_BLACK_FOREST_LABS_FLUX_SCHNELL,
+      label: 'FLUX',
+    });
+    brandState.organizationId = 'org_demo';
+    brandState.settings = {
+      defaultImageModel: organizationModel.key,
+      enabledModelIds: [organizationModel.key, mine.key],
+    };
+    brandState.personalSettings = { defaultImageModel: mine.key };
+    const estimateGenerationCredits = vi.fn().mockResolvedValue({
+      credits: 5,
+      isAvailable: true,
+      modelKey: mine.key,
+    });
+    renderGenerationActionCard(
+      <GenerationActionCard
+        action={{
+          generationParams: { prompt: 'Portrait' },
+          generationType: 'image',
+          id: 'personal-default',
+          title: 'Image',
+          type: 'generation_action_card',
+        }}
+        apiService={createApiServiceMock({
+          estimateGenerationCredits,
+          models: [organizationModel, mine],
+        })}
+      />,
+    );
+
+    await waitFor(() =>
+      expect(estimateGenerationCredits.mock.lastCall?.[0].modelKey).toBe(
+        mine.key,
+      ),
+    );
+    expect(capturedModelSelectorPopoverProps.values).toEqual([mine.key]);
   });
 
   it('shows only enabled catalog rows in the model picker', async () => {
@@ -3130,6 +3239,7 @@ describe('GenerationActionCard on the prompt bar', () => {
       slug: 'test-brand',
     };
     brandState.settings = null;
+    brandState.personalSettings = null;
     brandState.settingsLoading = false;
     storeState.activeThreadId = 'thread-1';
     storeState.uiActionStatesByThread = {};

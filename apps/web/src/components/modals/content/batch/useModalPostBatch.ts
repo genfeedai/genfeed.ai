@@ -220,25 +220,23 @@ export function useModalPostBatch(props: ModalPostBatchProps) {
   const closeModalPost = useCallback(() => {
     closeModal(ModalEnum.POST_BATCH);
 
-    setTimeout(() => {
-      form.reset();
-      hasInitializedDate.current = false;
-      hasUserEditedPlatforms.current = false;
-      hasUserEditedSchedule.current = false;
-      platformInitKeyRef.current = null;
-      isPublishingRef.current = false;
-      credentialsLoadedRef.current = false;
-      hasAttemptedRefreshRef.current = false;
+    form.reset();
+    hasInitializedDate.current = false;
+    hasUserEditedPlatforms.current = false;
+    hasUserEditedSchedule.current = false;
+    platformInitKeyRef.current = null;
+    isPublishingRef.current = false;
+    credentialsLoadedRef.current = false;
+    hasAttemptedRefreshRef.current = false;
 
-      setPlatformConfigs([]);
-      setGlobalScheduledDate(null);
-      setView('compose');
-      setError(null);
-      setPlatformStatuses([]);
+    setPlatformConfigs([]);
+    setGlobalScheduledDate(null);
+    setView('compose');
+    setError(null);
+    setPlatformStatuses([]);
 
-      onConfirmRef.current?.();
-      onCloseRef.current?.();
-    }, 300);
+    onConfirmRef.current?.();
+    onCloseRef.current?.();
   }, [form]);
 
   const connectChannel = async (config: IPostPlatformConfig) => {
@@ -568,12 +566,14 @@ export function useModalPostBatch(props: ModalPostBatchProps) {
       firstIngredient.category,
       isCarousel,
     );
-    const snapshots = (credentials ?? []).map((credential) => ({
-      externalHandle: credential.externalHandle,
-      id: credential.id,
-      isValid: isCredentialValid(credential),
-      platform: credential.platform,
-    }));
+    const snapshots = (credentials ?? [])
+      .filter((credential) => credential.isConnected)
+      .map((credential) => ({
+        externalHandle: credential.externalHandle,
+        id: credential.id,
+        isValid: isCredentialValid(credential),
+        platform: credential.platform,
+      }));
     const configs = syncPlatformConfigs({
       credentials: snapshots,
       hasUserEdited: !isNewSession && hasUserEditedPlatforms.current,

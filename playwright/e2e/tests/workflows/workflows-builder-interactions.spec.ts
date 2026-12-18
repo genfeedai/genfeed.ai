@@ -151,7 +151,7 @@ test.describe('Workflows builder & canvas interactions', () => {
     const featured = tiles.first();
     await expect(featured.locator('video')).toHaveAttribute(
       'src',
-      '/workflow-previews/fashion-camera-loop.mp4',
+      'https://cdn.genfeed.ai/assets/workflow-previews/fashion-camera-loop.mp4',
     );
     await expect
       .poll(() =>

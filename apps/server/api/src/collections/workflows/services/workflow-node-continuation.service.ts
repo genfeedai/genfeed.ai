@@ -1,3 +1,4 @@
+import { currentWorkflowGenerationDispatch } from '@api/collections/workflow-executions/services/workflow-generation-dispatch.context';
 import {
   type AttachedContinuationOutput,
   assertProviderCallbackAction,
@@ -13,6 +14,7 @@ import {
   planInitialOutputAttach,
   validateActionOutput,
 } from '@api/collections/workflows/services/workflow-continuation-output.util';
+import { workflowGenerationOperationId } from '@api/helpers/utils/credits/workflow-generation-evidence.util';
 import {
   IngredientStatus,
   WORKFLOW_NODE_CONTINUATION_ACTIVE_STATUSES,
@@ -478,6 +480,28 @@ export class WorkflowNodeContinuationService {
     } | null;
   }
 
+  /**
+   * Whether any continuation row exists for `(executionId, nodeId)` in any
+   * status (`PENDING_SUBMISSION`, `SUBMITTED`, `COMPLETED`, `FAILED`). Used
+   * before retrying a failed node: once a continuation row exists, a provider
+   * job may already have been accepted and automatic resubmission is unsafe.
+   */
+  async hasContinuationForNode(input: {
+    executionId: string;
+    nodeId: string;
+    organizationId: string;
+  }): Promise<boolean> {
+    const row = await this.prisma.workflowNodeContinuation.findFirst({
+      select: { id: true },
+      where: {
+        executionId: input.executionId,
+        nodeId: input.nodeId,
+        organizationId: input.organizationId,
+      },
+    });
+    return Boolean(row);
+  }
+
   async ownsSuspendedNode(input: {
     actionId: string;
     executionId: string;
@@ -519,26 +543,26 @@ export class WorkflowNodeContinuationService {
     error: string;
     organizationId: string;
   }): Promise<void> {
-    await this.prisma.$transaction(async (transaction) => {
-      const continuation =
-        (await transaction.workflowNodeContinuation.findFirst({
-          where: {
-            id: input.continuationId,
-            organizationId: input.organizationId,
-            status: {
-              in: [...WORKFLOW_NODE_CONTINUATION_SUBMISSION_STATUSES],
+    const rejectedExecution = await this.prisma.$transaction(
+      async (transaction) => {
+        const continuation =
+          (await transaction.workflowNodeContinuation.findFirst({
+            where: {
+              id: input.continuationId,
+              organizationId: input.organizationId,
+              status: {
+                in: [...WORKFLOW_NODE_CONTINUATION_SUBMISSION_STATUSES],
+              },
             },
-          },
-        })) as ContinuationRow | null;
-      if (!continuation) {
-        throw new Error(
-          `Workflow continuation ${input.continuationId} has no active provider submission to fail`,
-        );
-      }
+          })) as ContinuationRow | null;
+        if (!continuation) {
+          throw new Error(
+            `Workflow continuation ${input.continuationId} has no active provider submission to fail`,
+          );
+        }
 
-      const completedAt = new Date();
-      await Promise.all([
-        transaction.workflowNodeContinuation.updateMany({
+        const completedAt = new Date();
+        const failed = await transaction.workflowNodeContinuation.updateMany({
           data: {
             completedAt,
             error: input.error,
@@ -549,53 +573,92 @@ export class WorkflowNodeContinuationService {
             organizationId: input.organizationId,
             status: continuation.status,
           },
-        }),
-        transaction.ingredient.updateMany({
-          data: { status: IngredientStatus.FAILED },
-          where: {
-            id: continuation.ingredientId,
-            isDeleted: false,
+        });
+        if (failed.count !== 1)
+          throw new Error('Workflow submission changed before rejection');
+        // The active graph runner completes its own lease after dispatch returns.
+        // Clearing it here would replace the provider error with a lost lease.
+        const dispatch = currentWorkflowGenerationDispatch();
+        const graphOwnsClaim =
+          dispatch?.executionId === continuation.executionId &&
+          dispatch.organizationId === continuation.organizationId &&
+          dispatch.operationId ===
+            workflowGenerationOperationId(
+              continuation.executionId,
+              continuation.nodeId,
+              continuation.actionId,
+            );
+        if (!graphOwnsClaim) {
+          await transaction.workflowNodeClaim.updateMany({
+            data: {
+              error: input.error,
+              leaseExpiresAt: null,
+              leaseOwnerId: null,
+              status: 'failed',
+            },
+            where: {
+              executionId: continuation.executionId,
+              nodeId: continuation.nodeId,
+              organizationId: input.organizationId,
+            },
+          });
+        }
+        await Promise.all([
+          transaction.ingredient.updateMany({
+            data: { status: IngredientStatus.FAILED },
+            where: {
+              id: continuation.ingredientId,
+              isDeleted: false,
+              organizationId: input.organizationId,
+            },
+          }),
+          transaction.workflowExecutionNodeResult.updateMany({
+            data: {
+              completedAt,
+              error: input.error,
+              progress: 100,
+              status: PrismaWorkflowExecutionStatus.FAILED,
+            },
+            where: {
+              executionId: continuation.executionId,
+              nodeId: continuation.nodeId,
+              organizationId: input.organizationId,
+            },
+          }),
+        ]);
+        if (
+          continuation.status ===
+          WorkflowNodeContinuationStatus.PENDING_SUBMISSION
+        ) {
+          await this.generationBilling?.recordContinuationProof(
+            transaction,
+            continuation,
+            { kind: 'submission-rejected' },
+          );
+          return continuation.executionId;
+        }
+        return null;
+      },
+    );
+    // Another branch can close the run before the rejection proof commits.
+    // Settlement leaves open runs and ambiguous provider intents untouched.
+    if (rejectedExecution && this.generationBilling) {
+      try {
+        await this.generationBilling.settleExecution(
+          rejectedExecution,
+          input.organizationId,
+        );
+      } catch (error) {
+        this.logger.error(
+          'Workflow rejection settlement deferred to the terminal sweep',
+          error,
+          {
+            executionId: rejectedExecution,
             organizationId: input.organizationId,
           },
-        }),
-        transaction.workflowNodeClaim.updateMany({
-          data: {
-            error: input.error,
-            leaseExpiresAt: null,
-            leaseOwnerId: null,
-            status: 'failed',
-          },
-          where: {
-            executionId: continuation.executionId,
-            nodeId: continuation.nodeId,
-            organizationId: input.organizationId,
-          },
-        }),
-        transaction.workflowExecutionNodeResult.updateMany({
-          data: {
-            completedAt,
-            error: input.error,
-            progress: 100,
-            status: PrismaWorkflowExecutionStatus.FAILED,
-          },
-          where: {
-            executionId: continuation.executionId,
-            nodeId: continuation.nodeId,
-            organizationId: input.organizationId,
-          },
-        }),
-      ]);
-      if (
-        continuation.status ===
-        WorkflowNodeContinuationStatus.PENDING_SUBMISSION
-      ) {
-        await this.generationBilling?.recordContinuationProof(
-          transaction,
-          continuation,
-          { kind: 'submission-rejected' },
         );
       }
-    });
+    }
   }
 
   async attachInitialOutput(input: {

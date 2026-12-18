@@ -1,4 +1,6 @@
 import { PostDraftGenerationService } from '@api/collections/posts/services/post-draft-generation.service';
+import { testTextTaskModel } from '@api/services/text-task-model/text-task-model.fixture';
+import { TextTaskModelService } from '@api/services/text-task-model/text-task-model.service';
 import {
   ServiceUnavailableException,
   UnprocessableEntityException,
@@ -62,6 +64,9 @@ describe('PostGenerationService', () => {
     userId,
   } as unknown as PostDocument;
 
+  const dispatch = { modelKey: 'openai/saved' };
+  const byokDispatch = { ...dispatch, byokApiKey: 'org-openrouter-key' };
+  const textTaskModel = testTextTaskModel({ copywriting: 'openai/saved-copy' });
   const mockApiKeysService = {
     findOne: vi.fn(),
   };
@@ -152,6 +157,7 @@ Tweet 3: Tech innovation is changing the world.`,
         { provide: PromptBuilderService, useValue: mockPromptBuilderService },
         { provide: ReplicateService, useValue: mockReplicateService },
         { provide: TemplatesService, useValue: mockTemplatesService },
+        { provide: TextTaskModelService, useValue: textTaskModel },
       ],
     }).compile();
 
@@ -226,14 +232,20 @@ Tweet 3: Tech innovation is changing the world.`,
 
     it('delegates thread generation through the bounded service', async () => {
       const dto = { count: 3, tone: TweetTone.PROFESSIONAL };
-      await service.expandThreadAsync(originalPost, childPosts, dto, identity);
+      await service.expandThreadAsync(
+        originalPost,
+        childPosts,
+        dto,
+        identity,
+        dispatch,
+      );
 
       expect(mockPostThreadGenerationService.expandThread).toHaveBeenCalledWith(
         originalPost,
         childPosts,
         dto,
         identity,
-        undefined,
+        dispatch,
       );
     });
 
@@ -246,7 +258,7 @@ Tweet 3: Tech innovation is changing the world.`,
         childPosts,
         dto,
         identity,
-        'org-openrouter-key',
+        byokDispatch,
       );
 
       expect(mockPostThreadGenerationService.expandThread).toHaveBeenCalledWith(
@@ -254,7 +266,7 @@ Tweet 3: Tech innovation is changing the world.`,
         childPosts,
         dto,
         identity,
-        'org-openrouter-key',
+        byokDispatch,
       );
     });
   });
@@ -285,6 +297,7 @@ Tweet 3: Tech innovation is changing the world.`,
         mockPost,
         { prompt: 'Make it more engaging', tone: TweetTone.PROFESSIONAL },
         identity,
+        dispatch,
       );
 
       expect(mockTemplatesService.getRenderedPrompt).toHaveBeenCalled();
@@ -297,6 +310,7 @@ Tweet 3: Tech innovation is changing the world.`,
         mockPost,
         { prompt: 'Improve' },
         identity,
+        dispatch,
       );
 
       expect(mockTemplatesService.getRenderedPrompt).toHaveBeenCalledWith(
@@ -315,6 +329,7 @@ Tweet 3: Tech innovation is changing the world.`,
         mockPost,
         { prompt: 'Improve' },
         identity,
+        dispatch,
       );
 
       expect(mockTemplatesService.renderPrompt).toHaveBeenCalledWith(
@@ -322,7 +337,7 @@ Tweet 3: Tech innovation is changing the world.`,
         expect.objectContaining({ userRequest: 'Improve' }),
       );
       expect(mockPromptBuilderService.buildPrompt).toHaveBeenCalledWith(
-        DEFAULT_MINI_TEXT_MODEL,
+        dispatch.modelKey,
         expect.objectContaining({
           prompt: expect.stringContaining('Built-in rewrite prompt'),
         }),
@@ -336,7 +351,12 @@ Tweet 3: Tech innovation is changing the world.`,
       );
 
       await expect(
-        service.enhanceDescription(mockPost, { prompt: 'Improve' }, identity),
+        service.enhanceDescription(
+          mockPost,
+          { prompt: 'Improve' },
+          identity,
+          dispatch,
+        ),
       ).rejects.toThrow('database unavailable');
       expect(mockTemplatesService.renderPrompt).not.toHaveBeenCalled();
     });
@@ -347,13 +367,13 @@ Tweet 3: Tech innovation is changing the world.`,
         mockPost,
         { prompt: 'Improve' },
         identity,
-        'org-openrouter-key',
+        byokDispatch,
       );
 
       expect(
         mockReplicateService.generateTextCompletionSync,
       ).toHaveBeenCalledWith(
-        DEFAULT_MINI_TEXT_MODEL,
+        dispatch.modelKey,
         expect.any(Object),
         'org-openrouter-key',
       );
@@ -364,12 +384,13 @@ Tweet 3: Tech innovation is changing the world.`,
         mockPost,
         { prompt: 'Improve' },
         identity,
+        dispatch,
       );
 
       expect(
         mockReplicateService.generateTextCompletionSync,
       ).toHaveBeenCalledWith(
-        DEFAULT_MINI_TEXT_MODEL,
+        dispatch.modelKey,
         expect.objectContaining({ reasoning: { enabled: false } }),
         undefined,
       );
@@ -381,7 +402,12 @@ Tweet 3: Tech innovation is changing the world.`,
       );
 
       await expect(
-        service.enhanceDescription(mockPost, { prompt: 'Improve' }, identity),
+        service.enhanceDescription(
+          mockPost,
+          { prompt: 'Improve' },
+          identity,
+          dispatch,
+        ),
       ).rejects.toBeInstanceOf(ServiceUnavailableException);
     });
 
@@ -395,12 +421,13 @@ Tweet 3: Tech innovation is changing the world.`,
         mockPost,
         { prompt: 'Improve' },
         identity,
+        dispatch,
       );
 
       expect(result).toBe(fitting);
       expect(mockPromptBuilderService.buildPrompt).toHaveBeenCalledTimes(1);
       expect(mockPromptBuilderService.buildPrompt).toHaveBeenCalledWith(
-        DEFAULT_MINI_TEXT_MODEL,
+        dispatch.modelKey,
         expect.objectContaining({
           prompt: expect.stringContaining('280 characters max as X counts'),
         }),
@@ -417,6 +444,7 @@ Tweet 3: Tech innovation is changing the world.`,
         mockPost,
         { prompt: 'Improve' },
         identity,
+        dispatch,
       );
 
       expect(result).toBe('Short and complete.');
@@ -424,7 +452,7 @@ Tweet 3: Tech innovation is changing the world.`,
         mockReplicateService.generateTextCompletionSync,
       ).toHaveBeenCalledTimes(2);
       expect(mockPromptBuilderService.buildPrompt).toHaveBeenLastCalledWith(
-        DEFAULT_MINI_TEXT_MODEL,
+        dispatch.modelKey,
         expect.objectContaining({
           prompt: expect.stringContaining('counted 300, over the limit of 280'),
         }),
@@ -443,6 +471,7 @@ Tweet 3: Tech innovation is changing the world.`,
         mockPost,
         { prompt: 'Improve' },
         identity,
+        dispatch,
       );
 
       expect(result).toBe('😀'.repeat(140));
@@ -454,7 +483,12 @@ Tweet 3: Tech innovation is changing the world.`,
         .mockResolvedValueOnce('d'.repeat(290));
 
       await expect(
-        service.enhanceDescription(mockPost, { prompt: 'Improve' }, identity),
+        service.enhanceDescription(
+          mockPost,
+          { prompt: 'Improve' },
+          identity,
+          dispatch,
+        ),
       ).rejects.toBeInstanceOf(UnprocessableEntityException);
     });
 
@@ -463,10 +497,11 @@ Tweet 3: Tech innovation is changing the world.`,
         { ...mockPost, platform: 'social media' } as never,
         { prompt: 'Improve' },
         identity,
+        dispatch,
       );
 
       expect(mockPromptBuilderService.buildPrompt).toHaveBeenCalledWith(
-        DEFAULT_MINI_TEXT_MODEL,
+        dispatch.modelKey,
         expect.objectContaining({
           prompt: expect.not.stringContaining('Length:'),
         }),
@@ -479,15 +514,12 @@ Tweet 3: Tech innovation is changing the world.`,
         mockPost,
         { prompt: 'Improve' },
         identity,
+        dispatch,
       );
 
       expect(
         mockReplicateService.generateTextCompletionSync,
-      ).toHaveBeenCalledWith(
-        DEFAULT_MINI_TEXT_MODEL,
-        expect.any(Object),
-        undefined,
-      );
+      ).toHaveBeenCalledWith(dispatch.modelKey, expect.any(Object), undefined);
     });
   });
 
@@ -523,7 +555,7 @@ Tweet 3: Tech innovation is changing the world.`,
       );
 
       expect(mockPromptBuilderService.buildPrompt).toHaveBeenCalledWith(
-        expect.any(String),
+        'openai/saved-copy',
         expect.objectContaining({
           maxTokens: TEXT_GENERATION_LIMITS.hookGeneration,
           systemPromptTemplate: SystemPromptKey.HOOK_GENERATOR,
@@ -535,7 +567,7 @@ Tweet 3: Tech innovation is changing the world.`,
       expect(
         mockReplicateService.generateTextCompletionSync,
       ).toHaveBeenCalledWith(
-        expect.any(String),
+        'openai/saved-copy',
         {
           max_tokens: 4096,
           prompt: 'test prompt',

@@ -75,6 +75,32 @@ describe('TrackedLinksService', () => {
     });
   });
 
+  it('recognizes a returning visitor without a session id, per browser', async () => {
+    const { prisma, service, transaction } = makeService();
+    prisma.trackedLink.findFirst.mockResolvedValue({ organizationId: 'org-1' });
+    const seen = new Set<string>();
+    transaction.linkClick.findFirst.mockImplementation(({ where }) =>
+      Promise.resolve(seen.has(where.sessionId) ? { id: 'click' } : null),
+    );
+    const isUnique: boolean[] = [];
+    transaction.linkClick.create.mockImplementation(({ data }) => {
+      seen.add(data.sessionId);
+      isUnique.push(data.isUnique);
+      expect(data.sessionId).not.toContain('10.0.0.7');
+      return Promise.resolve(data);
+    });
+    transaction.$queryRaw.mockResolvedValue([]);
+
+    for (const userAgent of ['Safari', 'Safari', 'Firefox']) {
+      await service.trackClick(
+        { linkId: 'link-1' },
+        { headers: { 'user-agent': userAgent }, ip: '10.0.0.7' },
+      );
+    }
+
+    expect(isUnique).toEqual([true, false, true]);
+  });
+
   it('returns database-aggregated performance breakdowns', async () => {
     const { prisma, service } = makeService();
     prisma.trackedLink.findFirst.mockResolvedValue({
@@ -188,6 +214,52 @@ describe('TrackedLinksService', () => {
 
     expect(link.originalUrl).toContain('https://example.com/page');
     expect(link.originalUrl).toContain('utm_source=twitter');
+  });
+
+  it.each([
+    'https://youtu.be/dQw4w9WgXcQ?si=abc&utm_source=x',
+    'https://www.youtube.com/watch?v=dQw4w9WgXcQ&utm_campaign=launch',
+    'https://m.youtube.com/shorts/dQw4w9WgXcQ',
+  ])('stores %s as a clean YouTube link without UTMs', async (url) => {
+    const { prisma, service } = makeService();
+    prisma.trackedLink.findFirst.mockResolvedValue(null);
+    prisma.trackedLink.create.mockImplementation(({ data }) =>
+      Promise.resolve({ id: 'link-1', ...data }),
+    );
+
+    const link = await service.generateTrackingLink(
+      { campaignName: 'launch', platform: 'twitter', url },
+      'org-1',
+    );
+
+    expect(link.originalUrl).toBe(
+      'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+    );
+    expect(link.campaignName).toBe('launch');
+    expect(
+      prisma.trackedLink.create.mock.calls[0]?.[0].data,
+    ).not.toHaveProperty('utm');
+  });
+
+  it('adds the missing UTMs to any other destination', async () => {
+    const { prisma, service } = makeService();
+    prisma.trackedLink.findFirst.mockResolvedValue(null);
+    prisma.trackedLink.create.mockImplementation(({ data }) =>
+      Promise.resolve({ id: 'link-1', ...data }),
+    );
+
+    const link = await service.generateTrackingLink(
+      {
+        campaignName: 'launch',
+        platform: 'twitter',
+        url: 'https://example.com/?utm_medium=email',
+      },
+      'org-1',
+    );
+
+    expect(link.originalUrl).toBe(
+      'https://example.com/?utm_medium=email&utm_campaign=launch&utm_source=twitter',
+    );
   });
 
   it('checks short-code uniqueness globally, outside the request tenant (CLOUD guard)', async () => {

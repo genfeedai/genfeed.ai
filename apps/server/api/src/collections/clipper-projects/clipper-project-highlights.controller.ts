@@ -15,6 +15,7 @@ import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
 import { resolveTenantReadScope } from '@api/helpers/interceptors/tenant-context/tenant-read-scope.context';
 import { API_KEY_CONTENT_GENERATION_SCOPES } from '@api/helpers/utils/auth/api-key-route-scope-sets.util';
+import { planPodcastRecap } from '@genfeedai/workflows/contracts';
 import { LoggerService } from '@libs/logger/logger.service';
 import {
   Body,
@@ -65,8 +66,23 @@ export class ClipperProjectHighlightsController {
       throw new NotFoundException('ClipperProject', projectId);
     }
 
+    const highlights = project.highlights ?? [];
+    const selected = project.podcastHighlightIds;
     return {
-      highlights: project.highlights || [],
+      highlights,
+      ...(project.settings?.preset === 'podcast' && highlights.length
+        ? {
+            recap: {
+              ...planPodcastRecap(
+                selected
+                  ? highlights.filter((h) => selected.includes(h.id))
+                  : highlights,
+              ),
+              ingredientId: project.recapIngredientId,
+              videoEnabled: Boolean(project.brandId),
+            },
+          }
+        : {}),
       projectId: String(project.id),
       status: project.status,
     };

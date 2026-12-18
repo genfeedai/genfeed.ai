@@ -2,6 +2,7 @@
 
 import { useBrand } from '@contexts/user/brand-context/brand-context';
 import { ButtonSize, ButtonVariant, ModalEnum } from '@genfeedai/contracts';
+import { buildHookLibrary } from '@helpers/analytics/hook-library.helper';
 import { formatCompactNumber } from '@helpers/formatting/format/format.helper';
 import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
 import { Badge } from '@ui/primitives/badge';
@@ -13,28 +14,7 @@ import { useState } from 'react';
 import { LazyModalPost } from '@/components/lazy/modal/LazyModal';
 import type { HookLibraryProps } from '@/features/analytics/props/hook-analysis-section.props';
 
-const PATTERNS = [
-  [
-    'avoidance',
-    /\b(mistakes?|avoid|stop|never|erreurs?|évitez|fehler|errores?|evita)\b/i,
-  ],
-  [
-    'practical',
-    /\b(how to|here.s how|step by step|comment|anleitung|so geht|cómo)\b/i,
-  ],
-  [
-    'curiosity',
-    /[?？]|\b(secret|why|nobody|geheimnis|warum|secreto|pourquoi)\b/i,
-  ],
-  ['urgency', /\b(today|before|last chance|maintenant|heute|hoy|ahora)\b/i],
-  ['specificity', /\d/],
-] as const;
-
-type Lever = (typeof PATTERNS)[number][0] | 'other';
-
-function leverFor(text: string): Lever {
-  return PATTERNS.find(([, pattern]) => pattern.test(text))?.[0] ?? 'other';
-}
+type Lever = ReturnType<typeof buildHookLibrary>[number]['lever'];
 
 export default function HookLibrary({ hooks, videos }: HookLibraryProps) {
   const t = useTranslations('pages.analytics.hookLibrary');
@@ -43,16 +23,7 @@ export default function HookLibrary({ hooks, videos }: HookLibraryProps) {
   const [draft, setDraft] = useState<{ text: string; version: number } | null>(
     null,
   );
-  const originals = new Map(
-    videos.map(({ hook }) => [hook.trim().toLowerCase(), hook.trim()]),
-  );
-  const rows = hooks
-    .filter(({ hook }) => hook.trim())
-    .map((item) => ({
-      ...item,
-      lever: leverFor(item.hook),
-      text: originals.get(item.hook.trim().toLowerCase()) ?? item.hook,
-    }));
+  const rows = buildHookLibrary(hooks, videos);
   if (!rows.length) return null;
   const levers = [...new Set(rows.map((row) => row.lever))];
   const active =

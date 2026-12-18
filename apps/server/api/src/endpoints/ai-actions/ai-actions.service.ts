@@ -9,8 +9,8 @@ import {
 import { resolveEnhancePromptSystemPrompt } from '@api/endpoints/ai-actions/prompts/cinematic-enhancement';
 import { AgentContextAssemblyService } from '@api/services/agent-context-assembly/agent-context-assembly.service';
 import { ByokService } from '@api/services/byok/byok.service';
-import { HarnessGenerationService } from '@api/services/harness/harness-generation.service';
 import { briefFallbackNotice } from '@api/services/harness/harness-brief.util';
+import { HarnessGenerationService } from '@api/services/harness/harness-generation.service';
 import {
   TextGenerationReceipt,
   TextGenerationReceiptService,
@@ -19,6 +19,8 @@ import { getDefaultModel } from '@api/services/integrations/openrouter/dto/openr
 import { OpenRouterService } from '@api/services/integrations/openrouter/services/openrouter.service';
 import { PromptEnhancementService } from '@api/services/prompt-enhancement/prompt-enhancement.service';
 import { ByokProvider } from '@genfeedai/contracts';
+import { GENFEED_YOUTUBE_LINK_RULE } from '@genfeedai/contracts/constants';
+import { cleanYouTubeLinksInText } from '@helpers/utm/youtube-url.helper';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import {
@@ -142,7 +144,7 @@ export class AiActionsService {
       const rules = this.harness.formatBrief(brief).trim();
       if (!rules)
         throw new ServiceUnavailableException(BRAND_RULES_UNAVAILABLE);
-      systemPrompt = `${rules}\n\n${systemPrompt}`;
+      systemPrompt = `${rules}\n\n${systemPrompt}\n\n${GENFEED_YOUTUBE_LINK_RULE}`;
       notice = briefFallbackNotice(brief);
     }
 
@@ -193,7 +195,7 @@ export class AiActionsService {
         isByok: !!byokApiKey,
         ...(notice ? { notice } : {}),
         ...(receipt ? { receipt } : {}),
-        result: resultText.trim(),
+        result: cleanYouTubeLinksInText(resultText.trim()),
         tokensUsed,
       };
     } catch (error: unknown) {

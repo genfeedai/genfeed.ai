@@ -579,6 +579,7 @@ export default function SocialIntelligenceInbox({
     translateText,
   ]);
 
+  if (!body) return null;
   return (
     <section aria-label={translate('title')} className="space-y-4">
       {body}

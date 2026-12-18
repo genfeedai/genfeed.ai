@@ -6,7 +6,10 @@ import {
   UNSUPPORTED_APPROVAL_ERROR,
 } from '@genfeedai/mcp-kit';
 import 'reflect-metadata';
-import { runWithActionOrigin } from '@api/action-origin/action-origin.context';
+import {
+  getActionOriginContext,
+  runWithActionOrigin,
+} from '@api/action-origin/action-origin.context';
 import type { SystemWorkflowActionExecutor } from '@api/collections/workflows/system-workflow-runner.service';
 import {
   AgentToolExecutorService,
@@ -715,6 +718,74 @@ describe('AgentToolExecutorService mutation policy', () => {
       expect(publishHandler.createPost).not.toHaveBeenCalled();
     },
   );
+
+  it.each<[string, Partial<ToolExecutionContext>, true | undefined]>([
+    ['the person in the app', {}, true],
+    [
+      'an API key',
+      {
+        apiKeyContext: {
+          apiKeyId: testId('key'),
+          isApiKey: true,
+          scopes: ['posts:draft', 'posts:publish', 'posts:schedule'],
+        },
+      },
+      undefined,
+    ],
+    [
+      'a stored turn an API key started',
+      {
+        initiatingPrincipal: {
+          apiKeyId: testId('key'),
+          isApiKey: true,
+          organizationId: testId('org'),
+          scopes: ['posts:draft', 'posts:publish', 'posts:schedule'],
+          userId: testId('user'),
+        },
+      },
+      undefined,
+    ],
+  ])(
+    'records a confirmed card from %s as a person approval only when it is one',
+    async (_name, caller, isMemberConfirmedInThread) => {
+      Object.assign(service, {
+        brandAccessService: new BrandAccessService({
+          apiKey: {
+            findFirst: vi.fn().mockResolvedValue({
+              id: testId('key'),
+              isRevoked: false,
+              metadata: {},
+              scopes: ['posts:draft', 'posts:publish', 'posts:schedule'],
+            }),
+          },
+          brand: {
+            findFirst: vi.fn().mockResolvedValue({ id: testId('brand') }),
+          },
+          member: {
+            findFirst: vi.fn().mockResolvedValue({
+              brands: [],
+              role: { key: 'admin' },
+            }),
+          },
+        } as never),
+      });
+      let seen: ReturnType<typeof getActionOriginContext> | undefined;
+      publishHandler.createPost.mockImplementation(async () => {
+        seen = getActionOriginContext();
+        return { creditsUsed: 0, data: { id: 'post-1' }, success: true };
+      });
+
+      const result = await service.executeTool(
+        'create_post',
+        { content: 'hello' },
+        context({ confirmationOrigin: 'thread-ui-action', ...caller }),
+      );
+
+      expect(result.success).toBe(true);
+      expect(seen?.isMemberConfirmedInThread).toBe(isMemberConfirmedInThread);
+    },
+  );
+
   it('rejects changed arguments under an approved action id', async () => {
     mcpApprovals.findOwned.mockResolvedValue({
       id: 'apr-1',

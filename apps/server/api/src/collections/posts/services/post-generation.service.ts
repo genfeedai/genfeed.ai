@@ -18,14 +18,15 @@ import {
 import { extractPostGenerationLabel } from '@api/collections/posts/services/post-generation-text.util';
 import { PostThreadGenerationService } from '@api/collections/posts/services/post-thread-generation.service';
 import { PostsService } from '@api/collections/posts/services/posts.service';
+import type { TextDispatch } from '@api/collections/posts/services/text-dispatch.types';
 import { TemplatesService } from '@api/collections/templates/services/templates.service';
-import { DEFAULT_MINI_TEXT_MODEL } from '@api/constants/default-mini-text-model.constant';
 import { TEXT_GENERATION_LIMITS } from '@api/constants/text-generation-limits.constant';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { TextDispatchKeyResolver } from '@api/services/byok/text-dispatch-byok.util';
 import { isOpenRouterTextModel } from '@api/services/integrations/openrouter/openrouter-model.util';
 import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import { PromptBuilderService } from '@api/services/prompt-builder/prompt-builder.service';
+import { TextTaskModelService } from '@api/services/text-task-model/text-task-model.service';
 import {
   ModelCategory,
   PromptTemplateKey,
@@ -84,6 +85,7 @@ export class PostGenerationService {
     private readonly promptBuilderService: PromptBuilderService,
     private readonly replicateService: ReplicateService,
     private readonly templatesService: TemplatesService,
+    private readonly textTaskModel: TextTaskModelService,
     private readonly logger: LoggerService,
   ) {}
 
@@ -121,14 +123,14 @@ export class PostGenerationService {
     childPosts: PostDocument[],
     dto: ExpandToThreadDto,
     identity: GenerationMetadata,
-    byokApiKeyOverride?: string,
+    dispatch: TextDispatch,
   ): Promise<void> {
     return this.postThreadGenerationService.expandThread(
       originalPost,
       childPosts,
       dto,
       identity,
-      byokApiKeyOverride,
+      dispatch,
     );
   }
 
@@ -137,13 +139,13 @@ export class PostGenerationService {
     originalPost: PostDocument,
     dto: ExpandToThreadDto,
     identity: GenerationMetadata,
-    byokApiKeyOverride?: string,
+    dispatch: TextDispatch,
   ): Promise<{ notice?: string; posts: string[] }> {
     return this.postThreadGenerationService.draftThread(
       originalPost,
       dto,
       identity,
-      byokApiKeyOverride,
+      dispatch,
     );
   }
 
@@ -170,13 +172,13 @@ export class PostGenerationService {
     post: PostDocument,
     dto: EnhancePostDto,
     identity: Pick<AuthenticatedUser, 'organizationId'>,
-    byokApiKeyOverride?: string,
+    dispatch: TextDispatch,
   ): Promise<PostDocument> {
     const description = await this.enhanceDescription(
       post,
       dto,
       identity,
-      byokApiKeyOverride,
+      dispatch,
     );
     if (dto.isDraft) {
       return { ...post, description };
@@ -188,7 +190,7 @@ export class PostGenerationService {
     post: Pick<PostDocument, 'description' | 'platform'>,
     dto: EnhancePostDto,
     identity: Pick<AuthenticatedUser, 'organizationId'>,
-    byokApiKeyOverride?: string,
+    dispatch: TextDispatch,
   ): Promise<string> {
     const currentDescription = post.description || '';
     const platform = post.platform || 'social media';
@@ -236,7 +238,7 @@ export class PostGenerationService {
     const complete = async (promptText: string): Promise<string> => {
       // Use PromptBuilderService to build prompt with templates and brand context
       const { input } = await this.promptBuilderService.buildPrompt(
-        DEFAULT_MINI_TEXT_MODEL,
+        dispatch.modelKey,
         {
           maxTokens: TEXT_GENERATION_LIMITS.postEnhancement,
           modelCategory: ModelCategory.TEXT,
@@ -248,11 +250,11 @@ export class PostGenerationService {
         identity.organizationId,
       );
       const completion = await this.replicateService.generateTextCompletionSync(
-        DEFAULT_MINI_TEXT_MODEL,
-        isOpenRouterTextModel(DEFAULT_MINI_TEXT_MODEL)
+        dispatch.modelKey,
+        isOpenRouterTextModel(dispatch.modelKey)
           ? { ...input, reasoning: { enabled: false } }
           : input,
-        byokApiKeyOverride,
+        dispatch.byokApiKey,
       );
       return (completion ?? '').trim();
     };
@@ -266,7 +268,7 @@ export class PostGenerationService {
     let rewrite = await complete(firstPrompt);
     if (!rewrite) {
       this.logger.warn(
-        `Post rewrite returned no text for platform ${platform} (model ${DEFAULT_MINI_TEXT_MODEL})`,
+        `Post rewrite returned no text for platform ${platform} (model ${dispatch.modelKey})`,
       );
       throw new ServiceUnavailableException(
         'The AI returned no text for this rewrite. Try again.',
@@ -367,9 +369,15 @@ Requirements:
     // generation flows (issue #861). Replaces the prior raw-string call that
     // needed a type suppression because generateTextCompletionSync expects
     // an input object.
+    const modelKey = await this.textTaskModel.resolve('copywriting', {
+      brandId: resolvedBrandId,
+      organizationId: identity.organizationId,
+      platform: dto.platform,
+      userId: identity.userId ?? identity.id,
+    });
     const brandPromptBranding = buildPromptBrandingFromBrand(brand);
     const { input } = await this.promptBuilderService.buildPrompt(
-      DEFAULT_MINI_TEXT_MODEL,
+      modelKey,
       {
         brand: {
           description: brand.description ?? undefined,
@@ -392,7 +400,7 @@ Requirements:
     );
 
     const result = await this.replicateService.generateTextCompletionSync(
-      DEFAULT_MINI_TEXT_MODEL,
+      modelKey,
       input,
       byokApiKeyOverride,
     );

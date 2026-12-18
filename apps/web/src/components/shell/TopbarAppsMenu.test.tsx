@@ -1,7 +1,14 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
   connection: {
@@ -53,8 +60,16 @@ vi.mock('next-intl', async () => {
 
 import TopbarAppsMenu from './TopbarAppsMenu';
 
+function renderMenu() {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <TopbarAppsMenu orgSlug="acme" />
+    </QueryClientProvider>,
+  );
+}
+
 function openMenu(triggerName: string) {
-  render(<TopbarAppsMenu orgSlug="acme" />);
+  renderMenu();
   fireEvent.click(screen.getByRole('button', { name: triggerName }));
   return screen.getByTestId('apps-menu');
 }
@@ -70,8 +85,12 @@ describe('TopbarAppsMenu', () => {
     state.isMacBrowser = true;
   });
 
+  afterEach(() => {
+    Reflect.deleteProperty(window, 'genfeedDesktop');
+  });
+
   it('downloads Desktop in one click on a Mac, beside a caret of the shared top bar size', () => {
-    render(<TopbarAppsMenu orgSlug="acme" />);
+    renderMenu();
 
     expect(
       screen.getByRole('link', { name: 'Download for Mac' }),
@@ -159,6 +178,58 @@ describe('TopbarAppsMenu', () => {
     ).toBeInTheDocument();
     expect(
       within(menu).getByText(/Then run genfeed login/),
+    ).toBeInTheDocument();
+  });
+
+  it('hides Get the CLI inside Desktop when the CLI is already installed', async () => {
+    state.isDesktopClient = true;
+    Object.defineProperty(window, 'genfeedDesktop', {
+      configurable: true,
+      value: {
+        app: {
+          detectEditingTools: async () => {
+            const { detectDesktopEditingTools } = await import(
+              '../../../../desktop/src/main/editing-tools.util'
+            );
+            return detectDesktopEditingTools({
+              forceRefresh: true,
+              probe: {
+                findExecutable: async (candidate) =>
+                  candidate === 'genfeed' ? '/usr/local/bin/genfeed' : null,
+                readVersion: async () => '1.0.0',
+              },
+            });
+          },
+        },
+      },
+    });
+
+    renderMenu();
+
+    await waitFor(() => {
+      expect(screen.queryByTestId('topbar-apps')).not.toBeInTheDocument();
+    });
+  });
+
+  it('keeps Get the CLI inside Desktop when the CLI is missing', async () => {
+    state.isDesktopClient = true;
+    const detectEditingTools = vi.fn().mockResolvedValue({
+      tools: [{ key: 'genfeed-cli', status: 'missing' }],
+    });
+    Object.defineProperty(window, 'genfeedDesktop', {
+      configurable: true,
+      value: {
+        app: { detectEditingTools },
+      },
+    });
+
+    renderMenu();
+
+    await waitFor(() => {
+      expect(detectEditingTools).toHaveBeenCalledOnce();
+    });
+    expect(
+      screen.getByRole('button', { name: 'Get the CLI' }),
     ).toBeInTheDocument();
   });
 

@@ -1,4 +1,5 @@
 import { ModelCategory } from '@genfeedai/contracts';
+import type { GenerationAutoModelChoice } from '@genfeedai/contracts/interfaces';
 
 /** What a generation prompt mostly asks for, as decided by the prompt-fit classifier. */
 export interface PromptFit {
@@ -44,6 +45,16 @@ export interface ModelSelectionOptions {
   outputs?: number;
   /** Restricts video routing to models that accept an end frame. */
   requiresEndFrame?: boolean;
+  /** Restricts video routing to models with a native clip-continuation endpoint (e.g. Muse Video 2, Seedance 2.5). */
+  requiresNativeExtend?: boolean;
+  /** Restricts video routing to models with a reviewed source-video edit endpoint (e.g. Muse Video 2, Kling 4.0). */
+  requiresSourceVideoEdit?: boolean;
+  /**
+   * Video workflow task: `'extend'` prefers native-extend models and falls back
+   * to image-referenced models for fabricated extend; `'edit'` restricts to
+   * source-video edit models.
+   */
+  task?: 'generate' | 'extend' | 'edit';
   /**
    * Makes org-private registry rows (customer trainings, BYO models) eligible
    * for selection. Omitted, only platform rows are considered.
@@ -83,6 +94,9 @@ export interface ModelResolution {
 
 export interface ModelRecommendation {
   selectedModel: string;
+  /** What put the model ahead of the next best one. */
+  autoModel: GenerationAutoModelChoice;
+  /** `autoModel` in plain English. */
   reason: string;
   modelDetails: {
     id: string;

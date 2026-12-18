@@ -1,5 +1,6 @@
 'use client';
 
+import { ContextSidebarHeaderSlot } from '@contexts/ui/context-sidebar-context';
 import type { IEvaluation } from '@genfeedai/client/models';
 import { CredentialPlatform, PostCategory } from '@genfeedai/contracts';
 import type { IImage, IVideo } from '@genfeedai/contracts/interfaces';
@@ -17,7 +18,7 @@ import {
   LazyMasonryImage,
   LazyMasonryVideo,
 } from '@ui/lazy/masonry/LazyMasonry';
-import { PanelTabs } from '@ui/primitives/panel-tabs';
+import { BarChart3, Info, ListChecks, Send } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
 import EvaluationCard from '@/components/evaluation/card/EvaluationCard';
@@ -28,16 +29,19 @@ import EngagementPreview, {
 } from '@/features/posts/components/posts/engagement-preview/EngagementPreview';
 import TikTokPublishingSettings from '@/features/posts/components/posts/tiktok-publishing/TikTokPublishingSettings';
 import YouTubePublishingSettings from '@/features/posts/components/posts/youtube-publishing/YouTubePublishingSettings';
+import SidebarViewSwitcher from '@/features/posts/components/sidebar-view-switcher/SidebarViewSwitcher';
 import PublishedPostPerformance from '@/features/posts/detail/components/PublishedPostPerformance';
 import { isPostPublished } from '@/features/posts/detail/post-published.helper';
 import { useEvaluation } from '@/hooks/ui/evaluation/use-evaluation/use-evaluation';
-import type { PostDetailSidebarProps } from '@/props/components/post-detail-sidebar.props';
+import type {
+  PostDetailSidebarProps,
+  PostInspectorView,
+} from '@/props/components/post-detail-sidebar.props';
 import PostSidebarDestination from './PostSidebarDestination';
 import PostSidebarLineage, { getReviewDecisionKey } from './PostSidebarLineage';
+import PostSidebarLinks from './PostSidebarLinks';
 import PostSidebarPublishedDetails from './PostSidebarPublishedDetails';
 import PostSidebarWhenDock from './PostSidebarWhenDock';
-
-type InspectorTab = 'publish' | 'checks' | 'engagement' | 'details';
 
 export default function PostDetailSidebar({
   post,
@@ -69,7 +73,8 @@ export default function PostDetailSidebar({
   const browserTimezone = useMemo(() => getBrowserTimezone(), []);
   const scheduleTimezone = resolveTimeZone(post?.timezone, browserTimezone);
   const contentId = post?.id ?? '';
-  const [activeTab, setActiveTab] = useState<InspectorTab>('publish');
+  const [activeView, setActiveView] =
+    useState<PostInspectorView['id']>('publish');
   const [isTikTokReady, setIsTikTokReady] = useState(false);
   // A draft may target no account on purpose; it cannot publish or schedule
   // until one is connected (#12102).
@@ -156,8 +161,23 @@ export default function PostDetailSidebar({
     />
   );
 
+  const links = (
+    <PostSidebarLinks
+      key={post.id}
+      isPublished={isPublished}
+      onSaved={onSettingsSaved}
+      post={post}
+    />
+  );
+
   const publishContent = (
     <div className="flex flex-col">
+      {preview ? (
+        <div className="py-4" data-testid="post-inspector-preview">
+          {preview}
+        </div>
+      ) : null}
+
       {!isPublished && isYouTube ? (
         <InspectorSection
           title={translate('youtubeSettings')}
@@ -194,6 +214,8 @@ export default function PostDetailSidebar({
           />
         </InspectorSection>
       ) : null}
+
+      {links}
 
       {whenDock}
     </div>
@@ -305,7 +327,7 @@ export default function PostDetailSidebar({
   );
 
   // The published post's own page: its numbers are the page body, so the
-  // inspector holds the post's details instead of the section tabs.
+  // inspector holds the post's details instead of the section icons.
   if (isPublished && publishedPage) {
     return (
       <div className={cn('flex flex-col', className)}>
@@ -316,6 +338,7 @@ export default function PostDetailSidebar({
           published={publishedPage}
           sourceName={reviewSummary?.sourceWorkflowName}
         >
+          {links}
           {detailsContent}
         </PostSidebarPublishedDetails>
         {whenDock}
@@ -323,13 +346,14 @@ export default function PostDetailSidebar({
     );
   }
 
-  const tabItems = [
+  const views: PostInspectorView[] = [
     {
       content: publishContent,
+      icon: Send,
       id: 'publish',
       isOpen: true,
       // TikTok settings report readiness; unmounting them would block publishing.
-      keepMounted: true,
+      isKeptMounted: true,
       label: isPublished
         ? translate('tabs.published')
         : translate('tabs.publish'),
@@ -337,6 +361,7 @@ export default function PostDetailSidebar({
     },
     {
       content: checksContent,
+      icon: ListChecks,
       id: 'checks',
       isOpen: true,
       label: translate('tabs.checks'),
@@ -344,6 +369,7 @@ export default function PostDetailSidebar({
     },
     {
       content: engagementContent,
+      icon: BarChart3,
       id: 'engagement',
       isOpen: hasPerformance || hasEstimate,
       label: isPublished
@@ -353,35 +379,43 @@ export default function PostDetailSidebar({
     },
     {
       content: detailsContent,
+      icon: Info,
       id: 'details',
       isOpen: hasDetails,
       label: translate('tabs.details'),
       testId: 'post-inspector-details',
     },
   ];
-  const openTabs = tabItems.filter((item) => item.isOpen);
-  const shownTab = openTabs.some((item) => item.id === activeTab)
-    ? activeTab
-    : (openTabs[0]?.id ?? 'publish');
+  const openViews = views.filter((view) => view.isOpen);
+  const shownView = openViews.some((view) => view.id === activeView)
+    ? activeView
+    : 'publish';
 
   return (
     <div className={cn('flex flex-col', className)}>
+      <ContextSidebarHeaderSlot>
+        <SidebarViewSwitcher
+          activeView={shownView}
+          ariaLabel={translate('tabsLabel')}
+          onViewChange={setActiveView}
+          testId="post-inspector-views"
+          views={openViews}
+        />
+      </ContextSidebarHeaderSlot>
+
       {destination}
 
-      {preview ? (
-        <div className="py-4" data-testid="post-inspector-preview">
-          {preview}
-        </div>
-      ) : null}
-
-      <PanelTabs
-        activeTab={shownTab}
-        ariaLabel={translate('tabsLabel')}
-        className="h-auto flex-none"
-        items={tabItems}
-        onTabChange={(id) => setActiveTab(id as InspectorTab)}
-        testId="post-inspector-tabs"
-      />
+      {openViews
+        .filter((view) => view.id === shownView || view.isKeptMounted)
+        .map((view) => (
+          <div
+            data-testid={view.testId}
+            hidden={view.id !== shownView}
+            key={view.id}
+          >
+            {view.content}
+          </div>
+        ))}
     </div>
   );
 }

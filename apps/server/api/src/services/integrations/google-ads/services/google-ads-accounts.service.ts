@@ -13,13 +13,14 @@ import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { isAxiosError } from 'axios';
 
 const MANAGER_CLIENTS_QUERY =
-  "SELECT customer_client.id, customer_client.descriptive_name, customer_client.currency_code FROM customer_client WHERE customer_client.manager = false AND customer_client.status = 'ENABLED'";
+  "SELECT customer_client.id, customer_client.descriptive_name, customer_client.currency_code, customer_client.time_zone FROM customer_client WHERE customer_client.manager = false AND customer_client.status = 'ENABLED'";
 
 interface ManagerClientRow {
   customerClient: {
     currencyCode?: string;
     descriptiveName?: string;
     id: string;
+    timeZone?: string;
   };
 }
 
@@ -74,6 +75,7 @@ export class GoogleAdsAccountsService {
           currencyCode: customer.currencyCode,
           id: customer.id,
           name: customer.descriptiveName || customer.id,
+          ...(customer.timeZone ? { timeZone: customer.timeZone } : {}),
         });
       }
     }
@@ -111,6 +113,9 @@ export class GoogleAdsAccountsService {
           managerId: manager.id,
           managerName: manager.descriptiveName || manager.id,
           name: customerClient.descriptiveName || customerClient.id,
+          ...(customerClient.timeZone
+            ? { timeZone: customerClient.timeZone }
+            : {}),
         });
       }
     }

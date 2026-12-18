@@ -95,6 +95,7 @@ describe('CollectionCarouselSection', () => {
     fireEvent.scroll(rail);
     fireEvent.click(screen.getByLabelText('Scroll right'));
 
-    expect(scrollBy).toHaveBeenCalledWith({ behavior: 'smooth', left: 216 });
+    expect(rail).not.toHaveClass('scroll-smooth');
+    expect(scrollBy).toHaveBeenCalledWith({ behavior: 'auto', left: 216 });
   });
 });

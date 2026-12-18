@@ -1,8 +1,19 @@
 import type { IFolder } from '@genfeedai/contracts/interfaces';
-import { fireEvent, render, screen } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { NextIntlClientProvider } from 'next-intl';
+import type { ReactElement, ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import FoldersSidebar from '@/components/folders/sidebar/FoldersSidebar';
+import uiMessages from '../../../../messages/en/ui.json';
+
+function renderWithIntl(ui: ReactElement) {
+  return render(
+    <NextIntlClientProvider locale="en" messages={{ ui: uiMessages }}>
+      {ui}
+    </NextIntlClientProvider>,
+  );
+}
 
 vi.mock('@ui/drag-drop/zone-folder/DropZoneFolder', () => ({
   default: ({
@@ -28,14 +39,14 @@ vi.mock('@ui/drag-drop/zone-folder/DropZoneFolder', () => ({
 
 describe('FoldersSidebar', () => {
   it('should render without crashing', () => {
-    const { container } = render(
+    const { container } = renderWithIntl(
       <FoldersSidebar folders={[]} onSelectFolder={vi.fn()} />,
     );
     expect(container.firstChild).toBeInTheDocument();
   });
 
   it('should render the All folder zone', () => {
-    render(<FoldersSidebar folders={[]} onSelectFolder={vi.fn()} />);
+    renderWithIntl(<FoldersSidebar folders={[]} onSelectFolder={vi.fn()} />);
     expect(screen.getByTestId('all-folder')).toBeInTheDocument();
   });
 
@@ -44,7 +55,9 @@ describe('FoldersSidebar', () => {
       { id: '1', label: 'Folder 1' },
       { id: '2', label: 'Folder 2' },
     ] as IFolder[];
-    render(<FoldersSidebar folders={folders} onSelectFolder={vi.fn()} />);
+    renderWithIntl(
+      <FoldersSidebar folders={folders} onSelectFolder={vi.fn()} />,
+    );
     expect(screen.getAllByTestId('folder-item')).toHaveLength(2);
   });
 });
@@ -56,7 +69,7 @@ describe('FoldersSidebar navigation tree', () => {
   ] as IFolder[];
 
   it('should keep a child folder closed until its parent is expanded', () => {
-    render(
+    renderWithIntl(
       <FoldersSidebar
         folders={nestedFolders}
         onSelectFolder={vi.fn()}
@@ -69,7 +82,7 @@ describe('FoldersSidebar navigation tree', () => {
   });
 
   it('should reveal children when the parent is expanded', () => {
-    render(
+    renderWithIntl(
       <FoldersSidebar
         folders={nestedFolders}
         onSelectFolder={vi.fn()}
@@ -83,7 +96,7 @@ describe('FoldersSidebar navigation tree', () => {
   });
 
   it('should open the branch holding the selected folder', () => {
-    render(
+    renderWithIntl(
       <FoldersSidebar
         folders={nestedFolders}
         onSelectFolder={vi.fn()}
@@ -96,7 +109,7 @@ describe('FoldersSidebar navigation tree', () => {
   });
 
   it('should not offer a disclosure for a folder without children', () => {
-    render(
+    renderWithIntl(
       <FoldersSidebar
         folders={[{ id: '1', label: 'Campaigns' }] as IFolder[]}
         onSelectFolder={vi.fn()}
@@ -110,7 +123,7 @@ describe('FoldersSidebar navigation tree', () => {
   });
 
   it('uses the canonical navigation row geometry without a root spacer', () => {
-    render(
+    renderWithIntl(
       <FoldersSidebar
         folders={[{ id: '1', label: 'Campaigns' }] as IFolder[]}
         onSelectFolder={vi.fn()}
@@ -129,5 +142,73 @@ describe('FoldersSidebar navigation tree', () => {
     expect(folderContent).toHaveClass('gap-3');
     expect(allAssetsContent?.firstElementChild).toHaveClass('size-5');
     expect(folderContent?.firstElementChild).toHaveClass('size-5');
+  });
+
+  it('renames a folder from its row menu and closes the dialog on success', async () => {
+    const user = userEvent.setup();
+    const onRenameFolder = vi.fn().mockResolvedValue(undefined);
+    const folder = { id: 'folder-1', label: 'PAdel' } as IFolder;
+
+    renderWithIntl(
+      <FoldersSidebar
+        folders={[folder]}
+        onRenameFolder={onRenameFolder}
+        onSelectFolder={vi.fn()}
+        variant="navigation"
+      />,
+    );
+
+    expect(
+      screen.queryByRole('button', { name: 'Actions for All assets' }),
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Actions for PAdel' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Rename' }));
+
+    const input = await screen.findByLabelText('Folder name');
+    expect(input).toHaveValue('PAdel');
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+
+    await user.clear(input);
+    await user.type(input, '  Padel  ');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => {
+      expect(onRenameFolder).toHaveBeenCalledWith(folder, 'Padel');
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+  });
+
+  it('keeps the rename dialog open when renaming fails', async () => {
+    const user = userEvent.setup();
+    const onRenameFolder = vi
+      .fn()
+      .mockRejectedValue(new Error('rename failed'));
+    const folder = { id: 'folder-1', label: 'PAdel' } as IFolder;
+
+    renderWithIntl(
+      <FoldersSidebar
+        folders={[folder]}
+        onRenameFolder={onRenameFolder}
+        onSelectFolder={vi.fn()}
+        variant="navigation"
+      />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Actions for PAdel' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Rename' }));
+
+    const input = await screen.findByLabelText('Folder name');
+    await user.clear(input);
+    await user.type(input, 'Padel');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => {
+      expect(onRenameFolder).toHaveBeenCalledWith(folder, 'Padel');
+    });
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByLabelText('Folder name')).toHaveValue('Padel');
   });
 });

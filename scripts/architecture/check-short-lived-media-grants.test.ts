@@ -56,10 +56,10 @@ describe('check-short-lived-media-grants', () => {
   it('matches the other grant issuers', () => {
     write(
       file,
-      'await a.issueExecutionUrls(s, ids);\nawait b.authorizeProcessingUrl(o, i, u);\nawait c.issueServerAssetUrls(o, ids);\n',
+      'await d.issuePostPublish(o, ids);\nawait a.issueExecutionUrls(s, ids);\nawait b.authorizeProcessingUrl(o, i, u);\nawait c.issueServerAssetUrls(o, ids);\n',
     );
     const { violations } = runCheckShortLivedMediaGrants({
-      allowances: [{ count: 3, file, reason: 'test' }],
+      allowances: [{ count: 4, file, reason: 'test' }],
       rootDir: testDir,
     });
     expect(violations).toEqual([]);

@@ -7,8 +7,7 @@ import {
 } from '@api/collections/outliers/services/breakout-publication-fence.util';
 import type { PostEntity } from '@api/collections/posts/entities/post.entity';
 import type { ScheduledPostWorkflowInput } from '@api/collections/posts/services/scheduled-post-workflow-definition';
-import { PostLinkShortenerService } from '@api/collections/tracked-links/services/post-link-shortener.service';
-import { TrackedLinksService } from '@api/collections/tracked-links/services/tracked-links.service';
+import type { PostLinkShortenerService } from '@api/collections/tracked-links/services/post-link-shortener.service';
 import {
   type CredentialDocument,
   type ServerCredentialStore,
@@ -44,6 +43,7 @@ import {
   createQuotaExceededActivity,
   type QuotaCheckResult,
 } from '@workers/crons/posts/post-publish-error.util';
+import { createPostLinkShortener } from '@workers/services/post-link-shortener.factory';
 import { readPostString } from '@workers/services/scheduled-post.utils';
 import type {
   DeliveryGateFailure,
@@ -96,9 +96,7 @@ export class ScheduledPostDeliveryGates {
     private readonly mediaReadinessService: MediaReadinessService,
     private readonly xBilling?: ScheduledPostXBilling,
   ) {
-    this.linkShortener = new PostLinkShortenerService(
-      new TrackedLinksService(prisma),
-    );
+    this.linkShortener = createPostLinkShortener(prisma);
   }
 
   async loadResources(

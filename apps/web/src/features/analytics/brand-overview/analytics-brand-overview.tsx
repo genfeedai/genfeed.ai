@@ -2,7 +2,7 @@
 
 import { useAnalyticsContext } from '@contexts/analytics/analytics-context';
 import { PageScope, PostStatus } from '@genfeedai/contracts';
-import { ITEMS_PER_PAGE } from '@genfeedai/contracts/constants';
+import { APP_ROUTES, ITEMS_PER_PAGE } from '@genfeedai/contracts/constants';
 import type { IAnalytics } from '@genfeedai/contracts/interfaces';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useSelectedIdParam } from '@hooks/ui/use-selected-id-param/use-selected-id-param';
@@ -54,7 +54,7 @@ export interface AnalyticsBrandOverviewProps {
 }
 
 export default function AnalyticsBrandOverview({
-  basePath = '/analytics',
+  basePath = APP_ROUTES.ANALYTICS.ROOT,
   brandId,
 }: AnalyticsBrandOverviewProps) {
   const { dateRange, refreshTrigger } = useAnalyticsContext();

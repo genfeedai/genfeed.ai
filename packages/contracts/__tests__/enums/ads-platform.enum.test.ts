@@ -17,6 +17,7 @@ describe('AdsPlatform', () => {
       AdsPlatform.GOOGLE,
       AdsPlatform.TIKTOK,
       AdsPlatform.X,
+      AdsPlatform.LINKEDIN,
     ]);
     expect(AdsPlatform.GOOGLE).toBe('google');
     expect(isAdsPlatform(AdsPlatform.GOOGLE)).toBe(true);

@@ -11,6 +11,8 @@ import type {
   IIngredient,
 } from '@genfeedai/contracts/interfaces';
 import type { LibraryGridItem } from '@genfeedai/props/ui/content/library-picker.props';
+import { resolveIngredientAspectRatio } from '@genfeedai/utils/media/ingredient-aspect-ratio.util';
+import { isVideoIngredient } from '@genfeedai/utils/media/ingredient-type.util';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import LibraryGrid from '@ui/content/library-picker/LibraryGrid';
 import Masonry from '@ui/display/masonry/Masonry';
@@ -71,7 +73,9 @@ function SelectionFailure({
 
 function toGridItem(ingredient: IIngredient): LibraryGridItem {
   return {
-    aspectRatio: 4 / 3,
+    aspectRatio:
+      resolveIngredientAspectRatio(ingredient) ??
+      (isVideoIngredient(ingredient) ? '9 / 16' : '4 / 3'),
     id: ingredient.id,
     kind: formatEnumLabel(ingredient.category) ?? 'Asset',
     title: getLibrarySourceLabel(ingredient),

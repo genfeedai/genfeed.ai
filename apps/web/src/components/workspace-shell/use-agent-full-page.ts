@@ -1,13 +1,8 @@
 'use client';
 
-import { useBrand } from '@contexts/user/brand-context/brand-context';
-import {
-  APP_ROUTES,
-  isReleaseItemVisible,
-} from '@genfeedai/contracts/constants';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { AgentDockContextValue } from '@props/ui/agent-dock.props';
 import { useCallback, useMemo } from 'react';
-import { useFeatureFlagContext } from '@/hooks/feature-flags/provider';
 import { buildAgentThreadHref } from '@/lib/navigation/operator-shell';
 
 interface UseAgentFullPageInput {
@@ -20,25 +15,14 @@ interface UseAgentFullPageInput {
   push: (href: string) => void;
 }
 
-/**
- * The hand-off from the sidebar to the full-page Agent app. It is undefined
- * while the Agent app is not released to the organization: the sidebar itself
- * works either way, but there is no full page to open.
- */
+/** The hand-off from the sidebar to the full-page Agent app. */
 export function useAgentFullPage({
   activeHref,
   agentDock,
   destinationThreadId,
   pendingTransitionRef,
   push,
-}: UseAgentFullPageInput): { openFullConversation: (() => void) | undefined } {
-  const { settings, settingsLoading } = useBrand();
-  const { flags } = useFeatureFlagContext();
-  const isReleased = isReleaseItemVisible(
-    'agent',
-    settingsLoading ? null : settings,
-    flags,
-  );
+}: UseAgentFullPageInput): { openFullConversation: () => void } {
   // Brand-scoped full agent surface: keeps the selected brand in the URL so
   // the expanded conversation does not lose topbar/brand context.
   const fullConversationHref = useMemo(
@@ -58,7 +42,5 @@ export function useAgentFullPage({
     push(fullConversationHref);
   }, [agentDock, fullConversationHref, pendingTransitionRef, push]);
 
-  return {
-    openFullConversation: isReleased ? openFullConversation : undefined,
-  };
+  return { openFullConversation };
 }

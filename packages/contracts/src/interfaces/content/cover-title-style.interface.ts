@@ -1,6 +1,6 @@
 import type { IWatermarkLayer } from '../organization/watermark-export.interface';
 
-export type CoverTitlePlacement = 'bottom' | 'top-left';
+export type CoverTitlePlacement = 'bottom' | 'calm' | 'top-left';
 export type CoverTitleTextCase = 'as-is' | 'upper';
 
 /**
@@ -14,7 +14,11 @@ export interface ICoverTitleStyle {
   color?: string;
   /** `FontFamily` label or key. Unknown values use the default cover font. */
   fontFamily?: string;
-  /** `bottom` is centred on a dark scrim; `top-left` is stacked, no scrim. */
+  /**
+   * `bottom` is centred on a dark scrim; `top-left` is stacked, no scrim.
+   * `calm` sits on empty sky or wall along the top or bottom edge with no
+   * scrim, and falls back to `bottom` when neither edge is empty.
+   */
   placement?: CoverTitlePlacement;
   textCase?: CoverTitleTextCase;
 }

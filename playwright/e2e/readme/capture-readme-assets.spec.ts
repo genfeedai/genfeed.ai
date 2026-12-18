@@ -42,9 +42,9 @@ function orgPath(routePath: string): string {
  * Writes PNGs from the mocked app-core shell.
  *
  * Three capture sets, picked with `CAPTURE_SET`:
- * - `readme` (default): README frames into docs/assets/readme/.
+ * - `readme` (default): README frames into apps/marketing/.marketing-assets/docs/readme/.
  *   Run: `bun run readme:capture`
- * - `website`: one frame per app surface into apps/marketing/public/products/,
+ * - `website`: one frame per app surface into apps/marketing/.marketing-assets/site/products/,
  *   shown on the /products/<slug> marketing pages. Convert the PNGs to WebP
  *   with `bun run website:capture-products`.
  * - `home`: the four homepage app screens (Trends, Ads wall, a draft and a
@@ -69,8 +69,8 @@ const IS_SURFACE_SET = CAPTURE_SET !== 'readme';
 
 const CAPTURE_OUTPUT_DIRS: Record<CaptureSet, string> = {
   home: 'apps/marketing/.home-screens',
-  readme: 'docs/assets/readme',
-  website: 'apps/marketing/public/products',
+  readme: 'apps/marketing/.marketing-assets/docs/readme',
+  website: 'apps/marketing/.marketing-assets/site/products',
 };
 
 const README_ASSETS_DIR = path.resolve(

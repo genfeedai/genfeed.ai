@@ -4,11 +4,15 @@ import type {
   SchedulerPostTarget,
   SchedulerTx,
 } from '@api/collections/post-groups/services/post-group.types';
-import { syncReleaseAttachmentPosts } from '@api/collections/post-groups/services/post-group-attachment-sync';
+import {
+  syncAttachmentPostsAfterUpdate,
+  syncReleaseAttachmentPosts,
+} from '@api/collections/post-groups/services/post-group-attachment-sync';
 import type { PostGroupContractService } from '@api/collections/post-groups/services/post-group-contract.service';
 import type { PostGroupPersistenceService } from '@api/collections/post-groups/services/post-group-persistence.service';
 import type { PostGroupReadinessService } from '@api/collections/post-groups/services/post-group-readiness.service';
 import { reapproveAndRecordPause } from '@api/collections/post-groups/services/post-group-release-transition.util';
+import { assertTargetAttachmentsEditable } from '@api/collections/post-groups/services/post-group-schedule-lock.util';
 import { tikTokDeliverySettings } from '@api/collections/post-groups/services/post-group-tiktok-delivery.util';
 import { resolvePublishRetry } from '@api/collections/posts/services/assert-publish-retry';
 import {
@@ -493,6 +497,7 @@ export async function updatePostGroupTarget(
     updateTargetInTransaction(tx, { ...params, groupId }, input, dependencies),
   );
   if (
+    input.attachments !== undefined ||
     input.scheduledDate !== undefined ||
     input.settings !== undefined ||
     input.timezone !== undefined ||
@@ -546,6 +551,7 @@ async function updateTargetInTransaction(
     group.id,
     params.targetId,
   );
+  assertTargetAttachmentsEditable(existing, input, GROUP_ACTION_STATES);
   const alignedInput = completeManualPostUpdate(
     existing,
     alignYouTubeVisibilityUpdate(existing, input, dependencies.contractService),
@@ -600,6 +606,18 @@ async function updateTargetInTransaction(
         }),
       },
       where: scopedWhere(params.organizationId, { id: existing.id }),
+    });
+  }
+
+  if (alignedInput.attachments !== undefined) {
+    await syncAttachmentPostsAfterUpdate(tx, {
+      editableStates: GROUP_ACTION_STATES,
+      groupId: group.id,
+      input: { attachments: alignedInput.attachments },
+      organizationId: params.organizationId,
+      persistenceService: dependencies.persistenceService,
+      targetId: existing.id,
+      userId: params.userId,
     });
   }
 
@@ -661,6 +679,9 @@ function buildTargetMutation(
 ): PostLifecycleMutation {
   return {
     ...(isManualRetry && { lastAttemptAt: null, retryCount: 0 }),
+    ...(input.attachments !== undefined && {
+      targetAttachments: contractService.toJson(input.attachments),
+    }),
     ...(input.externalProviderId !== undefined && {
       externalId: input.externalProviderId,
     }),
@@ -819,6 +840,7 @@ export async function applyReleaseTargetUpdates(
         tx,
         context.organizationId,
         context.input.media,
+        { groupId: context.groupId },
       );
     for (const target of context.currentTargets) {
       if (!GROUP_ACTION_STATES.has(target.targetExecutionState)) {
@@ -905,44 +927,12 @@ export async function applyReleaseTargetUpdates(
     }
   }
 
-  await syncAttachmentPostsAfterUpdate(tx, context, dependencies);
-}
-
-/**
- * The publish worker sends child posts, not the release's attachment JSON, so
- * an edit that adds a first comment, or moves the post to SCHEDULED, has to
- * reach the child posts too.
- */
-async function syncAttachmentPostsAfterUpdate(
-  tx: SchedulerTx,
-  context: ReleaseTargetUpdateContext,
-  dependencies: PostGroupTargetOperationDependencies,
-): Promise<void> {
-  const { input, organizationId } = context;
-  if (
-    input.attachments === undefined &&
-    input.scheduledDate === undefined &&
-    input.status === undefined &&
-    input.timezone === undefined
-  ) {
-    return;
-  }
-
-  const group = await dependencies.persistenceService.getGroupOrThrow(
-    tx,
-    organizationId,
-    context.groupId,
-  );
-  const targets = await dependencies.persistenceService.getTargets(
-    tx,
-    organizationId,
-    context.groupId,
-  );
-  await syncReleaseAttachmentPosts(tx, {
+  await syncAttachmentPostsAfterUpdate(tx, {
     editableStates: GROUP_ACTION_STATES,
-    group,
-    organizationId,
-    targets,
+    groupId: context.groupId,
+    input: context.input,
+    organizationId: context.organizationId,
+    persistenceService: dependencies.persistenceService,
     userId: context.userId,
   });
 }

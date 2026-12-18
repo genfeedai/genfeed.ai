@@ -22,6 +22,7 @@ import {
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { ActivitySource } from '@genfeedai/contracts';
 import {
+  APP_ROUTES,
   BRAND_FROM_URL_CREDIT_COST,
   createBrandAppRoute,
 } from '@genfeedai/contracts/constants';
@@ -321,6 +322,6 @@ export class BrandFromUrlService {
     const appUrl = String(
       this.config.get('GENFEEDAI_APP_URL') ?? 'https://app.genfeed.ai',
     ).replace(TRAILING_SLASHES_PATTERN, '');
-    return `${appUrl}${createBrandAppRoute(organization?.slug ?? organizationId, brandSlug, '/settings/brand-kit')}`;
+    return `${appUrl}${createBrandAppRoute(organization?.slug ?? organizationId, brandSlug, APP_ROUTES.SETTINGS.BRAND_KIT)}`;
   }
 }

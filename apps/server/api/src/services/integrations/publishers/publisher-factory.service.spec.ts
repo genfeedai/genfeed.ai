@@ -14,7 +14,10 @@ import { GenfeedPublisherService } from '@api/services/integrations/publishers/g
 import { GhostPublisherService } from '@api/services/integrations/publishers/ghost-publisher.service';
 import { GoogleBusinessPublisherService } from '@api/services/integrations/publishers/google-business-publisher.service';
 import { InstagramPublisherService } from '@api/services/integrations/publishers/instagram-publisher.service';
-import type { PublishContext } from '@api/services/integrations/publishers/interfaces/publisher.interface';
+import type {
+  MediaInfo,
+  PublishContext,
+} from '@api/services/integrations/publishers/interfaces/publisher.interface';
 import { LinkedInPublisherService } from '@api/services/integrations/publishers/linkedin-publisher.service';
 import { MastodonPublisherService } from '@api/services/integrations/publishers/mastodon-publisher.service';
 import { MediumPublisherService } from '@api/services/integrations/publishers/medium-publisher.service';
@@ -57,11 +60,11 @@ describe('PublisherFactoryService', () => {
     followUpActions: string[];
     publishFollowUp: ReturnType<typeof vi.fn>;
   };
-  const issueServerPublish = vi.fn();
+  const issuePostPublish = vi.fn();
   const config = { isAuthorizedMediaDeliveryEnabled: true };
 
   beforeEach(async () => {
-    issueServerPublish.mockReset();
+    issuePostPublish.mockReset();
     config.isAuthorizedMediaDeliveryEnabled = true;
     twitter = {
       ...mockPublisher(CredentialPlatform.TWITTER),
@@ -74,7 +77,7 @@ describe('PublisherFactoryService', () => {
         { provide: ConfigService, useValue: config },
         {
           provide: AuthorizedMediaUrlService,
-          useValue: { issueServerPublish },
+          useValue: { issuePostPublish },
         },
         {
           provide: TwitterPublisherService,
@@ -194,7 +197,7 @@ describe('PublisherFactoryService', () => {
         { provide: ConfigService, useValue: config },
         {
           provide: AuthorizedMediaUrlService,
-          useValue: { issueServerPublish },
+          useValue: { issuePostPublish },
         },
       ],
     }).compile();
@@ -273,6 +276,61 @@ describe('PublisherFactoryService', () => {
     });
   });
 
+  describe('YouTube links', () => {
+    const DIRTY = 'Watch https://youtu.be/dQw4w9WgXcQ?utm_source=x&si=abc now';
+    const CLEAN = 'Watch https://www.youtube.com/watch?v=dQw4w9WgXcQ now';
+
+    it.each([true, false])(
+      'reach a provider clean on every path (authorized media: %s)',
+      async (isAuthorized) => {
+        config.isAuthorizedMediaDeliveryEnabled = isAuthorized;
+        service.onModuleInit();
+        issuePostPublish.mockResolvedValue(new Map());
+        const organization = { id: 'org-1' };
+        const publisher = service.getPublisher('TWITTER');
+        const context = {
+          organization,
+          organizationId: 'org-1',
+          post: { description: DIRTY, ingredients: [], label: DIRTY },
+          settings: { firstComment: DIRTY, isEnabled: true },
+        } as unknown as PublishContext;
+
+        const mediaInfo = { hasImages: true } as unknown as MediaInfo;
+        publisher?.validatePost(context, mediaInfo);
+        await publisher?.publish(context);
+        await publisher?.publishThreadChildren?.(
+          context,
+          [{ description: DIRTY, id: 'child-1' }],
+          'ext-1',
+        );
+        await publisher?.publishFollowUp?.({
+          action: 'quote',
+          commentary: DIRTY,
+          organization,
+          organizationId: 'org-1',
+          settings: {},
+          source: { ingredients: [] },
+        } as never);
+
+        const cleanContext = {
+          post: { description: CLEAN, label: CLEAN },
+          settings: { firstComment: CLEAN, isEnabled: true },
+        };
+        expect(twitter.validatePost.mock.calls[0][0]).toMatchObject(
+          cleanContext,
+        );
+        expect(twitter.validatePost.mock.calls[0][1]).toBe(mediaInfo);
+        expect(twitter.publish.mock.calls[0][0]).toMatchObject(cleanContext);
+        expect(twitter.publishThreadChildren.mock.calls[0][1]).toMatchObject([
+          { description: CLEAN },
+        ]);
+        expect(twitter.publishFollowUp.mock.calls[0][0]).toMatchObject({
+          commentary: CLEAN,
+        });
+      },
+    );
+  });
+
   describe('authorized execution media', () => {
     function context(
       ingredients: PublishContext['post']['ingredients'],
@@ -294,7 +352,7 @@ describe('PublisherFactoryService', () => {
     }
 
     it('reissues provider URLs from canonical IDs instead of accepting caller URLs', async () => {
-      issueServerPublish.mockResolvedValue(
+      issuePostPublish.mockResolvedValue(
         new Map([
           ['ingredient-1', 'https://signed.test/random-object?grant=1'],
         ]),
@@ -303,9 +361,7 @@ describe('PublisherFactoryService', () => {
         { id: 'ingredient-1', mediaUrl: 'http://169.254.169.254/metadata' },
       ]);
       await service.getPublisher('TWITTER')?.publish(original);
-      expect(issueServerPublish).toHaveBeenCalledWith('org-1', [
-        'ingredient-1',
-      ]);
+      expect(issuePostPublish).toHaveBeenCalledWith('org-1', ['ingredient-1']);
       expect(twitter.publish).toHaveBeenCalledWith(
         expect.objectContaining({
           post: expect.objectContaining({
@@ -324,7 +380,7 @@ describe('PublisherFactoryService', () => {
     });
 
     it('reissues the media a follow-up publishes again from canonical IDs', async () => {
-      issueServerPublish.mockResolvedValue(
+      issuePostPublish.mockResolvedValue(
         new Map([['ingredient-1', 'https://signed.test/one?grant=1']]),
       );
 
@@ -344,9 +400,7 @@ describe('PublisherFactoryService', () => {
         },
       } as never);
 
-      expect(issueServerPublish).toHaveBeenCalledWith('org-1', [
-        'ingredient-1',
-      ]);
+      expect(issuePostPublish).toHaveBeenCalledWith('org-1', ['ingredient-1']);
       expect(
         twitter.publishFollowUp.mock.calls[0][0].source.ingredients,
       ).toEqual([
@@ -355,7 +409,7 @@ describe('PublisherFactoryService', () => {
     });
 
     it('reposts by provider id even when original media is no longer available', async () => {
-      issueServerPublish.mockRejectedValue(new Error('Media unavailable'));
+      issuePostPublish.mockRejectedValue(new Error('Media unavailable'));
       await expect(
         service.getPublisher('TWITTER')?.publishFollowUp?.({
           action: 'repost',
@@ -384,7 +438,7 @@ describe('PublisherFactoryService', () => {
     });
 
     it("keeps an image's alt text beside its reissued URL", async () => {
-      issueServerPublish.mockResolvedValue(
+      issuePostPublish.mockResolvedValue(
         new Map([['ingredient-1', 'https://signed.test/one?grant=1']]),
       );
       await service.getPublisher('TWITTER')?.publish(
@@ -412,7 +466,7 @@ describe('PublisherFactoryService', () => {
     });
 
     it("issues a post's cover image inside the organization and hands the publisher its URL", async () => {
-      issueServerPublish.mockResolvedValue(
+      issuePostPublish.mockResolvedValue(
         new Map([
           ['ingredient-1', 'https://signed.test/video?grant=1'],
           ['cover-1', 'https://signed.test/cover?grant=2'],
@@ -423,7 +477,7 @@ describe('PublisherFactoryService', () => {
         settings: { coverImageId: 'cover-1' },
       } as PublishContext;
       await service.getPublisher('TWITTER')?.publish(withCover);
-      expect(issueServerPublish).toHaveBeenCalledWith('org-1', [
+      expect(issuePostPublish).toHaveBeenCalledWith('org-1', [
         'ingredient-1',
         'cover-1',
       ]);
@@ -447,7 +501,7 @@ describe('PublisherFactoryService', () => {
     });
 
     it("fails the publish when the cover image is not the organization's", async () => {
-      issueServerPublish.mockRejectedValue(new Error('Media not found'));
+      issuePostPublish.mockRejectedValue(new Error('Media not found'));
       const withForeignCover = {
         ...context(['ingredient-1']),
         settings: { coverImageId: 'foreign-cover' },
@@ -459,7 +513,7 @@ describe('PublisherFactoryService', () => {
     });
 
     it('rejects cross-organization ingredient resolution before any provider execution', async () => {
-      issueServerPublish.mockRejectedValue(new Error('Media not found'));
+      issuePostPublish.mockRejectedValue(new Error('Media not found'));
       await expect(
         service
           .getPublisher('TWITTER')
@@ -476,12 +530,12 @@ describe('PublisherFactoryService', () => {
       await expect(
         service.getPublisher('TWITTER')?.publish(mismatched),
       ).rejects.toThrow('organization does not match');
-      expect(issueServerPublish).not.toHaveBeenCalled();
+      expect(issuePostPublish).not.toHaveBeenCalled();
       expect(twitter.publish).not.toHaveBeenCalled();
     });
 
     it('hydrates parent and child media together without persisting signed URLs', async () => {
-      issueServerPublish.mockResolvedValue(
+      issuePostPublish.mockResolvedValue(
         new Map([
           ['ingredient-1', 'https://signed.test/one?grant=1'],
           ['ingredient-2', 'https://signed.test/two?grant=1'],
@@ -497,7 +551,7 @@ describe('PublisherFactoryService', () => {
           children,
           'parent-external',
         );
-      expect(issueServerPublish).toHaveBeenCalledWith('org-1', [
+      expect(issuePostPublish).toHaveBeenCalledWith('org-1', [
         'ingredient-1',
         'ingredient-2',
       ]);
@@ -523,7 +577,7 @@ describe('PublisherFactoryService', () => {
     });
 
     it('reissues grants on a retry and refuses a missing resolver result', async () => {
-      issueServerPublish
+      issuePostPublish
         .mockResolvedValueOnce(
           new Map([['ingredient-1', 'https://signed.test/one?grant=1']]),
         )
@@ -533,13 +587,13 @@ describe('PublisherFactoryService', () => {
       await expect(
         publisher?.publish(context(['ingredient-1'])),
       ).rejects.toThrow('no authorized execution URL');
-      expect(issueServerPublish).toHaveBeenCalledTimes(2);
+      expect(issuePostPublish).toHaveBeenCalledTimes(2);
       expect(twitter.publish).toHaveBeenCalledTimes(1);
     });
 
     it('publishes text-only content without requesting media grants', async () => {
       await service.getPublisher('TWITTER')?.publish(context([]));
-      expect(issueServerPublish).not.toHaveBeenCalled();
+      expect(issuePostPublish).not.toHaveBeenCalled();
       expect(twitter.publish).toHaveBeenCalledTimes(1);
     });
 
@@ -558,7 +612,7 @@ describe('PublisherFactoryService', () => {
       ).resolves.toBe(confirmed);
       expect(verifyPublished).toHaveBeenCalledWith(original, attemptStartedAt);
       expect(verifyPublished.mock.contexts[0]).toBe(publisher);
-      expect(issueServerPublish).not.toHaveBeenCalled();
+      expect(issuePostPublish).not.toHaveBeenCalled();
       expect(twitter.publish).not.toHaveBeenCalled();
 
       verifyPublished.mockResolvedValueOnce(null);

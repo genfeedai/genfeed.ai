@@ -1,0 +1,27 @@
+{
+  "key": "retirement-film-two-adults",
+  "label": "Retirement film · Two adults",
+  "type": "video",
+  "description": "A narrated Retirement story with a personalized poster and illustrated scenes.",
+  "cover": "https://cdn.genfeed.ai/assets/cards/presets/retirement-film-two-adults.webp",
+  "prompt": "Let a notebook pass from one person to another carrying a lesson. Leave the last page open. Avoid assumptions about age, job or plans. Show the stated bond through two viewpoints, including chosen family or friends. Assume no romance. Preserve supplied clothing and head coverings. Never infer beliefs, customs, ancestry or relationships. No invented rites, blessings, sacred text or religious figures.",
+  "values": {
+    "filmType": "two-adults",
+    "questionsKey": "story-film-questions-two-adults",
+    "scenesKey": "story-film-scenes-two-adults",
+    "styleKey": "story-film-style-feature",
+    "musicKey": "story-film-music-occasions",
+    "title": {
+      "en": "A retirement film for {{names}}",
+      "de": "Ein Film zum Ruhestand für {{names}}",
+      "fr": "Un film de départ à la retraite pour {{names}}",
+      "es": "Una película de jubilación para {{names}}"
+    },
+    "sample": {
+      "en": "For {{names}}: a well-used notebook opened to a blank page.",
+      "de": "Für {{names}}: Ein abgegriffenes Heft schlug sich auf einer leeren Seite auf.",
+      "fr": "Pour {{names}} : un carnet bien usé s’est ouvert sur une page blanche.",
+      "es": "Para {{names}}: un cuaderno gastado se abrió por una página en blanco."
+    }
+  }
+}

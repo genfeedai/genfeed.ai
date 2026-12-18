@@ -331,6 +331,23 @@ Topaz takes 720p, 1080p or 4k at 15 to 60 fps. ByteDance also takes 2k and 120 f
 is 1080p at 30 fps. `operation: "upscale"` with `imageUrl` upscales an image and takes none of
 these options.
 
+## Video translation
+
+`generate_media(action=transform)` with `operation: "translate"`, `videoId` and `languages`
+(ISO 639-1 codes such as `["es", "de"]`) dubs a finished Library video through HeyGen, the same
+way `POST /videos/:videoId/translate` does. Each language starts its own video, linked to the
+original. It runs on the organization's own connected HeyGen account, which HeyGen bills;
+Genfeed charges no credits. Poll the returned ids with `check_job`. A refused language does
+not stop the others, so compare the returned videos with the languages you asked for. Ids in
+`unconfirmed` were sent but got no answer from HeyGen. They may still be rendering, so poll them
+and do not send the same language again.
+
+An API key needs the `videos:create` scope to translate. On the REST route, send the same
+`idempotencyKey` when you retry a request whose answer was lost: the first result comes back
+and no second job starts. The key protects you for one hour. After that, the same request starts
+a new job that HeyGen bills, so look for the translated video in the Library before you retry.
+Videos HeyGen gave no answer for are listed in the response's `meta.unconfirmedIds`.
+
 ## Digital twin
 
 A person can train a digital twin of themselves (an avatar plus a voice cloned
@@ -683,28 +700,60 @@ listed.
 | --- | --- |
 | `get_context` | `account`, `brands`, `organizations`, `brand_context`, `brand_completeness`, `brand_scan_status` |
 | `setup_brand` | `onboard`, `interview_*`, `connect_account`, `connect_oauth`, `brand_kit`, `voice_draft`, `voice_save`, `generation_settings` |
-| `generate_text` | `content`, `turbo`, `repurpose`, `enhance` |
+| `generate_text` | `content`, `turbo`, `repurpose`, `translate`, `enhance` |
 | `generate_media` | `media`, `transform`, `model_3d`, `visual_code*`, `plan_*` and `start_*` for video, slideshow and long form |
 | `check_job` | `job`, `model3d`, `visual_code_project`, `workflow_run`, `workflow_status` |
 | `get_generation_catalog` | `options`, `presets`, `preset`, `storyboard_capabilities`, `visual_code_catalog`, `visual_code_quote` |
-| `get_content` | `posts`, `release`, `articles`, `article_preview`, `newsletters` |
+| `get_content` | `posts`, `release`, `articles`, `article_preview`, `newsletters`; clip and editor projects: `clip_projects`, `clip_project`, `highlights`, `clip_context`, `editor_projects`, `editor_project` |
 | `save_post` | `post`, `article`, `article_update`, `campaign`, `track_link`, `newsletter`, `newsletter_update` |
 | `schedule_release`, `control_release` | `create`, `update`, `follow_up`; `control`, `publish`, `edit_post`, `remove_post`, `remove_asset`, `move_assets`, `newsletter_send` |
 | `check_channel` | `capabilities`, `validate`, `readiness`, `music`, `connection_status`, `linkedin_connection` |
 | `upload_media` | `request`, `complete`, `make_character`; organize the Library: `rename`, `move`, `tag`, `trash`, `restore`, `folders`, `new_folder`, `rename_folder`, `delete_folder` |
-| `get_insights` | `overview`, `content`, `video`, `linkedin`, `performance`, `trends` (also the outlier library: TikTok, Instagram and X posts that beat their creator's typical post), `news` (recent stories from the brand's RSS feeds and a news search on its niche, ranked), `worked`, `newsletter_subscribers`, `newsletter_results` |
+| `get_insights` | `overview`, `content`, `video`, `linkedin`, `performance`, `trends` (also the outlier library: TikTok, Instagram and X posts that beat their creator's typical post), `news` (recent stories from the brand's RSS feeds and a news search on its niche, ranked; built-in publisher feeds fill in while its own feeds have no story), `worked`, `newsletter_subscribers`, `newsletter_results` |
 | `get_ads` | Meta, Google and TikTok accounts, campaigns, insights, top performers, `research`, `research_detail`, `discover` (saved public discovery corpus, free), and `search` (live Meta/TikTok Ad Library keyword search returning stable public ad IDs) |
+| `manage_ads` | `meta_update_campaign`, `meta_update_adset`, `meta_update_ad`: rename, pause or change a budget in a connected Meta ad account. Needs the `admin` scope and an owner or admin, and every change waits for approval |
 | `get_knowledge`, `manage_knowledge` | read and search; capture, assign purpose, archive, retry |
 | `get_workspace`, `manage_workspace` | tasks, activity, inbox, review queue, conversations; new task, task update, chat |
 | `manage_social` | `draft_reply`, `approve_draft`, `reject_draft`, `reply`, `dm`, `assign`, `tag`, `resolve` |
 | `find_workflows`, `manage_workflow` | list, templates, runs, inspect; create, duplicate, install, schedule, execute |
-| `get_video_projects`, `run_video_project` | clip and editor projects; create, analyze, run, recut, render |
+| `run_video_project` | clip and editor projects: create, analyze, run, recut, editor draft, render |
 | `find_inspiration`, `save_remix`, `run_remix` | Instagram and X inspiration; import and edit a saved concept; quote, start, control |
 | `manage_skill` | `create`, `fork`, `publish`, `rollback`, `archive`, `export`, `verify_pro`, `install_pro` |
 | `find_tools`, `get_assets` | discover tools; browse the Library |
 
 A retired tool name (`get_brands`, `create_post`, `generate_content` and so on)
 fails at once and names the tool and action that replaces it.
+
+### Use last week’s results in a new draft
+
+Choose the brand with `get_context(action=brands)`. Check
+`get_insights(action=news)` for a relevant signal, then read the same brand’s
+Analytics → Hooks library with `get_insights`:
+
+```json
+{"action":"overview","input":{"brandId":"brand-id","metric":"hooks","period":"7d"}}
+```
+
+The response includes the date range and a `hooks` array. Each opening has its
+original `text`, a rule-based category (`lever`), `sourcePostIds`, `postCount`,
+`avgViews` and `avgEngagement`. These averages describe up to 50 posts ranked
+by engagement. They cannot establish that the opening caused the result.
+An empty array means no usable openings were found.
+
+Use `7d`, `30d` (default) or `90d`. Optionally filter by `postId` or
+`minOutlierTier` (`outlier` or `breakout`). Compare the opening with the
+brand’s brief using `metric: "daily_brief"` when available.
+
+Read `get_context(action=brand_context)` for the brand, content type and
+platform before writing. Record the source post, sample size and what the
+evidence changed in the new brief. To start a new draft, call `save_post` with `action: "post"`, the same
+`input.brandId` and the chosen or adapted text as `input.content`. Leave
+out `postId` to keep the original intact.
+
+1. Read the draft back with `get_content(action=posts)`. Stop here unless the user requested scheduling.
+2. Check [channel readiness](#publishing-readiness) and run `check_channel(action=validate)` for each target. Show the proposed batch through `schedule_release(action=create)` and follow the [confirmation flow](#approvals).
+3. Read back the release with `get_content(action=release)`. Check each target’s delivery status. A scheduled item is still awaiting publication.
+4. For each published target, pass its post ID as `input.postId` to `get_insights(action=overview)` without a metric. When no platform observations exist, the direct snapshot returns `metricsAvailable: false` and `summary: null`. A measured zero keeps its numeric value. Use the same observation window when comparing posts next week.
 
 ### Several organizations on one connection
 
@@ -939,7 +988,7 @@ The MCP server serves a self-contained HTML resource at
 ChatGPT `openai/outputTemplate` alias. The widget uses the standard MCP Apps
 JSON-RPC bridge, and its only tool call is the read-only `check_job(action=job)`.
 The resource bundles Genfeed's shared Card, Button, Badge, typography, media
-players and Dialog components with the product stylesheet and Satoshi served from the MCP origin. Its content
+players and Dialog components with the product stylesheet and DM Sans served from the MCP origin. Its content
 hash changes when shared UI, styles or the font change, invalidating host caches.
 No separate ChatGPT frontend deployment is needed.
 

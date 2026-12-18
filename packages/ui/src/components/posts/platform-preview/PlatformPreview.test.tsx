@@ -292,7 +292,7 @@ describe('PlatformPreview', () => {
       },
     );
     fireEvent.click(within(thumbnails).getAllByRole('button')[2]);
-    expect(scrollTo).toHaveBeenCalledWith({ behavior: 'smooth', left: 600 });
+    expect(scrollTo).toHaveBeenCalledWith({ behavior: 'auto', left: 600 });
   });
 
   it('leaves the thumbnail strip out of a compact hover preview', () => {
@@ -483,6 +483,36 @@ describe('PlatformPreview', () => {
     expect(screen.queryByText('@youraccount')).not.toBeInTheDocument();
   });
 
+  it('shows the page a link shares, and the bare domain until it is known', () => {
+    const target = {
+      author: { handle: 'genfeed', name: 'Genfeed' },
+      caption: 'Read it here: https://example.com/post.',
+      platform: CredentialPlatform.TWITTER,
+    };
+    const { rerender } = render(<PlatformPreview target={target} />);
+
+    expect(screen.getByTestId('preview-link-card')).toHaveTextContent(
+      /^example\.com$/,
+    );
+
+    rerender(
+      <PlatformPreview
+        target={{
+          ...target,
+          linkPreview: {
+            description: 'What the page says',
+            title: 'Page title',
+            url: 'https://example.com/post',
+          },
+        }}
+      />,
+    );
+
+    const card = within(screen.getByTestId('preview-link-card'));
+    expect(card.getByText('Page title')).toBeInTheDocument();
+    expect(card.getByText('What the page says')).toBeInTheDocument();
+  });
+
   it('renders thread segments with per-post counters', () => {
     const capability = requireCapability(CredentialPlatform.TWITTER);
 
@@ -501,8 +531,11 @@ describe('PlatformPreview', () => {
       />,
     );
 
-    expect(screen.getByText('Post 1')).toBeInTheDocument();
-    expect(screen.getByText('Post 2')).toBeInTheDocument();
+    expect(screen.getAllByTestId('preview-card')).toHaveLength(1);
+    expect(screen.queryByText(/Post 1$/)).not.toBeInTheDocument();
+    const reply = within(screen.getByTestId('preview-reply'));
+    expect(reply.getByText(/Post 2$/)).toBeInTheDocument();
+    expect(reply.getByText('@team')).toBeInTheDocument();
     expect(screen.getByText('#launch')).toBeInTheDocument();
     expect(screen.getByText('@team')).toBeInTheDocument();
   });
@@ -994,5 +1027,84 @@ describe('a published post preview', () => {
     const published = render(<PlatformPreview isPublished target={target} />);
     expect(published.container).not.toHaveTextContent(/\d+\/\d+/);
     expect(published.container).toHaveTextContent('Launch day');
+  });
+
+  it('keeps the media grid inside a narrow card instead of widening its tiles', () => {
+    render(
+      <PlatformPreview
+        target={{
+          platform: CredentialPlatform.TWITTER,
+          caption: 'Four pictures',
+          media: ['a', 'b', 'c', 'd'].map((id) => ({
+            id,
+            kind: 'image' as const,
+            url: `/${id}.png`,
+            alt: `Picture ${id}`,
+          })),
+        }}
+      />,
+    );
+    // With a fixed aspect ratio, a minimum height is a minimum width too.
+    const tile = screen.getByAltText('Picture a').closest('.aspect-video');
+    expect(tile?.className).not.toMatch(/\bmin-h-(?!0\b)/);
+  });
+
+  describe('a caption longer than its card', () => {
+    const target = {
+      caption: 'A very long caption',
+      platform: CredentialPlatform.TWITTER,
+    };
+    function layOut(scrollHeight: number) {
+      vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(
+        scrollHeight,
+      );
+      vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(190);
+    }
+    afterEach(() => vi.restoreAllMocks());
+
+    it('offers "Read more" where the caption can be opened', () => {
+      layOut(900);
+      const onReadMore = vi.fn();
+      render(<PlatformPreview onReadMore={onReadMore} target={target} />);
+      const button = screen.getByRole('button', { name: 'Read more' });
+      fireEvent.click(button);
+      expect(onReadMore).toHaveBeenCalledWith(button);
+    });
+
+    it.each([CredentialPlatform.INSTAGRAM, CredentialPlatform.TIKTOK])(
+      'cuts the caption the same way on %s',
+      (platform) => {
+        layOut(900);
+        const onReadMore = vi.fn();
+        render(
+          <PlatformPreview
+            onReadMore={onReadMore}
+            target={{ ...target, platform }}
+          />,
+        );
+        const button = screen.getByRole('button', { name: 'Read more' });
+        fireEvent.click(button);
+        expect(onReadMore).toHaveBeenCalledWith(button);
+      },
+    );
+
+    it('offers nothing when the caption fits', () => {
+      layOut(190);
+      render(<PlatformPreview onReadMore={vi.fn()} target={target} />);
+      expect(
+        screen.queryByRole('button', { name: 'Read more' }),
+      ).not.toBeInTheDocument();
+    });
+
+    it('shows the caption whole where nothing can open it', () => {
+      layOut(900);
+      render(<PlatformPreview target={target} />);
+      expect(screen.getByText('A very long caption')).not.toHaveClass(
+        'line-clamp-8',
+      );
+      expect(
+        screen.queryByRole('button', { name: 'Read more' }),
+      ).not.toBeInTheDocument();
+    });
   });
 });

@@ -1,5 +1,9 @@
-import { API_ENDPOINTS } from '@genfeedai/contracts/constants';
+import {
+  type AgentVideoPreset,
+  API_ENDPOINTS,
+} from '@genfeedai/contracts/constants';
 import type {
+  AgentStrategyPauseReason,
   IAgentStrategyPerformanceSnapshot,
   IAgentStrategyRunHistoryItem,
   IBrand,
@@ -103,7 +107,6 @@ export interface AgentStrategyWorkflowRunResult {
 export interface CreateAgentStrategyInput {
   agentType?: string;
   autonomyMode?: string;
-  autoPublishConfidenceThreshold?: number;
   brandId?: string;
   budgetPolicy?: Partial<AgentStrategyBudgetPolicy>;
   dailyCreditBudget?: number;
@@ -127,6 +130,8 @@ export interface CreateAgentStrategyInput {
   postsPerWeek?: number;
   publishingCeilingPerWeek?: number;
   readyDraftReserve?: number;
+  videoPreset?: AgentVideoPreset | null;
+  videosPerDay?: number;
   publishPolicy?: Partial<AgentStrategyPublishPolicy>;
   qualityTier?: 'budget' | 'balanced' | 'high_quality';
   rankingPolicy?: Partial<AgentStrategyRankingPolicy>;
@@ -219,6 +224,8 @@ export class AgentStrategy {
   postsPerWeek!: number;
   publishingCeilingPerWeek?: number;
   readyDraftReserve?: number;
+  videoPreset?: AgentVideoPreset | null;
+  videosPerDay?: number;
   runFrequency!: string;
   timezone!: string;
   dailyCreditBudget!: number;
@@ -235,8 +242,9 @@ export class AgentStrategy {
   monthToDateCreditsUsed!: number;
   expectedSpendToDate!: number;
   reserveTrendBudgetRemaining!: number;
-  autoPublishConfidenceThreshold!: number;
   requiresManualReactivation!: boolean;
+  pauseReason?: AgentStrategyPauseReason | null;
+  pausedAt?: string | null;
   lastRunAt?: string;
   nextRunAt?: string;
   dailyCreditResetAt?: string;

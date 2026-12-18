@@ -450,6 +450,7 @@ export default function AnalyticsAccounts() {
   return (
     <>
       <Table
+        isPaginated
         ariaLabel={translate('accounts')}
         error={error ? { title: error, onRetry: triggerRefresh } : undefined}
         columns={columns}

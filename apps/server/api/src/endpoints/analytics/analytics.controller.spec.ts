@@ -725,3 +725,32 @@ it('uses the exact extracted top-content key in actual Cache metadata', () => {
     ttl: 300,
   });
 });
+
+it('separates hook evidence by owner and filters and retires prior cache entries', () => {
+  const cache = Reflect.getMetadata(
+    'cache',
+    AnalyticsController.prototype.getViralHooks,
+  ) as {
+    keyGenerator(request: {
+      user: { organizationId: string };
+      query: Record<string, string>;
+    }): string;
+  };
+  const key = (organizationId: string, query: Record<string, string>) =>
+    cache.keyGenerator({ user: { organizationId }, query });
+  const query = { brandId: 'brand', postId: 'post', minOutlierTier: 'outlier' };
+  const current = key('org', query);
+  expect(current).not.toBe(
+    'analytics:hooks:owned:org:default:default:brand:outlier:post',
+  );
+  expect(current).not.toBe(key('other', query));
+  for (const field of [
+    'brandId',
+    'postId',
+    'minOutlierTier',
+    'startDate',
+    'endDate',
+  ]) {
+    expect(current).not.toBe(key('org', { ...query, [field]: 'other' }));
+  }
+});

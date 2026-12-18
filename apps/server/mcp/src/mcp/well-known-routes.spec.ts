@@ -1,6 +1,9 @@
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { API_KEY_SCOPE_PRESETS } from '@genfeedai/contracts/constants';
+import {
+  API_KEY_SCOPE_PRESETS,
+  MCP_MODULE_SCOPES,
+} from '@genfeedai/contracts/constants';
 import { MCP_BRAND_ICON_FILES } from '@mcp/mcp/brand-icons';
 import {
   MCP_SERVER_CARD_PATHS,
@@ -84,6 +87,8 @@ describe('registerWellKnownRoutes', () => {
         'brand-kit:write',
         'organization-settings:write',
         'brand-settings:write',
+        'ads:read',
+        ...MCP_MODULE_SCOPES,
       ],
     });
   });
@@ -164,7 +169,7 @@ describe('registerWellKnownRoutes', () => {
   it('serves the canonical product font cross-origin without authentication', async () => {
     ({ baseUrl, server } = await listen());
     const response = await fetch(
-      `${baseUrl}/assets/fonts/satoshi-variable.woff2?v=qa`,
+      `${baseUrl}/assets/fonts/dm-sans-variable.woff2?v=qa`,
     );
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).toContain('font/woff2');

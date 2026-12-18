@@ -21,9 +21,6 @@ vi.mock('@hooks/ui/use-storyboard-entry/use-storyboard-entry', () => ({
     isCreating: false,
   }),
 }));
-vi.mock('@ui/quick-actions/actions/IngredientDownloadButton', () => ({
-  default: () => null,
-}));
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@ui/tests/next-intl.stub');
   return { useTranslations: translateFromCatalog };

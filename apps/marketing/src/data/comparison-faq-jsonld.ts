@@ -1,3 +1,4 @@
+import { STARTER_PRICE } from '@data/app-links';
 import type { Competitor } from '@data/competitors.data';
 
 export function getComparisonFaqEntries(
@@ -13,7 +14,7 @@ export function getComparisonFaqEntries(
       question: `When is Genfeed the better choice than ${competitor.name}?`,
     },
     {
-      answer: `${competitor.name} pricing: ${competitor.pricing}. Genfeed is free to start with pay-per-output credits, and the open-source Community build is free to self-host under AGPL-3.0.`,
+      answer: `${competitor.name} pricing: ${competitor.pricing}. Genfeed has no free cloud tier: brand setup is free, then you start with ${STARTER_PRICE} of credits or a plan, and the open-source Community build is free to self-host under AGPL-3.0.`,
       question: `How does ${competitor.name} pricing compare with Genfeed?`,
     },
   ];

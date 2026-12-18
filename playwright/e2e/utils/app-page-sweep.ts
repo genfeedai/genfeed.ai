@@ -82,6 +82,7 @@ export const routes = listPageFiles(appRoot)
 export const publicRoutes = routes.filter(
   (route) =>
     route.startsWith('/agent-auth') ||
+    route === '/draft-feedback' ||
     route.startsWith('/forgot-password') ||
     route.startsWith('/login') ||
     route.startsWith('/logout') ||
@@ -155,6 +156,9 @@ export const protectedRouteBuckets: RouteBucket[] = [
   ),
   routeBucket('protected newsletter', protectedRoutes, (route) =>
     /^\/test-org\/brand-1\/newsletter(\/|$)/.test(route),
+  ),
+  routeBucket('protected ads', protectedRoutes, (route) =>
+    /^\/test-org\/brand-1\/ads(\/|$)/.test(route),
   ),
   routeBucket('protected automation', protectedRoutes, (route) =>
     route.startsWith('/test-org/brand-1/automation'),
@@ -376,7 +380,11 @@ async function startMockApiServer(): Promise<Server | null> {
       return;
     }
 
-    if (new URL(url, 'http://localhost').pathname === '/v1/costs/summary') {
+    if (
+      ['/v1/costs/summary', '/v1/tracking/results'].includes(
+        new URL(url, 'http://localhost').pathname,
+      )
+    ) {
       jsonResponse(response, buildUnhandledApiMockBody(url));
       return;
     }

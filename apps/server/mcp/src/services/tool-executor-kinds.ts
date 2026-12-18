@@ -68,6 +68,7 @@ export type ExecutorKind =
   | 'owner-settings'
   | 'brand-settings'
   | 'channel-settings'
+  | 'content-agent'
   | 'storyboard-capabilities'
   | 'presets'
   | 'models3d'

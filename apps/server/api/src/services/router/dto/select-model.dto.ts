@@ -2,7 +2,9 @@ import { ModelCategory, RouterPriority } from '@genfeedai/contracts';
 import { ApiProperty } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
+  IsBoolean,
   IsEnum,
+  IsIn,
   IsNotEmpty,
   IsNumber,
   IsObject,
@@ -107,4 +109,31 @@ export class SelectModelDto {
     required: false,
   })
   readonly outputs?: number;
+
+  @IsIn(['generate', 'extend', 'edit'])
+  @IsOptional()
+  @ApiProperty({
+    description:
+      'Optional video task: extend prefers native continuation models (e.g. Muse Video 2, Seedance 2.5); edit routes to source-video edit models.',
+    enum: ['generate', 'extend', 'edit'],
+    required: false,
+  })
+  readonly task?: 'generate' | 'extend' | 'edit';
+
+  @IsBoolean()
+  @IsOptional()
+  @ApiProperty({
+    description: 'Restrict video routing to models with native clip extension',
+    required: false,
+  })
+  readonly requiresNativeExtend?: boolean;
+
+  @IsBoolean()
+  @IsOptional()
+  @ApiProperty({
+    description:
+      'Restrict video routing to models that support source-video editing',
+    required: false,
+  })
+  readonly requiresSourceVideoEdit?: boolean;
 }

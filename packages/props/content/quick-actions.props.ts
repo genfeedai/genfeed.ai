@@ -17,10 +17,3 @@ export interface QuickActionsMenuProps {
   onActionClick: (action: IQuickAction) => void;
   triggerClassName?: string;
 }
-
-export interface IngredientDownloadButtonProps {
-  ingredientId: string;
-  disabled?: boolean;
-  onDownloadOriginal: () => unknown;
-  isCompact?: boolean;
-}

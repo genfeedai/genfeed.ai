@@ -1,4 +1,28 @@
 {
+  "avatarDelivery": {
+    "delivery": "Interpretación",
+    "resolution": "Resolución del vídeo",
+    "aspectRatio": "Formato del vídeo",
+    "needsAvatar6": "El estilo de interpretación y el 2K necesitan un avatar compatible con Avatar 6.",
+    "options": {
+      "natural": "Natural",
+      "calm": "Tranquilo",
+      "energetic": "Enérgico",
+      "direct": "Directo a cámara"
+    }
+  },
+  "avatarAudio": {
+    "listen": "Escuchar primero",
+    "redo": "Grabar de nuevo",
+    "remove": "Descartar audio",
+    "player": "Narración",
+    "approved": "Tu vídeo usará exactamente este audio.",
+    "price": "{credits, plural, one {# crédito} other {# créditos}}",
+    "ownKey": "Usa tu propia clave de voz, sin créditos",
+    "priceLoading": "Comprobando el precio…",
+    "priceUnavailable": "Precio no disponible",
+    "failed": "No se pudo generar la narración. Inténtalo de nuevo."
+  },
   "editImage": {
     "fluxResolution": "Resolución de FLUX",
     "fluxAspectRatio": "Relación de aspecto de FLUX",
@@ -113,6 +137,11 @@
     "availableCredits": "{credits} disponibles",
     "balanceLoading": "Cargando el saldo…",
     "balanceUnavailable": "Saldo no disponible",
+    "savedModel": {
+      "brand": "{model} · Definido por tu marca",
+      "organization": "{model} · Definido por tu organización",
+      "personal": "{model} · Tu propia elección"
+    },
     "estimateAfterSelection": "Estimación disponible tras elegir el modelo",
     "estimateLoading": "Cargando la estimación…",
     "estimateUnavailable": "Estimación no disponible",
@@ -129,6 +158,10 @@
     },
     "costContextLoading": "Cargando el contexto de coste…",
     "costContextUnavailable": "Contexto de coste no disponible"
+  },
+  "brandLayer": {
+    "noBrandLogo": "Esta marca aún no tiene logo, así que la imagen se creó sin él. Añade un logo al kit de marca y genera de nuevo.",
+    "renderFailed": "No se pudo añadir el logo o el titular. La imagen original está en tu biblioteca."
   },
   "brandReference": {
     "chip": "Marca · {name}",

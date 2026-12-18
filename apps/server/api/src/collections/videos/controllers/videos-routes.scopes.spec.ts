@@ -16,6 +16,7 @@ import { VideosGifController } from '@api/collections/videos/controllers/transfo
 import { VideosLipSyncController } from '@api/collections/videos/controllers/transformations/lip-sync/videos-lip-sync.controller';
 import { VideosReframeController } from '@api/collections/videos/controllers/transformations/reframe/videos-reframe.controller';
 import { VideosResizeController } from '@api/collections/videos/controllers/transformations/resize/videos-resize.controller';
+import { VideosTranslateController } from '@api/collections/videos/controllers/transformations/translate/videos-translate.controller';
 import { VideosUpscaleController } from '@api/collections/videos/controllers/transformations/upscale/videos-upscale.controller';
 import { VideosUpscaleQuoteController } from '@api/collections/videos/controllers/transformations/upscale/videos-upscale-quote.controller';
 import { VideosUploadController } from '@api/collections/videos/controllers/upload/videos-upload.controller';
@@ -170,6 +171,12 @@ const VIDEO_ROUTES = [
     'videos:create',
   ],
   [
+    'POST /videos/:videoId/translate',
+    VideosTranslateController,
+    VideosTranslateController.prototype.translateVideo,
+    'videos:create',
+  ],
+  [
     'POST /videos/:videoId/upscale',
     VideosUpscaleController,
     VideosUpscaleController.prototype.upscaleVideo,
@@ -295,6 +302,12 @@ const VIDEO_ROUTES = [
     AvatarVideoController.prototype.createAvatarVideo,
     'videos:create',
   ],
+  [
+    'POST /videos/:videoId/speech',
+    AvatarVideoController,
+    AvatarVideoController.prototype.readAvatarSpeech,
+    'videos:create',
+  ],
 ] as const;
 
 const VIDEO_CONTROLLERS: readonly ControllerClass[] = [
@@ -315,6 +328,7 @@ const VIDEO_CONTROLLERS: readonly ControllerClass[] = [
   VideosReframeController,
   VideosRelationshipsController,
   VideosResizeController,
+  VideosTranslateController,
   VideosUploadController,
   VideosUpscaleController,
   VideosUpscaleQuoteController,

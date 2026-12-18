@@ -9,6 +9,12 @@ import { ThreadCommentDeliveryService } from '@workers/services/thread-comment-d
 
 type Mocks = ReturnType<typeof createMocks>;
 
+vi.mock('@api/shared/utils/link-preview/link-preview.util', () => ({
+  resolveLinkPreview: vi.fn().mockResolvedValue(null),
+}));
+
+const SHORTENED_TEXT = /^Read https:\/\/(?!example\.com)\S+\/[\w-]{8}$/;
+
 function createMocks() {
   return {
     credits: {
@@ -144,6 +150,32 @@ describe('ThreadCommentDeliveryService', () => {
       [expect.objectContaining({ id: 'child-1' })],
       'sibling-external-1',
     );
+  });
+
+  it('sends a comment with its link shortened and leaves the saved text alone', async () => {
+    const child = createChild({ description: 'Read https://example.com/p' });
+    mocks.prisma.post.findMany.mockResolvedValue([child]);
+    mocks.prisma.post.findFirst
+      .mockResolvedValueOnce(createParent())
+      .mockResolvedValueOnce({ externalId: 'sibling-external-1' })
+      .mockResolvedValue({ id: 'child-1' });
+
+    await createService({
+      ...mocks,
+      prisma: {
+        ...mocks.prisma,
+        trackedLink: {
+          create: vi.fn(({ data }) => Promise.resolve({ ...data, id: 'l-1' })),
+          findFirst: vi.fn().mockResolvedValue(null),
+          updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+        },
+      } as never,
+    }).publishDueThreadComments();
+
+    const [, [sent]] = publishThreadChildren.mock.calls[0] ?? [];
+    expect(sent.id).toBe('child-1');
+    expect(sent.description).toMatch(SHORTENED_TEXT);
+    expect(child.description).toBe('Read https://example.com/p');
   });
 
   it('charges an X comment once the publisher sent it', async () => {

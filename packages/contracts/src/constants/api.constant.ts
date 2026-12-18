@@ -96,6 +96,7 @@ export const API_ENDPOINTS = {
   TAGS: '/tags',
   TASKS: '/tasks',
   TEMPLATES: '/templates',
+  TRACKING: '/tracking',
   TRAININGS: '/trainings',
   TRENDS: '/trends',
   USERS: '/users',

@@ -3,6 +3,7 @@
 import { getSession, signIn } from '@genfeedai/auth-client';
 import { resolveAuthContinuation } from '@genfeedai/auth-client/callback';
 import { ButtonVariant } from '@genfeedai/contracts';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { GoogleColorIcon } from '@genfeedai/helpers/ui/icons/brands';
 import CardIcon from '@ui/card/icon/CardIcon';
 import { Alert } from '@ui/primitives/alert';
@@ -20,6 +21,7 @@ import {
   type FormEvent,
   type MouseEvent,
   useEffect,
+  useEffectEvent,
   useReducer,
   useRef,
   useState,
@@ -165,11 +167,17 @@ export default function LoginBetterAuth({
     resolveAuthContinuation(requestedCallbackURL ?? null) ??
     getAuthCallbackURL(searchParams);
   const authCallbackURL = toAbsoluteAuthCallbackURL(callbackURL);
-  const chooserHref = getAuthFlowHref('/login', callbackURL);
-  const magicLinkHref = getAuthFlowHref('/login/magic-link', callbackURL);
-  const passwordHref = getAuthFlowHref('/login/password', callbackURL);
-  const forgotPasswordHref = getAuthFlowHref('/forgot-password', callbackURL);
-  const signUpHref = getAuthFlowHref('/sign-up', callbackURL);
+  const chooserHref = getAuthFlowHref(APP_ROUTES.LOGIN, callbackURL);
+  const magicLinkHref = getAuthFlowHref(
+    APP_ROUTES.LOGIN_MAGIC_LINK,
+    callbackURL,
+  );
+  const passwordHref = getAuthFlowHref(APP_ROUTES.LOGIN_PASSWORD, callbackURL);
+  const forgotPasswordHref = getAuthFlowHref(
+    APP_ROUTES.FORGOT_PASSWORD,
+    callbackURL,
+  );
+  const signUpHref = getAuthFlowHref(APP_ROUTES.SIGN_UP, callbackURL);
   const invitationNotice = getInvitationNotice(searchParams.get('invitation'));
   // A locked link stays where it is: out of the tab order, inert to a click.
   const lockedLinkProps = isActionsDisabled
@@ -182,9 +190,26 @@ export default function LoginBetterAuth({
       }
     : {};
 
-  // use-effect-audit: ignore abortable request
+  const startGoogle = useEffectEvent(() => handleSocialSignIn('google'));
+  const startedMobileLogin = useRef(false);
+  const mobileGoogle =
+    searchParams.get('provider') === 'google' &&
+    callbackURL.startsWith(`${APP_ROUTES.OAUTH_CLI}?`) &&
+    new URLSearchParams(callbackURL.split('?')[1]).get('return_to') ===
+      'genfeed://auth';
+
+  // use-effect-audit: ignore synchronize the native sign-in handoff and unsubscribe from desktop session changes
   useEffect(() => {
     if (!isDesktop) {
+      if (
+        mobileGoogle &&
+        !isActionsDisabled &&
+        isGoogleSignInAvailable &&
+        !startedMobileLogin.current
+      ) {
+        startedMobileLogin.current = true;
+        void startGoogle();
+      }
       return;
     }
 
@@ -261,7 +286,13 @@ export default function LoginBetterAuth({
         unsubscribe();
       }
     };
-  }, [authCallbackURL, isDesktop]);
+  }, [
+    authCallbackURL,
+    isDesktop,
+    mobileGoogle,
+    isActionsDisabled,
+    isGoogleSignInAvailable,
+  ]);
 
   async function handleDesktopLogin() {
     const bridge = getDesktopBridge();

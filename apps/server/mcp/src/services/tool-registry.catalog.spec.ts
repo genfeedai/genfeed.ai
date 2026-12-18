@@ -1,4 +1,4 @@
-import { type McpToolOutput } from '@genfeedai/actions';
+import { CURATED_ACTION_CATALOG, type McpToolOutput } from '@genfeedai/actions';
 import { MCP_TOOL_CAP } from '@genfeedai/mcp-kit';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import type { ClientService } from '@mcp/services/client.service';
@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 
 /** The real catalog: every connection lists every tool, so there is nothing to select. */
 
+const MIN_DESCRIPTION_LENGTH = 80;
 const logger = createMockLogger();
 
 function build(
@@ -25,7 +26,51 @@ function build(
 const names = (tools: McpToolOutput[]): string[] =>
   tools.map((tool) => tool.name).sort();
 
+const known = new Set<string>(CURATED_ACTION_CATALOG.map(({ name }) => name));
+
+function referencedTools(description: string) {
+  // Action names and fields also use snake_case. Explicit calls must resolve
+  // even when a typo means the name has never appeared in the catalog.
+  const refs = new Set(
+    (description.match(/\b[a-z][a-z0-9_]*_[a-z0-9_]+\b/g) ?? []).filter(
+      (word) => known.has(word),
+    ),
+  );
+  for (const [, name] of description.matchAll(
+    /\b(?:call|invoke|poll|run)\s+`?([a-z][a-z0-9_]*_[a-z0-9_]+)\b/gi,
+  ))
+    refs.add(name);
+  return refs;
+}
+
+it('checks unknown calls while allowing action and parameter names', () => {
+  expect([
+    ...referencedTools(
+      'Use plan_video with video_sfx. Then call get_nonexistent_scan_status.',
+    ),
+  ]).toEqual(['get_nonexistent_scan_status']);
+});
+
 describe('ToolRegistryService real catalog listing', () => {
+  it.each(['standard', 'claude', 'admin'] as const)(
+    'describes costs and references only available tools on %s',
+    (mode) => {
+      for (const role of ['user', 'admin', 'superadmin'] as const) {
+        const tools = build(role, mode).getTools();
+        const available = new Set(names(tools));
+        for (const { name, description } of tools) {
+          const label = `${mode}/${role}/${name}`;
+          expect(description.trim().length, label).toBeGreaterThanOrEqual(
+            MIN_DESCRIPTION_LENGTH,
+          );
+          for (const word of referencedTools(description))
+            expect(available, label).toContain(word);
+          expect.soft(description, label).toMatch(/Costs? |Variable cost: /);
+        }
+      }
+    },
+  );
+
   it('lists the same 30 tools to every role on the standard endpoint, inside the cap', () => {
     const user = names(build('user').getTools());
     expect(user).toHaveLength(30);
@@ -33,6 +78,28 @@ describe('ToolRegistryService real catalog listing', () => {
     expect(names(build('superadmin').getTools())).toEqual(user);
   });
 
+  it.each(['standard', 'claude'] as const)(
+    'offers weekly hook evidence on the %s connection',
+    (mode) => {
+      const tool = build('user', mode)
+        .getTools()
+        .find((t) => t.name === 'get_insights');
+      expect(tool?.inputSchema.properties.input).toMatchObject({
+        anyOf: expect.arrayContaining([
+          expect.objectContaining({
+            properties: expect.objectContaining({
+              metric: expect.objectContaining({
+                enum: expect.arrayContaining(['hooks', 'daily_brief']),
+              }),
+              minOutlierTier: expect.objectContaining({
+                enum: ['outlier', 'breakout'],
+              }),
+            }),
+          }),
+        ]),
+      });
+    },
+  );
   it('exposes selection and video sound controls on the merged transform action', () => {
     const tool = build('user')
       .getTools()

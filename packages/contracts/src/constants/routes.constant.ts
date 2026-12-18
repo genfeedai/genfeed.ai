@@ -5,13 +5,23 @@ const QUERY_OR_HASH_PATTERN = /[?#]/u;
 
 export const APP_ROUTES = {
   ROOT: '/',
+  DRAFT_FEEDBACK: '/draft-feedback',
+  AGENT_AUTH_CLAIM: '/agent-auth/claim',
   /** Organization page an external client opens to finish connecting an account. */
   CONNECT_SOCIAL: '/connect/social',
+  FORGOT_PASSWORD: '/forgot-password',
   LOGIN: '/login',
+  LOGIN_MAGIC_LINK: '/login/magic-link',
+  LOGIN_PASSWORD: '/login/password',
   LOGOUT: '/logout',
   MANAGED_CREDITS_SUCCESS: '/managed-credits/success',
   OAUTH: '/oauth',
+  OAUTH_CLI: '/oauth/cli',
+  OAUTH_CONSENT: '/oauth/consent',
+  RESET_PASSWORD: '/reset-password',
   SIGN_UP: '/sign-up',
+  SIGN_UP_MAGIC_LINK: '/sign-up/magic-link',
+  SIGN_UP_PASSWORD: '/sign-up/password',
   /**
    * Support a creator (`/support/<handle>`): subscribe or tip; resolves to the
    * reader's organization.
@@ -102,6 +112,8 @@ export const APP_ROUTES = {
     BREAKOUTS: '/analytics/breakouts',
     HOOKS: '/analytics/hooks',
     INSIGHTS: '/analytics/insights',
+    /** Tracked links and the clicks they earned, per brand and per org. */
+    LINKS: '/analytics/links',
     /** A brand's newsletter results: sends, opens, clicks and growth (#9727). */
     NEWSLETTER: '/analytics/newsletter',
     /**
@@ -119,6 +131,8 @@ export const APP_ROUTES = {
     ROOT: '/agent',
     JOURNEY: '/agent/journey',
     NEW: '/agent/new',
+    /** Agent-run scheduled jobs surfaced inside Agent navigation. */
+    SCHEDULED: '/agent/scheduled',
     /** The master conversation beside the Threads list. */
     THREADS: '/agent/threads',
   },
@@ -251,6 +265,11 @@ export const APP_ROUTES = {
     SUCCESS: '/onboarding/success',
     SUMMARY: '/onboarding/summary',
   },
+  /** Ads a brand already runs: campaigns, ad sets, ads and results (#13403). */
+  ADS: {
+    ROOT: '/ads',
+    CAMPAIGNS: '/ads/campaigns',
+  },
   NEWSLETTER: {
     ROOT: '/newsletter',
     ISSUES: '/newsletter/issues',
@@ -309,6 +328,8 @@ export const APP_ROUTES = {
     AGENT_LEARNING: '/settings/agent/learning',
     AGENT_RECEIPTS: '/settings/agent/receipts',
     BRAND_KIT: '/settings/brand-kit',
+    BRAND_KIT_RULES: '/settings/brand-kit/rules',
+    BRAND_KIT_SETUP: '/settings/brand-kit/setup',
     BRAND_KIT_STRATEGY: '/settings/brand-kit#strategy',
     BRAND_KIT_VOICE: '/settings/brand-kit#voice',
     BRANDS: '/settings/brands',
@@ -335,6 +356,7 @@ export const APP_ROUTES = {
     NOTIFICATIONS: '/settings/notifications',
     /** Creation heatmap, streaks, and setup checklist. */
     PROGRESS: '/settings/progress',
+    MODEL_CUSTOM: '/settings/models/custom',
     MODEL_IMAGE: '/settings/models?type=image',
     MODELS: '/settings/models',
     MODEL_TRAININGS: '/settings/models/trainings',
@@ -411,6 +433,7 @@ export const APP_ROUTES = {
 
 export const APP_ROUTE_PREFIXES = {
   ADMIN: APP_ROUTES.ADMIN.ROOT,
+  ADS: APP_ROUTES.ADS.ROOT,
   ANALYTICS: APP_ROUTES.ANALYTICS.ROOT,
   AGENT: APP_ROUTES.AGENT.ROOT,
   AUTOMATION: APP_ROUTES.AUTOMATION.ROOT,
@@ -531,6 +554,7 @@ export const RESERVED_APP_ROOT_SEGMENTS: ReadonlySet<string> = new Set(
     APP_ROUTES.SIGN_UP.replace(/^\//, ''),
     APP_ROUTES.SUPPORT.replace(/^\//, ''),
     APP_ROUTES.OAUTH.replace(/^\//, ''),
+    'draft-feedback',
     'agent-auth',
     'api',
     'desktop',
@@ -703,10 +727,10 @@ const BRAND_ONLY_SETTINGS_PREFIXES = [
   APP_ROUTES.SETTINGS.READINESS,
   APP_ROUTES.SETTINGS.SKILLS,
   APP_ROUTES.SETTINGS.KNOWLEDGE,
-  '/settings/brand-kit/setup',
-  '/settings/agent/context',
-  '/settings/brand-kit/rules',
-  '/settings/brand-kit',
+  APP_ROUTES.SETTINGS.BRAND_KIT_SETUP,
+  APP_ROUTES.SETTINGS.AGENT_CONTEXT,
+  APP_ROUTES.SETTINGS.BRAND_KIT_RULES,
+  APP_ROUTES.SETTINGS.BRAND_KIT,
 ] as const;
 
 export function isBrandOnlySettingsPath(pathname: string): boolean {

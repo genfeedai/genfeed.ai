@@ -9,7 +9,10 @@ import { ValidationPipe } from '@api/helpers/pipes/validation.pipe';
 import { OAuthAuthorizeController } from '@api/oauth/controllers/oauth-authorize.controller';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { isSelfHostedDeployment } from '@genfeedai/config';
-import { API_KEY_SCOPE_PRESETS } from '@genfeedai/contracts/constants';
+import {
+  API_KEY_SCOPE_PRESETS,
+  MCP_MODULE_SCOPES,
+} from '@genfeedai/contracts/constants';
 import { PRISMA_MODEL_METADATA } from '@genfeedai/prisma';
 import { asConfigService } from '@libs/config/config.mock';
 import { ConfigService } from '@libs/config/config.service';
@@ -1208,6 +1211,8 @@ describe('Admin endpoint grant', () => {
         'brand-kit:write',
         'organization-settings:write',
         'brand-settings:write',
+        'ads:read',
+        ...MCP_MODULE_SCOPES,
       ]);
       expect(key.metadata).toMatchObject({ mcpAccessMode: 'standard' });
     },

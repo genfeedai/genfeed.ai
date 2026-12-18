@@ -57,6 +57,43 @@ describe('AuthService (MCP)', () => {
     vi.clearAllMocks();
   });
 
+  it('refreshes only subscribed credentials and closes revoked streams', async () => {
+    vi.useFakeTimers();
+    const initial: AuthResult = {
+      valid: true,
+      role: 'user',
+      userId: 'member',
+      organizationId: 'org',
+      permissions: { scopes: ['posts:draft'] },
+    };
+    const changed = vi.fn();
+    const revoked = vi.fn();
+    const read = vi
+      .spyOn(service, 'authenticateRequest')
+      .mockResolvedValueOnce(initial)
+      .mockResolvedValueOnce({ ...initial, permissions: { scopes: [] } })
+      .mockResolvedValueOnce({ ...initial, role: 'admin' })
+      .mockResolvedValueOnce({
+        ...initial,
+        permissions: { unavailableModules: ['ads'] },
+      })
+      .mockResolvedValue({ valid: false });
+    const stop = service.watchPermissions('fixture', initial, changed, revoked);
+    try {
+      await vi.advanceTimersByTimeAsync(60000);
+      expect(changed).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(180000);
+      expect(changed).toHaveBeenCalledTimes(3);
+      await vi.advanceTimersByTimeAsync(60000);
+      expect(revoked).toHaveBeenCalled();
+      stop();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      stop();
+      read.mockRestore();
+      vi.useRealTimers();
+    }
+  });
   it('should be defined', () => {
     expect(service).toBeDefined();
   });
@@ -320,6 +357,29 @@ describe('AuthService (MCP)', () => {
       expect(result.valid).toBe(false);
       expect(result.error).toBe('Auth service temporarily unavailable');
       expect(result.isUnavailable).toBe(true);
+    });
+
+    it('logs a warning instead of an error when the whoami check times out', async () => {
+      mockHttpService.get.mockReturnValue(
+        throwError(() =>
+          Object.assign(new Error('timeout of 5000ms exceeded'), {
+            code: 'ECONNABORTED',
+          }),
+        ),
+      );
+
+      const result = await service.authenticateRequest(jwtToken);
+      expect(result).toMatchObject({
+        error: 'Auth service temporarily unavailable',
+        isUnavailable: true,
+        retryAfterSeconds: 5,
+        valid: false,
+      });
+      expect(mockLoggerService.warn).toHaveBeenCalledWith(
+        'Authentication check timed out',
+        { message: 'timeout of 5000ms exceeded' },
+      );
+      expect(mockLoggerService.error).not.toHaveBeenCalled();
     });
 
     it('treats an upstream 5xx as unavailable, not as a bad token', async () => {

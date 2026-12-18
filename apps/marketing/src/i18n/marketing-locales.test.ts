@@ -159,6 +159,10 @@ describe('splitLocalePath', () => {
     ['/', 'en', '/'],
     ['/es/use-cases/creators', 'es', '/use-cases/creators'],
     ['/frequently', 'en', '/frequently'],
+    // What `usePathname()` returns while a translated page is prerendered.
+    ['/locales/de', 'de', '/'],
+    ['/locales/fr/pricing', 'fr', '/pricing'],
+    ['/locales/unknown', 'en', '/locales/unknown'],
     [null, 'en', '/'],
   ] as const)('reads %s as %s %s', (pathname, locale, path) => {
     expect(splitLocalePath(pathname)).toEqual({ locale, path });

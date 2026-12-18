@@ -1,0 +1,27 @@
+{
+  "key": "thanksgiving-film-two-adults",
+  "label": "Thanksgiving film · Two adults",
+  "type": "video",
+  "description": "A narrated Thanksgiving story with a personalized poster and illustrated scenes.",
+  "cover": "https://cdn.genfeed.ai/assets/cards/presets/thanksgiving-film-two-adults.webp",
+  "prompt": "Follow a spare chair through a contemporary US gathering. Recall how a host or friend made someone feel welcome. Leave space for a long-distance thank-you. Show the stated bond through two viewpoints, including chosen family or friends. Assume no romance. Preserve supplied clothing and head coverings. Never infer beliefs, customs, ancestry or relationships. No invented rites, blessings, sacred text or religious figures. No colonial myths, Pilgrim costumes, Indigenous caricatures, ceremonial dress or invented symbols. Include foods, prayer and customs only if supplied.",
+  "values": {
+    "filmType": "two-adults",
+    "questionsKey": "story-film-questions-two-adults",
+    "scenesKey": "story-film-scenes-two-adults",
+    "styleKey": "story-film-style-feature",
+    "musicKey": "story-film-music-occasions",
+    "title": {
+      "en": "A Thanksgiving film for {{names}}",
+      "de": "Ein Thanksgiving-Film für {{names}}",
+      "fr": "Un film de Thanksgiving pour {{names}}",
+      "es": "Una película de Acción de Gracias para {{names}}"
+    },
+    "sample": {
+      "en": "For {{names}}: an extra chair made room for a favorite guest.",
+      "de": "Für {{names}}: Ein weiterer Stuhl machte Platz für einen Lieblingsgast.",
+      "fr": "Pour {{names}} : une chaise de plus pour un invité de cœur.",
+      "es": "Para {{names}}: una silla más para alguien muy especial."
+    }
+  }
+}

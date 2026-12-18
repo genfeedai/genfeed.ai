@@ -1,12 +1,16 @@
 'use client';
 
 import {
+  ButtonVariant,
   ComponentSize,
   INGREDIENT_READY_STATUSES,
   IngredientCategory,
   IngredientFormat,
 } from '@genfeedai/contracts';
-import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import {
+  APP_ROUTES,
+  WATERMARK_EXPORT_ERROR_NAME,
+} from '@genfeedai/contracts/constants';
 import type {
   IActionHandlers,
   ILoadingStates,
@@ -17,10 +21,14 @@ import {
   FLOATING_PANEL_SURFACE,
 } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { isVideoIngredient } from '@genfeedai/helpers/media/ingredient-type.helper';
+import { useAuthedService } from '@genfeedai/hooks/auth/use-authed-service/use-authed-service';
 import { useOrgUrl } from '@genfeedai/hooks/navigation/use-org-url';
 import type { StudioQuickActionsProps } from '@genfeedai/props/studio/studio.props';
+import { IngredientsService } from '@genfeedai/services/content/ingredients.service';
+import { NotificationsService } from '@genfeedai/services/core/notifications.service';
 import { useStoryboardEntry } from '@hooks/ui/use-storyboard-entry/use-storyboard-entry';
 import SaveAsCharacter from '@ui/characters/SaveAsCharacter';
+import { Button } from '@ui/primitives/button';
 import QuickActionButton from '@ui/quick-actions/button/QuickActionButton';
 import { useQuickActions } from '@ui/quick-actions/hooks/use-quick-actions/use-quick-actions';
 import QuickActionsMenu from '@ui/quick-actions/menu/QuickActionsMenu';
@@ -30,12 +38,11 @@ import {
   QUICK_ACTION_TRIGGER_SIZE_CLASS,
 } from '@ui/quick-actions/quick-actions.constants';
 import { MEDIA_ACTION_GROUP } from '@ui/styles/media-actions';
-import { Pencil } from 'lucide-react';
+import { Download, Maximize2, Pencil } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import IngredientContextActions from './IngredientContextActions';
-import IngredientDownloadButton from './IngredientDownloadButton';
 
 type Exhaustive<T> = {
   [K in keyof T]: T[K] | undefined;
@@ -88,6 +95,7 @@ function pickActionHandlers(
     onShare: props.onShare,
     onSquare: props.onSquare,
     onToggleFavorite: props.onToggleFavorite,
+    onTranslate: props.onTranslate,
     onTrim: props.onTrim,
     onUpscale: props.onUpscale,
     onUseAsVideoReference:
@@ -178,6 +186,7 @@ function IngredientQuickActionsContent(
     onCopy,
     onDownload,
     onMenuOpenChange,
+    onOpenFullSize,
     onRefresh,
     onReprompt,
     onScopeChange,
@@ -186,9 +195,16 @@ function IngredientQuickActionsContent(
   } = props;
 
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isWatermarkedDownloading, setIsWatermarkedDownloading] =
+    useState(false);
+  const downloadInFlightRef = useRef(false);
   const { push } = useRouter();
   const { href } = useOrgUrl();
   const translate = useTranslations('ui.quickActions');
+  const translateDownload = useTranslations('ui.watermarkDownload');
+  const getIngredientsService = useAuthedService((token) =>
+    IngredientsService.getInstance(token),
+  );
 
   const storyboardEntry = useStoryboardEntry();
   const canCreateStoryboard = Boolean(
@@ -225,6 +241,10 @@ function IngredientQuickActionsContent(
         [IngredientFormat.LANDSCAPE]: resizeTo(IngredientFormat.LANDSCAPE),
         [IngredientFormat.PORTRAIT]: resizeTo(IngredientFormat.PORTRAIT),
         [IngredientFormat.SQUARE]: resizeTo(IngredientFormat.SQUARE),
+      },
+      translate: {
+        label: translate('translate'),
+        tooltip: translate('translateTooltip'),
       },
     };
   }, [translate]);
@@ -282,6 +302,46 @@ function IngredientQuickActionsContent(
     [handleMenuOpenChange],
   );
 
+  const runDownload = useCallback(
+    async (watermark: boolean) => {
+      if (!selectedIngredient || !onDownload || downloadInFlightRef.current) {
+        return;
+      }
+      downloadInFlightRef.current = true;
+      if (watermark) {
+        setIsWatermarkedDownloading(true);
+      }
+      try {
+        if (watermark) {
+          const service = await getIngredientsService();
+          await service.downloadWatermarked(selectedIngredient.id);
+        } else {
+          await onDownload(selectedIngredient);
+        }
+      } catch (error) {
+        const reason =
+          watermark &&
+          error instanceof Error &&
+          error.name === WATERMARK_EXPORT_ERROR_NAME
+            ? error.message
+            : null;
+        NotificationsService.getInstance().error(
+          translateDownload('errorTitle'),
+          {
+            description:
+              reason ??
+              translateDownload(watermark ? 'watermarkError' : 'error'),
+            duration: 10_000,
+          },
+        );
+      } finally {
+        downloadInFlightRef.current = false;
+        setIsWatermarkedDownloading(false);
+      }
+    },
+    [getIngredientsService, onDownload, selectedIngredient, translateDownload],
+  );
+
   if (!selectedIngredient) {
     return null;
   }
@@ -289,34 +349,72 @@ function IngredientQuickActionsContent(
     actions.length === 0 &&
     contextActions.length === 0 &&
     characterActions.length === 0 &&
-    editingActions.length === 0
+    editingActions.length === 0 &&
+    !(isMasonryCompact && onOpenFullSize)
   ) {
     return null;
   }
 
-  const downloadAction = actions.find((action) => action.id === 'download');
-  const downloadControl =
-    WATERMARK_CATEGORIES.has(selectedIngredient.category) &&
-    onDownload &&
-    downloadAction ? (
-      <IngredientDownloadButton
-        ingredientId={selectedIngredient.id}
-        disabled={downloadAction.isDisabled || downloadAction.isLoading}
-        onDownloadOriginal={() => onDownload(selectedIngredient)}
-        isCompact={isMasonryCompact}
+  const openFullSizeControl =
+    isMasonryCompact && onOpenFullSize ? (
+      <Button
+        variant={ButtonVariant.UNSTYLED}
+        withWrapper={false}
+        className={cn(
+          QUICK_ACTION_TRIGGER_CLASS,
+          QUICK_ACTION_COMPACT_TRIGGER_CLASS,
+        )}
+        ariaLabel={translate('openFullSize')}
+        tooltip={translate('openFullSize')}
+        tooltipPosition="top"
+        icon={<Maximize2 aria-hidden="true" className="size-4" />}
+        onClick={() => onOpenFullSize(selectedIngredient)}
       />
     ) : null;
 
-  const visibleActions = (items: IQuickAction[]) =>
-    downloadControl
-      ? items.filter((action) => action.id !== 'download')
-      : items;
+  const downloadAction = actions.find((action) => action.id === 'download');
+  const hasWatermarkDownload = Boolean(
+    WATERMARK_CATEGORIES.has(selectedIngredient.category) &&
+      onDownload &&
+      downloadAction,
+  );
+  const downloadMenuActions: IQuickAction[] =
+    hasWatermarkDownload && downloadAction
+      ? [
+          {
+            icon: <Download className="size-4" />,
+            id: 'download',
+            isDisabled: downloadAction.isDisabled || isWatermarkedDownloading,
+            isLoading: downloadAction.isLoading,
+            label: translateDownload('original'),
+            onClick: () => runDownload(false),
+            sectionLabel: downloadAction.sectionLabel,
+            showInMenu: true,
+          },
+          {
+            icon: <Download className="size-4" />,
+            id: 'download-watermarked',
+            isDisabled: downloadAction.isDisabled || downloadAction.isLoading,
+            isLoading: isWatermarkedDownloading,
+            label: translateDownload('branded'),
+            onClick: () => runDownload(true),
+            sectionLabel: downloadAction.sectionLabel,
+            showInMenu: true,
+          },
+        ]
+      : downloadAction
+        ? [downloadAction]
+        : [];
 
-  const overflowMenuActions = visibleActions([
+  const withoutDownload = (items: IQuickAction[]) =>
+    items.filter((action) => action.id !== 'download');
+
+  const overflowMenuActions = [
     ...editingActions,
-    ...(isMasonryCompact ? actions : menuActions),
+    ...withoutDownload(isMasonryCompact ? actions : menuActions),
+    ...downloadMenuActions,
     ...characterActions,
-  ]);
+  ];
 
   const overflowMenu =
     overflowMenuActions.length > 0 ? (
@@ -332,8 +430,19 @@ function IngredientQuickActionsContent(
       />
     ) : null;
 
-  const renderPrimaryButtons = (showPublishLabel: boolean) =>
-    visibleActions(primaryActions).map((action) => (
+  const nonDownloadPrimary = withoutDownload(primaryActions);
+  const secondaryPrimaryActions = nonDownloadPrimary.filter(
+    (action) => action.id !== 'publish',
+  );
+  const publishPrimaryAction = nonDownloadPrimary.find(
+    (action) => action.id === 'publish',
+  );
+
+  const renderActionButtons = (
+    items: IQuickAction[],
+    showPublishLabel: boolean,
+  ) =>
+    items.map((action) => (
       <QuickActionButton
         key={action.id}
         action={action}
@@ -352,16 +461,18 @@ function IngredientQuickActionsContent(
   );
 
   // Inside a sidebar header the actions are part of the header, not a floating
-  // pill: one flat row with Publish as the labelled primary action.
+  // pill: secondary icon controls first, then Publish as the trailing primary CTA.
   if (isHeaderEmbedded) {
     return (
       <div
         className="flex items-center gap-1"
         data-testid="header-embedded-actions"
       >
-        {downloadControl}
-        {renderPrimaryButtons(true)}
+        {renderActionButtons(secondaryPrimaryActions, false)}
         {overflowMenu}
+        {publishPrimaryAction
+          ? renderActionButtons([publishPrimaryAction], true)
+          : null}
       </div>
     );
   }
@@ -376,7 +487,7 @@ function IngredientQuickActionsContent(
           data-testid="masonry-compact-actions"
           className={cn(sharedShellClassName, 'flex items-center gap-0.5')}
         >
-          {downloadControl}
+          {openFullSizeControl}
           {overflowMenu}
         </div>
       </div>
@@ -407,9 +518,11 @@ function IngredientQuickActionsContent(
         data-testid="primary-actions-group"
         className={cn(sharedShellClassName, 'flex items-center gap-1')}
       >
-        {downloadControl}
-        {renderPrimaryButtons(false)}
+        {renderActionButtons(secondaryPrimaryActions, false)}
         {overflowMenu}
+        {publishPrimaryAction
+          ? renderActionButtons([publishPrimaryAction], false)
+          : null}
       </div>
     </div>
   );

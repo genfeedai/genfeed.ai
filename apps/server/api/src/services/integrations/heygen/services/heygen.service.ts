@@ -2,7 +2,10 @@ import { createHash, randomUUID } from 'node:crypto';
 import { ApiKeyHelperService } from '@api/services/api-key/api-key-helper.service';
 import { ByokService } from '@api/services/byok/byok.service';
 import { HeyGenSubmissionRejectedError } from '@api/services/integrations/heygen/errors/heygen-submission-rejected.error';
-import { buildHeyGenAvatarEngineFields } from '@api/services/integrations/heygen/helpers/heygen-avatar-engine';
+import {
+  buildAvatar6Fields,
+  buildHeyGenAvatarEngineFields,
+} from '@api/services/integrations/heygen/helpers/heygen-avatar-engine';
 import {
   catalogPageSchema,
   groupSchema,
@@ -35,6 +38,7 @@ import {
   readHeyGenVideoId,
   readHeyGenVideoStatus,
 } from '@api/services/integrations/heygen/helpers/heygen-video';
+import { resolveHeyGenStatusUrl } from '@api/services/integrations/heygen/helpers/heygen-video-translation';
 import {
   type HeyGenVoiceListing,
   listPersonalHeyGenVoices,
@@ -46,6 +50,10 @@ import type {
   HeyGenNativeAvatar,
   ResolvedHeyGenConnection,
 } from '@api/services/integrations/heygen/heygen-identity.types';
+import {
+  HEYGEN_NOT_CONNECTED_MESSAGE,
+  isHeyGenPlatformKeyEnabled,
+} from '@api/services/integrations/heygen/heygen-platform-access';
 import type {
   HeyGenSpeechInput as HeyGenSpeechRequest,
   HeyGenSpeechResult,
@@ -55,6 +63,7 @@ import {
   type AvatarVideoAspectRatio,
   type HeyGenAvatar6Resolution,
   type HeyGenAvatarEngine,
+  isHeyGenAvatar6Engine,
 } from '@genfeedai/contracts/constants';
 import type {
   HeyGenAvatarCatalogPage,
@@ -99,35 +108,37 @@ export class HeyGenService {
     return this.apiKeyHelperService.getApiKey(ApiKeyCategory.HEYGEN);
   }
 
+  /**
+   * While the platform key is off, a `platform` reference resolves to the
+   * organization's own key, so saved public avatars and voices keep working.
+   */
   public async resolveOrganizationConnection(
     organizationId: string,
     kind?: 'byok' | 'platform',
   ): Promise<ResolvedHeyGenConnection> {
-    if (kind !== 'platform') {
-      const credential = await this.byokService.lookupApiKeyWithIdentity(
-        organizationId,
-        ByokProvider.HEYGEN,
-      );
-      if (credential)
-        return {
-          apiKey: credential.apiKey,
-          binding: {
-            provider: 'heygen',
-            kind: 'byok',
-            organizationId,
-            credentialVersionId: credential.credentialId,
-          },
-        };
+    if (kind !== 'platform' || !isHeyGenPlatformKeyEnabled()) {
+      const own = await this.lookupOwnConnection(organizationId);
+      if (own) return own;
       if (kind === 'byok')
         throw new BadRequestException(
           'Reconnect your personal HeyGen account to use this identity.',
         );
+      if (!isHeyGenPlatformKeyEnabled())
+        throw new BadRequestException(HEYGEN_NOT_CONNECTED_MESSAGE);
     }
-    const apiKey = this.getApiKey();
-    if (!apiKey)
+    const connection = this.platformConnection(organizationId);
+    if (!connection)
       throw new BadRequestException(
         'The public HeyGen connection is unavailable.',
       );
+    return connection;
+  }
+
+  private platformConnection(
+    organizationId: string,
+  ): ResolvedHeyGenConnection | undefined {
+    const apiKey = this.getApiKey();
+    if (!apiKey) return undefined;
     return {
       apiKey,
       binding: {
@@ -137,6 +148,34 @@ export class HeyGenService {
         credentialVersionId: this.platformCredentialVersion(apiKey),
       },
     };
+  }
+
+  private async lookupOwnConnection(
+    organizationId: string,
+  ): Promise<ResolvedHeyGenConnection | undefined> {
+    const credential = await this.byokService.lookupApiKeyWithIdentity(
+      organizationId,
+      ByokProvider.HEYGEN,
+    );
+    if (!credential) return undefined;
+    return {
+      apiKey: credential.apiKey,
+      binding: {
+        provider: 'heygen',
+        kind: 'byok',
+        organizationId,
+        credentialVersionId: credential.credentialId,
+      },
+    };
+  }
+
+  /** The connection that serves HeyGen's public catalogue, if there is one. */
+  public async lookupPublicConnection(
+    organizationId: string,
+  ): Promise<ResolvedHeyGenConnection | undefined> {
+    return isHeyGenPlatformKeyEnabled()
+      ? this.platformConnection(organizationId)
+      : this.lookupOwnConnection(organizationId);
   }
 
   public platformCredentialVersion(apiKey: string): string {
@@ -226,10 +265,15 @@ export class HeyGenService {
     _userId?: string,
     apiKeyOverride?: string,
     aspectRatio: AvatarVideoAspectRatio = '9:16',
+    engine: HeyGenAvatarEngine = 'avatar_iv',
+    resolution: HeyGenAvatar6Resolution = '1080p',
+    motion?: HeyGenAvatarMotion,
   ): Promise<string> {
     const speech =
       typeof voiceInput === 'string' ? { audioUrl: voiceInput } : voiceInput;
     const audioUrl = speech.audioUrl?.trim();
+    if (engine === 'avatar_v')
+      throw new BadRequestException('Avatar V requires a digital twin.');
     if (!photoUrl.trim())
       throw new BadRequestException('A photo URL is required');
     if (!audioUrl && (!speech.voiceId?.trim() || !speech.inputText?.trim())) {
@@ -245,7 +289,12 @@ export class HeyGenService {
         ? { audio_url: audioUrl }
         : { script: speech.inputText, voice_id: speech.voiceId }),
       aspect_ratio: aspectRatio,
-      resolution: aspectRatio === '1:1' ? '1080p' : '720p',
+      ...(isHeyGenAvatar6Engine(engine)
+        ? buildAvatar6Fields(engine, resolution, motion)
+        : {
+            engine: { type: 'avatar_iv' },
+            resolution: aspectRatio === '1:1' ? '1080p' : '720p',
+          }),
       callback_id: metadataId,
     });
   }
@@ -383,7 +432,7 @@ export class HeyGenService {
     }));
   }
 
-  /** Stock voices on the platform key, read live (the sync and DB fallback). */
+  /** Stock voices, read live (the fallback for an empty voice table). */
   public getPublicVoices(
     organizationId: string,
   ): Promise<HeyGenCatalogVoice[]> {
@@ -400,14 +449,10 @@ export class HeyGenService {
   private voiceListing(): HeyGenVoiceListing {
     return {
       constructorName: this.constructorName,
-      getPlatformApiKey: () => this.getApiKey(),
-      lookupPersonalCredential: (organizationId) =>
-        this.byokService.lookupApiKeyWithIdentity(
-          organizationId,
-          ByokProvider.HEYGEN,
-        ),
-      platformCredentialVersion: (apiKey) =>
-        this.platformCredentialVersion(apiKey),
+      lookupPersonalConnection: (organizationId) =>
+        this.lookupOwnConnection(organizationId),
+      lookupPublicConnection: (organizationId) =>
+        this.lookupPublicConnection(organizationId),
       readVoiceCatalog: (connection, ownership) =>
         this.readVoiceCatalog(connection, ownership),
       warn: (message, context) => this.loggerService.warn(message, context),
@@ -481,23 +526,12 @@ export class HeyGenService {
     cursor?: string,
   ): Promise<HeyGenAvatarCatalogPage> {
     // Check binding storage even for public pages; lookup failure is not absence.
-    const credential = await this.byokService.lookupApiKeyWithIdentity(
-      organizationId,
-      ByokProvider.HEYGEN,
-    );
-    if (ownership === 'private' && !credential)
+    const own = await this.lookupOwnConnection(organizationId);
+    if (!own && (ownership === 'private' || !isHeyGenPlatformKeyEnabled()))
       return { avatars: [], ownership, nextCursor: null };
     const connection =
-      ownership === 'private' && credential
-        ? {
-            apiKey: credential.apiKey,
-            binding: {
-              provider: 'heygen' as const,
-              kind: 'byok' as const,
-              organizationId,
-              credentialVersionId: credential.credentialId,
-            },
-          }
+      own && (ownership === 'private' || !isHeyGenPlatformKeyEnabled())
+        ? own
         : await this.resolveOrganizationConnection(organizationId, 'platform');
     const page = await this.readCatalogPage(
       '/avatars/looks',
@@ -528,46 +562,17 @@ export class HeyGenService {
   ): Promise<T[]> {
     const orgId = organizationId ?? 'platform';
     // Entitlement/storage failures must not be mistaken for a missing binding.
-    const credential = organizationId
-      ? await this.byokService.lookupApiKeyWithIdentity(
-          orgId,
-          ByokProvider.HEYGEN,
-        )
+    const own = organizationId
+      ? await this.lookupOwnConnection(orgId)
       : undefined;
-    const platformKey = this.getApiKey();
-    if (!organizationId && !platformKey)
+    const publicConnection = isHeyGenPlatformKeyEnabled()
+      ? this.platformConnection(orgId)
+      : own;
+    if (!organizationId && !publicConnection)
       throw new BadRequestException('Connect HeyGen to load identities.');
     const sources: Promise<T[]>[] = [];
-    if (platformKey)
-      sources.push(
-        read(
-          {
-            apiKey: platformKey,
-            binding: {
-              provider: 'heygen',
-              kind: 'platform',
-              organizationId: orgId,
-              credentialVersionId: this.platformCredentialVersion(platformKey),
-            },
-          },
-          'public',
-        ),
-      );
-    if (credential)
-      sources.push(
-        read(
-          {
-            apiKey: credential.apiKey,
-            binding: {
-              provider: 'heygen',
-              kind: 'byok',
-              organizationId: orgId,
-              credentialVersionId: credential.credentialId,
-            },
-          },
-          'private',
-        ),
-      );
+    if (publicConnection) sources.push(read(publicConnection, 'public'));
+    if (own) sources.push(read(own, 'private'));
     const results = await Promise.allSettled(sources);
     if (
       results.length &&
@@ -933,14 +938,17 @@ export class HeyGenService {
     }
   }
 
+  /** Reads an accepted render, on the platform key when that key submitted it. */
   async readVideoRequest(
     videoId: string,
     apiKeyOverride?: string,
   ): Promise<VideoProviderRequestState> {
-    const result = await this.readModelVideo(
-      videoId,
-      await this.resolveApiKey(apiKeyOverride),
-    );
+    const apiKey = apiKeyOverride || this.getApiKey();
+    if (!apiKey)
+      throw new BadRequestException(
+        'The public HeyGen connection is unavailable.',
+      );
+    const result = await this.readModelVideo(videoId, apiKey);
     if (
       result.status === 'completed' &&
       'videoUrl' in result &&
@@ -960,12 +968,20 @@ export class HeyGenService {
 
   private async readModelVideo(videoId: string, apiKey: string) {
     try {
-      const response = await firstValueFrom(
-        this.httpService.get(heyGenVideoStatusUrl(videoId), {
-          headers: this.getHeaders(apiKey),
-        }),
+      const read = async (url: string): Promise<unknown> => {
+        const response = await firstValueFrom(
+          this.httpService.get(url, { headers: this.getHeaders(apiKey) }),
+        );
+        return response.data;
+      };
+      const statusUrl = await resolveHeyGenStatusUrl(
+        videoId,
+        heyGenVideoStatusUrl,
+        read,
       );
-      return readHeyGenVideoStatus(response.data);
+      return statusUrl
+        ? readHeyGenVideoStatus(await read(statusUrl))
+        : { status: 'pending' };
     } catch (error: unknown) {
       const statusCode = isAxiosError(error)
         ? error.response?.status

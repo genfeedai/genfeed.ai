@@ -101,6 +101,8 @@ export type VideoGenerationSaveDocumentsResult = Awaited<
 >;
 
 export interface ResolvedVideoGenerationRequest {
+  /** Why Auto picked the model; absent when the request or a default named it. */
+  autoModel?: GenerationHarnessReceipt['autoModel'];
   sourceVideo?: import('@genfeedai/contracts/api-types/contracts/generation-brief.contract').SourceVideoEdit;
   audioReferenceUrls?: ReadonlyMap<string, string>;
   brand: VideoGenerationResolvedBrand;

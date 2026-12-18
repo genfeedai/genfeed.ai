@@ -48,7 +48,11 @@ const InsightListCard = memo(function InsightListCard({
   if (insights.length === 0) {
     return (
       <Card data-testid="insight-list-card" className={className}>
-        <EmptyState icon={Lightbulb} title={translate('emptyTitle')} />
+        <EmptyState
+          preview="rows"
+          icon={Lightbulb}
+          title={translate('emptyTitle')}
+        />
       </Card>
     );
   }

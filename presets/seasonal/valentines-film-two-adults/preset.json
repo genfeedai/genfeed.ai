@@ -1,0 +1,27 @@
+{
+  "key": "valentines-film-two-adults",
+  "label": "Valentine’s film · Two adults",
+  "type": "video",
+  "description": "A narrated Valentine’s story for two friends or relatives, with a personalized poster and illustrated scenes.",
+  "cover": "https://cdn.genfeed.ai/assets/cards/presets/valentines-film-two-adults.webp",
+  "prompt": "A paper heart posted years ago finally arrives, with a small drawing of the day everything clicked between these two people. Keep the bond exactly as they named it, platonic unless they say otherwise. Close on the heart pinned up where both can see it, beside a warm lamp.",
+  "values": {
+    "filmType": "two-adults",
+    "questionsKey": "story-film-questions-two-adults",
+    "scenesKey": "story-film-scenes-two-adults",
+    "styleKey": "story-film-style-valentines",
+    "musicKey": "story-film-music-valentines",
+    "title": {
+      "en": "A Valentine’s film for {{names}}",
+      "de": "Ein Valentinsfilm für {{names}}",
+      "fr": "Un film de Saint-Valentin pour {{names}}",
+      "es": "Una película de San Valentín para {{names}}"
+    },
+    "sample": {
+      "en": "For {{names}}, a paper heart took the long way round and arrived right on time.",
+      "de": "Für {{names}} nahm ein Papierherz einen Umweg und kam genau richtig an.",
+      "fr": "Pour {{names}}, un cœur en papier a pris le chemin le plus long et est arrivé au bon moment.",
+      "es": "Para {{names}}, un corazón de papel dio un rodeo y llegó justo a tiempo."
+    }
+  }
+}

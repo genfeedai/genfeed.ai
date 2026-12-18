@@ -29,7 +29,10 @@ import type {
   PreparedAgentTurnState,
 } from '@api/services/agent-orchestrator/agent-turn-workflow-execution.service';
 import { AgentMediaTextGenerationService } from '@api/services/agent-orchestrator/tools/agent-media-text-generation.service';
-import { buildCadenceMediaPrompt } from '@api/services/agent-orchestrator/utils/agent-cadence-media-prompt.util';
+import {
+  buildCadenceMediaPrompt,
+  resolveCadenceVideoStyle,
+} from '@api/services/agent-orchestrator/utils/agent-cadence-media-prompt.util';
 import {
   ActivitySource,
   AgentStrategyRunStatus,
@@ -300,7 +303,11 @@ export class AgentCadenceExecutionService {
   }> {
     const asset = await this.media.generate(
       media,
-      buildCadenceMediaPrompt(input.opportunity.topic, String(data.content)),
+      buildCadenceMediaPrompt(
+        input.opportunity.topic,
+        String(data.content),
+        resolveCadenceVideoStyle(media.kind, input.strategy.videoPreset),
+      ),
       {
         organizationId: state.organizationId,
         runId: state.executionId,
@@ -370,13 +377,18 @@ export class AgentCadenceExecutionService {
       };
     return this.media.quote(
       input.format,
-      buildCadenceMediaPrompt(input.opportunity.topic),
+      input.platform,
+      buildCadenceMediaPrompt(
+        input.opportunity.topic,
+        undefined,
+        resolveCadenceVideoStyle(input.format, input.strategy.videoPreset),
+      ),
       {
         brandId: strategy.brandId,
         organizationId: state.organizationId,
         userId: state.userId,
       },
-      Math.max(0, input.creditBudget - GENERATE_CONTENT_TEXT_CREDITS),
+      Math.max(0, input.creditShare - GENERATE_CONTENT_TEXT_CREDITS),
     );
   }
 

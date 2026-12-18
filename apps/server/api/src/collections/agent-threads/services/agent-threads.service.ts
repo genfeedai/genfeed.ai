@@ -12,6 +12,7 @@ import { NotFoundException } from '@api/exceptions/not-found.exception';
 import type { PageWindow } from '@api/helpers/dto/pagination-query.dto';
 import { buildPaginatedResult } from '@api/helpers/utils/paginated-result/paginated-result.util';
 import { scopedWhere } from '@api/index';
+import type { BranchAgentThreadDto } from '@api/services/agent-threading/dto/agent-thread-runtime.dto';
 import type { AgentThreadSnapshotDocument } from '@api/services/agent-threading/schemas/agent-thread-snapshot.schema';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { BaseService } from '@api/shared/services/base/base.service';
@@ -28,7 +29,10 @@ import {
   IngredientCategory,
   resolveAgentRuntimeState,
 } from '@genfeedai/contracts';
-import { AGENT_EXTERNAL_RUNTIME_THREAD_SOURCE } from '@genfeedai/contracts/constants';
+import {
+  AGENT_EXTERNAL_RUNTIME_THREAD_SOURCE,
+  APP_ROUTES,
+} from '@genfeedai/contracts/constants';
 import type {
   AgentThreadRunState,
   AgentThreadRunStatus,
@@ -319,6 +323,7 @@ export class AgentThreadsService extends BaseService<
       metadata: {
         externalRuntime: {
           billing: 'user-subscription',
+          ...(input.turnId ? { turnId: input.turnId } : {}),
           completedAt,
           ...(input.model ? { model: input.model } : {}),
           runtimeKey: input.runtimeKey,
@@ -365,6 +370,7 @@ export class AgentThreadsService extends BaseService<
     threadId: string,
     organizationId: string,
     userId: string,
+    options?: BranchAgentThreadDto,
   ): Promise<AgentRoomDocument> {
     const parent = await this.findOne(
       scopedWhere(organizationId, { id: threadId, userId }),
@@ -374,7 +380,15 @@ export class AgentThreadsService extends BaseService<
       throw new NotFoundException('Thread', threadId);
     }
 
+    const cutoff = options?.sourceTurnId
+      ? await this.agentMessagesService.findBranchCutoff(
+          threadId,
+          organizationId,
+          options.sourceTurnId,
+        )
+      : undefined;
     const cloned = await this.create({
+      ...(parent.runtimeKey ? { runtimeKey: parent.runtimeKey } : {}),
       brandId: parent.brandId,
       contextVersion: 1,
       isLegacyBrandFallbackEligible: false,
@@ -396,7 +410,9 @@ export class AgentThreadsService extends BaseService<
             },
           ]
         : [],
-      title: parent.title ? `${parent.title} (branch)` : 'Branched thread',
+      title:
+        options?.title?.trim() ||
+        (parent.title ? `${parent.title} (branch)` : 'Branched thread'),
       userId,
     });
 
@@ -404,6 +420,7 @@ export class AgentThreadsService extends BaseService<
       threadId,
       cloned.id,
       organizationId,
+      cutoff,
     );
 
     return cloned;
@@ -619,7 +636,8 @@ export class AgentThreadsService extends BaseService<
         runs.push({
           brandId: thread.brandId ?? null,
           brandLabel: null,
-          decisionHref: thread.decisionHref ?? `/agent/${thread.id}`,
+          decisionHref:
+            thread.decisionHref ?? `${APP_ROUTES.AGENT.ROOT}/${thread.id}`,
           id: thread.runId ?? `thread-run:${thread.id}`,
           inputRequestId: this.readInputRequestIdFromHref(thread.decisionHref),
           isProjectionStale: false,
@@ -683,7 +701,7 @@ export class AgentThreadsService extends BaseService<
       return {
         attentionState:
           runtimeState === AgentRuntimeState.RUNNING ? 'running' : null,
-        decisionHref: `/agent/${threadId}`,
+        decisionHref: `${APP_ROUTES.AGENT.ROOT}/${threadId}`,
         lastActivityAt: latestExecution?.createdAt?.toISOString(),
         lastGeneratedAssetUrl: lastGeneratedAsset?.url,
         pendingInputCount,
@@ -963,7 +981,9 @@ export class AgentThreadsService extends BaseService<
       search.set('decision', 'confirmation');
     }
     const query = search.toString();
-    return query ? `/agent/${threadId}?${query}` : `/agent/${threadId}`;
+    return query
+      ? `${APP_ROUTES.AGENT.ROOT}/${threadId}?${query}`
+      : `${APP_ROUTES.AGENT.ROOT}/${threadId}`;
   }
 
   private readInputRequestIdFromHref(href?: string): string | null {

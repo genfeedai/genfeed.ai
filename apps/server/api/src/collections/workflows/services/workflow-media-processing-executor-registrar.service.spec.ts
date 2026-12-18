@@ -2,6 +2,7 @@ import type { AvatarVideoGenerationService } from '@api/collections/videos/servi
 import { WorkflowEngineExecutorHelperService } from '@api/collections/workflows/services/workflow-engine-executor-helper.service';
 import { WorkflowMediaProcessingExecutorRegistrarService } from '@api/collections/workflows/services/workflow-media-processing-executor-registrar.service';
 import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
+import { metadataTableWorld } from '@api-test/fixtures/metadata-row.world';
 import {
   createExecutableActionNode,
   type INodeExecutor,
@@ -31,6 +32,16 @@ const wrapEngineExecutor =
         node: args[0],
       })
     ).data;
+
+/** Issues one URL per id that names the organization and the id. */
+function signingIssuer(): AuthorizedMediaUrlService {
+  return {
+    issueServerPublish: async (organizationId: string, ids: string[]) =>
+      new Map(
+        ids.map((id) => [id, `https://signed.test/${organizationId}/${id}`]),
+      ),
+  } as unknown as AuthorizedMediaUrlService;
+}
 
 function getActionExecutor(
   engine: WorkflowEngine,
@@ -252,6 +263,132 @@ describe('WorkflowMediaProcessingExecutorRegistrarService brandCover', () => {
   });
 });
 
+describe('WorkflowMediaProcessingExecutorRegistrarService videoFrameExtract', () => {
+  const context = {
+    organizationId: 'org-1',
+    runId: 'run-1',
+    userId: 'user-1',
+    workflowId: 'workflow-1',
+    workflowVersionId: 'version-1',
+  };
+  const sourceUrl = 'https://media.example/videos/video-1';
+
+  function setup(upload: () => Promise<Record<string, unknown>>) {
+    const metadata = metadataTableWorld();
+    const statuses = new Map<string, string>();
+    const helper = {
+      buildImageIngredientUrl: (id: string) =>
+        `https://media.example/images/${id}`,
+      completeOutput: async (id: string) => {
+        statuses.set(id, 'GENERATED');
+      },
+      createWorkflowOutputIngredient: async (args: {
+        brandId: string;
+        parentIngredientId: string;
+      }) => {
+        const ingredientId = `frame-of-${args.parentIngredientId}-${args.brandId}`;
+        statuses.set(ingredientId, 'PROCESSING');
+        return { ingredientId, metadataId: 'metadata-1' };
+      },
+      extractIngredientId: () => 'video-1',
+      extractMediaUrl: (value: unknown) => value,
+      failOutput: async (id: string) => {
+        statuses.set(id, 'FAILED');
+      },
+      getOptionalNumberConfig: (
+        source: Record<string, unknown>,
+        key: string,
+        fallback: number,
+      ) => (typeof source[key] === 'number' ? source[key] : fallback),
+      patchMetadata: metadata.patch,
+      readConfigString: (source: Record<string, unknown>, key: string) =>
+        typeof source[key] === 'string' ? source[key] : undefined,
+      requireMediaAsset: async (_value: unknown, organizationId: string) => {
+        if (organizationId !== 'org-1') {
+          throw new Error('Library media asset not found');
+        }
+        return { brandId: 'brand-1', id: 'video-1', storageKey: 'video-1' };
+      },
+      wrapEngineExecutor,
+    } as unknown as WorkflowEngineExecutorHelperService;
+    const files = {
+      extractMetadataFromUrl: async () => ({ duration: 8, width: 1080 }),
+      generateThumbnail: async (_url: string, id: string, seconds: number) => ({
+        ingredientId: id,
+        thumbnailUrl: `https://media.example/thumbnails/${id}-${seconds}`,
+      }),
+      getPresignedDownloadUrl: async () => 'https://signed.example/video-1',
+      uploadToS3: vi.fn(upload),
+    };
+    const engine = new WorkflowEngine();
+    new WorkflowMediaProcessingExecutorRegistrarService(
+      helper,
+      { isAuthorizedMediaDeliveryEnabled: false } as never,
+      undefined,
+      undefined,
+      undefined,
+      files as never,
+    ).register(engine);
+    const run = (config: Record<string, unknown>, organizationId = 'org-1') =>
+      getActionExecutor(engine, 'videoFrameExtract')?.(
+        {
+          config,
+          id: 'frame',
+          inputs: [],
+          label: 'Frame',
+          type: 'videoFrameExtract',
+        },
+        new Map<string, unknown>([['video', sourceUrl]]),
+        { ...context, organizationId },
+      );
+    return { files, metadata, run, statuses };
+  }
+  const stored = async () => ({
+    height: 1920,
+    publicUrl: 'https://media.example/stored',
+    s3Key: 'ingredients/images/stored',
+    width: 1080,
+  });
+
+  it.each([
+    [{ timestampSeconds: 0 }, 0],
+    [{ selectionMode: 'last' }, 7.95],
+  ])('saves the frame picked by %o as a Library image', async (config, at) => {
+    const { files, metadata, run, statuses } = setup(stored);
+    const image = 'https://media.example/images/frame-of-video-1-brand-1';
+    await expect(run(config)).resolves.toEqual({
+      image,
+      last_frame: image,
+      sourceVideo: sourceUrl,
+    });
+    expect(files.uploadToS3).toHaveBeenCalledWith(
+      'frame-of-video-1-brand-1',
+      'images',
+      { type: 'url', url: `https://media.example/thumbnails/video-1-${at}` },
+    );
+    expect(statuses.get('frame-of-video-1-brand-1')).toBe('GENERATED');
+    expect(metadata.rows).toEqual(
+      new Map([['metadata-1', { height: 1920, width: 1080 }]]),
+    );
+  });
+
+  it('marks the frame failed when it cannot be stored', async () => {
+    const { run, statuses } = setup(async () => {
+      throw new Error('storage down');
+    });
+    await expect(run({})).rejects.toThrow('storage down');
+    expect(statuses.get('frame-of-video-1-brand-1')).toBe('FAILED');
+  });
+
+  it('rejects a source video of another organization', async () => {
+    const { files, run } = setup(stored);
+    await expect(run({}, 'org-2')).rejects.toThrow(
+      'Library media asset not found',
+    );
+    expect(files.uploadToS3).not.toHaveBeenCalled();
+  });
+});
+
 describe('WorkflowMediaProcessingExecutorRegistrarService', () => {
   it('rejects an activated overlay issuer denial before fetching media or invoking files processing', async () => {
     const helper = {
@@ -391,6 +528,118 @@ describe('WorkflowMediaProcessingExecutorRegistrarService', () => {
     expect(files.audioOverlay).not.toHaveBeenCalled();
   });
 
+  const context = {
+    organizationId: 'org-1',
+    runId: 'run-1',
+    userId: 'user-1',
+    workflowId: 'workflow-1',
+    workflowVersionId: 'version-1',
+  };
+  it.each([
+    {
+      aspectRatio: '9:16',
+      isSigned: false,
+      photo: 'https://cdn/image.png',
+      sent: 'https://cdn/image.png',
+    },
+    {
+      aspectRatio: '16:9',
+      isSigned: false,
+      photo: 'wide-photo',
+      sent: 'https://cdn/images/wide-photo',
+    },
+    {
+      aspectRatio: '9:16',
+      isSigned: true,
+      photo: 'https://cdn/images/library-photo',
+      sent: 'https://signed.test/org-1/library-photo',
+    },
+    {
+      aspectRatio: '9:16',
+      isSigned: true,
+      photo: 'https://cdn/images/stored-file?Signature=abc',
+      sent: 'https://cdn/images/stored-file?Signature=abc',
+    },
+  ])(
+    'passes the chosen engine and shared speech to the $aspectRatio avatar with photo $photo',
+    async ({ aspectRatio, isSigned, photo, sent }) => {
+      const helper = {
+        createProviderContinuation: async () => ({
+          continuationId: 'continuation',
+        }),
+        markProviderContinuationSubmitted: vi.fn(),
+        extractIngredientId: (value: string) => value.split('/').at(-1),
+        buildMusicIngredientUrl: (id: string) => `https://cdn/musics/${id}`,
+        getAspectRatioConfig: (value: string) => value,
+        getOptionalStringInput: (values: Map<string, string>, key: string) =>
+          values.get(key),
+        getRequiredStringInput: (values: Map<string, string>, key: string) =>
+          values.get(key),
+        readConfigString: (config: Record<string, string>, key: string) =>
+          config[key],
+        wrapEngineExecutor,
+      };
+      const avatar = {
+        generateAvatarVideo: vi.fn(
+          async (
+            _params: unknown,
+            _context: unknown,
+            ready: (id: string) => Promise<void>,
+          ) => {
+            await ready('output');
+            return {
+              ingredientId: 'output',
+              externalId: 'provider-job',
+              status: 'processing',
+            };
+          },
+        ),
+      };
+      const engine = new WorkflowEngine();
+      new WorkflowMediaProcessingExecutorRegistrarService(
+        helper as unknown as WorkflowEngineExecutorHelperService,
+        asConfigService({
+          ingredientsEndpoint: 'https://cdn',
+          isAuthorizedMediaDeliveryEnabled: isSigned,
+        }),
+        avatar as unknown as AvatarVideoGenerationService,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        signingIssuer(),
+      ).register(engine);
+      await getActionExecutor(engine, 'aiAvatarVideo')?.(
+        {
+          id: 'presenter',
+          inputs: [],
+          label: 'Presenter',
+          type: 'aiAvatarVideo',
+          config: { aspectRatio, model: 'auto', brandId: 'brand-1' },
+        },
+        new Map([
+          ['script', 'Hello'],
+          ['audioUrl', 'https://cdn/musics/speech-1'],
+          ['photoUrl', photo],
+          ['model', 'heygen/heygen-avatar-6-turbo'],
+        ]),
+        context,
+      );
+      expect(avatar.generateAvatarVideo.mock.calls[0]?.[0]).toMatchObject({
+        aspectRatio,
+        model: 'heygen/heygen-avatar-6-turbo',
+        audioIngredientId: 'speech-1',
+        photoUrl: sent,
+      });
+    },
+  );
+
   describe('avatar submission intent', () => {
     it.each(['submission transport lost', 'accepted identity write failed'])(
       'does not convert %s into confirmed provider failure',
@@ -504,6 +753,7 @@ describe('WorkflowMediaProcessingExecutorRegistrarService', () => {
     };
 
     function createVideoQaHarness(options?: {
+      isAuthorizedMediaDeliveryEnabled?: boolean;
       requireMediaAsset?: ReturnType<typeof vi.fn>;
     }) {
       const requireMediaAsset =
@@ -557,7 +807,11 @@ describe('WorkflowMediaProcessingExecutorRegistrarService', () => {
       const engine = new WorkflowEngine();
       new WorkflowMediaProcessingExecutorRegistrarService(
         helper,
-        { get: vi.fn() } as never,
+        asConfigService({
+          ingredientsEndpoint: 'https://cdn.example/ingredients',
+          isAuthorizedMediaDeliveryEnabled:
+            options?.isAuthorizedMediaDeliveryEnabled ?? false,
+        }),
         undefined,
         undefined,
         undefined,
@@ -568,6 +822,8 @@ describe('WorkflowMediaProcessingExecutorRegistrarService', () => {
         undefined,
         undefined,
         continuityResolver as never,
+        undefined,
+        signingIssuer(),
       ).register(engine);
 
       return { continuityResolver, engine, files, requireMediaAsset };
@@ -608,6 +864,46 @@ describe('WorkflowMediaProcessingExecutorRegistrarService', () => {
           productReferenceUrls: ['https://cdn.test/product-1.png'],
         }),
       );
+    });
+
+    it('inspects Library media through signed URLs and leaves other URLs alone', async () => {
+      const { continuityResolver, engine, files } = createVideoQaHarness({
+        isAuthorizedMediaDeliveryEnabled: true,
+      });
+
+      const output = await getActionExecutor(engine, 'videoQa')?.(
+        {
+          config: {
+            characterReferenceUrls: [
+              'https://cdn.example/ingredients/images/character-1',
+            ],
+            isContinuityQaEnabled: true,
+            productReferenceUrls: ['https://shop.example/product.png'],
+          },
+          id: 'video-qa-1',
+          inputs: [],
+          label: 'Segment 1 Continuity QA',
+          type: 'videoQa',
+        },
+        new Map([['video', 'https://cdn.example/ingredients/videos/clip-1']]),
+        executionContext,
+      );
+
+      expect(files.inspectVideoQa).toHaveBeenCalledWith(
+        expect.objectContaining({
+          videoUrl: 'https://signed.test/org-1/clip-1',
+        }),
+      );
+      expect(continuityResolver.resolve).toHaveBeenCalledWith(
+        expect.objectContaining({
+          characterReferenceUrls: ['https://signed.test/org-1/character-1'],
+          productReferenceUrls: ['https://shop.example/product.png'],
+        }),
+      );
+      // The next node gets the stable URL, not a grant that expires.
+      expect(output).toMatchObject({
+        video: 'https://cdn.example/ingredients/videos/clip-1',
+      });
     });
 
     it('skips with canonical_references_unavailable when locked refs cannot be resolved', async () => {

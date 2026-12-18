@@ -5,7 +5,10 @@ vi.mock('@services/core/generation-entry-headers', () => ({
   getGenerationEntryHeaders: vi.fn(() => ({})),
 }));
 
-import { ORGANIZATION_CONTEXT_HEADER } from '@genfeedai/contracts/constants';
+import {
+  ORGANIZATION_CONTEXT_HEADER,
+  ORGANIZATION_CONTEXT_MISMATCH_MESSAGE,
+} from '@genfeedai/contracts/constants';
 import {
   clearRequestOrganizationId,
   requestOrganizationGate,
@@ -224,6 +227,36 @@ describe('AgentBaseApiService', () => {
         status: 403,
       });
     });
+
+    it.each([
+      [ORGANIZATION_CONTEXT_MISMATCH_MESSAGE, ['org_alpha']],
+      ['Insufficient permissions', []],
+    ])(
+      'should report a refused organization for a 403 saying "%s"',
+      async (detail, expected) => {
+        mockFetch.mockResolvedValueOnce({
+          json: vi.fn().mockResolvedValue({ errors: [{ detail }] }),
+          ok: false,
+          status: 403,
+        });
+        const refused: string[] = [];
+        const unsubscribe = requestOrganizationGate.subscribeToRefusals(
+          (id) => {
+            refused.push(id);
+          },
+        );
+        setRequestOrganizationId('org_alpha');
+
+        await expect(
+          new AgentBaseApiService(baseConfig).fetchJson(
+            'https://api.genfeed.ai/threads',
+          ),
+        ).rejects.toMatchObject({ status: 403 });
+        unsubscribe();
+
+        expect(refused).toEqual(expected);
+      },
+    );
 
     it('should extract error.detail from JSON API error format', async () => {
       mockFetch.mockResolvedValueOnce({

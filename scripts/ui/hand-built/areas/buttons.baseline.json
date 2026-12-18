@@ -61,9 +61,6 @@
     "apps/web/app/(protected)/[orgSlug]/[brandSlug]/library/voices/voice-catalog-row.tsx": {
       "button-restyle": 1
     },
-    "apps/web/app/(protected)/[orgSlug]/[brandSlug]/messages/messages-conversation-sidebar.tsx": {
-      "unstyled-look": 1
-    },
     "apps/web/app/(protected)/[orgSlug]/[brandSlug]/settings/brand-kit/setup/content.tsx": {
       "unstyled-look": 1
     },

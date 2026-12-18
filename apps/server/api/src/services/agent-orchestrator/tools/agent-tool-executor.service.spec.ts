@@ -6,7 +6,9 @@ import {
   agentPostPreviewInclude,
   agentPostPreviewPopulate,
 } from '@api/services/agent-orchestrator/tools/agent-post-preview.util';
-import { agentToolCreditEstimate } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
+import { agentToolCreditEstimate } from '@api/services/agent-orchestrator/tools/agent-tool-credit-estimate.util';
+import { testMediaTaskModel } from '@api/services/router/media-task-model.fixture';
+import { testTextTaskModel } from '@api/services/text-task-model/text-task-model.fixture';
 import { brandAccessFixture } from '@api/shared/testing/brand-access.fixture';
 import { requireUiAction } from '@api-test/helpers/agent-ui-action';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
@@ -1143,6 +1145,7 @@ describe('AgentToolExecutorService', () => {
       generationGateway as never,
       onboardingHandler,
       brandsService as never,
+      testMediaTaskModel(),
       contentQualityScorerService as never,
     );
     const mediaGenerationHandler = new AgentMediaGenerationToolHandler(
@@ -1175,6 +1178,7 @@ describe('AgentToolExecutorService', () => {
             status: 'none',
           }),
         } as never,
+        testTextTaskModel(),
       ),
       assetGenerationService,
       new AgentMediaTurboRunService(
@@ -1193,11 +1197,13 @@ describe('AgentToolExecutorService', () => {
         {} as never,
         {} as never,
         {} as never,
+        {} as never,
       ),
       {
         refusal: vi.fn().mockResolvedValue(null),
         record: vi.fn().mockResolvedValue(undefined),
       } as never,
+      { isAvailable: async () => true } as never,
     );
     const qualityHandler = new AgentQualityToolHandler(
       loggerService,
@@ -1232,6 +1238,7 @@ describe('AgentToolExecutorService', () => {
       brandsService as never,
       membersService as never,
       workflowsService as never,
+      { isAvailable: async () => true } as never,
       organizationSettingsService as never,
       voicesService as never,
     );
@@ -3000,6 +3007,43 @@ describe('AgentToolExecutorService', () => {
     expect(postGroupsService.publishNow).not.toHaveBeenCalled();
     expect(postsService.create).not.toHaveBeenCalled();
   });
+
+  // An agent turn reaches the executor without the /agent-tools controller, so
+  // the scope has to hold here too.
+  it.each([
+    [
+      'its own key context',
+      {
+        apiKeyContext: { isApiKey: true, scopes: [ApiKeyScope.POSTS_DRAFT] },
+      },
+    ],
+    [
+      'only the principal that started the turn',
+      {
+        initiatingPrincipal: {
+          isApiKey: true,
+          organizationId: testId('org'),
+          scopes: [ApiKeyScope.POSTS_DRAFT],
+          userId: testId('user'),
+        },
+      },
+    ],
+  ])(
+    'refuses to translate a video for a posting key carried as %s',
+    async (_label, identity) => {
+      const { service } = createService();
+
+      await expect(
+        service.executeTool(
+          'transform_media',
+          { languages: ['es'], operation: 'translate', videoId: 'video-1' },
+          { ...scopedContext(testId('brandvideo')), ...identity },
+        ),
+      ).rejects.toMatchObject({
+        response: expect.objectContaining({ code: 'API_KEY_SCOPE_REQUIRED' }),
+      });
+    },
+  );
 
   it('creates a scheduled canonical release without publishing it early', async () => {
     const {
@@ -6779,6 +6823,7 @@ describe('AgentToolExecutorService', () => {
               status: 'none',
             }),
           } as never,
+          testTextTaskModel(),
         ),
         new AgentMediaAssetGenerationService(
           loggerService,
@@ -6786,6 +6831,7 @@ describe('AgentToolExecutorService', () => {
           generationGatewayWithoutScorer as never,
           onboardingWithoutScorer,
           brandsService as never,
+          testMediaTaskModel(),
           undefined, // contentQualityScorerService intentionally absent
         ),
         new AgentMediaTurboRunService(
@@ -6801,6 +6847,7 @@ describe('AgentToolExecutorService', () => {
           refusal: vi.fn().mockResolvedValue(null),
           record: vi.fn().mockResolvedValue(undefined),
         } as never,
+        { isAvailable: async () => true } as never,
       ),
       new AgentToolCatalogHandler(),
       new AgentBrandContentToolHandler(
@@ -6815,6 +6862,7 @@ describe('AgentToolExecutorService', () => {
         brandsService as never,
         membersService as never,
         workflowsService as never,
+        { isAvailable: async () => true } as never,
         {
           findOne: vi.fn().mockResolvedValue({}),
           findOneSelect: delegateFindOneSelect(),

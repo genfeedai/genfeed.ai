@@ -170,16 +170,19 @@ Scopes are checked per endpoint. Requests missing a required scope return
 | Prompts | `prompts:read`, `prompts:create`, `prompts:update`, `prompts:delete` |
 | Articles | `articles:read`, `articles:create` |
 | Posts | `posts:draft`, `posts:schedule`, `posts:approve`, `posts:publish` |
-| Workspace | `brands:read`, `credits:read`, `analytics:read` |
+| Workspace | `brands:read`, `credits:read`, `analytics:read`, `ads:read` |
 
 Every `/brands` read route needs `brands:read`; a key with `brands:write` (minted
 server-side) reads too, and brand analytics also accept `analytics:read`.
+
+`ads:read` reads connected ad accounts. The person who created the key must be an
+owner, admin or analytics member of the organization when the call is made.
 
 The four self-service presets are:
 
 | Preset | Intent |
 | --- | --- |
-| `read` | Read-only access to content, brands, credits, and analytics. |
+| `read` | Read-only access to content, brands, credits, analytics, and connected ad accounts. |
 | `content` | Read and create videos, images, prompts and articles, read brands, and save post drafts. No scheduling or publishing. |
 | `mcp` | Content creation plus scheduling and approval. Approval-first: excludes direct publishing. |
 | `full` | Every self-service scope, including `posts:publish` and destructive updates. |

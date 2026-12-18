@@ -39,6 +39,10 @@ const section = <T extends z.ZodType>(item: T, min: number, max: number) =>
 const sections = {
   hero: z
     .strictObject({
+      /** The headline, when it says more than the event's name. */
+      title: text(120).optional(),
+      /** The last words of the headline, set apart. */
+      titleAccent: text(60).optional(),
       image: picture.optional(),
       video: clip.optional(),
       caption: text(120).optional(),
@@ -148,6 +152,8 @@ const localized = z.strictObject({
   ...heading,
   description: publicText,
   example: publicText,
+  /** The scene drawn from the example. */
+  exampleImage: picture.optional(),
   recipients: z.record(recipientKey, recipient),
   deadlineLabel: text(120).optional(),
   ...sections,

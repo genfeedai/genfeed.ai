@@ -1,4 +1,9 @@
-import type { FilmRecipient } from '@genfeedai/contracts/constants';
+// next.config loads this file, where workspace packages resolve as types only.
+import type {
+  ChristmasRecipient,
+  EventSlug,
+  FilmRecipient,
+} from '@genfeedai/contracts/constants';
 import type { MarketingLocale } from '@website-src/i18n/locale-codes';
 
 const phrases = {
@@ -14,6 +19,13 @@ const phrases = {
     'mit euch in den Hauptrollen',
     'avec vous dans le premier rôle',
     'contigo en el papel protagonista',
+  ],
+  /** Shown with the offer once the event's order date has passed. */
+  notGuaranteed: [
+    'We still make your film, but we can’t guarantee it arrives in time for the day itself.',
+    'Wir machen euren Film trotzdem, können aber nicht garantieren, dass er rechtzeitig zum Fest ankommt.',
+    'Nous réalisons toujours votre film, mais nous ne pouvons pas garantir qu’il arrive à temps pour le jour J.',
+    'Seguimos haciendo tu película, pero no podemos garantizar que llegue a tiempo para el día señalado.',
   ],
   intro: [
     'Give someone the moment they recognise your story. The first train you missed together. The name of a favourite bear. We turn those little details into a narrated, animated film where the people you love are the stars.',
@@ -647,7 +659,7 @@ const examples = {
 } as const;
 type FilmText = {
   film: Record<keyof typeof phrases, string>;
-  recipients: Record<FilmRecipient, { title: string; example: string }>;
+  recipients: Record<ChristmasRecipient, { title: string; example: string }>;
 };
 
 export function fallbackFilmText(locale: MarketingLocale): FilmText {
@@ -661,12 +673,120 @@ export function fallbackFilmText(locale: MarketingLocale): FilmText {
         key,
         {
           title: values[i],
-          example: examples[key as FilmRecipient][i],
+          example: examples[key as ChristmasRecipient][i],
         },
       ]),
     ) as FilmText['recipients'],
   };
 }
+
+/**
+ * Christmas films are often delivered days before they are opened, so the short
+ * window runs to 27 December. The other events keep the 14 days in `phrases`.
+ */
+const CHRISTMAS_GUARANTEE = [
+  'Don’t love it? Write to support@genfeed.ai within 48 hours of delivery, or by 27 December if that is later, and we remake your film once, free. Still not happy? Full refund.',
+  'Nicht begeistert? Schreib innerhalb von 48 Stunden nach Lieferung an support@genfeed.ai, oder bis zum 27. Dezember, falls das später ist. Dann erstellen wir deinen Film einmal kostenlos neu. Immer noch nicht zufrieden? Volle Erstattung.',
+  'Pas convaincu ? Écrivez à support@genfeed.ai dans les 48 heures suivant la livraison, ou jusqu’au 27 décembre si cette date est plus tardive, et nous refaisons votre film une fois, gratuitement. Toujours pas convaincu ? Remboursement intégral.',
+  '¿No te encanta? Escribe a support@genfeed.ai en las 48 horas posteriores a la entrega, o hasta el 27 de diciembre si esa fecha es posterior, y rehacemos tu película una vez, gratis. ¿Sigues sin estar contento? Reembolso completo.',
+] as const;
+
+const VALENTINES_TITLE = [
+  'Your own Valentine’s film, starring you',
+  'Euer eigener Valentinsfilm mit euch in den Hauptrollen',
+  'Votre film de Saint-Valentin, avec vous dans le premier rôle',
+  'Tu película de San Valentín, contigo en el papel protagonista',
+] as const;
+
+const OCCASION_TITLE = [
+  'Your own film, starring you',
+  'Euer eigener Film mit euch in den Hauptrollen',
+  'Votre propre film, avec vous dans le premier rôle',
+  'Tu propia película, contigo en el papel protagonista',
+] as const;
+
+/** The email notice of an event without an order date, which sends no deadline email. */
+const UNDATED_NOTICE = [
+  'We’ll email your private preview link and up to three reminders. Unsubscribe at any time. Unpurchased previews are deleted after 12 months.',
+  'Du erhältst deinen privaten Vorschaulink und bis zu drei Erinnerungen. Jederzeit abbestellbar. Ungekaufte Vorschauen werden nach 12 Monaten gelöscht.',
+  'Vous recevrez votre lien privé et jusqu’à trois rappels. Désabonnement à tout moment. Les aperçus sans achat sont effacés après 12 mois.',
+  'Te enviaremos el enlace privado y hasta tres recordatorios. Puedes darte de baja cuando quieras. Las vistas previas sin compra se eliminan a los 12 meses.',
+] as const;
+
+/** The recipients of every event but Christmas, which has its own. */
+const recipientLabels: Record<
+  Exclude<FilmRecipient, 'everything'>,
+  readonly string[]
+> = {
+  partner: [
+    'For your partner',
+    'Für deine große Liebe',
+    'Pour votre moitié',
+    'Para tu pareja',
+  ],
+  friends: [
+    'For your best friend',
+    'Für deine beste Freundin oder deinen besten Freund',
+    'Pour votre meilleur ami ou meilleure amie',
+    'Para tu mejor amigo o amiga',
+  ],
+  abroad: [
+    'For someone you love who lives far away',
+    'Für einen lieben Menschen, der weit weg wohnt',
+    'Pour un proche qui vit loin de vous',
+    'Para alguien a quien quieres y que vive lejos',
+  ],
+  kids: [
+    'For your children',
+    'Für deine Kinder',
+    'Pour vos enfants',
+    'Para tus hijos',
+  ],
+  parents: [
+    'For your parents',
+    'Für deine Eltern',
+    'Pour vos parents',
+    'Para tus padres',
+  ],
+  grandparents: [
+    'For your grandparents',
+    'Für deine Großeltern',
+    'Pour vos grands-parents',
+    'Para tus abuelos',
+  ],
+  siblings: [
+    'For your brother or sister',
+    'Für deinen Bruder oder deine Schwester',
+    'Pour votre frère ou votre sœur',
+    'Para tu hermano o hermana',
+  ],
+  family: [
+    'For the whole family',
+    'Für die ganze Familie',
+    'Pour toute la famille',
+    'Para toda la familia',
+  ],
+  host: [
+    'For your host',
+    'Für deine Gastgeber',
+    'Pour vos hôtes',
+    'Para tus anfitriones',
+  ],
+  mum: ['For your mother', 'Für Mama', 'Pour maman', 'Para mamá'],
+  dad: ['For your father', 'Für Papa', 'Pour papa', 'Para papá'],
+  couple: [
+    'For the newlyweds',
+    'Für das Brautpaar',
+    'Pour les jeunes mariés',
+    'Para los recién casados',
+  ],
+  colleague: [
+    'For a colleague',
+    'Für eine Kollegin oder einen Kollegen',
+    'Pour un ou une collègue',
+    'Para un compañero o compañera de trabajo',
+  ],
+};
 
 declare const __CHRISTMAS_FILM_TEXT__: string;
 const imported: Record<MarketingLocale, FilmText> | undefined =
@@ -674,13 +794,36 @@ const imported: Record<MarketingLocale, FilmText> | undefined =
     ? JSON.parse(__CHRISTMAS_FILM_TEXT__)
     : undefined;
 
-export function filmCopy(locale: MarketingLocale) {
+/**
+ * The order flow's words are the same for every event: only its title and its
+ * recipients name one. `gift` and `example` belong to the Christmas page.
+ */
+export function filmCopy(
+  locale: MarketingLocale,
+  slug: EventSlug = 'christmas',
+) {
   const i = { en: 0, de: 1, fr: 2, es: 3 }[locale];
   const copy = imported?.[locale];
+  const gift = (key: ChristmasRecipient) =>
+    copy?.recipients[key].title ?? gifts[key][i];
+  const isChristmas = slug === 'christmas';
+  const labels: Partial<Record<FilmRecipient, readonly string[]>> = isChristmas
+    ? gifts
+    : recipientLabels;
+  const own: Partial<Record<keyof typeof phrases, string>> = isChristmas
+    ? { guarantee: CHRISTMAS_GUARANTEE[i] }
+    : slug === 'valentines-day'
+      ? { title: VALENTINES_TITLE[i] }
+      : { title: OCCASION_TITLE[i], notice: UNDATED_NOTICE[i] };
   return {
-    t: (key: keyof typeof phrases) => copy?.film[key] ?? phrases[key][i],
-    gift: (key: FilmRecipient) => copy?.recipients[key].title ?? gifts[key][i],
-    example: (key: FilmRecipient) =>
+    t: (key: keyof typeof phrases) =>
+      own[key] ?? copy?.film[key] ?? phrases[key][i],
+    gift,
+    /** The questionnaire's option for one of the event's recipients. */
+    recipient: (key: FilmRecipient) =>
+      (isChristmas && copy?.recipients[key as ChristmasRecipient]?.title) ||
+      (labels[key]?.[i] ?? key),
+    example: (key: ChristmasRecipient) =>
       copy?.recipients[key].example ?? examples[key][i],
   };
 }

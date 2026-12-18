@@ -8,17 +8,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('@genfeedai/pricing', () => ({
   AVATAR_CREDIT_COSTS: {},
   CREDIT_VALUE_DOLLARS: 0.01,
-  INTERNAL_CREDIT_COSTS: {},
   PAYG_CREDIT_PACKS: [],
   PLAN_COPY: {},
   PLAN_LABELS: {},
   TIER_INCLUDED_MONTHLY_CREDITS: {},
   VIDEO_CREDIT_COSTS: {},
+  VOICE_CREDIT_COSTS: {},
   WEBSITE_CREDIT_PACKS: [],
   applyMargin: (value: number) => value,
   creditPackPrice: () => 0,
   creditPackTotalCredits: () => 0,
-  creditsToOutputEstimate: () => '',
   formatOutputs: () => '',
   formatPlanIncludedCredits: () => '',
   formatPlanMonthlyPrice: () => '',
@@ -494,6 +493,28 @@ describe('PostsService', () => {
         description: 'Add emojis',
         label: 'Emoji Version',
       });
+    });
+  });
+
+  describe('translate', () => {
+    it('returns the drafts with the languages that failed', async () => {
+      mockInstance.post.mockResolvedValue({
+        data: {
+          data: [{ id: 'post-fr', language: 'fr' }],
+          meta: { creditCost: 1, failedLanguages: ['de'] },
+        },
+      });
+
+      const result = await service.translate('post-1', {
+        languages: ['fr', 'de'],
+      });
+
+      expect(mockInstance.post).toHaveBeenCalledWith('/post-1/translations', {
+        languages: ['fr', 'de'],
+      });
+      expect(result.drafts.map((draft) => draft.id)).toEqual(['post-fr']);
+      expect(result.creditCost).toBe(1);
+      expect(result.failedLanguages).toEqual(['de']);
     });
   });
 

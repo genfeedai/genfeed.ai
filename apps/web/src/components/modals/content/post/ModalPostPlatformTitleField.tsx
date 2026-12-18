@@ -1,12 +1,10 @@
 'use client';
 
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import type { IPostPlatformConfig } from '@genfeedai/contracts/interfaces';
-import { Button } from '@ui/primitives/button';
 import FormControl from '@ui/primitives/field';
-import { Input } from '@ui/primitives/input';
-import { Sparkles } from 'lucide-react';
+import { InputGroup, InputGroupInput } from '@ui/primitives/input-group';
 import { useTranslations } from 'next-intl';
+import PostFieldAiButton from './PostFieldAiButton';
 
 type Props = {
   config: IPostPlatformConfig;
@@ -41,42 +39,36 @@ export default function ModalPostPlatformTitleField({
   return (
     <FormControl
       htmlFor={`platform-title-${config.credentialId || config.platform}`}
-      label={
-        <span className="flex w-full items-center justify-between gap-2">
-          <span>{translate('title')}</span>
-          <Button
-            variant={ButtonVariant.GHOST}
-            size={ButtonSize.XS}
-            onClick={() =>
-              handleGenerateContent(
-                config.credentialId,
-                config.platform,
-                'title',
-              )
-            }
-            isDisabled={!isEnabled || isLoading || isGenerating}
-            isLoading={isGenerating}
-            icon={<Sparkles className="size-3.5" />}
-            label={isGenerating ? 'Generating…' : 'Generate'}
-          />
-        </span>
-      }
+      label={translate('title')}
     >
-      <Input
-        type="text"
-        value={config.label}
-        onChange={(event) => {
-          if (!isEnabled) {
-            return;
-          }
+      <InputGroup className="h-9 items-center pr-1 [&>*+*]:border-l-0">
+        <InputGroupInput
+          id={`platform-title-${config.credentialId || config.platform}`}
+          className="px-3"
+          type="text"
+          value={config.label}
+          onChange={(event) => {
+            if (!isEnabled) {
+              return;
+            }
 
-          updatePlatformConfig(config.credentialId, {
-            label: event.target.value,
-          });
-        }}
-        placeholder={globalLabel || 'Enter title'}
-        disabled={!isEnabled || isLoading}
-      />
+            updatePlatformConfig(config.credentialId, {
+              label: event.target.value,
+            });
+          }}
+          placeholder={globalLabel || 'Enter title'}
+          isDisabled={!isEnabled || isLoading || isGenerating}
+        />
+        <PostFieldAiButton
+          field="title"
+          value={config.label}
+          isDisabled={!isEnabled || isLoading}
+          isLoading={isGenerating}
+          onClick={() =>
+            handleGenerateContent(config.credentialId, config.platform, 'title')
+          }
+        />
+      </InputGroup>
     </FormControl>
   );
 }

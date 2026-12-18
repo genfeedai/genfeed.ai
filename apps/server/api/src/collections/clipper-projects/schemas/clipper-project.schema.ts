@@ -42,6 +42,7 @@ export interface ClipperProjectHighlight extends IHighlight {
 }
 
 export interface ClipperProjectSettings {
+  preset?: 'podcast';
   addCaptions?: boolean;
   aspectRatio?: string;
   captionStyle?: ClipperCaptionStyle;
@@ -90,6 +91,8 @@ export interface ClipperProjectDocument extends ClipperProjectRecord {
   referenceFrames?: ClipperReferenceFrameSet;
   readiness: ClipperReadinessContract | Record<string, unknown>;
   readyClipCount: number;
+  podcastHighlightIds?: string[];
+  recapIngredientId?: string;
   settings?: ClipperProjectSettings;
   source?: ClipperSourceContract;
   sourceVideoS3Key?: string;

@@ -38,6 +38,13 @@ export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGrou
       spec: 'collections/personas/services/personas.service.spec.ts',
     },
     {
+      // An estimate stores nothing. The brand is looked up inside the caller's
+      // organization: one of another organization is not found, so its saved
+      // default models are never read or quoted.
+      fields: ['EstimateGenerationCreditsDto.brandId'],
+      spec: 'services/router/media-task-model.service.spec.ts',
+    },
+    {
       fields: ['CreateVideoDto.sourceVideoId'],
       spec: 'collections/videos/services/source-video-edit.util.spec.ts',
     },
@@ -75,9 +82,18 @@ export const COVERED_FOREIGN_ID_FIELD_GROUPS: readonly CoveredForeignIdFieldGrou
         'AdsGatewayCreateAdDto.credentialId',
         'AdsGatewayCreateAdSetDto.credentialId',
         'AdsGatewayCreateCampaignDto.credentialId',
+        'AdsGatewayUpdateAdDto.credentialId',
+        'AdsGatewayUpdateAdSetDto.credentialId',
         'AdsGatewayUpdateCampaignDto.credentialId',
+        'MetaLibraryDraftDto.credentialId',
       ],
       spec: 'services/ads-gateway/ads-gateway-request-context.service.spec.ts',
+    },
+    {
+      // The assets are looked up inside the connection's organization and
+      // brand: one outside it is not found and nothing is created at Meta.
+      fields: ['MetaLibraryDraftDto.assetIds'],
+      spec: 'services/integrations/meta-ads/services/meta-library-draft.service.spec.ts',
     },
     {
       // The brand is looked up inside the caller's organization before the

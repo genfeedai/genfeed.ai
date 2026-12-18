@@ -2,6 +2,7 @@ import {
   assertApiKeyAgentToolBaselineAccess,
   resolveApiKeyRouteAccess,
 } from '@api/helpers/utils/auth/api-key-baseline-scope.util';
+import { getMcpCatalogOperations } from '@genfeedai/actions';
 import { ApiKeyScope } from '@genfeedai/contracts';
 import { API_KEY_SCOPE_PRESETS } from '@genfeedai/contracts/constants';
 import { ForbiddenException } from '@nestjs/common';
@@ -50,8 +51,37 @@ describe('assertApiKeyAgentToolBaselineAccess', () => {
     ],
   ])('lets %s run %s', (_label, scopes, tool) => {
     expect(() =>
-      assertApiKeyAgentToolBaselineAccess({ isApiKey: true, scopes }, tool),
+      assertApiKeyAgentToolBaselineAccess({ isApiKey: true, scopes }, tool, {}),
     ).not.toThrow();
+  });
+
+  // Changing ads lives in `manage_ads`, so it never costs a read key its reads.
+  it.each([
+    'get_ads',
+    ...getMcpCatalogOperations('get_ads').map((entry) => entry.executionName),
+  ])('lets a read-preset key run the ad read %s', (tool) => {
+    expect(() =>
+      assertApiKeyAgentToolBaselineAccess(
+        { isApiKey: true, scopes: READ },
+        tool,
+        {},
+      ),
+    ).not.toThrow();
+  });
+
+  it.each([
+    'manage_ads',
+    ...getMcpCatalogOperations('manage_ads').map(
+      (entry) => entry.executionName,
+    ),
+  ])('refuses a read-preset key running the ad change %s', (tool) => {
+    expect(() =>
+      assertApiKeyAgentToolBaselineAccess(
+        { isApiKey: true, scopes: READ },
+        tool,
+        {},
+      ),
+    ).toThrow(ForbiddenException);
   });
 
   it('leaves session callers to their role checks', () => {
@@ -59,6 +89,7 @@ describe('assertApiKeyAgentToolBaselineAccess', () => {
       assertApiKeyAgentToolBaselineAccess(
         { isApiKey: false, scopes: [] },
         'create_post',
+        {},
       ),
     ).not.toThrow();
   });
@@ -76,7 +107,32 @@ describe('assertApiKeyAgentToolBaselineAccess', () => {
     ],
   ])('refuses %s running %s', (_label, scopes, tool) => {
     expect(() =>
-      assertApiKeyAgentToolBaselineAccess({ isApiKey: true, scopes }, tool),
+      assertApiKeyAgentToolBaselineAccess({ isApiKey: true, scopes }, tool, {}),
     ).toThrow(ForbiddenException);
+  });
+
+  // `transform_media` also holds free edits, so its baseline alone would let a
+  // posting key start paid dubbing that the HTTP route refuses it.
+  describe('translating a video', () => {
+    const run = (scopes: string[], operation: string) => () =>
+      assertApiKeyAgentToolBaselineAccess(
+        { isApiKey: true, scopes },
+        'transform_media',
+        { operation },
+      );
+
+    it.each([
+      ['videos:create', [ApiKeyScope.VIDEOS_CREATE]],
+      ['admin', [ApiKeyScope.ADMIN]],
+    ])('is open to a key with %s', (_label, scopes) => {
+      expect(run(scopes, 'translate')).not.toThrow();
+    });
+
+    it('is closed to a posting key that may run the other transforms', () => {
+      expect(run([ApiKeyScope.POSTS_DRAFT], 'mirror')).not.toThrow();
+      expect(run([ApiKeyScope.POSTS_DRAFT], 'translate')).toThrow(
+        ForbiddenException,
+      );
+    });
   });
 });

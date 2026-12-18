@@ -52,12 +52,8 @@ function AppProtectedRailContent({
   const searchParams = useSearchParams();
   const pathname = usePathname();
   const { brandId, brands, selectedBrand } = useBrand();
-  const {
-    installedAppIds,
-    moduleAccess,
-    modulePreferences,
-    releaseVisibility,
-  } = useAvailableRailApps();
+  const { installedAppIds, moduleAccess, modulePreferences } =
+    useAvailableRailApps();
   const hasAppsBeyondDashboard = useHasAppsBeyondDashboard();
   const { isAssetGateLocked, isSuperAdmin } = useAccessState();
   const isDesktop = useIsDesktopClient();
@@ -170,7 +166,6 @@ function AppProtectedRailContent({
       modulePreferences,
       pinnedAppIds: [...pinnedAppIds],
       railAppOrder: [...railAppOrder],
-      releaseVisibility,
       showAdmin,
     }),
     [
@@ -184,7 +179,6 @@ function AppProtectedRailContent({
       pinnedAppIds,
       platformFlags,
       railAppOrder,
-      releaseVisibility,
       showAdmin,
     ],
   );
@@ -234,7 +228,6 @@ function AppProtectedRailContent({
       isAssetGateLocked={isAssetGateLocked}
       moduleAccess={moduleAccess}
       modulePreferences={modulePreferences}
-      releaseVisibility={releaseVisibility}
       hiddenAppIds={hiddenAppIds}
       onNavigate={onNavigate}
       onOpenAdminExternally={isAdminInBrowser ? openAdminInBrowser : undefined}

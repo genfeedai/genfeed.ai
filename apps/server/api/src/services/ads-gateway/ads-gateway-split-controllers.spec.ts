@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { GoogleAdsAdapter } from '@api/services/ads-gateway/adapters/google-ads.adapter';
+import { LinkedInAdsAdapter } from '@api/services/ads-gateway/adapters/linkedin-ads.adapter';
 import { MetaAdsAdapter } from '@api/services/ads-gateway/adapters/meta-ads.adapter';
 import { TikTokAdsAdapter } from '@api/services/ads-gateway/adapters/tiktok-ads.adapter';
 import { XAdsAdapter } from '@api/services/ads-gateway/adapters/x-ads.adapter';
@@ -18,6 +19,24 @@ import {
 } from '@nestjs/common/constants';
 
 const WRITE_ROUTES = [
+  [
+    'createMetaDraft',
+    'meta/library-drafts',
+    RequestMethod.POST,
+    'AdsGatewayController.createMetaDraft',
+  ],
+  [
+    'updateAd',
+    ':platform/ads/:adId',
+    RequestMethod.PUT,
+    'AdsGatewayController.updateAd',
+  ],
+  [
+    'updateAdSet',
+    ':platform/adsets/:adSetId',
+    RequestMethod.PUT,
+    'AdsGatewayController.updateAdSet',
+  ],
   [
     'createCampaign',
     ':platform/campaigns',
@@ -83,6 +102,7 @@ describe('Ads Gateway split controllers', () => {
       GoogleAdsAdapter,
       TikTokAdsAdapter,
       XAdsAdapter,
+      LinkedInAdsAdapter,
     ]);
   });
 
@@ -102,7 +122,7 @@ describe('Ads Gateway split controllers', () => {
         ),
     );
 
-    expect(routeSignatures).toHaveLength(13);
+    expect(routeSignatures).toHaveLength(17);
     expect(new Set(routeSignatures).size).toBe(routeSignatures.length);
   });
 

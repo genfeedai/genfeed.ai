@@ -43,7 +43,7 @@ describe('LightboxThumbnail', () => {
     ).toHaveAttribute('src', 'https://cdn.test/signed-poster.jpg');
   });
 
-  it('falls back to a plain tile when a granted video has no poster', () => {
+  it('renders a muted video frame when a granted video has no poster', () => {
     grants.current = {
       expiresAt: null,
       id: 'clip',
@@ -52,7 +52,25 @@ describe('LightboxThumbnail', () => {
       thumbnailUrl: null,
       url: 'https://cdn.test/signed-video.mp4',
     };
-    render(<LightboxThumbnail item={clip} isVideo />);
+    const { container } = render(<LightboxThumbnail item={clip} isVideo />);
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
+    const video = container.querySelector('video');
+    expect(video).not.toBeNull();
+    expect(video).toHaveAttribute('src', 'https://cdn.test/signed-video.mp4');
+    expect(video?.muted).toBe(true);
+  });
+
+  it('falls back to a plain tile when a granted video has neither poster nor url', () => {
+    grants.current = {
+      expiresAt: null,
+      id: 'clip',
+      purpose: 'preview',
+      state: 'PENDING',
+      thumbnailUrl: null,
+      url: null,
+    };
+    const { container } = render(<LightboxThumbnail item={clip} isVideo />);
+    expect(screen.queryByRole('img')).not.toBeInTheDocument();
+    expect(container.querySelector('video')).toBeNull();
   });
 });

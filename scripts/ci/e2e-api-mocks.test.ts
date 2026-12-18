@@ -20,6 +20,26 @@ const ELEMENT_COLLECTION_KEYS = [
 
 describe('Playwright API mocks', () => {
   it.each(['/v1', ''])(
+    'returns an empty link report through %s without changing link collections',
+    (prefix) => {
+      const base = `${prefix}/tracking`;
+      expect(
+        buildUnhandledApiMockBody(`${base}/results?brandId=brand-1`),
+      ).toEqual({
+        campaigns: [],
+        clicksByDate: [],
+        platforms: [],
+        posts: [],
+        referrers: [],
+        totals: { clicks: 0, uniqueClicks: 0 },
+      });
+      expect(buildUnhandledApiMockBody(`${base}/links`)).toMatchObject({
+        data: [],
+      });
+    },
+  );
+
+  it.each(['/v1', ''])(
     'matches Newsletter singleton contracts through %s',
     (prefix) => {
       const base = `https://api.genfeed.ai${prefix}/brands/brand-1/newsletter`;

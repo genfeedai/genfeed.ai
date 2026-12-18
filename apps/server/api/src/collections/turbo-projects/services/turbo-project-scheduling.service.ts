@@ -1,5 +1,5 @@
+import type { PostCreateInput } from '@api/collections/posts/services/post-create.types';
 import { orderedPostIngredientLinks } from '@api/collections/posts/services/post-ingredient-links.util';
-import type { PostCreateInput } from '@api/collections/posts/services/posts.service';
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import type {
   ScheduleTurboProjectDto,
@@ -264,7 +264,7 @@ export class TurboProjectSchedulingService {
           id: true,
           ingredientLinks: orderedPostIngredientLinks(
             { select: { id: true } },
-            { isDeleted: false, organizationId: scope.organizationId },
+            { organizationId: scope.organizationId },
           ),
           targetExecutionState: true,
         },

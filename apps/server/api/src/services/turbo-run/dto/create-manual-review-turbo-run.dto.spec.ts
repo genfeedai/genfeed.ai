@@ -50,4 +50,27 @@ describe('CreateManualReviewTurboRunDto', () => {
       response.errors.find((entry) => entry.property === 'items')?.constraints,
     ).toHaveProperty('arrayMaxSize');
   });
+
+  it.each([
+    ['https://example.com/coffee', true],
+    ['javascript:alert(1)', false],
+    ['example.com/coffee', false],
+  ])(
+    'checks the source story link %s',
+    async (opportunitySourceUrl, isValid) => {
+      const body = {
+        brandId: testId('brand'),
+        items: [{ format: 'post', opportunitySourceUrl }],
+      };
+      const result = pipe.transform(body, metadata);
+
+      if (isValid) {
+        await expect(result).resolves.toMatchObject({
+          items: [{ opportunitySourceUrl }],
+        });
+      } else {
+        await expect(result).rejects.toBeInstanceOf(BadRequestException);
+      }
+    },
+  );
 });

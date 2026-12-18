@@ -205,12 +205,8 @@ describe.skipIf(!connectionString)('period measurements on PostgreSQL', () => {
     const ranking = await run(analyticsAccountTopPostsSql(account));
     expect(ranking.map((row) => row.post_id)).toEqual(['original']);
   });
-  it('executes the real ranked-post endpoint query with the same account and date scope', async () => {
-    await post('old');
-    await post('other', '2026-01-02', 'org', 'second-account');
-    await snapshot('old', 1, 100, 1000);
-    await snapshot('old', 2, 110, 1100);
-    await snapshot('other', 2, 900, null);
+
+  function analyticsService() {
     const prisma = {
       $queryRaw: async (
         first: Prisma.Sql | TemplateStringsArray,
@@ -228,11 +224,46 @@ describe.skipIf(!connectionString)('period measurements on PostgreSQL', () => {
       debug: vi.fn(),
       warn: vi.fn(),
     };
-    const service = new AnalyticsService(
-      prisma as never,
-      {} as never,
-      logger as never,
+    return new AnalyticsService(prisma as never, {} as never, logger as never);
+  }
+
+  it('counts only measured posts owned by the snapshot tenant as hook evidence', async () => {
+    for (const id of ['measured', 'zero', 'missing', 'foreign', 'deleted']) {
+      await post(id);
+    }
+    await post('other-org', '2025-12-01', 'other');
+    await client.query(`UPDATE posts SET description = 'Why now?';
+      UPDATE posts SET "brandId" = 'other' WHERE id = 'foreign';
+      UPDATE posts SET "isDeleted" = true WHERE id = 'deleted';`);
+    await snapshot('measured', 2, 10, null);
+    await snapshot('measured', 3, 60, null);
+    await snapshot('zero', 3, 0, null);
+    for (const id of ['foreign', 'other-org', 'deleted']) {
+      await snapshot(id, 3, 900, null);
+    }
+
+    const { analysis, videos } = await analyticsService().getViralHooks(
+      '2026-01-02',
+      '2026-01-04',
+      'brand',
+      'org',
     );
+    expect(videos.map(({ id }) => id).sort()).toEqual(['measured', 'zero']);
+    expect(analysis.hookEffectiveness).toEqual([
+      { hook: 'why now?', postCount: 2, avgViews: 30, avgEngagement: 0 },
+    ]);
+    expect(analysis.topPlatforms).toMatchObject([
+      { postCount: 2, totalViews: 60 },
+    ]);
+  });
+
+  it('executes the real ranked-post endpoint query with the same account and date scope', async () => {
+    await post('old');
+    await post('other', '2026-01-02', 'org', 'second-account');
+    await snapshot('old', 1, 100, 1000);
+    await snapshot('old', 2, 110, 1100);
+    await snapshot('other', 2, 900, null);
+    const service = analyticsService();
     const result = await service.getTopContent(
       '2026-01-02',
       '2026-01-04',

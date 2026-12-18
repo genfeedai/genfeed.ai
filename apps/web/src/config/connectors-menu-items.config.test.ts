@@ -12,7 +12,7 @@ describe('CONNECTORS_MENU_ITEMS', () => {
       ]),
     ).toEqual([
       ['', 'Socials', 'socials'],
-      ['', 'Agents', 'agents'],
+      ['', 'Agent connections', 'agents'],
       ['', 'Integrations', 'providers'],
       ['', 'API keys', 'api-keys'],
       ['', 'Webhooks', 'webhooks'],

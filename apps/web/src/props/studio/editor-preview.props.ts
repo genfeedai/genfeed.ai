@@ -1,5 +1,5 @@
 import type { IEditorTrack } from '@genfeedai/contracts/interfaces';
-import type { Player, PlayerRef } from '@remotion/player';
+import type { Player, PlayerRef, Thumbnail } from '@remotion/player';
 import type { ComponentProps, ComponentType, Ref } from 'react';
 
 export interface EditorCompositionProps extends Record<string, unknown> {
@@ -14,6 +14,14 @@ export type EditorPreviewPlayerProps = Omit<
   component: ComponentType<EditorCompositionProps>;
   inputProps: EditorCompositionProps;
   ref?: Ref<PlayerRef>;
+};
+
+export type EditorStillThumbnailProps = Omit<
+  ComponentProps<typeof Thumbnail>,
+  'component' | 'inputProps'
+> & {
+  component: ComponentType<EditorCompositionProps>;
+  inputProps: EditorCompositionProps;
 };
 
 export interface EditorPreviewRef {
@@ -33,4 +41,15 @@ export interface EditorPreviewProps {
   totalFrames: number;
   onFrameChange?: (frame: number) => void;
   onPlayingChange?: (isPlaying: boolean) => void;
+}
+
+export interface EditorStillProps {
+  backgroundColor?: string;
+  tracks: IEditorTrack[];
+  width: number;
+  height: number;
+  fps: number;
+  totalFrames: number;
+  /** The frame to draw. */
+  frame: number;
 }

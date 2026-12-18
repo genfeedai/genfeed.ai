@@ -15,6 +15,58 @@ import { Test } from '@nestjs/testing';
 
 const CHANNELS = [{ id: 'C1', isPrivate: false, name: 'general' }];
 
+describe('SlackController verify', () => {
+  it('refuses a pending connection outside the brands the caller may reach', async () => {
+    const pending = {
+      brandId: 'brand-1',
+      id: 'credential-1',
+      organizationId: memberUser.organizationId,
+    };
+    const exchangedCodes: string[] = [];
+    const module = await Test.createTestingModule({
+      controllers: [SlackController],
+      providers: [
+        {
+          provide: CredentialsService,
+          useValue: {
+            claimPendingOAuthCredential: async (
+              _state: string,
+              _platform: string,
+              scope: { allowedBrandIds?: readonly string[] },
+            ) =>
+              (scope.allowedBrandIds?.includes(pending.brandId) ?? true)
+                ? pending
+                : null,
+            connectAccount: async (id: string) => ({ id, isConnected: true }),
+            findOne: async () => null,
+          },
+        },
+        {
+          provide: SlackService,
+          useValue: {
+            exchangeCodeForToken: async (code: string) => {
+              exchangedCodes.push(code);
+              return { accessToken: 'xoxb-test', teamId: 'T1' };
+            },
+          },
+        },
+        { provide: BrandsService, useValue: {} },
+      ],
+    }).compile();
+    const controller = module.get(SlackController);
+    const verifyOn = (brandId: string) => {
+      const user = { ...memberUser, allowedBrandIds: [brandId] };
+      return controller.verify(tenantReadRequest(user), user, 'code', 'state');
+    };
+
+    await expect(verifyOn('brand-2')).rejects.toThrow(HttpException);
+    expect(exchangedCodes).toEqual([]);
+
+    await verifyOn('brand-1');
+    expect(exchangedCodes).toEqual(['code']);
+  });
+});
+
 describe('SlackController channels', () => {
   async function setup() {
     // A workspace is connected only for the target organization, so a lookup

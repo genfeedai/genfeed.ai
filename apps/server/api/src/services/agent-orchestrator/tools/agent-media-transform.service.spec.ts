@@ -1,6 +1,7 @@
 import { AgentMediaTransformService } from '@api/services/agent-orchestrator/tools/agent-media-transform.service';
 import { MEDIA_TRANSFORM_OPERATIONS } from '@genfeedai/actions';
 import { IngredientCategory } from '@genfeedai/contracts';
+import { BadRequestException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 
 const context = {
@@ -51,6 +52,21 @@ function createService() {
       data: { attributes: { status: 'processing' }, id: 'upscaled-video-1' },
     }),
   };
+  const translationGateway = {
+    translateVideo: vi.fn().mockResolvedValue({
+      data: [
+        {
+          attributes: { language: 'de', status: 'processing' },
+          id: 'dubbed-de',
+        },
+        {
+          attributes: { language: 'fr', status: 'processing' },
+          id: 'dubbed-fr',
+        },
+      ],
+      unconfirmedIds: [],
+    }),
+  };
   const gateway = {
     mergeVideos: vi.fn().mockResolvedValue({
       data: { attributes: { status: 'processing' }, id: 'merged-1' },
@@ -62,8 +78,15 @@ function createService() {
     {} as never,
     upscaleGateway as never,
     {} as never,
+    translationGateway as never,
   );
-  return { assetGeneration, gateway, service, upscaleGateway };
+  return {
+    assetGeneration,
+    gateway,
+    service,
+    translationGateway,
+    upscaleGateway,
+  };
 }
 
 function expectNoWork(
@@ -350,6 +373,161 @@ describe('AgentMediaTransformService video upscale', () => {
       success: false,
     });
     expect(upscaleGateway.quoteVideoUpscale).not.toHaveBeenCalled();
+  });
+});
+
+describe('AgentMediaTransformService translate', () => {
+  const call = {
+    languages: ['de', 'fr'],
+    operation: 'translate',
+    videoId: 'video-1',
+  };
+
+  it('dubs the video as the calling user and returns one video per language', async () => {
+    const { service, translationGateway } = createService();
+
+    const result = await service.transformMedia(call, context);
+
+    expect(translationGateway.translateVideo).toHaveBeenCalledWith({
+      body: { languages: ['de', 'fr'] },
+      principal: context,
+      resourceId: 'video-1',
+    });
+    expect(result).toMatchObject({
+      data: {
+        id: 'dubbed-de',
+        kind: 'video',
+        notStarted: [],
+        sourceVideoId: 'video-1',
+        status: 'processing',
+        videos: [
+          { id: 'dubbed-de', language: 'de' },
+          { id: 'dubbed-fr', language: 'fr' },
+        ],
+      },
+      isBillingDelegated: true,
+      nextActions: [{ assetId: 'dubbed-de' }, { assetId: 'dubbed-fr' }],
+      success: true,
+    });
+  });
+
+  it('names the languages that did not start', async () => {
+    const { service, translationGateway } = createService();
+    translationGateway.translateVideo.mockResolvedValue({
+      data: [{ attributes: { language: 'fr' }, id: 'dubbed-fr' }],
+      unconfirmedIds: [],
+    });
+
+    const result = await service.transformMedia(call, context);
+
+    expect(result.data).toMatchObject({
+      id: 'dubbed-fr',
+      notStarted: ['de'],
+      unconfirmed: [],
+    });
+  });
+
+  it('says which video the provider did not confirm, so nobody pays for it twice', async () => {
+    const { service, translationGateway } = createService();
+    translationGateway.translateVideo.mockResolvedValue({
+      data: [
+        { attributes: { language: 'de' }, id: 'dubbed-de' },
+        { attributes: { language: 'fr' }, id: 'dubbed-fr' },
+      ],
+      unconfirmedIds: ['dubbed-de'],
+    });
+
+    const result = await service.transformMedia(call, context);
+
+    expect(result).toMatchObject({
+      data: { notStarted: [], unconfirmed: ['dubbed-de'] },
+      nextActions: [
+        {
+          description: expect.stringContaining('do not start it again'),
+          title: 'Video translation unconfirmed',
+        },
+        { title: 'Video translation started' },
+      ],
+      success: true,
+    });
+  });
+
+  it('keeps the brand limit of the calling API key', async () => {
+    const { service, translationGateway } = createService();
+
+    await service.transformMedia(call, {
+      ...context,
+      apiKeyContext: { allowedBrandIds: ['brand-2'] },
+    } as typeof context);
+
+    expect(
+      translationGateway.translateVideo.mock.calls[0]?.[0].principal,
+    ).toMatchObject({ allowedBrandIds: ['brand-2'] });
+  });
+
+  it.each([
+    ['no key limit', undefined, ['brand-1']],
+    ['a key that covers the brand', ['brand-1', 'brand-2'], ['brand-1']],
+    ['a key that does not cover the brand', ['brand-2'], []],
+  ])(
+    'keeps a thread on videos of its own brand with %s',
+    async (_label, keyBrandIds, allowedBrandIds) => {
+      const { service, translationGateway } = createService();
+
+      await service.transformMedia(call, {
+        ...context,
+        ...(keyBrandIds
+          ? { apiKeyContext: { allowedBrandIds: keyBrandIds } }
+          : {}),
+        validatedScope: { brandId: 'brand-1' },
+      } as typeof context);
+
+      expect(
+        translationGateway.translateVideo.mock.calls[0]?.[0].principal,
+      ).toMatchObject({ allowedBrandIds });
+    },
+  );
+
+  it.each([
+    [
+      'no video',
+      { languages: ['de'] },
+      'videoId is required for operation translate',
+    ],
+    [
+      'no languages',
+      { videoId: 'video-1' },
+      'languages must list at least one language code',
+    ],
+    [
+      'an empty language list',
+      { languages: [], videoId: 'video-1' },
+      'languages must list at least one language code',
+    ],
+  ])('rejects %s before any paid work', async (_label, params, error) => {
+    const { service, translationGateway } = createService();
+
+    const result = await service.transformMedia(
+      { ...params, operation: 'translate' },
+      context,
+    );
+
+    expect(result).toMatchObject({ error, success: false });
+    expect(translationGateway.translateVideo).not.toHaveBeenCalled();
+  });
+
+  it('passes the refusal on', async () => {
+    const { service, translationGateway } = createService();
+    translationGateway.translateVideo.mockRejectedValue(
+      new BadRequestException('Only completed videos can be translated'),
+    );
+
+    const result = await service.transformMedia(call, context);
+
+    expect(result).toMatchObject({
+      error: 'Only completed videos can be translated',
+      success: false,
+    });
   });
 });
 

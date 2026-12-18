@@ -3,15 +3,27 @@ import { withEffectiveAvailability } from '@api/collections/social-inbox/service
 import type { SocialInboxScope } from '@api/collections/social-inbox/services/social-inbox.types';
 import { SocialInboxQueryService } from '@api/collections/social-inbox/services/social-inbox-query.service';
 import { SocialInboxRealtimeService } from '@api/collections/social-inbox/services/social-inbox-realtime.service';
+import { InstagramService } from '@api/services/integrations/instagram/services/instagram.service';
 import { SocialReplyNotificationService } from '@api/services/notifications/social-reply-notifications/social-reply-notification.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
+import { Platform, SocialConversationType } from '@genfeedai/contracts';
+import type { SocialInboxUnreadCount } from '@genfeedai/contracts/interfaces';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import * as Sentry from '@sentry/nestjs';
 
+const MARK_ALL_READ_BATCH_SIZE = 500;
 const MAX_READ_RECEIPT_ATTEMPTS = 3;
+
+export interface MarkAllConversationsReadFilter {
+  allBrands?: boolean;
+  brandId?: string;
+  conversationType?: string;
+  credentialId?: string;
+  platform?: string;
+}
 
 /**
  * Read receipts for the social inbox. Keeps a conversation's unread counter
@@ -26,6 +38,8 @@ export class SocialInboxReadStateService {
     private readonly realtimeService: SocialInboxRealtimeService,
     private readonly socialReplyNotifications: SocialReplyNotificationService,
     private readonly logger: LoggerService,
+    @Optional()
+    private readonly instagramService?: InstagramService,
   ) {}
 
   /**
@@ -52,8 +66,139 @@ export class SocialInboxReadStateService {
     );
 
     await this.clearReplyNotifications(scope, conversation.id);
+    if (conversation.unreadCount > 0 && updated.unreadCount === 0) {
+      await this.syncPlatformReadState(scope, updated);
+    }
 
     return withEffectiveAvailability(updated);
+  }
+
+  /**
+   * Bulk-marks every unread conversation matching the optional filter scope as
+   * read, clears matching bell notifications, and returns the updated unread
+   * count for the scope.
+   */
+  async markAllConversationsRead(
+    scope: SocialInboxScope,
+    filter: MarkAllConversationsReadFilter = {},
+  ): Promise<SocialInboxUnreadCount> {
+    const brandId = filter.allBrands
+      ? undefined
+      : (filter.brandId ?? scope.brandId);
+    const unreadFilter = {
+      ...(brandId ? { OR: [{ brandId }, { brandId: null }] } : {}),
+      ...(filter.platform ? { platform: filter.platform } : {}),
+      ...(filter.conversationType
+        ? { conversationType: filter.conversationType }
+        : {}),
+      ...(filter.credentialId ? { credentialId: filter.credentialId } : {}),
+      unreadCount: { gt: 0 },
+    };
+
+    // Walk by id so every unread thread is visited exactly once, however many
+    // there are and whatever arrives meanwhile.
+    let lastClearedId: string | undefined;
+    while (true) {
+      const unreadConversations = await this.prisma.socialConversation.findMany(
+        {
+          select: {
+            brandId: true,
+            conversationType: true,
+            credentialId: true,
+            id: true,
+            participantExternalId: true,
+            platform: true,
+          },
+          orderBy: { id: 'asc' },
+          take: MARK_ALL_READ_BATCH_SIZE,
+          where: scopedWhere(scope.organizationId, {
+            ...unreadFilter,
+            ...(lastClearedId ? { id: { gt: lastClearedId } } : {}),
+          }),
+        },
+      );
+
+      if (unreadConversations.length === 0) {
+        break;
+      }
+
+      const ids = unreadConversations.map((row) => row.id);
+      lastClearedId = ids[ids.length - 1];
+      await this.prisma.socialConversation.updateMany({
+        data: { unreadCount: 0 },
+        where: scopedWhere(scope.organizationId, {
+          id: { in: ids },
+          unreadCount: { gt: 0 },
+        }),
+      });
+
+      await Promise.allSettled(
+        unreadConversations.map(async (row) => {
+          await this.clearReplyNotifications(scope, row.id);
+          await this.syncPlatformReadState(scope, row);
+        }),
+      );
+
+      if (unreadConversations.length < MARK_ALL_READ_BATCH_SIZE) {
+        break;
+      }
+    }
+
+    if (lastClearedId) {
+      await this.realtimeService.emit(
+        scope.organizationId,
+        lastClearedId,
+        'conversation-updated',
+      );
+    }
+
+    return this.queryService.countUnreadConversations(scope, {
+      allBrands: filter.allBrands,
+      brandId: filter.brandId,
+    });
+  }
+
+  /**
+   * Best-effort outbound read sync for platforms whose API supports it
+   * (currently Instagram DMs via Meta's `mark_seen` sender action). Never
+   * throws so a provider hiccup cannot break local read state.
+   */
+  private async syncPlatformReadState(
+    scope: SocialInboxScope,
+    conversation: Pick<
+      SocialConversationDocument,
+      | 'brandId'
+      | 'conversationType'
+      | 'credentialId'
+      | 'id'
+      | 'participantExternalId'
+      | 'platform'
+    >,
+  ): Promise<void> {
+    if (
+      !this.instagramService ||
+      conversation.platform !== Platform.INSTAGRAM ||
+      conversation.conversationType !== SocialConversationType.DM ||
+      !conversation.brandId ||
+      !conversation.participantExternalId
+    ) {
+      return;
+    }
+
+    try {
+      await this.instagramService.markDirectMessageSeen(
+        scope.organizationId,
+        conversation.brandId,
+        conversation.participantExternalId,
+        conversation.credentialId ?? undefined,
+      );
+    } catch (error: unknown) {
+      this.logger.warn('Failed to propagate mark_seen to Instagram DM', {
+        conversationId: conversation.id,
+        error: error instanceof Error ? error.message : String(error),
+        organizationId: scope.organizationId,
+      });
+    }
   }
 
   /**

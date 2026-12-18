@@ -56,5 +56,46 @@
     "unsaved": "Unsaved changes"
   },
   "untitled": "Untitled Project",
-  "videoEdit": "Video Edit"
+  "videoEdit": "Video Edit",
+  "finish": {
+    "title": "Finish this video",
+    "description": "Every preview uses your video, script and brand.",
+    "preview": "Preview",
+    "play": "Play preview",
+    "pause": "Pause preview",
+    "styles": "Style",
+    "loadingWords": "Getting the words from your video",
+    "noWords": "Needs speech in the video",
+    "hookLabel": "Hook text",
+    "hookHelp": "Taken from your script. Edit it or try another.",
+    "tryAnother": "Try another",
+    "export": "Export video",
+    "open": "Open in editor",
+    "exportStarted": "Export started. The finished video will appear in your Library.",
+    "exportFailed": "Could not export the video. Try again.",
+    "openFailed": "Could not open the editor. Try again.",
+    "wordsFailed": "Could not read the words in this video, so captions are unavailable.",
+    "wordsEmpty": "No speech was found in this video, so captions are unavailable.",
+    "retry": "Try again",
+    "loadFailed": "This avatar video could not be loaded.",
+    "projectName": "Avatar video",
+    "styleOptions": {
+      "original": {
+        "title": "Original",
+        "description": "Your video as it is"
+      },
+      "clean": {
+        "title": "Clean",
+        "description": "Captions in time with your words"
+      },
+      "hook": {
+        "title": "Hook",
+        "description": "A title card and captions"
+      },
+      "punch": {
+        "title": "Punch",
+        "description": "One big word at a time"
+      }
+    }
+  }
 }

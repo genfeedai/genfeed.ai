@@ -9,7 +9,10 @@ import {
   type JsonApiResponseDocument,
 } from '@helpers/data/json-api/json-api.helper';
 import { getGenerationEntryHeaders } from '@services/core/generation-entry-headers';
-import { whenRequestOrganizationSettled } from '@services/core/interceptor.service';
+import {
+  reportRequestOrganizationRefusal,
+  whenRequestOrganizationSettled,
+} from '@services/core/interceptor.service';
 
 export interface AgentApiConfig {
   baseUrl: string;
@@ -196,6 +199,8 @@ export class AgentBaseApiService {
       ) {
         return this.fetchJsonWithRetry(url, init, errorMessage, true);
       }
+
+      reportRequestOrganizationRefusal(response.status, detail, defaultHeaders);
 
       throw new AgentApiRequestError({
         detail,

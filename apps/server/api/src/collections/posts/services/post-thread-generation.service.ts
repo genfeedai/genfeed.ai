@@ -8,8 +8,8 @@ import {
   parsePostGenerationSlots,
 } from '@api/collections/posts/services/post-generation-text.util';
 import { PostsService } from '@api/collections/posts/services/posts.service';
+import type { TextDispatch } from '@api/collections/posts/services/text-dispatch.types';
 import { TemplatesService } from '@api/collections/templates/services/templates.service';
-import { DEFAULT_MINI_TEXT_MODEL } from '@api/constants/default-mini-text-model.constant';
 import { TEXT_GENERATION_LIMITS } from '@api/constants/text-generation-limits.constant';
 import { WebSocketPaths } from '@api/helpers/utils/websocket/websocket.util';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
@@ -28,6 +28,7 @@ import {
   SystemPromptKey,
   TargetExecutionState,
 } from '@genfeedai/contracts';
+import { GENFEED_YOUTUBE_LINK_RULE } from '@genfeedai/contracts/constants';
 import type { AccountPublishingConstraints } from '@genfeedai/contracts/interfaces';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
@@ -78,7 +79,7 @@ export class PostThreadGenerationService {
     childPosts: PostDocument[],
     dto: ExpandToThreadDto,
     identity: ThreadGenerationMetadata,
-    byokApiKeyOverride?: string,
+    dispatch: TextDispatch,
   ): Promise<void> {
     let activity: ActivityDocument | undefined;
 
@@ -100,7 +101,7 @@ export class PostThreadGenerationService {
         originalPost,
         dto,
         identity,
-        byokApiKeyOverride,
+        dispatch,
       );
 
       const completedCount = await this.completeGeneratedChildren(
@@ -151,13 +152,13 @@ export class PostThreadGenerationService {
     originalPost: PostDocument,
     dto: ExpandToThreadDto,
     identity: ThreadGenerationMetadata,
-    byokApiKeyOverride?: string,
+    dispatch: TextDispatch,
   ): Promise<{ notice?: string; posts: string[] }> {
     const { lines, notice } = await this.generateThreadLines(
       originalPost,
       dto,
       identity,
-      byokApiKeyOverride,
+      dispatch,
     );
     return {
       ...(notice ? { notice } : {}),
@@ -170,7 +171,7 @@ export class PostThreadGenerationService {
     originalPost: PostDocument,
     dto: ExpandToThreadDto,
     identity: ThreadGenerationMetadata,
-    byokApiKeyOverride?: string,
+    dispatch: TextDispatch,
   ): Promise<ThreadLines> {
     const additionalCount = dto.count - 1;
     const originalContent =
@@ -191,10 +192,11 @@ export class PostThreadGenerationService {
     const prompt = [
       template,
       `Brand brief for this thread. Write every reply in this voice and follow its X thread craft and guardrails:\n${brief.text}`,
+      GENFEED_YOUTUBE_LINK_RULE,
       'Keep the output format asked for above.',
     ].join('\n\n');
     const { input } = await this.promptBuilderService.buildPrompt(
-      DEFAULT_MINI_TEXT_MODEL,
+      dispatch.modelKey,
       {
         maxTokens: TEXT_GENERATION_LIMITS.postThreadExpansion,
         modelCategory: ModelCategory.TEXT,
@@ -206,9 +208,9 @@ export class PostThreadGenerationService {
       identity.organizationId,
     );
     const content = await this.replicateService.generateTextCompletionSync(
-      DEFAULT_MINI_TEXT_MODEL,
+      dispatch.modelKey,
       input,
-      byokApiKeyOverride,
+      dispatch.byokApiKey,
     );
 
     if (!content) {

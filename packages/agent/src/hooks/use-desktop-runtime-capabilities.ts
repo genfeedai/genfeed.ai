@@ -142,7 +142,7 @@ export interface DesktopRuntimeCapabilitiesState {
 }
 
 /**
- * Fetches live ACP capabilities (available models, thinking levels, modes)
+ * Fetches what the local CLI reports (available models, thinking levels, modes)
  * for the selected local Desktop runtime via the Electron bridge.
  */
 export function useDesktopRuntimeCapabilities(

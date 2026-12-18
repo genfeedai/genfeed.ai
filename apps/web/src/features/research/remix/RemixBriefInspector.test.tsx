@@ -761,6 +761,8 @@ describe('RemixBriefInspector', () => {
     ['paid', 'meta', 'facebook'],
     ['paid', 'google', 'google_ads'],
     ['organic', 'instagram', 'instagram'],
+    ['organic', 'linkedin', 'linkedin'],
+    ['organic', 'threads', 'threads'],
     ['organic', 'youtube', 'youtube'],
     ['paid', 'tiktok', 'tiktok'],
   ])(

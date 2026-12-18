@@ -1,9 +1,15 @@
 import { EvaluationReadModule } from '@api/collections/evaluations/evaluation-read.module';
 import { PlatformSettingsModule } from '@api/collections/platform-settings/platform-settings.module';
+import {
+  DraftFeedbackController,
+  GuestFeedbackController,
+} from '@api/collections/posts/controllers/operations/draft-feedback.controller';
+import { DraftFeedbackService } from '@api/collections/posts/services/draft-feedback.service';
 import { PostLinkTrackingService } from '@api/collections/posts/services/post-link-tracking.service';
 import { TwitterModule } from '@api/services/integrations/twitter/twitter.module';
 import { YoutubeModule } from '@api/services/integrations/youtube/youtube.module';
 import { MediaUrlsModule } from '@api/services/media-urls/media-urls.module';
+import { TextTaskModelModule } from '@api/services/text-task-model/text-task-model.module';
 /**
  * Posts Module
  * Published content tracking: schedule posts, track post status, manage recurring posts,
@@ -26,11 +32,13 @@ import { PostsAnalyticsController } from '@api/collections/posts/controllers/ana
 import { ContentMentionsController } from '@api/collections/posts/controllers/content-mentions.controller';
 import { PostsAccountGenerationRetryController } from '@api/collections/posts/controllers/operations/posts-account-generation-retry.controller';
 import { PostsGenerationController } from '@api/collections/posts/controllers/operations/posts-generation.controller';
+import { PostsLinkPreviewController } from '@api/collections/posts/controllers/operations/posts-link-preview.controller';
 import { PostsOperationsController } from '@api/collections/posts/controllers/operations/posts-operations.controller';
 import { PostsPlatformEditController } from '@api/collections/posts/controllers/operations/posts-platform-edit.controller';
 import { PostsRemovalController } from '@api/collections/posts/controllers/operations/posts-removal.controller';
 import { PostsRetryController } from '@api/collections/posts/controllers/operations/posts-retry.controller';
 import { PostsThreadDraftController } from '@api/collections/posts/controllers/operations/posts-thread-draft.controller';
+import { PostsTranslationController } from '@api/collections/posts/controllers/operations/posts-translation.controller';
 import { PostsController } from '@api/collections/posts/controllers/posts.controller';
 import { PostVariationSourceGuard } from '@api/collections/posts/guards/post-variation-source.guard';
 import { PostAccountFanoutModule } from '@api/collections/posts/post-account-fanout.module';
@@ -43,16 +51,17 @@ import { PostPlatformEditService } from '@api/collections/posts/services/post-pl
 import { PostRemovalService } from '@api/collections/posts/services/post-removal.service';
 import { PostRepurposeService } from '@api/collections/posts/services/post-repurpose.service';
 import { PostRetryService } from '@api/collections/posts/services/post-retry.service';
+import { PostTranslationService } from '@api/collections/posts/services/post-translation.service';
 import { PostVariationService } from '@api/collections/posts/services/post-variation.service';
 import { ReviewablePostsService } from '@api/collections/posts/services/reviewable-posts.service';
 import { PublishApprovalsModule } from '@api/collections/publish-approvals/publish-approvals.module';
 import { TemplatesModule } from '@api/collections/templates/templates.module';
 import { TrendsModule } from '@api/collections/trends/trends.module';
 import { CreditsGuard } from '@api/helpers/guards/credits/credits.guard';
+import { TextTaskModelGuard } from '@api/helpers/guards/credits/text-task-model.guard';
 import { CreditsInterceptor } from '@api/helpers/interceptors/credits/credits.interceptor';
 import { QueuesModule } from '@api/queues/core/queues.module';
 import { AgentContextAssemblyModule } from '@api/services/agent-context-assembly/agent-context-assembly.module';
-import { AgentChatModelRegistryModule } from '@api/services/agent-orchestrator/agent-chat-model-registry.module';
 import { ByokModule } from '@api/services/byok/byok.module';
 import { BeehiivModule } from '@api/services/integrations/beehiiv/beehiiv.module';
 import { DevtoModule } from '@api/services/integrations/devto/devto.module';
@@ -61,6 +70,7 @@ import { GhostModule } from '@api/services/integrations/ghost/ghost.module';
 import { GoogleBusinessModule } from '@api/services/integrations/google-business/google-business.module';
 import { LinkedInModule } from '@api/services/integrations/linkedin/linkedin.module';
 import { MastodonModule } from '@api/services/integrations/mastodon/mastodon.module';
+import { OpenRouterModule } from '@api/services/integrations/openrouter/openrouter.module';
 import { RedditModule } from '@api/services/integrations/reddit/reddit.module';
 import { ReplicateModule } from '@api/services/integrations/replicate/replicate.module';
 import { ShopifyModule } from '@api/services/integrations/shopify/shopify.module';
@@ -80,11 +90,15 @@ import { Module } from '@nestjs/common';
   // `PATCH /posts/:id` on the BaseCRUD PostsController, which otherwise
   // captures `batch` as an :id and 404s the bulk endpoint.
   controllers: [
+    DraftFeedbackController,
+    GuestFeedbackController,
     ContentMentionsController,
     PostsAnalyticsController,
     PostsGenerationController,
     PostsAccountGenerationRetryController,
+    PostsLinkPreviewController,
     PostsThreadDraftController,
+    PostsTranslationController,
     PostsOperationsController,
     PostsPlatformEditController,
     PostsRemovalController,
@@ -97,6 +111,7 @@ import { Module } from '@nestjs/common';
     PostAccountFanoutModule,
     PostLifecycleModule,
     PostRepurposeService,
+    PostTranslationService,
     PostsCoreModule,
     ReviewablePostsService,
   ],
@@ -120,7 +135,7 @@ import { Module } from '@nestjs/common';
     EvaluationReadModule,
     PostGenerationModule,
     AnalyticsCollectionModule,
-    AgentChatModelRegistryModule,
+    TextTaskModelModule,
     AgentContextAssemblyModule,
     QueuesModule,
     ActivitiesModule,
@@ -136,6 +151,7 @@ import { Module } from '@nestjs/common';
     MembersModule,
     ModelsModule,
     NotificationsPublisherModule,
+    OpenRouterModule,
     OrganizationSettingsModule,
     PostAccountFanoutModule,
     PostGroupsModule,
@@ -149,6 +165,7 @@ import { Module } from '@nestjs/common';
     TrendsModule,
   ],
   providers: [
+    DraftFeedbackService,
     PostLinkTrackingService,
     CreditsGuard,
     CreditsInterceptor,
@@ -158,8 +175,10 @@ import { Module } from '@nestjs/common';
     PostRemovalService,
     PostRetryService,
     PostRepurposeService,
+    PostTranslationService,
     PostVariationService,
     PostVariationSourceGuard,
+    TextTaskModelGuard,
     ReviewablePostsService,
   ],
 })

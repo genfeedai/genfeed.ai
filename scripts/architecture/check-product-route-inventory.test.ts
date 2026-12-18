@@ -277,13 +277,18 @@ describe('runCheckProductRouteInventory', () => {
     // The lead invite page left: a prepared profile is claimed from its public page.
     // The Christmas photo offer moved to its own /christmas/photos page.
     // Discovery > News came: one page per brand and one per organization.
+    // Gift pages gained their own order pages: start and the private film link.
+    // The website gained two landing pages that compare headlines.
+    // The Ads module came: its entry and Campaigns, per brand and per organization.
+    // Agent gained its brand-scoped Scheduled Jobs route (/agent/scheduled).
+    // Analytics gained Short links, per brand and per organization (#13577).
     expect(runCheckProductRouteInventory()).toMatchObject({
-      appPublicRouteCount: 25,
+      appPublicRouteCount: 26,
       issues: [],
-      protectedPageCount: 249,
-      protectedRouteCount: 277,
-      publicRouteCount: 155,
-      websitePublicRouteCount: 130,
+      protectedPageCount: 255,
+      protectedRouteCount: 284,
+      publicRouteCount: 160,
+      websitePublicRouteCount: 134,
     });
   });
 });

@@ -321,7 +321,7 @@ describe('AppLayout', () => {
       'md:mr-[var(--workspace-inspector-width,0px)]',
       'md:overflow-y-auto',
     );
-    expect(mainContent.style.transition).toContain('margin-right');
+    expect(mainContent.style.transition).toBe('');
     expect(mainContent).toHaveAttribute('data-scroll-container', 'shell');
   });
 
@@ -590,6 +590,13 @@ describe('AppLayout', () => {
       });
     });
 
+    const rail = screen.getByTestId('desktop-sidebar-rail');
+    const content = screen.getByTestId('desktop-sidebar-content');
+    expect(rail.style.transition).toBe('');
+    expect(content.style.transition).toBe('');
+    expect(content).toHaveAttribute('inert');
+    expect(content).toHaveStyle({ opacity: '0' });
+
     const expandToggles = screen.getAllByRole('button', {
       name: 'Expand sidebar',
     });
@@ -601,12 +608,13 @@ describe('AppLayout', () => {
 
     fireEvent.click(expandToggles[0]);
 
-    await waitFor(() => {
-      // Expanded width is a CSS var so drag can update without React re-renders.
-      expect(screen.getByTestId('desktop-sidebar-rail')).toHaveStyle({
-        minWidth: 'var(--desktop-sidebar-width)',
-        width: 'var(--desktop-sidebar-width)',
-      });
+    expect(rail.style.transition).toBe('');
+    expect(content.style.transition).toBe('');
+    expect(content).not.toHaveAttribute('inert');
+    expect(content).toHaveStyle({ opacity: '1' });
+    expect(rail).toHaveStyle({
+      minWidth: 'var(--desktop-sidebar-width)',
+      width: 'var(--desktop-sidebar-width)',
     });
     expect(
       screen.queryByRole('button', { name: 'Expand sidebar' }),

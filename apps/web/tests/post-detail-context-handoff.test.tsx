@@ -18,7 +18,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('./next-intl.stub');
-  return { useTranslations: translateFromCatalog };
+  return { useLocale: () => 'en', useTranslations: translateFromCatalog };
 });
 
 vi.mock('@/features/posts/hooks/use-post-detail/use-post-detail', () => ({
@@ -37,7 +37,12 @@ vi.mock(
 );
 
 vi.mock('@hooks/navigation/use-org-url', () => ({
-  useOrgUrl: () => ({ href: (path: string) => `/acme/main${path}` }),
+  useOrgUrl: () => ({
+    brandSlug: 'main',
+    href: (path: string) => `/acme/main${path}`,
+    orgHref: (path: string) => `/acme/~${path}`,
+    orgSlug: 'acme',
+  }),
 }));
 
 vi.mock(
@@ -49,12 +54,14 @@ vi.mock(
     usePostRepurposeModal: () => ({
       openPostRepurposeModal: mocks.openPostRepurposeModal,
     }),
+    usePostTranslateModal: () => ({ openPostTranslateModal: vi.fn() }),
   }),
 );
 
 vi.mock('next/navigation', () => ({
   usePathname: () => '/',
   useRouter: () => ({ push: mocks.push }),
+  useSearchParams: () => new URLSearchParams(),
 }));
 
 vi.mock('@/features/posts/detail/components/PostDetailContent', () => ({

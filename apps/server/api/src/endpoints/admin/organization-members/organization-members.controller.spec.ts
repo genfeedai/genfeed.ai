@@ -6,7 +6,7 @@ import {
   runWithTenantContext,
 } from '@libs/prisma/tenant-context';
 import { GUARDS_METADATA } from '@nestjs/common/constants';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 interface FakeMember {
   currentBrandId: string;
@@ -42,11 +42,25 @@ function createFakeDatabase(options: { hasBrand?: boolean } = {}) {
   const newId = (prefix: string) => `${prefix}-${nextId++}`;
 
   const tx = {
+    $queryRaw: async () => [{ subscriptionTier: 'pro', seatsLimit: 1 }],
     brand: {
       findFirst: async () =>
         options.hasBrand === false ? null : { id: 'brand-1' },
     },
     member: {
+      count: async ({
+        where,
+      }: {
+        where: { organizationId: string; id: { not: string } };
+      }) => {
+        assertTenant(where.organizationId);
+        return members.filter(
+          (m) =>
+            m.organizationId === where.organizationId &&
+            m.id !== where.id.not &&
+            m.isActive,
+        ).length;
+      },
       create: async ({ data }: { data: Omit<FakeMember, 'id'> }) => {
         const member = { ...data, id: newId('member') };
         members.push(member);
@@ -139,6 +153,19 @@ function createController(options?: { hasBrand?: boolean }) {
 }
 
 describe('admin organization members', () => {
+  it('prevents a second Cloud seat through the operator route', async () => {
+    vi.stubEnv('GENFEED_CLOUD', '1');
+    try {
+      const { controller } = createController();
+      await controller.add('org-1', { email: 'first@example.com' });
+      await expect(
+        controller.add('org-1', { email: 'second@example.com' }),
+      ).rejects.toMatchObject({ response: { code: 'PLAN_LIMIT_EXCEEDED' } });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('uses the admin access gate (IP allow-list and super admin, or a platform operator session)', () => {
     expect(
       Reflect.getMetadata(GUARDS_METADATA, AdminOrganizationMembersController),

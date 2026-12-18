@@ -294,7 +294,19 @@
     },
     "sendToReview": "Send {count} to Review",
     "varyRecipe": "Vary recipe",
-    "waitingForAssetIds": "Waiting for durable asset ids"
+    "waitingForAssetIds": "Waiting for durable asset ids",
+    "specialAdCategory": {
+      "help": "Meta asks every advertiser whether an ad falls into a special category. Choose the one that applies, or state that none does.",
+      "label": "Special ad category",
+      "placeholder": "Choose a category",
+      "options": {
+        "HOUSING": "Housing",
+        "FINANCIAL_PRODUCTS_SERVICES": "Financial products and services",
+        "EMPLOYMENT": "Employment",
+        "ISSUES_ELECTIONS_POLITICS": "Social issues, elections or politics",
+        "NONE": "None of these"
+      }
+    }
   },
   "runPage": {
     "allRuns": "All storyboards",

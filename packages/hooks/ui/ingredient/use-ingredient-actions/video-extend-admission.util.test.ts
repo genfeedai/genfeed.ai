@@ -102,4 +102,43 @@ describe('video extension quote admission', () => {
   it('rejects durations outside the published choices', () => {
     expect(getVideoExtendQuote(model, 12)).toBeNull();
   });
+
+  it('surfaces Muse Video 2 native extend ahead of fabricated Kling 4.0 when extending a Kling clip', () => {
+    const klingSource = {
+      id: 'kling-clip',
+      category: IngredientCategory.VIDEO,
+      model: MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4,
+    } as IIngredient;
+    const klingModel = {
+      category: ModelCategory.VIDEO,
+      cost: 200,
+      costPerUnit: 40,
+      durations: [5, 10],
+      key: MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4,
+      label: 'Kling 4.0',
+      maxReferences: 10,
+      minCost: 120,
+      pricingType: PricingType.PER_SECOND,
+    } as IModel;
+    const museModel = {
+      category: ModelCategory.VIDEO,
+      cost: 134,
+      costPerUnit: 27,
+      durations: [4, 5, 8, 10],
+      key: MODEL_KEYS.FAL_META_MUSE_VIDEO_2,
+      label: 'Muse Video 2',
+      maxReferences: 20,
+      minCost: 107,
+      pricingType: PricingType.PER_SECOND,
+    } as IModel;
+
+    const options = getVideoExtendModelOptions(klingSource, [
+      klingModel,
+      museModel,
+    ]);
+    expect(options.map((option) => option.key)).toEqual([
+      MODEL_KEYS.FAL_META_MUSE_VIDEO_2,
+      MODEL_KEYS.REPLICATE_KWAIVGI_KLING_V4,
+    ]);
+  });
 });

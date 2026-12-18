@@ -6,6 +6,7 @@ import { GoogleAdsAccountsService } from '@api/services/integrations/google-ads/
 import { GoogleAdsOAuthService } from '@api/services/integrations/google-ads/services/google-ads-oauth.service';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
 import { CredentialPlatform } from '@genfeedai/contracts';
+import { testId } from '@helpers/testing/test-id.helper';
 import { LoggerService } from '@libs/logger/logger.service';
 import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
 import {
@@ -174,10 +175,11 @@ describe('GoogleAdsController', () => {
         { descriptiveName: 'Primary Account', id: '123', isManager: false },
       ] as never);
 
-      const result = await controller.verify({} as never, mockUser, {
-        code: 'auth-code',
-        state: 'opaque-oauth-state',
-      });
+      const result = await controller.verify(
+        {} as never,
+        { ...(mockUser as object), allowedBrandIds: ['brand-1'] } as never,
+        { code: 'auth-code', state: 'opaque-oauth-state' },
+      );
 
       expect(
         credentialsService.claimPendingOAuthCredential,
@@ -185,6 +187,7 @@ describe('GoogleAdsController', () => {
         'opaque-oauth-state',
         CredentialPlatform.GOOGLE_ADS,
         {
+          allowedBrandIds: ['brand-1'],
           organizationId: 'test-object-id',
           userId: 'test-object-id',
         },
@@ -384,6 +387,23 @@ describe('GoogleAdsController', () => {
         'Google Ads credential not found',
       );
     });
+  });
+
+  it('looks for an ad account only in the brands a limited key may reach', async () => {
+    credentialsService.findOne.mockImplementation((async (where: {
+      brandId?: { in: string[] };
+    }) =>
+      where.brandId && !where.brandId.in.includes(testId('brand', 2))
+        ? null
+        : { accessToken: 'encrypted-token' }) as never);
+
+    await expect(
+      controller.listCustomers({
+        ...(mockUser as object),
+        allowedBrandIds: [testId('brand')],
+      } as never),
+    ).rejects.toThrow();
+    expect(googleAdsService.listAccessibleCustomers).not.toHaveBeenCalled();
   });
 
   // Campaigns

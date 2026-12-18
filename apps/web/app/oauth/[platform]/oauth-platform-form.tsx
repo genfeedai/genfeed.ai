@@ -2,7 +2,10 @@
 
 import { clearClientProtectedBootstrapCache } from '@contexts/providers/protected-bootstrap/client-protected-bootstrap';
 import { ButtonVariant } from '@genfeedai/contracts';
-import { getConnectorsLandingPath } from '@genfeedai/contracts/constants';
+import {
+  APP_ROUTES,
+  getConnectorsLandingPath,
+} from '@genfeedai/contracts/constants';
 import type { ICredential } from '@genfeedai/contracts/interfaces';
 import type { ConnectionAccount } from '@genfeedai/props/ui/feedback/connection-success.props';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
@@ -46,7 +49,6 @@ import { useOAuthCallbackLocation } from './use-oauth-callback-location';
 
 const OAUTH1_PLATFORMS = ['x-ads'];
 
-const REDIRECT_DELAY_MS = 3000;
 const DEFAULT_RETURN_PATH = getConnectorsLandingPath('api-keys');
 
 /** Each platform with an ambiguous connection lists its own candidates. */
@@ -75,7 +77,8 @@ function OAuthPlatformFormContent({
   searchParams,
 }: OAuthPlatformFormContentProps) {
   const translate = useTranslations('common.oauth.platformCallback');
-  const code = searchParams.get('code');
+  // TikTok's Business portal names the code `auth_code`.
+  const code = searchParams.get('auth_code') ?? searchParams.get('code');
   const providerError = searchParams.get('error');
   const oauthToken = searchParams.get('oauth_token');
   const oauthVerifier = searchParams.get('oauth_verifier');
@@ -88,10 +91,10 @@ function OAuthPlatformFormContent({
   const [result, setResult] = useState<VerifyResult>(INITIAL_STATE);
   const hasVerified = useRef(false);
   const callbackQuery = searchParams.toString();
-  const callbackPath = `/oauth/${encodeURIComponent(platform)}${
+  const callbackPath = `${APP_ROUTES.OAUTH}/${encodeURIComponent(platform)}${
     callbackQuery ? `?${callbackQuery}` : ''
   }`;
-  const loginHref = `/login?callbackUrl=${encodeURIComponent(callbackPath)}`;
+  const loginHref = `${APP_ROUTES.LOGIN}?callbackUrl=${encodeURIComponent(callbackPath)}`;
 
   const getServicesService = useAuthedService(
     (token: string) => new ServicesService(platform, token),
@@ -135,8 +138,8 @@ function OAuthPlatformFormContent({
       credentials: readonly ICredential[] = [],
     ) => {
       // Resolve before clearing: providers drop query params on redirect, so
-      // the stored path is the only return channel, and the delayed navigation below
-      // reads it after this frame. Clearing first always fell back to default.
+      // the stored path is the only return channel. Clearing first always fell
+      // back to default.
       let returnTo = resolveReturnTo();
       const context = readOAuthConnectContext();
       if (context?.shouldOfferHistoryImport) {
@@ -168,9 +171,9 @@ function OAuthPlatformFormContent({
       // snapshot taken before this account existed.
       clearClientProtectedBootstrapCache();
 
-      setTimeout(() => {
-        navigateToReturnPath(returnTo);
-      }, REDIRECT_DELAY_MS);
+      // A full document load: the confirmation above stays on screen until the
+      // next page replaces it, so there is nothing to wait for.
+      navigateToReturnPath(returnTo);
     },
     [clearStoredReturnTo, resolveReturnTo],
   );

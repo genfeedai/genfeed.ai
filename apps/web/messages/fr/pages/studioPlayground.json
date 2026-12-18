@@ -1,4 +1,28 @@
 {
+  "avatarDelivery": {
+    "delivery": "Interprétation",
+    "resolution": "Résolution de la vidéo",
+    "aspectRatio": "Format de la vidéo",
+    "needsAvatar6": "Le style d’interprétation et la 2K nécessitent un avatar compatible avec Avatar 6.",
+    "options": {
+      "natural": "Naturel",
+      "calm": "Calme",
+      "energetic": "Énergique",
+      "direct": "Face caméra"
+    }
+  },
+  "avatarAudio": {
+    "listen": "Écouter d'abord",
+    "redo": "Réenregistrer",
+    "remove": "Supprimer l'audio",
+    "player": "Narration",
+    "approved": "Votre vidéo utilisera exactement cet audio.",
+    "price": "{credits, plural, one {# crédit} other {# crédits}}",
+    "ownKey": "Utilise votre propre clé vocale, sans crédits",
+    "priceLoading": "Vérification du prix…",
+    "priceUnavailable": "Prix indisponible",
+    "failed": "La narration n'a pas pu être générée. Réessayez."
+  },
   "editImage": {
     "fluxResolution": "Résolution FLUX",
     "fluxAspectRatio": "Format d’image FLUX",
@@ -113,6 +137,11 @@
     "availableCredits": "{credits} disponibles",
     "balanceLoading": "Chargement du solde…",
     "balanceUnavailable": "Solde indisponible",
+    "savedModel": {
+      "brand": "{model} · Défini par votre marque",
+      "organization": "{model} · Défini par votre organisation",
+      "personal": "{model} · Votre propre choix"
+    },
     "estimateAfterSelection": "Estimation disponible après le choix du modèle",
     "estimateLoading": "Chargement de l’estimation…",
     "estimateUnavailable": "Estimation indisponible",
@@ -129,6 +158,10 @@
     },
     "costContextLoading": "Chargement du contexte de coût…",
     "costContextUnavailable": "Contexte de coût indisponible"
+  },
+  "brandLayer": {
+    "noBrandLogo": "Cette marque n’a pas encore de logo, l’image a donc été créée sans logo. Ajoutez un logo au kit de marque, puis relancez la génération.",
+    "renderFailed": "Impossible d’ajouter le logo ou le titre. L’image d’origine est dans votre bibliothèque."
   },
   "brandReference": {
     "chip": "Marque · {name}",

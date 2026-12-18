@@ -2,24 +2,26 @@ import { ContentGeneratorService } from '@api/collections/content-intelligence/s
 import { PostGroupPersistenceService } from '@api/collections/post-groups/services/post-group-persistence.service';
 import type { PostDocument } from '@api/collections/posts/post.schema';
 import {
-  type PostCreateInput,
-  PostsService,
-} from '@api/collections/posts/services/posts.service';
+  type ChannelMediaItem,
+  channelValidationIssues,
+  toChannelMedia,
+} from '@api/collections/posts/services/post-channel-media.util';
+import type { PostCreateInput } from '@api/collections/posts/services/post-create.types';
+import { PostsService } from '@api/collections/posts/services/posts.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { scopedWhere } from '@api/index';
 import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
+import { TextTaskModelService } from '@api/services/text-task-model/text-task-model.service';
 import { TurboRunService } from '@api/services/turbo-run/turbo-run.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { PopulatePatterns } from '@api/shared/utils/populate/populate.util';
 import {
   ContentIntelligencePlatform,
-  IngredientCategory,
   Platform,
   PostRepurposeMode,
   TargetExecutionState,
 } from '@genfeedai/contracts';
 import {
-  type ChannelTargetValidationResult,
   getChannelCapability,
   resolveChannelStatusIssue,
   resolveChannelTargetSettings,
@@ -31,7 +33,6 @@ import {
 } from '@genfeedai/contracts/api-types/contracts/channel-caption.contract';
 import {
   type ChannelRepurposeAdjustment,
-  type ChannelRepurposeMedia,
   getChannelTextPolicy,
   repurposePostContent,
 } from '@genfeedai/contracts/api-types/contracts/channel-repurpose.contract';
@@ -61,29 +62,6 @@ export interface RepurposePostResult {
   reviewTurboRunId?: string;
   reviewItemId?: string;
 }
-
-type SourceIngredientRef = string | { category?: string; id?: string };
-
-type SourceMediaItem = ChannelRepurposeMedia & { id: string };
-
-/**
- * Channel media semantics of publishable ingredient categories. Categories
- * outside this map (audio, voice, text sources) never travel to a channel
- * target, so they are excluded from both validation and passthrough.
- */
-const CHANNEL_MEDIA_BY_INGREDIENT_CATEGORY: Partial<
-  Record<
-    IngredientCategory,
-    { isAnimated?: boolean; kind: ChannelRepurposeMedia['kind'] }
-  >
-> = {
-  [IngredientCategory.AVATAR]: { kind: 'image' },
-  [IngredientCategory.GIF]: { isAnimated: true, kind: 'image' },
-  [IngredientCategory.IMAGE]: { kind: 'image' },
-  [IngredientCategory.IMAGE_EDIT]: { kind: 'image' },
-  [IngredientCategory.VIDEO]: { kind: 'video' },
-  [IngredientCategory.VIDEO_EDIT]: { kind: 'video' },
-};
 
 /**
  * The content engine's platform vocabulary is narrower than the scheduler
@@ -115,6 +93,7 @@ export class PostRepurposeService {
     private readonly turboRunService: TurboRunService,
     private readonly postGroupPersistenceService: PostGroupPersistenceService,
     private readonly mediaIssuer: AuthorizedMediaUrlService,
+    private readonly textTaskModel: TextTaskModelService,
   ) {}
 
   async repurpose(params: RepurposePostParams): Promise<RepurposePostResult> {
@@ -122,7 +101,7 @@ export class PostRepurposeService {
       this.getSourcePostOrThrow(params),
       this.resolveCredential(params),
     ]);
-    const media = this.toSourceMedia(source);
+    const media = toChannelMedia(source);
 
     if (params.mode === PostRepurposeMode.AGENT) {
       return this.repurposeWithAgent(params, source, credential?.id, media);
@@ -140,7 +119,7 @@ export class PostRepurposeService {
     params: RepurposePostParams,
     source: PostDocument,
     credentialId: string | undefined,
-    media: SourceMediaItem[],
+    media: ChannelMediaItem[],
   ): Promise<RepurposePostResult> {
     const outcome = repurposePostContent({
       caption: source.description ?? '',
@@ -170,7 +149,7 @@ export class PostRepurposeService {
       platform: params.platform,
       targetExecutionState: TargetExecutionState.DRAFT,
       targetSettings: { ...resolveChannelTargetSettings(params.platform, {}) },
-      targetValidationIssues: this.validationIssues(outcome.validation),
+      targetValidationIssues: channelValidationIssues(outcome.validation),
       targetValidationState: outcome.validation.validationState,
       timezone: source.timezone || 'UTC',
       userId: params.userId,
@@ -191,7 +170,7 @@ export class PostRepurposeService {
     params: RepurposePostParams,
     source: PostDocument,
     credentialId: string | undefined,
-    media: SourceMediaItem[],
+    media: ChannelMediaItem[],
   ): Promise<RepurposePostResult> {
     this.assertRepurposableChannel(params.platform);
 
@@ -209,6 +188,10 @@ export class PostRepurposeService {
       {
         additionalContext: this.buildSourceContext(source),
         brandId: source.brandId ?? undefined,
+        model: await this.textTaskModel.personalDefault('copywriting', {
+          organizationId: params.organizationId,
+          userId: params.userId,
+        }),
         platform: enginePlatform,
         topic: this.buildRewriteInstruction(params.platform, source),
         variationsCount: 1,
@@ -301,7 +284,7 @@ export class PostRepurposeService {
     params: RepurposePostParams,
     source: PostDocument,
     credentialId: string | undefined,
-    previewMedia: SourceMediaItem | undefined,
+    previewMedia: ChannelMediaItem | undefined,
     draftPostId: string,
     knowledgeReceipts: KnowledgeReceipt[] = [],
     notice?: string,
@@ -327,7 +310,7 @@ export class PostRepurposeService {
         targetSettings: {
           ...resolveChannelTargetSettings(params.platform, {}),
         },
-        targetValidationIssues: this.validationIssues(validation),
+        targetValidationIssues: channelValidationIssues(validation),
         targetValidationState: validation.validationState,
         timezone: source.timezone || 'UTC',
       },
@@ -461,37 +444,6 @@ export class PostRepurposeService {
     ];
   }
 
-  private toSourceMedia(source: PostDocument): SourceMediaItem[] {
-    const ingredients = (source.ingredients ??
-      []) as unknown as SourceIngredientRef[];
-
-    return ingredients.flatMap((ingredient) => {
-      if (typeof ingredient === 'string' || !ingredient.id) {
-        return [];
-      }
-
-      const category = Object.values(IngredientCategory).find(
-        (candidate) => candidate === ingredient.category,
-      );
-      const mediaKind = category
-        ? CHANNEL_MEDIA_BY_INGREDIENT_CATEGORY[category]
-        : undefined;
-      if (!mediaKind) {
-        return [];
-      }
-
-      return [
-        {
-          id: ingredient.id,
-          ...(mediaKind.isAnimated !== undefined && {
-            isAnimated: mediaKind.isAnimated,
-          }),
-          kind: mediaKind.kind,
-        },
-      ];
-    });
-  }
-
   private async resolveMediaUrl(
     organizationId: string,
     ingredientId: string | undefined,
@@ -543,14 +495,6 @@ export class PostRepurposeService {
       this.prisma,
       params.organizationId,
       source.groupId,
-    );
-  }
-
-  private validationIssues(
-    validation: ChannelTargetValidationResult,
-  ): string[] {
-    return [...validation.errors, ...validation.warnings].map(
-      (issue) => issue.message,
     );
   }
 }

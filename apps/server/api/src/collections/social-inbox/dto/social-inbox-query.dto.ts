@@ -114,3 +114,31 @@ export class SocialInboxUnreadCountQueryDto {
   @IsBoolean()
   allBrands?: boolean;
 }
+
+export class SocialConversationReadAllDto {
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsEntityId()
+  brandId?: string;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @Transform(({ value }) => value === true || value === 'true')
+  @IsBoolean()
+  allBrands?: boolean;
+
+  @ApiProperty({ enum: SocialInboxPlatform, required: false })
+  @IsOptional()
+  @IsEnum(SocialInboxPlatform)
+  platform?: SocialInboxPlatform;
+
+  @ApiProperty({ enum: SocialConversationType, required: false })
+  @IsOptional()
+  @IsEnum(SocialConversationType)
+  conversationType?: SocialConversationType;
+
+  @ApiProperty({ required: false })
+  @IsOptional()
+  @IsEntityId()
+  credentialId?: string;
+}

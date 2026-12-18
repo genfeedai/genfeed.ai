@@ -2,10 +2,12 @@
 
 import { SocialSourceType } from '@genfeedai/contracts';
 import type {
+  AdsResearchResponse,
   ISocialSource,
   ITrendVideo,
   SocialSourcesResponse,
 } from '@genfeedai/contracts/interfaces';
+import { AdsResearchService } from '@genfeedai/services/ads/ads-research.service';
 import { SocialSourcesService } from '@genfeedai/services/social/social-sources.service';
 import { TrendsService } from '@genfeedai/services/social/trends.service';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
@@ -24,6 +26,7 @@ import type { DiscoveryDeskItem } from '@/features/trends/props/discovery-desk.p
 import {
   deduplicateDeskItems,
   isObservedTrendContent,
+  toDeskItemFromAd,
   toDeskItemFromSourcePost,
   toDeskItemFromTrend,
   toDeskItemFromViralVideo,
@@ -51,7 +54,21 @@ const EMPTY_FEED: SocialSourcesResponse = {
   },
 };
 
+const EMPTY_ADS: AdsResearchResponse = {
+  connectedAds: [],
+  filters: {},
+  publicAds: [],
+  summary: {
+    connectedCount: 0,
+    publicCount: 0,
+    reviewPolicy: '',
+    selectedPlatform: 'all',
+    selectedSource: 'public',
+  },
+};
+
 const FOLLOWING_POSTS_LIMIT = 100;
+const PAID_ADS_LIMIT = 50;
 const VIRAL_VIDEOS_LIMIT = 12;
 
 export interface UseDiscoveryDeskItemsReturn {
@@ -75,6 +92,9 @@ export function useDiscoveryDeskItems(): UseDiscoveryDeskItemsReturn {
   );
   const getSocialSourcesService = useAuthedService((token: string) =>
     SocialSourcesService.getInstance(token),
+  );
+  const getAdsResearchService = useAuthedService((token: string) =>
+    AdsResearchService.getInstance(token),
   );
 
   const trendContentQueryKey = ['trend-content', brandId, undefined];
@@ -138,6 +158,32 @@ export function useDiscoveryDeskItems(): UseDiscoveryDeskItemsReturn {
     queryKey: viralVideosQueryKey,
   });
 
+  const savedAdsQueryKey = useMemo(
+    () => ['ads-research', 'desk-public', brandId],
+    [brandId],
+  );
+  const {
+    data: savedAdsResponse = EMPTY_ADS,
+    error: savedAdsError,
+    isLoading: isLoadingSavedAds,
+    isFetching: isFetchingSavedAds,
+    refetch: refetchSavedAds,
+  } = useScopedQuery<AdsResearchResponse>({
+    enabled: collectionScope.pageScope !== 'org',
+    isReady: isBrandReady,
+    queryFn: async () => {
+      const service = await getAdsResearchService();
+      // Cached GET against already-saved competitor ads only; never starts a scan.
+      return service.list({
+        brandId,
+        limit: PAID_ADS_LIMIT,
+        source: 'public',
+      });
+    },
+    queryKey: savedAdsQueryKey,
+    refetchOnWindowFocus: false,
+  });
+
   const items = useMemo<DiscoveryDeskItem[]>(() => {
     const importedSourceIds = new Set(
       followingFeed.sources
@@ -154,11 +200,13 @@ export function useDiscoveryDeskItems(): UseDiscoveryDeskItemsReturn {
         }),
       ),
       ...viralVideos.map(toDeskItemFromViralVideo),
+      ...savedAdsResponse.publicAds.map(toDeskItemFromAd),
     ]);
   }, [
     trendContent.items,
     followingFeed.posts,
     followingFeed.sources,
+    savedAdsResponse.publicAds,
     viralVideos,
   ]);
 
@@ -167,27 +215,42 @@ export function useDiscoveryDeskItems(): UseDiscoveryDeskItemsReturn {
       queryClient.invalidateQueries({ queryKey: ['trend-content'] }),
       queryClient.invalidateQueries({ queryKey: ['social-sources-feed'] }),
       queryClient.invalidateQueries({ queryKey: viralVideosQueryKey }),
+      queryClient.invalidateQueries({ queryKey: savedAdsQueryKey }),
     ]);
     await Promise.all([
       refetchTrendContent(),
       refetchFollowingFeed(),
       refetchViralVideos(),
+      refetchSavedAds(),
     ]);
   }, [
     queryClient,
     refetchFollowingFeed,
+    refetchSavedAds,
     refetchTrendContent,
     refetchViralVideos,
+    savedAdsQueryKey,
     viralVideosQueryKey,
   ]);
 
   const isLoading =
-    isLoadingTrendContent || isLoadingFollowingFeed || isLoadingViralVideos;
+    isLoadingTrendContent ||
+    isLoadingFollowingFeed ||
+    isLoadingViralVideos ||
+    isLoadingSavedAds;
   const isFetching =
-    isFetchingTrendContent || isFetchingFollowingFeed || isFetchingViralVideos;
+    isFetchingTrendContent ||
+    isFetchingFollowingFeed ||
+    isFetchingViralVideos ||
+    isFetchingSavedAds;
 
   return {
-    error: trendContentError ?? followingFeedError ?? viralVideosError ?? null,
+    error:
+      trendContentError ??
+      followingFeedError ??
+      viralVideosError ??
+      savedAdsError ??
+      null,
     isLoading,
     isRefreshing: isFetching && !isLoading,
     items,

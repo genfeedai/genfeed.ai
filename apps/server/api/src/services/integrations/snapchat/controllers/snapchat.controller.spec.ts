@@ -157,7 +157,7 @@ describe('SnapchatController', () => {
       const { controller, credentials } = setup();
       await controller.connect(request, user, { brandId: 'brand-id' });
 
-      const result = await controller.verify(request, {
+      const result = await controller.verify(request, user, {
         code: 'auth-code-123',
         state: 'state-1',
       });
@@ -180,7 +180,10 @@ describe('SnapchatController', () => {
       const { controller } = setup();
 
       await expect(
-        controller.verify(request, { code: 'auth-code-123', state: 'forged' }),
+        controller.verify(request, user, {
+          code: 'auth-code-123',
+          state: 'forged',
+        }),
       ).rejects.toMatchObject({ status: 404 });
     });
 
@@ -188,7 +191,7 @@ describe('SnapchatController', () => {
       const { controller } = setup();
 
       await expect(
-        controller.verify(request, { state: 'state-1' }),
+        controller.verify(request, user, { state: 'state-1' }),
       ).rejects.toMatchObject({ status: 400 });
     });
 
@@ -197,7 +200,7 @@ describe('SnapchatController', () => {
       await controller.connect(request, user, { brandId: 'brand-id' });
 
       await expect(
-        controller.verify(request, {
+        controller.verify(request, user, {
           code: 'code-without-token',
           state: 'state-1',
         }),
@@ -213,7 +216,10 @@ describe('SnapchatController', () => {
       await controller.connect(request, user, { brandId: 'brand-id' });
 
       await expect(
-        controller.verify(request, { code: 'bad-code', state: 'state-1' }),
+        controller.verify(request, user, {
+          code: 'bad-code',
+          state: 'state-1',
+        }),
       ).rejects.toThrow('Invalid code');
       expect(credentials[0]).toMatchObject({ isConnected: false });
     });

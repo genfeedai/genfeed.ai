@@ -78,7 +78,7 @@ describe('AgentStrategiesService', () => {
     });
   });
 
-  it('clears the schedule when deactivating', async () => {
+  it('clears the schedule and any credit pause when deactivating', async () => {
     vi.spyOn(service, 'findOneById').mockResolvedValue(makeStrategy(true));
 
     await service.setActive('strategy-1', 'org-1', false);
@@ -86,6 +86,8 @@ describe('AgentStrategiesService', () => {
     expect(patchSpy).toHaveBeenCalledWith('strategy-1', {
       isActive: false,
       nextRunAt: null,
+      pausedAt: null,
+      pauseReason: null,
     });
   });
 
@@ -140,6 +142,29 @@ describe('AgentStrategiesService', () => {
     expect(create.mock.calls[0]?.[0].data.config).not.toHaveProperty(
       'nextRunAt',
     );
+  });
+
+  it('does not store the removed auto-publish confidence threshold', async () => {
+    const create = vi.fn().mockResolvedValue({
+      config: {},
+      id: 'strategy-1',
+      policies: {},
+    });
+
+    await service.createWithClient(
+      {
+        autoPublishConfidenceThreshold: 0.8,
+        label: 'Always-on clips',
+        model: 'gpt-5',
+        organizationId: 'org-1',
+        userId: 'user-1',
+      } as never,
+      { agentStrategy: { create } } as never,
+    );
+
+    const config = create.mock.calls[0]?.[0].data.config;
+    expect(config).toMatchObject({ model: 'gpt-5' });
+    expect(config).not.toHaveProperty('autoPublishConfidenceThreshold');
   });
 
   it('preserves an explicit empty skill list to inherit brand defaults', async () => {

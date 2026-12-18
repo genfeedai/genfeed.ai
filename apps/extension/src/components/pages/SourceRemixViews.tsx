@@ -1,5 +1,5 @@
 import { ButtonVariant } from '@genfeedai/contracts';
-import type { BrandRemixOrganicPlatform } from '@genfeedai/contracts/api-types/contracts/brand-remix-run.contract';
+import { isBrandRemixOrganicPlatform } from '@genfeedai/contracts/api-types/contracts/brand-remix-run.contract';
 import { formatShortDate } from '@genfeedai/helpers/formatting/date/short-date.helper';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
@@ -10,12 +10,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@ui/primitives/select';
-import type { ReactElement } from 'react';
+import { type ReactElement, useState } from 'react';
 import type {
   SourceRemixDraftViewProps,
   SourceRemixQuoteViewProps,
   SourceRemixResultViewProps,
 } from '~models/source-remix.model';
+import { backgroundAction } from '~services/background-action';
+import { usePlatformStore } from '~store/use-platform-store';
 import {
   quoteSummary,
   REMIX_ASPECT_RATIOS,
@@ -107,14 +109,11 @@ export function SourceRemixDraftView({
         <Select
           disabled={isBusy}
           value={target.platform}
-          onValueChange={(value) =>
-            onEdit({
-              target: {
-                kind: 'organic',
-                platform: value as BrandRemixOrganicPlatform,
-              },
-            })
-          }
+          onValueChange={(value) => {
+            if (isBrandRemixOrganicPlatform(value)) {
+              onEdit({ target: { kind: 'organic', platform: value } });
+            }
+          }}
         >
           <SelectTrigger aria-label="Target platform" size="sm">
             <SelectValue />
@@ -238,6 +237,50 @@ export function SourceRemixQuoteView({
   );
 }
 
+function InsertVariation({
+  content,
+}: {
+  content: string;
+}): ReactElement | null {
+  const platform = usePlatformStore((s) => s.currentPlatform);
+  const available = usePlatformStore((s) => s.composeBoxAvailable);
+  const [status, setStatus] = useState<
+    'idle' | 'inserting' | 'inserted' | 'failed'
+  >('idle');
+  if (!platform || !available) return null;
+  async function insert() {
+    setStatus('inserting');
+    try {
+      await backgroundAction({
+        event: 'RELAY_TO_CONTENT',
+        payload: { content, platform, type: 'INSERT_CONTENT' },
+      });
+      setStatus('inserted');
+    } catch {
+      setStatus('failed');
+    }
+  }
+  return (
+    <>
+      <Button
+        type="button"
+        onClick={insert}
+        isDisabled={status === 'inserting'}
+      >
+        {status === 'inserting' ? 'Inserting…' : 'Insert into composer'}
+      </Button>
+      {status === 'inserted' || status === 'failed' ? (
+        <InlineMessage
+          size="xs"
+          tone={status === 'inserted' ? 'success' : 'error'}
+        >
+          {status === 'inserted' ? 'Inserted' : 'Could not insert'}
+        </InlineMessage>
+      ) : null}
+    </>
+  );
+}
+
 export function SourceRemixResultView({
   isBusy,
   onCopy,
@@ -272,13 +315,18 @@ export function SourceRemixResultView({
           {variant.content ? (
             <>
               <p className="whitespace-pre-wrap text-sm">{variant.content}</p>
-              <Button
-                onClick={() => onCopy(variant.content ?? '')}
-                type="button"
-                variant={ButtonVariant.SECONDARY}
-              >
-                Copy text
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  onClick={() => onCopy(variant.content ?? '')}
+                  type="button"
+                  variant={ButtonVariant.SECONDARY}
+                >
+                  Copy text
+                </Button>
+                {isCopy && variant.status === 'ready' ? (
+                  <InsertVariation content={variant.content} />
+                ) : null}
+              </div>
             </>
           ) : null}
           {!isCopy && variant.status === 'ready' ? (

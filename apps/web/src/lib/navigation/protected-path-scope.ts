@@ -1,10 +1,12 @@
 import {
   APP_ROUTE_PREFIXES,
+  APP_ROUTES,
   isPersonalSettingsPath,
   STUDIO_APP_ROUTE_PREFIXES,
 } from '@genfeedai/contracts/constants';
 
 const BRAND_SCOPED_PREFIXES = [
+  APP_ROUTE_PREFIXES.ADS.slice(1),
   APP_ROUTE_PREFIXES.ANALYTICS.slice(1),
   APP_ROUTE_PREFIXES.AGENT.slice(1),
   APP_ROUTE_PREFIXES.LIBRARY.slice(1),
@@ -47,7 +49,7 @@ export function isBareProtectedPath(pathname: string): boolean {
 export function isSeededWorkspaceEntrypoint(pathname: string): boolean {
   return (
     pathname === '/' ||
-    pathname === '/settings' ||
+    pathname === APP_ROUTES.SETTINGS.ROOT ||
     isBareProtectedPath(pathname)
   );
 }

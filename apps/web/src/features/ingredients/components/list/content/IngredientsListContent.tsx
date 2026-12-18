@@ -19,6 +19,7 @@ import type { IIngredient } from '@genfeedai/contracts/interfaces';
 import { useAuthorizedMediaPreview } from '@genfeedai/hooks/media/use-authorized-media-preview';
 import { useIntersectionObserver } from '@genfeedai/hooks/ui/use-intersection-observer/use-intersection-observer';
 import { EnvironmentService } from '@genfeedai/services/core/environment.service';
+import { resolveIngredientAspectRatio } from '@genfeedai/utils/media/ingredient-aspect-ratio.util';
 import {
   getIngredientFailureReason,
   getIngredientModelLabel,
@@ -68,7 +69,6 @@ import IngredientTagChips from '@/components/ingredients/ingredient-tag-chips';
 import { requestLibraryAssetRename } from '@/components/ingredients/inspector/library-asset-metadata-event';
 import LibraryAssetTypeBadge from '@/components/ingredients/library-asset-type-badge';
 import IngredientsMediaGrid from '@/components/ingredients/list/media-grid/IngredientsMediaGrid';
-import { resolveIngredientAspectRatio } from '@/components/ingredients/list/media-grid/ingredient-aspect-ratio.util';
 import {
   getIngredientTileKind,
   isIngredientPlayable,
@@ -816,6 +816,7 @@ export default function IngredientsListContent({
               onReverse={onReverse}
               onMirror={onMirror}
               onSeeDetails={inspectIngredient}
+              onOpenFullSize={openIngredientPreview}
               onRename={isWorkspaceScope ? renameIngredient : undefined}
               onUpdateParent={onUpdateParent}
               onRefresh={onRefresh}
@@ -917,6 +918,7 @@ export default function IngredientsListContent({
     onUpdateParent,
     onDeleteIngredient,
     onPublishIngredient,
+    openIngredientPreview,
     nonVisualIngredients,
     renameIngredient,
     selectedIngredientIds,

@@ -21,8 +21,8 @@ export type StoryboardStarterPreset = {
 
 /**
  * Brand-neutral storyboard starting points. Studio shows them on the
- * Storyboard landing when the agent has no briefs for the brand yet; the MCP
- * server lists the same rows. Titles and descriptions are i18n in the web app
+ * Storyboard landing when the agent has no briefs for the brand yet.
+ * Titles and descriptions are i18n in the web app
  * under `pages.studioStoryboard.presets.<id>`.
  */
 export const STORYBOARD_STARTER_PRESETS: readonly StoryboardStarterPreset[] = [

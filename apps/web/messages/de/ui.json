@@ -95,13 +95,13 @@
     "playbackUnavailable": "Dieses Video kann hier nicht abgespielt werden. Öffnen Sie es auf der Plattform.",
     "news": {
       "title": "News",
-      "description": "Meldungen aus Ihren RSS-Feeds und einer Nachrichtensuche, sortiert nach der Nische dieser Marke. Ein Entwurf wartet in den Freigaben; von hier aus wird nichts veröffentlicht.",
+      "description": "Meldungen aus Ihren RSS-Feeds und einer Nachrichtensuche, sortiert nach der Nische dieser Marke. Solange Ihre Feeds keine Meldungen haben, wählen wir Medien für Sie aus. Ein Entwurf wartet in den Freigaben; von hier aus wird nichts veröffentlicht.",
       "ranked": "{shown} von {total} Meldungen, sortiert nach {terms}",
       "unranked": "{shown} von {total} Meldungen, neueste zuerst",
       "noNiche": "Für diese Marke ist keine Nische festgelegt, daher sind die Meldungen nach Datum sortiert. Legen Sie in den Markeneinstellungen eine Nische fest, um sie zu ordnen.",
       "loadError": "Die Meldungen konnten nicht geladen werden. Laden Sie neu, um es erneut zu versuchen.",
       "emptyTitle": "Keine Meldungen in diesem Zeitraum",
-      "emptyDescription": "Versuchen Sie 7 Tage oder fügen Sie einen RSS-Feed hinzu, der die Nische dieser Marke abdeckt.",
+      "emptyDescription": "Die Medien sind nicht erreichbar oder haben nichts Neues. Versuchen Sie 7 Tage oder laden Sie in einigen Minuten neu.",
       "manageFeeds": "RSS-Feeds verwalten",
       "draftFor": "Entwurf für",
       "timeframe": "Veröffentlicht innerhalb von",
@@ -309,6 +309,25 @@
   },
   "generationHarness": {
     "appliedContext": "Angewendeter Kontext",
+    "autoModel": {
+      "reasons": {
+        "default": "Standardmäßig empfohlen",
+        "only_available": "Das einzige verfügbare Modell für diese Anfrage",
+        "past_results": "Bessere Ergebnisse in letzter Zeit",
+        "priority": {
+          "balanced": "Passt am besten für ein ausgewogenes Ergebnis",
+          "cost": "Passt am besten für niedrigste Kosten",
+          "quality": "Passt am besten für höchste Qualität",
+          "speed": "Passt am besten für höchste Geschwindigkeit"
+        },
+        "prompt_strength": "Stark in dem, was der Prompt verlangt: {strengths}",
+        "prompt_style": "Passt zu Stil und Detailgrad des Prompts",
+        "quality_tier": "Höhere Qualitätsstufe",
+        "request_fit": "Passt zur gewünschten Größe, Länge oder Sprachausgabe",
+        "tie": "Gleichauf mit dem nächstbesten Modell"
+      },
+      "title": "Warum Auto dieses Modell gewählt hat"
+    },
     "brand": "Diese Marke",
     "brandHintFollowsOff": "Folgt der Organisation, bei der es ausgeschaltet ist.",
     "brandHintFollowsOn": "Folgt der Organisation, bei der es eingeschaltet ist.",
@@ -469,9 +488,12 @@
     "remixThisVideoTooltip": "Video remixen",
     "openInEditor": "Editor öffnen",
     "openInEditorTooltip": "Im Studio-Editor öffnen",
+    "openFullSize": "Vorschau in voller Größe öffnen",
     "rename": "Umbenennen",
     "repostVariant": "Variante erneut posten",
     "repostVariantTooltip": "Eine neue Version zum erneuten Posten erstellen",
+    "translate": "Übersetzen",
+    "translateTooltip": "Dieses Video in andere Sprachen synchronisieren",
     "resizeFormats": {
       "landscape": "Querformat",
       "portrait": "Hochformat",
@@ -560,6 +582,9 @@
       "descriptionHelp": "Jeder Kanal verwendet diese Bildunterschrift, sofern Sie sie nicht unter Bearbeiten ändern.",
       "descriptionLabel": "Bildunterschrift",
       "descriptionPlaceholder": "Geben Sie eine Beschreibung für Ihren Beitrag ein",
+      "enhanceCaption": "Bildunterschrift mit KI verbessern",
+      "enhanceTitle": "Titel mit KI verbessern",
+      "generateCaption": "Bildunterschrift mit KI erzeugen",
       "generateFromPrompt": "Aus Prompt erzeugen",
       "generateTitle": "Titel mit KI erzeugen",
       "scheduleHelp": "Mindestens 15 Minuten ab jetzt. Ein Kanal kann unter Bearbeiten zu einer eigenen Zeit veröffentlicht werden.",
@@ -646,6 +671,7 @@
     "evaluatedPrefix": "Bewertet "
   },
   "organizationSwitcher": {
+    "createUnavailable": "Organisationen können nicht erstellt werden. Prüfe dein Konto und deinen Netzwerkzugriff.",
     "switchFailed": "Die Organisation konnte nicht gewechselt werden. Sie sind weiterhin in der vorherigen."
   },
   "agentModelLockNotice": {
@@ -693,8 +719,7 @@
     "valid": "Gültig",
     "emptyCaption": "Die Entwurfsvorschau erscheint hier.",
     "truncated": "Nach {count} Zeichen gekürzt.",
-    "noLinkPreview": "Keine Linkvorschau verfügbar",
-    "linkPending": "Link-Karte ausstehend",
+    "readMore": "Mehr lesen",
     "videoAlt": "Video {count}",
     "mediaAlt": "Medium {count}",
     "animated": "Animiert",
@@ -1094,7 +1119,16 @@
     "profileVisibility": {
       "label": "Auf meinem öffentlichen Genfeed-Profil anzeigen",
       "hint": "Der Beitrag bleibt im sozialen Netzwerk online. Nur die Genfeed-Profilseite listet ihn nicht mehr auf."
-    }
+    },
+    "links": "Links",
+    "linksTracked": "Verfolgt",
+    "linksNotTracked": "Nicht verfolgt",
+    "trackLinks": "Links in diesem Beitrag verfolgen",
+    "trackLinksHelp": "Links werden beim Veröffentlichen zu Kurzlinks, die Klicks zählen. Wenn dies aus ist, werden Links wie geschrieben veröffentlicht und YouTube-Links bleiben sauber.",
+    "trackLinksError": "Die Link-Einstellung konnte nicht gespeichert werden.",
+    "linkClicks": "Klicks",
+    "linkUniqueClicks": "Eindeutige Klicks",
+    "linkStatsError": "Die Link-Klicks konnten nicht geladen werden."
   },
   "generationFeedback": {
     "prompt": "Passt das zur Marke?",
@@ -1394,6 +1428,20 @@
     "label": "Bezeichnung",
     "labelPlaceholder": "Ordnernamen eingeben"
   },
+  "foldersSidebar": {
+    "actionsFor": "Aktionen für {label}",
+    "allAssets": "Alle Assets",
+    "cancel": "Abbrechen",
+    "collapse": "{label} einklappen",
+    "expand": "{label} ausklappen",
+    "folderName": "Ordnername",
+    "newFolder": "Neuer Ordner",
+    "organizeReusableAssets": "Wiederverwendbare Assets organisieren",
+    "rename": "Umbenennen",
+    "renameFolder": "Ordner umbenennen",
+    "save": "Speichern",
+    "title": "Ordner"
+  },
   "createModal": {
     "cancel": "Abbrechen",
     "folder": "Ordner erstellen",
@@ -1666,6 +1714,18 @@
     "notAvailableForThisChannel": "Für diesen Kanal noch nicht verfügbar.",
     "repurposeHint": "Erstellen Sie einen Entwurf von „{label}“ für einen anderen Kanal. Nichts wird automatisch veröffentlicht oder geplant.",
     "thisPost": "dieser Beitrag"
+  },
+  "modalPostTranslate": {
+    "title": "Beitrag übersetzen",
+    "languages": "Sprachen",
+    "cancel": "Abbrechen",
+    "submit": "{count, plural, =0 {Entwürfe erstellen} one {Entwurf erstellen} other {# Entwürfe erstellen}}",
+    "hint": "Erstellen Sie in jeder gewählten Sprache einen Entwurf von „{label}“. Ein Thread wird vollständig übersetzt. Nichts wird automatisch veröffentlicht oder geplant.",
+    "thisPost": "diesem Beitrag",
+    "cost": "{credits, plural, one {# Credit} other {# Credits}} pro Sprache je {characters, number} Zeichen. Sie zahlen nur für gespeicherte Entwürfe.",
+    "created": "{count, plural, one {Übersetzter Entwurf erstellt} other {# übersetzte Entwürfe erstellt}}",
+    "partial": "{count, plural, one {Übersetzter Entwurf erstellt} other {# übersetzte Entwürfe erstellt}}. Nicht übersetzt, nicht berechnet: {languages}",
+    "failed": "Der Beitrag konnte nicht übersetzt werden"
   },
   "modalBlacklist": {
     "label": "Bezeichnung",

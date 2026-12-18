@@ -129,6 +129,11 @@ export class ClipperGenerationDispatchService {
       projectId,
       {
         highlights: persistedHighlights,
+        ...(mode === 'raw-cut' && project.settings?.preset === 'podcast'
+          ? {
+              podcastHighlightIds: selectedEditedHighlights.map(({ id }) => id),
+            }
+          : {}),
         progress: 0,
         settings: {
           ...project.settings,

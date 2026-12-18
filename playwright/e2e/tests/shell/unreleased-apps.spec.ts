@@ -13,16 +13,14 @@ import { brandPath, orgPath } from '../../utils/app-chrome';
 import { expectNoErrorOverlay } from '../../utils/route-assertions';
 
 /**
- * Storyboard and the Agent app are release items (#9902): a cloud
- * organization without release preview or a release for them does not see them
- * in the rail, on the Apps page or on their routes. The agent sidebar works
- * on every page either way, and only its "Open full page" action needs the
- * Agent app. Playground is not a release item: every organization has it on
- * the rail. The default e2e organization is on release preview, so every
- * other spec keeps seeing all of them.
+ * Storyboard is a release item (#9902): a cloud organization without release
+ * preview or a release for it does not see it in the rail, on the Apps page or
+ * on its route. The Agent app is on every organization's rail. Playground is an
+ * installed secondary app in More, behind its own module switch.
+ * The default e2e organization has release preview enabled.
  */
 
-const RELEASE_ITEM_IDS = ['storyboard', 'agent'];
+const RELEASE_ITEM_IDS = ['storyboard'];
 
 const json = (route: Route, payload: unknown) =>
   route.fulfill({
@@ -38,7 +36,7 @@ async function useCloudOrganization(
 ): Promise<void> {
   const settings = generateMockOrganizationSettings({
     isReleasePreviewEnabled: false,
-    moduleOverrides: {},
+    moduleOverrides: { playground: true, storyboard: true },
     releasedItemIds,
   });
   const bootstrap = buildProtectedAppBootstrapPayload();
@@ -58,7 +56,7 @@ async function useCloudOrganization(
   );
 }
 
-test.describe('Unreleased Storyboard and Agent', () => {
+test.describe('Unreleased Storyboard', () => {
   test.setTimeout(90_000);
 
   test.beforeEach(async ({ authenticatedPage: page }) => {
@@ -67,44 +65,44 @@ test.describe('Unreleased Storyboard and Agent', () => {
     await mockLibraryData(page);
   });
 
-  test('hides Storyboard and Agent from the rail and the Apps page, and keeps Playground', async ({
+  test('hides Storyboard from the rail and the Apps page, and keeps Agent and Playground', async ({
     authenticatedPage: page,
   }) => {
     await useCloudOrganization(page, []);
     await page.goto(orgPath('/apps'), { waitUntil: 'domcontentloaded' });
 
     await expect(page.getByTestId('app-rail-item-workspace')).toBeVisible();
-    for (const appId of RELEASE_ITEM_IDS) {
-      await expect(page.getByTestId(`app-rail-item-${appId}`)).toHaveCount(0);
-    }
+    await expect(page.getByTestId('app-rail-item-agent')).toBeVisible();
+    await expect(page.getByTestId('app-rail-item-storyboard')).toHaveCount(0);
     await expect(
       page.getByRole('button', { name: 'Select Storyboard', exact: true }),
     ).toHaveCount(0);
+    await page.getByTestId('app-rail-more').click();
+    await expect(page.getByTestId('app-rail-more-item-storyboard')).toHaveCount(
+      0,
+    );
     await expect(
-      page.getByRole('link', { name: 'Playground' }).first(),
+      page.getByTestId('app-rail-more-item-playground'),
     ).toBeVisible();
   });
 
-  for (const [path, label] of [
-    ['/storyboard', 'Storyboard'],
-    ['/agent', 'Agent'],
-  ] as const) {
-    test(`shows the hidden state on the ${label} route`, async ({
-      authenticatedPage: page,
-    }) => {
-      await useCloudOrganization(page, []);
-      await page.goto(brandPath(path), { waitUntil: 'domcontentloaded' });
-
-      await expect(
-        page
-          .getByRole('status')
-          .filter({ hasText: `${label} is not released yet` }),
-      ).toBeVisible();
-      await expectNoErrorOverlay(page);
+  test('shows the hidden state on the Storyboard route', async ({
+    authenticatedPage: page,
+  }) => {
+    await useCloudOrganization(page, []);
+    await page.goto(brandPath('/storyboard'), {
+      waitUntil: 'domcontentloaded',
     });
-  }
 
-  test('keeps the agent sidebar and hides Open full page', async ({
+    await expect(
+      page
+        .getByRole('status')
+        .filter({ hasText: 'Storyboard is not released yet' }),
+    ).toBeVisible();
+    await expectNoErrorOverlay(page);
+  });
+
+  test('opens the Agent app from the agent sidebar', async ({
     authenticatedPage: page,
   }) => {
     await useCloudOrganization(page, []);
@@ -118,10 +116,16 @@ test.describe('Unreleased Storyboard and Agent', () => {
 
     await expect(page.getByRole('region', { name: 'Agent' })).toBeVisible();
     await expect(page.getByTestId('workspace-panel-new-thread')).toBeVisible();
-    await expect(page.getByTestId('workspace-panel-full-page')).toHaveCount(0);
+    await page.getByTestId('workspace-panel-full-page').click();
+
+    await expect(page).toHaveURL((url) =>
+      url.pathname.startsWith(brandPath('/agent')),
+    );
+    await expect(page.getByText('is not released yet')).toHaveCount(0);
+    await expectNoErrorOverlay(page);
   });
 
-  test('shows Storyboard and Agent once they are released to the organization', async ({
+  test('shows Storyboard once it is released to the organization', async ({
     authenticatedPage: page,
   }) => {
     await useCloudOrganization(page, RELEASE_ITEM_IDS);
@@ -129,15 +133,13 @@ test.describe('Unreleased Storyboard and Agent', () => {
       waitUntil: 'domcontentloaded',
     });
 
-    await expect(page.getByTestId('app-rail-item-agent')).toBeVisible();
-    const playground = page.getByRole('link', { name: 'Playground' });
+    await page.getByTestId('app-rail-more').click();
+    await expect(
+      page.getByTestId('app-rail-more-item-storyboard'),
+    ).toHaveAttribute('href', brandPath('/storyboard'));
+    const playground = page.getByTestId('app-rail-more-item-playground');
     await expect(playground).toBeVisible();
     await expect(playground).toHaveAttribute('href', brandPath('/playground'));
-    const toggle = page.getByTestId('topbar-agent-dock-toggle');
-    await expect(toggle).toBeEnabled();
-    await toggle.click();
-    await expect(page.getByTestId('workspace-panel-full-page')).toBeVisible();
-
     await playground.click();
     await expect(page).toHaveURL(
       (url) => url.pathname === brandPath('/playground'),

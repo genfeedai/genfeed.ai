@@ -56,10 +56,6 @@ import {
   useState,
 } from 'react';
 import DesktopNotificationsBridge from '@/components/desktop/DesktopNotificationsBridge';
-import {
-  SIDEBAR_TRANSITION_DURATION_MS,
-  SIDEBAR_TRANSITION_EASING,
-} from '@/components/layouts/app/app-layout.utils';
 import NotificationInboxPanel from '@/components/shell/NotificationInboxPanel';
 
 import {
@@ -221,7 +217,6 @@ function UniversalWorkspaceShellContent({
   // `null` keeps the inspector sized to its own content (clamped by the CSS
   // min/max below); a number means the operator has resized it explicitly.
   const [inspectorWidth, setInspectorWidth] = useState<number | null>(null);
-  const [isInspectorResizing, setIsInspectorResizing] = useState(false);
   const inspectorDragCleanupRef = useRef<(() => void) | null>(null);
   const [composerPortalTarget, setComposerPortalTarget] =
     useState<HTMLElement | null>(null);
@@ -1083,8 +1078,7 @@ function UniversalWorkspaceShellContent({
   // its width on the AppLayout root instead — the topbar and main content offset
   // themselves by it, exactly as they do for the left sidebar. Consumers apply the
   // offset only at `md:`, which is also the first breakpoint where the rail renders.
-  // Layout effect, not effect: publishing before first paint keeps the reserved
-  // space correct on mount so the offset transition never plays on page load.
+  // Publish the reserved space before the first paint.
   useLayoutEffect(() => {
     const layoutRoot = inspectorRef.current?.closest<HTMLElement>(
       '[data-workspace-shell="true"]',
@@ -1098,24 +1092,16 @@ function UniversalWorkspaceShellContent({
       '--workspace-inspector-width',
       `${inspectorRailWidth}px`,
     );
-    layoutRoot.style.setProperty(
-      '--workspace-inspector-transition-duration',
-      `${isInspectorResizing ? 0 : SIDEBAR_TRANSITION_DURATION_MS}ms`,
-    );
 
     return () => {
       layoutRoot.style.removeProperty('--workspace-inspector-width');
-      layoutRoot.style.removeProperty(
-        '--workspace-inspector-transition-duration',
-      );
     };
-  }, [inspectorRailWidth, isInspectorResizing]);
+  }, [inspectorRailWidth]);
 
   const handleInspectorResizeStart = useCallback(
     (event: ReactMouseEvent<HTMLButtonElement>) => {
       event.preventDefault();
       inspectorDragCleanupRef.current?.();
-      setIsInspectorResizing(true);
       const startX = event.clientX;
       const startWidth = resolveInspectorWidth();
 
@@ -1125,7 +1111,6 @@ function UniversalWorkspaceShellContent({
         );
       };
       const handleMouseUp = (): void => {
-        setIsInspectorResizing(false);
         inspectorDragCleanupRef.current?.();
       };
 
@@ -1233,9 +1218,7 @@ function UniversalWorkspaceShellContent({
           apiService={agentApiService}
           getThreadHref={getFullThreadHref}
           isLoading={dockThreads.isThreadListLoading}
-          onOpenFullThread={
-            openFullConversation ? openFullThreadFromPage : undefined
-          }
+          onOpenFullThread={openFullThreadFromPage}
           threads={threads}
         />
       ),
@@ -1357,7 +1340,7 @@ function UniversalWorkspaceShellContent({
           </div>
 
           {/* The side panel fills the right of the shell's panel (insets from
-              `md`), its left border the divider; it clips as it closes. */}
+              `md`), its left border the divider. */}
           <aside
             // Nothing open: the empty, zero-width column is not a landmark.
             aria-hidden={isPanelOpen ? undefined : true}
@@ -1367,7 +1350,6 @@ function UniversalWorkspaceShellContent({
               isPanelOpen && 'border-l border-border',
             )}
             id="workspace-context-inspector"
-            data-motion="layout"
             inert={!isPanelOpen}
             ref={inspectorRef}
             style={{
@@ -1377,9 +1359,6 @@ function UniversalWorkspaceShellContent({
               minWidth: inspectorRailWidth,
               right: 'var(--shell-panel-right, 0px)',
               top: 'calc(var(--desktop-titlebar-height) + var(--shell-panel-top, 0px))',
-              transition: isInspectorResizing
-                ? 'none'
-                : `width ${SIDEBAR_TRANSITION_DURATION_MS}ms ${SIDEBAR_TRANSITION_EASING}, min-width ${SIDEBAR_TRANSITION_DURATION_MS}ms ${SIDEBAR_TRANSITION_EASING}`,
               width: inspectorRailWidth,
             }}
           >
@@ -1398,22 +1377,14 @@ function UniversalWorkspaceShellContent({
                 withWrapper={false}
               />
             ) : null}
-            {/* Keep the contents at their expanded width while the outer panel
-                  clips them during open/close. Measuring the conversation at
-                  every intermediate width makes its empty state and composer
-                  visibly collapse before growing back. Both tabs also stay
-                  mounted, so drafts and active runs survive a tab switch. Only
-                  presentation portals are gated while hidden. */}
+            {/* Keep both tabs mounted at their expanded width so drafts and
+                active runs survive panel toggles and tab switches. */}
             <div
               className="absolute inset-y-0 right-0 flex min-h-0 flex-col"
               data-testid="workspace-inspector-content"
-              data-motion="layout"
               style={{
                 minWidth: expandedInspectorWidth,
                 opacity: isPanelOpen ? 1 : 0,
-                transition: isInspectorResizing
-                  ? 'none'
-                  : `opacity ${SIDEBAR_TRANSITION_DURATION_MS}ms ${SIDEBAR_TRANSITION_EASING}`,
                 width: expandedInspectorWidth,
               }}
             >

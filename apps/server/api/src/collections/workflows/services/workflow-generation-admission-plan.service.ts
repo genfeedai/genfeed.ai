@@ -9,7 +9,9 @@ import {
 } from '@api/collections/workflows/utils/workflow-generation-admission-capture.util';
 import { parseWorkflowGenerationAdmissionSource } from '@api/collections/workflows/utils/workflow-generation-admission-source.util';
 import type { WorkflowAdmissionAvailableSourceV1 } from '@api/collections/workflows/workflow-generation-admission.interface';
+import { isWorkflowInputNodeType } from '@api/collections/workflows/workflow-node-predicates';
 import { BusinessLogicException } from '@api/exceptions/business-logic.exception';
+import { ValidationException } from '@api/exceptions/validation.exception';
 import { quoteSnapshotHash } from '@api/helpers/utils/credits/quote-snapshot.util';
 import { readHttpExceptionDetail } from '@api/helpers/utils/error-response/http-exception-detail.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
@@ -70,6 +72,34 @@ function withAdmissionPrompt(
   );
   if (!isFedByUpstream) return inputs;
   return new Map(inputs).set('prompt', ADMISSION_PLACEHOLDER_PROMPT);
+}
+
+/**
+ * A motion control image can come from an earlier step of the same run, so it
+ * does not exist yet when the run is priced. The price depends only on the
+ * reference video; the dispatch checks the real image. An image that no pending
+ * step will deliver is not pending, and the node is refused for missing it.
+ */
+function isMotionImagePending(
+  node: ExecutableNode,
+  source: WorkflowAdmissionAvailableSourceV1,
+  inputs: ReadonlyMap<string, unknown>,
+): boolean {
+  if (
+    mediaActionId(node) !== 'motionControl' ||
+    inputs.get('image') ||
+    unwrapExecutableActionNode(node).config?.image
+  )
+    return false;
+  return source.workflow.edges.some(
+    (edge) =>
+      edge.target === node.id &&
+      edge.targetHandle === 'image' &&
+      !source.initiallyCompletedNodeIds.includes(edge.source) &&
+      source.workflow.nodes.some(
+        ({ id, type }) => id === edge.source && !isWorkflowInputNodeType(type),
+      ),
+  );
 }
 
 function sumCredits(nodes: WorkflowGenerationNodeAllocation[]): number {
@@ -243,11 +273,15 @@ export class WorkflowGenerationAdmissionPlanService {
           },
           executionId,
           inputs,
+          isImagePending: isMotionImagePending(node, source, inputs),
           node,
         });
         allocations.push(prepared.allocation);
       } catch (error: unknown) {
-        if (error instanceof BusinessLogicException) {
+        if (
+          error instanceof BusinessLogicException ||
+          error instanceof ValidationException
+        ) {
           // Keep the node's own reason: without it a model that cannot be
           // admitted looks the same as any other unresolved operation.
           const reason = readHttpExceptionDetail(error);

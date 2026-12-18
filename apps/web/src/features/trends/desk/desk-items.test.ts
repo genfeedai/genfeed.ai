@@ -1,5 +1,14 @@
 import { SocialSourcePlatform } from '@genfeedai/contracts';
-import type { ISourcePost, ITrendVideo } from '@genfeedai/contracts/interfaces';
+import {
+  AdsChannel,
+  AdsPlatform,
+  type AdsResearchItem,
+  type ISourcePost,
+  type ITrendVideo,
+  isProvenAd,
+  PROVEN_AD_MIN_DAYS_RUNNING,
+  PROVEN_AD_MIN_VERSIONS,
+} from '@genfeedai/contracts/interfaces';
 import type {
   TrendContentItem,
   TrendSourceClassification,
@@ -7,6 +16,7 @@ import type {
 import { describe, expect, it } from 'vitest';
 import {
   isObservedTrendContent,
+  toDeskItemFromAd,
   toDeskItemFromSourcePost,
   toDeskItemFromTrend,
   toDeskItemFromViralVideo,
@@ -120,7 +130,7 @@ describe('toDeskItemFromTrend', () => {
 
   it('has no remix selector on a non-Discovery platform', () => {
     const result = toDeskItemFromTrend(
-      makeTrendItem({ platform: 'linkedin', sourceReferenceId: 'ref-2' }),
+      makeTrendItem({ platform: 'reddit', sourceReferenceId: 'ref-2' }),
     );
 
     expect(result.remixSelector).toBeNull();
@@ -170,6 +180,33 @@ describe('toDeskItemFromSourcePost', () => {
     });
   });
 
+  it('keeps every image of a multi-image post, and no slides otherwise', () => {
+    const urls = [
+      'https://cdn.example.com/1.jpg',
+      'https://cdn.example.com/2.jpg',
+    ];
+    const slides = (overrides: Parameters<typeof makeSourcePost>[0]) =>
+      toDeskItemFromSourcePost(makeSourcePost(overrides)).mediaUrls;
+
+    expect(slides({ contentType: 'image', mediaUrls: urls })).toEqual(urls);
+    expect(
+      slides({ contentType: 'image', mediaUrls: [urls[0]] }),
+    ).toBeUndefined();
+    expect(slides({ contentType: 'reel', mediaUrls: urls })).toBeUndefined();
+    expect(
+      slides({
+        contentType: 'image',
+        mediaUrls: [urls[0], 'javascript:alert(1)'],
+      }),
+    ).toBeUndefined();
+    expect(
+      slides({
+        contentType: 'image',
+        mediaUrls: [...urls, 'https://cdn.example.com/3.mp4?sig=1'],
+      }),
+    ).toEqual(urls);
+  });
+
   it('carries the author avatar and name so the card can show who posted', () => {
     const result = toDeskItemFromSourcePost(
       makeSourcePost({
@@ -198,23 +235,17 @@ describe('toDeskItemFromSourcePost', () => {
     });
   });
 
-  it('opens Discovery remix for an X source post', () => {
-    const result = toDeskItemFromSourcePost(
-      makeSourcePost({ platform: SocialSourcePlatform.TWITTER }),
-    );
+  it.each([
+    SocialSourcePlatform.TWITTER,
+    SocialSourcePlatform.LINKEDIN,
+    SocialSourcePlatform.THREADS,
+  ])('opens Discovery remix for a %s source post', (platform) => {
+    const result = toDeskItemFromSourcePost(makeSourcePost({ platform }));
 
     expect(result.remixSelector).toEqual({
       kind: 'source_post',
       sourcePostId: 'post-1',
     });
-  });
-
-  it('has no remix selector on a non-Discovery platform', () => {
-    const result = toDeskItemFromSourcePost(
-      makeSourcePost({ platform: SocialSourcePlatform.LINKEDIN }),
-    );
-
-    expect(result.remixSelector).toBeNull();
   });
 
   it('normalizes an unrecognized content type to "post"', () => {
@@ -261,6 +292,69 @@ describe('toDeskItemFromViralVideo', () => {
     );
 
     expect(result.observedAt).toBe('2026-12-12T08:00:00.000Z');
+  });
+});
+
+describe('toDeskItemFromAd', () => {
+  function makeAd(overrides: Partial<AdsResearchItem> = {}): AdsResearchItem {
+    return {
+      accountName: 'Acme Running',
+      body: 'Zero-drop trainers built for marathon season.',
+      channel: AdsChannel.ALL,
+      explanation: 'Meta Ad Library creative currently served by Acme Running.',
+      firstSeenAt: '2026-11-10T00:00:00.000Z',
+      headline: 'Run lighter',
+      id: 'ad-perf-1',
+      imageUrls: ['https://cdn.example.com/ad.jpg'],
+      landingPageUrl: 'https://acme.example.com/shoes',
+      longevity: { daysLive: 21, isStillRunning: true, score: 69 },
+      metrics: {},
+      platform: AdsPlatform.META,
+      previewUrl: 'https://cdn.example.com/ad.jpg',
+      source: 'public',
+      sourceId: 'meta-archive-1',
+      sourceLabel: 'Meta Ad Library',
+      title: 'Run lighter',
+      usagePolicy: 'remix_allowed',
+      videoUrls: [],
+      ...overrides,
+    };
+  }
+
+  it('maps a public competitor ad with a public_ad remix selector', () => {
+    const result = toDeskItemFromAd(makeAd());
+
+    expect(result.key).toBe('ad:public:ad-perf-1');
+    expect(result.kind).toBe('ad');
+    expect(result.source).toBe('ads');
+    expect(result.platform).toBe(AdsPlatform.META);
+    expect(result.authorName).toBe('Acme Running');
+    expect(result.contentType).toBe('image');
+    expect(result.remixSelector).toEqual({
+      adPerformanceId: 'ad-perf-1',
+      kind: 'public_ad',
+    });
+  });
+
+  it('uses the saved_ad remix selector when the ad is already saved', () => {
+    const result = toDeskItemFromAd(makeAd({ savedAdId: 'saved-42' }));
+
+    expect(result.remixSelector).toEqual({
+      kind: 'saved_ad',
+      savedAdId: 'saved-42',
+    });
+  });
+
+  it('never exposes a remix selector for disclosure-only X ads', () => {
+    const result = toDeskItemFromAd(
+      makeAd({
+        platform: AdsPlatform.X,
+        sourceLabel: 'X Ads Repository disclosure',
+        usagePolicy: 'disclosure_only',
+      }),
+    );
+
+    expect(result.remixSelector).toBeNull();
   });
 });
 
@@ -398,5 +492,61 @@ describe('durable discovery identity', () => {
     );
     expect(deduplicateDeskItems([trend, saved])).toEqual([saved]);
     expect(saved.source).toBe('imported');
+  });
+});
+
+describe('proven ads and read date (#12361)', () => {
+  const baseAd: AdsResearchItem = {
+    accountName: 'Acme Running',
+    channel: AdsChannel.ALL,
+    explanation: 'Meta Ad Library creative.',
+    id: 'ad-1',
+    metrics: {},
+    platform: AdsPlatform.META,
+    source: 'public',
+    sourceId: 'meta-1',
+    title: 'Spring launch',
+  };
+
+  it('marks ads proven at or above PROVEN_AD_MIN_DAYS_RUNNING or PROVEN_AD_MIN_VERSIONS and rejects ads with neither', () => {
+    expect(
+      isProvenAd({
+        longevity: {
+          daysLive: PROVEN_AD_MIN_DAYS_RUNNING,
+          isStillRunning: true,
+          score: 60,
+        },
+      }),
+    ).toBe(true);
+    expect(
+      isProvenAd({
+        longevity: {
+          daysLive: PROVEN_AD_MIN_DAYS_RUNNING - 1,
+          isStillRunning: true,
+          score: 55,
+        },
+        versionCount: PROVEN_AD_MIN_VERSIONS - 1,
+      }),
+    ).toBe(false);
+    expect(isProvenAd({ versionCount: PROVEN_AD_MIN_VERSIONS })).toBe(true);
+    expect(isProvenAd({})).toBe(false);
+  });
+
+  it('maps observedAt, daysRunning, versionCount, and isProven onto Desk items', () => {
+    const proven = toDeskItemFromAd({
+      ...baseAd,
+      longevity: { daysLive: 21, isStillRunning: true, score: 70 },
+      observedAt: '2026-12-10T00:00:00.000Z',
+      versionCount: 4,
+    });
+    const undated = toDeskItemFromAd(baseAd);
+
+    expect(proven.observedAt).toBe('2026-12-10T00:00:00.000Z');
+    expect(proven.daysRunning).toBe(21);
+    expect(proven.versionCount).toBe(4);
+    expect(proven.isProven).toBe(true);
+    expect(undated.observedAt).toBeUndefined();
+    expect(undated.daysRunning).toBeUndefined();
+    expect(undated.isProven).toBe(false);
   });
 });

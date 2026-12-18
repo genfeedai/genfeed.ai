@@ -6,6 +6,7 @@ import type {
 import Card from '@ui/card/Card';
 import { Alert } from '@ui/primitives/alert';
 import Spinner from '@ui/primitives/spinner';
+import { MetaLine } from '@ui/typography/meta-line';
 import { PenLine, Shuffle } from 'lucide-react';
 import { type ReactElement, useEffect, useRef, useState } from 'react';
 import { ChatActionChips } from '~components/chat/ChatActionChips';
@@ -40,7 +41,7 @@ export function ChatContainer({
   const error = useChatStore((s) => s.error);
   const setError = useChatStore((s) => s.setError);
   const brandId = useBrandStore((s) => s.activeBrandId);
-  const platform = usePlatformStore((s) => s.currentPlatform);
+  const currentPlatform = usePlatformStore((s) => s.currentPlatform);
   const pageContext = usePlatformStore((s) => s.pageContext);
   const { sendMessage } = useChat();
   const textAction = useTextAction();
@@ -72,12 +73,13 @@ export function ChatContainer({
   useEffect(() => {
     void messages.length;
     void isGenerating;
-    endRef.current?.scrollIntoView({ behavior: 'smooth' });
+    endRef.current?.scrollIntoView({ behavior: 'auto' });
   }, [messages.length, isGenerating]);
   function handleSend(content: string, references?: AgentArtifactReference[]) {
-    const source = initialContent || pageContext?.postContent;
+    const platform = initialPlatform || currentPlatform;
+    const source = initialContent || (!initialUrl && pageContext?.postContent);
     const url = initialUrl || pageContext?.url;
-    const prompt = `${content}${platform ? `\nPlatform: ${platform}.` : ''}${source ? `\nSource content to ${mode === 'remix' ? 'remix' : 'reference'}:\n${source}` : ''}${url ? `\nSource URL: ${url}` : ''}`;
+    const prompt = `${content}${platform ? `\nPlatform: ${platform}.` : ''}${initialAuthor ? `\nSource author: ${initialAuthor}` : ''}${source ? `\nSource content to ${mode === 'remix' ? 'remix' : 'reference'}:\n${source}` : ''}${url ? `\nSource URL: ${url}` : ''}`;
     return sendMessage(prompt, references, content);
   }
   const Icon = mode === 'remix' ? Shuffle : PenLine;
@@ -122,7 +124,14 @@ export function ChatContainer({
             {initialContent ? (
               <Card variant={CardVariant.BORDERED} padding={CardPadding.SM}>
                 <p className="mb-2 text-2xs font-medium text-muted-foreground">
-                  From this page
+                  {initialAuthor || initialPlatform ? (
+                    <MetaLine
+                      isInline
+                      items={[initialAuthor, initialPlatform]}
+                    />
+                  ) : (
+                    'From this page'
+                  )}
                 </p>
                 <p className="line-clamp-4 text-xs leading-5">
                   {initialContent}

@@ -1,4 +1,7 @@
-import { ORGANIZATION_CONTEXT_HEADER } from '@genfeedai/contracts/constants';
+import {
+  ORGANIZATION_CONTEXT_HEADER,
+  ORGANIZATION_CONTEXT_MISMATCH_MESSAGE,
+} from '@genfeedai/contracts/constants';
 import {
   clearRequestOrganizationId,
   requestOrganizationGate,
@@ -382,5 +385,50 @@ describe('ApiError', () => {
 
     expect(error).toBeInstanceOf(Error);
     expect(error).toBeInstanceOf(ApiError);
+  });
+});
+
+describe('a refused organization', () => {
+  const refused: string[] = [];
+  let unsubscribe: () => void = () => undefined;
+
+  beforeEach(() => {
+    refused.length = 0;
+    registerApiAuthTokenGetter(async () => 'session-token');
+    setRequestOrganizationId('org-a');
+    unsubscribe = requestOrganizationGate.subscribeToRefusals((id) => {
+      refused.push(id);
+    });
+  });
+
+  afterEach(() => {
+    unsubscribe();
+    registerApiAuthTokenGetter(null);
+    clearRequestOrganizationId();
+  });
+
+  const refuseWith = (detail: string): void => {
+    fetchMock.mockResolvedValueOnce(
+      createJsonResponse(
+        { errors: [{ detail, status: '403', title: 'Forbidden' }] },
+        { status: 403 },
+      ),
+    );
+  };
+
+  it('reports the organization of a refused request', async () => {
+    refuseWith(ORGANIZATION_CONTEXT_MISMATCH_MESSAGE);
+
+    await expect(apiClient.get('/things')).rejects.toThrow(ApiError);
+
+    expect(refused).toEqual(['org-a']);
+  });
+
+  it('reports nothing for another 403', async () => {
+    refuseWith('Insufficient permissions');
+
+    await expect(apiClient.get('/things')).rejects.toThrow(ApiError);
+
+    expect(refused).toEqual([]);
   });
 });

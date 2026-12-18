@@ -2,12 +2,22 @@ import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.
 import type { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import type { PersonasService } from '@api/collections/personas/services/personas.service';
 import { VideoExtensionExecutionService } from '@api/collections/videos/services/video-extension-execution.service';
-import { PLAYGROUND_FABRICATED_EXTEND_WORKFLOW_ID } from '@api/collections/workflows/services/playground-extend-workflow-definition';
+import {
+  PLAYGROUND_FABRICATED_EXTEND_WORKFLOW_ID,
+  PLAYGROUND_NATIVE_EXTEND_WORKFLOW_ID,
+} from '@api/collections/workflows/services/playground-extend-workflow-definition';
 import type { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
 import type { WebhooksService } from '@api/endpoints/webhooks/webhooks.service';
 import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
+import type { RouterService } from '@api/services/router/router.service';
 import type { SharedService } from '@api/shared/services/shared/shared.service';
-import { IngredientCategory, IngredientStatus } from '@genfeedai/contracts';
+import {
+  IngredientCategory,
+  IngredientStatus,
+  ModelProvider,
+  RouterPriority,
+} from '@genfeedai/contracts';
+import { MODEL_KEYS } from '@genfeedai/contracts/constants';
 import { asConfigService } from '@libs/config/config.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -143,11 +153,18 @@ describe('video continuation execution preparation', () => {
             executionRows.find((row) => matches(row, where)) ?? null,
         },
         model: {
-          findFirst: async () => ({
-            endpoint: 'google/veo-3.1',
-            key: 'google/veo-3.1',
-            provider: 'replicate',
-          }),
+          findFirst: async ({ where }: { where: Where }) =>
+            where.key === MODEL_KEYS.FAL_META_MUSE_VIDEO_2
+              ? {
+                  endpoint: 'meta/muse-video-2/text-to-video',
+                  key: MODEL_KEYS.FAL_META_MUSE_VIDEO_2,
+                  provider: ModelProvider.FAL,
+                }
+              : {
+                  endpoint: 'google/veo-3.1',
+                  key: 'google/veo-3.1',
+                  provider: 'replicate',
+                },
         },
       }),
       {
@@ -177,7 +194,13 @@ describe('video continuation execution preparation', () => {
         probeMediaFromUrl: async (url: string) => {
           const { durationSeconds, sizeBytes } = objectAt(url);
           onProbe?.();
-          return { durationSeconds, sizeBytes };
+          return {
+            durationSeconds,
+            frameRate: 24,
+            height: 720,
+            sizeBytes,
+            width: 1280,
+          };
         },
       } as unknown as FilesClientService,
       {
@@ -219,6 +242,14 @@ describe('video continuation execution preparation', () => {
           return { executionId: 'execution', status: 'PENDING' };
         },
       } as unknown as SystemWorkflowRunnerService,
+      {
+        selectModel: async (options: Record<string, unknown>) => ({
+          selectedModel:
+            options.task === 'extend'
+              ? MODEL_KEYS.FAL_META_MUSE_VIDEO_2
+              : 'google/veo-3.1',
+        }),
+      } as unknown as RouterService,
     );
   });
 
@@ -316,4 +347,50 @@ describe('video continuation execution preparation', () => {
       expect(execution?.id ?? null).toBe(expectedId);
     },
   );
+
+  it('routes autoSelectModel extend onto Muse Video 2 native continuation without extracting a last frame', async () => {
+    await expect(
+      service.enqueue(user, 'source', {
+        autoSelectModel: true,
+        duration: 8,
+        prioritize: RouterPriority.COST,
+        prompt: 'Continue the dolly shot into the hallway',
+      }),
+    ).resolves.toMatchObject({ executionId: 'execution' });
+
+    expect(thumbnails).toEqual([]);
+    expect(ingredients.has('frame')).toBe(false);
+    expect(executions).toEqual([
+      expect.objectContaining({
+        input: expect.objectContaining({
+          canonicalId: PLAYGROUND_NATIVE_EXTEND_WORKFLOW_ID,
+          inputValues: expect.objectContaining({
+            model: MODEL_KEYS.FAL_META_MUSE_VIDEO_2,
+            task: 'extension',
+            videoReference: 'https://assets/videos/source',
+          }),
+          metadata: expect.objectContaining({
+            dispatchMode: 'native',
+          }),
+        }),
+      }),
+    ]);
+  });
+
+  it('rejects a source clip shorter than 4 seconds for Muse Video 2 native extend', async () => {
+    objects.set('videos/source.mp4', {
+      assetHash: sourceHash,
+      durationSeconds: 3,
+      sizeBytes: 100,
+    });
+
+    await expect(
+      service.enqueue(user, 'source', {
+        duration: 8,
+        model: MODEL_KEYS.FAL_META_MUSE_VIDEO_2,
+        prompt: 'Continue the shot',
+      }),
+    ).rejects.toThrow('Muse Video 2 native extension requires');
+    expect(executions).toEqual([]);
+  });
 });

@@ -295,6 +295,7 @@ export default function AppTable<T>({
   activeRowId,
   renderExpandedRow,
   hideHeader = false,
+  isPaginated = false,
   isHeaderPinned,
   getGroupHeading,
   sortKey,
@@ -479,7 +480,7 @@ export default function AppTable<T>({
   } = useTableSort({
     columns,
     hasGroupHeadings: getGroupHeading !== undefined,
-    hideHeader,
+    hideHeader: hideHeader || (isPaginated && !onSortChange),
     items,
     onSortChange,
     sortDirection,

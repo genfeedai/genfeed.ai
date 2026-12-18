@@ -18,11 +18,13 @@ import { TrendDiscoveryHandler } from '@api/services/skill-executor/handlers/tre
 import { TrendRemixHandler } from '@api/services/skill-executor/handlers/trend-remix.handler';
 import { SkillBrandBriefService } from '@api/services/skill-executor/skill-brand-brief.service';
 import { SkillWorkflowService } from '@api/services/skill-executor/skill-executor.service';
+import { TextTaskModelModule } from '@api/services/text-task-model/text-task-model.module';
 import { Module } from '@nestjs/common';
 
 @Module({
   exports: [SkillWorkflowService],
   imports: [
+    TextTaskModelModule,
     AgentChatModelRegistryModule,
     ByokModule,
     ContentHarnessModule,

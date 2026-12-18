@@ -1,3 +1,6 @@
+import { testTextTaskModel } from '@api/services/text-task-model/text-task-model.fixture';
+import { TextTaskModelService } from '@api/services/text-task-model/text-task-model.service';
+
 // Real, schema-derived getModelMeta/PRISMA_MODEL_METADATA.Newsletter via the
 // light @genfeedai/prisma/testing subpath — no heavy PrismaClient/runtime
 // import required for BaseService's getModelMeta('newsletter') call.
@@ -130,6 +133,7 @@ describe('NewslettersService (Prisma schema reconciliation)', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         NewslettersService,
+        { provide: TextTaskModelService, useValue: testTextTaskModel() },
         { provide: PrismaService, useValue: { newsletter: delegate } },
         {
           provide: LoggerService,

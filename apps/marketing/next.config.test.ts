@@ -134,6 +134,16 @@ describe('website next.config', () => {
     });
   });
 
+  it('sends the old launch page address to /launch', async () => {
+    const redirects = await config.redirects?.();
+
+    expect(redirects).toContainEqual({
+      destination: '/launch',
+      permanent: true,
+      source: '/launch-content',
+    });
+  });
+
   it('sends the internal language folder to the public address', async () => {
     const redirects = await config.redirects?.();
 
@@ -142,6 +152,16 @@ describe('website next.config', () => {
       permanent: true,
       source: '/locales/:locale(fr|de|es)/:path*',
     });
+  });
+
+  it('sends agent pages for channels Genfeed cannot schedule to back to the agent', async () => {
+    const redirects = await config.redirects?.();
+    const retired = redirects?.find((rule) =>
+      rule.source.endsWith(':channel(mastodon|pinterest|reddit|snapchat)'),
+    );
+
+    expect(retired).toMatchObject({ destination: '/:client', permanent: true });
+    expect(retired?.source).toMatch(/^\/:client\(.*claude-code.*\)\//);
   });
 
   it('retires the pre-handle article addresses without a redirect', async () => {

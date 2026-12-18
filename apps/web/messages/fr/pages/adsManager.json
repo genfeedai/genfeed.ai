@@ -1,0 +1,160 @@
+{
+  "loading": "Chargement des publicités…",
+  "title": "Campagnes publicitaires",
+  "search": "Rechercher par nom",
+  "gate": {
+    "title": "Choisissez une marque",
+    "description": "Les comptes publicitaires appartiennent à une marque. Choisissez-en une pour voir ses publicités."
+  },
+  "filters": {
+    "login": "Connexion publicitaire",
+    "account": "Compte publicitaire",
+    "range": "Résultats sur",
+    "status": "Statut"
+  },
+  "platforms": {
+    "meta": "Meta",
+    "google": "Google Ads",
+    "tiktok": "TikTok Ads",
+    "x": "X Ads",
+    "linkedin": "LinkedIn Ads"
+  },
+  "managers": {
+    "meta": "le Gestionnaire de publicités Meta",
+    "google": "Google Ads",
+    "tiktok": "TikTok Ads Manager",
+    "x": "X Ads",
+    "linkedin": "LinkedIn Campaign Manager"
+  },
+  "ranges": {
+    "today": "Aujourd’hui",
+    "yesterday": "Hier",
+    "last_7d": "7 derniers jours",
+    "last_14d": "14 derniers jours",
+    "last_30d": "30 derniers jours",
+    "last_90d": "90 derniers jours"
+  },
+  "statuses": {
+    "all": "Tous",
+    "active": "Actifs",
+    "paused": "En pause"
+  },
+  "levels": {
+    "campaign": "Campagnes",
+    "adset": "Ensembles de publicités",
+    "ad": "Publicités"
+  },
+  "columns": {
+    "name": "Nom",
+    "status": "Statut",
+    "budget": "Budget",
+    "spend": "Dépenses",
+    "impressions": "Impressions",
+    "clicks": "Clics",
+    "ctr": "CTR",
+    "conversions": "Conversions",
+    "roas": "ROAS"
+  },
+  "budget": {
+    "daily": "{amount} par jour",
+    "lifetime": "{amount} au total",
+    "onAdSets": "Défini sur les ensembles",
+    "onCampaign": "Défini sur la campagne"
+  },
+  "facts": {
+    "objective": "Objectif",
+    "optimization": "Optimisé pour",
+    "starts": "Début",
+    "ends": "Fin",
+    "costPerClick": "Coût par clic",
+    "costPerConversion": "Coût par conversion",
+    "headline": "Titre",
+    "text": "Texte",
+    "link": "Lien"
+  },
+  "openAdSets": "Ouvrir les ensembles de {name}",
+  "openAds": "Ouvrir les publicités de {name}",
+  "viewAdSets": "Voir les ensembles",
+  "viewAds": "Voir les publicités",
+  "openInPlatform": "Ouvrir dans {manager}",
+  "creativeAlt": "Visuel de {name}",
+  "connect": {
+    "title": "Connectez une plateforme publicitaire pour voir vos publicités",
+    "description": "Vos campagnes, budgets et résultats apparaîtront ici une fois une plateforme publicitaire connectée.",
+    "action": "Connecter un compte publicitaire"
+  },
+  "permission": {
+    "title": "Facebook est connecté, mais sans accès aux publicités",
+    "description": "Reconnectez-vous et autorisez l’accès aux publicités pour voir vos campagnes ici.",
+    "action": "Reconnecter Facebook"
+  },
+  "editNotice": {
+    "title": "Reconnectez Facebook pour modifier",
+    "description": "Vous pouvez voir vos publicités, mais cette connexion est trop ancienne pour confirmer que vous pouvez les modifier."
+  },
+  "editPermission": {
+    "title": "Facebook est connecté, mais ne peut pas modifier les publicités",
+    "description": "Vous pouvez voir vos publicités. Reconnectez-vous et autorisez la gestion des publicités pour les modifier ou les mettre en pause ici."
+  },
+  "actions": {
+    "edit": "Modifier",
+    "pause": "Mettre en pause"
+  },
+  "pause": {
+    "title": "Mettre {name} en pause ?",
+    "campaign": "Ses ensembles et publicités s’arrêtent immédiatement. Pour la réactiver, utilisez {manager}.",
+    "adset": "Ses publicités s’arrêtent immédiatement. Pour le réactiver, utilisez {manager}.",
+    "ad": "Elle s’arrête immédiatement. Pour la réactiver, utilisez {manager}.",
+    "confirm": "Mettre en pause",
+    "cancel": "Ne rien changer",
+    "success": "{name} est en pause",
+    "error": "Impossible de confirmer la mise en pause de {name}. Vérifiez son statut avant de réessayer."
+  },
+  "edit": {
+    "title": "Modifier {name}",
+    "description": "Les modifications s’appliquent au compte publicitaire réel.",
+    "name": "Nom",
+    "dailyBudget": "Budget quotidien ({currency})",
+    "lifetimeBudget": "Budget total ({currency})",
+    "endTime": "Date de fin",
+    "timezone": "Fuseau horaire du compte publicitaire : {timezone}",
+    "cancel": "Annuler",
+    "save": "Vérifier les modifications",
+    "success": "{name} a été mis à jour",
+    "error": "Impossible de confirmer l’enregistrement des modifications. Vérifiez-les avant de réessayer.",
+    "invalid": {
+      "name": "Saisissez un nom",
+      "budget": "Saisissez un montant supérieur à zéro",
+      "endMissing": "Choisissez une date de fin",
+      "endPast": "Choisissez une date future"
+    },
+    "confirm": {
+      "title": "Enregistrer les modifications de {name} ?",
+      "name": "Nouveau nom : {value}.",
+      "dailyBudget": "Budget quotidien : de {from} à {to}.",
+      "lifetimeBudget": "Budget total : de {from} à {to}.",
+      "endTime": "Nouvelle date de fin : {value}.",
+      "live": "Cela s’applique immédiatement.",
+      "save": "Enregistrer les modifications",
+      "cancel": "Retour"
+    }
+  },
+  "noAccounts": {
+    "title": "Aucun compte publicitaire sur cette connexion {platform}",
+    "description": "Demandez l’accès au compte publicitaire dans {platform}, puis actualisez cette page."
+  },
+  "empty": {
+    "campaign": "Aucune campagne dans ce compte publicitaire",
+    "adset": "Aucun ensemble dans cette campagne",
+    "ad": "Aucune publicité dans cet ensemble",
+    "filtered": "Aucun résultat pour votre recherche ou vos filtres"
+  },
+  "errors": {
+    "credentials": "Impossible de charger vos comptes connectés",
+    "accounts": "Impossible de charger vos comptes publicitaires",
+    "accountsHelp": "Réessayez. Si le problème persiste, reconnectez {platform}.",
+    "list": "Impossible de charger cette liste",
+    "results": "Impossible de charger les résultats. Vos publicités restent listées ci-dessous.",
+    "retry": "Réessayer"
+  }
+}

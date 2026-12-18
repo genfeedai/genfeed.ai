@@ -891,7 +891,7 @@ export default function ModalPost({
       id={modalId}
       accessibleTitle={modalTitle}
       title={isDestinationComposer ? undefined : modalTitle}
-      modalBoxClassName="max-w-4xl"
+      modalBoxClassName={isDestinationComposer ? 'max-w-xl' : 'max-w-4xl'}
       onClose={handleModalClosed}
       isBodyScrollable={false}
     >

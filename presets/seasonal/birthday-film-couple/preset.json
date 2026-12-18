@@ -1,0 +1,27 @@
+{
+  "key": "birthday-film-couple",
+  "label": "Birthday film · Couple",
+  "type": "video",
+  "description": "A narrated Birthday story with a personalized poster and illustrated scenes.",
+  "cover": "https://cdn.genfeed.ai/assets/cards/presets/birthday-film-couple.webp",
+  "prompt": "Trace a curling ribbon back through a highlight of the year. Tie it into a bow around a wish. Never invent an age. Give each adult partner a turn to notice something the other missed. Preserve supplied clothing and head coverings. Never infer beliefs, customs, ancestry or relationships. No invented rites, blessings, sacred text or religious figures.",
+  "values": {
+    "filmType": "couple",
+    "questionsKey": "story-film-questions-couple",
+    "scenesKey": "story-film-scenes-couple",
+    "styleKey": "story-film-style-feature",
+    "musicKey": "story-film-music-occasions",
+    "title": {
+      "en": "A birthday film for {{names}}",
+      "de": "Ein Geburtstagsfilm für {{names}}",
+      "fr": "Un film d’anniversaire pour {{names}}",
+      "es": "Una película de cumpleaños para {{names}}"
+    },
+    "sample": {
+      "en": "For {{names}}: a ribbon led from one surprise to the next.",
+      "de": "Für {{names}}: Ein Band führte von einer Überraschung zur nächsten.",
+      "fr": "Pour {{names}} : un ruban menait de surprise en surprise.",
+      "es": "Para {{names}}: una cinta llevaba de sorpresa en sorpresa."
+    }
+  }
+}

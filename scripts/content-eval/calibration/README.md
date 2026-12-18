@@ -136,7 +136,7 @@ Expected completion tokens use the first rubric-version prefix match:
 | content-quality-scorer | 250 |
 | evaluations | 600 |
 | content-quality-v1 | 300 |
-| autoevals-battle | 300 |
+| content-battle | 300 |
 | Other | 300 |
 
 Expected USD uses `catalogueCostUsd(...)`, falling back to

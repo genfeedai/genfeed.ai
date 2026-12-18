@@ -220,6 +220,7 @@ export default function CapturedPostsList({
         {translate('description')}
       </p>
       <Table<Post>
+        isPaginated
         ariaLabel={translate('tableLabel')}
         columns={[
           {

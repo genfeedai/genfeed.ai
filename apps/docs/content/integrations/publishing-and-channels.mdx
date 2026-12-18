@@ -16,11 +16,13 @@ provider values directly.
 | `YOUTUBE`               | [YouTube](/guides/publishing/social-media/youtube)     | Google OAuth               | Video publishing, channel data, analytics, and comments |
 | `INSTAGRAM`             | [Instagram](/guides/publishing/social-media/instagram) | Meta OAuth                 | Publishing, account data, analytics, and comments       |
 | `TIKTOK`                | [TikTok](/guides/publishing/social-media/tiktok)       | TikTok OAuth               | Publishing and account data                             |
+| `TIKTOK_ADS`            | TikTok Ads                                             | TikTok Business OAuth      | Campaign, account, and analytics operations             |
 | `FACEBOOK`              | Facebook                                               | Meta OAuth                 | Page publishing and account access                      |
 | `GOOGLE_ADS`            | Google Ads                                             | Google OAuth               | Campaign, account, and analytics operations             |
 | `GOOGLE_SEARCH_CONSOLE` | Google Search Console                                  | Google OAuth               | Search property and performance reads                   |
 | `TWITTER`               | X (Twitter)                                            | OAuth 2.0                  | Account access, publishing, and social data             |
 | `X_ADS`                 | X Ads                                                  | OAuth 1.0a (three-legged)   | Ads account access, campaign, and analytics operations  |
+| `LINKEDIN_ADS`          | LinkedIn Ads                                           | LinkedIn OAuth              | Campaign, account, and analytics operations              |
 | `LINKEDIN`              | [LinkedIn](/guides/publishing/social-media/linkedin)   | LinkedIn OAuth             | Account access and publishing                           |
 | `PINTEREST`             | Pinterest                                              | Pinterest OAuth            | Pin publishing and analytics                            |
 | `REDDIT`                | Reddit                                                 | Reddit OAuth               | Account access and publishing                           |
@@ -54,6 +56,12 @@ an implemented OAuth path.
 Self-hosted deployments must register their own provider applications and set
 the callback URI to the corresponding Genfeed verification route.
 
+LinkedIn Ads uses the same LinkedIn app as LinkedIn. Add the Advertising API
+product to that app, and register a second redirect URI next to
+`LINKEDIN_REDIRECT_URI`, ending in `/oauth/linkedin-ads`.
+LinkedIn ends a member's earlier tokens when the same app asks for different scopes,
+so connecting LinkedIn Ads disconnects LinkedIn publishing for a member who uses both.
+
 Google sign-in, YouTube, Google Ads, Google Business Profile, and Search Console share
 `GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_CLIENT_SECRET`. Their redirect URIs
 and API-specific credentials remain separate.
@@ -63,6 +71,7 @@ and API-specific credentials remain separate.
 | YouTube               | `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `YOUTUBE_REDIRECT_URI`; optional `YOUTUBE_API_KEY`            |
 | Instagram             | `INSTAGRAM_APP_ID`, `INSTAGRAM_APP_SECRET`, `INSTAGRAM_CONFIG_ID`, `INSTAGRAM_REDIRECT_URI`                          |
 | TikTok                | `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET`                                                                          |
+| TikTok Ads            | `TIKTOK_ADS_APP_ID`, `TIKTOK_ADS_APP_SECRET`                                                                         |
 | Facebook / Meta       | `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET`, `FACEBOOK_REDIRECT_URI`                                                    |
 | X                     | `TWITTER_CLIENT_ID`, `TWITTER_CLIENT_SECRET`, `TWITTER_REDIRECT_URI`; optional app-level bearer/consumer credentials |
 | X Ads                 | `X_ADS_API_KEY`, `X_ADS_API_SECRET`, `X_ADS_REDIRECT_URI`                                                           |

@@ -11,6 +11,7 @@ import type {
   IDesktopCloudAgentThread,
 } from '@genfeedai/contracts/desktop';
 import type { IAgentExternalTurnInput } from '@genfeedai/contracts/interfaces/ai/agent-external-turn.interface';
+import { LocalControlPlaneServer } from '@genfeedai/local-server';
 import {
   type DesktopCliAgentCloudClient,
   DesktopCliAgentRuntimeService,
@@ -154,7 +155,12 @@ describe('ACP provider adapter integration', () => {
   let storedThread: IDesktopCloudAgentThread;
   let cloud: DesktopCliAgentCloudClient;
 
-  beforeEach(() => {
+  let localControlPlane: LocalControlPlaneServer;
+  beforeEach(async () => {
+    localControlPlane = new LocalControlPlaneServer({
+      databasePath: ':memory:',
+    });
+    await localControlPlane.start();
     workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'genfeed-acp-test-'));
     appendedTurns = [];
     storedThread = {
@@ -171,10 +177,12 @@ describe('ACP provider adapter integration', () => {
       },
       createAgentThread: async () => storedThread,
       getAgentThread: async () => storedThread,
+      getLocalTurnCards: async () => [],
     };
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    await localControlPlane.stop();
     fs.rmSync(workDir, { force: true, recursive: true });
   });
 
@@ -282,6 +290,7 @@ describe('ACP provider adapter integration', () => {
     });
 
     const service = new DesktopCliAgentRuntimeService({
+      localControlPlane,
       cloud,
       getMcpEndpoint: () => 'https://api.genfeed.ai/mcp',
       getSessionToken: () => 'gf_test_token_12345',
@@ -321,6 +330,9 @@ describe('ACP provider adapter integration', () => {
     const sessionNewRpc = fake.spawns[0].receivedRpc.find(
       (rpc) => rpc.method === 'session/new',
     );
+    expect(JSON.stringify(sessionNewRpc?.params)).not.toContain(
+      'gf_test_token_12345',
+    );
     expect(sessionNewRpc?.params).toMatchObject({
       _meta: {
         antigravity: {
@@ -332,14 +344,18 @@ describe('ACP provider adapter integration', () => {
       mcpServers: [
         {
           headers: [
-            { name: 'Authorization', value: 'Bearer gf_test_token_12345' },
+            {
+              name: 'Authorization',
+              value: expect.stringMatching(/^Bearer gfl_/),
+            },
             { name: 'X-Genfeed-Thread-Id', value: 'thread-acp-1' },
             { name: 'X-Genfeed-Turn-Id', value: 'turn-agy-0001' },
           ],
           name: 'genfeed',
           type: 'http',
-          url: 'https://api.genfeed.ai/mcp',
+          url: expect.stringContaining('/mcp/up/genfeed'),
         },
+        { name: 'genfeed_studio', url: expect.stringContaining('/mcp/studio') },
       ],
     });
 
@@ -435,6 +451,7 @@ describe('ACP provider adapter integration', () => {
     });
 
     const service = new DesktopCliAgentRuntimeService({
+      localControlPlane,
       cloud,
       getMcpEndpoint: () => 'https://api.genfeed.ai/mcp',
       getSessionToken: () => 'gf_test_token_12345',
@@ -483,6 +500,7 @@ describe('ACP provider adapter integration', () => {
   it('keeps no-folder Claude Code turns on the restricted stream path even when claude-agent-acp is installed', async () => {
     const spawns: Array<{ args: string[]; command: string }> = [];
     const service = new DesktopCliAgentRuntimeService({
+      localControlPlane,
       cloud,
       getMcpEndpoint: () => 'https://api.genfeed.ai/mcp',
       getSessionToken: () => 'gf_test_token_12345',
@@ -567,6 +585,7 @@ describe('ACP provider adapter integration', () => {
     });
 
     const service = new DesktopCliAgentRuntimeService({
+      localControlPlane,
       cloud,
       getMcpEndpoint: () => 'https://api.genfeed.ai/mcp',
       getSessionToken: () => 'gf_test_token_12345',
@@ -618,6 +637,7 @@ describe('ACP provider adapter integration', () => {
     });
 
     const service = new DesktopCliAgentRuntimeService({
+      localControlPlane,
       cloud,
       getMcpEndpoint: () => 'https://api.genfeed.ai/mcp',
       getSessionToken: () => 'gf_test_token_12345',
@@ -735,6 +755,7 @@ describe('ACP provider adapter integration', () => {
     });
 
     const service = new DesktopCliAgentRuntimeService({
+      localControlPlane,
       cloud,
       getMcpEndpoint: () => 'https://api.genfeed.ai/mcp',
       getSessionToken: () => 'gf_test_token_12345',
@@ -899,6 +920,7 @@ describe('ACP provider adapter integration', () => {
     });
 
     const service = new DesktopCliAgentRuntimeService({
+      localControlPlane,
       cloud,
       getMcpEndpoint: () => 'https://api.genfeed.ai/mcp',
       getSessionToken: () => 'gf_test_token_12345',

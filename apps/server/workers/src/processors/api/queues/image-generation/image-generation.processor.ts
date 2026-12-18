@@ -1,4 +1,5 @@
 import { ImageGenerationProviderDispatchService } from '@api/collections/images/services/image-generation-provider-dispatch.service';
+import { isReplicateQuotaError } from '@api/services/integrations/replicate/errors/replicate-provider.error';
 import {
   IMAGE_GENERATION_QUEUE,
   type ImageGenerationJobData,
@@ -48,6 +49,26 @@ export class ImageGenerationProcessor extends WorkerHost {
       return;
     }
 
-    await this.dispatchService.executeQueuedJob(job.data);
+    try {
+      await this.dispatchService.executeQueuedJob(job.data);
+    } catch (error: unknown) {
+      if (isReplicateQuotaError(error)) {
+        // The dispatch service already marked the ingredient FAILED, released
+        // the credit hold, notified the user, and logged the throttled
+        // providerBalance alert. Swallowing here avoids unhandled BullMQ
+        // retries and duplicate Sentry alerts.
+        this.logger.warn(
+          `Image generation job ${job.id ?? 'unknown'} halted due to Replicate quota/throttle`,
+          {
+            circuitBroken: error.circuitBroken,
+            ingredientId: job.data.ingredientId,
+            reason: error.reason,
+            statusCode: error.statusCode,
+          },
+        );
+        return;
+      }
+      throw error;
+    }
   }
 }

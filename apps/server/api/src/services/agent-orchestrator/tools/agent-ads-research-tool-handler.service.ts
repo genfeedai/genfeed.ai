@@ -31,11 +31,11 @@ import { ModuleRef } from '@nestjs/core';
  * deep link — anything else falls back to the hub rather than a dead CTA.
  */
 const PLATFORM_ADS_HREFS: Partial<Record<AdsResearchPlatform, string>> = {
-  google: '/discovery/ads/google',
-  meta: '/discovery/ads/meta',
+  google: `${APP_ROUTES.DISCOVERY.ADS}/google`,
+  meta: `${APP_ROUTES.DISCOVERY.ADS}/meta`,
 };
 
-const ADS_HUB_HREF = '/discovery/ads';
+const ADS_HUB_HREF = APP_ROUTES.DISCOVERY.ADS;
 const ADS_RESEARCH_DEPLOY_GATE =
   'Ads research is deploy-gated: AdsResearchService is not registered in this API process. This is not a plan or credit gate.';
 
@@ -105,6 +105,7 @@ export class AgentAdsResearchToolHandler {
     const result = await adsResearchService.listAds(
       ctx.organizationId,
       filters,
+      ctx.apiKeyContext,
     );
     const surfacedItems = [...result.publicAds, ...result.connectedAds].slice(
       0,
@@ -124,7 +125,7 @@ export class AgentAdsResearchToolHandler {
         {
           ctas: [
             { href: platformHref, label: 'Open ads hub' },
-            { href: '/discovery/ads', label: 'Open all ads' },
+            { href: APP_ROUTES.DISCOVERY.ADS, label: 'Open all ads' },
           ],
           description: `Found ${result.summary.publicCount} public winners and ${result.summary.connectedCount} connected-account ads. Public winners stay first, and every workflow or launch prep remains paused for review.`,
           id: `ads-search-results-${Date.now()}`,
@@ -174,16 +175,20 @@ export class AgentAdsResearchToolHandler {
 
     const brandContext = await this.resolveAdsBrandContext(params, ctx);
 
-    const detail = await adsResearchService.getAdDetail(ctx.organizationId, {
-      adAccountId: readOptionalString(params.adAccountId),
-      brandId: brandContext.brandId,
-      channel: readAdsChannel(params.channel),
-      credentialId: readOptionalString(params.credentialId),
-      id: adId,
-      loginCustomerId: readOptionalString(params.loginCustomerId),
-      platform: readAdsPlatform(params.platform),
-      source,
-    });
+    const detail = await adsResearchService.getAdDetail(
+      ctx.organizationId,
+      {
+        adAccountId: readOptionalString(params.adAccountId),
+        brandId: brandContext.brandId,
+        channel: readAdsChannel(params.channel),
+        credentialId: readOptionalString(params.credentialId),
+        id: adId,
+        loginCustomerId: readOptionalString(params.loginCustomerId),
+        platform: readAdsPlatform(params.platform),
+        source,
+      },
+      ctx.apiKeyContext,
+    );
 
     return {
       creditsUsed: 0,
@@ -197,7 +202,7 @@ export class AgentAdsResearchToolHandler {
               href: adsPlatformHref(detail.platform),
               label: 'Open platform ads',
             },
-            { href: '/discovery/ads', label: 'Open ads hub' },
+            { href: APP_ROUTES.DISCOVERY.ADS, label: 'Open ads hub' },
           ],
           data: {
             campaignName: detail.campaignName,
@@ -238,7 +243,10 @@ export class AgentAdsResearchToolHandler {
       };
     }
 
-    const workflow = await adsResearchService.createRemixWorkflow(baseInput);
+    const workflow = await adsResearchService.createRemixWorkflow(
+      baseInput,
+      ctx.apiKeyContext,
+    );
 
     return {
       creditsUsed: 0,
@@ -293,10 +301,14 @@ export class AgentAdsResearchToolHandler {
       };
     }
 
-    const adPack = await adsResearchService.generateAdPack(ctx.organizationId, {
-      ...baseInput,
-      userId: ctx.userId,
-    });
+    const adPack = await adsResearchService.generateAdPack(
+      ctx.organizationId,
+      {
+        ...baseInput,
+        userId: ctx.userId,
+      },
+      ctx.apiKeyContext,
+    );
 
     return {
       creditsUsed: 0,
@@ -305,7 +317,7 @@ export class AgentAdsResearchToolHandler {
       },
       nextActions: [
         {
-          ctas: [{ href: '/discovery/ads', label: 'Open ads hub' }],
+          ctas: [{ href: APP_ROUTES.DISCOVERY.ADS, label: 'Open ads hub' }],
           data: {
             explanation: adPack.assetCreativeBrief,
             headline: adPack.headlines[0],
@@ -339,12 +351,15 @@ export class AgentAdsResearchToolHandler {
       };
     }
 
-    const launchPrep = await adsResearchService.prepareCampaignForReview({
-      ...baseInput,
-      campaignName: readOptionalString(params.campaignName),
-      createWorkflow: params.createWorkflow === true,
-      dailyBudget: readOptionalNumber(params.dailyBudget),
-    });
+    const launchPrep = await adsResearchService.prepareCampaignForReview(
+      {
+        ...baseInput,
+        campaignName: readOptionalString(params.campaignName),
+        createWorkflow: params.createWorkflow === true,
+        dailyBudget: readOptionalNumber(params.dailyBudget),
+      },
+      ctx.apiKeyContext,
+    );
 
     return {
       creditsUsed: 0,
@@ -362,7 +377,7 @@ export class AgentAdsResearchToolHandler {
                   },
                 ]
               : []),
-            { href: '/discovery/ads', label: 'Open ads hub' },
+            { href: APP_ROUTES.DISCOVERY.ADS, label: 'Open ads hub' },
           ],
           data: {
             channel: launchPrep.channel,

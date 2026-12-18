@@ -7,6 +7,7 @@ import { TREND_REFRESH_DATASETS } from '@api/collections/trends/services/modules
 import { TrendsService } from '@api/collections/trends/services/trends.service';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { formatPlatformLabel } from '@genfeedai/contracts';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import {
   type AgentToolResult,
   OUTLIER_ACCOUNT_SIZES,
@@ -383,7 +384,7 @@ export class AgentTrendsToolHandler {
       id: `trends-${(platform ?? 'all').trim().toLowerCase() || 'all'}-${Date.now()}`,
       outcomeBullets,
       primaryCta: {
-        href: '/discovery/trends',
+        href: APP_ROUTES.DISCOVERY.TRENDS,
         label: 'Open trends',
       },
       status: 'completed' as const,

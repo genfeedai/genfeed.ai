@@ -4,6 +4,8 @@ import { AGENT_CLIENT_SLUGS } from '@data/agent-clients.data';
 import { competitors } from '@data/competitors.data';
 import {
   ARTICLE_OG_CARDS,
+  EDITORIAL_OG_ARTWORKS,
+  editorialSceneUrl,
   getEditorialArticleCard,
   getEditorialArticleCoverUrl,
 } from '@data/editorial-og.data';
@@ -21,12 +23,25 @@ import { describe, expect, it } from 'vitest';
 function expectDedicated(path: string) {
   const image = getMarketingOgImage(path, path);
   expect(image.url).not.toBe('https://genfeed.ai/og');
-  expect(MARKETING_OG_CARDS[MARKETING_OG_PATHS[path]].artwork).toContain(
-    'https://cdn.genfeed.ai/',
-  );
+  expect(MARKETING_OG_CARDS[MARKETING_OG_PATHS[path]].artwork).toBeTruthy();
 }
 
 describe('dedicated editorial OG coverage', () => {
+  it('loads every scene from the CDN and gives all 57 owned covers their matching social image', () => {
+    for (const [key, card] of Object.entries(MARKETING_OG_CARDS)) {
+      expect(editorialSceneUrl(card.artwork), key).toBe(
+        `https://cdn.genfeed.ai/assets/og/giants/${card.artwork}.jpg`,
+      );
+    }
+    for (const [slug, id] of Object.entries(ARTICLE_OG_CARDS)) {
+      const source = `https://cdn.genfeed.ai/assets/cards/articles/${id}.webp`;
+      expect(getEditorialArticleCoverUrl(slug, source)).toBe(
+        `https://genfeed.ai/og/${id}?v=giants-1`,
+      );
+      expect(MARKETING_OG_PATHS[`/@genfeedai/articles/${slug}`]).toBe(id);
+    }
+  });
+
   it('versions replaced article images while preserving custom covers and URL parameters', () => {
     const slug = 'ai-image-prompt-templates';
     const owned =
@@ -35,12 +50,12 @@ describe('dedicated editorial OG coverage', () => {
     const versioned = new URL(
       getEditorialArticleCoverUrl(slug, owned) as string,
     );
-    expect(versioned.searchParams.get('v')).toBe('founder-20261202');
+    expect(versioned.searchParams.get('v')).toBe('giants-1');
     expect(versioned.searchParams.get('width')).toBe('1280');
     const published = `https://cdn.genfeed.ai/assets/cards/articles/${slug}.jpg`;
     expect(getEditorialArticleCard(slug, published)).toBe('card-0003');
     expect(getEditorialArticleCoverUrl(slug, published)).toBe(
-      `${published}?v=founder-20261202`,
+      'https://genfeed.ai/og/card-0003?v=giants-1',
     );
     for (const custom of [
       'https://example.com/assets/cards/articles/card-0003.webp',
@@ -97,7 +112,7 @@ describe('dedicated editorial OG coverage', () => {
       expect(getEditorialArticleCard(slug, cover)).toBe(id);
       expectDedicated(`/@genfeedai/articles/${slug}`);
       expect(MARKETING_OG_CARDS[id].artwork).toBe(
-        `https://cdn.genfeed.ai/assets/og/${id}.jpg`,
+        EDITORIAL_OG_ARTWORKS[id].artwork,
       );
       const words = MARKETING_OG_CARDS[id].headline.join(' ').split(/\s+/);
       expect(words.length).toBeGreaterThanOrEqual(2);

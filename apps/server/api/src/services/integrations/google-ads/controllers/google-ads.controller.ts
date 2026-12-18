@@ -10,12 +10,16 @@ import {
   verifiedOAuthState,
 } from '@api/collections/credentials/utils/oauth-verify-claim.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
-import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
+import {
+  ApiKeyRoleGrant,
+  RolesDecorator,
+} from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
+import { brandRestrictionWhere } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
 import { serializeSingle } from '@api/helpers/utils/response/response.util';
 import { SelectGoogleAdsAccountDto } from '@api/services/integrations/google-ads/dto/select-google-ads-account.dto';
 import {
@@ -50,6 +54,13 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import type { Request } from 'express';
+
+/** Any one of these opens a Google Ads read to an API key. */
+const ADS_READ_SCOPES = [
+  ApiKeyScope.ADS_READ,
+  ApiKeyScope.ANALYTICS_READ,
+  ApiKeyScope.ADMIN,
+];
 
 @AutoSwagger()
 @Controller('services/google-ads')
@@ -132,10 +143,7 @@ export class GoogleAdsController {
       this.credentialsService,
       body.state,
       CredentialPlatform.GOOGLE_ADS,
-      {
-        organizationId: user.organizationId,
-        userId: user.userId ?? user.id,
-      },
+      user,
     );
     if (claim?.alreadyConnected) {
       return serializeSingle(request, CredentialSerializer, claim.credential);
@@ -261,6 +269,8 @@ export class GoogleAdsController {
   @TenantReadPolicy('owner')
   @Get('customers')
   @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN, MemberRole.ANALYTICS)
+  @ApiKeyRoleGrant(ApiKeyScope.ADS_READ)
+  @RequiredScopes(...ADS_READ_SCOPES)
   async listCustomers(@CurrentUser() user: User) {
     const caller = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     this.loggerService.log(`${caller} started`);
@@ -272,6 +282,8 @@ export class GoogleAdsController {
   @TenantReadPolicy('owner')
   @Get('campaigns')
   @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN, MemberRole.ANALYTICS)
+  @ApiKeyRoleGrant(ApiKeyScope.ADS_READ)
+  @RequiredScopes(...ADS_READ_SCOPES)
   async listCampaigns(
     @CurrentUser() user: User,
     @Query('customerId') customerId: string,
@@ -294,6 +306,8 @@ export class GoogleAdsController {
   @TenantReadPolicy('owner')
   @Get('campaigns/:id/metrics')
   @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN, MemberRole.ANALYTICS)
+  @ApiKeyRoleGrant(ApiKeyScope.ADS_READ)
+  @RequiredScopes(...ADS_READ_SCOPES)
   async getCampaignMetrics(
     @CurrentUser() user: User,
     @Param('id') campaignId: string,
@@ -326,6 +340,8 @@ export class GoogleAdsController {
   @TenantReadPolicy('owner')
   @Get('ad-groups/:id/insights')
   @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN, MemberRole.ANALYTICS)
+  @ApiKeyRoleGrant(ApiKeyScope.ADS_READ)
+  @RequiredScopes(...ADS_READ_SCOPES)
   async getAdGroupInsights(
     @CurrentUser() user: User,
     @Param('id') adGroupId: string,
@@ -354,6 +370,8 @@ export class GoogleAdsController {
   @TenantReadPolicy('owner')
   @Get('keywords')
   @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN, MemberRole.ANALYTICS)
+  @ApiKeyRoleGrant(ApiKeyScope.ADS_READ)
+  @RequiredScopes(...ADS_READ_SCOPES)
   async getKeywordPerformance(
     @CurrentUser() user: User,
     @Query('customerId') customerId: string,
@@ -384,6 +402,8 @@ export class GoogleAdsController {
   @TenantReadPolicy('owner')
   @Get('search-terms/:campaignId')
   @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN, MemberRole.ANALYTICS)
+  @ApiKeyRoleGrant(ApiKeyScope.ADS_READ)
+  @RequiredScopes(...ADS_READ_SCOPES)
   async getSearchTerms(
     @CurrentUser() user: User,
     @Param('campaignId') campaignId: string,
@@ -416,10 +436,6 @@ export class GoogleAdsController {
   // Private Helpers
 
   /**
-   * Extract the Google Ads access token from the user's credentials.
-   * Token is encrypted at rest in the database and decrypted when retrieved.
-   */
-  /**
    * The token and `login-customer-id` for a read. A client reached through a
    * manager was stored with that manager's id; an explicit caller value wins.
    */
@@ -444,6 +460,7 @@ export class GoogleAdsController {
         organizationId: user.organizationId as string,
         platform: CredentialPlatform.GOOGLE_ADS,
         userId: (user.userId ?? user.id) as string,
+        ...brandRestrictionWhere(user),
       },
       { accessToken: true, externalParentId: true },
     );

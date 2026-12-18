@@ -8,6 +8,7 @@ import type {
   SourcePostVariationPlatform,
   TargetExecutionState,
 } from '../..';
+import type { ContentLanguage } from '../../api-types/contracts/content-language.contract';
 import type { IPostAnalyticsSummary } from '../analytics/analytics.interface';
 import type {
   IBaseEntity,
@@ -74,6 +75,8 @@ export interface IPost extends IBaseEntity {
   retryCount?: number;
   targetError?: IChannelTargetError | null;
   originalPostId?: string | null;
+  /** ISO 639-1 language of a translated post. */
+  language?: string | null;
   reviewTurboRunId?: string | null;
   reviewDecision?: ReviewDecision;
   reviewEvents?: Array<{
@@ -107,6 +110,8 @@ export interface IPost extends IBaseEntity {
   order?: number;
   isShareToFeedSelected?: boolean;
   isHiddenFromProfile?: boolean;
+  /** Null follows the organization's link tracking setting. */
+  isLinkTrackingEnabled?: boolean | null;
   platformUrl?: string | null;
   sourceActionId?: string | null;
   listeningTopicId?: string | null;
@@ -160,6 +165,13 @@ export interface IPostVariationMeta {
 export interface IPostVariationResult {
   meta: IPostVariationMeta;
   posts: IPost[];
+}
+
+export interface IPostTranslationResult {
+  creditCost: number;
+  drafts: IPost[];
+  /** Languages that produced no draft; they were not charged. */
+  failedLanguages: ContentLanguage[];
 }
 
 export interface IPostPlatformConfig {

@@ -298,15 +298,14 @@ export default function ExpertsContent() {
               />
               <div className="flex flex-col gap-2">
                 <Heading as="h2" size="xl">
-                  Nothing publishes without your approval
+                  Approval is on from the start
                 </Heading>
                 <Text as="p" color="muted" size="sm">
                   Publish approval is on by default for every expert account.
                   Genfeed drafts the positioning scorecard and the first content
                   system from your corpus and interview; you review and approve
-                  before anything renders, schedules, or goes out. There is no
-                  autonomous-publishing mode you have to opt out of — approval
-                  is the starting state.
+                  before anything renders, schedules, or goes out. Auto-publish
+                  stays off until you turn it on for a channel.
                 </Text>
               </div>
             </div>

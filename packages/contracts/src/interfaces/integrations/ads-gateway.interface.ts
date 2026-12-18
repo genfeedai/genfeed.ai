@@ -4,6 +4,7 @@ export enum AdsPlatform {
   GOOGLE = 'google',
   TIKTOK = 'tiktok',
   X = 'x',
+  LINKEDIN = 'linkedin',
 }
 
 export const adsPlatformValues = [
@@ -11,6 +12,7 @@ export const adsPlatformValues = [
   AdsPlatform.GOOGLE,
   AdsPlatform.TIKTOK,
   AdsPlatform.X,
+  AdsPlatform.LINKEDIN,
 ] as const;
 
 const ADS_PLATFORM_SET = new Set<string>(adsPlatformValues);
@@ -26,6 +28,8 @@ export interface UnifiedAdAccount {
   currency: string;
   timezone: string;
   status: string;
+  /** Google Ads: manager account id required as `login-customer-id` for this client account. */
+  loginCustomerId?: string;
 }
 
 export interface UnifiedCampaign {
@@ -47,6 +51,11 @@ export interface UnifiedAdSet {
   campaignId: string;
   status: string;
   dailyBudget?: number;
+  lifetimeBudget?: number;
+  /** Highest price for one click, in account currency. A bid, not a budget. */
+  maxCpcBid?: number;
+  startDate?: string;
+  endDate?: string;
   targeting?: Record<string, unknown>;
   optimizationGoal?: string;
 }
@@ -61,10 +70,21 @@ export interface UnifiedAd {
     title?: string;
     body?: string;
     imageUrl?: string;
+    thumbnailUrl?: string;
     videoId?: string;
     linkUrl?: string;
     callToAction?: string;
   };
+}
+
+export interface UnifiedEntityResults {
+  entityId: string;
+  insights: UnifiedInsights;
+}
+
+export interface AdsEntityResultsParams extends AdsInsightsParams {
+  level: 'campaign' | 'adset' | 'ad';
+  parentId?: string;
 }
 
 export interface UnifiedInsights {
@@ -92,9 +112,24 @@ export interface CreateCampaignInput {
   specialAdCategories?: string[];
 }
 
-export interface UpdateCampaignInput {
+/** A resolved update was saved. A null record means the refresh failed.
+ * Use a read to get current values. Never repeat the write for this reason. */
+export interface AdsUpdateResult<TEntity, TChanges> {
+  id: string;
+  applied: TChanges;
+  record: TEntity | null;
+}
+
+export interface UpdateAdInput {
   name?: string;
   status?: string;
+}
+
+export interface UpdateAdSetInput extends UpdateCampaignInput {
+  endTime?: string;
+}
+
+export interface UpdateCampaignInput extends UpdateAdInput {
   dailyBudget?: number;
   lifetimeBudget?: number;
 }
@@ -105,6 +140,8 @@ export interface CreateAdSetInput {
   targeting: Record<string, unknown>;
   dailyBudget?: number;
   lifetimeBudget?: number;
+  /** Highest price for one click, in account currency. A bid, not a budget. */
+  maxCpcBid?: number;
   billingEvent?: string;
   optimizationGoal?: string;
   startTime?: string;
@@ -145,6 +182,10 @@ export interface IAdsAdapter {
   platform: AdsPlatform;
   getAdAccounts(ctx: AdsAdapterContext): Promise<UnifiedAdAccount[]>;
   listCampaigns(ctx: AdsAdapterContext): Promise<UnifiedCampaign[]>;
+  listEntityResults?(
+    ctx: AdsAdapterContext,
+    params: AdsEntityResultsParams,
+  ): Promise<UnifiedEntityResults[]>;
   getCampaignInsights(
     ctx: AdsAdapterContext,
     campaignId: string,
@@ -178,7 +219,17 @@ export interface IAdsAdapter {
     ctx: AdsAdapterContext,
     campaignId: string,
     input: UpdateCampaignInput,
-  ): Promise<UnifiedCampaign>;
+  ): Promise<UnifiedCampaign | null>;
+  updateAdSet?(
+    ctx: AdsAdapterContext,
+    adSetId: string,
+    input: UpdateAdSetInput,
+  ): Promise<UnifiedAdSet | null>;
+  updateAd?(
+    ctx: AdsAdapterContext,
+    adId: string,
+    input: UpdateAdInput,
+  ): Promise<UnifiedAd | null>;
   listAdSets(
     ctx: AdsAdapterContext,
     campaignId: string,

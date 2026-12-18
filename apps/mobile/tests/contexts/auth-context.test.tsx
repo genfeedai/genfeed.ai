@@ -8,7 +8,7 @@ const authService = vi.hoisted(() => ({
   getStoredSession: vi.fn(),
   refreshSession: vi.fn(),
   signInWithEmail: vi.fn(),
-  signInWithGoogleIdToken: vi.fn(),
+  signInWithGoogle: vi.fn(),
   signOut: vi.fn(),
 }));
 
@@ -65,7 +65,7 @@ describe('MobileAuthProvider', () => {
       storedCookie = 'cookie-new';
       return { cookieHeader: 'cookie-new', user: newUser };
     });
-    authService.signInWithGoogleIdToken.mockImplementation(async () => {
+    authService.signInWithGoogle.mockImplementation(async () => {
       storedCookie = 'cookie-new';
       return { cookieHeader: 'cookie-new', user: newUser };
     });
@@ -150,7 +150,7 @@ describe('MobileAuthProvider', () => {
     );
 
     await act(async () => {
-      await result.current.signInWithGoogleIdToken({ idToken: 'id-token' });
+      await result.current.signInWithGoogle();
     });
     await act(async () => {
       staleRefresh.resolve(storedUser);

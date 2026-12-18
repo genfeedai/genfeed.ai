@@ -106,6 +106,9 @@ describe('LinkedInAnalyticsService', () => {
       LINK_CLICKS: 20,
       MEMBERS_REACHED: 800,
       POST_SAVE: 12,
+      POST_SEND: 0,
+      FOLLOWER_GAINED_FROM_CONTENT: 5,
+      PROFILE_VIEW_FROM_CONTENT: 18,
       REACTION: 40,
       RESHARE: 4,
     };
@@ -137,7 +140,14 @@ describe('LinkedInAnalyticsService', () => {
         comments: 6,
         impressions: 1000,
         likes: 40,
-        memberStatistics: { isAvailable: true },
+        memberStatistics: {
+          isAvailable: true,
+          sends: 0,
+          followersGained: 5,
+          profileViews: 18,
+          reactions: 40,
+          impressions: 1000,
+        },
         reach: 800,
         saves: 12,
         shares: 4,
@@ -145,7 +155,7 @@ describe('LinkedInAnalyticsService', () => {
       });
       // (40 + 6 + 4 + 20) / 1000
       expect(result.engagementRate).toBe(7);
-      expect(urls).toHaveLength(7);
+      expect(urls).toHaveLength(10);
       expect(urls[0]).toContain(
         'https://api.linkedin.com/rest/memberCreatorPostAnalytics?q=entity&entity=(share:urn%3Ali%3Ashare%3A7325786486870552578)&queryType=',
       );

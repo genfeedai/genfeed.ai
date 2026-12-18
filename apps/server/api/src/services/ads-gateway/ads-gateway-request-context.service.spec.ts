@@ -48,6 +48,7 @@ describe('AdsGatewayRequestContextService', () => {
     AdsPlatform.GOOGLE,
     AdsPlatform.TIKTOK,
     AdsPlatform.X,
+    AdsPlatform.LINKEDIN,
   ])('accepts the supported %s platform', (platform) => {
     expect(service.validatePlatform(platform)).toBe(platform);
   });
@@ -55,7 +56,7 @@ describe('AdsGatewayRequestContextService', () => {
   it('rejects unsupported platforms with the existing error', () => {
     expect(() => service.validatePlatform('snapchat')).toThrow(
       new BadRequestException(
-        'Invalid platform: snapchat. Must be one of: meta, google, tiktok, x',
+        'Invalid platform: snapchat. Must be one of: meta, google, tiktok, x, linkedin',
       ),
     );
     expect(credentialsService.findOne).not.toHaveBeenCalled();
@@ -64,8 +65,9 @@ describe('AdsGatewayRequestContextService', () => {
   it.each([
     [AdsPlatform.META, CredentialPlatform.FACEBOOK],
     [AdsPlatform.GOOGLE, CredentialPlatform.GOOGLE_ADS],
-    [AdsPlatform.TIKTOK, CredentialPlatform.TIKTOK],
+    [AdsPlatform.TIKTOK, CredentialPlatform.TIKTOK_ADS],
     [AdsPlatform.X, CredentialPlatform.X_ADS],
+    [AdsPlatform.LINKEDIN, CredentialPlatform.LINKEDIN_ADS],
   ] as const)(
     'resolves %s credentials from the connected tenant-scoped provider row',
     async (platform, credentialPlatform) => {
@@ -91,6 +93,49 @@ describe('AdsGatewayRequestContextService', () => {
       });
     },
   );
+
+  it('uses the connected Page and brand for Library drafts', async () => {
+    const row = {
+      accessToken: EncryptionUtil.encrypt('token'),
+      grantedScopes: ['ads_management'],
+      grantedScopesCapturedAt: new Date(),
+    };
+    credentialsService.findOne.mockResolvedValue(row);
+    await expect(service.metaDraftContext(user, credentialId)).rejects.toThrow(
+      'Facebook Page',
+    );
+    credentialsService.findOne.mockResolvedValue({
+      ...row,
+      brandId: 'brand',
+      externalId: 'page',
+    });
+    expect(await service.metaDraftContext(user, credentialId)).toMatchObject({
+      accessToken: 'token',
+      brandId: 'brand',
+      pageId: 'page',
+    });
+  });
+  it('requires a captured ads_management grant only for Meta writes', async () => {
+    const scope = { adAccountId: 'act_1', credentialId };
+    const row = {
+      accessToken: EncryptionUtil.encrypt('token'),
+      grantedScopes: ['ads_read'],
+      grantedScopesCapturedAt: new Date(),
+    };
+    credentialsService.findOne.mockResolvedValue(row);
+    await expect(
+      service.createAdapterContext(user, AdsPlatform.META, scope),
+    ).resolves.toMatchObject({ accessToken: 'token' });
+    await expect(
+      service.createAdapterContext(user, AdsPlatform.META, scope, 'write'),
+    ).rejects.toMatchObject({
+      response: { code: 'META_ADS_MANAGEMENT_REQUIRED' },
+    });
+    row.grantedScopes.push('ads_management');
+    await expect(
+      service.createAdapterContext(user, AdsPlatform.META, scope, 'write'),
+    ).resolves.toMatchObject({ accessToken: 'token' });
+  });
 
   it('refuses a credential of another organization', async () => {
     const otherOrgCredentialId = testId('credential', 2);
@@ -121,11 +166,77 @@ describe('AdsGatewayRequestContextService', () => {
       }),
     ).rejects.toBeInstanceOf(UnauthorizedException);
     await expect(
+      service.metaDraftContext(user, otherOrgCredentialId),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
+    await expect(
       service.createAdapterContext(user, AdsPlatform.META, {
         adAccountId: 'act-123',
         credentialId,
       }),
     ).resolves.toMatchObject({ accessToken: 'own-token' });
+  });
+
+  it('reads TikTok ads with the ads account, never the organic login', async () => {
+    const organicCredentialId = testId('credential', 2);
+    const rows = [
+      {
+        accessToken: EncryptionUtil.encrypt('organic-token'),
+        externalId: 'organic-profile',
+        id: organicCredentialId,
+        platform: 'TIKTOK',
+      },
+      {
+        accessToken: EncryptionUtil.encrypt('ads-token'),
+        externalId: 'advertiser-1',
+        id: credentialId,
+        platform: 'TIKTOK_ADS',
+      },
+    ];
+    credentialsService.findOne.mockImplementation(
+      async (where: { id: string; platform: string }) =>
+        rows.find(
+          (row) => row.id === where.id && row.platform === where.platform,
+        ) ?? null,
+    );
+    const read = (id: string) =>
+      service.createAdapterContext(user, AdsPlatform.TIKTOK, {
+        adAccountId: '',
+        credentialId: id,
+      });
+
+    await expect(read(organicCredentialId)).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
+    await expect(read(credentialId)).resolves.toMatchObject({
+      accessToken: 'ads-token',
+    });
+  });
+
+  it("refuses a brand-limited key another brand's credential", async () => {
+    const row = {
+      accessToken: EncryptionUtil.encrypt('other-brand-token'),
+      brandId: testId('brand', 2),
+    };
+    credentialsService.findOne.mockImplementation(
+      async (where: { brandId?: { in: string[] } }) =>
+        where.brandId && !where.brandId.in.includes(row.brandId) ? null : row,
+    );
+    const scope = { adAccountId: 'act-123', credentialId };
+
+    await expect(
+      service.createAdapterContext(
+        { ...user, allowedBrandIds: [testId('brand')] } as unknown as User,
+        AdsPlatform.META,
+        scope,
+      ),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
+    await expect(
+      service.createAdapterContext(
+        { ...user, allowedBrandIds: [row.brandId] } as unknown as User,
+        AdsPlatform.META,
+        scope,
+      ),
+    ).resolves.toMatchObject({ accessToken: 'other-brand-token' });
   });
 
   it('decrypts credentials and returns only the bounded adapter context', async () => {

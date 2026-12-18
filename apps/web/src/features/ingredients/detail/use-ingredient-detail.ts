@@ -237,8 +237,10 @@ export function useIngredientDetail({ type, id }: IngredientDetailProps) {
     const url = `${origin}${pathname}`;
 
     try {
-      await clipboardService.copyToClipboard(url);
-      notificationsService.success('Link copied to clipboard');
+      await clipboardService.copyToClipboard(url, {
+        errorMessage: 'Failed to copy link',
+        successMessage: 'Link copied to clipboard',
+      });
     } catch (error) {
       logger.error('Failed to copy to clipboard', error);
       notificationsService.error('Failed to copy link');

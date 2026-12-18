@@ -10,6 +10,7 @@ import {
   AgentWorkEventType,
 } from '@genfeedai/agent/models/agent-chat.model';
 import { extractAnalyticsPeriod } from '@genfeedai/agent/utils/extract-analytics-period';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 
 const ACTION_SUFFIX_PATTERN = /:[^:]+$/;
 
@@ -553,7 +554,7 @@ export function mergeAnalyticsSnapshotActions(
     ...preferred,
     ctas: [
       {
-        href: '/analytics/overview',
+        href: APP_ROUTES.ANALYTICS.OVERVIEW,
         label: 'Open analytics',
       },
     ],

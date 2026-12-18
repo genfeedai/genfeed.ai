@@ -1,4 +1,5 @@
 import { GoogleAdsAdapter } from '@api/services/ads-gateway/adapters/google-ads.adapter';
+import { LinkedInAdsAdapter } from '@api/services/ads-gateway/adapters/linkedin-ads.adapter';
 import { MetaAdsAdapter } from '@api/services/ads-gateway/adapters/meta-ads.adapter';
 import { TikTokAdsAdapter } from '@api/services/ads-gateway/adapters/tiktok-ads.adapter';
 import { XAdsAdapter } from '@api/services/ads-gateway/adapters/x-ads.adapter';
@@ -55,6 +56,7 @@ describe('AdsGatewayService', () => {
   let googleAdapter: ReturnType<typeof makeAdapter>;
   let tiktokAdapter: ReturnType<typeof makeAdapter>;
   let xAdsAdapter: ReturnType<typeof makeAdapter>;
+  let linkedInAdsAdapter: ReturnType<typeof makeAdapter>;
   let loggerService: vi.Mocked<LoggerService>;
 
   beforeEach(async () => {
@@ -62,6 +64,7 @@ describe('AdsGatewayService', () => {
     googleAdapter = makeAdapter();
     tiktokAdapter = makeAdapter();
     xAdsAdapter = makeAdapter();
+    linkedInAdsAdapter = makeAdapter();
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -70,6 +73,7 @@ describe('AdsGatewayService', () => {
         { provide: GoogleAdsAdapter, useValue: googleAdapter },
         { provide: TikTokAdsAdapter, useValue: tiktokAdapter },
         { provide: XAdsAdapter, useValue: xAdsAdapter },
+        { provide: LinkedInAdsAdapter, useValue: linkedInAdsAdapter },
         {
           provide: LoggerService,
           useValue: { error: vi.fn(), log: vi.fn(), warn: vi.fn() },
@@ -92,6 +96,10 @@ describe('AdsGatewayService', () => {
   describe('getAdapter', () => {
     it('returns the meta adapter', () => {
       expect(service.getAdapter(AdsPlatform.META)).toBe(metaAdapter);
+    });
+
+    it('returns the linkedin adapter', () => {
+      expect(service.getAdapter(AdsPlatform.LINKEDIN)).toBe(linkedInAdsAdapter);
     });
 
     it('returns the google adapter', () => {
@@ -144,6 +152,27 @@ describe('AdsGatewayService', () => {
         'g1',
         params,
       );
+    });
+
+    it('totals delivered campaigns in bulk while counting the whole list', async () => {
+      metaAdapter.listCampaigns.mockResolvedValue([
+        { id: 'first' },
+        { id: 'second' },
+      ]);
+      Object.assign(metaAdapter, {
+        listEntityResults: async () => [
+          { entityId: 'second', insights: buildInsights(1, 8, 2) },
+          { entityId: 'removed', insights: buildInsights(1, 4, 1) },
+        ],
+      });
+      const result = await service.comparePlatforms([
+        { ctx: mockCtx, platform: AdsPlatform.META },
+      ]);
+      expect(result.platforms[0]).toMatchObject({
+        campaignCount: 2,
+        totalImpressions: 8,
+        totalClicks: 2,
+      });
     });
 
     it('aggregates metrics across platforms', async () => {

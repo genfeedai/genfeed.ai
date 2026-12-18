@@ -1,5 +1,6 @@
 'use client';
 
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { resolveAuthToken } from '@helpers/auth/auth.helper';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
 import { EnvironmentService } from '@services/core/environment.service';
@@ -41,9 +42,9 @@ export default function AgentAuthClaimContent() {
   });
   const claimAttemptToken = searchParams.get('claim_attempt_token');
   const callbackPath = claimAttemptToken
-    ? `/agent-auth/claim?claim_attempt_token=${encodeURIComponent(claimAttemptToken)}`
-    : '/agent-auth/claim';
-  const loginHref = `/login?callbackUrl=${encodeURIComponent(callbackPath)}`;
+    ? `${APP_ROUTES.AGENT_AUTH_CLAIM}?claim_attempt_token=${encodeURIComponent(claimAttemptToken)}`
+    : APP_ROUTES.AGENT_AUTH_CLAIM;
+  const loginHref = `${APP_ROUTES.LOGIN}?callbackUrl=${encodeURIComponent(callbackPath)}`;
   const hasValidRequest = Boolean(
     claimAttemptToken && claimAttemptToken.length >= 32,
   );

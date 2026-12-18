@@ -50,6 +50,7 @@ const policySchema = z.object({
   postsPerWeek: z.number().int().optional(),
   publishingCeilingPerWeek: z.number().int().optional(),
   readyDraftReserve: z.number().int().optional(),
+  videosPerDay: z.number().int().optional(),
   timezone: z.string().default('UTC'),
 });
 const budgetSchema = z.object({

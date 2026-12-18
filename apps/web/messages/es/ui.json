@@ -95,13 +95,13 @@
     "playbackUnavailable": "Este vídeo no se puede reproducir aquí. Ábrelo en la plataforma.",
     "news": {
       "title": "Noticias",
-      "description": "Noticias de tus fuentes RSS y de una búsqueda, ordenadas según el nicho de esta marca. El borrador espera en Aprobaciones; desde aquí no se publica nada.",
+      "description": "Noticias de tus fuentes RSS y de una búsqueda, ordenadas según el nicho de esta marca. Mientras tus fuentes no tengan noticias, elegimos medios por ti. El borrador espera en Aprobaciones; desde aquí no se publica nada.",
       "ranked": "{shown} de {total} noticias, ordenadas por {terms}",
       "unranked": "{shown} de {total} noticias, primero las más recientes",
       "noNiche": "Esta marca no tiene un nicho definido, así que las noticias aparecen por fecha. Añade un nicho en los ajustes de la marca para ordenarlas.",
       "loadError": "No se pudieron cargar las noticias. Recarga para reintentarlo.",
       "emptyTitle": "No hay noticias en este período",
-      "emptyDescription": "Prueba con 7 días o añade una fuente RSS que cubra el nicho de esta marca.",
+      "emptyDescription": "No se pudo acceder a los medios o no hay nada nuevo. Prueba con 7 días o recarga en unos minutos.",
       "manageFeeds": "Gestionar fuentes RSS",
       "draftFor": "Borrador para",
       "timeframe": "Publicadas en",
@@ -309,6 +309,25 @@
   },
   "generationHarness": {
     "appliedContext": "Contexto aplicado",
+    "autoModel": {
+      "reasons": {
+        "default": "Recomendado por defecto",
+        "only_available": "El único modelo disponible para esta solicitud",
+        "past_results": "Mejores resultados recientes",
+        "priority": {
+          "balanced": "El más adecuado para un resultado equilibrado",
+          "cost": "El más adecuado para el menor coste",
+          "quality": "El más adecuado para la máxima calidad",
+          "speed": "El más adecuado para la máxima velocidad"
+        },
+        "prompt_strength": "Destaca en lo que pide el prompt: {strengths}",
+        "prompt_style": "Encaja con el estilo y el detalle del prompt",
+        "quality_tier": "Nivel de calidad superior",
+        "request_fit": "Encaja con el tamaño, la duración o la voz que se pidió",
+        "tie": "Igualado con el siguiente mejor modelo"
+      },
+      "title": "Por qué Auto eligió este modelo"
+    },
     "brand": "Esta marca",
     "brandHintFollowsOff": "Sigue a la organización, donde está desactivado.",
     "brandHintFollowsOn": "Sigue a la organización, donde está activado.",
@@ -469,9 +488,12 @@
     "remixThisVideoTooltip": "Remezclar vídeo",
     "openInEditor": "Abrir el editor",
     "openInEditorTooltip": "Abrir en el editor del Studio",
+    "openFullSize": "Abrir la vista previa a tamaño completo",
     "rename": "Cambiar nombre",
     "repostVariant": "Republicar una variante",
     "repostVariantTooltip": "Crear una versión nueva para republicar",
+    "translate": "Traducir",
+    "translateTooltip": "Doblar este vídeo a otros idiomas",
     "resizeFormats": {
       "landscape": "Horizontal",
       "portrait": "Vertical",
@@ -560,6 +582,9 @@
       "descriptionHelp": "Cada canal usa este pie de texto, salvo que lo cambies en su opción Editar.",
       "descriptionLabel": "Pie de texto",
       "descriptionPlaceholder": "Escribe una descripción para tu publicación",
+      "enhanceCaption": "Mejorar el pie de texto con IA",
+      "enhanceTitle": "Mejorar el título con IA",
+      "generateCaption": "Generar el pie de texto con IA",
       "generateFromPrompt": "Generar a partir del prompt",
       "generateTitle": "Generar el título con IA",
       "scheduleHelp": "Al menos 15 minutos desde ahora. Un canal puede publicarse a su propia hora desde su opción Editar.",
@@ -646,6 +671,7 @@
     "evaluatedPrefix": "Evaluada "
   },
   "organizationSwitcher": {
+    "createUnavailable": "No se pueden crear organizaciones. Comprueba tu cuenta y el acceso a la red.",
     "switchFailed": "No se pudo cambiar de organización. Sigues en la anterior."
   },
   "agentModelLockNotice": {
@@ -693,8 +719,7 @@
     "valid": "Válido",
     "emptyCaption": "La vista previa del borrador aparece aquí.",
     "truncated": "Truncado tras {count} caracteres.",
-    "noLinkPreview": "No hay vista previa del enlace disponible",
-    "linkPending": "Tarjeta de enlace pendiente",
+    "readMore": "Leer más",
     "videoAlt": "Vídeo {count}",
     "mediaAlt": "Medio {count}",
     "animated": "Animado",
@@ -1094,7 +1119,16 @@
     "profileVisibility": {
       "label": "Mostrar en mi perfil público de Genfeed",
       "hint": "La publicación sigue en vivo en la red social. Solo la página de perfil de Genfeed deja de mostrarla."
-    }
+    },
+    "links": "Enlaces",
+    "linksTracked": "Con seguimiento",
+    "linksNotTracked": "Sin seguimiento",
+    "trackLinks": "Seguir los enlaces de esta publicación",
+    "trackLinksHelp": "Al publicar, los enlaces pasan a ser enlaces cortos que cuentan los clics. Si está desactivado, se publican tal como están escritos y los enlaces de YouTube quedan limpios.",
+    "trackLinksError": "No se pudo guardar el ajuste de enlaces.",
+    "linkClicks": "Clics",
+    "linkUniqueClicks": "Clics únicos",
+    "linkStatsError": "No se pudieron cargar los clics de los enlaces."
   },
   "generationFeedback": {
     "prompt": "¿Encaja con la marca?",
@@ -1394,6 +1428,20 @@
     "label": "Etiqueta",
     "labelPlaceholder": "Introduce el nombre de la carpeta"
   },
+  "foldersSidebar": {
+    "actionsFor": "Acciones para {label}",
+    "allAssets": "Todos los recursos",
+    "cancel": "Cancelar",
+    "collapse": "Contraer {label}",
+    "expand": "Expandir {label}",
+    "folderName": "Nombre de la carpeta",
+    "newFolder": "Nueva carpeta",
+    "organizeReusableAssets": "Organiza recursos reutilizables",
+    "rename": "Renombrar",
+    "renameFolder": "Renombrar carpeta",
+    "save": "Guardar",
+    "title": "Carpetas"
+  },
   "createModal": {
     "cancel": "Cancelar",
     "folder": "Crear carpeta",
@@ -1666,6 +1714,18 @@
     "notAvailableForThisChannel": "Aún no está disponible para este canal.",
     "repurposeHint": "Crea un borrador de «{label}» para otro canal. Nada se publica ni se programa automáticamente.",
     "thisPost": "esta publicación"
+  },
+  "modalPostTranslate": {
+    "title": "Traducir publicación",
+    "languages": "Idiomas",
+    "cancel": "Cancelar",
+    "submit": "{count, plural, =0 {Crear borradores} one {Crear borrador} other {Crear # borradores}}",
+    "hint": "Crea un borrador de «{label}» en cada idioma que elijas. Los hilos se traducen completos. Nada se publica ni se programa automáticamente.",
+    "thisPost": "esta publicación",
+    "cost": "{credits, plural, one {# crédito} other {# créditos}} por idioma por cada {characters, number} caracteres. Solo pagas por los borradores guardados.",
+    "created": "{count, plural, one {Borrador traducido creado} other {# borradores traducidos creados}}",
+    "partial": "{count, plural, one {Borrador traducido creado} other {# borradores traducidos creados}}. Sin traducir y sin coste: {languages}",
+    "failed": "No se pudo traducir la publicación"
   },
   "modalBlacklist": {
     "label": "Etiqueta",

@@ -46,9 +46,15 @@ export interface IBrandPublishPolicy {
   /** 0–100. A draft with no recorded score is held while this is set. */
   minQualityScore: number | null;
   requiredChecks: BrandPublishRequiredCheck[];
+  /**
+   * Nothing publishes until a person approves it themselves, in the app or on
+   * an approval card. A yes an agent reports does not count. Absent means off.
+   */
+  isMemberApprovalRequired?: boolean;
 }
 
 export type BrandPolicyRule =
+  | 'member_approval_required'
   | 'platform_requires_review'
   | 'format_requires_review'
   | 'video_always_reviewed'

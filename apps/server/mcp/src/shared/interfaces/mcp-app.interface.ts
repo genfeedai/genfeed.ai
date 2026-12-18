@@ -211,6 +211,8 @@ export interface McpCard {
   hasAvatar?: boolean;
   /** Labelled values of a summary card, in display order. */
   facts?: McpCardFact[];
+  /** Structured prompt sections (Intent, Subject, Camera…) shown in the prompt dialog rather than inline on the card. */
+  promptFacts?: McpCardFact[];
   /** Headline figures of a summary card, above its facts. */
   metrics?: McpCardMetric[];
   /** Media kinds attached to a post (image, video, audio), in order. */
@@ -266,6 +268,11 @@ export interface McpCardView {
   isCountHidden?: boolean;
   /** A queued approval: the result is an error, the card is how to resolve it. */
   isApproval?: boolean;
+  /**
+   * A check on a job that is still running. The card that started the job
+   * follows it in place, so this one takes a line instead of a second preview.
+   */
+  isStatusCheck?: boolean;
   cards: McpCard[];
   total: number;
   layout: McpCardLayout;

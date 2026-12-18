@@ -21,6 +21,7 @@ import { CrunModule } from '@api/services/integrations/crun/crun.module';
 import { GoogleSearchConsoleModule } from '@api/services/integrations/google-search-console/google-search-console.module';
 import { ReplicateService } from '@api/services/integrations/replicate/services/replicate.service';
 import { NotificationsModule } from '@api/services/notifications/notifications.module';
+import { StillBrandLayerModule } from '@api/services/still-brand-layer/still-brand-layer.module';
 import { WorkspaceTaskRollupModule } from '@api/services/task-orchestration/workspace-task-rollup.module';
 import { VideoCompletionCoreModule } from '@api/services/video-completion/video-completion-core.module';
 import {
@@ -111,6 +112,7 @@ import { DailyBriefScheduleService } from './daily-brief-schedule.service';
     AgentTransferRollupModule,
     AdDialogueVerificationModule,
     GenerationJudgeModule,
+    StillBrandLayerModule,
     BullModule.registerQueue(
       {
         defaultJobOptions: {

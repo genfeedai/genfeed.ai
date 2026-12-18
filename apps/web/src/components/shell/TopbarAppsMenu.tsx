@@ -3,6 +3,7 @@
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { cn } from '@genfeedai/helpers';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { useQuery } from '@tanstack/react-query';
 import { Button } from '@ui/primitives/button';
 import { ButtonGroup } from '@ui/primitives/button-group';
 import {
@@ -22,6 +23,7 @@ import AppsMenuConnectorRow from '@/components/shell/apps-menu/AppsMenuConnector
 import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
 import { useIsDesktopClient } from '@/hooks/ui/use-is-desktop-client/use-is-desktop-client';
 import { useIsMacBrowser } from '@/hooks/ui/use-is-mac-browser/use-is-mac-browser';
+import { getDesktopBridge } from '@/lib/desktop/runtime';
 import { DESKTOP_DOWNLOAD_URL } from '@/lib/navigation/desktop-links';
 import type { TopbarAppsMenuProps } from '@/props/ui/app-rail.props';
 
@@ -39,8 +41,26 @@ export default function TopbarAppsMenu({ orgSlug }: TopbarAppsMenuProps) {
   const isMacBrowser = useIsMacBrowser();
   const isDesktopClient = useIsDesktopClient();
   const [isOpen, setIsOpen] = useState(false);
+  const { data: isCliInstalled } = useQuery({
+    queryKey: ['desktop', 'genfeed-cli-installed'],
+    enabled: isDesktopClient,
+    retry: false,
+    queryFn: async () => {
+      const readiness = await getDesktopBridge()?.app?.detectEditingTools?.();
+      return (
+        readiness?.tools.some(
+          (tool) => tool.key === 'genfeed-cli' && tool.status !== 'missing',
+        ) ?? false
+      );
+    },
+  });
+
   const effectiveOrgSlug = orgSlug ?? resolvedOrgSlug;
   const offersDesktop = isMacBrowser && !isDesktopClient;
+
+  if (isDesktopClient && isCliInstalled) {
+    return null;
+  }
 
   const connectHref = effectiveOrgSlug ? connectorsHref('agents') : null;
   const close = () => setIsOpen(false);

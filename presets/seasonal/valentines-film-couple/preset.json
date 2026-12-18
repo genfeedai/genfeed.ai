@@ -1,0 +1,27 @@
+{
+  "key": "valentines-film-couple",
+  "label": "Valentine’s film · Couple",
+  "type": "video",
+  "description": "A narrated Valentine’s story with a personalized poster and illustrated scenes.",
+  "cover": "https://cdn.genfeed.ai/assets/cards/presets/valentines-film-couple.webp",
+  "prompt": "A folded paper heart opens into a small map of one day the couple would live again. Follow its creases through that memory, and let each of them notice something the other missed. Close on their hands folding the heart back together beside a warm lamp.",
+  "values": {
+    "filmType": "couple",
+    "questionsKey": "story-film-questions-couple",
+    "scenesKey": "story-film-scenes-couple",
+    "styleKey": "story-film-style-valentines",
+    "musicKey": "story-film-music-valentines",
+    "title": {
+      "en": "A Valentine’s film for {{names}}",
+      "de": "Ein Valentinsfilm für {{names}}",
+      "fr": "Un film de Saint-Valentin pour {{names}}",
+      "es": "Una película de San Valentín para {{names}}"
+    },
+    "sample": {
+      "en": "For {{names}}, a folded paper heart hid the map of one perfect day.",
+      "de": "Für {{names}} steckte in einem gefalteten Papierherz die Karte eines perfekten Tages.",
+      "fr": "Pour {{names}}, un cœur en papier plié cachait le plan d’une journée parfaite.",
+      "es": "Para {{names}}, un corazón de papel doblado escondía el mapa de un día perfecto."
+    }
+  }
+}

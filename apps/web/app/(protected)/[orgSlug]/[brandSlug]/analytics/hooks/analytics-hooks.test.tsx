@@ -273,7 +273,7 @@ function hookResponse(): IViralHooksResult {
         hook: 'Open with a pattern interrupt',
         id: 'video-1',
         platforms: ['tiktok', 'instagram'],
-        title: 'Winning hook video',
+        title: '<p>Winning hook video</p>',
         totalEngagement: 320,
         totalViews: 1600,
       },
@@ -359,7 +359,10 @@ describe('AnalyticsHooks', () => {
     // Stat cards
     expect(screen.getByText('Posts Analyzed')).toBeVisible();
     expect(screen.getByText('Hook Patterns')).toBeVisible();
-    expect(screen.getByText('TIKTOK')).toBeVisible();
+    expect(screen.getAllByText('TikTok')).toHaveLength(2);
+    expect(
+      screen.getByText('Total Views: 9600').parentElement?.parentElement,
+    ).toHaveClass('space-y-2');
 
     // Platform overview comes from `analysis.topPlatforms`
     expect(screen.getByText('Total Views: 9600')).toBeVisible();

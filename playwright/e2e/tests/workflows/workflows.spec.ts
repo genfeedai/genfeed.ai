@@ -127,7 +127,7 @@ test.describe('Workflows', () => {
     ).toBeVisible();
   });
 
-  test('workflow executions route renders execution history shell', async ({
+  test('automation runs route renders execution history shell', async ({
     authenticatedPage,
   }) => {
     const executionsPath = brandPath(APP_ROUTES.AUTOMATION.RUNS);
@@ -164,7 +164,7 @@ test.describe('Workflows (unauthenticated)', () => {
     expect(unauthenticatedPage.url()).toMatch(/\/sign-in|\/login/);
   });
 
-  test('unauthenticated user is redirected away from workflow executions', async ({
+  test('unauthenticated user is redirected away from automation runs', async ({
     unauthenticatedPage,
   }) => {
     await unauthenticatedPage.goto(APP_ROUTES.AUTOMATION.RUNS, {

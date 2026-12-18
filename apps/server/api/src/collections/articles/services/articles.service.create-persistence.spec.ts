@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { testTextTaskModel } from '@api/services/text-task-model/text-task-model.fixture';
 import { describe, expect, it, vi } from 'vitest';
 
 // See articles.service.cache.spec.ts — `@genfeedai/prisma` re-exports the
@@ -83,6 +84,7 @@ describe('ArticlesService create persistence', () => {
       new ArticleVersionService(logger),
       new ArticleInsightsService(logger, configService),
       new ArticleRemixService(logger),
+      testTextTaskModel(),
     );
 
     return { delegate, service };

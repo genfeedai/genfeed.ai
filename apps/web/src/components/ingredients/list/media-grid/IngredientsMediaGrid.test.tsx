@@ -4,10 +4,10 @@ import {
   IngredientStatus,
 } from '@genfeedai/contracts';
 import type { IIngredient } from '@genfeedai/contracts/interfaces';
+import { resolveIngredientAspectRatio } from '@genfeedai/utils/media/ingredient-aspect-ratio.util';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import IngredientsMediaGrid from '@/components/ingredients/list/media-grid/IngredientsMediaGrid';
-import { resolveIngredientAspectRatio } from '@/components/ingredients/list/media-grid/ingredient-aspect-ratio.util';
 
 vi.mock('next-intl', async () => {
   const { translateFromCatalog } = await import('@ui/tests/next-intl.stub');
@@ -48,20 +48,29 @@ vi.mock('@ui/lazy/masonry/LazyMasonry', () => ({
   LazyMasonryVideo: ({
     isSelected,
     onClickIngredient,
+    onOpenFullSize,
     video,
   }: {
     isSelected?: boolean;
+    onOpenFullSize?: (ingredient: { id: string }) => void;
     onClickIngredient?: (ingredient: { id: string }) => void;
     video: { id: string };
   }) => {
     seenVideos.push(video);
     return (
-      <button
-        type="button"
-        onClick={() => onClickIngredient?.(video)}
-        data-selected={String(Boolean(isSelected))}
-        data-testid={`video-tile-${video.id}`}
-      />
+      <>
+        {onOpenFullSize && (
+          <button type="button" onClick={() => onOpenFullSize(video)}>
+            Preview video
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => onClickIngredient?.(video)}
+          data-selected={String(Boolean(isSelected))}
+          data-testid={`video-tile-${video.id}`}
+        />
+      </>
     );
   },
 }));
@@ -110,6 +119,24 @@ describe('IngredientsMediaGrid', () => {
       value: 1280,
       writable: true,
     });
+  });
+
+  it('opens the selected video full size without opening the inspector', () => {
+    const preview = vi.fn();
+    const inspect = vi.fn();
+    render(
+      <IngredientsMediaGrid
+        {...baseProps}
+        items={items}
+        onClickIngredient={inspect}
+        onOpenFullSize={preview}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Preview video' }));
+    expect(preview).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'video-1' }),
+    );
+    expect(inspect).not.toHaveBeenCalled();
   });
 
   it('renders the empty state label', () => {

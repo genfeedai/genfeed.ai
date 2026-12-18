@@ -4,7 +4,10 @@ import type { MediaCreativeDirection } from '@api/services/prompt-enhancement/me
 import type { ImageGenerationBriefReference } from '@genfeedai/contracts/api-types/contracts/generation-brief.contract';
 import { QWEN_IMAGE_MODEL_KEY } from '@genfeedai/contracts/api-types/contracts/generation-capability-profile.contract';
 import type { ImageStructuredPrompt } from '@genfeedai/contracts/api-types/contracts/structured-asset-prompt.contract';
-import type { GenerationHarnessReceipt } from '@genfeedai/contracts/interfaces';
+import type {
+  GenerationBrandLayerRequest,
+  GenerationHarnessReceipt,
+} from '@genfeedai/contracts/interfaces';
 import {
   humanizePromptToken,
   normalizeCanonicalStructuredPrompt,
@@ -142,12 +145,58 @@ export function buildImageBriefDirection(
 export function resolveRawImageDispatchPrompt(
   generationHarness: GenerationHarnessReceipt,
 ): string {
-  return generationHarness.structuredPrompt
+  const prompt = generationHarness.structuredPrompt
     ? renderModelWirePrompt(generationHarness.structuredPrompt, {
         lead: generationHarness.originalPrompt,
         supportsNegativePrompt: false,
       }).prompt
     : generationHarness.originalPrompt;
+  return generationHarness.brandLayer
+    ? withCleanPictureRule(prompt, generationHarness.brandLayer)
+    : prompt;
+}
+
+/**
+ * Asks the model for a picture the layer can sit on. It never repeats the
+ * headline or names a font: a model that reads either tries to draw it.
+ */
+function withCleanPictureRule(
+  prompt: string,
+  { headline, logo }: GenerationBrandLayerRequest,
+): string {
+  const space = headline
+    ? 'Keep the lower third calm and free of detail.'
+    : 'Keep the corners calm and free of detail.';
+  return [
+    prompt.trim(),
+    'A clean picture with no logos, no lettering and no watermark.',
+    headline && logo ? `${space} Keep the top corners calm too.` : space,
+  ].join('\n\n');
+}
+
+/**
+ * Records the layer the request asked for and asks the model for a clean
+ * picture. A request for neither a logo nor a headline changes nothing.
+ */
+export function requestBrandLayer(
+  generationHarness: GenerationHarnessReceipt,
+  request: GenerationBrandLayerRequest | undefined,
+): void {
+  const headline = request?.headline?.trim();
+  if (!request?.logo && !headline) return;
+  const brandLayer = {
+    ...(headline ? { headline } : {}),
+    ...(request?.logo ? { logo: true } : {}),
+  };
+  generationHarness.enhancedPrompt = withCleanPictureRule(
+    generationHarness.enhancedPrompt,
+    brandLayer,
+  );
+  generationHarness.brandLayer = {
+    ...brandLayer,
+    status: 'pending',
+    version: 1,
+  };
 }
 
 /** Assemble the canonical brief-compiler input for an image generation request. */

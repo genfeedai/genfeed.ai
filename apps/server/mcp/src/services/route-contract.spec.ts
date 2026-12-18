@@ -48,6 +48,10 @@ const API_CONTROLLERS: Record<string, { file: string; prefix: string }> = {
     file: 'collections/brands/controllers/brand-settings.controller.ts',
     prefix: 'brands/:id/settings',
   },
+  contentAgents: {
+    file: 'collections/agent-strategies/controllers/brand-content-agents.controller.ts',
+    prefix: 'brands/:brandId/content-agents',
+  },
   credentialSettings: {
     file: 'collections/credentials/controllers/credential-settings.controller.ts',
     prefix: 'credentials/:credentialId/settings',
@@ -231,6 +235,10 @@ const API_CONTROLLERS: Record<string, { file: string; prefix: string }> = {
   authSwitchOrganization: {
     file: 'auth/controllers/auth-switch-organization.controller.ts',
     prefix: 'auth',
+  },
+  adsGatewayWrite: {
+    file: 'services/ads-gateway/ads-gateway-write.controller.ts',
+    prefix: 'ads',
   },
   adsGateway: {
     file: 'services/ads-gateway/ads-gateway.controller.ts',
@@ -825,6 +833,24 @@ const ROUTE_CONTRACT: ContractRoute[] = [
   },
   {
     method: 'Get',
+    sub: '',
+    controller: 'contentAgents',
+    tools: ['manage_content_agent'],
+  },
+  {
+    method: 'Patch',
+    sub: ':agentId/daily-video-plan',
+    controller: 'contentAgents',
+    tools: ['manage_content_agent'],
+  },
+  {
+    method: 'Post',
+    sub: ':agentId/pause',
+    controller: 'contentAgents',
+    tools: ['manage_content_agent'],
+  },
+  {
+    method: 'Get',
     sub: 'disconnect-preview',
     controller: 'credentialSettings',
     tools: ['manage_channel_settings'],
@@ -1140,6 +1166,30 @@ const ROUTE_CONTRACT: ContractRoute[] = [
     tools: ['get_tiktok_ads'],
   },
 
+  {
+    method: 'Put',
+    sub: ':platform/campaigns/:campaignId',
+    controller: 'adsGatewayWrite',
+    tools: ['update_ads_campaign'],
+  },
+  {
+    method: 'Put',
+    sub: ':platform/adsets/:adSetId',
+    controller: 'adsGatewayWrite',
+    tools: ['update_ads_adset'],
+  },
+  {
+    method: 'Put',
+    sub: ':platform/ads/:adId',
+    controller: 'adsGatewayWrite',
+    tools: ['update_ads_ad'],
+  },
+  {
+    method: 'Post',
+    sub: 'meta/library-drafts',
+    controller: 'adsGatewayWrite',
+    tools: ['create_ads_meta_draft'],
+  },
   // ── Ads gateway (platform-generic, backed by IAdsAdapter) ──
   {
     method: 'Get',

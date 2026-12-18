@@ -1,12 +1,9 @@
+import type { IFieldOption } from '@genfeedai/contracts/interfaces';
+import type { TextDefaultField } from '@/features/settings/props/organization-generation-defaults-card.props';
+
 export type TextSectionProps = {
-  enabledModelIds: string[];
-  defaultModel: string;
-  defaultModelReview: string;
-  defaultModelUpdate: string;
-  mixedFields?: ReadonlySet<
-    'defaultModel' | 'defaultModelReview' | 'defaultModelUpdate'
-  >;
-  onDefaultModelChange: (value: string) => void;
-  onDefaultModelReviewChange: (value: string) => void;
-  onDefaultModelUpdateChange: (value: string) => void;
+  textModelOptions: readonly IFieldOption[];
+  values: Readonly<Record<TextDefaultField, string>>;
+  mixedFields?: ReadonlySet<TextDefaultField>;
+  onChange: (field: TextDefaultField, value: string) => void;
 };

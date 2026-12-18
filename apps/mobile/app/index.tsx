@@ -6,5 +6,5 @@ export default function Index() {
   if (!isLoaded) {
     return null;
   }
-  return <Redirect href={isSignedIn ? '/content' : '/login'} />;
+  return <Redirect href={isSignedIn ? '/welcome' : '/guest'} />;
 }

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 const at = (iso: string) => new Date(iso);
 const window = (paidAt: string, readyAt = paidAt) =>
-  filmReviewUntil(at(paidAt), at(readyAt)).toISOString();
+  filmReviewUntil('christmas', at(paidAt), at(readyAt)).toISOString();
 
 describe('filmReviewUntil', () => {
   it('gives orders paid before 23 December 22:00 CET twelve hours', () => {

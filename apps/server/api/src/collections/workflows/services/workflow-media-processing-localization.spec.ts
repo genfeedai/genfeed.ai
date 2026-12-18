@@ -49,6 +49,7 @@ vi.mock('@api/index', () => ({
 import { WorkflowEngineExecutorHelperService } from '@api/collections/workflows/services/workflow-engine-executor-helper.service';
 import { WorkflowMediaProcessingExecutorRegistrarService } from '@api/collections/workflows/services/workflow-media-processing-executor-registrar.service';
 import { VideoStitchFixture } from '@api/services/video-stitch/video-stitch.fixture';
+import { metadataTableWorld } from '@api-test/fixtures/metadata-row.world';
 import {
   IngredientCategory,
   IngredientStatus,
@@ -102,7 +103,7 @@ function setup(isAuthorizedMediaDeliveryEnabled = false) {
     patch: vi.fn(ingredientRowWorld(output).patch),
     patchAll: vi.fn(ingredientRowWorld(output).patchAll),
   };
-  const metadata = { patch: vi.fn().mockResolvedValue({}) };
+  const metadata = metadataTableWorld();
   const shared = {
     createMediaDocumentsInternal: vi.fn().mockResolvedValue({
       ingredientData: { id: 'result' },
@@ -282,13 +283,8 @@ describe('workflow media composition integration', () => {
           sourceIds: ['clip-1', 'speech'],
         }),
       );
-      expect(h.metadata.patch).toHaveBeenCalledWith(
-        'result-meta',
-        expect.objectContaining({
-          duration: 30,
-          s3Key: 'ingredients/videos/result.mp4',
-          publicUrl: 'https://cdn.example/result.mp4',
-        }),
+      expect(h.metadata.rows).toEqual(
+        new Map([['result-meta', { duration: 30 }]]),
       );
       expect(h.output).toMatchObject({
         status: IngredientStatus.GENERATED,
@@ -443,7 +439,7 @@ describe('workflow media composition integration', () => {
       ),
     ).rejects.toThrow('encoding failed');
     expect(h.output.status).toBe(IngredientStatus.FAILED);
-    expect(h.metadata.patch).not.toHaveBeenCalled();
+    expect(h.metadata.rows.size).toBe(0);
   });
   it('rejects an incompatible soundtrack output brand before creating media', async () => {
     const h = setup();

@@ -1,6 +1,7 @@
 'use client';
 
 import { ModelCategory, Platform } from '@genfeedai/contracts';
+import { PRESET_COVER_DATA } from '@genfeedai/contracts/constants/generated/preset-catalog';
 import type { IPreset } from '@genfeedai/contracts/interfaces';
 import { Avatar } from '@ui/primitives/avatar';
 import {
@@ -21,6 +22,10 @@ import {
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { memo } from 'react';
+import {
+  applyPresetSelection,
+  clearPresetSelection,
+} from '@/components/prompt-bars/base/preset-deep-link';
 import type { PromptBarMetadataSelectorsProps } from '@/props/prompt-bars/prompt-bar-metadata-selectors.props';
 
 const SOCIAL_PLATFORMS = [
@@ -36,10 +41,6 @@ const ASSET_CATEGORIES = [
   ModelCategory.VIDEO,
   ModelCategory.MUSIC,
 ];
-
-type PresetWithLegacyBlacklist = IPreset & {
-  blacklist?: Array<string | undefined>;
-};
 
 function getPresetGroup(preset: IPreset): keyof typeof PRESET_GROUP_LABELS {
   if (preset.platform && SOCIAL_PLATFORMS.includes(preset.platform)) {
@@ -110,60 +111,17 @@ const PromptBarMetadataSelectors = memo(function PromptBarMetadataSelectors({
     const preset = filteredPresets?.find((p) => p.key === value);
 
     if (preset) {
-      setSelectedPreset(preset.key);
-
-      const textToInject = preset.prompt || preset.description;
-      form.setValue('text', textToInject, {
-        shouldValidate: true,
+      applyPresetSelection({
+        form,
+        onModelSelect,
+        onTextChange,
+        preset,
+        setSelectedPreset,
+        triggerConfigChange,
       });
-      form.setValue('prompt_template', preset.key, {
-        shouldValidate: true,
-      });
-
-      onTextChange?.(textToInject);
-
-      if (preset.model && onModelSelect) {
-        onModelSelect(preset.model);
-      }
-
-      if (preset.style) {
-        form.setValue('style', preset.style, { shouldValidate: true });
-      }
-
-      if (preset.camera) {
-        form.setValue('camera', preset.camera, {
-          shouldValidate: true,
-        });
-      }
-
-      if (preset.scene) {
-        form.setValue('scene', preset.scene, { shouldValidate: true });
-      }
-
-      if (preset.mood) {
-        form.setValue('mood', preset.mood, { shouldValidate: true });
-      }
-
-      const presetBlacklist =
-        preset.blacklists || (preset as PresetWithLegacyBlacklist).blacklist;
-      if (presetBlacklist?.length) {
-        const blacklist = [...presetBlacklist].filter(
-          (key): key is string => key !== undefined,
-        );
-
-        form.setValue('blacklist', blacklist, {
-          shouldValidate: true,
-        });
-      }
-
-      triggerConfigChange?.();
-
       refocusTextarea();
     } else {
-      setSelectedPreset('');
-      form.setValue('prompt_template', undefined, {
-        shouldValidate: true,
-      });
+      clearPresetSelection(form, setSelectedPreset);
     }
   };
 
@@ -179,20 +137,24 @@ const PromptBarMetadataSelectors = memo(function PromptBarMetadataSelectors({
           isIconOnly={triggerDisplay === 'icon-only'}
           isSearchable
           onValueChange={handlePresetChange}
-          options={filteredPresets.map((preset: IPreset) => ({
-            group: translate(PRESET_GROUP_LABELS[getPresetGroup(preset)]),
-            icon: preset.thumbnailUrl ? (
-              <Avatar
-                name={preset.label}
-                shape="square"
-                size="xs"
-                src={preset.thumbnailUrl}
-              />
-            ) : undefined,
-            isLiteral: true,
-            label: preset.label,
-            value: preset.key,
-          }))}
+          options={filteredPresets.map((preset: IPreset) => {
+            const thumbnailUrl =
+              preset.thumbnailUrl || PRESET_COVER_DATA[preset.key];
+            return {
+              group: translate(PRESET_GROUP_LABELS[getPresetGroup(preset)]),
+              icon: thumbnailUrl ? (
+                <Avatar
+                  name={preset.label}
+                  shape="square"
+                  size="xs"
+                  src={thumbnailUrl}
+                />
+              ) : undefined,
+              isLiteral: true,
+              label: preset.label,
+              value: preset.key,
+            };
+          })}
           placeholder={translate('preset')}
           value={selectedPreset}
         />

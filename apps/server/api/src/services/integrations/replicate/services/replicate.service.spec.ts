@@ -1070,6 +1070,59 @@ describe('ReplicateService', () => {
     });
   });
 
+  describe('transcribeWords', () => {
+    const audio = { data: Buffer.from('speech'), filename: 'video-1.mp3' };
+
+    it('sends the audio inline to WhisperX and returns its timed words', async () => {
+      const { service } = createHarness();
+      wait.mockResolvedValueOnce({
+        id: 'pred-words',
+        output: {
+          detected_language: 'en',
+          segments: [
+            { end: 1, words: [{ end: 0.9, start: 0.2, word: 'Hello' }] },
+          ],
+        },
+        status: 'succeeded',
+      });
+
+      await expect(service.transcribeWords(audio)).resolves.toEqual([
+        { endSeconds: 0.9, startSeconds: 0.2, text: 'Hello' },
+      ]);
+      expect(predictionsCreate).toHaveBeenCalledWith({
+        input: {
+          align_output: true,
+          audio_file: `data:audio/mpeg;base64,${audio.data.toString('base64')}`,
+        },
+        version:
+          '655845d6190ef70573c669245f245892cd039df4b880a1e3a65852c09252f5cc',
+      });
+    });
+
+    it('fails with the language when WhisperX could not align it', async () => {
+      const { service } = createHarness();
+      wait.mockResolvedValueOnce({
+        id: 'pred-words',
+        output: {
+          detected_language: 'mt',
+          segments: [{ end: 1, start: 0, text: 'Bongu' }],
+        },
+        status: 'succeeded',
+      });
+      await expect(service.transcribeWords(audio)).rejects.toThrow(
+        'no word times (language mt)',
+      );
+    });
+
+    it('fails when the prediction does', async () => {
+      const { service } = createHarness();
+      wait.mockResolvedValueOnce({ id: 'pred-words', status: 'failed' });
+      await expect(service.transcribeWords(audio)).rejects.toThrow(
+        'did not finish (status failed)',
+      );
+    });
+  });
+
   describe('transcribeAudio', () => {
     it('reads the pinned Whisper transcription and detected language contract', async () => {
       const { service } = createHarness();
@@ -1242,6 +1295,52 @@ describe('ReplicateService', () => {
         }),
       ).rejects.toThrow('whisper down');
       expect(loggerService.error).toHaveBeenCalled();
+    });
+  });
+
+  describe('quota circuit breaker', () => {
+    it('trips on platform 402 insufficient credit, short-circuits subsequent platform calls, and still allows BYOK calls', async () => {
+      const { loggerService, service } = createHarness();
+      predictionsCreate.mockReset();
+      predictionsCreate.mockRejectedValueOnce({
+        message: 'Insufficient credit',
+        response: { status: 402 },
+      });
+
+      await expect(
+        service.runModel('black-forest-labs/flux-schnell', { prompt: 'one' }),
+      ).rejects.toMatchObject({
+        circuitBroken: false,
+        isRetryable: false,
+        name: 'ReplicateProviderError',
+        reason: AgentFailureReason.INSUFFICIENT_CREDITS,
+        statusCode: 402,
+      });
+      expect(predictionsCreate).toHaveBeenCalledTimes(1);
+      expect(loggerService.error).toHaveBeenCalledTimes(1);
+
+      await expect(
+        service.runModel('black-forest-labs/flux-schnell', { prompt: 'two' }),
+      ).rejects.toMatchObject({
+        circuitBroken: true,
+        isRetryable: false,
+        name: 'ReplicateProviderError',
+        reason: AgentFailureReason.INSUFFICIENT_CREDITS,
+        statusCode: 402,
+      });
+      expect(predictionsCreate).toHaveBeenCalledTimes(1);
+      expect(loggerService.error).toHaveBeenCalledTimes(1);
+      expect(loggerService.warn).toHaveBeenCalledTimes(1);
+
+      predictionsCreate.mockResolvedValueOnce({ id: 'byok-pred-1' });
+      await expect(
+        service.runModel(
+          'black-forest-labs/flux-schnell',
+          { prompt: 'three' },
+          'customer-byok-key',
+        ),
+      ).resolves.toBe('byok-pred-1');
+      expect(predictionsCreate).toHaveBeenCalledTimes(2);
     });
   });
 });

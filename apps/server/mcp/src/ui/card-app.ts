@@ -1,5 +1,5 @@
 import {
-  SATOSHI_FONT_RESOURCE_PATH,
+  DM_SANS_FONT_RESOURCE_PATH,
   staticSurfaceFontCssForUrl,
 } from '@genfeedai/ui/static/font';
 import { ACCOUNT_AVATAR_ORIGINS } from '@mcp/ui/avatar-origins';
@@ -28,7 +28,7 @@ function isBrowserOrigin({ hostname, protocol }: URL): boolean {
 
 export function cardResource(
   origins: readonly string[] = ['https://cdn.genfeed.ai'],
-  fontUrl = `https://mcp.genfeed.ai${SATOSHI_FONT_RESOURCE_PATH}?v=${MCP_CARD_RESOURCE_HASH}`,
+  fontUrl = `https://mcp.genfeed.ai${DM_SANS_FONT_RESOURCE_PATH}?v=${MCP_CARD_RESOURCE_HASH}`,
   // Origins the card may fetch: the MCP server, when it answers approvals
   // directly (#13248).
   connectDomains: readonly string[] = [],

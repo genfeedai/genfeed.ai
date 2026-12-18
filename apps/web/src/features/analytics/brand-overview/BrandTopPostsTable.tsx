@@ -117,7 +117,9 @@ export default function BrandTopPostsTable({
           {
             header: translate('published'),
             key: 'publishedAt',
-            render: (post) => <TableDateCell value={post.publishedAt} />,
+            render: (post) => (
+              <TableDateCell hasTime={false} value={post.publishedAt} />
+            ),
           },
           {
             header: (
@@ -125,12 +127,15 @@ export default function BrandTopPostsTable({
                 {translate('views')}
               </AnalyticsMetricLabel>
             ),
+            className: 'text-right tabular-nums',
             key: 'totalViews',
             render: (post) => {
               const postWithAnalytics = post as PostWithAnalytics;
               return (
                 <span className="font-mono font-semibold">
-                  {formatCompactNumberIntl(postWithAnalytics.totalViews || 0)}
+                  {postWithAnalytics.totalViews == null
+                    ? '—'
+                    : formatCompactNumberIntl(postWithAnalytics.totalViews)}
                 </span>
               );
             },
@@ -141,12 +146,15 @@ export default function BrandTopPostsTable({
                 {translate('likes')}
               </AnalyticsMetricLabel>
             ),
+            className: 'text-right tabular-nums',
             key: 'totalLikes',
             render: (post) => {
               const postWithAnalytics = post as PostWithAnalytics;
               return (
                 <span className="font-mono">
-                  {formatCompactNumberIntl(postWithAnalytics.totalLikes || 0)}
+                  {postWithAnalytics.totalLikes == null
+                    ? '—'
+                    : formatCompactNumberIntl(postWithAnalytics.totalLikes)}
                 </span>
               );
             },
@@ -157,14 +165,15 @@ export default function BrandTopPostsTable({
                 {translate('comments')}
               </AnalyticsMetricLabel>
             ),
+            className: 'text-right tabular-nums',
             key: 'totalComments',
             render: (post) => {
               const postWithAnalytics = post as PostWithAnalytics;
               return (
                 <span className="font-mono">
-                  {formatCompactNumberIntl(
-                    postWithAnalytics.totalComments || 0,
-                  )}
+                  {postWithAnalytics.totalComments == null
+                    ? '—'
+                    : formatCompactNumberIntl(postWithAnalytics.totalComments)}
                 </span>
               );
             },
@@ -175,15 +184,18 @@ export default function BrandTopPostsTable({
                 {translate('engRate')}
               </AnalyticsMetricLabel>
             ),
+            className: 'text-right tabular-nums',
             key: 'engagementRate',
             render: (post) => {
               const postWithAnalytics = post as PostWithAnalytics;
               return (
                 <span className="font-mono">
-                  {formatPercentageSimple(
-                    postWithAnalytics.engagementRate || 0,
-                    2,
-                  )}
+                  {postWithAnalytics.engagementRate == null
+                    ? '—'
+                    : formatPercentageSimple(
+                        postWithAnalytics.engagementRate,
+                        2,
+                      )}
                 </span>
               );
             },

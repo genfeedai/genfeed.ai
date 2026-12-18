@@ -65,8 +65,10 @@ export class BrandedTextActionsService {
     const outcome = await this.runner.run({
       actor: request.actor,
       brandId: request.brandId,
+      defaultsUserId: request.defaultsUserId,
       contentType: 'post',
       gate,
+      task: 'rewriting',
       generation: {
         maxTokens: outputTokens(maxCharacters),
         temperature: request.mode === 'proofread' ? 0.2 : 0.7,
@@ -135,8 +137,10 @@ export class BrandedTextActionsService {
     const outcome = await this.runner.run({
       actor: request.actor,
       brandId: request.brandId,
+      defaultsUserId: request.defaultsUserId,
       contentType: 'reply',
       gate,
+      task: 'copywriting',
       generation: {
         maxTokens: outputTokens(
           request.variants *

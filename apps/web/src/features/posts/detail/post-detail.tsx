@@ -9,9 +9,6 @@ import { usePostRepurposeModal } from '@genfeedai/contexts/providers/global-moda
 import {
   ButtonSize,
   ButtonVariant,
-  CardGap,
-  CardPadding,
-  CardVariant,
   CredentialPlatform,
   normalizeReviewDecision,
   PageScope,
@@ -23,6 +20,7 @@ import {
   createPublishingApprovalsRoute,
   getPostEditCapability,
 } from '@genfeedai/contracts/constants';
+import type { IPost } from '@genfeedai/contracts/interfaces';
 import { toConnectedAccount } from '@genfeedai/helpers/publisher/connected-account.helper';
 import {
   getPostsPlatformLabel,
@@ -30,7 +28,6 @@ import {
 } from '@helpers/content/posts.helper';
 import { stripHtmlToPlainText } from '@helpers/security/strip-html.helper';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
-import Card from '@ui/card/Card';
 import { SkeletonCard } from '@ui/display/skeleton/skeleton';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
@@ -45,6 +42,7 @@ import { useTranslations } from 'next-intl';
 import { type ReactNode, useCallback, useMemo, useRef, useState } from 'react';
 import TargetPreview from '@/components/previews/TargetPreview';
 import RecordFactLine from '@/components/record-detail/RecordFactLine';
+import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
 import PostDetailSidebar from '@/features/posts/components/posts/post-detail-sidebar/PostDetailSidebar';
 import PostDetailComments, {
   type PostDetailComment,
@@ -54,20 +52,26 @@ import PostDetailHeader from '@/features/posts/detail/components/PostDetailHeade
 import PostDetailNeedsYou from '@/features/posts/detail/components/PostDetailNeedsYou';
 import PostDetailPublished from '@/features/posts/detail/components/PostDetailPublished';
 import PostDetailSkeleton from '@/features/posts/detail/components/PostDetailSkeleton';
+import PostDetailThreadPreview from '@/features/posts/detail/components/PostDetailThreadPreview';
 import PostDetailUnavailable from '@/features/posts/detail/components/PostDetailUnavailable';
 import TikTokDeliveryDialog, {
   type TikTokDeliveryChoice,
 } from '@/features/posts/detail/components/TikTokDeliveryDialog';
 import { buildPostDetailFacts } from '@/features/posts/detail/post-detail-facts.helper';
-import { buildPostTargetPreview } from '@/features/posts/detail/post-detail-preview.helpers';
+import {
+  buildPostMedia,
+  buildPostTargetPreview,
+} from '@/features/posts/detail/post-detail-preview.helpers';
 import { needsTikTokDeliveryChoice } from '@/features/posts/detail/tiktok-delivery.helper';
 import { usePostAgent } from '@/features/posts/hooks/use-post-agent/use-post-agent';
 import { usePostDetail } from '@/features/posts/hooks/use-post-detail/use-post-detail';
 import { usePostDetailFailedTargets } from '@/features/posts/hooks/use-post-detail/use-post-detail-failed-targets';
+import { usePostTranslation } from '@/features/posts/hooks/use-post-translation/use-post-translation';
 import type {
   PostReviewSummary,
   PostSidebarPublishedPage,
 } from '@/props/components/post-detail-sidebar.props';
+import DraftFeedback from './components/DraftFeedback';
 
 const PUBLISHING_ROUTE_SEGMENT = 'publishing';
 
@@ -101,6 +105,7 @@ export default function PostDetail({
   const router = useRouter();
   const { href } = useOrgUrl();
   const { openPostRepurposeModal } = usePostRepurposeModal();
+  const { openPostTranslation } = usePostTranslation();
   // A side panel closes over its list once the post is deleted; the full
   // page has nothing to show and leaves for Publishing.
   const hookData = usePostDetail({
@@ -317,6 +322,12 @@ export default function PostDetail({
         )
       : undefined;
 
+  const handleTranslate = useCallback(() => {
+    if (post) {
+      openPostTranslation(post);
+    }
+  }, [openPostTranslation, post]);
+
   // Handler for repurposing the post to another channel (#2588)
   const handleRepurpose = useCallback(() => {
     if (!post) {
@@ -450,73 +461,42 @@ export default function PostDetail({
   // The thread as each platform renders it. Shown in the sidebar's Preview tab
   // while composing, and in the page body once the post is published.
   const threadPreview = useMemo(() => {
-    if (!post) {
+    if (!post || !isStandalonePage) {
       return undefined;
     }
-    // The standalone inspector shows every post of the thread as plain text,
-    // the way each platform will render it. A first comment is not a post of
-    // the thread: it appears under the post as the comment it is.
+    const childText = (child: IPost) =>
+      stripHtmlToPlainText(
+        childDescriptions.get(child.id) ?? child.description ?? '',
+      );
     // A published post's comments nest under it (`publishedComments`), so the
     // preview is the post alone.
-    const threadPosts = isPublished
-      ? [post]
-      : [
-          post,
-          ...sortedChildren.filter(
-            (child) => child.id !== firstCommentPost?.id,
-          ),
-        ];
-    const firstCommentText = firstCommentPost
-      ? stripHtmlToPlainText(
-          childDescriptions.get(firstCommentPost.id) ??
-            firstCommentPost.description ??
-            '',
-        )
-      : '';
-    return isStandalonePage ? (
-      <div className="space-y-4">
-        {threadPosts.map((item, index) => {
-          const description =
-            index === 0
-              ? descriptionDraft
-              : (childDescriptions.get(item.id) ?? item.description ?? '');
-          const preview = buildPostTargetPreview(
-            {
-              ...item,
-              description,
-              ...(index === 0
-                ? { ingredients: selectedIngredients, label: labelDraft }
-                : {}),
-              platform: item.platform ?? post.platform,
-            },
-            description,
-            credential,
-          );
-          return preview ? (
-            <TargetPreview hasAccountLinks key={item.id} {...preview} />
-          ) : null;
-        })}
-        {firstCommentText && !isPublished ? (
-          <Card
-            gap={CardGap.SM}
-            isHeaderInside
-            label={translate('threadFooter.firstComment')}
-            labelAs="h4"
-            padding={CardPadding.SM}
-            variant={CardVariant.BORDERED}
-          >
-            <p className="whitespace-pre-wrap break-words text-sm text-foreground">
-              {firstCommentText}
-            </p>
-          </Card>
-        ) : null}
-        {!post.platform ? (
-          <p className="text-sm text-muted-foreground">
-            {translate('choosePlatform')}
-          </p>
-        ) : null}
-      </div>
-    ) : undefined;
+    const replies = isPublished
+      ? []
+      : sortedChildren
+          .filter((child) => child.id !== firstCommentPost?.id)
+          .map((child) => ({
+            caption: childText(child),
+            id: child.id,
+            media: buildPostMedia(child),
+          }));
+    const preview = buildPostTargetPreview(
+      {
+        ...post,
+        description: descriptionDraft,
+        ingredients: selectedIngredients,
+        label: labelDraft,
+      },
+      descriptionDraft,
+      credential,
+      isPublished || !firstCommentPost ? '' : childText(firstCommentPost),
+    );
+    return preview ? (
+      <PostDetailThreadPreview preview={preview} replies={replies} />
+    ) : (
+      <p className="text-sm text-muted-foreground">
+        {translate('choosePlatform')}
+      </p>
+    );
   }, [
     childDescriptions,
     credential,
@@ -551,7 +531,7 @@ export default function PostDetail({
   );
 
   const editorHref = href(getPublishingPostHref(postId));
-  const connectChannelHref = href(APP_ROUTES.SETTINGS.PROFILE);
+  const connectChannelHref = useConnectorsModalHref()('socials');
 
   // A draft with no channel can be pointed at any connected account of the
   // brand; the server resolves the platform from the account.
@@ -728,22 +708,20 @@ export default function PostDetail({
       );
     } else {
       panelBody = (
-        <>
-          <div className="space-y-4 p-4">
-            <PostDetailNeedsYou
-              isPublished={isPublished}
-              onApproveHeld={handleApproveHeld}
-              onPublishNow={publishNow}
-              failedTargets={failedTargets}
-              onRetryPublish={retryPublish}
-              onRetryTarget={(targetId) => void retryTarget(targetId)}
-              retryingTargetId={retryingTargetId}
-              onReviewHref={href(APP_ROUTES.PUBLISHING.APPROVALS)}
-              post={post}
-            />
-            {sidebar}
-          </div>
-        </>
+        <div className="space-y-4 p-4">
+          <PostDetailNeedsYou
+            isPublished={isPublished}
+            onApproveHeld={handleApproveHeld}
+            onPublishNow={publishNow}
+            failedTargets={failedTargets}
+            onRetryPublish={retryPublish}
+            onRetryTarget={(targetId) => void retryTarget(targetId)}
+            retryingTargetId={retryingTargetId}
+            onReviewHref={href(APP_ROUTES.PUBLISHING.APPROVALS)}
+            post={post}
+          />
+          {sidebar}
+        </div>
       );
     }
 
@@ -804,6 +782,7 @@ export default function PostDetail({
         onExpandToThread: handleExpandToThread,
         onPublishNow: publishNow,
         onRepurpose: handleRepurpose,
+        onTranslate: handleTranslate,
         remixHref,
         onScheduleSave: saveSchedule,
         onViewModeChange: setViewMode,
@@ -958,6 +937,18 @@ export default function PostDetail({
                     performAutoSaveForPost={performAutoSaveForPost}
                     getPostsService={getPostsService}
                     notificationsService={notificationsService}
+                  />
+                )}
+                {scope === PageScope.PUBLISHING && (
+                  <DraftFeedback
+                    key={post.id}
+                    postId={post.id}
+                    canIssue={
+                      post.targetExecutionState === 'draft' &&
+                      !isContentDirty &&
+                      !isSavingDescription
+                    }
+                    getPostsService={getPostsService}
                   />
                 )}
               </div>

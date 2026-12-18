@@ -154,6 +154,9 @@ export function createMcpAuthMiddleware({
     }
 
     req.authContext = {
+      ...(authResult.permissions
+        ? { permissions: authResult.permissions }
+        : {}),
       accessMode: authResult.accessMode,
       apiKeyId: authResult.apiKeyId,
       canSwitchOrganizations: authResult.canSwitchOrganizations,

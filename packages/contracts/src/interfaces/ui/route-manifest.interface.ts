@@ -1,6 +1,5 @@
 import type { AppRailFeatureFlagKey } from '../../constants/feature-flags.constant';
 import type { OrganizationModuleId } from '../../constants/organization-modules.constant';
-import type { ReleaseItemId } from '../../constants/release-items.constant';
 import type {
   WorkspaceShellAdapterSeam,
   WorkspaceShellProductClass,
@@ -13,6 +12,7 @@ export type RouteManifestScope = 'brand' | 'organization' | 'personal';
 
 /** Apps that open from the app rail: the daily loop and the Apps launcher. */
 export type RouteManifestAppId =
+  | 'ads'
   | 'agent'
   | 'analytics'
   | 'automation'
@@ -56,8 +56,6 @@ export interface RouteManifestApp {
   /** Platform module switch behind the app. */
   flag?: AppRailFeatureFlagKey;
   organizationModule?: OrganizationModuleId;
-  /** Release item for an app with no organization module (the Agent app). */
-  releaseItemId?: ReleaseItemId;
   isBrandAware?: boolean;
   /**
    * Bare `/<app>` permanently redirects here, unscoped, brand-scoped and

@@ -8,6 +8,7 @@ import {
   CredentialPlatform,
   PageScope,
   TargetExecutionState,
+  ViewType,
 } from '@genfeedai/contracts';
 import {
   createArtifactEditorRoute,
@@ -27,7 +28,6 @@ import {
   useCollectionScope,
 } from '@hooks/navigation/use-collection-scope/use-collection-scope';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
-import type { TableColumn } from '@props/ui/display/table.props';
 import { ArticlesService } from '@services/content/articles.service';
 import { NewslettersService } from '@services/content/newsletters.service';
 import { PostsService } from '@services/content/posts.service';
@@ -77,8 +77,6 @@ import {
 import PublishingContentLibraryToolbar, {
   PublishingContentLibrarySearch,
 } from '@/features/posts/library/publishing-content-library-toolbar';
-import PublishingContentStatus from '@/features/posts/library/publishing-content-status';
-import PublishingPostHoverPreview from '@/features/posts/library/publishing-post-hover-preview';
 import {
   type PublishingContentCollections,
   usePublishingInFlightOverlay,
@@ -92,6 +90,9 @@ import {
   canRetryTarget,
   isTargetLive,
 } from '@/features/posts/shared/release-status.helpers';
+import PublishingContentBoard from './publishing-content-board';
+import PublishingViewToggle from './publishing-view-toggle';
+import { usePublishingContentColumns } from './use-publishing-content-columns';
 import { usePublishingRowRefresh } from './use-publishing-row-refresh';
 
 // Posts that never went out can be deleted straight from the row.
@@ -105,8 +106,6 @@ const EMPTY_COLLECTIONS: PublishingContentCollections = {
 };
 
 export default function PublishingContentLibrary() {
-  const translateText = useTranslations('pages.posts.contentLibrary');
-
   const translate = useTranslations('pages.posts.list.collection');
   const emptyT = useTranslations('ui.emptyStates.posts');
   const { brandId, isReady, organizationId, pageScope } = useCollectionScope();
@@ -118,7 +117,8 @@ export default function PublishingContentLibrary() {
     organizationId,
     pageScope,
   });
-  const { setLeadingNode, setIsRefreshing, setRefresh } = usePostsLayout();
+  const { setViewToggleNode, setLeadingNode, setIsRefreshing, setRefresh } =
+    usePostsLayout();
   const { href } = useOrgUrl();
   const connectorsHref = useConnectorsModalHref();
   const pathname = usePathname();
@@ -262,6 +262,7 @@ export default function PublishingContentLibrary() {
     [items],
   );
 
+  const isBoard = (parsedSearchParams.get('view') ?? 'board') === 'board';
   const requestedChannel = parsedSearchParams.get('platform') || 'all';
   const channel = requestedChannel;
   const status = useMemo(() => {
@@ -329,6 +330,7 @@ export default function PublishingContentLibrary() {
   const replaceQueryParam = useCallback(
     (
       key:
+        | 'view'
         | 'page'
         | 'platform'
         | 'post'
@@ -736,58 +738,31 @@ export default function PublishingContentLibrary() {
     );
   };
 
-  const columns: TableColumn<PublishingContentLibraryItem>[] = [
-    {
-      className: 'w-full md:w-auto',
-      header: translateText('content'),
-      key: 'title',
-      sortable: false,
-      render: (item) => (
-        <PublishingPostHoverPreview
-          post={postsById.get(item.id)}
-          release={item.release}
-        >
-          <PublishingContentIdentity
-            accounts={item.accounts}
-            channels={item.channels ?? [item.channel]}
-            format={item.format}
-            media={item.media}
-            title={item.title}
-            summary={item.summary}
-            titleHref={getDetailHref(item)}
-          />
-          <div className="mt-2 flex flex-wrap items-center gap-2 md:hidden">
-            <PublishingContentStatus
-              isInboxDelivery={item.isInboxDelivery}
-              publishedAt={item.publishedAt}
-              scheduledAt={item.scheduledAt}
-              status={item.status}
-            />
-          </div>
-        </PublishingPostHoverPreview>
-      ),
-    },
-    {
-      // Wide enough that the row's hover actions, which sit over the right
-      // edge, never cover the badge.
-      className: 'hidden md:table-cell md:w-80',
-      header: translateText('status'),
-      key: 'status',
-      // One column: the badge says where the post is; hovering it says when
-      // it went out or when it goes out.
-      render: (item) => (
-        <PublishingContentStatus
-          isInboxDelivery={item.isInboxDelivery}
-          publishedAt={item.publishedAt}
-          scheduledAt={item.scheduledAt}
-          status={item.status}
-        />
-      ),
-    },
-  ];
+  const renderIdentity = (item: PublishingContentLibraryItem) => (
+    <PublishingContentIdentity
+      accounts={item.accounts}
+      channels={item.channels ?? [item.channel]}
+      format={item.format}
+      media={item.media}
+      title={item.title}
+      summary={item.summary}
+      titleHref={getDetailHref(item)}
+    />
+  );
+
+  const columns = usePublishingContentColumns(postsById, renderIdentity);
 
   // use-effect-audit: ignore registers the toolbar nodes with the page shell
   useEffect(() => {
+    setViewToggleNode(
+      isCapturedView ? null : (
+        <PublishingViewToggle
+          includeGrid={false}
+          activeView={isBoard ? ViewType.KANBAN : ViewType.LIST}
+          onViewModeChange={(mode) => replaceQueryParam('view', mode)}
+        />
+      ),
+    );
     setLeadingNode(
       <PublishingContentLibrarySearch
         searchValue={search}
@@ -808,7 +783,9 @@ export default function PublishingContentLibrary() {
           onSortChange={(value) =>
             replaceQueryParam(
               'sort',
-              value === DEFAULT_PUBLISHING_CONTENT_SORT ? '' : value,
+              !isBoard && value === DEFAULT_PUBLISHING_CONTENT_SORT
+                ? ''
+                : value,
             )
           }
           onSourceChange={(value) => replaceQueryParam('source', value ?? '')}
@@ -819,6 +796,7 @@ export default function PublishingContentLibrary() {
 
     return () => {
       setLeadingNode(null);
+      setViewToggleNode(null);
     };
   }, [
     accountOptions,
@@ -829,6 +807,9 @@ export default function PublishingContentLibrary() {
     replaceQueryParam,
     search,
     setLeadingNode,
+    setViewToggleNode,
+    isBoard,
+    isCapturedView,
     sort,
     source,
     status,
@@ -885,47 +866,60 @@ export default function PublishingContentLibrary() {
 
   return (
     <div className="@container space-y-6">
-      {attentionItems.length > 0 ? (
-        <CollectionSection
-          title={translate('needsYou')}
-          itemCount={attentionItems.length}
-        >
-          <AppTable<PublishingContentLibraryItem>
-            columns={columns}
-            hideHeader
-            items={attentionItems}
-            renderRowActions={renderRowActions}
-            getItemId={(item) => item.id}
-            getRowKey={(item) => `${item.type}:${item.id}`}
-            activeRowId={activeRowId}
-            onRowClick={openRowOverlay}
-          />
-        </CollectionSection>
-      ) : null}
-      <CollectionSection isLoading={isLoading}>
-        <AppTable<PublishingContentLibraryItem>
-          columns={columns}
-          emptyLabel={emptyT('title')}
-          empty={emptyConfig}
-          getItemId={(item) => item.id}
-          hideHeader
-          getRowKey={(item) => `${item.type}:${item.id}`}
-          activeRowId={activeRowId}
-          isLoading={isLoading}
-          items={pageItems}
-          onRowClick={openRowOverlay}
-          renderRowActions={renderRowActions}
+      {isBoard && filteredItems.length > 0 ? (
+        <PublishingContentBoard
+          items={filteredItems}
+          postsById={postsById}
+          renderIdentity={renderIdentity}
+          renderActions={renderRowActions}
+          isAttention={isItemAttention}
+          sortBySchedule={!parsedSearchParams.has('sort')}
         />
-      </CollectionSection>
-      <div className="mt-4">
-        <Pagination
-          totalItems={listItems.length}
-          totalLabel="posts"
-          currentPage={visiblePage}
-          totalPages={totalPages}
-          onPageChange={(page) => replaceQueryParam('page', String(page))}
-        />
-      </div>
+      ) : (
+        <>
+          {attentionItems.length > 0 ? (
+            <CollectionSection
+              title={translate('needsYou')}
+              itemCount={attentionItems.length}
+            >
+              <AppTable<PublishingContentLibraryItem>
+                columns={columns}
+                hideHeader
+                items={attentionItems}
+                renderRowActions={renderRowActions}
+                getItemId={(item) => item.id}
+                getRowKey={(item) => `${item.type}:${item.id}`}
+                activeRowId={activeRowId}
+                onRowClick={openRowOverlay}
+              />
+            </CollectionSection>
+          ) : null}
+          <CollectionSection isLoading={isLoading}>
+            <AppTable<PublishingContentLibraryItem>
+              columns={columns}
+              emptyLabel={emptyT('title')}
+              empty={emptyConfig}
+              getItemId={(item) => item.id}
+              hideHeader
+              getRowKey={(item) => `${item.type}:${item.id}`}
+              activeRowId={activeRowId}
+              isLoading={isLoading}
+              items={pageItems}
+              onRowClick={openRowOverlay}
+              renderRowActions={renderRowActions}
+            />
+          </CollectionSection>
+          <div className="mt-4">
+            <Pagination
+              totalItems={listItems.length}
+              totalLabel="posts"
+              currentPage={visiblePage}
+              totalPages={totalPages}
+              onPageChange={(page) => replaceQueryParam('page', String(page))}
+            />
+          </div>
+        </>
+      )}
       <ReleaseDetailDrawer
         brandId={brandId}
         release={selectedRelease}

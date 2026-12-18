@@ -2,7 +2,7 @@
 
 import { ButtonSize, ButtonVariant, PageScope } from '@genfeedai/contracts';
 import { sumEngagement } from '@genfeedai/contracts/analytics';
-import { ITEMS_PER_PAGE } from '@genfeedai/contracts/constants';
+import { APP_ROUTES, ITEMS_PER_PAGE } from '@genfeedai/contracts/constants';
 import { getPublishingPostHref } from '@helpers/content/posts.helper';
 import {
   formatCompactNumberIntl,
@@ -49,7 +49,7 @@ const EMPTY_POSTS: Post[] = [];
 export default function AnalyticsPlatformDetail({
   brandId,
   platform,
-  basePath = '/analytics',
+  basePath = APP_ROUTES.ANALYTICS.ROOT,
 }: AnalyticsPlatformDetailProps) {
   const translate = useTranslations('pages.analytics.platformDetail');
 

@@ -37,6 +37,7 @@ export function useMessagesActions({
   getMessagesService,
   isRealtimeConnected,
   loadConversations,
+  markAllReadFilter,
   onInboxReadStateChange,
   onLoadError,
   refreshSelectedThread,
@@ -51,6 +52,11 @@ export function useMessagesActions({
   const [busyAction, setBusyAction] = useState<MessagesBusyAction>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [syncEvents, setSyncEvents] = useState<SocialInboxSyncRealtimeEvent[]>(
+    [],
+  );
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const [syncNotice, setSyncNotice] = useState<string | null>(null);
   const actionInFlightRef = useRef<string | null>(null);
   // End-of-job results for the Sync click in flight; null when none is awaited,
   // so another tab's or a scheduled sync never rewrites this screen's notice.
@@ -59,6 +65,7 @@ export function useMessagesActions({
   const pendingIdempotencyKeysRef = useRef(new Map<string, string>());
 
   useResetOnChange([selectedId], () => {
+    setNotice(null);
     setReferences((current) =>
       current.filter((reference) => reference.conversationId === selectedId),
     );
@@ -272,6 +279,38 @@ export function useMessagesActions({
     ],
   );
 
+  const handleMarkAllRead = useCallback(async () => {
+    if (!canWrite || actionInFlightRef.current) {
+      return;
+    }
+    const actionKey = 'mark-all-read';
+    actionInFlightRef.current = actionKey;
+    setBusyAction('mark-all-read');
+    setError(null);
+    onLoadError?.(null);
+
+    try {
+      const service = await getMessagesService();
+      await service.markAllRead(markAllReadFilter ?? {});
+      onInboxReadStateChange?.();
+      await loadConversations();
+    } catch (err: unknown) {
+      setError(getMessagesErrorMessage(err));
+    } finally {
+      if (actionInFlightRef.current === actionKey) {
+        actionInFlightRef.current = null;
+      }
+      setBusyAction(null);
+    }
+  }, [
+    canWrite,
+    getMessagesService,
+    loadConversations,
+    markAllReadFilter,
+    onInboxReadStateChange,
+    onLoadError,
+  ]);
+
   const handleSync = useCallback(async () => {
     const action: MessagesActionKind = 'sync';
     if (!canWrite || actionInFlightRef.current) {
@@ -281,9 +320,10 @@ export function useMessagesActions({
     actionInFlightRef.current = action;
     setBusyAction('sync');
     syncResultsRef.current = [];
-    setError(null);
+    setSyncEvents([]);
+    setSyncError(null);
+    setSyncNotice(null);
     onLoadError?.(null);
-    setNotice(null);
     captureMessagesSurfaceEvent({ action, outcome: 'started' });
 
     try {
@@ -349,7 +389,7 @@ export function useMessagesActions({
             : [...commentJobs, ...directMessageJobs];
       });
       if (jobs.length === 0) {
-        setNotice(
+        setSyncNotice(
           'No connected accounts support syncing this conversation type.',
         );
         return;
@@ -373,15 +413,15 @@ export function useMessagesActions({
       // A job can end before the queue calls settle; its result is the
       // better message, so the "started" notice must not overwrite it.
       if (!syncResultsRef.current?.length) {
-        setError(feedback.error);
-        setNotice(feedback.notice);
+        setSyncError(feedback.error);
+        setSyncNotice(feedback.notice);
       }
       captureMessagesSurfaceEvent({
         action,
         outcome: outcome.hasSuccess ? 'succeeded' : 'failed',
       });
     } catch (err: unknown) {
-      setError(getMessagesErrorMessage(err));
+      setSyncError(getMessagesErrorMessage(err));
       captureMessagesSurfaceEvent({ action, outcome: 'failed' });
     } finally {
       if (actionInFlightRef.current === action) {
@@ -404,10 +444,12 @@ export function useMessagesActions({
       if (!syncResultsRef.current) {
         return;
       }
-      syncResultsRef.current = [...syncResultsRef.current, event];
-      const feedback = getMessagesSyncResultFeedback(syncResultsRef.current);
-      setError(feedback.error);
-      setNotice(feedback.notice);
+      const next = [...syncResultsRef.current, event];
+      syncResultsRef.current = next;
+      setSyncEvents(next);
+      const feedback = getMessagesSyncResultFeedback(next);
+      setSyncError(feedback.error);
+      setSyncNotice(feedback.notice);
     },
     [],
   );
@@ -588,6 +630,7 @@ export function useMessagesActions({
     handleAction,
     handleApproveDraft,
     handleDraftChange,
+    handleMarkAllRead,
     handleSuggestedReply,
     handleRejectDraft,
     handleStatusChange,
@@ -600,5 +643,8 @@ export function useMessagesActions({
     notice,
     references,
     setError,
+    syncError,
+    syncEvents,
+    syncNotice,
   };
 }

@@ -9,6 +9,7 @@ import {
   containerName,
   dockerArguments,
 } from './coordinator.mjs';
+import { RENDERER_VERSION } from './protocol.mjs';
 
 test('container command has fixed mandatory isolation and never interpolates source', () => {
   const args = dockerArguments('untrusted-id');
@@ -90,7 +91,7 @@ for (const [name, output, diagnostic, hasResult] of [
     (() => {
       const bytes = Buffer.from(
         JSON.stringify({
-          rendererVersion: '4.0.530',
+          rendererVersion: RENDERER_VERSION,
           media: [],
           diagnostics: ['compile failed'],
         }),

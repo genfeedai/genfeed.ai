@@ -13,6 +13,7 @@ import {
   X_PLAYER_CARD_PATH,
   X_PLAYER_FRAME_ANCESTORS,
 } from './src/data/x-player-card';
+import { AGENT_CLIENT_SLUGS } from './src/i18n/copy/agent-client-slugs';
 import { LOCALIZED_MARKETING_LOCALE_PATTERN } from './src/i18n/locale-codes';
 import { LOCALE_REDIRECTS, LOCALE_REWRITES } from './src/i18n/locale-routes';
 
@@ -132,6 +133,14 @@ const config = createAppNextConfig({
   redirects: async () => [
     ...gifts.redirects,
     ...LOCALE_REDIRECTS,
+    // The launch page moved to the shorter address.
+    { destination: '/launch', permanent: true, source: '/launch-content' },
+    // Agents cannot publish to these channels, so their pages were removed.
+    {
+      destination: '/:client',
+      permanent: true,
+      source: `/:client(${AGENT_CLIENT_SLUGS.join('|')})/:channel(mastodon|pinterest|reddit|snapchat)`,
+    },
     {
       destination: 'https://api.genfeed.ai/v1/openapi.json',
       permanent: false,
@@ -159,18 +168,19 @@ if (christmas) {
   };
 }
 
-if (gifts.rewrites.length)
-  config.outputFileTracingIncludes = {
-    ...config.outputFileTracingIncludes,
+config.outputFileTracingIncludes = {
+  ...config.outputFileTracingIncludes,
+  '/og/gifts/**': [
+    './src/components/og/fonts/*.ttf',
+    '../../packages/fonts/files/Fraunces-Regular.ttf',
+    '../../packages/fonts/files/DMSans-Bold.ttf',
+    ...(gifts.rewrites.length ? ['./content/gifts.json'] : []),
+  ],
+  ...(gifts.rewrites.length && {
     '/gift-pages/**': ['./content/gifts.json'],
-    '/og/gifts/**': [
-      './content/gifts.json',
-      './src/components/og/fonts/*.ttf',
-      '../../packages/fonts/files/Zodiak-Regular.otf',
-      '../../packages/fonts/files/Satoshi-Bold.otf',
-    ],
     '/sitemap.xml': ['./content/gifts.json'],
-  };
+  }),
+};
 config.logging = {
   fetches: {
     fullUrl: false,

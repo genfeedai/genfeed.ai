@@ -14,6 +14,24 @@
     "image": "Image",
     "imageToVideo": "Image-to-Video",
     "music": "Music",
-    "defaultModels": "Default Models"
+    "defaultModels": "Default Models",
+    "imageEdit": "Image edits",
+    "voice": "Voice",
+    "description": "Choose the models this brand creates with. Inherit uses the organization default.",
+    "inherit": "Inherit",
+    "saveError": "Could not save the model",
+    "fromBrand": "Set by this brand",
+    "fromOrganization": "Set by the organization",
+    "fromSystem": "Set by Genfeed"
+  },
+  "writingModels": {
+    "title": "Writing models",
+    "description": "Choose the models this brand writes and edits with. Inherit uses the organization default.",
+    "copywriting": "Copywriting",
+    "copywritingDescription": "Posts, captions, articles, scripts, threads and hooks.",
+    "rewriting": "Rewriting and edits",
+    "rewritingDescription": "Shortens, fixes or changes existing text.",
+    "inherit": "Inherit",
+    "saveError": "Could not save the model"
   }
 }

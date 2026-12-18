@@ -176,6 +176,39 @@ describe('NotificationsService', () => {
     });
   });
 
+  it('posts the ordered email batch and rejects incomplete acknowledgements as retryable', async () => {
+    const messages = ['a@example.test', 'b@example.test'].map((to) => ({
+      to,
+      subject: 'Issue',
+      html: 'Body',
+    }));
+    const payload = { idempotencyKey: 'batch-1', messages };
+    const results = [
+      { emailId: 'id-a' },
+      { message: 'Invalid address', retryable: false },
+    ];
+    mockSafeFetch
+      .mockResolvedValueOnce(Response.json({ results }))
+      .mockResolvedValueOnce(Response.json({ results: results.slice(0, 1) }));
+    await expect(service.deliverEmailBatch(payload)).resolves.toEqual(results);
+    expect(mockSafeFetch).toHaveBeenCalledWith(
+      new URL('http://notifications:3011/v1/internal/email-deliveries/batch'),
+      expect.objectContaining({
+        body: JSON.stringify(payload),
+        headers: {
+          Authorization: 'Bearer internal-api-key',
+          'Content-Type': 'application/vnd.genfeed.email-batch+json',
+        },
+      }),
+      expect.objectContaining({
+        allowedOrigins: ['http://notifications:3011'],
+      }),
+    );
+    await expect(service.deliverEmailBatch(payload)).rejects.toMatchObject({
+      retryable: true,
+    });
+  });
+
   describe('deliverEmail', () => {
     const payload = {
       html: '<p>Test content</p>',

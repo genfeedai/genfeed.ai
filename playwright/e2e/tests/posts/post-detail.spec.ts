@@ -312,7 +312,7 @@ test.describe('Post Detail — attached media', () => {
     // the media grant the API issues in place of a stored URL. Categories are
     // the persisted `VIDEO` label, which is what the viewer matches on.
     await authenticatedPage.route(
-      `**/api.genfeed.ai/**/posts/${post.id}**`,
+      createPlaywrightMockApiRoutePattern(`posts/${post.id}(?:\\?.*)?$`),
       async (route) => {
         if (route.request().method() !== 'GET') {
           await route.continue();
@@ -433,7 +433,9 @@ test.describe('Post Detail — attached media', () => {
 
     const lightbox = authenticatedPage.getByRole('dialog');
     await expect(lightbox).toBeVisible();
-    await expect(lightbox.locator('video')).toHaveAttribute('src', videoUrl);
+    await expect(
+      lightbox.getByLabel('Media lightbox video', { exact: true }),
+    ).toHaveAttribute('src', videoUrl);
 
     await authenticatedPage.keyboard.press('Escape');
     await expect(lightbox).toBeHidden();

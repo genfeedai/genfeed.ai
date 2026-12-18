@@ -101,6 +101,7 @@ export interface InstagramGraphMessageNode {
 export interface InstagramGraphConversationNode {
   id?: string;
   updated_time?: string;
+  unread_count?: number;
   participants?: {
     data?: Array<{ id?: string; username?: string; name?: string }>;
   };
@@ -143,6 +144,7 @@ export interface InstagramConversationMessage {
 export interface InstagramConversationThread {
   conversationId: string;
   updatedAt?: Date;
+  unreadCount?: number;
   participantExternalId?: string;
   participantUsername?: string;
   participantName?: string;

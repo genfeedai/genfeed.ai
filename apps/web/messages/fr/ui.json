@@ -95,13 +95,13 @@
     "playbackUnavailable": "Cette vidéo ne peut pas être lue ici. Ouvrez-la sur la plateforme.",
     "news": {
       "title": "Actualités",
-      "description": "Des actualités issues de vos flux RSS et d’une recherche, classées selon la niche de cette marque. Le brouillon attend dans Approbations ; rien n’est publié d’ici.",
+      "description": "Des actualités issues de vos flux RSS et d’une recherche, classées selon la niche de cette marque. Tant que vos flux n’ont pas d’actualités, nous choisissons des médias pour vous. Le brouillon attend dans Approbations ; rien n’est publié d’ici.",
       "ranked": "{shown} actualités sur {total}, classées selon {terms}",
       "unranked": "{shown} actualités sur {total}, les plus récentes d’abord",
       "noNiche": "Cette marque n’a pas de niche définie : les actualités sont classées par date. Ajoutez une niche dans les réglages de la marque pour les classer.",
       "loadError": "Impossible de charger les actualités. Rechargez pour réessayer.",
       "emptyTitle": "Aucune actualité sur cette période",
-      "emptyDescription": "Essayez 7 jours ou ajoutez un flux RSS qui couvre la niche de cette marque.",
+      "emptyDescription": "Les médias sont injoignables ou n’ont rien de nouveau. Essayez 7 jours ou rechargez dans quelques minutes.",
       "manageFeeds": "Gérer les flux RSS",
       "draftFor": "Brouillon pour",
       "timeframe": "Publiées depuis",
@@ -309,6 +309,25 @@
   },
   "generationHarness": {
     "appliedContext": "Contexte appliqué",
+    "autoModel": {
+      "reasons": {
+        "default": "Recommandé par défaut",
+        "only_available": "Le seul modèle disponible pour cette demande",
+        "past_results": "Meilleurs résultats récents",
+        "priority": {
+          "balanced": "Le plus adapté à un résultat équilibré",
+          "cost": "Le plus adapté au coût le plus bas",
+          "quality": "Le plus adapté à la meilleure qualité",
+          "speed": "Le plus adapté à la vitesse maximale"
+        },
+        "prompt_strength": "Performant sur ce que demande le prompt : {strengths}",
+        "prompt_style": "Adapté au style et au niveau de détail du prompt",
+        "quality_tier": "Niveau de qualité supérieur",
+        "request_fit": "Adapté à la taille, à la durée ou à la voix demandée",
+        "tie": "À égalité avec le modèle suivant"
+      },
+      "title": "Pourquoi Auto a choisi ce modèle"
+    },
     "brand": "Cette marque",
     "brandHintFollowsOff": "Suit l’organisation, où c’est désactivé.",
     "brandHintFollowsOn": "Suit l’organisation, où c’est activé.",
@@ -469,9 +488,12 @@
     "remixThisVideoTooltip": "Remixer la vidéo",
     "openInEditor": "Ouvrir l’éditeur",
     "openInEditorTooltip": "Ouvrir dans l’éditeur du Studio",
+    "openFullSize": "Ouvrir l’aperçu en taille réelle",
     "rename": "Renommer",
     "repostVariant": "Republier une variante",
     "repostVariantTooltip": "Créer une nouvelle version à republier",
+    "translate": "Traduire",
+    "translateTooltip": "Doubler cette vidéo dans d’autres langues",
     "resizeFormats": {
       "landscape": "Paysage",
       "portrait": "Portrait",
@@ -560,6 +582,9 @@
       "descriptionHelp": "Chaque canal reprend cette légende, sauf si vous la modifiez dans son option Modifier.",
       "descriptionLabel": "Légende",
       "descriptionPlaceholder": "Saisissez une description pour votre publication",
+      "enhanceCaption": "Améliorer la légende avec l’IA",
+      "enhanceTitle": "Améliorer le titre avec l’IA",
+      "generateCaption": "Générer la légende avec l’IA",
       "generateFromPrompt": "Générer à partir du prompt",
       "generateTitle": "Générer le titre avec l’IA",
       "scheduleHelp": "Au moins 15 minutes à partir de maintenant. Un canal peut être publié à sa propre heure depuis son option Modifier.",
@@ -646,6 +671,7 @@
     "evaluatedPrefix": "Évaluée "
   },
   "organizationSwitcher": {
+    "createUnavailable": "La création d’organisation est indisponible. Vérifiez votre compte et votre accès réseau.",
     "switchFailed": "Impossible de changer d’organisation. Vous êtes toujours dans la précédente."
   },
   "agentModelLockNotice": {
@@ -693,8 +719,7 @@
     "valid": "Valide",
     "emptyCaption": "L’aperçu du brouillon apparaît ici.",
     "truncated": "Tronqué après {count} caractères.",
-    "noLinkPreview": "Aucun aperçu de lien disponible",
-    "linkPending": "Carte de lien en attente",
+    "readMore": "Lire la suite",
     "videoAlt": "Vidéo {count}",
     "mediaAlt": "Média {count}",
     "animated": "Animé",
@@ -1094,7 +1119,16 @@
     "profileVisibility": {
       "label": "Afficher sur mon profil public Genfeed",
       "hint": "La publication reste en ligne sur le réseau social. Seule la page de profil Genfeed cesse de la répertorier."
-    }
+    },
+    "links": "Liens",
+    "linksTracked": "Suivis",
+    "linksNotTracked": "Non suivis",
+    "trackLinks": "Suivre les liens de cette publication",
+    "trackLinksHelp": "À la publication, les liens deviennent des liens courts qui comptent les clics. Si ce réglage est désactivé, ils sont publiés tels quels et les liens YouTube restent propres.",
+    "trackLinksError": "Impossible d’enregistrer le réglage des liens.",
+    "linkClicks": "Clics",
+    "linkUniqueClicks": "Clics uniques",
+    "linkStatsError": "Impossible de charger les clics des liens."
   },
   "generationFeedback": {
     "prompt": "Est-ce conforme à la marque ?",
@@ -1394,6 +1428,20 @@
     "label": "Libellé",
     "labelPlaceholder": "Saisir le nom du dossier"
   },
+  "foldersSidebar": {
+    "actionsFor": "Actions pour {label}",
+    "allAssets": "Tous les assets",
+    "cancel": "Annuler",
+    "collapse": "Replier {label}",
+    "expand": "Déplier {label}",
+    "folderName": "Nom du dossier",
+    "newFolder": "Nouveau dossier",
+    "organizeReusableAssets": "Organiser les assets réutilisables",
+    "rename": "Renommer",
+    "renameFolder": "Renommer le dossier",
+    "save": "Enregistrer",
+    "title": "Dossiers"
+  },
   "createModal": {
     "cancel": "Annuler",
     "folder": "Créer un dossier",
@@ -1666,6 +1714,18 @@
     "notAvailableForThisChannel": "Pas encore disponible pour ce canal.",
     "repurposeHint": "Créez un brouillon de « {label} » pour un autre canal. Rien n’est publié ni programmé automatiquement.",
     "thisPost": "cette publication"
+  },
+  "modalPostTranslate": {
+    "title": "Traduire la publication",
+    "languages": "Langues",
+    "cancel": "Annuler",
+    "submit": "{count, plural, =0 {Créer les brouillons} one {Créer le brouillon} other {Créer # brouillons}}",
+    "hint": "Créez un brouillon de « {label} » dans chaque langue choisie. Un fil est traduit en entier. Rien n’est publié ni programmé automatiquement.",
+    "thisPost": "cette publication",
+    "cost": "{credits, plural, one {# crédit} other {# crédits}} par langue, par tranche de {characters, number} caractères. Vous ne payez que les brouillons enregistrés.",
+    "created": "{count, plural, one {Brouillon traduit créé} other {# brouillons traduits créés}}",
+    "partial": "{count, plural, one {Brouillon traduit créé} other {# brouillons traduits créés}}. Non traduit, non facturé : {languages}",
+    "failed": "La publication n’a pas pu être traduite"
   },
   "modalBlacklist": {
     "label": "Libellé",

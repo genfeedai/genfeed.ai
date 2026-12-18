@@ -123,17 +123,6 @@ describe('OAuthPlatformForm', () => {
       isLoaded: true,
       isSignedIn: true,
     };
-    const realSetTimeout = globalThis.setTimeout;
-    vi.spyOn(globalThis, 'setTimeout').mockImplementation(
-      (callback, timeout, ...args) => {
-        if (timeout === 3000 && typeof callback === 'function') {
-          callback(...args);
-          return 1 as unknown as ReturnType<typeof globalThis.setTimeout>;
-        }
-
-        return realSetTimeout(callback, timeout, ...args);
-      },
-    );
     mocks.callbackParams = new URLSearchParams({
       code: 'code-1',
       return_to: '/settings/publishing',
@@ -226,6 +215,14 @@ describe('OAuthPlatformForm', () => {
     expect(mocks.navigate).toHaveBeenCalledWith('/settings/publishing');
   });
 
+  it('leaves as soon as the account is verified, with the confirmation on screen', async () => {
+    renderCallback('instagram');
+
+    // No timer stands between the confirmation and the navigation.
+    expect(await screen.findByText('Instagram Connected')).toBeVisible();
+    expect(mocks.navigate.mock.calls).toEqual([['/settings/publishing']]);
+  });
+
   it('returns the verified account for an optional import after authorization', async () => {
     rememberOAuthConnectContext({
       brandId: BRAND_ID,
@@ -265,6 +262,22 @@ describe('OAuthPlatformForm', () => {
         code: 'code-1',
         iss: 'https://bsky.social',
         state: 'state-1',
+      });
+    });
+  });
+
+  it('accepts the code of a TikTok Ads callback under its own name', async () => {
+    mocks.callbackParams = new URLSearchParams({
+      auth_code: 'ads-code',
+      state: 'oauth-state',
+    });
+
+    renderCallback('tiktok-ads');
+
+    await waitFor(() => {
+      expect(mocks.postVerify).toHaveBeenCalledWith({
+        code: 'ads-code',
+        state: 'oauth-state',
       });
     });
   });

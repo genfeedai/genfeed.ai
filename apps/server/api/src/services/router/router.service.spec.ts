@@ -1562,88 +1562,25 @@ describe('RouterService', () => {
       });
     });
 
-    describe('Reason Generation', () => {
-      it('should generate reason for quality optimization', async () => {
-        const model = createMockModel({
+    it('says so when only one model can run the request', async () => {
+      modelsService.findAllActive.mockResolvedValue([
+        createMockModel({
           category: ModelCategory.IMAGE,
           qualityTier: 'ultra',
-        });
-        modelsService.findAllActive.mockResolvedValue([model]);
+        }),
+      ]);
 
-        const options: ModelSelectionOptions = {
-          category: ModelCategory.IMAGE,
-          prioritize: 'quality',
-          prompt: 'A test',
-        };
-
-        const result = await service.selectModel(options);
-
-        expect(result.reason).toContain('quality');
+      const result = await service.selectModel({
+        category: ModelCategory.IMAGE,
+        prioritize: 'quality',
+        prompt: 'A photorealistic cinematic scene',
       });
 
-      it('should generate reason for speed optimization', async () => {
-        const model = createMockModel({
-          category: ModelCategory.IMAGE,
-          speedTier: 'fast',
-        });
-        modelsService.findAllActive.mockResolvedValue([model]);
-
-        const options: ModelSelectionOptions = {
-          category: ModelCategory.IMAGE,
-          prioritize: 'speed',
-          prompt: 'A test',
-        };
-
-        const result = await service.selectModel(options);
-
-        expect(result.reason).toContain('speed');
+      expect(result.autoModel).toEqual({
+        prioritize: 'quality',
+        reasons: ['only_available'],
       });
-
-      it('should generate reason for cost optimization', async () => {
-        const model = createMockModel({
-          category: ModelCategory.IMAGE,
-          costTier: 'low',
-        });
-        modelsService.findAllActive.mockResolvedValue([model]);
-
-        const options: ModelSelectionOptions = {
-          category: ModelCategory.IMAGE,
-          prioritize: 'cost',
-          prompt: 'A test',
-        };
-
-        const result = await service.selectModel(options);
-
-        expect(result.reason).toContain('cost');
-      });
-
-      it('should generate balanced reason when no specific optimization', async () => {
-        const model = createMockModel({ category: ModelCategory.IMAGE });
-        modelsService.findAllActive.mockResolvedValue([model]);
-
-        const options: ModelSelectionOptions = {
-          category: ModelCategory.IMAGE,
-          prompt: 'test',
-        };
-
-        const result = await service.selectModel(options);
-
-        expect(result.reason).toBe('balanced performance and quality');
-      });
-
-      it('should include detected features in reason', async () => {
-        const model = createMockModel({ category: ModelCategory.IMAGE });
-        modelsService.findAllActive.mockResolvedValue([model]);
-
-        const options: ModelSelectionOptions = {
-          category: ModelCategory.IMAGE,
-          prompt: 'A photorealistic cinematic scene',
-        };
-
-        const result = await service.selectModel(options);
-
-        expect(result.reason).toContain('supports');
-      });
+      expect(result.reason).toBe('the only model available for this request');
     });
   });
 
@@ -2220,6 +2157,106 @@ describe('RouterService', () => {
       } finally {
         vi.useRealTimers();
       }
+    });
+  });
+
+  describe('video extend and source-video edit routing', () => {
+    it('routes extend tasks to Muse Video 2 native extend ahead of fabricated-only Kling 4.5', async () => {
+      const kling45 = createMockModel({
+        category: ModelCategory.VIDEO,
+        cost: 657,
+        costTier: 'high',
+        id: testId('kling-4-5'),
+        isHighlighted: true,
+        key: MODEL_KEYS.FAL_KLING_V4_5_PREVIEW,
+        label: 'Kling 4.5 Preview',
+        provider: 'fal',
+        qualityTier: 'ultra',
+        speedTier: 'slow',
+      });
+      const muse = createMockModel({
+        category: ModelCategory.VIDEO,
+        cost: 134,
+        costTier: 'high',
+        id: testId('muse-video-2'),
+        isHighlighted: true,
+        key: MODEL_KEYS.FAL_META_MUSE_VIDEO_2,
+        label: 'Muse Video 2',
+        provider: 'fal',
+        qualityTier: 'high',
+        speedTier: 'medium',
+      });
+      modelsService.findAllActive.mockResolvedValue([kling45, muse]);
+
+      const recommendation = await service.selectModel({
+        category: ModelCategory.VIDEO,
+        duration: 8,
+        prioritize: 'balanced',
+        prompt: 'Continue the tracking shot into the courtyard',
+        task: 'extend',
+      });
+
+      expect(recommendation.selectedModel).toBe(
+        MODEL_KEYS.FAL_META_MUSE_VIDEO_2,
+      );
+    });
+
+    it('falls back to fabricated-capable video models for extend when no native extend model is enabled', async () => {
+      const kling45 = createMockModel({
+        category: ModelCategory.VIDEO,
+        cost: 657,
+        id: testId('kling-4-5-only'),
+        key: MODEL_KEYS.FAL_KLING_V4_5_PREVIEW,
+        label: 'Kling 4.5 Preview',
+        provider: 'fal',
+        qualityTier: 'ultra',
+      });
+      modelsService.findAllActive.mockResolvedValue([kling45]);
+
+      const recommendation = await service.selectModel({
+        category: ModelCategory.VIDEO,
+        duration: 8,
+        prompt: 'Continue the shot',
+        task: 'extend',
+      });
+
+      expect(recommendation.selectedModel).toBe(
+        MODEL_KEYS.FAL_KLING_V4_5_PREVIEW,
+      );
+    });
+
+    it('restricts edit tasks to source-video-edit models and excludes Kling 4.5 Preview', async () => {
+      const kling45 = createMockModel({
+        category: ModelCategory.VIDEO,
+        cost: 657,
+        id: testId('kling-4-5-edit'),
+        isHighlighted: true,
+        key: MODEL_KEYS.FAL_KLING_V4_5_PREVIEW,
+        label: 'Kling 4.5 Preview',
+        provider: 'fal',
+        qualityTier: 'ultra',
+      });
+      const muse = createMockModel({
+        category: ModelCategory.VIDEO,
+        cost: 134,
+        id: testId('muse-edit'),
+        isHighlighted: true,
+        key: MODEL_KEYS.FAL_META_MUSE_VIDEO_2,
+        label: 'Muse Video 2',
+        provider: 'fal',
+        qualityTier: 'high',
+      });
+      modelsService.findAllActive.mockResolvedValue([kling45, muse]);
+
+      const recommendation = await service.selectModel({
+        category: ModelCategory.VIDEO,
+        prompt: 'Turn @Video1 into a snowy winter night',
+        task: 'edit',
+      });
+
+      expect(recommendation.selectedModel).toBe(
+        MODEL_KEYS.FAL_META_MUSE_VIDEO_2,
+      );
     });
   });
 });

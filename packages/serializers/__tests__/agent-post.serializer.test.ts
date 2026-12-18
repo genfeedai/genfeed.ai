@@ -105,14 +105,20 @@ describe('agent post preview projection', () => {
       },
     ]);
   });
-  it('omits cross-organization and deleted attachments and unsafe avatar URLs', () => {
+  it('keeps media that was deleted from the Library after the post used it', () => {
+    const result = serializeAgentPost({
+      ...post,
+      ingredients: [{ ...post.ingredients[0], isDeleted: true }],
+    });
+    expect(result.media).toEqual([
+      expect.objectContaining({ assetId: 'image-1' }),
+    ]);
+  });
+  it('omits cross-organization attachments and unsafe avatar URLs', () => {
     const result = serializeAgentPost({
       ...post,
       credential: { ...post.credential, externalAvatar: 'javascript:alert(1)' },
-      ingredients: [
-        { ...post.ingredients[0], organizationId: 'other' },
-        { ...post.ingredients[0], isDeleted: true },
-      ],
+      ingredients: [{ ...post.ingredients[0], organizationId: 'other' }],
     });
     expect(result.media).toEqual([]);
     expect(result.author).toEqual(expect.objectContaining({ avatarUrl: null }));

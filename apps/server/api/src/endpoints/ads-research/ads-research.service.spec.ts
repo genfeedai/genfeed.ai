@@ -308,17 +308,19 @@ describe('AdsResearchService', () => {
     expect(result.sourceLabel).not.toBe('Public niche winner');
   });
 
-  it('scores how long an archive creative has been running (#3537)', async () => {
+  it('scores how long an archive creative ran up to researchObservedAt and exposes observedAt and versionCount (#3537, #12361)', async () => {
     vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-08-25T12:00:00.000Z'));
+    vi.setSystemTime(new Date('2026-10-01T12:00:00.000Z'));
     adPerformanceService.findPublicById.mockResolvedValue(
       buildPublicAd({
         adPlatform: 'meta',
         advertiserName: 'Nike',
         id: 'meta-longevity-ad',
         presentationStartDate: '2026-05-27T12:00:00.000Z',
+        researchObservedAt: new Date('2026-08-25T12:00:00.000Z'),
         researchSource: 'meta_ads_library',
         scope: 'organization',
+        versionCount: 4,
       }),
     );
 
@@ -334,6 +336,8 @@ describe('AdsResearchService', () => {
       isStillRunning: true,
       score: 100,
     });
+    expect(result.observedAt).toBe('2026-08-25T12:00:00.000Z');
+    expect(result.versionCount).toBe(4);
     // Longevity is a run-duration fact, not a delivery metric: it must never
     // put an invented number into `metrics`.
     expect(result.metrics).toEqual({});
@@ -581,6 +585,87 @@ describe('AdsResearchService', () => {
     expect(workflowsService.createWorkflow).not.toHaveBeenCalled();
   });
 
+  describe('a caller limited to some brands', () => {
+    const credentialId = testId('credential');
+    const connectedAd = {
+      adAccountId: 'advertiser-1',
+      credentialId,
+      platform: AdsPlatform.TIKTOK as const,
+      source: 'my_accounts' as const,
+    };
+    const readers = {
+      'ad list': (caller?: { allowedBrandIds?: string[] }) =>
+        service.listAds('org-1', connectedAd, caller),
+      'ad detail': (caller?: { allowedBrandIds?: string[] }) =>
+        service.getAdDetail('org-1', { ...connectedAd, id: 'ad-1' }, caller),
+      'ad pack': (caller?: { allowedBrandIds?: string[] }) =>
+        service.generateAdPack(
+          'org-1',
+          { ...connectedAd, adId: 'ad-1', userId: 'user-1' },
+          caller,
+        ),
+      'remix workflow': (caller?: { allowedBrandIds?: string[] }) =>
+        service.createRemixWorkflow(
+          {
+            ...connectedAd,
+            adId: 'ad-1',
+            organizationId: 'org-1',
+            userId: 'user-1',
+          },
+          caller,
+        ),
+      'launch review': (caller?: { allowedBrandIds?: string[] }) =>
+        service.prepareCampaignForReview(
+          {
+            ...connectedAd,
+            adId: 'ad-1',
+            organizationId: 'org-1',
+            userId: 'user-1',
+          },
+          caller,
+        ),
+    };
+
+    beforeEach(() => {
+      credentialsService.findOne.mockImplementation(
+        async (where: { id: string; brandId?: { in: string[] } }) =>
+          where.id === credentialId &&
+          (!where.brandId || where.brandId.in.includes('brand-a'))
+            ? { accessToken: 'sealed-token' }
+            : null,
+      );
+      adsGatewayService.getAdapter.mockReturnValue({
+        getTopPerformers: vi.fn().mockResolvedValue([]),
+        listAds: vi.fn().mockResolvedValue([
+          {
+            creative: { body: 'Body', title: 'Hook A' },
+            id: 'ad-1',
+            name: 'Hook A',
+          },
+        ]),
+      });
+    });
+
+    it.each(Object.entries(readers))(
+      "refuses another brand's ad account for the %s",
+      async (_name, read) => {
+        await expect(read({ allowedBrandIds: ['brand-b'] })).rejects.toThrow(
+          'was not found or is disconnected',
+        );
+        expect(adsGatewayService.getAdapter).not.toHaveBeenCalled();
+      },
+    );
+
+    it('still reads an allowed brand and does not return the limit', async () => {
+      const result = await readers['ad list']({
+        allowedBrandIds: ['brand-a'],
+      });
+
+      expect(result.connectedAds).toHaveLength(1);
+      expect(JSON.stringify(result)).not.toContain('brand-a');
+    });
+  });
+
   it('serves connected TikTok ads through the platform-generic gateway adapter', async () => {
     const credentialId = testId('credential');
     credentialsService.findOne.mockResolvedValue({
@@ -624,7 +709,7 @@ describe('AdsResearchService', () => {
       isConnected: true,
       isDeleted: false,
       organizationId: 'org-1',
-      platform: 'TIKTOK',
+      platform: 'TIKTOK_ADS',
     });
     expect(result.summary.selectedPlatform).toBe('tiktok');
     expect(result.connectedAds).toHaveLength(1);

@@ -1,6 +1,7 @@
 import type {
   HeyGenConnectionState,
   IAvatarTwin,
+  IAvatarTwinConsentLink,
 } from '@genfeedai/contracts/interfaces';
 
 export type AvatarTwinSubmitPhase = 'uploading' | 'starting';
@@ -12,6 +13,8 @@ export interface AvatarTwinSubmitInput {
   isRecordingKept: boolean;
   name: string;
   recording: File;
+  subject?: 'external';
+  hasSubjectPermission?: true;
 }
 
 /** The selected brand's identity defaults, read against the twin. */
@@ -29,15 +32,20 @@ export interface AvatarTwinEnrollment {
   /** The person asked for a new take while an earlier twin exists. */
   isRetaking: boolean;
   loadError: Error | null;
-  /** Issues a consent link that returns to `returnPath`; resolves to its URL. */
-  openConsent: (twinId: string, returnPath: string) => Promise<string>;
+  /** Only self-enrollment redirects back to the workspace. */
+  openConsent: (
+    twinId: string,
+    returnPath?: string,
+  ) => Promise<IAvatarTwinConsentLink>;
+  twins: IAvatarTwin[];
+  selectTwin: (id: string) => void;
   recheckConnection: () => Promise<void>;
   refreshTwin: () => Promise<void>;
   remove: (twinId: string) => Promise<void>;
   setIsRetaking: (isRetaking: boolean) => void;
   submit: (input: AvatarTwinSubmitInput) => Promise<void>;
   submitPhase: AvatarTwinSubmitPhase | null;
-  /** The person's latest twin, or null before the first take. */
+  /** The selected twin, or null before the first take. */
   twin: IAvatarTwin | null;
   /** 0–100 while the take uploads. */
   uploadProgress: number;
@@ -71,8 +79,8 @@ export interface AvatarTwinProgressProps {
   studioHref?: string;
   brandUsage: AvatarTwinBrandUsage | null;
   onApplyToBrand: (voice: AvatarTwinVoiceChoice) => Promise<void>;
-  /** Resolves to the consent page URL. */
-  onOpenConsent: () => Promise<string>;
+  /** Issues a time-limited consent link. */
+  onOpenConsent: () => Promise<IAvatarTwinConsentLink>;
   onRemove: () => Promise<void>;
   onRetake: () => void;
 }

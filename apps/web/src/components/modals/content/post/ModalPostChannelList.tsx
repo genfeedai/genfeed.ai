@@ -73,10 +73,16 @@ export default function ModalPostChannelList({
   renderEditor,
 }: ModalPostChannelListProps) {
   const translate = useTranslations('ui.postBatch.channels');
-  const selectableCount = platformConfigs.filter((config) =>
+  const connectedConfigs = platformConfigs.filter((config) =>
+    Boolean(config.credentialId),
+  );
+  if (connectedConfigs.length === 0) {
+    return null;
+  }
+  const selectableCount = connectedConfigs.filter((config) =>
     isChannelSelectable(config, media),
   ).length;
-  const activeCount = platformConfigs.filter(
+  const activeCount = connectedConfigs.filter(
     (config) => isChannelSelectable(config, media) && config.enabled,
   ).length;
   return (
@@ -117,7 +123,7 @@ export default function ModalPostChannelList({
         aria-label={translate('listLabel')}
         className="divide-y divide-border"
       >
-        {platformConfigs.map((config) => {
+        {connectedConfigs.map((config) => {
           const credential = credentials.find(
             (item) => item.id === config.credentialId,
           );

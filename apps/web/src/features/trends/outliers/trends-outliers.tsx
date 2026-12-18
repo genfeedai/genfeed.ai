@@ -22,13 +22,14 @@ import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
 import SearchField from '@ui/content/search-field/SearchField';
 import PlatformBadge from '@ui/display/platform-badge/PlatformBadge';
 import Table from '@ui/display/table/Table';
+import TableDateCell from '@ui/display/table/TableDateCell';
 import Container from '@ui/layout/container/Container';
 import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
 import Pagination from '@ui/navigation/pagination/Pagination';
 import { Badge } from '@ui/primitives/badge';
 import { MetaLine } from '@ui/typography/meta-line';
 import { TrendingUp } from 'lucide-react';
-import { useFormatter, useTranslations } from 'next-intl';
+import { useTranslations } from 'next-intl';
 import { useMemo, useState } from 'react';
 import { useOptionalDiscoveryRemix } from '@/features/research/remix/DiscoveryRemixProvider';
 import {
@@ -78,7 +79,7 @@ export default function TrendsOutliers({
 }: TrendsOutliersProps) {
   const translate = useTranslations('common.trends.outliers');
   const translateDesk = useTranslations('common.trends.desk');
-  const format = useFormatter();
+
   const remix = useOptionalDiscoveryRemix();
   const [search, setSearch] = useResearchQueryState();
   const [platformParam, setPlatformParam] = useResearchSearchParamState<string>(
@@ -327,12 +328,14 @@ export default function TrendsOutliers({
       },
       {
         header: translate('columns.views'),
+        className: 'text-right tabular-nums',
         key: 'views',
         render: (post) => formatCompactNumber(post.views),
         sortValue: (post) => post.views,
       },
       {
         header: translate('columns.typical'),
+        className: 'text-right tabular-nums',
         key: 'medianViews',
         render: (post) =>
           `${formatCompactNumber(post.medianViews)} (${post.sampleSize})`,
@@ -340,6 +343,7 @@ export default function TrendsOutliers({
       },
       {
         header: translate('columns.multiple'),
+        className: 'text-right tabular-nums',
         key: 'outlierRatio',
         render: (post) => (
           <span className="font-semibold">
@@ -358,15 +362,13 @@ export default function TrendsOutliers({
         className: 'whitespace-nowrap',
         header: translate('columns.posted'),
         key: 'publishedAt',
-        render: (post) =>
-          format.dateTime(new Date(post.publishedAt), {
-            day: 'numeric',
-            month: 'short',
-          }),
+        render: (post) => (
+          <TableDateCell hasTime={false} value={post.publishedAt} />
+        ),
         sortValue: (post) => post.publishedAt,
       },
     ],
-    [format, translate],
+    [translate],
   );
 
   const handleRemix = (post: OutlierLibraryPostResponse) => {
@@ -419,6 +421,7 @@ export default function TrendsOutliers({
     >
       <p className="text-sm text-muted-foreground">{translate('intro')}</p>
       <Table<OutlierLibraryPostResponse>
+        isPaginated
         activeRowId={openId}
         ariaLabel={translate('tableLabel')}
         columns={columns}

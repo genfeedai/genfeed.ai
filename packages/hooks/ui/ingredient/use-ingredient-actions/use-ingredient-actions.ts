@@ -988,8 +988,10 @@ export function useIngredientActions({
         const url = `${EnvironmentService.apps.app}${href(
           createLibraryAssetRoute(ingredient.category, ingredient.id),
         )}`;
-        await clipboardService.copyToClipboard(url);
-        notificationsService.success('Link copied to clipboard');
+        await clipboardService.copyToClipboard(url, {
+          errorMessage: 'Failed to copy link',
+          successMessage: 'Link copied to clipboard',
+        });
       } catch (error: unknown) {
         logger.error('Failed to share ingredient', error);
         notificationsService.error('Failed to copy link');
@@ -1009,8 +1011,10 @@ export function useIngredientActions({
       }
 
       try {
-        await clipboardService.copyToClipboard(ingredient.promptText);
-        notificationsService.success('Prompt copied to clipboard');
+        await clipboardService.copyToClipboard(ingredient.promptText, {
+          errorMessage: 'Failed to copy prompt',
+          successMessage: 'Prompt copied to clipboard',
+        });
       } catch (error: unknown) {
         logger.error('Failed to copy prompt', error);
         notificationsService.error('Failed to copy prompt');

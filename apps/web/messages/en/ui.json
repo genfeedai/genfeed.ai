@@ -95,13 +95,13 @@
     "playbackUnavailable": "This video can't be played here. Open it on the platform.",
     "news": {
       "title": "News",
-      "description": "Stories from your RSS feeds and a news search, ranked on this brand's niche. A draft waits in Approvals; nothing is published from here.",
+      "description": "Stories from your RSS feeds and a news search, ranked on this brand's niche. Until your feeds have stories, we pick publishers for you. A draft waits in Approvals; nothing is published from here.",
       "ranked": "{shown} of {total} stories, ranked on {terms}",
       "unranked": "{shown} of {total} stories, newest first",
       "noNiche": "This brand has no niche set, so stories are listed by date. Add a niche in the brand settings to rank them.",
       "loadError": "The news could not be loaded. Reload to retry.",
       "emptyTitle": "No stories in this window",
-      "emptyDescription": "Try 7 days, or add an RSS feed that covers this brand's niche.",
+      "emptyDescription": "News sources could not be reached or have nothing new. Try 7 days, or reload in a few minutes.",
       "manageFeeds": "Manage RSS feeds",
       "draftFor": "Draft for",
       "timeframe": "Published within",
@@ -309,6 +309,25 @@
   },
   "generationHarness": {
     "appliedContext": "Applied context",
+    "autoModel": {
+      "reasons": {
+        "default": "Recommended by default",
+        "only_available": "The only model available for this request",
+        "past_results": "Better recent results",
+        "priority": {
+          "balanced": "Best fit for a balanced result",
+          "cost": "Best fit for lowest cost",
+          "quality": "Best fit for highest quality",
+          "speed": "Best fit for fastest speed"
+        },
+        "prompt_strength": "Strong at what the prompt asks for: {strengths}",
+        "prompt_style": "Suits the style and detail of the prompt",
+        "quality_tier": "Higher quality tier",
+        "request_fit": "Fits the requested size, length or speech",
+        "tie": "Level with the next best model"
+      },
+      "title": "Why Auto chose this model"
+    },
     "brand": "This brand",
     "brandHintFollowsOff": "Follows the organization, which is off.",
     "brandHintFollowsOn": "Follows the organization, which is on.",
@@ -469,9 +488,12 @@
     "remixThisVideoTooltip": "Remix Video",
     "openInEditor": "Open Editor",
     "openInEditorTooltip": "Open in the Studio editor",
+    "openFullSize": "Open full-size preview",
     "rename": "Rename",
     "repostVariant": "Repost variant",
     "repostVariantTooltip": "Make a new version to repost",
+    "translate": "Translate",
+    "translateTooltip": "Dub this video into other languages",
     "resizeFormats": {
       "landscape": "Landscape",
       "portrait": "Portrait",
@@ -560,6 +582,9 @@
       "descriptionHelp": "Every channel carries this caption unless you change it in its Edit.",
       "descriptionLabel": "Caption",
       "descriptionPlaceholder": "Enter a description for your post",
+      "enhanceCaption": "Enhance caption with AI",
+      "enhanceTitle": "Enhance title with AI",
+      "generateCaption": "Generate caption with AI",
       "generateFromPrompt": "Generate from Prompt",
       "generateTitle": "Generate title with AI",
       "scheduleHelp": "At least 15 minutes from now. A channel can go out at its own time from its Edit.",
@@ -646,6 +671,7 @@
     "evaluatedPrefix": "Evaluated "
   },
   "organizationSwitcher": {
+    "createUnavailable": "Organization creation is unavailable. Check your account and network access.",
     "switchFailed": "Could not switch organization. You are still in the previous one."
   },
   "agentModelLockNotice": {
@@ -693,8 +719,7 @@
     "valid": "Valid",
     "emptyCaption": "Draft preview appears here.",
     "truncated": "Truncated after {count} characters.",
-    "noLinkPreview": "No link preview available",
-    "linkPending": "Link card pending",
+    "readMore": "Read more",
     "videoAlt": "Video {count}",
     "mediaAlt": "Media {count}",
     "animated": "Animated",
@@ -1094,7 +1119,16 @@
     "profileVisibility": {
       "label": "Show on my public Genfeed profile",
       "hint": "The post stays live on the social network. Only the Genfeed profile page stops listing it."
-    }
+    },
+    "links": "Links",
+    "linksTracked": "Tracked",
+    "linksNotTracked": "Not tracked",
+    "trackLinks": "Track links in this post",
+    "trackLinksHelp": "Links become short links that count clicks when the post is published. When off, links are published as written and YouTube links stay clean.",
+    "trackLinksError": "The link setting could not be saved.",
+    "linkClicks": "Clicks",
+    "linkUniqueClicks": "Unique clicks",
+    "linkStatsError": "Link clicks could not be loaded."
   },
   "generationFeedback": {
     "prompt": "Was this on brand?",
@@ -1394,6 +1428,20 @@
     "label": "Label",
     "labelPlaceholder": "Enter folder name"
   },
+  "foldersSidebar": {
+    "actionsFor": "Actions for {label}",
+    "allAssets": "All assets",
+    "cancel": "Cancel",
+    "collapse": "Collapse {label}",
+    "expand": "Expand {label}",
+    "folderName": "Folder name",
+    "newFolder": "New folder",
+    "organizeReusableAssets": "Organize reusable assets",
+    "rename": "Rename",
+    "renameFolder": "Rename folder",
+    "save": "Save",
+    "title": "Folders"
+  },
   "createModal": {
     "cancel": "Cancel",
     "folder": "Create Folder",
@@ -1666,6 +1714,18 @@
     "notAvailableForThisChannel": "Not available for this channel yet.",
     "repurposeHint": "Create a draft of “{label}” for another channel. Nothing is published or scheduled automatically.",
     "thisPost": "this post"
+  },
+  "modalPostTranslate": {
+    "title": "Translate post",
+    "languages": "Languages",
+    "cancel": "Cancel",
+    "submit": "{count, plural, =0 {Create drafts} one {Create draft} other {Create # drafts}}",
+    "hint": "Create a draft of “{label}” in each language you pick. A thread is translated whole. Nothing is published or scheduled automatically.",
+    "thisPost": "this post",
+    "cost": "{credits, plural, one {# credit} other {# credits}} per language for every {characters, number} characters. You only pay for drafts that are saved.",
+    "created": "{count, plural, one {Translated draft created} other {# translated drafts created}}",
+    "partial": "{count, plural, one {Translated draft created} other {# translated drafts created}}. Not translated, not charged: {languages}",
+    "failed": "The post could not be translated"
   },
   "modalBlacklist": {
     "label": "Label",

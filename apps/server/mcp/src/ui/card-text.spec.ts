@@ -339,4 +339,47 @@ describe('tool result text', () => {
       expect(text.split(String(definition))).toHaveLength(2);
     }
   });
+
+  it('keeps structured prompt sections in text output without repeating receipt blocks', () => {
+    const structuredPrompt = {
+      action: 'Pausing mid-review',
+      assetType: 'image',
+      intent: 'Show marketer confidence',
+      subject: 'A composed woman in a charcoal blazer',
+    };
+    const withoutReceipt = toolDataText(
+      {
+        assets: [
+          {
+            category: 'IMAGE',
+            generationHarness: { structuredPrompt },
+            id: ID,
+            status: 'GENERATED',
+            url: 'https://cdn.genfeed.ai/marketer.png',
+          },
+        ],
+      },
+      'get_assets',
+    );
+    expect(withoutReceipt).toContain('Intent: Show marketer confidence');
+    expect(withoutReceipt).toContain(
+      'Subject: A composed woman in a charcoal blazer',
+    );
+
+    const withReceipt = dataToolResult(
+      {
+        category: 'IMAGE',
+        generationHarness: {
+          enhancedPrompt: 'A composed woman in a charcoal blazer',
+          status: 'applied',
+          structuredPrompt,
+        },
+        id: ID,
+        status: 'GENERATED',
+        url: 'https://cdn.genfeed.ai/marketer.png',
+      },
+      { name: 'get_job_status' },
+    ).content[0].text;
+    expect(withReceipt.split('Show marketer confidence')).toHaveLength(2);
+  });
 });

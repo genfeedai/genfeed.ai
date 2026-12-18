@@ -189,11 +189,7 @@ export class WorkflowVideoEffectExecutorRegistrarService {
       const result = await render(urls, `${pending.ingredientId}.mp4`);
       await this.helper.patchMetadata(
         pending.metadataId,
-        new MetadataEntity({
-          duration: result.duration,
-          publicUrl: result.publicUrl,
-          s3Key: result.s3Key,
-        }),
+        new MetadataEntity({ duration: result.duration }),
       );
       await this.helper.completeOutput(
         pending.ingredientId,

@@ -39,11 +39,15 @@ import {
   ForbiddenException,
   Injectable,
   InternalServerErrorException,
+  Logger,
 } from '@nestjs/common';
 import { z } from 'zod';
 
-const PROMPT_CIPHERTEXT_PATTERN =
-  /^[0-9a-fA-F]{32}:(?:[0-9a-fA-F]{2})+:[0-9a-fA-F]{32}$/;
+const CIPHERTEXT_IV_HEX_LENGTH = 32;
+const CIPHERTEXT_TAG_HEX_LENGTH = 32;
+const CIPHERTEXT_MIN_CHARS =
+  CIPHERTEXT_IV_HEX_LENGTH + 1 + 2 + 1 + CIPHERTEXT_TAG_HEX_LENGTH;
+const COLON_CHAR_CODE = 58;
 const NON_NEGATIVE_INTEGER_PATTERN = /^(0|[1-9][0-9]*)$/;
 const SNAPSHOT_BRIEF_VERSION_PATTERN = /^snapshot-brief-v[1-9][0-9]{0,9}$/;
 
@@ -61,15 +65,60 @@ const envelope = z.strictObject({
     .string()
     .refine((text) => Buffer.byteLength(text, 'utf8') <= PROMPT_TEXT_MAX_BYTES),
 });
+function isAsciiHexRange(value: string, start: number, end: number): boolean {
+  for (let index = start; index < end; index += 1) {
+    const code = value.charCodeAt(index);
+    const isDigit = code >= 48 && code <= 57;
+    const isUpperHex = code >= 65 && code <= 70;
+    const isLowerHex = code >= 97 && code <= 102;
+    if (!isDigit && !isUpperHex && !isLowerHex) return false;
+  }
+  return true;
+}
+
+/**
+ * Validates `ivHex:ciphertextHex:authTagHex` (32 hex IV, non-empty even-length
+ * hex body, 32 hex auth tag) in O(n) time and O(1) stack so multi-megabyte
+ * compiled ciphertexts cannot hit regex quantifier/stack limits.
+ */
 function isBoundedPromptCiphertext(
   value: unknown,
   maximum = PROMPT_CIPHERTEXT_MAX_CHARS,
 ): value is string {
+  if (typeof value !== 'string') return false;
+  const { length } = value;
+  if (length < CIPHERTEXT_MIN_CHARS || length > maximum || length % 2 !== 0) {
+    return false;
+  }
+  const secondColonIndex = length - CIPHERTEXT_TAG_HEX_LENGTH - 1;
+  if (
+    value.charCodeAt(CIPHERTEXT_IV_HEX_LENGTH) !== COLON_CHAR_CODE ||
+    value.charCodeAt(secondColonIndex) !== COLON_CHAR_CODE
+  ) {
+    return false;
+  }
   return (
-    typeof value === 'string' &&
-    value.length <= maximum &&
-    PROMPT_CIPHERTEXT_PATTERN.test(value)
+    isAsciiHexRange(value, 0, CIPHERTEXT_IV_HEX_LENGTH) &&
+    isAsciiHexRange(value, CIPHERTEXT_IV_HEX_LENGTH + 1, secondColonIndex) &&
+    isAsciiHexRange(value, secondColonIndex + 1, length)
   );
+}
+
+function describePreparationFailure(error: unknown): string {
+  if (!(error instanceof Error)) return typeof error;
+  if (error.message.startsWith('TOKEN_ENCRYPTION_KEY is required')) {
+    return 'missing_encryption_key';
+  }
+  if (
+    error.message === 'Invalid cipher' ||
+    error.message === 'Invalid envelope' ||
+    error.message === 'Invalid roundtrip'
+  ) {
+    return error.message;
+  }
+  const code =
+    'code' in error && typeof error.code === 'string' ? `:${error.code}` : '';
+  return `${error.name || 'Error'}${code}`;
 }
 const OPTIONAL_INPUT_FIELDS = new Set([
   'platform',
@@ -462,7 +511,18 @@ function decodeStoredPrompt(
 @Traced()
 @Injectable()
 export class BrandedGenerationPromptStoreService {
+  private readonly logger = new Logger(
+    BrandedGenerationPromptStoreService.name,
+  );
   constructor(private readonly access: BrandedGenerationReceiptAccessService) {}
+  private logPreparationFailure(
+    stage: 'text' | 'compiled',
+    error: unknown,
+  ): void {
+    const reason = describePreparationFailure(error);
+    if (reason === 'missing_encryption_key') return;
+    this.logger.warn(`Failed to prepare ${stage} prompt snapshot: ${reason}`);
+  }
   prepare(text: string): BrandedGenerationPreparedPromptV1 {
     if (
       typeof text !== 'string' ||
@@ -497,7 +557,8 @@ export class BrandedGenerationPromptStoreService {
         reference: { retention: 'retained', snapshotId: id, contentHash },
         record: { id, format: TEXT_FORMAT, ciphertext, contentHash },
       };
-    } catch {
+    } catch (error) {
+      this.logPreparationFailure('text', error);
       return {
         reference: {
           retention: 'unavailable',
@@ -555,7 +616,8 @@ export class BrandedGenerationPromptStoreService {
         reference: { retention: 'retained', snapshotId: id, contentHash },
         record: { id, format: COMPILED_FORMAT, ciphertext, contentHash },
       };
-    } catch {
+    } catch (error) {
+      this.logPreparationFailure('compiled', error);
       return {
         reference: {
           retention: 'unavailable',

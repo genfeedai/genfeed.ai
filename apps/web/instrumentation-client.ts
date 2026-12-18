@@ -32,6 +32,7 @@ init({
     userInfo: false,
   },
   debug: false,
+  denyUrls: [/doubleclick\.net/i, /frame_ant\/frame_ant\.js/i],
   dsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
   enabled: process.env.NODE_ENV !== 'development',
   environment: process.env.NEXT_PUBLIC_SENTRY_ENVIRONMENT,
@@ -47,6 +48,8 @@ init({
     // Unhandled rejection thrown by an extension's inpage.js
     // (postMessageToContentScript → FunctionCallError); no app frames.
     /func sseError not found/i,
+    // Third-party ad/tracker requests blocked by privacy tools or ad blockers.
+    /(?:Failed to fetch|Load failed|NetworkError).*doubleclick\.net/i,
   ],
 
   replaysOnErrorSampleRate: 1.0,

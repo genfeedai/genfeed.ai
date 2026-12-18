@@ -1,0 +1,160 @@
+{
+  "loading": "Cargando anuncios…",
+  "title": "Campañas de anuncios",
+  "search": "Buscar por nombre",
+  "gate": {
+    "title": "Elige una marca",
+    "description": "Las cuentas publicitarias pertenecen a una marca. Elige una para ver sus anuncios."
+  },
+  "filters": {
+    "login": "Conexión publicitaria",
+    "account": "Cuenta publicitaria",
+    "range": "Resultados de",
+    "status": "Estado"
+  },
+  "platforms": {
+    "meta": "Meta",
+    "google": "Google Ads",
+    "tiktok": "TikTok Ads",
+    "x": "X Ads",
+    "linkedin": "LinkedIn Ads"
+  },
+  "managers": {
+    "meta": "el administrador de anuncios de Meta",
+    "google": "Google Ads",
+    "tiktok": "TikTok Ads Manager",
+    "x": "X Ads",
+    "linkedin": "LinkedIn Campaign Manager"
+  },
+  "ranges": {
+    "today": "Hoy",
+    "yesterday": "Ayer",
+    "last_7d": "Últimos 7 días",
+    "last_14d": "Últimos 14 días",
+    "last_30d": "Últimos 30 días",
+    "last_90d": "Últimos 90 días"
+  },
+  "statuses": {
+    "all": "Todos",
+    "active": "Activos",
+    "paused": "En pausa"
+  },
+  "levels": {
+    "campaign": "Campañas",
+    "adset": "Conjuntos de anuncios",
+    "ad": "Anuncios"
+  },
+  "columns": {
+    "name": "Nombre",
+    "status": "Estado",
+    "budget": "Presupuesto",
+    "spend": "Gasto",
+    "impressions": "Impresiones",
+    "clicks": "Clics",
+    "ctr": "CTR",
+    "conversions": "Conversiones",
+    "roas": "ROAS"
+  },
+  "budget": {
+    "daily": "{amount} al día",
+    "lifetime": "{amount} en total",
+    "onAdSets": "Definido en los conjuntos",
+    "onCampaign": "Definido en la campaña"
+  },
+  "facts": {
+    "objective": "Objetivo",
+    "optimization": "Optimizado para",
+    "starts": "Empieza",
+    "ends": "Termina",
+    "costPerClick": "Coste por clic",
+    "costPerConversion": "Coste por conversión",
+    "headline": "Título",
+    "text": "Texto",
+    "link": "Enlace"
+  },
+  "openAdSets": "Abrir los conjuntos de {name}",
+  "openAds": "Abrir los anuncios de {name}",
+  "viewAdSets": "Ver conjuntos",
+  "viewAds": "Ver anuncios",
+  "openInPlatform": "Abrir en {manager}",
+  "creativeAlt": "Creatividad de {name}",
+  "connect": {
+    "title": "Conecta una plataforma publicitaria para ver tus anuncios",
+    "description": "Tus campañas, presupuestos y resultados aparecerán aquí cuando conectes una plataforma publicitaria.",
+    "action": "Conectar una cuenta publicitaria"
+  },
+  "permission": {
+    "title": "Facebook está conectado, pero sin acceso a los anuncios",
+    "description": "Vuelve a conectar y permite el acceso a los anuncios para ver aquí tus campañas.",
+    "action": "Volver a conectar Facebook"
+  },
+  "editNotice": {
+    "title": "Vuelve a conectar Facebook para editar",
+    "description": "Puedes ver tus anuncios, pero esta conexión es demasiado antigua para confirmar que puedes cambiarlos."
+  },
+  "editPermission": {
+    "title": "Facebook está conectado, pero no puede cambiar anuncios",
+    "description": "Puedes ver tus anuncios. Vuelve a conectar y permite administrar anuncios para editarlos o pausarlos aquí."
+  },
+  "actions": {
+    "edit": "Editar",
+    "pause": "Pausar"
+  },
+  "pause": {
+    "title": "¿Pausar {name}?",
+    "campaign": "Sus conjuntos y anuncios dejan de mostrarse de inmediato. Para volver a activarla, usa {manager}.",
+    "adset": "Sus anuncios dejan de mostrarse de inmediato. Para volver a activarlo, usa {manager}.",
+    "ad": "Deja de mostrarse de inmediato. Para volver a activarlo, usa {manager}.",
+    "confirm": "Pausar",
+    "cancel": "Dejar como está",
+    "success": "{name} está en pausa",
+    "error": "No se pudo confirmar que {name} se pausó. Comprueba su estado antes de volver a intentarlo."
+  },
+  "edit": {
+    "title": "Editar {name}",
+    "description": "Los cambios se aplican a la cuenta publicitaria real.",
+    "name": "Nombre",
+    "dailyBudget": "Presupuesto diario ({currency})",
+    "lifetimeBudget": "Presupuesto total ({currency})",
+    "endTime": "Fecha de fin",
+    "timezone": "Zona horaria de la cuenta publicitaria: {timezone}",
+    "cancel": "Cancelar",
+    "save": "Revisar cambios",
+    "success": "{name} se actualizó",
+    "error": "No se pudo confirmar que los cambios se guardaron. Compruébalos antes de volver a intentarlo.",
+    "invalid": {
+      "name": "Escribe un nombre",
+      "budget": "Escribe un importe mayor que cero",
+      "endMissing": "Elige una fecha de fin",
+      "endPast": "Elige una fecha futura"
+    },
+    "confirm": {
+      "title": "¿Guardar los cambios en {name}?",
+      "name": "Nombre nuevo: {value}.",
+      "dailyBudget": "Presupuesto diario: de {from} a {to}.",
+      "lifetimeBudget": "Presupuesto total: de {from} a {to}.",
+      "endTime": "Nueva fecha de fin: {value}.",
+      "live": "Se aplica de inmediato.",
+      "save": "Guardar cambios",
+      "cancel": "Volver"
+    }
+  },
+  "noAccounts": {
+    "title": "No hay cuentas publicitarias en esta conexión de {platform}",
+    "description": "Pide acceso a la cuenta publicitaria en {platform} y actualiza esta página."
+  },
+  "empty": {
+    "campaign": "Aún no hay campañas en esta cuenta publicitaria",
+    "adset": "Aún no hay conjuntos en esta campaña",
+    "ad": "Aún no hay anuncios en este conjunto",
+    "filtered": "Nada coincide con tu búsqueda o tus filtros"
+  },
+  "errors": {
+    "credentials": "No se pudieron cargar tus cuentas conectadas",
+    "accounts": "No se pudieron cargar tus cuentas publicitarias",
+    "accountsHelp": "Inténtalo de nuevo. Si sigue fallando, vuelve a conectar {platform}.",
+    "list": "No se pudo cargar esta lista",
+    "results": "No se pudieron cargar los resultados. Tus anuncios siguen en la lista.",
+    "retry": "Reintentar"
+  }
+}

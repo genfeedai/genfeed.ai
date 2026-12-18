@@ -50,6 +50,7 @@ describe('ToolRegistryService.classify', () => {
     ['manage_organization_settings', 'owner-settings'],
     ['manage_brand_settings', 'brand-settings'],
     ['manage_channel_settings', 'channel-settings'],
+    ['manage_content_agent', 'content-agent'],
     ['request_media_upload', 'agent-executor'],
     ['complete_media_upload', 'agent-executor'],
     ['find_tools', 'tool-discovery'],

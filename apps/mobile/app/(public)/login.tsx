@@ -1,18 +1,16 @@
 import type { NativeThemeColors } from '@genfeedai/ui/semantic/mobile';
-import * as Google from 'expo-auth-session/providers/google';
-import Constants from 'expo-constants';
-import { useRouter } from 'expo-router';
+import { Redirect, useRouter } from 'expo-router';
 import { useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Image,
   Pressable,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
-import { AppearanceSelector } from '@/components/AppearanceSelector';
 import { borderRadius } from '@/constants';
 import { useMobileAuth } from '@/contexts/auth-context';
 import { useMobileTheme } from '@/contexts/theme-context';
@@ -21,34 +19,15 @@ import { useThemedStyles } from '@/hooks/use-themed-styles';
 export default function Login() {
   const { colors } = useMobileTheme();
   const styles = useThemedStyles(createStyles);
-  const { isLoaded, signInWithEmail, signInWithGoogleIdToken } =
+  const { isLoaded, isSignedIn, signInWithEmail, signInWithGoogle } =
     useMobileAuth();
   const router = useRouter();
-  const extra = Constants.expoConfig?.extra ?? {};
-  const [googleRequest, , promptGoogleAsync] = Google.useIdTokenAuthRequest({
-    androidClientId:
-      typeof extra.googleOAuthAndroidClientId === 'string'
-        ? extra.googleOAuthAndroidClientId
-        : undefined,
-    clientId:
-      typeof extra.googleOAuthClientId === 'string'
-        ? extra.googleOAuthClientId
-        : undefined,
-    iosClientId:
-      typeof extra.googleOAuthIosClientId === 'string'
-        ? extra.googleOAuthIosClientId
-        : undefined,
-    webClientId:
-      typeof extra.googleOAuthWebClientId === 'string'
-        ? extra.googleOAuthWebClientId
-        : undefined,
-  });
-
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
 
+  if (isSignedIn) return <Redirect href="/welcome" />;
   const handleSignIn = async () => {
     if (!isLoaded || isLoading) {
       return;
@@ -57,7 +36,6 @@ export default function Login() {
     try {
       setIsLoading(true);
       await signInWithEmail({ email, password });
-      router.replace('/content');
     } catch (err: unknown) {
       const error = err as { errors?: { message: string }[]; message?: string };
       Alert.alert(
@@ -70,56 +48,14 @@ export default function Login() {
   };
 
   const handleGoogleSignIn = async () => {
-    if (!isLoaded || isGoogleLoading) {
-      return;
-    }
-
+    if (!isLoaded || isGoogleLoading || isLoading) return;
+    setIsGoogleLoading(true);
     try {
-      setIsGoogleLoading(true);
-      const result = await promptGoogleAsync();
-
-      // Anything other than a completed flow is not a failure: 'cancel' and
-      // 'dismiss' mean the user closed the OAuth popup, and 'opened'/'locked'
-      // are non-terminal states. Only a genuine 'error' warrants an alert.
-      if (result.type !== 'success') {
-        if (result.type === 'error') {
-          Alert.alert(
-            'Google sign in failed',
-            result.error?.message || 'An error occurred',
-          );
-        }
-        return;
-      }
-
-      const auth = result.authentication;
-      // Prefer the canonical OIDC field; fall back to the raw params entry.
-      const idToken =
-        auth?.idToken ??
-        (result.params?.id_token as string | undefined) ??
-        null;
-
-      if (!idToken) {
-        Alert.alert(
-          'Google sign in failed',
-          'Google did not return an ID token. Please try again.',
-        );
-        return;
-      }
-
-      // Forward the nonce so the server can verify it against the token claim.
-      const nonce = googleRequest?.nonce ?? null;
-
-      await signInWithGoogleIdToken({
-        accessToken: auth?.accessToken ?? null,
-        idToken,
-        nonce,
-      });
-      router.replace('/content');
-    } catch (err: unknown) {
-      const error = err as { message?: string };
+      await signInWithGoogle();
+    } catch (error) {
       Alert.alert(
-        'Google sign in failed',
-        error.message || 'An error occurred',
+        'Google sign-in failed',
+        error instanceof Error ? error.message : 'Please try again.',
       );
     } finally {
       setIsGoogleLoading(false);
@@ -128,14 +64,31 @@ export default function Login() {
 
   return (
     <View style={styles.container}>
+      <Pressable
+        accessibilityRole="button"
+        disabled={isLoading || isGoogleLoading}
+        onPress={() =>
+          router.canGoBack() ? router.back() : router.replace('/guest')
+        }
+      >
+        <Text style={{ color: colors.textMuted, paddingVertical: 16 }}>
+          Back to guest mode
+        </Text>
+      </Pressable>
       <View style={styles.header}>
-        <Text style={styles.title}>Welcome back</Text>
-        <Text style={styles.subtitle}>Sign in to continue</Text>
+        <Image
+          source={require('../../assets/images/icon.png')}
+          style={styles.logo}
+        />
+        <Text style={styles.title}>Genfeed</Text>
+        <Text style={styles.subtitle}>
+          Sign in or create an account with Google.
+        </Text>
       </View>
 
       <View style={styles.form}>
         <Pressable
-          disabled={isGoogleLoading || !googleRequest}
+          disabled={isGoogleLoading || isLoading || !isLoaded}
           onPress={handleGoogleSignIn}
           style={[
             styles.googleButton,
@@ -143,7 +96,7 @@ export default function Login() {
           ]}
         >
           {isGoogleLoading ? (
-            <ActivityIndicator color={colors.textPrimary} size="small" />
+            <ActivityIndicator color={colors.primaryForeground} size="small" />
           ) : (
             <Text style={styles.googleButtonText}>Continue with Google</Text>
           )}
@@ -154,7 +107,6 @@ export default function Login() {
           <Text style={styles.dividerText}>or</Text>
           <View style={styles.dividerLine} />
         </View>
-
         <View style={styles.inputContainer}>
           <Text style={styles.inputLabel}>Email</Text>
           <TextInput
@@ -183,23 +135,20 @@ export default function Login() {
         </View>
 
         <Pressable
-          disabled={isLoading || !email || !password}
+          disabled={isGoogleLoading || isLoading || !email || !password}
           onPress={handleSignIn}
           style={[
             styles.signInButton,
+
             isLoading && styles.signInButtonDisabled,
           ]}
         >
           {isLoading ? (
-            <ActivityIndicator color={colors.primaryForeground} size="small" />
+            <ActivityIndicator color={colors.textPrimary} size="small" />
           ) : (
             <Text style={styles.signInButtonText}>Sign In</Text>
           )}
         </Pressable>
-      </View>
-
-      <View style={styles.appearance}>
-        <AppearanceSelector description="Choose how Genfeed looks on this device. You can change this later in Settings." />
       </View>
     </View>
   );
@@ -207,9 +156,7 @@ export default function Login() {
 
 const createStyles = (colors: NativeThemeColors) =>
   StyleSheet.create({
-    appearance: {
-      marginTop: 32,
-    },
+    logo: { width: 64, height: 64, borderRadius: 16, marginBottom: 16 },
     container: {
       backgroundColor: colors.bgSecondary,
       flex: 1,
@@ -236,20 +183,18 @@ const createStyles = (colors: NativeThemeColors) =>
     },
     googleButton: {
       alignItems: 'center',
-      backgroundColor: colors.bgTertiary,
+      backgroundColor: colors.primary,
       borderColor: colors.bgBorder,
       borderRadius: 12,
       borderWidth: 1,
       paddingVertical: 14,
     },
     googleButtonText: {
-      color: colors.textPrimary,
+      color: colors.primaryForeground,
       fontSize: 16,
       fontWeight: '600',
     },
-    header: {
-      marginBottom: 32,
-    },
+    header: { alignItems: 'center', marginBottom: 32 },
     input: {
       backgroundColor: colors.bgTertiary,
       borderColor: colors.bgBorder,
@@ -269,7 +214,7 @@ const createStyles = (colors: NativeThemeColors) =>
     },
     signInButton: {
       alignItems: 'center',
-      backgroundColor: colors.primary,
+      backgroundColor: colors.bgTertiary,
       borderRadius: borderRadius.xxl,
       marginTop: 8,
       paddingVertical: 14,
@@ -278,7 +223,7 @@ const createStyles = (colors: NativeThemeColors) =>
       opacity: 0.6,
     },
     signInButtonText: {
-      color: colors.primaryForeground,
+      color: colors.textPrimary,
       fontSize: 16,
       fontWeight: '600',
     },

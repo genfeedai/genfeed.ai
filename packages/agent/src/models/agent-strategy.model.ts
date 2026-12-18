@@ -61,7 +61,6 @@ export interface AgentStrategy {
   id: string;
   agentType?: string;
   autonomyMode?: string;
-  autoPublishConfidenceThreshold?: number;
   budgetPolicy?: BudgetPolicyConfig;
   label: string;
   goalProfile?: 'reach_traffic';
@@ -101,7 +100,6 @@ export interface AgentStrategy {
 export interface CreateAgentStrategyPayload {
   agentType?: string;
   autonomyMode?: string;
-  autoPublishConfidenceThreshold?: number;
   budgetPolicy?: Partial<BudgetPolicyConfig>;
   goalProfile?: 'reach_traffic';
   label: string;

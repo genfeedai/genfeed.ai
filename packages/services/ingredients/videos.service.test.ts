@@ -206,6 +206,36 @@ describe('VideosService', () => {
       ]);
     });
 
+    it('postTranslate returns one version per language that started', async () => {
+      http.post.mockResolvedValue({
+        data: {
+          data: ['de', 'fr'].map((language) => ({
+            attributes: { language },
+            id: `video_${language}`,
+            type: 'video',
+          })),
+          meta: { unconfirmedIds: ['video_fr'] },
+        },
+      });
+
+      const { unconfirmedIds, versions } = await service.postTranslate(
+        'video_1',
+        {
+          languages: ['de', 'fr'],
+        },
+      );
+
+      expect(versions.map(({ id, language }) => [id, language])).toEqual([
+        ['video_de', 'de'],
+        ['video_fr', 'fr'],
+      ]);
+      expect(unconfirmedIds).toEqual(['video_fr']);
+      expect(http.post.mock.calls[0]).toEqual([
+        '/video_1/translate',
+        { languages: ['de', 'fr'] },
+      ]);
+    });
+
     it('postTextOverlay POSTs the overlay params', async () => {
       mockVideoResponse();
 

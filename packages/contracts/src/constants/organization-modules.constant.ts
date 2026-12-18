@@ -19,13 +19,13 @@ import {
 export const ORGANIZATION_MODULES = {
   playground: {
     label: 'Playground',
-    isDefaultEnabled: true,
+    isDefaultEnabled: false,
     requiresSubscription: false,
     platformFlagKey: 'studio',
   },
   storyboard: {
     label: 'Storyboard',
-    isDefaultEnabled: true,
+    isDefaultEnabled: false,
     requiresSubscription: false,
     platformFlagKey: 'storyboard',
   },
@@ -40,6 +40,12 @@ export const ORGANIZATION_MODULES = {
     isDefaultEnabled: true,
     requiresSubscription: false,
     platformFlagKey: 'analytics',
+  },
+  ads: {
+    label: 'Ads',
+    isDefaultEnabled: true,
+    requiresSubscription: false,
+    platformFlagKey: 'ads',
   },
   motion: {
     label: 'Motion',
@@ -66,21 +72,21 @@ export const ORGANIZATION_MODULES = {
     platformFlagKey: 'editor',
   },
   automation: {
-    label: 'Automation',
-    isDefaultEnabled: false,
-    requiresSubscription: true,
+    label: 'Workflows',
+    isDefaultEnabled: true,
+    requiresSubscription: false,
     platformFlagKey: 'automation',
   },
   messages: {
     label: 'Messages',
-    isDefaultEnabled: false,
-    requiresSubscription: true,
+    isDefaultEnabled: true,
+    requiresSubscription: false,
     platformFlagKey: 'messages',
   },
   discovery: {
     label: 'Discovery',
     isDefaultEnabled: true,
-    requiresSubscription: true,
+    requiresSubscription: false,
     platformFlagKey: 'discovery',
   },
 } as const satisfies Record<

@@ -3,7 +3,7 @@ import { ApiProperty } from '@nestjs/swagger';
 import {
   IsArray,
   IsBoolean,
-  IsEnum,
+  IsIn,
   IsNumber,
   IsObject,
   IsOptional,
@@ -51,12 +51,20 @@ export class ScrapeConfigDto {
   includeReplies?: boolean;
 }
 
+// Threads supports copy generation but has no creator scraper.
+const creatorPlatforms = [
+  ContentIntelligencePlatform.TWITTER,
+  ContentIntelligencePlatform.LINKEDIN,
+  ContentIntelligencePlatform.INSTAGRAM,
+  ContentIntelligencePlatform.TIKTOK,
+];
+
 export class AddCreatorDto {
-  @IsEnum(ContentIntelligencePlatform)
+  @IsIn(creatorPlatforms)
   @ApiProperty({
     description: 'Platform where the creator is active',
-    enum: ContentIntelligencePlatform,
-    enumName: 'ContentIntelligencePlatform',
+    enum: creatorPlatforms,
+    enumName: 'CreatorPlatform',
     example: ContentIntelligencePlatform.LINKEDIN,
   })
   platform!: ContentIntelligencePlatform;

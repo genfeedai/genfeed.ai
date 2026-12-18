@@ -15,6 +15,7 @@
       "reviewLink": "Ouvrir la file de relecture",
       "scheduled": "Planifié"
     },
+    "showMore": "Afficher plus",
     "dropBlocked": "Cette publication ne peut pas être déplacée pour le moment",
     "dropMissingSchedule": "Cette publication n’a pas de date planifiée vers laquelle la déplacer",
     "dropRefused": "Cette colonne ne peut pas être modifiée en faisant glisser une carte",
@@ -56,6 +57,7 @@
       "publishNow": "Publier maintenant",
       "remix": "Remixer",
       "repurpose": "Réutiliser",
+      "translate": "Traduire",
       "schedule": "Planifier",
       "scheduling": "Planification…",
       "threadLengthOption": "{count} tweets",
@@ -146,6 +148,17 @@
       "title": "Comment cela doit-il arriver sur TikTok ?"
     },
     "cardBody": {
+      "impressions": "Impressions",
+      "reach": "Membres touchés",
+      "reactions": "Réactions",
+      "comments": "Commentaires",
+      "reshares": "Republications",
+      "saves": "Enregistrements",
+      "sends": "Envois",
+      "clicks": "Clics sur le lien",
+      "followersGained": "Abonnés gagnés",
+      "profileViews": "Vues du profil",
+      "upvoteRatio": "Taux de votes positifs",
       "publishedOn": "Publiée le {date}",
       "title": "Titre",
       "enterPostTitle": "Saisissez le titre de la publication",
@@ -378,6 +391,7 @@
         "deletePost": "Supprimer la publication",
         "createRemix": "Créer un remix",
         "repurposeToAnotherChannel": "Réutiliser sur un autre canal",
+        "translatePost": "Traduire",
         "openOnPlatform": "Ouvrir sur la plateforme"
       },
       "tableActions": {
@@ -388,7 +402,8 @@
         "editPost": "Modifier la publication",
         "delete": "Supprimer",
         "createRemix": "Créer un remix",
-        "repurposeToAnotherChannel": "Réutiliser sur un autre canal"
+        "repurposeToAnotherChannel": "Réutiliser sur un autre canal",
+        "translatePost": "Traduire"
       },
       "columns": {
         "viewIngredient": "Voir l’élément",

@@ -67,8 +67,10 @@ export default function CreationHeatmap({
     <div className="flex flex-col gap-3">
       <div className="overflow-x-auto">
         <div
-          className="grid w-max grid-flow-col grid-rows-7 gap-1"
-          data-testid={isLoading ? 'streaks-heatmap-skeleton' : undefined}
+          className="grid w-full auto-cols-fr grid-flow-col grid-rows-7 gap-1"
+          data-testid={
+            isLoading ? 'streaks-heatmap-skeleton' : 'streaks-heatmap'
+          }
         >
           {cells.map((cell, index) => {
             if (!cell.dayKey) {
@@ -76,7 +78,7 @@ export default function CreationHeatmap({
                 <div
                   // biome-ignore lint/suspicious/noArrayIndexKey: blank padding cells have no identity
                   key={`blank-${index}`}
-                  className="size-3.5"
+                  className="aspect-square w-full"
                 />
               );
             }
@@ -88,7 +90,7 @@ export default function CreationHeatmap({
                 <Skeleton
                   key={cell.dayKey}
                   aria-hidden="true"
-                  className="size-3.5 rounded-sm"
+                  className="aspect-square w-full rounded-sm"
                 />
               );
             }
@@ -105,7 +107,7 @@ export default function CreationHeatmap({
                     day: cell.dayKey,
                   })}
                   className={cn(
-                    'size-3.5 rounded-sm transition-colors',
+                    'aspect-square w-full rounded-sm transition-colors',
                     INTENSITY_CLASSES[getIntensityLevel(count)],
                   )}
                 />

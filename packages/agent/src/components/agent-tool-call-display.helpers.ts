@@ -77,6 +77,7 @@ export const TOOL_LABELS: Record<string, string> = {
   suggest_ingredient_alternatives: 'Find Stronger Alternatives',
   suggest_next_steps: 'Suggest Next Steps',
   transform_media: 'Transform Media',
+  translate_post: 'Translate Post',
 };
 
 /** Product copy for tool activity; provider identifiers never reach the UI. */

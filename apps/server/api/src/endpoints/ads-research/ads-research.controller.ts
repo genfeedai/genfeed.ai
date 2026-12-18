@@ -214,20 +214,24 @@ export class AdsResearchController {
       brandId,
       resolveTenantReadScope(user),
     );
-    return this.adsResearchService.listAds(readScope.organizationId, {
-      adAccountId,
-      brandId: authorizedBrandId,
-      brandName,
-      channel,
-      credentialId,
-      industry,
-      limit: limit ? Number(limit) : undefined,
-      loginCustomerId,
-      metric,
-      platform,
-      source,
-      timeframe,
-    });
+    return this.adsResearchService.listAds(
+      readScope.organizationId,
+      {
+        adAccountId,
+        brandId: authorizedBrandId,
+        brandName,
+        channel,
+        credentialId,
+        industry,
+        limit: limit ? Number(limit) : undefined,
+        loginCustomerId,
+        metric,
+        platform,
+        source,
+        timeframe,
+      },
+      user,
+    );
   }
 
   @TenantReadPolicy('owner')
@@ -243,16 +247,20 @@ export class AdsResearchController {
     @Query('loginCustomerId') loginCustomerId?: string,
     @Query('brandId') brandId?: string,
   ) {
-    return this.adsResearchService.getAdDetail(user.organizationId, {
-      adAccountId,
-      brandId: this.resolveAuthorizedBrandId(user, brandId),
-      channel,
-      credentialId,
-      id,
-      loginCustomerId,
-      platform,
-      source,
-    });
+    return this.adsResearchService.getAdDetail(
+      user.organizationId,
+      {
+        adAccountId,
+        brandId: this.resolveAuthorizedBrandId(user, brandId),
+        channel,
+        credentialId,
+        id,
+        loginCustomerId,
+        platform,
+        source,
+      },
+      user,
+    );
   }
 
   @RateLimit(RateLimitPresets.generationStart)
@@ -264,11 +272,15 @@ export class AdsResearchController {
     @Body() body: AdsResearchActionDto,
   ) {
     const brandId = await this.authorizeBodyBrand(user, body.brandId);
-    return this.adsResearchService.generateAdPack(user.organizationId, {
-      ...body,
-      userId: user.userId ?? user.id,
-      brandId,
-    });
+    return this.adsResearchService.generateAdPack(
+      user.organizationId,
+      {
+        ...body,
+        userId: user.userId ?? user.id,
+        brandId,
+      },
+      user,
+    );
   }
 
   @Post('remix-workflow')
@@ -279,12 +291,15 @@ export class AdsResearchController {
     @Body() body: AdsResearchActionDto,
   ) {
     const brandId = await this.authorizeBodyBrand(user, body.brandId);
-    return this.adsResearchService.createRemixWorkflow({
-      ...body,
-      brandId,
-      organizationId: user.organizationId,
-      userId: user.userId ?? user.id,
-    });
+    return this.adsResearchService.createRemixWorkflow(
+      {
+        ...body,
+        brandId,
+        organizationId: user.organizationId,
+        userId: user.userId ?? user.id,
+      },
+      user,
+    );
   }
 
   /**
@@ -317,12 +332,15 @@ export class AdsResearchController {
     @Body() body: AdsResearchLaunchPrepDto,
   ) {
     const brandId = await this.authorizeBodyBrand(user, body.brandId);
-    return this.adsResearchService.prepareCampaignForReview({
-      ...body,
-      brandId,
-      organizationId: user.organizationId,
-      userId: user.userId ?? user.id,
-    });
+    return this.adsResearchService.prepareCampaignForReview(
+      {
+        ...body,
+        brandId,
+        organizationId: user.organizationId,
+        userId: user.userId ?? user.id,
+      },
+      user,
+    );
   }
 
   /**

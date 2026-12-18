@@ -2,7 +2,7 @@ import {
   createTestQueryClient,
   queryClientWrapper,
 } from '@app-tests/query-client.harness';
-import type { AgentThread } from '@genfeedai/agent';
+import { type AgentThread, useAgentChatStore } from '@genfeedai/agent';
 import { resetDesktopLocalToolsCache } from '@genfeedai/agent/hooks/use-desktop-local-tools';
 import type {
   AgentChatMessage,
@@ -10,7 +10,7 @@ import type {
 } from '@genfeedai/agent/models/agent-chat.model';
 import { AgentThreadKind, AgentThreadStatus } from '@genfeedai/contracts';
 import type { IDesktopCliAgentTurnEvent } from '@genfeedai/contracts/desktop';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import AgentThreadsPanel from './AgentThreadsPanel';
@@ -208,6 +208,7 @@ const section = (name: string) =>
 
 describe('AgentThreadsPanel', () => {
   beforeEach(() => {
+    useAgentChatStore.setState({ snoozedThreadIds: new Set<string>() });
     getMessages.mockClear();
     chatStream.mockClear();
     respondToUiAction.mockClear();
@@ -579,10 +580,72 @@ describe('AgentThreadsPanel', () => {
       expect(onReopenThread).toHaveBeenCalledWith('done');
     });
 
-    it('has no row menu where the surface offers no action', () => {
-      renderPanel();
+    it('returns a background generation to review after the panel remounts', async () => {
+      const user = userEvent.setup();
+      const store = useAgentChatStore.getState();
+      store.setThreads([
+        makeThread('video', 'Video take', { runStatus: 'completed' }),
+      ]);
+      store.trackUiActionRun('video', {
+        action: 'confirm_generate_media',
+        runId: 'take',
+        sourceId: 'card',
+      });
+      const panel = renderPanel({
+        threads: useAgentChatStore.getState().threads,
+      });
+      await user.click(
+        screen.getByRole('button', { name: 'Actions for Video take' }),
+      );
+      await user.click(
+        await screen.findByRole('menuitem', { name: 'Wait for generation' }),
+      );
+      expect(section('Snoozed')).toHaveTextContent('Snoozed· 1');
+      panel.unmount();
+      act(() =>
+        store.settleUiActionRun('video', 'take', { status: 'completed' }),
+      );
+      renderPanel({ threads: useAgentChatStore.getState().threads });
+      expect(
+        within(
+          screen.getByTestId('agent-threads-panel-group-readyForReview'),
+        ).getByText('Video take'),
+      ).toBeVisible();
+      expect(screen.queryByText('Snoozed')).toBeNull();
+    });
 
-      expect(screen.queryByRole('button', { name: /^Actions for/ })).toBeNull();
+    it('snoozes a working row, finds it by search and lets the operator restore it', async () => {
+      const user = userEvent.setup();
+      renderPanel();
+      expect(
+        screen.queryByRole('button', { name: 'Actions for Pick a hook' }),
+      ).toBeNull();
+      const menu = () =>
+        screen.getByRole('button', { name: 'Actions for Cut the trailer' });
+      await user.click(menu());
+      await user.click(
+        await screen.findByRole('menuitem', { name: 'Wait for generation' }),
+      );
+      expect(section('Snoozed')).toHaveAttribute('aria-expanded', 'false');
+      expect(
+        screen.queryByRole('link', { name: /Cut the trailer/ }),
+      ).toBeNull();
+      expect(screen.getByText('Trailer cut')).toBeVisible();
+      await user.type(
+        screen.getByLabelText('Search threads'),
+        'Cut the trailer',
+      );
+      expect(section('Snoozed')).toHaveAttribute('aria-expanded', 'true');
+      await user.click(menu());
+      await user.click(
+        await screen.findByRole('menuitem', { name: 'Unsnooze' }),
+      );
+      expect(screen.queryByText('Snoozed')).toBeNull();
+      expect(
+        within(
+          screen.getByTestId('agent-threads-panel-group-working'),
+        ).getByText('Cut the trailer'),
+      ).toBeVisible();
     });
 
     it('lists resolved threads the store never loaded', async () => {

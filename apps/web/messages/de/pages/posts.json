@@ -15,6 +15,7 @@
       "reviewLink": "Prüfwarteschlange öffnen",
       "scheduled": "Geplant"
     },
+    "showMore": "Mehr anzeigen",
     "dropBlocked": "Diese Veröffentlichung kann gerade nicht verschoben werden",
     "dropMissingSchedule": "Diese Veröffentlichung hat kein geplantes Datum, auf das sie verschoben werden könnte",
     "dropRefused": "Diese Spalte kann nicht durch Ziehen einer Karte geändert werden",
@@ -56,6 +57,7 @@
       "publishNow": "Jetzt veröffentlichen",
       "remix": "Remixen",
       "repurpose": "Wiederverwenden",
+      "translate": "Übersetzen",
       "schedule": "Planen",
       "scheduling": "Wird geplant…",
       "threadLengthOption": "{count} Tweets",
@@ -146,6 +148,17 @@
       "title": "Wie soll dies zu TikTok gelangen?"
     },
     "cardBody": {
+      "impressions": "Impressionen",
+      "reach": "Erreichte Mitglieder",
+      "reactions": "Reaktionen",
+      "comments": "Kommentare",
+      "reshares": "Geteilte Beiträge",
+      "saves": "Gespeichert",
+      "sends": "Gesendet",
+      "clicks": "Linkklicks",
+      "followersGained": "Neue Follower",
+      "profileViews": "Profilaufrufe",
+      "upvoteRatio": "Anteil positiver Stimmen",
       "publishedOn": "Veröffentlicht am {date}",
       "title": "Titel",
       "enterPostTitle": "Titel des Beitrags eingeben",
@@ -378,6 +391,7 @@
         "deletePost": "Beitrag löschen",
         "createRemix": "Remix erstellen",
         "repurposeToAnotherChannel": "Für einen anderen Kanal umwidmen",
+        "translatePost": "Übersetzen",
         "openOnPlatform": "Auf der Plattform öffnen"
       },
       "tableActions": {
@@ -388,7 +402,8 @@
         "editPost": "Beitrag bearbeiten",
         "delete": "Löschen",
         "createRemix": "Remix erstellen",
-        "repurposeToAnotherChannel": "Für einen anderen Kanal umwidmen"
+        "repurposeToAnotherChannel": "Für einen anderen Kanal umwidmen",
+        "translatePost": "Übersetzen"
       },
       "columns": {
         "viewIngredient": "Zutat ansehen",

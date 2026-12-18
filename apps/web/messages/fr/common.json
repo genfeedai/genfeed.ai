@@ -1,4 +1,24 @@
 {
+  "draftFeedback": {
+    "older": "Afficher les liens plus anciens",
+    "title": "Avis externe",
+    "thanks": "Merci pour votre avis.",
+    "notice": "Lisez le brouillon et envoyez un commentaire. Votre avis ne permet ni de valider ni de publier ce contenu.",
+    "note": "Votre commentaire",
+    "unavailable": "Lien indisponible. Il a peut-être expiré, été utilisé ou révoqué, ou le brouillon a changé.",
+    "submit": "Envoyer",
+    "open": "Lire le brouillon",
+    "help": "Toute personne disposant du lien peut lire le texte et envoyer un commentaire. Modifier le brouillon invalide le lien. Copiez-le avant de fermer.",
+    "expiry": "Durée",
+    "days": "{count, plural, one {# jour} other {# jours}}",
+    "create": "Créer un lien",
+    "link": "Copier le lien",
+    "error": "Mise à jour impossible. Vérifiez vos accès.",
+    "version": "Brouillon du {date}",
+    "revoked": "Révoqué",
+    "until": "Expire le {date}",
+    "revoke": "Révoquer"
+  },
   "organicSearch": {
     "aiSearch": "Aperçus IA et Mode IA de Google",
     "archive": "Télécharger l’historique quotidien (CSV)",
@@ -69,6 +89,24 @@
       "rail": {
         "label": "Barre latérale",
         "reset": "Rétablir la barre latérale par défaut"
+      },
+      "defaultModels": {
+        "title": "Modèles par défaut",
+        "description": "Pour vous uniquement. Chaque tâche démarre avec le modèle choisi ici, dans toutes les marques. Les tâches programmées gardent les modèles de la marque.",
+        "inherit": "Utiliser la valeur de la marque ou de l’organisation",
+        "retired": "Retiré",
+        "retiredHelp": "Ce modèle n’est plus disponible. Choisissez-en un autre.",
+        "saveError": "Impossible d’enregistrer le modèle",
+        "copywriting": "Rédaction",
+        "copywritingDescription": "Posts, légendes, articles, scripts, fils et accroches.",
+        "rewriting": "Réécriture et modifications",
+        "rewritingDescription": "Raccourcit, corrige ou modifie un texte existant.",
+        "image": "Image",
+        "imageEdit": "Retouche d’image",
+        "video": "Vidéo",
+        "imageToVideo": "Image vers vidéo",
+        "voice": "Voix",
+        "music": "Musique"
       },
       "mcpApproval": {
         "cardTitle": "Approbations MCP",
@@ -283,6 +321,7 @@
           "write": "Écriture"
         },
         "resources": {
+          "ads": "Comptes publicitaires",
           "analytics": "Analytique",
           "articles": "Articles",
           "brands": "Marques et contexte de marque",
@@ -903,10 +942,6 @@
       "unavailable": "Les paramètres des modules sont indisponibles. Rechargez avant d'effectuer des modifications.",
       "retry": "Réessayer le chargement",
       "modules": {
-        "agent": {
-          "label": "Agent",
-          "description": "Discutez avec votre agent sur une page entière."
-        },
         "playground": {
           "label": "Playground",
           "description": "Générez et affinez des images, vidéos, audios et textes avec des crédits."
@@ -922,6 +957,10 @@
         "analytics": {
           "label": "Analytique",
           "description": "Suivez les performances et les statistiques."
+        },
+        "ads": {
+          "label": "Publicités",
+          "description": "Consultez et gérez vos publicités en cours."
         },
         "motion": {
           "label": "Motion",
@@ -986,6 +1025,7 @@
     }
   },
   "sidebar": {
+    "newPost": "Nouvelle publication",
     "clearBrandSelection": "Effacer la sélection de marque",
     "collapse": "Réduire la barre latérale",
     "expand": "Développer la barre latérale",
@@ -993,6 +1033,8 @@
     "workspace": "Espace de travail"
   },
   "menu": {
+    "agentPolicies": "Règles des agents",
+    "agentConnections": "Connexions aux agents",
     "overview": "Vue d’ensemble",
     "inbox": "Boîte de réception",
     "tasks": "Tâches",
@@ -1003,6 +1045,7 @@
     "hooks": "Accroches",
     "insights": "Analyses",
     "newsletter": "Newsletter",
+    "shortLinks": "Liens courts",
     "outliers": "Cas atypiques",
     "performanceLab": "Laboratoire de performance",
     "posts": "Publications",
@@ -1095,6 +1138,7 @@
     "connectors": "Connecteurs",
     "help": "Aide",
     "settings": "Paramètres",
+    "searchConnectors": "Rechercher des connecteurs",
     "searchSettings": "Rechercher dans les paramètres",
     "noSettingsMatch": "Aucun paramètre ne correspond à « {query} ».",
     "organizationSettings": "Paramètres de l’organisation",
@@ -1155,6 +1199,10 @@
     "analytics": {
       "label": "Analyses",
       "description": "Mesurez les résultats."
+    },
+    "ads": {
+      "label": "Publicités",
+      "description": "Gérez vos publicités."
     },
     "automation": {
       "label": "Automatisation",
@@ -1275,6 +1323,14 @@
       "description": "Rédigez des éditions, gérez les abonnés et suivez la distribution des e-mails."
     }
   },
+  "seatRetention": {
+    "title": "Accès après résiliation",
+    "help": "Conservez jusqu’à {count} comptes à partir du {date}, dont un propriétaire. Sans sélection, priorité au propriétaire le plus ancien, puis aux autres propriétaires, administrateurs et membres.",
+    "owner": "Propriétaire",
+    "save": "Enregistrer",
+    "saved": "Sélection enregistrée.",
+    "error": "Échec. Rechargez la page et réessayez."
+  },
   "apps": {
     "title": "Applications",
     "breadcrumbLabel": "Fil d’Ariane",
@@ -1305,6 +1361,13 @@
       "automate": "Exécutez des workflows et des programmes sur votre contenu."
     },
     "catalog": {
+      "ads": {
+        "description": "Gérez vos campagnes publicitaires.",
+        "summary": "Consultez les résultats des comptes publicitaires connectés et modifiez les campagnes si vous en avez le droit.",
+        "highlightOne": "Analysez les performances des campagnes",
+        "highlightTwo": "Consultez les ensembles de publicités et les publicités",
+        "highlightThree": "Modifiez ou suspendez les campagnes"
+      },
       "playground": {
         "description": "Générez images, vidéos, audio et texte à partir d’un prompt.",
         "summary": "Votre canevas ouvert pour la génération ponctuelle. Écrivez un prompt, choisissez un modèle et affinez le résultat jusqu’à ce qu’il convienne. Tout ce que vous créez est enregistré dans votre Bibliothèque.",
@@ -1610,7 +1673,8 @@
     "agent": {
       "input_requested": "L'agent attend votre réponse",
       "review_changed": "Examen de l'agent mis à jour",
-      "review_expired": "Examen de l'agent expiré"
+      "review_expired": "Examen de l'agent expiré",
+      "paused_low_credits": "Agent en pause : crédits insuffisants"
     },
     "social": {
       "replies": "Nouvelles réponses à vos publications"
@@ -1886,6 +1950,7 @@
         "mediaInvite": "Besoin d'images, de vidéo ou d'audio ?",
         "mediaInviteAction": "Connecter tous les outils",
         "tiles": {
+          "ads": "Publicités",
           "analytics": "Analytique",
           "articles": "Articles",
           "brands": "Marques",
@@ -1923,6 +1988,7 @@
       "actions": {
         "copied": "Copié",
         "copy": "Copier",
+        "openMobile": "Ouvrir Genfeed",
         "tryAgain": "Réessayer"
       },
       "awaiting": {
@@ -2172,6 +2238,7 @@
       "readyForReview": "Prêts à relire",
       "recent": "Récents",
       "resolved": "Résolus",
+      "snoozed": "En attente",
       "working": "En cours"
     },
     "handoff": {
@@ -2261,6 +2328,8 @@
     "steerFailed": "Impossible d'envoyer. Réessayez.",
     "steerPlaceholder": "Dites à ce fil quoi modifier",
     "threads": "Fils",
+    "unsnooze": "Réafficher",
+    "waitForGeneration": "Attendre la fin de la génération",
     "untitled": "Sans titre"
   },
   "contextSidebar": {
@@ -2280,6 +2349,7 @@
     "details": "Détails",
     "label": "Panneau latéral",
     "newThread": "Nouveau fil",
+    "contextUnavailable": "Aucune barre latérale disponible sur cette page.",
     "openContext": "Ouvrir le contexte",
     "openFullPage": "Ouvrir en pleine page",
     "chat": "Chat",
@@ -2371,7 +2441,16 @@
       "approve": "Approuver",
       "approveError": "Échec de l'approbation de l'élément",
       "approvePost": "Approuver la publication",
-      "workflowFailed": "L'exécution du workflow a échoué."
+      "pastRun": "Exécution passée",
+      "markResolved": "Marquer comme résolue",
+      "resolveError": "Impossible de marquer cette exécution comme résolue.",
+      "showMore": "Afficher {count} de plus",
+      "showLess": "Afficher moins",
+      "allReviews": "Voir toutes les validations",
+      "saveFailed": "Le résultat n’a pas pu être enregistré. Vérifiez la bibliothèque.",
+      "checkConnection": "Vérifiez la connexion au fournisseur et ses autorisations.",
+      "checkCredits": "Vérifiez le solde de crédits de l’espace de travail.",
+      "workflowFailed": "Vérifiez les données d’entrée et les paramètres du workflow."
     },
     "credentials": {
       "addBrand": "Ajouter une marque",
@@ -2486,8 +2565,10 @@
       "status": {
         "lastRunFailed": "Dernière exécution échouée",
         "paused": "En pause",
-        "pausedAfterFailures": "En pause après {count, plural, one {# exécution échouée} other {# exécutions échouées}}"
-      }
+        "pausedAfterFailures": "En pause après {count, plural, one {# exécution échouée} other {# exécutions échouées}}",
+        "pausedLowCredits": "En pause : crédits insuffisants ({threshold} requis)"
+      },
+      "topUp": "Ajouter des crédits"
     },
     "scheduled": {
       "title": "Planifié",
@@ -2581,6 +2662,24 @@
       }
     },
     "agentDetail": {
+      "dailyVideos": {
+        "budget": "Budget quotidien",
+        "count": "Vidéos par jour",
+        "countOff": "Désactivé",
+        "off": "Activez les vidéos quotidiennes pour recevoir chaque jour de nouvelles vidéos à approuver, basées sur votre marque, l’actualité et les tendances.",
+        "on": "Chaque vidéo attend votre approbation. Le budget couvre tout ce que crée cet agent : un petit budget donne moins de vidéos ce jour-là.",
+        "saveError": "Impossible d’enregistrer le plan de vidéos quotidiennes",
+        "saved": "Plan de vidéos quotidiennes enregistré",
+        "style": "Style",
+        "styles": {
+          "cinematic": "Cinématographique",
+          "news_explainer": "Actualité expliquée",
+          "none": "L’agent décide",
+          "product_demo": "Démonstration produit",
+          "ugc": "Contenu utilisateur (UGC)"
+        },
+        "title": "Vidéos quotidiennes"
+      },
       "activate": "Activer",
       "activityDailyReport": "Rapport quotidien",
       "activityExecution": "Exécution — {status}",
@@ -2615,6 +2714,9 @@
       "loadingContent": "Chargement du contenu de l'agent…",
       "loadingReport": "Chargement du dernier rapport…",
       "needsYouFailures": "{count, plural, one {# exécution consécutive a échoué} other {# exécutions consécutives ont échoué}}.",
+      "needsYouLowCredits": "En pause jusqu'à ce que votre organisation ait au moins {threshold} crédits. L'agent reprend seul à sa prochaine exécution après l'ajout de crédits.",
+      "pausedLowCredits": "En pause : crédits insuffisants",
+      "topUp": "Ajouter des crédits",
       "needsYouPendingReview": "{count, plural, one {# publication attend} other {# publications attendent}} une relecture.",
       "needsYouTitle": "Besoin de vous",
       "noRecommendations": "Aucune recommandation d'allocation pour l'instant.",
@@ -2853,6 +2955,7 @@
       "statsTotal": "Total",
       "statsActive": "Actives",
       "statsCompleted": "Terminées",
+      "statsCancelled": "Annulées",
       "statsFailed": "Échouées",
       "statsCredits": "Crédits",
       "statsDegraded": "Les statistiques peuvent être obsolètes ; nouvelle tentative en cours.",
@@ -2879,6 +2982,9 @@
       "title": "Exécuter le workflow"
     },
     "workflows": {
+      "bot": {
+        "backToAutomation": "Retour à l'automatisation"
+      },
       "actions": {
         "archive": "Archiver",
         "delete": "Supprimer",
@@ -3147,7 +3253,10 @@
       "needsReview": "À examiner",
       "needsReviewCompact": "À examiner",
       "readOnly": "Lecture seule",
-      "review": "Examiner"
+      "review": "Examiner",
+      "openExternal": "Ouvrir",
+      "readSynced": "Lecture synchronisée",
+      "replyingToPost": "En réponse à la publication"
     },
     "dmReconnect": {
       "action": "Reconnecter X",
@@ -3157,7 +3266,8 @@
     },
     "empty": {
       "chooseBrandToConnect": "Choisissez une marque dans les filtres de conversation avant de connecter un compte.",
-      "noMessages": "Aucun message dans ce fil pour l'instant."
+      "noMessages": "Aucun message dans ce fil pour l'instant.",
+      "connectAccountsBody": "Les commentaires et messages privés de vos réseaux connectés apparaîtront dans la liste des conversations."
     },
     "pagination": {
       "conversationPage": "Page {page} sur {pages}",
@@ -3185,7 +3295,8 @@
         "linkedin": "LinkedIn",
         "tiktok": "TikTok",
         "twitter": "X / Twitter",
-        "youtube": "YouTube"
+        "youtube": "YouTube",
+        "threads": "Threads"
       },
       "previousPage": "Page précédente des conversations",
       "searchAria": "Rechercher dans les conversations sociales",
@@ -3207,10 +3318,21 @@
         "resolved": "Résolues",
         "review": "À examiner",
         "unread": "Non lues"
-      }
+      },
+      "markAllRead": "Tout marquer comme lu",
+      "syncIssuesAria": "Voir les erreurs de synchronisation",
+      "syncIssuesTooltip": "Erreurs de synchronisation",
+      "syncStatusAria": "Voir l’état de synchronisation",
+      "syncStatusTooltip": "État de synchronisation"
     },
     "title": "Messages",
-    "unreadBadge": "{count, plural, one {# conversation non lue} other {# conversations non lues}}"
+    "unreadBadge": "{count, plural, one {# conversation non lue} other {# conversations non lues}}",
+    "syncHealth": {
+      "description": "Dernier état de synchronisation de vos réseaux connectés.",
+      "done": "Fermer",
+      "syncNow": "Synchroniser",
+      "title": "État de synchronisation des canaux"
+    }
   },
   "modelProviderContract": {
     "discoveredAtLabel": "Découvert :",
@@ -3344,13 +3466,17 @@
     "card": {
       "actions": {
         "copyPrompt": "Copier le prompt",
+        "disclosureOnly": "Publicité à titre informatif uniquement — remix impossible",
+        "inspectAd": "Inspecter {title}",
         "openSource": "Ouvrir la source",
         "remix": "Remixer",
         "remixUnavailable": "Remix indisponible",
+        "saveAd": "Enregistrer la publicité",
         "saveBrief": "Enregistrer le brief",
         "savingBrief": "Enregistrement du brief…",
         "selectedAsContext": "Sélectionné comme contexte",
         "sendToAgent": "Demander à l'agent",
+        "unsaveAd": "Retirer la publicité enregistrée",
         "useAsContext": "Utiliser comme contexte"
       },
       "notifications": {
@@ -3375,19 +3501,35 @@
       },
       "rank": "Rang n° {rank}",
       "velocityPerHour": "{value}/h",
+      "paidBadge": "Payant",
+      "provenBadge": "Éprouvé",
+      "readOn": "Lu le",
+      "versions": "{count} versions",
       "videoBadge": "Vidéo",
+      "reelBadge": "Reel",
+      "carousel": "Images de {title}",
+      "previousSlide": "Image précédente",
+      "nextSlide": "Image suivante",
       "followingReason": "Source que vous suivez",
       "savedReason": "Référence enregistrée",
       "topicReason": "Sujet de marque : {topic}",
       "brandReason": "Recherche liée à la marque",
       "published": "Publié",
-      "observed": "Observé",
-      "dateUnavailable": "date indisponible",
-      "timeUnavailable": "heure indisponible",
-      "metricsUnavailable": "Mesures indisponibles"
+      "observed": "Observé"
     },
     "desk": {
       "filters": {
+        "origin": "Payant / Organique",
+        "origins": {
+          "all": "Tous",
+          "organic": "Organique",
+          "paid": "Payant"
+        },
+        "proven": "Éprouvé",
+        "provenOptions": {
+          "all": "Tous",
+          "proven": "Éprouvé ({days}j+ ou {versions}+ versions)"
+        },
         "source": "Source",
         "menu": "Filtres",
         "clear": "Effacer les filtres",
@@ -3406,7 +3548,8 @@
           "velocity": "Vélocité",
           "virality": "Viralité",
           "recency": "Récence",
-          "engagement": "Engagement"
+          "engagement": "Engagement",
+          "days_running": "Jours de diffusion"
         }
       },
       "title": "Découverte",
@@ -3458,6 +3601,7 @@
         "followSource": "Suivre la source",
         "manageSources": "Gérer les sources",
         "syncAll": "Tout synchroniser",
+        "watchCompetitors": "Suivre des concurrents",
         "manageSourcesDescription": "{count, plural, one {# source suivie pour cette marque.} other {# sources suivies pour cette marque.}}",
         "noSourcesFollowed": "Aucune source suivie pour l'instant.",
         "list": "Liste",
@@ -3489,6 +3633,7 @@
         "all": "Tout",
         "trends": "Tendances publiques",
         "imported": "Importées",
+        "ads": "Publicités concurrentes",
         "outliers": "Outliers"
       },
       "forYou": "Pour vous",
@@ -3702,6 +3847,7 @@
       "upscale": "Agrandir",
       "extend": "Prolonger la vidéo",
       "editor": "Ouvrir l'éditeur",
+      "finishVideo": "Finaliser cette vidéo",
       "availability": {
         "sourceUnavailable": "Cette source est indisponible dans l'espace de travail et la marque actuels.",
         "modelUnavailable": "Un modèle pris en charge est indisponible. Actualisez les modèles avant de continuer.",
@@ -3731,6 +3877,17 @@
       "trimStartHint": "Un nouveau début, la même chute",
       "zoom": "Léger zoom",
       "zoomHint": "Recadrage d'environ 5 % depuis le centre"
+    },
+    "translate": {
+      "confirmAction": "{count, plural, =0 {Traduire} one {Traduire · # langue} other {Traduire · # langues}}",
+      "description": "La voix est doublée et les lèvres sont synchronisées. Chaque langue devient une version distincte de cette vidéo. Le traitement passe par votre compte HeyGen connecté et est facturé par HeyGen.",
+      "dialogLabel": "Traduire la vidéo",
+      "failed": "La vidéo n’a pas pu être traduite",
+      "languages": "Langues",
+      "notVideo": "Seules les vidéos peuvent être traduites",
+      "partial": "{count, plural, one {Traduction lancée} other {# traductions lancées}}. Non traduit, non facturé : {languages}",
+      "started": "{count, plural, one {Traduction lancée. Elle apparaîtra comme version.} other {# traductions lancées. Elles apparaîtront comme versions.}}",
+      "unconfirmed": "HeyGen n’a pas encore répondu pour : {languages}. Le rendu est peut-être en cours, ne le relancez pas. Les vidéos terminées apparaîtront comme versions."
     },
     "upscale": {
       "confirmAction": "{cost, plural, one {Agrandir · # crédit} other {Agrandir · # crédits}}",
@@ -3764,6 +3921,8 @@
     "openCount": "Ouvrir les notifications, {count} non lues",
     "close": "Fermer les notifications",
     "closeCount": "Fermer les notifications, {count} non lues",
+    "showRead": "Afficher les notifications lues",
+    "hideRead": "Masquer les notifications lues",
     "readAll": "Tout marquer comme lu",
     "markRead": "Marquer comme lu",
     "retry": "Réessayer",

@@ -80,12 +80,12 @@ export default function MissionControl() {
 
   return (
     <Container
-      label="Workflow Executions"
+      label="Runs"
       titleVisibility="sr-only"
       leading={
         <SearchField
           onChange={(event) => setSearchQuery(event.target.value)}
-          placeholder="Search workflow executions"
+          placeholder="Search runs"
           value={searchQuery}
         />
       }

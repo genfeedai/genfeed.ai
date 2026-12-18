@@ -191,6 +191,7 @@ describe('StudioDelegationRunnerService end-to-end', () => {
     // 1. Start a lead turn and verify both `genfeed` and `genfeed_studio` MCP servers are configured.
     await runtimeService.startTurn(
       {
+        brandId: 'brand-owner',
         prompt: 'Plan YouTube thumbnails',
         runtimeKey: 'local/claude-cli',
         turnId: 'turn_lead_1234',
@@ -250,6 +251,7 @@ describe('StudioDelegationRunnerService end-to-end', () => {
     expect(delegations).toHaveLength(1);
     const taskId = delegations[0].taskId;
     expect(delegations[0].status).toBe('working');
+    expect(delegations[0].brandId).toBe('brand-owner');
 
     // Emit streaming text + completion from the specialist child process.
     const specialistProc = processes[1];
@@ -275,6 +277,12 @@ describe('StudioDelegationRunnerService end-to-end', () => {
     specialistProc.exit(0);
 
     await completedPromise;
+    expect(controlPlane.getDelegation(taskId)?.childThreadId).toBe(
+      'thread_cloud_2',
+    );
+    expect(controlPlane.getThreadLineage('thread_cloud_2').parentThreadId).toBe(
+      'thread_cloud_1',
+    );
     expect(controlPlane.getDelegation(taskId)?.status).toBe('completed');
     expect(controlPlane.getDelegation(taskId)?.summary).toContain(
       '3 thumbnail concepts ready.',

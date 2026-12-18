@@ -24,6 +24,7 @@ export const CHRISTMAS_PURCHASE_EVENT = 'event_purchase';
 
 type AdFunnelProperties = Pick<
   EventPageAnalyticsProperties,
+  | 'slug'
   | 'currency'
   | 'locale'
   | 'lookCount'
@@ -47,19 +48,26 @@ function pushAdFunnelEvent(
     ...(properties.locale ? { locale: properties.locale } : {}),
     lookCount: properties.lookCount,
     photos: properties.photos,
-    slug: 'christmas',
+    slug: properties.slug,
     value: properties.value,
   });
 }
 
-/** One analytics call for the Christmas pages, with the same slug on every event. */
+/** A Christmas page names no event; the shared film flow says whose film it is. */
+type TrackedProperties<T extends { slug: unknown }> = Omit<T, 'slug'> &
+  Partial<Pick<T, 'slug'>>;
+
+/** One analytics call for the event pages, with the event's slug on each. */
 export function trackChristmas(
   event: EventPageEvent,
-  properties: Omit<EventPageAnalyticsProperties, 'slug'> = {},
+  {
+    slug = 'christmas',
+    ...properties
+  }: TrackedProperties<EventPageAnalyticsProperties> = {},
 ): void {
-  captureWebsiteAnalyticsEvent(event, { ...properties, slug: 'christmas' });
+  captureWebsiteAnalyticsEvent(event, { ...properties, slug });
   if (AD_FUNNEL_EVENTS.has(event)) {
-    pushAdFunnelEvent(event, properties);
+    pushAdFunnelEvent(event, { ...properties, slug });
   }
 }
 
@@ -67,8 +75,11 @@ export function trackChristmas(
  * A paid order, for the ad platforms only. PostHog already gets `event_paid`
  * from the server, once per order, so this does not go there a second time.
  */
-export function trackChristmasPurchase(properties: AdFunnelProperties): void {
-  pushAdFunnelEvent(CHRISTMAS_PURCHASE_EVENT, properties);
+export function trackChristmasPurchase({
+  slug = 'christmas',
+  ...properties
+}: TrackedProperties<AdFunnelProperties>): void {
+  pushAdFunnelEvent(CHRISTMAS_PURCHASE_EVENT, { ...properties, slug });
 }
 
 export { WEBSITE_ANALYTICS_EVENTS };

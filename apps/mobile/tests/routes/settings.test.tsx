@@ -1,5 +1,6 @@
 import { nativeThemeColors } from '@genfeedai/ui/semantic/mobile';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useRouter } from 'expo-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { setPreferenceMock, useMobileThemeMock } = vi.hoisted(() => ({
@@ -11,7 +12,7 @@ vi.mock('@/contexts/theme-context', () => ({
   useMobileTheme: useMobileThemeMock,
 }));
 
-import Settings from '@/app/(protected)/settings';
+import Settings from '@/app/(protected)/(tabs)/settings';
 
 describe('mobile Settings', () => {
   beforeEach(() => {
@@ -23,6 +24,24 @@ describe('mobile Settings', () => {
       resolvedTheme: 'dark',
       setPreference: setPreferenceMock,
     });
+  });
+
+  it('only offers the three finished native apps alongside settings', () => {
+    const push = vi.fn();
+    vi.mocked(useRouter).mockReturnValue({ ...useRouter(), push });
+    render(<Settings />);
+    expect(screen.queryAllByRole('link')).toHaveLength(0);
+    expect(
+      screen.getAllByRole('button').map((button) => button.textContent),
+    ).toEqual(['Create', 'Review', 'Analytics', 'Sign out']);
+    for (const [label, route] of [
+      ['Create', '/generate'],
+      ['Review', '/review'],
+      ['Analytics', '/analytics'],
+    ] as const) {
+      fireEvent.click(screen.getByRole('button', { name: label }));
+      expect(push).toHaveBeenLastCalledWith(route);
+    }
   });
 
   it('offers accessible System, Light, and Dark appearance controls', () => {

@@ -21,6 +21,8 @@ import { ActivityRecorderService } from '@api/services/activity-recording/activi
 import { ByokService } from '@api/services/byok/byok.service';
 import { TextGenerationCreditsService } from '@api/services/byok/text-generation-credits.service';
 import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
+import { testTextTaskModel } from '@api/services/text-task-model/text-task-model.fixture';
+import { TextTaskModelService } from '@api/services/text-task-model/text-task-model.service';
 import {
   ActivityKey,
   ArticleCategory,
@@ -187,6 +189,7 @@ describe('ArticlesOperationsController', () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [ArticlesOperationsController],
       providers: [
+        { provide: TextTaskModelService, useValue: testTextTaskModel() },
         ArticleGenerationCreditsService,
         TextGenerationCreditsService,
         { provide: ByokService, useValue: mockByokService },
@@ -378,6 +381,7 @@ describe('ArticlesOperationsController', () => {
 
       expect(service.resolveArticleCycleModelConfig).toHaveBeenCalledWith(
         mockPublicMetadata.organization,
+        mockPublicMetadata.brand,
         MODEL_KEYS.REPLICATE_GOOGLE_GEMINI_3_PRO,
       );
       expect(service.generateArticles).toHaveBeenCalledWith(
@@ -474,6 +478,7 @@ describe('ArticlesOperationsController', () => {
 
       expect(service.resolveArticleCycleModelConfig).toHaveBeenCalledWith(
         mockPublicMetadata.organization,
+        mockPublicMetadata.brand,
         undefined,
       );
     });

@@ -68,7 +68,8 @@ jobs:
         run: |
           mkdir unpacked
           unzip -q chrome-mv3-prod.zip -d unpacked
-          node ../../../../../scripts/ci/delivery-readiness.mjs browser-store-manifest unpacked/manifest.json
+          node ../../../scripts/ci/delivery-readiness.mjs browser-store-manifest unpacked/manifest.json
+          node ../../../scripts/ci/delivery-readiness.mjs browser-store-bundle unpacked
           rm chrome-mv3-prod.zip
           (cd unpacked && zip -q -r ../chrome-mv3-prod.zip .)
           rm -rf unpacked

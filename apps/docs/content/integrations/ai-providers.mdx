@@ -126,9 +126,16 @@ API v3. Avatar IDs are renderable look IDs from `/v3/avatars/looks`; character
 group IDs are separate. Photo animation uses an image input to `/v3/videos`.
 The prompt-driven HeyGen Video model uses `/v3/models/videos`.
 
-Catalogs follow provider cursors. Connected organization keys expose their own
-private looks and voices alongside public presets. Platform reference catalogs
-contain public entries only.
+On Genfeed Cloud, HeyGen runs on your organization's own key. Add it under
+Connectors → Providers to list avatars and voices and to render. HeyGen bills
+that account and Genfeed charges no credits. Without a key, HeyGen catalogs are
+empty and renders ask you to connect an account.
+
+On a self-hosted install, `HEYGEN_KEY` serves HeyGen's public presets and any
+organization that has not connected its own key.
+
+Catalogs follow provider cursors. A connected key also lists its own private
+looks and voices.
 
 For webhook completion, register the application's
 `/v1/webhooks/heygen/callback` URL through `/v3/webhooks/endpoints` and subscribe

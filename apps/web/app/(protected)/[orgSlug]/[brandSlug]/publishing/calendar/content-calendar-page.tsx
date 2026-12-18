@@ -12,10 +12,7 @@ import {
   ModalEnum,
   ReleaseStatus,
 } from '@genfeedai/contracts';
-import {
-  APP_ROUTES,
-  createArtifactEditorRoute,
-} from '@genfeedai/contracts/constants';
+import { createArtifactEditorRoute } from '@genfeedai/contracts/constants';
 import type { ICalendarSlot } from '@genfeedai/contracts/interfaces';
 import { getPublishingPostHref } from '@helpers/content/posts.helper';
 import { getBrowserTimezone } from '@helpers/formatting/timezone/timezone.helper';
@@ -29,11 +26,13 @@ import { ReleaseGroupsService } from '@services/content/release-groups.service';
 import { NotificationsService } from '@services/core/notifications.service';
 import SubbarOverflowMenu from '@ui/layout/subbar-overflow-menu/SubbarOverflowMenu';
 import { Button } from '@ui/primitives/button';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { FileText, Repeat } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { LazyModalArticle } from '@/components/lazy/modal/LazyModal';
+import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
 import ContentCalendar from '@/features/posts/components/calendar/content-calendar/ContentCalendar';
 import type { ContentCalendarPageProps } from '@/features/posts/props/content-calendar-controller.props';
 import type { ContentCalendarItem } from '@/features/posts/props/content-calendar-page.props';
@@ -73,7 +72,8 @@ export default function ContentCalendarPage({
   const globalFilterQuery = embedded ? searchParams.toString() : '';
   const { brandId, credentials, selectedBrand } = useBrand();
   const { push } = useRouter();
-  const { href, activeHref } = useOrgUrl();
+  const { href } = useOrgUrl();
+  const connectorsHref = useConnectorsModalHref();
   const getIntentProps = usePrefetchOnIntent();
   const translate = useTranslations('pages.publishing.calendar');
   const { openConfirm } = useConfirmModal();
@@ -108,6 +108,7 @@ export default function ContentCalendarPage({
   const {
     articles,
     newsletters,
+    spacingByRelease,
     releases,
     setReleases,
     slots,
@@ -218,7 +219,7 @@ export default function ContentCalendarPage({
 
   const {
     getEventColor,
-    getEventBadge,
+    getEventBadge: statusBadge,
     getEventActions,
     getEventAccounts,
     getEventChannels,
@@ -329,11 +330,33 @@ export default function ContentCalendarPage({
     [href, push],
   );
 
-  const renderEventPreview = useCallback((item: ContentCalendarItem) => {
-    return item.itemType === 'release' ? (
-      <CalendarEventPreview release={item.release} />
-    ) : null;
-  }, []);
+  const getEventBadge = useCallback(
+    (item: ContentCalendarItem) => {
+      const status = statusBadge(item);
+      if (status || item.itemType !== 'release') return status;
+      const warning = spacingByRelease.get(item.release.id)?.[0];
+      return warning
+        ? { label: `${warning.gapMinutes} min gap`, tone: 'warning' as const }
+        : null;
+    },
+    [statusBadge, spacingByRelease],
+  );
+
+  const renderEventPreview = useCallback(
+    (item: ContentCalendarItem) => {
+      return item.itemType === 'release' ? (
+        <>
+          <CalendarEventPreview release={item.release} />
+          {spacingByRelease.get(item.release.id)?.map((warning) => (
+            <InlineMessage key={warning.targetId} tone="warning">
+              {warning.message}
+            </InlineMessage>
+          ))}
+        </>
+      ) : null;
+    },
+    [spacingByRelease],
+  );
 
   const handleDatesChange = useCallback(
     (start: Date, end: Date) => {
@@ -497,7 +520,7 @@ export default function ContentCalendarPage({
         onResumeRelease={handleResumeRelease}
         onRetryTarget={handleRetryTarget}
         pendingAction={pendingAction}
-        reconnectHref={activeHref(APP_ROUTES.SETTINGS.PROFILE)}
+        reconnectHref={connectorsHref('socials')}
         release={selectedRelease}
         seriesControls={
           selectedRelease?.recurrence ? (

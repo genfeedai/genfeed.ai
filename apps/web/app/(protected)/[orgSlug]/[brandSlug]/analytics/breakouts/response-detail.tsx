@@ -9,6 +9,7 @@ import { Heading } from '@ui/typography/heading';
 import { Text } from '@ui/typography/text';
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
+import { analyticsPostLabel } from '@/features/analytics/components/analytics-post-label';
 import PostBreakdown from '@/features/analytics/components/PostBreakdown';
 import type { BreakoutResponseDetailProps } from '@/features/analytics/props/breakout-response-detail.props';
 
@@ -39,7 +40,16 @@ export default function BreakoutResponseDetail({
           {source.format ?? t('unknownFormat')}
         </Text>
         <Text as="p" size="sm" className="break-all">
-          {t('originalPost', { externalId: source.externalId })}
+          {t('originalPost', {
+            externalId: analyticsPostLabel(
+              {
+                platform: response.platform,
+                contentType: source.format,
+                publishedAt: source.publishedAt,
+              },
+              locale,
+            ),
+          })}
         </Text>
         {source.kind === 'post' && source.id && (
           <Link

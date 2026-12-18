@@ -55,7 +55,7 @@ beforeAll(async () => {
     runtime: {
       onInstalled: { addListener: vi.fn() },
       onMessage: { addListener: mocks.addListener },
-      sendMessage: vi.fn().mockResolvedValue(undefined),
+      sendMessage: vi.fn().mockResolvedValue({ opened: true }),
     },
     scripting: { executeScript: mocks.executeScript },
     contextMenus: {
@@ -121,25 +121,41 @@ async function dispatch(request: Record<string, unknown>) {
 }
 
 describe('background user action routing', () => {
-  it('opens the side panel from the clicking tab before any await', async () => {
-    mocks.openPanel.mockClear();
-    vi.mocked(chrome.tabs.query).mockClear();
-    const respond = vi.fn();
-    expect(
-      backgroundListener(
-        {
-          event: 'SHORTCUT_REPLY',
-          payload: { content: 'Post', platform: 'X', url: 'https://x.com/a' },
-        },
-        { tab: { id: 7, url: 'https://x.com/a' } },
-        respond,
-      ),
-    ).toBe(true);
-    expect(mocks.openPanel).toHaveBeenCalledWith({ tabId: 7 });
-    expect(chrome.tabs.query).not.toHaveBeenCalled();
-    await vi.waitFor(() => expect(respond).toHaveBeenCalled());
-    expect(respond).toHaveBeenCalledWith({ success: true });
-  });
+  it.each(['REPLY', 'REMIX'])(
+    'opens %s from the clicking tab before any await and retries a cold panel',
+    async (type) => {
+      vi.mocked(chrome.runtime.sendMessage)
+        .mockRejectedValueOnce(new Error('No listener'))
+        .mockResolvedValueOnce({ opened: true } as never);
+      mocks.openPanel.mockClear();
+      vi.mocked(chrome.tabs.query).mockClear();
+      const respond = vi.fn();
+      expect(
+        backgroundListener(
+          {
+            event: `SHORTCUT_${type}`,
+            payload: { content: 'Post', platform: 'X', url: 'https://x.com/a' },
+          },
+          { tab: { id: 7, windowId: 3, url: 'https://x.com/a' } },
+          respond,
+        ),
+      ).toBe(true);
+      expect(mocks.openPanel).toHaveBeenCalledWith({ tabId: 7 });
+      expect(chrome.tabs.query).not.toHaveBeenCalled();
+      await vi.waitFor(() => expect(respond).toHaveBeenCalled());
+      expect(respond).toHaveBeenCalledWith({ success: true });
+      expect(chrome.runtime.sendMessage).toHaveBeenCalledWith({
+        type: 'OPEN_MODE',
+        windowId: 3,
+        payload: expect.objectContaining({
+          type,
+          content: 'Post',
+          platform: 'X',
+          url: 'https://x.com/a',
+        }),
+      });
+    },
+  );
 
   it('routes autoModel to text generation once', async () => {
     const response = await dispatch({
@@ -846,7 +862,9 @@ describe('background user action routing', () => {
   });
 
   it('does not capture a different active page under the original source URL', async () => {
-    vi.mocked(chrome.tabs.query).mockResolvedValueOnce([
+    vi.mocked<
+      (query: chrome.tabs.QueryInfo) => Promise<Partial<chrome.tabs.Tab>[]>
+    >(chrome.tabs.query).mockResolvedValueOnce([
       {
         id: 2,
         groupId: -1,
@@ -953,6 +971,152 @@ describe('Library references in agent turns', () => {
       content: 'Use this artwork',
     });
   });
+
+  describe('generateReplyWithMedia image readiness polling', () => {
+    const mediaRequest = {
+      event: 'generateReplyWithMedia',
+      mediaType: 'image',
+      platform: 'twitter',
+      postAuthor: '@ada',
+      postContent: 'We just launched.',
+      postId: '1',
+      url: 'https://x.com/ada/status/1',
+    };
+
+    function pngResponse() {
+      return {
+        blob: async () => new Blob(['png-bytes'], { type: 'image/png' }),
+        ok: true,
+      };
+    }
+
+    it('returns an immediately ready generated image without waiting', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'Date'] });
+      try {
+        mocks.generateReplyVariants.mockResolvedValue({
+          hasBrandVoice: true,
+          variants: ['Reply with image'],
+        });
+        mocks.fetch
+          .mockResolvedValueOnce({
+            json: async () => ({ data: { id: 'img-ready' } }),
+            ok: true,
+          })
+          .mockResolvedValueOnce(pngResponse());
+
+        const respond = vi.fn();
+        expect(backgroundListener(mediaRequest, {}, respond)).toBe(true);
+
+        await vi.waitFor(() => expect(respond).toHaveBeenCalled());
+        expect(respond).toHaveBeenCalledWith({
+          mediaDataUrl: expect.stringMatching(/^data:image\/png;base64,/),
+          mediaType: 'image/png',
+          reply: 'Reply with image',
+          success: true,
+        });
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('polls briefly and succeeds when the generated image becomes ready after a few tries', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'Date'] });
+      try {
+        mocks.generateReplyVariants.mockResolvedValue({
+          hasBrandVoice: true,
+          variants: ['Reply after retries'],
+        });
+        mocks.fetch
+          .mockResolvedValueOnce({
+            json: async () => ({ data: { id: 'img-retry' } }),
+            ok: true,
+          })
+          .mockResolvedValueOnce({ ok: false, status: 404 })
+          .mockResolvedValueOnce({ ok: false, status: 404 })
+          .mockResolvedValueOnce(pngResponse());
+
+        const respond = vi.fn();
+        expect(backgroundListener(mediaRequest, {}, respond)).toBe(true);
+
+        await vi.advanceTimersByTimeAsync(1000);
+        await vi.waitFor(() => expect(respond).toHaveBeenCalled());
+
+        expect(respond).toHaveBeenCalledWith({
+          mediaDataUrl: expect.stringMatching(/^data:image\/png;base64,/),
+          mediaType: 'image/png',
+          reply: 'Reply after retries',
+          success: true,
+        });
+        expect(mocks.fetch).toHaveBeenCalledTimes(4);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('stops without media when the workspace changes while the image is being fetched', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'Date'] });
+      try {
+        mocks.generateReplyVariants.mockResolvedValue({
+          hasBrandVoice: true,
+          variants: ['Reply from the first workspace'],
+        });
+        mocks.fetch
+          .mockResolvedValueOnce({
+            json: async () => ({ data: { id: 'img-switched' } }),
+            ok: true,
+          })
+          .mockImplementationOnce(async () => {
+            mocks.workspaceBrand = 'brand-2';
+            return pngResponse();
+          })
+          .mockResolvedValue(pngResponse());
+
+        const respond = vi.fn();
+        expect(backgroundListener(mediaRequest, {}, respond)).toBe(true);
+
+        await vi.advanceTimersByTimeAsync(5000);
+        await vi.waitFor(() => expect(respond).toHaveBeenCalled());
+
+        expect(respond).toHaveBeenCalledWith({
+          error: 'Could not fetch image, reply generated without media',
+          reply: 'Reply from the first workspace',
+          success: true,
+        });
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('falls back to the existing error path when the image is never ready', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'Date'] });
+      try {
+        mocks.generateReplyVariants.mockResolvedValue({
+          hasBrandVoice: true,
+          variants: ['Reply without media'],
+        });
+        mocks.fetch
+          .mockResolvedValueOnce({
+            json: async () => ({ data: { id: 'img-missing' } }),
+            ok: true,
+          })
+          .mockResolvedValue({ ok: false, status: 404 });
+
+        const respond = vi.fn();
+        expect(backgroundListener(mediaRequest, {}, respond)).toBe(true);
+
+        await vi.advanceTimersByTimeAsync(5000);
+        await vi.waitFor(() => expect(respond).toHaveBeenCalled());
+
+        expect(respond).toHaveBeenCalledWith({
+          error: 'Could not fetch image, reply generated without media',
+          reply: 'Reply without media',
+          success: true,
+        });
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+  });
 });
 
 // Unit boundary: identity/bootstrap reconciliation is covered by workspace.service.test.ts.
@@ -974,7 +1138,11 @@ vi.mock('~services/workspace.service', async () => {
   };
   return {
     requireWorkspace: snapshot,
-    assertWorkspace: vi.fn(),
+    assertWorkspace: (expected: { brandId: string | null }) => {
+      if (expected.brandId !== mocks.workspaceBrand) {
+        throw new Error('Your workspace changed.');
+      }
+    },
     loadWorkspace: snapshot,
     scopedWorkspaceRequest: async (
       path: string,

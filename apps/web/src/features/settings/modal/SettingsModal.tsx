@@ -142,7 +142,10 @@ function ScopePage({
       const content = (
         <OrganizationSettingsPages page={parsed.page} params={params} />
       );
-      // General renders a bare form. Other pages supply their own Container gutters.
+      // Bare pages have no Container to inset their content.
+      if (parsed.page === 'modules' || parsed.page === 'subscription') {
+        return <div className="p-5 sm:p-6">{content}</div>;
+      }
       return parsed.page === 'general' ? (
         <div className="mx-auto max-w-4xl p-5 sm:p-6">{content}</div>
       ) : (

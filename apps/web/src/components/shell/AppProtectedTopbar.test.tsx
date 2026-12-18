@@ -86,37 +86,6 @@ vi.mock('@genfeedai/contracts/constants', async (importOriginal) => ({
     playground: 'Playground',
     workspace: 'Workspace',
   },
-  APP_ROUTE_PREFIXES: {
-    ADMIN: '/admin',
-    SETTINGS: '/settings',
-    WORKSPACE: '/workspace',
-  },
-  APP_ROUTES: {
-    AGENT: {
-      JOURNEY: '/agent/journey',
-      NEW: '/agent/new',
-      ROOT: '/agent',
-    },
-    LOGIN: '/login',
-    LOGOUT: '/logout',
-    OAUTH: '/oauth',
-    SETTINGS: {
-      BRANDS: '/settings/brands',
-      PUBLISHING: '/settings/publishing',
-    },
-    SIGN_UP: '/signup',
-    APPS: {
-      ROOT: '/apps',
-    },
-    WORKSPACE: {
-      ACTIVITY: '/workspace/activity',
-      OVERVIEW: '/workspace/overview',
-    },
-  },
-  createBrandAppRoute: (orgSlug: string, brandSlug: string, routePath = '/') =>
-    `/${orgSlug}/${brandSlug}${routePath.startsWith('/') ? routePath : `/${routePath}`}`,
-  createOrganizationAppRoute: (orgSlug: string, routePath = '/') =>
-    `/${orgSlug}/~${routePath.startsWith('/') ? routePath : `/${routePath}`}`,
 }));
 
 vi.mock('@hooks/navigation/use-org-url', () => ({
@@ -245,6 +214,7 @@ vi.mock('next-intl', () => ({
         'common.sidePanel': {
           closeContext: 'Close context',
           openContext: 'Open context',
+          contextUnavailable: 'No sidebar available on this page.',
         },
       }) as Record<string, Record<string, string>>
     )[namespace]?.[key] ?? key,
@@ -674,10 +644,10 @@ describe('AppProtectedTopbar', () => {
     expect(drawerState.setIsMobileOpen).toHaveBeenCalledWith(false);
   });
 
-  it('shows no panel toggles in admin without a selection', () => {
+  it('keeps Context disabled in admin without a selection', () => {
     render(<AppProtectedTopbar chrome="admin" />);
 
-    expect(screen.queryByTestId('topbar-panel-toggles')).toBeNull();
+    expect(screen.getByTestId('topbar-context-toggle')).toBeDisabled();
   });
 
   it('drives the shell panel from Chat and Context, with History under Chat', () => {
@@ -821,7 +791,7 @@ describe('AppProtectedTopbar', () => {
     expect(screen.queryByTestId('topbar-notifications-toggle')).toBeNull();
   });
 
-  it('hides Context where the shell has nothing to show', () => {
+  it('disables Context where the shell has nothing to show', () => {
     agentDockState.value = {
       isAvailable: false,
       isOpen: false,
@@ -836,7 +806,11 @@ describe('AppProtectedTopbar', () => {
 
     render(<AppProtectedTopbar />);
 
-    expect(screen.queryByTestId('topbar-context-toggle')).toBeNull();
+    const button = screen.getByTestId('topbar-context-toggle');
+    expect(button).toBeDisabled();
+    expect(button).toHaveAccessibleName('No sidebar available on this page.');
+    expect(button).toHaveAttribute('data-active', 'false');
+    expect(button).not.toHaveAttribute('aria-controls');
     expect(screen.queryByTestId('topbar-agent-dock-toggle')).toBeNull();
   });
 

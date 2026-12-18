@@ -1,6 +1,5 @@
 {
   "layout": {
-    "newPost": "Neuer Beitrag",
     "title": "Veröffentlichung"
   },
   "campaigns": {
@@ -256,6 +255,10 @@
     "queueBucketNear": "Nächste 3 Stunden",
     "queueDescription": "Geplante Veröffentlichungen, die in den nächsten 24 Stunden fällig sind.",
     "queueEmpty": "In den nächsten 24 Stunden ist nichts geplant.",
+    "recentTitle": "Zuletzt veröffentlicht",
+    "recentEmpty": "Noch keine Beiträge veröffentlicht.",
+    "recentError": "Die letzten Beiträge konnten nicht geladen werden.",
+    "untitledPost": "Beitrag ohne Titel",
     "queueTitle": "Nächste 24 Stunden"
   },
   "release": {
@@ -466,6 +469,7 @@
       "ingredient": "Zutat",
       "notRecorded": "Nicht erfasst",
       "openDraft": "Entwurf öffnen",
+      "openSourceStory": "Ursprungsartikel öffnen",
       "openWorkflowRun": "Workflow-Lauf öffnen",
       "post": "Beitrag",
       "recipe": "Rezept",
@@ -588,7 +592,7 @@
     },
     "approval": {
       "title": "Veröffentlichungsfreigabe",
-      "description": "Die Freigabe legt Version, Ziel, Zeitpunkt und Richtlinie fest – der Chat autorisiert eine Veröffentlichung nie allein.",
+      "description": "Die Freigabe gilt für diese Version, dieses Ziel, diesen Zeitpunkt und diese Richtlinie. Ein verbundener Agent kann auch veröffentlichen, nachdem er deine Zustimmung gemeldet hat; das steht dann unten.",
       "version": "Version",
       "destination": "Ziel",
       "timing": "Zeitpunkt",
@@ -599,6 +603,34 @@
       "publishNow": "Jetzt veröffentlichen",
       "requiresConfirmation": "Veröffentlichungsbestätigung erforderlich",
       "awaitingTypedApproval": "Wartet auf eingetippte Freigabe"
+    },
+    "approvalMethod": {
+      "app": "In Genfeed freigegeben",
+      "card": "Auf einer Karte freigegeben",
+      "agent_reported": "Zustimmung von einem Agenten gemeldet",
+      "agent": "Von einem Agenten gesendet, keine Zustimmung erfasst",
+      "workflow": "Von einem Workflow gesendet",
+      "api": "Mit einem API-Schlüssel gesendet",
+      "unknown": "Nicht erfasst"
+    },
+    "approvalStatus": {
+      "approved": "Freigegeben",
+      "queued": "In Warteschlange",
+      "executing": "Wird veröffentlicht",
+      "published": "Veröffentlicht",
+      "failed": "Fehlgeschlagen",
+      "cancelled": "Abgebrochen",
+      "invalidated": "Nicht mehr gültig"
+    },
+    "approvalHistory": {
+      "title": "Kürzlich freigegeben",
+      "description": "Die letzten zur Veröffentlichung freigegebenen Beiträge und wie die Zustimmung jeweils gegeben wurde.",
+      "loadFailed": "Die letzten Freigaben konnten nicht geladen werden.",
+      "post": "Beitrag",
+      "method": "Art der Freigabe",
+      "account": "Konto",
+      "approvedAt": "Freigegeben am",
+      "scheduledAt": "Geht raus"
     },
     "gate": {
       "title": "Veröffentlichungs-Gate",
@@ -872,11 +904,11 @@
       "domainNote": "E-Mails werden von der gemeinsamen Genfeed-Absenderadresse mit Ihrem Absendernamen gesendet. Logo, Banner und Farben stammen aus dem Brand Kit.",
       "footer": "Footer",
       "postalAddress": "Postanschrift",
-      "postalAddressHelp": "Viele Länder verlangen eine physische Adresse in Marketing-E-Mails.",
+      "postalAddressHelp": "Vor dem Versand von Test- oder Live-Ausgaben erforderlich. Viele Länder verlangen eine physische Adresse in Marketing-E-Mails.",
+      "postalAddressRequired": "Fügen Sie eine Postanschrift hinzu, bevor Sie Test-E-Mails oder Ausgaben senden.",
       "footerText": "Footer-Text",
       "attribution": "„Gesendet mit Genfeed“ anzeigen",
       "attributionHelp": "Eine kleine Zeile im Footer, die auf Genfeed verlinkt.",
-      "attributionPaidOnly": "Bezahlte Tarife können dies ausschalten.",
       "welcome": "Willkommens-E-Mail",
       "welcomeEnabled": "Willkommens-E-Mail senden",
       "welcomeHelp": "Wird einmal gesendet, direkt nachdem ein Leser bestätigt hat.",
@@ -927,6 +959,8 @@
       "addContentFirst": "Fügen Sie vor dem Versand Inhalt hinzu.",
       "approveFirst": "Genehmigen Sie die Ausgabe vor dem Versand.",
       "noSubscribers": "Fügen Sie vor dem Versand Abonnenten hinzu.",
+      "postalAddressRequired": "Fügen Sie in den Einstellungen eine Postanschrift hinzu, bevor Sie Test-E-Mails oder Ausgaben senden.",
+      "openSettings": "Einstellungen öffnen",
       "failed": "Das hat nicht funktioniert. Versuchen Sie es erneut."
     },
     "module": {

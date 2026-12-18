@@ -5,6 +5,7 @@ import {
   CardGap,
   CardPadding,
 } from '@genfeedai/contracts';
+import { cdnAsset } from '@helpers/media/cdn/cdn.helper';
 import Card from '@ui/card/Card';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
@@ -60,7 +61,7 @@ export default function FeaturesPage({
             alt={copy.hero.alt}
             isPriority
             isWide
-            src="/products/agent.webp"
+            src={cdnAsset('/assets/site/products/agent.webp')}
           />
         }
         isHeroVisualStacked

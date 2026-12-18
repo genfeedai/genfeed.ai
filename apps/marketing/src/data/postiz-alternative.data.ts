@@ -50,12 +50,14 @@ export const POSTIZ_ALTERNATIVE_ROWS: readonly PostizAlternativeRow[] = [
   },
   {
     feature: 'Human review before anything publishes',
-    genfeed: 'Every post is held as a draft until you approve it',
+    genfeed:
+      'Drafts wait for review; a brand can require a person to approve every post',
     postiz: 'Agent can save a draft, schedule or publish now',
   },
   {
     feature: 'Networks',
-    genfeed: 'LinkedIn, Instagram, YouTube, X, TikTok and Facebook over MCP',
+    genfeed:
+      'LinkedIn, Instagram, YouTube, X, TikTok, Facebook, Threads and Bluesky over MCP',
     postiz: '30+ networks, including Bluesky and Mastodon',
   },
   {
@@ -90,7 +92,7 @@ export const POSTIZ_SWITCH_STEPS: readonly { detail: string; title: string }[] =
   ];
 
 export const POSTIZ_STAY_REASONS: readonly string[] = [
-  'You need networks Genfeed does not publish to over MCP, such as Bluesky or Mastodon.',
+  'You need networks Genfeed does not publish to over MCP, such as Mastodon, Pinterest or Reddit.',
   'You already make the media yourself and only want an open-source scheduler that agents can post through.',
   'You want to turn long YouTube videos into captioned clips from the agent.',
 ];
@@ -103,7 +105,7 @@ export const POSTIZ_ALTERNATIVE_FAQ = [
   },
   {
     answer:
-      'Both. Postiz includes a hosted MCP server on every plan and its MCP can generate images and video within the plan’s monthly allowance. Genfeed’s MCP server drafts from your brand context, generates media paid per output, and holds each post for your approval.',
+      'Both. Postiz includes a hosted MCP server on every plan and its MCP can generate images and video within the plan’s monthly allowance. Genfeed’s MCP server drafts from your brand context, generates media paid per output, and saves drafts for your review. A brand can require a person to approve every post.',
     question: 'Does Genfeed have an MCP server like Postiz?',
   },
   {
@@ -113,7 +115,7 @@ export const POSTIZ_ALTERNATIVE_FAQ = [
   },
   {
     answer:
-      'No. Genfeed holds each post as a draft until you approve it, unless you switch on auto-publish for a channel.',
+      'Not by default. Drafts wait for your review, and an agent has to confirm with you in your chat before it publishes. To require approval in Genfeed, turn on “A person must approve every post” for the brand.',
     question: 'Will my agent publish without asking?',
   },
   {

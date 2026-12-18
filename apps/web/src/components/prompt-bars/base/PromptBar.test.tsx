@@ -76,6 +76,7 @@ class MockResizeObserver {
 global.ResizeObserver = MockResizeObserver as unknown as typeof ResizeObserver;
 
 const mockPush = vi.fn();
+let mockSearchParamsString = '';
 const mockUsePromptBarFilters = vi.fn();
 const mockUsePromptBarModels = vi.fn();
 const mockUsePromptBarPricing = vi.fn();
@@ -120,6 +121,7 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({
     push: mockPush,
   }),
+  useSearchParams: () => new URLSearchParams(mockSearchParamsString),
 }));
 
 // Mock all context providers
@@ -321,6 +323,13 @@ vi.mock(
           <textarea data-testid="textarea" ref={ctx?.textareaRef} />
           <button
             type="button"
+            ref={ctx?.modelDropdownRef}
+            data-testid="model-dropdown"
+          >
+            Select model
+          </button>
+          <button
+            type="button"
             onClick={() => ctx?.handleSubmitForm()}
             data-testid="submit-button"
           >
@@ -360,6 +369,8 @@ describe('PromptBar', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    mockSearchParamsString = '';
+    window.history.replaceState(null, '', '/storyboard');
     mockForm.watch.mockReset().mockReturnValue(1);
     mockCrunQuote.mockReturnValue({
       quote: null,
@@ -904,18 +915,51 @@ describe('PromptBar', () => {
       });
     });
 
-    it('auto-expands once data is ready', () => {
-      vi.useFakeTimers();
-      render(<PromptBar {...defaultProps} />);
+    it('auto-expands immediately once data is ready', () => {
+      const { rerender } = render(<PromptBar {...defaultProps} models={[]} />);
 
       expect(screen.getByTestId('collapsed-view')).toBeInTheDocument();
 
-      act(() => {
-        vi.advanceTimersByTime(120);
-      });
+      rerender(<PromptBar {...defaultProps} />);
 
       expect(screen.getByTestId('expanded-view')).toBeInTheDocument();
-      vi.useRealTimers();
+    });
+
+    it('focuses the model picker immediately when expanded without a selected model', () => {
+      mockUseWatch.mockImplementation(({ name }) => {
+        if (name === 'models') return [];
+        if (name === 'autoSelectModel') return false;
+        return undefined;
+      });
+
+      render(
+        <PromptBar
+          {...defaultProps}
+          features={{ collapsible: false, dragDrop: false }}
+        />,
+      );
+
+      expect(screen.getByTestId('model-dropdown')).toHaveFocus();
+    });
+
+    it('refocuses the textarea immediately when refocusTextarea is called', () => {
+      render(
+        <PromptBar
+          {...defaultProps}
+          features={{ collapsible: false, dragDrop: false }}
+        />,
+      );
+
+      const refocus = expandedViewProps?.refocusTextarea as
+        | (() => void)
+        | undefined;
+      expect(refocus).toBeDefined();
+
+      act(() => {
+        refocus?.();
+      });
+
+      expect(screen.getByTestId('textarea')).toHaveFocus();
     });
 
     it('applies format changes in place instead of navigating', () => {
@@ -1605,6 +1649,87 @@ describe('PromptBar', () => {
         />,
       );
       expect(container.firstChild).toBeInTheDocument();
+    });
+  });
+
+  describe('preset deep-link (?preset=)', () => {
+    it('applies a matching preset from ?preset=<key>, records prompt_template attribution, and clears the param', async () => {
+      const deepLinkPreset = createPresetFixture({
+        description: 'A short reaction meme.',
+        id: 'preset-meme',
+        isActive: true,
+        isDeleted: false,
+        key: 'studio-meme',
+        label: 'Meme',
+        model: 'test-model',
+        prompt: 'Create a short reaction meme about your topic.',
+        style: 'bold',
+      });
+      mockSearchParamsString = 'preset=studio-meme&utm_source=presets';
+      window.history.replaceState(
+        null,
+        '',
+        '/storyboard?preset=studio-meme&utm_source=presets',
+      );
+      const onTextChange = vi.fn();
+
+      render(
+        <PromptBar
+          {...defaultProps}
+          onTextChange={onTextChange}
+          presets={[deepLinkPreset]}
+        />,
+      );
+
+      await waitFor(() => {
+        expect(mockForm.setValue).toHaveBeenCalledWith(
+          'prompt_template',
+          'studio-meme',
+          { shouldValidate: true },
+        );
+      });
+
+      expect(mockForm.setValue).toHaveBeenCalledWith(
+        'text',
+        'Create a short reaction meme about your topic.',
+        { shouldValidate: true },
+      );
+      expect(mockForm.setValue).toHaveBeenCalledWith('style', 'bold', {
+        shouldValidate: true,
+      });
+      expect(mockForm.setValue).toHaveBeenCalledWith('models', ['test-model'], {
+        shouldValidate: true,
+      });
+      expect(onTextChange).toHaveBeenCalledWith(
+        'Create a short reaction meme about your topic.',
+      );
+      expect(expandedViewProps?.selectedPreset).toBe('studio-meme');
+      expect(window.location.search).toBe('?utm_source=presets');
+    });
+
+    it('warns and leaves no preset applied when ?preset=<key> does not exist in usable presets', async () => {
+      mockSearchParamsString = 'preset=unknown-preset';
+      window.history.replaceState(
+        null,
+        '',
+        '/storyboard?preset=unknown-preset',
+      );
+
+      render(<PromptBar {...defaultProps} presets={[createPreset()]} />);
+
+      await waitFor(() => {
+        expect(mockNotifications.warning).toHaveBeenCalledWith(
+          'Preset "unknown-preset" was not found.',
+        );
+      });
+
+      expect(mockForm.setValue).toHaveBeenCalledWith(
+        'prompt_template',
+        undefined,
+        { shouldValidate: true },
+      );
+      expect(expandedViewProps?.selectedPreset).toBe('');
+      expect(window.location.search).toBe('');
     });
   });
 

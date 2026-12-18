@@ -27,10 +27,6 @@ import {
   useAgentDock,
 } from '@contexts/ui/agent-dock-context';
 import AgentOutputShell from '@ui/layout/agent-output-layout/AgentOutputShell';
-import {
-  SIDEBAR_TRANSITION_DURATION_MS,
-  SIDEBAR_TRANSITION_EASING,
-} from '@/components/layouts/app/app-layout.utils';
 import { useRegisterWorkspaceSurfaceAdapter } from './WorkspaceSurfaceAdapterContext';
 
 vi.mock('next-intl', async () => {
@@ -49,13 +45,13 @@ const navigation = vi.hoisted(() => ({
   pathname: '/acme/~/agent/thread-1',
   searchParams: new URLSearchParams(),
 }));
-// Organization settings the shell reads to decide whether the Agent app is
-// released; a cloud organization without release preview has not got it.
+// Organization settings the shell reads; cloud with release preview by default.
 const organization = vi.hoisted(() => ({
   settings: {
     hasOrganizationBilling: true,
     isReleasePreviewEnabled: true,
   } as { hasOrganizationBilling: boolean; isReleasePreviewEnabled?: boolean },
+  settingsLoading: false,
 }));
 const router = vi.hoisted(() => ({
   back: vi.fn(),
@@ -290,7 +286,7 @@ vi.mock('@contexts/user/brand-context/brand-context', () => ({
     ],
     organizationId: 'org-1',
     settings: organization.settings,
-    settingsLoading: false,
+    settingsLoading: organization.settingsLoading,
   }),
 }));
 
@@ -699,6 +695,7 @@ describe('UniversalWorkspaceShell', () => {
       hasOrganizationBilling: true,
       isReleasePreviewEnabled: true,
     };
+    organization.settingsLoading = false;
     agentState.activeThreadId = 'thread-1';
     agentState.threads[0].brandId = 'brand-1';
     agentState.threads[0].contextVersion = 3;
@@ -881,28 +878,22 @@ describe('UniversalWorkspaceShell', () => {
       top: 'calc(var(--desktop-titlebar-height) + var(--shell-panel-top, 0px))',
       width: '400px',
     });
-    expect(aside).toHaveAttribute('data-motion', 'layout');
-    expect((aside as HTMLElement).style.transition).toBe(
-      `width ${SIDEBAR_TRANSITION_DURATION_MS}ms ${SIDEBAR_TRANSITION_EASING}, min-width ${SIDEBAR_TRANSITION_DURATION_MS}ms ${SIDEBAR_TRANSITION_EASING}`,
-    );
+    const content = screen.getByTestId('workspace-inspector-content');
+    expect(aside).not.toHaveAttribute('data-motion');
+    expect((aside as HTMLElement).style.transition).toBe('');
+    expect(content.style.transition).toBe('');
+    expect(content).toHaveStyle({ opacity: '1' });
 
     fireEvent.mouseDown(
       screen.getByRole('separator', { name: 'Resize details' }),
       { clientX: 500 },
     );
     fireEvent.mouseMove(window, { clientX: 460 });
-    expect(aside).toHaveStyle({ width: '440px', transition: 'none' });
+    expect(aside).toHaveStyle({ width: '440px', minWidth: '440px' });
     expect(
-      layoutRoot.style.getPropertyValue(
-        '--workspace-inspector-transition-duration',
-      ),
-    ).toBe('0ms');
+      layoutRoot.style.getPropertyValue('--workspace-inspector-width'),
+    ).toBe('440px');
     fireEvent.mouseUp(window);
-    expect(
-      layoutRoot.style.getPropertyValue(
-        '--workspace-inspector-transition-duration',
-      ),
-    ).toBe('300ms');
 
     act(() => contextHandle.current?.close());
 
@@ -915,8 +906,11 @@ describe('UniversalWorkspaceShell', () => {
       width: '0px',
     });
     expect(aside).toHaveAttribute('inert');
+    expect(aside).toHaveAttribute('aria-hidden', 'true');
+    expect((aside as HTMLElement).style.transition).toBe('');
     expect((aside as HTMLElement).style.transform).toBe('');
-    expect(screen.getByTestId('workspace-inspector-content')).toHaveStyle({
+    expect(content.style.transition).toBe('');
+    expect(content).toHaveStyle({
       width: '440px',
       opacity: '0',
     });
@@ -2196,7 +2190,7 @@ describe('UniversalWorkspaceShell', () => {
       );
     });
 
-    it('keeps the dock and hides Open full page while the Agent app is not released', async () => {
+    it('offers Open full page to a cloud organization with nothing released', async () => {
       organization.settings = {
         hasOrganizationBilling: true,
         isReleasePreviewEnabled: false,
@@ -2208,8 +2202,20 @@ describe('UniversalWorkspaceShell', () => {
 
       expect(screen.getByRole('button', { name: 'New thread' })).toBeVisible();
       expect(
-        screen.queryByRole('button', { name: 'Open full page' }),
-      ).toBeNull();
+        screen.getByRole('button', { name: 'Open full page' }),
+      ).toBeVisible();
+    });
+
+    it('offers Open full page while organization settings load', async () => {
+      organization.settingsLoading = true;
+      navigation.pathname = '/acme/moonrise/workspace';
+      renderWithDock();
+      await waitFor(() => expect(dock?.isAvailable).toBe(true));
+      act(() => dock?.open());
+
+      expect(
+        screen.getByRole('button', { name: 'Open full page' }),
+      ).toBeVisible();
     });
 
     it('attaches a record to the dock draft with its brand and opens the dock', async () => {

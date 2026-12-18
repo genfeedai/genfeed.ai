@@ -26,6 +26,35 @@ describe('service landing share images', () => {
     expect(result.alternates?.canonical).toBe(`/${slug}`);
   });
 
+  it('publishes the launch page at /launch with its own share image', () => {
+    const config = serviceLandingConfigs.find(
+      (landing) => landing.slug === 'launch',
+    );
+    if (!config) throw new Error('Missing landing configuration for launch');
+    const result = createServiceLandingMetadata(config);
+
+    expect(result.alternates?.canonical).toBe('/launch');
+    expect(result.openGraph?.images).toEqual([
+      expect.objectContaining({ url: `${metadata.url}/og/launch` }),
+    ]);
+  });
+
+  it('keeps only the headline test pages out of search results', () => {
+    const hiddenSlugs = serviceLandingConfigs
+      .filter((config) => createServiceLandingMetadata(config).robots)
+      .map((config) => config.slug);
+
+    expect(hiddenSlugs).toEqual(['grow-your-audience', 'show-up-every-day']);
+    for (const slug of hiddenSlugs) {
+      const config = serviceLandingConfigs.find((item) => item.slug === slug);
+      if (!config) throw new Error(`Missing landing configuration for ${slug}`);
+      expect(createServiceLandingMetadata(config).robots).toEqual({
+        follow: true,
+        index: false,
+      });
+    }
+  });
+
   it.each(serviceLandingConfigs)(
     'gives $slug the correct complete OG and Twitter image',
     (config) => {

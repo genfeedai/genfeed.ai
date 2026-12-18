@@ -1,8 +1,10 @@
 import {
   buildReadyDraftReceipt,
   cadencePublicationDate,
+  getCadenceDayStart,
   getCadenceDemand,
   getCadenceWeek,
+  getDailyVideoSlots,
   isReadyCadenceDraft,
   recordReadyDraftReceipt,
   resolveCadencePolicy,
@@ -14,6 +16,41 @@ import {
   PersistedReviewDecision,
   TargetExecutionState,
 } from '@genfeedai/contracts';
+
+describe('daily video plan', () => {
+  it('targets a week of videos even when an older ceiling is lower', () => {
+    expect(
+      resolveCadencePolicy({ publishingCeilingPerWeek: 7, videosPerDay: 3 }),
+    ).toMatchObject({ separate: true, target: 21, ceiling: 21 });
+  });
+
+  it('restores the weekly cadence when the plan is turned off', () => {
+    const weekly = { postsPerWeek: 4 };
+    expect(resolveCadencePolicy({ ...weekly, videosPerDay: 0 })).toEqual(
+      resolveCadencePolicy(weekly),
+    );
+  });
+
+  it.each([-1, 1.5, 6])('rejects %s videos per day', (videosPerDay) => {
+    expect(() => resolveCadencePolicy({ videosPerDay })).toThrow(RangeError);
+  });
+
+  it.each([
+    [{ createdToday: 0, waitingForReview: 0 }, 5],
+    [{ createdToday: 3, waitingForReview: 3 }, 2],
+    [{ createdToday: 6, waitingForReview: 6 }, 0],
+    [{ createdToday: 0, waitingForReview: 34 }, 1],
+    [{ createdToday: 0, waitingForReview: 35 }, 0],
+  ])('leaves the right number of videos for %o', (counts, slots) => {
+    expect(getDailyVideoSlots(5, counts)).toBe(slots);
+  });
+
+  it('starts the day at midnight in the strategy timezone', () => {
+    expect(
+      getCadenceDayStart('America/New_York', new Date('2026-12-15T03:00:00Z')),
+    ).toEqual(new Date('2026-12-14T05:00:00Z'));
+  });
+});
 
 describe('strategy cadence', () => {
   it('counts a delayed in-flight publication against the week it is sending in', () => {

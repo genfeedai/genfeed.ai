@@ -1,4 +1,5 @@
 import { OrganizationModule } from '@api/common/organization-modules/organization-module.decorator';
+import { TextTaskModelService } from '@api/services/text-task-model/text-task-model.service';
 /**
  * Articles Operations Controller
  * Handles the credit-billed article generation routes:
@@ -102,6 +103,7 @@ export class ArticlesOperationsController {
     private readonly modelsService: ModelsService,
     private readonly organizationSettingsService: OrganizationSettingsService,
     private readonly websocketService: NotificationsPublisherService,
+    private readonly textTaskModel: TextTaskModelService,
   ) {}
 
   @RateLimit(RateLimitPresets.generationStart)
@@ -117,9 +119,20 @@ export class ArticlesOperationsController {
   @RequiredScopes(ApiKeyScope.ARTICLES_CREATE)
   async generateArticles(
     @Req() request: Request,
-    @Body() dto: GenerateArticlesDto,
+    @Body() body: GenerateArticlesDto,
     @CurrentUser() user: User,
   ) {
+    // The member's own writing default stands in for a model they did not pick,
+    // so the same key is checked, priced and run.
+    const dto: GenerateArticlesDto = {
+      ...body,
+      model:
+        body.model ??
+        (await this.textTaskModel.personalDefault('copywriting', {
+          organizationId: user.organizationId,
+          userId: user.userId ?? user.id,
+        })),
+    };
     const brandId = await this.resolveBrandId(dto, user);
     const generationType = dto.type || ArticleGenerationType.STANDARD;
     const isXArticle = generationType === ArticleGenerationType.X_ARTICLE;
@@ -141,6 +154,7 @@ export class ArticlesOperationsController {
     const byok = await this.articleGenerationCreditsService.admitGeneration(
       request,
       user.organizationId,
+      brandId,
       dto,
     );
 

@@ -5,6 +5,7 @@ import {
   useAnalyticsContext,
   useAnalyticsToolbar,
 } from '@genfeedai/contexts/analytics/analytics-context';
+import { formatPlatformLabel } from '@genfeedai/contracts';
 import type {
   IQueryParams,
   IViralHookAnalysis,
@@ -12,11 +13,12 @@ import type {
 } from '@genfeedai/contracts/interfaces';
 import type { FilterMenuFacet } from '@genfeedai/props/ui/forms/filter-menu.props';
 import { formatCompactNumber } from '@helpers/formatting/format/format.helper';
+import { stripHtmlToPlainText } from '@helpers/security/strip-html.helper';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { AnalyticsService } from '@services/analytics/analytics.service';
 import { logger } from '@services/core/logger.service';
 import { AnalyticsMetricLabel } from '@ui/analytics/metric-definition/AnalyticsMetricInfo';
-import PlatformBadge from '@ui/display/platform-badge/PlatformBadge';
+import ConnectedAccountAvatar from '@ui/display/connected-account/ConnectedAccountAvatar';
 import Table from '@ui/display/table/Table';
 import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
 import Pagination from '@ui/navigation/pagination/Pagination';
@@ -49,7 +51,12 @@ export default function AnalyticsHooks({
 }: AnalyticsHooksProps) {
   const translate = useTranslations('pages.analytics.hooks');
 
-  const { brandId: contextBrandId, organizationId } = useBrand();
+  const {
+    brandId: contextBrandId,
+    organizationId,
+    selectedBrand,
+    credentials = [],
+  } = useBrand();
   const { dateRange, filters, refreshTrigger, setFilter } =
     useAnalyticsContext();
   const searchParams = useSearchParams();
@@ -147,6 +154,7 @@ export default function AnalyticsHooks({
 
         <section className="space-y-4">
           <Table<IViralHookVideo>
+            isPaginated
             label={translate('postHookBreakdown')}
             items={pageItems}
             isLoading={isLoading}
@@ -156,7 +164,9 @@ export default function AnalyticsHooks({
                 header: translate('post'),
                 key: 'title',
                 render: (video) => (
-                  <p className="font-semibold line-clamp-1">{video.title}</p>
+                  <p className="font-semibold line-clamp-1">
+                    {stripHtmlToPlainText(video.title)}
+                  </p>
                 ),
               },
               {
@@ -165,7 +175,9 @@ export default function AnalyticsHooks({
                 key: 'hook',
                 render: (video) =>
                   video.hook ? (
-                    <p className="text-sm line-clamp-2">{video.hook}</p>
+                    <p className="text-sm line-clamp-2">
+                      {stripHtmlToPlainText(video.hook)}
+                    </p>
                   ) : (
                     <p className="text-xs text-foreground/60">
                       {translate('noHookDetected')}
@@ -178,13 +190,35 @@ export default function AnalyticsHooks({
                 key: 'platforms',
                 render: (video) => (
                   <div className="flex gap-2">
-                    {video.platforms.map((platform) => (
-                      <PlatformBadge
-                        key={platform}
-                        platform={platform}
-                        showLabel={false}
-                      />
-                    ))}
+                    {video.platforms.map((platform) => {
+                      const accounts = credentials.filter(
+                        (account) =>
+                          account.brandId === brandId &&
+                          account.platform === platform &&
+                          account.isConnected,
+                      );
+                      const account =
+                        accounts.length === 1 ? accounts[0] : undefined;
+                      const brand =
+                        brandId === contextBrandId ? selectedBrand : undefined;
+                      return (
+                        <span
+                          key={platform}
+                          role="img"
+                          aria-label={formatPlatformLabel(platform) ?? platform}
+                        >
+                          <ConnectedAccountAvatar
+                            isDecorative
+                            account={{
+                              platform,
+                              name: account?.externalName || brand?.label,
+                              avatarUrl:
+                                account?.externalAvatar || brand?.logoUrl,
+                            }}
+                          />
+                        </span>
+                      );
+                    })}
                   </div>
                 ),
               },

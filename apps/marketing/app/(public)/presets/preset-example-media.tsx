@@ -83,23 +83,30 @@ export default function PresetExampleMedia({
 
 /** The still that stands in for an example on a card: a clip's poster, or the picture. */
 export function PresetCardPicture({
+  coverUrl,
   example,
   label,
 }: {
+  /** Catalog card cover fallback when a video example has no poster image yet. */
+  coverUrl?: string;
   example: PresetExample;
   label: string;
 }): React.ReactElement {
   const isVideo = example.mediaType === 'video';
+  const imageSrc = isVideo ? (example.posterUrl ?? coverUrl) : example.url;
+
   return (
     <div className="relative aspect-[4/5] overflow-hidden bg-card">
-      <Image
-        alt={`${label} example: ${example.alt}`}
-        className="absolute inset-0 size-full object-cover"
-        height={900}
-        src={isVideo ? (example.posterUrl ?? example.url) : example.url}
-        unoptimized
-        width={720}
-      />
+      {imageSrc ? (
+        <Image
+          alt={`${label} example: ${example.alt}`}
+          className="absolute inset-0 size-full object-cover"
+          height={900}
+          src={imageSrc}
+          unoptimized
+          width={720}
+        />
+      ) : null}
       {isVideo ? (
         <span
           aria-hidden="true"

@@ -1,5 +1,6 @@
 import type { WorkflowEngineExecutorHelperService } from '@api/collections/workflows/services/workflow-engine-executor-helper.service';
 import { WorkflowVideoEffectExecutorRegistrarService } from '@api/collections/workflows/services/workflow-video-effect-executor-registrar.service';
+import { metadataTableWorld } from '@api-test/fixtures/metadata-row.world';
 import {
   createExecutableActionNode,
   type INodeExecutor,
@@ -61,6 +62,7 @@ describe('WorkflowVideoEffectExecutorRegistrarService', () => {
       completed: [] as unknown[][],
       created: [] as unknown[],
       failed: [] as unknown[][],
+      metadata: metadataTableWorld(),
       overlays: [] as unknown[],
       splits: [] as unknown[],
     };
@@ -85,7 +87,7 @@ describe('WorkflowVideoEffectExecutorRegistrarService', () => {
         const value = inputs.get(key);
         return typeof value === 'string' && value ? value : undefined;
       },
-      patchMetadata: async () => undefined,
+      patchMetadata: state.metadata.patch,
       readConfigString: (source: Record<string, unknown>, key: string) =>
         typeof source[key] === 'string' ? source[key] : undefined,
       requireMediaAsset: async (id: string) => ({
@@ -163,6 +165,7 @@ describe('WorkflowVideoEffectExecutorRegistrarService', () => {
     expect(state.completed).toEqual([
       ['out-1', 'org-1', { s3Key: 'ingredients/videos/out-1.mp4' }],
     ]);
+    expect(state.metadata.rows).toEqual(new Map([['meta-1', { duration: 8 }]]));
     expect(result).toEqual({
       id: 'out-1',
       status: 'GENERATED',

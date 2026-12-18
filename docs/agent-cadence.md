@@ -8,7 +8,7 @@ Agent schedule settings separate useful content supply from publishing capacity.
 | Weekly publishing ceiling | A hard limit on scheduled, publishing and published content groups | 1–1000, at least the target |
 | Ready-draft reserve | A goal for spare, quality-approved drafts awaiting review | 0–100 |
 
-![The schedule editor with a target of seven, a ceiling of fourteen and three reserve drafts](assets/agent-cadence-controls.jpg)
+![The schedule editor with a target of seven, a ceiling of fourteen and three reserve drafts](https://cdn.genfeed.ai/assets/docs/agent-cadence-controls.jpg)
 
 The image shows the actual editor component in an isolated preview with example
 values. These settings can pursue seven weekly posts and three spare drafts while

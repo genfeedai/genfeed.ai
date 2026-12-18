@@ -5,7 +5,10 @@ import {
   GenerateArticleImageDto,
   GenerateArticleVideoDto,
 } from '@api/collections/articles/dto/article-transformation-bodies.dto';
-import { CreateCredentialVerifyDto } from '@api/collections/credentials/dto/create-credential.dto';
+import {
+  ConnectCredentialDto,
+  CreateCredentialVerifyDto,
+} from '@api/collections/credentials/dto/create-credential.dto';
 import { ImagesResizeController } from '@api/collections/images/controllers/transformations/images-resize.controller';
 import { ResizeImageBodyDto } from '@api/collections/images/dto/resize-image-body.dto';
 import { IngredientExportsController } from '@api/collections/ingredients/controllers/ingredient-exports.controller';
@@ -32,6 +35,7 @@ import { GoogleBusinessController } from '@api/services/integrations/google-busi
 import { GoogleSearchConsoleController } from '@api/services/integrations/google-search-console/controllers/google-search-console.controller';
 import { InstagramController } from '@api/services/integrations/instagram/controllers/instagram.controller';
 import { LinkedInController } from '@api/services/integrations/linkedin/controllers/linkedin.controller';
+import { LinkedInAdsController } from '@api/services/integrations/linkedin-ads/controllers/linkedin-ads.controller';
 import { MastodonController } from '@api/services/integrations/mastodon/controllers/mastodon.controller';
 import { MediumController } from '@api/services/integrations/medium/controllers/medium.controller';
 import { PinterestController } from '@api/services/integrations/pinterest/controllers/pinterest.controller';
@@ -40,6 +44,7 @@ import { ShopifyController } from '@api/services/integrations/shopify/controller
 import { SnapchatController } from '@api/services/integrations/snapchat/controllers/snapchat.controller';
 import { ThreadsController } from '@api/services/integrations/threads/controllers/threads.controller';
 import { TiktokController } from '@api/services/integrations/tiktok/controllers/tiktok.controller';
+import { TikTokAdsController } from '@api/services/integrations/tiktok-ads/controllers/tiktok-ads.controller';
 import { TwitterController } from '@api/services/integrations/twitter/controllers/twitter.controller';
 import { WordpressController } from '@api/services/integrations/wordpress/controllers/wordpress.controller';
 import { XAdsController } from '@api/services/integrations/x-ads/controllers/x-ads.controller';
@@ -221,6 +226,18 @@ const BODY_BINDINGS: ReadonlyArray<
     CreateCredentialVerifyDto,
   ],
   [
+    'TikTokAdsController.connect',
+    TikTokAdsController,
+    'connect',
+    ConnectCredentialDto,
+  ],
+  [
+    'TikTokAdsController.verify',
+    TikTokAdsController,
+    'verify',
+    CreateCredentialVerifyDto,
+  ],
+  [
     'TwitterController.verify',
     TwitterController,
     'verify',
@@ -229,6 +246,12 @@ const BODY_BINDINGS: ReadonlyArray<
   [
     'WordpressController.verify',
     WordpressController,
+    'verify',
+    CreateCredentialVerifyDto,
+  ],
+  [
+    'LinkedInAdsController.verify',
+    LinkedInAdsController,
     'verify',
     CreateCredentialVerifyDto,
   ],

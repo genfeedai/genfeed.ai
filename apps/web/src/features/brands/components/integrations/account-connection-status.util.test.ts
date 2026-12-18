@@ -22,6 +22,16 @@ function buildConnection(
 }
 
 describe('getAccountConnectionStatus', () => {
+  it('shows missing publishing permissions even while linked', () => {
+    const connection = {
+      ...buildConnection(),
+      accountHealth: {
+        reconnect: { reason: 'partial_scopes', isAvailable: true },
+      },
+    } as BrandDetailSocialConnection;
+    expect(getAccountConnectionStatus(connection)).toBe('needsReconnect');
+    expect(getReconnectReason(connection)).toBe('partialScopes');
+  });
   it('returns connected for a live account with an identity and no expiry', () => {
     expect(getAccountConnectionStatus(buildConnection())).toBe('connected');
   });

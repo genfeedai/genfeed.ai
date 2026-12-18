@@ -1,4 +1,5 @@
 import { PageQueryDto } from '@api/helpers/dto/page-query.dto';
+import { IsEntityId } from '@api/helpers/validation/entity-id.validator';
 import { ApiProperty } from '@nestjs/swagger';
 import { IsOptional, IsString } from 'class-validator';
 
@@ -18,6 +19,11 @@ export class TrackedLinksQueryDto extends PageQueryDto {
   @IsOptional()
   @IsString()
   postId?: string;
+
+  @ApiProperty({ description: 'Filter by brand', required: false })
+  @IsOptional()
+  @IsEntityId()
+  brandId?: string;
 
   @ApiProperty({ description: 'Filter by platform', required: false })
   @IsOptional()

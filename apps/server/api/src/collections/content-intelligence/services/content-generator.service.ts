@@ -21,6 +21,7 @@ import { briefFallbackNotice } from '@api/services/harness/harness-brief.util';
 import { collectKnowledgeReceipts } from '@api/services/harness/harness-context-sources.util';
 import { HarnessGenerationService } from '@api/services/harness/harness-generation.service';
 import { LlmDispatcherService } from '@api/services/integrations/llm/llm-dispatcher.service';
+import { TextTaskModelService } from '@api/services/text-task-model/text-task-model.service';
 import { createGenfeedActionNode } from '@genfeedai/actions';
 import {
   ContentIntelligencePlatform,
@@ -32,7 +33,6 @@ import {
   contentIntelligencePostSchema,
   contentIntelligenceVariationsSchema,
 } from '@genfeedai/contracts/api-types/contracts';
-import { LLM_DEFAULTS } from '@genfeedai/contracts/constants';
 import type { KnowledgeReceipt } from '@genfeedai/contracts/interfaces';
 import { describePlatformTextLimit } from '@genfeedai/helpers/content/platform-text-length.helper';
 import { extractHashtags } from '@genfeedai/utils/server';
@@ -268,8 +268,11 @@ type PlaybookInsightsView = {
   };
 };
 
+/** A content request, with the model picked for this run when there is one. */
+type ContentGenerationRequest = GenerateContentDto & { model?: string };
+
 type ContentGenerationContext = {
-  dto: GenerateContentDto;
+  dto: ContentGenerationRequest;
   knowledgeReceipts?: KnowledgeReceipt[];
   notice?: string;
   organizationId: string;
@@ -307,7 +310,6 @@ const BRAND_CONTEXT_UNAVAILABLE =
 @Injectable()
 export class ContentGeneratorService implements OnModuleInit {
   private readonly constructorName = this.constructor.name;
-  private readonly defaultModel: string;
 
   constructor(
     private readonly contextAssemblyService: AgentContextAssemblyService,
@@ -315,15 +317,14 @@ export class ContentGeneratorService implements OnModuleInit {
     private readonly llmDispatcherService: LlmDispatcherService,
     private readonly patternStoreService: PatternStoreService,
     private readonly playbookBuilderService: PlaybookBuilderService,
+    private readonly textTaskModel: TextTaskModelService,
     @Optional()
     private readonly topPerformerPromptContextService?: TopPerformerPromptContextService,
     @Optional() private readonly personasService?: PersonasService,
     @Optional()
     private readonly harnessGenerationService?: HarnessGenerationService,
     @Optional() private readonly moduleRef?: ModuleRef,
-  ) {
-    this.defaultModel = LLM_DEFAULTS.contentWriting;
-  }
+  ) {}
 
   onModuleInit(): void {
     const runner = this.requireWorkflowRunner();
@@ -408,7 +409,7 @@ export class ContentGeneratorService implements OnModuleInit {
 
   async getSocialGenerationContext(
     organizationId: string,
-    dto: GenerateContentDto,
+    dto: ContentGenerationRequest,
   ): Promise<string[]> {
     const [patterns, performance] = await Promise.all([
       this.patternStoreService.findByOrganization(organizationId, {
@@ -432,7 +433,7 @@ export class ContentGeneratorService implements OnModuleInit {
   async generateContentWorkflow(
     userId: string | undefined,
     organizationId: string,
-    dto: GenerateContentDto,
+    dto: ContentGenerationRequest,
     requireBrandHarness = false,
   ): Promise<GeneratedContent[]> {
     const actionId =
@@ -460,7 +461,7 @@ export class ContentGeneratorService implements OnModuleInit {
 
   generateContent(
     organizationId: string,
-    dto: GenerateContentDto,
+    dto: ContentGenerationRequest,
   ): Promise<GeneratedContent[]> {
     return this.generateContentWorkflow(undefined, organizationId, dto);
   }
@@ -468,7 +469,7 @@ export class ContentGeneratorService implements OnModuleInit {
   private async loadGenerationContext(
     organizationId: string,
     userId: string,
-    dto: GenerateContentDto,
+    dto: ContentGenerationRequest,
     requireBrandHarness = false,
   ): Promise<ContentGenerationContext> {
     const brandContext = requireBrandHarness
@@ -610,7 +611,7 @@ export class ContentGeneratorService implements OnModuleInit {
 
   private async selectPatterns(
     organizationId: string,
-    dto: GenerateContentDto,
+    dto: ContentGenerationRequest,
   ): Promise<ContentPatternDocument[]> {
     // If specific pattern is requested
     if (dto.patternId) {
@@ -632,7 +633,7 @@ export class ContentGeneratorService implements OnModuleInit {
   private async buildHarnessSystemPrompt(
     organizationId: string,
     userId: string,
-    dto: GenerateContentDto,
+    dto: ContentGenerationRequest,
     requireBrandHarness = false,
   ): Promise<{
     knowledgeReceipts: KnowledgeReceipt[];
@@ -695,7 +696,7 @@ export class ContentGeneratorService implements OnModuleInit {
 
   private async buildTopPerformerSystemPrompt(
     organizationId: string,
-    dto: GenerateContentDto,
+    dto: ContentGenerationRequest,
   ): Promise<string | undefined> {
     if (!this.topPerformerPromptContextService || !dto.brandId) {
       return undefined;
@@ -718,7 +719,7 @@ export class ContentGeneratorService implements OnModuleInit {
   }
 
   private async generateFromPattern(
-    dto: GenerateContentDto,
+    dto: ContentGenerationRequest,
     pattern: ContentPatternDocument,
     organizationId: string,
     playbookInsights?: PlaybookInsightsView,
@@ -728,6 +729,7 @@ export class ContentGeneratorService implements OnModuleInit {
 
     try {
       const parsed = await this.callStructuredLLM(
+        dto,
         prompt,
         contentIntelligencePostSchema,
         CONTENT_INTELLIGENCE_POST_SCHEMA_NAME,
@@ -753,7 +755,7 @@ export class ContentGeneratorService implements OnModuleInit {
   }
 
   private async generateWithoutPatterns(
-    dto: GenerateContentDto,
+    dto: ContentGenerationRequest,
     count: number,
     organizationId: string,
     systemPrompt?: string,
@@ -763,6 +765,7 @@ export class ContentGeneratorService implements OnModuleInit {
 
     try {
       const parsed = await this.callStructuredLLM(
+        dto,
         prompt,
         contentIntelligenceVariationsSchema,
         CONTENT_INTELLIGENCE_VARIATIONS_SCHEMA_NAME,
@@ -788,7 +791,7 @@ export class ContentGeneratorService implements OnModuleInit {
   }
 
   private buildGenerationPrompt(
-    dto: GenerateContentDto,
+    dto: ContentGenerationRequest,
     pattern: ContentPatternDocument,
     playbookInsights?: PlaybookInsightsView,
   ): string {
@@ -847,7 +850,10 @@ where the post has them.`;
     return prompt;
   }
 
-  private buildFreeformPrompt(dto: GenerateContentDto, count: number): string {
+  private buildFreeformPrompt(
+    dto: ContentGenerationRequest,
+    count: number,
+  ): string {
     // Sanitize user-provided inputs to prevent prompt injection
     const safeTopic = SecurityUtil.sanitizePromptInput(dto.topic, 500);
     // 500 matches the pattern-path cap so batch diversity captions (≤280 for X)
@@ -874,6 +880,8 @@ Return one variation per post.`;
     switch (platform) {
       case 'twitter':
         return describePlatformTextLimit(platform) ?? '280 characters max';
+      case 'threads':
+        return describePlatformTextLimit(platform) ?? '500 characters max';
       case 'linkedin':
         return '1500-3000 characters';
       case 'instagram':
@@ -886,6 +894,7 @@ Return one variation per post.`;
   }
 
   private async callStructuredLLM<TResult>(
+    dto: ContentGenerationRequest,
     prompt: string,
     schema: ZodType<TResult>,
     schemaName: string,
@@ -901,7 +910,12 @@ Return one variation per post.`;
             : []),
           { content: prompt, role: 'user' as const },
         ],
-        model: this.defaultModel,
+        model: await this.textTaskModel.resolve('copywriting', {
+          brandId: dto.brandId,
+          explicit: dto.model,
+          organizationId,
+          platform: dto.platform,
+        }),
         schema,
         schemaName,
         temperature: 0.8,
@@ -911,7 +925,7 @@ Return one variation per post.`;
   }
 
   private fillPatternTemplate(
-    dto: GenerateContentDto,
+    dto: ContentGenerationRequest,
     pattern: ContentPatternDocument,
   ): GeneratedContent {
     let content = pattern.extractedFormula ?? dto.topic;
@@ -936,7 +950,7 @@ Return one variation per post.`;
   private readGenerationDto(
     value: unknown,
     defaultPlatform?: ContentIntelligencePlatform,
-  ): GenerateContentDto {
+  ): ContentGenerationRequest {
     const input =
       value !== null && typeof value === 'object' && !Array.isArray(value)
         ? (value as Record<string, unknown>)
@@ -962,7 +976,7 @@ Return one variation per post.`;
       ...input,
       platform,
       topic: input.topic.trim(),
-    } as GenerateContentDto;
+    } as ContentGenerationRequest;
   }
 
   private requireWorkflowRunner(): SystemWorkflowRunnerService {

@@ -2,8 +2,9 @@ import { BrandAccessService } from '@api/authorization/brand-access/brand-access
 import { mergeRequestedSkillSlugs } from '@api/collections/skills/utils/requested-skill-slugs.util';
 import { VisualProjectsService } from '@api/collections/visual-projects/services/visual-projects.service';
 import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
+import { assertApiKeyVideoTranslationScope } from '@api/helpers/utils/auth/api-key-baseline-scope.util';
 import {
-  type ApiKeyPublishingContext,
+  type AgentApiKeyContext,
   assertApiKeyAgentPublishingScope as assertScope,
 } from '@api/helpers/utils/auth/api-key-publishing-scope.util';
 import type { ApprovedGenerationQuoteConstraint } from '@api/helpers/utils/credits/generation-credit-cost.util';
@@ -12,7 +13,6 @@ import {
   resolveNestedActionOrigin,
   runWithActionOrigin,
 } from '@api/index';
-import { AGENT_CREDIT_COSTS } from '@api/services/agent-orchestrator/constants/agent-credit-costs.constant';
 import type {
   AgentGenerationMode,
   AgentGenerationSettings,
@@ -63,15 +63,17 @@ import {
 } from '@api/services/agent-orchestrator/tools/agent-storyboard-tool-handler.service';
 import { AgentThreadToolHandler } from '@api/services/agent-orchestrator/tools/agent-thread-tool-handler.service';
 import { moveUndeclaredBrandArgument } from '@api/services/agent-orchestrator/tools/agent-tool-brand-argument.util';
+import { assertToolBrandAccess } from '@api/services/agent-orchestrator/tools/agent-tool-brand-scope.util';
 import { AgentToolCatalogHandler } from '@api/services/agent-orchestrator/tools/agent-tool-catalog-handler.service';
+import { agentToolCreditEstimate } from '@api/services/agent-orchestrator/tools/agent-tool-credit-estimate.util';
 import { dispatchRegisteredAgentTool } from '@api/services/agent-orchestrator/tools/agent-tool-dispatch.routes';
 import {
   describeToolFailure,
   describeToolFailureForLog,
   isDeliberateToolRejection,
 } from '@api/services/agent-orchestrator/tools/agent-tool-failure.util';
+import { isMemberConfirmedInThread } from '@api/services/agent-orchestrator/tools/agent-tool-mutation-approval.util';
 import { AgentToolMutationAuthorizationService } from '@api/services/agent-orchestrator/tools/agent-tool-mutation-authorization.service';
-import { readOptionalString } from '@api/services/agent-orchestrator/tools/agent-tool-parameter-readers';
 import {
   AGENT_TOOL_WORKFLOW_DEFINITIONS,
   findAgentToolWorkflowDefinition,
@@ -97,6 +99,7 @@ import {
 } from '@api/services/agent-orchestrator/utils/agent-generation-brief.util';
 import {
   type AgentInitiatingPrincipal,
+  apiKeyContextFromPrincipal,
   projectAgentInitiatingPrincipal,
 } from '@api/services/agent-orchestrator/utils/agent-initiating-principal.util';
 import { motionProjectCard } from '@api/services/agent-orchestrator/utils/motion-project-card.util';
@@ -138,43 +141,6 @@ import {
 } from '@nestjs/common';
 import { toPlainJson } from '@serializers/helpers/plain-json.helper';
 
-const UNQUOTED_PAID_AGENT_TOOLS = new Set<string>([
-  'generate',
-  'generate_as_identity',
-  'transform_media',
-  'generate_ad_pack',
-  'enhance_prompt',
-  'execute_workflow',
-]);
-
-export function agentToolCreditEstimate(
-  toolName: string,
-  parameters: Record<string, unknown>,
-): number | undefined {
-  // Batch preparation enforces its authoritative quote against the remaining cap before reserving credits.
-  if (toolName === 'generate_turbo_content') return 0;
-  // Merging clips runs on the local files queue, and a digital twin trains in
-  // the organization's own HeyGen account: neither is charged.
-  if (
-    isFreeMediaTransformOperation(
-      getMediaTransformOperation(toolName, parameters),
-    )
-  )
-    return 0;
-  if (UNQUOTED_PAID_AGENT_TOOLS.has(toolName)) return undefined;
-  if (
-    toolName === 'generate_content' &&
-    (parameters.longForm === true ||
-      ['article', 'x-article'].includes(
-        String(parameters.type ?? parameters.contentType ?? '')
-          .trim()
-          .toLowerCase(),
-      ))
-  )
-    return undefined;
-  return AGENT_CREDIT_COSTS[toolName];
-}
-
 export interface ToolExecutionContext {
   /** Transient server-only constraint retrieved from a matched claimed approval. */
   approvedGenerationQuote?: ApprovedGenerationQuoteConstraint;
@@ -185,7 +151,7 @@ export interface ToolExecutionContext {
   /** Transient constraint issued by mutation authorization; stripped from incoming contexts. */
   proactiveTextDraftOnly?: true;
   creditBudget?: number;
-  apiKeyContext?: ApiKeyPublishingContext;
+  apiKeyContext?: AgentApiKeyContext;
   /**
    * The authenticated principal a schedule saved by this tool call is bound to.
    * Captured where the request is authenticated; never derived from a workflow
@@ -565,6 +531,11 @@ export class AgentToolExecutorService implements OnModuleInit {
       }
     }
     assertScope(context.apiKeyContext ?? {}, toolName, parameters);
+    assertApiKeyVideoTranslationScope(
+      context.apiKeyContext ?? context.initiatingPrincipal ?? {},
+      toolName,
+      parameters,
+    );
     ({ context, parameters } = moveUndeclaredBrandArgument(toolName, {
       context,
       parameters,
@@ -576,7 +547,7 @@ export class AgentToolExecutorService implements OnModuleInit {
       return await runWithActionOrigin(
         {
           ...resolveNestedActionOrigin(ActionOrigin.AGENT),
-          ...(context.confirmationOrigin === 'thread-ui-action'
+          ...(isMemberConfirmedInThread(context)
             ? { isMemberConfirmedInThread: true }
             : {}),
           ...(parseGenerationEntry(context.generationEntry)
@@ -654,6 +625,11 @@ export class AgentToolExecutorService implements OnModuleInit {
     context: ToolExecutionContext,
   ): Promise<AgentToolResult> {
     context = { ...context };
+    if (!context.apiKeyContext && context.initiatingPrincipal?.isApiKey) {
+      context.apiKeyContext = apiKeyContextFromPrincipal(
+        context.initiatingPrincipal,
+      );
+    }
     delete context.proactiveTextDraftOnly;
     delete context.approvedGenerationQuote;
     delete context.scheduleAuthorityPrincipal;
@@ -675,7 +651,7 @@ export class AgentToolExecutorService implements OnModuleInit {
         );
       }
 
-      await this.assertToolBrandScope(toolName, parameters, context);
+      await this.assertToolBrandScope(toolName, parameters, context, true);
       await this.workObjects.assertReady(context, toolName);
       await this.assertBriefAsked(toolName, parameters, context);
       const policyResult = await this.mutationAuthorizationService.authorize(
@@ -852,19 +828,12 @@ export class AgentToolExecutorService implements OnModuleInit {
     toolName: CuratedActionName,
     parameters: Record<string, unknown>,
     context: ToolExecutionContext,
+    hydrateAllowedBrandIds = false,
   ): Promise<void> {
-    const actor = {
-      userId: context.userId,
-      organizationId: context.organizationId,
-      ...context.apiKeyContext,
-    };
-    const parameterBrandId = readOptionalString(parameters.brandId);
-    for (const brandId of new Set(
-      [context.brandId, parameterBrandId].filter((id): id is string =>
-        Boolean(id),
-      ),
-    )) {
-      await this.brandAccessService.assert(actor, brandId);
+    const { allowedBrandIds, isApiKey, parameterBrandId } =
+      await assertToolBrandAccess(this.brandAccessService, parameters, context);
+    if (hydrateAllowedBrandIds && isApiKey && context.apiKeyContext) {
+      context.apiKeyContext = { ...context.apiKeyContext, allowedBrandIds };
     }
     const scope = context.validatedScope;
     if (!scope) return;

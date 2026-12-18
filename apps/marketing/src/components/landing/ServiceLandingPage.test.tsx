@@ -45,6 +45,8 @@ const AGENT_LANDING_SLUGS = [
   'threads',
   'facebook',
   'pinterest',
+  'grow-your-audience',
+  'show-up-every-day',
 ];
 const LANDING_SLUGS = [...serviceLandingSlugs, 'custom-models'];
 
@@ -148,6 +150,27 @@ describe('ServiceLandingPage', () => {
     expect(screen.queryByText('Smaller scopes')).not.toBeInTheDocument();
   });
 
+  it('shows on /launch how one real release becomes content, and the price to start', () => {
+    render(<ServiceLandingPage slug="launch" />);
+
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+      'You shipped it. Now show it.',
+    );
+    expect(
+      screen.getByRole('link', { name: 'Release v0.3.22' }),
+    ).toHaveAttribute(
+      'href',
+      'https://github.com/genfeedai/genfeed.ai/pull/13334',
+    );
+    for (const format of ['Post', 'Short video', 'Article']) {
+      expect(screen.getByRole('heading', { name: format })).toBeInTheDocument();
+    }
+    expect(screen.getByText('Start with $5')).toBeInTheDocument();
+    expect(
+      screen.queryByText(/scoped on a call|sprint/i),
+    ).not.toBeInTheDocument();
+  });
+
   it.each(AGENT_LANDING_SLUGS)(
     'gives /%s one CTA: agent connection in the header, hero and closing',
     (slug) => {
@@ -189,6 +212,30 @@ describe('ServiceLandingPage', () => {
     },
   );
 
+  it('changes only the headline between the two headline test pages', () => {
+    const readPage = (slug: string) => {
+      const { unmount } = render(<ServiceLandingPage slug={slug} />);
+      const main = screen.getByRole('main');
+      const heading = within(main).getByRole('heading', { level: 1 });
+      const headline = heading.textContent;
+      heading.remove();
+      const rest = main.textContent;
+      unmount();
+      return { headline, rest };
+    };
+
+    const growth = readPage('grow-your-audience');
+    const consistency = readPage('show-up-every-day');
+
+    expect(growth.headline).toBe(
+      'Grow your audience without living on social media',
+    );
+    expect(consistency.headline).toBe(
+      "Show up every day, even when you're busy",
+    );
+    expect(growth.rest).toBe(consistency.rest);
+  });
+
   it('tracks agent connection with the landing page identity', () => {
     const listener = vi.fn();
     window.addEventListener('genfeed:marketing:button-click', listener);
@@ -207,13 +254,13 @@ describe('ServiceLandingPage', () => {
   });
 
   it.each([
-    ['linkedin', 'Grow your LinkedIn audience.'],
-    ['instagram', 'Grow your Instagram.'],
-    ['tiktok', 'Grow your TikTok.'],
-    ['youtube', 'Grow your YouTube channel.'],
-    ['threads', 'Grow on Threads.'],
-    ['facebook', 'Grow your Facebook Page.'],
-    ['pinterest', 'Grow your Pinterest traffic.'],
+    ['linkedin', 'Grow your LinkedIn audience'],
+    ['instagram', 'Grow your Instagram'],
+    ['tiktok', 'Grow your TikTok'],
+    ['youtube', 'Grow your YouTube channel'],
+    ['threads', 'Grow on Threads'],
+    ['facebook', 'Grow your Facebook Page'],
+    ['pinterest', 'Grow your Pinterest traffic'],
   ])('renders the %s bio-link page headline', (slug, headline) => {
     render(<ServiceLandingPage slug={slug} />);
 

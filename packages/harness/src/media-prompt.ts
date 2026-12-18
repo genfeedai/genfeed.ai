@@ -10,6 +10,7 @@ const BACKGROUND_WORD_PATTERN = /background/i;
 const TRANSPARENT_WORD_PATTERN = /transparent/i;
 const TRAILING_PERIOD_PATTERN = /\.$/;
 const LINE_BREAK_PATTERN = /\r?\n/;
+const LEADING_SENTENCES_PATTERN = /^[\s\S]*[.!?](?=\s)/;
 
 const VISUAL_KINDS = new Set<ContentKind>([
   'ad-creative',
@@ -25,6 +26,17 @@ function truncate(content: string, maxChars: number): string {
   return content.length > maxChars
     ? `${content.slice(0, maxChars - 1).trimEnd()}…`
     : content;
+}
+
+/** Whole sentences up to the limit; a cut word or clause reads as scene text. */
+function truncateToSentence(content: string, maxChars: number): string {
+  if (content.length <= maxChars) {
+    return content;
+  }
+  const sentences = LEADING_SENTENCES_PATTERN.exec(
+    content.slice(0, maxChars + 1),
+  )?.[0];
+  return sentences?.trimEnd() ?? truncate(content, maxChars);
 }
 
 function isCitedKnowledgeSource(source: HarnessSourceRecord): boolean {
@@ -45,7 +57,7 @@ export function selectMediaKnowledgeSources(
     .slice(0, MEDIA_KNOWLEDGE_SOURCE_LIMIT)
     .map((source) => ({
       ...source,
-      content: truncate(source.content, MEDIA_KNOWLEDGE_SOURCE_CHARS),
+      content: truncateToSentence(source.content, MEDIA_KNOWLEDGE_SOURCE_CHARS),
     }));
 }
 
@@ -56,11 +68,11 @@ const MOTION_KINDS = new Set<ContentKind>(['ugc', 'video']);
 
 /** Copy-voice and bookkeeping words: an image or video model renders them as scene content. */
 const COPY_CUE =
-  /\b(tone|voice|writing|write|written|sound like|persona|personality|audience|cadence|copy|headline|hooks?|captions?|messaging|beliefs|phrasing|phrases|wording|language|listicles?|motivational|harness)\b/i;
+  /\b(tone|voice|writing|write|written|sound like|persona|personality|audience|cadence|copy|headline|hooks?|captions?|messaging|beliefs|phrasing|phrases|wording|language|listicles?|motivational|harness|swear(?:ing|s)?|profanity|f-bombs?|line breaks?|sentences?|paragraphs?|emojis?|hashtags?)\b/i;
 
 /** Directive openers that restate the request or the copy policy rather than the look. */
 const NON_VISUAL_OPENER =
-  /^(use this approved brand os|stay focused on the topic|keep the offer|description:|center the message|reflect these brand values|primary audience|strategy|content types|never claim|never write|do not discuss)/i;
+  /^(use this approved brand os|stay focused on the topic|keep the offer|description:|prompt\s*guidelines\s*:|center the message|reflect these brand values|primary audience|strategy|content types|never claim|never write|do not discuss)/i;
 
 function isVisualCue(line: string): boolean {
   return !COPY_CUE.test(line) && !NON_VISUAL_OPENER.test(line.trim());
@@ -90,16 +102,10 @@ function isTransparentBackground(line: string): boolean {
   );
 }
 
-function toVisualCues(
-  lines: string[],
-  options: { shouldKeepPolicy: boolean },
-): string[] {
+function toVisualCues(lines: string[]): string[] {
   const cues = lines
     .filter(isVisualCue)
-    .filter(
-      (line) =>
-        options.shouldKeepPolicy || !POLICY_BOILERPLATE.test(line.trim()),
-    )
+    .filter((line) => !POLICY_BOILERPLATE.test(line.trim()))
     .filter((line) => !isTransparentBackground(line))
     .map((line) => toSentence(humanizeCue(line)));
   return [...new Set(cues)];
@@ -118,33 +124,28 @@ function toVisualDirectionCues(brief: ContentHarnessBrief): string[] {
   return [...new Set(cues)];
 }
 
-function selectVisualCues(
-  brief: ContentHarnessBrief,
-  options: { shouldKeepPolicy: boolean } = { shouldKeepPolicy: true },
-): string[] {
+function selectVisualCues(brief: ContentHarnessBrief): string[] {
   return [
     ...new Set([
       ...toVisualDirectionCues(brief),
-      ...toVisualCues(
-        [
-          ...brief.styleDirectives,
-          ...brief.systemDirectives,
-          ...brief.guardrails,
-        ],
-        options,
-      ),
+      ...toVisualCues([
+        ...brief.styleDirectives,
+        ...brief.systemDirectives,
+        ...brief.guardrails,
+      ]),
     ]),
   ].slice(0, MAX_VISUAL_CUES);
 }
 
 /**
  * The few lines of brand a visual model can use, in the order a prompt reads:
- * look, facts, then the subject lock. Voice and copy rules stay out: an image
- * model renders them as scene content.
+ * palette in plain words, look, facts, then the subject lock. Voice, copy
+ * rules, type, hex codes and policy stay out: a model renders them as scene
+ * content. Video passes no subject lock for the same reason.
  */
 function buildVisualHarnessSuffix(
   brief: ContentHarnessBrief,
-  subjectLock: string | undefined,
+  subjectLock?: string,
 ): string {
   const parts: string[] = [];
   const palette = selectPaletteWords(brief);
@@ -167,7 +168,7 @@ function buildVisualHarnessSuffix(
   return parts.join(' ');
 }
 
-/** Built-in copy and evaluation policy that reads as scene content to a video model. */
+/** Built-in copy and evaluation policy that reads as scene content to a media model. */
 const POLICY_BOILERPLATE =
   /^(prefer distinctive brand-native|when confidence in brand fidelity|lead with a strong|favor distinctive|if you cannot sound|reject generic|avoid bland|prefer specificity|brand fidelity:|use internet-native|keep messaging compact)/i;
 
@@ -268,34 +269,31 @@ function withoutPaletteAndFont(cues: string[]): string[] {
   );
 }
 
-function selectMotionCues(brief: ContentHarnessBrief): string[] {
-  return withoutPaletteAndFont(
-    selectVisualCues(brief, { shouldKeepPolicy: false }),
-  );
-}
-
 /**
- * The brand a video model can use: palette in plain color words and any
- * authored visual cue, then facts. No type, hex codes, policy boilerplate or
- * subject lock: those read as scene content over a clip.
+ * What a finished prompt still needs from the brand: what to avoid, cited facts
+ * and, for a still, the subject lock. Palette, look and composition stay out:
+ * the author already directed the shot and a second direction contradicts it.
  */
-function buildMotionHarnessSuffix(brief: ContentHarnessBrief): string {
-  const parts: string[] = [];
-  const palette = selectPaletteWords(brief);
-  if (palette.length > 0) {
-    parts.push(`Brand palette: ${joinWords(palette)}.`);
-  }
-  const cues = selectMotionCues(brief);
-  if (cues.length > 0) {
-    parts.push(`Brand look: ${cues.join(' ')}`);
-  }
+function buildKeptWordingSuffix(
+  brief: ContentHarnessBrief,
+  subjectLock: string | undefined,
+): string {
+  const constraints = withoutPaletteAndFont(
+    toVisualCues(brief.guardrails),
+  ).slice(0, MAX_VISUAL_CUES);
   const facts = selectMediaKnowledgeSources(brief).map((source) =>
     toSentence(source.content),
   );
-  if (facts.length > 0) {
-    parts.push(`Brand facts: ${facts.join(' ')}`);
-  }
-  return parts.join(' ');
+  const lock = MOTION_KINDS.has(brief.metadata.contentType)
+    ? undefined
+    : subjectLock?.trim();
+  return [
+    constraints.length > 0 ? `Brand constraints: ${constraints.join(' ')}` : '',
+    facts.length > 0 ? `Brand facts: ${facts.join(' ')}` : '',
+    lock ?? '',
+  ]
+    .filter(Boolean)
+    .join(' ');
 }
 
 function buildGenericHarnessSuffix(
@@ -478,14 +476,12 @@ export function buildMediaEnhancerBrief(
   const look = [
     ...new Set([
       ...toVisualDirectionCues(brief),
-      ...toVisualCues([...brief.styleDirectives, ...brief.systemDirectives], {
-        shouldKeepPolicy: false,
-      }),
+      ...toVisualCues([...brief.styleDirectives, ...brief.systemDirectives]),
     ]),
   ]
     .filter(isLookLine)
     .slice(0, MAX_ENHANCER_LOOK_CUES);
-  const avoid = toVisualCues(brief.guardrails, { shouldKeepPolicy: false })
+  const avoid = toVisualCues(brief.guardrails)
     .filter((line) => isLookLine(line) && !look.includes(line))
     .slice(0, MAX_ENHANCER_AVOID_CUES);
   const sections = [
@@ -516,11 +512,14 @@ export function buildMediaEnhancerBrief(
  * Visual kinds get a short brand look and the subject lock, not the whole
  * brief. Video and ugc get a palette in plain words and the authored look: the
  * subject lock steers the enhancer instead (see `MediaPromptEnhancementService`).
+ * A visual prompt whose wording is kept gets the brand's constraints and facts
+ * only, never its look.
  */
 export function buildMediaPromptFromHarness(
   userPrompt: string,
   brief: ContentHarnessBrief | null | undefined,
   options?: {
+    isWordingKept?: boolean;
     maxSourceChars?: number;
     maxSources?: number;
     subjectLock?: string;
@@ -535,14 +534,20 @@ export function buildMediaPromptFromHarness(
     return prompt;
   }
 
-  const suffix = MOTION_KINDS.has(brief.metadata.contentType)
-    ? buildMotionHarnessSuffix(brief)
-    : VISUAL_KINDS.has(brief.metadata.contentType)
-      ? buildVisualHarnessSuffix(brief, options?.subjectLock)
-      : buildGenericHarnessSuffix(brief, {
-          maxSourceChars: options?.maxSourceChars ?? 200,
-          maxSources: options?.maxSources ?? 4,
-        });
+  const { contentType } = brief.metadata;
+  let suffix: string;
+  if (options?.isWordingKept && VISUAL_KINDS.has(contentType)) {
+    suffix = buildKeptWordingSuffix(brief, options.subjectLock);
+  } else if (MOTION_KINDS.has(contentType)) {
+    suffix = buildVisualHarnessSuffix(brief);
+  } else if (VISUAL_KINDS.has(contentType)) {
+    suffix = buildVisualHarnessSuffix(brief, options?.subjectLock);
+  } else {
+    suffix = buildGenericHarnessSuffix(brief, {
+      maxSourceChars: options?.maxSourceChars ?? 200,
+      maxSources: options?.maxSources ?? 4,
+    });
+  }
 
   if (!suffix) {
     return prompt;

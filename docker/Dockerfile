@@ -90,10 +90,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libatk-bridge2.0-0 libpango-1.0-0 libcairo2 libcups2 \
     && rm -rf /var/lib/apt/lists/*
 # yt-dlp at the version pinned in docker/yt-dlp.requirements.txt, not whatever
-# the distribution ships.
+# the distribution ships. Its Shahid extractor embeds that site's AWS key and
+# nothing in Genfeed refers to the site, so it is removed before the layer is saved.
 COPY docker/yt-dlp.requirements.txt /tmp/yt-dlp.requirements.txt
 RUN python3 -m venv /opt/yt-dlp \
     && /opt/yt-dlp/bin/pip install --no-cache-dir --require-hashes --only-binary=:all: -r /tmp/yt-dlp.requirements.txt \
+    && rm /opt/yt-dlp/lib/python3*/site-packages/yt_dlp/extractor/shahid.py \
+        /opt/yt-dlp/lib/python3*/site-packages/yt_dlp/extractor/__pycache__/shahid.*.pyc \
     && ln -s /opt/yt-dlp/bin/yt-dlp /usr/local/bin/yt-dlp \
     && rm /tmp/yt-dlp.requirements.txt
 USER bun
@@ -102,9 +105,10 @@ RUN yt-dlp --version && ffmpeg -version > /dev/null
 RUN bun install --frozen-lockfile
 RUN bun -e "import { ensureBrowser } from '@remotion/renderer'; await ensureBrowser();"
 COPY --chown=bun:bun --from=files-pruned /app/out/full/ .
-RUN bun -e "import { bundle } from '@remotion/bundler'; import { resolve } from 'node:path'; await bundle({entryPoint:resolve('apps/server/files/src/remotion/index.tsx'),outDir:resolve('apps/server/files/remotion-bundle'),publicDir:null,rootDir:resolve('apps/server/files')});"
 RUN test -x "$(find /app/node_modules/.remotion/chrome-headless-shell -type f -name chrome-headless-shell -print -quit)"
 RUN bun run build --filter=@genfeedai/files
+# After the build: the composition imports built workspace packages.
+RUN bun -e "import { bundle } from '@remotion/bundler'; import { resolve } from 'node:path'; await bundle({entryPoint:resolve('apps/server/files/src/remotion/index.tsx'),outDir:resolve('apps/server/files/remotion-bundle'),publicDir:null,rootDir:resolve('apps/server/files')});"
 EXPOSE 3012
 CMD ["bun", "run", "apps/server/files/dist/main.js"]
 

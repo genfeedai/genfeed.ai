@@ -4,7 +4,9 @@ import type {
   IIngredient,
   IVideo,
 } from '@genfeedai/contracts/interfaces';
+import { getMediaMasonrySpan } from '@genfeedai/hooks/ui/use-masonry-grid/masonry-windowing.util';
 import { Video } from '@genfeedai/models/ingredients/video.model';
+import { resolveIngredientAspectRatio } from '@genfeedai/utils/media/ingredient-aspect-ratio.util';
 import { isVideoIngredient } from '@genfeedai/utils/media/ingredient-type.util';
 import Masonry from '@ui/display/masonry/Masonry';
 import {
@@ -21,7 +23,6 @@ import type {
 } from '@/props/content/ingredient.props';
 import IngredientAudioTile from './IngredientAudioTile';
 import IngredientTextTile from './IngredientTextTile';
-import { resolveIngredientAspectRatio } from './ingredient-aspect-ratio.util';
 import { getIngredientTileKind } from './ingredient-tile-kind.util';
 import IngredientTimeGroupHeading from './ingredient-time-group-heading';
 import { groupIngredientsByTime } from './ingredient-time-groups.util';
@@ -37,6 +38,13 @@ function getIngredientAspectRatio(ingredient: IIngredient): string | undefined {
     return undefined;
   }
   return resolveIngredientAspectRatio(ingredient);
+}
+
+function getIngredientSpan(ingredient: IIngredient): number {
+  return getMediaMasonrySpan(
+    isVideoIngredient(ingredient),
+    getIngredientAspectRatio(ingredient),
+  );
 }
 
 export function IngredientsMediaGridSkeleton() {
@@ -165,6 +173,7 @@ export default function IngredientsMediaGrid({
     onReverse: useTileAction(options.onReverse),
     onMirror: useTileAction(options.onMirror),
     onSeeDetails: useTileAction(options.onSeeDetails),
+    onOpenFullSize: useTileAction(options.onOpenFullSize),
     onRename: useTileAction(options.onRename),
     onUpdateParent: useTileAction(options.onUpdateParent),
     onRefresh: useTileAction(options.onRefresh),
@@ -217,6 +226,7 @@ export default function IngredientsMediaGrid({
     <Masonry
       getItemAspectRatio={getIngredientAspectRatio}
       getItemKey={getIngredientKey}
+      getItemSpan={getIngredientSpan}
       items={columnItems}
       renderItem={renderIngredient}
       virtualizeThreshold={shouldVirtualize ? 0 : VIRTUALIZE_THRESHOLD}

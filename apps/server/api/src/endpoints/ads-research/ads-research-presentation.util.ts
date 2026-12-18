@@ -1,16 +1,19 @@
+import type { AdPerformanceDocument } from '@api/collections/ad-performance/schemas/ad-performance.schema';
 import { toPlatformLabel } from '@api/endpoints/ads-research/ads-launch-goals.util';
 import {
   AdsChannel,
   AdsPlatform,
-  isAdsPlatform,
+  isAdsResearchPlatform,
   type UnifiedAd,
 } from '@genfeedai/contracts/interfaces';
 import type {
   AdPack,
   AdsResearchDetail,
   AdsResearchItem,
+  AdsResearchLongevity,
   AdsResearchPlatform,
 } from '@genfeedai/contracts/interfaces/integrations/ads-research.interface';
+import { resolvePaidCreativeLongevity } from '@genfeedai/integrations/ads';
 
 interface ConnectedItemParams {
   platform: AdsResearchPlatform;
@@ -191,7 +194,7 @@ export function normalizeAdsResearchPlatform(
   platform: string,
 ): AdsResearchPlatform {
   const value = platform.trim().toLowerCase();
-  if (isAdsPlatform(value)) {
+  if (isAdsResearchPlatform(value)) {
     return value;
   }
   // `google-ads` is the normalized ad-platform id transparency-archive
@@ -209,4 +212,86 @@ export function normalizeAdsResearchPlatform(
     return AdsPlatform.X;
   }
   return platform as AdsResearchPlatform;
+}
+
+function parseTimestamp(value: unknown): Date | undefined {
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? undefined : value;
+  }
+  if (typeof value === 'string' && value.trim().length > 0) {
+    const parsed = new Date(value);
+    return Number.isNaN(parsed.getTime()) ? undefined : parsed;
+  }
+  return undefined;
+}
+
+/** ISO timestamp of the day the archive snapshot was read, when recorded. */
+export function resolveAdsItemObservedAt(
+  item: AdPerformanceDocument,
+): string | undefined {
+  const parsed = parseTimestamp(item.researchObservedAt);
+  return parsed ? parsed.toISOString() : undefined;
+}
+
+/** Positive integer version count reported by the archive, when disclosed. */
+export function resolveAdsItemVersionCount(
+  item: AdPerformanceDocument,
+): number | undefined {
+  const raw = item.versionCount;
+  if (typeof raw !== 'number' || !Number.isInteger(raw) || raw < 1) {
+    return undefined;
+  }
+  return raw;
+}
+
+/**
+ * Turn the run dates an archive published into a persistence score measured up
+ * to the day the archive was read (`researchObservedAt`), never wall-clock
+ * today, so stale snapshots cannot silently age into "proven" ads (#12361).
+ *
+ * When `researchObservedAt` is missing, falls back to a past
+ * `presentationEndDate` (consistent with `ads-discovery.service.ts`) and
+ * otherwise returns `undefined`.
+ */
+export function resolveAdsItemLongevity(
+  item: AdPerformanceDocument,
+): AdsResearchLongevity | undefined {
+  const startDate = item.presentationStartDate as string | undefined;
+  const endDate = item.presentationEndDate as string | undefined;
+  const observedAt = parseTimestamp(item.researchObservedAt);
+
+  if (observedAt) {
+    return (
+      resolvePaidCreativeLongevity(
+        {
+          isHalted: item.isHalted === true,
+          presentationEndDate: endDate,
+          presentationStartDate: startDate,
+        },
+        observedAt,
+      ) ?? undefined
+    );
+  }
+
+  const parsedStart = parseTimestamp(startDate);
+  const parsedEnd = parseTimestamp(endDate);
+  if (
+    parsedStart &&
+    parsedEnd &&
+    parsedEnd.getTime() >= parsedStart.getTime() &&
+    parsedEnd.getTime() <= Date.now()
+  ) {
+    return (
+      resolvePaidCreativeLongevity(
+        {
+          isHalted: true,
+          presentationEndDate: endDate,
+          presentationStartDate: startDate,
+        },
+        parsedEnd,
+      ) ?? undefined
+    );
+  }
+
+  return undefined;
 }

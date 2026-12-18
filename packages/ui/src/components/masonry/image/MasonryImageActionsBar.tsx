@@ -30,6 +30,7 @@ type MasonryImageActionsBarProps = {
   onVoteIngredient?: MasonryImageProps['onVoteIngredient'];
   onPublishIngredient?: MasonryImageProps['onPublishIngredient'];
   onSeeDetails?: MasonryImageProps['onSeeDetails'];
+  onOpenFullSize?: MasonryImageProps['onOpenFullSize'];
   onRename?: MasonryImageProps['onRename'];
   onShareIngredient?: MasonryImageProps['onShareIngredient'];
   onToggleFavorite?: MasonryImageProps['onToggleFavorite'];
@@ -81,6 +82,7 @@ interface QuickActionsWrapperProps {
   handleQuickActionsMouseLeave: (e: MouseEvent) => void;
   onPublishIngredient?: MasonryImageProps['onPublishIngredient'];
   onSeeDetails?: MasonryImageProps['onSeeDetails'];
+  onOpenFullSize?: MasonryImageProps['onOpenFullSize'];
   onRename?: MasonryImageProps['onRename'];
   onShareIngredient?: MasonryImageProps['onShareIngredient'];
   onToggleFavorite?: MasonryImageProps['onToggleFavorite'];
@@ -107,6 +109,7 @@ function QuickActionsWrapper({
   handleQuickActionsMouseLeave,
   onPublishIngredient,
   onSeeDetails,
+  onOpenFullSize,
   onRename,
   onShareIngredient,
   onToggleFavorite,
@@ -140,6 +143,7 @@ function QuickActionsWrapper({
         onUpscale={handlers.handleUpscale}
         onClone={handlers.handleClone}
         onSeeDetails={onSeeDetails}
+        onOpenFullSize={onOpenFullSize}
         onRename={onRename}
         onShare={onShareIngredient || handlers.handleShare}
         onDelete={handlers.handleDelete}
@@ -180,6 +184,7 @@ export default function MasonryImageActionsBar({
   onVoteIngredient,
   onPublishIngredient,
   onSeeDetails,
+  onOpenFullSize,
   onRename,
   onShareIngredient,
   onToggleFavorite,
@@ -223,6 +228,7 @@ export default function MasonryImageActionsBar({
               handleQuickActionsMouseLeave={handleQuickActionsMouseLeave}
               onPublishIngredient={onPublishIngredient}
               onSeeDetails={onSeeDetails}
+              onOpenFullSize={onOpenFullSize}
               onRename={onRename}
               onShareIngredient={onShareIngredient}
               onToggleFavorite={onToggleFavorite}

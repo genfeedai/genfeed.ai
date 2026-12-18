@@ -1,4 +1,5 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { verifySeatAdmission } from '@api/collections/members/services/seat-admission';
 import { AccessBootstrapCacheService } from '@api/common/services/access-bootstrap-cache.service';
 import { claimWarmupWorkspace } from '@api/endpoints/admin/warmup-accounts/warmup-workspace';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
@@ -7,6 +8,7 @@ import { scopedWhere } from '@api/index';
 import { ActivityRecorderService } from '@api/services/activity-recording/activity-recorder.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import type { AggregatePaginateResult } from '@api/types/aggregate-paginate-result';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { InvitationStatus } from '@genfeedai/contracts/interfaces';
 import {
   buildSystemEmailHtml,
@@ -464,6 +466,8 @@ export class InvitationService {
         user.id,
       );
 
+      await verifySeatAdmission(tx, invitation.organizationId, member.id);
+
       const acceptedInvitation = await tx.invitation.update({
         data: { acceptedByUserId: user.id },
         where: scopedWhere(invitation.organizationId, { id: invitation.id }),
@@ -485,7 +489,7 @@ export class InvitationService {
   }
 
   private buildWarmupRedirect(destination: string): string {
-    const url = new URL('/login', this.getAppBaseUrl());
+    const url = new URL(APP_ROUTES.LOGIN, this.getAppBaseUrl());
     url.searchParams.set('invitation', 'accepted');
     url.searchParams.set('callbackUrl', destination);
     return url.toString();
@@ -505,7 +509,7 @@ export class InvitationService {
     outcome: InvitationAcceptanceOutcome,
     organizationId?: string,
   ): string {
-    const url = new URL('/login', this.getAppBaseUrl());
+    const url = new URL(APP_ROUTES.LOGIN, this.getAppBaseUrl());
     url.searchParams.set('invitation', outcome);
     if (organizationId) {
       url.searchParams.set('org', organizationId);

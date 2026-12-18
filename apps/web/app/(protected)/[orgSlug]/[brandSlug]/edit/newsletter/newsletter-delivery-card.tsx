@@ -6,14 +6,12 @@ import {
   CardVariant,
 } from '@genfeedai/contracts';
 import {
-  APP_ROUTES,
   isNewsletterDeliveryPlatform,
   NEWSLETTER_DELIVERY_MODES,
   type NewsletterDeliveryMode,
 } from '@genfeedai/contracts/constants';
 import { toConnectedAccount } from '@helpers/publisher/connected-account.helper';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
-import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { NewslettersService } from '@services/content/newsletters.service';
 import { logger } from '@services/core/logger.service';
 import { NotificationsService } from '@services/core/notifications.service';
@@ -35,6 +33,7 @@ import { PlugZap, Send } from 'lucide-react';
 import NextLink from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
+import { useConnectorsModalHref } from '@/features/connectors/modal/use-connectors-modal';
 import type { NewsletterDeliveryCardProps } from '@/props/edit/long-form-delivery.props';
 import ExternalUrlField from '../long-form-delivery/external-url-field';
 import LongFormDeliveryHistory from '../long-form-delivery/long-form-delivery-history';
@@ -59,7 +58,7 @@ export default function NewsletterDeliveryCard({
 }: NewsletterDeliveryCardProps) {
   const translate = useTranslations('common.longFormDelivery');
   const { credentials } = useBrand();
-  const { activeHref } = useOrgUrl();
+  const connectorsHref = useConnectorsModalHref();
   const notificationsService = useMemo(
     () => NotificationsService.getInstance(),
     [],
@@ -146,6 +145,12 @@ export default function NewsletterDeliveryCard({
     sendAt,
     translate,
   ]);
+
+  const hasExternalHistory =
+    targets.length > 0 || Boolean(newsletter.externalUrl?.trim());
+  if (accounts.length === 0 && !hasExternalHistory) {
+    return null;
+  }
 
   return (
     <Card variant={CardVariant.INSET} gap={CardGap.LG}>
@@ -246,7 +251,7 @@ export default function NewsletterDeliveryCard({
             variant={ButtonVariant.SECONDARY}
             withWrapper={false}
           >
-            <NextLink href={activeHref(APP_ROUTES.SETTINGS.PROFILE)}>
+            <NextLink href={connectorsHref('socials')}>
               <PlugZap className="size-4" />
               {translate('connectAccounts')}
             </NextLink>

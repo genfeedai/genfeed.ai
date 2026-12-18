@@ -22,8 +22,8 @@ interface AgentDesktopRuntimeBarProps {
 }
 
 /**
- * Shared runtime picker for Desktop, with live ACP model & config controls
- * (e.g. thinking level / mode) and actionable CLI readiness warnings.
+ * Shared runtime picker for Desktop, with the local CLI's own model & config
+ * controls (e.g. thinking level / mode) and actionable CLI readiness warnings.
  */
 export function AgentDesktopRuntimeBar({
   selection,
@@ -64,11 +64,8 @@ export function AgentDesktopRuntimeBar({
     ];
   }, [capabilities, translate]);
 
-  // Gate workspace/tooling controls from declared provider capabilities rather
-  // than branching on provider names; fall back only before capabilities load.
   const supportsWorkspaceFolder =
-    capabilities?.features?.supportsWorkspaceFolder ??
-    selectedRuntime.key === 'local/claude-cli';
+    capabilities?.features?.supportsWorkspaceFolder;
 
   return (
     <div
@@ -94,7 +91,7 @@ export function AgentDesktopRuntimeBar({
         ) : null}
 
         <AgentStudioThreadControls
-          supportsFork={capabilities?.features?.supportsFork ?? true}
+          supportsFork={capabilities?.features?.supportsFork ?? false}
         />
 
         {hasLiveModels && capabilities ? (
@@ -108,6 +105,7 @@ export function AgentDesktopRuntimeBar({
               })
             }
             options={modelOptions}
+            placeholder={translate('defaultModel')}
             testId="acp-live-model-select"
             value={currentModel}
           />

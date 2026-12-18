@@ -36,6 +36,7 @@ export const API_KEY_SCOPE_PRESETS = {
     'posts:approve',
     'posts:publish',
     'analytics:read',
+    'ads:read',
   ],
   mcp: [
     'videos:read',
@@ -63,6 +64,7 @@ export const API_KEY_SCOPE_PRESETS = {
     'posts:read',
     'credentials:read',
     'analytics:read',
+    'ads:read',
   ],
 } as const satisfies Record<string, readonly string[]>;
 
@@ -155,6 +157,22 @@ export function apiKeyAllowedBrandsMetadata(
     ? { [API_KEY_ALLOWED_BRANDS_METADATA_KEY]: allowedBrandIds }
     : {};
 }
+
+// Connector grants never become general-purpose REST write scopes.
+export const MCP_MODULE_SCOPES = [
+  'ads:write',
+  'workflows:read',
+  'workflows:write',
+  'social-inbox:read',
+  'social-inbox:write',
+  'knowledge:read',
+  'knowledge:write',
+  'clips:read',
+  'clips:write',
+  'skills:write',
+  'visual-code:use',
+  'agent-chat:write',
+] as const;
 
 export const MCP_ACCESS_MODE_METADATA_KEY = 'mcpAccessMode';
 /** Session-key metadata: the user allowed organization switching at consent. */

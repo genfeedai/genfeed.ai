@@ -106,4 +106,27 @@ describe('B2B_MEDIA_CRAFT_HARNESS_PACK', () => {
     expect(prompt).toContain('one camera move');
     expect(prompt).toContain('Do not invent logos');
   });
+
+  it.each(['video', 'image'] as const)(
+    'adds no composition direction to a finished %s prompt',
+    async (contentType) => {
+      const brief = await composeContentHarnessBrief(
+        registry(),
+        input(contentType),
+        { surface: 'media' },
+      );
+
+      const prompt = buildMediaPromptFromHarness(
+        'Twelve cuts in an invented city',
+        brief,
+        { isWordingKept: true },
+      );
+
+      expect(prompt).toMatch(
+        /^Twelve cuts in an invented city\n\nBrand constraints: Do not invent logos/,
+      );
+      expect(prompt).not.toMatch(/product|camera move|workplace|Brand look/);
+      expect(prompt).not.toContain('Use only what the reference shows');
+    },
+  );
 });

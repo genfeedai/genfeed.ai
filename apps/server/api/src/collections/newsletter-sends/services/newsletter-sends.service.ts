@@ -1,8 +1,14 @@
+import { createHash } from 'node:crypto';
+import { setTimeout as delay } from 'node:timers/promises';
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import { BrandAccessService } from '@api/authorization/brand-access/brand-access.service';
 import type { CreateNewsletterSendDto } from '@api/collections/newsletter-sends/dto/create-newsletter-send.dto';
 import { NewsletterDeliveryLinksService } from '@api/collections/newsletter-sends/services/newsletter-delivery-links.service';
-import { NewsletterEmailService } from '@api/collections/newsletter-sends/services/newsletter-email.service';
+import {
+  type NewsletterBrandLook,
+  type NewsletterDeliveryMessage,
+  NewsletterEmailService,
+} from '@api/collections/newsletter-sends/services/newsletter-email.service';
 import { NewsletterProviderEventsService } from '@api/collections/newsletter-sends/services/newsletter-provider-events.service';
 import { NewsletterRecipientAccessService } from '@api/collections/newsletter-sends/services/newsletter-recipient-access.service';
 import { NewsletterUsageService } from '@api/collections/newsletter-sends/services/newsletter-usage.service';
@@ -18,7 +24,10 @@ import type {
   NewsletterSendAction,
 } from '@genfeedai/contracts/constants';
 import { isNewsletterAccessLevel } from '@genfeedai/contracts/constants';
-import type { INewsletterEmailPreview } from '@genfeedai/contracts/interfaces';
+import type {
+  EmailBatchDeliveryResult,
+  INewsletterEmailPreview,
+} from '@genfeedai/contracts/interfaces';
 import { type NewsletterSend, Prisma } from '@genfeedai/prisma';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
@@ -29,7 +38,10 @@ import {
 } from '@nestjs/common';
 
 /** Recipients delivered per batch; each batch re-checks pause and cancel. */
-const RECIPIENT_BATCH_SIZE = 10;
+const RECIPIENT_BATCH_SIZE = 50;
+// Space requests within a send for Resend's two requests/second tier.
+const BATCH_INTERVAL_MS = 500;
+const UNCONFIRMED_BATCH = 'batch_unconfirmed/';
 /** One claim works this long, then hands the rest to the next tick. */
 const CLAIM_BUDGET_MS = 45_000;
 /** A claim older than this belongs to a worker that died mid-send. */
@@ -53,8 +65,8 @@ type ClaimedRecipient = Prisma.NewsletterSendRecipientGetPayload<{
 /**
  * The newsletter delivery engine (#9726). An issue is sent once: the send row
  * is unique per issue, each subscriber gets exactly one recipient row, and the
- * provider idempotency key is the recipient id, so a retried batch never
- * double-sends. The workers app drives `processDueSends` every minute.
+ * provider key stays with the batch until its outcome is known.
+ * The workers app drives `processDueSends` every minute.
  */
 @Traced()
 @Injectable()
@@ -352,37 +364,27 @@ export class NewsletterSendsService {
         ? send.links.filter((link): link is string => typeof link === 'string')
         : [];
 
+      let nextRequestAt = 0;
       while (Date.now() - startedAt < CLAIM_BUDGET_MS) {
-        const current = await this.prisma.newsletterSend.findFirst({
-          select: { status: true },
-          where: scopedWhere(orgId, { id: sendId }),
-        });
-        if (current?.status !== 'sending') break;
-        const batch = await this.prisma.newsletterSendRecipient.findMany({
-          include: {
-            subscriber: {
-              select: { email: true, id: true, isDeleted: true, status: true },
-            },
-          },
-          orderBy: { id: 'asc' },
-          take: RECIPIENT_BATCH_SIZE,
+        if (nextRequestAt > Date.now()) await delay(nextRequestAt - Date.now());
+        const batch = await this.prepareBatch(send, look, links, accessLevel);
+        if (!batch) break;
+        const { key, eligible, hasMore } = batch;
+        if (!eligible.length) continue;
+        const stillSending = await this.prisma.newsletterSend.findFirst({
+          select: { id: true },
           where: scopedWhere(orgId, {
-            OR: [
-              { nextAttemptAt: null },
-              { nextAttemptAt: { lte: new Date() } },
-            ],
-            sendId,
-            status: 'pending',
+            id: sendId,
+            lockedAt: claimedAt,
+            status: 'sending',
           }),
         });
-        if (batch.length === 0) break;
-        await Promise.all(
-          batch.map((recipient) =>
-            this.deliverRecipient(send, recipient, look, links, accessLevel),
-          ),
-        );
+        if (!stillSending) break;
+        nextRequestAt = Date.now() + BATCH_INTERVAL_MS;
+        await this.deliverBatch(orgId, key, eligible);
+        if (!hasMore) break;
       }
-      await this.finishClaim(orgId, sendId);
+      await this.finishClaim(orgId, sendId, claimedAt);
     } catch (error: unknown) {
       // sql-risk-audit: ignore bulk-write-tenant-review -- releases this worker's claim on one send; the organization comes from the claimed row.
       await this.prisma.newsletterSend.updateMany({
@@ -467,20 +469,112 @@ export class NewsletterSendsService {
       throw new ConflictException('Send is no longer claimed.');
   }
 
-  private async deliverRecipient(
+  private async prepareBatch(
     send: NewsletterSend,
-    recipient: ClaimedRecipient,
-    look: Awaited<ReturnType<NewsletterEmailService['getBrandLook']>>,
+    look: NewsletterBrandLook,
     links: string[],
     accessLevel: NewsletterAccessLevel,
-  ): Promise<void> {
+  ) {
+    const { id: sendId, organizationId: orgId } = send;
+    const batch = await this.prisma.newsletterSendRecipient.findMany({
+      include: {
+        subscriber: {
+          select: { email: true, id: true, isDeleted: true, status: true },
+        },
+      },
+      // Keep unconfirmed batches together, even as other retries become due.
+      orderBy: [{ lastError: 'asc' }, { attemptCount: 'asc' }, { id: 'asc' }],
+      take: RECIPIENT_BATCH_SIZE,
+      where: scopedWhere(orgId, {
+        OR: [{ nextAttemptAt: null }, { nextAttemptAt: { lte: new Date() } }],
+        sendId,
+        send: { lockedAt: send.lockedAt, status: 'sending' },
+        status: 'pending',
+      }),
+    });
+    if (batch.length === 0) return null;
+    const group = batch[0].lastError;
+    const recipients = batch.filter(
+      (row) =>
+        row.lastError === group && row.attemptCount === batch[0].attemptCount,
+    );
+    const suppressed = await this.prisma.emailSuppression.findMany({
+      take: RECIPIENT_BATCH_SIZE,
+      select: { recipientHash: true },
+      // tenant-scope-ignore: bounce and complaint suppression follows an address across organizations.
+      where: {
+        recipientHash: {
+          in: recipients.map((row) =>
+            subscriberEmailHash(row.subscriber.email),
+          ),
+        },
+      },
+    });
+    const hashes = new Set(suppressed.map((row) => row.recipientHash));
+    const prepared = await Promise.all(
+      recipients.map((recipient) =>
+        this.prepareRecipient(
+          send,
+          recipient,
+          look,
+          links,
+          accessLevel,
+          hashes.has(subscriberEmailHash(recipient.subscriber.email)),
+        ),
+      ),
+    );
+    const eligible = prepared.filter((item) => item !== undefined);
+
+    const key = group?.startsWith(UNCONFIRMED_BATCH)
+      ? group
+      : UNCONFIRMED_BATCH +
+        createHash('sha256')
+          .update(
+            JSON.stringify([
+              sendId,
+              eligible.map(({ recipient }) => [
+                recipient.id,
+                recipient.attemptCount + 1,
+              ]),
+            ]),
+          )
+          .digest('hex');
+    // Persist membership before dispatch. A crash or lost response must
+    // replay this exact key, never combine this group with fresh rows.
+    if (eligible.length && key !== group) {
+      // sql-risk-audit: ignore bulk-write-tenant-review -- the claimed send's eligible pending rows in this organization only.
+      const marked = await this.prisma.newsletterSendRecipient.updateMany({
+        data: { lastError: key },
+        where: scopedWhere(orgId, {
+          sendId,
+          lastError: group,
+          attemptCount: batch[0].attemptCount,
+          id: { in: eligible.map(({ recipient }) => recipient.id) },
+          status: 'pending',
+        }),
+      });
+      if (marked.count !== eligible.length) return null;
+    }
+    return {
+      key,
+      eligible,
+      hasMore:
+        batch.length === RECIPIENT_BATCH_SIZE ||
+        recipients.length < batch.length,
+    };
+  }
+
+  private async prepareRecipient(
+    send: NewsletterSend,
+    recipient: ClaimedRecipient,
+    look: NewsletterBrandLook,
+    links: string[],
+    accessLevel: NewsletterAccessLevel,
+    isSuppressed: boolean,
+  ) {
     const orgId = send.organizationId;
     const where = scopedWhere(orgId, { id: recipient.id, status: 'pending' });
     const subscriber = recipient.subscriber;
-    const isSuppressed = await this.prisma.emailSuppression.findUnique({
-      // tenant-scope-ignore: bounce and complaint suppression follows an address across organizations.
-      where: { recipientHash: subscriberEmailHash(subscriber.email) },
-    });
     if (
       subscriber.isDeleted ||
       subscriber.status !== 'active' ||
@@ -523,58 +617,109 @@ export class NewsletterSendsService {
         unsubscribeUrl,
       },
     );
-    try {
-      const providerMessageId = await this.emails.deliver({
+    return {
+      recipient,
+      message: {
         ...filled,
-        idempotencyKey: `newsletter-send/${recipient.id}`,
         look,
         subject: send.subject,
         to: subscriber.email,
         unsubscribeUrl,
-      });
-      // sql-risk-audit: ignore bulk-write-tenant-review -- scopedWhere pins one pending recipient inside its organization.
-      await this.prisma.newsletterSendRecipient.updateMany({
-        data: {
-          attemptCount: { increment: 1 },
-          lastError: null,
-          providerMessageId,
-          sentAt: new Date(),
-          status: 'sent',
-        },
-        where: scopedWhere(orgId, {
-          id: recipient.id,
-          OR: [
-            { status: 'pending' },
-            { status: 'skipped', lastError: 'send_canceled' },
-          ],
-        }),
-      });
-      await this.providerEvents.reconcile(providerMessageId);
+      },
+    };
+  }
+
+  private async deliverBatch(
+    orgId: string,
+    key: string,
+    batch: {
+      recipient: ClaimedRecipient;
+      message: NewsletterDeliveryMessage;
+    }[],
+  ): Promise<void> {
+    let results: EmailBatchDeliveryResult[];
+    let unconfirmed = false;
+    try {
+      results = await this.emails.deliverBatch(
+        key,
+        batch.map((item) => item.message),
+      );
     } catch (error: unknown) {
-      const attempts = recipient.attemptCount + 1;
-      const isTerminal =
-        attempts >= MAX_ATTEMPTS ||
+      unconfirmed = !(
         error instanceof BadRequestException ||
-        (error instanceof EmailDeliveryError && !error.retryable);
-      // sql-risk-audit: ignore bulk-write-tenant-review -- scopedWhere pins one pending recipient inside its organization.
-      await this.prisma.newsletterSendRecipient.updateMany({
-        data: {
-          attemptCount: attempts,
-          lastError: isTerminal
-            ? 'email_delivery_failed'
-            : 'email_delivery_retry',
-          nextAttemptAt: new Date(
-            Date.now() + Math.min(3_600_000, 30_000 * 2 ** attempts),
-          ),
-          status: isTerminal ? 'failed' : 'pending',
-        },
-        where,
-      });
+        (error instanceof EmailDeliveryError && !error.retryable)
+      );
+      results = batch.map(() => ({
+        message: 'Delivery failed',
+        retryable: unconfirmed,
+      }));
     }
+    const now = new Date();
+    // Commit all outcomes together so a partial database write cannot change
+    // the membership of a replay. Reconciliation happens only after commit.
+    await this.prisma.$transaction(
+      batch.map(({ recipient }, index) => {
+        const result = results[index];
+        const attempts = recipient.attemptCount + 1;
+        if ('emailId' in result) {
+          // sql-risk-audit: ignore bulk-write-tenant-review -- one scoped recipient, including cancellation during provider acceptance.
+          return this.prisma.newsletterSendRecipient.updateMany({
+            data: {
+              attemptCount: attempts,
+              lastError: null,
+              nextAttemptAt: null,
+              providerMessageId: result.emailId,
+              sentAt: now,
+              status: 'sent',
+            },
+            where: scopedWhere(orgId, {
+              id: recipient.id,
+              OR: [
+                { status: 'pending', lastError: key },
+                { status: 'skipped', lastError: 'send_canceled' },
+              ],
+            }),
+          });
+        }
+        const terminal = attempts >= MAX_ATTEMPTS || !result.retryable;
+        // sql-risk-audit: ignore bulk-write-tenant-review -- only one pending recipient in this organization's claimed batch.
+        return this.prisma.newsletterSendRecipient.updateMany({
+          data: {
+            attemptCount: attempts,
+            lastError: terminal
+              ? 'email_delivery_failed'
+              : unconfirmed
+                ? key
+                : 'email_delivery_retry',
+            nextAttemptAt: terminal
+              ? null
+              : new Date(
+                  now.getTime() + Math.min(3_600_000, 30_000 * 2 ** attempts),
+                ),
+            status: terminal ? 'failed' : 'pending',
+          },
+          where: scopedWhere(orgId, {
+            id: recipient.id,
+            status: 'pending',
+            lastError: key,
+          }),
+        });
+      }),
+    );
+    await Promise.all(
+      results.map(async (result) => {
+        if ('emailId' in result)
+          await this.providerEvents.reconcile(result.emailId);
+      }),
+    );
   }
 
   /** Release the claim, and complete the send once nothing is left to try. */
-  private async finishClaim(orgId: string, sendId: string): Promise<void> {
+  private async finishClaim(
+    orgId: string,
+    sendId: string,
+    claimedAt: Date,
+  ): Promise<void> {
     const pending = await this.prisma.newsletterSendRecipient.count({
       where: scopedWhere(orgId, { sendId, status: 'pending' }),
     });
@@ -588,6 +733,7 @@ export class NewsletterSendsService {
       // A send left `sending` with pending rows waits for their retries.
       where: scopedWhere(orgId, {
         id: sendId,
+        lockedAt: claimedAt,
         ...(pending === 0 ? { status: { in: ['sending', 'paused'] } } : {}),
       }),
     });

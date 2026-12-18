@@ -26,6 +26,8 @@ import { getDefaultStudioPlaygroundSettings } from '@/features/studio/playground
 export const STUDIO_BRIDGED_SETTINGS_KEYS = [
   'action',
   'aspectRatio',
+  'brandLayerHeadline',
+  'brandLayerLogo',
   'brandingMode',
   'camera',
   'cameraMovement',
@@ -52,6 +54,8 @@ export const STUDIO_BRIDGED_SETTINGS_KEYS = [
  */
 export const STUDIO_CLEARABLE_SETUP_KEYS = [
   'action',
+  'brandLayerHeadline',
+  'brandLayerLogo',
   'camera',
   'cameraMovement',
   'duration',
@@ -72,6 +76,8 @@ export const STUDIO_RESIDUAL_SETTINGS_KEYS = [
   'editSize',
   'editSeed',
   'editPrimaryId',
+  'avatarAudio',
+  'avatarDelivery',
   'avatarPhotoUrl',
   'avatarRef',
   'voiceRef',
@@ -93,6 +99,8 @@ export function getDefaultGenerationSetupValues(
   return {
     action: defaults.action,
     aspectRatio: defaults.aspectRatio,
+    brandLayerHeadline: defaults.brandLayerHeadline,
+    brandLayerLogo: defaults.brandLayerLogo,
     brandingMode: defaults.brandingMode,
     camera: defaults.camera,
     cameraMovement: defaults.cameraMovement,
@@ -201,7 +209,9 @@ export function splitStudioSettingsPatch(
     ) {
       continue;
     }
-    if (bridgedKeys.includes(key)) {
+    if (key === 'modelKey' && typeof value === 'string') {
+      bridged.modelKey = toGenerationSetupModelKey(value);
+    } else if (bridgedKeys.includes(key)) {
       (bridged as Record<string, unknown>)[key] = value;
     } else {
       (residual as Record<string, unknown>)[key] = value;

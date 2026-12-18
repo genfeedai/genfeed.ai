@@ -379,6 +379,20 @@ describe('toTwitterPublishError', () => {
     });
   });
 
+  it('marks a reply/quote restriction 403 as content_rejected with reply_restricted instead of channel_disconnected', () => {
+    const error = xError(403, {
+      detail:
+        'You can only reply to or quote posts where you are mentioned or are the author.',
+      title: 'Authorization Error',
+      type: 'https://api.x.com/2/problems/not-authorized-for-resource',
+    });
+
+    expect(toTwitterPublishError(error)).toMatchObject({
+      kind: PublishErrorKind.CONTENT_REJECTED,
+      providerCode: 'reply_restricted',
+    });
+  });
+
   it('leaves another 403 without the duplicate-content code', () => {
     const error = xError(403, { detail: 'Forbidden', title: 'Forbidden' });
 

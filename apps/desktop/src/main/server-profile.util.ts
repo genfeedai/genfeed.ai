@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type {
   DesktopServerKind,
   IDesktopSelfHostedServerConfig,
@@ -25,7 +26,7 @@ const SELF_HOSTED_PORTS = {
   ws: '3011',
 } as const;
 
-const DESKTOP_OAUTH_PATH = '/oauth/cli';
+const DESKTOP_OAUTH_PATH = APP_ROUTES.OAUTH_CLI;
 
 export class DesktopServerUrlError extends Error {}
 

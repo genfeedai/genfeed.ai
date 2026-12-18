@@ -318,6 +318,27 @@ describe('useMasonryGrid', () => {
       });
     }
 
+    it('widens a tile to two columns when its media turns out to be landscape', async () => {
+      const { container } = mountObservedContainer([200, 200, 200, 200], {
+        columns: { desktop: 4, mobile: 1, tablet: 3 },
+        gap: 8,
+        minColumnWidth: 240,
+      });
+      const [first] = Array.from(container.children) as HTMLElement[];
+      expect(first.style.width).toBe('244px');
+
+      await act(async () => {
+        const media = document.createElement('span');
+        media.dataset.masonrySpan = '1';
+        first.appendChild(media);
+        media.dataset.masonrySpan = '2';
+        await Promise.resolve();
+        vi.runAllTimers();
+      });
+
+      expect(first.style.width).toBe('496px');
+    });
+
     it('packs mixed native heights into the next shortest column without row gaps', () => {
       const { container, result } = mountObservedContainer(
         [400, 100, 200, 150, 80, 90],

@@ -1,6 +1,14 @@
-import { MAX_CLIP_SOURCE_SIZE_BYTES } from '@api/collections/clipper-projects/dto/prepare-clipper-upload.dto';
+import {
+  MAX_CLIP_SOURCE_SIZE_BYTES,
+  type PrepareClipperUploadDto,
+} from '@api/collections/clipper-projects/dto/prepare-clipper-upload.dto';
 import type { IngredientDocument } from '@api/collections/ingredients/schemas/ingredient.schema';
 import { CLIPPER_SOURCE_MAX_DURATION_SECONDS } from '@genfeedai/contracts/constants';
+import {
+  type ClipProcessingFlow,
+  DEFAULT_CLIP_RESULT_MODE,
+} from '@genfeedai/contracts/interfaces';
+import { podcastSettings } from '@genfeedai/workflows/contracts';
 import { BadRequestException, HttpException, HttpStatus } from '@nestjs/common';
 
 const AUDIO_OR_VIDEO_MIME_PATTERN = /^(audio|video)\//;
@@ -59,4 +67,24 @@ export function isRejectedUpload(error: unknown): boolean {
     (error.getStatus() === HttpStatus.UNPROCESSABLE_ENTITY ||
       error.getStatus() === HttpStatus.PAYLOAD_TOO_LARGE)
   );
+}
+
+export function resolveClipperUploadSettings(dto: PrepareClipperUploadDto) {
+  const preset = podcastSettings(dto.name);
+  const isPodcast = preset.preset === 'podcast';
+  if (isPodcast && !dto.contentType.startsWith('video/')) {
+    throw new BadRequestException('Podcast Shorts require a video recording.');
+  }
+  const flow: ClipProcessingFlow = isPodcast ? 'review' : (dto.flow ?? 'quick');
+  const mode = preset.mode ?? dto.mode ?? DEFAULT_CLIP_RESULT_MODE;
+  if (
+    flow === 'quick' &&
+    dto.contentType.startsWith('audio/') &&
+    mode === 'raw-cut'
+  ) {
+    throw new BadRequestException(
+      'Audio sources require avatar mode because raw-cut clips need source video.',
+    );
+  }
+  return { ...preset, flow, mode };
 }

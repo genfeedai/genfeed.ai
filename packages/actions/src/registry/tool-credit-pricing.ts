@@ -3,7 +3,12 @@ import {
   ModelCategory,
   ModelProvider,
 } from '@genfeedai/contracts';
+import { CONTENT_LANGUAGES } from '@genfeedai/contracts/api-types/contracts/content-language.contract';
 import { CURATED_MEDIA_MODELS } from '@genfeedai/contracts/constants/curated-media-models.constant';
+import {
+  POST_TRANSLATION_MAX_CHARACTERS,
+  postTranslationCredits,
+} from '@genfeedai/contracts/constants/post-translation.constant';
 import { BRAND_INTERVIEW_CREDIT_COST } from '@genfeedai/contracts/constants/tool-credit.constant';
 import {
   contentMixFromToolArguments,
@@ -123,6 +128,17 @@ export function toolCreditPricingFor(
       unit: 'repurpose',
     };
   }
+  if (name === 'translate_post') {
+    return {
+      maximum: postTranslationCredits(
+        POST_TRANSLATION_MAX_CHARACTERS,
+        CONTENT_LANGUAGES.length,
+      ),
+      minimum: postTranslationCredits(1, 1),
+      mode: 'variable',
+      unit: 'translation',
+    };
+  }
   if (
     name === 'create_clipper_project_from_youtube' ||
     name === 'run_clipper'
@@ -220,6 +236,8 @@ export function estimateToolCreditCost(
     // resolution and frame rate, so only upscale_quote can name the amount.
     if (operation === 'upscale' && typeof args.videoId === 'string')
       return null;
+    // A translation is billed per second of the stored source, per language.
+    if (operation === 'translate') return null;
     return MEDIA_GENERATION_CREDIT_FLOORS.image;
   }
   if (name === 'repurpose_post') {

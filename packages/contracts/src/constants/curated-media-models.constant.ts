@@ -426,6 +426,31 @@ export const CURATED_MEDIA_MODELS = [
     providerCostUsd: 0.197,
   },
   /**
+   * fal price (2026-12-17): $0.08/s at 720p, the only resolution, which is
+   * also Meta's own list price. Text, image and reference endpoints match.
+   * Credits are ceil(usd / 0.003): 5 s = $0.40; `minCost` is a 4 s clip.
+   */
+  {
+    category: ModelCategory.VIDEO,
+    cost: 134,
+    costPerUnit: 27,
+    costTier: CostTier.HIGH,
+    qualityTier: QualityTier.HIGH,
+    speedTier: SpeedTier.MEDIUM,
+    description:
+      'Meta Muse Video 2 via fal — 4–30 second 720p video with native audio from text, a first image, up to 20 reference images, native clip extension, or natural-language video editing.',
+    endpoint: 'meta/muse-video-2/text-to-video',
+    isDefault: false,
+    isHighlighted: true,
+    key: MODEL_KEYS.FAL_META_MUSE_VIDEO_2,
+    label: 'Muse Video 2',
+    minCost: 107,
+    pricingType: PricingType.PER_SECOND,
+    provider: ModelProvider.FAL,
+    providerConfig: { name: 'muse-video-2/text-to-video', owner: 'meta' },
+    providerCostUsd: 0.08,
+  },
+  /**
    * fal list price after the October 15, 2026 promotion: $0.05/s at 480P,
    * $0.08/s at 768P, $0.16/s at 1080P. Text and image endpoints match.
    * Seed the default 768P band; the resolution quote discounts 480P and
@@ -1193,6 +1218,32 @@ export const CURATED_MEDIA_MODELS = [
     provider: ModelProvider.HEYGEN,
     providerConfig: { name: 'heygen-avatar-6-turbo', owner: 'heygen' },
     providerCostUsd: 0.05,
+  },
+  /**
+   * HeyGen Video Translation (`POST /v3/video-translations`). Verified against
+   * HeyGen's `POST /v3/pricing/estimate` (1-5 s at $0.01667/s, tapering to
+   * $0.8167 at 60 s) and a live 5.24 s Spanish translation charged $0.0833
+   * (2026-12-17). Seeded at the 1-5 s ceiling ($0.0167/s, 6 credits/s, 28 for
+   * a 5 s clip) so platform-key translations never under-bill short clips.
+   */
+  {
+    category: ModelCategory.VIDEO_EDIT,
+    cost: 28,
+    costPerUnit: 6,
+    costTier: CostTier.LOW,
+    qualityTier: QualityTier.HIGH,
+    speedTier: SpeedTier.MEDIUM,
+    description:
+      'HeyGen Video Translation — dubs speech and lip-syncs an existing video into another language. 6 credits per second, 28 for a 5 s clip.',
+    isDefault: false,
+    isHighlighted: false,
+    key: MODEL_KEYS.HEYGEN_VIDEO_TRANSLATION,
+    label: 'HeyGen Video Translation',
+    lifecycle: ModelLifecycle.AVAILABLE,
+    pricingType: PricingType.PER_SECOND,
+    provider: ModelProvider.HEYGEN,
+    providerConfig: { name: 'video-translation', owner: 'heygen' },
+    providerCostUsd: 0.0167,
   },
   /**
    * HeyGen Voice (`heygen-voice-1`) on the synchronous

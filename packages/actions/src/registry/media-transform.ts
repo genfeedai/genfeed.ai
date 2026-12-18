@@ -23,6 +23,7 @@ export const MEDIA_TRANSFORM_OPERATIONS = [
   'upscale',
   'upscale_quote',
   'merge',
+  'translate',
   'digital_twin',
   'digital_twin_consent',
   ...FAL_TRANSFORMS,
@@ -65,13 +66,17 @@ export const MEDIA_VIDEO_UPSCALE_RESOLUTIONS = [
   '4k',
 ] as const;
 
-/** Result card kind per operation: edits, reframes and upscales yield images. */
+/**
+ * Result card kind per operation: edits, reframes and upscales yield images,
+ * merges and translations yield videos.
+ */
 export const MEDIA_TRANSFORM_RESULT_KINDS: Readonly<
   Record<MediaOutputTransformOperation, 'image' | 'video'>
 > = {
   edit: 'image',
   merge: 'video',
   reframe: 'image',
+  translate: 'video',
   upscale: 'image',
 };
 
@@ -170,8 +175,11 @@ export const MEDIA_TRANSFORM_OPERATION_PARAMETERS: Readonly<
     'targetResolution',
     'videoId',
   ]),
+  translate: new Set([...SHARED_PARAMETERS, 'languages', 'videoId']),
   digital_twin: new Set([
     ...SHARED_PARAMETERS,
+    'subject',
+    'hasSubjectPermission',
     'isRecordingKept',
     'name',
     'videoId',

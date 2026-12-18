@@ -84,7 +84,7 @@ export class YoutubeUploadService implements ServerYoutubeUploader {
       if (this.configService.isAuthorizedMediaDeliveryEnabled) {
         if (!this.authorizedMediaUrls)
           throw new Error('Authorized media issuer is unavailable');
-        const [source] = await this.authorizedMediaUrls.readSources(
+        const [source] = await this.authorizedMediaUrls.readPostMediaSources(
           organizationId,
           [videoId],
         );
@@ -94,7 +94,7 @@ export class YoutubeUploadService implements ServerYoutubeUploader {
         )
           throw new Error('YouTube source video is unavailable');
         requireStoredMediaKey(source);
-        const sources = await this.authorizedMediaUrls.issueServerPublish(
+        const sources = await this.authorizedMediaUrls.issuePostPublish(
           organizationId,
           [videoId],
         );

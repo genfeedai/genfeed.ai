@@ -30,6 +30,7 @@ import {
 } from './mcp-output-extractor';
 import type { RemoteExchangeResult } from './remote-session-auth';
 
+const SSE_FRAME_END = /\r?\n\r?\n/;
 /** How often an open SSE stream re-validates its bearer token. */
 const STREAM_REAUTH_INTERVAL_MS = 5_000;
 
@@ -295,7 +296,7 @@ export async function proxyMcpGatewayRequest(params: {
   if (isEventStream && upstreamResponse.body) {
     const reader = upstreamResponse.body.getReader();
     const decoder = new TextDecoder();
-    let accumulated = '';
+    let pendingFrame = '';
     let isClientClosed = false;
     const closeRelay = (): void => {
       isClientClosed = true;
@@ -314,10 +315,15 @@ export async function proxyMcpGatewayRequest(params: {
           abortController.abort();
           break;
         }
-        accumulated += decoder.decode(value, { stream: true });
+        const frames = (
+          pendingFrame + decoder.decode(value, { stream: true })
+        ).split(SSE_FRAME_END);
+        pendingFrame = frames.pop() ?? '';
+        for (const frame of frames) {
+          recordOutputs(frame);
+        }
         response.write(Buffer.from(value));
       }
-      accumulated += decoder.decode();
     } catch (error) {
       const message =
         error instanceof Error ? error.message : 'Upstream MCP stream failed.';
@@ -332,7 +338,6 @@ export async function proxyMcpGatewayRequest(params: {
         response.end();
       }
     }
-    recordOutputs(accumulated);
     return;
   }
 
@@ -356,6 +361,10 @@ export async function proxyMcpGatewayRequest(params: {
     request.off('close', onRequestClose);
   }
 
+  if (!gateway.resolveByToken(presentedToken)) {
+    writeJson(response, 401, { error: 'Revoked gateway turn token.' });
+    return;
+  }
   recordOutputs(responseBody);
   outHeaders['content-length'] = Buffer.byteLength(responseBody, 'utf8');
   response.writeHead(upstreamResponse.status, outHeaders);

@@ -1,5 +1,9 @@
 import { resolveFontFile } from '@files/helpers/utils/font/font-file.util';
 import { readFontDisplayName } from '@files/helpers/utils/font/font-name.util';
+import {
+  findCalmTitleArea,
+  readableTitleColors,
+} from '@files/services/thumbnails/calm-title-area.util';
 import { FontFamily } from '@genfeedai/contracts';
 import type { ICoverTitleStyle } from '@genfeedai/contracts/interfaces';
 import { safeSharp } from '@libs/media/safe-sharp.util';
@@ -17,6 +21,13 @@ const SHRINK_STEP = 0.85;
 const MAX_SHRINKS = 6;
 const DEFAULT_COLOR = '#FFFFFF';
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
+const EDGE_INSET_RATIO = 0.07;
+
+export interface TitledImage {
+  /** The edge the title sits on. Absent when no title was drawn. */
+  edge?: 'bottom' | 'top';
+  image: Buffer;
+}
 
 function escapeMarkup(value: string): string {
   return value.replace(
@@ -90,7 +101,8 @@ async function renderTitleText(
 /**
  * Lays the title over the frame. `bottom` (the default) centres it on a dark
  * scrim so it reads on any footage; `top-left` stacks one word per line in the
- * upper left with no scrim. Sized from the image width, so a 1080px Short
+ * upper left with no scrim; `calm` uses whichever edge is empty, with no scrim,
+ * and `bottom` when neither is. Sized from the image width, so a 1080px Short
  * cover and a 1280px landscape thumbnail get proportionate type, and set in
  * the brand's font when the style names one.
  */
@@ -98,12 +110,12 @@ export async function overlayTitle(
   image: Buffer,
   title: string,
   style: ICoverTitleStyle = {},
-): Promise<Buffer> {
+): Promise<TitledImage> {
   const trimmed = title.trim().slice(0, MAX_TITLE_CHARS);
-  if (!trimmed) return image;
+  if (!trimmed) return { image };
 
   const { width, height } = await safeSharp(image).metadata();
-  if (!width || !height || width < MIN_COVER_WIDTH) return image;
+  if (!width || !height || width < MIN_COVER_WIDTH) return { image };
 
   const text = style.textCase === 'upper' ? trimmed.toUpperCase() : trimmed;
   const words = text.split(WHITESPACE_RUN_PATTERN).filter(Boolean);
@@ -114,7 +126,7 @@ export async function overlayTitle(
   const startSize = baseSize * (isTopLeft ? 0.2 : 0.085);
   const stackedWords = words.slice(0, MAX_LINES);
   const allowedLines = isTopLeft ? stackedWords.length : MAX_LINES;
-  const titleText = await renderTitleText({
+  const textOptions: TitleTextOptions = {
     accentColor:
       style.accentColor && HEX_COLOR.test(style.accentColor)
         ? style.accentColor
@@ -128,18 +140,41 @@ export async function overlayTitle(
     maxWidth: width - sidePadding * 2,
     startSize,
     words: isTopLeft ? stackedWords : words,
-  });
-  if (!titleText.width || !titleText.height) return image;
+  };
+  const titleText = await renderTitleText(textOptions);
+  if (!titleText.width || !titleText.height) return { image };
+
+  if (style.placement === 'calm') {
+    const area = await findCalmTitleArea(image, {
+      height: titleText.height,
+      inset: Math.round(height * EDGE_INSET_RATIO),
+      width: titleText.width,
+    });
+    if (area) {
+      const recoloured = await renderTitleText({
+        ...textOptions,
+        ...readableTitleColors(area.background, textOptions),
+      });
+      return {
+        edge: area.edge,
+        image: await safeSharp(image)
+          .composite([
+            { input: recoloured.buffer, left: area.left, top: area.top },
+          ])
+          .toBuffer(),
+      };
+    }
+  }
 
   const composites: OverlayOptions[] = [];
   if (isTopLeft) {
     composites.push({
       input: titleText.buffer,
       left: sidePadding,
-      top: Math.round(height * 0.07),
+      top: Math.round(height * EDGE_INSET_RATIO),
     });
   } else {
-    const bottomEdge = height - Math.round(height * 0.07);
+    const bottomEdge = height - Math.round(height * EDGE_INSET_RATIO);
     const scrimHeight = Math.min(
       height,
       titleText.height + Math.round(height * 0.16),
@@ -162,5 +197,8 @@ export async function overlayTitle(
     );
   }
 
-  return safeSharp(image).composite(composites).toBuffer();
+  return {
+    edge: isTopLeft ? 'top' : 'bottom',
+    image: await safeSharp(image).composite(composites).toBuffer(),
+  };
 }

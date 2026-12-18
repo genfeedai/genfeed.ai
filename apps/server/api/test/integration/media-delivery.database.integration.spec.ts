@@ -2,6 +2,7 @@ import { generateKeyPairSync } from 'node:crypto';
 import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
 import { mediaSourceIdentity } from '@api/services/media-urls/media-delivery-policy.util';
 import { MediaUrlService } from '@api/services/media-urls/media-url.service';
+import { TargetExecutionState } from '@genfeedai/contracts';
 import { PRISMA_MODEL_METADATA, PrismaClient } from '@genfeedai/prisma';
 import { testId } from '@helpers/testing/test-id.helper';
 import { asConfigService } from '@libs/config/config.mock';
@@ -49,6 +50,9 @@ const paidOrg = testId('media-db-org', 2);
 const freeImage = testId('media-db-image', 1);
 const paidImage = testId('media-db-image', 2);
 const deletedImage = testId('media-db-image', 3);
+const usedDeletedImage = testId('media-db-image', 4);
+const freeBrand = testId('media-db-brand', 1);
+const scheduledPost = testId('media-db-post', 1);
 const sourceKey = ' ingredients/images/opaque%2F?#token.png ';
 const freeScope = { organizationId: freeOrg, userId: ownerId };
 
@@ -122,7 +126,36 @@ describe.skipIf(!databaseUrl)(
             s3Key: sourceKey,
             isDeleted: true,
           },
+          {
+            id: usedDeletedImage,
+            organizationId: freeOrg,
+            userId: ownerId,
+            s3Key: sourceKey,
+            isDeleted: true,
+          },
         ],
+      });
+      await db.brand.create({
+        data: {
+          id: freeBrand,
+          label: 'Media integration',
+          organizationId: freeOrg,
+          slug: 'media-db-brand-4895',
+        },
+      });
+      await db.post.create({
+        data: {
+          brandId: freeBrand,
+          description: 'Uses a deleted Library asset',
+          id: scheduledPost,
+          ingredientLinks: {
+            create: { ingredientId: usedDeletedImage, position: 0 },
+          },
+          organizationId: freeOrg,
+          targetExecutionState: TargetExecutionState.SCHEDULED,
+          targetSettings: {},
+          userId: ownerId,
+        },
       });
       guarded = guardedClient(db);
       const { privateKey } = generateKeyPairSync('rsa', {
@@ -159,8 +192,15 @@ describe.skipIf(!databaseUrl)(
         await db.mediaDeliveryVariant.deleteMany({
           where: { organizationId: { in: [freeOrg, paidOrg] } },
         });
+        await db.postIngredient.deleteMany({
+          where: { organizationId: freeOrg },
+        });
+        await db.post.deleteMany({ where: { organizationId: freeOrg } });
+        await db.brand.deleteMany({ where: { organizationId: freeOrg } });
         await db.ingredient.deleteMany({
-          where: { id: { in: [freeImage, paidImage, deletedImage] } },
+          where: {
+            id: { in: [freeImage, paidImage, deletedImage, usedDeletedImage] },
+          },
         });
         await db.organizationSetting.deleteMany({
           where: { organizationId: { in: [freeOrg, paidOrg] } },
@@ -188,6 +228,55 @@ describe.skipIf(!databaseUrl)(
         ]);
         expect(projection.grant).toMatchObject({ state: 'READY' });
         expect(urls.buildUrl).toHaveBeenCalledWith(sourceKey);
+      });
+    });
+
+    it('keeps a deleted asset on the post that uses it and nowhere else', async () => {
+      await runWithTenantContext({ organizationId: freeOrg }, async () => {
+        const urlsById = await issuer.issuePostPublish(freeOrg, [
+          freeImage,
+          usedDeletedImage,
+        ]);
+        expect([...urlsById.keys()].sort()).toEqual(
+          [freeImage, usedDeletedImage].sort(),
+        );
+        const projections = await issuer.projectIngredients(freeScope, [
+          usedDeletedImage,
+          deletedImage,
+        ]);
+        expect(projections.map(({ ingredientId }) => ingredientId)).toEqual([
+          usedDeletedImage,
+        ]);
+
+        await expect(
+          issuer.issueExecutionUrls(freeScope, [usedDeletedImage]),
+        ).rejects.toThrow('unavailable');
+        await expect(
+          issuer.issuePostPublish(freeOrg, [deletedImage]),
+        ).rejects.toThrow('unavailable');
+        await expect(
+          issuer.issuePostPublish(freeOrg, [paidImage]),
+        ).rejects.toThrow('unavailable');
+
+        await db.post.update({
+          data: { targetSettings: { coverImageId: deletedImage } },
+          where: { id: scheduledPost },
+        });
+        const withCover = await issuer.issuePostPublish(freeOrg, [
+          deletedImage,
+        ]);
+        expect(withCover.has(deletedImage)).toBe(true);
+
+        await db.post.update({
+          data: { isDeleted: true },
+          where: { id: scheduledPost },
+        });
+        await expect(
+          issuer.issuePostPublish(freeOrg, [usedDeletedImage]),
+        ).rejects.toThrow('unavailable');
+        await expect(
+          issuer.issuePostPublish(freeOrg, [deletedImage]),
+        ).rejects.toThrow('unavailable');
       });
     });
 

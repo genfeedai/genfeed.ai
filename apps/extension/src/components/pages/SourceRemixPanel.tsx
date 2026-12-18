@@ -15,6 +15,7 @@ import {
   SourceRemixQuoteView,
   SourceRemixResultView,
 } from '~components/pages/SourceRemixViews';
+import { usePlatformDetection } from '~hooks/use-platform-detection';
 import type {
   BrandRemixRunView,
   SourceRemixEdits,
@@ -42,6 +43,7 @@ export function SourceRemixPanel({
   onClose,
   source,
 }: SourceRemixPanelProps): ReactElement {
+  usePlatformDetection();
   const brandId = useBrandStore((state) => state.activeBrandId);
   const [run, setRun] = useState<BrandRemixRunView | null>(null);
   const [isOpening, setIsOpening] = useState(true);

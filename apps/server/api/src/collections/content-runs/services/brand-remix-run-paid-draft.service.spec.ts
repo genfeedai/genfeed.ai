@@ -7,6 +7,7 @@ import {
   PersistedReviewDecision,
 } from '@genfeedai/contracts';
 import { brandRemixRunConfigSchema } from '@genfeedai/contracts/api-types/contracts/brand-remix-run.contract';
+import type { MetaSpecialAdCategory } from '@genfeedai/contracts/constants/meta-special-ad-category.constant';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -217,6 +218,34 @@ describe('BrandRemixRunPaidDraftService', () => {
     expect(state.providerDrafts).toEqual([]);
   });
 
+  it.each([
+    ['no category', undefined, 'Missing special ad category'],
+    [
+      'NONE beside a category',
+      ['NONE', 'HOUSING'] as MetaSpecialAdCategory[],
+      'NONE cannot be combined with a special ad category.',
+    ],
+  ])(
+    'refuses a Meta draft with %s before any provider call',
+    async (_label, specialAdCategories, message) => {
+      storeRun('meta');
+      state.credentials = [metaCredential()];
+
+      const error = await paidDraft
+        .prepare('org-1', 'run-1', 'user-1', {
+          destination: { adAccountId: 'act-1', credentialId: 'credential-1' },
+          specialAdCategories,
+        })
+        .catch((caught: unknown) => caught);
+
+      expect(error).toBeInstanceOf(BadRequestException);
+      expect(
+        JSON.stringify((error as BadRequestException).getResponse()),
+      ).toContain(message);
+      expect(state.providerDrafts).toEqual([]);
+    },
+  );
+
   it('does not call Meta when the paid-draft claim loses its exact-config CAS', async () => {
     storeRun('meta');
     state.credentials = [metaCredential()];
@@ -224,6 +253,7 @@ describe('BrandRemixRunPaidDraftService', () => {
     await expect(
       paidDraft.prepare('org-1', 'run-1', 'user-1', {
         destination: { adAccountId: 'act-1', credentialId: 'credential-1' },
+        specialAdCategories: ['NONE'],
       }),
     ).rejects.toBeInstanceOf(ConflictException);
     expect(state.providerDrafts).toEqual([]);
@@ -243,6 +273,7 @@ describe('BrandRemixRunPaidDraftService', () => {
       await expect(
         paidDraft.prepare('org-1', 'run-1', 'user-1', {
           destination: { adAccountId: 'act-1', credentialId: 'credential-1' },
+          specialAdCategories: ['NONE'],
         }),
       ).rejects.toThrow('Ads credential is unavailable');
       expect(state.providerDrafts).toEqual([]);

@@ -10,6 +10,7 @@ import { importGiftContent } from '../../scripts/import-gift-content';
 import { readGiftContent } from './gift-content';
 import { parseGiftManifest } from './gift-manifest';
 import { giftPages, giftPreview, giftSitemap } from './gift-pages';
+import { giftOrder } from './gift-paths';
 import { giftRoutes } from './gift-routes';
 
 const recipient = { title: 'Recipient title', prompt: 'Question' };
@@ -128,36 +129,89 @@ describe('optional display content', () => {
     expect(pages.has('/ar/valentines-day/partner')).toBe(false);
     expect(giftSitemap(pages)).toHaveLength(8);
     for (const page of pages.values()) {
-      expect(hasPrivatePath(page.path)).toBe(true);
-      expect(hasPrivatePath(encodeURIComponent(page.path))).toBe(true);
+      // An event that takes orders is measured; the list of gifts is not.
+      const isPrivate = page.kind === 'hub';
+      expect(hasPrivatePath(page.path)).toBe(isPrivate);
+      expect(hasPrivatePath(encodeURIComponent(page.path))).toBe(isPrivate);
       for (const link of page.links) expect(pages.has(link.path)).toBe(true);
     }
     expect(pages.has('/valentines-day/film/key')).toBe(false);
   });
   it('renders RTL with a localized date and no inferred narrator or purchase', () => {
-    const page = giftPages(parse(item)).get('/ar/valentines-day');
+    const pages = giftPages(parse(item));
+    const page = pages.get('/ar/valentines-day');
     if (!page) throw new Error('Missing translation');
     const html = renderToStaticMarkup(<GiftDisplay now={now} page={page} />);
     expect(html).toContain('dir="rtl"');
     expect(html).toContain('عنوان');
     expect(html).not.toContain('<textarea');
-    expect(giftPreview(page)).toEqual({
+    expect(giftPreview(page, pages)).toEqual({
       title: 'عنوان',
       subtitle: en.description,
       locale: 'ar',
     });
-    const child = giftPages(parse(item)).get('/valentines-day/partner');
+    const child = pages.get('/valentines-day/partner');
     if (!child) throw new Error('Missing recipient');
-    expect(giftPreview(child)).toEqual({
+    expect(giftPreview(child, pages)).toEqual({
       title: en.title,
       subtitle: recipient.title,
       locale: 'en',
     });
-    expect(
-      renderToStaticMarkup(<GiftDisplay now={now} page={child} />),
-    ).toContain('<textarea');
+    const order = renderToStaticMarkup(<GiftDisplay now={now} page={child} />);
+    expect(order).toContain('href="/valentines-day/start?recipient=partner"');
+    expect(order).not.toContain('<textarea');
     expect(html).toContain('2027-02-14');
     expect(html).not.toMatch(/checkout|<audio|@example|christmas/i);
+  });
+  it("puts each page's own hero picture on its social card", () => {
+    const hero = '/assets/events/valentines-day/hero.webp';
+    const portrait = '/assets/events/valentines-day/partner.webp';
+    const withHero = {
+      ...en,
+      hero: { title: 'Your story as a film', image: hero },
+      recipients: {
+        partner: { ...recipient, image: portrait },
+        mum: recipient,
+      },
+    };
+    const pages = giftPages(parse({ ...item, locales: { en: withHero } }));
+    const preview = (path: string) => {
+      const page = pages.get(path);
+      if (!page) throw new Error(`Missing ${path}`);
+      return giftPreview(page, pages);
+    };
+    const event = { title: en.title, locale: 'en' };
+    expect(preview('/valentines-day')).toEqual({
+      ...event,
+      subtitle: 'Your story as a film',
+      image: hero,
+    });
+    expect(preview('/valentines-day/partner')).toEqual({
+      ...event,
+      subtitle: recipient.title,
+      image: portrait,
+    });
+    expect(preview('/valentines-day/mum').image).toBe(hero);
+    expect(preview('/gifts')).toMatchObject({
+      subtitle: 'Your story as a film',
+      image: hero,
+    });
+  });
+  it('takes orders for every gift event, only in a language the order flow speaks', () => {
+    expect(giftOrder('fr', 'valentines-day')).toEqual({
+      locale: 'fr',
+      slug: 'valentines-day',
+    });
+    expect(giftOrder('en', 'wedding')).toEqual({
+      locale: 'en',
+      slug: 'wedding',
+    });
+    for (const [language, occasion] of [
+      ['ar', 'valentines-day'],
+      ['en', 'christmas'],
+      ['en', 'gifts'],
+    ])
+      expect(giftOrder(language, occasion)).toBeUndefined();
   });
   it('verifies a scoped fetch before writing and never overwrites an input', async () => {
     const directory = mkdtempSync(join(tmpdir(), 'gift-import-'));

@@ -26,13 +26,27 @@ const WHITESPACE_RUNS_PATTERN = /\s+/g;
 
 const RESET_DELAY_MS = 3000;
 const SOURCE_BUTTON_LABEL = 'Save source for later';
-const SUPPORTED_PLATFORMS: readonly string[] = ['twitter', 'reddit', 'youtube'];
+const SUPPORTED_PLATFORMS: readonly string[] = [
+  'twitter',
+  'reddit',
+  'youtube',
+  'linkedin',
+  'threads',
+  'instagram',
+  'tiktok',
+];
+const SOCIAL_POST_PATHS = [
+  [/(^|\.)linkedin\.com$/, /^\/(?:posts|feed\/update|pulse)\/[^/]+\/?$/],
+  [/(^|\.)threads\.(?:com|net)$/, /^\/(?:@[^/]+\/post|t)\/[\w-]+\/?$/],
+  [/(^|\.)instagram\.com$/, /^\/(?:p|reels?)\/[\w-]+\/?$/],
+  [/(^|\.)tiktok\.com$/, /^\/@[^/]+\/(?:video|photo)\/\d+\/?$/],
+] as const;
 
 function isSafePostId(postId: string): boolean {
   return SAFE_POST_ID_PATTERN.test(postId);
 }
 
-/** X post, Reddit post or YouTube video that is open on its own page. */
+/** A social post or video that is open on its own page. */
 export function isSourcePage(
   location: Pick<
     Location,
@@ -53,7 +67,9 @@ export function isSourcePage(
       YOUTUBE_SHORTS_PATH_PATTERN.test(location.pathname)
     );
   }
-  return false;
+  return SOCIAL_POST_PATHS.some(
+    ([domain, path]) => domain.test(host) && path.test(location.pathname),
+  );
 }
 
 export function describeSaveOutcome(
@@ -79,7 +95,7 @@ export function describeSaveOutcome(
   };
 }
 
-async function sendSave(
+export async function saveCapturedSource(
   raw: RawSourceCapture,
 ): Promise<ImportedSourceResponse<SourceSaveResult> | undefined> {
   return (await chrome.runtime.sendMessage({
@@ -95,7 +111,7 @@ export async function savePageSource(): Promise<{
 }> {
   try {
     return describeSaveOutcome(
-      await sendSave(extractSourceCapture({ scope: 'page' })),
+      await saveCapturedSource(extractSourceCapture({ scope: 'page' })),
     );
   } catch (error) {
     logger.error('Source capture failed', error);
@@ -114,15 +130,35 @@ function createSourceButton(): HTMLElement {
     icon: icons.bookmark,
     label: SOURCE_BUTTON_LABEL,
   });
+  let isSaving = false;
+  let resetTimerId: number | null = null;
+
   button.addEventListener('click', async (event) => {
     event.stopPropagation();
+    if (isSaving) {
+      return;
+    }
+    if (resetTimerId !== null) {
+      window.clearTimeout(resetTimerId);
+      resetTimerId = null;
+    }
+    isSaving = true;
     setIcon(icons.spinner, true);
     button.disabled = true;
-    const outcome = await savePageSource();
+    let outcome: { isError: boolean; message: string };
+    try {
+      outcome = await savePageSource();
+    } finally {
+      isSaving = false;
+    }
     setIcon(outcome.isError ? icons.x : icons.check);
     button.title = outcome.message;
     showToast(outcome.message, outcome.isError);
-    window.setTimeout(() => {
+    if (outcome.isError) {
+      button.disabled = false;
+    }
+    resetTimerId = window.setTimeout(() => {
+      resetTimerId = null;
       setIcon(icons.bookmark);
       button.title = SOURCE_BUTTON_LABEL;
       button.disabled = false;
@@ -291,7 +327,7 @@ export function createImageSourceActions(
     }
     save.disabled = true;
     try {
-      const outcome = describeSaveOutcome(await sendSave(raw));
+      const outcome = describeSaveOutcome(await saveCapturedSource(raw));
       showToast(outcome.message, outcome.isError);
     } catch {
       showToast('Could not save this source.', true);

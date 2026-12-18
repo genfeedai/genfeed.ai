@@ -28,10 +28,7 @@ import {
   type PendingAcpPermission,
 } from '@genfeedai/agent/stores/agent-chat-acp-output.slice';
 import type { AgentPageContextState } from '@genfeedai/agent/utils/agent-page-context.util';
-import {
-  resolveRunSummaryPatch,
-  resolveStatusPushPatch,
-} from '@genfeedai/agent/utils/agent-thread-run-summary.util';
+import { resolveStatusPushPatch } from '@genfeedai/agent/utils/agent-thread-run-summary.util';
 import { isMutationApprovalReplacement } from '@genfeedai/agent/utils/is-mutation-approval-replacement.util';
 import {
   deriveLatestProposedPlan,
@@ -50,6 +47,11 @@ import {
   buildAgentGenerationSetupScope,
 } from '@ui/dropdowns/generation-setup/generation-setup.store';
 import { create } from 'zustand';
+import {
+  resolveActiveThreadPatch,
+  resolveSnoozePatch,
+  type ThreadWaitState,
+} from './agent-chat.store.thread-status';
 
 export type { PendingAcpPermission };
 
@@ -226,7 +228,7 @@ export const CONVERSATION_CACHE_LIMIT = 20;
  */
 export const CONVERSATION_CACHE_FRESHNESS_MS = 20_000;
 
-interface AgentChatState extends AgentChatAcpOutputState {
+interface AgentChatState extends AgentChatAcpOutputState, ThreadWaitState {
   /**
    * Runtime picked for the next new thread (e.g. `local/claude-cli` in
    * Genfeed Desktop). Applied when that thread is created.
@@ -257,14 +259,6 @@ interface AgentChatState extends AgentChatAcpOutputState {
   socketConnectionState: AgentSocketConnectionState;
   stream: AgentStreamState;
   composerSeed: AgentComposerSeed | null;
-  threadUiBusyById: Record<string, boolean>;
-  /**
-   * Ui-action runs per thread, by run id. Written only from the thread's
-   * projection (snapshot hydration) and each run's own events (its ack,
-   * `agent:done` / `agent:error`, or the completion watchdog settling it), so
-   * cards derive the same state after a remount or a thread switch.
-   */
-  uiActionRunsByThread: Record<string, Record<string, AgentThreadUiActionRun>>;
   /**
    * The card view of `uiActionRunsByThread`, by `getAgentUiActionStateKey`,
    * derived with the same rule as the server (`deriveAgentUiActionStates`).
@@ -307,6 +301,7 @@ interface AgentChatActions extends AgentChatAcpOutputActions {
   setMessagesPage: (page: AgentMessagesPage) => void;
   prependOlderMessages: (page: AgentMessagesPage) => void;
   setIsLoadingOlderMessages: (loading: boolean) => void;
+  setThreadSnoozed: (threadId: string, snoozed: boolean) => void;
   setThreads: (threads: AgentThread[]) => void;
   setActiveRun: (
     runId: string | null,
@@ -1241,6 +1236,14 @@ export function createAgentChatStore(options: { ephemeral?: boolean } = {}) {
           [threadId]: prompt,
         },
       })),
+    snoozedThreadIds: new Set<string>(),
+    setThreadSnoozed: (threadId, snoozed) =>
+      set((state) => {
+        const ids = new Set(state.snoozedThreadIds);
+        if (snoozed) ids.add(threadId);
+        else ids.delete(threadId);
+        return { snoozedThreadIds: ids };
+      }),
     setThreads: (threads) => set({ threads }),
     setThreadUiBusy: (threadId, busy) =>
       set((state) => {
@@ -1547,6 +1550,11 @@ export function createAgentChatStore(options: { ephemeral?: boolean } = {}) {
     workEvents: [],
   }));
 
+  store.subscribe((next, previous) => {
+    const patch = resolveSnoozePatch(next, previous);
+    if (patch) store.setState(patch);
+  });
+
   return Object.assign(store, {
     disposeStreamTokens: discardPendingStreamTokens,
   });
@@ -1554,31 +1562,7 @@ export function createAgentChatStore(options: { ephemeral?: boolean } = {}) {
 
 export const useAgentChatStore = createAgentChatStore();
 
-// Mirror the open thread's run status into its thread summary at one choke
-// point. The sidebar reads only the summary; without this a run that ends (or
-// starts) on the open thread would leave its row stale. Skipped while the open
-// thread itself changes: the switch resets the status to `idle`, which says
-// nothing about the run (see `resolveRunSummaryPatch`).
 useAgentChatStore.subscribe((next, previous) => {
-  if (!next.activeThreadId || next.activeThreadId !== previous.activeThreadId) {
-    return;
-  }
-
-  const record = selectActiveRun(next);
-  if (record.status === selectActiveRun(previous).status) {
-    return;
-  }
-
-  const activeThreadId = next.activeThreadId;
-  const thread = next.threads.find((item) => item.id === activeThreadId);
-  const patch = thread && resolveRunSummaryPatch(record.status, thread);
-  if (!patch) {
-    return;
-  }
-
-  useAgentChatStore.setState((state) => ({
-    threads: state.threads.map((item) =>
-      item.id === activeThreadId ? { ...item, ...patch } : item,
-    ),
-  }));
+  const patch = resolveActiveThreadPatch(next, previous);
+  if (patch) useAgentChatStore.setState(patch);
 });

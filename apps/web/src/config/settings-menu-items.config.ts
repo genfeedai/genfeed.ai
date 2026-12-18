@@ -22,6 +22,7 @@ import {
   HandHeart,
   IdCard,
   Link,
+  LockKeyhole,
   Palette,
   Settings,
   Smile,
@@ -71,7 +72,7 @@ export interface BuildSettingsMenuItemsParams {
  * - Org sidebar label is **General** (identity, language, generation and publishing defaults).
  * - Brand sidebar label is **Profile** (public brand identity).
  * - Org **Agents** is agent/automation governance (not legal ToS). Route is
- *   `/settings/agents` so the slug matches the sidebar label.
+ *   `/settings/agents` and keeps the existing slug.
  */
 
 function buildPersonalMenuItems(isDesktop: boolean): MenuItemConfig[] {
@@ -187,9 +188,9 @@ function buildOrganizationMenuItems(
       group: 'Organization',
       href: APP_ROUTES.SETTINGS.AGENTS,
       hrefScope: 'organization',
-      label: 'Agents',
-      outline: Bot,
-      solid: Bot,
+      label: 'Agent policies',
+      outline: LockKeyhole,
+      solid: LockKeyhole,
     },
     ...(isEnterprise
       ? [

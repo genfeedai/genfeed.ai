@@ -1,15 +1,16 @@
 'use client';
 
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { usePathname } from 'next/navigation';
 import { useDesktopWindowChrome } from '@/hooks/ui/use-desktop-window-chrome/use-desktop-window-chrome';
 
 const AUTH_FULL_BLEED_PREFIXES = [
-  '/login',
+  APP_ROUTES.LOGIN,
   '/sign-in',
-  '/sign-up',
-  '/forgot-password',
-  '/reset-password',
-  '/oauth',
+  APP_ROUTES.SIGN_UP,
+  APP_ROUTES.FORGOT_PASSWORD,
+  APP_ROUTES.RESET_PASSWORD,
+  APP_ROUTES.OAUTH,
 ] as const;
 
 function isDesktopAuthFullBleedPath(pathname: string): boolean {

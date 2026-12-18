@@ -51,7 +51,7 @@ test.describe('Settings modal', () => {
     ).toHaveText('General');
   });
 
-  test('aligns the Usage heading, export and close controls in one row', async ({
+  test('aligns the Usage heading, sections, export and close controls in one row', async ({
     authenticatedPage,
   }) => {
     await authenticatedPage.setViewportSize({ width: 1716, height: 1100 });
@@ -73,15 +73,11 @@ test.describe('Settings modal', () => {
       return top + height / 2;
     };
     const page = authenticatedPage.getByTestId('settings-modal-page');
-    const tabs = page.getByRole('radiogroup', { name: 'Sections' });
-    const cards = page.getByTestId('metric-card-grid');
-    await expect(cards).toBeVisible();
-    const left = (node: Element) => node.getBoundingClientRect().left;
-    expect(
-      Math.abs((await tabs.evaluate(left)) - (await cards.evaluate(left))),
-    ).toBeLessThanOrEqual(1);
+    await expect(page.getByTestId('metric-card-grid')).toBeVisible();
+    const tabs = header.getByRole('radiogroup', { name: 'Sections' });
+    await expect(tabs).toBeVisible();
     const midpoint = await header.evaluate(center);
-    for (const control of [title, exportButton, close]) {
+    for (const control of [title, tabs, exportButton, close]) {
       expect(
         Math.abs((await control.evaluate(center)) - midpoint),
       ).toBeLessThanOrEqual(1);

@@ -1,12 +1,16 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { CredentialsService } from '@api/collections/credentials/services/credentials.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
-import { RolesDecorator } from '@api/helpers/decorators/roles/roles.decorator';
+import {
+  ApiKeyRoleGrant,
+  RolesDecorator,
+} from '@api/helpers/decorators/roles/roles.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
 import { CurrentUser } from '@api/helpers/decorators/user/current-user.decorator';
 import { RolesGuard } from '@api/helpers/guards/roles/roles.guard';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
+import { brandRestrictionWhere } from '@api/helpers/utils/auth/api-key-brand-restriction.util';
 import {
   INVALID_CAMPAIGN_STATUS_MESSAGE,
   isAcceptedCampaignStatus,
@@ -65,7 +69,12 @@ export class MetaAdsController {
   @TenantReadPolicy('owner')
   @Get('accounts')
   @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN, MemberRole.ANALYTICS)
-  @RequiredScopes(ApiKeyScope.ANALYTICS_READ, ApiKeyScope.ADMIN)
+  @ApiKeyRoleGrant(ApiKeyScope.ADS_READ)
+  @RequiredScopes(
+    ApiKeyScope.ADS_READ,
+    ApiKeyScope.ANALYTICS_READ,
+    ApiKeyScope.ADMIN,
+  )
   async getAdAccounts(@CurrentUser() user: User) {
     const url = `${this.constructorName} ${CallerUtil.getCallerName()}`;
     this.loggerService.log(`${url} started`);
@@ -77,7 +86,12 @@ export class MetaAdsController {
   @TenantReadPolicy('owner')
   @Get('campaigns')
   @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN, MemberRole.ANALYTICS)
-  @RequiredScopes(ApiKeyScope.ANALYTICS_READ, ApiKeyScope.ADMIN)
+  @ApiKeyRoleGrant(ApiKeyScope.ADS_READ)
+  @RequiredScopes(
+    ApiKeyScope.ADS_READ,
+    ApiKeyScope.ANALYTICS_READ,
+    ApiKeyScope.ADMIN,
+  )
   async listCampaigns(
     @CurrentUser() user: User,
     @Query('adAccountId') adAccountId: string,
@@ -97,7 +111,12 @@ export class MetaAdsController {
   @TenantReadPolicy('owner')
   @Get('campaigns/compare')
   @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN, MemberRole.ANALYTICS)
-  @RequiredScopes(ApiKeyScope.ANALYTICS_READ, ApiKeyScope.ADMIN)
+  @ApiKeyRoleGrant(ApiKeyScope.ADS_READ)
+  @RequiredScopes(
+    ApiKeyScope.ADS_READ,
+    ApiKeyScope.ANALYTICS_READ,
+    ApiKeyScope.ADMIN,
+  )
   async compareCampaigns(
     @CurrentUser() user: User,
     @Query('campaignIds') campaignIds: string,
@@ -117,7 +136,12 @@ export class MetaAdsController {
   @TenantReadPolicy('owner')
   @Get('campaigns/:id/insights')
   @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN, MemberRole.ANALYTICS)
-  @RequiredScopes(ApiKeyScope.ANALYTICS_READ, ApiKeyScope.ADMIN)
+  @ApiKeyRoleGrant(ApiKeyScope.ADS_READ)
+  @RequiredScopes(
+    ApiKeyScope.ADS_READ,
+    ApiKeyScope.ANALYTICS_READ,
+    ApiKeyScope.ADMIN,
+  )
   async getCampaignInsights(
     @CurrentUser() user: User,
     @Param('id') campaignId: string,
@@ -143,7 +167,12 @@ export class MetaAdsController {
   @TenantReadPolicy('owner')
   @Get('adsets/:id/insights')
   @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN, MemberRole.ANALYTICS)
-  @RequiredScopes(ApiKeyScope.ANALYTICS_READ, ApiKeyScope.ADMIN)
+  @ApiKeyRoleGrant(ApiKeyScope.ADS_READ)
+  @RequiredScopes(
+    ApiKeyScope.ADS_READ,
+    ApiKeyScope.ANALYTICS_READ,
+    ApiKeyScope.ADMIN,
+  )
   async getAdSetInsights(
     @CurrentUser() user: User,
     @Param('id') adSetId: string,
@@ -165,7 +194,12 @@ export class MetaAdsController {
   @TenantReadPolicy('owner')
   @Get('ads/:id/insights')
   @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN, MemberRole.ANALYTICS)
-  @RequiredScopes(ApiKeyScope.ANALYTICS_READ, ApiKeyScope.ADMIN)
+  @ApiKeyRoleGrant(ApiKeyScope.ADS_READ)
+  @RequiredScopes(
+    ApiKeyScope.ADS_READ,
+    ApiKeyScope.ANALYTICS_READ,
+    ApiKeyScope.ADMIN,
+  )
   async getAdInsights(
     @CurrentUser() user: User,
     @Param('id') adId: string,
@@ -187,7 +221,12 @@ export class MetaAdsController {
   @TenantReadPolicy('owner')
   @Get('creatives')
   @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN, MemberRole.ANALYTICS)
-  @RequiredScopes(ApiKeyScope.ANALYTICS_READ, ApiKeyScope.ADMIN)
+  @ApiKeyRoleGrant(ApiKeyScope.ADS_READ)
+  @RequiredScopes(
+    ApiKeyScope.ADS_READ,
+    ApiKeyScope.ANALYTICS_READ,
+    ApiKeyScope.ADMIN,
+  )
   async getAdCreatives(
     @CurrentUser() user: User,
     @Query('adAccountId') adAccountId: string,
@@ -205,7 +244,12 @@ export class MetaAdsController {
   @TenantReadPolicy('owner')
   @Get('top-performers')
   @RolesDecorator(MemberRole.OWNER, MemberRole.ADMIN, MemberRole.ANALYTICS)
-  @RequiredScopes(ApiKeyScope.ANALYTICS_READ, ApiKeyScope.ADMIN)
+  @ApiKeyRoleGrant(ApiKeyScope.ADS_READ)
+  @RequiredScopes(
+    ApiKeyScope.ADS_READ,
+    ApiKeyScope.ANALYTICS_READ,
+    ApiKeyScope.ADMIN,
+  )
   async getTopPerformers(
     @CurrentUser() user: User,
     @Query('adAccountId') adAccountId: string,
@@ -419,6 +463,7 @@ export class MetaAdsController {
         organizationId: organizationId,
         platform: CredentialPlatform.FACEBOOK,
         userId: userId,
+        ...brandRestrictionWhere(user),
       },
       { accessToken: true },
     );

@@ -2,13 +2,24 @@ import type { SaveAsCharacterProps } from '@genfeedai/props/characters/save-as-c
 import '@testing-library/jest-dom/vitest';
 import { IngredientCategory, IngredientStatus } from '@genfeedai/contracts';
 import type { IIngredient } from '@genfeedai/contracts/interfaces';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import IngredientQuickActions from '@ui/quick-actions/actions/IngredientQuickActions';
 import { describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   push: vi.fn(),
   useQuickActions: vi.fn(),
+}));
+
+const { downloadWatermarked, notifyError } = vi.hoisted(() => ({
+  downloadWatermarked: vi.fn(),
+  notifyError: vi.fn(),
+}));
+vi.mock('@genfeedai/hooks/auth/use-authed-service/use-authed-service', () => ({
+  useAuthedService: () => async () => ({ downloadWatermarked }),
+}));
+vi.mock('@genfeedai/services/core/notifications.service', () => ({
+  NotificationsService: { getInstance: () => ({ error: notifyError }) },
 }));
 
 vi.mock('@hooks/ui/use-storyboard-entry/use-storyboard-entry', () => ({
@@ -42,7 +53,10 @@ vi.mock('@ui/quick-actions/hooks/use-quick-actions/use-quick-actions', () => ({
       isVideo?: boolean;
       loadingStates?: Record<string, boolean>;
     }) => {
-      mocks.useQuickActions(params);
+      const override = mocks.useQuickActions(params);
+      if (override) {
+        return override;
+      }
       const primaryAction = {
         id: 'see-details',
         label: 'Open',
@@ -74,10 +88,6 @@ vi.mock('@ui/quick-actions/hooks/use-quick-actions/use-quick-actions', () => ({
       };
     },
   ),
-}));
-
-vi.mock('@ui/quick-actions/actions/IngredientDownloadButton', () => ({
-  default: () => <div data-testid="watermark-download" />,
 }));
 
 vi.mock('@ui/dropdowns/prompt/DropdownPrompt', () => ({
@@ -116,14 +126,79 @@ describe('IngredientQuickActions', () => {
     IngredientCategory.IMAGE_EDIT,
     IngredientCategory.VIDEO,
     IngredientCategory.VIDEO_EDIT,
-  ])('offers watermark exports for %s', (category) => {
+  ])(
+    'places original and watermarked download in the overflow menu for %s',
+    (category) => {
+      render(
+        <IngredientQuickActions
+          selectedIngredient={{ ...ingredient, category }}
+          onDownload={vi.fn()}
+        />,
+      );
+      expect(
+        screen.queryByRole('button', { name: /download/i }),
+      ).not.toBeInTheDocument();
+      fireEvent.pointerDown(screen.getByRole('button', { name: 'More' }), {
+        button: 0,
+        ctrlKey: false,
+      });
+      expect(
+        screen.getByRole('menuitem', { name: 'Download original' }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole('menuitem', { name: 'Download with watermark' }),
+      ).toBeInTheDocument();
+    },
+  );
+
+  function openDownloads() {
+    const original = vi.fn();
     render(
       <IngredientQuickActions
-        selectedIngredient={{ ...ingredient, category }}
-        onDownload={vi.fn()}
+        selectedIngredient={ingredient}
+        onDownload={original}
       />,
     );
-    expect(screen.getByTestId('watermark-download')).toBeInTheDocument();
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'More' }), {
+      button: 0,
+    });
+    return original;
+  }
+
+  it('downloads the selected original from More', () => {
+    const original = openDownloads();
+    fireEvent.click(
+      screen.getByRole('menuitem', { name: 'Download original' }),
+    );
+    expect(original).toHaveBeenCalledWith(ingredient);
+  });
+
+  it('requests the watermarked asset without downloading the original', async () => {
+    const original = openDownloads();
+    fireEvent.click(
+      screen.getByRole('menuitem', { name: 'Download with watermark' }),
+    );
+    await waitFor(() =>
+      expect(downloadWatermarked).toHaveBeenCalledWith(ingredient.id),
+    );
+    expect(original).not.toHaveBeenCalled();
+  });
+
+  it('reports a refused watermark export without falling back to the original', async () => {
+    const refused = new Error('Configure a watermark in brand settings first');
+    refused.name = 'WatermarkExportError';
+    downloadWatermarked.mockRejectedValueOnce(refused);
+    const original = openDownloads();
+    fireEvent.click(
+      screen.getByRole('menuitem', { name: 'Download with watermark' }),
+    );
+    await waitFor(() =>
+      expect(notifyError).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.objectContaining({ description: refused.message }),
+      ),
+    );
+    expect(original).not.toHaveBeenCalled();
   });
 
   it('renders the primary action group', () => {
@@ -179,7 +254,9 @@ describe('IngredientQuickActions', () => {
 
     const group = screen.getByTestId('header-embedded-actions');
     expect(group.className).not.toContain('rounded-lg');
-    expect(screen.getByTestId('watermark-download')).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /download/i }),
+    ).not.toBeInTheDocument();
     expect(
       screen.queryByTestId('primary-actions-group'),
     ).not.toBeInTheDocument();
@@ -297,5 +374,58 @@ describe('IngredientQuickActions', () => {
     expect(
       screen.getByRole('menuitem', { name: 'Save as character' }),
     ).toBeInTheDocument();
+  });
+
+  it('shows a direct full-size preview button on compact masonry tiles when wired', () => {
+    const onOpenFullSize = vi.fn();
+
+    render(
+      <IngredientQuickActions
+        selectedIngredient={ingredient}
+        isMasonryCompact
+        onOpenFullSize={onOpenFullSize}
+      />,
+    );
+
+    const openButton = screen.getByRole('button', {
+      name: 'Open full-size preview',
+    });
+    expect(openButton).toHaveClass('size-7');
+    fireEvent.click(openButton);
+    expect(onOpenFullSize).toHaveBeenCalledWith(ingredient);
+  });
+
+  it('places Publish at the trailing edge of header-embedded actions, after secondary controls', () => {
+    mocks.useQuickActions.mockReturnValueOnce({
+      actions: [
+        { id: 'publish', label: 'Publish', onClick: vi.fn() },
+        { id: 'share', label: 'Share', onClick: vi.fn() },
+        { id: 'delete', label: 'Delete', onClick: vi.fn() },
+      ],
+      contextActions: [],
+      menuActions: [{ id: 'delete', label: 'Delete', onClick: vi.fn() }],
+      primaryActions: [
+        { id: 'publish', label: 'Publish', onClick: vi.fn() },
+        { id: 'share', label: 'Share', onClick: vi.fn() },
+      ],
+    });
+
+    render(
+      <IngredientQuickActions
+        selectedIngredient={ingredient}
+        isHeaderEmbedded
+        onPublish={vi.fn()}
+        onShare={vi.fn()}
+        onDelete={vi.fn()}
+      />,
+    );
+
+    const group = screen.getByTestId('header-embedded-actions');
+    const buttons = Array.from(group.querySelectorAll('button')).map(
+      (btn) => btn.getAttribute('aria-label') || btn.textContent?.trim(),
+    );
+    expect(buttons[buttons.length - 1]).toBe('Publish');
+    expect(buttons.indexOf('Share')).toBeLessThan(buttons.indexOf('Publish'));
+    expect(buttons.indexOf('More')).toBeLessThan(buttons.indexOf('Publish'));
   });
 });

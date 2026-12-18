@@ -1,6 +1,7 @@
 'use client';
 
 import { useBrand } from '@genfeedai/contexts/user/brand-context/brand-context';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import type { MenuItemConfig } from '@genfeedai/contracts/interfaces/ui/menu-config.interface';
 import { getPlatformIconComponent } from '@helpers/ui/platform-icon/platform-icon.helper';
 import { useMemo } from 'react';
@@ -30,7 +31,7 @@ export function useMenuItems({
         return {
           credentialId: cred.id,
           group: 'Posts',
-          href: `/publishing?platform=${cred.platform}`,
+          href: `${APP_ROUTES.PUBLISHING.ROOT}?platform=${cred.platform}`,
           isDynamic: true,
           label:
             cred.externalHandle ||

@@ -575,6 +575,7 @@ export class TrendIngestionHealthService {
             [],
           );
         }
+        const prompt = this.buildDigestPrompt(fresh);
         return this.activityRecorder.dispatchInTransaction(transaction, {
           deduplicationKey: `trend-ingestion-health/digest/${createHash(
             'sha256',
@@ -592,7 +593,10 @@ export class TrendIngestionHealthService {
               destination: null,
               message: {
                 action: 'ingestion_health',
-                payload: { card: this.buildDigestCard(fresh) },
+                payload: {
+                  card: this.buildDigestCard(fresh),
+                  ...(prompt ? { prompt } : {}),
+                },
                 type: 'discord',
               },
             },
@@ -606,6 +610,55 @@ export class TrendIngestionHealthService {
       { timeout: DIGEST_TRANSACTION_TIMEOUT_MS },
     );
     await this.activityRecorder.afterCommit(commit);
+  }
+
+  /**
+   * Copyable agent prompt for actionable trend ingestion failures (missed
+   * windows or paused paid scrapes). Pure recoveries return undefined.
+   */
+  private buildDigestPrompt(
+    alerts: PendingIngestionAlert[],
+  ): string | undefined {
+    const actionable = alerts.filter((alert) => !alert.isRecovery);
+    if (actionable.length === 0) return undefined;
+    const stalled = actionable.filter((alert) => !alert.isScrape);
+    const paused = actionable.filter((alert) => alert.isScrape);
+    const lines = [
+      '# Fix trend ingestion health',
+      '',
+      `Repository: genfeedai/genfeed.ai. ${actionable.length} trend ingestion ${actionable.length === 1 ? 'incident needs' : 'incidents need'} attention.`,
+      '',
+      '## Incidents',
+    ];
+    if (stalled.length > 0) {
+      lines.push('', `### Missed two scheduled windows (${stalled.length})`);
+      for (const [index, row] of stalled.slice(0, 12).entries()) {
+        lines.push(`${index + 1}. [${row.sourceId}] ${row.brief}`);
+      }
+      if (stalled.length > 12) {
+        lines.push(`And ${stalled.length - 12} more missed incidents.`);
+      }
+    }
+    if (paused.length > 0) {
+      lines.push('', `### Paid scrape paused (${paused.length})`);
+      for (const [index, row] of paused.slice(0, 12).entries()) {
+        lines.push(`${index + 1}. [${row.sourceId}] ${row.brief}`);
+      }
+      if (paused.length > 12) {
+        lines.push(`And ${paused.length - 12} more paused scrapes.`);
+      }
+    }
+    lines.push(
+      '',
+      '## Verify',
+      '1. Inspect `TrendIngestionHealthService` and the trend maintenance queue / cron logs for the listed source IDs.',
+      '2. Check whether the failure is a missing receipt write, disconnected/expired provider credential, rate limit, or unavailable Apify actor.',
+      '3. Prepare the root-cause fix or safe retry plan and report back.',
+      '',
+      '## Rules',
+      '- Read first, prepare second. Wait for the operator to confirm before any production write or manual retry.',
+    );
+    return lines.join('\n');
   }
 
   private buildDigestCard(alerts: PendingIngestionAlert[]): {

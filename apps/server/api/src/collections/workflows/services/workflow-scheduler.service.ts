@@ -11,6 +11,7 @@ import {
   computeNextRunAtOrThrow,
   isSchedulableTimezone,
 } from '@api/collections/workflows/utils/cron-schedule.util';
+import { retryAbortedTransaction } from '@api/collections/workflows/utils/serializable-retry.util';
 import { hasStoredWorkflowGenerationBrandSource } from '@api/collections/workflows/utils/workflow-generation-actor-admission.util';
 import { isCanonicalPlatformSeed } from '@api/collections/workflows/utils/workflow-platform-seed.util';
 import {
@@ -224,141 +225,138 @@ export class WorkflowSchedulerService implements OnModuleInit {
   /**
    * Execute a scheduled workflow. Called by the workers' `scheduled-fire`
    * processor — BullMQ already guarantees a single fire per tick, so no
-   * cross-replica locking is needed here.
+   * cross-replica locking is needed here. The fire job has one attempt, so an
+   * error before dispatch is thrown and marks that job failed; swallowing it
+   * would report a run that never started as processed.
    */
   async executeScheduledWorkflow(
     workflowId: string,
     scheduledFireJobId?: string,
   ): Promise<void> {
-    try {
-      const workflow = await this.prisma.workflow.findFirst({
-        select: SCHEDULED_WORKFLOW_SELECT,
-        where: {
-          id: workflowId,
-          isDeleted: false,
-          isScheduleEnabled: true,
-          // Canonical workflow status is the lowercase enum value ('active');
-          // the column is a drifted String (see schema). Must match what
-          // createWorkflow / the executor persist, or scheduled rows never load.
-          status: WorkflowStatus.ACTIVE,
-        },
-      });
+    const workflow = await this.prisma.workflow.findFirst({
+      select: SCHEDULED_WORKFLOW_SELECT,
+      where: {
+        id: workflowId,
+        isDeleted: false,
+        isScheduleEnabled: true,
+        // Canonical workflow status is the lowercase enum value ('active');
+        // the column is a drifted String (see schema). Must match what
+        // createWorkflow / the executor persist, or scheduled rows never load.
+        status: WorkflowStatus.ACTIVE,
+      },
+    });
 
-      if (!workflow) {
-        this.logger.warn(
-          `Scheduled workflow ${workflowId} not found or inactive`,
-          'WorkflowSchedulerService',
-        );
-        await this.unscheduleWorkflow(workflowId);
-        return;
-      }
-
-      const wUserId = workflow.userId;
-      const wOrgId = workflow.organizationId;
-
-      // Skip execution for systemic workflows (templates without user/org)
-      if (!wUserId || !wOrgId) {
-        this.logger.warn(
-          `Scheduled workflow ${workflowId} is a systemic template and cannot be executed directly`,
-          'WorkflowSchedulerService',
-        );
-        await this.unscheduleWorkflow(workflowId);
-        return;
-      }
-
-      try {
-        await this.moduleAccess.assertAccess(wOrgId, 'automation');
-      } catch (error: unknown) {
-        if (error instanceof HttpException && error.getStatus() === 403) {
-          this.logger.debug(
-            `Skipped scheduled workflow ${workflowId}: Automation access is disabled or requires a subscription`,
-            'WorkflowSchedulerService',
-          );
-          return;
-        }
-        throw error;
-      }
-
-      await this.markCanonicalSeedBeforeRun(workflow);
-      const authority = await this.resolveScheduledRunAuthority(workflow);
-      if (authority.isHeld) {
-        await this.holdScheduledWorkflow(
-          workflowId,
-          wOrgId,
-          authority.reason,
-          workflow.platformSeedKey,
-        );
-        return;
-      }
-
-      const workflowDocument = toWorkflowDocument(workflow);
-      const defaultInputValues = this.getDefaultInputValues(workflowDocument);
-      const missingRequiredInputs = this.getMissingRequiredInputKeys(
-        workflowDocument,
-        defaultInputValues,
+    if (!workflow) {
+      this.logger.warn(
+        `Scheduled workflow ${workflowId} not found or inactive`,
+        'WorkflowSchedulerService',
       );
+      await this.unscheduleWorkflow(workflowId);
+      return;
+    }
 
-      if (missingRequiredInputs.length > 0) {
-        await this.prisma.workflow.update({
-          data: {
-            isScheduleEnabled: false,
-            scheduleInitiatingActor: Prisma.DbNull,
-          },
-          where: scopedWhere(wOrgId, { id: workflowId }),
-        });
-        await this.unscheduleWorkflow(workflowId);
+    const wUserId = workflow.userId;
+    const wOrgId = workflow.organizationId;
 
-        this.logger.warn(
-          `Scheduled workflow ${workflowId} disabled because required input defaults are missing: ${missingRequiredInputs.join(', ')}`,
+    // Skip execution for systemic workflows (templates without user/org)
+    if (!wUserId || !wOrgId) {
+      this.logger.warn(
+        `Scheduled workflow ${workflowId} is a systemic template and cannot be executed directly`,
+        'WorkflowSchedulerService',
+      );
+      await this.unscheduleWorkflow(workflowId);
+      return;
+    }
+
+    try {
+      await this.moduleAccess.assertAccess(wOrgId, 'automation');
+    } catch (error: unknown) {
+      if (error instanceof HttpException && error.getStatus() === 403) {
+        this.logger.debug(
+          `Skipped scheduled workflow ${workflowId}: Automation access is disabled or requires a subscription`,
           'WorkflowSchedulerService',
         );
         return;
       }
+      throw error;
+    }
 
-      // Update workflow last executed timestamp
+    await this.markCanonicalSeedBeforeRun(workflow);
+    const authority = await this.resolveScheduledRunAuthority(workflow);
+    if (authority.isHeld) {
+      await this.holdScheduledWorkflow(
+        workflowId,
+        wOrgId,
+        authority.reason,
+        workflow.platformSeedKey,
+      );
+      return;
+    }
+
+    const workflowDocument = toWorkflowDocument(workflow);
+    const defaultInputValues = this.getDefaultInputValues(workflowDocument);
+    const missingRequiredInputs = this.getMissingRequiredInputKeys(
+      workflowDocument,
+      defaultInputValues,
+    );
+
+    if (missingRequiredInputs.length > 0) {
       await this.prisma.workflow.update({
+        data: {
+          isScheduleEnabled: false,
+          scheduleInitiatingActor: Prisma.DbNull,
+        },
+        where: scopedWhere(wOrgId, { id: workflowId }),
+      });
+      await this.unscheduleWorkflow(workflowId);
+
+      this.logger.warn(
+        `Scheduled workflow ${workflowId} disabled because required input defaults are missing: ${missingRequiredInputs.join(', ')}`,
+        'WorkflowSchedulerService',
+      );
+      return;
+    }
+
+    // An aborted write rolled back, so repeating it cannot count the fire twice,
+    // and nothing has been dispatched yet.
+    await retryAbortedTransaction(() =>
+      this.prisma.workflow.update({
         data: {
           executionCount: { increment: 1 },
           lastExecutedAt: new Date(),
         },
         where: scopedWhere(wOrgId, { id: workflowId }),
-      });
+      }),
+    );
 
-      const executePromise = runWithOrganizationModule(
-        { organizationId: wOrgId, moduleId: 'automation' },
-        () =>
-          this.workflowExecutorService.executeManualWorkflowDocument(
-            workflowDocument,
-            authority.userId,
-            wOrgId,
-            defaultInputValues,
-            {
-              scheduledFireJobId,
-              triggeredBy: 'schedule',
-            },
-            WorkflowExecutionTrigger.SCHEDULED,
-          ),
-      );
+    const executePromise = runWithOrganizationModule(
+      { organizationId: wOrgId, moduleId: 'automation' },
+      () =>
+        this.workflowExecutorService.executeManualWorkflowDocument(
+          workflowDocument,
+          authority.userId,
+          wOrgId,
+          defaultInputValues,
+          {
+            scheduledFireJobId,
+            triggeredBy: 'schedule',
+          },
+          WorkflowExecutionTrigger.SCHEDULED,
+        ),
+    );
 
-      executePromise.catch((error) => {
-        this.logger.error(
-          `Scheduled execution failed for workflow ${workflowId}`,
-          error,
-          'WorkflowSchedulerService',
-        );
-      });
-
-      this.logger.log(
-        `Started scheduled execution for workflow ${workflowId}`,
-        'WorkflowSchedulerService',
-      );
-    } catch (error) {
+    executePromise.catch((error) => {
       this.logger.error(
-        `Failed to execute scheduled workflow ${workflowId}`,
+        `Scheduled execution failed for workflow ${workflowId}`,
         error,
         'WorkflowSchedulerService',
       );
-    }
+    });
+
+    this.logger.log(
+      `Started scheduled execution for workflow ${workflowId}`,
+      'WorkflowSchedulerService',
+    );
   }
 
   /**

@@ -88,6 +88,25 @@ export interface IEmailDeliveryRequest extends IEmailPayload {
   text?: string;
 }
 
+/** Batch bodies can exceed the default JSON parser's 100 KB limit. */
+export const EMAIL_BATCH_CONTENT_TYPE =
+  'application/vnd.genfeed.email-batch+json';
+export const EMAIL_BATCH_LIMIT = 100;
+
+export interface IEmailBatchDeliveryRequest {
+  idempotencyKey: string;
+  messages: Omit<IEmailDeliveryRequest, 'idempotencyKey'>[];
+}
+
+export type EmailBatchDeliveryResult =
+  | IEmailDeliveryResponse
+  | IEmailDeliveryErrorResponse;
+
+export interface IEmailBatchDeliveryResponse {
+  /** Exactly one result per input message, in request order. */
+  results: EmailBatchDeliveryResult[];
+}
+
 export interface IEmailDeliveryResponse {
   emailId: string;
 }
@@ -139,6 +158,8 @@ export interface IReviewGatePendingEmailPayload {
 
 export interface IDiscordCardPayload {
   card: IDiscordEmbed;
+  /** Copyable prompt for an operator's coding agent, shown in a code block. */
+  prompt?: string;
 }
 
 /** Operator streak card: names the organization and user it is about. */
@@ -176,6 +197,12 @@ export interface IOperatorCardInput {
   fields?: IDiscordEmbedField[];
   /** The single link button under the card, and the title link. */
   action?: { label: string; url: string };
+  /**
+   * Copyable prompt for an operator's coding agent, rendered as a fenced code
+   * block in the card description so Discord shows its native one-click copy
+   * icon.
+   */
+  prompt?: string;
   footer?: string;
   thumbnailUrl?: string;
   imageUrl?: string;

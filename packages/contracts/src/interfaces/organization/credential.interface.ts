@@ -1,5 +1,6 @@
 import type { CredentialPlatform } from '../..';
 import type { IBaseEntity, IBrand, IOrganization, ITag, IUser } from '../index';
+import type { AdsCapability } from '../publisher/ads-capability.interface';
 import type { DirectMessageCapability } from '../publisher/direct-message-capability.interface';
 import type { AccountHealthSummary } from './account-health.interface';
 
@@ -48,6 +49,10 @@ export interface ICredential extends IBaseEntity {
    * the account must reconnect to grant the DM scope.
    */
   directMessageCapability?: DirectMessageCapability;
+  /** Ads read access of the stored grant; unset where no ads scope applies. */
+  adsCapability?: AdsCapability;
+  /** Whether the same grant may change those ads. */
+  adsEditCapability?: AdsCapability;
   accessTokenExpiry?: string | null;
 
   label?: string | null;

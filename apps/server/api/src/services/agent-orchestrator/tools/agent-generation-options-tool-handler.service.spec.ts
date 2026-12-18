@@ -3,6 +3,7 @@ import { AgentGenerationCostToolHandler } from '@api/services/agent-orchestrator
 import { AgentGenerationOptionsToolHandler } from '@api/services/agent-orchestrator/tools/agent-generation-options-tool-handler.service';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { AgentGenerationEstimateService } from '@api/services/router/agent-generation-estimate.service';
+import { testMediaTaskModel } from '@api/services/router/media-task-model.fixture';
 import { ModelCategory } from '@genfeedai/contracts';
 import { setRuntimeMarginMultiplier } from '@genfeedai/pricing';
 import { describe, expect, it, vi } from 'vitest';
@@ -188,6 +189,7 @@ describe('AgentGenerationOptionsToolHandler', () => {
       { error: vi.fn(), warn: vi.fn() } as never,
       testModelCreditQuote({ findOne: async () => row } as never),
       { buildPrompt: vi.fn() } as never,
+      testMediaTaskModel(),
     );
     const handler = new AgentGenerationOptionsToolHandler(
       {
@@ -199,6 +201,7 @@ describe('AgentGenerationOptionsToolHandler', () => {
         { getOrganizationCreditsBalance: vi.fn(async () => 42) } as never,
         estimate,
         { estimateSpeech: vi.fn() } as never,
+        testMediaTaskModel(),
       ),
       { listCallableGenerationModels: vi.fn(async () => []) } as never,
       { summarize: vi.fn() } as never,

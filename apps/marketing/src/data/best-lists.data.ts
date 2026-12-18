@@ -61,7 +61,7 @@ export const BEST_LISTS: BestList[] = [
     genfeedBestFor:
       'You want the post, the media and a reviewed publish step in one place, with the option to self-host.',
     genfeedSummary:
-      'One workspace for the draft, the image or video, a human review, and scheduling to connected channels. Free to start with pay-per-output credits, or self-host the open-source Community build.',
+      'One workspace for the draft, the image or video, a human review, and scheduling to connected channels. Set up your brand free and pay per output, or self-host the open-source Community build.',
     heading: 'Best AI social media content generators',
     intro:
       'Some tools write captions, some make visuals, some only schedule. This guide groups them by the job they do and links to our side-by-side comparison for each.',

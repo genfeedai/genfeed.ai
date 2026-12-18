@@ -30,4 +30,5 @@ export enum ContentIntelligencePlatform {
   TWITTER = 'twitter',
   INSTAGRAM = 'instagram',
   TIKTOK = 'tiktok',
+  THREADS = 'threads',
 }

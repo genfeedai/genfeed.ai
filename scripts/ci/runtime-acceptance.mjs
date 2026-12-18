@@ -18,6 +18,7 @@ import path from 'node:path';
 import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { pathToFileURL } from 'node:url';
+import { RENDERER_VERSION } from '../visual-code/protocol.mjs';
 
 const DIGITS_ONLY_PATTERN = /^\d+$/;
 const POSITIVE_INTEGER_PATTERN = /^[1-9]\d*$/;
@@ -141,7 +142,7 @@ export const BRAND_SOURCE_CONTRACT = {
     {
       path: 'apps/server/api/src/services/branded-generation-receipts/branded-generation-prompt-store.service.spec.ts',
       sha256:
-        '0a5637723a9fb4390cb972d81c5bcb2e7bb70374a79674a4f19a6504f5da61a9',
+        '52d2e920161d28ad174e995a436ca5b7243a803bc69b97f51895a660dfea710d',
       acceptance:
         'nonzero passed in this exact file; no failed/pending/skipped/todo',
     },
@@ -3893,7 +3894,7 @@ async function visualScenarioReceipt(identity, root, scenario) {
     receipt.gitHead === identity.candidateSHA &&
       receipt.transportMode === 'local-runtime' &&
       receipt.scenario === scenario &&
-      receipt.rendererVersion === '4.0.530',
+      receipt.rendererVersion === RENDERER_VERSION,
     'VISUAL_RECEIPT_IDENTITY',
   );
   if (receipt.label !== 'before-cleanup') return null;
@@ -5972,7 +5973,7 @@ export async function execution(identity, env) {
             privateEnv,
           ),
           dockerRuntime: 'runsc',
-          rendererVersion: '4.0.530',
+          rendererVersion: RENDERER_VERSION,
         };
         await verifyVisualRuntimeProbe(
           capture,
@@ -6228,7 +6229,7 @@ export async function execution(identity, env) {
                   });
                   if (
                     response.ok &&
-                    (await response.json()).rendererVersion === '4.0.530'
+                    (await response.json()).rendererVersion === RENDERER_VERSION
                   )
                     break;
                 } catch {}

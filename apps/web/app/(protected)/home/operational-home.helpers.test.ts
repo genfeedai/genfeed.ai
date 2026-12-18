@@ -222,6 +222,17 @@ describe('getCredentialBadge', () => {
       { accountHealth: { riskLevel: 'low' }, isConnected: true },
       { status: 'healthy' },
     ],
+    [
+      'reconnect',
+      {
+        isConnected: true,
+        accountHealth: {
+          riskLevel: 'low',
+          reconnect: { isAvailable: true, reason: 'partial_scopes' },
+        },
+      },
+      { status: 'needs_attention' },
+    ],
     ['unknown', { isConnected: true }, { status: 'connected' }],
   ])('maps %s credentials', (_label, credential, expected) => {
     expect(getCredentialBadge(credential as unknown as ICredential)).toEqual(

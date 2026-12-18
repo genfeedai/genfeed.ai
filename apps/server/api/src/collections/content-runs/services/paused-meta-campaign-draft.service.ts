@@ -14,12 +14,17 @@ import {
   MetaAdsService,
   MetaGraphPaginationLimitError,
 } from '@api/services/integrations/meta-ads/services/meta-ads.service';
+import {
+  declaredSpecialAdCategories,
+  hasSameSpecialAdCategories,
+} from '@api/services/integrations/meta-ads/utils/meta-campaign.util';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { IngredientCategory, IngredientStatus } from '@genfeedai/contracts';
 import type {
   BrandRemixExecution,
   BrandRemixRunConfig,
 } from '@genfeedai/contracts/api-types/contracts/brand-remix-run.contract';
+import type { MetaSpecialAdCategory } from '@genfeedai/contracts/constants/meta-special-ad-category.constant';
 import { CredentialPlatform } from '@genfeedai/prisma';
 import { Traced } from '@libs/tracing/traced';
 import { EncryptionUtil } from '@libs/utils/encryption/encryption.util';
@@ -33,6 +38,7 @@ import {
 const META_AD_ACCOUNT_PREFIX_PATTERN = /^act_/;
 
 const PAUSED_DRAFT_DAILY_BUDGET = 5;
+const PAUSED_DRAFT_COUNTRIES = ['US'];
 
 export interface PausedMetaCampaignDraftInput {
   adAccountId: string;
@@ -42,6 +48,8 @@ export interface PausedMetaCampaignDraftInput {
   linkUrl: string;
   organizationId: string;
   runId: string;
+  /** Stated by a person. `['NONE']` says no category applies. */
+  specialAdCategories: MetaSpecialAdCategory[];
   userId: string;
   variant: BrandRemixExecution['variants'][number];
 }
@@ -57,6 +65,7 @@ export interface PausedMetaCampaignDraftResult {
   recipeRevision: number;
   recipeVersion: 1;
   replayed: boolean;
+  specialAdCategories: MetaSpecialAdCategory[];
   status: 'PAUSED';
   variantId: string;
   workflowExecutionId: string;
@@ -262,13 +271,28 @@ export class PausedMetaCampaignDraftService implements OnModuleInit {
     const existing = campaigns.find(
       (campaign) => campaign.name === state.campaignName,
     );
+    const specialAdCategories = declaredSpecialAdCategories(
+      state.input.specialAdCategories,
+    );
+    if (
+      existing &&
+      !hasSameSpecialAdCategories(
+        existing.specialAdCategories,
+        specialAdCategories,
+      )
+    ) {
+      throw new ConflictException(
+        'An earlier attempt already created this Meta campaign with another special ad category. Choose that category, or delete the campaign in Meta Ads Manager and try again.',
+      );
+    }
     const campaignId =
       existing?.id ??
       (await this.metaAdsService.createCampaign(accessToken, adAccountId, {
         dailyBudget: PAUSED_DRAFT_DAILY_BUDGET,
         name: state.campaignName,
         objective: 'OUTCOME_TRAFFIC',
-        specialAdCategories: [],
+        specialAdCategories,
+        specialAdCategoryCountries: PAUSED_DRAFT_COUNTRIES,
         status: 'PAUSED',
       }));
     return {
@@ -296,7 +320,7 @@ export class PausedMetaCampaignDraftService implements OnModuleInit {
         campaignId,
         name: state.adSetName,
         optimizationGoal: 'LINK_CLICKS',
-        targeting: { geoLocations: { countries: ['US'] } },
+        targeting: { geoLocations: { countries: PAUSED_DRAFT_COUNTRIES } },
       }));
     return { ...state, adSetId, replayed: state.replayed || Boolean(existing) };
   }
@@ -465,6 +489,7 @@ export class PausedMetaCampaignDraftService implements OnModuleInit {
       recipeRevision: state.input.config.revision,
       recipeVersion: 1,
       replayed: state.replayed,
+      specialAdCategories: state.input.specialAdCategories,
       status: 'PAUSED',
       variantId: state.input.variant.id,
       workflowExecutionId: provenance.executionId,

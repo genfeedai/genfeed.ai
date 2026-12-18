@@ -10,6 +10,7 @@ import {
   type FilmType,
 } from '@genfeedai/contracts/constants';
 import { EnvironmentService } from '@services/core/environment.service';
+import { parseJsonResponse } from '@website-src/api/parse-json-response';
 import type { MarketingLocale } from '@website-src/i18n/locale-codes';
 
 /** One event only for now. The routes take the slug so the next season reuses them. */
@@ -108,7 +109,14 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   if (response.status === 204) {
     return undefined as T;
   }
-  return (await response.json()) as T;
+  const parsed = await parseJsonResponse<T>(response);
+  if (parsed === undefined) {
+    throw new EventApiError(
+      response.status,
+      `Events API ${response.status}: invalid or empty JSON response`,
+    );
+  }
+  return parsed;
 }
 
 function jsonInit(method: string, body: unknown): RequestInit {
@@ -134,9 +142,9 @@ export async function fetchEventConfig(
     if (!response.ok) {
       return EVENT_PAGES[slug];
     }
-    const served = (await response.json()) as EventPageConfig;
+    const served = await parseJsonResponse<EventPageConfig>(response);
     // An API that has not shipped per-currency prices yet serves an older shape.
-    return served.pricing?.prices?.eur && served.pricing.prices.usd
+    return served?.pricing?.prices?.eur && served.pricing.prices.usd
       ? served
       : EVENT_PAGES[slug];
   } catch {
@@ -220,6 +228,7 @@ export function resendEventLink(input: {
 }
 
 export function previewFilm(input: {
+  slug: EventSlug;
   locale: MarketingLocale;
   filmType: FilmType;
   recipient: FilmRecipient;

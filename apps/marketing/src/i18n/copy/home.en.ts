@@ -1,3 +1,4 @@
+import { PLAN_COPY } from '@genfeedai/pricing';
 import type { HomeCopy } from './home-types';
 
 export const HOME_COPY_EN: HomeCopy = {
@@ -61,7 +62,7 @@ export const HOME_COPY_EN: HomeCopy = {
   faq: { readAll: 'Read every answer', title: 'Questions' },
   hero: {
     agentsLabel: 'Works with your agent',
-    body: 'Agents research trends, create video, images, posts and articles on your brand, publish everywhere and track what works.',
+    body: 'Agents research trends, create video, images, posts and articles on your brand, publish to your channels and track what works.',
     connectAgent: 'Connect Agent',
     start: (price) => `Start for ${price}`,
     signUp: 'Start creating',
@@ -142,7 +143,7 @@ export const HOME_COPY_EN: HomeCopy = {
       },
       {
         description:
-          'See which posts worked. Top posts become examples for the next brief.',
+          'See which posts worked, and promote the best ones into brand memory.',
         title: 'Analytics',
       },
     ],
@@ -307,9 +308,9 @@ export const HOME_COPY_EN: HomeCopy = {
   },
   providers: {
     body: (modelCount, providerCount) =>
-      `${modelCount} models from ${providerCount} providers are listed here. You do not need to pick one: Genfeed chooses the model that fits each brief. Subscription plans can bring their own provider keys.`,
+      `${modelCount} models from ${providerCount} providers are listed here. Auto picks one that fits each brief, or you choose. From ${PLAN_COPY.pro.name}, you can bring your own provider keys.`,
     cta: 'See all models',
-    title: 'Every model, no choosing',
+    title: 'Every model, automatic or your pick',
   },
 };
 

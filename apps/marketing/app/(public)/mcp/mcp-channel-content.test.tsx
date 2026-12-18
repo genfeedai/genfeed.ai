@@ -84,7 +84,9 @@ describe('McpChannelContent', () => {
     render(<McpChannelContent page={buildMcpChannelPage('facebook')} />);
 
     expect(
-      screen.getByText(/Nothing goes to Facebook without your approval/),
+      screen.getByText(
+        /Genfeed cannot check that it asked, so a brand can require approval in Genfeed/,
+      ),
     ).toBeInTheDocument();
   });
 });

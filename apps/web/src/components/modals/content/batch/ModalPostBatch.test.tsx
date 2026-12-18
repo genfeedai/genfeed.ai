@@ -5,10 +5,15 @@ import {
 import { CredentialPlatform, IngredientCategory } from '@genfeedai/contracts';
 import type { ICredential, IIngredient } from '@genfeedai/contracts/interfaces';
 import { createIngredientFixture } from '@genfeedai/helpers/testing/entity-fixtures';
-import { render as renderView, screen } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render as renderView,
+  screen,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ReactElement } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { type ReactElement, useState } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import ModalPostBatch from '@/components/modals/content/batch/ModalPostBatch';
 
 // Mock dependencies
@@ -120,7 +125,40 @@ vi.mock(
   }),
 );
 
+/** Stands in for the global modals host, which drops the asset on close. */
+function PublishHost({ onClosed }: { onClosed: () => void }) {
+  const [ingredient, setIngredient] = useState<IIngredient>();
+
+  return (
+    <>
+      <p>{`Publishing: ${ingredient?.id ?? 'nothing'}`}</p>
+      {['first', 'second'].map((id) => (
+        <button
+          key={id}
+          onClick={() => setIngredient(createIngredientFixture({ id }))}
+          type="button"
+        >
+          {`Publish ${id}`}
+        </button>
+      ))}
+      {ingredient ? (
+        <ModalPostBatch
+          ingredient={ingredient}
+          onConfirm={() => {
+            setIngredient(undefined);
+            onClosed();
+          }}
+        />
+      ) : null}
+    </>
+  );
+}
+
 describe('ModalPostBatch', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   const defaultProps = {
     onClose: vi.fn(),
   };
@@ -181,6 +219,33 @@ describe('ModalPostBatch', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('omits disconnected accounts while keeping the connected account selectable', async () => {
+    render(
+      <ModalPostBatch
+        {...defaultProps}
+        ingredient={createIngredientFixture({
+          category: IngredientCategory.VIDEO,
+          id: 'video',
+        })}
+        credentials={['removed', 'active'].map(
+          (id) =>
+            ({
+              id,
+              externalHandle: id,
+              isConnected: id === 'active',
+              platform: CredentialPlatform.INSTAGRAM,
+              accessTokenExpiry: null,
+            }) as ICredential,
+        )}
+      />,
+    );
+    expect(
+      await screen.findByRole('switch', { name: /Publish to @active/ }),
+    ).toBeChecked();
+    expect(screen.queryByText('@removed')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Reconnect/ })).toBeNull();
+  });
+
   it.each([
     ['unknown Instagram expiry', CredentialPlatform.INSTAGRAM, undefined, true],
     ['invalid Instagram expiry', CredentialPlatform.INSTAGRAM, 'invalid', true],
@@ -189,12 +254,6 @@ describe('ModalPostBatch', () => {
       CredentialPlatform.INSTAGRAM,
       '2000-01-01T00:00:00Z',
       true,
-    ],
-    [
-      'disconnected Instagram account',
-      CredentialPlatform.INSTAGRAM,
-      null,
-      false,
     ],
     ['missing TikTok expiry', CredentialPlatform.TIKTOK, null, true],
   ])(
@@ -307,6 +366,22 @@ describe('ModalPostBatch', () => {
     ).toBeVisible();
   });
 
+  it('keeps an asset that is opened right after the dialog closes', async () => {
+    vi.useFakeTimers();
+    const onClosed = vi.fn();
+    render(<PublishHost onClosed={onClosed} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Publish first' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.getByText('Publishing: nothing')).toBeInTheDocument();
+    expect(onClosed).toHaveBeenCalledOnce();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Publish second' }));
+    await act(() => vi.advanceTimersByTimeAsync(1_000));
+    expect(screen.getByText('Publishing: second')).toBeInTheDocument();
+    expect(onClosed).toHaveBeenCalledOnce();
+  });
+
   it('starts the selected provider directly for both missing and expired channels', async () => {
     const ingredient = {
       category: IngredientCategory.IMAGE,
@@ -335,10 +410,8 @@ describe('ModalPostBatch', () => {
     expect(startOAuth).toHaveBeenCalledWith(CredentialPlatform.INSTAGRAM, {
       credentialId: 'credential-1',
     });
-    await userEvent.click(screen.getByRole('button', { name: /^Connect X/ }));
-    expect(startOAuth).toHaveBeenCalledWith(
-      CredentialPlatform.TWITTER,
-      undefined,
-    );
+    expect(
+      screen.queryByRole('button', { name: /^Connect/ }),
+    ).not.toBeInTheDocument();
   });
 });

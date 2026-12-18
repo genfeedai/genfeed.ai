@@ -58,7 +58,10 @@ export interface ExecuteRunResult {
 }
 
 export type CadenceDraftGenerator = (input: {
+  /** Everything the run can still spend: the hard limit for this draft. */
   creditBudget: number;
+  /** This draft's part of that budget, leaving room for the posts after it. */
+  creditShare: number;
   format: string;
   opportunity: AgentStrategyOpportunityDocument;
   platform: string;

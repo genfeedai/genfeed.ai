@@ -90,6 +90,32 @@ const AGENT_TOOL_READ_SCOPES: Readonly<Record<string, readonly string[]>> = {
 };
 
 /**
+ * Translating a video needs the scope of `POST /videos/:videoId/translate` on
+ * every path that runs the tool. The controller checks it for direct calls and
+ * the tool executor for agent turns.
+ */
+export function assertApiKeyVideoTranslationScope(
+  user: Partial<Pick<AuthenticatedUser, 'isApiKey' | 'scopes'>>,
+  toolName: string,
+  parameters: Readonly<Record<string, unknown>>,
+): void {
+  if (
+    user.isApiKey !== true ||
+    toolName !== 'transform_media' ||
+    parameters.operation !== 'translate' ||
+    hasExplicitApiKeyAdminScope(user.scopes ?? []) ||
+    user.scopes?.includes(ApiKeyScope.VIDEOS_CREATE)
+  ) {
+    return;
+  }
+  throw new ForbiddenException({
+    code: 'API_KEY_SCOPE_REQUIRED',
+    detail: `Translating a video requires ${ApiKeyScope.VIDEOS_CREATE}.`,
+    title: 'Insufficient API key scope',
+  });
+}
+
+/**
  * `POST /agent-tools/:name/execute` dispatches read and write tools alike, so
  * the route takes the read baseline and each tool is held to the baseline its
  * own effect needs: a tool not known to be read-only needs a write scope.
@@ -97,10 +123,12 @@ const AGENT_TOOL_READ_SCOPES: Readonly<Record<string, readonly string[]>> = {
 export function assertApiKeyAgentToolBaselineAccess(
   user: Pick<AuthenticatedUser, 'isApiKey' | 'scopes'>,
   toolName: string,
+  parameters: Readonly<Record<string, unknown>>,
 ): void {
   if (user.isApiKey !== true) {
     return;
   }
+  assertApiKeyVideoTranslationScope(user, toolName, parameters);
   const toolScopes =
     getToolByName(toolName)?.toolset === 'brand-kit'
       ? [ApiKeyScope.BRAND_KIT_WRITE, ApiKeyScope.BRANDS_WRITE]

@@ -14,11 +14,13 @@ export function mergeFresh(
     id: fresh.id || next.id,
     title: next.title || fresh.title,
     facts: next.facts ?? fresh.facts,
-    description: item.facts?.length
-      ? [
-          ...new Set([item.description, fresh.description].filter(Boolean)),
-        ].join('\n')
-      : fresh.description,
+    promptFacts: next.promptFacts ?? fresh.promptFacts,
+    description:
+      item.facts?.length || item.promptFacts?.length
+        ? [
+            ...new Set([item.description, fresh.description].filter(Boolean)),
+          ].join('\n')
+        : fresh.description,
   };
 }
 /** Whether the card has a file address its host allows it to show. */
@@ -34,6 +36,12 @@ export function hasShowableMedia(
   );
 }
 function mediaKey(item: McpCard): string {
+  if (item.kind === 'post') {
+    return JSON.stringify([
+      item.mediaUrl,
+      item.media?.map(({ url, thumbnailUrl }) => [url, thumbnailUrl]),
+    ]);
+  }
   return item.url || item.thumbnailUrl || '';
 }
 /**
@@ -61,6 +69,32 @@ export async function readFreshCard(
 ): Promise<McpCard | undefined> {
   if (!next.id) return undefined;
   try {
+    if (next.kind === 'post') {
+      const fresh = readCard(
+        await bridge.request('tools/call', {
+          name: 'get_content',
+          arguments: {
+            action: 'posts',
+            input: { postId: next.id },
+            ...(item.organization ? { organization: item.organization } : {}),
+          },
+        }),
+      );
+      // Refresh only the URLs of the same ordered attachments. A saved
+      // review must never show different media under its original caption.
+      if (
+        fresh?.kind !== 'post' ||
+        fresh.id !== next.id ||
+        fresh.media?.length !== next.media?.length ||
+        next.media?.some(
+          (slide, index) =>
+            slide.id !== fresh.media?.[index]?.id ||
+            slide.kind !== fresh.media?.[index]?.kind,
+        )
+      )
+        return undefined;
+      return { ...next, media: fresh.media, mediaUrl: fresh.mediaUrl };
+    }
     const fresh = readCard(
       await bridge.request(
         'tools/call',
@@ -84,6 +118,7 @@ export function useMediaFailure(
   refresh: () => Promise<McpCard | undefined>,
   resize: () => void,
 ) {
+  const [retryVersion, setRetryVersion] = useState(0);
   const [failedKey, setFailedKey] = useState<string | null>(null);
   const [isReloading, setIsReloading] = useState(false);
   const autoRetriedFor = useRef<string | null>(null);
@@ -97,6 +132,11 @@ export function useMediaFailure(
       setIsReloading(false);
       const isStillFailing =
         !fresh || (!isManual && mediaKey(fresh) === failing);
+      // A post stays mounted underneath its failure notice. Recreate its
+      // image elements when retrying the same URLs so the browser loads them.
+      if (isManual && fresh?.kind === 'post' && mediaKey(fresh) === failing) {
+        setRetryVersion((version) => version + 1);
+      }
       setFailedKey(isStillFailing ? failing : null);
       resize();
     },
@@ -114,6 +154,7 @@ export function useMediaFailure(
     resize();
   }, [current.id, key, reload, resize]);
   return {
+    retryVersion,
     hasError: failedKey !== null && failedKey === key,
     isReloading,
     onError,

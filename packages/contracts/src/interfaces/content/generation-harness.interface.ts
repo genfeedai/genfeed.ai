@@ -4,6 +4,7 @@ import type {
 } from '../../api-types/contracts/structured-asset-prompt.contract';
 import type { LearningGenerationReceipt } from '../analytics/content-learning.interface';
 import type { KnowledgeReceipt } from '../knowledge-base/knowledge-retrieval.interface';
+import type { GenerationAutoModelChoice } from './auto-model-choice.interface';
 import type { ProductionVocabularyReceiptEntry } from './production-vocabulary.interface';
 
 export interface GenerationHarnessSettings {
@@ -81,6 +82,11 @@ export interface GenerationHarnessReceipt {
   isEnhancementFailed?: boolean;
   /** Absent on receipts written before brand modes existed. */
   brandMode?: GenerationBrandMode;
+  /**
+   * Why Auto picked the model. Absent when the model was chosen by name or by a
+   * saved default, and on receipts written before the reason was kept.
+   */
+  autoModel?: GenerationAutoModelChoice;
   /** Absent when the member wrote the prompt. */
   promptAuthor?: GenerationPromptAuthor;
   /** The brand revision the enhancement was pinned to; never set in `raw` mode. */
@@ -116,6 +122,41 @@ export interface GenerationHarnessReceipt {
    * frame. Advisory: nothing is rendered again on its own.
    */
   judge?: GenerationJudgeVerdict;
+  /**
+   * The real logo and exact headline the request asked code to lay over the
+   * finished still (#11033). Absent when the request asked for neither.
+   */
+  brandLayer?: GenerationBrandLayerReceipt;
+}
+
+/** What a still-image request asks code to lay over the finished picture. */
+export interface GenerationBrandLayerRequest {
+  /** Place the brand's own logo file. */
+  logo?: boolean;
+  /** Exact text to set in the brand's font. */
+  headline?: string;
+}
+
+/**
+ * The brand layer of a still. The clean picture keeps its own receipt with the
+ * copy's id; the copy's receipt names the picture it was made from.
+ */
+export interface GenerationBrandLayerReceipt
+  extends GenerationBrandLayerRequest {
+  version: 1;
+  /**
+   * `pending` until the clean picture is delivered, `applying` while one
+   * process renders the copy, then `applied` or `failed`. A failure never
+   * touches the clean picture.
+   */
+  status: 'pending' | 'applying' | 'applied' | 'failed';
+  /** On the clean picture: the Library copy that carries the layer. */
+  ingredientId?: string;
+  /** On the copy: the clean picture it was made from. */
+  sourceIngredientId?: string;
+  /** On the copy: SHA-256 of exactly what was laid over the picture. */
+  layerHash?: string;
+  reason?: 'no_brand_logo' | 'render_failed';
 }
 
 export type GenerationJudgeCheckCode =

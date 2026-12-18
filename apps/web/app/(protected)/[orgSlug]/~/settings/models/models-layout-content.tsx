@@ -4,6 +4,7 @@ import { useTrainingsContext } from '@contexts/models/trainings-context/training
 import { useBrand } from '@contexts/user/brand-context/brand-context';
 import { isSelfHostedDeployment } from '@genfeedai/config/deployment';
 import { ButtonVariant, ModalEnum } from '@genfeedai/contracts';
+import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { useOrgUrl } from '@genfeedai/hooks/navigation/use-org-url';
 import { hasTrainingAccess } from '@genfeedai/pricing';
 import type { FilterMenuFacet } from '@genfeedai/props/ui/forms/filter-menu.props';
@@ -86,7 +87,9 @@ export default function ModelsLayoutContent({
       }
       router.push(
         orgHref(
-          value === 'all' ? '/settings/models' : `/settings/models/${value}`,
+          value === 'all'
+            ? APP_ROUTES.SETTINGS.MODELS
+            : `${APP_ROUTES.SETTINGS.MODELS}/${value}`,
         ),
         { scroll: false },
       );

@@ -148,7 +148,6 @@ export const SERIALIZER_PROJECTIONS: Record<string, readonly string[]> = {
     'sourceThreadTitle',
   ],
   'agent-strategy:AgentStrategy': [
-    'autoPublishConfidenceThreshold',
     'creditsUsedToday',
     'engagementKeywords',
     'engagementTone',
@@ -480,6 +479,8 @@ export const SERIALIZER_PROJECTIONS: Record<string, readonly string[]> = {
   ],
   'voice:Ingredient': [
     'agentWorkObject',
+    // Derived from voiceProvider by the voice serializer config.
+    'provider',
     'imageEdit',
     // Derived from the persisted generationHarness receipt, not a separate column.
     'isEnhancementFailed',

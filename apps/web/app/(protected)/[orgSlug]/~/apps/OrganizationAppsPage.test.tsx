@@ -140,7 +140,7 @@ describe('OrganizationAppsPage (#7842)', () => {
     mocks.brand.settings = {
       hasOrganizationBilling: true,
       hasPaidModuleSubscription: true,
-      moduleOverrides: { turbo: true },
+      moduleOverrides: { storyboard: true, turbo: true },
     };
     mocks.brand.settingsLoading = false;
     mocks.flags = RELEASED_FLAGS;
@@ -158,7 +158,12 @@ describe('OrganizationAppsPage (#7842)', () => {
       screen
         .getAllByTestId(/^apps-app-(?!detail)/)
         .map((element) => element.dataset.testid),
-    ).toEqual(['apps-app-turbo', 'apps-app-newsletter', 'apps-app-storyboard']);
+    ).toEqual([
+      'apps-app-turbo',
+      'apps-app-playground',
+      'apps-app-newsletter',
+      'apps-app-storyboard',
+    ]);
   });
 
   it('shows the search and the grid without filters or a view toggle', () => {
@@ -247,7 +252,7 @@ describe('OrganizationAppsPage (#7842)', () => {
     };
     render(<OrganizationAppsPage />);
 
-    expect(screen.getAllByTestId(/^apps-app-(?!detail)/)).toHaveLength(8);
+    expect(screen.getAllByTestId(/^apps-app-(?!detail)/)).toHaveLength(9);
   });
 
   it('opens an installed app and installs one that is not installed', async () => {
@@ -319,12 +324,12 @@ describe('OrganizationAppsPage (#7842)', () => {
       }),
     ).toHaveAttribute('href', '/acme/~/settings/modules');
     await selectApp(user, 'automation');
-    expect(appState('automation')).toBe('subscription-required');
+    expect(appState('automation')).toBe('not-installed');
     expect(
-      within(detail()).getByRole('link', {
-        name: 'View plans',
+      within(detail()).getByRole('button', {
+        name: 'Add Automation',
       }),
-    ).toHaveAttribute('href', '/acme/~/settings/subscription');
+    ).toBeEnabled();
   });
 
   it('does not list apps switched off by the platform', () => {
@@ -368,7 +373,7 @@ describe('OrganizationAppsPage (#7842)', () => {
       hasOrganizationBilling: true,
       hasPaidModuleSubscription: false,
       isReleasePreviewEnabled: true,
-      moduleOverrides: { automation: true },
+      moduleOverrides: { automation: false },
     };
     rerender(<OrganizationAppsPage />);
     expect(screen.queryByTestId('apps-workflows')).toBeNull();
@@ -409,7 +414,7 @@ describe('OrganizationAppsPage (#7842)', () => {
     await user.click(screen.getByRole('button', { name: 'Show all apps' }));
 
     expect(screen.queryByTestId('apps-empty')).toBeNull();
-    expect(screen.getAllByTestId(/^apps-app-(?!detail)/)).toHaveLength(3);
+    expect(screen.getAllByTestId(/^apps-app-(?!detail)/)).toHaveLength(4);
   });
 
   it('blocks repeat installs and removals while saving', async () => {
@@ -490,10 +495,14 @@ describe('OrganizationAppsPage (#7842)', () => {
     };
     render(<OrganizationAppsPage />);
     const rows = screen.getAllByTestId(/^apps-app-(?!detail)/);
-    expect(rows).toHaveLength(8);
+    expect(rows).toHaveLength(9);
     for (const row of rows) {
       await user.click(within(row).getByRole('button', { name: /^Select / }));
-      if (row.dataset.testid === 'apps-app-newsletter') {
+      if (row.dataset.testid === 'apps-app-ads') {
+        expect(
+          within(detail()).getByText('Review campaign performance'),
+        ).toBeVisible();
+      } else if (row.dataset.testid === 'apps-app-newsletter') {
         expect(within(detail()).queryByRole('img')).toBeNull();
         expect(
           within(detail()).getByText(

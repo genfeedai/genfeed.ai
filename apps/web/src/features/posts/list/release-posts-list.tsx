@@ -688,6 +688,7 @@ export default function ReleasePostsList({
         <EmptyState surface="card" title={translate('empty.label')} />
       ) : (
         <Table
+          isPaginated
           items={data.releases}
           getRowKey={(release) => release.id}
           getRowClassName={(release) =>

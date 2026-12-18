@@ -1,6 +1,5 @@
 {
   "layout": {
-    "newPost": "New post",
     "title": "Publishing"
   },
   "campaigns": {
@@ -256,6 +255,10 @@
     "queueBucketNear": "Next 3 hours",
     "queueDescription": "Scheduled releases due within the next 24 hours.",
     "queueEmpty": "Nothing scheduled in the next 24 hours.",
+    "recentTitle": "Recently published",
+    "recentEmpty": "No published posts yet.",
+    "recentError": "Could not load recent posts.",
+    "untitledPost": "Untitled post",
     "queueTitle": "Next 24 hours"
   },
   "release": {
@@ -466,6 +469,7 @@
       "ingredient": "Ingredient",
       "notRecorded": "Not recorded",
       "openDraft": "Open draft",
+      "openSourceStory": "Open source story",
       "openWorkflowRun": "Open workflow run",
       "post": "Post",
       "recipe": "Recipe",
@@ -588,7 +592,7 @@
     },
     "approval": {
       "title": "Publish approval",
-      "description": "Approval pins version, destination, timing, and policy — chat never authorizes publish on its own.",
+      "description": "Approval covers this version, destination, timing and policy. A connected agent can also publish after reporting your yes, and the record below says so.",
       "version": "Version",
       "destination": "Destination",
       "timing": "Timing",
@@ -599,6 +603,34 @@
       "publishNow": "Publish now",
       "requiresConfirmation": "Requires publish confirmation",
       "awaitingTypedApproval": "Awaiting typed approval"
+    },
+    "approvalMethod": {
+      "app": "Approved in Genfeed",
+      "card": "Approved on a card",
+      "agent_reported": "Agent reported a yes",
+      "agent": "Sent by an agent, no yes recorded",
+      "workflow": "Sent by a workflow",
+      "api": "Sent with an API key",
+      "unknown": "Not recorded"
+    },
+    "approvalStatus": {
+      "approved": "Approved",
+      "queued": "Queued",
+      "executing": "Publishing",
+      "published": "Published",
+      "failed": "Failed",
+      "cancelled": "Cancelled",
+      "invalidated": "No longer valid"
+    },
+    "approvalHistory": {
+      "title": "Recently approved",
+      "description": "The latest posts cleared to publish, and how each yes was given.",
+      "loadFailed": "Recent approvals could not be loaded.",
+      "post": "Post",
+      "method": "How it was approved",
+      "account": "Account",
+      "approvedAt": "Approved",
+      "scheduledAt": "Goes out"
     },
     "gate": {
       "title": "Publish gate",
@@ -872,11 +904,11 @@
       "domainNote": "Emails are sent from the shared Genfeed sending address with your sender name. Logo, banner and colors come from the brand kit.",
       "footer": "Footer",
       "postalAddress": "Postal address",
-      "postalAddressHelp": "Many countries require a physical address in marketing email.",
+      "postalAddressHelp": "Required before sending test or live issues. Many countries require a physical address in marketing email.",
+      "postalAddressRequired": "Add a postal address before sending test emails or issues.",
       "footerText": "Footer text",
       "attribution": "Show \"Sent with Genfeed\"",
       "attributionHelp": "A small line in the footer that links to Genfeed.",
-      "attributionPaidOnly": "Paid plans can turn this off.",
       "welcome": "Welcome email",
       "welcomeEnabled": "Send a welcome email",
       "welcomeHelp": "Goes out once, right after a reader confirms.",
@@ -927,6 +959,8 @@
       "addContentFirst": "Add content before sending.",
       "approveFirst": "Approve the issue before sending.",
       "noSubscribers": "Add subscribers before sending.",
+      "postalAddressRequired": "Add a postal address in Settings before sending test emails or issues.",
+      "openSettings": "Open settings",
       "failed": "That did not work. Try again."
     },
     "module": {

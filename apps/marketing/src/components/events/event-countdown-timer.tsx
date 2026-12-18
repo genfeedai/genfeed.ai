@@ -48,7 +48,9 @@ function heading(
 /**
  * The hero countdown of a dated event: to the order cutoff, then to the day,
  * then to next year's. It turns orange two weeks out and red in the last 48
- * hours. On the server it holds its space with dashes.
+ * hours. On the server it holds its space with dashes, the badge included: on a
+ * phone the badge takes its own row, and adding it late would move the buttons
+ * below from under a visitor's finger.
  */
 export function EventCountdownTimer({
   className,
@@ -90,6 +92,16 @@ export function EventCountdownTimer({
             {badge}
           </Badge>
         ) : null}
+        {state ? null : (
+          <Badge
+            aria-hidden="true"
+            className="invisible"
+            shape="pill"
+            variant="warning"
+          >
+            {labels.daysLeft.replace('{n}', '--')}
+          </Badge>
+        )}
       </div>
       <ol className="flex gap-2">
         {UNITS.map((unit) => (

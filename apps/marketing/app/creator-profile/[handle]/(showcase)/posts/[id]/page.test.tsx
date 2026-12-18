@@ -27,7 +27,7 @@ vi.mock('@web-components/profile/ProfileSubscribe', () => ({
   default: () => null,
 }));
 
-const { default: CreatorPostPage } = await import('./page');
+const { default: CreatorPostPage, generateMetadata } = await import('./page');
 
 async function renderPost(post: Partial<Post>) {
   getCreatorPost.mockResolvedValue({
@@ -43,6 +43,53 @@ async function renderPost(post: Partial<Post>) {
 }
 
 describe('CreatorPostPage', () => {
+  it('shares a native video post under its own URL with the video thumbnail', async () => {
+    const publishedAt = '2026-11-18T12:00:00Z';
+    getCreatorPost.mockResolvedValue({
+      brand: { bannerUrl: 'https://cdn.test/banner.jpg' },
+      handle: 'sam',
+      post: {
+        id: 'post-1',
+        platform: 'genfeed',
+        description: 'My video',
+        publishedAt,
+        ingredients: [
+          {
+            id: 'clip',
+            category: 'VIDEO',
+            ingredientUrl: 'https://cdn.test/clip.mp4',
+            thumbnailUrl: 'https://cdn.test/clip.jpg',
+          },
+          {
+            id: 'still',
+            category: 'IMAGE',
+            ingredientUrl: 'https://cdn.test/still.jpg',
+          },
+        ],
+      },
+    });
+    const meta = await generateMetadata({
+      params: Promise.resolve({ handle: 'sam', id: 'post-1' }),
+    });
+    expect(meta.alternates?.canonical).toMatch(/\/@sam\/posts\/post-1$/);
+    expect(meta.openGraph).toMatchObject({
+      url: meta.alternates?.canonical,
+      publishedTime: publishedAt,
+      images: [{ url: 'https://cdn.test/clip.jpg' }],
+    });
+    expect(meta.twitter?.images).toEqual(['https://cdn.test/clip.jpg']);
+  });
+
+  it('keeps an unavailable post out of search and returns a 404', async () => {
+    getCreatorPost.mockResolvedValue(null);
+    const props = { params: Promise.resolve({ handle: 'sam', id: 'post-1' }) };
+    expect((await generateMetadata(props)).robots).toEqual({
+      index: false,
+      follow: false,
+    });
+    await expect(CreatorPostPage(props)).rejects.toThrow(/404/);
+  });
+
   beforeEach(() => {
     getCreatorPost.mockReset();
   });

@@ -6,6 +6,7 @@ import type { VariantProps } from 'class-variance-authority';
 import {
   type FocusEvent,
   type KeyboardEvent,
+  type MouseEvent,
   type ReactNode,
   useId,
   useRef,
@@ -28,6 +29,13 @@ interface OptionTileGroupBaseProps
 interface SingleTileSelection<TValue extends string> {
   isDeselectable?: false;
   onValueChange: (value: TValue) => void;
+  /**
+   * A pointer tap on a tile, the selected one included. It follows
+   * `onValueChange` and never fires for the keyboard, so a one-question form
+   * can move on without taking arrow keys away. The second press of a double
+   * tap is dropped: it would land on whatever the first one opened.
+   */
+  onValueTap?: (value: TValue) => void;
   type?: 'single';
   value: TValue | undefined;
 }
@@ -99,6 +107,10 @@ function OptionTileGroup<TValue extends string = string>(
   const groupClassName = cn(optionTileGroupVariants({ columns }), className);
 
   const isArrowNavigation = useRef(false);
+  const onValueTap =
+    props.type === 'multiple' || props.isDeselectable
+      ? undefined
+      : props.onValueTap;
 
   if (props.type === 'multiple') {
     const { onValueChange, value } = props;
@@ -126,6 +138,23 @@ function OptionTileGroup<TValue extends string = string>(
       onBlur={(event: FocusEvent<HTMLDivElement>) => {
         if (!event.currentTarget.contains(event.relatedTarget)) {
           isArrowNavigation.current = false;
+        }
+      }}
+      onClick={(event: MouseEvent<HTMLDivElement>) => {
+        // `detail` counts presses: 0 is the keyboard or a script.
+        if (!onValueTap || event.detail !== 1) {
+          return;
+        }
+        const tile = (event.target as HTMLElement).closest<HTMLElement>(
+          '[role="radio"]:not([aria-disabled="true"])',
+        );
+        if (tile?.dataset.value !== undefined) {
+          onValueTap(tile.dataset.value as TValue);
+        }
+      }}
+      onClickCapture={(event: MouseEvent<HTMLDivElement>) => {
+        if (onValueTap && event.detail > 1) {
+          event.preventDefault();
         }
       }}
       onFocus={(event: FocusEvent<HTMLDivElement>) =>
@@ -216,6 +245,7 @@ function OptionTile({
         className,
       )}
       data-testid={testId}
+      data-value={value}
       disabled={isDisabled}
       onClick={(event) => {
         if (isUnavailable) {

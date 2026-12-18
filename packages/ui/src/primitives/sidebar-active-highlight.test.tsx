@@ -7,7 +7,7 @@ import {
   sidebarRowStateClassName,
 } from '@ui/primitives/sidebar-active-highlight';
 import { createContext, useContext } from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 interface RowsProps {
   readonly active: 'a' | 'b';
@@ -48,60 +48,36 @@ function visibleRows(container: HTMLElement): string[] {
     .map((element) => element.parentElement?.getAttribute('data-row') ?? '');
 }
 
-const ROW_TOPS: Record<string, number> = { a: 0, b: 40 };
-
 describe('SidebarActiveHighlight', () => {
-  const animate = vi.fn();
-
-  beforeEach(() => {
-    animate.mockReset();
+  it('moves to the clicked row at once, without an animation', async () => {
+    const animate = vi.fn();
     Object.defineProperty(Element.prototype, 'animate', {
       configurable: true,
       value: animate,
     });
-    // jsdom has no layout: place each row at a fixed top.
-    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
-      function (this: Element) {
-        const top =
-          ROW_TOPS[
-            this.closest('[data-row]')?.getAttribute('data-row') ?? 'a'
-          ] ?? 0;
-        return {
-          bottom: top + 32,
-          height: 32,
-          left: 0,
-          right: 100,
-          top,
-          width: 100,
-          x: 0,
-          y: top,
-          toJSON: () => ({}),
-        };
-      },
-    );
-  });
+    // jsdom has no layout: give the two rows different positions.
+    const rect = vi
+      .spyOn(Element.prototype, 'getBoundingClientRect')
+      .mockImplementation(function (this: Element) {
+        return new DOMRect(0, this.closest('[data-row="b"]') ? 40 : 0, 100, 32);
+      });
 
-  afterEach(() => {
-    vi.restoreAllMocks();
-    Reflect.deleteProperty(Element.prototype, 'animate');
-  });
+    try {
+      const { container, rerender } = render(
+        <Rows active="a" pending={null} />,
+      );
+      rerender(<Rows active="a" pending="b" />);
 
-  it('glides once to the clicked row and does not snap back when navigation lands', async () => {
-    const { rerender } = render(<Rows active="a" pending={null} />);
-
-    rerender(<Rows active="a" pending="b" />);
-    expect(animate).toHaveBeenCalledTimes(1);
-    expect(animate.mock.calls[0]?.[0]).toEqual([
-      { transform: 'translate(0px, -40px)' },
-      { transform: 'translate(0, 0)' },
-    ]);
-
-    await act(async () => {
-      rerender(<Rows active="b" pending={null} />);
-    });
-
-    // The active highlight picks up where the pending one stopped: no second glide from row a.
-    expect(animate).toHaveBeenCalledTimes(1);
+      expect(visibleRows(container)).toEqual(['b']);
+      await act(async () => {
+        rerender(<Rows active="b" pending={null} />);
+      });
+      expect(visibleRows(container)).toEqual(['b']);
+      expect(animate).not.toHaveBeenCalled();
+    } finally {
+      rect.mockRestore();
+      Reflect.deleteProperty(Element.prototype, 'animate');
+    }
   });
 
   it('shows one highlight in the clicked row once the pending one hands over', async () => {

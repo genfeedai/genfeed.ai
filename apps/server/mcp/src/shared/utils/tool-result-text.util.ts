@@ -1,4 +1,8 @@
 import { findProductionVocabularyTerm } from '@genfeedai/contracts/constants/production-vocabulary.constant';
+import {
+  describeAutoModelChoice,
+  readAutoModelChoice,
+} from '@genfeedai/contracts/interfaces';
 import { isRecord } from '@genfeedai/utils/data/extract.util';
 import type { McpCardFact } from '@mcp/shared/interfaces/mcp-app.interface';
 
@@ -144,6 +148,14 @@ export function productionVocabularyLines(receipt: unknown): string[] {
   });
 }
 
+/** Why Auto picked the model; undefined when the model was named. */
+export function autoModelText(receipt: unknown): string | undefined {
+  const choice = readAutoModelChoice(
+    isRecord(receipt) ? receipt.autoModel : undefined,
+  );
+  return choice ? describeAutoModelChoice(choice) : undefined;
+}
+
 /**
  * Announces what a generation actually sent to the provider, so clients that
  * show only text content still see it. Identifiers, Knowledge and learning
@@ -170,6 +182,7 @@ export function harnessReceiptText(payload: unknown): string | undefined {
     receipt.structuredPrompt,
   );
   const vocabulary = productionVocabularyLines(receipt);
+  const autoModel = autoModelText(receipt);
   return [
     `Prompt enhancement: ${isApplied ? 'applied' : 'skipped'}${source ? ` (${source})` : ''}`,
     ...(structuredBlocks ? ['Structured prompt:', structuredBlocks] : []),
@@ -181,6 +194,7 @@ export function harnessReceiptText(payload: unknown): string | undefined {
     ...(vocabulary.length > 0
       ? ['Production terms in the prompt:', ...vocabulary]
       : []),
+    ...(autoModel ? [`Why Auto chose this model: ${autoModel}`] : []),
     ...(packs ? [`Applied packs: ${packs}`] : []),
   ].join('\n');
 }

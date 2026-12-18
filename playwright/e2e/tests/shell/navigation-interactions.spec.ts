@@ -105,7 +105,7 @@ async function assertHealthy(
 }
 
 /**
- * Records where the visible sliding highlight inside `scope` sits on every
+ * Records where the visible highlight inside `scope` sits on every
  * animation frame, until `stopTracking` reads the samples back.
  */
 async function startTrackingHighlight(page: Page, scopeTestId: string) {
@@ -144,8 +144,8 @@ async function stopTrackingHighlight(page: Page): Promise<number[]> {
   );
 }
 
-/** The highlight glides one way to the clicked row: it never snaps back. */
-function expectSingleGlide(tops: number[]) {
+/** The highlight goes straight to the clicked row: it never snaps back. */
+function expectNoSnapBack(tops: number[]) {
   const moves = tops
     .map((top, index) => (index === 0 ? 0 : top - tops[index - 1]))
     .filter((delta) => delta !== 0);
@@ -238,7 +238,7 @@ test.describe('Shell — navigation interactions', () => {
     await expect(target.locator('[data-sidebar-active-highlight]')).toHaveCount(
       1,
     );
-    expectSingleGlide(await stopTrackingHighlight(authenticatedPage));
+    expectNoSnapBack(await stopTrackingHighlight(authenticatedPage));
 
     await assertHealthy(authenticatedPage);
   });
@@ -331,7 +331,7 @@ test.describe('Shell — navigation interactions', () => {
         'Library',
         'Publishing',
         'Analytics',
-        'Playground',
+        'Messages',
       ]);
     await expect(rail.getByRole('link', { name: 'Discovery' })).toHaveCount(0);
 
@@ -381,7 +381,7 @@ test.describe('Shell — navigation interactions', () => {
 
     await more.click();
     await expect(
-      authenticatedPage.getByTestId('app-rail-more-item-playground'),
+      authenticatedPage.getByTestId('app-rail-more-item-messages'),
     ).toBeVisible();
 
     await assertHealthy(authenticatedPage);
@@ -417,7 +417,7 @@ test.describe('Shell — navigation interactions', () => {
         .locator('[data-sidebar-active-highlight]'),
     ).toHaveCount(1);
     await waitRealTime(400);
-    expectSingleGlide(await stopTrackingHighlight(authenticatedPage));
+    expectNoSnapBack(await stopTrackingHighlight(authenticatedPage));
 
     await assertHealthy(authenticatedPage);
   });

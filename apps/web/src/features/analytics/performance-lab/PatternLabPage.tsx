@@ -222,7 +222,11 @@ export default function PatternLabPage({ className }: PatternLabPageProps) {
       )}
 
       {!isLoading && !error && patterns.length === 0 && (
-        <EmptyState icon={FlaskConical} title={translate('noPatternsFound')} />
+        <EmptyState
+          preview="rows"
+          icon={FlaskConical}
+          title={translate('noPatternsFound')}
+        />
       )}
 
       {!isLoading && !error && patterns.length > 0 && (

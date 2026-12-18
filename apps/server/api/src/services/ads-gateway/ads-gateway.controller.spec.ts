@@ -64,6 +64,25 @@ describe('AdsGatewayController', () => {
     updateCampaign: ReturnType<typeof vi.fn>;
   };
 
+  it.each([
+    ['campaign', ''],
+    ['campaign', '1'],
+    ['ad', undefined],
+    ['adset', ' '],
+    ['account', undefined],
+  ])('rejects invalid results scope %s / %s', async (level, parentId) => {
+    await expect(
+      controller.listEntityResults(
+        mockUser,
+        'meta',
+        validCredentialId,
+        validAdAccountId,
+        level ?? '',
+        parentId,
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
   const mockUser = {
     id: 'user_authProvider_123',
     organizationId: testId('org'),
@@ -168,7 +187,7 @@ describe('AdsGatewayController', () => {
     it.each([
       [AdsPlatform.META, CredentialPlatform.FACEBOOK],
       [AdsPlatform.GOOGLE, CredentialPlatform.GOOGLE_ADS],
-      [AdsPlatform.TIKTOK, CredentialPlatform.TIKTOK],
+      [AdsPlatform.TIKTOK, CredentialPlatform.TIKTOK_ADS],
       [AdsPlatform.X, CredentialPlatform.X_ADS],
     ] as const)(
       'scopes a %s credential to an active connected provider row',

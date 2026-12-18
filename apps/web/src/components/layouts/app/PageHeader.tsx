@@ -19,6 +19,8 @@ type PageHeaderProps = {
  * row for it, with Filters, the views and the date range; a page without one
  * has no second row. The page fills it through `SectionTopbar` (see
  * `page-header-slot.context`); it paints nothing for a page without a title.
+ * The title gives way first, down to a readable width; buttons that still do
+ * not fit move under it and wrap, so none is ever cut off at the page's edge.
  * When the page narrows (the side panel opens) the
  * controls row stacks: the search takes the full width and the controls sit
  * under it.
@@ -74,29 +76,29 @@ export default function PageHeader({
       className="@container sticky top-0 z-20 hidden shrink-0 bg-background px-5 pb-1 pt-5 sm:px-6 md:has-[[data-testid=page-header-title]:not([style*='display:_none'])]:block"
       data-testid="page-header"
     >
-      <div className="flex min-h-9 items-center justify-between gap-4">
-        <div className="min-w-0" ref={onTitleElement} />
+      <div className="flex min-h-9 flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <div className="min-w-0 flex-1 basis-40" ref={onTitleElement} />
         <div
-          className="flex shrink-0 items-center gap-2"
+          className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2"
           data-testid="page-header-actions"
         >
           <div
-            className="flex items-center gap-1 empty:hidden"
+            className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-1 empty:hidden"
             data-testid="page-header-icon-actions"
             ref={onIconActionsElement}
           />
           <div
-            className="flex items-center gap-2 empty:hidden"
+            className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2 empty:hidden"
             data-testid="page-header-secondary"
             ref={onSecondaryElement}
           />
           <div
-            className="flex items-center gap-2 empty:hidden"
+            className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2 empty:hidden"
             data-testid="page-header-controls"
             ref={onControlsElement}
           />
           <div
-            className="flex items-center gap-2 empty:hidden"
+            className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2 empty:hidden"
             data-testid="page-header-primary"
             ref={onPrimaryElement}
           />

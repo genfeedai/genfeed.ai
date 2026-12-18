@@ -155,6 +155,7 @@ export class AgentGenerationGatewayService implements IAgentGenerationGateway {
     const byok = await this.articleGenerationCreditsService.admitGeneration(
       request,
       user.organizationId,
+      brandId,
       dto,
     );
 
@@ -387,6 +388,7 @@ export class AgentGenerationGatewayService implements IAgentGenerationGateway {
         hasRolesGuard: true,
         modelValidation: { category: ModelCategory.MUSIC },
         originalUrl: '/v1/musics',
+        shouldDeferCreditsUntilModelResolution: true,
       },
       input,
     );

@@ -10,6 +10,7 @@ import { mapTwitterApiError } from '@api/services/integrations/twitter/utils/twi
 import { YoutubeService } from '@api/services/integrations/youtube/services/youtube.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { Platform } from '@genfeedai/contracts';
+import { cleanYouTubeLinksInText } from '@helpers/utm/youtube-url.helper';
 import { Traced } from '@libs/tracing/traced';
 import {
   BadGatewayException,
@@ -37,11 +38,12 @@ export class SocialInboxReplySenderService {
 
   async send(
     conversation: SocialConversationDocument,
-    text: string,
+    replyText: string,
   ): Promise<OutboundPublishResult> {
     if (!conversation.brandId) {
       throw new BadRequestException('A brand is required to publish replies');
     }
+    const text = cleanYouTubeLinksInText(replyText);
 
     if (conversation.platform === Platform.YOUTUBE) {
       const parentCommentId = conversation.externalParentId;

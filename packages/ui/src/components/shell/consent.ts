@@ -12,6 +12,9 @@ export const CONSENT_COOKIE_NAME = 'genfeed_consent';
 /** Dispatched on `window` to show the banner again, from the footer link. */
 export const CONSENT_REOPEN_EVENT = 'genfeed:consent:reopen';
 
+// Subscribers must reread the cookie. The event alone cannot grant consent.
+export const CONSENT_CHANGE_EVENT = 'genfeed:consent:change';
+
 export type ConsentChoice = 'denied' | 'granted';
 
 const ONE_YEAR_SECONDS = 60 * 60 * 24 * 365;

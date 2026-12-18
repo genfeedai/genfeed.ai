@@ -5,10 +5,8 @@ import { AgentModelAccessService } from '@api/services/agent-orchestrator/agent-
 import { LlmDispatcherService } from '@api/services/integrations/llm/llm-dispatcher.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
-  VISUAL_CODE_BRAND_INSPECTION_PROMPT,
-  VISUAL_CODE_BRAND_INSPECTION_TEXT_BYTES,
   VISUAL_CODE_DEFAULT_SETTINGS,
-  VISUAL_CODE_INSPECTION_PROMPT,
+  VISUAL_CODE_INSPECTION_TEXT_BYTES,
   VISUAL_CODE_LIMITS,
   VISUAL_CODE_RENDERER_VERSION,
 } from '@genfeedai/contracts/constants';
@@ -199,16 +197,15 @@ export class VisualProjectBillingService {
     if (!pricing) throw new BadRequestException('visual_model_unpriced');
     const authorBound = this.registry.toRoundCredits(
       (328 * 1024 * pricing.promptPerMillion +
-        16_000 * pricing.completionPerMillion) /
+        VISUAL_CODE_LIMITS.authorTokens * pricing.completionPerMillion) /
         1_000_000,
     );
     const inspectionBound = this.registry.toRoundCredits(
-      ((4 * 4096 +
-        Buffer.byteLength(VISUAL_CODE_INSPECTION_PROMPT) +
-        Buffer.byteLength(VISUAL_CODE_BRAND_INSPECTION_PROMPT) +
-        VISUAL_CODE_BRAND_INSPECTION_TEXT_BYTES) *
+      // Every preview frame and the brand logo, then the longest request text.
+      (((VISUAL_CODE_LIMITS.previewFrames + 1) * 4096 +
+        VISUAL_CODE_INSPECTION_TEXT_BYTES) *
         pricing.promptPerMillion +
-        1024 * pricing.completionPerMillion) /
+        VISUAL_CODE_LIMITS.inspectionTokens * pricing.completionPerMillion) /
         1_000_000,
     );
     const maximumAuthoringCalls = isAuthoring ? 3 : 0;

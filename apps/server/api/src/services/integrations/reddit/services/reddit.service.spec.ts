@@ -106,6 +106,7 @@ describe('RedditService', () => {
       );
       expect(await service.getPostAnalytics(id)).toEqual({
         score: -1,
+        upvoteRatio: 0.2,
         comments: 0,
       });
       expect(httpService.get).toHaveBeenCalledWith(

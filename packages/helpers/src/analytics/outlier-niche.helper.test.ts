@@ -1,6 +1,9 @@
 import { OUTLIER_NICHES } from '@genfeedai/contracts/interfaces';
 import { describe, expect, it } from 'vitest';
-import { classifyOutlierNiche } from './outlier-niche.helper';
+import {
+  classifyOutlierNiche,
+  matchOutlierNiches,
+} from './outlier-niche.helper';
 
 describe('classifyOutlierNiche', () => {
   it('names the niche most of a creator’s hashtags point to', () => {
@@ -53,6 +56,14 @@ describe('classifyOutlierNiche', () => {
     expect(classifyOutlierNiche(['skincare'], { minMatches: 1 })).toBe(
       'beauty',
     );
+  });
+
+  it('lists every niche the tags name, the most named first', () => {
+    expect(matchOutlierNiches(['#recipe', '#gym', '#workout'])).toEqual([
+      'fitness',
+      'food',
+    ]);
+    expect(matchOutlierNiches(['#fyp'])).toEqual([]);
   });
 
   it('reaches every niche on the hashtag of its own name', () => {

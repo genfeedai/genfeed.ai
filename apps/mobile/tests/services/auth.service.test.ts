@@ -24,49 +24,63 @@ describe('mobileAuthService', () => {
     vi.clearAllMocks();
   });
 
-  it('signs in with a Google ID token through Better Auth and stores the session', async () => {
+  it('exchanges the matching browser code and persists a verified session', async () => {
+    prompt.mockImplementationOnce(async (_discovery, { url }) => {
+      const callback = new URL(url).searchParams.get('callbackUrl');
+      expect(callback).toContain('code_challenge=challenge');
+      expect(callback).not.toContain('private-verifier');
+      return {
+        type: 'success',
+        params: { state: 'expected', code: 'once' },
+        url: 'genfeed://auth?code=once&state=expected',
+      };
+    });
     mockJsonResponse({
-      token: 'better-auth-jwt',
-      user: {
-        email: 'user@example.com',
-        id: 'user_123',
-        image: null,
-        name: 'User',
+      session: {
+        cookieName: '__Secure-better-auth.session_token',
+        cookieValue: 'signed',
       },
     });
-
-    const result = await mobileAuthService.signInWithGoogleIdToken({
-      accessToken: 'google-access-token',
-      idToken: 'google-id-token',
-      nonce: 'nonce-123',
-    });
-
-    expect(mockFetch).toHaveBeenCalledWith(
-      'https://api.test.com/v1/auth/sign-in/social',
-      expect.objectContaining({
-        body: JSON.stringify({
-          disableRedirect: true,
-          idToken: {
-            accessToken: 'google-access-token',
-            nonce: 'nonce-123',
-            token: 'google-id-token',
-          },
-          provider: 'google',
-        }),
-        method: 'POST',
-      }),
-    );
-    expect(result.cookieHeader).toBe('better-auth.session_token=session-123');
-    expect(result.user).toEqual({
-      email: 'user@example.com',
-      id: 'user_123',
-      image: null,
-      name: 'User',
-      organizationId: null,
+    mockJsonResponse({ user: { id: 'u1' } });
+    const result = await mobileAuthService.signInWithGoogle();
+    expect(result?.user.id).toBe('u1');
+    expect(JSON.parse(mockFetch.mock.calls[0][1].body)).toEqual({
+      mobileSession: true,
+      code: 'once',
+      codeVerifier: 'private-verifier',
+      state: 'expected',
     });
     expect(SecureStore.setItemAsync).toHaveBeenCalledWith(
       'genfeed.better-auth.session-cookie',
-      'better-auth.session_token=session-123',
+      '__Secure-better-auth.session_token=signed',
     );
   });
+  it('rejects a callback from another attempt before exchanging it', async () => {
+    prompt.mockResolvedValueOnce({
+      type: 'success',
+      params: { code: 'once', state: 'other' },
+      url: 'genfeed://auth?code=once',
+    });
+    await expect(mobileAuthService.signInWithGoogle()).rejects.toThrow(
+      'Invalid sign-in',
+    );
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
+  it('leaves the session alone on cancellation', async () => {
+    prompt.mockResolvedValueOnce({ type: 'cancel' });
+    expect(await mobileAuthService.signInWithGoogle()).toBeNull();
+    expect(SecureStore.setItemAsync).not.toHaveBeenCalled();
+  });
 });
+const { prompt } = vi.hoisted(() => ({ prompt: vi.fn() }));
+vi.mock('expo-auth-session', () => ({
+  AuthRequest: class {
+    state = 'expected';
+    redirectUri = 'genfeed://auth';
+    codeVerifier = 'private-verifier';
+    promptAsync = prompt;
+    async getAuthRequestConfigAsync() {
+      return { codeChallenge: 'challenge' };
+    }
+  },
+}));

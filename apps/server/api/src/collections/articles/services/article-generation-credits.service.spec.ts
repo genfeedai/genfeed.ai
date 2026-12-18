@@ -65,6 +65,7 @@ describe('ArticleGenerationCreditsService', () => {
       const byok = await service.admitGeneration(
         request as unknown as Request,
         'org-1',
+        'brand-1',
         dto,
       );
 
@@ -90,7 +91,12 @@ describe('ArticleGenerationCreditsService', () => {
       const request = deferredRequest();
 
       await expect(
-        service.admitGeneration(request as unknown as Request, 'org-1', dto),
+        service.admitGeneration(
+          request as unknown as Request,
+          'org-1',
+          'brand-1',
+          dto,
+        ),
       ).resolves.toBeUndefined();
 
       expect(request.creditsConfig?.isByokBypass).toBeUndefined();
@@ -116,6 +122,7 @@ describe('ArticleGenerationCreditsService', () => {
         service.admitGeneration(
           deferredRequest() as unknown as Request,
           'org-1',
+          'brand-1',
           {
             ...dto,
             type: ArticleGenerationType.X_ARTICLE,
@@ -132,12 +139,13 @@ describe('ArticleGenerationCreditsService', () => {
       await service.admitGeneration(
         deferredRequest() as unknown as Request,
         'org-1',
+        'brand-1',
         { ...dto, model: OPENROUTER_MODEL } as GenerateArticlesDto,
       );
 
       expect(
         articlesService.resolveArticleCycleModelConfig,
-      ).toHaveBeenCalledWith('org-1', OPENROUTER_MODEL);
+      ).toHaveBeenCalledWith('org-1', 'brand-1', OPENROUTER_MODEL);
     });
   });
 

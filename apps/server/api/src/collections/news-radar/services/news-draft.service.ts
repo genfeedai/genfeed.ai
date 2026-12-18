@@ -12,10 +12,8 @@ import {
   newsArticlePrompt,
   newsImagePrompt,
 } from '@api/collections/news-radar/utils/news-draft-prompt.util';
-import {
-  type PostCreateInput,
-  PostsService,
-} from '@api/collections/posts/services/posts.service';
+import type { PostCreateInput } from '@api/collections/posts/services/post-create.types';
+import { PostsService } from '@api/collections/posts/services/posts.service';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import { runIdempotent } from '@api/helpers/utils/idempotency/idempotency.util';
 import {
@@ -252,6 +250,7 @@ export class NewsDraftService {
           {
             ...item,
             opportunitySourceType: 'event',
+            opportunitySourceUrl: dto.url,
             opportunityTopic: dto.title,
             sourceActionId: dto.requestKey,
             sourceWorkflowName: NEWS_WORKFLOW_NAME,

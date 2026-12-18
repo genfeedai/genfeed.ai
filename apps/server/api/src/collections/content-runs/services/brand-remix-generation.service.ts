@@ -15,6 +15,7 @@ import {
   BRAND_REMIX_RUNTIME,
   type BrandRemixRuntime,
 } from '@api/collections/content-runs/services/brand-remix-runtime';
+import { toContentIntelligencePlatform } from '@api/collections/content-runs/utils/brand-remix-platform.util';
 import type { CreateImageDto } from '@api/collections/images/dto/create-image.dto';
 import { ImageGenerationCreditsService } from '@api/collections/images/services/image-generation-credits.service';
 import { ModelRegistrationService } from '@api/collections/models/services/model-registration.service';
@@ -22,6 +23,7 @@ import type { RequestWithContext as Request } from '@api/common/middleware/reque
 import type { DeferredCreditsRequest } from '@api/helpers/utils/credits/generation-credit-cost.util';
 import { quoteSnapshotHash } from '@api/helpers/utils/credits/quote-snapshot.util';
 import { scopedWhere } from '@api/index';
+import { TextTaskModelService } from '@api/services/text-task-model/text-task-model.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   AssetCategory,
@@ -38,10 +40,7 @@ import {
   type BrandRemixRunConfig,
   brandRemixRunConfigSchema,
 } from '@genfeedai/contracts/api-types/contracts/brand-remix-run.contract';
-import {
-  LLM_DEFAULTS,
-  sourcePostVariationCredits,
-} from '@genfeedai/contracts/constants';
+import { sourcePostVariationCredits } from '@genfeedai/contracts/constants';
 import { Traced } from '@libs/tracing/traced';
 import { ConflictException, Inject, Injectable } from '@nestjs/common';
 
@@ -57,6 +56,7 @@ export class BrandRemixGenerationService {
     private readonly imageCredits: ImageGenerationCreditsService,
     private readonly models: ModelRegistrationService,
     private readonly prisma: PrismaService,
+    private readonly textTaskModel: TextTaskModelService,
     @Inject(BRAND_REMIX_RUNTIME) private readonly runtime: BrandRemixRuntime,
   ) {}
 
@@ -273,7 +273,7 @@ export class BrandRemixGenerationService {
       brandId,
       config,
     );
-    let model: string = LLM_DEFAULTS.contentWriting;
+    let model: string;
     let price: {
       unitCredits: number;
       billingMode: 'credits' | 'byok';
@@ -314,8 +314,13 @@ export class BrandRemixGenerationService {
     } else {
       if (requestedModel !== undefined)
         throw new ConflictException(
-          'Copy remixes use the canonical content-writing model.',
+          'Copy remixes use the saved copywriting model. Change it in settings.',
         );
+      model = await this.textTaskModel.resolve('copywriting', {
+        brandId,
+        organizationId,
+        platform: toContentIntelligencePlatform(config.draft.target.platform),
+      });
       const unitCredits = sourcePostVariationCredits(1);
       price = {
         unitCredits,

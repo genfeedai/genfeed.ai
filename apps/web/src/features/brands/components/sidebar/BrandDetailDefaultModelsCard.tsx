@@ -1,7 +1,7 @@
 'use client';
 
 import { useBrand } from '@contexts/user/brand-context/brand-context';
-import { ModelCategory } from '@genfeedai/contracts';
+import type { ModelCategory } from '@genfeedai/contracts';
 import type { IModel } from '@genfeedai/contracts/interfaces';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import type { BrandDetailDefaultModelsCardProps } from '@props/pages/brand-detail.props';
@@ -10,34 +10,37 @@ import { NotificationsService } from '@services/core/notifications.service';
 import { OrganizationsService } from '@services/organization/organizations.service';
 import { BrandsService } from '@services/social/brands.service';
 import { Badge } from '@ui/primitives/badge';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@ui/primitives/select';
+import SettingsRow from '@ui/settings/SettingsRow';
 import SettingsSection from '@ui/settings/SettingsSection';
 import { useTranslations } from 'next-intl';
 import { useCallback, useState } from 'react';
 import { ModelBrowserModal } from '@/components/models/ModelBrowserModal';
 import RetiredModelAlert from '@/components/models/RetiredModelAlert';
+import TextModelSelectItems from '@/features/models/components/models/TextModelSelectItems';
+import {
+  MEDIA_MODEL_CATEGORIES,
+  MEDIA_MODEL_ROWS,
+  modelsForDefaultRow,
+} from '@/features/models/constants/default-model-rows';
 import { useRetiredModels } from '@/features/models/hooks/useRetiredModels';
 import { useWorkflowModelCatalog } from '@/features/workflows/hooks/useWorkflowModelCatalog';
 import { useOrganization } from '@/hooks/data/organization/use-organization/use-organization';
 
-type DefaultModelField =
-  | 'defaultVideoModel'
-  | 'defaultImageModel'
-  | 'defaultImageToVideoModel'
-  | 'defaultMusicModel';
+const INHERIT_VALUE = 'inherit';
 
-interface DefaultModelRow {
-  brandValue?: string | null;
-  category: ModelCategory;
-  field: DefaultModelField;
-  label: string;
-  orgValue?: string | null;
-}
+type DefaultModelField = (typeof MEDIA_MODEL_ROWS)[number]['field'];
 
 interface RetiredPick {
   category: ModelCategory;
   field: DefaultModelField;
   isBrandOverride: boolean;
-  label: string;
 }
 
 export default function BrandDetailDefaultModelsCard({
@@ -54,7 +57,8 @@ export default function BrandDetailDefaultModelsCard({
   const { refresh, settings } = useOrganization();
   const { getRetiredModel } = useRetiredModels();
   const [pick, setPick] = useState<RetiredPick | null>(null);
-  const catalog = useWorkflowModelCatalog(pick ? [pick.category] : []);
+  const [isSaving, setIsSaving] = useState(false);
+  const catalog = useWorkflowModelCatalog(MEDIA_MODEL_CATEGORIES);
   const getBrandsService = useAuthedService((token: string) =>
     BrandsService.getInstance(token),
   );
@@ -62,37 +66,24 @@ export default function BrandDetailDefaultModelsCard({
     OrganizationsService.getInstance(token),
   );
 
-  const allRows: DefaultModelRow[] = [
-    {
-      brandValue: brand.defaultVideoModel,
-      category: ModelCategory.VIDEO,
-      field: 'defaultVideoModel',
-      label: translateText('video'),
-      orgValue: settings?.defaultVideoModel,
-    },
-    {
-      brandValue: brand.defaultImageModel,
-      category: ModelCategory.IMAGE,
-      field: 'defaultImageModel',
-      label: translateText('image'),
-      orgValue: settings?.defaultImageModel,
-    },
-    {
-      brandValue: brand.defaultImageToVideoModel,
-      category: ModelCategory.VIDEO,
-      field: 'defaultImageToVideoModel',
-      label: translateText('imageToVideo'),
-      orgValue: settings?.defaultImageToVideoModel,
-    },
-    {
-      brandValue: brand.defaultMusicModel,
-      category: ModelCategory.MUSIC,
-      field: 'defaultMusicModel',
-      label: translateText('music'),
-      orgValue: settings?.defaultMusicModel,
-    },
-  ];
-  const rows = allRows.filter((row) => row.brandValue || row.orgValue);
+  const modelsFor = (category: ModelCategory) =>
+    modelsForDefaultRow(catalog.models, category);
+
+  const handleChange = async (field: DefaultModelField, value: string) => {
+    setIsSaving(true);
+    try {
+      const service = await getBrandsService();
+      await service.patch(brand.id, {
+        [field]: value === INHERIT_VALUE ? null : value,
+      });
+      await onRefreshBrand?.();
+    } catch (error) {
+      logger.error('Failed to save the brand default model', { error });
+      notifications.error(translateText('saveError'));
+    } finally {
+      setIsSaving(false);
+    }
+  };
 
   const handleSelect = useCallback(
     async (model: IModel) => {
@@ -134,57 +125,82 @@ export default function BrandDetailDefaultModelsCard({
     ],
   );
 
-  if (rows.length === 0) {
-    return null;
-  }
-
   return (
-    <SettingsSection title={translateText('defaultModels')}>
-      <div className="flex flex-col gap-3">
-        {rows.map((row) => {
-          const value = row.brandValue || row.orgValue;
-          const isBrandOverride = Boolean(row.brandValue);
-          const source = isBrandOverride
-            ? 'Brand override'
-            : 'Organization default';
-          const retired = getRetiredModel(value);
+    <SettingsSection
+      description={translateText('description')}
+      title={translateText('defaultModels')}
+    >
+      {MEDIA_MODEL_ROWS.map(({ category, field, labelKey }) => {
+        const brandValue = brand[field];
+        const orgValue = settings?.[field];
+        const retired = getRetiredModel(brandValue || orgValue);
+        const options = modelsFor(category).map(({ key, label }) => ({
+          label,
+          value: key,
+        }));
+        const inheritedLabel =
+          options.find((option) => option.value === orgValue)?.label ??
+          orgValue;
+        const sourceKey = brandValue
+          ? 'fromBrand'
+          : orgValue
+            ? 'fromOrganization'
+            : 'fromSystem';
+        const id = `brand-${field}`;
 
-          return (
-            <div key={row.label} className="flex flex-col gap-2">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <span className="text-sm font-medium">{row.label}</span>
-                  <p className="text-xs text-muted-foreground">{source}</p>
-                </div>
-                <span className="flex max-w-[50%] items-center gap-2 text-right text-xs text-muted-foreground">
-                  <span className="truncate">{retired?.label ?? value}</span>
-                  {retired ? (
-                    <Badge variant="warning">{translate('badge')}</Badge>
-                  ) : null}
-                </span>
-              </div>
-              {retired ? (
-                <RetiredModelAlert
-                  modelLabel={retired.label}
-                  onPick={() =>
-                    setPick({
-                      category: row.category,
-                      field: row.field,
-                      isBrandOverride,
-                      label: row.label,
-                    })
-                  }
-                />
-              ) : null}
-            </div>
-          );
-        })}
-      </div>
+        return (
+          <div key={field} className="flex flex-col gap-2">
+            <SettingsRow
+              badge={
+                retired ? (
+                  <Badge variant="warning">{translate('badge')}</Badge>
+                ) : null
+              }
+              description={translateText(sourceKey)}
+              htmlFor={id}
+              label={translateText(labelKey)}
+            >
+              <Select
+                disabled={isSaving}
+                onValueChange={(value) => handleChange(field, value)}
+                value={brandValue || INHERIT_VALUE}
+              >
+                <SelectTrigger id={id} className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={INHERIT_VALUE}>
+                    {inheritedLabel
+                      ? `${translateText('inherit')} (${inheritedLabel})`
+                      : translateText('inherit')}
+                  </SelectItem>
+                  <TextModelSelectItems
+                    options={options}
+                    savedKey={brandValue ?? ''}
+                  />
+                </SelectContent>
+              </Select>
+            </SettingsRow>
+            {retired ? (
+              <RetiredModelAlert
+                modelLabel={retired.label}
+                onPick={() =>
+                  setPick({
+                    category,
+                    field,
+                    isBrandOverride: Boolean(brandValue),
+                  })
+                }
+              />
+            ) : null}
+          </div>
+        );
+      })}
       <ModelBrowserModal
         hasError={catalog.hasError}
         isLoading={catalog.isLoading}
         isOpen={pick !== null}
-        models={catalog.models}
+        models={pick ? modelsFor(pick.category) : []}
         onClose={() => setPick(null)}
         onSelect={handleSelect}
         selectedKey={undefined}

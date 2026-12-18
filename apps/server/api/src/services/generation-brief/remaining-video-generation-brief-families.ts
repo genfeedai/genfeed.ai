@@ -1,4 +1,5 @@
 import { KLING_V4_VIDEO_GENERATION_BRIEF_FAMILIES } from '@api/services/generation-brief/kling-v4-video-generation-brief-families';
+import { MUSE_VIDEO_GENERATION_BRIEF_FAMILY } from '@api/services/generation-brief/muse-video-generation-brief-family';
 import {
   FAL_STABLE_VIDEO_COMPILER_ID,
   GEMINI_OMNI_VIDEO_COMPILER_ID,
@@ -881,6 +882,7 @@ export const REMAINING_VIDEO_GENERATION_BRIEF_FAMILIES: readonly RemainingVideoG
         videoReferenceField: 'reference_video_urls',
       },
     },
+    MUSE_VIDEO_GENERATION_BRIEF_FAMILY,
     {
       compilerId: HIGGSFIELD_CINEMA_STUDIO_VIDEO_COMPILER_ID,
       compilerVersion: REMAINING_VIDEO_COMPILER_VERSION,

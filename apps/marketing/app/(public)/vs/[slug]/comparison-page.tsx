@@ -1,3 +1,4 @@
+import { SIGN_UP_OFFER } from '@data/app-links';
 import type { Competitor } from '@data/competitors.data';
 import { getComparisonRelatedLinks } from '@data/related-links.data';
 import Card from '@ui/card/Card';
@@ -46,7 +47,7 @@ export default function ComparisonPage({
   return (
     <PageLayout
       title={`Genfeed vs ${competitor.name}`}
-      description={`Why Genfeed tracks revenue and ${competitor.name} doesn't. Compare features and pricing.`}
+      description={`Compare Genfeed and ${competitor.name}: what each is built for, features and pricing.`}
     >
       <section className="max-w-4xl mx-auto py-20 text-center">
         <Heading as="h2" className="mb-4" size="section">
@@ -109,8 +110,8 @@ export default function ComparisonPage({
               {competitor.whenToUseGenFeed}.
             </Text>
             <Text as="p" className="mt-3" color="muted" size="sm">
-              Free to start, pay per output, or self-host the open-source
-              Community build under AGPL-3.0.
+              {SIGN_UP_OFFER} Or self-host the open-source Community build under
+              AGPL-3.0.
             </Text>
           </Card>
         </div>

@@ -5,6 +5,7 @@ import {
   WorkflowInputOverrideDto,
 } from '@api/collections/agent-strategies/dto/create-agent-strategy.dto';
 import { UpdateAgentStrategyDto } from '@api/collections/agent-strategies/dto/update-agent-strategy.dto';
+import { ValidationPipe } from '@api/helpers/pipes/validation.pipe';
 import { Platform } from '@genfeedai/contracts';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
@@ -47,6 +48,16 @@ describe('CreateAgentStrategyDto', () => {
       workflowInputOverrides: [{ key: 'cta', value: 'Follow' }],
     });
     await expect(validate(dto)).resolves.toEqual([]);
+  });
+
+  it('drops the removed auto-publish confidence threshold from older clients', async () => {
+    const dto = await new ValidationPipe().transform(
+      { autoPublishConfidenceThreshold: 0.8, label: 'Always-on clips' },
+      { metatype: CreateAgentStrategyDto, type: 'body' },
+    );
+
+    expect(dto).toMatchObject({ label: 'Always-on clips' });
+    expect(dto).not.toHaveProperty('autoPublishConfidenceThreshold');
   });
 
   it('accepts an empty skill list for brand-default inheritance', async () => {

@@ -75,6 +75,56 @@ describe('shared media resolver preparation and dispatch', () => {
       node,
     );
   });
+  it.each([
+    {
+      label: 'several wired references after the main image',
+      inputs: [
+        ['image', 'character'],
+        ['references', ['product', 'frame']],
+      ],
+      config: {},
+      expected: ['character', 'product', 'frame'],
+    },
+    {
+      label: 'one wired reference without a main image',
+      inputs: [['references', 'product']],
+      config: {},
+      expected: ['product'],
+    },
+    {
+      label: 'configured references',
+      inputs: [['image', 'character']],
+      config: { references: ['product'] },
+      expected: ['character', 'product'],
+    },
+    {
+      label: 'wired references over configured ones',
+      inputs: [['references', 'wired']],
+      config: { references: ['stored'] },
+      expected: ['wired'],
+    },
+    {
+      label: 'no references as an absent field',
+      inputs: [['references', []]],
+      config: {},
+      expected: undefined,
+    },
+  ] as Array<{
+    label: string;
+    inputs: Array<[string, unknown]>;
+    config: Record<string, unknown>;
+    expected: string[] | undefined;
+  }>)('sends $label to the image resolver', ({ inputs, config, expected }) => {
+    const node = unwrapExecutableActionNode(
+      actionNode('imageGen', { model: 'test/image', ...config }),
+    );
+    const { params } = buildImageGenerationResolverRequest(
+      node,
+      new Map(inputs),
+    );
+    expect(params.references).toEqual(expected);
+    expect('references' in params).toBe(expected !== undefined);
+  });
   it('keeps absent video duration unresolved in both callers instead of filling an estimate', async () => {
     const node = unwrapExecutableActionNode(
       actionNode('videoGen', { model: 'test/video' }),

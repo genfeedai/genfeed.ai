@@ -89,7 +89,7 @@ describe('useAdsDiscovery', () => {
     { keyword: '' },
     { keyword: ' a ' },
     { isSourceIncluded: false },
-    { platform: AdsPlatform.X },
+    { platform: AdsPlatform.X as const },
   ])('does not search for %o', async (overrides) => {
     const { result } = render(overrides);
 
@@ -102,7 +102,7 @@ describe('useAdsDiscovery', () => {
     params.values = { country: 'FR', format: 'video' };
     const { result } = render({
       channel: AdsChannel.YOUTUBE,
-      platform: AdsPlatform.GOOGLE,
+      platform: AdsPlatform.GOOGLE as const,
     });
 
     await waitFor(() => expect(result.current.status).toBe('empty'));

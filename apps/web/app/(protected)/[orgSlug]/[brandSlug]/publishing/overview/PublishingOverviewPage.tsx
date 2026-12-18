@@ -32,6 +32,7 @@ import AccountHealthSection from './components/AccountHealthSection';
 import BlockedTargetsSection from './components/BlockedTargetsSection';
 import CadenceGapsSection from './components/CadenceGapsSection';
 import Next24hQueueSection from './components/Next24hQueueSection';
+import RecentlyPublishedSection from './components/RecentlyPublishedSection';
 import { buildNext24hQueue } from './next-24h-queue.util';
 
 const QUEUE_WINDOW_MS = 24 * 60 * 60 * 1000;
@@ -241,11 +242,12 @@ export default function PublishingOverviewPage() {
         refetchUpcomingReleases(),
         refetchFailedReleases(),
         refetchPostedReleases(),
-        refetchAccountHealth(),
+        isBrandReady && refetchAccountHealth(),
       ]);
     });
     return () => setRefresh(() => () => {});
   }, [
+    isBrandReady,
     refetchAccountHealth,
     refetchFailedReleases,
     refetchNotPostedTotal,
@@ -418,10 +420,24 @@ export default function PublishingOverviewPage() {
               BLOCK_GAP_CLASS,
             )}
           >
-            <Next24hQueueSection onRetry={retryQueue} state={queueState} />
-            <BlockedTargetsSection
-              onRetry={retryBlocked}
-              state={blockedState}
+            <div className={BLOCK_STACK_CLASS}>
+              <Next24hQueueSection onRetry={retryQueue} state={queueState} />
+              {blockedState.status !== 'success' ||
+              blockedTargetGroups.length > 0 ? (
+                <BlockedTargetsSection
+                  onRetry={retryBlocked}
+                  state={blockedState}
+                />
+              ) : null}
+            </div>
+            <RecentlyPublishedSection
+              onRetry={() => void refetchPostedReleases()}
+              state={toAsyncState({
+                data: postedReleases,
+                error: postedReleasesQuery.error,
+                isError: postedReleasesQuery.isError,
+                isLoading: isScopePending || postedReleasesQuery.isLoading,
+              })}
             />
           </div>
           {isBrandRoute || isBrandReady ? (

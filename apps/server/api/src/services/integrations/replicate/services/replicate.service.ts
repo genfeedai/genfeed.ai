@@ -9,12 +9,16 @@ import type {
 import { isOpenRouterTextModel } from '@api/services/integrations/openrouter/openrouter-model.util';
 import { OpenRouterService } from '@api/services/integrations/openrouter/services/openrouter.service';
 import { toReplicateProviderError } from '@api/services/integrations/replicate/errors/replicate-provider.error';
+import { toAudioDataUri } from '@api/services/integrations/replicate/helpers/audio-data-uri.util';
 import { resolvePredictionTarget } from '@api/services/integrations/replicate/helpers/replicate-prediction-target.util';
+import { ReplicateQuotaCircuitBreaker } from '@api/services/integrations/replicate/helpers/replicate-quota-circuit-breaker';
 import { createPredictionRetryingThrottle } from '@api/services/integrations/replicate/helpers/replicate-throttle-retry.util';
+import { transcribeWithWordTimes } from '@api/services/integrations/replicate/helpers/replicate-word-transcription.util';
 import {
   canReceiveProviderWebhooks,
   isCloudDeployment,
 } from '@genfeedai/config';
+import type { SpeechWord } from '@genfeedai/contracts/interfaces';
 import { unwrapFencedJson } from '@genfeedai/helpers';
 import { ConfigService } from '@libs/config/config.service';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -152,6 +156,7 @@ function withMediaContent(
 @Injectable()
 export class ReplicateService {
   private readonly constructorName: string = String(this.constructor.name);
+  private readonly quotaCircuitBreaker = new ReplicateQuotaCircuitBreaker();
   // Eager initialization - create client in constructor to avoid race conditions
   // NestJS creates singleton services, so this runs once at startup
   public client: Replicate;
@@ -253,6 +258,9 @@ export class ReplicateService {
       });
 
       const client = this.getClientForRequest(apiKeyOverride);
+      if (!apiKeyOverride) {
+        this.quotaCircuitBreaker.assertClosed(this.loggerService, url);
+      }
       // A BYOK prediction lives in the customer's Replicate account, whose
       // deliveries are signed with that account's secret. The platform
       // callback can only authenticate platform-account deliveries, so BYOK
@@ -276,11 +284,15 @@ export class ReplicateService {
         },
       );
 
+      if (!apiKeyOverride) this.quotaCircuitBreaker.recordSuccess();
       return res.id;
     } catch (error: unknown) {
-      const providerError = toReplicateProviderError(error);
-      this.loggerService.error(`${url} failed`, providerError);
-      throw providerError;
+      throw this.quotaCircuitBreaker.handleError(
+        toReplicateProviderError(error),
+        !apiKeyOverride,
+        this.loggerService,
+        url,
+      );
     }
   }
 
@@ -838,6 +850,17 @@ export class ReplicateService {
     return { backgroundUrl: parsed.href };
   }
 
+  /** Transcribe audio with a start and end for every word. */
+  public async transcribeWords(
+    audio: { data: Buffer; filename: string },
+    apiKeyOverride?: string,
+  ): Promise<SpeechWord[]> {
+    return transcribeWithWordTimes(
+      this.getClientForRequest(apiKeyOverride),
+      audio,
+    );
+  }
+
   /**
    * Transcribe audio using Whisper model via Replicate
    * Supports both URL and buffer inputs
@@ -883,12 +906,10 @@ export class ReplicateService {
         if (!options.audio.data) {
           throw new Error('Buffer data is required for buffer type');
         }
-        // Convert buffer to data URI for Replicate
-        const mimeType = this.getMimeType(
-          options.audio.filename || 'audio.mp3',
-        );
-        const base64Data = options.audio.data.toString('base64');
-        audioInput = `data:${mimeType};base64,${base64Data}`;
+        audioInput = toAudioDataUri({
+          data: options.audio.data,
+          filename: options.audio.filename || 'audio.mp3',
+        });
       } else {
         if (!options.audio.url) {
           throw new Error('URL is required for url type');
@@ -963,21 +984,5 @@ export class ReplicateService {
       this.loggerService.error(`${url} failed`, error);
       throw error;
     }
-  }
-
-  private getMimeType(filename: string): string {
-    const extension = filename.toLowerCase().split('.').pop();
-
-    const mimeTypes: Record<string, string> = {
-      flac: 'audio/flac',
-      m4a: 'audio/mp4',
-      mp3: 'audio/mpeg',
-      mp4: 'audio/mp4',
-      ogg: 'audio/ogg',
-      wav: 'audio/wav',
-      webm: 'audio/webm',
-    };
-
-    return mimeTypes[extension || ''] || 'audio/mpeg';
   }
 }

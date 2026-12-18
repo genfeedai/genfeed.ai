@@ -1,7 +1,6 @@
 import { orderByDate, upcomingDates } from '@data/gift-calendar';
 import { parseGiftManifest } from '@data/gift-manifest';
 import { giftPages } from '@data/gift-pages';
-import type { GiftSlug } from '@data/gift-palette';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { GiftDisplay } from './gift-display';
@@ -91,9 +90,9 @@ const manifest = (occasions: object[], more: object = {}) =>
 function render(
   path: string,
   occasions: object[],
-  { orderable, at = now }: { orderable?: GiftSlug[]; at?: number } = {},
+  { at = now }: { at?: number } = {},
 ) {
-  const page = giftPages(manifest(occasions), orderable).get(path);
+  const page = giftPages(manifest(occasions)).get(path);
   if (!page) throw new Error(`No page at ${path}`);
   return renderToStaticMarkup(<GiftDisplay now={at} page={page} />);
 }
@@ -134,23 +133,117 @@ describe('event page', () => {
     expect(html).toContain(`https://cdn.genfeed.ai${video}`);
   });
 
-  it('keeps prices off the page until the event can be ordered', () => {
-    const occasions = [occasion('wedding', [], filled)];
-    const html = render('/wedding', occasions);
-    for (const text of PRICED_TITLES) expect(html).not.toContain(text);
-    expect(html).not.toMatch(
-      /[€$£]|checkout|coming soon|<button[^>]* disabled=""/i,
-    );
-    const ordered = render('/wedding', occasions, { orderable: ['wedding'] });
-    for (const text of [...PRICED_TITLES, '€11', '€22'])
-      expect(ordered).toContain(text);
+  it('uses checkout prices even if the published three-tier copy is stale', () => {
+    const tiers = {
+      ...filled.tiers,
+      items: ['Classic', 'Extended', 'Keepsake'].map((name) => ({
+        ...filled.tiers.items[0],
+        name,
+        price: '$54.99',
+      })),
+    };
+    const html = render('/valentines-day', [
+      occasion('valentines-day', [], { ...filled, tiers }),
+    ]);
+    expect(html).not.toContain('$54.99');
+    for (const price of ['$39.99', '$49.99', '$59.99'])
+      expect(html).toContain(price);
   });
 
-  it('links nowhere but to gift pages and the site', () => {
+  it('keeps prices off the page in a language that cannot order', () => {
+    const occasions = [occasion('valentines-day', [], filled, { he: filled })];
+    const html = render('/he/valentines-day', occasions);
+    for (const text of PRICED_TITLES) expect(html).not.toContain(text);
+    expect(html).not.toMatch(
+      /[€$£]|checkout|coming soon|\/start|<button[^>]* disabled=""/i,
+    );
+    const ordered = render('/valentines-day', occasions);
+    for (const text of [...PRICED_TITLES, '€11', '€22'])
+      expect(ordered).toContain(text);
+    expect(ordered).toContain('$39.99');
+    expect(ordered).toContain('href="/valentines-day/start"');
+  });
+
+  it('keeps the way to the film on screen on phones, for the same person', () => {
+    const occasions = [occasion('valentines-day', [], filled, { he: filled })];
+    const bar = (path: string) =>
+      render(path, occasions).split('data-film-navigation="true"')[1];
+    expect(bar('/valentines-day')).toContain('href="/valentines-day/start"');
+    expect(bar('/valentines-day/partner')).toContain(
+      'href="/valentines-day/start?recipient=partner"',
+    );
+    expect(bar('/he/valentines-day')).toBeUndefined();
+  });
+
+  it('keeps selling after the date and the deadline have passed', () => {
+    const past = {
+      ...occasion('valentines-day', ['2027-02-14'], filled),
+      deadline: '2027-02-12T10:00:00+01:00',
+    };
+    const html = render('/valentines-day', [past], {
+      at: Date.parse('2027-12-20T12:00:00Z'),
+    });
+    expect(html).toContain('href="/valentines-day/start"');
+    expect(html).toContain('$39.99');
+  });
+
+  it('sets the accent of a headline apart without changing its words', () => {
+    const html = render('/valentines-day', [
+      occasion('valentines-day', [], {
+        ...filled,
+        hero: {
+          ...filled.hero,
+          title: 'Your story, made into a film',
+          titleAccent: 'made into a film',
+        },
+      }),
+    ]);
+    const heading = html.match(/<h1[^>]*>(.*?)<\/h1>/s)?.[1] ?? '';
+    expect(heading).toMatch(/<[^>]+>made into a film</);
+    expect(heading.replace(/<[^>]+>/g, '')).toBe(
+      'Your story, made into a film',
+    );
+  });
+
+  it('never leaves one person alone on the last row', () => {
+    const everyone = [
+      'parents',
+      'grandparents',
+      'kids',
+      'partner',
+      'siblings',
+      'family',
+      'abroad',
+    ];
+    const html = render('/eid-al-fitr', [
+      occasion('eid-al-fitr', [], {
+        ...minimal,
+        recipients: Object.fromEntries(
+          everyone.map((id) => [id, { title: id, prompt: 'A question' }]),
+        ),
+      }),
+    ]);
+    const people = html.slice(html.indexOf('id="recipients"'));
+    const widths = people.match(/<li class="[^"]*lg:w-\[calc\(25%/g) ?? [];
+    // Four to a row: seven people make a row of four and a row of three.
+    expect(widths).toHaveLength(everyone.length);
+  });
+
+  it('shows the picture an example became', () => {
+    const html = render('/valentines-day', [
+      occasion('valentines-day', [], {
+        ...filled,
+        exampleImage: '/assets/sample/letter.jpg',
+      }),
+    ]);
+    expect(html).toContain(encodeURIComponent('/assets/sample/letter.jpg'));
+  });
+
+  it('keeps navigation within the occasion and the site', () => {
     const html = render('/wedding', [occasion('wedding', [], filled)]);
     const targets = [...html.matchAll(/href="([^"]+)"/g)].map(([, to]) => to);
     expect(new Set(targets)).toEqual(
-      new Set(['/', '/gifts', '/wedding/partner', '#recipients']),
+      new Set(['/', '/wedding/partner', '/wedding/start', '#recipients']),
     );
   });
 });
@@ -202,10 +295,8 @@ describe('gifts home page', () => {
     expect(html).not.toContain('2027-01-20');
   });
   it('works with a single event and sells nothing', () => {
-    const html = render('/gifts', [occasion('wedding', [], filled)], {
-      orderable: ['wedding'],
-    });
-    expect(cards(html)).toEqual(['/wedding']);
+    const html = render('/gifts', [occasion('valentines-day', [], filled)]);
+    expect(cards(html)).toEqual(['/valentines-day']);
     expect(html).toContain(giftLabels.en.homeTitle);
     expect(html).not.toMatch(/[€$£]/);
   });

@@ -384,6 +384,11 @@ export function stripeWebhookWorld() {
     } as unknown as RequestContextCacheService,
     accessBootstrap,
     {
+      apply: async () => {
+        throw new Error('Unexpected Cloud tier change');
+      },
+    },
+    {
       resolveProcessingFee: async (payment: WorldRow) => {
         const fee = state.fees.get(
           String(payment.invoiceId ?? payment.paymentIntentId),

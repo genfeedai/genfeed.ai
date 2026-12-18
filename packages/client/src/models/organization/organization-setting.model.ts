@@ -30,6 +30,7 @@ export class OrganizationSetting
   declare public isBreakoutAutoPublishEnabled?: boolean;
   declare public isBreakoutRepurposeDraftsEnabled?: boolean;
   declare public isBrandVisionChecksEnabled?: boolean;
+  declare public isLinkTrackingEnabled?: boolean;
   declare public isMcpApprovalRequired?: boolean;
   declare public isFleetNsfwVisible: boolean;
 
@@ -60,6 +61,13 @@ export class OrganizationSetting
   declare public defaultAvatarPhotoUrl?: string | null;
   declare public defaultVoiceId?: string | null;
   declare public defaultVoiceProvider?: VoiceProvider | null;
+  declare public defaultCopywritingModel?: string | null;
+  declare public defaultRewritingModel?: string | null;
+  declare public defaultImageModel?: string | null;
+  declare public defaultImageEditModel?: string | null;
+  declare public defaultImageToVideoModel?: string | null;
+  declare public defaultVideoModel?: string | null;
+  declare public defaultVoiceModel?: string | null;
   declare public defaultModel?: string;
   declare public defaultModelReview?: string;
   declare public defaultModelUpdate?: string;

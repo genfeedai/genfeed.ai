@@ -252,7 +252,7 @@ describe('PostsController editor media and account', () => {
             include: { ingredient: { include: { metadata: true } } },
             orderBy: [{ position: 'asc' }, { id: 'asc' }],
             where: {
-              ingredient: { organizationId: 'org-1', isDeleted: false },
+              ingredient: { organizationId: 'org-1' },
             },
           },
         },

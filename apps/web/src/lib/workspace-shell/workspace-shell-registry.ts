@@ -1,5 +1,6 @@
 import {
   APP_DISPLAY_LABELS,
+  APP_ROUTES,
   ROUTE_MANIFEST,
 } from '@genfeedai/contracts/constants';
 import type {
@@ -43,7 +44,7 @@ const SCOPE_ORDER = [
   'organization',
   'brand',
 ] as const satisfies readonly RouteManifestScope[];
-const ADMIN_FALLBACK = '/admin/overview';
+const ADMIN_FALLBACK = APP_ROUTES.ADMIN.OVERVIEW.ROOT;
 
 type RouteGroupConfig = {
   readonly adapterStatus?: WorkspaceShellRouteRegistration['adapter']['status'];
@@ -122,6 +123,7 @@ const LAUNCH_TARGET_BY_MODE = Object.freeze({
 const BREADCRUMB_ROOT_LABELS = Object.freeze({
   admin: APP_DISPLAY_LABELS.admin,
   agent: APP_DISPLAY_LABELS.agent,
+  ads: APP_DISPLAY_LABELS.ads,
   analytics: APP_DISPLAY_LABELS.analytics,
   automation: APP_DISPLAY_LABELS.automation,
   clipper: APP_DISPLAY_LABELS.clipper,
@@ -474,11 +476,14 @@ function hasRequiredPathScope(
     case 'personal':
       return (
         pathname === '/' ||
-        pathname.startsWith('/support/') ||
-        pathname.startsWith('/settings')
+        pathname.startsWith(`${APP_ROUTES.SUPPORT}/`) ||
+        pathname.startsWith(APP_ROUTES.SETTINGS.ROOT)
       );
     case 'platform-admin':
-      return pathname === '/admin' || pathname.startsWith('/admin/');
+      return (
+        pathname === APP_ROUTES.ADMIN.ROOT ||
+        pathname.startsWith(`${APP_ROUTES.ADMIN.ROOT}/`)
+      );
   }
 }
 

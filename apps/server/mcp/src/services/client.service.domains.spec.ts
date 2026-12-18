@@ -1240,6 +1240,30 @@ describe('ClientService (MCP) domain clients', () => {
       expect(isMcpToolRefusal(failure)).toBe(true);
     });
 
+    it.each([
+      'Required roles: owner, admin, analytics. Your role: user',
+      'This API key needs the ads:read scope',
+      'Insufficient permissions',
+    ])(
+      'names the access problem, not the ad account, for "%s"',
+      async (detail) => {
+        (mockAxiosInstance.get as Mock).mockRejectedValue({
+          response: { data: { errors: [{ detail }] }, status: 403 },
+        });
+
+        for (const read of [
+          () => service.listMetaAdAccounts(),
+          () => service.listGoogleAdsCustomers(),
+          () => service.listTikTokAdAccounts('credential-1'),
+        ]) {
+          const failure = await read().catch((e) => e);
+          expect(failure.message).toContain('needs the ads:read scope');
+          expect(failure.message).not.toContain('not connected');
+          expect(isMcpToolRefusal(failure)).toBe(true);
+        }
+      },
+    );
+
     it('keeps a Google Ads server failure a fault', async () => {
       (mockAxiosInstance.get as Mock).mockRejectedValue({
         response: { data: {}, status: 500 },
@@ -1552,6 +1576,29 @@ describe('ClientService (MCP) domain clients', () => {
       expect(result.reason).toContain('not marked connected');
     });
 
+    it('reads only member statistics for a brand-scoped post', async () => {
+      const linkedInMemberStatistics = {
+        isAvailable: true,
+        followersGained: 4,
+        sends: 0,
+      };
+      (mockAxiosInstance.get as Mock).mockResolvedValue({
+        data: {
+          data: {
+            attributes: {
+              summary: { linkedInMemberStatistics, totalLikes: 5 },
+            },
+          },
+        },
+      });
+      expect(await service.getLinkedInAnalytics('p1', '7d', 'brand')).toEqual(
+        linkedInMemberStatistics,
+      );
+      expect(mockAxiosInstance.get).toHaveBeenCalledWith(
+        '/posts/p1/analytics',
+        { params: { brandId: 'brand' } },
+      );
+    });
     it('reads LinkedIn analytics for a content item', async () => {
       (mockAxiosInstance.get as Mock).mockResolvedValue({
         data: { data: { attributes: { impressions: 1200 } } },

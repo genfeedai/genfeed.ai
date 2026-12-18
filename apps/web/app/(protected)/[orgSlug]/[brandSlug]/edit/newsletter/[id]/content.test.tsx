@@ -67,6 +67,10 @@ vi.mock('@contexts/user/brand-context/brand-context', () => ({
   useBrand: () => ({ brandId: 'brand-1', credentials: mocks.credentials }),
 }));
 
+vi.mock('@/features/connectors/modal/use-connectors-modal', () => ({
+  useConnectorsModalHref: () => (section: string) => `?connectors=${section}`,
+}));
+
 vi.mock('@hooks/navigation/use-org-url', () => ({
   useOrgUrl: () => ({
     href: (path: string) => `/acme/studio${path}`,
@@ -173,7 +177,27 @@ describe('NewsletterEditorContent', () => {
     expect(mocks.success).toHaveBeenCalledWith('Newsletter saved');
   });
 
-  it('offers copy-out and account setup when no Beehiiv publication is connected', async () => {
+  it('hides the Beehiiv delivery card when no Beehiiv publication is connected', async () => {
+    render(<NewsletterEditorContent artifactId="newsletter-1" />, {
+      wrapper: queryClientWrapper(),
+    });
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Issue 1' }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole('link', { name: 'Connect Account' }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Copy Markdown' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('keeps the external delivery card visible when the issue already has an external URL', async () => {
+    mocks.findOne.mockResolvedValue({
+      ...newsletter,
+      externalUrl: 'https://example.beehiiv.com/p/issue-1',
+    });
     render(<NewsletterEditorContent artifactId="newsletter-1" />, {
       wrapper: queryClientWrapper(),
     });
@@ -182,9 +206,6 @@ describe('NewsletterEditorContent', () => {
       await screen.findByRole('button', { name: 'Copy Markdown' }),
     );
     expect(mocks.copyToClipboard).toHaveBeenCalledWith('Draft body');
-    expect(
-      screen.getByRole('link', { name: 'Connect Account' }),
-    ).toHaveAttribute('href', '/acme/brand/settings/profile');
   });
 
   it('sends the issue through the connected Beehiiv publication', async () => {

@@ -60,7 +60,7 @@
     "title": "Concurrents suivis",
     "watchCompetitor": "Suivre le concurrent",
     "suggestions": {
-      "description": "Cités dans la stratégie de votre marque. Suivez-les pour commencer à collecter leurs publicités en cours.",
+      "description": "Cités dans la stratégie de votre marque. Suivez-les, puis cliquez sur « Poll now » pour collecter leurs publicités en cours.",
       "title": "Suggestions issues de votre marque",
       "watch": "Suivre {name}",
       "watchAll": "Tout suivre"
@@ -154,8 +154,8 @@
   "scans": {
     "ads": {
       "firstVisit": {
-        "description": "Choisissez un concurrent et nous collectons les publicités qu’il diffuse en ce moment. Enregistrez et remixez ce que nous trouvons autant que vous le souhaitez.",
-        "title": "Utilisez votre analyse sur un concurrent"
+        "description": "Choisissez un concurrent à suivre. Cliquez ensuite sur « Poll now » dans votre liste de concurrents pour collecter les publicités qu’il diffuse, ce qui utilise une analyse.",
+        "title": "Suivez votre premier concurrent"
       }
     },
     "badge": {

@@ -1,0 +1,27 @@
+{
+  "key": "new-baby-film-two-adults",
+  "label": "New baby film · Two adults",
+  "type": "video",
+  "description": "A narrated New baby story with a personalized poster and illustrated scenes.",
+  "cover": "https://cdn.genfeed.ai/assets/cards/presets/new-baby-film-two-adults.webp",
+  "prompt": "Follow a mitten from a caring hand to a quiet welcome. Adults or older siblings tell the story. Never invent birth, medical or family details. Show the stated bond through two viewpoints, including chosen family or friends. Assume no romance. Preserve supplied clothing and head coverings. Never infer beliefs, customs, ancestry or relationships. No invented rites, blessings, sacred text or religious figures. Show babies securely supported by an adult, fully clothed, away from loose objects.",
+  "values": {
+    "filmType": "two-adults",
+    "questionsKey": "story-film-questions-two-adults",
+    "scenesKey": "story-film-scenes-two-adults",
+    "styleKey": "story-film-style-feature",
+    "musicKey": "story-film-music-occasions",
+    "title": {
+      "en": "A welcome film for {{names}}",
+      "de": "Ein Willkommensfilm für {{names}}",
+      "fr": "Un film de bienvenue pour {{names}}",
+      "es": "Una película de bienvenida para {{names}}"
+    },
+    "sample": {
+      "en": "For {{names}}: a tiny mitten fit in the palm of a hand.",
+      "de": "Für {{names}}: Ein winziger Fäustling passte in eine Handfläche.",
+      "fr": "Pour {{names}} : une toute petite moufle tenait dans le creux d’une main.",
+      "es": "Para {{names}}: una manopla diminuta cabía en la palma de una mano."
+    }
+  }
+}

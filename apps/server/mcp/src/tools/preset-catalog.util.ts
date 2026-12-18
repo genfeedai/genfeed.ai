@@ -1,3 +1,4 @@
+import { McpToolInputError } from '@genfeedai/actions';
 import {
   adPresetParamsSchema,
   adPresetSchema,
@@ -8,7 +9,6 @@ import {
   cinematicShortSlotsSchema,
 } from '@genfeedai/contracts/api-types/contracts/cinematic-short.contract';
 import { compileCinematicShort } from '@genfeedai/contracts/constants/cinematic-short-compiler';
-import { STORYBOARD_STARTER_PRESETS } from '@genfeedai/contracts/constants/storyboard-presets.constant';
 import { isRecord } from '@genfeedai/utils/data/extract.util';
 import type { PresetKind } from '@mcp/tools/presets.schemas';
 import { z } from 'zod';
@@ -21,12 +21,6 @@ export interface PresetSummary {
   aspectRatio?: string;
   durationSeconds?: number;
 }
-
-const RESERVED_STORYBOARD_LABELS: Record<string, string> = {
-  beforeAfter: 'Before and after',
-  founderStory: 'Founder story',
-  productLaunch: 'Product launch',
-};
 
 function text(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim() ? value : undefined;
@@ -66,17 +60,6 @@ function summarizeRow(row: unknown): PresetSummary | undefined {
   };
 }
 
-function storyboardSummaries(): PresetSummary[] {
-  return STORYBOARD_STARTER_PRESETS.map((preset) => ({
-    aspectRatio: preset.format,
-    description: preset.brief,
-    durationSeconds: preset.runtimeBudgetSeconds,
-    key: preset.id,
-    kind: 'storyboard' as const,
-    label: RESERVED_STORYBOARD_LABELS[preset.id] ?? preset.id,
-  }));
-}
-
 /**
  * One row per preset key: the caller's own row wins over a platform row with
  * the same key. `get_preset` and the catalog both resolve through this, so a
@@ -100,10 +83,7 @@ function resolveRowsByKey(rows: readonly unknown[]): Record<string, unknown>[] {
 }
 
 /**
- * Every preset the caller can use: the catalog rows the API returns for the
- * caller (platform defaults plus their own, one per key) and the storyboard
- * starters, which ship in `@genfeedai/contracts` and are not stored rows.
- * Filters apply after the override is resolved, so an organization row that
+ * Filter after resolving overrides so an organization row that
  * changes a preset's kind or wording is judged as itself, never as the
  * platform row it replaces.
  */
@@ -112,31 +92,31 @@ export function listPresetSummaries(
   filter: { kind?: PresetKind; search?: string },
 ): PresetSummary[] {
   const needle = filter.search?.toLowerCase();
-  return [
-    ...resolveRowsByKey(rows).flatMap((row) => summarizeRow(row) ?? []),
-    ...storyboardSummaries(),
-  ].filter(
-    (preset) =>
-      (!filter.kind || preset.kind === filter.kind) &&
-      (!needle ||
-        `${preset.key} ${preset.label} ${preset.description}`
-          .toLowerCase()
-          .includes(needle)),
-  );
+  return resolveRowsByKey(rows)
+    .flatMap((row) => summarizeRow(row) ?? [])
+    .filter(
+      (preset) =>
+        (!filter.kind || preset.kind === filter.kind) &&
+        (!needle ||
+          `${preset.key} ${preset.label} ${preset.description}`
+            .toLowerCase()
+            .includes(needle)),
+    );
 }
 
-export class PresetNotFoundError extends Error {
+export class PresetNotFoundError extends McpToolInputError {
   constructor(key: string) {
     super(
       `No preset with key "${key}". Call get_generation_catalog(action=presets) to list the keys.`,
+      'key',
     );
     this.name = 'PresetNotFoundError';
   }
 }
 
-export class PresetSlotsError extends Error {
+export class PresetSlotsError extends McpToolInputError {
   constructor(message: string) {
-    super(message);
+    super(message, 'slots');
     this.name = 'PresetSlotsError';
   }
 }
@@ -154,21 +134,7 @@ export function describePreset(
     (candidate) => candidate.key === input.key,
   );
 
-  if (!attributes) {
-    const starter = STORYBOARD_STARTER_PRESETS.find(
-      (preset) => preset.id === input.key,
-    );
-    if (!starter) throw new PresetNotFoundError(input.key);
-    if (input.slots)
-      throw new PresetSlotsError(
-        'Slots are only compiled for cinematic-short presets.',
-      );
-    return {
-      ...storyboardSummaries().find((summary) => summary.key === input.key),
-      brief: starter.brief,
-      shotCount: starter.shotCount,
-    };
-  }
+  if (!attributes) throw new PresetNotFoundError(input.key);
 
   const summary = summarizeRow(attributes);
   if (!summary) throw new PresetNotFoundError(input.key);
@@ -176,7 +142,7 @@ export function describePreset(
   if (attributes.cinematicShort) {
     const preset = cinematicShortSchema.safeParse(attributes.cinematicShort);
     if (!preset.success)
-      throw new PresetSlotsError(
+      throw new Error(
         `The stored preset "${input.key}" is not a valid cinematic short.`,
       );
     const detail = {

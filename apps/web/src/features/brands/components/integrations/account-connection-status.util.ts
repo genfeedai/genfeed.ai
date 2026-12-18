@@ -31,9 +31,14 @@ export const STATE_MESSAGE_KEYS = {
 } as const satisfies Record<AccountHealthSummary['state'], string>;
 
 /** Why an account needs reconnecting, as a `reconnectReason.*` message key. */
-export type ReconnectReason = 'disconnected' | 'expired' | 'noIdentity';
+export type ReconnectReason =
+  | 'disconnected'
+  | 'expired'
+  | 'noIdentity'
+  | 'partialScopes';
 
 export const RECONNECT_REASON_MESSAGE_KEYS = {
+  partialScopes: 'reconnectReason.partialScopes',
   disconnected: 'reconnectReason.disconnected',
   expired: 'reconnectReason.expired',
   noIdentity: 'reconnectReason.noIdentity',
@@ -47,12 +52,16 @@ export const RECONNECT_REASON_MESSAGE_KEYS = {
 export function getReconnectReason(
   connection: Pick<
     BrandDetailSocialConnection,
-    'accessTokenExpiry' | 'externalId' | 'isConnected'
+    'accountHealth' | 'accessTokenExpiry' | 'externalId' | 'isConnected'
   >,
 ): ReconnectReason | undefined {
   if (!connection.externalId) {
     return 'noIdentity';
   }
+  if (connection.accountHealth?.reconnect?.isAvailable)
+    return connection.accountHealth.reconnect.reason === 'partial_scopes'
+      ? 'partialScopes'
+      : 'disconnected';
   if (connection.isConnected === false) {
     return 'disconnected';
   }

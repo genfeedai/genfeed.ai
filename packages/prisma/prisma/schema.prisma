@@ -48,6 +48,9 @@ enum FontFamily {
   ARCHIVO_BLACK
   BANGERS
   SPACE_GROTESK_BOLD
+  FRAUNCES
+  DM_SANS
+  DM_SANS_BOLD
 }
 
 enum IngredientCategory {
@@ -231,12 +234,14 @@ enum CredentialPlatform {
   YOUTUBE
   INSTAGRAM
   TIKTOK
+  TIKTOK_ADS
   FACEBOOK
   GOOGLE_ADS
   GOOGLE_SEARCH_CONSOLE
   GOOGLE_BUSINESS
   TWITTER
   X_ADS
+  LINKEDIN_ADS
   LINKEDIN
   PINTEREST
   REDDIT
@@ -1242,6 +1247,14 @@ contentLearningBrandPreferences ContentLearningBrandPreference[]
   defaultImageModel        String?
   defaultImageToVideoModel String?
   defaultMusicModel        String?
+  /// Writes new text. Empty inherits the organization.
+  defaultCopywritingModel  String?
+  /// Rewrites existing text. Empty inherits the organization.
+  defaultRewritingModel    String?
+  /// Changes an existing image. Empty inherits the organization.
+  defaultImageEditModel    String?
+  /// Speaks text. Empty inherits the organization.
+  defaultVoiceModel        String?
   agentConfig              Json         @default("{}")
   createdAt                DateTime     @default(now())
   updatedAt                DateTime     @updatedAt
@@ -1969,6 +1982,16 @@ model Setting {
   // The app the member lands on after login. Null falls back to the
   // organization default, then Workspace.
   homeAppId                        String?
+  // #13313 the member's own default model per content task. Null falls back to
+  // the brand, then the organization, then the platform.
+  defaultImageModel                String?
+  defaultImageEditModel            String?
+  defaultVideoModel                String?
+  defaultImageToVideoModel         String?
+  defaultMusicModel                String?
+  defaultVoiceModel                String?
+  defaultCopywritingModel          String?
+  defaultRewritingModel            String?
   isAgentAssetsPanelOpen          Boolean                    @default(false)
   generationPriority               GenerationPriority         @default(QUALITY)
   // #4672 saved default agent mode ('auto' | 'manual' | 'plan') applied to
@@ -2047,6 +2070,14 @@ model OrganizationSetting {
   defaultVideoModel              String?
   defaultImageToVideoModel       String?
   defaultMusicModel              String?
+  /// Writes new text. Empty uses the system default.
+  defaultCopywritingModel        String?
+  /// Rewrites existing text. Empty uses the system default.
+  defaultRewritingModel          String?
+  /// Changes an existing image. Empty uses the system default.
+  defaultImageEditModel          String?
+  /// Speaks text. Empty uses the system default.
+  defaultVoiceModel              String?
   agentPolicy                    Json              @default("{}")
   moduleOverrides                Json              @default("{}")
   // #5502 founder release preview. Only platform admins set it; on cloud,
@@ -2068,6 +2099,9 @@ model OrganizationSetting {
   // channels. Deterministic (no credits); drafts are never scheduled or published.
   isBreakoutRepurposeDraftsEnabled Boolean         @default(false)
   isBrandVisionChecksEnabled     Boolean           @default(false)
+  // #13577. Published posts swap their links for tracked short links. A post can
+  // override it with its own isLinkTrackingEnabled.
+  isLinkTrackingEnabled          Boolean           @default(true)
   // Organization half of "Require approval for MCP requests". Off by default; an MCP
   // generation skips the approvals queue only when this and the member's own
   // Setting.isMcpApprovalRequired are both off. The org owns the credit pool.
@@ -2279,6 +2313,7 @@ contentLearningPolicyVersions ContentLearningPolicyVersion[]
   label                           String?
   description                     String?
   postingTimes                    Json               @default("[]")
+  minimumPostGapMinutes           Int?
   warmupState                     String             @default("not_started")
   warmupScore                     Int                @default(0)
   warmupRiskLevel                 String             @default("unknown")
@@ -3166,6 +3201,9 @@ model TrackedLink {
   campaignName   String?
   title          String?
   utm            Json?
+  // The destination's title, description and image, served to link-preview
+  // crawlers that cannot follow the redirect to a readable page.
+  card           Json?
   stats          Json         @default("{\"totalClicks\":0,\"uniqueClicks\":0}")
   isActive       Boolean      @default(true)
   expiresAt      DateTime?
@@ -3204,7 +3242,28 @@ model LinkClick {
 // POSTS & SCHEDULING
 // ═══════════════════════════════════════════════════════════════
 
+model DraftFeedbackLink {
+  id             String   @id @default(cuid())
+  organizationId String
+  brandId        String
+  postId         String
+  post           Post     @relation(fields: [postId, organizationId, brandId], references: [id, organizationId, brandId], onDelete: Cascade, onUpdate: Cascade)
+  createdById    String
+  tokenHash      String   @unique
+  draftUpdatedAt DateTime
+  expiresAt      DateTime
+  revokedAt      DateTime?
+  feedback       String?
+  submittedAt    DateTime?
+  createdAt      DateTime @default(now())
+  isDeleted      Boolean  @default(false)
+
+  @@index([organizationId, brandId, postId])
+  @@map("draft_feedback_links")
+}
+
 model Post {
+  draftFeedbackLinks DraftFeedbackLink[]
   exposureObservations PostExposureObservation[]
   followUps PostFollowUp[]
   breakoutResponses BreakoutResponse[] @relation("breakout_source_post")
@@ -3276,6 +3335,8 @@ learningCheckpoints ContentLearningCheckpoint[]
   format                         String             @default("standard")
   label                          String?
   description                    String
+  // ISO 639-1 language of a translated post; null when the post was not translated.
+  language                       String?
   category                       PostCategory       @default(TEXT)
   scheduledDate                  DateTime?
   timezone                       String             @default("UTC")
@@ -3298,6 +3359,9 @@ learningCheckpoints ContentLearningCheckpoint[]
   // Keeps a public post off the creator's public Genfeed profile while it stays
   // live on its network. Independent of visibility, which the network also gets.
   isHiddenFromProfile            Boolean            @default(false)
+  // Whether publishing swaps the post's links for tracked short links. Null
+  // follows OrganizationSetting.isLinkTrackingEnabled.
+  isLinkTrackingEnabled          Boolean?
   analyticsCollectionState       String             @default("unavailable")
   analyticsCollectionAttemptKey  String?
   analyticsCollectionRequestedAt DateTime?
@@ -3789,6 +3853,8 @@ model PostAnalytics {
   videoViews             Int?
   watchTimeSeconds       Float?
   averageWatchTimeSeconds Float?
+  redditUpvoteRatio      Float?
+  linkedInMemberStatistics Json?
   metricAvailability     Json               @default("{}")
   isDeleted              Boolean            @default(false)
   isPinned               Boolean?
@@ -3923,6 +3989,8 @@ model Subscription {
   plan                 String?
   currentPeriodStart   DateTime?
   currentPeriodEnd     DateTime?
+  retainedMemberIds    String[]           @default([])
+  retentionEffectiveAt DateTime?
   cancelAtPeriodEnd    Boolean            @default(false)
   isDeleted            Boolean            @default(false)
   createdAt            DateTime           @default(now())
@@ -5699,6 +5767,7 @@ model AvatarTwin {
   supportedEngines     String[]         @default([])
   previewImageUrl      String?
   voiceId              String?
+  externalPermissionAt DateTime?
   consentLinkExpiresAt DateTime?
   failureCode          String?
   failureMessage       String?
@@ -5746,9 +5815,10 @@ model SocialConversation {
   status                 String       @default("open")
   priority               String       @default("normal")
   unreadCount            Int          @default(0)
-  /// Monotonic count of inbound messages ingested into this thread. A read
-  /// receipt names the value it rendered, so replies ingested after that
-  /// view stay unread no matter how stale the receipt is.
+  /// Monotonic count of inbound messages that arrived unread in this thread
+  /// (backfilled or already-read ones do not count). A read receipt names the
+  /// value it rendered, so replies ingested after that view stay unread no
+  /// matter how stale the receipt is.
   inboundSequence        Int          @default(0)
   needsReview            Boolean      @default(false)
   automationState        String       @default("manual")

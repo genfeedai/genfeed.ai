@@ -9,6 +9,7 @@ import type {
   MetaTopPerformer,
 } from '@api/services/integrations/meta-ads/interfaces/meta-ads.interface';
 import { MetaAdsService } from '@api/services/integrations/meta-ads/services/meta-ads.service';
+import { axiosResponse } from '@api-test/helpers/axios-response';
 import type { LoggerService } from '@libs/logger/logger.service';
 import { HttpService } from '@nestjs/axios';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -171,6 +172,15 @@ describe('MetaAdsService', () => {
   });
 
   describe('listCampaigns', () => {
+    const mockCampaignAccount = (campaigns: unknown, currency: string) =>
+      httpService.get.mockImplementation((url: string) =>
+        of(
+          axiosResponse(
+            url.endsWith('/act_123/campaigns') ? campaigns : { currency },
+          ),
+        ),
+      );
+
     it('should return mapped campaigns', async () => {
       const apiResponse = {
         data: [
@@ -187,15 +197,7 @@ describe('MetaAdsService', () => {
         ],
       };
 
-      httpService.get.mockReturnValue(
-        of({
-          config: {} as never,
-          data: apiResponse,
-          headers: {},
-          status: 200,
-          statusText: 'OK',
-        }),
-      );
+      mockCampaignAccount(apiResponse, 'USD');
 
       const result: MetaCampaign[] = await service.listCampaigns(
         mockAccessToken,
@@ -215,6 +217,36 @@ describe('MetaAdsService', () => {
       });
     });
 
+    it('reads the special ad categories Meta holds for a campaign', async () => {
+      // Graph answers only with the fields a request names.
+      const stored: Record<string, unknown> = {
+        id: '120001',
+        name: 'Summer Campaign',
+        special_ad_categories: ['HOUSING'],
+      };
+      httpService.get.mockImplementation((_url, config) =>
+        of(
+          axiosResponse({
+            data: [
+              Object.fromEntries(
+                String(config?.params?.fields)
+                  .split(',')
+                  .filter((field) => field in stored)
+                  .map((field) => [field, stored[field]]),
+              ),
+            ],
+          }),
+        ),
+      );
+
+      const [campaign] = await service.listCampaigns(
+        mockAccessToken,
+        'act_123',
+      );
+
+      expect(campaign?.specialAdCategories).toEqual(['HOUSING']);
+    });
+
     it('should convert lifetime_budget to number divided by 100', async () => {
       const apiResponse = {
         data: [
@@ -229,20 +261,36 @@ describe('MetaAdsService', () => {
         ],
       };
 
-      httpService.get.mockReturnValue(
-        of({
-          config: {} as never,
-          data: apiResponse,
-          headers: {},
-          status: 200,
-          statusText: 'OK',
-        }),
-      );
+      mockCampaignAccount(apiResponse, 'USD');
 
       const result = await service.listCampaigns(mockAccessToken, 'act_123');
 
       expect(result[0].lifetimeBudget).toBe(1000); // 100000 / 100
       expect(result[0].dailyBudget).toBeUndefined();
+    });
+
+    it('reads budgets unscaled for a currency without a minor unit', async () => {
+      mockCampaignAccount(
+        {
+          data: [
+            {
+              daily_budget: '1500',
+              id: '120003',
+              name: 'Tokyo',
+              objective: 'OUTCOME_TRAFFIC',
+              status: 'PAUSED',
+            },
+          ],
+        },
+        'JPY',
+      );
+
+      const [campaign] = await service.listCampaigns(
+        mockAccessToken,
+        'act_123',
+      );
+
+      expect(campaign.dailyBudget).toBe(1500);
     });
 
     it('should apply status filter when provided', async () => {

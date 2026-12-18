@@ -1,6 +1,10 @@
 'use client';
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
-import { APP_ROUTES, ITEMS_PER_PAGE } from '@genfeedai/contracts/constants';
+import {
+  APP_ROUTES,
+  DEFAULT_AGENT_MIN_CREDIT_THRESHOLD,
+  ITEMS_PER_PAGE,
+} from '@genfeedai/contracts/constants';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import {
   isBrandResourceReady,
@@ -54,6 +58,7 @@ import type {
 } from '@/features/automation/props/agent-hub.props';
 import AddAgentDialog from './AddAgentDialog';
 import AgentWorkflowRunDialog from './AgentWorkflowRunDialog';
+import { isPausedForLowCredits } from './agent-credit-pause';
 import { getAgentTypeIcon, getAgentTypeLabel } from './agent-type-display';
 import {
   buildContentAgentSetupPrompt,
@@ -84,7 +89,11 @@ function hasFailedLastRun(strategy: AgentStrategy): boolean {
 }
 
 function isNeedingAttention(strategy: AgentStrategy): boolean {
-  return !strategy.isActive || hasFailedLastRun(strategy);
+  return (
+    !strategy.isActive ||
+    isPausedForLowCredits(strategy) ||
+    hasFailedLastRun(strategy)
+  );
 }
 
 function compareLastRunDescending(
@@ -140,6 +149,13 @@ function AgentHubFacts({ section, strategy }: AgentHubFactsProps) {
   return <span className="min-w-0 truncate">{facts.join(FACT_SEPARATOR)}</span>;
 }
 
+function getNeedsYouAction(
+  strategy: AgentStrategy,
+): AgentHubActionsProps['primaryAction'] {
+  if (!strategy.isActive) return 'activate';
+  return isPausedForLowCredits(strategy) ? 'topUp' : 'runNow';
+}
+
 /** Labels why an agent needs you; healthy agents carry no badge. */
 function AgentHubStatusBadge({ strategy }: AgentHubStatusBadgeProps) {
   const translate = useTranslations('common.automation.agentHub');
@@ -156,6 +172,17 @@ function AgentHubStatusBadge({ strategy }: AgentHubStatusBadgeProps) {
               count: strategy.consecutiveFailures,
             })
           : translate('status.paused')}
+      </Badge>
+    );
+  }
+
+  if (isPausedForLowCredits(strategy)) {
+    return (
+      <Badge status="paused">
+        {translate('status.pausedLowCredits', {
+          threshold:
+            strategy.minCreditThreshold ?? DEFAULT_AGENT_MIN_CREDIT_THRESHOLD,
+        })}
       </Badge>
     );
   }
@@ -180,6 +207,7 @@ function AgentHubActions({
   primaryAction,
   strategy,
 }: AgentHubActionsProps) {
+  const { orgHref } = useOrgUrl();
   const translate = useTranslations('common.automation.agentHub');
 
   const runNowAction: CollectionOverflowAction = {
@@ -208,6 +236,25 @@ function AgentHubActions({
       void onToggle(strategy.id, !strategy.isActive);
     },
   };
+
+  if (primaryAction === 'topUp') {
+    return (
+      <CollectionItemActions
+        overflow={[runNowAction, runWorkflowAction, toggleAction]}
+        primary={
+          <Button
+            asChild
+            size={ButtonSize.SM}
+            variant={ButtonVariant.SECONDARY}
+          >
+            <Link href={orgHref(APP_ROUTES.SETTINGS.CREDITS)}>
+              {translate('topUp')}
+            </Link>
+          </Button>
+        }
+      />
+    );
+  }
 
   const isActivatePrimary = primaryAction === 'activate';
 
@@ -276,7 +323,7 @@ function AgentHubRow({
           onRunWorkflow={onRunWorkflow}
           onToggle={onToggle}
           primaryAction={
-            section === 'needsYou' && !strategy.isActive ? 'activate' : 'runNow'
+            section === 'needsYou' ? getNeedsYouAction(strategy) : 'runNow'
           }
           strategy={strategy}
         />

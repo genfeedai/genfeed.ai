@@ -37,6 +37,16 @@ describe('website catalog getters', () => {
     expect(getRelatedProducts('not-a-real-product')).toEqual([]);
   });
 
+  it('links the available extension to its Chrome Web Store listing', () => {
+    const extension = getProductBySlug('extension');
+    expect(extension?.status).toBe('available');
+    expect(extension?.relatedLinks).toContainEqual(
+      expect.objectContaining({
+        href: 'https://chromewebstore.google.com/detail/genfeedai/pelohjljpeloeegeldcdeejlkdogkpnd',
+      }),
+    );
+  });
+
   it('lists open-source products that publish a GitHub URL', () => {
     const openSource = getOpenSourceProducts();
 

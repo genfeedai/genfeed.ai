@@ -4,7 +4,7 @@ import { briefFallbackNotice } from '@api/services/harness/harness-brief.util';
 import { HarnessGenerationService } from '@api/services/harness/harness-generation.service';
 import { LlmDispatcherService } from '@api/services/integrations/llm/llm-dispatcher.service';
 import type { ScriptGenerationRequest } from '@api/services/script-generation/script-generation.interface';
-import { LLM_DEFAULTS } from '@genfeedai/contracts/constants';
+import { TextTaskModelService } from '@api/services/text-task-model/text-task-model.service';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
 import { Injectable, ServiceUnavailableException } from '@nestjs/common';
@@ -28,11 +28,12 @@ export class ScriptGenerationService {
     private readonly harness: HarnessGenerationService,
     private readonly llm: LlmDispatcherService,
     private readonly logger: LoggerService,
+    private readonly textTaskModel: TextTaskModelService,
   ) {}
 
   async generate(
     request: ScriptGenerationRequest,
-  ): Promise<{ content: string; notice?: string }> {
+  ): Promise<{ content: string; model: string; notice?: string }> {
     const brief = await this.harness.resolveTextBrief({
       brandId: request.brandId,
       contentType: 'script',
@@ -56,6 +57,12 @@ export class ScriptGenerationService {
       throw new ServiceUnavailableException(SCRIPT_BRAND_CONTEXT_UNAVAILABLE);
     }
 
+    const model = await this.textTaskModel.resolve('copywriting', {
+      brandId: request.brandId,
+      explicit: request.model,
+      organizationId: request.organizationId,
+      platform: request.platform,
+    });
     const completion = await this.llm.chatCompletion(
       {
         max_tokens: TEXT_GENERATION_LIMITS.scriptDraft,
@@ -66,7 +73,7 @@ export class ScriptGenerationService {
           },
           { content: buildScriptRequestPrompt(request), role: 'user' },
         ],
-        model: request.model ?? LLM_DEFAULTS.contentWriting,
+        model,
         temperature: 0.6,
       },
       request.organizationId,
@@ -74,6 +81,7 @@ export class ScriptGenerationService {
     const notice = briefFallbackNotice(brief);
     return {
       content: completion.choices[0]?.message?.content?.trim() ?? '',
+      model,
       ...(notice ? { notice } : {}),
     };
   }

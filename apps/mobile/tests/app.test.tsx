@@ -43,7 +43,7 @@ describe('App Routes Export Components', () => {
   });
 
   it('exports default content component', () => {
-    expectDefaultComponentExport('app/(protected)/content.tsx');
+    expectDefaultComponentExport('app/(protected)/(tabs)/content.tsx');
   });
 
   it('exports default analytics component', () => {
@@ -51,6 +51,16 @@ describe('App Routes Export Components', () => {
   });
 
   it('exports default settings component', () => {
-    expectDefaultComponentExport('app/(protected)/settings.tsx');
+    expectDefaultComponentExport('app/(protected)/(tabs)/settings.tsx');
+  });
+
+  it.each([
+    '(tabs)/agent',
+    'generate',
+    'review',
+    'batch/[approvalId]',
+    '(tabs)/schedule',
+  ])('exports default %s component', (route) => {
+    expectDefaultComponentExport(`app/(protected)/${route}.tsx`);
   });
 });

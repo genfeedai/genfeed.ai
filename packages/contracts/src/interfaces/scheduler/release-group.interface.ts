@@ -168,3 +168,15 @@ export interface IReleaseGroup extends IBaseEntity {
   /** Legacy release-level audit entries; current status remains target-derived. */
   statusTransitions?: IScheduleStatusTransition[];
 }
+
+export interface PostSpacingWarning {
+  code: 'channel_target.post_spacing';
+  credentialId: string;
+  gapMinutes: number;
+  message: string;
+  minimumGapMinutes: number;
+  otherPostId: string;
+  releaseId?: string;
+  severity: 'warning';
+  targetId?: string;
+}

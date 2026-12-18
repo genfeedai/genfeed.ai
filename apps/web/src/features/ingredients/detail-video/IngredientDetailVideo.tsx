@@ -9,12 +9,14 @@ import {
 } from '@genfeedai/contracts';
 import type { IVideo, TabItem } from '@genfeedai/contracts/interfaces';
 import { useAuthedService } from '@genfeedai/hooks/auth/use-authed-service/use-authed-service';
+import { useVideoTranslation } from '@genfeedai/hooks/ui/ingredient/use-video-translation/use-video-translation';
 import { useSocketManager } from '@genfeedai/hooks/utils/use-socket-manager/use-socket-manager';
 import { logger } from '@genfeedai/services/core/logger.service';
 import { NotificationsService } from '@genfeedai/services/core/notifications.service';
 import { VideosService } from '@genfeedai/services/ingredients/videos.service';
 import { WebSocketPaths } from '@genfeedai/utils/network/websocket.util';
 import { useSyncedState } from '@hooks/utils/use-synced-state/use-synced-state';
+import VideoTranslatePopover from '@ui/masonry/shared/VideoTranslatePopover';
 import { useCallback, useEffect, useState } from 'react';
 import { useIngredientMetadata } from '@/features/ingredients/hooks/use-ingredient-metadata/use-ingredient-metadata';
 import { useIngredientSharing } from '@/features/ingredients/hooks/use-ingredient-sharing/use-ingredient-sharing';
@@ -120,6 +122,8 @@ export default function IngredientDetailVideo({
       setCurrentVideo(updated);
     },
   );
+
+  const videoTranslation = useVideoTranslation({ onRefresh: onReload });
 
   const [tab, setTab] = useState<VideoDetailTab>('info');
 
@@ -267,6 +271,7 @@ export default function IngredientDetailVideo({
         onReverseVideo={onReverseVideo}
         onPortraitVideo={onPortraitVideo}
         onMirrorVideo={onMirrorVideo}
+        onTranslateVideo={videoTranslation.handleTranslate}
         onTrimVideo={onTrimVideo}
         onCloneVideo={onCloneVideo}
         onUpscaleVideo={onUpscaleVideo}
@@ -291,6 +296,14 @@ export default function IngredientDetailVideo({
         isGeneratingCaptions={isGeneratingCaptions}
         isAddingTextOverlay={isAddingTextOverlay}
       />
+
+      {videoTranslation.translateIngredient ? (
+        <VideoTranslatePopover
+          ingredient={videoTranslation.translateIngredient}
+          execute={videoTranslation.executeTranslate}
+          clear={videoTranslation.clearTranslate}
+        />
+      ) : null}
 
       {/* Details panel — paired with the media pane by the parent split grid. */}
       <VideoDetailWorkspacePanel

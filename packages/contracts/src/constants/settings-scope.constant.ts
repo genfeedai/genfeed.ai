@@ -70,8 +70,32 @@ export const SETTINGS_SCOPE_FIELD_OWNERSHIP = [
     source: 'OrganizationSetting',
   },
   {
+    field: 'defaultCopywritingModel',
+    label: 'Organization copywriting model fallback',
+    owner: 'organization',
+    source: 'OrganizationSetting',
+  },
+  {
+    field: 'defaultRewritingModel',
+    label: 'Organization rewriting model fallback',
+    owner: 'organization',
+    source: 'OrganizationSetting',
+  },
+  {
+    field: 'defaultImageEditModel',
+    label: 'Organization image editing model fallback',
+    owner: 'organization',
+    source: 'OrganizationSetting',
+  },
+  {
+    field: 'defaultVoiceModel',
+    label: 'Organization voice model fallback',
+    owner: 'organization',
+    source: 'OrganizationSetting',
+  },
+  {
     field: 'defaultModel',
-    label: 'Organization text model fallback',
+    label: 'Organization agent text model fallback',
     owner: 'organization',
     source: 'OrganizationSetting',
   },
@@ -92,6 +116,30 @@ export const SETTINGS_SCOPE_FIELD_OWNERSHIP = [
     label: 'Workspace seats',
     owner: 'organization',
     source: 'OrganizationSetting',
+  },
+  {
+    field: 'brand.defaultCopywritingModel',
+    label: 'Brand copywriting model override',
+    owner: 'brand',
+    source: 'Brand',
+  },
+  {
+    field: 'brand.defaultRewritingModel',
+    label: 'Brand rewriting model override',
+    owner: 'brand',
+    source: 'Brand',
+  },
+  {
+    field: 'brand.defaultImageEditModel',
+    label: 'Brand image editing model override',
+    owner: 'brand',
+    source: 'Brand',
+  },
+  {
+    field: 'brand.defaultVoiceModel',
+    label: 'Brand voice model override',
+    owner: 'brand',
+    source: 'Brand',
   },
   {
     field: 'brand.description',
@@ -149,7 +197,7 @@ export const SETTINGS_SCOPE_FIELD_OWNERSHIP = [
   },
   {
     field: 'agentConfig.defaultModel',
-    label: 'Brand text model override',
+    label: 'Brand agent text model override',
     owner: 'brand',
     source: 'BrandAgentConfig',
   },
@@ -291,9 +339,37 @@ export const SETTINGS_SCOPE_CONFLICTS = [
   {
     canonicalOwner: 'brand',
     competingScopes: ['organization'],
+    field: 'brand.defaultCopywritingModel',
+    resolution:
+      'Organization defaultCopywritingModel is the fallback; brand defaultCopywritingModel wins for new copy.',
+  },
+  {
+    canonicalOwner: 'brand',
+    competingScopes: ['organization'],
+    field: 'brand.defaultRewritingModel',
+    resolution:
+      'Organization defaultRewritingModel is the fallback; brand defaultRewritingModel wins for text edits.',
+  },
+  {
+    canonicalOwner: 'brand',
+    competingScopes: ['organization'],
+    field: 'brand.defaultImageEditModel',
+    resolution:
+      'Organization defaultImageEditModel is the fallback; brand defaultImageEditModel wins for image edits.',
+  },
+  {
+    canonicalOwner: 'brand',
+    competingScopes: ['organization'],
+    field: 'brand.defaultVoiceModel',
+    resolution:
+      'Organization defaultVoiceModel is the fallback; brand defaultVoiceModel wins for speech.',
+  },
+  {
+    canonicalOwner: 'brand',
+    competingScopes: ['organization'],
     field: 'agentConfig.defaultModel',
     resolution:
-      'Organization defaultModel is the workspace fallback; brand agentConfig.defaultModel owns brand-level generation behavior.',
+      'Organization defaultModel is the workspace fallback; brand agentConfig.defaultModel owns brand-level agent text.',
   },
   {
     canonicalOwner: 'brand',

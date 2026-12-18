@@ -1,0 +1,73 @@
+import { Tabs } from 'expo-router';
+import { type SFSymbol, SymbolView } from 'expo-symbols';
+import type { ColorValue } from 'react-native';
+import { useMobileTheme } from '@/contexts/theme-context';
+
+interface TabIconProps {
+  color: ColorValue;
+  name: SFSymbol;
+  size: number;
+}
+
+function TabIcon({ color, name, size }: TabIconProps) {
+  return <SymbolView name={name} size={size} tintColor={color} />;
+}
+
+export default function TabsLayout() {
+  const { colors } = useMobileTheme();
+
+  return (
+    <Tabs
+      backBehavior="history"
+      screenOptions={{
+        headerStyle: {
+          backgroundColor: colors.bgSecondary,
+        },
+        headerTintColor: colors.textPrimary,
+        tabBarActiveTintColor: colors.primary,
+        tabBarInactiveTintColor: colors.textSubtle,
+        tabBarStyle: {
+          backgroundColor: colors.bgSecondary,
+          borderTopColor: colors.bgTertiary,
+        },
+      }}
+    >
+      <Tabs.Screen
+        name="agent"
+        options={{
+          title: 'Agent',
+          tabBarIcon: ({ color, size }) => (
+            <TabIcon color={color} name="sparkles" size={size} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="content"
+        options={{
+          title: 'Library',
+          tabBarIcon: ({ color, size }) => (
+            <TabIcon color={color} name="photo.on.rectangle" size={size} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="schedule"
+        options={{
+          title: 'Calendar',
+          tabBarIcon: ({ color, size }) => (
+            <TabIcon color={color} name="calendar" size={size} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="settings"
+        options={{
+          title: 'Apps',
+          tabBarIcon: ({ color, size }) => (
+            <TabIcon color={color} name="square.grid.2x2" size={size} />
+          ),
+        }}
+      />
+    </Tabs>
+  );
+}

@@ -2,6 +2,7 @@
 
 import LoginBetterAuth from '@app/(public)/login/login-better-auth';
 import {
+  ApiKeyScope,
   ButtonVariant,
   CardGap,
   CardPadding,
@@ -9,6 +10,7 @@ import {
 } from '@genfeedai/contracts';
 import {
   API_KEY_SCOPE_PRESETS,
+  APP_ROUTES,
   createOrganizationAppRoute,
   getConnectorsLandingPath,
   MCP_CLAUDE_SCOPE_CEILING,
@@ -16,6 +18,7 @@ import {
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { resolveMcpAccessModeForResource } from '@genfeedai/helpers/integrations/mcp-resource.helper';
 import { resolveAuthToken } from '@helpers/auth/auth.helper';
+import { cdnAsset } from '@helpers/media/cdn/cdn.helper';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
 import { EnvironmentService } from '@services/core/environment.service';
 import { OrganizationsService } from '@services/organization/organizations.service';
@@ -34,6 +37,7 @@ import {
   Coins,
   Image as ImageIcon,
   Lock,
+  Megaphone,
   MessageSquareText,
   Newspaper,
   Palette,
@@ -69,12 +73,23 @@ const PUBLISHING_SCOPES: readonly string[] = [
   'posts:publish',
 ];
 
-function getRequestedScopes(scope: string | null, isClaude: boolean): string[] {
-  const ceiling: readonly string[] = isClaude
-    ? MCP_CLAUDE_SCOPE_CEILING
-    : API_KEY_SCOPE_PRESETS.mcp;
+function getScopeCeiling(isClaude: boolean, isAdmin: boolean): string[] {
+  if (isClaude) {
+    return [...MCP_CLAUDE_SCOPE_CEILING];
+  }
+  return isAdmin
+    ? [...API_KEY_SCOPE_PRESETS.mcp]
+    : [...API_KEY_SCOPE_PRESETS.mcp, ApiKeyScope.ADS_READ];
+}
+
+function getRequestedScopes(
+  scope: string | null,
+  isClaude: boolean,
+  isAdmin: boolean,
+): string[] {
+  const ceiling = getScopeCeiling(isClaude, isAdmin);
   return (
-    scope?.split(WHITESPACE_RUN_PATTERN).filter(Boolean) ?? [...ceiling]
+    scope?.split(WHITESPACE_RUN_PATTERN).filter(Boolean) ?? ceiling
   ).filter((candidate) => ceiling.includes(candidate));
 }
 
@@ -106,6 +121,7 @@ function getAvailableAccessLevels(
 }
 
 type ConsentTileKey =
+  | 'ads'
   | 'analytics'
   | 'articles'
   | 'brands'
@@ -159,6 +175,7 @@ const CONSENT_TILES: {
   { icon: Coins, key: 'credits', scopes: ['credits:read'] },
   { icon: BarChart3, key: 'analytics', scopes: ['analytics:read'] },
   { icon: TrendingUp, key: 'trends', scopes: ['analytics:read'] },
+  { icon: Megaphone, key: 'ads', scopes: ['ads:read'] },
 ];
 
 /**
@@ -236,18 +253,18 @@ const CLIENT_LOGOS: readonly {
     isTrustedRedirect: (url) =>
       isHttpsHost(url, ['claude.ai', 'www.claude.ai', 'claude.com']),
     pattern: /claude/i,
-    src: '/assets/agent-logos/claude.svg',
+    src: cdnAsset('/assets/branding/agent-logos/claude.svg'),
   },
   {
     isTrustedRedirect: (url) =>
       isHttpsHost(url, ['chatgpt.com', 'openai.com']) || isHttpLoopback(url),
     pattern: /codex|openai|chatgpt/i,
-    src: '/assets/agent-logos/openai.svg',
+    src: cdnAsset('/assets/branding/agent-logos/openai.svg'),
   },
   {
     isTrustedRedirect: (url) => url.protocol === 'cursor:',
     pattern: /cursor/i,
-    src: '/assets/agent-logos/cursor.svg',
+    src: cdnAsset('/assets/branding/agent-logos/cursor.svg'),
   },
 ];
 
@@ -294,7 +311,7 @@ export default function OAuthConsentContent() {
     null,
   );
 
-  const callbackPath = `/oauth/consent?${searchParams.toString()}`;
+  const callbackPath = `${APP_ROUTES.OAUTH_CONSENT}?${searchParams.toString()}`;
   const clientName =
     searchParams.get('client_name') || translate('clientName.fallback');
   const redirectUri = searchParams.get('redirect_uri');
@@ -307,8 +324,8 @@ export default function OAuthConsentContent() {
     resolveMcpAccessModeForResource(requestedResource ?? '') === 'admin';
   const requestedScope = searchParams.get('scope') || null;
   const requestedScopes = useMemo(
-    () => getRequestedScopes(requestedScope, isClaude),
-    [requestedScope, isClaude],
+    () => getRequestedScopes(requestedScope, isClaude, isAdmin),
+    [requestedScope, isClaude, isAdmin],
   );
   const accessLevels = useMemo(
     () => getAccessLevels(requestedScopes),

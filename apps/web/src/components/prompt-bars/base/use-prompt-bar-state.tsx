@@ -30,7 +30,7 @@ import {
   getConfigForRoute,
 } from '@ui-constants/media.constant';
 import { RectangleHorizontal, RectangleVertical, Square } from 'lucide-react';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import type { FormEvent } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -52,10 +52,17 @@ import { usePromptBarReferences } from '@/hooks/prompt-bar/use-prompt-bar-refere
 import { usePromptBarSync } from '@/hooks/prompt-bar/use-prompt-bar-sync/use-prompt-bar-sync';
 
 import {
+  consumePresetDeepLink,
+  parsePresetQueryParam,
+} from './preset-deep-link';
+import {
+  buildAttachedPromptAssets,
+  buildCrunVideoDraft,
   EMPTY_ARRAY,
   PROMPT_BAR_TEXTAREA_MAX_HEIGHT,
   resizeTextarea,
-  toAttachedPromptAsset,
+  resolveCrunQuoteLabel,
+  resolveCurrentModelCategory,
 } from './prompt-bar.helpers';
 import { usePromptBarDragDrop } from './use-prompt-bar-drag-drop';
 import { usePromptBarFormDefaults } from './use-prompt-bar-form-defaults';
@@ -157,6 +164,8 @@ export function usePromptBarState({
   const isCollapsible = features.collapsible ?? true;
   const hasDragDrop = features.dragDrop ?? true;
   const pathname = usePathname();
+  const presetQueryKey = parsePresetQueryParam(useSearchParams());
+  const consumedPresetQueryRef = useRef<string | null>(null);
 
   const clipboardService = useMemo(() => ClipboardService.getInstance(), []);
   const notificationsService = useMemo(
@@ -300,25 +309,15 @@ export function usePromptBarState({
     name: 'crunControls',
   });
 
-  const currentModelCategory = useMemo(() => {
-    switch (categoryType) {
-      case IngredientCategory.VIDEO:
-        return ModelCategory.VIDEO;
-      case IngredientCategory.IMAGE:
-        return ModelCategory.IMAGE;
-      case IngredientCategory.MUSIC:
-        return ModelCategory.MUSIC;
-      default: {
-        if (normalizedWatchedModels.length === 0) {
-          return null;
-        }
-        const firstModel = models.find(
-          (m) => m.key === normalizedWatchedModels[0],
-        );
-        return firstModel?.category || ModelCategory.VIDEO;
-      }
-    }
-  }, [categoryType, models, normalizedWatchedModels]);
+  const currentModelCategory = useMemo(
+    () =>
+      resolveCurrentModelCategory(
+        categoryType,
+        models,
+        normalizedWatchedModels,
+      ),
+    [categoryType, models, normalizedWatchedModels],
+  );
 
   const pricedModels = useMemo(
     () =>
@@ -390,26 +389,16 @@ export function usePromptBarState({
     supportsMultipleReferences,
   });
 
-  const attachedPromptAssets = useMemo<PromptBarAttachedAsset[]>(() => {
-    const source = referenceSource === 'brand' ? 'library' : 'upload';
-    const nextAttachedAssets = references.map((reference) =>
-      toAttachedPromptAsset(
-        reference,
-        currentModelCategory === ModelCategory.VIDEO
-          ? 'startFrame'
-          : 'reference',
-        source,
+  const attachedPromptAssets = useMemo<PromptBarAttachedAsset[]>(
+    () =>
+      buildAttachedPromptAssets(
+        references,
+        endFrame,
+        currentModelCategory,
+        referenceSource,
       ),
-    );
-
-    if (endFrame) {
-      nextAttachedAssets.push(
-        toAttachedPromptAsset(endFrame, 'endFrame', source),
-      );
-    }
-
-    return nextAttachedAssets;
-  }, [currentModelCategory, endFrame, referenceSource, references]);
+    [currentModelCategory, endFrame, referenceSource, references],
+  );
 
   const {
     handleTextChange,
@@ -471,21 +460,14 @@ export function usePromptBarState({
   const selectedModelCost = hasCrunSelection
     ? (crunQuote.getCurrentQuote()?.credits ?? null)
     : staticSelectedModelCost;
-  const crunQuoteLabel = hasCrunSelection
-    ? crunQuote.quote?.isAvailable
-      ? crunQuote.quote.billingMode === 'byok'
-        ? translateCrun('byok')
-        : translateCrun('credits', { credits: crunQuote.quote.credits })
-      : crunQuote.status === 'pending'
-        ? translateCrun('quoteLoading')
-        : crunQuote.reasonCode
-          ? translateCrun(
-              `${isCrunVideo ? 'videoReasons' : 'reasons'}.${crunQuote.reasonCode}`,
-            )
-          : translateCrun(
-              isCrunVideo ? 'videoQuoteUnavailable' : 'quoteUnavailable',
-            )
-    : null;
+  const crunQuoteLabel = resolveCrunQuoteLabel({
+    hasCrunSelection,
+    isCrunVideo,
+    quote: crunQuote.quote,
+    reasonCode: crunQuote.reasonCode,
+    status: crunQuote.status,
+    translate: translateCrun,
+  });
 
   const generationMeter = useMemo(
     () =>
@@ -666,20 +648,47 @@ export function usePromptBarState({
     watchedModel,
   });
 
-  // use-effect-audit: ignore expands the collapsed prompt bar once its data is ready
+  // use-effect-audit: ignore expands the collapsed prompt bar and consumes any ?preset= deep-link once ready
   useEffect(() => {
-    if (!isCollapsible || hasExpandedRef.current) {
-      return;
-    }
-    const isDataReady = models.length > 0 && currentConfig.defaultModel;
-    if (isDataReady && isCollapsed) {
-      const timeoutId = setTimeout(() => {
-        setIsCollapsed(false);
+    const expand = () => {
+      if (isCollapsed) {
         hasExpandedRef.current = true;
-      }, 100);
-      return () => clearTimeout(timeoutId);
+        setIsCollapsed(false);
+      }
+    };
+    consumePresetDeepLink({
+      consumedRef: consumedPresetQueryRef,
+      form,
+      notifyWarning: (message) => notificationsService.warning(message),
+      onExpand: expand,
+      onTextChange,
+      presetQueryKey,
+      presets,
+      setSelectedPreset,
+      setTextValue,
+      triggerConfigChange,
+    });
+    if (
+      isCollapsible &&
+      !hasExpandedRef.current &&
+      models.length > 0 &&
+      currentConfig.defaultModel
+    ) {
+      expand();
     }
-  }, [currentConfig.defaultModel, isCollapsed, isCollapsible, models.length]);
+  }, [
+    currentConfig.defaultModel,
+    form,
+    isCollapsed,
+    isCollapsible,
+    models.length,
+    notificationsService,
+    onTextChange,
+    presetQueryKey,
+    presets,
+    setTextValue,
+    triggerConfigChange,
+  ]);
 
   const isModelNotSet =
     requiresModelSelection &&
@@ -696,20 +705,15 @@ export function usePromptBarState({
         !crunQuote.getCurrentQuote() ||
         crunConsumedRef.current === crunQuote.getCurrentQuote()?.quoteId));
 
-  // use-effect-audit: ignore moves focus to the model picker after a short delay
+  // use-effect-audit: ignore moves focus to the model picker when expanded without a selected model
   useEffect(() => {
     if (isModelNotSet && !isCollapsed) {
-      const timeoutId = setTimeout(() => {
-        modelDropdownRef.current?.focus();
-      }, 150);
-      return () => clearTimeout(timeoutId);
+      modelDropdownRef.current?.focus();
     }
   }, [isModelNotSet, isCollapsed]);
 
   const refocusTextarea = useCallback(() => {
-    setTimeout(() => {
-      textareaRef.current?.focus();
-    }, 100);
+    textareaRef.current?.focus();
   }, []);
 
   const openAttachedAssetsBrowser = useCallback(() => {
@@ -1083,22 +1087,15 @@ export function usePromptBarState({
     crunQuoteLabel,
     crunInputControls,
     watchedCrunControls,
-    crunVideoDraft:
-      isCrunVideo && watchedCrunControls
-        ? {
-            modelKey: watchedCrunControls.modelKey,
-            contractVersion: watchedCrunControls.contractVersion,
-            prompt: form.watch('text') ?? '',
-            duration: watchedDuration,
-            aspectRatio: watchedCrunControls.aspectRatio,
-            resolution: form.watch('resolution') || undefined,
-            negativePrompt: watchedCrunControls.negativePrompt,
-            guidanceScale: watchedCrunControls.guidanceScale,
-            translatePrompt: watchedCrunControls.translatePrompt,
-            startFrameId: references[0]?.id,
-            endFrameId: endFrame?.id,
-          }
-        : null,
+    crunVideoDraft: buildCrunVideoDraft({
+      duration: watchedDuration,
+      endFrameId: endFrame?.id,
+      isCrunVideo,
+      prompt: form.watch('text') ?? '',
+      resolution: form.watch('resolution'),
+      startFrameId: references[0]?.id,
+      watchedCrunControls,
+    }),
     // context value (consumed by PromptBarInternalContext.Provider)
     internalContextValue,
     // refs for JSX

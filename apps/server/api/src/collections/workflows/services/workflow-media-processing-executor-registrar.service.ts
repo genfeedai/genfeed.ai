@@ -3,6 +3,7 @@ import { CaptionsService } from '@api/collections/captions/services/captions.ser
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import { MetadataEntity } from '@api/collections/metadata/entities/metadata.entity';
 import { MetadataService } from '@api/collections/metadata/services/metadata.service';
+import { toStoredMediaMetadata } from '@api/collections/metadata/utils/stored-media-metadata.util';
 import { MusicsService } from '@api/collections/musics/services/musics.service';
 import { AvatarVideoGenerationService } from '@api/collections/videos/services/avatar-video-generation.service';
 import { VideoQaContinuityResolverService } from '@api/collections/workflows/services/video-qa-continuity-resolver.service';
@@ -14,6 +15,7 @@ import {
 } from '@api/collections/workflows/utils/annotation-image-render.util';
 import { buildCaptionBurnStyleFromConfig } from '@api/collections/workflows/utils/caption-burn-style.util';
 import { renderGridCells } from '@api/collections/workflows/utils/grid-image-render.util';
+import { toWorkflowStitchRequest } from '@api/collections/workflows/utils/workflow-stitch-request.util';
 import { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { FileQueueService } from '@api/services/files-microservice/queue/file-queue.service';
 import { HeyGenSubmissionRejectedError } from '@api/services/integrations/heygen/errors/heygen-submission-rejected.error';
@@ -21,9 +23,9 @@ import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-m
 import {
   resolveAssetProcessingUrl,
   resolveIngredientProcessingUrl,
+  resolveLibraryMediaUrl,
 } from '@api/services/media-urls/processing-media-url.util';
 import { VideoStitchService } from '@api/services/video-stitch/video-stitch.service';
-import type { VideoStitchRequest } from '@api/services/video-stitch/video-stitch.types';
 import { WhisperService } from '@api/services/whisper/whisper.service';
 import { SharedService } from '@api/shared/services/shared/shared.service';
 import {
@@ -37,13 +39,15 @@ import {
   MusicSourceType,
   TransformationCategory,
 } from '@genfeedai/contracts';
-import type { CoverTitlePlacement } from '@genfeedai/contracts/interfaces';
+import type {
+  CoverTitlePlacement,
+  UploadSource,
+} from '@genfeedai/contracts/interfaces';
 import {
   createVideoQaExecutor,
   createVideoStitchExecutor,
   type ExecutableNode,
   prepareAnnotationShapes,
-  type VideoStitchProcessorParams,
   type WorkflowEngine,
 } from '@genfeedai/workflows/engine';
 import { ConfigService } from '@libs/config/config.service';
@@ -51,36 +55,8 @@ import { Traced } from '@libs/tracing/traced';
 import { getUserRoomName } from '@libs/websockets/room-name.util';
 import { Injectable, Optional } from '@nestjs/common';
 
+const LIBRARY_IMAGE_ID_PATTERN = /^[a-zA-Z0-9_-]+$/;
 const HTTP_PROTOCOL_PREFIX_PATTERN = /^https?:\/\//i;
-
-/** Maps a workflow videoStitch step onto the stitch service. */
-export function toWorkflowStitchRequest(
-  params: VideoStitchProcessorParams,
-  brandId: string,
-  clipIds: string[],
-): VideoStitchRequest {
-  return {
-    brandId,
-    callerKind: 'workflow',
-    clipIds,
-    idempotencyKey: `workflow:${params.runId}:${params.nodeId}`,
-    organizationId: params.organizationId,
-    ...(params.parentId ? { parentId: params.parentId } : {}),
-    ...(params.providerData ? { providerData: params.providerData } : {}),
-    ...(params.executionId ? { workflowExecutionId: params.executionId } : {}),
-    settings: {
-      ...(params.easeToHold
-        ? { easeToHold: true, isMuteVideoAudio: true }
-        : {}),
-      ...(params.isEndCardEnabled === false ? { isEndCardEnabled: false } : {}),
-      transition: params.transition,
-      ...(params.transitionDuration !== undefined
-        ? { transitionDuration: params.transitionDuration }
-        : {}),
-    },
-    userId: params.userId,
-  };
-}
 
 @Traced()
 @Injectable()
@@ -176,9 +152,13 @@ export class WorkflowMediaProcessingExecutorRegistrarService {
         files,
         context,
         source,
-        rendered,
+        {
+          contentType: 'image/png',
+          data: rendered.data,
+          type: FileInputType.BUFFER,
+        },
         MetadataExtension.PNG,
-        'image/png',
+        rendered,
       );
     });
   }
@@ -204,9 +184,13 @@ export class WorkflowMediaProcessingExecutorRegistrarService {
           files,
           context,
           source,
-          cell.output,
+          {
+            contentType: cell.contentType,
+            data: cell.output.data,
+            type: FileInputType.BUFFER,
+          },
           cell.extension,
-          cell.contentType,
+          cell.output,
         );
         images.push(saved.image);
       }
@@ -221,9 +205,9 @@ export class WorkflowMediaProcessingExecutorRegistrarService {
     files: FilesClientService,
     context: { organizationId: string; userId: string },
     source: { id: string; brandId: string },
-    rendered: { data: Buffer; height: number; width: number },
+    upload: UploadSource,
     extension: MetadataExtension,
-    contentType: string,
+    dimensions?: { height: number; width: number },
   ) {
     const brandId = source.brandId;
     const pending = await this.helper.createWorkflowOutputIngredient({
@@ -236,21 +220,19 @@ export class WorkflowMediaProcessingExecutorRegistrarService {
       userId: context.userId,
     });
     try {
-      const uploaded = await files.uploadToS3(pending.ingredientId, 'images', {
-        contentType,
-        data: rendered.data,
-        type: FileInputType.BUFFER,
-      });
+      const uploaded = await files.uploadToS3(
+        pending.ingredientId,
+        'images',
+        upload,
+      );
       if (typeof uploaded.s3Key !== 'string' || !uploaded.s3Key) {
         throw new Error('Workflow image upload returned no object key');
       }
       await this.helper.patchMetadata(
         pending.metadataId,
         new MetadataEntity({
-          height: rendered.height,
-          publicUrl: uploaded.publicUrl,
-          s3Key: uploaded.s3Key,
-          width: rendered.width,
+          height: dimensions?.height ?? uploaded.height,
+          width: dimensions?.width ?? uploaded.width,
         }),
       );
       await this.helper.completeOutput(
@@ -320,6 +302,21 @@ export class WorkflowMediaProcessingExecutorRegistrarService {
     return this.helper.resolveConfiguredMediaInput(node, defaultCategory);
   }
 
+  /** Signs a stable Library URL; leaves every other URL alone. */
+  private fetchableUrl(
+    organizationId: string,
+    mediaUrl: string,
+  ): Promise<string> {
+    return resolveLibraryMediaUrl(
+      {
+        authorizedMediaUrls: this.authorizedMediaUrls,
+        configService: this.configService,
+      },
+      organizationId,
+      mediaUrl,
+    );
+  }
+
   private registerAvatarVideoExecutor(engine: WorkflowEngine): void {
     const avatarVideoGenerationService = this.avatarVideoGenerationService;
 
@@ -329,6 +326,31 @@ export class WorkflowMediaProcessingExecutorRegistrarService {
 
     engine.registerExecutor('aiAvatarVideo', async (node, inputs, context) => {
       const script = this.helper.getRequiredStringInput(inputs, 'script');
+      const photo = this.helper.getOptionalStringInput(inputs, 'photoUrl');
+      const photoUrl =
+        photo && LIBRARY_IMAGE_ID_PATTERN.test(photo)
+          ? await resolveIngredientProcessingUrl(
+              {
+                authorizedMediaUrls: this.authorizedMediaUrls,
+                configService: this.configService,
+              },
+              context.organizationId,
+              photo,
+              'images',
+            )
+          : photo && (await this.fetchableUrl(context.organizationId, photo));
+      // Speech nodes emit a Library URL. Resolve the saved narration in the
+      // caller's organization so billing and HeyGen use the same audio.
+      const audioUrl = this.helper.getOptionalStringInput(inputs, 'audioUrl');
+      const audioId = audioUrl && this.helper.extractIngredientId(audioUrl);
+      const narration =
+        audioId && this.helper.buildMusicIngredientUrl(audioId) === audioUrl
+          ? { audioIngredientId: audioId }
+          : {
+              audioUrl:
+                audioUrl &&
+                (await this.fetchableUrl(context.organizationId, audioUrl)),
+            };
       let continuationId: string | undefined;
       let result: Awaited<
         ReturnType<AvatarVideoGenerationService['generateAvatarVideo']>
@@ -339,12 +361,15 @@ export class WorkflowMediaProcessingExecutorRegistrarService {
             aspectRatio: this.helper.getAspectRatioConfig(
               node.config.aspectRatio,
             ),
-            audioUrl: this.helper.getOptionalStringInput(inputs, 'audioUrl'),
+            ...narration,
             clonedVoiceId: this.helper.getOptionalStringInput(
               inputs,
               'clonedVoiceId',
             ),
-            photoUrl: this.helper.getOptionalStringInput(inputs, 'photoUrl'),
+            model:
+              this.helper.getOptionalStringInput(inputs, 'model') ??
+              this.helper.readConfigString(node.config, 'model'),
+            photoUrl,
             text: script,
             useIdentity:
               node.config.useIdentityDefaults === undefined
@@ -510,7 +535,7 @@ export class WorkflowMediaProcessingExecutorRegistrarService {
         });
         await metadataService.patch(
           metadataData.id,
-          new MetadataEntity(uploaded),
+          new MetadataEntity(toStoredMediaMetadata(uploaded)),
         );
 
         return {
@@ -648,11 +673,7 @@ export class WorkflowMediaProcessingExecutorRegistrarService {
         });
         await this.helper.patchMetadata(
           pending.metadataId,
-          new MetadataEntity({
-            duration: result.duration,
-            publicUrl: result.publicUrl,
-            s3Key: result.s3Key,
-          }),
+          new MetadataEntity({ duration: result.duration }),
         );
         await this.helper.completeOutput(
           pending.ingredientId,
@@ -688,7 +709,10 @@ export class WorkflowMediaProcessingExecutorRegistrarService {
           blackDurationSeconds: params.blackDurationSeconds,
           freezeDurationSeconds: params.freezeDurationSeconds,
           isContactSheetEnabled: params.isContactSheetEnabled,
-          videoUrl: params.videoUrl,
+          videoUrl: await this.fetchableUrl(
+            params.organizationId,
+            params.videoUrl,
+          ),
         }),
       continuityResolver
         ? async (params) => {
@@ -725,9 +749,9 @@ export class WorkflowMediaProcessingExecutorRegistrarService {
 
   /**
    * Continuity QA compares pixels, so ingredient ids must become reachable
-   * image URLs. Already-absolute URLs pass through; unresolvable ids are
-   * dropped so the executor can skip with canonical_references_unavailable
-   * instead of inventing a pass.
+   * image URLs and Library URLs must be signed. Other absolute URLs pass
+   * through; unresolvable references are dropped so the executor can skip with
+   * canonical_references_unavailable instead of inventing a pass.
    */
   private async resolveContinuityReferenceUrls(
     values: readonly string[],
@@ -741,11 +765,11 @@ export class WorkflowMediaProcessingExecutorRegistrarService {
       if (trimmed.length === 0) {
         continue;
       }
-      if (HTTP_PROTOCOL_PREFIX_PATTERN.test(trimmed)) {
-        resolved.push(trimmed);
-        continue;
-      }
       try {
+        if (HTTP_PROTOCOL_PREFIX_PATTERN.test(trimmed)) {
+          resolved.push(await this.fetchableUrl(organizationId, trimmed));
+          continue;
+        }
         const asset = await this.helper.requireMediaAsset(
           trimmed,
           organizationId,
@@ -855,27 +879,24 @@ export class WorkflowMediaProcessingExecutorRegistrarService {
     engine.registerExecutor(
       'videoFrameExtract',
       async (_node, inputs, context) => {
-        const source = inputs.get('video');
-        const videoUrl = this.helper.extractMediaUrl(source);
-        const ingredientId = this.helper.extractIngredientId(source);
-        if (!videoUrl || !ingredientId) {
+        const video = inputs.get('video');
+        const videoUrl = this.helper.extractMediaUrl(video);
+        if (!videoUrl) {
           throw new Error(
             'videoFrameExtract requires a source video ingredient URL',
           );
         }
+        const source = await this.helper.requireMediaAsset(
+          video,
+          context.organizationId,
+          [IngredientCategory.VIDEO],
+        );
 
         const providerVideoUrl = this.configService
           .isAuthorizedMediaDeliveryEnabled
-          ? await this.processingMediaUrl(
-              context.organizationId,
-              await this.helper.requireMediaAsset(
-                ingredientId,
-                context.organizationId,
-                [IngredientCategory.VIDEO],
-              ),
-            )
+          ? await this.processingMediaUrl(context.organizationId, source)
           : await filesClientService.getPresignedDownloadUrl(
-              ingredientId,
+              source.id,
               'videos',
             );
 
@@ -903,17 +924,25 @@ export class WorkflowMediaProcessingExecutorRegistrarService {
           selectionMode === 'last'
             ? Math.max(0, metadata.duration - 0.05)
             : requestedTimestamp;
-        const frameUrl = await filesClientService.generateThumbnail(
+        // `isCover` keeps the still off the video's own thumbnail key.
+        const still = await filesClientService.generateThumbnail(
           providerVideoUrl,
-          ingredientId,
+          source.id,
           timestamp,
+          metadata.width,
+          undefined,
+          true,
+        );
+        // Providers refuse thumbnail URLs, so the frame becomes a Library image.
+        const { image } = await this.saveWorkflowImage(
+          filesClientService,
+          context,
+          source,
+          { type: FileInputType.URL, url: still.thumbnailUrl },
+          MetadataExtension.JPG,
         );
 
-        return {
-          image: frameUrl,
-          last_frame: frameUrl,
-          sourceVideo: videoUrl,
-        };
+        return { image, last_frame: image, sourceVideo: videoUrl };
       },
     );
   }

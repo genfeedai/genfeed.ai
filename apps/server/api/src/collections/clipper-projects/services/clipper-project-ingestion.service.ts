@@ -24,6 +24,7 @@ import {
 import {
   isRejectedUpload,
   readAcceptedUploadedSource,
+  resolveClipperUploadSettings,
 } from '@api/collections/clipper-projects/services/clipper-upload-source.util';
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import {
@@ -40,6 +41,7 @@ import {
   type ClipperSourceContract,
   DEFAULT_CLIP_RESULT_MODE,
 } from '@genfeedai/contracts/interfaces';
+import { podcastSettings } from '@genfeedai/workflows/contracts';
 import { ConfigService } from '@libs/config/config.service';
 import { resolveIngredientMediaUrl } from '@libs/media/media-url.util';
 import { Traced } from '@libs/tracing/traced';
@@ -253,11 +255,15 @@ export class ClipperProjectIngestionService {
     dto: AnalyzeYoutubeDto,
   ): Promise<ClipperProjectAnalysisResult> {
     const orgId = user.organizationId;
+    const preset = podcastSettings(dto.name);
     const userId = user.userId ?? user.id;
     const brandId = await this.resolveStartBrandId(
       orgId,
       dto.draftProjectId,
-      dto.brandId,
+      dto.brandId ??
+        (preset.preset && !dto.draftProjectId
+          ? user.brandId || undefined
+          : undefined),
     );
     const identity = await this.clipperIdentityResolutionService.resolve({
       brandId,
@@ -281,6 +287,7 @@ export class ClipperProjectIngestionService {
         minDuration: 15,
         minViralityScore: dto.minViralityScore ?? 50,
         mode: DEFAULT_CLIP_RESULT_MODE,
+        ...preset,
       },
       sourceVideoUrl: dto.youtubeUrl,
       source,
@@ -325,23 +332,17 @@ export class ClipperProjectIngestionService {
     dto: PrepareClipperUploadDto,
   ): Promise<PrepareClipperUploadResult> {
     const userId = user.userId ?? user.id;
-    const flow = dto.flow ?? 'quick';
-    const mode = dto.mode ?? DEFAULT_CLIP_RESULT_MODE;
-
-    if (
-      flow === 'quick' &&
-      dto.contentType.startsWith('audio/') &&
-      mode === 'raw-cut'
-    ) {
-      throw new BadRequestException(
-        'Audio sources require avatar mode because raw-cut clips need source video.',
-      );
-    }
-    if (dto.brandId) {
+    const uploadSettings = resolveClipperUploadSettings(dto);
+    const brandId =
+      dto.brandId ??
+      (uploadSettings.preset === 'podcast'
+        ? user.brandId || undefined
+        : undefined);
+    if (brandId) {
       // A brand outside the caller's organization is refused before any
       // upload record exists or the project is pointed at it.
       await this.clipperIdentityResolutionService.resolve({
-        brandId: dto.brandId,
+        brandId,
         organizationId: user.organizationId,
       });
     }
@@ -386,7 +387,7 @@ export class ClipperProjectIngestionService {
       fingerprint: hashClipperSource(
         `${upload.id}:${dto.filename}:${dto.sizeBytes}:${dto.contentType}`,
       ),
-      flow,
+      flow: uploadSettings.flow,
       ingredientId: upload.id,
       kind: 'upload',
       maxRetries: DEFAULT_CLIP_SOURCE_MAX_RETRIES,
@@ -398,7 +399,7 @@ export class ClipperProjectIngestionService {
     };
 
     const projectInput: ClipperProjectCreateInput = {
-      brandId: dto.brandId,
+      brandId,
       language: dto.language ?? 'en',
       name: dto.name ?? dto.filename,
       organizationId: user.organizationId,
@@ -408,13 +409,12 @@ export class ClipperProjectIngestionService {
         avatarId: dto.avatarId,
         avatarProvider: dto.avatarProvider,
         captionStyle: 'default',
-        flow,
+        ...uploadSettings,
         language: dto.language ?? 'en',
         maxClips: dto.maxClips ?? 10,
         maxDuration: 90,
         minDuration: 15,
         minViralityScore: dto.minViralityScore ?? 50,
-        mode,
         voiceId: dto.voiceId,
       },
       source,
