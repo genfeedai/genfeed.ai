@@ -1,5 +1,6 @@
 import { nativeThemeColors } from '@genfeedai/ui/semantic/mobile';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useRouter } from 'expo-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { setPreferenceMock, useMobileThemeMock } = vi.hoisted(() => ({
@@ -23,6 +24,35 @@ describe('mobile Settings', () => {
       resolvedTheme: 'dark',
       setPreference: setPreferenceMock,
     });
+  });
+
+  it('opens every pinned tool through the native router', () => {
+    const push = vi.fn();
+    vi.mocked(useRouter).mockReturnValue({ ...useRouter(), push });
+    render(<Settings />);
+    for (const label of [
+      'Create',
+      'Review',
+      'Analytics',
+      'Workspace',
+      'Discovery',
+      'Ads',
+      'Messages',
+      'Playground',
+      'Newsletter',
+      'Storyboard',
+      'Turbo',
+      'Motion',
+      'Clipper',
+      'Editor',
+      'Workflows',
+      'Publishing',
+      'All apps',
+    ]) {
+      fireEvent.click(screen.getByRole('button', { name: label }));
+      expect(push.mock.lastCall?.[0]).toMatch(/^\/(?:tools\/)?[a-z-]+$/);
+      push.mockClear();
+    }
   });
 
   it('offers accessible System, Light, and Dark appearance controls', () => {
