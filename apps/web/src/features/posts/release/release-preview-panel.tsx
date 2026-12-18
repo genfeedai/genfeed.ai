@@ -98,7 +98,8 @@ function ReleaseGlobalPreview({
               <ReleaseTargetStateBadge
                 className="ml-auto"
                 executionState={target.executionState}
-                isInboxDelivery={target.isInboxDelivery}
+                isProviderDraft={target.isProviderDraft}
+                platform={target.platform}
               />
             </li>
           );

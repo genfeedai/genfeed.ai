@@ -3366,6 +3366,38 @@ describe('ScheduledPostDeliveryService', () => {
     );
   });
 
+  it('holds thread children when the provider only created a draft', async () => {
+    const publishThreadChildren = vi.fn().mockResolvedValue(undefined);
+    mocks.publisherFactory.getPublisher.mockReturnValue({
+      publish: vi.fn().mockResolvedValue({
+        executionState: TargetExecutionState.PUBLISHED,
+        externalId: 'article-draft-1',
+        isProviderDraft: true,
+        platform: CredentialPlatform.TWITTER,
+        success: true,
+        url: 'https://x.com/compose/articles/edit/article-draft-1',
+      }),
+      publishThreadChildren,
+      supportsThreads: true,
+    });
+
+    await executeDelivery(
+      mocks,
+      createScheduledPost({ children: [{ id: 'child-1' }] }),
+      'scheduled_sweep',
+    );
+
+    expect(publishThreadChildren).not.toHaveBeenCalled();
+    expect(
+      mocks.schedulerPublishStateService.transitionPost,
+    ).not.toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'child-1' }),
+      expect.anything(),
+      expect.anything(),
+      expect.anything(),
+    );
+  });
+
   it('reports replies that are not SCHEDULED when the parent publishes', async () => {
     vi.mocked(Sentry.captureMessage).mockClear();
     mocks.prisma.post.findMany.mockResolvedValue([

@@ -1,4 +1,4 @@
-import { TIKTOK_INBOX_DELIVERY_LABEL } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
+import { describeProviderDraft } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import { stripHtmlToPlainText } from '@genfeedai/helpers/security/strip-html.helper';
 import type {
   McpCard,
@@ -93,11 +93,12 @@ const LINK_KEYS = [
   'projectUrl',
   'appUrl',
   'publishedUrl',
+  'draftUrl',
   'permalink',
   'url',
 ];
 /** The links whose name says what opens. */
-const LINK_NAME_PATTERN = /^(authorization|review|editor|project)Url$/;
+const LINK_NAME_PATTERN = /^(authorization|review|editor|project|draft)Url$/;
 const KIND_KEYS = ['kind', 'type', 'category', 'platform'];
 const AUTHOR_KEYS = ['author', 'authorName', 'senderName', 'from', 'role'];
 
@@ -505,10 +506,10 @@ function genericCard(
   const body = firstProse(row, BODY_KEYS);
   const passages =
     !body && isRow === isWhole ? excerpts(row, isWhole) : { value: '' };
-  // `published` is also what a TikTok Inbox receipt reads; it is not live.
-  const isInboxDelivery = row.isInboxDelivery === true;
-  const status = isInboxDelivery
-    ? TIKTOK_INBOX_DELIVERY_LABEL
+  // A draft delivered to the provider is not live; say where it waits.
+  const isProviderDraft = row.isProviderDraft === true;
+  const status = isProviderDraft
+    ? describeProviderDraft(text(row, 'platform'))
     : text(row, ...STATUS_KEYS);
   const linkKey = LINK_KEYS.find((key) => safeCardUrl(text(row, key)));
   const url = linkKey && safeCardUrl(text(row, linkKey));
@@ -522,8 +523,8 @@ function genericCard(
       ? [
           proseKey(row, titleKeys),
           proseKey(row, BODY_KEYS),
-          ...(isInboxDelivery
-            ? [...STATUS_KEYS, 'isInboxDelivery']
+          ...(isProviderDraft
+            ? [...STATUS_KEYS, 'isProviderDraft']
             : [STATUS_KEYS.find((key) => text(row, key))]),
           DATE_KEYS.find((key) => text(row, key)),
         ].filter((key) => key !== undefined)

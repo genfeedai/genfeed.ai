@@ -32,7 +32,7 @@ import {
   type CreateReleaseGroupInput,
   createReleaseGroupSchema,
   deriveReleaseStatusProjectionFromTargets,
-  isTikTokInboxDelivered,
+  isProviderDraftDelivered,
   type ReleaseAttachmentInput,
   type ReleaseMediaReferenceInput,
   releaseRollupTargetState,
@@ -316,7 +316,7 @@ export class PostGroupContractService {
       organizationId: group.organizationId,
       ownerId: group.ownerId,
       postingSetId: group.postingSetId,
-      publishedAt: this.toIso(group.publishedAt),
+      publishedAt: this.releasePublishedAt(group, targets),
       rssFeedItemId: group.rssFeedItemId,
       rssSourceId: group.rssSourceId,
       recurrence: this.asJsonObject<IReleaseGroup['recurrence']>(
@@ -711,7 +711,7 @@ export class PostGroupContractService {
       id: target.id,
       idempotencyKey: target.targetIdempotencyKey,
       isDeleted: target.isDeleted,
-      isInboxDelivery: isTikTokInboxDelivered(target),
+      isProviderDraft: isProviderDraftDelivered(target),
       lastAttemptAt: this.toIso(target.lastAttemptAt),
       order: target.order,
       platform: target.platform as CredentialPlatform,
@@ -892,10 +892,27 @@ export class PostGroupContractService {
   ): IReleaseTargetSummary {
     const summary: IReleaseTargetSummary = { total: targets.length };
     for (const target of targets) {
-      const state = target.targetExecutionState as TargetExecutionState;
+      const state = releaseRollupTargetState(target) as TargetExecutionState;
       summary[state] = (summary[state] ?? 0) + 1;
     }
     return summary;
+  }
+
+  /**
+   * A release whose only finished targets are provider drafts has nothing live,
+   * whatever time an earlier rollup stamped on it.
+   */
+  private releasePublishedAt(
+    group: SchedulerPostGroup,
+    targets: readonly SchedulerPostTarget[],
+  ): string | null {
+    const isHeldAsDraft =
+      targets.some(isProviderDraftDelivered) &&
+      !targets.some(
+        (target) =>
+          releaseRollupTargetState(target) === TargetExecutionState.PUBLISHED,
+      );
+    return isHeldAsDraft ? null : this.toIso(group.publishedAt);
   }
 
   private toIso(value: Date | null): string | null {

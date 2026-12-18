@@ -1,3 +1,4 @@
+import { NOT_PROVIDER_DRAFT_WHERE } from '@api/collections/posts/services/post-provider-draft.filter';
 import { scopedWhere } from '@api/index';
 import {
   type GenfeedPublishOutcome,
@@ -67,6 +68,7 @@ export async function buildGenfeedPublishEvidence<TKey extends string>(
     },
     take: params.limit,
     where: scopedWhere(params.organizationId, {
+      ...NOT_PROVIDER_DRAFT_WHERE,
       credentialId: params.credentialId,
       targetExecutionState: { in: GENFEED_PUBLISH_OUTCOME_STATES },
     }),

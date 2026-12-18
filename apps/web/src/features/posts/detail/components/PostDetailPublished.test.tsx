@@ -14,7 +14,7 @@ vi.mock('next-intl', () => ({
     ({
       performance: 'Performance',
       publishedThread: 'Published thread',
-      tiktokInboxDraftThread: 'TikTok Inbox draft',
+      deliveredDraftThread: 'Delivered draft',
     })[key] ?? key,
 }));
 
@@ -52,17 +52,17 @@ describe('PostDetailPublished', () => {
     ).toBeInTheDocument();
   });
 
-  it('labels an Inbox delivery as a draft', () => {
+  it('labels a provider draft as a draft, not a published thread', () => {
     render(
       <PostDetailPublished
-        isTikTokInboxDelivered
+        isProviderDraftDelivered
         post="clip"
         postId="post-1"
       />,
     );
 
     expect(
-      screen.getByRole('region', { name: 'TikTok Inbox draft' }),
+      screen.getByRole('region', { name: 'Delivered draft' }),
     ).toHaveTextContent('clip');
   });
 });

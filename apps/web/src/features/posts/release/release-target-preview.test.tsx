@@ -14,6 +14,11 @@ import '@testing-library/jest-dom/vitest';
 
 const findOne = vi.fn();
 
+vi.mock('next-intl', async () => {
+  const { translateFromCatalog } = await import('@app-tests/next-intl.stub');
+  return { useTranslations: translateFromCatalog };
+});
+
 vi.mock('@helpers/auth/auth.helper', () => ({
   resolveAuthToken: vi.fn(async () => 'token-123'),
 }));
@@ -103,6 +108,33 @@ describe('ReleaseTargetPreview', () => {
     expect(thread).toHaveTextContent('@grok What is your take?');
     expect(thread).toHaveTextContent('Parent post failed');
     expect(thread).toHaveTextContent(TargetExecutionState.FAILED);
+  });
+
+  it('marks a thread the provider holds as a draft, not published', async () => {
+    const draft = {
+      isProviderDraft: true,
+      targetExecutionState: TargetExecutionState.PUBLISHED,
+    };
+    findOne.mockResolvedValue({
+      ...draft,
+      children: [{ ...draft, description: 'Reply', id: 'reply-1', order: 1 }],
+      description: 'Parent',
+      id: 'target-1',
+    });
+
+    render(
+      <ReleaseTargetPreview
+        release={release}
+        target={{
+          ...target(CredentialPlatform.TWITTER),
+          isProviderDraft: true,
+        }}
+      />,
+    );
+
+    const thread = await screen.findByTestId('thread-preview');
+    expect(thread).toHaveTextContent(/Draft on/);
+    expect(thread).not.toHaveTextContent(/published/i);
   });
 
   it('keeps the single platform preview for an X post without replies', async () => {

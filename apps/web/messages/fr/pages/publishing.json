@@ -263,6 +263,8 @@
   },
   "release": {
     "actions": {
+      "openDraft": "Ouvrir le brouillon",
+      "openDraftOnPlatform": "Ouvrir le brouillon sur {platform}",
       "reconnect": "Reconnecter {target}",
       "view": "Voir",
       "viewOnPlatform": "Voir sur {platform}"

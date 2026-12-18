@@ -34,21 +34,15 @@ import {
   isKnowledgeSourcePurpose,
 } from '@api/collections/contexts/utils/knowledge-source.util';
 import { chunkText } from '@api/collections/contexts/utils/text-chunker.util';
+import { PUBLISHED_AND_LIVE_WHERE } from '@api/collections/posts/services/post-provider-draft.filter';
 import { HandleErrors } from '@api/helpers/decorators/error-handler.decorator';
 import { buildPaginatedResult } from '@api/helpers/utils/paginated-result/paginated-result.util';
 import { scopedWhere } from '@api/index';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { findOrThrow } from '@api/shared/utils/find-or-throw/find-or-throw.util';
 import type { AggregatePaginateResult } from '@api/types/aggregate-paginate-result';
-import {
-  PostVisibility,
-  parsePlatform,
-  TargetExecutionState,
-} from '@genfeedai/contracts';
-import {
-  postExecutionStateReadFilter,
-  postVisibilityReadFilter,
-} from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
+import { PostVisibility, parsePlatform } from '@genfeedai/contracts';
+import { postVisibilityReadFilter } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import type { KnowledgeRetrievalCitation } from '@genfeedai/contracts/interfaces';
 import type { ContextEmbeddingBackfillInput } from '@genfeedai/contracts/interfaces/knowledge-base/context-embedding.interface';
 import { Prisma } from '@genfeedai/prisma';
@@ -570,7 +564,7 @@ export class ContextsService {
           brandId: dto.brandId.toString(),
           platform,
           AND: [
-            postExecutionStateReadFilter(TargetExecutionState.PUBLISHED),
+            PUBLISHED_AND_LIVE_WHERE,
             postVisibilityReadFilter(PostVisibility.PUBLIC),
           ],
           ...(dto.dateRange

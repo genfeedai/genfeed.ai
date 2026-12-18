@@ -67,7 +67,7 @@ export const postAttributes = createEntityAttributes([
   'publishedAt',
   'status',
   'targetExecutionState',
-  'isInboxDelivery',
+  'isProviderDraft',
   'visibility',
   'platform',
   'externalId',

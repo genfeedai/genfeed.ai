@@ -4,8 +4,9 @@ import {
   ButtonSize,
   ButtonVariant,
   CredentialPlatform,
+  formatPlatformLabel,
 } from '@genfeedai/contracts';
-import { isTikTokInboxDelivered } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
+import { isProviderDraftDelivered } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
 import { getPlatformIcon } from '@helpers/ui/platform-icon/platform-icon.helper';
 import { Button } from '@ui/primitives/button';
@@ -34,7 +35,8 @@ const DOCK_CLASS_NAME =
 /**
  * The pinned "When" dock at the bottom of the inspector. Publishing lives here:
  * Now publishes immediately, Schedule reveals the date picker. Published posts
- * show their publish time and a link to the live post instead.
+ * show a link to the live post instead, and a draft the provider holds says
+ * where to finish it.
  */
 export default function PostSidebarWhenDock({
   post,
@@ -66,12 +68,31 @@ export default function PostSidebarWhenDock({
     setMode('schedule');
   }
 
-  if (isTikTokInboxDelivered(post)) {
+  if (isProviderDraftDelivered(post)) {
+    const platform =
+      formatPlatformLabel(post.platform) ??
+      inspectorTranslate('unknownPlatform');
     return (
       <div className={DOCK_CLASS_NAME} data-testid="post-when-dock">
         <p className="text-sm text-muted-foreground">
-          {inspectorTranslate('tiktokInboxFinish')}
+          {post.platform === CredentialPlatform.TIKTOK
+            ? inspectorTranslate('tiktokInboxFinish')
+            : inspectorTranslate('providerDraftFinish', { platform })}
         </p>
+        {post.url ? (
+          <Button
+            asChild
+            ariaLabel={inspectorTranslate('providerDraftOpenOn', { platform })}
+            variant={ButtonVariant.SECONDARY}
+            withWrapper={false}
+            className="w-full"
+          >
+            <Link href={post.url} target="_blank" rel="noopener noreferrer">
+              {post.platform ? getPlatformIcon(post.platform, 'size-4') : null}
+              {inspectorTranslate('providerDraftOpen')}
+            </Link>
+          </Button>
+        ) : null}
       </div>
     );
   }

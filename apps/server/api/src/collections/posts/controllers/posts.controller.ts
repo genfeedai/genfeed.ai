@@ -27,7 +27,7 @@ import {
   NOT_LIVE_WHERE,
   PUBLISHED_AND_LIVE_WHERE,
   postRollupExecutionStateFilter,
-} from '@api/collections/posts/services/post-inbox-delivery.filter';
+} from '@api/collections/posts/services/post-provider-draft.filter';
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
@@ -302,7 +302,7 @@ export class PostsController extends BaseCRUDController<
 
     const executionState = query.executionState;
     const axisFilters: Record<string, unknown>[] = [];
-    // An Inbox receipt reads `published` but is not a live post, so it is
+    // A provider draft reads `published` but is not a live post, so it is
     // listed as a draft and never counted as posted.
     if (executionState) {
       axisFilters.push(postRollupExecutionStateFilter(executionState));

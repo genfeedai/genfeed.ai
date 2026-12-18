@@ -12,7 +12,7 @@ import { IngredientsService } from '@api/collections/ingredients/services/ingred
 import { OrganizationLogoService } from '@api/collections/organizations/services/organization-logo.service';
 import { OrganizationsService } from '@api/collections/organizations/services/organizations.service';
 import { PersonasService } from '@api/collections/personas/services/personas.service';
-import { postRollupExecutionStateFilter } from '@api/collections/posts/services/post-inbox-delivery.filter';
+import { postRollupExecutionStateFilter } from '@api/collections/posts/services/post-provider-draft.filter';
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import { UsersService } from '@api/collections/users/services/users.service';
 import { IngredientFilterUtil } from '@api/helpers/utils/ingredient-filter/ingredient-filter.util';

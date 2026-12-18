@@ -15,6 +15,7 @@ const user = {
 
 const edited: PostPlatformEditResult = {
   description: 'Updated copy',
+  draftUrl: null,
   editedOnPlatform: true,
   label: null,
   platform: 'linkedin',

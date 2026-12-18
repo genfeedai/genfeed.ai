@@ -400,9 +400,9 @@ export const SERIALIZER_PROJECTIONS: Record<string, readonly string[]> = {
     'analytics',
     'avgEngagementRate',
     'evalScore',
-    // Derived on read from platform, state, externalId and the publish markers
-    // (isTikTokInboxDelivered), never stored.
-    'isInboxDelivery',
+    // Derived on read from state, externalId and the publish markers
+    // (isProviderDraftDelivered), never stored.
+    'isProviderDraft',
     'totalComments',
     'totalLikes',
     'totalSaves',

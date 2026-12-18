@@ -32,8 +32,8 @@ export interface PublishingContentLibraryItem {
   accounts?: PublishingContentAccount[];
   channels?: string[];
   format?: PublishingContentFormat;
-  /** Every channel is a TikTok Inbox receipt: delivered, not a live post. */
-  isInboxDelivery?: boolean;
+  /** Every channel is a draft the provider holds: delivered, not a live post. */
+  isProviderDraft?: boolean;
   /** First media item of a social post; `null` when the post is text only. */
   media?: PublishingContentMedia | null;
   release?: IReleaseGroup;
@@ -130,11 +130,11 @@ export async function collectPublishingReleasePages(
   return result;
 }
 
-/** The release holds only TikTok Inbox receipts, so nothing in it is live. */
-function isInboxOnlyRelease(release: IReleaseGroup): boolean {
+/** The release holds only provider drafts, so nothing in it is live. */
+function isProviderDraftOnlyRelease(release: IReleaseGroup): boolean {
   const targets = Array.isArray(release.targets) ? release.targets : [];
   return (
-    targets.length > 0 && targets.every((target) => target.isInboxDelivery)
+    targets.length > 0 && targets.every((target) => target.isProviderDraft)
   );
 }
 
@@ -362,7 +362,7 @@ export function createPublishingContentLibraryItems({
       ),
       createdAt: release.createdAt,
       id: release.id,
-      isInboxDelivery: isInboxOnlyRelease(release),
+      isProviderDraft: isProviderDraftOnlyRelease(release),
       media: toReleaseMedia(
         release.media,
         ingredientsByAssetId,
@@ -400,7 +400,7 @@ export function createPublishingContentLibraryItems({
       format: resolvePostFormat(post),
       id: post.id,
       targetError: post.targetError,
-      isInboxDelivery: post.isInboxDelivery === true,
+      isProviderDraft: post.isProviderDraft === true,
       media: toPostMedia(firstLiveIngredient(post.ingredients)),
       publishedAt: post.publishedAt
         ? new Date(post.publishedAt).toISOString()
@@ -408,8 +408,8 @@ export function createPublishingContentLibraryItems({
       scheduledAt: post.scheduledDate
         ? new Date(post.scheduledDate).toISOString()
         : null,
-      // An Inbox receipt is stored as published; it lists with the drafts.
-      status: post.isInboxDelivery ? 'draft' : normalizedStatus(post.status),
+      // A provider draft is stored as published; it lists with the drafts.
+      status: post.isProviderDraft ? 'draft' : normalizedStatus(post.status),
       summary: stripHtmlToSingleLine(post.description),
       title:
         post.label?.trim() ||

@@ -4,6 +4,7 @@ import PlatformPreview from '@ui/posts/platform-preview/PlatformPreview';
 import { useTranslations } from 'next-intl';
 import { isTargetLive } from '@/features/posts/shared/release-status.helpers';
 import { useAccountLinks } from '@/features/posts/shared/use-account-links';
+import { useProviderDraftLabel } from '@/features/posts/shared/use-provider-draft-label';
 import type { TargetPreviewProps } from '@/props/ui/previews.props';
 import { buildTargetPreview } from './preview.helpers';
 
@@ -14,16 +15,16 @@ export default function TargetPreview({
   ...props
 }: TargetPreviewProps) {
   const translate = useTranslations('ui.platformPreview');
-  const inspector = useTranslations('ui.postDetailInspector');
+  const providerDraftLabel = useProviderDraftLabel();
   const accountLinks = useAccountLinks(
     hasAccountLinks && props.credential.externalHandle?.trim()
       ? props.credential
       : null,
   );
   const isPublished = isTargetLive(props.target);
-  const isDelivered = props.target.isInboxDelivery === true;
+  const isDelivered = props.target.isProviderDraft === true;
   const statusLabel = isDelivered
-    ? inspector('tiktokInboxDelivered')
+    ? providerDraftLabel(props.target.platform)
     : isPublished
       ? translate('published')
       : undefined;

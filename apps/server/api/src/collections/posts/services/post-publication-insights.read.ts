@@ -1,3 +1,4 @@
+import { NOT_PROVIDER_DRAFT_WHERE } from '@api/collections/posts/services/post-provider-draft.filter';
 import {
   extensionPublicationAnalyticsAvailability,
   extensionPublicationAuthorMatchesCredential,
@@ -190,7 +191,7 @@ function publicationWhere(
     ...(query.source ? { source: query.source } : {}),
     ...(query.credentialId ? { credentialId: { in: query.credentialId } } : {}),
     ...(query.externalId ? { externalId: query.externalId } : {}),
-    ...(filters.length ? { AND: filters } : {}),
+    AND: [...filters, NOT_PROVIDER_DRAFT_WHERE],
   });
 }
 

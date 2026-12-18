@@ -1,5 +1,5 @@
 import type { AgentStrategiesService } from '@api/collections/agent-strategies/services/agent-strategies.service';
-import { PUBLISHED_AND_LIVE_WHERE } from '@api/collections/posts/services/post-inbox-delivery.filter';
+import { PUBLISHED_AND_LIVE_WHERE } from '@api/collections/posts/services/post-provider-draft.filter';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import {
   AgentStrategyRunStatus,

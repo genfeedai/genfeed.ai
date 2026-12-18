@@ -1,3 +1,4 @@
+import { PUBLISHED_AND_LIVE_WHERE } from '@api/collections/posts/services/post-provider-draft.filter';
 import { PostsService } from '@api/collections/posts/services/posts.service';
 import { customLabels } from '@api/helpers/utils/pagination.util';
 import { ServerFunnelCaptureService } from '@api/services/analytics/server-funnel-capture.service';
@@ -8,7 +9,6 @@ import {
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import { ReleaseStatus, TargetExecutionState } from '@genfeedai/contracts';
-import { postExecutionStateReadFilter } from '@genfeedai/contracts/api-types/contracts';
 import {
   classifyPublishWebhookError,
   createPublishWebhookEventId,
@@ -19,7 +19,10 @@ import {
   publishWebhookPayloadSchema,
   redactPublishWebhookText,
 } from '@genfeedai/contracts/api-types/contracts/publish-webhook-events.contract';
-import { deriveReleaseStatusProjectionFromTargets } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
+import {
+  deriveReleaseStatusProjectionFromTargets,
+  isProviderDraftDelivered,
+} from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import {
   FIRST_SUCCESSFUL_PUBLISH_EVENT,
   POST_PUBLISHED_EVENT,
@@ -174,7 +177,7 @@ export class PublishEventWebhookService {
       const priorPublishCount = await prisma.post.count({
         where: scopedWhere(organizationId, {
           id: { not: postId },
-          ...postExecutionStateReadFilter(TargetExecutionState.PUBLISHED),
+          ...PUBLISHED_AND_LIVE_WHERE,
         }),
       });
       if (priorPublishCount > 0) {
@@ -538,6 +541,18 @@ function mapPostToTerminalTargetState(
   post: PublishWebhookPostSnapshot,
 ): TargetExecutionState.PUBLISHED | TargetExecutionState.FAILED | null {
   const executionState = readNonBlankStringOrNull(post.targetExecutionState);
+  // A draft the provider holds still waits on the person: the release is not
+  // finished, so no release event reports it as published.
+  if (
+    isProviderDraftDelivered({
+      externalId: readNonBlankStringOrNull(post.externalId),
+      publicationDate: toIsoString(post.publicationDate),
+      publishedAt: toIsoString(post.publishedAt),
+      targetExecutionState: executionState,
+    })
+  ) {
+    return null;
+  }
   if (executionState === TargetExecutionState.PUBLISHED) {
     return TargetExecutionState.PUBLISHED;
   }

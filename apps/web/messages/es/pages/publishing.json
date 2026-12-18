@@ -263,6 +263,8 @@
   },
   "release": {
     "actions": {
+      "openDraft": "Abrir borrador",
+      "openDraftOnPlatform": "Abrir borrador en {platform}",
       "reconnect": "Reconectar {target}",
       "view": "Ver",
       "viewOnPlatform": "Ver en {platform}"

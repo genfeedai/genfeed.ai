@@ -18,7 +18,7 @@ export const channelTargetAttributes = createEntityAttributes([
   'validationIssues',
   'readiness',
   'executionState',
-  'isInboxDelivery',
+  'isProviderDraft',
   'source',
   'analytics',
   'externalProviderId',

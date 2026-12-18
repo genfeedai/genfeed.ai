@@ -23,6 +23,7 @@ const state = vi.hoisted(() => ({
 
 const platformEdited = vi.hoisted(() => ({
   description: 'Updated LinkedIn copy',
+  draftUrl: null,
   editedOnPlatform: true,
   label: null,
   platform: 'linkedin',
@@ -110,9 +111,26 @@ describe('posts edit command', () => {
     ]);
   });
 
+  it('prints the link of a draft the provider holds as a draft link', async () => {
+    state.editAnswer = {
+      ...platformEdited,
+      draftUrl: 'https://dev.to/a/a-title-temp-slug-1',
+      platform: 'devto',
+      publishedUrl: null,
+    };
+
+    await postsCommand.parseAsync(['edit', 'post-1', '--text', 'New copy', '--force'], {
+      from: 'user',
+    });
+
+    expect(state.lines).toContain('Draft URL: https://dev.to/a/a-title-temp-slug-1');
+    expect(state.lines.join('\n')).not.toContain('\nURL:');
+  });
+
   it('updates Genfeed only with --local-only and warns that the network copy was not changed', async () => {
     state.editAnswer = {
       description: 'Updated X copy',
+      draftUrl: null,
       editedOnPlatform: false,
       label: null,
       platform: 'twitter',

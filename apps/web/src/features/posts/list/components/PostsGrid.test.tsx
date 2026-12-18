@@ -184,7 +184,7 @@ describe('PostsGrid', () => {
         posts={[
           {
             ...basePost,
-            isInboxDelivery: true,
+            isProviderDraft: true,
             platform: Platform.TIKTOK,
             status: PostStatus.PUBLIC,
             targetExecutionState: TargetExecutionState.PUBLISHED,
@@ -198,6 +198,29 @@ describe('PostsGrid', () => {
 
     // The stubbed translator in this file renders the message key.
     expect(screen.getByText('tiktokInboxDelivered')).toBeInTheDocument();
+    expect(screen.queryByText(/^posted$/i)).not.toBeInTheDocument();
+  });
+
+  it('reads as a provider draft, not Posted, for a Dev.to draft', () => {
+    render(
+      <PostsGrid
+        posts={[
+          {
+            ...basePost,
+            isProviderDraft: true,
+            platform: Platform.DEV_TO,
+            status: PostStatus.PUBLIC,
+            targetExecutionState: TargetExecutionState.PUBLISHED,
+          } as IPost,
+        ]}
+        onPostEvaluated={vi.fn()}
+        primaryAction={primaryAction}
+        secondaryActions={[]}
+      />,
+    );
+
+    // The stubbed translator in this file renders the message key.
+    expect(screen.getByText('providerDraft')).toBeInTheDocument();
     expect(screen.queryByText(/^posted$/i)).not.toBeInTheDocument();
   });
 

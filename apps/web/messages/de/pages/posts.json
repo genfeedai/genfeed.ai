@@ -62,6 +62,7 @@
       "scheduling": "Wird geplant…",
       "threadLengthOption": "{count} Tweets",
       "threadLengthPrompt": "Länge des Threads wählen",
+      "openDraft": "Entwurf öffnen",
       "viewLivePost": "Live-Beitrag ansehen",
       "postDetail": "Beitragsdetails"
     },
@@ -92,7 +93,7 @@
     "composerLabel": "Beitragseditor",
     "performance": "Performance",
     "publishedThread": "Veröffentlichter Thread",
-    "tiktokInboxDraftThread": "TikTok-Posteingangsentwurf",
+    "deliveredDraftThread": "Zugestellter Entwurf",
     "contentLabel": "Inhalt",
     "choosePlatform": "Wählen Sie eine Plattform, um diesen Beitrag in der Vorschau zu sehen.",
     "threadFooter": {

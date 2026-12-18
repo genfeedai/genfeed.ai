@@ -3,7 +3,8 @@ import {
   classifyOwnAccountPost,
 } from '@api/collections/brands/services/brand-voice-corpus.service';
 import { VOICE_CORPUS_SAMPLE_CAP } from '@api/collections/brands/utils/brand-voice-corpus.util';
-import { SocialSourceType, TargetExecutionState } from '@genfeedai/contracts';
+import { PUBLISHED_AND_LIVE_WHERE } from '@api/collections/posts/services/post-provider-draft.filter';
+import { SocialSourceType } from '@genfeedai/contracts';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
 
@@ -84,7 +85,7 @@ describe('BrandVoiceCorpusService', () => {
           isDeleted: false,
           organizationId,
           quoteTweetId: null,
-          targetExecutionState: TargetExecutionState.PUBLISHED,
+          ...PUBLISHED_AND_LIVE_WHERE,
         },
       }),
     );

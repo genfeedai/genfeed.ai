@@ -1,4 +1,5 @@
 import { VariationGroupScoringService } from '@api/collections/content-performance/services/variation-group-scoring.service';
+import { PUBLISHED_AND_LIVE_WHERE } from '@api/collections/posts/services/post-provider-draft.filter';
 import type { PostsService } from '@api/collections/posts/services/posts.service';
 import { TargetExecutionState } from '@genfeedai/contracts';
 import { createMockLogger } from '@libs/logger/logger.mock';
@@ -113,7 +114,7 @@ describe('VariationGroupScoringService', () => {
         groupId: { not: null },
         isDeleted: false,
         organizationId,
-        targetExecutionState: TargetExecutionState.PUBLISHED,
+        ...PUBLISHED_AND_LIVE_WHERE,
       }),
     );
   });

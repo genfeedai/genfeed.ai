@@ -1,7 +1,7 @@
 'use client';
 
 import { CredentialPlatform, TargetExecutionState } from '@genfeedai/contracts';
-import { isTikTokInboxDelivered } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
+import { isProviderDraftDelivered } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import { toConnectedAccount } from '@genfeedai/helpers/publisher/connected-account.helper';
 import AccountPicker from '@ui/display/connected-account/AccountPicker';
 import ConnectedAccount from '@ui/display/connected-account/ConnectedAccount';
@@ -12,6 +12,7 @@ import { useTranslations } from 'next-intl';
 import { Fragment, type ReactNode } from 'react';
 import ReleaseTargetStateBadge from '@/features/posts/shared/ReleaseTargetStateBadge';
 import { useAccountLinks } from '@/features/posts/shared/use-account-links';
+import { useProviderDraftLabel } from '@/features/posts/shared/use-provider-draft-label';
 import type { PostSidebarDestinationProps } from '@/props/components/post-detail-sidebar.props';
 
 export function getPlatformLabel(
@@ -47,7 +48,9 @@ export default function PostSidebarDestination({
     post.platform,
     translate('unknownPlatform'),
   );
-  const whenValue = isPublished ? post.publicationDate : post.scheduledDate;
+  const providerDraftLabel = useProviderDraftLabel();
+  const isLive = isPublished && !isProviderDraftDelivered(post);
+  const whenValue = isLive ? post.publicationDate : post.scheduledDate;
   const isTikTokProcessing =
     post.platform === CredentialPlatform.TIKTOK &&
     post.targetExecutionState === TargetExecutionState.PUBLISHING;
@@ -75,9 +78,7 @@ export default function PostSidebarDestination({
       id: 'when',
       node: (
         <>
-          {isPublished
-            ? translate('publishedPrefix')
-            : translate('scheduledPrefix')}
+          {isLive ? translate('publishedPrefix') : translate('scheduledPrefix')}
           <DateText value={whenValue} />
         </>
       ),
@@ -140,9 +141,9 @@ export default function PostSidebarDestination({
         )}
 
         <div className="flex shrink-0 items-center gap-2">
-          {isTikTokInboxDelivered(post) ? (
+          {isProviderDraftDelivered(post) ? (
             <Badge variant="info" className="shrink-0">
-              {translate('tiktokInboxDelivered')}
+              {providerDraftLabel(post.platform)}
             </Badge>
           ) : isTikTokProcessing ? (
             <Badge variant="info" className="shrink-0">

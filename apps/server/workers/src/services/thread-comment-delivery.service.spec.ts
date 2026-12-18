@@ -1,3 +1,4 @@
+import { PUBLISHED_AND_LIVE_WHERE } from '@api/collections/posts/services/post-provider-draft.filter';
 import { XPostingBillingGate } from '@api/common/subscriptions/x-posting-billing-gate.service';
 import {
   CredentialPlatform,
@@ -125,16 +126,14 @@ describe('ThreadCommentDeliveryService', () => {
     expect(publishThreadChildren).not.toHaveBeenCalled();
   });
 
-  it('only looks for delayed comments behind a published parent', async () => {
+  it('only looks for delayed comments behind a live parent, never a provider draft', async () => {
     await createService(mocks).publishDueThreadComments();
 
     const where = mocks.prisma.post.findMany.mock.calls[0]?.[0]?.where;
     expect(where.threadDelayMinutes).toEqual({ gt: 0 });
     expect(where.parentId).toEqual({ not: null });
     expect(where.parent.is.externalId).toEqual({ not: null });
-    expect(where.parent.is.targetExecutionState).toBe(
-      TargetExecutionState.PUBLISHED,
-    );
+    expect(where.parent.is).toMatchObject(PUBLISHED_AND_LIVE_WHERE);
   });
 
   it('continues an X reply chain from the last published sibling', async () => {

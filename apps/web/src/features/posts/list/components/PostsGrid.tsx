@@ -341,9 +341,11 @@ const PostsGrid = memo(
                               rel="noopener noreferrer"
                             >
                               <ExternalLink className="size-4" />
-                              {post.platform === Platform.TWITTER
-                                ? 'View on X'
-                                : 'View post'}
+                              {post.isProviderDraft
+                                ? 'Open draft'
+                                : post.platform === Platform.TWITTER
+                                  ? 'View on X'
+                                  : 'View post'}
                             </a>
                           </DropdownMenuItem>
                         )}
@@ -432,10 +434,11 @@ const PostsGrid = memo(
                       : 'flex shrink-0 flex-wrap items-center gap-2'
                   }
                 >
-                  {post.isInboxDelivery ? (
+                  {post.isProviderDraft ? (
                     <ReleaseTargetStateBadge
                       executionState={post.targetExecutionState}
-                      isInboxDelivery
+                      isProviderDraft
+                      platform={post.platform}
                     />
                   ) : (
                     <Badge
@@ -500,7 +503,7 @@ const PostsGrid = memo(
           if (
             previousPost.id !== nextPost.id ||
             previousPost.status !== nextPost.status ||
-            previousPost.isInboxDelivery !== nextPost.isInboxDelivery ||
+            previousPost.isProviderDraft !== nextPost.isProviderDraft ||
             previousPost.evalScore !== nextPost.evalScore ||
             previousPost.description !== nextPost.description ||
             previousPost.ingredients !== nextPost.ingredients ||

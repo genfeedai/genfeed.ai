@@ -272,6 +272,31 @@ describe('PostDetailSidebar', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('shows a delivered Dev.to draft as waiting on the provider, not published', () => {
+    render(
+      <PostDetailSidebar
+        {...baseProps}
+        post={
+          {
+            category: PostCategory.ARTICLE,
+            externalId: 'article-1',
+            id: 'post-1',
+            ingredients: [],
+            platform: CredentialPlatform.DEV_TO,
+            status: PostStatus.PUBLIC,
+            targetExecutionState: TargetExecutionState.PUBLISHED,
+            url: 'https://dev.to/me/title-temp-slug-1',
+          } as Partial<IPost> as IPost
+        }
+      />,
+    );
+
+    expect(screen.getByText('Draft on Dev.to')).toBeVisible();
+    expect(
+      screen.queryByRole('heading', { name: 'Published' }),
+    ).not.toBeInTheDocument();
+  });
+
   it('keeps a confirmed direct TikTok publication distinct from an Inbox receipt', () => {
     render(
       <PostDetailSidebar

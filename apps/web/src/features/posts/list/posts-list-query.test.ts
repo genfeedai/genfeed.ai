@@ -194,7 +194,7 @@ describe('hasLivePosts', () => {
     expect(
       hasLivePosts([
         {
-          isInboxDelivery: true,
+          isProviderDraft: true,
           targetExecutionState: TargetExecutionState.PUBLISHED,
         },
       ]),
@@ -205,7 +205,7 @@ describe('hasLivePosts', () => {
     expect(
       hasLivePosts([
         {
-          isInboxDelivery: true,
+          isProviderDraft: true,
           targetExecutionState: TargetExecutionState.PUBLISHED,
         },
         { targetExecutionState: TargetExecutionState.PUBLISHED },

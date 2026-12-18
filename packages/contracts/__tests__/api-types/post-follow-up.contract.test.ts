@@ -284,7 +284,12 @@ describe('post follow-up approval payload', () => {
 });
 
 describe('post follow-up source state', () => {
-  const base = { externalId: null, isDeleted: false, publishedAt: null };
+  const base = {
+    externalId: null,
+    isDeleted: false,
+    publicationDate: null,
+    publishedAt: null,
+  };
 
   it('acts only on a published source that has a provider id', () => {
     const publishedAt = new Date('2026-12-12T10:00:00Z');
@@ -296,6 +301,21 @@ describe('post follow-up source state', () => {
         publishedAt,
       }),
     ).toEqual({ kind: 'live', publishedAt });
+  });
+
+  it('waits while the provider still holds the source as a draft', () => {
+    const delivered = {
+      ...base,
+      executionState: TargetExecutionState.PUBLISHED,
+      externalId: '1850',
+    };
+    expect(evaluatePostFollowUpSource(delivered)).toEqual({ kind: 'pending' });
+    expect(
+      evaluatePostFollowUpSource({
+        ...delivered,
+        publicationDate: new Date('2026-12-12T10:00:00Z'),
+      }).kind,
+    ).toBe('live');
   });
 
   it('holds a source that published without a provider id', () => {

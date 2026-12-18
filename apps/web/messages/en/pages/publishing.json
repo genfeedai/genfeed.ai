@@ -263,6 +263,8 @@
   },
   "release": {
     "actions": {
+      "openDraft": "Open draft",
+      "openDraftOnPlatform": "Open draft on {platform}",
       "reconnect": "Reconnect {target}",
       "view": "View",
       "viewOnPlatform": "View on {platform}"

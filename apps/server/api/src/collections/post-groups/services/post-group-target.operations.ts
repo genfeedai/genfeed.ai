@@ -552,9 +552,16 @@ async function updateTargetInTransaction(
     params.targetId,
   );
   assertTargetAttachmentsEditable(existing, input, GROUP_ACTION_STATES);
-  const alignedInput = completeManualPostUpdate(
+  const alignedInput = withPublishTime(
     existing,
-    alignYouTubeVisibilityUpdate(existing, input, dependencies.contractService),
+    completeManualPostUpdate(
+      existing,
+      alignYouTubeVisibilityUpdate(
+        existing,
+        input,
+        dependencies.contractService,
+      ),
+    ),
   );
   const validation = dependencies.contractService.validateTargetUpdate(
     group,
@@ -632,9 +639,26 @@ async function updateTargetInTransaction(
 }
 
 /**
+ * A caller that marks a target published says it is live. Without a publish
+ * time the row would read as a draft waiting on the provider, so it gets one.
+ */
+function withPublishTime(
+  existing: SchedulerPostTarget,
+  input: UpdateChannelTargetInput,
+): UpdateChannelTargetInput {
+  if (
+    input.executionState !== TargetExecutionState.PUBLISHED ||
+    input.publishedAt ||
+    existing.publishedAt
+  ) {
+    return input;
+  }
+  return { ...input, publishedAt: new Date().toISOString() };
+}
+
+/**
  * Marking a quote the person posted by hand as published: when they give the
- * link, its post id becomes the external id so analytics can find the post, and
- * the publish time defaults to now.
+ * link, its post id becomes the external id so analytics can find the post.
  */
 function completeManualPostUpdate(
   existing: SchedulerPostTarget,
@@ -666,7 +690,6 @@ function completeManualPostUpdate(
     ...input,
     ...(url ? { url } : {}),
     ...(externalProviderId ? { externalProviderId } : {}),
-    publishedAt: input.publishedAt ?? new Date().toISOString(),
   };
 }
 

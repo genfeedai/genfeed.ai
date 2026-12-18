@@ -160,12 +160,13 @@ export function buildPostsTableColumns({
       header: translate('status'),
       key: 'status',
       render: (post: IPost) => {
-        // An Inbox receipt is stored as published; it is not editable here.
-        if (post.isInboxDelivery) {
+        // A provider draft is stored as published; it is not editable here.
+        if (post.isProviderDraft) {
           return (
             <ReleaseTargetStateBadge
               executionState={post.targetExecutionState}
-              isInboxDelivery
+              isProviderDraft
+              platform={post.platform}
             />
           );
         }

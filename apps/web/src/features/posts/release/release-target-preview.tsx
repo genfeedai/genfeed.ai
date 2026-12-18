@@ -1,23 +1,16 @@
 'use client';
 
-import {
-  CredentialPlatform,
-  type TargetExecutionState,
-} from '@genfeedai/contracts';
+import { CredentialPlatform } from '@genfeedai/contracts';
 import type {
   IChannelTarget,
   IPost,
   IReleaseGroup,
 } from '@genfeedai/contracts/interfaces';
-import { Badge } from '@ui/primitives/badge';
 import { InlineMessage } from '@ui/primitives/inline-message';
 import { useMemo } from 'react';
 import TargetPreview from '@/components/previews/TargetPreview';
 import ThreadPreviewPanel from '@/features/posts/components/posts/preview/thread-preview-panel/ThreadPreviewPanel';
-import {
-  badgeVariantForTone,
-  targetStateBadge,
-} from '@/features/posts/shared/release-status.helpers';
+import ReleaseTargetStateBadge from '@/features/posts/shared/ReleaseTargetStateBadge';
 import {
   useReleaseTargetPost,
   useReleaseWithPostMedia,
@@ -28,16 +21,17 @@ interface ReleaseTargetPreviewProps {
   target: IChannelTarget;
 }
 
-function replyStatus(post: {
-  targetError?: IPost['targetError'];
-  targetExecutionState?: IPost['targetExecutionState'];
-}) {
+function replyStatus(
+  post: Partial<
+    Pick<
+      IPost,
+      'isProviderDraft' | 'platform' | 'targetError' | 'targetExecutionState'
+    >
+  >,
+) {
   if (!post.targetExecutionState) {
     return null;
   }
-  const badge = targetStateBadge(
-    post.targetExecutionState as TargetExecutionState,
-  );
   return (
     <>
       {post.targetError?.message ? (
@@ -51,7 +45,11 @@ function replyStatus(post: {
           {post.targetError.message}
         </InlineMessage>
       ) : null}
-      <Badge variant={badgeVariantForTone(badge.tone)}>{badge.label}</Badge>
+      <ReleaseTargetStateBadge
+        executionState={post.targetExecutionState}
+        isProviderDraft={post.isProviderDraft}
+        platform={post.platform}
+      />
     </>
   );
 }
@@ -103,6 +101,8 @@ export default function ReleaseTargetPreview({
         content: post.description ?? '',
         id: post.id,
         status: replyStatus({
+          isProviderDraft: target.isProviderDraft,
+          platform: target.platform,
           targetError: target.error,
           targetExecutionState: target.executionState,
         }),

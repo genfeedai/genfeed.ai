@@ -21,6 +21,8 @@ export interface PostRemovalResult {
     deleted: string[];
     kept: { id: string; reason: PostRemovalKeptReason }[];
   };
+  /** The link to the draft the provider holds; never a public URL. */
+  draftUrl: string | null;
   platform: string | null;
   postId: string;
   previousStatus: string;

@@ -1,3 +1,4 @@
+import { PUBLISHED_AND_LIVE_WHERE } from '@api/collections/posts/services/post-provider-draft.filter';
 import { SERVER_TOKENS } from '@api/server.dependencies';
 import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
@@ -6,9 +7,7 @@ import {
   IngredientStatus,
   LifecycleEmailDeliveryStatus,
   SubscriptionStatus,
-  TargetExecutionState,
 } from '@genfeedai/contracts';
-import { postExecutionStateReadFilter } from '@genfeedai/contracts/api-types';
 import { CredentialPlatform, type Prisma } from '@genfeedai/prisma';
 import { Traced } from '@libs/tracing/traced';
 import { Inject, Injectable } from '@nestjs/common';
@@ -66,7 +65,7 @@ export class SystemEmailEligibilityService {
             where: scopedWhere(input.organizationId, {
               ...scope,
               userId: input.userId,
-              ...postExecutionStateReadFilter(TargetExecutionState.PUBLISHED),
+              ...PUBLISHED_AND_LIVE_WHERE,
             }),
           }))
         );

@@ -4,6 +4,8 @@ import { PostsService } from '@api/collections/posts/services/posts.service';
 import { CacheService } from '@api/services/cache/cache.service';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
+import { PostStatus } from '@genfeedai/contracts';
+import { isProviderDraftDelivered } from '@genfeedai/contracts/api-types/contracts/scheduler.contract';
 import type { PostPlatformDeletionStatus } from '@genfeedai/contracts/interfaces';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
@@ -38,9 +40,11 @@ export interface PostRemovalResult {
     /** Assets left in the Library: another post uses them, or the caller may not edit them. */
     kept: { id: string; reason: 'not-editable' | 'used-by-another-post' }[];
   };
+  /** The link to the draft the provider still holds; never a public URL. */
+  draftUrl: string | null;
   platform: string | null;
   postId: string;
-  /** The post's status before the deletion. */
+  /** The post's status before the deletion; a provider draft was a `draft`. */
   previousStatus: string;
   /** The public URL of the post on its network, when it was published. */
   publishedUrl: string | null;
@@ -91,7 +95,10 @@ export class PostRemovalService {
           where: { ingredient: { isDeleted: false } },
         },
         platform: true,
+        publicationDate: true,
+        publishedAt: true,
         status: true,
+        targetExecutionState: true,
         url: true,
       },
       where: scopedWhere(organizationId, {
@@ -169,14 +176,16 @@ export class PostRemovalService {
       verified,
     });
 
+    const isProviderDraft = isProviderDraftDelivered(post);
     return {
       deletedOnPlatform: platformDeletion === 'deleted',
+      draftUrl: isProviderDraft ? post.url : null,
       media: { deleted, kept },
       platform: post.platform,
       platformDeletion,
       postId: post.id,
-      previousStatus: post.status,
-      publishedUrl: post.url,
+      previousStatus: isProviderDraft ? PostStatus.DRAFT : post.status,
+      publishedUrl: isProviderDraft ? null : post.url,
       verified,
     };
   }

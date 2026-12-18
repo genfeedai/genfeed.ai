@@ -1,7 +1,7 @@
+import { PUBLISHED_AND_LIVE_WHERE } from '@api/collections/posts/services/post-provider-draft.filter';
 import { AgentOnboardingToolHandler } from '@api/services/agent-orchestrator/tools/agent-onboarding-tool-handler.service';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { requireUiAction } from '@api-test/helpers/agent-ui-action';
-import { TargetExecutionState } from '@genfeedai/contracts';
 import type {
   AgentUiAction,
   AgentUiActionOf,
@@ -142,7 +142,7 @@ describe('AgentOnboardingToolHandler Community behavior', () => {
     expect(postsService.findOne).toHaveBeenCalledWith(
       {
         organizationId: CONTEXT.organizationId,
-        targetExecutionState: TargetExecutionState.PUBLISHED,
+        ...PUBLISHED_AND_LIVE_WHERE,
       },
       [],
     );

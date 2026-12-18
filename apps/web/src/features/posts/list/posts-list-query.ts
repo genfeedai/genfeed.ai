@@ -104,15 +104,15 @@ export function buildPostsListQueryKey({
 }
 
 /**
- * Whether any post in the list is live. A TikTok Inbox receipt is stored as
- * published but waits for the creator to publish it, so it is not live.
+ * Whether any post in the list is live. A provider draft is stored as
+ * published but waits for the person to publish it there, so it is not live.
  */
 export function hasLivePosts(
-  posts: Array<Pick<IPost, 'isInboxDelivery' | 'targetExecutionState'>>,
+  posts: Array<Pick<IPost, 'isProviderDraft' | 'targetExecutionState'>>,
 ): boolean {
   return posts.some(
     (post) =>
       post.targetExecutionState === TargetExecutionState.PUBLISHED &&
-      !post.isInboxDelivery,
+      !post.isProviderDraft,
   );
 }

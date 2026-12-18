@@ -73,8 +73,8 @@ export function targetTone(target: IChannelTarget): ReleaseRailTargetTone {
     return 'warning';
   }
 
-  // Delivered to the TikTok Inbox, not yet a public post.
-  if (target.isInboxDelivery) {
+  // Delivered as a provider draft, not yet a public post.
+  if (target.isProviderDraft) {
     return 'info';
   }
 
