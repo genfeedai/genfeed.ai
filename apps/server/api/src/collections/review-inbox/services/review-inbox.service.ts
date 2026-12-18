@@ -449,6 +449,9 @@ export class ReviewInboxService {
             title: `Schedule ${batch.length} ${batch.length === 1 ? 'post' : 'posts'}`,
           }
         : describeMcpApprovalAction(approval.toolName, args);
+      const details =
+        [action.details, quote?.pricingSummary].filter(Boolean).join(' · ') ||
+        null;
       const requester = [approval.user?.firstName, approval.user?.lastName]
         .map((part) => readString(part))
         .filter((part): part is string => part !== null)
@@ -456,9 +459,9 @@ export class ReviewInboxService {
 
       return [
         {
-          actionDetails: action.details,
-          actionSummary: action.details
-            ? `${action.title} · ${action.details}`
+          actionDetails: details,
+          actionSummary: details
+            ? `${action.title} · ${details}`
             : action.title,
           actionTitle: action.title,
           approvalId: approval.id,

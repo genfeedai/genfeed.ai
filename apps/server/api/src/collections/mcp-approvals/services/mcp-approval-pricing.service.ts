@@ -1,7 +1,13 @@
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
-import type { McpApprovalPricingEvidence } from '@api/collections/mcp-approvals/schemas/mcp-approval-pricing.schema';
+import type {
+  AvatarApprovalEstimate,
+  McpApprovalPricingEvidence,
+} from '@api/collections/mcp-approvals/schemas/mcp-approval-pricing.schema';
+import { AVATAR_SPEECH_CHARACTERS_PER_SECOND } from '@api/collections/videos/services/avatar-video-duration.util';
+import { AvatarVideoGenerationService } from '@api/collections/videos/services/avatar-video-generation.service';
 import { resolveSourceVideoEdit } from '@api/collections/videos/services/source-video-edit.util';
 import { quoteSnapshotHash } from '@api/helpers/utils/credits/quote-snapshot.util';
+import { buildIdentityAvatarVideoBody } from '@api/services/agent-orchestrator/tools/agent-identity-avatar-body.util';
 import { interactiveUserId } from '@api/services/agent-orchestrator/tools/agent-media-model.util';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import { ByokService } from '@api/services/byok/byok.service';
@@ -16,6 +22,7 @@ import {
   DEFAULT_AGENT_IMAGE_ASPECT_RATIO,
   DEFAULT_AGENT_VIDEO_ASPECT_RATIO,
   DEFAULT_AGENT_VIDEO_DURATION_SECONDS,
+  GENERATE_CONTENT_TEXT_CREDITS,
   resolveAgentGenerationDimensions,
 } from '@genfeedai/contracts/constants';
 import {
@@ -57,13 +64,16 @@ export class McpApprovalPricingService {
     private readonly estimate: AgentGenerationEstimateService,
     private readonly ingredients: IngredientsService,
     @Optional() private readonly byok?: ByokService,
+    @Optional() private readonly avatars?: AvatarVideoGenerationService,
   ) {}
 
   async prepare(
     toolName: string,
     args: Record<string, unknown>,
     context: ToolExecutionContext,
-  ): Promise<McpApprovalPricingEvidence | null> {
+  ): Promise<McpApprovalPricingEvidence | AvatarApprovalEstimate | null> {
+    if (toolName === 'generate' && args.type === 'avatar')
+      return this.prepareAvatar(args, context);
     if (
       toolName !== 'generate' ||
       (args.type !== 'image' && args.type !== 'video')
@@ -97,6 +107,45 @@ export class McpApprovalPricingService {
       pricingHash: quoteSnapshotHash(identity),
       snapshot: quote.snapshot,
     };
+  }
+
+  private async prepareAvatar(
+    args: Record<string, unknown>,
+    context: ToolExecutionContext,
+  ): Promise<AvatarApprovalEstimate> {
+    if (!this.avatars) throw new BadRequestException(QUOTE_UNAVAILABLE);
+    const audioIngredientId = this.string(args.audioIngredientId);
+    const topic = !audioIngredientId && args.isVerbatim !== true;
+    // The short-form writer has no fixed default length. Quote a 30-second
+    // spoken sample through the same speech meter without drafting a script.
+    const text = topic
+      ? 'x'.repeat(30 * AVATAR_SPEECH_CHARACTERS_PER_SECOND)
+      : (this.string(args.prompt) ?? '');
+    const quote = await this.avatars.quote(
+      {
+        ...buildIdentityAvatarVideoBody(text, args, context),
+        text,
+        photoIngredientId: this.string(args.photoIngredientId),
+        audioIngredientId,
+        model: this.string(args.model),
+      },
+      {
+        organizationId: context.organizationId,
+        userId: context.userId,
+        brandId: this.string(args.brandId) ?? context.brandId,
+      },
+    );
+    const scriptCredits = topic ? GENERATE_CONTENT_TEXT_CREDITS : 0;
+    const estimate = {
+      version: 2 as const,
+      kind: 'avatar' as const,
+      billingMode: quote.billingMode,
+      credits: quote.credits + scriptCredits,
+      estimatedSeconds: quote.estimatedSeconds,
+      modelKey: quote.modelKey,
+      scriptCredits,
+    };
+    return { ...estimate, pricingHash: quoteSnapshotHash(estimate) };
   }
 
   async quote(

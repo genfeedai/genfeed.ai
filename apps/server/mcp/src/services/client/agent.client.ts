@@ -120,6 +120,9 @@ export class AgentClient {
         return {
           ...approval,
           generationQuote: {
+            ...(typeof pricing.pricingSummary === 'string'
+              ? { pricingSummary: pricing.pricingSummary }
+              : {}),
             credits:
               pricing.quoteStatus === 'available' &&
               typeof pricing.estimatedCredits === 'number'

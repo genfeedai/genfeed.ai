@@ -367,11 +367,10 @@ export function approvalPromptMessage(
   const cost =
     pending.estimatedCredits !== undefined
       ? ` It uses about ${pending.estimatedCredits} credits.`
-      : pending.pricingSummary
-        ? ` ${pending.pricingSummary}`
-        : '';
+      : '';
+  const summary = pending.pricingSummary ? ` ${pending.pricingSummary}` : '';
   return [
-    `Genfeed needs your approval. ${action}?${cost}`,
+    `Genfeed needs your approval. ${action}?${cost}${summary}`,
     ...preview,
     'Accept to run it now, or decline to cancel it.',
   ].join('\n');
