@@ -179,10 +179,12 @@ describe('shared provider billable dimension normalization', () => {
     ['720p', '16:9', 1280, 720],
     ['1080p', '9:16', 1080, 1920],
     ['4k', '16:9', 3840, 2160],
-    // No published size: quoted at the largest one so it never undercharges.
+    ['4k', '1:1', 2880, 2880],
+    ['4k', '21:9', 4398, 1886],
+    // fal picks the shape: quoted at the largest one so it never undercharges.
     ['720p', 'auto', 1112, 834],
     ['1080p', 'auto', 2206, 946],
-    ['4k', '1:1', 4412, 1892],
+    ['4k', 'auto', 3326, 2494],
   ])('sizes Seedance 2.6 %s %s output', (resolution, aspect, width, height) => {
     const profile = nativeProfile();
     if (!profile.reviewedPricing) throw new Error('Missing reviewed pricing');
@@ -201,6 +203,35 @@ describe('shared provider billable dimension normalization', () => {
       width,
     });
   });
+  it.each([
+    ['2.5', undefined],
+    ['2.6', 1],
+    ['2.7', 1],
+    ['3.0', 1],
+  ])(
+    'bills the frames fal adds to a Seedance %s clip, not the ones a caller claims',
+    (version, extraFrames) => {
+      const profile = nativeProfile();
+      if (!profile.reviewedPricing) throw new Error('Missing reviewed pricing');
+      profile.reviewedPricing.sourceUrl = `https://fal.ai/models/bytedance/seedance-${version}/text-to-video`;
+
+      const request = normalizeModelProviderQuoteRequest(
+        profile,
+        'test/model',
+        {
+          extraFrames: 99,
+          providerInput: {
+            aspect_ratio: '16:9',
+            duration: '5',
+            resolution: '720p',
+          },
+        },
+      );
+
+      expect(request).toMatchObject({ height: 720, width: 1280 });
+      expect(request.extraFrames).toBe(extraFrames);
+    },
+  );
   it('requires resolved input video duration when the prepared dispatch contains reference videos', () => {
     const request = {
       providerInput: {
@@ -246,6 +277,7 @@ describe('shared provider billable dimension normalization', () => {
         width: 1280,
         height: 720,
         duration: 5,
+        extraFrames: 1,
         framesPerSecond: 24,
         inputDuration: 4,
         referenceEvidenceHash: 'a'.repeat(64),
@@ -260,6 +292,7 @@ describe('shared provider billable dimension normalization', () => {
     );
     expect(parsed.quantities.referenceEvidenceHash).toBe('a'.repeat(64));
     expect(parsed.quantities.inputDuration).toBe(4);
+    expect(parsed.quantities.extraFrames).toBe(1);
     expect(() =>
       modelBillableQuoteSnapshotSchema.parse({
         ...parsed,

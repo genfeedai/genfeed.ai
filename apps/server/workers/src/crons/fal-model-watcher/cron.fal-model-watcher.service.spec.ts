@@ -21,6 +21,7 @@ describe('CronFalModelWatcherService', () => {
     synchronizeModel: ReturnType<typeof vi.fn>;
   };
   let falPlatformClient: {
+    estimatePricing: ReturnType<typeof vi.fn>;
     fetchModels: ReturnType<typeof vi.fn>;
     fetchPricing: ReturnType<typeof vi.fn>;
     isListedActive: ReturnType<typeof vi.fn>;
@@ -89,6 +90,7 @@ describe('CronFalModelWatcherService', () => {
           provide: FalPlatformClient,
           useValue: {
             fetchModels: vi.fn().mockResolvedValue([]),
+            estimatePricing: vi.fn().mockResolvedValue([]),
             fetchPricing: vi.fn().mockResolvedValue([]),
             isListedActive: vi.fn().mockResolvedValue(false),
             listActiveByCategory: vi.fn().mockResolvedValue([]),
@@ -296,6 +298,7 @@ describe('CronFalModelWatcherService', () => {
           endpoint_id: 'minimax/h3-max/text-to-video',
         }),
         [],
+        expect.any(Function),
         expect.any(Date),
       );
       expect(result).toMatchObject({
@@ -325,6 +328,7 @@ describe('CronFalModelWatcherService', () => {
         expect.objectContaining({ id: 'model-1' }),
         expect.objectContaining({ endpoint_id: 'fal-ai/flux/dev' }),
         [price],
+        expect.any(Function),
         expect.any(Date),
       );
     });

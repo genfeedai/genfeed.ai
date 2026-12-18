@@ -75,6 +75,34 @@ export interface IFalModelsResponse {
   has_more: boolean;
 }
 
+/** One request whose price fal is asked to estimate. */
+export interface IFalEstimateItem {
+  endpoint_id: string;
+  input: Record<string, unknown>;
+}
+
+/** One priced line of an estimate; quantity and rate are decimal strings. */
+export interface IFalEstimateComponent {
+  billing_unit: { kind: string; name?: string };
+  dimensions?: Array<[string, string]>;
+  metric: string;
+  quantity: string;
+  rate: string;
+}
+
+/** fal's answer for one `IFalEstimateItem`. */
+export interface IFalPriceEstimate {
+  endpoint_id: string;
+  error: { type: string } | null;
+  index: number;
+  per_request: {
+    clamped?: unknown;
+    components: IFalEstimateComponent[];
+    minimum?: unknown;
+  } | null;
+  status: string;
+}
+
 /**
  * Input for creating a draft model from discovered data
  */

@@ -3,6 +3,12 @@ import {
   type SeedanceNativeOutputQuoteEvidence,
 } from '@api/collections/videos/services/seedance-native-output-quote.util';
 import type { ModelCreditQuoteInput } from '@api/helpers/utils/credits/model-credit-quote.util';
+import {
+  isSeedanceFalVideoUrl,
+  SEEDANCE_FRAMES_PER_SECOND,
+  seedanceFalDimensions,
+  seedanceFalExtraFrames,
+} from '@api/helpers/utils/credits/seedance-fal-quote.util';
 import type {
   ModelBillablePricingProfile,
   ModelBillableQuoteRequest,
@@ -11,74 +17,8 @@ import type {
 import { resolveVariantSelectors, variantRuleFields } from '@genfeedai/pricing';
 
 const DECIMAL_NUMBER_PATTERN = /^\d+(?:\.\d+)?$/;
-const SEEDANCE_FAL_MODEL_URL_PATTERN =
-  /^https:\/\/fal\.ai\/models\/(?:bytedance\/seedance-2\.[056](?:\/(?:fast|mini|us))?|fal-ai\/bytedance\/seedance\/v1(?:\.5)?\/pro(?:\/fast)?)\/(?:text-to-video|image-to-video|reference-to-video)$/;
 const DIGITS_ONLY_PATTERN = /^\d+$/;
 const SHA256_HEX_PATTERN = /^[a-f0-9]{64}$/;
-
-// fal's published Seedance output sizes. Unknown/automatic shapes must not be
-// priced using the caller's canvas dimensions.
-const SEEDANCE_DIMENSIONS: Readonly<
-  Record<string, Readonly<Record<string, readonly [number, number]>>>
-> = {
-  '480p': {
-    '21:9': [992, 432],
-    '16:9': [864, 496],
-    '4:3': [752, 560],
-    '1:1': [640, 640],
-    '3:4': [560, 752],
-    '9:16': [496, 864],
-  },
-  '720p': {
-    '21:9': [1470, 630],
-    '16:9': [1280, 720],
-    '4:3': [1112, 834],
-    '1:1': [960, 960],
-    '3:4': [834, 1112],
-    '9:16': [720, 1280],
-  },
-  '1080p': { '16:9': [1920, 1080] },
-};
-
-// fal does not publish Seedance 2.6 output sizes. These follow the family's
-// sizes; `auto` and unlisted ratios are quoted at the largest size for the
-// resolution, so the estimate never falls below the bill.
-const SEEDANCE_2_6_FAL_MODEL_URL_PREFIX =
-  'https://fal.ai/models/bytedance/seedance-2.6/';
-const SEEDANCE_2_6_DIMENSIONS: typeof SEEDANCE_DIMENSIONS = {
-  '720p': SEEDANCE_DIMENSIONS['720p'],
-  '1080p': {
-    '21:9': [2206, 946],
-    '16:9': [1920, 1080],
-    '4:3': [1664, 1248],
-    '1:1': [1440, 1440],
-    '3:4': [1248, 1664],
-    '9:16': [1080, 1920],
-  },
-  '4k': { '21:9': [4412, 1892], '16:9': [3840, 2160], '9:16': [2160, 3840] },
-};
-const SEEDANCE_2_6_LARGEST_DIMENSIONS: Readonly<
-  Record<string, readonly [number, number]>
-> = {
-  '720p': [1112, 834],
-  '1080p': [2206, 946],
-  '4k': [4412, 1892],
-};
-
-function seedanceDimensions(
-  sourceUrl: string,
-  resolution: unknown,
-  aspect: unknown,
-): readonly [number, number] | undefined {
-  if (typeof resolution !== 'string' || typeof aspect !== 'string')
-    return undefined;
-  if (sourceUrl.startsWith(SEEDANCE_2_6_FAL_MODEL_URL_PREFIX))
-    return (
-      SEEDANCE_2_6_DIMENSIONS[resolution]?.[aspect] ??
-      SEEDANCE_2_6_LARGEST_DIMENSIONS[resolution]
-    );
-  return SEEDANCE_DIMENSIONS[resolution]?.[aspect];
-}
 
 // Providers that bill input megapixels (FLUX.2 klein, dev, flex) are not told
 // the reference sizes at dispatch. Quote the allowance their catalog flat rows
@@ -198,9 +138,10 @@ export function normalizeModelProviderQuoteRequest(
     delete quantities.height;
     delete quantities.duration;
     delete quantities.framesPerSecond;
+    delete quantities.extraFrames;
     const source = profile.reviewedPricing?.sourceUrl ?? '';
-    if (SEEDANCE_FAL_MODEL_URL_PATTERN.test(source) && providerInput) {
-      const dimensions = seedanceDimensions(
+    if (isSeedanceFalVideoUrl(source) && providerInput) {
+      const dimensions = seedanceFalDimensions(
         source,
         providerInput.resolution,
         providerInput.aspect_ratio,
@@ -226,7 +167,9 @@ export function normalizeModelProviderQuoteRequest(
         seconds > 0
       )
         quantities.duration = seconds;
-      quantities.framesPerSecond = 24;
+      quantities.framesPerSecond = SEEDANCE_FRAMES_PER_SECOND;
+      const extraFrames = seedanceFalExtraFrames(source);
+      if (extraFrames > 0) quantities.extraFrames = extraFrames;
     }
     if (nativeVideoRates.some((rate) => rate.unit === 'input-video-token')) {
       const videos = providerInput?.video_urls;

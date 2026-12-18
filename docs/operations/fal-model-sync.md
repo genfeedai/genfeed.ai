@@ -20,6 +20,8 @@ Synchronization is deliberately review-gated:
   contract awaits operator review;
 - unsupported schemas, currencies, unmapped conditional prices, and billing units are
   quarantined and cannot be approved;
+- a draft whose price list cannot state every rate is priced from Fal's estimate
+  endpoint instead (see [Estimated rates](#estimated-rates));
 - a failed synchronization records freshness failure state without replacing
   the last reviewed schema family or price;
 - raw OpenAPI and commercial pricing snapshots stay in the private provider
@@ -46,6 +48,26 @@ flow. Approval promotes only a supported pending contract and copies its
 reviewed adapter family and billable mapping onto the model. Quarantined
 contracts remain inactive until code adds an explicit supported mapping and a
 subsequent synchronization produces a reviewable candidate.
+
+### Estimated rates
+
+Fal's price list states one flat price for many endpoints that charge by
+resolution or audio. For a draft held for that reason, the synchronization asks
+`POST /v1/models/pricing/estimate` for one request per pricing option and drafts
+the rates it returns. Estimates are free and generate nothing. The draft still
+waits for operator approval, and a model approved from estimates is compared
+with fresh estimates on every later run.
+
+The draft stays quarantined, with the reason in `unsupportedReason`, when Fal has
+no estimate for the endpoint or when the answer is one our quotes cannot
+reproduce: several charges, a minimum charge, an unknown unit or dimension, or a
+quantity that differs from ours. The schema family must be supported first.
+
+Only required inputs and pricing options are sent. Before approving, check the
+endpoint's Fal page for optional inputs that add a charge, such as reference
+images, because an estimate does not show them.
+
+### Seedance
 
 Seedance has an explicit native video-token mapping, including conditional
 resolution/audio tariffs and reference-video billing. Its authenticated base

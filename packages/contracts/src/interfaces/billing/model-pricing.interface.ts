@@ -26,8 +26,10 @@ export interface ProviderQuoteDimensions {
   frames?: number;
   inputTokens?: number;
   outputTokens?: number;
-  /** Native video-token quantity: width × height × seconds × fps / 1024. */
+  /** Native video-token quantity: width × height × (seconds × fps + extraFrames) / 1024. */
   framesPerSecond?: number;
+  /** Output frames the provider bills beyond seconds × fps. */
+  extraFrames?: number;
   characters?: number;
   references?: number;
   selectors?: Record<string, string | number | boolean>;

@@ -33,7 +33,11 @@
         "required": ["prompt", "image_url"],
         "properties": {
           "prompt": { "type": "string" },
-          "image_url": { "type": "string", "format": "uri" },
+          "image_url": {
+            "type": "string",
+            "format": "uri",
+            "examples": ["https://example.com/start-frame.png"]
+          },
           "duration": { "$ref": "#/components/schemas/Duration" },
           "resolution": { "type": "string", "enum": ["720p", "1080p"] }
         }

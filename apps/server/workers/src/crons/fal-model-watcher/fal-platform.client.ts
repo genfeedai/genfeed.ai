@@ -2,8 +2,10 @@ import { LoggerService } from '@libs/logger/logger.service';
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { ConfigService } from '@workers/config/config.service';
 import type {
+  IFalEstimateItem,
   IFalModel,
   IFalModelsResponse,
+  IFalPriceEstimate,
 } from '@workers/interfaces/model-discovery.interface';
 
 const FAL_PLATFORM_CLIENT_OPTIONS = Symbol('FAL_PLATFORM_CLIENT_OPTIONS');
@@ -11,6 +13,10 @@ const FAL_PLATFORM_CLIENT_OPTIONS = Symbol('FAL_PLATFORM_CLIENT_OPTIONS');
 export interface FalPlatformClientOptions {
   fetcher?: typeof fetch;
   sleep?: (milliseconds: number) => Promise<void>;
+}
+
+interface FalEstimateResponse {
+  items: IFalPriceEstimate[];
 }
 
 interface FalPricingResponse {
@@ -21,6 +27,7 @@ interface FalPricingResponse {
 
 const MODELS_URL = 'https://api.fal.ai/v1/models';
 const PRICING_URL = 'https://api.fal.ai/v1/models/pricing';
+const ESTIMATE_URL = 'https://api.fal.ai/v1/models/pricing/estimate';
 const MAX_ATTEMPTS = 3;
 const MAX_PAGES = 100;
 /** Pages of one category list a discovery scan reads (50 models each). */
@@ -29,6 +36,7 @@ const CATALOG_PAGE_LIMIT = 50;
 /** Fal rejects `limit` above 10 when `expand=openapi-3.0` is requested. */
 const MODELS_ENDPOINT_LIMIT = 10;
 const PRICING_ENDPOINT_LIMIT = 50;
+const ESTIMATE_ITEM_LIMIT = 20;
 const REQUEST_TIMEOUT_MS = 30_000;
 const MAX_RETRY_DELAY_MS = 30_000;
 
@@ -126,6 +134,34 @@ export class FalPlatformClient {
     return [...prices.values()];
   }
 
+  /**
+   * What fal would charge for each request, in the order given. fal never bills
+   * an estimate. An item it cannot estimate carries an `error`, and the other
+   * items still resolve.
+   */
+  async estimatePricing(
+    items: readonly IFalEstimateItem[],
+  ): Promise<IFalPriceEstimate[]> {
+    const estimates: IFalPriceEstimate[] = [];
+    for (let offset = 0; offset < items.length; offset += ESTIMATE_ITEM_LIMIT) {
+      const chunk = items.slice(offset, offset + ESTIMATE_ITEM_LIMIT);
+      const data = await this.request<FalEstimateResponse>(
+        new URL(ESTIMATE_URL),
+        { items: chunk },
+      );
+      const byIndex = new Map(
+        (data.items ?? []).map((estimate) => [estimate.index, estimate]),
+      );
+      for (let index = 0; index < chunk.length; index++) {
+        const estimate = byIndex.get(index);
+        if (!estimate)
+          throw new Error('Fal pricing estimate left out a requested item');
+        estimates.push(estimate);
+      }
+    }
+    return estimates;
+  }
+
   private async fetchModelChunk(
     endpoints: readonly string[],
   ): Promise<IFalModel[]> {
@@ -221,15 +257,22 @@ export class FalPlatformClient {
     return token;
   }
 
-  private async request<T>(url: URL): Promise<T> {
+  private async request<T>(
+    url: URL,
+    body?: Record<string, unknown>,
+  ): Promise<T> {
     let lastStatus = 0;
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
       try {
         const response = await this.fetcher(url.toString(), {
-          headers: { Authorization: `Key ${this.getToken()}` },
-          method: 'GET',
+          headers: {
+            Authorization: `Key ${this.getToken()}`,
+            ...(body ? { 'content-type': 'application/json' } : {}),
+          },
+          method: body ? 'POST' : 'GET',
+          ...(body ? { body: JSON.stringify(body) } : {}),
           signal: controller.signal,
         });
         lastStatus = response.status;

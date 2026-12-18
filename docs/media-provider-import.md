@@ -89,8 +89,9 @@ Public model metadata alone does not provide an approvable billing contract.
 
 The fal Seedance mapper verifies the authenticated endpoint, currency, token
 unit and base price against conditional terms captured on 2026-10-10. It prices
-native video tokens as `width × height × seconds × 24 / 1024`, without rounding
-fractional token quantities to language-model tokens. Resolution and 1.5 Pro's
+native video tokens as `width × height × frames / 1024`, without rounding
+fractional token quantities to language-model tokens. Frames are `seconds × 24`,
+plus one from Seedance 2.6 on. Resolution and 1.5 Pro's
 audio toggle select separate tariffs. Reference video bills both input and output
 duration; Mini discounts only the input component, while the other reference
 tiers discount both components. A changed base observation quarantines the new
