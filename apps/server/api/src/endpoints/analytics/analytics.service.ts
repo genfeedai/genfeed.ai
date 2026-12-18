@@ -803,9 +803,14 @@ export class AnalyticsService extends BaseService<Record<string, unknown>> {
         SELECT DISTINCT ON (pa."postId", pa."platform")
           pa."postId",
           pa."platform",
+          p.description,
+          p.label,
           CASE WHEN pa."totalViews" > 0 THEN pa."totalViews" ELSE COALESCE(pa."impressions", 0) END AS effective_views,
           (pa."totalLikes" + pa."totalComments" + pa."totalShares" + pa."totalSaves") AS engagement
         FROM "post_analytics" pa
+        INNER JOIN "posts" p ON p.id = pa."postId"
+          AND ${sameTenant('p', 'pa')}
+          AND p."isDeleted" = false
         WHERE pa."isDeleted" = false
           AND pa."date" >= ${startDate} AND pa."date" <= ${endDate}
           ${brandFilter}
@@ -818,11 +823,10 @@ export class AnalyticsService extends BaseService<Record<string, unknown>> {
         ARRAY_AGG(DISTINCT lp."platform"::text) AS platforms,
         SUM(lp.engagement) AS total_engagement,
         SUM(lp.effective_views) AS total_views,
-        p.description AS description,
-        p.label AS title
+        lp.description AS description,
+        lp.label AS title
       FROM latest_per_post lp
-      LEFT JOIN "posts" p ON p.id = lp."postId"
-      GROUP BY lp."postId", p.description, p.label
+      GROUP BY lp."postId", lp.description, lp.label
       ORDER BY total_engagement DESC
       LIMIT 50
     `;
@@ -847,6 +851,9 @@ export class AnalyticsService extends BaseService<Record<string, unknown>> {
           CASE WHEN pa."totalViews" > 0 THEN pa."totalViews" ELSE COALESCE(pa."impressions", 0) END AS effective_views,
           (pa."totalLikes" + pa."totalComments" + pa."totalShares" + pa."totalSaves") AS engagement
         FROM "post_analytics" pa
+        INNER JOIN "posts" p ON p.id = pa."postId"
+          AND ${sameTenant('p', 'pa')}
+          AND p."isDeleted" = false
         WHERE pa."isDeleted" = false
           AND pa."date" >= ${startDate} AND pa."date" <= ${endDate}
           ${brandFilter}

@@ -466,7 +466,7 @@ export class AnalyticsController {
   @Get('hooks')
   @Cache({
     keyGenerator: (req) =>
-      buildOwnedAnalyticsCacheKey('hooks', req, [
+      buildOwnedAnalyticsCacheKey('hooks-v2', req, [
         req.query?.startDate || 'default',
         req.query?.endDate || 'default',
         `${req.query?.brandId || ''}:${req.query?.minOutlierTier || ''}:${req.query?.postId || ''}`,
