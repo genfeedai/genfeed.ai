@@ -72,7 +72,7 @@ const COPY_CUE =
 
 /** Directive openers that restate the request or the copy policy rather than the look. */
 const NON_VISUAL_OPENER =
-  /^(use this approved brand os|stay focused on the topic|keep the offer|description:|center the message|reflect these brand values|primary audience|strategy|content types|never claim|never write|do not discuss)/i;
+  /^(use this approved brand os|stay focused on the topic|keep the offer|description:|prompt\s*guidelines\s*:|center the message|reflect these brand values|primary audience|strategy|content types|never claim|never write|do not discuss)/i;
 
 function isVisualCue(line: string): boolean {
   return !COPY_CUE.test(line) && !NON_VISUAL_OPENER.test(line.trim());

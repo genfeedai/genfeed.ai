@@ -389,7 +389,10 @@ describe('buildMediaEnhancerBrief', () => {
             'Font family: MONTSERRAT_REGULAR',
             'Soft natural light.',
           ],
-          systemDirectives: ['Voice tone: playful.'],
+          systemDirectives: [
+            'Voice tone: playful.',
+            'Prompt guidelines: Prefer active verbs.',
+          ],
         }),
       ),
     ).toBe(
