@@ -16,8 +16,8 @@ import { EventFilmsService } from '@api/events/event-films.service';
 import { EventFulfilmentService } from '@api/events/event-fulfilment.service';
 import { EventOrderLinkService } from '@api/events/event-order-link.service';
 import { fakeFilesClient } from '@api/services/files-microservice/client/image-process.fixture';
-import { createMediaGenerationService } from '@api/services/media-generation/media-generation.mock';
-import { createReplicateServiceMock } from '@api/services/media-generation/replicate-service.mock';
+import { createMediaGenerationService } from '@api/services/media-generation/media-generation.testing';
+import { createReplicateServiceMock } from '@api/services/media-generation/replicate-service.testing';
 import {
   CHRISTMAS_FILM,
   EVENT_PAGES,

@@ -3,10 +3,10 @@ import { ProviderGenerationFailedError } from '@api/collections/ingredients/erro
 import { ReplicateVideoGenerationProviderAdapter } from '@api/collections/videos/services/providers/replicate-video-generation-provider.adapter';
 import type { ElevenLabsService } from '@api/services/integrations/elevenlabs/services/elevenlabs.service';
 import { ReplicateProviderError } from '@api/services/integrations/replicate/errors/replicate-provider.error';
-import { createMediaGenerationService } from '@api/services/media-generation/media-generation.mock';
 import { MediaGenerationService } from '@api/services/media-generation/media-generation.service';
+import { createMediaGenerationService } from '@api/services/media-generation/media-generation.testing';
 import type { MediaGenerationJob } from '@api/services/media-generation/media-generation.types';
-import { createReplicateServiceMock } from '@api/services/media-generation/replicate-service.mock';
+import { createReplicateServiceMock } from '@api/services/media-generation/replicate-service.testing';
 import { AgentFailureReason } from '@genfeedai/contracts';
 import {
   MODEL_KEYS,

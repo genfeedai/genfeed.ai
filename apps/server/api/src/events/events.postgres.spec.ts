@@ -23,9 +23,9 @@ import type {
   StripeCheckoutSession,
   StripeService,
 } from '@api/services/integrations/stripe/services/stripe.service';
-import { createMediaGenerationService } from '@api/services/media-generation/media-generation.mock';
 import { MediaGenerationService } from '@api/services/media-generation/media-generation.service';
-import { createReplicateServiceMock } from '@api/services/media-generation/replicate-service.mock';
+import { createMediaGenerationService } from '@api/services/media-generation/media-generation.testing';
+import { createReplicateServiceMock } from '@api/services/media-generation/replicate-service.testing';
 import type { NotificationsService } from '@api/services/notifications/notifications.service';
 import { AgentFailureReason } from '@genfeedai/contracts';
 import {
