@@ -3,6 +3,7 @@
 import {
   ButtonSize,
   ButtonVariant,
+  CardPadding,
   isStreamerChannel,
   SocialSourcePlatform,
   STREAMER_CHANNELS,
@@ -14,6 +15,7 @@ import type {
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useScopedQuery } from '@hooks/data/use-scoped-query/use-scoped-query';
 import { SocialSourcesService } from '@services/social/social-sources.service';
+import Card from '@ui/card/Card';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import {
@@ -24,7 +26,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@ui/primitives/dialog';
+import { InlineMessage } from '@ui/primitives/inline-message';
 import { Input } from '@ui/primitives/input';
+import { MetaLine } from '@ui/typography/meta-line';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import {
@@ -51,7 +55,7 @@ function Review({
       ? blenderBrief(video, quote, Number(start), Number(end))
       : null;
   return (
-    <div className="flex flex-col gap-3 rounded-card border border-border p-3">
+    <Card padding={CardPadding.SM}>
       <a
         href={video.url}
         target="_blank"
@@ -112,7 +116,7 @@ function Review({
       ) : (
         <p className="text-sm">{t('range')}</p>
       )}
-    </div>
+    </Card>
   );
 }
 
@@ -251,7 +255,7 @@ export function StreamerWatchDialog({
             query.isError ||
             query.data?.partial ||
             watched.some((item) => item.lastSyncStatus === 'failed')) && (
-            <p role="alert">{t('failed')}</p>
+            <InlineMessage tone="error">{t('failed')}</InlineMessage>
           )}
           {query.isLoading && <p>{t('loading')}</p>}
           {watched.length > 0 &&
@@ -280,12 +284,14 @@ export function StreamerWatchDialog({
                     >
                       {video.title}
                     </a>
-                    <p className="text-xs text-muted-foreground">
-                      {video.channel.name} ·{' '}
-                      {t('views', { count: video.views })}{' '}
-                      {video.ratio !== null &&
-                        ` · ${t('median', { ratio: video.ratio.toFixed(1) })}`}
-                    </p>
+                    <MetaLine
+                      items={[
+                        video.channel.name,
+                        t('views', { count: video.views }),
+                        video.ratio !== null &&
+                          t('median', { ratio: video.ratio.toFixed(1) }),
+                      ]}
+                    />
                   </div>
                   <Button
                     size={ButtonSize.SM}
