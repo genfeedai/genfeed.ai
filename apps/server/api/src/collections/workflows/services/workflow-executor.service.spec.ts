@@ -1,6 +1,7 @@
 import { WorkflowEngineConverterService } from '@api/collections/workflows/services/workflow-engine-converter.service';
 import { WorkflowExecutorService } from '@api/collections/workflows/services/workflow-executor.service';
 import { WorkflowNodeGraphRuntimeService } from '@api/collections/workflows/services/workflow-node-graph-runtime.service';
+import { WorkflowRunControlService } from '@api/collections/workflows/services/workflow-run-control.service';
 import { delegateFindOneSelect } from '@api-test/mocks/service.mocks';
 import {
   WorkflowExecutionStatus,
@@ -1311,6 +1312,72 @@ describe('WorkflowExecutorService', () => {
         });
         if (count === 1)
           expect(prisma.workflowExecution.updateMany).not.toHaveBeenCalled();
+        expect(
+          engineAdapter.convertToExecutableWorkflow,
+        ).not.toHaveBeenCalled();
+        expect(prisma.workflowNodeClaim.createMany).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each([
+      [
+        1,
+        WorkflowExecutionStatus.COMPLETED,
+        'Verified all saved workflow outputs.',
+      ],
+      [
+        0,
+        WorkflowExecutionStatus.FAILED,
+        'Some outputs could not be verified. No steps were rerun.',
+      ],
+    ] as const)(
+      'checks stored outputs on manual resume without a failed node ID (%s matching runs)',
+      async (count, status, message) => {
+        const workflow = {
+          id: 'workflow-1',
+          label: 'Avatar',
+          nodes: [{ id: 'portrait', type: 'aiAvatarVideo', data: {} }],
+        };
+        const control = new WorkflowRunControlService(
+          { findOne: async () => workflow } as never,
+          service,
+          executionsService as never,
+        );
+        executionsService.findOne.mockResolvedValue({
+          id: 'exec-manual',
+          organizationId: 'org-1',
+          userId: 'user-1',
+          workflowId: workflow.id,
+          workflowVersionId: WORKFLOW_VERSION_ID,
+          status: WorkflowExecutionStatus.FAILED,
+          failedNodeId: null,
+          error:
+            'prisma.workflowNodeClaim.findFirst(): current transaction is aborted',
+          nodeResults: [
+            {
+              nodeId: 'portrait',
+              nodeType: 'aiAvatarVideo',
+              status: WorkflowExecutionStatus.COMPLETED,
+              output: { video: { id: 'saved' } },
+            },
+          ],
+        });
+        prisma.workflowVersion.findFirst.mockResolvedValue(
+          pinnedVersion(workflow),
+        );
+        prisma.workflowExecution.updateMany.mockResolvedValue({ count });
+        await expect(
+          control.resumeFromFailed(
+            workflow.id,
+            'exec-manual',
+            'user-1',
+            'org-1',
+          ),
+        ).resolves.toEqual({
+          runId: 'exec-manual',
+          status,
+          message,
+        });
         expect(
           engineAdapter.convertToExecutableWorkflow,
         ).not.toHaveBeenCalled();
