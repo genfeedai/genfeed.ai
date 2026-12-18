@@ -295,18 +295,24 @@ async function pickSidebarDestination(page: Page) {
   const sidebar = page.getByTestId('sidebar-shell').first();
   await expect(sidebar).toBeVisible();
   const currentPath = new URL(page.url()).pathname;
-  const hrefs = await sidebar
-    .locator('a[href^="/test-org/"]')
-    .evaluateAll((links) =>
-      links.map((link) => link.getAttribute('href') ?? ''),
-    );
-  const href = hrefs.find(
-    (candidate) => candidate && candidate.split('?')[0] !== currentPath,
-  );
-  expect(
-    href,
-    'a sidebar destination other than the current page',
-  ).toBeTruthy();
+  let href: string | undefined;
+  // The shell paints before its links do.
+  await expect
+    .poll(
+      async () => {
+        const hrefs = await sidebar
+          .locator('a[href^="/test-org/"]')
+          .evaluateAll((links) =>
+            links.map((link) => link.getAttribute('href') ?? ''),
+          );
+        href = hrefs.find(
+          (candidate) => candidate && candidate.split('?')[0] !== currentPath,
+        );
+        return href;
+      },
+      { message: 'a sidebar destination other than the current page' },
+    )
+    .toBeTruthy();
   return {
     href: href as string,
     link: sidebar.locator(`a[href="${href}"]`).first(),
