@@ -3576,6 +3576,24 @@
           "clearLabel": "effacer"
         }
       },
+      "streamers": {
+        "title": "Suivre des streamers",
+        "description": "Consultez quatre chaînes YouTube chaque heure. Comparez les vidéos des dernières 72 heures aux précédentes de la même chaîne.",
+        "follow": "Suivre et synchroniser les chaînes",
+        "loading": "Chargement des vidéos récentes…",
+        "failed": "Certaines chaînes n’ont pas été actualisées. Vérifiez les sources.",
+        "empty": "Aucune vidéo avec des vues ces dernières 72 heures.",
+        "views": "{count, number} vues",
+        "median": "{ratio}× la médiane",
+        "review": "Examiner",
+        "start": "Début (secondes)",
+        "end": "Fin (secondes)",
+        "search": "Trouver des publications récentes sur X",
+        "quote": "URL ou identifiant X (facultatif)",
+        "local": "Ajoutez la vidéo en local et vérifiez les droits audio avant publication. Seul le brief sera téléchargé.",
+        "approve": "Approuver et télécharger le brief Blender",
+        "range": "Vérifiez la plage horaire et le lien X éventuel."
+      },
       "sourcesMenu": {
         "imported": "Importée",
         "followSource": "Suivre la source",

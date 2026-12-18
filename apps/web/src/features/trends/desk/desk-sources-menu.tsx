@@ -37,12 +37,15 @@ import {
   RefreshCw,
   Trash2,
   UsersRound,
+  Video,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
 import { AdsResearchWatchlistModal } from '@/features/research/ads/AdsResearchWatchlistModal';
 import type { AdsResearchWatchlistApi } from '@/features/research/ads/useAdsResearchWatchlist';
 import FollowSourceModal from '@/features/trends/following/FollowSourceModal';
+
+import { StreamerWatchDialog } from './streamer-watch-dialog';
 
 function SourceRow({
   busyId,
@@ -185,6 +188,7 @@ export default function DeskSourcesMenu({
   const translateDesk = useTranslations('common.trends.desk');
   const notifications = useMemo(() => NotificationsService.getInstance(), []);
   const [isFollowOpen, setIsFollowOpen] = useState(false);
+  const [isStreamerOpen, setStreamerOpen] = useState(false);
   const [isManageOpen, setIsManageOpen] = useState(false);
   const [isWatchlistOpen, setIsWatchlistOpen] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -305,6 +309,10 @@ export default function DeskSourcesMenu({
             <RefreshCw className="size-4" />
             {translateDesk('sourcesMenu.syncAll')}
           </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => setStreamerOpen(true)}>
+            <Video className="size-4" />
+            {translateDesk('streamers.title')}
+          </DropdownMenuItem>
           {watchlist ? (
             <>
               <DropdownMenuSeparator />
@@ -344,6 +352,15 @@ export default function DeskSourcesMenu({
         />
       ) : null}
 
+      {isStreamerOpen && (
+        <StreamerWatchDialog
+          key={brandId}
+          brandId={brandId}
+          sources={sources}
+          onSourcesChanged={onSourcesChanged}
+          close={() => setStreamerOpen(false)}
+        />
+      )}
       <FollowSourceModal
         brandId={brandId}
         existingSources={sources}
