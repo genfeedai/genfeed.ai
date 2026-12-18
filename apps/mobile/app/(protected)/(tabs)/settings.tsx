@@ -4,10 +4,15 @@ import { SymbolView } from 'expo-symbols';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { AppearanceSelector } from '@/components/AppearanceSelector';
 import { borderRadius } from '@/constants';
-import { tools } from '@/constants/tools';
 import { useMobileAuth } from '@/contexts/auth-context';
 import { useMobileTheme } from '@/contexts/theme-context';
 import { useThemedStyles } from '@/hooks/use-themed-styles';
+
+const pinnedApps = [
+  ['Create', 'wand.and.stars', '/generate'],
+  ['Review', 'checkmark.circle', '/review'],
+  ['Analytics', 'chart.bar', '/analytics'],
+] as const;
 
 export default function Settings() {
   const router = useRouter();
@@ -19,7 +24,7 @@ export default function Settings() {
     <ScrollView contentContainerStyle={styles.content} style={styles.container}>
       <Text style={styles.title}>Pinned apps</Text>
       <View style={styles.grid}>
-        {tools.map(([label, icon, path]) => (
+        {pinnedApps.map(([label, icon, path]) => (
           <Pressable
             key={path}
             accessibilityRole="button"

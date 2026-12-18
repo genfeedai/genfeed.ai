@@ -26,32 +26,21 @@ describe('mobile Settings', () => {
     });
   });
 
-  it('opens every pinned tool through the native router', () => {
+  it('only offers the three finished native apps alongside settings', () => {
     const push = vi.fn();
     vi.mocked(useRouter).mockReturnValue({ ...useRouter(), push });
     render(<Settings />);
-    for (const label of [
-      'Create',
-      'Review',
-      'Analytics',
-      'Workspace',
-      'Discovery',
-      'Ads',
-      'Messages',
-      'Playground',
-      'Newsletter',
-      'Storyboard',
-      'Turbo',
-      'Motion',
-      'Clipper',
-      'Editor',
-      'Workflows',
-      'Publishing',
-      'All apps',
-    ]) {
+    expect(screen.queryAllByRole('link')).toHaveLength(0);
+    expect(
+      screen.getAllByRole('button').map((button) => button.textContent),
+    ).toEqual(['Create', 'Review', 'Analytics', 'Sign out']);
+    for (const [label, route] of [
+      ['Create', '/generate'],
+      ['Review', '/review'],
+      ['Analytics', '/analytics'],
+    ] as const) {
       fireEvent.click(screen.getByRole('button', { name: label }));
-      expect(push.mock.lastCall?.[0]).toMatch(/^\/(?:tools\/)?[a-z-]+$/);
-      push.mockClear();
+      expect(push).toHaveBeenLastCalledWith(route);
     }
   });
 
