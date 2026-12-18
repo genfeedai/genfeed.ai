@@ -95,6 +95,8 @@ export function toConversationThread(
       participantExternalId: participant?.id,
       participantName: participant?.name,
       participantUsername: participant?.username,
+      unreadCount:
+        typeof node.unread_count === 'number' ? node.unread_count : undefined,
       updatedAt: node.updated_time ? toGraphDate(node.updated_time) : undefined,
     },
   ];

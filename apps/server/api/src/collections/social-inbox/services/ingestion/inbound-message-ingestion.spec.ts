@@ -20,9 +20,10 @@ const input: InboundSocialMessageInput = {
   userId: 'user-1',
 };
 
-function createPorts() {
+function createPorts(nowDate = new Date('2026-10-01T10:05:00Z')) {
   return {
     hasWorkflowQueue: vi.fn(() => true),
+    now: () => nowDate,
     prisma: {
       socialConversation: {
         create: vi.fn().mockResolvedValue({ id: 'conversation-1' }),
@@ -249,6 +250,35 @@ describe('ingestInboundSocialMessage', () => {
         },
       },
     );
+  });
+
+  it('auto-marks backfilled messages older than 24 hours as read without incrementing unreadCount', async () => {
+    const ports = createPorts(new Date('2026-10-03T12:00:00Z'));
+    await ingestInboundSocialMessage(input, ports);
+
+    expect(ports.prisma.socialConversation.updateMany).toHaveBeenCalledTimes(1);
+    const updateCall =
+      ports.prisma.socialConversation.updateMany.mock.calls[0]?.[0];
+    expect(updateCall.data).toEqual(
+      expect.objectContaining({
+        inboundSequence: { increment: 1 },
+        latestMessageAt: input.createdAt,
+      }),
+    );
+    expect(updateCall.data).not.toHaveProperty('unreadCount');
+  });
+
+  it('respects isReadOnPlatform when upstream reports a thread as already read', async () => {
+    const ports = createPorts(new Date('2026-10-01T10:05:00Z'));
+    await ingestInboundSocialMessage(
+      { ...input, isReadOnPlatform: true },
+      ports,
+    );
+
+    expect(ports.prisma.socialConversation.updateMany).toHaveBeenCalledTimes(1);
+    const updateCall =
+      ports.prisma.socialConversation.updateMany.mock.calls[0]?.[0];
+    expect(updateCall.data).not.toHaveProperty('unreadCount');
   });
 
   it('does not mark workflow work pending when the optional queue is absent', async () => {

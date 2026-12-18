@@ -1,6 +1,7 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { buildSocialInboxScope } from '@api/collections/social-inbox/controllers/social-inbox-scope.util';
 import {
+  SocialConversationReadAllDto,
   SocialConversationReadDto,
   SocialConversationUpdateDto,
   SocialDmDto,
@@ -99,6 +100,31 @@ export class SocialInboxController {
     const data = await this.socialInboxService.countUnreadConversations(
       scope,
       query,
+    );
+    return serializeSingle(request, SocialInboxUnreadCountSerializer, data);
+  }
+
+  @AnyMemberWrite()
+  @OrganizationModule('messages', 'read')
+  @Patch('read-all')
+  @RequiredScopes(
+    ApiKeyScope.POSTS_DRAFT,
+    ApiKeyScope.POSTS_APPROVE,
+    ApiKeyScope.POSTS_PUBLISH,
+    ApiKeyScope.ADMIN,
+  )
+  @ApiOperation({
+    summary: 'Mark all matching social inbox conversations read',
+  })
+  async markAllConversationsRead(
+    @Req() request: Request,
+    @CurrentUser() user: User,
+    @Body() body: SocialConversationReadAllDto,
+  ): Promise<JsonApiSingleResponse> {
+    const scope = this.buildScope(user, body, request);
+    const data = await this.socialInboxService.markAllConversationsRead(
+      scope,
+      body,
     );
     return serializeSingle(request, SocialInboxUnreadCountSerializer, data);
   }

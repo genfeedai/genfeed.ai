@@ -3297,12 +3297,16 @@ describe('SocialInboxService', () => {
         },
       ]);
       // The Graph messages edge returns reverse-chronological batches.
+      const now = Date.now();
+      const t0 = new Date(now - 3 * 60_000);
+      const t1 = new Date(now - 2 * 60_000);
+      const t2 = new Date(now - 60_000);
       context.instagramService.listConversations.mockResolvedValue([
         {
           conversationId: 'ig-thread-1',
           messages: [
             {
-              createdAt: new Date('2026-01-01T00:02:00.000Z'),
+              createdAt: t2,
               messageId: 'ig-dm-3',
               senderExternalId: 'ig-participant-1',
               senderName: 'Taylor',
@@ -3310,7 +3314,7 @@ describe('SocialInboxService', () => {
               text: 'Newest message',
             },
             {
-              createdAt: new Date('2026-01-01T00:01:00.000Z'),
+              createdAt: t1,
               messageId: 'ig-dm-2',
               senderExternalId: 'ig-participant-1',
               senderName: 'Taylor',
@@ -3318,7 +3322,7 @@ describe('SocialInboxService', () => {
               text: 'Middle message',
             },
             {
-              createdAt: new Date('2026-01-01T00:00:00.000Z'),
+              createdAt: t0,
               messageId: 'ig-dm-1',
               senderExternalId: 'ig-participant-1',
               senderName: 'Taylor',
@@ -3329,7 +3333,7 @@ describe('SocialInboxService', () => {
           participantExternalId: 'ig-participant-1',
           participantName: 'Taylor',
           participantUsername: 'taylor',
-          updatedAt: new Date('2026-01-01T00:02:00.000Z'),
+          updatedAt: t2,
         },
       ]);
 
@@ -3340,12 +3344,8 @@ describe('SocialInboxService', () => {
 
       expect(result).toEqual({ conversationsCreated: 1, messagesCreated: 3 });
       expect(context.conversations[0].latestMessageText).toBe('Newest message');
-      expect(context.conversations[0].latestMessageAt).toEqual(
-        new Date('2026-01-01T00:02:00.000Z'),
-      );
-      expect(context.conversations[0].lastInboundAt).toEqual(
-        new Date('2026-01-01T00:02:00.000Z'),
-      );
+      expect(context.conversations[0].latestMessageAt).toEqual(t2);
+      expect(context.conversations[0].lastInboundAt).toEqual(t2);
       expect(context.conversations[0].unreadCount).toBe(3);
     });
   });
@@ -3353,6 +3353,9 @@ describe('SocialInboxService', () => {
   describe('ingestInboundMessage preview ordering', () => {
     it('does not regress the preview when an older message arrives late', async () => {
       const { conversations, service } = createContext();
+      const now = Date.now();
+      const newestAt = new Date(now - 60_000);
+      const olderAt = new Date(now - 3 * 60_000);
       const base = {
         brandId: 'brand-1',
         conversationType: 'dm',
@@ -3366,21 +3369,19 @@ describe('SocialInboxService', () => {
       await service.ingestInboundMessage({
         ...base,
         body: 'Newest message',
-        createdAt: new Date('2026-01-01T00:02:00.000Z'),
+        createdAt: newestAt,
         externalMessageId: 'dm-newest',
       });
       await service.ingestInboundMessage({
         ...base,
         body: 'Older message',
-        createdAt: new Date('2026-01-01T00:00:00.000Z'),
+        createdAt: olderAt,
         externalMessageId: 'dm-older',
       });
 
       expect(conversations).toHaveLength(1);
       expect(conversations[0].latestMessageText).toBe('Newest message');
-      expect(conversations[0].latestMessageAt).toEqual(
-        new Date('2026-01-01T00:02:00.000Z'),
-      );
+      expect(conversations[0].latestMessageAt).toEqual(newestAt);
       // The unread counter still counts the out-of-order message.
       expect(conversations[0].unreadCount).toBe(2);
     });

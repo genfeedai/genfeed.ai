@@ -93,7 +93,15 @@ export function toXPostReplyItem(
   };
 }
 
+/**
+ * Messages older than 24 hours when first ingested are historical backfills
+ * (social APIs do not expose a "read on platform" flag for comments/mentions),
+ * so they are stored without incrementing `unreadCount` or flooding Needs You.
+ */
+export const BACKFILL_UNREAD_WINDOW_MS = 24 * 60 * 60 * 1000;
+
 export type InboundMessageIngestPorts = {
+  now?: () => Date;
   prisma: {
     socialConversation: Pick<
       PrismaService['socialConversation'],
@@ -203,15 +211,25 @@ export async function ingestInboundSocialMessage(
   }
 
   // Batches are reverse-chronological: only the newest message advances the
-  // preview; unreadCount and inboundSequence (read cursor) always increment.
+  // preview; inboundSequence always increments, while unreadCount only
+  // increments for messages within the 24h live window so historical backfills
+  // do not mark days-old already-seen social notifications as unread.
+  const now = ports.now ? ports.now() : new Date();
+  const isWithinUnreadWindow =
+    !input.isReadOnPlatform &&
+    now.getTime() - messageCreatedAt.getTime() <= BACKFILL_UNREAD_WINDOW_MS;
+  const unreadIncrement = isWithinUnreadWindow
+    ? { unreadCount: { increment: 1 } }
+    : {};
+
   const previewAdvanced = await ports.prisma.socialConversation.updateMany({
     data: {
       inboundSequence: { increment: 1 },
       latestMessageAt: messageCreatedAt,
       latestMessageText: clamp(body, 500),
       lastInboundAt: messageCreatedAt,
-      unreadCount: { increment: 1 },
-      updatedAt: new Date(),
+      ...unreadIncrement,
+      updatedAt: now,
     },
     where: scopedWhere(input.organizationId, {
       id: conversation.id,
@@ -226,23 +244,25 @@ export async function ingestInboundSocialMessage(
     await ports.prisma.socialConversation.updateMany({
       data: {
         inboundSequence: { increment: 1 },
-        unreadCount: { increment: 1 },
-        updatedAt: new Date(),
+        ...unreadIncrement,
+        updatedAt: now,
       },
       where: scopedWhere(input.organizationId, { id: conversation.id }),
     });
   }
 
-  // A new reply reopens an archived thread (common inbox behavior), which
+  // A new live reply reopens an archived thread (common inbox behavior), which
   // keeps unreadCount > 0 and status === 'archived' mutually exclusive —
   // the invariant unreadFilter() and the bell's checks rely on.
-  await ports.prisma.socialConversation.updateMany({
-    data: { status: 'open', updatedAt: new Date() },
-    where: scopedWhere(input.organizationId, {
-      id: conversation.id,
-      status: 'archived',
-    }),
-  });
+  if (isWithinUnreadWindow) {
+    await ports.prisma.socialConversation.updateMany({
+      data: { status: 'open', updatedAt: now },
+      where: scopedWhere(input.organizationId, {
+        id: conversation.id,
+        status: 'archived',
+      }),
+    });
+  }
 
   await ports.queueCommentTrigger(input, message, conversation);
 

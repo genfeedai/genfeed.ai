@@ -110,6 +110,26 @@ export class SocialMessagesService extends BaseService<
     );
   }
 
+  markAllRead(
+    params: {
+      allBrands?: boolean;
+      brandId?: string;
+      conversationType?: string;
+      credentialId?: string;
+      platform?: string;
+    } = {},
+    signal?: AbortSignal,
+  ): Promise<SocialInboxUnreadCount> {
+    return this.executeWithErrorHandling(
+      `PATCH ${this.baseURL}/read-all`,
+      this.instance
+        .patch<JsonApiResponseDocument>('/read-all', params, { signal })
+        .then((response) =>
+          this.extractResource<SocialInboxUnreadCount>(response.data),
+        ),
+    );
+  }
+
   listMessages(
     conversationId: string,
     params: SocialMessageQuery = {},

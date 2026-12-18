@@ -923,7 +923,7 @@ export class InstagramService {
           {
             params: {
               access_token: decryptedAccessToken,
-              fields: `id,updated_time,participants{id,username,name},messages.limit(${boundedLimit}){${INSTAGRAM_MESSAGE_NODE_FIELDS}}`,
+              fields: `id,updated_time,unread_count,participants{id,username,name},messages.limit(${boundedLimit}){${INSTAGRAM_MESSAGE_NODE_FIELDS}}`,
               limit: boundedLimit,
               platform: 'instagram',
             },
@@ -945,5 +945,41 @@ export class InstagramService {
       this.loggerService.error(`${url} failed`, error);
       throw error;
     }
+  }
+
+  /**
+   * Sends a Meta `mark_seen` sender action so reading an Instagram DM in
+   * Genfeed also marks it seen on Instagram (bidirectional read sync).
+   */
+  public async markDirectMessageSeen(
+    organizationId: string,
+    brandId: string,
+    recipientId: string,
+    credentialId?: string,
+  ): Promise<void> {
+    const credential = await this.getValidCredential(
+      organizationId,
+      brandId,
+      credentialId,
+    );
+    requireMetaScopes(credential.grantedScopes, ['instagram_manage_messages']);
+    const decryptedAccessToken = EncryptionUtil.decrypt(credential.accessToken);
+    const instagramAccountId = requireString(
+      credential.externalId,
+      'externalId',
+    );
+
+    await firstValueFrom(
+      this.httpService.post(
+        `${this.graphUrl}/${this.apiVersion}/${instagramAccountId}/messages`,
+        {
+          recipient: { id: recipientId },
+          sender_action: 'mark_seen',
+        },
+        {
+          params: { access_token: decryptedAccessToken },
+        },
+      ),
+    );
   }
 }

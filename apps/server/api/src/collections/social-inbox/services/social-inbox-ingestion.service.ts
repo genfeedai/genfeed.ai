@@ -16,6 +16,7 @@ import {
   toXPostReplyItem,
 } from '@api/collections/social-inbox/services/ingestion/inbound-message-ingestion';
 import {
+  extractProviderErrorMessage,
   isProviderForbidden,
   isProviderRateLimit,
 } from '@api/collections/social-inbox/services/ingestion/provider-poll-errors.util';
@@ -158,6 +159,17 @@ export class SocialInboxIngestionService {
     let conversationsCreated = 0;
 
     for (const credential of credentials) {
+      if (
+        credential.grantedScopesCapturedAt &&
+        !credential.grantedScopes?.includes('instagram_manage_comments')
+      ) {
+        this.logger?.warn(
+          'Skipping Instagram comment sync: credential lacks instagram_manage_comments scope',
+          { credentialId: credential.id, organizationId: scope.organizationId },
+        );
+        continue;
+      }
+
       const posts = await this.prisma.post.findMany({
         orderBy: OWNED_INBOX_POST_ORDER_BY,
         take: 20,
@@ -172,13 +184,30 @@ export class SocialInboxIngestionService {
       });
 
       for (const post of posts) {
-        const comments = await this.instagramService.listMediaComments(
-          scope.organizationId,
-          post.brandId,
-          String(post.externalId),
-          limit,
-          credential.id,
-        );
+        let comments: Awaited<
+          ReturnType<InstagramService['listMediaComments']>
+        >;
+        try {
+          comments = await this.instagramService.listMediaComments(
+            scope.organizationId,
+            post.brandId,
+            String(post.externalId),
+            limit,
+            credential.id,
+          );
+        } catch (error: unknown) {
+          this.logger?.warn(
+            'Skipping Instagram post during comment sync after provider error',
+            {
+              credentialId: credential.id,
+              error: extractProviderErrorMessage(error),
+              externalId: post.externalId,
+              organizationId: scope.organizationId,
+              postId: post.id,
+            },
+          );
+          continue;
+        }
 
         if (comments.length === 0) {
           continue;
@@ -310,6 +339,7 @@ export class SocialInboxIngestionService {
               externalConversationId: thread.conversationId,
               externalMessageId: message.messageId,
               externalThreadId: thread.conversationId,
+              isReadOnPlatform: thread.unreadCount === 0,
               organizationId: scope.organizationId,
               participantExternalId:
                 message.senderExternalId ?? thread.participantExternalId,
@@ -635,6 +665,19 @@ export class SocialInboxIngestionService {
         continue;
       }
 
+      // Reading LinkedIn comments via /v2/socialActions requires r_member_social
+      // or r_organization_social; standard w_member_social is publish-only.
+      const hasCommentReadScope =
+        credential.grantedScopes?.includes('r_member_social') ||
+        credential.grantedScopes?.includes('r_organization_social');
+      if (credential.grantedScopesCapturedAt && !hasCommentReadScope) {
+        this.logger?.warn(
+          'Skipping LinkedIn comment sync: credential lacks r_member_social/r_organization_social scope',
+          { credentialId: credential.id, organizationId: scope.organizationId },
+        );
+        continue;
+      }
+
       const posts = await this.prisma.post.findMany({
         orderBy: OWNED_INBOX_POST_ORDER_BY,
         take: 20,
@@ -658,18 +701,36 @@ export class SocialInboxIngestionService {
           platform: Platform.LINKEDIN,
           postId: post.id,
         });
-        const comments = await this.pollProvider(
-          Platform.LINKEDIN,
-          String(start),
-          () =>
-            this.linkedInService.listPostComments(
-              scope.organizationId,
-              brandId,
-              String(post.externalId),
-              { limit, start },
-              credential.id,
-            ),
-        );
+        let comments: Awaited<ReturnType<LinkedInService['listPostComments']>>;
+        try {
+          comments = await this.pollProvider(
+            Platform.LINKEDIN,
+            String(start),
+            () =>
+              this.linkedInService.listPostComments(
+                scope.organizationId,
+                brandId,
+                String(post.externalId),
+                { limit, start },
+                credential.id,
+              ),
+          );
+        } catch (error: unknown) {
+          if (
+            error instanceof SocialInboxProviderError &&
+            isProviderForbidden(error.cause)
+          ) {
+            this.logger?.warn(
+              'Skipping LinkedIn comment sync after 403 Forbidden (token lacks comment read scope)',
+              {
+                credentialId: credential.id,
+                organizationId: scope.organizationId,
+              },
+            );
+            break;
+          }
+          throw error;
+        }
 
         await this.ingestBatch(
           comments.map((comment) => ({
@@ -923,15 +984,12 @@ export class SocialInboxIngestionService {
         isRateLimited,
         platform,
       });
-      throw new SocialInboxProviderError(
-        error instanceof Error ? error.message : String(error),
-        {
-          cause: error,
-          cursor,
-          isRateLimited,
-          platform,
-        },
-      );
+      throw new SocialInboxProviderError(extractProviderErrorMessage(error), {
+        cause: error,
+        cursor,
+        isRateLimited,
+        platform,
+      });
     }
   }
 

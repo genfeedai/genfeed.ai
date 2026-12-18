@@ -718,10 +718,11 @@ describe('SocialMessagesPage', () => {
       ),
     );
     expect(mocks.postReply).toHaveBeenCalledTimes(1);
-    expect(await screen.findByText('Reply posted.')).toBeInTheDocument();
     // A posted reply zeroes the thread server-side; the bell and badge refresh.
-    expect(mocks.refreshInboxIndicators.mock.calls.length).toBeGreaterThan(
-      indicatorRefreshesBeforeReply,
+    await waitFor(() =>
+      expect(mocks.refreshInboxIndicators.mock.calls.length).toBeGreaterThan(
+        indicatorRefreshesBeforeReply,
+      ),
     );
   });
 
@@ -749,7 +750,7 @@ describe('SocialMessagesPage', () => {
     expect(composer.closest('.border-t')).toBeNull();
   });
 
-  it('keeps the reply status inside the shared prompt bar and sends on Enter', async () => {
+  it('keeps the shared prompt bar free of status banners and sends on Enter', async () => {
     render(<SocialMessagesPage />);
 
     const composer = await screen.findByTestId('messages-reply-composer');
@@ -767,11 +768,7 @@ describe('SocialMessagesPage', () => {
         expect.objectContaining({ text: 'Thanks for asking!' }),
       ),
     );
-    const notice = await screen.findByText('Reply posted.');
-    expect(composer).toContainElement(notice);
-    expect(
-      within(screen.getByTestId('prompt-bar-shell-banner')).getByRole('status'),
-    ).toHaveTextContent('Reply posted.');
+    expect(screen.queryByTestId('prompt-bar-shell-banner')).toBeNull();
   });
 
   it('opens the conversation named in the URL and marks it read', async () => {
@@ -1709,6 +1706,10 @@ describe('SocialMessagesPage', () => {
     expect(mocks.syncInstagramDms).toHaveBeenCalledTimes(1);
     expect(mocks.syncXDms).toHaveBeenCalledTimes(1);
     expect(mocks.syncLinkedInDms).toHaveBeenCalledTimes(1);
+    const syncStatusButton = await screen.findByRole('button', {
+      name: 'View channel sync status',
+    });
+    fireEvent.click(syncStatusButton);
     await waitFor(() =>
       expect(
         screen.getByText(/Partial failure: X failed to queue/),

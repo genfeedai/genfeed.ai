@@ -51,6 +51,8 @@ export interface InboundSocialMessageInput {
   participantName?: string;
   participantAvatarUrl?: string;
   createdAt?: Date;
+  /** True when the upstream platform explicitly reports this thread/message as already read. */
+  isReadOnPlatform?: boolean;
   metadata?: Record<string, unknown>;
   userId?: string;
 }

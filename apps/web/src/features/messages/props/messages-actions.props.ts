@@ -16,6 +16,14 @@ export interface UseMessagesActionsParams {
    */
   readonly isRealtimeConnected: boolean;
   readonly loadConversations: (signal?: AbortSignal) => Promise<void>;
+  /** Filter scope sent to `PATCH /messages/read-all`. */
+  readonly markAllReadFilter?: {
+    allBrands?: boolean;
+    brandId?: string;
+    conversationType?: string;
+    credentialId?: string;
+    platform?: string;
+  };
   /** A reply or resolve zeroed a thread's unread state server-side. */
   readonly onInboxReadStateChange?: () => void;
   readonly onLoadError?: (message: string | null) => void;
