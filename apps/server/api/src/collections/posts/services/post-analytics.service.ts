@@ -461,6 +461,7 @@ export class PostAnalyticsService extends BaseService<
     postId: string,
     organizationId: string,
   ): Promise<{
+    linkedInMemberStatistics?: Prisma.JsonValue;
     totalViews: number;
     totalLikes: number;
     totalComments: number;
@@ -480,6 +481,7 @@ export class PostAnalyticsService extends BaseService<
     >;
   }> {
     const allDocs = await this.prisma.postAnalytics.findMany({
+      orderBy: { date: 'desc' },
       where: scopedWhere(organizationId, { postId }),
     });
 
@@ -572,8 +574,12 @@ export class PostAnalyticsService extends BaseService<
     }
 
     const platformCount = platformMap.size;
+    const linkedInMemberStatistics = allDocs.find(
+      (row) => row.platform === 'LINKEDIN',
+    )?.linkedInMemberStatistics;
 
     return {
+      ...(linkedInMemberStatistics ? { linkedInMemberStatistics } : {}),
       avgEngagementRate:
         platformCount > 0 ? totalEngagement / platformCount : 0,
       platforms,

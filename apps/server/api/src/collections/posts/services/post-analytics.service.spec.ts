@@ -546,7 +546,12 @@ describe('LinkedIn post analytics', () => {
         comments: 6,
         impressions: 1000,
         likes: 40,
-        memberStatistics: { isAvailable: true },
+        memberStatistics: {
+          isAvailable: true,
+          sends: 0,
+          profileViews: 18,
+          followersGained: 5,
+        },
         reach: 800,
         saves: 12,
         shares: 4,
@@ -561,6 +566,12 @@ describe('LinkedIn post analytics', () => {
       impressions: 1000,
       reach: 800,
       totalSaves: 12,
+      linkedInMemberStatistics: {
+        isAvailable: true,
+        sends: 0,
+        followersGained: 5,
+        profileViews: 18,
+      },
       totalShares: 4,
       metricAvailability: {
         impressions: 'observed',
@@ -673,6 +684,7 @@ describe('active scoped daily analytics reads', () => {
     );
     await service.getPostAnalyticsSummary('post', 'org');
     expect(findMany).toHaveBeenLastCalledWith({
+      orderBy: { date: 'desc' },
       where: { organizationId: 'org', isDeleted: false, postId: 'post' },
     });
     const start = new Date('2026-01-01');

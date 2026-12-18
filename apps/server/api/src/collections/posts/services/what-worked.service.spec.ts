@@ -191,6 +191,22 @@ describe('WhatWorkedService', () => {
     expect(first).not.toHaveProperty('author');
   });
 
+  it('keeps LinkedIn member evidence on the matching ranked post', async () => {
+    aggregation.getTopPerformingContent.mockResolvedValueOnce([
+      top('p-li', 'linkedin', 9),
+    ]);
+    const linkedInMemberStatistics = {
+      isAvailable: true,
+      sends: 0,
+      profileViews: 4,
+    };
+    prisma.postAnalytics.findMany.mockResolvedValueOnce([
+      { postId: 'p-li', metricAvailability: {}, linkedInMemberStatistics },
+    ]);
+    expect(await service.readOwn(base)).toMatchObject([
+      { id: 'p-li', linkedInMemberStatistics },
+    ]);
+  });
   it('shows a stored zero only when the platform reported it', async () => {
     aggregation.getTopPerformingContent.mockResolvedValueOnce([
       { ...top('p-unread', 'instagram', 10), saves: 0 },

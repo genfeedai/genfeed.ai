@@ -55,12 +55,7 @@ export const scopeRules: Readonly<Record<string, readonly string[]>> = {
   save_post: ['posts:draft'],
   save_remix: ['posts:draft'],
   schedule_release: ['posts:schedule'],
-  setup_brand: [
-    'brands:write',
-    'brand-kit:write',
-    'brand-settings:write',
-    'posts:draft',
-  ],
+  setup_brand: ['brands:write', 'posts:draft'],
   upload_media: ['images:create', 'videos:create'],
 };
 const operationScopes: Readonly<Record<string, readonly string[]>> = {
@@ -82,6 +77,25 @@ const operationScopes: Readonly<Record<string, readonly string[]>> = {
   create_chat: ['agent-chat:write'],
   send_chat_message: ['agent-chat:write'],
   get_clip_context: ['clips:read'],
+  get_clipper_projects: ['clips:read'],
+  get_clipper_project: ['clips:read'],
+  get_clipper_highlights: ['clips:read'],
+  get_workflow_run: ['workflows:read'],
+  get_workflow_status: ['workflows:read'],
+  get_social_conversation: ['social-inbox:read'],
+  get_social_conversations: ['social-inbox:read'],
+  fetch_x_account_activity: ['social-inbox:read'],
+  get_scheduled_release: [
+    'posts:read',
+    'posts:draft',
+    'posts:schedule',
+    'posts:approve',
+    'posts:publish',
+  ],
+  draft_brand_voice_profile: ['brand-kit:write', 'brands:write'],
+  save_brand_voice_profile: ['brand-kit:write', 'brands:write'],
+  manage_channel_settings: ['brand-settings:write'],
+  set_generation_settings: ['brand-settings:write'],
   get_inbox: ['social-inbox:read'],
 };
 const modules: Readonly<Record<string, string>> = {
@@ -105,6 +119,8 @@ export function permissionDenial(
   if (canonical === 'find_tools') return;
   const toolset = getToolByName(name)?.toolset ?? '';
   const moduleId = [
+    name === 'generate_turbo_content' ? 'turbo' : undefined,
+    name.includes('storyboard') ? 'storyboard' : undefined,
     modules[getToolByName(canonical)?.toolset ?? ''],
     modules[toolset],
   ].find((id) => id && permissions.unavailableModules?.includes(id));
@@ -136,6 +152,8 @@ export function permissionDenial(
         'manage_organization_settings',
         'manage_brand_settings',
         'manage_content_agent',
+        'manage_channel_settings',
+        'set_generation_settings',
         'create_brand_from_url',
       ].includes(name)) ||
     (permissions.canReadAds === false && canonical === 'get_ads')

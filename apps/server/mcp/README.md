@@ -37,7 +37,7 @@ port avoid the default debug-port collision tracked in
 The public `tools/list`, `resources/list`, and card `resources/read` requests
 can be inspected directly through a local MCP client. `initialize`, tool calls,
 and tenant resources still require a valid development API session or API key;
-local operation does not bypass authentication or tenant isolation. The list is the same on every connection.
+local operation does not bypass authentication or tenant isolation. Anonymous discovery lists only `find_tools`, `check_channel`, `get_content` and `get_assets`, subject to the connector ceiling.
 
 Run the automated suites on the repository's designated verification host
 (Mac Studio), including when the dev server runs on the MacBook. The MCP
@@ -82,7 +82,7 @@ size; model-token savings depend on the client. See the
 
 `save_post` with `action: campaign` handles native campaign context and
 Library asset membership. `check_channel` covers publishing readiness and
-`schedule_release` approved scheduling; every connection lists them. Follow [Brand campaigns through MCP](../../../docs/brand-campaign-mcp.md)
+`schedule_release` approved scheduling for keys with that grant. Follow [Brand campaigns through MCP](../../../docs/brand-campaign-mcp.md)
 for the complete context → asset → release workflow.
 
 ### Tool discovery
@@ -94,9 +94,17 @@ tool's full definition. Discovery does not install a tool into the client's
 callable list: if a listed tool is missing in the client, refresh its MCP tool
 list or reconnect to the same server URL.
 
-The transport is stateless and does not send tool/resource list-change
-notifications. Its discovery and setup examples both advertise `listChanged:
-false`; clients need a fresh discovery after server upgrades or scope changes.
+Authenticated discovery filters actions by connector, key scopes, membership and module access.
+Existing keys need a new grant for newly scoped modules. Modern clients can open
+`subscriptions/listen` with `notifications.toolsListChanged` enabled. The server
+checks each subscribed credential once a minute and sends
+`notifications/tools/list_changed` when permissions change. Legacy stateless
+clients must request the list again. Every call remains independently checked.
+
+For LinkedIn member statistics use `get_insights` with action `linkedin` and
+input containing the Genfeed post ID as `contentId` and its `brandId`. This
+returns the latest stored snapshot or the reason it is unavailable. Without a
+brand, `contentId` identifies a content performance record.
 
 ## Tests
 

@@ -19,6 +19,32 @@ describe('MCP permissions', () => {
       }
     }
   });
+  it.each([
+    ['get_workflow_status', 'videos:read'],
+    ['get_social_conversations', 'brands:read'],
+    ['get_clipper_project', 'articles:read'],
+    ['create_chat', 'posts:draft'],
+    ['generate_visual_code', 'videos:create'],
+  ])(
+    'denies %s through its merged tool without the module grant',
+    (name, scope) => {
+      expect(permissionDenial(name, { scopes: [scope] })?.code).toBe(
+        'insufficient_scope',
+      );
+    },
+  );
+  it('keeps owner operations out of a member grant even with settings scopes', () => {
+    const grant = {
+      scopes: ['brand-settings:write'],
+      canManageSettings: false,
+    };
+    expect(permissionDenial('manage_brand_settings', grant)?.code).toBe(
+      'forbidden_role',
+    );
+    expect(
+      visibleTools(tools, grant, 'standard').map((tool) => tool.name),
+    ).not.toContain('setup_brand');
+  });
   it('lists a small anonymous catalog', () =>
     expect(
       visibleTools(tools, { anonymous: true }, 'standard')

@@ -66,6 +66,7 @@ export class LinkedInClient {
   getLinkedInAnalytics(
     contentId: string,
     timeRange: string = '7d',
+    brandId?: string,
   ): Promise<Record<string, unknown>> {
     this.base.logger.debug('Getting LinkedIn analytics', {
       contentId,
@@ -75,12 +76,29 @@ export class LinkedInClient {
     return this.base.request(
       'getting LinkedIn analytics',
       async (http) => {
-        const response = await http.get(`/content-performance/${contentId}`, {
-          params: {
-            platform: 'linkedin',
-            timeRange,
+        if (brandId) {
+          const post = await http.get(
+            `/posts/${encodeURIComponent(contentId)}/analytics`,
+            { params: { brandId } },
+          );
+          const { summary } = this.base.unwrapAttributes(post);
+          return isRecord(summary) && isRecord(summary.linkedInMemberStatistics)
+            ? summary.linkedInMemberStatistics
+            : {
+                isAvailable: false,
+                reason:
+                  'No LinkedIn member statistics have been collected for this post.',
+              };
+        }
+        const response = await http.get(
+          `/content-performance/${encodeURIComponent(contentId)}`,
+          {
+            params: {
+              platform: 'linkedin',
+              timeRange,
+            },
           },
-        });
+        );
 
         return this.base.unwrapAttributes(response);
       },

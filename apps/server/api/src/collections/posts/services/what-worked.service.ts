@@ -314,7 +314,16 @@ export class WhatWorkedService {
       const metrics = rankedPostIds.has(candidate.id)
         ? toStoredMetrics(candidate, availability.get(candidate.id))
         : candidate;
+      const linkedInMemberStatistics = availability.get(
+        candidate.id,
+      )?.linkedInMemberStatistics;
       items.push({
+        ...(candidate.platform === 'linkedin' &&
+        linkedInMemberStatistics &&
+        typeof linkedInMemberStatistics === 'object' &&
+        !Array.isArray(linkedInMemberStatistics)
+          ? { linkedInMemberStatistics }
+          : {}),
         ...(author ? { author } : {}),
         ...(averageWatch !== undefined
           ? { averageWatchSeconds: averageWatch }
@@ -566,7 +575,11 @@ export class WhatWorkedService {
     const rows = await this.prisma.postAnalytics.findMany({
       distinct: ['postId'],
       orderBy: { date: 'desc' },
-      select: { metricAvailability: true, postId: true },
+      select: {
+        metricAvailability: true,
+        postId: true,
+        linkedInMemberStatistics: true,
+      },
       take: postIds.length,
       where: scopedWhere(organizationId, {
         date: { gte: since },
@@ -575,12 +588,18 @@ export class WhatWorkedService {
       }),
     });
     return new Map(
-      rows.flatMap(({ metricAvailability, postId }) =>
-        metricAvailability &&
-        typeof metricAvailability === 'object' &&
-        !Array.isArray(metricAvailability)
-          ? [[postId, metricAvailability as Record<string, unknown>] as const]
-          : [],
+      rows.flatMap(
+        ({ metricAvailability, postId, linkedInMemberStatistics }) =>
+          metricAvailability &&
+          typeof metricAvailability === 'object' &&
+          !Array.isArray(metricAvailability)
+            ? [
+                [
+                  postId,
+                  { ...metricAvailability, linkedInMemberStatistics },
+                ] as const,
+              ]
+            : [],
       ),
     );
   }
