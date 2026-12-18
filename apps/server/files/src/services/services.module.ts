@@ -1,6 +1,7 @@
 import { ConfigModule } from '@files/config/config.module';
 import { AudioOverlayService } from '@files/services/audio-overlay/audio-overlay.service';
 import { SpeechAssemblyService } from '@files/services/audio-overlay/speech-assembly.service';
+import { ChannelVideoJobService } from '@files/services/channel-video/channel-video-job.service';
 import { ClipperReferenceFramesModule } from '@files/services/clipper-reference-frames/clipper-reference-frames.module';
 import { FFmpegModule } from '@files/services/ffmpeg/ffmpeg.module';
 import { FilesModule } from '@files/services/files/files.module';
@@ -31,6 +32,7 @@ import { Module } from '@nestjs/common';
     AudioOverlayService,
     VideoComposeService,
     SpeechAssemblyService,
+    ChannelVideoJobService,
     ClipperReferenceFramesModule,
     FFmpegModule,
     FilesModule,
@@ -71,6 +73,7 @@ import { Module } from '@nestjs/common';
   ],
   providers: [
     AudioOverlayService,
+    ChannelVideoJobService,
     VideoComposeService,
     SpeechAssemblyService,
     S3Service,

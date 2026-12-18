@@ -28,6 +28,7 @@ import { Injectable } from '@nestjs/common';
 
 const ENCODE_FAILURE_REASON = 'The video file could not be re-encoded.';
 const CONVERSION_FAILED_CODE = 'media_conversion_failed';
+const PAUSE_BATCH_SIZE = 100;
 
 /**
  * Settles a channel copy when its encode ends (#13626). A copy counts as ready
@@ -161,26 +162,43 @@ export class ChannelVideoCompletionService {
     copyId: string,
     reason: string,
   ): Promise<void> {
-    const posts = await this.prisma.post.findMany({
-      select: { id: true },
-      where: scopedWhere(organizationId, {
-        ingredientLinks: { some: { ingredientId: copyId } },
-        targetExecutionState: TargetExecutionState.SCHEDULED,
-      }),
-    });
-    for (const post of posts) {
-      await this.postLifecycleService.transition({
-        error: {
-          code: CONVERSION_FAILED_CODE,
-          isRetryable: false,
-          message: `The video could not be converted for this channel. ${reason}`,
-        },
-        guard: { priorExecutionStates: [TargetExecutionState.SCHEDULED] },
-        nextState: TargetExecutionState.PAUSED,
-        organizationId,
-        postId: post.id,
-        reason: CONVERSION_FAILED_CODE,
+    let lastId: string | undefined;
+    let batchSize: number;
+    do {
+      const posts = await this.prisma.post.findMany({
+        orderBy: { id: 'asc' },
+        select: { id: true },
+        take: PAUSE_BATCH_SIZE,
+        where: scopedWhere(organizationId, {
+          ...(lastId ? { id: { gt: lastId } } : {}),
+          ingredientLinks: { some: { ingredientId: copyId } },
+          targetExecutionState: TargetExecutionState.SCHEDULED,
+        }),
       });
-    }
+      for (const { id } of posts) {
+        await this.pausePost(organizationId, id, reason);
+      }
+      batchSize = posts.length;
+      lastId = posts.at(-1)?.id;
+    } while (batchSize === PAUSE_BATCH_SIZE);
+  }
+
+  private async pausePost(
+    organizationId: string,
+    postId: string,
+    reason: string,
+  ): Promise<void> {
+    await this.postLifecycleService.transition({
+      error: {
+        code: CONVERSION_FAILED_CODE,
+        isRetryable: false,
+        message: `The video could not be converted for this channel. ${reason}`,
+      },
+      guard: { priorExecutionStates: [TargetExecutionState.SCHEDULED] },
+      nextState: TargetExecutionState.PAUSED,
+      organizationId,
+      postId,
+      reason: CONVERSION_FAILED_CODE,
+    });
   }
 }

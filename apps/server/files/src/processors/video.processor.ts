@@ -8,8 +8,8 @@ import {
   isRawCutJob,
   isYoutubeUrl,
   toJobProgress,
-  type VideoCompletionResult,
 } from '@files/processors/video-processor.util';
+import { ChannelVideoJobService } from '@files/services/channel-video/channel-video-job.service';
 import { ClipperReferenceFrameExtractionService } from '@files/services/clipper-reference-frames/clipper-reference-frame-extraction.service';
 import { FFmpegService } from '@files/services/ffmpeg/services/ffmpeg.service';
 import type { HookRemixJobData } from '@files/services/hook-remix/hook-remix.interfaces';
@@ -50,6 +50,7 @@ export class VideoProcessor extends WorkerHost {
     private readonly logger: LoggerService,
     private readonly clipperReferenceFrameExtractionService: ClipperReferenceFrameExtractionService,
     private readonly ytDlpService: YtDlpService,
+    private readonly channelVideoJobService: ChannelVideoJobService,
   ) {
     super();
   }
@@ -61,7 +62,7 @@ export class VideoProcessor extends WorkerHost {
       case JOB_TYPES.MERGE_VIDEOS:
         return await this.handleMerge(job);
       case JOB_TYPES.CONVERT_FOR_CHANNEL:
-        return await this.handleChannelConversion(job);
+        return await this.channelVideoJobService.process(job);
       case JOB_TYPES.RESIZE_VIDEO:
         return await this.handleResize(job);
       case JOB_TYPES.ADD_CAPTIONS:
@@ -94,71 +95,6 @@ export class VideoProcessor extends WorkerHost {
         return await this.handleHookRemix(job);
       default:
         throw new Error(`Unknown video job type: ${job.name}`);
-    }
-  }
-
-  /** Reports the failure only when no retry is left; an earlier attempt may still succeed. */
-  private async publishFinalFailure(
-    job: Job<VideoJobData>,
-    message: string,
-  ): Promise<void> {
-    if (!isFinalAttempt(job)) {
-      return;
-    }
-    const { ingredientId, organizationId, userId } = job.data;
-    await this.publishVideoCompletion(
-      ingredientId,
-      userId,
-      organizationId,
-      'failed',
-      null,
-      message,
-    );
-  }
-
-  /** Queues the completed event of a job whose output is already in S3. */
-  private async publishProcessed(
-    { ingredientId, organizationId, userId }: VideoJobData,
-    output: { outputPath: string; s3Key: string; url: string },
-  ): Promise<void> {
-    await this.publishVideoCompletion(
-      ingredientId,
-      userId,
-      organizationId,
-      'completed',
-      { ingredientId, ...output },
-    );
-  }
-
-  private async publishVideoCompletion(
-    ingredientId: string,
-    userId: string,
-    organizationId: string,
-    status: 'completed' | 'failed',
-    result?: VideoCompletionResult | null,
-    error?: string,
-  ): Promise<void> {
-    try {
-      await this.videoCompletionPublisher.publish({
-        error,
-        ingredientId,
-        organizationId,
-        result,
-        status,
-        timestamp: new Date().toISOString(),
-        userId,
-      });
-      this.logger.log(`Queued video completion event for ${ingredientId}`);
-    } catch (publishError: unknown) {
-      // A finished job whose event was not stored must fail and run again: the
-      // event is the only record that it finished. A failure report is made
-      // from a job already failing, so it only logs.
-      if (status === 'completed') {
-        throw publishError;
-      }
-      this.logger.error(
-        `Failed to queue video completion event: ${publishError}`,
-      );
     }
   }
 
@@ -242,7 +178,11 @@ export class VideoProcessor extends WorkerHost {
 
       await this.ffmpegService.cleanupTempFiles(inputPath);
 
-      await this.publishProcessed(job.data, { outputPath, s3Key, url });
+      await this.videoCompletionPublisher.publishProcessed(job.data, {
+        outputPath,
+        s3Key,
+        url,
+      });
 
       return { outputPath, s3Key, success: true };
     } catch (error: unknown) {
@@ -254,60 +194,8 @@ export class VideoProcessor extends WorkerHost {
         userId,
         room,
       );
-      await this.publishFinalFailure(job, message);
+      await this.videoCompletionPublisher.publishFinalFailure(job, message);
       throw error;
-    }
-  }
-
-  async handleChannelConversion(job: Job<VideoJobData>): Promise<JobResult> {
-    const { ingredientId, params, metadata, userId, room } = job.data;
-    this.logger.log(`Processing channel conversion job for ${ingredientId}`);
-
-    try {
-      const target = params.channelVideoTarget;
-      if (!target) {
-        throw new Error('Channel conversion job has no target limits');
-      }
-      const tempPath = this.ffmpegService.getTempPath(
-        'channel-video',
-        ingredientId,
-      );
-      const inputPath = path.join(tempPath, 'input.mp4');
-      const outputPath = path.join(tempPath, 'output.mp4');
-
-      await this.downloadInput(params, inputPath);
-      await this.ffmpegService.convertForChannel(
-        inputPath,
-        outputPath,
-        target,
-        this.createProgressCallback(metadata.websocketUrl, userId, room),
-      );
-
-      const { s3Key, url } = await this.uploadAndEmitSuccess(
-        outputPath,
-        ingredientId,
-        'videos',
-        'video/mp4',
-        metadata.websocketUrl,
-        userId,
-        room,
-      );
-      await this.publishProcessed(job.data, { outputPath, s3Key, url });
-
-      return { outputPath, s3Key, success: true };
-    } catch (error: unknown) {
-      const message = getErrorMessage(error);
-      this.logger.error(`Channel conversion job failed: ${message}`);
-      await this.webSocketService.emitError(
-        metadata.websocketUrl,
-        message,
-        userId,
-        room,
-      );
-      await this.publishFinalFailure(job, message);
-      throw error;
-    } finally {
-      await this.ffmpegService.removeTempDir('channel-video', ingredientId);
     }
   }
 
@@ -360,7 +248,7 @@ export class VideoProcessor extends WorkerHost {
         url,
       };
       if (isRawCutJob(job)) {
-        await this.publishVideoCompletion(
+        await this.videoCompletionPublisher.publishOutcome(
           ingredientId,
           job.data.userId,
           job.data.organizationId,
@@ -384,7 +272,7 @@ export class VideoProcessor extends WorkerHost {
         room,
       );
       if (isRawCutJob(job) && isFinalAttempt(job)) {
-        await this.publishVideoCompletion(
+        await this.videoCompletionPublisher.publishOutcome(
           ingredientId,
           job.data.userId,
           job.data.organizationId,
@@ -502,7 +390,11 @@ export class VideoProcessor extends WorkerHost {
       );
 
       await this.ffmpegService.cleanupTempFiles(inputPath);
-      await this.publishProcessed(job.data, { outputPath, s3Key, url });
+      await this.videoCompletionPublisher.publishProcessed(job.data, {
+        outputPath,
+        s3Key,
+        url,
+      });
       return { outputPath, s3Key, success: true };
     } catch (error: unknown) {
       const message = getErrorMessage(error);
@@ -513,7 +405,7 @@ export class VideoProcessor extends WorkerHost {
         userId,
         room,
       );
-      await this.publishFinalFailure(job, message);
+      await this.videoCompletionPublisher.publishFinalFailure(job, message);
       throw error;
     }
   }
@@ -550,7 +442,7 @@ export class VideoProcessor extends WorkerHost {
       await this.s3Service.uploadFile(s3Key, outputPath, 'video/mp4');
       await this.ffmpegService.cleanupTempFiles(inputPath);
 
-      await this.publishVideoCompletion(
+      await this.videoCompletionPublisher.publishOutcome(
         ingredientId,
         userId,
         organizationId,
@@ -616,7 +508,7 @@ export class VideoProcessor extends WorkerHost {
       const url = this.s3Service.getPublicUrl(s3Key);
       await this.ffmpegService.removeTempDir('clip-trim', ingredientId);
 
-      await this.publishVideoCompletion(
+      await this.videoCompletionPublisher.publishOutcome(
         ingredientId,
         userId,
         organizationId,
@@ -651,7 +543,7 @@ export class VideoProcessor extends WorkerHost {
         room,
       );
       if (isRawCutJob(job) && isFinalAttempt(job)) {
-        await this.publishVideoCompletion(
+        await this.videoCompletionPublisher.publishOutcome(
           ingredientId,
           job.data.userId,
           job.data.organizationId,
@@ -704,7 +596,11 @@ export class VideoProcessor extends WorkerHost {
 
       await this.ffmpegService.cleanupTempFiles(inputPath);
 
-      await this.publishProcessed(job.data, { outputPath, s3Key, url });
+      await this.videoCompletionPublisher.publishProcessed(job.data, {
+        outputPath,
+        s3Key,
+        url,
+      });
 
       return { outputPath, s3Key, success: true };
     } catch (error: unknown) {
@@ -716,7 +612,7 @@ export class VideoProcessor extends WorkerHost {
         userId,
         room,
       );
-      await this.publishFinalFailure(job, message);
+      await this.videoCompletionPublisher.publishFinalFailure(job, message);
       throw error;
     }
   }
@@ -760,7 +656,7 @@ export class VideoProcessor extends WorkerHost {
         url,
       };
       if (isRawCutJob(job)) {
-        await this.publishVideoCompletion(
+        await this.videoCompletionPublisher.publishOutcome(
           ingredientId,
           job.data.userId,
           job.data.organizationId,
@@ -784,7 +680,7 @@ export class VideoProcessor extends WorkerHost {
         room,
       );
       if (isRawCutJob(job) && isFinalAttempt(job)) {
-        await this.publishVideoCompletion(
+        await this.videoCompletionPublisher.publishOutcome(
           ingredientId,
           job.data.userId,
           job.data.organizationId,
@@ -970,7 +866,7 @@ export class VideoProcessor extends WorkerHost {
     } catch (error: unknown) {
       this.logger.error(`Extract frames failed for job ${job.id}:`, error);
       const message = getErrorMessage(error);
-      await this.publishFinalFailure(job, message);
+      await this.videoCompletionPublisher.publishFinalFailure(job, message);
       throw error;
     }
   }
@@ -1011,7 +907,7 @@ export class VideoProcessor extends WorkerHost {
     } catch (error: unknown) {
       this.logger.error(`Get video metadata failed for job ${job.id}:`, error);
       const message = getErrorMessage(error);
-      await this.publishFinalFailure(job, message);
+      await this.videoCompletionPublisher.publishFinalFailure(job, message);
       throw error;
     }
   }
@@ -1049,7 +945,7 @@ export class VideoProcessor extends WorkerHost {
     } catch (error: unknown) {
       const message = getErrorMessage(error);
       this.logger.error(`Hook remix job ${job.id} failed: ${message}`);
-      await this.publishFinalFailure(job, message);
+      await this.videoCompletionPublisher.publishFinalFailure(job, message);
       throw error;
     }
   }

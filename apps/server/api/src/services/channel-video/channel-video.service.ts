@@ -302,7 +302,7 @@ export class ChannelVideoService implements IPublishApprovalMediaPreparer {
   ): Promise<string | null> {
     const key = `${request.organizationId}:${channelVideoActionId(request.platform, request.sourceId)}`;
     const running = this.inFlight.get(key);
-    if (running) {
+    if (running !== undefined) {
       return running;
     }
     const started = this.startCopy(request).finally(() => {

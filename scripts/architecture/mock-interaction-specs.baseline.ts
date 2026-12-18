@@ -218,7 +218,6 @@ export const MOCK_INTERACTION_SPEC_BASELINE: readonly string[] = [
   'apps/server/files/src/processors/task.processor.spec.ts',
   'apps/server/files/src/processors/video.processor.spec.ts',
   'apps/server/files/src/queues/video-queue.service.spec.ts',
-  'apps/server/files/src/services/ffmpeg/services/ffmpeg-transform.service.spec.ts',
   // keep: A facade whose only behaviour is routing each method to the right sub-service.
   'apps/server/files/src/services/ffmpeg/services/ffmpeg.service.spec.ts',
   'apps/server/files/src/services/remotion/remotion-render-job.service.spec.ts',
