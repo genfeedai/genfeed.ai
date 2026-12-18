@@ -1,3 +1,5 @@
+import { AvatarVideoBillingService } from '@api/collections/videos/services/avatar-video-billing.service';
+import { avatar6Snapshot } from '@api/helpers/utils/credits/avatar-duration-quote.fixture';
 import { testModelCreditQuote } from '@api/helpers/utils/credits/model-billable-quote.fixture';
 import { AgentGenerationCostToolHandler } from '@api/services/agent-orchestrator/tools/agent-generation-cost-tool-handler.service';
 import { AgentGenerationOptionsToolHandler } from '@api/services/agent-orchestrator/tools/agent-generation-options-tool-handler.service';
@@ -6,6 +8,7 @@ import { AgentGenerationEstimateService } from '@api/services/router/agent-gener
 import { testMediaTaskModel } from '@api/services/router/media-task-model.fixture';
 import { ModelCategory } from '@genfeedai/contracts';
 import { setRuntimeMarginMultiplier } from '@genfeedai/pricing';
+import { ForbiddenException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 
 const ctx = {
@@ -36,13 +39,32 @@ function setup() {
     }),
   };
   const cost = {
+    readBalance: vi.fn(async () => 42),
     execute: vi.fn().mockResolvedValue({
       creditsUsed: 0,
       data: COST,
       success: true,
     }),
   };
+  const modelKey = 'heygen/heygen-avatar-6-turbo';
+  const snapshot = avatar6Snapshot(modelKey, 11);
+  const quoteSnapshotByKey = vi.fn().mockResolvedValue(snapshot);
+  const resolveOrganizationConnection = vi.fn().mockResolvedValue({
+    binding: { kind: 'platform', organizationId: ctx.organizationId },
+  });
+  const billing = new AvatarVideoBillingService(
+    {} as never,
+    {} as never,
+    { quoteSnapshotByKey } as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    { resolveOrganizationConnection } as never,
+    {} as never,
+    {} as never,
+  );
   const models = {
+    validateModelForOrg: vi.fn().mockResolvedValue({ key: modelKey }),
     listCallableGenerationModels: vi.fn().mockResolvedValue(MODELS),
   };
   const voices = {
@@ -54,11 +76,15 @@ function setup() {
   };
   return {
     cost,
+    snapshot,
+    quoteSnapshotByKey,
+    resolveOrganizationConnection,
     handler: new AgentGenerationOptionsToolHandler(
       settings as never,
       cost as never,
       models as never,
       voices as never,
+      billing,
     ),
     models,
     settings,
@@ -67,6 +93,125 @@ function setup() {
 }
 
 describe('AgentGenerationOptionsToolHandler', () => {
+  const request = {
+    type: 'avatar',
+    duration: 11,
+    modelKey: 'heygen/heygen-avatar-6-turbo',
+  };
+  it('quotes Turbo from the reviewed snapshot without returning private pricing inputs', async () => {
+    const {
+      handler,
+      snapshot,
+      models,
+      resolveOrganizationConnection,
+      quoteSnapshotByKey,
+    } = setup();
+    const result = await handler.execute(request, ctx);
+    expect(result).toMatchObject({
+      creditsUsed: 0,
+      data: {
+        cost: {
+          balance: 42,
+          estimate: {
+            status: 'estimated',
+            billingMode: 'platform',
+            credits: snapshot.credits,
+            providerEstimateUsd: snapshot.providerCostUsd,
+            estimatedSeconds: 11,
+          },
+        },
+      },
+    });
+    expect(JSON.stringify(result)).not.toContain('pricingProfile');
+    expect(models.validateModelForOrg).toHaveBeenCalledWith(
+      request.modelKey,
+      ctx.organizationId,
+    );
+    expect(resolveOrganizationConnection).toHaveBeenCalledWith(
+      ctx.organizationId,
+    );
+    expect(quoteSnapshotByKey).toHaveBeenCalledWith(request.modelKey, {
+      duration: 11,
+      selectors: { resolution: '1080p' },
+    });
+  });
+
+  it('keeps the provider estimate for a BYOK render and rounds narration up', async () => {
+    const { handler, resolveOrganizationConnection, quoteSnapshotByKey } =
+      setup();
+    const snapshot = avatar6Snapshot('heygen/heygen-avatar-6', 11, 3.33, '2k');
+    quoteSnapshotByKey.mockResolvedValue(snapshot);
+    resolveOrganizationConnection.mockResolvedValue({
+      binding: { kind: 'byok', organizationId: ctx.organizationId },
+      apiKey: 'private-key',
+    });
+    const result = await handler.execute(
+      {
+        ...request,
+        duration: 10.1,
+        resolution: '2k',
+        modelKey: snapshot.modelKey,
+      },
+      ctx,
+    );
+    expect(result.data).toMatchObject({
+      cost: {
+        estimate: {
+          credits: 0,
+          providerEstimateUsd: snapshot.providerCostUsd,
+          billingMode: 'byok',
+          estimatedSeconds: 11,
+          resolution: '2k',
+        },
+      },
+    });
+    expect(JSON.stringify(result)).not.toContain('private-key');
+  });
+
+  it.each([
+    { duration: undefined },
+    { duration: 0 },
+    { duration: Infinity },
+    { resolution: '720p' },
+    { outputs: 2 },
+    { modelKey: 'unknown' },
+  ])('refuses unsupported input %j', async (overrides) => {
+    const { handler } = setup();
+    expect(
+      (await handler.execute({ ...request, ...overrides }, ctx)).data,
+    ).toMatchObject({
+      cost: { estimate: { status: 'unavailable', credits: null } },
+    });
+  });
+
+  it.each(['disabled', 'other organization', 'missing price'])(
+    'withholds the quote for %s',
+    async (reason) => {
+      const {
+        handler,
+        models,
+        resolveOrganizationConnection,
+        quoteSnapshotByKey,
+        snapshot,
+      } = setup();
+      if (reason === 'disabled')
+        models.validateModelForOrg.mockRejectedValue(new ForbiddenException());
+      if (reason === 'other organization')
+        resolveOrganizationConnection.mockResolvedValue({
+          binding: { kind: 'byok', organizationId: 'other' },
+        });
+      if (reason === 'missing price')
+        quoteSnapshotByKey.mockResolvedValue({
+          ...snapshot,
+          providerCostUsd: null,
+        });
+      expect((await handler.execute(request, ctx)).data).toMatchObject({
+        models: [],
+        cost: { estimate: { status: 'unavailable', credits: null } },
+      });
+    },
+  );
+
   it('lists saved voices and the connection state for type voice', async () => {
     const { handler } = setup();
 
@@ -124,7 +269,7 @@ describe('AgentGenerationOptionsToolHandler', () => {
     });
   });
 
-  it.each(['image', 'image-edit', 'video', 'voice', 'music'])(
+  it.each(['image', 'image-edit', 'video', 'voice', 'music', 'avatar'])(
     'accepts type %s',
     async (type) => {
       const { handler } = setup();
@@ -155,7 +300,7 @@ describe('AgentGenerationOptionsToolHandler', () => {
       const { cost, handler, models, settings } = setup();
 
       await expect(handler.execute({ type }, ctx)).rejects.toThrow(
-        'type must be one of: image, video, voice, music, image-edit',
+        'type must be one of: image, video, voice, music, avatar, image-edit',
       );
       expect(settings.get).not.toHaveBeenCalled();
       expect(cost.execute).not.toHaveBeenCalled();
@@ -205,6 +350,7 @@ describe('AgentGenerationOptionsToolHandler', () => {
       ),
       { listCallableGenerationModels: vi.fn(async () => []) } as never,
       { summarize: vi.fn() } as never,
+      {} as never,
     );
 
     const result = await handler.execute(

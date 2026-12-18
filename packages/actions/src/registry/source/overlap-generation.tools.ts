@@ -56,9 +56,9 @@ export const OVERLAP_GENERATION_TOOLS: SourceTool[] = [
       properties: {
         type: {
           type: 'string',
-          enum: ['image', 'image-edit', 'video', 'voice', 'music'],
+          enum: ['image', 'image-edit', 'video', 'voice', 'music', 'avatar'],
           description:
-            'Limit models to this type and return a credit estimate and balance. Omit to list every callable image, image-edit, video, voice and music model and read settings only.',
+            'For avatar, supply an exact HeyGen Avatar 6 or Turbo modelKey and audio duration in seconds for one render (1080p or 2k). Otherwise limit models to this type and return a credit estimate and balance. Omit to list every callable image, image-edit, video, voice and music model and read settings only.',
         },
         brandId: {
           type: 'string',
@@ -67,7 +67,7 @@ export const OVERLAP_GENERATION_TOOLS: SourceTool[] = [
         modelKey: {
           type: 'string',
           description:
-            'Cost only. Exact models key for this type. Omit or pass Auto: the router picks the model and the estimate prices it (image and video need prompt); music quotes the registry default. An unknown alias returns MODEL_UNAVAILABLE.',
+            'For avatar use heygen/heygen-avatar-6 or heygen/heygen-avatar-6-turbo. Cost only. Exact models key for this type. Omit or pass Auto: the router picks the model and the estimate prices it (image and video need prompt); music quotes the registry default. An unknown alias returns MODEL_UNAVAILABLE.',
         },
         prompt: {
           type: 'string',

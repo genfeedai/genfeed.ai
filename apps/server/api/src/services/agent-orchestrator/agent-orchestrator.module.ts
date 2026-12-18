@@ -55,6 +55,7 @@ import { SocialInboxModule } from '@api/collections/social-inbox/social-inbox.mo
 import { SourcePostsModule } from '@api/collections/source-posts/source-posts.module';
 import { TrendsModule } from '@api/collections/trends/trends.module';
 import { UsersModule } from '@api/collections/users/users.module';
+import { VideoGenerationModule } from '@api/collections/videos/video-generation.module';
 import { VideosCoreModule } from '@api/collections/videos/videos-core.module';
 import { VisualProjectRendererClientService } from '@api/collections/visual-projects/services/visual-project-renderer-client.service';
 import { VisualProjectsCoreModule } from '@api/collections/visual-projects/visual-projects-core.module';
@@ -317,6 +318,7 @@ import { AgentFalTransformService } from './tools/agent-fal-transform.service';
     ContentRunsModule,
     OrganizationModuleAccessModule,
     UsersModule,
+    VideoGenerationModule,
     VideosCoreModule,
     VoicesModule,
     VotesModule,
