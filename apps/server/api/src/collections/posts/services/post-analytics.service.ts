@@ -461,6 +461,7 @@ export class PostAnalyticsService extends BaseService<
     postId: string,
     organizationId: string,
   ): Promise<{
+    redditUpvoteRatio?: number;
     linkedInMemberStatistics?: Prisma.JsonValue;
     totalViews: number;
     totalLikes: number;
@@ -574,11 +575,15 @@ export class PostAnalyticsService extends BaseService<
     }
 
     const platformCount = platformMap.size;
+    const redditUpvoteRatio = allDocs.find(
+      (row) => row.platform === 'REDDIT',
+    )?.redditUpvoteRatio;
     const linkedInMemberStatistics = allDocs.find(
       (row) => row.platform === 'LINKEDIN',
     )?.linkedInMemberStatistics;
 
     return {
+      ...(redditUpvoteRatio != null ? { redditUpvoteRatio } : {}),
       ...(linkedInMemberStatistics ? { linkedInMemberStatistics } : {}),
       avgEngagementRate:
         platformCount > 0 ? totalEngagement / platformCount : 0,
@@ -850,7 +855,7 @@ export class PostAnalyticsService extends BaseService<
 
   async processRedditAnalytics(
     postId: string,
-    analytics: { score: number; comments: number },
+    analytics: { score: number; comments: number; upvoteRatio?: number },
     context: AnalyticsPersistenceContext,
     authorization?: AnalyticsCollectionAuthorization,
   ): Promise<void> {

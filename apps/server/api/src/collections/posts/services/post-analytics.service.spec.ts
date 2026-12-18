@@ -128,7 +128,7 @@ describe('PostAnalyticsService.updateTodayAnalytics', () => {
     );
     await service.processRedditAnalytics(
       'post_1',
-      { score: -2, comments: 0 },
+      { score: -2, comments: 0, upvoteRatio: 0.2 },
       context,
       analyticsCollectionAuthorizationFixture,
     );
@@ -136,6 +136,7 @@ describe('PostAnalyticsService.updateTodayAnalytics', () => {
     for (const data of [create, update])
       expect(data).toMatchObject({
         totalLikes: -2,
+        redditUpvoteRatio: 0.2,
         totalComments: 0,
         metricAvailability: {
           views: 'unavailable',

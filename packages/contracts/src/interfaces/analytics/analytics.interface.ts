@@ -76,6 +76,22 @@ export interface IPostAnalytics {
 }
 
 export interface IPostAnalyticsSummary {
+  redditUpvoteRatio?: number;
+  linkedInMemberStatistics?:
+    | { isAvailable: false; reason: string }
+    | {
+        isAvailable: true;
+        impressions?: number;
+        reach?: number;
+        reactions?: number;
+        comments?: number;
+        reshares?: number;
+        saves?: number;
+        sends?: number;
+        clicks?: number;
+        followersGained?: number;
+        profileViews?: number;
+      };
   totalViews: number;
   totalLikes: number;
   totalComments: number;

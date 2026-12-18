@@ -26,6 +26,7 @@ export interface UpdateTodayAnalyticsMetrics {
   breakoutExposures?: Partial<
     Record<BreakoutExposureMetric, BreakoutExposureEvidence>
   >;
+  redditUpvoteRatio?: number | null;
   linkedInMemberStatistics?: Record<
     string,
     number | string | boolean | undefined
@@ -323,11 +324,13 @@ export function mapLinkedInPostMetrics(
 }
 
 export function mapRedditPostMetrics(analytics: {
+  upvoteRatio?: number;
   score: number;
   comments: number;
 }): UpdateTodayAnalyticsMetrics {
   const { OBSERVED, UNAVAILABLE } = AnalyticsMetricAvailability;
   return {
+    redditUpvoteRatio: analytics.upvoteRatio ?? null,
     totalLikes: analytics.score,
     totalComments: analytics.comments,
     totalViews: 0,

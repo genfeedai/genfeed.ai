@@ -148,6 +148,17 @@
       "title": "Comment cela doit-il arriver sur TikTok ?"
     },
     "cardBody": {
+      "impressions": "Impressions",
+      "reach": "Membres touchés",
+      "reactions": "Réactions",
+      "comments": "Commentaires",
+      "reshares": "Republications",
+      "saves": "Enregistrements",
+      "sends": "Envois",
+      "clicks": "Clics sur le lien",
+      "followersGained": "Abonnés gagnés",
+      "profileViews": "Vues du profil",
+      "upvoteRatio": "Taux de votes positifs",
       "publishedOn": "Publiée le {date}",
       "title": "Titre",
       "enterPostTitle": "Saisissez le titre de la publication",

@@ -180,7 +180,7 @@ export interface ServerPostAnalytics {
   ): Promise<void>;
   processRedditAnalytics(
     postId: string,
-    analytics: { score: number; comments: number },
+    analytics: { score: number; comments: number; upvoteRatio?: number },
     context: AnalyticsPersistenceContext,
     authorization?: AnalyticsCollectionAuthorization,
   ): Promise<void>;

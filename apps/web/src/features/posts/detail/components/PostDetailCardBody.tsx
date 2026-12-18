@@ -70,6 +70,8 @@ export default function PostDetailCardBody({
   isThread = false,
   footer,
 }: PostDetailCardBodyProps) {
+  const member = post.analytics?.linkedInMemberStatistics;
+  const ratio = post.analytics?.redditUpvoteRatio;
   const translateText = useTranslations('pages.posts.detail.cardBody');
 
   const translate = useTranslations('pages.posts.detail');
@@ -169,13 +171,54 @@ export default function PostDetailCardBody({
             </Alert>
           )}
 
-        {/* Per-tweet KPIs - shown for all scopes when analytics exist */}
-        {hasAnalytics && (
+        {member?.isAvailable === false && (
+          <p className="border-t border-border pt-3 text-xs text-muted-foreground">
+            {member.reason}
+          </p>
+        )}
+        {member?.isAvailable && (
+          <dl className="grid grid-cols-2 gap-3 border-t border-border pt-3 text-xs">
+            {(
+              [
+                'impressions',
+                'reach',
+                'reactions',
+                'comments',
+                'reshares',
+                'saves',
+                'sends',
+                'clicks',
+                'followersGained',
+                'profileViews',
+              ] as const
+            ).map((key) => {
+              const value = member[key];
+              return typeof value === 'number' ? (
+                <div key={key}>
+                  <dt className="text-muted-foreground">
+                    {translateText(key)}
+                  </dt>
+                  <dd className="font-medium tabular-nums">
+                    {formatCompactNumber(value)}
+                  </dd>
+                </div>
+              ) : null;
+            })}
+          </dl>
+        )}
+        {typeof ratio === 'number' && (
+          <p className="text-xs text-muted-foreground">
+            {translateText('upvoteRatio')} {Math.round(ratio * 100)}%
+          </p>
+        )}
+        {hasAnalytics && !member && (
           <div className="flex flex-wrap items-center gap-4 border-t border-border pt-3">
-            <div className="flex items-center gap-1.5 text-xs text-foreground/60">
-              <Eye className="size-3.5" />
-              <span>{formatCompactNumber(post.totalViews ?? 0)}</span>
-            </div>
+            {ratio == null ? (
+              <div className="flex items-center gap-1.5 text-xs text-foreground/60">
+                <Eye className="size-3.5" />
+                <span>{formatCompactNumber(post.totalViews ?? 0)}</span>
+              </div>
+            ) : null}
             {post.totalLikes !== undefined && (
               <div className="flex items-center gap-1.5 text-xs text-foreground/60">
                 <Heart className="size-3.5 text-muted-foreground" />
@@ -196,6 +239,8 @@ export default function PostDetailCardBody({
           showAnalytics &&
           post.status === PostStatus.PUBLIC &&
           post.totalViews !== undefined &&
+          !member &&
+          ratio == null &&
           !hasAnalytics && (
             <div className="flex flex-wrap items-center gap-3 border-t border-border pt-3">
               <div className="text-xs text-foreground/60">

@@ -314,10 +314,17 @@ export class WhatWorkedService {
       const metrics = rankedPostIds.has(candidate.id)
         ? toStoredMetrics(candidate, availability.get(candidate.id))
         : candidate;
+      const redditUpvoteRatio = availability.get(
+        candidate.id,
+      )?.redditUpvoteRatio;
       const linkedInMemberStatistics = availability.get(
         candidate.id,
       )?.linkedInMemberStatistics;
       items.push({
+        ...(candidate.platform === 'reddit' &&
+        typeof redditUpvoteRatio === 'number'
+          ? { redditUpvoteRatio }
+          : {}),
         ...(candidate.platform === 'linkedin' &&
         linkedInMemberStatistics &&
         typeof linkedInMemberStatistics === 'object' &&
@@ -578,6 +585,7 @@ export class WhatWorkedService {
       select: {
         metricAvailability: true,
         postId: true,
+        redditUpvoteRatio: true,
         linkedInMemberStatistics: true,
       },
       take: postIds.length,
@@ -589,14 +597,23 @@ export class WhatWorkedService {
     });
     return new Map(
       rows.flatMap(
-        ({ metricAvailability, postId, linkedInMemberStatistics }) =>
+        ({
+          metricAvailability,
+          postId,
+          linkedInMemberStatistics,
+          redditUpvoteRatio,
+        }) =>
           metricAvailability &&
           typeof metricAvailability === 'object' &&
           !Array.isArray(metricAvailability)
             ? [
                 [
                   postId,
-                  { ...metricAvailability, linkedInMemberStatistics },
+                  {
+                    ...metricAvailability,
+                    linkedInMemberStatistics,
+                    redditUpvoteRatio,
+                  },
                 ] as const,
               ]
             : [],

@@ -148,6 +148,17 @@
       "title": "How should this reach TikTok?"
     },
     "cardBody": {
+      "impressions": "Impressions",
+      "reach": "Members reached",
+      "reactions": "Reactions",
+      "comments": "Comments",
+      "reshares": "Reshares",
+      "saves": "Saves",
+      "sends": "Sends",
+      "clicks": "Link clicks",
+      "followersGained": "Followers gained",
+      "profileViews": "Profile views",
+      "upvoteRatio": "Upvote ratio",
       "publishedOn": "Published {date}",
       "title": "Title",
       "enterPostTitle": "Enter post title",

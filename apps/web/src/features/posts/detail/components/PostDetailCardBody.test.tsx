@@ -57,6 +57,34 @@ function buildProps(
 }
 
 describe('PostDetailCardBody', () => {
+  it('distinguishes a reported zero from unavailable member statistics', () => {
+    const props = buildProps({ isTwitter: false, hasAnalytics: true });
+    const card = (linkedInMemberStatistics: unknown) => (
+      <PostDetailCardBody
+        {...props}
+        post={
+          {
+            ...props.post,
+            totalViews: 0,
+            totalLikes: 0,
+            totalComments: 0,
+            analytics: { linkedInMemberStatistics },
+          } as IPost
+        }
+      />
+    );
+    const { rerender } = render(
+      card({ isAvailable: true, sends: 0, profileViews: 27 }),
+    );
+    expect(screen.getByText('sends')).toBeInTheDocument();
+    expect(screen.getByText('0')).toBeInTheDocument();
+    expect(screen.getByText('27')).toBeInTheDocument();
+    expect(screen.queryByText('impressions')).not.toBeInTheDocument();
+    rerender(card({ isAvailable: false, reason: 'Reconnect LinkedIn.' }));
+    expect(screen.getByText('Reconnect LinkedIn.')).toBeInTheDocument();
+    expect(screen.queryByText('0')).not.toBeInTheDocument();
+  });
+
   it('edits X posts in the rich text editor instead of exposing raw HTML', () => {
     const props = buildProps();
     render(<PostDetailCardBody {...props} />);
