@@ -1,3 +1,4 @@
+import { AvatarVideoBillingService } from '@api/collections/videos/services/avatar-video-billing.service';
 import { VisualProjectRendererClientService } from '@api/collections/visual-projects/services/visual-project-renderer-client.service';
 import { CommonModule } from '@api/common/common.module';
 import { AgentCodedMotionAvailabilityService } from '@api/services/agent-orchestrator/agent-coded-motion-availability.service';
@@ -20,6 +21,19 @@ type ConfirmationFactoryProvider = {
 };
 
 describe('AgentOrchestratorModule', () => {
+  it('makes avatar pricing available to the catalog through an imported module', () => {
+    const imports = Reflect.getMetadata(
+      MODULE_METADATA.IMPORTS,
+      AgentOrchestratorModule,
+    ) as unknown[];
+    const exports = imports.flatMap((module) =>
+      typeof module === 'function'
+        ? (Reflect.getMetadata(MODULE_METADATA.EXPORTS, module) ?? [])
+        : [],
+    );
+    expect(exports).toContain(AvatarVideoBillingService);
+  });
+
   it('imports the shared common module', () => {
     expect(
       Reflect.getMetadata(MODULE_METADATA.IMPORTS, AgentOrchestratorModule),

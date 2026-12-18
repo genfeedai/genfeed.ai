@@ -722,6 +722,45 @@ describe('ToolRegistryService — agent result mapping', () => {
     expect(client.createApproval).not.toHaveBeenCalled();
   });
 
+  it('routes a Turbo audio duration quote through catalog options without approval', async () => {
+    const { client, registry } = build();
+    const input = {
+      type: 'avatar',
+      duration: 11,
+      modelKey: 'heygen/heygen-avatar-6-turbo',
+    };
+    client.executeAgentTool.mockResolvedValue({
+      success: true,
+      data: {
+        cost: {
+          estimate: {
+            status: 'estimated',
+            billingMode: 'byok',
+            credits: 0,
+            provider: 'heygen',
+            providerEstimateUsd: 1.23,
+          },
+        },
+      },
+    });
+    const result = await callTool(registry, 'get_generation_catalog', {
+      action: 'options',
+      input,
+    });
+    expect(result.structuredContent?.genfeedCards?.cards[0]).toMatchObject({
+      facts: expect.arrayContaining([
+        { label: 'Model', value: input.modelKey },
+        { label: 'Length', value: '11s' },
+        { label: 'HeyGen estimate', value: 'USD 1.23' },
+        { label: 'Billing', value: 'HeyGen account (BYOK)' },
+      ]),
+      metrics: expect.arrayContaining([
+        expect.objectContaining({ label: 'Estimated credits', value: '0' }),
+      ]),
+    });
+    expect(client.createApproval).not.toHaveBeenCalled();
+  });
+
   it('summarises the settings the caller asked for on the generation options card', async () => {
     const { client, registry } = build();
     client.executeAgentTool.mockResolvedValue({

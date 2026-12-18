@@ -1,0 +1,241 @@
+{
+  "key": "assemble-dialogue-scenes",
+  "label": "Assemble Dialogue Scenes",
+  "description": "Join two to six finished vertical scenes in order. Hard cuts keep each clip’s dialogue, effects and burned captions. Leave the last slots empty for shorter stories or add live footage at the end. Use clips with matching dimensions and sound levels.",
+  "category": "generation",
+  "icon": "film",
+  "version": 1,
+  "inputVariables": [
+    {
+      "key": "scene1",
+      "label": "Scene 1",
+      "type": "video",
+      "required": true,
+      "description": "Choose a vertical Library clip with its original sound."
+    },
+    {
+      "key": "scene2",
+      "label": "Scene 2",
+      "type": "video",
+      "required": true,
+      "description": "Choose a vertical Library clip with its original sound."
+    },
+    {
+      "key": "scene3",
+      "label": "Scene 3",
+      "type": "video",
+      "required": false,
+      "description": "Choose an optional vertical Library clip with its original sound."
+    },
+    {
+      "key": "scene4",
+      "label": "Scene 4",
+      "type": "video",
+      "required": false,
+      "description": "Choose an optional vertical Library clip with its original sound."
+    },
+    {
+      "key": "scene5",
+      "label": "Scene 5",
+      "type": "video",
+      "required": false,
+      "description": "Choose an optional vertical Library clip with its original sound."
+    },
+    {
+      "key": "scene6",
+      "label": "Scene 6",
+      "type": "video",
+      "required": false,
+      "description": "Choose an optional vertical Library clip with its original sound."
+    }
+  ],
+  "nodes": [
+    {
+      "id": "scene1",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "data": {
+        "label": "Scene 1",
+        "config": {
+          "inputName": "scene1",
+          "inputType": "video",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "scene2",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 180
+      },
+      "data": {
+        "label": "Scene 2",
+        "config": {
+          "inputName": "scene2",
+          "inputType": "video",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "scene3",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 360
+      },
+      "data": {
+        "label": "Scene 3",
+        "config": {
+          "inputName": "scene3",
+          "inputType": "video",
+          "required": false
+        }
+      }
+    },
+    {
+      "id": "scene4",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 540
+      },
+      "data": {
+        "label": "Scene 4",
+        "config": {
+          "inputName": "scene4",
+          "inputType": "video",
+          "required": false
+        }
+      }
+    },
+    {
+      "id": "scene5",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 720
+      },
+      "data": {
+        "label": "Scene 5",
+        "config": {
+          "inputName": "scene5",
+          "inputType": "video",
+          "required": false
+        }
+      }
+    },
+    {
+      "id": "scene6",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 900
+      },
+      "data": {
+        "label": "Scene 6",
+        "config": {
+          "inputName": "scene6",
+          "inputType": "video",
+          "required": false
+        }
+      }
+    },
+    {
+      "id": "stitch",
+      "type": "genfeedAction",
+      "position": {
+        "x": 460,
+        "y": 450
+      },
+      "data": {
+        "label": "Join scenes with their audio",
+        "config": {
+          "actionId": "videoStitch",
+          "parameters": {
+            "transitionType": "cut",
+            "transitionDuration": 0,
+            "audioCodec": "aac",
+            "outputQuality": "full",
+            "isEndCardEnabled": false
+          }
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "output",
+      "type": "genfeedAction",
+      "position": {
+        "x": 870,
+        "y": 450
+      },
+      "data": {
+        "label": "Assembled story",
+        "config": {
+          "actionId": "workflow.collect-output",
+          "parameters": {
+            "outputName": "video"
+          }
+        },
+        "inputVariableKeys": []
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "scene1-stitch",
+      "source": "scene1",
+      "sourceHandle": "value",
+      "target": "stitch",
+      "targetHandle": "videos"
+    },
+    {
+      "id": "scene2-stitch",
+      "source": "scene2",
+      "sourceHandle": "value",
+      "target": "stitch",
+      "targetHandle": "videos"
+    },
+    {
+      "id": "scene3-stitch",
+      "source": "scene3",
+      "sourceHandle": "value",
+      "target": "stitch",
+      "targetHandle": "videos"
+    },
+    {
+      "id": "scene4-stitch",
+      "source": "scene4",
+      "sourceHandle": "value",
+      "target": "stitch",
+      "targetHandle": "videos"
+    },
+    {
+      "id": "scene5-stitch",
+      "source": "scene5",
+      "sourceHandle": "value",
+      "target": "stitch",
+      "targetHandle": "videos"
+    },
+    {
+      "id": "scene6-stitch",
+      "source": "scene6",
+      "sourceHandle": "value",
+      "target": "stitch",
+      "targetHandle": "videos"
+    },
+    {
+      "id": "stitch-output",
+      "source": "stitch",
+      "sourceHandle": "videoUrl",
+      "target": "output",
+      "targetHandle": "input"
+    }
+  ]
+}

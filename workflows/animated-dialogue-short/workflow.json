@@ -1,0 +1,318 @@
+{
+  "key": "animated-dialogue-short",
+  "label": "Animated Dialogue Short",
+  "category": "generation",
+  "icon": "film",
+  "version": 1,
+  "description": "Turn a shot list and two speaking roles into a vertical animated short with native dialogue, sound effects and centered captions. Add an optional opening frame to guide the cast and setting. Seedance 2.5 makes one clip per run. Check voices, lip sync and transcription before sharing.",
+  "inputVariables": [
+    {
+      "key": "cast",
+      "label": "Characters and setting",
+      "type": "text",
+      "description": "Describe both characters, their voices, wardrobe, screen positions and location.",
+      "required": true
+    },
+    {
+      "key": "beats",
+      "label": "Action and sound",
+      "type": "text",
+      "description": "Give a timed shot list. Open on a problem, show a decisive action and hold the reaction. Include sound cues.",
+      "required": true
+    },
+    {
+      "key": "dialogue",
+      "label": "Spoken lines",
+      "type": "text",
+      "description": "Write the exact lines in speaking order, with speaker names. Leave room for reactions.",
+      "required": true
+    },
+    {
+      "key": "language",
+      "label": "Spoken language",
+      "type": "text",
+      "description": "Use the language of the lines and specify the accent if needed.",
+      "required": false,
+      "defaultValue": "English"
+    },
+    {
+      "key": "look",
+      "label": "Animation style",
+      "type": "text",
+      "description": "Choose one visual style for the whole story.",
+      "required": false,
+      "defaultValue": "Stylized 3D feature animation with sculpted faces, expressive eyebrows, tactile surfaces, cinematic lighting and clear silhouettes."
+    },
+    {
+      "key": "duration",
+      "label": "Seconds",
+      "type": "number",
+      "description": "Use 4, 5, 8, 10 or 15 seconds. For a longer story, combine finished scenes with Assemble Dialogue Scenes.",
+      "required": false,
+      "defaultValue": 8,
+      "validation": {
+        "min": 4,
+        "max": 15
+      }
+    },
+    {
+      "key": "openingFrame",
+      "label": "Opening frame",
+      "type": "image",
+      "description": "Optional approved vertical still of the cast in the opening pose. Use a single frame, without text.",
+      "required": false
+    }
+  ],
+  "nodes": [
+    {
+      "id": "input-cast",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 0
+      },
+      "data": {
+        "label": "Characters and setting",
+        "config": {
+          "inputName": "cast",
+          "inputType": "text",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "input-beats",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 175
+      },
+      "data": {
+        "label": "Action and sound",
+        "config": {
+          "inputName": "beats",
+          "inputType": "text",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "input-dialogue",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 350
+      },
+      "data": {
+        "label": "Spoken lines",
+        "config": {
+          "inputName": "dialogue",
+          "inputType": "text",
+          "required": true
+        }
+      }
+    },
+    {
+      "id": "input-language",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 525
+      },
+      "data": {
+        "label": "Spoken language",
+        "config": {
+          "inputName": "language",
+          "inputType": "text",
+          "required": false,
+          "defaultValue": "English"
+        }
+      }
+    },
+    {
+      "id": "input-look",
+      "type": "workflowInput",
+      "position": {
+        "x": 0,
+        "y": 700
+      },
+      "data": {
+        "label": "Animation style",
+        "config": {
+          "inputName": "look",
+          "inputType": "text",
+          "required": false,
+          "defaultValue": "Stylized 3D feature animation with sculpted faces, expressive eyebrows, tactile surfaces, cinematic lighting and clear silhouettes."
+        }
+      }
+    },
+    {
+      "id": "input-openingFrame",
+      "type": "workflowInput",
+      "position": {
+        "x": 400,
+        "y": 750
+      },
+      "data": {
+        "label": "Opening frame",
+        "config": {
+          "inputName": "openingFrame",
+          "inputType": "image",
+          "required": false
+        }
+      }
+    },
+    {
+      "id": "direct",
+      "type": "genfeedAction",
+      "position": {
+        "x": 400,
+        "y": 350
+      },
+      "data": {
+        "label": "Direct the scene",
+        "config": {
+          "actionId": "promptConstructor",
+          "parameters": {
+            "template": "Make one {{duration}}-second vertical animated short. Fill the 9:16 frame edge to edge. {{look}}\nCast and set: {{cast}}\nBlocking and sound: {{beats}}\nDialogue in {{language}}: {{dialogue}}\nSpeak only the quoted words, once each. Keep each voice distinct and consistent, with only the speaker's lips moving. Let reactions play in silence. Mix effects under clear dialogue. Preserve screen direction, wardrobe, scale and props through cuts. Keep mouths and key action clear of the center caption line. No narrator, on-screen text, subtitles, logos or borders.",
+            "variables": {}
+          }
+        },
+        "inputVariableKeys": [
+          "duration"
+        ]
+      }
+    },
+    {
+      "id": "animate",
+      "type": "genfeedAction",
+      "position": {
+        "x": 830,
+        "y": 350
+      },
+      "data": {
+        "label": "Animate with native dialogue",
+        "config": {
+          "actionId": "videoGen",
+          "parameters": {
+            "model": "bytedance/seedance-2.5",
+            "aspectRatio": "9:16",
+            "width": 720,
+            "height": 1280,
+            "resolution": "720p",
+            "duration": 8,
+            "generate_audio": true
+          }
+        },
+        "inputVariableKeys": [
+          "duration"
+        ]
+      }
+    },
+    {
+      "id": "captions",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1250,
+        "y": 350
+      },
+      "data": {
+        "label": "Caption the recorded dialogue",
+        "config": {
+          "actionId": "effect-captions",
+          "parameters": {
+            "style": "dynamic",
+            "position": "center",
+            "fontFamily": "MONTSERRAT_BLACK",
+            "fontSize": 76,
+            "fontColor": "#FFFFFF",
+            "textCase": "upper"
+          }
+        },
+        "inputVariableKeys": []
+      }
+    },
+    {
+      "id": "output",
+      "type": "genfeedAction",
+      "position": {
+        "x": 1650,
+        "y": 350
+      },
+      "data": {
+        "label": "Captioned short",
+        "config": {
+          "actionId": "workflow.collect-output",
+          "parameters": {
+            "outputName": "video"
+          }
+        },
+        "inputVariableKeys": []
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "input-cast-direct-cast",
+      "source": "input-cast",
+      "target": "direct",
+      "sourceHandle": "value",
+      "targetHandle": "cast"
+    },
+    {
+      "id": "input-beats-direct-beats",
+      "source": "input-beats",
+      "target": "direct",
+      "sourceHandle": "value",
+      "targetHandle": "beats"
+    },
+    {
+      "id": "input-dialogue-direct-dialogue",
+      "source": "input-dialogue",
+      "target": "direct",
+      "sourceHandle": "value",
+      "targetHandle": "dialogue"
+    },
+    {
+      "id": "input-language-direct-language",
+      "source": "input-language",
+      "target": "direct",
+      "sourceHandle": "value",
+      "targetHandle": "language"
+    },
+    {
+      "id": "input-look-direct-look",
+      "source": "input-look",
+      "target": "direct",
+      "sourceHandle": "value",
+      "targetHandle": "look"
+    },
+    {
+      "id": "input-openingFrame-animate-image",
+      "source": "input-openingFrame",
+      "target": "animate",
+      "sourceHandle": "value",
+      "targetHandle": "image"
+    },
+    {
+      "id": "direct-animate-prompt",
+      "source": "direct",
+      "target": "animate",
+      "targetHandle": "prompt"
+    },
+    {
+      "id": "animate-captions-video",
+      "source": "animate",
+      "target": "captions",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "video"
+    },
+    {
+      "id": "captions-output-input",
+      "source": "captions",
+      "target": "output",
+      "sourceHandle": "videoUrl",
+      "targetHandle": "input"
+    }
+  ]
+}
