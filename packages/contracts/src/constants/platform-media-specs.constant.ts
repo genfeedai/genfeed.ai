@@ -138,26 +138,27 @@ export const PLATFORM_MEDIA_SPECS: readonly PlatformMediaSpec[] = [
     videoCodecs: [],
   },
   // Threads video posts.
-  // https://developers.facebook.com/docs/threads/create-posts
+  // https://developers.facebook.com/docs/threads/overview
   // MOV/MP4, H264 or HEVC, AAC audio, 23–60 FPS, up to 5 minutes and 1 GB,
-  // maximum 1920 horizontal pixels.
+  // maximum 1920 horizontal pixels, VBR video at 100 Mbps maximum.
   {
     aspectRatios: [RATIO_VERTICAL_9_16, RATIO_SQUARE, RATIO_LANDSCAPE_16_9],
     aspectRatioTolerance: 0.1,
     audioCodecs: ['aac'],
     containers: ['mov', 'mp4'],
     defaultSeverity: 'error',
-    documentationUrl:
-      'https://developers.facebook.com/docs/threads/create-posts',
+    documentationUrl: 'https://developers.facebook.com/docs/threads/overview',
+    isConversionEnabled: true,
     kind: 'video',
     maxDurationSeconds: 5 * 60,
     maxFileSizeBytes: GIGABYTE,
     maxFrameRate: 60,
+    maxVideoBitrate: 100_000_000,
     maxWidth: 1920,
     minFrameRate: 23,
     platform: CredentialPlatform.THREADS,
     severities: { aspectRatio: 'warning', probe: 'warning' },
-    sourcedAt: '2026-09-19',
+    sourcedAt: '2026-12-18',
     videoCodecs: ['h264', 'hevc'],
   },
   // TikTok photo posts.
@@ -183,8 +184,10 @@ export const PLATFORM_MEDIA_SPECS: readonly PlatformMediaSpec[] = [
     videoCodecs: [],
   },
   // TikTok video posts.
-  // https://developers.tiktok.com/doc/content-posting-api-media-transfer-guide/
-  // MP4/WebM/MOV, 4 GB ceiling, 3 s–10 min, 23–60 FPS, 360 px minimum side.
+  // https://developers.tiktok.com/doc/content-posting-api-media-requirements
+  // MP4/WebM/MOV, H.264/H.265/VP8/VP9, 4 GB ceiling, up to 10 min, 23–60 FPS,
+  // 360–4096 px on both sides. The page states no audio codec and no minimum
+  // duration; those two entries are not confirmed by it.
   // `webm` covers the ffprobe matroska,webm family without accepting MKV.
   {
     aspectRatios: [RATIO_VERTICAL_9_16],
@@ -193,11 +196,14 @@ export const PLATFORM_MEDIA_SPECS: readonly PlatformMediaSpec[] = [
     containers: ['mov', 'mp4', 'webm'],
     defaultSeverity: 'error',
     documentationUrl:
-      'https://developers.tiktok.com/doc/content-posting-api-media-transfer-guide/',
+      'https://developers.tiktok.com/doc/content-posting-api-media-requirements',
+    isConversionEnabled: true,
     kind: 'video',
     maxDurationSeconds: 10 * 60,
     maxFileSizeBytes: 4 * GIGABYTE,
     maxFrameRate: 60,
+    maxHeight: 4096,
+    maxWidth: 4096,
     minDurationSeconds: 3,
     minFrameRate: 23,
     minHeight: 360,
@@ -208,7 +214,7 @@ export const PLATFORM_MEDIA_SPECS: readonly PlatformMediaSpec[] = [
       frameRate: 'warning',
       probe: 'warning',
     },
-    sourcedAt: '2026-09-19',
+    sourcedAt: '2026-12-18',
     videoCodecs: ['h264', 'hevc', 'vp8', 'vp9'],
   },
   // YouTube uploads.
@@ -322,8 +328,11 @@ export const PLATFORM_MEDIA_SPECS: readonly PlatformMediaSpec[] = [
   },
   // LinkedIn videos.
   // https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/videos-api
-  // MP4, 75 KB–500 MB, 3 s–30 min, 256×144 up to 4096×2304, 10–60 FPS,
-  // 1:2.4 through 2.4:1. Both ends of the file-size range are enforced.
+  // MP4, 75 KB–500 MB, 3 s–30 min. Both ends of the file-size range are
+  // enforced.
+  // https://www.linkedin.com/help/linkedin/answer/a548372
+  // 256×144 up to 4096×2304, 10–60 FPS, 1:2.4 through 2.4:1, 30 Mbps maximum.
+  // The API page does not repeat the bitrate, so exceeding it only warns.
   {
     aspectRatios: [RATIO_LANDSCAPE_16_9, RATIO_SQUARE, RATIO_VERTICAL_9_16],
     aspectRatioTolerance: 0.1,
@@ -332,11 +341,13 @@ export const PLATFORM_MEDIA_SPECS: readonly PlatformMediaSpec[] = [
     defaultSeverity: 'error',
     documentationUrl:
       'https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/videos-api',
+    isConversionEnabled: true,
     kind: 'video',
     maxDurationSeconds: 30 * 60,
     maxFileSizeBytes: 500 * MEGABYTE,
     maxFrameRate: 60,
     maxHeight: 2304,
+    maxVideoBitrate: 30_000_000,
     maxWidth: 4096,
     minDurationSeconds: 3,
     minFileSizeBytes: 75 * KILOBYTE,
@@ -348,8 +359,9 @@ export const PLATFORM_MEDIA_SPECS: readonly PlatformMediaSpec[] = [
       aspectRatio: 'warning',
       frameRate: 'warning',
       probe: 'warning',
+      videoBitrate: 'warning',
     },
-    sourcedAt: '2026-09-19',
+    sourcedAt: '2026-12-18',
     videoCodecs: ['h264', 'hevc'],
   },
 ];

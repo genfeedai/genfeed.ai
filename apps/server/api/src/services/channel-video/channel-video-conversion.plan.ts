@@ -69,6 +69,25 @@ function planVideoBitrate(
   return ceilings.length > 0 ? Math.floor(Math.min(...ceilings)) : undefined;
 }
 
+/** Shrinking a very long or tall shape can push its other side under the minimum. */
+function isTooSmallOnceShrunk(
+  spec: PlatformMediaSpec,
+  { height, width }: MediaProbe,
+): boolean {
+  if (!height || !width) {
+    return false;
+  }
+  const scale = Math.min(
+    1,
+    (spec.maxWidth ?? width) / width,
+    (spec.maxHeight ?? height) / height,
+  );
+  return (
+    Math.floor(width * scale) < (spec.minWidth ?? 0) ||
+    Math.floor(height * scale) < (spec.minHeight ?? 0)
+  );
+}
+
 /**
  * The encode that brings a video inside `spec`, or null when it needs none or
  * when no encode can fix it without changing the content: a video that is too
@@ -85,7 +104,8 @@ export function planChannelVideoConversion(params: {
     !spec?.isConversionEnabled ||
     !probe ||
     blockers.length === 0 ||
-    !blockers.every(isConvertible)
+    !blockers.every(isConvertible) ||
+    isTooSmallOnceShrunk(spec, probe)
   ) {
     return null;
   }

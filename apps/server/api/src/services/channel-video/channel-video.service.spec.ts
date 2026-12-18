@@ -87,7 +87,7 @@ function matches(value: object, where: Where): boolean {
   });
 }
 
-/** An in-memory organization with one Instagram and one LinkedIn account. */
+/** An in-memory organization with an Instagram, a LinkedIn and an X account. */
 function makeHarness(
   options: { isAutoConvertEnabled?: boolean; source?: Partial<Row> } = {},
 ) {
@@ -95,6 +95,7 @@ function makeHarness(
   const credentials = [
     { id: 'instagram-1', platform: 'INSTAGRAM' },
     { id: 'linkedin-1', platform: 'LINKEDIN' },
+    { id: 'twitter-1', platform: 'TWITTER' },
   ].map((credential) => ({
     ...credential,
     brandId: 'brand-1',
@@ -278,9 +279,9 @@ describe('ChannelVideoService', () => {
       const { service } = makeHarness();
 
       await expect(
-        service.updateSetting(ORG, 'linkedin-1', true),
+        service.updateSetting(ORG, 'twitter-1', true),
       ).rejects.toThrow('cannot be converted for this channel yet');
-      await expect(service.getSetting(ORG, 'linkedin-1')).resolves.toEqual({
+      await expect(service.getSetting(ORG, 'twitter-1')).resolves.toEqual({
         isAutoConvertEnabled: false,
         isAvailable: false,
       });
