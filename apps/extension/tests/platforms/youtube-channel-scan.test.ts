@@ -56,6 +56,11 @@ describe('parseCompactViews', () => {
 
 describe('parseRelativeAge', () => {
   it.each([
+    ['19 hr ago', NOW - 19 * 3_600_000],
+    ['7 days ago', NOW - 7 * DAY],
+    ['2 wk ago', NOW - 14 * DAY],
+    ['3 weeks ago', NOW - 21 * DAY],
+    ['1 month ago', NOW - 30 * DAY],
     ['3d ago', NOW - 3 * DAY],
     ['2w ago', NOW - 14 * DAY],
     ['1mo ago', NOW - 30 * DAY],
@@ -65,7 +70,7 @@ describe('parseRelativeAge', () => {
     expect(parseRelativeAge(text, NOW)).toBe(expected);
   });
 
-  it.each(['', '812K views', 'Premiered 3d', 'vor 3 Tagen', '3 days ago'])(
+  it.each(['', '812K views', 'Premiered 3d', 'vor 3 Tagen', '3 days from now'])(
     'rejects %j',
     (text) => {
       expect(parseRelativeAge(text, NOW)).toBeNull();
@@ -74,6 +79,15 @@ describe('parseRelativeAge', () => {
 });
 
 describe('readChannelVideos', () => {
+  it('reads metadata with separators and nested labels', () => {
+    document.body.innerHTML = lockup(
+      '500 views',
+      '<span>2 wk ago</span>',
+    ).replace('500 views</span>', '500 views</span><span>•</span>');
+    expect(readChannelVideos(document, NOW)).toMatchObject([
+      { views: 500, publishedAtMs: NOW - 14 * DAY },
+    ]);
+  });
   it('reads a canonical video source from a tracked tile link', () => {
     document.body.innerHTML = lockup('100K', '3d ago').replace(
       '<yt-thumbnail-view-model>',

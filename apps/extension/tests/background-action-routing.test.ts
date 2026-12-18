@@ -4,6 +4,7 @@ import { HttpRequestError } from '~services/http-request-error';
 
 const mocks = vi.hoisted(() => ({
   publication: vi.fn().mockResolvedValue({ success: false, error: 'Rejected' }),
+  opensPanelOnClick: true,
   workspaceBrand: 'brand-1' as string | null,
   execute: vi.fn(),
   generateText: vi.fn(),
@@ -49,7 +50,9 @@ beforeAll(async () => {
   vi.stubGlobal('fetch', mocks.fetch);
   Object.assign(chrome, {
     sidePanel: {
-      setPanelBehavior: vi.fn().mockResolvedValue(undefined),
+      setPanelBehavior: async (behavior: chrome.sidePanel.PanelBehavior) => {
+        mocks.opensPanelOnClick = behavior.openPanelOnActionClick ?? false;
+      },
       open: mocks.openPanel,
     },
     runtime: {
@@ -76,6 +79,10 @@ beforeAll(async () => {
   await import('../src/background');
   backgroundListener = mocks.addListener.mock.calls[0]?.[0];
   expect(backgroundListener).toBeTypeOf('function');
+});
+
+it('leaves toolbar clicks available to the brand and score popup', () => {
+  expect(mocks.opensPanelOnClick).toBe(false);
 });
 
 beforeEach(() => {

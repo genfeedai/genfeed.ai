@@ -199,9 +199,14 @@ async function reconcile(
       await storage.set(selectionKey(userId, organizationId), brandId);
     lastVerified = snapshot;
     publish({ status: 'ready', snapshot });
+    // Activation clears lastVerified before the request. Notify other contexts
+    // after confirmation, without echoing their own storage notifications.
     if (
-      previous &&
-      (previous.userId !== userId || previous.organizationId !== organizationId)
+      requested ||
+      (!options.isStoredSelectionPreferred &&
+        previous &&
+        (previous.userId !== userId ||
+          previous.organizationId !== organizationId))
     )
       await storage.set('extension_workspace_changed', {
         timestamp: Date.now(),

@@ -197,12 +197,41 @@ describe('verified extension workspace', () => {
     });
     expect(mocks.refresh).toHaveBeenCalledTimes(1);
   });
+  it('refreshes a warm background workspace after a confirmed panel switch', async () => {
+    await service.loadWorkspace({});
+    vi.resetModules();
+    const background = await import('~services/workspace.service');
+    const original = await background.loadWorkspace({});
+    mocks.identity.mockResolvedValue(identity('org-2'));
+    currentOrganizations = organizations('org-2');
+    currentBootstrap = bootstrap(
+      'org-2',
+      'user-1',
+      [brand('brand-2', 'org-2')],
+      'brand-2',
+    );
+    await service.activateWorkspace('org-2');
+    if (mocks.store.has('extension_workspace_changed')) {
+      await background.loadWorkspace({
+        forceRefresh: true,
+        isStoredSelectionPreferred: true,
+      });
+    }
+    expect(await background.requireWorkspace()).toMatchObject({
+      organizationId: 'org-2',
+      brandId: 'brand-2',
+    });
+    expect(() => background.assertWorkspace(original)).toThrow(
+      'workspace changed',
+    );
+  });
   it('blocks unconfirmed activation rather than restoring old ready data', async () => {
     await service.loadWorkspace({});
     await expect(service.activateWorkspace('org-2')).rejects.toThrow(
       'not confirmed',
     );
     expect(service.getWorkspaceState().status).toBe('blocked');
+    expect(mocks.store.has('extension_workspace_changed')).toBe(false);
   });
   it('pins API keys and rejects activation without contacting the activation endpoint', async () => {
     mocks.identity.mockResolvedValue(identity('org-1', 'user-1', true));

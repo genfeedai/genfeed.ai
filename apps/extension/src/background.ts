@@ -82,9 +82,9 @@ const API_ORIGIN = URL.canParse(API_BASE) ? new URL(API_BASE).origin : null;
 initializeErrorTracking('background');
 initializePublicationCapture();
 
-// Open side panel on action click
+// Keep the toolbar popup reachable, including after upgrading from direct panel access.
 chrome.sidePanel
-  .setPanelBehavior({ openPanelOnActionClick: true })
+  .setPanelBehavior({ openPanelOnActionClick: false })
   .catch((err) => logger.error('Failed to set side panel behavior', err));
 
 const CONTEXT_MENU_REMIX = 'genfeed-remix';

@@ -9,15 +9,23 @@ import { type TileSource, tilePreview } from './tile-source';
 const CHANNEL_VIDEOS_PATH =
   /^\/(?:@[^/]+|channel\/[^/]+|c\/[^/]+|user\/[^/]+)\/videos\/?$/;
 const COMPACT_VIEWS = /^([\d.,]+)\s*([KMB])?(?:\s+views?)?$/i;
-const RELATIVE_AGE = /(\d+)\s*(mo|min|m|h|hr|d|w|y|yr)\b/i;
+const RELATIVE_AGE =
+  /(\d+)\s*(mo(?:nth)?|min(?:ute)?|m|h(?:r|our)?|d(?:ay)?|w(?:k|eek)?|y(?:r|ear)?)s?\s+ago$/i;
 const NO_VIEWS = /^no views$/i;
-const AGO_SUFFIX = /ago\s*$/i;
+const SEPARATOR = /^[•·]$/;
 const THOUSANDS_SEPARATOR = /,/g;
 const MINUTE_MS = 60_000;
 const HOUR_MS = 3_600_000;
 const DAY_MS = 86_400_000;
 const AGE_UNIT_MS: Record<string, number> = {
   d: DAY_MS,
+  day: DAY_MS,
+  hour: HOUR_MS,
+  minute: MINUTE_MS,
+  month: 30 * DAY_MS,
+  week: 7 * DAY_MS,
+  wk: 7 * DAY_MS,
+  year: 365 * DAY_MS,
   h: HOUR_MS,
   hr: HOUR_MS,
   m: MINUTE_MS,
@@ -58,8 +66,8 @@ export function parseCompactViews(text: string): number | null {
 
 /** The age YouTube shows ("3d ago", "2w ago", "1mo ago") as a publish time; null when it is not one. */
 export function parseRelativeAge(text: string, nowMs: number): number | null {
-  const match = RELATIVE_AGE.exec(text);
-  if (!match || !AGO_SUFFIX.test(text.trim())) {
+  const match = RELATIVE_AGE.exec(text.trim());
+  if (!match) {
     return null;
   }
   const unit = AGE_UNIT_MS[match[2].toLowerCase()];
@@ -125,8 +133,9 @@ export function readChannelVideos(
     const entries = [
       ...lockup.querySelectorAll('yt-content-metadata-view-model span'),
     ]
+      .filter((entry) => !entry.querySelector('span'))
       .map((entry) => entry.textContent?.trim() ?? '')
-      .filter(Boolean);
+      .filter((text) => text && !SEPARATOR.test(text));
     const ageText = entries.at(-1) ?? '';
     const viewsText = entries.at(-2) ?? '';
     const views = parseCompactViews(viewsText);
