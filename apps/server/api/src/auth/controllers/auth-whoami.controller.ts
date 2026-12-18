@@ -1,6 +1,7 @@
 import type { AuthenticatedUser } from '@api/auth/interfaces/authenticated-user.interface';
 import { MembersService } from '@api/collections/members/services/members.service';
 import type { IRequestContext } from '@api/common/interfaces/request-context.interface';
+import { OrganizationModuleAccessService } from '@api/common/organization-modules/organization-module-access.service';
 import { McpOperatorAccess } from '@api/endpoints/admin/guards/mcp-operator-access.decorator';
 import { McpIdentity } from '@api/helpers/guards/api-key/mcp-identity.decorator';
 import { TenantReadPolicy } from '@api/helpers/interceptors/tenant-context/tenant-read-policy.decorator';
@@ -30,6 +31,7 @@ export class AuthWhoamiController {
   constructor(
     private readonly membersService: MembersService,
     private readonly logger: LoggerService,
+    private readonly modules: OrganizationModuleAccessService,
   ) {}
 
   // The MCP server resolves every bearer token here, an operator key included.
@@ -65,6 +67,18 @@ export class AuthWhoamiController {
         // The key's own id, so the MCP server can name the session an approval
         // card answer is made for (#13248). Never the key itself.
         ...(isApiKey && user?.apiKeyId ? { apiKeyId: user.apiKeyId } : {}),
+        canManageSettings: [MemberRole.ADMIN, MemberRole.OWNER].includes(
+          membershipRole as MemberRole,
+        ),
+        canReadAds: [
+          MemberRole.ADMIN,
+          MemberRole.OWNER,
+          MemberRole.ANALYTICS,
+        ].includes(membershipRole as MemberRole),
+        unavailableModules: await this.modules.unavailableModules(
+          contextOrganizationId ?? '',
+          user?.isSuperAdmin === true,
+        ),
         canSwitchOrganizations: user?.canSwitchOrganizations === true,
         isApiKey,
         mcpAccessMode: user?.mcpAccessMode,

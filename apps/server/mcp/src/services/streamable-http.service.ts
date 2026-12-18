@@ -18,6 +18,7 @@ import {
   MCP_SERVER_CAPABILITIES,
 } from '@mcp/mcp/server-identity';
 import { getPublicMcpUrl, getPublicWebsiteUrl } from '@mcp/mcp/setup-page';
+import { AuthService } from '@mcp/services/auth.service';
 import { ClientService } from '@mcp/services/client.service';
 import {
   canPromptForApproval,
@@ -101,6 +102,7 @@ export class StreamableHttpService {
     private readonly httpService: HttpService,
     private readonly configService: ConfigService,
     private readonly analyticsService: PostHogAnalyticsService,
+    private readonly authService?: AuthService,
   ) {}
 
   /**
@@ -170,6 +172,18 @@ export class StreamableHttpService {
         onerror: (error) => this.logHandlerError('MCP handler failed', error),
       },
     );
+    const subscription =
+      req.body?.method === 'subscriptions/listen' &&
+      req.body.params?.notifications?.toolsListChanged === true;
+    const unsubscribe =
+      subscription && authContext?.token && this.authService
+        ? this.authService.watchPermissions(
+            authContext.token,
+            authContext,
+            () => handler.notify.toolsChanged(),
+            () => res.end(),
+          )
+        : undefined;
     const handleRequest = toNodeHandler(handler, {
       maxRequestBodySize: 1024 * 1024,
       onerror: (error) =>
@@ -191,6 +205,7 @@ export class StreamableHttpService {
         });
       }
     } finally {
+      unsubscribe?.();
       await handler.close().catch(() => undefined);
     }
   }
@@ -320,6 +335,7 @@ export class StreamableHttpService {
       }) ?? undefined,
       localTurn,
       cardDirectAnswers ?? undefined,
+      authContext ? authContext.permissions : { anonymous: true },
     );
   }
 

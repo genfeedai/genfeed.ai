@@ -27,7 +27,19 @@ interface LinkedInReactionCounts {
  * reason says why, so a missing permission never reads as zero.
  */
 export type LinkedInMemberStatistics =
-  | { isAvailable: true }
+  | {
+      isAvailable: true;
+      sends?: number;
+      followersGained?: number;
+      profileViews?: number;
+      impressions?: number;
+      reach?: number;
+      comments?: number;
+      reactions?: number;
+      reshares?: number;
+      saves?: number;
+      clicks?: number;
+    }
   | { isAvailable: false; reason: string };
 
 export interface LinkedInMediaAnalytics {
@@ -56,12 +68,6 @@ const LINKEDIN_MEMBER_ANALYTICS_URL =
   'https://api.linkedin.com/rest/memberCreatorPostAnalytics';
 const LINKEDIN_POST_URN_PATTERN = /^urn:li:(share|ugcPost):[A-Za-z0-9_-]+$/;
 
-/**
- * The member statistics Genfeed stores today, each as a LinkedIn query type.
- * Sends, followers gained and profile views are readable too, but have no
- * place to be kept yet, so they are not requested (each is one more call
- * against a per-member rate limit).
- */
 const LINKEDIN_MEMBER_METRICS = [
   'IMPRESSION',
   'MEMBERS_REACHED',
@@ -69,6 +75,9 @@ const LINKEDIN_MEMBER_METRICS = [
   'COMMENT',
   'RESHARE',
   'POST_SAVE',
+  'POST_SEND',
+  'FOLLOWER_GAINED_FROM_CONTENT',
+  'PROFILE_VIEW_FROM_CONTENT',
   'LINK_CLICKS',
 ] as const;
 
@@ -251,7 +260,19 @@ export class LinkedInAnalyticsService {
         engagementRate && engagementRate > 0 ? engagementRate : undefined,
       impressions,
       likes,
-      memberStatistics: { isAvailable: true },
+      memberStatistics: {
+        isAvailable: true,
+        impressions,
+        clicks,
+        reach: counts.get('MEMBERS_REACHED'),
+        comments: counts.get('COMMENT'),
+        reactions: counts.get('REACTION'),
+        reshares: shares,
+        saves: counts.get('POST_SAVE'),
+        sends: counts.get('POST_SEND'),
+        followersGained: counts.get('FOLLOWER_GAINED_FROM_CONTENT'),
+        profileViews: counts.get('PROFILE_VIEW_FROM_CONTENT'),
+      },
       reach: counts.get('MEMBERS_REACHED'),
       saves: counts.get('POST_SAVE'),
       shares,

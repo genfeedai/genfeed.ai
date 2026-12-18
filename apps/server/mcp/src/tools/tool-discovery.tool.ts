@@ -21,11 +21,17 @@ const DEFAULT_SEARCH_LIMIT = 20;
 const MAX_SEARCH_LIMIT = 50;
 const CLOSEST_MATCH_LIMIT = 5;
 
+function listedActions(tool: McpToolOutput) {
+  const action = tool.inputSchema.properties.action as
+    | { enum?: string[] }
+    | undefined;
+  return (
+    action?.enum ?? getMcpCatalogOperations(tool.name).map((op) => op.action)
+  );
+}
 function toDiscoveryEntry(tool: McpToolOutput): ToolDiscoveryEntry {
   return {
-    actions: getMcpCatalogOperations(tool.name).map(
-      (operation) => operation.action,
-    ),
+    actions: listedActions(tool),
     creditCost: Number(tool._meta[MCP_CREDIT_COST_META_KEY] ?? 0),
     description: tool.description,
     mutationPolicy: String(
@@ -108,7 +114,7 @@ function handleDescribeTool(
     (candidate) => candidate.name === (retired?.canonicalName ?? name),
   );
 
-  if (!tool) {
+  if (!tool || (retired && !listedActions(tool).includes(retired.action))) {
     const closest = closestMatches(name, tools);
     return errorResult(
       closest.length > 0

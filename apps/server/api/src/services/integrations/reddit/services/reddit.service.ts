@@ -223,7 +223,7 @@ export class RedditService {
   /** Read public counters with the same application OAuth grant as listings. */
   async getPostAnalytics(
     externalId: string,
-  ): Promise<{ score: number; comments: number }> {
+  ): Promise<{ score: number; comments: number; upvoteRatio?: number }> {
     const id = externalId.startsWith('t3_') ? externalId.slice(3) : externalId;
     if (!SUBMISSION_ID_PATTERN.test(id))
       throw new Error('Invalid Reddit submission id');
@@ -248,7 +248,14 @@ export class RedditService {
       post.num_comments < 0
     )
       throw new Error('Reddit post analytics unavailable');
-    return { score: post.score, comments: post.num_comments };
+    const ratio = post.upvote_ratio;
+    return {
+      score: post.score,
+      comments: post.num_comments,
+      ...(typeof ratio === 'number' && ratio >= 0 && ratio <= 1
+        ? { upvoteRatio: ratio }
+        : {}),
+    };
   }
 
   private async getListing(

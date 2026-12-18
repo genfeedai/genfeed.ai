@@ -48,6 +48,8 @@ export const MCP_TOOL_ERROR_CODES = [
   'unavailable_in_connector',
   'unauthorized',
   'plan_required',
+  'insufficient_scope',
+  'forbidden_role',
   'insufficient_credits',
   'provider_out_of_credit',
   'rate_limited',

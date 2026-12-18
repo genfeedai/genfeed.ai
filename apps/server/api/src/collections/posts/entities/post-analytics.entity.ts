@@ -37,6 +37,8 @@ export class PostAnalyticsEntity implements PostAnalytics {
   declare readonly videoViews: number | null;
   declare readonly watchTimeSeconds: number | null;
   declare readonly averageWatchTimeSeconds: number | null;
+  declare readonly redditUpvoteRatio: number | null;
+  declare readonly linkedInMemberStatistics: PostAnalytics['linkedInMemberStatistics'];
   declare readonly metricAvailability: PostAnalytics['metricAvailability'];
   declare readonly correctionKind: string | null;
 

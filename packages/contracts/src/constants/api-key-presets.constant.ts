@@ -158,6 +158,22 @@ export function apiKeyAllowedBrandsMetadata(
     : {};
 }
 
+// Connector grants never become general-purpose REST write scopes.
+export const MCP_MODULE_SCOPES = [
+  'ads:write',
+  'workflows:read',
+  'workflows:write',
+  'social-inbox:read',
+  'social-inbox:write',
+  'knowledge:read',
+  'knowledge:write',
+  'clips:read',
+  'clips:write',
+  'skills:write',
+  'visual-code:use',
+  'agent-chat:write',
+] as const;
+
 export const MCP_ACCESS_MODE_METADATA_KEY = 'mcpAccessMode';
 /** Session-key metadata: the user allowed organization switching at consent. */
 export const MCP_CAN_SWITCH_ORGANIZATIONS_METADATA_KEY =

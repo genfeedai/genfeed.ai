@@ -13,7 +13,7 @@ export const AGENT_CONTENT_TOOLS: SourceTool[] = [
   {
     name: 'track_post_link',
     description:
-      'Import an already published X or YouTube post by URL and track analytics when its author matches a connected account. LinkedIn posts and articles are saved as links without metrics until API access is approved. This never publishes content.',
+      'Import an already published X or YouTube post by URL and track analytics when its author matches a connected account. LinkedIn share or ugcPost links can track a recent post verified on a connected member account with analytics permission. Other LinkedIn links are saved without metrics. This never publishes content.',
     creditCost: 0,
     requiredRole: 'user',
     parameters: {

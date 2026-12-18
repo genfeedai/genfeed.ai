@@ -461,6 +461,8 @@ export class PostAnalyticsService extends BaseService<
     postId: string,
     organizationId: string,
   ): Promise<{
+    redditUpvoteRatio?: number;
+    linkedInMemberStatistics?: Prisma.JsonValue;
     totalViews: number;
     totalLikes: number;
     totalComments: number;
@@ -480,20 +482,10 @@ export class PostAnalyticsService extends BaseService<
     >;
   }> {
     const allDocs = await this.prisma.postAnalytics.findMany({
+      orderBy: { date: 'desc' },
       where: scopedWhere(organizationId, { postId }),
     });
 
-    const docs = allDocs as unknown as Array<{
-      platform: string;
-      engagementRate: number;
-      totalComments: number;
-      totalLikes: number;
-      totalSaves: number;
-      totalShares: number;
-      totalViews: number;
-    }>;
-
-    // Group in memory
     const platformMap = new Map<
       string,
       {
@@ -506,7 +498,7 @@ export class PostAnalyticsService extends BaseService<
       }
     >();
 
-    for (const doc of docs) {
+    for (const doc of allDocs) {
       const existing = platformMap.get(doc.platform);
       if (existing) {
         // Take max values for totals
@@ -572,8 +564,16 @@ export class PostAnalyticsService extends BaseService<
     }
 
     const platformCount = platformMap.size;
+    const redditUpvoteRatio = allDocs.find(
+      (row) => row.platform === 'REDDIT',
+    )?.redditUpvoteRatio;
+    const linkedInMemberStatistics = allDocs.find(
+      (row) => row.platform === 'LINKEDIN',
+    )?.linkedInMemberStatistics;
 
     return {
+      ...(redditUpvoteRatio != null ? { redditUpvoteRatio } : {}),
+      ...(linkedInMemberStatistics ? { linkedInMemberStatistics } : {}),
       avgEngagementRate:
         platformCount > 0 ? totalEngagement / platformCount : 0,
       platforms,
@@ -844,7 +844,7 @@ export class PostAnalyticsService extends BaseService<
 
   async processRedditAnalytics(
     postId: string,
-    analytics: { score: number; comments: number },
+    analytics: { score: number; comments: number; upvoteRatio?: number },
     context: AnalyticsPersistenceContext,
     authorization?: AnalyticsCollectionAuthorization,
   ): Promise<void> {

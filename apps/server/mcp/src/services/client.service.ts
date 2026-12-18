@@ -993,7 +993,8 @@ export class ClientService {
   getLinkedInAnalytics(
     contentId: string,
     timeRange: string = '7d',
+    brandId?: string,
   ): Promise<Record<string, unknown>> {
-    return this.linkedin.getLinkedInAnalytics(contentId, timeRange);
+    return this.linkedin.getLinkedInAnalytics(contentId, timeRange, brandId);
   }
 }

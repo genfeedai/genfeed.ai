@@ -148,6 +148,17 @@
       "title": "Wie soll dies zu TikTok gelangen?"
     },
     "cardBody": {
+      "impressions": "Impressionen",
+      "reach": "Erreichte Mitglieder",
+      "reactions": "Reaktionen",
+      "comments": "Kommentare",
+      "reshares": "Geteilte Beiträge",
+      "saves": "Gespeichert",
+      "sends": "Gesendet",
+      "clicks": "Linkklicks",
+      "followersGained": "Neue Follower",
+      "profileViews": "Profilaufrufe",
+      "upvoteRatio": "Anteil positiver Stimmen",
       "publishedOn": "Veröffentlicht am {date}",
       "title": "Titel",
       "enterPostTitle": "Titel des Beitrags eingeben",

@@ -173,6 +173,11 @@ export async function startFakeGenfeedApi(): Promise<FakeGenfeedApi> {
           ? { mcpAccessMode: credential.mcpAccessMode }
           : {}),
         organization: { id: credential.organizationId, name: '' },
+        canManageSettings: isOrgAdminRole(credential.membershipRole),
+        canReadAds:
+          isOrgAdminRole(credential.membershipRole) ||
+          credential.membershipRole === MemberRole.ANALYTICS,
+        unavailableModules: [],
         role: whoamiRole(credential),
         scopes: credential.scopes,
         user: {

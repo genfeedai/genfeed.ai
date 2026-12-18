@@ -3844,6 +3844,8 @@ model PostAnalytics {
   videoViews             Int?
   watchTimeSeconds       Float?
   averageWatchTimeSeconds Float?
+  redditUpvoteRatio      Float?
+  linkedInMemberStatistics Json?
   metricAvailability     Json               @default("{}")
   isDeleted              Boolean            @default(false)
   isPinned               Boolean?

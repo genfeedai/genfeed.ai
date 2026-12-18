@@ -18,6 +18,7 @@ import { SubscriptionsModule } from '@api/collections/subscriptions/subscription
 import { UserSetupModule } from '@api/collections/users/user-setup.module';
 import { UsersModule } from '@api/collections/users/users.module';
 import { CommonModule } from '@api/common/common.module';
+import { OrganizationModuleAccessModule } from '@api/common/organization-modules/organization-module-access.module';
 import { LowCreditThresholdModule } from '@api/services/low-credit-threshold/low-credit-threshold.module';
 import { RouterModule } from '@api/services/router/router.module';
 import { TurboRunModule } from '@api/services/turbo-run/turbo-run.module';
@@ -35,6 +36,7 @@ import { PassportModule } from '@nestjs/passport';
   exports: [PassportModule],
   imports: [
     PassportModule,
+    OrganizationModuleAccessModule,
     ApiKeysModule,
     TurboRunModule,
     BetterAuthModule,

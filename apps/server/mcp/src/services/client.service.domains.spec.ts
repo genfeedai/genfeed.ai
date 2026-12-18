@@ -1576,6 +1576,29 @@ describe('ClientService (MCP) domain clients', () => {
       expect(result.reason).toContain('not marked connected');
     });
 
+    it('reads only member statistics for a brand-scoped post', async () => {
+      const linkedInMemberStatistics = {
+        isAvailable: true,
+        followersGained: 4,
+        sends: 0,
+      };
+      (mockAxiosInstance.get as Mock).mockResolvedValue({
+        data: {
+          data: {
+            attributes: {
+              summary: { linkedInMemberStatistics, totalLikes: 5 },
+            },
+          },
+        },
+      });
+      expect(await service.getLinkedInAnalytics('p1', '7d', 'brand')).toEqual(
+        linkedInMemberStatistics,
+      );
+      expect(mockAxiosInstance.get).toHaveBeenCalledWith(
+        '/posts/p1/analytics',
+        { params: { brandId: 'brand' } },
+      );
+    });
     it('reads LinkedIn analytics for a content item', async () => {
       (mockAxiosInstance.get as Mock).mockResolvedValue({
         data: { data: { attributes: { impressions: 1200 } } },
