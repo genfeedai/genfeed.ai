@@ -114,6 +114,19 @@ function buildGenerationOptionsView(
         ? fact('Length', `${duration}s`)
         : []),
       ...fact('Aspect ratio', text(input, 'aspectRatio')),
+      ...(estimate.provider === 'heygen' &&
+      typeof estimate.providerEstimateUsd === 'number'
+        ? [
+            ...fact('HeyGen estimate', `USD ${estimate.providerEstimateUsd}`),
+            ...fact(
+              'Billing',
+              estimate.billingMode === 'byok'
+                ? 'HeyGen account (BYOK)'
+                : 'Genfeed credits',
+            ),
+            ...fact('Resolution', estimate.resolution),
+          ]
+        : []),
       ...(isUnavailable
         ? [
             {
@@ -131,7 +144,7 @@ function buildGenerationOptionsView(
           ? text(estimate, 'unavailableDetail') ||
             words(text(estimate, 'unavailableReason'))
           : '',
-        note,
+        text(estimate, 'billingBasis') || note,
       ]
         .filter(Boolean)
         .join('\n'),

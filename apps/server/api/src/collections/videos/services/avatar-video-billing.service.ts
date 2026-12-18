@@ -238,6 +238,35 @@ export class AvatarVideoBillingService {
     ).credits;
   }
 
+  /** Read the funding source without reserving credits or exposing credentials. */
+  async quoteCatalogRender(
+    selection: AvatarModelSelection,
+    seconds: number,
+    organizationId: string,
+  ) {
+    const { binding } =
+      await this.heygenService.resolveOrganizationConnection(organizationId);
+    if (binding.organizationId !== organizationId)
+      throw new BadRequestException('HeyGen account unavailable.');
+    const { credits, durationQuote } = await this.quoteRender(
+      selection,
+      seconds,
+    );
+    const providerEstimateUsd = durationQuote?.snapshot.providerCostUsd;
+    if (
+      typeof providerEstimateUsd !== 'number' ||
+      !Number.isFinite(providerEstimateUsd) ||
+      providerEstimateUsd <= 0 ||
+      !Number.isFinite(credits)
+    )
+      throw new ServiceUnavailableException('Avatar pricing unavailable.');
+    return {
+      billingMode: binding.kind,
+      credits: binding.kind === 'byok' ? 0 : credits,
+      providerEstimateUsd,
+    };
+  }
+
   /**
    * Admission price for a render at its estimated clip length. Photo animation
    * is priced on the per-second `heygen/avatar` row; an engine row from the
