@@ -83,6 +83,7 @@ function ExecutionDetailFrame({
         </Button>
       }
       right={controls}
+      moduleChrome
     >
       {children}
     </Container>

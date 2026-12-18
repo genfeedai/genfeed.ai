@@ -79,8 +79,9 @@ test.describe('Workflow accounting display', () => {
             contentType: 'application/json',
             body: JSON.stringify({
               data: buildExecutionJsonApiResource('exec-accounting', {
+                workflow: { id: testWorkflows[0].id, label: 'Image run' },
                 workflowId: testWorkflows[0].id,
-                status: 'completed',
+                status: 'COMPLETED',
                 createdAt: '2026-09-05T09:00:00Z',
                 startedAt: '2026-09-05T09:00:00Z',
                 completedAt: '2026-09-05T09:00:10Z',
@@ -89,7 +90,7 @@ test.describe('Workflow accounting display', () => {
                   {
                     nodeId: 'image',
                     nodeType: 'imageGen',
-                    status: 'completed',
+                    status: 'COMPLETED',
                     startedAt: '2026-09-05T09:00:00Z',
                   },
                 ],
@@ -112,7 +113,7 @@ test.describe('Workflow accounting display', () => {
       else await expect(runFacts).not.toContainText('Credits used');
 
       await authenticatedPage
-        .getByRole('button', { name: 'Details: Image Gen' })
+        .getByRole('button', { name: 'Details: Image' })
         .click();
       const stepFacts = authenticatedPage
         .getByTestId('record-fact-line')

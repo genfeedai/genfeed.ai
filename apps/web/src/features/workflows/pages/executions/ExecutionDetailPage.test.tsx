@@ -130,6 +130,29 @@ describe('ExecutionDetailPage', () => {
     });
   });
 
+  it('keeps the same page header while the run loads and once it has loaded', async () => {
+    let resolveRun: (run: typeof completedRun) => void = () => undefined;
+    mocks.getExecution.mockReturnValue(
+      new Promise((resolve) => {
+        resolveRun = resolve;
+      }),
+    );
+    renderRun();
+
+    const chromeWhileLoading = screen
+      .getByTestId('container')
+      .getAttribute('data-module-chrome');
+    await waitFor(() => expect(mocks.getExecution).toHaveBeenCalled());
+    resolveRun(completedRun);
+    await screen.findByText('Completed');
+
+    expect(chromeWhileLoading).toBe('section-topbar');
+    expect(screen.getByTestId('container')).toHaveAttribute(
+      'data-module-chrome',
+      chromeWhileLoading,
+    );
+  });
+
   it('keeps the link back to Runs while the run is still loading', async () => {
     let resolveExecution: (value: unknown) => void = () => {};
     mocks.getExecution.mockReturnValue(
