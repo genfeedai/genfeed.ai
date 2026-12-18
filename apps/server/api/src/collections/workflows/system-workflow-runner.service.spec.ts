@@ -28,6 +28,7 @@ import {
   SYSTEM_WORKFLOW_METADATA_KEY,
   SYSTEM_WORKFLOW_PRINCIPAL_ID,
 } from '@api/collections/workflows/system-workflow.contract';
+import { MAX_SERIALIZABLE_CONFLICT_ATTEMPTS } from '@api/collections/workflows/utils/serializable-retry.util';
 import { SystemWorkflowRetention } from '@api/collections/workflows/workflow-execution-retention.contract';
 import { buildWorkflowVersionDefinition } from '@api/collections/workflows/workflow-version-definition';
 import { WORKFLOW_EXECUTOR } from '@api/collections/workflows/workflows.tokens';
@@ -443,7 +444,9 @@ describe('SystemWorkflowRunnerService definitions', () => {
 
       await expect(start(runner)).rejects.toMatchObject({ code: 'P2034' });
 
-      expect($transaction).toHaveBeenCalledTimes(5);
+      expect($transaction).toHaveBeenCalledTimes(
+        MAX_SERIALIZABLE_CONFLICT_ATTEMPTS,
+      );
       expect(executeManualWorkflowDocument).not.toHaveBeenCalled();
     });
 
