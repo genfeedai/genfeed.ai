@@ -8,6 +8,8 @@ import { getBrandEntityId } from '@genfeedai/contexts/user/brand-context/brand-c
 import {
   ButtonSize,
   ButtonVariant,
+  CardGap,
+  CardPadding,
   ComponentSize,
   Platform,
   SocialConversationType,
@@ -781,8 +783,8 @@ export default function MessagesPage() {
                   selectedConversation.sourceContentUrl) ? (
                   <Card
                     className="flex flex-row items-start justify-between"
-                    gap="sm"
-                    padding="sm"
+                    gap={CardGap.SM}
+                    padding={CardPadding.SM}
                   >
                     <div className="min-w-0 flex-1">
                       <Text variant="eyebrow" className="mb-0.5">

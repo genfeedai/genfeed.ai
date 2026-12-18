@@ -1,6 +1,11 @@
 'use client';
 
-import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
+import {
+  ButtonSize,
+  ButtonVariant,
+  CardGap,
+  CardPadding,
+} from '@genfeedai/contracts';
 import { cn } from '@helpers/formatting/cn/cn.util';
 import Card from '@ui/card/Card';
 import { Alert } from '@ui/primitives/alert';
@@ -58,9 +63,9 @@ export default function MessagesSyncHealthModal({
               return (
                 <Card
                   className="flex flex-row items-start"
-                  gap="sm"
+                  gap={CardGap.SM}
                   key={`${event.platform}-${event.conversationType}-${event.kind}-${description}`}
-                  padding="sm"
+                  padding={CardPadding.SM}
                 >
                   <span
                     aria-hidden="true"
