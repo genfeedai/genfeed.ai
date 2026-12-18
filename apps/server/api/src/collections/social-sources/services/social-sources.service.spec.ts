@@ -202,6 +202,38 @@ describe('SocialSourcesService', () => {
     expect(socialSource.create).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['UCGmOuk25_FgwkH2HRAJIfqQ', undefined],
+    ['ordinary', 'prior'],
+  ])(
+    'refreshes existing metrics only on watched YouTube feeds (%s)',
+    async (handle, sinceId) => {
+      const scope = { organizationId: 'org', brandId: 'brand' };
+      socialSource.findFirst.mockResolvedValue({
+        ...scope,
+        id: 'src',
+        handle,
+        platform: SocialSourcePlatform.YOUTUBE,
+        sourceType: SocialSourceType.ACCOUNT,
+        lastPostExternalId: 'prior',
+      });
+      sourceCollector.collectTimeline.mockResolvedValue({
+        posts: [],
+        provider: 'app-api-key',
+      });
+      sourcePostsService.upsertCollectedPosts.mockResolvedValue({
+        posts: [],
+        rejectedCount: 0,
+      });
+      socialSource.update.mockResolvedValue({ id: 'src' });
+      await service.syncSource('src', scope);
+      expect(sourceCollector.collectTimeline).toHaveBeenCalledWith(
+        SocialSourcePlatform.YOUTUBE,
+        handle,
+        expect.objectContaining({ ...scope, sinceId, limit: 25 }),
+      );
+    },
+  );
   it('syncs a source through SourceCollectorService and stores normalized posts', async () => {
     socialSource.findFirst.mockResolvedValue({
       brandId: 'brand-1',

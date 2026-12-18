@@ -27,7 +27,10 @@ describe('SocialSourceOwnAccountResyncWorkflowService', () => {
     findMany: vi.fn(),
   };
   const prisma = asPrismaService({ socialSource });
-  const socialSourcesService = { resyncOwnAccount: vi.fn() };
+  const socialSourcesService = {
+    resyncOwnAccount: vi.fn(),
+    syncSource: vi.fn(),
+  };
 
   let service: SocialSourceOwnAccountResyncWorkflowService;
 
@@ -53,10 +56,25 @@ describe('SocialSourceOwnAccountResyncWorkflowService', () => {
         expect.objectContaining({
           take: SOCIAL_OWN_ACCOUNT_RESYNC_MAX_SOURCES_PER_RUN,
           where: expect.objectContaining({
-            credentialId: { not: null },
             isActive: true,
             isDeleted: false,
-            sourceType: 'own-account',
+            OR: [
+              expect.objectContaining({
+                platform: 'youtube',
+                sourceType: 'account',
+                handle: {
+                  in: expect.arrayContaining(['UCGmOuk25_FgwkH2HRAJIfqQ']),
+                },
+                OR: [
+                  { lastSyncedAt: null },
+                  { lastSyncedAt: { lte: expect.any(Date) } },
+                ],
+              }),
+              expect.objectContaining({
+                credentialId: { not: null },
+                sourceType: 'own-account',
+              }),
+            ],
           }),
         }),
       );
@@ -114,6 +132,36 @@ describe('SocialSourceOwnAccountResyncWorkflowService', () => {
       }) => Promise<unknown>;
       return handler({ input });
     }
+
+    it('refreshes followed streamer uploads under the original brand scope', async () => {
+      const request = {
+        brandId: 'brand',
+        organizationId: 'org',
+        sourceId: 'src',
+        userId: 'user',
+      };
+      socialSource.findFirst.mockResolvedValue({
+        id: 'src',
+        sourceType: 'account',
+        platform: 'youtube',
+        handle: 'UCGmOuk25_FgwkH2HRAJIfqQ',
+      });
+      socialSourcesService.syncSource.mockResolvedValue({
+        count: 12,
+        provider: 'app-api-key',
+        rejectedCount: 0,
+      });
+      expect(await runAction({ request })).toMatchObject({
+        importedCount: 12,
+        sourceId: 'src',
+      });
+      expect(socialSourcesService.syncSource).toHaveBeenCalledWith(
+        'src',
+        request,
+        { limit: 25 },
+      );
+      expect(socialSourcesService.resyncOwnAccount).not.toHaveBeenCalled();
+    });
 
     it('resyncs one source through SocialSourcesService', async () => {
       socialSource.findFirst.mockResolvedValue({

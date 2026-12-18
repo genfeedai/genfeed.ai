@@ -34,6 +34,7 @@ import type {
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
   buildXListUrl,
+  isStreamerChannel,
   parseSocialPostUrl,
   SocialSourcePlatform,
   SocialSourceType,
@@ -659,9 +660,11 @@ export class SocialSourcesService {
         ),
         organizationId: source.organizationId,
         since: options.since,
-        sinceId: options.isHistoryImport
-          ? undefined
-          : (source.lastPostExternalId ?? undefined),
+        // Re-read recent uploads so a late breakout updates the same post.
+        sinceId:
+          options.isHistoryImport || isStreamerChannel(source)
+            ? undefined
+            : (source.lastPostExternalId ?? undefined),
       };
       const collected = isList
         ? await this.sourceCollector.collectList(source.handle, collectContext)

@@ -367,6 +367,26 @@ test.describe('Discovery — deep interactions', () => {
     );
   });
 
+  test('streamer monitoring is opt-in from Discovery Sources', async ({
+    authenticatedPage: page,
+  }) => {
+    await mockDiscoveryDeskFollowingFeed(page);
+    await assertRouteRenders(page, `${BASE}/feed`);
+    await page.getByRole('button', { name: 'Sources' }).click();
+    await page.getByRole('menuitem', { name: 'Watch streamers' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Watch streamers' });
+    await expect(dialog.getByText('xQc Clips', { exact: true })).toBeVisible();
+    await expect(
+      dialog.getByText('Asmongold TV', { exact: true }),
+    ).toBeVisible();
+    await expect(
+      dialog.getByRole('button', { name: 'Follow and sync channels' }),
+    ).toBeEnabled();
+    await expect(
+      dialog.getByRole('link', { name: /download Blender brief/ }),
+    ).toHaveCount(0);
+  });
+
   test('For you lets people choose and watch competitors from the Sources menu without auto-scanning (#11560, #7372)', async ({
     authenticatedPage,
   }, testInfo) => {

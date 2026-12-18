@@ -3576,6 +3576,24 @@
           "clearLabel": "borrar"
         }
       },
+      "streamers": {
+        "title": "Seguir streamers",
+        "description": "Revisa cuatro canales de YouTube cada hora. Compara los vídeos de las últimas 72 horas con los anteriores del mismo canal.",
+        "follow": "Seguir y sincronizar canales",
+        "loading": "Cargando vídeos recientes…",
+        "failed": "Algunos canales no se actualizaron. Revisa las fuentes.",
+        "empty": "No hay vídeos con visitas en las últimas 72 horas.",
+        "views": "{count, number} visitas",
+        "median": "{ratio}× mediana",
+        "review": "Revisar",
+        "start": "Inicio (segundos)",
+        "end": "Fin (segundos)",
+        "search": "Buscar publicaciones recientes en X",
+        "quote": "URL o ID de X (opcional)",
+        "local": "Añade el vídeo localmente y revisa los derechos de audio antes de publicar. Solo se descargan las instrucciones.",
+        "approve": "Aprobar y descargar instrucciones para Blender",
+        "range": "Comprueba el intervalo y el enlace de X si lo hay."
+      },
       "sourcesMenu": {
         "imported": "Importada",
         "followSource": "Seguir fuente",

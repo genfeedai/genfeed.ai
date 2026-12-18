@@ -3085,6 +3085,24 @@
           "clearLabel": "clear"
         }
       },
+      "streamers": {
+        "title": "Watch streamers",
+        "description": "Follow four YouTube channels hourly. Compare uploads from the last 72 hours with older videos on the same channel.",
+        "follow": "Follow and sync channels",
+        "loading": "Loading recent uploads…",
+        "failed": "Some channels could not refresh. Check Manage sources.",
+        "empty": "No uploads with views in the last 72 hours.",
+        "views": "{count, number} views",
+        "median": "{ratio}× median",
+        "review": "Review",
+        "start": "Start (seconds)",
+        "end": "End (seconds)",
+        "search": "Find recent posts on X",
+        "quote": "X post URL or ID (optional)",
+        "local": "Supply the source footage locally and check audio rights before publishing. This downloads a brief only.",
+        "approve": "Approve and download Blender brief",
+        "range": "Enter a valid time range and check any X link."
+      },
       "sourcesMenu": {
         "imported": "Imported",
         "followSource": "Follow source",

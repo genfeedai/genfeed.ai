@@ -11,7 +11,10 @@ import { scopedWhere } from '@api/index';
 import { isHandledSourceSyncRejection } from '@api/services/source-collector/source-collection-failed.exception';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import {
+  isStreamerChannel,
+  SocialSourcePlatform,
   SocialSourceType,
+  STREAMER_CHANNELS,
   WorkflowExecutionTrigger,
 } from '@genfeedai/contracts';
 import { SystemWorkflowDispatchClass } from '@genfeedai/contracts/queue';
@@ -84,7 +87,7 @@ export class SocialSourceOwnAccountResyncWorkflowService
 
   /**
    * Queues the sweep workflow, or returns `null` without persisting an
-   * execution row when no own-account source is due (#5634).
+   * execution row when no eligible source is due (#5634).
    */
   async enqueueSweep(now = new Date()): Promise<string | null> {
     const { items } = await this.discoverDueSources(now);
@@ -110,8 +113,8 @@ export class SocialSourceOwnAccountResyncWorkflowService
   }
 
   /**
-   * Lists own-account sources due for a metrics resync under a tiered
-   * cadence, bounded to
+   * Followed streamer channels are eligible hourly. Connected accounts use
+   * the tiers below. The combined sweep is bounded to
    * `SOCIAL_OWN_ACCOUNT_RESYNC_MAX_SOURCES_PER_RUN` sources per run so one
    * sweep can never balloon:
    *
@@ -133,7 +136,7 @@ export class SocialSourceOwnAccountResyncWorkflowService
     const sevenDaysAgo = new Date(now.getTime() - 7 * DAY_MS);
     const thirtyDaysAgo = new Date(now.getTime() - 30 * DAY_MS);
 
-    // tenant-scope-ignore: platform sweep intentionally spans organizations so every eligible own-account source can schedule its own tenant-scoped resync
+    // tenant-scope-ignore: platform sweep intentionally spans organizations so each eligible source can schedule its own tenant-scoped resync
     const sources = await this.prisma.socialSource.findMany({
       orderBy: [{ lastSyncedAt: 'asc' }, { id: 'asc' }],
       select: {
@@ -144,23 +147,36 @@ export class SocialSourceOwnAccountResyncWorkflowService
       },
       take: SOCIAL_OWN_ACCOUNT_RESYNC_MAX_SOURCES_PER_RUN,
       where: {
-        credentialId: { not: null },
         isActive: true,
         isDeleted: false,
-        sourceType: SocialSourceType.OWN_ACCOUNT,
         OR: [
-          { lastSyncedAt: null },
           {
-            createdAt: { gte: sevenDaysAgo },
-            lastSyncedAt: { lte: sixHoursAgo },
+            platform: SocialSourcePlatform.YOUTUBE,
+            sourceType: SocialSourceType.ACCOUNT,
+            handle: { in: STREAMER_CHANNELS.map((channel) => channel.id) },
+            OR: [
+              { lastSyncedAt: null },
+              { lastSyncedAt: { lte: new Date(now.getTime() - HOUR_MS) } },
+            ],
           },
           {
-            createdAt: { gte: thirtyDaysAgo, lt: sevenDaysAgo },
-            lastSyncedAt: { lte: oneDayAgo },
-          },
-          {
-            createdAt: { lt: thirtyDaysAgo },
-            lastSyncedAt: { lte: sevenDaysAgo },
+            credentialId: { not: null },
+            sourceType: SocialSourceType.OWN_ACCOUNT,
+            OR: [
+              { lastSyncedAt: null },
+              {
+                createdAt: { gte: sevenDaysAgo },
+                lastSyncedAt: { lte: sixHoursAgo },
+              },
+              {
+                createdAt: { gte: thirtyDaysAgo, lt: sevenDaysAgo },
+                lastSyncedAt: { lte: oneDayAgo },
+              },
+              {
+                createdAt: { lt: thirtyDaysAgo },
+                lastSyncedAt: { lte: sevenDaysAgo },
+              },
+            ],
           },
         ],
       },
@@ -183,6 +199,7 @@ export class SocialSourceOwnAccountResyncWorkflowService
       where: scopedWhere(request.organizationId, {
         brandId: request.brandId,
         id: request.sourceId,
+        isActive: true,
       }),
     });
     if (!source) {
@@ -193,7 +210,11 @@ export class SocialSourceOwnAccountResyncWorkflowService
 
     let result: Awaited<ReturnType<SocialSourcesService['resyncOwnAccount']>>;
     try {
-      result = await this.socialSourcesService.resyncOwnAccount(source);
+      result = isStreamerChannel(source)
+        ? await this.socialSourcesService.syncSource(source.id, request, {
+            limit: 25,
+          })
+        : await this.socialSourcesService.resyncOwnAccount(source);
     } catch (error: unknown) {
       // Every collector rejecting the read (no OAuth credential, quota,
       // private handle) or the account behind the source being gone is an

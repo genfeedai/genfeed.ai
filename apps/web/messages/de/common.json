@@ -3576,6 +3576,24 @@
           "clearLabel": "zurücksetzen"
         }
       },
+      "streamers": {
+        "title": "Streamer beobachten",
+        "description": "Vier YouTube-Kanäle stündlich prüfen. Vergleiche Uploads der letzten 72 Stunden mit älteren Videos desselben Kanals.",
+        "follow": "Kanälen folgen und synchronisieren",
+        "loading": "Neue Videos werden geladen…",
+        "failed": "Einige Kanäle konnten nicht aktualisiert werden. Prüfe die Quellenverwaltung.",
+        "empty": "Keine Uploads mit Aufrufen in den letzten 72 Stunden.",
+        "views": "{count, number} Aufrufe",
+        "median": "{ratio}× Median",
+        "review": "Prüfen",
+        "start": "Start (Sekunden)",
+        "end": "Ende (Sekunden)",
+        "search": "Aktuelle Beiträge auf X suchen",
+        "quote": "X-Beitragslink oder ID (optional)",
+        "local": "Stelle das Video lokal bereit und prüfe vor der Veröffentlichung die Audiorechte. Nur der Auftrag wird heruntergeladen.",
+        "approve": "Blender-Auftrag freigeben und herunterladen",
+        "range": "Prüfe den Zeitraum und ggf. den X-Link."
+      },
       "sourcesMenu": {
         "imported": "Importiert",
         "followSource": "Quelle folgen",

@@ -107,3 +107,31 @@ export enum SourcePostNativeActionStatus {
   UNCERTAIN = 'uncertain',
   FAILED = 'failed',
 }
+
+/** Discovery follows stable channel IDs so renamed channels keep their history. */
+export const STREAMER_CHANNELS = [
+  { creator: 'xQc', name: 'xQc', id: 'UCmDTrq0LNgPodDOFZiSbsww' },
+  { creator: 'xQc', name: 'xQc Clips', id: 'UCGmOuk25_FgwkH2HRAJIfqQ' },
+  {
+    creator: 'Asmongold',
+    name: 'Asmongold TV',
+    id: 'UCQeRaTukNYft1_6AZPACnog',
+  },
+  {
+    creator: 'Asmongold',
+    name: 'Asmongold Clips',
+    id: 'UCMwJJL5FJFuTRT55ksbQ4GQ',
+  },
+] as const;
+
+export function isStreamerChannel(source: {
+  platform: string;
+  sourceType: string;
+  handle: string;
+}): boolean {
+  return (
+    source.platform === SocialSourcePlatform.YOUTUBE &&
+    source.sourceType === SocialSourceType.ACCOUNT &&
+    STREAMER_CHANNELS.some((channel) => channel.id === source.handle)
+  );
+}
