@@ -27,14 +27,14 @@ export function OutlierScoreSettings({
           <span className="text-sm text-foreground">Show outlier scores</span>
           <p className="text-2xs text-muted-foreground">
             {isCompact ? (
-              'YouTube uses visible views. Instagram and TikTok use the creator’s handle to look up typical views.'
+              'YouTube and X use visible views. When X hides views, badges compare likes. Instagram and TikTok use the creator’s handle to look up typical views.'
             ) : (
               <>
-                Badge the posts that beat a creator&apos;s typical post, on a
-                YouTube channel&apos;s Videos tab, an Instagram profile&apos;s
-                Reels tab and a TikTok profile. For Instagram and TikTok,
-                Genfeed looks up the creator&apos;s typical post by their
-                handle.
+                Badge the posts that beat a creator&apos;s typical post, on an X
+                profile, a YouTube channel&apos;s Videos tab, an Instagram
+                profile&apos;s Reels tab and a TikTok profile. When X hides
+                views, badges compare likes. For Instagram and TikTok, Genfeed
+                looks up the creator&apos;s typical post by their handle.
               </>
             )}
           </p>

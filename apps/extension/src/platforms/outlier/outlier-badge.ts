@@ -87,7 +87,7 @@ type OutlierBadgeScore = OutlierMultiple & {
 
 export interface OutlierBadgeInput extends TileSource {
   authorHandle?: string;
-  platform?: 'youtube' | 'instagram' | 'tiktok';
+  platform?: 'twitter' | 'youtube' | 'instagram' | 'tiktok';
   /** What the page says about the age, such as "3d ago"; null when the page shows none. */
   ageText: string | null;
   creator: string;
@@ -95,6 +95,7 @@ export interface OutlierBadgeInput extends TileSource {
   note: string;
   /** The kind of post, as a reader says it: "video" or "reel". */
   noun: string;
+  metric?: 'views' | 'likes';
   score: OutlierBadgeScore;
   views: number;
 }
@@ -206,13 +207,21 @@ function cardActions(input: OutlierBadgeInput, url: string): HTMLElement {
       authorHandle,
       canonicalUrl: url,
       externalIdentity,
-      host: platform === 'youtube' ? 'youtube' : 'social',
+      host:
+        platform === 'twitter'
+          ? 'x'
+          : platform === 'youtube'
+            ? 'youtube'
+            : 'social',
       isSelection: false,
-      media: [{ kind: 'video', origin: 'player', url }],
+      media:
+        platform === 'twitter'
+          ? []
+          : [{ kind: 'video', origin: 'player', url }],
       scope: 'page',
       text: input.title || '',
-      title,
-      typeHints: ['video'],
+      title: platform === 'twitter' ? title.slice(0, 120) : title,
+      typeHints: platform === 'twitter' ? [] : ['video'],
       url,
     };
     if (thumbnailUrl)
@@ -249,7 +258,15 @@ function cardActions(input: OutlierBadgeInput, url: string): HTMLElement {
 
 /** The card behind a badge: the multiple, where it sits on 1x to 10x+, and what it was scored against. */
 export function buildOutlierCard(input: OutlierBadgeInput): HTMLElement {
-  const { ageText, creator, note, noun, score, views } = input;
+  const {
+    ageText,
+    creator,
+    note,
+    noun,
+    score,
+    views,
+    metric = 'views',
+  } = input;
   const card = element('div', 'card');
   card.setAttribute('role', 'dialog');
   card.setAttribute('aria-label', 'Outlier score');
@@ -269,10 +286,10 @@ export function buildOutlierCard(input: OutlierBadgeInput): HTMLElement {
     if (score.baseline) {
       card.append(
         rows([
-          [`This ${noun}`, `${formatViews(views)} views`],
+          [`This ${noun}`, `${formatViews(views)} ${metric}`],
           [
             `Typical ${noun}`,
-            `${formatViews(score.baseline.medianViews)} views`,
+            `${formatViews(score.baseline.medianViews)} ${metric}`,
           ],
           ['Baseline', `median of ${score.baseline.sampleSize}`],
           ...(ageText ? [['Posted', ageText] as [string, string]] : []),
@@ -280,7 +297,7 @@ export function buildOutlierCard(input: OutlierBadgeInput): HTMLElement {
       );
     }
   } else if (score.state === 'new') {
-    sub.textContent = `Genfeed scores a ${noun} once it is ${NEW_POST_HOURS} hours old, so early views are not compared with ${noun}s that have finished growing.`;
+    sub.textContent = `Genfeed scores a ${noun} once it is ${NEW_POST_HOURS} hours old, so early ${metric} are not compared with ${noun}s that have finished growing.`;
     card.append(head, sub);
   } else {
     sub.textContent = `Not enough ${noun}s to score. Genfeed needs at least 5 ${noun}s of ${creator} older than ${NEW_POST_HOURS} hours.`;
@@ -352,14 +369,19 @@ export function createOutlierBadge(input: OutlierBadgeInput): HTMLDivElement {
   if (input.score.tier) {
     applyTier(pill, input.score.tier);
   }
-  pill.setAttribute('aria-label', pillLabel(input.score, input.noun));
+  const suffix =
+    input.metric === 'likes' && input.score.state === 'ready' ? ' likes' : '';
+  pill.setAttribute(
+    'aria-label',
+    pillLabel(input.score, input.noun) + (suffix ? ' by likes' : ''),
+  );
   if (input.score.state === 'ready') {
     const icon = element('span');
     icon.style.display = 'inline-flex';
     icon.innerHTML = TREND_ICON;
     pill.append(icon);
   }
-  pill.append(element('span', undefined, pillText(input.score)));
+  pill.append(element('span', undefined, pillText(input.score) + suffix));
   pill.addEventListener('click', (event) => {
     event.preventDefault();
     event.stopPropagation();
