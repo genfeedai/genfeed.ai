@@ -62,6 +62,7 @@ const words = script.split(' ').map((text, index) => ({
   text,
 }));
 const ready: UseAvatarFinishReturn = {
+  shots: [],
   hasLoadFailed: false,
   retrySpeech: mocks.retrySpeech,
   speech: 'ready',
@@ -91,6 +92,30 @@ describe('EditorFinishVideo', () => {
     mocks.getService.mockResolvedValue({
       create: mocks.create,
       render: mocks.render,
+    });
+  });
+
+  it('swaps Library shots before exporting the previewed timeline', async () => {
+    mocks.finish.mockReturnValue({
+      ...ready,
+      shots: ['a', 'b'].map((id) => ({ id, url: `https://media.test/${id}` })),
+    });
+    const user = userEvent.setup();
+    render(<EditorFinishVideo avatarId="avatar-1" />);
+    expect(screen.getAllByTestId('still')).toHaveLength(6);
+    await user.click(tile(/Split/));
+    expect(screen.getByTestId('preview')).toHaveTextContent(
+      'b-roll video captions',
+    );
+    await user.click(button('Swap shots'));
+    await user.click(tile(/Showcase/));
+    expect(mocks.create).not.toHaveBeenCalled();
+    await user.click(button('Export video'));
+    await waitFor(() => expect(mocks.render).toHaveBeenCalledWith('project-1'));
+    expect(mocks.create.mock.calls[0][0].tracks[0].clips[0]).toMatchObject({
+      ingredientId: 'b',
+      placement: 'fill',
+      volume: 0,
     });
   });
 

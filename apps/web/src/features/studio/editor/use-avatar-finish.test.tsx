@@ -1,10 +1,11 @@
 import { queryClientWrapper } from '@app-tests/query-client.harness';
-import { IngredientCategory } from '@genfeedai/contracts';
+import { IngredientCategory, IngredientStatus } from '@genfeedai/contracts';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAvatarFinish } from './use-avatar-finish';
 
 const mocks = vi.hoisted(() => ({
+  findAllPage: vi.fn(),
   fetchSpeech: vi.fn(),
   findByIds: vi.fn(),
   getService: vi.fn(),
@@ -12,7 +13,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@contexts/user/brand-context/brand-context', () => ({
-  useBrand: () => ({ organizationId: 'org-a' }),
+  useBrand: () => ({ brandId: 'brand-a', organizationId: 'org-a' }),
 }));
 vi.mock('@hooks/auth/use-auth-identity/use-auth-identity', async () => ({
   useAuthIdentity: (await import('@app-tests/query-client.harness'))
@@ -54,12 +55,47 @@ describe('useAvatarFinish', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     mocks.urls = { 'avatar-1': 'https://media.test/avatar-1' };
+    mocks.findAllPage.mockResolvedValue({ items: [] });
     mocks.findByIds.mockResolvedValue([avatar]);
     mocks.fetchSpeech.mockResolvedValue({ words });
     mocks.getService.mockResolvedValue({
+      findAllPage: mocks.findAllPage,
       fetchSpeech: mocks.fetchSpeech,
       findByIds: mocks.findByIds,
     });
+  });
+
+  it('ranks authorized shots by script and excludes other brands, deleted assets and unplayable footage', async () => {
+    const base = {
+      brandId: 'brand-a',
+      category: IngredientCategory.IMAGE,
+      status: IngredientStatus.UPLOADED,
+    };
+    const items = [
+      { ...base, id: 'a' },
+      { ...base, id: 'b', metadataLabel: 'World travel' },
+      { ...base, id: 'c', brandId: 'brand-b' },
+      { ...base, id: 'd', isDeleted: true },
+      {
+        ...base,
+        id: 'e',
+        category: IngredientCategory.VIDEO,
+        metadataDuration: 0,
+      },
+      { ...base, id: 'f' },
+    ];
+    mocks.findAllPage.mockResolvedValueOnce({ items });
+    Object.assign(mocks.urls, {
+      a: 'a.png',
+      b: 'b.png',
+      c: 'c.png',
+      d: 'd.png',
+      e: 'e.mp4',
+    });
+    const { result } = renderFinish();
+    await waitFor(() =>
+      expect(result.current.shots.map((shot) => shot.id)).toEqual(['b', 'a']),
+    );
   });
 
   it('gives the video and its words, long enough for the last word', async () => {

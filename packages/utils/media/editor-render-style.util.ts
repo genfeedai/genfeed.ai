@@ -51,6 +51,19 @@ export function buildEditorCssFilter(effects: IEditorEffect[]): string {
   return filters.length === 0 ? 'none' : filters.join(' ');
 }
 
+const placements = {
+  top: { height: '50%' },
+  bottom: { top: '50%', height: '50%' },
+  corner: {
+    left: '61%',
+    top: '64%',
+    width: '34%',
+    height: '30%',
+    borderRadius: '8%',
+  },
+  fill: {},
+};
+
 export function buildEditorRenderStyle(
   frame: number,
   clip: IEditorClip,
@@ -108,6 +121,9 @@ export function buildEditorRenderStyle(
   }
 
   return {
+    ...(clip.placement
+      ? { ...placements[clip.placement], overflow: 'hidden' as const }
+      : {}),
     filter: buildEditorCssFilter(clip.effects),
     ...(opacity < 1 ? { opacity } : {}),
     ...(transforms.length > 0 ? { transform: transforms.join(' ') } : {}),

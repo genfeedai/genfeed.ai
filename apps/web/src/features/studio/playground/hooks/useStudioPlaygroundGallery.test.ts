@@ -63,7 +63,7 @@ function deferred<T>() {
   return { promise, resolve, reject };
 }
 const scope = { brandId: 'brand-a', filter: 'all' as const };
-const ALL_CATEGORY_COUNT = 5;
+const ALL_CATEGORY_COUNT = 6;
 
 function queueCategoryPages(ids: string[]) {
   mocks.findAllPage.mockResolvedValueOnce(page(ids));
