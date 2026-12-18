@@ -1,3 +1,4 @@
+import { McpToolInputError } from '@genfeedai/actions';
 import {
   adPresetParamsSchema,
   adPresetSchema,
@@ -103,18 +104,19 @@ export function listPresetSummaries(
     );
 }
 
-export class PresetNotFoundError extends Error {
+export class PresetNotFoundError extends McpToolInputError {
   constructor(key: string) {
     super(
       `No preset with key "${key}". Call get_generation_catalog(action=presets) to list the keys.`,
+      'key',
     );
     this.name = 'PresetNotFoundError';
   }
 }
 
-export class PresetSlotsError extends Error {
+export class PresetSlotsError extends McpToolInputError {
   constructor(message: string) {
-    super(message);
+    super(message, 'slots');
     this.name = 'PresetSlotsError';
   }
 }
@@ -140,7 +142,7 @@ export function describePreset(
   if (attributes.cinematicShort) {
     const preset = cinematicShortSchema.safeParse(attributes.cinematicShort);
     if (!preset.success)
-      throw new PresetSlotsError(
+      throw new Error(
         `The stored preset "${input.key}" is not a valid cinematic short.`,
       );
     const detail = {
