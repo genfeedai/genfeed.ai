@@ -21,6 +21,7 @@ vi.mock('~platforms/x-publication-observer', async (importOriginal) => {
   return { ...actual, attachXPublicationObserver: mocks.attach };
 });
 vi.mock('~platforms/config', () => ({
+  getPlatformForUrl: () => 'twitter',
   getCurrentPlatform: () => null,
   getPlatformName: () => null,
 }));
@@ -31,6 +32,7 @@ vi.mock('~platforms/composer-helpers', () => ({
 }));
 vi.mock('~platforms/source-capture-control', () => ({
   attachSourceButton: vi.fn(),
+  isSourcePage: () => false,
   createImageSourceActions: vi.fn(() => []),
 }));
 vi.mock('~platforms/menu-actions', () => ({

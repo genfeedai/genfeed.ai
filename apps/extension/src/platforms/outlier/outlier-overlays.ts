@@ -2,7 +2,10 @@ import { createCreatorTileOverlay } from './creator-tile-overlay';
 import { instagramReelsAdapter } from './instagram-reels';
 import { tiktokProfileAdapter } from './tiktok-profile';
 import { createXProfileOverlay } from './x-profile-overlay';
-import { syncYoutubeOutlierOverlay } from './youtube-channel-overlay';
+import {
+  stopYoutubeOutlierOverlay,
+  syncYoutubeOutlierOverlay,
+} from './youtube-channel-overlay';
 
 const xOverlay = createXProfileOverlay();
 const instagramOverlay = createCreatorTileOverlay(instagramReelsAdapter);
@@ -14,4 +17,11 @@ export function syncOutlierOverlays(): void {
   xOverlay.sync();
   instagramOverlay.sync();
   tiktokOverlay.sync();
+}
+
+export function stopOutlierOverlays(): void {
+  xOverlay.stop();
+  instagramOverlay.stop();
+  tiktokOverlay.stop();
+  stopYoutubeOutlierOverlay();
 }

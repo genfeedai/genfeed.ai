@@ -11,20 +11,22 @@ import {
 } from '~platforms/composer-helpers';
 import {
   getCurrentPlatform,
+  getPlatformForUrl,
   getPlatformName,
   type PlatformConfig,
 } from '~platforms/config';
 import { buildMenuGroups } from '~platforms/menu-actions';
+import { observeAddedElements } from '~platforms/mutation-filter';
 import {
-  meaningfulMutations,
-  observeAddedElements,
-} from '~platforms/mutation-filter';
-import { syncOutlierOverlays } from '~platforms/outlier/outlier-overlays';
+  stopOutlierOverlays,
+  syncOutlierOverlays,
+} from '~platforms/outlier/outlier-overlays';
 import { readPagePost } from '~platforms/page-post';
 import { extractPostContext } from '~platforms/post-context';
 import {
   attachSourceButton,
   createImageSourceActions,
+  isSourcePage,
 } from '~platforms/source-capture-control';
 import {
   findTextActionSession,
@@ -48,8 +50,9 @@ import { publicationCapturePlatform } from '~services/publication-capture-valida
 import { watchContentTheme } from '~theme/content-theme';
 import type { PagePost } from '~types/extension';
 
+const PROCESSED_ATTR = 'data-genfeed-image-processed';
 const DEBOUNCE_DELAY_MS = 300;
-const IMAGE_SCAN_DELAY_MS = 250;
+
 const URL_POLL_MS = 400;
 const POST_RENDER_RETRY_MS = 300;
 const POST_RENDER_ATTEMPTS = 10;
@@ -64,8 +67,7 @@ const PUBLICATION_OBSERVERS: Record<
 let stopPublicationObserver: (() => void) | null = null;
 let publicationObserverPlatform: PublicationCapturePlatform | null = null;
 let currentPlatform: PlatformConfig | null = null;
-let observer: MutationObserver | null = null;
-let injectTimeout: NodeJS.Timeout | null = null;
+let stopWatching: (() => void) | undefined;
 
 initializeErrorTracking('content');
 
@@ -138,66 +140,62 @@ function initializePlatformIntegration(): void {
     }
   }
 
-  function debouncedInject(): void {
-    if (injectTimeout) {
-      clearTimeout(injectTimeout);
-    }
-    injectTimeout = setTimeout(injectButtons, DEBOUNCE_DELAY_MS);
-  }
-
-  // Observe DOM changes to inject buttons when UI is ready
-  observer = new MutationObserver((mutations) => {
-    const actionsContainerSelector = platform?.selectors.actionsContainer;
-
-    // Typing in the composer, and Genfeed's own nodes, never add a submit button.
-    const isRelevant = meaningfulMutations(mutations).some((mutation) =>
-      Array.from(mutation.addedNodes).some(
-        (node) =>
-          node.nodeType === 1 &&
-          ((platform && mayContainSubmit(platform, node as Element)) ||
-            (actionsContainerSelector &&
-              (node as Element).querySelector?.(actionsContainerSelector))),
-      ),
-    );
-
-    if (isRelevant) {
-      debouncedInject();
-    }
-  });
-
-  // Start observing
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', () => {
-      if (observer) {
-        observer.observe(document.body, {
-          childList: true,
-          subtree: true,
-        });
-      }
-      injectButtons();
-    });
-  } else {
-    if (observer) {
-      observer.observe(document.body, {
-        childList: true,
-        subtree: true,
-      });
-    }
+  const photo = platform.name === 'Twitter/X' ? attachPromptButton : undefined;
+  function start() {
+    if (!platform || document.hidden || platform !== currentPlatform) return;
     injectButtons();
+    if (photo)
+      document
+        .querySelectorAll<HTMLImageElement>(X_PHOTO_IMAGE_SELECTOR)
+        .forEach(photo);
+    stopWatching = observeAddedElements(
+      document.body,
+      (roots) => {
+        const actions = platform.selectors.actionsContainer;
+        const needsSource =
+          actions &&
+          isSourcePage() &&
+          !document.querySelector('[data-genfeed-source]');
+        let inject = false;
+        for (const node of roots) {
+          if (
+            !node.isConnected ||
+            (node.parentElement && roots.has(node.parentElement))
+          )
+            continue;
+          if (photo) {
+            if (
+              node instanceof HTMLImageElement &&
+              node.matches(X_PHOTO_IMAGE_SELECTOR)
+            )
+              photo(node);
+            else if (node.childElementCount)
+              node
+                .querySelectorAll<HTMLImageElement>(X_PHOTO_IMAGE_SELECTOR)
+                .forEach(photo);
+          }
+          if (!inject && mayContainSubmit(platform, node)) inject = true;
+          if (
+            !inject &&
+            needsSource &&
+            (node.matches(actions) || node.querySelector(actions))
+          )
+            inject = true;
+        }
+        if (inject) injectButtons();
+      },
+      DEBOUNCE_DELAY_MS,
+    );
   }
+  if (document.readyState === 'loading')
+    document.addEventListener('DOMContentLoaded', start, { once: true });
+  else start();
 }
 
 function cleanup(): void {
-  if (observer) {
-    observer.disconnect();
-    observer = null;
-  }
-  if (injectTimeout) {
-    clearTimeout(injectTimeout);
-    injectTimeout = null;
-  }
-  // Note: We don't remove injected buttons here as they may still be valid
-  // They'll be replaced when new buttons are injected
+  stopWatching?.();
+  stopWatching = undefined;
+  currentPlatform = null;
 }
 
 function synchronizePublicationObserver(): void {
@@ -236,7 +234,11 @@ let postRenderTimer: number | undefined;
 function notifyWhenPostRenders(attempt = 0): void {
   window.clearTimeout(postRenderTimer);
   const platform = getCurrentPlatform();
-  if (!platform?.extractPostId() || attempt >= POST_RENDER_ATTEMPTS) {
+  if (
+    document.hidden ||
+    !platform?.extractPostId() ||
+    attempt >= POST_RENDER_ATTEMPTS
+  ) {
     return;
   }
   postRenderTimer = window.setTimeout(() => {
@@ -248,20 +250,36 @@ function notifyWhenPostRenders(attempt = 0): void {
   }, POST_RENDER_RETRY_MS);
 }
 
-/**
- * Single-page sites change the URL with the page's own history calls, which a
- * content script cannot hook (it runs in its own copy of `history`), so the
- * URL is compared on a short interval instead.
- */
 function setupNavigationListeners(): void {
-  // Back and forward do reach this script, so the observer follows at once.
   window.addEventListener('popstate', synchronizePublicationObserver);
   let lastUrl = window.location.href;
-  window.setInterval(() => {
-    if (window.location.href === lastUrl) return;
+  function checkUrl() {
+    if (document.hidden || window.location.href === lastUrl) return;
     lastUrl = window.location.href;
     checkAndReinitialize();
-  }, URL_POLL_MS);
+  }
+  // Chromium reports History API changes across the isolated-world boundary.
+  const navigation = (window as Window & { navigation?: EventTarget })
+    .navigation;
+  navigation?.addEventListener('currententrychange', checkUrl);
+  let poll: number | undefined;
+  function updateVisibility() {
+    window.clearInterval(poll);
+    if (document.hidden) {
+      syncOutlierOverlays();
+      cleanup();
+      window.clearTimeout(postRenderTimer);
+      return;
+    }
+    if (!navigation) poll = window.setInterval(checkUrl, URL_POLL_MS);
+    if (lastUrl !== location.href) checkUrl();
+    else {
+      initializePlatformIntegration();
+      syncOutlierOverlays();
+    }
+  }
+  document.addEventListener('visibilitychange', updateVisibility);
+  updateVisibility();
 }
 
 function notifyPlatformDetected(): void {
@@ -494,123 +512,102 @@ document.addEventListener('keydown', (event: KeyboardEvent) => {
 // Initial setup
 synchronizePublicationObserver();
 window.addEventListener('pagehide', () => {
+  stopOutlierOverlays();
+  cleanup();
+  window.clearTimeout(postRenderTimer);
   stopPublicationObserver?.();
   stopPublicationObserver = null;
 });
 // A page restored from the back/forward cache keeps its content script alive
 // but pagehide already detached the observer.
 window.addEventListener('pageshow', (event) => {
-  if (event.persisted) synchronizePublicationObserver();
+  if (event.persisted) {
+    synchronizePublicationObserver();
+    if (!document.hidden) {
+      initializePlatformIntegration();
+      syncOutlierOverlays();
+    }
+  }
 });
-watchContentTheme();
-setupNavigationListeners();
-initializePlatformIntegration();
-syncOutlierOverlays();
+if (getPlatformForUrl(location.href)) {
+  watchContentTheme();
+  setupNavigationListeners();
+}
 
 notifyPlatformDetected();
 notifyWhenPostRenders();
 
-// Initialize Twitter image hover if on Twitter
-const platform = getCurrentPlatform();
-if (platform?.name === 'Twitter/X') {
-  initializeTwitterImageHover();
+function buildPrompt(image: HTMLImageElement): string {
+  const altText = image.getAttribute('alt');
+  if (altText && altText.trim().length > 0) {
+    return `Create an image inspired by this Twitter photo. Use the reference image and this context: ${altText}`;
+  }
+
+  return 'Create an image inspired by this Twitter photo using the reference image.';
 }
 
-function initializeTwitterImageHover(): void {
-  const PROCESSED_ATTR = 'data-genfeed-image-processed';
-
-  function buildPrompt(image: HTMLImageElement): string {
-    const altText = image.getAttribute('alt');
-    if (altText && altText.trim().length > 0) {
-      return `Create an image inspired by this Twitter photo. Use the reference image and this context: ${altText}`;
-    }
-
-    return 'Create an image inspired by this Twitter photo using the reference image.';
+function attachPromptButton(image: HTMLImageElement): void {
+  if (image.getAttribute(PROCESSED_ATTR)) {
+    return;
   }
 
-  function attachPromptButton(image: HTMLImageElement): void {
-    if (image.getAttribute(PROCESSED_ATTR)) {
+  const container = findPhotoOverlayHost(image);
+  if (!container) {
+    return;
+  }
+
+  container.classList.add('genfeed-image-hoverable');
+
+  const overlay = document.createElement('div');
+  overlay.className = 'genfeed-image-overlay';
+
+  const promptButton = document.createElement('button');
+  promptButton.type = 'button';
+  promptButton.className = 'genfeed-image-action';
+  promptButton.textContent = 'Prompt with Genfeed';
+
+  promptButton.addEventListener('click', (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+
+    if (promptButton.disabled) {
       return;
     }
 
-    const container = findPhotoOverlayHost(image);
-    if (!container) {
-      return;
-    }
+    promptButton.disabled = true;
+    const originalLabel = promptButton.textContent;
+    promptButton.textContent = 'Preparing...';
 
-    container.classList.add('genfeed-image-hoverable');
+    const referenceImage = image.currentSrc || image.src;
+    const prompt = buildPrompt(image);
 
-    const overlay = document.createElement('div');
-    overlay.className = 'genfeed-image-overlay';
+    chrome.runtime.sendMessage(
+      {
+        event: 'generateImage',
+        prompt,
+        referenceImage,
+      },
+      (response) => {
+        if (response?.success && response.imageUrl) {
+          showToast('Image prompt sent! Check Genfeed to view the output.');
+        } else {
+          showToast(
+            response?.error || 'Failed to send reference image to Genfeed.',
+            true,
+          );
+        }
 
-    const promptButton = document.createElement('button');
-    promptButton.type = 'button';
-    promptButton.className = 'genfeed-image-action';
-    promptButton.textContent = 'Prompt with Genfeed';
-
-    promptButton.addEventListener('click', (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-
-      if (promptButton.disabled) {
-        return;
-      }
-
-      promptButton.disabled = true;
-      const originalLabel = promptButton.textContent;
-      promptButton.textContent = 'Preparing...';
-
-      const referenceImage = image.currentSrc || image.src;
-      const prompt = buildPrompt(image);
-
-      chrome.runtime.sendMessage(
-        {
-          event: 'generateImage',
-          prompt,
-          referenceImage,
-        },
-        (response) => {
-          if (response?.success && response.imageUrl) {
-            showToast('Image prompt sent! Check Genfeed to view the output.');
-          } else {
-            showToast(
-              response?.error || 'Failed to send reference image to Genfeed.',
-              true,
-            );
-          }
-
-          promptButton.disabled = false;
-          promptButton.textContent = originalLabel;
-        },
-      );
-    });
-
-    overlay.appendChild(promptButton);
-    for (const action of createImageSourceActions(image)) {
-      overlay.appendChild(action);
-    }
-    container.appendChild(overlay);
-
-    image.setAttribute(PROCESSED_ATTR, 'true');
-  }
-
-  function scanImages(): void {
-    const tweetImages = document.querySelectorAll<HTMLImageElement>(
-      X_PHOTO_IMAGE_SELECTOR,
+        promptButton.disabled = false;
+        promptButton.textContent = originalLabel;
+      },
     );
+  });
 
-    tweetImages.forEach((image) => {
-      attachPromptButton(image);
-    });
+  overlay.appendChild(promptButton);
+  for (const action of createImageSourceActions(image)) {
+    overlay.appendChild(action);
   }
+  container.appendChild(overlay);
 
-  // X re-renders the timeline and the editor constantly; one scan after the
-  // page settles is enough, and typing never triggers it.
-  observeAddedElements(document.body, scanImages, IMAGE_SCAN_DELAY_MS);
-
-  if (document.readyState === 'complete') {
-    scanImages();
-  } else {
-    window.addEventListener('load', scanImages, { once: true });
-  }
+  image.setAttribute(PROCESSED_ATTR, 'true');
 }

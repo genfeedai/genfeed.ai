@@ -46,7 +46,13 @@ function resolvedContentTheme(): {
 }
 
 export function applyContentThemeToElement(element: HTMLElement): void {
-  const { palette, theme } = resolvedContentTheme();
+  setContentTheme(element, resolvedContentTheme());
+}
+
+function setContentTheme(
+  element: HTMLElement,
+  { palette, theme }: ReturnType<typeof resolvedContentTheme>,
+) {
   element.dataset.genfeedTheme = theme;
   element.style.colorScheme = theme;
   if (palette) {
@@ -69,11 +75,11 @@ function applyContentTheme(
   currentPreference = preference;
   systemPrefersDark = prefersDark;
 
-  for (const element of document.querySelectorAll<HTMLElement>(
-    CONTENT_THEME_SELECTOR,
-  )) {
-    applyContentThemeToElement(element);
-  }
+  if (document.hidden) return;
+  const hosts = document.querySelectorAll<HTMLElement>(CONTENT_THEME_SELECTOR);
+  if (!hosts.length) return;
+  const resolved = resolvedContentTheme();
+  for (const element of hosts) setContentTheme(element, resolved);
 }
 
 export function watchContentTheme(): () => void {
@@ -104,6 +110,7 @@ export function watchContentTheme(): () => void {
     }
   };
 
+  document.addEventListener('visibilitychange', handleSystemThemeChange);
   mediaQuery.addEventListener('change', handleSystemThemeChange);
   chrome.storage.onChanged.addListener(handleStorageChange);
 
@@ -137,6 +144,7 @@ export function watchContentTheme(): () => void {
   return () => {
     disposed = true;
     hostObserver.disconnect();
+    document.removeEventListener('visibilitychange', handleSystemThemeChange);
     mediaQuery.removeEventListener('change', handleSystemThemeChange);
     chrome.storage.onChanged.removeListener(handleStorageChange);
   };

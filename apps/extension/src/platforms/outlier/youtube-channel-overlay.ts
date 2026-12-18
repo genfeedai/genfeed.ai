@@ -142,16 +142,35 @@ export function syncYoutubeOutlierOverlay(): void {
   if (!isStarted) {
     isStarted = true;
     observer = new MutationObserver((mutations) => {
-      if (
-        isChannelVideosPath(location.pathname) &&
-        !mutations.every(isOwnMutation)
-      ) {
-        scheduleScan();
-      }
+      if (!mutations.every(isOwnMutation)) scheduleScan();
     });
-    observer.observe(document.body, { childList: true, subtree: true });
-    readSettings = watchOutlierSettings(scheduleScan);
+    readSettings = watchOutlierSettings(refresh);
     return;
   }
+  refresh();
+}
+
+function refresh() {
+  observer?.disconnect();
+  window.clearTimeout(scanTimer);
+
+  if (document.hidden) return;
+  if (
+    !isChannelVideosPath(location.pathname) ||
+    !readSettings?.current().showOutlierScores
+  ) {
+    removeBadges();
+    return;
+  }
+  observer?.observe(document.body, { childList: true, subtree: true });
   scheduleScan();
+}
+
+export function stopYoutubeOutlierOverlay(): void {
+  observer?.disconnect();
+  readSettings?.stop();
+  window.clearTimeout(scanTimer);
+  isStarted = false;
+  readSettings = null;
+  observer = null;
 }
