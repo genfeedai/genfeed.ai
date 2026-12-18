@@ -119,6 +119,8 @@ export class PublisherFactoryService
    * send a YouTube link that carries tracking parameters.
    */
   private cleanPublisherLinks(publisher: IPublisher): IPublisher {
+    // Forwarding only, as in authorizePublisher below.
+    const publishToProvider = publisher.publish.bind(publisher);
     return {
       platform: publisher.platform,
       supportsCarousel: publisher.supportsCarousel,
@@ -131,7 +133,7 @@ export class PublisherFactoryService
       validatePost: (context, mediaInfo) =>
         publisher.validatePost(cleanPublishContextLinks(context), mediaInfo),
       publish: (context) =>
-        publisher.publish(cleanPublishContextLinks(context)),
+        publishToProvider(cleanPublishContextLinks(context)),
       ...(publisher.verifyPublished
         ? {
             verifyPublished: (context, attemptStartedAt) =>

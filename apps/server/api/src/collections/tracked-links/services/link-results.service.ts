@@ -106,6 +106,7 @@ export class LinkResultsService {
       conditions.push(Prisma.sql`click."timestamp" <= ${end}`);
     }
 
+    // sql-risk-audit: ignore raw-sql-review -- organizationId and isDeleted are always in the WHERE clause, clicks join on the (linkId, timestamp) index, each ranking keeps its top rows and dates return one row per day. Prisma cannot group one read by several dimensions.
     return this.prisma.$queryRaw<LinkResultsRow[]>(Prisma.sql`
       WITH scoped_clicks AS (
         SELECT

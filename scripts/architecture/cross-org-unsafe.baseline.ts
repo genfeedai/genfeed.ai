@@ -358,12 +358,12 @@ export const CROSS_ORG_UNSAFE_BASELINE: readonly CrossOrgUnsafeBaselineEntry[] =
     // an organization.
     {
       file: 'apps/server/api/src/collections/tracked-links/services/tracked-links.service.ts',
-      line: 151,
+      line: 159,
     },
     // #6120: superadmin platform-wide announcement history.
     {
       file: 'apps/server/api/src/endpoints/admin/announcements/announcements.service.ts',
-      line: 166,
+      line: 167,
     },
     // #6120: runAsPlatformAdmin for the superadmin-guarded warm-up
     // provisioning in the target customer organization.

@@ -31,6 +31,7 @@ import FilterMenu from '@ui/navigation/filter-menu/FilterMenu';
 import Pagination from '@ui/navigation/pagination/Pagination';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
+import { SimpleTooltip } from '@ui/primitives/tooltip';
 import { Copy, ExternalLink, FileText, Pause, Play, Plus } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
@@ -170,9 +171,11 @@ export default function LinksContent() {
         header: translate('destination'),
         key: 'originalUrl',
         render: (link) => (
-          <span className="block truncate" title={link.originalUrl}>
-            {link.title || link.originalUrl}
-          </span>
+          <SimpleTooltip label={link.originalUrl}>
+            <span className="block truncate">
+              {link.title || link.originalUrl}
+            </span>
+          </SimpleTooltip>
         ),
         sortable: false,
       },

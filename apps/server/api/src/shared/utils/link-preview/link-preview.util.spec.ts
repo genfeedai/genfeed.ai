@@ -50,7 +50,7 @@ describe('resolveLinkPreview', () => {
   });
 
   it.each([
-    [true, 'https://i.ytimg.com/vi/dQw4w9WgXcQ/maxresdefault.jpg'],
+    [true, 'https://img.youtube.com/vi/dQw4w9WgXcQ/maxresdefault.jpg'],
     [false, 'https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg'],
   ])(
     'reads a YouTube video from oEmbed (full-size image: %s)',

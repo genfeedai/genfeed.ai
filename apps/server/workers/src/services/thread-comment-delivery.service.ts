@@ -250,19 +250,10 @@ export class ThreadCommentDeliveryService {
       return;
     }
 
-    const [credentialRecord, organizationRecord] = await Promise.all([
-      this.credentialsService.findOne({
-        id: parent.credentialId,
-        isDeleted: false,
-        organizationId: parent.organizationId,
-      }),
-      this.organizationsService.findOne({
-        id: parent.organizationId,
-        isDeleted: false,
-      }),
-    ]);
-    const credential = credentialRecord as CredentialDocument | null;
-    const organization = organizationRecord as OrganizationDocument | null;
+    const { credential, organization } = await this.loadChannel(
+      parent.organizationId,
+      parent.credentialId,
+    );
 
     if (!credential || !organization) {
       this.logger.error(`${url} missing credential or organization`, {
@@ -345,6 +336,30 @@ export class ThreadCommentDeliveryService {
         return;
       }
     }
+  }
+
+  private async loadChannel(
+    organizationId: string,
+    credentialId: string,
+  ): Promise<{
+    credential: CredentialDocument | null;
+    organization: OrganizationDocument | null;
+  }> {
+    const [credential, organization] = await Promise.all([
+      this.credentialsService.findOne({
+        id: credentialId,
+        isDeleted: false,
+        organizationId,
+      }),
+      this.organizationsService.findOne({
+        id: organizationId,
+        isDeleted: false,
+      }),
+    ]);
+    return {
+      credential: credential as CredentialDocument | null,
+      organization: organization as OrganizationDocument | null,
+    };
   }
 
   /** X bills each comment it accepts; other channels cost nothing here. */

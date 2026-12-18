@@ -60,7 +60,7 @@ export class LinkCardService {
     // Concurrent crawlers share one read. It also ends a destination that
     // leads back to this link: the nested request waits for the same read.
     const running = this.pending.get(link.id);
-    if (running) return running;
+    if (running !== undefined) return running;
 
     const refresh = this.refreshCard(link, stored).finally(() => {
       this.pending.delete(link.id);

@@ -1,4 +1,8 @@
 import type { LinkPreview } from '@genfeedai/contracts/interfaces';
+import {
+  readRecord,
+  readTrimmedStringOrNull,
+} from '@genfeedai/utils/data/extract.util';
 import { getYouTubeVideoId } from '@helpers/utm/youtube-url.helper';
 import { safeFetch } from '@libs/security/destination-guard';
 import { traced } from '@libs/tracing/traced';
@@ -66,9 +70,6 @@ async function readHead(url: string): Promise<string | null> {
   }
 }
 
-const readString = (value: unknown): string | null =>
-  typeof value === 'string' && value.trim() ? value.trim() : null;
-
 /**
  * A YouTube watch page often answers a server with a consent page, so the
  * video's card comes from oEmbed and the thumbnail host instead.
@@ -78,7 +79,7 @@ async function resolveYouTubePreview(
   pageUrl: string,
 ): Promise<LinkPreview | null> {
   const watchUrl = `https://www.youtube.com/watch?v=${videoId}`;
-  const fullSizeImage = `https://i.ytimg.com/vi/${videoId}/maxresdefault.jpg`;
+  const fullSizeImage = `https://img.youtube.com/vi/${videoId}/maxresdefault.jpg`;
   const init = () => ({ signal: AbortSignal.timeout(PREVIEW_TIMEOUT_MS) });
   try {
     const response = await safeFetch(
@@ -90,12 +91,12 @@ async function resolveYouTubePreview(
       void response.body?.cancel().catch(() => undefined);
       return null;
     }
-    const video = (await response.json()) as Record<string, unknown>;
-    const title = readString(video.title);
+    const video = readRecord(await response.json());
+    const title = readTrimmedStringOrNull(video.title);
     if (!title) {
       return null;
     }
-    const author = readString(video.author_name);
+    const author = readTrimmedStringOrNull(video.author_name);
     // Older and low-resolution videos have no full-size thumbnail.
     const hasFullSizeImage = await safeFetch(
       fullSizeImage,
@@ -109,7 +110,7 @@ async function resolveYouTubePreview(
       description: author ? `${author} on YouTube` : null,
       imageUrl: hasFullSizeImage
         ? fullSizeImage
-        : readString(video.thumbnail_url),
+        : readTrimmedStringOrNull(video.thumbnail_url),
       title,
       url: pageUrl,
     };
