@@ -492,6 +492,46 @@ describe('InsightsService', () => {
       );
     });
 
+    it.each([1, 15, 50])(
+      'returns all %i drafts from a model that thinks before it writes',
+      async (missingCount) => {
+        const insight = {
+          actionableSteps: Array.from({ length: 3 }, () => 'Step. '.repeat(12)),
+          confidence: 82,
+          description: 'What changed. '.repeat(20),
+          impact: 'high',
+          relatedMetrics: ['reach', 'engagement rate'],
+          title: 'Continue the series that is gaining momentum',
+          type: 'opportunity',
+        };
+        const insights = Array.from({ length: missingCount }, () => insight);
+        const thinkingTokens = 2000;
+        const answerTokens = Math.ceil(JSON.stringify({ insights }).length / 4);
+        llmDispatcherService.completeStructured.mockImplementation(
+          async ({ max_tokens }: { max_tokens: number }) => {
+            if (max_tokens < thinkingTokens + answerTokens) {
+              throw new LlmStructuredOutputError('generated_insights', [
+                {
+                  code: 'invalid_json',
+                  message: 'Model output was not a JSON document',
+                  path: '',
+                },
+              ]);
+            }
+            return { insights };
+          },
+        );
+
+        const result = (await generate()?.({
+          input: {
+            plan: { existingIds: [], missingCount, organizationId: 'org-1' },
+          },
+        })) as { drafts: unknown[] };
+
+        expect(result.drafts).toHaveLength(missingCount);
+      },
+    );
+
     it('stops telling the model to return only JSON', async () => {
       await generate()?.({
         input: {
