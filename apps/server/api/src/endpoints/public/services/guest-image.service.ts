@@ -1,6 +1,6 @@
 import { randomUUID, sign } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
+import { CacheService } from '@api/services/cache/cache.service';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants/model-keys.constant';
 import { ConfigService } from '@libs/config/config.service';
 import {
@@ -107,7 +107,7 @@ export async function redeemTrial(
 @Injectable()
 export class GuestImageService {
   constructor(
-    private readonly prisma: PrismaService,
+    private readonly cache: CacheService,
     private readonly config: ConfigService,
   ) {}
   async generate(deviceToken: string, prompt: string) {
@@ -116,16 +116,13 @@ export class GuestImageService {
       if (typeof key !== 'string' || !key) throw new Error('Missing provider');
       const check = await deviceCheck(deviceToken);
       // DeviceCheck tokens rotate. Serialize across replicas rather than locking by token.
-      return await this.prisma.$transaction(
-        async (tx) => {
-          const [lock] = await tx.$queryRaw<
-            { acquired: boolean }[]
-          >`SELECT pg_try_advisory_xact_lock(hashtextextended('genfeed:guest-image', 0)) AS acquired`;
-          if (!lock?.acquired) throw new ServiceUnavailableException();
-          return redeemTrial(check, () => renderGuestImage(prompt, key));
-        },
-        { timeout: 32000 },
+      const result = await this.cache.withLock(
+        'genfeed:guest-image',
+        () => redeemTrial(check, () => renderGuestImage(prompt, key)),
+        60,
       );
+      if (!result) throw new ServiceUnavailableException();
+      return result;
     } catch (error) {
       if (error instanceof ConflictException) throw error;
       throw new ServiceUnavailableException(

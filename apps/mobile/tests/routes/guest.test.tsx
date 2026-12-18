@@ -66,7 +66,9 @@ it('skips setup for a returning account without writing data', async () => {
     access: { isOnboardingCompleted: true },
   });
   render(<Welcome />);
-  await waitFor(() => expect(replace).toHaveBeenCalledWith('/agent'));
+  expect(
+    (await screen.findByTestId('redirect')).getAttribute('data-href'),
+  ).toBe('/agent');
   expect(apiRequest).toHaveBeenCalledTimes(1);
 });
 it('restores existing drafts and writes completion only on confirmation', async () => {
@@ -134,4 +136,15 @@ it('prefills the native brand form and requires a separate action to generate', 
       },
     },
   );
+});
+it('retries a failed workspace read without marking setup complete', async () => {
+  vi.mocked(apiRequest)
+    .mockRejectedValueOnce(new Error('Offline'))
+    .mockResolvedValueOnce(workspace);
+  render(<Welcome />);
+  expect(await screen.findByText('Offline')).toBeTruthy();
+  fireEvent.click(screen.getByText('Retry'));
+  expect(await screen.findByText('Introduce your brand')).toBeTruthy();
+  expect(screen.queryByText('Offline')).toBeNull();
+  expect(apiRequest).toHaveBeenLastCalledWith('session', 'auth/bootstrap');
 });

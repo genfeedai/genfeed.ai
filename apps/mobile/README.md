@@ -6,7 +6,7 @@ Guests can draft prompts and use bundled presets. On iPhone the native DeviceChe
 
 The API requires its existing fal credentials and a read-only server secret mounted at `/run/secrets/genfeed-devicecheck.json` with `teamId`, `keyId` and the DeviceCheck signing key in PEM format as `privateKey`. Keep the key out of the app, source control and logs. Before enabling the trial, confirm that DeviceCheck bit 0 is reserved for this promotion across the Apple developer team. The API preserves bit 1. This uses Apple's production DeviceCheck service for TestFlight. The simulator cannot redeem a trial.
 
-The launch limits are five requests per IP per hour and 100 requests per day globally. A nonblocking database lock serializes the Apple check, single-image render and redemption across replicas because Apple tokens rotate. Busy or unconfigured servers decline the request. A failed render does not mark the device. A dropped connection after Apple accepts the update can consume the trial without delivering the preview.
+The launch limits are five requests per IP per hour and 100 requests per day globally. A nonblocking Redis lock serializes the Apple check, single-image render and redemption across replicas because Apple tokens rotate. Busy or unconfigured servers decline the request. A failed render does not mark the device. A dropped connection after Apple accepts the update can consume the trial without delivering the preview.
 
 Google sign-in uses the hosted login and a PKCE exchange. Better Auth session cookies are stored with Expo Secure Store. On a physical device the app requests notification permission and attempts to register the Expo push token.
 

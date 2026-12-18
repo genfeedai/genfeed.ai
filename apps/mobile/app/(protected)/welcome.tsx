@@ -3,8 +3,8 @@ import type {
   OnboardingDraftTone,
 } from '@genfeedai/contracts/interfaces';
 import { Image } from 'expo-image';
-import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { Redirect, useRouter } from 'expo-router';
+import { useState } from 'react';
 import {
   ActivityIndicator,
   ScrollView,
@@ -19,6 +19,7 @@ import { createWorkflowScreenStyles } from '@/components/workflow-screen.styles'
 import { useMobileAuth } from '@/contexts/auth-context';
 import { useGuest } from '@/contexts/guest-context';
 import { useMobileTheme } from '@/contexts/theme-context';
+import { useAsyncItem } from '@/hooks/use-async-data';
 import { useThemedStyles } from '@/hooks/use-themed-styles';
 import {
   finish,
@@ -28,55 +29,36 @@ import {
   scan,
 } from '@/services/api/onboarding.service';
 
-type Setup = NonNullable<Awaited<ReturnType<typeof readWelcome>>>;
-export default function Welcome() {
-  const [attempt, retry] = useState(0);
-  return <AccountSetup key={attempt} retry={() => retry((n) => n + 1)} />;
+async function loadWelcome(token: string) {
+  return { data: { setup: await readWelcome(token) } };
 }
-function AccountSetup({ retry }: { retry: () => void }) {
+export default function Welcome() {
+  const { user } = useMobileAuth();
+  return <AccountSetup key={user?.id} />;
+}
+function AccountSetup() {
   const { getToken, signOut } = useMobileAuth();
   const { preview } = useGuest();
   const { colors } = useMobileTheme();
   const styles = useThemedStyles(createWorkflowScreenStyles);
-  const [setup, setSetup] = useState<Setup>();
+  const {
+    data,
+    error: loadError,
+    isLoading,
+    refetch,
+  } = useAsyncItem(loadWelcome, 'me', 'workspace');
+  const setup = data?.setup;
   const [url, setUrl] = useState('');
   const [audience, setAudience] = useState('');
   const [offer, setOffer] = useState('');
   const [tone, setTone] = useState<OnboardingDraftTone>('keep');
   const [stage, setStage] = useState<'brand' | 'voice' | 'review'>('brand');
   const [result, setResult] = useState<IOnboardingFirstDraftsResult>();
-  const [busy, setBusy] = useState(true);
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const router = useRouter();
   const destination = preview.prompt.trim() ? '/generate' : '/agent';
-  // use-effect-audit: ignore cancel account bootstrap if the signed-in user changes
-  useEffect(() => {
-    let active = true;
-    async function load() {
-      try {
-        const token = await getToken();
-        if (!token) throw new Error('Sign in again to continue.');
-        const data = await readWelcome(token);
-        if (!active) return;
-        if (!data) {
-          router.replace(destination);
-          return;
-        }
-        setSetup(data);
-      } catch (e) {
-        if (active)
-          setError(
-            e instanceof Error ? e.message : 'Could not open your workspace.',
-          );
-      } finally {
-        if (active) setBusy(false);
-      }
-    }
-    void load();
-    return () => {
-      active = false;
-    };
-  }, [getToken, router, destination]);
+  if (data && !setup) return <Redirect href={destination} />;
   async function run(action: (token: string) => Promise<void>) {
     if (busy) return;
     setBusy(true);
@@ -157,9 +139,9 @@ function AccountSetup({ retry }: { retry: () => void }) {
         {setup ? (
           <>
             <Text style={styles.meta}>
-              {stage === 'brand' ? 1 : stage === 'voice' ? 2 : 3} / 3 ·{' '}
-              {setup.name}
+              {stage === 'brand' ? 1 : stage === 'voice' ? 2 : 3} / 3
             </Text>
+            <Text style={styles.meta}>{setup.name}</Text>
             <Text
               style={{
                 color: colors.textPrimary,
@@ -269,11 +251,11 @@ function AccountSetup({ retry }: { retry: () => void }) {
               onPress={exit}
             />
           </>
-        ) : busy ? (
+        ) : isLoading ? (
           <ActivityIndicator color={colors.primary} />
         ) : (
           <>
-            <ActionButton label="Retry" onPress={retry} />
+            <ActionButton label="Retry" onPress={() => void refetch()} />
             <ActionButton
               label="Sign out"
               variant="secondary"
@@ -281,9 +263,9 @@ function AccountSetup({ retry }: { retry: () => void }) {
             />
           </>
         )}
-        {!!error && (
+        {(error || loadError) && (
           <Text accessibilityRole="alert" style={styles.errorText}>
-            {error}
+            {error || loadError?.message}
           </Text>
         )}
       </ScrollView>
