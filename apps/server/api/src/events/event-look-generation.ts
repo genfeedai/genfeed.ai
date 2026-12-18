@@ -17,13 +17,43 @@ import { SEASONAL_PRESET_DATA } from '@genfeedai/contracts/constants/generated/p
  * photos picks one.
  */
 
+/**
+ * What one generated photo costs us, in cents: the reviewed Replicate rate for
+ * `google/nano-banana-3` at 2K, $0.0504 (packages/pricing reviewed rate sheet),
+ * rounded to the nearest cent.
+ */
+export const EVENT_IMAGE_COST_CENTS = 5;
+
+export interface EventImageRequest {
+  isPortrait?: boolean;
+  negativePrompt?: string;
+  prompt: string;
+  sourceUrl?: string;
+}
+
+/** The image model input of an event photo; 2K keeps a phone photo sharp. */
+export function eventImageInput({
+  isPortrait = false,
+  negativePrompt,
+  prompt,
+  sourceUrl,
+}: EventImageRequest): Record<string, unknown> {
+  return {
+    aspect_ratio: isPortrait ? '9:16' : 'match_input_image',
+    ...(sourceUrl ? { image_input: [sourceUrl] } : {}),
+    output_format: 'jpg',
+    prompt: negativePrompt ? `${prompt}\n\nAvoid: ${negativePrompt}.` : prompt,
+    resolution: '2K',
+  };
+}
+
 export interface EventLookGeneration {
   model: string;
   prompt: string;
   negativePrompt?: string;
 }
 
-const EVENT_LOOK_MODEL = MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_3;
+export const EVENT_IMAGE_MODEL = MODEL_KEYS.REPLICATE_GOOGLE_NANO_BANANA_3;
 
 const EVENT_LOOK_NEGATIVE_PROMPT =
   'different person, altered face, changed facial features, plastic or airbrushed skin, 3d render, cgi look, HDR glow, serious expression, neutral expression, frown, sad face, closed mouth, extra fingers, deformed hands, distorted anatomy, text, watermark, logo';
@@ -42,7 +72,7 @@ function buildEventLooks(slug: EventSlug): Record<string, EventLookGeneration> {
       );
     }
     looks[look.key] = {
-      model: EVENT_LOOK_MODEL,
+      model: EVENT_IMAGE_MODEL,
       negativePrompt: EVENT_LOOK_NEGATIVE_PROMPT,
       prompt,
     };

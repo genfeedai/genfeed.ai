@@ -306,7 +306,7 @@ export class EventOrdersService {
         isDeleted: false,
         slug: dto.slug,
         film: null,
-        status: { in: ['generating', 'ready'] },
+        status: { in: ['generating', 'ready', 'failed'] },
       },
     });
 

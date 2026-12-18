@@ -232,7 +232,7 @@ export default function ChristmasPhotos({
         </p>
       )}
 
-      {order?.status === 'ready' && (
+      {order && isFinished(order) && viewerItems.length > 0 && (
         <div className="mt-4">
           <FilmStart locale={locale} photoOrderToken={token} />
         </div>

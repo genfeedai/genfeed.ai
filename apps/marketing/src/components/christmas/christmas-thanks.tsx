@@ -66,10 +66,12 @@ export default function ChristmasThanks({
   const [isResendOpen, setIsResendOpen] = useState(false);
 
   const isReady = session?.status === 'ready';
-  const isFailed = session?.status === 'failed';
+  const hasFailedPhotos = session?.status === 'failed';
   const email = session?.emailMasked ?? copy.thanks.unknown;
   const photos = session?.photos ?? [];
   const doneCount = photos.filter((photo) => photo.status === 'ready').length;
+  // A partly failed order still shows the photos that came out.
+  const isFailed = hasFailedPhotos && doneCount === 0;
 
   return (
     <div className="container mx-auto max-w-2xl px-6 pb-16 pt-4">
@@ -94,7 +96,7 @@ export default function ChristmasThanks({
             {isReady ? copy.thanks.readyHeading : copy.thanks.makingHeading}
           </h1>
           <InlineMessage className="mt-3" tone="muted">
-            {isFailed
+            {hasFailedPhotos
               ? copy.thanks.failed
               : fillCopy(isReady ? copy.thanks.readyBody : copy.thanks.body, {
                   email,
