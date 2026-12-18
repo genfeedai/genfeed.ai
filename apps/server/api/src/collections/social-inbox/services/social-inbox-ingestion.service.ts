@@ -186,6 +186,8 @@ export class SocialInboxIngestionService {
         ),
       });
 
+      let failedPosts = 0;
+      let lastPostError: unknown;
       for (const post of posts) {
         let comments: Awaited<
           ReturnType<InstagramService['listMediaComments']>
@@ -199,6 +201,8 @@ export class SocialInboxIngestionService {
             credential.id,
           );
         } catch (error: unknown) {
+          failedPosts++;
+          lastPostError = error;
           this.logger?.warn(
             'Skipping Instagram post during comment sync after provider error',
             {
@@ -266,6 +270,13 @@ export class SocialInboxIngestionService {
           }
         }
       }
+
+      if (posts.length > 0 && failedPosts === posts.length) {
+        throw new SocialInboxProviderError(
+          extractProviderErrorMessage(lastPostError),
+          { cause: lastPostError, platform: Platform.INSTAGRAM },
+        );
+      }
     }
 
     return { conversationsCreated, messagesCreated };
@@ -318,6 +329,30 @@ export class SocialInboxIngestionService {
       );
 
       for (const thread of threads) {
+        // Sync upstream read state for already-ingested Instagram DM threads:
+        // if Meta reports unread_count === 0, clear any stale local unread badge.
+        const existingConversation = existing.conversationsByExternalId.get(
+          thread.conversationId,
+        );
+        if (
+          thread.unreadCount === 0 &&
+          existingConversation &&
+          existingConversation.unreadCount > 0
+        ) {
+          await this.prisma.socialConversation.updateMany({
+            data: { unreadCount: 0 },
+            where: scopedWhere(scope.organizationId, {
+              id: existingConversation.id,
+              unreadCount: { gt: 0 },
+            }),
+          });
+          await this.realtimeService.emit(
+            scope.organizationId,
+            existingConversation.id,
+            'conversation-updated',
+          );
+        }
+
         // The Graph messages edge returns reverse-chronological batches;
         // ingest oldest-first so the conversation preview lands on the
         // newest message.

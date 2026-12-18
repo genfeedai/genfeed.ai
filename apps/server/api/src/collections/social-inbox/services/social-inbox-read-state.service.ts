@@ -94,21 +94,29 @@ export class SocialInboxReadStateService {
       unreadCount: { gt: 0 },
     });
 
-    const unreadConversations = await this.prisma.socialConversation.findMany({
-      select: {
-        brandId: true,
-        conversationType: true,
-        credentialId: true,
-        id: true,
-        participantExternalId: true,
-        platform: true,
-      },
-      take: 500,
-      where,
-    });
+    let lastClearedId: string | undefined;
+    for (let batch = 0; batch < 20; batch += 1) {
+      const unreadConversations = await this.prisma.socialConversation.findMany(
+        {
+          select: {
+            brandId: true,
+            conversationType: true,
+            credentialId: true,
+            id: true,
+            participantExternalId: true,
+            platform: true,
+          },
+          take: 500,
+          where,
+        },
+      );
 
-    if (unreadConversations.length > 0) {
+      if (unreadConversations.length === 0) {
+        break;
+      }
+
       const ids = unreadConversations.map((row) => row.id);
+      lastClearedId = ids[0];
       await this.prisma.socialConversation.updateMany({
         data: { unreadCount: 0 },
         where: scopedWhere(scope.organizationId, {
@@ -124,9 +132,15 @@ export class SocialInboxReadStateService {
         }),
       );
 
+      if (unreadConversations.length < 500) {
+        break;
+      }
+    }
+
+    if (lastClearedId) {
       await this.realtimeService.emit(
         scope.organizationId,
-        unreadConversations[0].id,
+        lastClearedId,
         'conversation-updated',
       );
     }

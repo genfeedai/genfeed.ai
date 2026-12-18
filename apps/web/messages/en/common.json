@@ -2807,7 +2807,8 @@
         "linkedin": "LinkedIn",
         "tiktok": "TikTok",
         "twitter": "X / Twitter",
-        "youtube": "YouTube"
+        "youtube": "YouTube",
+        "threads": "Threads"
       },
       "previousPage": "Previous conversations page",
       "searchAria": "Search social conversations",

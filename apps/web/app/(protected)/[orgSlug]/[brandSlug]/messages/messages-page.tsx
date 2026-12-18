@@ -625,9 +625,9 @@ export default function MessagesPage() {
       {workspaceNavPanel?.portalTargets.map((target, index) =>
         createPortal(conversationNavPanel, target, `messages-nav-${index}`),
       )}
-      {loadError ? (
+      {loadError || (!selectedConversation && actionError) ? (
         <Alert className="mx-4 mt-3 shrink-0" variant="destructive">
-          {loadError}
+          {loadError ?? actionError}
         </Alert>
       ) : null}
       <MessagesSyncHealthModal
