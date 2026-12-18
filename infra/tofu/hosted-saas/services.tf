@@ -47,6 +47,7 @@ module "service" {
   execution_role_arn = aws_iam_role.execution.arn
   task_role_arn = (
     contains(local.public_backend_service_names, each.key) ? aws_iam_role.public_task.arn :
+    each.key == "api" ? aws_iam_role.api_task.arn :
     each.key == "files-render" ? aws_iam_role.render_task.arn :
     aws_iam_role.task.arn
   )

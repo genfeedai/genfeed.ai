@@ -1,7 +1,52 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { redeemTrial, renderGuestImage } from './guest-image.service';
+import {
+  readDeviceCheckKey,
+  redeemTrial,
+  renderGuestImage,
+} from './guest-image.service';
 
-afterEach(() => vi.unstubAllGlobals());
+const send = vi.hoisted(() => vi.fn());
+vi.mock('@aws-sdk/client-ssm', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@aws-sdk/client-ssm')>()),
+  SSMClient: class {
+    send = send;
+  },
+}));
+
+afterEach(() => {
+  send.mockReset();
+  vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+});
+
+it('reads only the encrypted trial key with the API task identity in hosted mode', async () => {
+  vi.stubEnv('GENFEED_CLOUD', 'true');
+  const key = {
+    teamId: '0123456789',
+    keyId: 'ABCDEFGHIJ',
+    privateKey: 'fixture',
+  };
+  send.mockResolvedValue({
+    Parameter: { Type: 'SecureString', Value: JSON.stringify(key) },
+  });
+  await expect(readDeviceCheckKey()).resolves.toEqual(key);
+  expect(send.mock.calls[0][0].input).toEqual({
+    Name: '/genfeed/devicecheck/production',
+    WithDecryption: true,
+  });
+});
+
+it.each([undefined, { Type: 'String', Value: '{}' }])(
+  'refuses missing or plaintext hosted parameters',
+  async (Parameter) => {
+    vi.stubEnv('GENFEED_CLOUD', 'true');
+    send.mockResolvedValue({ Parameter });
+    await expect(readDeviceCheckKey()).rejects.toThrow(
+      'DeviceCheck unavailable',
+    );
+  },
+);
+
 it('refuses repeat redemption without submitting a paid request', async () => {
   const render = vi.fn();
   await expect(

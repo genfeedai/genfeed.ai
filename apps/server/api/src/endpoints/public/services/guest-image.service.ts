@@ -1,6 +1,8 @@
 import { randomUUID, sign } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { CacheService } from '@api/services/cache/cache.service';
+import { GetParameterCommand, SSMClient } from '@aws-sdk/client-ssm';
+import { isCloudDeployment } from '@genfeedai/config';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants/model-keys.constant';
 import { ConfigService } from '@libs/config/config.service';
 import { Traced, traced } from '@libs/tracing/traced';
@@ -9,6 +11,7 @@ import {
   Injectable,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import { fromContainerMetadata } from '@smithy/credential-provider-imds';
 import { z } from 'zod';
 
 const credentials = z.object({
@@ -25,10 +28,35 @@ function encode(value: object) {
   return Buffer.from(JSON.stringify(value)).toString('base64url');
 }
 
-async function deviceCheck(deviceToken: string) {
-  const key = credentials.parse(
-    JSON.parse(await readFile('/run/secrets/genfeed-devicecheck.json', 'utf8')),
+// Never inherit static storage credentials or fall back to a local file on ECS.
+const parameters = new SSMClient({
+  credentials: fromContainerMetadata(),
+  maxAttempts: 2,
+});
+
+export const readDeviceCheckKey = traced('readDeviceCheckKey', async () => {
+  if (!isCloudDeployment()) {
+    return credentials.parse(
+      JSON.parse(
+        await readFile('/run/secrets/genfeed-devicecheck.json', 'utf8'),
+      ),
+    );
+  }
+  const { Parameter } = await parameters.send(
+    new GetParameterCommand({
+      Name: '/genfeed/devicecheck/production',
+      WithDecryption: true,
+    }),
+    { abortSignal: AbortSignal.timeout(4500) },
   );
+  if (Parameter?.Type !== 'SecureString' || !Parameter.Value) {
+    throw new Error('DeviceCheck unavailable');
+  }
+  return credentials.parse(JSON.parse(Parameter.Value));
+});
+
+async function deviceCheck(deviceToken: string) {
+  const key = await readDeviceCheckKey();
   const body = `${encode({ alg: 'ES256', kid: key.keyId })}.${encode({ iss: key.teamId, iat: Math.floor(Date.now() / 1000) })}`;
   const signature = sign('sha256', Buffer.from(body), {
     key: key.privateKey,
