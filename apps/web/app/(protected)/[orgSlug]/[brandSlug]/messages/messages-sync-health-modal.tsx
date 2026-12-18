@@ -2,6 +2,8 @@
 
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
 import { cn } from '@helpers/formatting/cn/cn.util';
+import Card from '@ui/card/Card';
+import { Alert } from '@ui/primitives/alert';
 import { Button } from '@ui/primitives/button';
 import {
   Dialog,
@@ -12,6 +14,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@ui/primitives/dialog';
+import { MetaLine } from '@ui/typography/meta-line';
 import { useTranslations } from 'next-intl';
 import type { MessagesSyncHealthModalProps } from '@/features/messages/props/messages-sync-health-modal.props';
 import {
@@ -53,9 +56,11 @@ export default function MessagesSyncHealthModal({
               const isFailed = event.kind === 'sync-failed';
               const description = describeSyncResult(event);
               return (
-                <div
-                  className="flex items-start gap-2.5 rounded-md border border-border bg-card px-3 py-2.5"
+                <Card
+                  className="flex flex-row items-start"
+                  gap="sm"
                   key={`${event.platform}-${event.conversationType}-${event.kind}-${description}`}
+                  padding="sm"
                 >
                   <span
                     aria-hidden="true"
@@ -65,39 +70,29 @@ export default function MessagesSyncHealthModal({
                     )}
                   />
                   <div className="min-w-0 flex-1">
-                    <p className="text-xs font-semibold text-foreground">
-                      {platformLabel} · {surfaceLabel}
-                    </p>
+                    <MetaLine
+                      className="font-semibold text-foreground"
+                      items={[platformLabel, surfaceLabel]}
+                      size="xs"
+                    />
                     <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
                       {description}
                     </p>
                   </div>
-                </div>
+                </Card>
               );
             })
           ) : (
             <>
               {syncError ? (
-                <div className="flex items-start gap-2.5 rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2.5">
-                  <span
-                    aria-hidden="true"
-                    className="mt-1.5 size-2 shrink-0 rounded-full bg-destructive"
-                  />
-                  <p className="whitespace-pre-line text-xs leading-relaxed text-foreground">
-                    {syncError}
-                  </p>
-                </div>
+                <Alert size="sm" variant="destructive">
+                  <span className="whitespace-pre-line">{syncError}</span>
+                </Alert>
               ) : null}
               {syncNotice ? (
-                <div className="flex items-start gap-2.5 rounded-md border border-border bg-card px-3 py-2.5">
-                  <span
-                    aria-hidden="true"
-                    className="mt-1.5 size-2 shrink-0 rounded-full bg-success"
-                  />
-                  <p className="whitespace-pre-line text-xs leading-relaxed text-muted-foreground">
-                    {syncNotice}
-                  </p>
-                </div>
+                <Alert size="sm" variant="success">
+                  <span className="whitespace-pre-line">{syncNotice}</span>
+                </Alert>
               ) : null}
             </>
           )}

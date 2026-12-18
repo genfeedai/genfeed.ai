@@ -98,7 +98,7 @@ export function toXPostReplyItem(
  * (social APIs do not expose a "read on platform" flag for comments/mentions),
  * so they are stored without incrementing `unreadCount` or flooding Needs You.
  */
-export const BACKFILL_UNREAD_WINDOW_MS = 24 * 60 * 60 * 1000;
+const BACKFILL_UNREAD_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 export type InboundMessageIngestPorts = {
   now?: () => Date;

@@ -21,6 +21,7 @@ import { Avatar } from '@ui/primitives/avatar';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
+import { Toggle } from '@ui/primitives/toggle';
 import { MetaLine } from '@ui/typography/meta-line';
 import { Text } from '@ui/typography/text';
 import {
@@ -434,65 +435,54 @@ export function MessagesConversationSidebar({
           data-testid="messages-platform-filter-bar"
         >
           <div className="flex min-w-0 items-center gap-1 overflow-x-auto scrollbar-none">
-            <Button
-              aria-pressed={platform === 'all'}
-              onClick={() => onPlatformChange('all')}
-              size={ButtonSize.XS}
-              variant={
-                platform === 'all'
-                  ? ButtonVariant.DEFAULT
-                  : ButtonVariant.SECONDARY
-              }
-              withWrapper={false}
+            <Toggle
+              onPressedChange={() => onPlatformChange('all')}
+              pressed={platform === 'all'}
+              size="sm"
+              variant="outline"
             >
               {translate('sidebar.platforms.all')}
-            </Button>
+            </Toggle>
             {quickPlatforms.map((connectedPlatform) => {
               const isActive = platform === connectedPlatform;
               return (
-                <Button
-                  aria-pressed={isActive}
-                  ariaLabel={translate(
+                <Toggle
+                  aria-label={translate(
                     `sidebar.platforms.${connectedPlatform}`,
                   )}
                   key={connectedPlatform}
-                  onClick={() =>
-                    onPlatformChange(isActive ? 'all' : connectedPlatform)
+                  onPressedChange={(pressed) =>
+                    onPlatformChange(pressed ? connectedPlatform : 'all')
                   }
-                  size={ButtonSize.MICRO}
-                  tooltip={translate(`sidebar.platforms.${connectedPlatform}`)}
-                  variant={
-                    isActive ? ButtonVariant.DEFAULT : ButtonVariant.SECONDARY
-                  }
-                  withWrapper={false}
+                  pressed={isActive}
+                  size="sm"
+                  title={translate(`sidebar.platforms.${connectedPlatform}`)}
+                  variant="outline"
                 >
                   <PlatformBadge
                     platform={connectedPlatform}
                     showLabel={false}
                     variant="solid"
                   />
-                </Button>
+                </Toggle>
               );
             })}
           </div>
-          <Button
-            aria-pressed={view === 'unread'}
-            className="shrink-0"
-            onClick={() => onViewChange(view === 'unread' ? 'inbox' : 'unread')}
-            size={ButtonSize.XS}
-            variant={
-              view === 'unread'
-                ? ButtonVariant.DEFAULT
-                : ButtonVariant.SECONDARY
+          <Toggle
+            className="shrink-0 gap-1.5"
+            onPressedChange={(pressed) =>
+              onViewChange(pressed ? 'unread' : 'inbox')
             }
-            withWrapper={false}
+            pressed={view === 'unread'}
+            size="sm"
+            variant="outline"
           >
             <span
               aria-hidden="true"
               className="size-1.5 rounded-full bg-info"
             />
             {translate('sidebar.views.unread')}
-          </Button>
+          </Toggle>
         </div>
       ) : null}
       <div

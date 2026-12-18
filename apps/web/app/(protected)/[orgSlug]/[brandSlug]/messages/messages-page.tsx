@@ -29,6 +29,7 @@ import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-serv
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import { replaceSearchParams } from '@hooks/ui/use-selected-id-param/use-selected-id-param';
 import { SocialMessagesService } from '@services/social/messages.service';
+import Card from '@ui/card/Card';
 import CardIcon from '@ui/card/icon/CardIcon';
 import PlatformBadge from '@ui/display/platform-badge/PlatformBadge';
 import LazyLoadingFallback from '@ui/loading/fallback/LazyLoadingFallback';
@@ -37,6 +38,7 @@ import { Alert, AlertActions, AlertDescription } from '@ui/primitives/alert';
 import { Badge } from '@ui/primitives/badge';
 import { Button } from '@ui/primitives/button';
 import { InlineMessage } from '@ui/primitives/inline-message';
+import { MetaLine } from '@ui/typography/meta-line';
 import { Text } from '@ui/typography/text';
 import {
   CircleCheck,
@@ -682,12 +684,15 @@ export default function MessagesPage() {
                       <h2 className="truncate text-base font-semibold text-foreground">
                         {getParticipantLabel(selectedConversation)}
                       </h2>
-                      <span className="text-xs text-muted-foreground">
-                        {selectedConversation.participantHandle
-                          ? `@${selectedConversation.participantHandle.replace(LEADING_AT_PATTERN, '')} · `
-                          : ''}
-                        {isDmThread ? 'Direct message' : 'Comment'}
-                      </span>
+                      <MetaLine
+                        items={[
+                          selectedConversation.participantHandle
+                            ? `@${selectedConversation.participantHandle.replace(LEADING_AT_PATTERN, '')}`
+                            : null,
+                          isDmThread ? 'Direct message' : 'Comment',
+                        ]}
+                        size="xs"
+                      />
                     </div>
                   </div>
                   <div className="flex flex-wrap gap-1">
@@ -774,7 +779,11 @@ export default function MessagesPage() {
                 {!isDmThread &&
                 (selectedConversation.sourceContentTitle ||
                   selectedConversation.sourceContentUrl) ? (
-                  <div className="flex items-start justify-between gap-3 rounded-lg border border-border bg-card px-3.5 py-2.5">
+                  <Card
+                    className="flex flex-row items-start justify-between"
+                    gap="sm"
+                    padding="sm"
+                  >
                     <div className="min-w-0 flex-1">
                       <Text variant="eyebrow" className="mb-0.5">
                         {translate('conversation.replyingToPost')}
@@ -798,11 +807,11 @@ export default function MessagesPage() {
                           target="_blank"
                         >
                           {translate('conversation.openExternal')}
-                          <ExternalLink className="size-3" />
+                          <ExternalLink className="size-3.5" />
                         </a>
                       </Button>
                     ) : null}
-                  </div>
+                  </Card>
                 ) : null}
                 {isLoadingMessages ? (
                   <LazyLoadingFallback variant="minimal" />

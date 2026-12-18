@@ -21,7 +21,7 @@ import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { Platform, SocialConversationType } from '@genfeedai/contracts';
 import type { CredentialPlatform as PrismaCredentialPlatform } from '@genfeedai/prisma';
 
-export interface LinkedInInboxCredential {
+interface LinkedInInboxCredential {
   brandId: string | null;
   externalHandle?: string | null;
   externalId?: string | null;
@@ -34,7 +34,7 @@ export interface LinkedInInboxCredential {
   username?: string | null;
 }
 
-export interface LinkedInInboxIngestionPorts {
+interface LinkedInInboxIngestionPorts {
   countExistingMessages: (query: {
     organizationId: string;
     platform: string;
