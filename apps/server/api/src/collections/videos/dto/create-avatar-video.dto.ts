@@ -1,4 +1,8 @@
 import { AvatarMotionDto } from '@api/collections/videos/dto/avatar-motion.dto';
+import {
+  HEYGEN_AVATAR_FITS,
+  type HeyGenAvatarFit,
+} from '@api/services/integrations/heygen/helpers/heygen-avatar-engine';
 import { DefaultAvatarRefDto } from '@api/shared/default-avatar-ref/default-avatar-ref.dto';
 import { DefaultVoiceRefDto } from '@api/shared/default-voice-ref/default-voice-ref.dto';
 import { RouterPriority } from '@genfeedai/contracts';
@@ -128,6 +132,17 @@ export class CreateAvatarVideoDto {
     required: false,
   })
   readonly aspectRatio?: AvatarVideoAspectRatio;
+
+  @IsIn(HEYGEN_AVATAR_FITS)
+  @IsOptional()
+  @ApiProperty({
+    default: 'cover',
+    description:
+      'Fill the canvas and crop edges (cover) or preserve the entire source with possible bars (contain).',
+    enum: HEYGEN_AVATAR_FITS,
+    required: false,
+  })
+  readonly fit?: HeyGenAvatarFit;
 
   @IsIn(HEYGEN_AVATAR_6_RESOLUTIONS)
   @IsOptional()

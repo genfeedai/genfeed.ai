@@ -1138,6 +1138,7 @@ describe('AvatarVideoGenerationService', () => {
         'avatar_iv',
         undefined,
         undefined,
+        undefined,
       );
       expect(creditsUtilsService.bindReservationOutput).toHaveBeenCalledTimes(
         isByok ? 0 : 1,
@@ -1340,6 +1341,7 @@ describe('AvatarVideoGenerationService', () => {
         'avatar_iv',
         undefined,
         undefined,
+        undefined,
       );
       expect(h.creditsUtilsService.bindReservationOutput).toHaveBeenCalledTimes(
         1,
@@ -1456,6 +1458,7 @@ describe('AvatarVideoGenerationService', () => {
       'heygen-byok-key',
       '9:16',
       'avatar_iv',
+      undefined,
       undefined,
       undefined,
     );
@@ -2167,6 +2170,7 @@ describe('AvatarVideoGenerationService', () => {
       'avatar_iv',
       undefined,
       undefined,
+      undefined,
     );
     expect(h.heygenService.generatePhotoAvatarVideo).not.toHaveBeenCalled();
     expect(h.videosService.prisma.ingredient.update).toHaveBeenCalledWith(
@@ -2273,6 +2277,7 @@ describe('AvatarVideoGenerationService', () => {
         'avatar_v',
         undefined,
         undefined,
+        undefined,
       );
     });
 
@@ -2295,6 +2300,7 @@ describe('AvatarVideoGenerationService', () => {
         {
           avatarRef: ref,
           heygenVoiceId: 'voice-1',
+          fit: 'contain',
           motion: { expressiveness: 'less', prompt: 'Smile and nod.' },
           resolution: '2k',
           text: script,
@@ -2323,6 +2329,7 @@ describe('AvatarVideoGenerationService', () => {
         'heygen-avatar-6',
         '2k',
         { expressiveness: 'less', prompt: 'Smile and nod.' },
+        'contain',
       );
     });
 
