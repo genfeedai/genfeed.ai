@@ -1,7 +1,7 @@
 import { randomUUID, sign } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { CacheService } from '@api/services/cache/cache.service';
-import { GetParameterCommand, SSMClient } from '@aws-sdk/client-ssm';
+import type { SSMClient } from '@aws-sdk/client-ssm';
 import { isCloudDeployment } from '@genfeedai/config';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants/model-keys.constant';
 import { ConfigService } from '@libs/config/config.service';
@@ -28,11 +28,7 @@ function encode(value: object) {
   return Buffer.from(JSON.stringify(value)).toString('base64url');
 }
 
-// Never inherit static storage credentials or fall back to a local file on ECS.
-const parameters = new SSMClient({
-  credentials: fromContainerMetadata(),
-  maxAttempts: 2,
-});
+let parameters: SSMClient | undefined;
 
 export const readDeviceCheckKey = traced('readDeviceCheckKey', async () => {
   if (!isCloudDeployment()) {
@@ -42,6 +38,15 @@ export const readDeviceCheckKey = traced('readDeviceCheckKey', async () => {
       ),
     );
   }
+  // Loaded on first use: the SSM client costs every API task several MB at boot.
+  const { GetParameterCommand, SSMClient: Client } = await import(
+    '@aws-sdk/client-ssm'
+  );
+  // Never inherit static storage credentials or fall back to a local file on ECS.
+  parameters ??= new Client({
+    credentials: fromContainerMetadata(),
+    maxAttempts: 2,
+  });
   const { Parameter } = await parameters.send(
     new GetParameterCommand({
       Name: '/genfeed/devicecheck/production',
