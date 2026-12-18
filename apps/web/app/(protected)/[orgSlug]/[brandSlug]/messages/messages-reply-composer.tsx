@@ -14,14 +14,15 @@ import type { MessagesReplyComposerProps } from '@/features/messages/props/messa
 
 /**
  * Reply / DM composer for the selected conversation, built from the shared
- * prompt-bar pieces. Sync alerts never appear here; only a direct send/draft
- * failure renders as a quiet inline message below the bar.
+ * prompt-bar pieces. Sync alerts never appear here; only the outcome of the
+ * last action renders, as a quiet inline message below the bar.
  */
 export default function MessagesReplyComposer({
   availability,
   busyAction,
   draft,
   error,
+  notice,
   onAction,
   onDraftChange,
   onSuggestedReply,
@@ -114,6 +115,10 @@ export default function MessagesReplyComposer({
       {error ? (
         <InlineMessage className="mt-2" role="alert" size="xs" tone="error">
           {error}
+        </InlineMessage>
+      ) : notice ? (
+        <InlineMessage className="mt-2" size="xs">
+          {notice}
         </InlineMessage>
       ) : null}
     </PromptBarContainer>

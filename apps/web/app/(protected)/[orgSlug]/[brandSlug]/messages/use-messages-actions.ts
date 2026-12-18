@@ -65,6 +65,7 @@ export function useMessagesActions({
   const pendingIdempotencyKeysRef = useRef(new Map<string, string>());
 
   useResetOnChange([selectedId], () => {
+    setNotice(null);
     setReferences((current) =>
       current.filter((reference) => reference.conversationId === selectedId),
     );

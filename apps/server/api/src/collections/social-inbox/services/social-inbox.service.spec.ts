@@ -250,6 +250,9 @@ function matchesWhere<T extends Record<string, unknown>>(
         return item[key] !== operator.not;
       }
       if ('gt' in operator) {
+        if (typeof operator.gt === 'string') {
+          return String(item[key]) > operator.gt;
+        }
         return Number(item[key]) > Number(operator.gt);
       }
       if ('gte' in operator) {
@@ -398,13 +401,17 @@ function createContext(): TestContext {
             conversations.find((item) => matchesWhere(item, where)) ?? null,
           ),
         ),
-      findMany: vi
-        .fn()
-        .mockImplementation(({ where }) =>
-          Promise.resolve(
-            conversations.filter((item) => matchesWhere(item, where)),
-          ),
-        ),
+      findMany: vi.fn().mockImplementation(({ orderBy, take, where }) => {
+        const matched = conversations.filter((item) =>
+          matchesWhere(item, where),
+        );
+        if (orderBy?.id === 'asc') {
+          matched.sort((left, right) => (left.id < right.id ? -1 : 1));
+        }
+        return Promise.resolve(
+          typeof take === 'number' ? matched.slice(0, take) : matched,
+        );
+      }),
       update: vi.fn().mockImplementation(({ data, where }) => {
         const conversation = conversations.find((item) => item.id === where.id);
         if (!conversation) {
@@ -610,6 +617,13 @@ function createContext(): TestContext {
     notificationsPublisher as never,
   );
   const systemWorkflowRunner = createSystemWorkflowRunnerMock();
+  const readStateService = new SocialInboxReadStateService(
+    prisma as never,
+    queryService,
+    realtimeService,
+    socialReplyNotifications as never,
+    logger as never,
+  );
   const ingestionService = new SocialInboxIngestionService(
     prisma as never,
     youtubeService as never,
@@ -620,13 +634,7 @@ function createContext(): TestContext {
     {
       get: vi.fn(() => queueService),
     } as never,
-    logger as never,
-  );
-  const readStateService = new SocialInboxReadStateService(
-    prisma as never,
-    queryService,
-    realtimeService,
-    socialReplyNotifications as never,
+    readStateService,
     logger as never,
   );
   const actionService = new SocialInboxActionService(
@@ -892,6 +900,57 @@ describe('SocialInboxService', () => {
 
       expect(read.unreadCount).toBe(1);
       expect(context.conversations[0].unreadCount).toBe(1);
+    });
+
+    it('clears the seen reply when a message already read on the platform arrives after the view', async () => {
+      const context = createContext();
+      const inbound = await seedThread(context.service, {
+        brandId: 'brand-1',
+        id: 'suppressed',
+      });
+      const seenInboundSequence = context.conversations[0].inboundSequence;
+
+      // A day-old backfilled message lands after the client rendered the
+      // thread. It never counts as unread, so it cannot hold the badge open.
+      await context.service.ingestInboundMessage({
+        body: 'Backfilled',
+        brandId: 'brand-1',
+        conversationType: 'comment',
+        createdAt: new Date(Date.now() - 48 * 60 * 60 * 1000),
+        externalConversationId: 'thread-suppressed',
+        externalMessageId: 'suppressed-backfill',
+        organizationId: 'org-1',
+        platform: 'youtube',
+      });
+      expect(context.conversations).toHaveLength(1);
+      expect(context.messages).toHaveLength(2);
+
+      const read = await context.service.markConversationRead(
+        scope,
+        inbound.conversationId,
+        seenInboundSequence,
+      );
+
+      expect(read.unreadCount).toBe(0);
+    });
+
+    it('marks every unread thread read, past ten thousand of them', async () => {
+      const context = createContext();
+      await seedThread(context.service, { brandId: 'brand-1', id: 'bulk' });
+      const [template] = context.conversations;
+      for (let index = 0; index < 10_500; index += 1) {
+        context.conversations.push({
+          ...template,
+          id: `bulk-${String(index).padStart(5, '0')}`,
+          unreadCount: 1,
+        });
+      }
+
+      await context.service.markAllConversationsRead(scope);
+
+      expect(
+        context.conversations.filter((item) => item.unreadCount > 0),
+      ).toHaveLength(0);
     });
 
     it('keeps an unseen reply unread when a stale tab submits its receipt after another tab already read the thread', async () => {
@@ -3280,6 +3339,38 @@ describe('SocialInboxService', () => {
         context.prisma.socialConversation.findFirst,
       ).not.toHaveBeenCalled();
       expect(context.prisma.socialMessage.findFirst).not.toHaveBeenCalled();
+    });
+
+    it('clears the unread badge and bell of a known thread once Instagram reports it read', async () => {
+      const context = createContext();
+      seedSweep(context);
+      const scope = {
+        brandId: 'brand-1',
+        organizationId: 'org-1',
+        userId: 'user-1',
+      };
+      await context.service.ingestInstagramDms(scope, { limit: 25 });
+      const [conversation] = context.conversations;
+      Object.assign(conversation, { inboundSequence: 2, unreadCount: 2 });
+      context.instagramService.listConversations.mockResolvedValue([
+        {
+          conversationId: 'ig-thread-1',
+          messages: [],
+          participantExternalId: 'ig-participant-1',
+          unreadCount: 0,
+          updatedAt: new Date('2026-01-01T00:01:00.000Z'),
+        },
+      ]);
+
+      await context.service.ingestInstagramDms(scope, { limit: 25 });
+
+      expect(conversation.unreadCount).toBe(0);
+      expect(
+        context.socialReplyNotifications.markConversationRepliesRead,
+      ).toHaveBeenCalledWith({
+        conversationId: conversation.id,
+        organizationId: 'org-1',
+      });
     });
 
     it('shows the newest message in the preview when Graph returns newest-first', async () => {

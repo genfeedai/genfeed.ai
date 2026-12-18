@@ -260,11 +260,9 @@ describe('ingestInboundSocialMessage', () => {
     const updateCall =
       ports.prisma.socialConversation.updateMany.mock.calls[0]?.[0];
     expect(updateCall.data).toEqual(
-      expect.objectContaining({
-        inboundSequence: { increment: 1 },
-        latestMessageAt: input.createdAt,
-      }),
+      expect.objectContaining({ latestMessageAt: input.createdAt }),
     );
+    expect(updateCall.data).not.toHaveProperty('inboundSequence');
     expect(updateCall.data).not.toHaveProperty('unreadCount');
   });
 

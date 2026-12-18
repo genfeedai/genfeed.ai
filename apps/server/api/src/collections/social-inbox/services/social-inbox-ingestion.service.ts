@@ -37,6 +37,7 @@ import type {
   YoutubeCommentIngestResult,
 } from '@api/collections/social-inbox/services/social-inbox.types';
 import { SocialInboxProviderError } from '@api/collections/social-inbox/services/social-inbox.types';
+import { SocialInboxReadStateService } from '@api/collections/social-inbox/services/social-inbox-read-state.service';
 import { SocialInboxRealtimeService } from '@api/collections/social-inbox/services/social-inbox-realtime.service';
 import { ingestOwnedYoutubeComments } from '@api/collections/social-inbox/services/youtube-comment-ingestion';
 import { WorkflowExecutionQueueService } from '@api/collections/workflows/services/workflow-execution-queue.service';
@@ -72,6 +73,7 @@ export class SocialInboxIngestionService {
     private readonly linkedInService: LinkedInService,
     private readonly realtimeService: SocialInboxRealtimeService,
     private readonly moduleRef: ModuleRef,
+    private readonly readStateService: SocialInboxReadStateService,
     @Optional()
     private readonly logger?: LoggerService,
   ) {}
@@ -330,7 +332,8 @@ export class SocialInboxIngestionService {
 
       for (const thread of threads) {
         // Sync upstream read state for already-ingested Instagram DM threads:
-        // if Meta reports unread_count === 0, clear any stale local unread badge.
+        // if Meta reports unread_count === 0, clear any stale local unread badge
+        // and its reply notifications.
         const existingConversation = existing.conversationsByExternalId.get(
           thread.conversationId,
         );
@@ -339,17 +342,14 @@ export class SocialInboxIngestionService {
           existingConversation &&
           existingConversation.unreadCount > 0
         ) {
-          await this.prisma.socialConversation.updateMany({
-            data: { unreadCount: 0 },
-            where: scopedWhere(scope.organizationId, {
-              id: existingConversation.id,
-              unreadCount: { gt: 0 },
-            }),
-          });
-          await this.realtimeService.emit(
-            scope.organizationId,
+          await this.readStateService.markReadThrough(
+            scope,
+            existingConversation,
+            existingConversation.inboundSequence,
+          );
+          await this.readStateService.clearReplyNotifications(
+            scope,
             existingConversation.id,
-            'conversation-updated',
           );
         }
 

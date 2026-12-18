@@ -14,6 +14,7 @@ import { Traced } from '@libs/tracing/traced';
 import { Injectable, Optional } from '@nestjs/common';
 import * as Sentry from '@sentry/nestjs';
 
+const MARK_ALL_READ_BATCH_SIZE = 500;
 const MAX_READ_RECEIPT_ATTEMPTS = 3;
 
 export interface MarkAllConversationsReadFilter {
@@ -94,8 +95,10 @@ export class SocialInboxReadStateService {
       unreadCount: { gt: 0 },
     });
 
+    // Walk by id so every unread thread is visited exactly once, however many
+    // there are and whatever arrives meanwhile.
     let lastClearedId: string | undefined;
-    for (let batch = 0; batch < 20; batch += 1) {
+    while (true) {
       const unreadConversations = await this.prisma.socialConversation.findMany(
         {
           select: {
@@ -106,8 +109,11 @@ export class SocialInboxReadStateService {
             participantExternalId: true,
             platform: true,
           },
-          take: 500,
-          where,
+          orderBy: { id: 'asc' },
+          take: MARK_ALL_READ_BATCH_SIZE,
+          where: lastClearedId
+            ? { ...where, id: { gt: lastClearedId } }
+            : where,
         },
       );
 
@@ -116,7 +122,7 @@ export class SocialInboxReadStateService {
       }
 
       const ids = unreadConversations.map((row) => row.id);
-      lastClearedId = ids[0];
+      lastClearedId = ids[ids.length - 1];
       await this.prisma.socialConversation.updateMany({
         data: { unreadCount: 0 },
         where: scopedWhere(scope.organizationId, {
@@ -132,7 +138,7 @@ export class SocialInboxReadStateService {
         }),
       );
 
-      if (unreadConversations.length < 500) {
+      if (unreadConversations.length < MARK_ALL_READ_BATCH_SIZE) {
         break;
       }
     }

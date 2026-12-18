@@ -211,20 +211,22 @@ export async function ingestInboundSocialMessage(
   }
 
   // Batches are reverse-chronological: only the newest message advances the
-  // preview; inboundSequence always increments, while unreadCount only
-  // increments for messages within the 24h live window so historical backfills
-  // do not mark days-old already-seen social notifications as unread.
+  // preview. Only messages within the 24h live window that the platform does
+  // not already report as read count as unread, so historical backfills do not
+  // resurface already-seen notifications. inboundSequence moves in lockstep
+  // with unreadCount: a read receipt derives what is still unread from
+  // `inboundSequence - seen`, so a message that never counted as unread must
+  // not look like an unseen one.
   const now = ports.now ? ports.now() : new Date();
   const isWithinUnreadWindow =
     !input.isReadOnPlatform &&
     now.getTime() - messageCreatedAt.getTime() <= BACKFILL_UNREAD_WINDOW_MS;
   const unreadIncrement = isWithinUnreadWindow
-    ? { unreadCount: { increment: 1 } }
+    ? { inboundSequence: { increment: 1 }, unreadCount: { increment: 1 } }
     : {};
 
   const previewAdvanced = await ports.prisma.socialConversation.updateMany({
     data: {
-      inboundSequence: { increment: 1 },
       latestMessageAt: messageCreatedAt,
       latestMessageText: clamp(body, 500),
       lastInboundAt: messageCreatedAt,
@@ -243,7 +245,6 @@ export async function ingestInboundSocialMessage(
   if (previewAdvanced.count === 0) {
     await ports.prisma.socialConversation.updateMany({
       data: {
-        inboundSequence: { increment: 1 },
         ...unreadIncrement,
         updatedAt: now,
       },

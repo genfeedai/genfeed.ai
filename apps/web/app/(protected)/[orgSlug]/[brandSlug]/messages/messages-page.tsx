@@ -397,6 +397,7 @@ export default function MessagesPage() {
     handleToggleMessageReference,
     isConversationReferenced,
     isMessageReferenced,
+    notice: actionNotice,
     references,
     syncError,
     syncEvents,
@@ -480,6 +481,9 @@ export default function MessagesPage() {
     selectedConversation?.conversationType === SocialConversationType.DM;
   const isTikTokReadOnly = selectedConversation?.platform === Platform.TIKTOK;
   const isReadOnly = !canWrite || isTikTokReadOnly;
+  // The composer reports action outcomes; without one the page has to.
+  const hasComposer = Boolean(selectedConversation) && !isReadOnly;
+  const pageError = loadError ?? (hasComposer ? null : actionError);
 
   const availability = !canWrite
     ? {
@@ -625,10 +629,14 @@ export default function MessagesPage() {
       {workspaceNavPanel?.portalTargets.map((target, index) =>
         createPortal(conversationNavPanel, target, `messages-nav-${index}`),
       )}
-      {loadError || (!selectedConversation && actionError) ? (
+      {pageError ? (
         <Alert className="mx-4 mt-3 shrink-0" variant="destructive">
-          {loadError ?? actionError}
+          {pageError}
         </Alert>
+      ) : !hasComposer && actionNotice ? (
+        <InlineMessage className="mx-4 mt-3 shrink-0" size="xs">
+          {actionNotice}
+        </InlineMessage>
       ) : null}
       <MessagesSyncHealthModal
         isOpen={isSyncHealthOpen}
@@ -885,6 +893,7 @@ export default function MessagesPage() {
                   busyAction={busyAction}
                   draft={draft}
                   error={actionError}
+                  notice={actionNotice}
                   onAction={handleAction}
                   onDraftChange={handleDraftChange}
                   onSuggestedReply={handleSuggestedReply}
