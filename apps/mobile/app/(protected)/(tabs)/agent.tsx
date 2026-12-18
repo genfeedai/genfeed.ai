@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import { useMobileAuth } from '@/contexts/auth-context';
+import { useGuest } from '@/contexts/guest-context';
 import { useMobileTheme } from '@/contexts/theme-context';
 import { apiRequest } from '@/services/api/base-http.service';
 import { loadRequestScope } from '@/services/api/request-scope';
@@ -28,20 +29,23 @@ interface Message {
 
 export default function Agent() {
   const { colors: c } = useMobileTheme();
+
+  const { agentDraft, setAgentDraft } = useGuest();
   const { getToken } = useMobileAuth();
   const [messages, setMessages] = useState<Message[]>([]);
-  const [draft, setDraft] = useState('');
+  const [draft, setDraft] = useState(agentDraft);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const thread = useRef<string | null>(null);
   const list = useRef<ComponentRef<typeof ScrollView>>(null);
-  const input = useRef<ComponentRef<typeof TextInput>>(null);
+
   async function send() {
     const content = draft.trim();
     if (!content || pending) return;
     setPending(true);
     setError('');
     setDraft('');
+    setAgentDraft('');
     const id = randomUUID();
     setMessages((prev) => [...prev, { id, text: content, mine: true }]);
     try {
@@ -79,7 +83,9 @@ export default function Agent() {
       <ScrollView
         ref={list}
         keyboardShouldPersistTaps="handled"
-        onContentSizeChange={() => list.current?.scrollToEnd()}
+        onContentSizeChange={() => {
+          if (messages.length) list.current?.scrollToEnd();
+        }}
         contentContainerStyle={{ flexGrow: 1, gap: 16, paddingVertical: 16 }}
       >
         {messages.length === 0 ? (
@@ -93,38 +99,8 @@ export default function Agent() {
                 marginBottom: 16,
               }}
             >
-              What should we create?
+              How can I help?
             </Text>
-            {[
-              'Plan my next week of posts',
-              'Draft a launch announcement',
-              'Suggest ideas for a short video',
-            ].map((prompt) => (
-              <Pressable
-                accessibilityRole="button"
-                key={prompt}
-                onPress={() => {
-                  setDraft(prompt);
-                  input.current?.focus();
-                }}
-                style={{
-                  padding: 18,
-                  borderRadius: 18,
-                  backgroundColor: c.bgSecondary,
-                  flexDirection: 'row',
-                  justifyContent: 'space-between',
-                }}
-              >
-                <Text style={{ color: c.textPrimary, fontSize: 16, flex: 1 }}>
-                  {prompt}
-                </Text>
-                <SymbolView
-                  name="arrow.up.left"
-                  tintColor={c.textMuted}
-                  size={16}
-                />
-              </Pressable>
-            ))}
           </View>
         ) : (
           messages.map((m) => (
@@ -169,7 +145,6 @@ export default function Agent() {
         }}
       >
         <TextInput
-          ref={input}
           accessibilityLabel="Message Agent"
           multiline
           maxLength={32000}

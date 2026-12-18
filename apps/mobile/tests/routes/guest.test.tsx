@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useRouter } from 'expo-router';
 import { beforeEach, expect, it, vi } from 'vitest';
+import Agent from '@/app/(protected)/(tabs)/agent';
 import Welcome from '@/app/(protected)/welcome';
 import Guest from '@/app/(public)/guest';
 import { useMobileAuth } from '@/contexts/auth-context';
@@ -8,7 +9,6 @@ import { GuestProvider } from '@/contexts/guest-context';
 import { apiRequest } from '@/services/api/base-http.service';
 import { tryImage } from '@/services/guest-image.service';
 
-vi.mock('react-native-safe-area-context', () => ({ SafeAreaView: 'div' }));
 vi.mock('@/services/guest-image.service', () => ({ tryImage: vi.fn() }));
 vi.mock('@/services/api/base-http.service', () => ({ apiRequest: vi.fn() }));
 const replace = vi.fn();
@@ -40,6 +40,7 @@ it('uses a preset for a single free preview with no paid request', async () => {
       <Guest />
     </GuestProvider>,
   );
+  fireEvent.click(screen.getByText('Create'));
   fireEvent.click(screen.getByText('Founder story'));
   expect(
     screen.getByPlaceholderText('Describe an image…').getAttribute('value'),
@@ -56,6 +57,7 @@ it('requires login after a redeemed trial', async () => {
       <Guest />
     </GuestProvider>,
   );
+  fireEvent.click(screen.getByText('Create'));
   fireEvent.click(screen.getByText('Product launch'));
   fireEvent.click(screen.getByText('Generate free image'));
   expect(await screen.findByText('Continue to sign in')).toBeTruthy();
@@ -147,4 +149,48 @@ it('retries a failed workspace read without marking setup complete', async () =>
   expect(await screen.findByText('Introduce your brand')).toBeTruthy();
   expect(screen.queryByText('Offline')).toBeNull();
   expect(apiRequest).toHaveBeenLastCalledWith('session', 'auth/bootstrap');
+});
+it('returns a guest with a draft to Agent after login without submitting it', async () => {
+  vi.mocked(apiRequest).mockResolvedValueOnce({
+    access: { isOnboardingCompleted: true },
+  });
+  const page = render(
+    <GuestProvider>
+      <Guest />
+    </GuestProvider>,
+  );
+  fireEvent.click(screen.getByText('Create'));
+  fireEvent.click(screen.getByText('Product launch'));
+  page.rerender(
+    <GuestProvider>
+      <Welcome />
+    </GuestProvider>,
+  );
+  expect(
+    (await screen.findByTestId('redirect')).getAttribute('data-href'),
+  ).toBe('/agent');
+  expect(tryImage).not.toHaveBeenCalled();
+});
+
+it('keeps the guest conversation separate from the image prompt across sign-in', () => {
+  const page = render(
+    <GuestProvider>
+      <Guest />
+    </GuestProvider>,
+  );
+  fireEvent.change(screen.getByPlaceholderText('Ask Genfeed…'), {
+    target: { value: 'Plan my week' },
+  });
+  fireEvent.click(screen.getByText('Create'));
+  fireEvent.click(screen.getByText('Founder story'));
+  fireEvent.click(screen.getByText('Agent'));
+  fireEvent.click(screen.getByText('Sign in to chat'));
+  page.rerender(
+    <GuestProvider>
+      <Agent />
+    </GuestProvider>,
+  );
+  expect(screen.getByDisplayValue('Plan my week')).toBeTruthy();
+  expect(tryImage).not.toHaveBeenCalled();
+  expect(apiRequest).not.toHaveBeenCalled();
 });

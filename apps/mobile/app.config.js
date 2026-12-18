@@ -65,6 +65,22 @@ export default {
     plugins: [
       'expo-router',
       [
+        'expo-widgets',
+        {
+          groupIdentifier: 'group.ai.genfeed.mobile',
+          bundleIdentifier: 'ai.genfeed.mobile.ExpoWidgetsTarget',
+          widgets: [
+            {
+              name: 'GenfeedSchedule',
+              displayName: 'Upcoming posts',
+              description:
+                'See the next three posts scheduled over seven days.',
+              ios: { supportedFamilies: ['systemMedium'] },
+            },
+          ],
+        },
+      ],
+      [
         'expo-splash-screen',
         {
           backgroundColor: '#FAFAFA',

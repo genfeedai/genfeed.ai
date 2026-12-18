@@ -1,5 +1,5 @@
 import { IngredientStatus } from '@genfeedai/contracts';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useMobileAuth } from '@/contexts/auth-context';
 import { ApiRequestError } from '@/services/api/base-http.service';
 import {
@@ -46,19 +46,38 @@ function errorMessage(error: unknown): string {
     : 'The image could not be started.';
 }
 
+export interface ImageJob {
+  id: number;
+  input: CreateImageInput;
+  state: ImageGenerationState;
+}
+type Update = (state: ImageGenerationState) => void;
 export function useImageGeneration() {
   const { getToken } = useMobileAuth();
-  const [state, setState] = useState<ImageGenerationState>({ phase: 'idle' });
-  const isRunningRef = useRef(false);
-
+  const [jobs, setJobs] = useState<ImageJob[]>([]);
+  const pending = useRef(new Map<string, number>());
+  const sequence = useRef(0);
+  const mounted = useRef(true);
+  // use-effect-audit: ignore stop polling when this account leaves the tab navigator
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const start = useCallback(
-    async (input: CreateImageInput): Promise<string | null> => {
+    async (
+      input: CreateImageInput,
+      setState: Update,
+    ): Promise<string | null> => {
       try {
-        const token = await getToken();
+        if (!mounted.current) return null;
+        const token = await getToken().catch(() => null);
         if (!token) {
           throw new Error('Sign in again to continue.');
         }
         const scope = await loadRequestScope(token);
+        if (!mounted.current) return null;
 
         try {
           return await ingredientsService.createImage(token, scope, input);
@@ -94,11 +113,12 @@ export function useImageGeneration() {
   );
 
   const follow = useCallback(
-    async (imageId: string): Promise<void> => {
+    async (imageId: string, setState: Update): Promise<void> => {
       for (let attempt = 0; attempt < IMAGE_POLL_ATTEMPTS; attempt += 1) {
         await wait(IMAGE_POLL_INTERVAL_MS);
         // Signing out ends the session, and nobody is left to show it to.
-        const token = await getToken();
+        if (!mounted.current) return;
+        const token = await getToken().catch(() => null);
         if (!token) {
           break;
         }
@@ -128,30 +148,30 @@ export function useImageGeneration() {
     [getToken, readImage],
   );
 
-  const generate = useCallback(
-    async (input: CreateImageInput): Promise<void> => {
-      if (isRunningRef.current) {
-        return;
-      }
-
-      isRunningRef.current = true;
-      setState({ phase: 'starting' });
+  function generate(input: CreateImageInput) {
+    const key = JSON.stringify([input.format, input.text.trim()]);
+    const existing = pending.current.get(key);
+    if (existing !== undefined) return existing;
+    const id = ++sequence.current;
+    pending.current.set(key, id);
+    setJobs((old) => [{ id, input, state: { phase: 'starting' } }, ...old]);
+    const update: Update = (state) =>
+      setJobs((old) =>
+        old.map((job) => (job.id === id ? { ...job, state } : job)),
+      );
+    async function run() {
       try {
-        const imageId = await start(input);
-        if (imageId) {
-          setState({ imageId, phase: 'generating' });
-          await follow(imageId);
+        const imageId = await start(input, update);
+        if (imageId && mounted.current) {
+          update({ imageId, phase: 'generating' });
+          await follow(imageId, update);
         }
       } finally {
-        isRunningRef.current = false;
+        pending.current.delete(key);
       }
-    },
-    [follow, start],
-  );
-
-  return {
-    generate,
-    isBusy: state.phase === 'starting' || state.phase === 'generating',
-    state,
-  };
+    }
+    void run();
+    return id;
+  }
+  return { jobs, generate };
 }

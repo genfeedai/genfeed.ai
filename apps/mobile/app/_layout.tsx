@@ -8,17 +8,35 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import { useEffect, useMemo } from 'react';
+import { Platform } from 'react-native';
 import { MobileAuthProvider, useMobileAuth } from '@/contexts/auth-context';
 import { GuestProvider } from '@/contexts/guest-context';
 import { MobileThemeProvider, useMobileTheme } from '@/contexts/theme-context';
+import { fetchUpcoming } from '@/hooks/use-schedule';
 import { notificationsService } from '@/services/notifications.service';
+import { syncWidget } from '@/services/schedule-widget';
 import { sentryService } from '@/services/sentry.service';
 
 sentryService.init();
 void SplashScreen.preventAutoHideAsync();
 
 function AppInitializer() {
-  const { getToken, isSignedIn, user } = useMobileAuth();
+  const { getToken, isSignedIn, user, isLoaded } = useMobileAuth();
+  // use-effect-audit: ignore synchronize and clear the shared widget when sessions change
+  useEffect(() => {
+    if (!isLoaded || Platform.OS !== 'ios') return;
+    if (!isSignedIn || !user?.id) {
+      syncWidget();
+      return;
+    }
+    const controller = new AbortController();
+    void getToken()
+      .then((token) =>
+        token ? fetchUpcoming(token, undefined, controller.signal) : undefined,
+      )
+      .catch(() => {});
+    return () => controller.abort();
+  }, [getToken, isLoaded, isSignedIn, user?.id]);
 
   // use-effect-audit: ignore syncs the signed-in user to Sentry
   useEffect(() => {

@@ -9,7 +9,6 @@ import { useMobileTheme } from '@/contexts/theme-context';
 import { useThemedStyles } from '@/hooks/use-themed-styles';
 
 const pinnedApps = [
-  ['Create', 'wand.and.stars', '/generate'],
   ['Review', 'checkmark.circle', '/review'],
   ['Analytics', 'chart.bar', '/analytics'],
 ] as const;
@@ -40,6 +39,17 @@ export default function Settings() {
         <Text style={styles.title}>Settings</Text>
         <Text style={styles.subtitle}>{user?.email}</Text>
       </View>
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => router.push('/connections')}
+        style={[
+          styles.section,
+          { flexDirection: 'row', alignItems: 'center', gap: 12 },
+        ]}
+      >
+        <SymbolView name="link" size={20} tintColor={colors.primary} />
+        <Text style={styles.label}>Social accounts</Text>
+      </Pressable>
       <View style={styles.section}>
         <AppearanceSelector description="Sync appearance across your devices." />
       </View>
@@ -54,7 +64,7 @@ const createStyles = (colors: NativeThemeColors) =>
   StyleSheet.create({
     grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
     tile: {
-      width: '31%',
+      width: '48%',
       paddingVertical: 12,
       alignItems: 'center',
       gap: 8,

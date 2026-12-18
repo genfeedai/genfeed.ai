@@ -1,6 +1,8 @@
 import { Tabs } from 'expo-router';
 import { type SFSymbol, SymbolView } from 'expo-symbols';
 import type { ColorValue } from 'react-native';
+import { View } from 'react-native';
+import { JobStrip } from '@/contexts/studio-context';
 import { useMobileTheme } from '@/contexts/theme-context';
 
 interface TabIconProps {
@@ -18,6 +20,12 @@ export default function TabsLayout() {
 
   return (
     <Tabs
+      screenLayout={({ children }) => (
+        <View style={{ flex: 1 }}>
+          <View style={{ flex: 1 }}>{children}</View>
+          <JobStrip />
+        </View>
+      )}
       backBehavior="history"
       screenOptions={{
         headerStyle: {
@@ -51,9 +59,19 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
+        name="generate"
+        options={{
+          title: 'Create',
+          tabBarIcon: ({ color, size }) => (
+            <TabIcon color={color} name="plus.circle.fill" size={size + 5} />
+          ),
+        }}
+      />
+      <Tabs.Screen
         name="schedule"
         options={{
           title: 'Calendar',
+          headerShown: false,
           tabBarIcon: ({ color, size }) => (
             <TabIcon color={color} name="calendar" size={size} />
           ),
