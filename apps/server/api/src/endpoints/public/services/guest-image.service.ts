@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { CacheService } from '@api/services/cache/cache.service';
 import { MODEL_KEYS } from '@genfeedai/contracts/constants/model-keys.constant';
 import { ConfigService } from '@libs/config/config.service';
+import { Traced, traced } from '@libs/tracing/traced';
 import {
   ConflictException,
   Injectable,
@@ -61,49 +62,56 @@ async function deviceCheck(deviceToken: string) {
   };
 }
 
-export async function renderGuestImage(prompt: string, key: string) {
-  const response = await fetch(
-    `https://fal.run/${MODEL_KEYS.FAL_FLUX_SCHNELL}`,
-    {
-      method: 'POST',
-      redirect: 'error',
-      signal: AbortSignal.timeout(18000),
-      headers: {
-        Authorization: `Key ${key}`,
-        'Content-Type': 'application/json',
+export const renderGuestImage = traced(
+  'renderGuestImage',
+  async (prompt: string, key: string) => {
+    const response = await fetch(
+      `https://fal.run/${MODEL_KEYS.FAL_FLUX_SCHNELL}`,
+      {
+        method: 'POST',
+        redirect: 'error',
+        signal: AbortSignal.timeout(18000),
+        headers: {
+          Authorization: `Key ${key}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          prompt,
+          image_size: 'square_hd',
+          num_images: 1,
+          num_inference_steps: 4,
+          enable_safety_checker: true,
+        }),
       },
-      body: JSON.stringify({
-        prompt,
-        image_size: 'square_hd',
-        num_images: 1,
-        num_inference_steps: 4,
-        enable_safety_checker: true,
-      }),
-    },
-  );
-  if (!response.ok) throw new Error('Generation failed');
-  const result = imageResult.parse(await response.json());
-  const url = new URL(result.images[0].url);
-  if (
-    url.protocol !== 'https:' ||
-    !(url.hostname === 'fal.media' || url.hostname.endsWith('.fal.media'))
-  )
-    throw new Error('Invalid image');
-  return url.href;
-}
+    );
+    if (!response.ok) throw new Error('Generation failed');
+    const result = imageResult.parse(await response.json());
+    const url = new URL(result.images[0].url);
+    if (
+      url.protocol !== 'https:' ||
+      !(url.hostname === 'fal.media' || url.hostname.endsWith('.fal.media'))
+    )
+      throw new Error('Invalid image');
+    return url.href;
+  },
+);
 
-export async function redeemTrial(
-  check: Awaited<ReturnType<typeof deviceCheck>>,
-  render: () => Promise<string>,
-) {
-  const bits = await check();
-  if (bits.bit0)
-    throw new ConflictException('This iPhone has used its free image.');
-  const imageUrl = await render();
-  await check({ ...bits, bit0: true });
-  return { imageUrl };
-}
+export const redeemTrial = traced(
+  'redeemTrial',
+  async (
+    check: Awaited<ReturnType<typeof deviceCheck>>,
+    render: () => Promise<string>,
+  ) => {
+    const bits = await check();
+    if (bits.bit0)
+      throw new ConflictException('This iPhone has used its free image.');
+    const imageUrl = await render();
+    await check({ ...bits, bit0: true });
+    return { imageUrl };
+  },
+);
 
+@Traced()
 @Injectable()
 export class GuestImageService {
   constructor(

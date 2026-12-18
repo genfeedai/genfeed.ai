@@ -1,5 +1,6 @@
 import type { Twin } from './twin.js';
 import { createBeatApiTwin } from './twins/beatapi/index.js';
+import { createDeviceCheckTwin } from './twins/device-check/index.js';
 import { createExpoPushTwin } from './twins/expo-push/index.js';
 import { createFliqTwin } from './twins/fliq/index.js';
 import { createLlmTwin } from './twins/llm/index.js';
@@ -69,6 +70,7 @@ export function createProviderTwins(config: ProviderTwinConfig): Twin[] {
     ),
     createNewsFeedsTwin(),
     createSearchConsoleTwin(),
+    createDeviceCheckTwin(),
     createExpoPushTwin(),
     createTurnstileTwin(),
     createVoyagerTwin(
