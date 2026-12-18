@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import { translateFromPseudoCatalog } from '@app-tests/next-intl.stub';
 import {
+  AgentFailureReason,
   WorkflowExecutionStatus,
   WorkflowExecutionTrigger,
 } from '@genfeedai/contracts';
@@ -278,7 +279,8 @@ describe('workspace dashboard sections', () => {
         activeExecutions={[
           makeExecution({ creditsUsed: 12, progress: 40 }),
           makeExecution({
-            error: 'Node render-video timed out',
+            error: 'Prisma https://example.com/secret',
+            failureReason: AgentFailureReason.DATA_SAVE_FAILED,
             id: 'run-2',
             status: WorkflowExecutionStatus.FAILED,
             workflow: { id: 'workflow-2', label: 'Video Agent Run' },
@@ -308,7 +310,8 @@ describe('workspace dashboard sections', () => {
       within(cards[0]).getByRole('link', { name: 'Open Writer Agent Run' }),
     ).toHaveAttribute('href', '/demo/FUDNEWS/automation/runs/run-1');
     expect(cards[0]).toHaveTextContent('40% done · 12 credits');
-    expect(cards[1]).toHaveTextContent('Node render-video timed out');
+    expect(cards[1]).not.toHaveTextContent(/Prisma|secret/);
+    expect(cards[1]).toHaveTextContent('The result could not be saved.');
     // The label appears once — the old nested box repeated it.
     expect(within(cards[0]).getAllByText('Writer Agent Run')).toHaveLength(1);
 

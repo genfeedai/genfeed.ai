@@ -2434,7 +2434,16 @@
       "approve": "Aprobar",
       "approveError": "No se pudo aprobar el elemento",
       "approvePost": "Aprobar publicación",
-      "workflowFailed": "La ejecución del flujo de trabajo falló."
+      "pastRun": "Ejecución anterior",
+      "markResolved": "Marcar como resuelta",
+      "resolveError": "No se pudo marcar esta ejecución como resuelta.",
+      "showMore": "Mostrar {count} más",
+      "showLess": "Mostrar menos",
+      "allReviews": "Ver todas las revisiones",
+      "saveFailed": "No se pudo guardar el resultado. Comprueba la biblioteca.",
+      "checkConnection": "Comprueba la conexión con el proveedor y sus permisos.",
+      "checkCredits": "Comprueba el saldo de créditos del espacio de trabajo.",
+      "workflowFailed": "Comprueba los datos de entrada y la configuración del flujo."
     },
     "credentials": {
       "addBrand": "Añadir una marca",

@@ -1954,7 +1954,16 @@
       "approve": "Approve",
       "approveError": "Failed to approve the item",
       "approvePost": "Approve post",
-      "workflowFailed": "Workflow execution failed."
+      "pastRun": "Past run",
+      "markResolved": "Mark resolved",
+      "resolveError": "Could not mark this run as resolved.",
+      "showMore": "Show {count} more",
+      "showLess": "Show less",
+      "allReviews": "View all reviews",
+      "saveFailed": "The result could not be saved. Check the library for missing output.",
+      "checkConnection": "Check the provider connection and its permissions.",
+      "checkCredits": "Check the workspace credit balance.",
+      "workflowFailed": "Check the workflow inputs and settings."
     },
     "credentials": {
       "addBrand": "Add a brand",

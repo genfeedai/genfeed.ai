@@ -45,6 +45,8 @@ const mocks = vi.hoisted(() => ({
   activityRefresh: vi.fn(async () => undefined),
   turboRunItemAction: vi.fn(async () => ({})),
   cancelExecution: vi.fn(async () => undefined),
+  superAdmin: false,
+  resolveFailure: vi.fn(),
   executions: [] as IWorkflowExecution[],
   reviewInboxReadyCount: 0,
   publications: [] as IReleaseGroup[],
@@ -131,6 +133,16 @@ vi.mock('@services/content/release-groups.service', () => ({
           ? new Promise(() => {})
           : Promise.resolve(mocks.upcomingReleases),
     }),
+  },
+}));
+
+vi.mock('@/hooks/auth/use-is-super-admin/use-is-super-admin', () => ({
+  useIsSuperAdmin: () => mocks.superAdmin,
+}));
+
+vi.mock('@services/automation/workflow-executions.service', () => ({
+  WorkflowExecutionsService: {
+    getInstance: () => ({ setAdminFailureResolved: mocks.resolveFailure }),
   },
 }));
 
@@ -313,6 +325,7 @@ describe('OperationalHomeContent', () => {
     mocks.overviewIsError = false;
     mocks.overviewIsLoading = false;
     mocks.reviewInboxRecentItems = [];
+    mocks.superAdmin = false;
     mocks.reviewInboxReadyCount = 0;
     mocks.upcomingReleases = null;
   });
@@ -866,6 +879,16 @@ describe('OperationalHomeContent', () => {
       within(needsYou).getByTestId('operational-home-needs-you-count'),
     ).toHaveTextContent('13');
     expect(needsYou).toHaveTextContent('13 items need attention');
+    const queue = within(needsYou);
+    fireEvent.click(queue.getByRole('button', { name: 'Show 2 more' }));
+    expect(queue.getAllByRole('button', { name: 'Approve' })).toHaveLength(6);
+    expect(
+      queue.getByRole('link', { name: 'View all reviews' }),
+    ).toHaveAttribute('href', '/acme/moonrise/publishing/approvals');
+    fireEvent.click(queue.getByRole('button', { name: 'Show less' }));
+    expect(queue.getAllByTestId('operational-home-needs-you-row')).toHaveLength(
+      5,
+    );
   });
 
   it('caps the attention queue at five rows and links to the rest', () => {
@@ -973,24 +996,85 @@ describe('OperationalHomeContent', () => {
     );
   });
 
-  it('opens a failed run with its error from the attention queue', () => {
+  it('shows only unresolved past runs with their original dates and safe guidance', () => {
     mocks.executions = [
       {
         id: 'exec_1',
         status: WorkflowExecutionStatus.FAILED,
         createdAt: '2026-09-24T12:01:00Z',
-        error: 'Provider rejected the prompt',
+        completedAt: '2026-09-24T12:03:00Z',
+        updatedAt: '2026-12-18T12:03:00Z',
+        error: 'Prisma invocation failed https://example.com/secret',
         workflow: { label: 'Daily trends digest' },
+      },
+      {
+        id: 'handled',
+        status: WorkflowExecutionStatus.FAILED,
+        failureResolvedAt: '2026-12-17T00:00:00Z',
+        workflow: { label: 'Handled run' },
       },
     ] as IWorkflowExecution[];
     render(<OperationalHomeContent />);
 
     const queue = within(screen.getByTestId('operational-home-needs-you'));
-    expect(queue.getByText('Provider rejected the prompt')).toBeInTheDocument();
+    expect(queue.queryByText(/Prisma|https:|secret/)).toBeNull();
+    expect(queue.getByText(/Check the workflow inputs/)).toBeInTheDocument();
+    expect(queue.queryByText('Handled run')).toBeNull();
+    expect(
+      queue.getByTestId('operational-home-needs-you-count'),
+    ).toHaveTextContent('1');
+    expect(
+      queue.getByText('Past run').parentElement?.querySelector('time'),
+    ).toHaveAttribute('datetime', '2026-09-24T12:03:00.000Z');
+    expect(queue.queryByRole('button', { name: 'Mark resolved' })).toBeNull();
     expect(queue.getByRole('link', { name: 'Open' })).toHaveAttribute(
       'href',
       '/acme/moonrise/automation/runs/exec_1',
     );
+  });
+
+  it('keeps a failed resolution visible and refreshes only after an explicit successful resolution', async () => {
+    mocks.superAdmin = true;
+    mocks.executions = [
+      {
+        id: 'run_1',
+        status: WorkflowExecutionStatus.FAILED,
+        createdAt: '2026-12-10T12:00:00Z',
+        updatedAt: '2026-12-18T12:00:00Z',
+        workflow: { label: 'Old run' },
+      },
+    ] as IWorkflowExecution[];
+    mocks.resolveFailure
+      .mockRejectedValueOnce(new Error('Forbidden'))
+      .mockResolvedValueOnce({ failureResolvedAt: '2026-12-18T12:00:00Z' });
+    render(<OperationalHomeContent />);
+    const queue = within(screen.getByTestId('operational-home-needs-you'));
+    expect(
+      queue.getByText('Past run').parentElement?.querySelector('time'),
+    ).toHaveAttribute('datetime', '2026-12-10T12:00:00.000Z');
+    expect(mocks.resolveFailure).not.toHaveBeenCalled();
+    const resolve = queue.getByRole('button', { name: 'Mark resolved' });
+    fireEvent.click(resolve);
+    await waitFor(() =>
+      expect(mocks.notificationsError).toHaveBeenCalledWith(
+        'Could not mark this run as resolved.',
+      ),
+    );
+    expect(queue.getByText('Old run')).toBeInTheDocument();
+    expect(mocks.executionsRefresh).not.toHaveBeenCalled();
+    fireEvent.click(resolve);
+    await waitFor(() => expect(mocks.executionsRefresh).toHaveBeenCalled());
+    expect(mocks.resolveFailure).toHaveBeenCalledWith('run_1', true);
+  });
+
+  it('links to all pending reviews even when the sample is empty', () => {
+    mocks.reviewInboxReadyCount = 8;
+    render(<OperationalHomeContent />);
+    const queue = within(screen.getByTestId('operational-home-needs-you'));
+    expect(
+      queue.getByRole('link', { name: 'View all reviews' }),
+    ).toHaveAttribute('href', '/acme/moonrise/publishing/approvals');
+    expect(queue.queryByText('Nothing is waiting for review.')).toBeNull();
   });
 
   it('renders review video media with a paused video thumbnail', () => {

@@ -31,6 +31,10 @@ import { useMemo } from 'react';
 import { OverviewTrendsPanel } from '@/components/overview/OverviewTrendsPanel';
 import { WorkspaceSurface } from '@/components/overview/WorkspaceSurface';
 import { useIsAppAvailable } from '@/components/shell/use-available-rail-apps';
+import {
+  failureMessageKey,
+  getExecutionTimestamp,
+} from '@/features/home/workflow-run-presentation';
 import type {
   DashboardProps,
   ReviewInboxSummary,
@@ -82,16 +86,22 @@ function WorkflowExecutionCard({
   const isAutomationAvailable = useIsAppAvailable('automation');
   const translate = useTranslations('pages.workspaceOverview.runCards');
   const translateTime = useTranslations('pages.workspaceOverview.relativeTime');
+  const common = useTranslations('common');
   const isRunning = execution.status === WorkflowExecutionStatus.RUNNING;
   const statusLabel = translate(`status.${getRunStatusKey(execution.status)}`);
 
   const label = getWorkflowExecutionLabel(execution);
   const failureMessage =
     execution.status === WorkflowExecutionStatus.FAILED
-      ? execution.error
+      ? common(failureMessageKey(execution))
       : undefined;
   const facts = [
-    formatRunTime(execution.startedAt ?? execution.createdAt, translateTime),
+    formatRunTime(
+      execution.status === WorkflowExecutionStatus.FAILED
+        ? getExecutionTimestamp(execution)
+        : (execution.startedAt ?? execution.createdAt),
+      translateTime,
+    ),
     isRunning && execution.progress > 0
       ? translate('progress', { percent: Math.round(execution.progress) })
       : null,
