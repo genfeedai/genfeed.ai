@@ -171,7 +171,7 @@ describe('WorkflowGenerationBillingService recovery', () => {
     );
   });
 
-  it('retries a funding write conflict with a delay and gives up after five tries', async () => {
+  it('retries a funding write conflict with a delay and gives up after ten tries', async () => {
     vi.useFakeTimers();
     try {
       const conflict = Object.assign(new Error('write conflict'), {
@@ -182,7 +182,7 @@ describe('WorkflowGenerationBillingService recovery', () => {
       let tries = 0;
       state.prisma.$transaction.mockImplementation(async (...args) => {
         tries += 1;
-        if (tries <= 4) throw conflict;
+        if (tries <= 9) throw conflict;
         return (real as (...inner: unknown[]) => Promise<unknown>)(...args);
       });
 
@@ -193,11 +193,11 @@ describe('WorkflowGenerationBillingService recovery', () => {
       );
       await vi.advanceTimersByTimeAsync(0);
       const triesBeforeAnyDelay = tries;
-      await vi.advanceTimersByTimeAsync(5_000);
+      await vi.advanceTimersByTimeAsync(30_000);
       await settled;
 
       expect({ tries, triesBeforeAnyDelay }).toEqual({
-        tries: 5,
+        tries: 10,
         triesBeforeAnyDelay: 1,
       });
 
@@ -216,9 +216,9 @@ describe('WorkflowGenerationBillingService recovery', () => {
         () => 'resolved',
         (error: unknown) => error,
       );
-      await vi.advanceTimersByTimeAsync(10_000);
+      await vi.advanceTimersByTimeAsync(30_000);
       expect(await outcome).toBe(conflict);
-      expect(exhaustedTries).toBe(5);
+      expect(exhaustedTries).toBe(10);
     } finally {
       vi.useRealTimers();
     }

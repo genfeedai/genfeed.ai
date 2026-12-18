@@ -105,7 +105,7 @@ describe('runSerializableWithRetry', () => {
     expect($transaction).toHaveBeenCalledTimes(2);
   });
 
-  it('bounds raw-query retries to five attempts and rethrows the original error', async () => {
+  it('bounds raw-query retries to ten attempts and rethrows the original error', async () => {
     const error = rawQuerySerializationError();
     const $transaction = vi.fn().mockRejectedValue(error);
     const assertion = expect(
@@ -113,7 +113,7 @@ describe('runSerializableWithRetry', () => {
     ).rejects.toBe(error);
     await vi.runAllTimersAsync();
     await assertion;
-    expect($transaction).toHaveBeenCalledTimes(5);
+    expect($transaction).toHaveBeenCalledTimes(10);
   });
 
   it.each([
