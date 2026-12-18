@@ -13,6 +13,7 @@ const { notificationsServiceMock, sentryServiceMock } = vi.hoisted(() => ({
   },
 }));
 
+vi.mock('@/hooks/use-schedule', () => ({ fetchUpcoming: vi.fn() }));
 vi.mock('@/services/notifications.service', () => ({
   notificationsService: notificationsServiceMock,
 }));
@@ -34,7 +35,7 @@ describe('RootLayout', () => {
 
   it('clears Sentry user state for signed-out sessions', async () => {
     vi.mocked(useMobileAuth).mockReturnValue({
-      getToken: vi.fn(),
+      getToken: vi.fn().mockResolvedValue(null),
       isLoaded: true,
       isSignedIn: false,
       refreshSession: vi.fn(),
@@ -113,7 +114,7 @@ describe('RootLayout', () => {
       new Error('permission denied'),
     );
     vi.mocked(useMobileAuth).mockReturnValue({
-      getToken: vi.fn(),
+      getToken: vi.fn().mockResolvedValue(null),
       isLoaded: true,
       isSignedIn: true,
       refreshSession: vi.fn(),

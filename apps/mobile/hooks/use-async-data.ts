@@ -46,17 +46,19 @@ function isAbortError(err: unknown): boolean {
   return err instanceof Error && err.name === 'AbortError';
 }
 
-function useRequestSignal() {
+export function useRequestSignal(mode: 'replace' | 'share' = 'replace') {
   const abortControllerRef = useRef<AbortController | null>(null);
 
   // use-effect-audit: ignore aborts the in-flight request on unmount
   useEffect(() => () => abortControllerRef.current?.abort(), []);
 
   return useCallback((): AbortSignal => {
+    const active = abortControllerRef.current?.signal;
+    if (mode === 'share' && active && !active.aborted) return active;
     abortControllerRef.current?.abort();
     abortControllerRef.current = new AbortController();
     return abortControllerRef.current.signal;
-  }, []);
+  }, [mode]);
 }
 
 export function useAsyncList<TData, TOptions = Record<string, unknown>>(

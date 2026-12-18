@@ -10,6 +10,7 @@ import {
 } from '@/components/ScreenStates';
 import { borderRadius } from '@/constants';
 import { useIngredients } from '@/hooks/use-ingredients';
+import { useRefreshOnFocus } from '@/hooks/use-refresh-on-focus';
 import { useThemedStyles } from '@/hooks/use-themed-styles';
 import type {
   LibraryCategory,
@@ -86,6 +87,10 @@ export default function Content() {
   const styles = useThemedStyles(createStyles);
   const videosQuery = useIngredients({ category: 'video', limit: 10 });
   const imagesQuery = useIngredients({ category: 'image', limit: 10 });
+  useRefreshOnFocus(() => {
+    void videosQuery.refetch(true);
+    void imagesQuery.refetch(true);
+  });
   const isLoading = videosQuery.isLoading || imagesQuery.isLoading;
   const loadError = videosQuery.error ?? imagesQuery.error;
 

@@ -43,10 +43,11 @@ vi.mock('@/services/api/posts.service', () => ({
 }));
 
 import TabsLayout from '@/app/(protected)/(tabs)/_layout';
+import Generate from '@/app/(protected)/(tabs)/generate';
 import Schedule from '@/app/(protected)/(tabs)/schedule';
 import BatchReview from '@/app/(protected)/batch/[approvalId]';
-import Generate from '@/app/(protected)/generate';
 import Review from '@/app/(protected)/review';
+import { StudioProvider } from '@/contexts/studio-context';
 import { postsService } from '@/services/api/posts.service';
 import { reviewInboxService } from '@/services/api/review-inbox.service';
 
@@ -245,7 +246,13 @@ describe('Generate', () => {
       description: 'We shipped.',
       postId: 'post-1',
     } as Awaited<ReturnType<typeof postsService.generateDraft>>);
-    render(<Generate />);
+    render(
+      <StudioProvider>
+        <Generate />
+      </StudioProvider>,
+    );
+    fireEvent.click(screen.getByText('Filters'));
+    fireEvent.click(screen.getByText('Post'));
     fireEvent.click(screen.getByLabelText('LinkedIn'));
     fireEvent.change(screen.getByPlaceholderText('What should the post say?'), {
       target: { value: ' Launch day ' },
@@ -264,8 +271,48 @@ describe('ProtectedLayout', () => {
   it('gives each main screen a tab', () => {
     render(<TabsLayout />);
 
-    for (const title of ['Agent', 'Library', 'Calendar', 'Apps']) {
+    for (const title of ['Agent', 'Library', 'Create', 'Calendar', 'Apps']) {
       expect(screen.getByText(title)).toBeTruthy();
     }
+  });
+});
+
+it('loads the month in local time and starts a post for the selected date', async () => {
+  findScheduled.mockResolvedValue({ data: [] });
+  render(<Schedule />);
+  await screen.findByText('Upcoming');
+  expect(screen.getAllByLabelText(/, 0 posts$/)).toHaveLength(7);
+  fireEvent.click(screen.getByLabelText('Show month'));
+  fireEvent.click(screen.getByLabelText('Show current week'));
+  await screen.findByText('Upcoming');
+  expect(screen.getAllByLabelText(/, 0 posts$/)).toHaveLength(7);
+  fireEvent.click(screen.getByLabelText('Show month'));
+  fireEvent.click(screen.getByLabelText('Next month'));
+  const now = new Date();
+  const first = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+  await waitFor(() =>
+    expect(findScheduled).toHaveBeenCalledWith(
+      'test-token',
+      expect.anything(),
+      {
+        startDate: first.toISOString(),
+        endDate: new Date(
+          first.getFullYear(),
+          first.getMonth() + 1,
+          1,
+          0,
+          0,
+          0,
+          -1,
+        ).toISOString(),
+      },
+    ),
+  );
+  fireEvent.click(screen.getByText('14'));
+  fireEvent.click(screen.getByText('＋ New post'));
+  first.setDate(14);
+  expect(push).toHaveBeenCalledWith({
+    pathname: '/compose',
+    params: { day: String(first.getTime()) },
   });
 });

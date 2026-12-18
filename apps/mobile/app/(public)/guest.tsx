@@ -1,5 +1,6 @@
 import { Image } from 'expo-image';
 import { Redirect, useRouter } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
 import { useState } from 'react';
 import {
   Platform,
@@ -21,7 +22,8 @@ import { tryImage } from '@/services/guest-image.service';
 
 export default function Guest() {
   const { isSignedIn } = useMobileAuth();
-  const { preview, save } = useGuest();
+  const { preview, save, agentDraft, setAgentDraft } = useGuest();
+  const [tab, setTab] = useState<'Agent' | 'Create'>('Agent');
   const { colors } = useMobileTheme();
   const styles = useThemedStyles(createWorkflowScreenStyles);
   const router = useRouter();
@@ -60,7 +62,7 @@ export default function Guest() {
       <ScrollView
         automaticallyAdjustKeyboardInsets
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={styles.contentContainer}
+        contentContainerStyle={[styles.contentContainer, { flexGrow: 1 }]}
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <Image
@@ -68,75 +70,155 @@ export default function Guest() {
             style={{ width: 36, height: 36, borderRadius: 10 }}
           />
           <Text style={[styles.title, { flex: 1 }]}>Genfeed</Text>
-          <Pressable disabled={busy} onPress={login} accessibilityRole="button">
+          <Pressable onPress={login} accessibilityRole="button">
             <Text style={styles.link}>Sign in</Text>
           </Pressable>
         </View>
-        <Text
-          style={{
-            fontWeight: '700',
-            fontSize: 32,
-            letterSpacing: -1,
-            color: colors.textPrimary,
-          }}
-        >
-          {preview.imageUrl ? 'Your first image' : 'What should we create?'}
-        </Text>
-        {preview.imageUrl ? (
-          <>
-            <Image
-              source={{ uri: preview.imageUrl }}
-              style={{ width: '100%', aspectRatio: 1, borderRadius: 20 }}
-            />
-            <Text selectable style={styles.body}>
-              {preview.prompt}
+        {tab === 'Agent' ? (
+          <View style={{ flex: 1, justifyContent: 'center', gap: 18 }}>
+            <Text
+              style={{
+                fontWeight: '700',
+                fontSize: 30,
+                color: colors.textPrimary,
+              }}
+            >
+              How can I help?
             </Text>
-          </>
-        ) : (
-          <>
-            <ImagePresets
-              disabled={busy}
-              onPick={(prompt) => save({ prompt })}
-            />
             <TextInput
               multiline
-              editable={!busy}
-              maxLength={1000}
-              value={preview.prompt}
-              onChangeText={(prompt) => save({ prompt })}
-              style={styles.input}
-              placeholder="Describe an image…"
+              placeholder="Ask Genfeed…"
               placeholderTextColor={colors.textMuted}
+              style={styles.input}
+              value={agentDraft}
+              onChangeText={setAgentDraft}
             />
-          </>
-        )}
-        {!!error && (
-          <Text accessibilityRole="alert" style={styles.errorText}>
-            {error}
-          </Text>
-        )}
-        {!blocked && !preview.imageUrl ? (
-          <>
-            <ActionButton
-              label="Generate free image"
-              isLoading={busy}
-              isDisabled={!preview.prompt.trim()}
-              onPress={generate}
-            />
-            <Text style={styles.meta}>
-              One free image per eligible iPhone. Further generations require an
-              account and credits.
-            </Text>
-          </>
+            <View style={{ gap: 12 }}>
+              <ActionButton label="Sign in to chat" onPress={login} />
+              <ActionButton
+                variant="secondary"
+                label={busy ? 'View generation' : 'Explore image presets'}
+                onPress={() => setTab('Create')}
+              />
+            </View>
+          </View>
         ) : (
           <>
-            <ActionButton label="Continue to sign in" onPress={login} />
-            <Text style={styles.meta}>
-              Continue with your prompt. Generating another image uses credits.
+            <Text
+              style={{
+                fontWeight: '700',
+                fontSize: 32,
+                letterSpacing: -1,
+                color: colors.textPrimary,
+              }}
+            >
+              {preview.imageUrl ? 'Your first image' : 'What should we create?'}
             </Text>
+            {preview.imageUrl ? (
+              <>
+                <Image
+                  source={{ uri: preview.imageUrl }}
+                  style={{ width: '100%', aspectRatio: 1, borderRadius: 20 }}
+                />
+                <Text selectable style={styles.body}>
+                  {preview.prompt}
+                </Text>
+              </>
+            ) : (
+              <>
+                <ImagePresets
+                  disabled={busy}
+                  onPick={(prompt) => save({ prompt })}
+                />
+                <TextInput
+                  multiline
+                  editable={!busy}
+                  maxLength={1000}
+                  value={preview.prompt}
+                  onChangeText={(prompt) => save({ prompt })}
+                  style={styles.input}
+                  placeholder="Describe an image…"
+                  placeholderTextColor={colors.textMuted}
+                />
+              </>
+            )}
+            {!!error && (
+              <Text accessibilityRole="alert" style={styles.errorText}>
+                {error}
+              </Text>
+            )}
+            {!blocked && !preview.imageUrl ? (
+              <>
+                <ActionButton
+                  label="Generate free image"
+                  isLoading={busy}
+                  isDisabled={!preview.prompt.trim()}
+                  onPress={generate}
+                />
+                <Text style={styles.meta}>
+                  One free image per eligible iPhone. Further generations
+                  require an account and credits.
+                </Text>
+              </>
+            ) : (
+              <>
+                <ActionButton label="Continue to sign in" onPress={login} />
+                <Text style={styles.meta}>
+                  Continue with your prompt. Generating another image uses
+                  credits.
+                </Text>
+              </>
+            )}
           </>
         )}
       </ScrollView>
+      <View
+        style={{ flexDirection: 'row', backgroundColor: colors.bgSecondary }}
+      >
+        {(['Agent', 'Library', 'Create', 'Calendar', 'Apps'] as const).map(
+          (name) => (
+            <Pressable
+              key={name}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: name === tab }}
+              onPress={() => {
+                if (name === 'Agent' || name === 'Create') setTab(name);
+                else login();
+              }}
+              style={{
+                flex: 1,
+                alignItems: 'center',
+                paddingVertical: 12,
+                gap: 5,
+              }}
+            >
+              <SymbolView
+                name={
+                  (
+                    {
+                      Agent: 'sparkles',
+                      Library: 'photo.on.rectangle',
+                      Create: 'plus.circle.fill',
+                      Calendar: 'calendar',
+                      Apps: 'square.grid.2x2',
+                    } as const
+                  )[name]
+                }
+                size={23}
+                tintColor={tab === name ? colors.primary : colors.textMuted}
+              />
+              <Text
+                style={{
+                  fontSize: 12,
+                  color: tab === name ? colors.primary : colors.textMuted,
+                }}
+              >
+                {name}
+              </Text>
+            </Pressable>
+          ),
+        )}
+      </View>
     </SafeAreaView>
   );
 }

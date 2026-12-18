@@ -56,7 +56,9 @@ describe('App Routes Export Components', () => {
 
   it.each([
     '(tabs)/agent',
-    'generate',
+    '(tabs)/generate',
+    'compose',
+    'connections',
     'review',
     'batch/[approvalId]',
     '(tabs)/schedule',
