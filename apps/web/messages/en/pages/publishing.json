@@ -469,6 +469,7 @@
       "ingredient": "Ingredient",
       "notRecorded": "Not recorded",
       "openDraft": "Open draft",
+      "openSourceStory": "Open source story",
       "openWorkflowRun": "Open workflow run",
       "post": "Post",
       "recipe": "Recipe",

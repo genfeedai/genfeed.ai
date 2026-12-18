@@ -136,4 +136,62 @@ describe('TurboRunSummaryService assignee projection', () => {
       variantId: 'variant-1',
     });
   });
+
+  it('reads a news story, its approved draft, receipt and metrics from one item', async () => {
+    prisma.post.findMany.mockResolvedValue([
+      {
+        externalId: 'tweet-1',
+        id: 'post-1',
+        publishedAt: new Date('2026-08-19T12:00:00.000Z'),
+        retryCount: 0,
+        reviewVersionPinId: 'pin-1',
+        status: 'PUBLIC',
+        url: 'https://x.com/genfeed/status/1',
+      },
+    ]);
+    prisma.postAnalytics.findMany.mockResolvedValue([
+      {
+        engagementRate: 4,
+        postId: 'post-1',
+        totalComments: 2,
+        totalLikes: 30,
+        totalSaves: 1,
+        totalShares: 5,
+        totalViews: 900,
+      },
+    ]);
+
+    const summary = await service.toTurboRunSummary({
+      brandId: 'brand-1',
+      config: {},
+      createdAt: new Date('2026-08-19T10:00:00.000Z'),
+      id: 'run-1',
+      items: [
+        {
+          format: ContentFormat.IMAGE,
+          id: 'item-1',
+          opportunitySourceType: 'event',
+          opportunitySourceUrl: 'https://example.com/coffee',
+          opportunityTopic: 'Coffee prices fall',
+          postId: 'post-1',
+          reviewDecision: ReviewDecision.APPROVED,
+          status: TurboRunItemStatus.COMPLETED,
+        },
+      ],
+      organizationId: 'org-1',
+      status: TurboRunStatus.COMPLETED,
+    } as never);
+
+    expect(summary.items[0]).toMatchObject({
+      opportunitySourceUrl: 'https://example.com/coffee',
+      opportunityTopic: 'Coffee prices fall',
+      postExternalId: 'tweet-1',
+      postId: 'post-1',
+      postPublishedAt: '2026-08-19T12:00:00.000Z',
+      postTotalViews: 900,
+      postUrl: 'https://x.com/genfeed/status/1',
+      reviewDecision: ReviewDecision.APPROVED,
+      versionPinId: 'pin-1',
+    });
+  });
 });

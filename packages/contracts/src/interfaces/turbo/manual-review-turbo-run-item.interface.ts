@@ -24,6 +24,7 @@ export interface ManualReviewTurboRunItem {
   ingredientId?: string;
   mediaUrl?: string;
   opportunitySourceType?: 'trend' | 'event' | 'evergreen';
+  opportunitySourceUrl?: string;
   opportunityTopic?: string;
   platform?: string;
   postId?: string;

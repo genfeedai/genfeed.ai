@@ -128,6 +128,7 @@ export class TurboRunSummaryService {
             id: item.id,
             mediaUrl: item.mediaUrl,
             opportunitySourceType: item.opportunitySourceType,
+            opportunitySourceUrl: item.opportunitySourceUrl,
             opportunityTopic: item.opportunityTopic,
             platform: item.platform,
             postAvgEngagementRate: analytics?.avgEngagementRate,
