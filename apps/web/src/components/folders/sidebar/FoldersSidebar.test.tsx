@@ -1,5 +1,7 @@
 import type { IFolder } from '@genfeedai/contracts/interfaces';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import FoldersSidebar from '@/components/folders/sidebar/FoldersSidebar';
@@ -129,5 +131,83 @@ describe('FoldersSidebar navigation tree', () => {
     expect(folderContent).toHaveClass('gap-3');
     expect(allAssetsContent?.firstElementChild).toHaveClass('size-5');
     expect(folderContent?.firstElementChild).toHaveClass('size-5');
+  });
+
+  it('renames a folder from its row menu and closes the dialog on success', async () => {
+    const user = userEvent.setup();
+    const onRenameFolder = vi.fn().mockResolvedValue(undefined);
+    const folder = { id: 'folder-1', label: 'PAdel' } as IFolder;
+
+    render(
+      <NextIntlClientProvider
+        locale="en"
+        messages={{ ui: { collection: { moreActions: 'More actions' } } }}
+      >
+        <FoldersSidebar
+          folders={[folder]}
+          onRenameFolder={onRenameFolder}
+          onSelectFolder={vi.fn()}
+          variant="navigation"
+        />
+      </NextIntlClientProvider>,
+    );
+
+    expect(
+      screen.queryByRole('button', { name: 'Actions for All assets' }),
+    ).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Actions for PAdel' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Rename' }));
+
+    const input = await screen.findByLabelText('Folder name');
+    expect(input).toHaveValue('PAdel');
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+
+    await user.clear(input);
+    await user.type(input, '  Padel  ');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => {
+      expect(onRenameFolder).toHaveBeenCalledWith(folder, 'Padel');
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+  });
+
+  it('keeps the rename dialog open when renaming fails', async () => {
+    const user = userEvent.setup();
+    const onRenameFolder = vi
+      .fn()
+      .mockRejectedValue(new Error('rename failed'));
+    const folder = { id: 'folder-1', label: 'PAdel' } as IFolder;
+
+    render(
+      <NextIntlClientProvider
+        locale="en"
+        messages={{ ui: { collection: { moreActions: 'More actions' } } }}
+      >
+        <FoldersSidebar
+          folders={[folder]}
+          onRenameFolder={onRenameFolder}
+          onSelectFolder={vi.fn()}
+          variant="navigation"
+        />
+      </NextIntlClientProvider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Actions for PAdel' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Rename' }));
+
+    const input = await screen.findByLabelText('Folder name');
+    await user.clear(input);
+    await user.type(input, 'Padel');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => {
+      expect(onRenameFolder).toHaveBeenCalledWith(folder, 'Padel');
+    });
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByLabelText('Folder name')).toHaveValue('Padel');
   });
 });

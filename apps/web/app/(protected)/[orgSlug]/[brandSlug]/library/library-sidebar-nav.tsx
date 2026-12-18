@@ -10,8 +10,11 @@ import type { IFolder, IIngredient } from '@genfeedai/contracts/interfaces';
 import type { MenuItemConfig } from '@genfeedai/contracts/interfaces/ui/menu-config.interface';
 import { matchesMenuSearchParams } from '@helpers/navigation/menu-route-match.helper';
 import { openModal } from '@helpers/ui/modal/modal.helper';
+import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
+import { FoldersService } from '@services/content/folders.service';
 import { NotificationsService } from '@services/core/notifications.service';
+import { useQueryClient } from '@tanstack/react-query';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useMemo } from 'react';
 import FoldersSidebar from '@/components/folders/sidebar/FoldersSidebar';
@@ -22,7 +25,10 @@ import {
   LIBRARY_PLACE_MENU_ITEMS,
 } from '@/config/library-menu-items.config';
 import { useLibraryFolderMove } from '@/features/library/hooks/use-library-folder-move';
-import { useLibraryFolders } from '@/features/library/hooks/use-library-folders';
+import {
+  LIBRARY_FOLDERS_QUERY_KEY,
+  useLibraryFolders,
+} from '@/features/library/hooks/use-library-folders';
 
 import {
   normalizeProtectedPathname,
@@ -80,6 +86,25 @@ export default function LibrarySidebarNav() {
     refetch: refetchFolders,
   } = useLibraryFolders();
   const { moveToFolder } = useLibraryFolderMove();
+  const queryClient = useQueryClient();
+  const getFoldersService = useAuthedService((token: string) =>
+    FoldersService.getInstance(token),
+  );
+
+  const handleRenameFolder = async (folder: IFolder, label: string) => {
+    const notifications = NotificationsService.getInstance();
+    try {
+      const service = await getFoldersService();
+      await service.patch(folder.id, { label });
+      await queryClient.invalidateQueries({
+        queryKey: [LIBRARY_FOLDERS_QUERY_KEY],
+      });
+      notifications.success(`Renamed folder to ${label}`);
+    } catch (error) {
+      notifications.error('Failed to rename folder');
+      throw error;
+    }
+  };
 
   const handleFolderDrop = async (
     ingredient: IIngredient,
@@ -190,6 +215,7 @@ export default function LibrarySidebarNav() {
             onDropIngredient={(ingredient, folder) => {
               void handleFolderDrop(ingredient, folder);
             }}
+            onRenameFolder={handleRenameFolder}
             onSelectFolder={handleSelectFolder}
             selectedFolderId={selectedFolderId}
             variant="navigation"

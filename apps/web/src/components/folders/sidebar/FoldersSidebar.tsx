@@ -7,12 +7,25 @@ import type {
   IIngredient,
 } from '@genfeedai/contracts/interfaces';
 import { cn } from '@genfeedai/helpers/formatting/cn/cn.util';
+import CollectionItemActions from '@ui/collection/CollectionItemActions';
 import DropZoneFolder from '@ui/drag-drop/zone-folder/DropZoneFolder';
 import Loading from '@ui/loading/default/Loading';
 import { Button } from '@ui/primitives/button';
+import {
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@ui/primitives/dialog';
+import Field from '@ui/primitives/field';
+import { Form } from '@ui/primitives/form';
+import { Input } from '@ui/primitives/input';
+import { hoverRevealClassName } from '@ui/styles/hover-reveal';
 import { Text } from '@ui/typography/text';
-import { ChevronRight, Folder, Plus } from 'lucide-react';
-import { memo, useMemo, useState } from 'react';
+import { ChevronRight, Folder, Pencil, Plus } from 'lucide-react';
+import { type FormEvent, memo, useMemo, useState } from 'react';
 import type { FoldersSidebarProps } from '@/props/content/folders-sidebar.props';
 import { buildFolderTree, getFolderAncestorIds } from './folder-tree.util';
 
@@ -28,9 +41,37 @@ function FoldersSidebar({
   onSelectFolder,
   onDropIngredient,
   onCreateFolder,
+  onRenameFolder,
   isLoading = false,
   variant = 'panel',
 }: FoldersSidebarProps) {
+  const [renameTarget, setRenameTarget] = useState<IFolder | null>(null);
+  const [renameLabel, setRenameLabel] = useState('');
+  const [isRenaming, setIsRenaming] = useState(false);
+
+  const trimmedRenameLabel = renameLabel.trim();
+  const canSaveRename =
+    Boolean(renameTarget) &&
+    Boolean(trimmedRenameLabel) &&
+    trimmedRenameLabel !== renameTarget?.label.trim() &&
+    !isRenaming;
+
+  const handleRenameSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!renameTarget || !onRenameFolder || !canSaveRename) {
+      return;
+    }
+
+    setIsRenaming(true);
+    try {
+      await onRenameFolder(renameTarget, trimmedRenameLabel);
+      setRenameTarget(null);
+    } catch {
+      // Caller reports the failure; keep the dialog open so the user keeps their input.
+    } finally {
+      setIsRenaming(false);
+    }
+  };
   const folderTree = useMemo(() => buildFolderTree(folders), [folders]);
   /**
    * The branch holding the current folder is always open — you cannot be
@@ -76,6 +117,7 @@ function FoldersSidebar({
         onClick={() => onSelectFolder?.(folder)}
         className={cn(
           FOLDER_ROW_CLASS_NAME,
+          folder && onRenameFolder && '!pr-8',
           isSelected && '!bg-foreground/5 text-foreground',
         )}
         isSelected={isSelected}
@@ -112,7 +154,7 @@ function FoldersSidebar({
     return (
       <div className="flex flex-col gap-px" key={folder.id}>
         <div
-          className="relative flex items-center"
+          className="group relative flex items-center"
           style={{ paddingLeft: depth * FOLDER_DEPTH_INDENT }}
         >
           {hasChildren ? (
@@ -137,6 +179,26 @@ function FoldersSidebar({
             </Button>
           ) : null}
           {renderFolderRow(folder, hasChildren)}
+          {onRenameFolder ? (
+            <CollectionItemActions
+              className={cn(
+                'absolute right-1 top-1/2 -translate-y-1/2',
+                hoverRevealClassName(),
+              )}
+              overflow={[
+                {
+                  icon: <Pencil className="size-4" />,
+                  id: 'rename',
+                  label: 'Rename',
+                  onSelect: () => {
+                    setRenameLabel(folder.label);
+                    setRenameTarget(folder);
+                  },
+                },
+              ]}
+              overflowLabel={`Actions for ${folder.label}`}
+            />
+          ) : null}
         </div>
 
         {hasChildren && isOpen ? children.map(renderFolderNode) : null}
@@ -182,6 +244,58 @@ function FoldersSidebar({
             folderTree.map(renderFolderNode)
           )}
         </div>
+
+        <Dialog
+          open={renameTarget !== null}
+          onOpenChange={(open) => {
+            if (!open && !isRenaming) {
+              setRenameTarget(null);
+            }
+          }}
+        >
+          <DialogContent className="max-w-md">
+            <DialogHeader>
+              <DialogTitle>Rename folder</DialogTitle>
+            </DialogHeader>
+            <Form
+              className="min-h-0 flex-1"
+              onSubmit={(event) => void handleRenameSubmit(event)}
+            >
+              <DialogBody className="flex flex-col gap-4">
+                <Field label="Folder name">
+                  <Input
+                    aria-label="Folder name"
+                    autoFocus
+                    disabled={isRenaming}
+                    maxLength={120}
+                    onChange={(event) => setRenameLabel(event.target.value)}
+                    value={renameLabel}
+                  />
+                </Field>
+              </DialogBody>
+              <DialogFooter>
+                <Button
+                  isDisabled={isRenaming}
+                  onClick={() => setRenameTarget(null)}
+                  textTransform="none"
+                  variant={ButtonVariant.GHOST}
+                  withWrapper={false}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  isDisabled={!canSaveRename}
+                  isLoading={isRenaming}
+                  textTransform="none"
+                  type="submit"
+                  withWrapper={false}
+                >
+                  Save
+                </Button>
+              </DialogFooter>
+            </Form>
+          </DialogContent>
+        </Dialog>
       </div>
     );
   }

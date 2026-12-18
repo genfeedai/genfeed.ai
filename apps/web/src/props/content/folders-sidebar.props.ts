@@ -6,6 +6,7 @@ export interface FoldersSidebarProps {
   onSelectFolder?: (folder: IFolder | null) => void;
   onDropIngredient?: (ingredient: IIngredient, folder: IFolder | null) => void;
   onCreateFolder?: () => void;
+  onRenameFolder?: (folder: IFolder, label: string) => Promise<void> | void;
   isLoading?: boolean;
   variant?: 'navigation' | 'panel';
 }
