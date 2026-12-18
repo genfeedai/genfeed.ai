@@ -59,6 +59,9 @@ export class RequestOrganizationGate {
   private revision = 0;
   private held: HeldRequest[] = [];
   private readonly listeners = new Set<() => void>();
+  private readonly refusalListeners = new Set<
+    (organizationId: string) => void
+  >();
 
   public getPhase(): RequestOrganizationPhase {
     return this.phase;
@@ -87,6 +90,28 @@ export class RequestOrganizationGate {
     return () => {
       this.listeners.delete(listener);
     };
+  }
+
+  /** Called when the API refuses the confirmed organization. */
+  public subscribeToRefusals(
+    listener: (organizationId: string) => void,
+  ): () => void {
+    this.refusalListeners.add(listener);
+    return () => {
+      this.refusalListeners.delete(listener);
+    };
+  }
+
+  /**
+   * The API answered that this organization is not the session's active one.
+   * A refusal of a request sent for an organization that is no longer the
+   * confirmed one says nothing about the current one, so it is dropped.
+   */
+  public reportRefusal(organizationId: string): void {
+    if (this.getConfirmedOrganizationId() !== organizationId) return;
+    for (const listener of [...this.refusalListeners]) {
+      listener(organizationId);
+    }
   }
 
   public setUnscoped(): void {

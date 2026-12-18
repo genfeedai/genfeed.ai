@@ -1,4 +1,7 @@
-import { ORGANIZATION_CONTEXT_HEADER } from '@genfeedai/contracts/constants';
+import {
+  ORGANIZATION_CONTEXT_HEADER,
+  ORGANIZATION_CONTEXT_MISMATCH_MESSAGE,
+} from '@genfeedai/contracts/constants';
 import type { IHttpRequestOptions } from '@genfeedai/contracts/interfaces/utils/http-request-options.interface';
 import {
   clearRequestOrganizationId,
@@ -6,10 +9,11 @@ import {
   requestOrganizationGate,
   whenRequestOrganizationSettled,
 } from '@services/core/interceptor.service';
-import type {
-  AxiosAdapter,
-  AxiosRequestConfig,
-  InternalAxiosRequestConfig,
+import {
+  type AxiosAdapter,
+  AxiosError,
+  type AxiosRequestConfig,
+  type InternalAxiosRequestConfig,
 } from 'axios';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -212,5 +216,56 @@ describe('the API client while the organization is provisional', () => {
     // Provisional in between ended the confirmation the binding was made under.
     expect(await request.outcome()).toBe('cancelled');
     expect(sent).toEqual([]);
+  });
+});
+
+describe('an organization the API refuses', () => {
+  afterEach(() => {
+    clearRequestOrganizationId();
+    sent.length = 0;
+  });
+
+  /** An API that answers 403 with this detail. */
+  const refuseWith =
+    (detail: string): AxiosAdapter =>
+    async (config) => {
+      throw new AxiosError('refused', 'ERR_BAD_REQUEST', config, undefined, {
+        config,
+        data: { errors: [{ detail, status: '403', title: 'Forbidden' }] },
+        headers: {},
+        status: 403,
+        statusText: 'Forbidden',
+      });
+    };
+
+  it.each([
+    ['the session moved', ORGANIZATION_CONTEXT_MISMATCH_MESSAGE, ['org-a']],
+    ['the member lacks a permission', 'Insufficient permissions', []],
+  ])('reports the refusal only when %s', async (_name, detail, expected) => {
+    const refused: string[] = [];
+    const unsubscribe = requestOrganizationGate.subscribeToRefusals((id) => {
+      refused.push(id);
+    });
+    requestOrganizationGate.setConfirmed('org-a');
+
+    await expect(
+      new TenantService().read({ adapter: refuseWith(detail) }),
+    ).rejects.toBeDefined();
+    unsubscribe();
+
+    expect(refused).toEqual(expected);
+  });
+
+  it('drops the refusal of a request sent for an organization the tab left', () => {
+    const refused: string[] = [];
+    const unsubscribe = requestOrganizationGate.subscribeToRefusals((id) => {
+      refused.push(id);
+    });
+    requestOrganizationGate.setConfirmed('org-b');
+
+    requestOrganizationGate.reportRefusal('org-a');
+    unsubscribe();
+
+    expect(refused).toEqual([]);
   });
 });

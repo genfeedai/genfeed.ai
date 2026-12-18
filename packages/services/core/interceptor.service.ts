@@ -2,6 +2,8 @@ import { ModalEnum } from '@genfeedai/contracts';
 import { PUBLISHING_PAYMENT_REQUIRED_CODE } from '@genfeedai/contracts/api-types/contracts/publishing-payment.contract';
 import { X_POSTING_INSUFFICIENT_CREDITS_CODE } from '@genfeedai/contracts/api-types/contracts/x-posting-billing.contract';
 import {
+  ORGANIZATION_CONTEXT_HEADER,
+  ORGANIZATION_CONTEXT_MISMATCH_MESSAGE,
   UNATTRIBUTED_FORWARDED_HEADER,
   UNATTRIBUTED_FORWARDED_VALUE,
   WORKFLOW_MISSING_INPUT_CODE,
@@ -127,6 +129,32 @@ export function whenRequestOrganizationSettled(): Promise<
   Record<string, string>
 > {
   return requestOrganizationGate.whenSettledHeaders();
+}
+
+/**
+ * Tells the routed shell that the API refused this request because the
+ * session's active organization is no longer the one the request named. Every
+ * client that reads an API error calls it with the headers it sent.
+ */
+export function reportRequestOrganizationRefusal(
+  status: number,
+  detail: string | undefined,
+  sentHeaders: Record<string, unknown> | undefined,
+): void {
+  const organizationId = sentHeaders?.[ORGANIZATION_CONTEXT_HEADER];
+  if (
+    status === 403 &&
+    detail === ORGANIZATION_CONTEXT_MISMATCH_MESSAGE &&
+    typeof organizationId === 'string'
+  ) {
+    requestOrganizationGate.reportRefusal(organizationId);
+  }
+}
+
+export function subscribeToRequestOrganizationRefusals(
+  listener: (organizationId: string) => void,
+): () => void {
+  return requestOrganizationGate.subscribeToRefusals(listener);
 }
 
 /**
@@ -547,7 +575,8 @@ export abstract class HTTPBaseService {
     // receives the rejection below.
     // A post to X the wallet cannot pay for is the same paywall: it is refused
     // on the request with its own code.
-    const refusalCode = getJsonApiErrorMember(response.data)?.code;
+    const refusal = getJsonApiErrorMember(response.data);
+    const refusalCode = refusal?.code;
     if (
       typeof window !== 'undefined' &&
       (refusalCode === INSUFFICIENT_CREDITS_ERROR_CODE ||
@@ -563,6 +592,12 @@ export abstract class HTTPBaseService {
     ) {
       openModal(ModalEnum.PUBLISHING_PAYMENT_REQUIRED);
     }
+
+    reportRequestOrganizationRefusal(
+      response.status,
+      refusal?.detail,
+      request?.headers,
+    );
 
     // In production, sanitize error data. Throw a real Error (not a plain
     // object) so unhandled-rejection reporting gets a stack and a readable

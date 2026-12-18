@@ -72,6 +72,7 @@ vi.mock('@genfeedai/services/core/interceptor.service', () => ({
   cancelAndClearAllServiceInstances: cancelAndClearServicesMock,
   setProvisionalRequestOrganization: setProvisionalOrganizationMock,
   setRequestOrganizationId: setRequestOrganizationIdMock,
+  subscribeToRequestOrganizationRefusals: () => () => undefined,
 }));
 
 vi.mock('@genfeedai/services/core/logger.service', () => ({

@@ -11,6 +11,7 @@ import {
   cancelAndClearAllServiceInstances,
   setProvisionalRequestOrganization,
   setRequestOrganizationId,
+  subscribeToRequestOrganizationRefusals,
 } from '@genfeedai/services/core/interceptor.service';
 import { OrganizationsService } from '@genfeedai/services/organization/organizations.service';
 import { useQueryClient } from '@tanstack/react-query';
@@ -194,6 +195,15 @@ export function RoutedOrganizationProvider({
       controller.release();
     };
   }, [controller]);
+
+  // use-effect-audit: ignore subscribes to the API refusing this tab's organization
+  useEffect(
+    () =>
+      subscribeToRequestOrganizationRefusals((organizationId) => {
+        controller.handleRequestOrganizationRefused(organizationId);
+      }),
+    [controller],
+  );
 
   const retry = useCallback(() => controller.retry(), [controller]);
   const refreshOrganizations = useCallback(

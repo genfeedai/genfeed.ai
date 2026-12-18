@@ -2,8 +2,14 @@ import {
   type AuthTokenGetter,
   resolveAuthToken,
 } from '@helpers/auth/auth.helper';
-import { whenRequestOrganizationSettled } from '@services/core/interceptor.service';
-import { getJsonApiErrorMessage } from '@services/core/json-api-error-message';
+import {
+  reportRequestOrganizationRefusal,
+  whenRequestOrganizationSettled,
+} from '@services/core/interceptor.service';
+import {
+  getJsonApiErrorMember,
+  getJsonApiErrorMessage,
+} from '@services/core/json-api-error-message';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || '/v1';
 
@@ -130,6 +136,23 @@ function readErrorMessage(errorData: unknown, status: number): string {
   return getJsonApiErrorMessage(errorData, `HTTP error ${status}`);
 }
 
+async function readApiError(
+  response: Response,
+  sentHeaders: Record<string, string>,
+): Promise<ApiError> {
+  const errorData: unknown = await response.json().catch(() => ({}));
+  reportRequestOrganizationRefusal(
+    response.status,
+    getJsonApiErrorMember(errorData)?.detail,
+    sentHeaders,
+  );
+  return new ApiError(
+    response.status,
+    readErrorMessage(errorData, response.status),
+    errorData,
+  );
+}
+
 async function request<T>(
   endpoint: string,
   options: FetchOptions = {},
@@ -138,24 +161,17 @@ async function request<T>(
 
   // Headers are applied after the spread so a caller passing provider headers
   // (BYOK execution keys) extends the defaults instead of replacing them.
-  const config: RequestInit = {
-    ...options,
-    headers: await buildHeaders(
-      { 'Content-Type': 'application/json' },
-      options.headers,
-      url,
-    ),
-  };
+  const headers = await buildHeaders(
+    { 'Content-Type': 'application/json' },
+    options.headers,
+    url,
+  );
+  const config: RequestInit = { ...options, headers };
 
   const response = await fetch(url, config);
 
   if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}));
-    throw new ApiError(
-      response.status,
-      readErrorMessage(errorData, response.status),
-      errorData,
-    );
+    throw await readApiError(response, headers);
   }
 
   return response.json();
@@ -174,22 +190,18 @@ async function uploadFile<T>(
   formData.append('file', file);
 
   // No Content-Type: the browser sets it with the multipart boundary.
+  const headers = await buildHeaders({}, options.headers, url);
   const config: RequestInit = {
     ...options,
     body: formData,
-    headers: await buildHeaders({}, options.headers, url),
+    headers,
     method: 'POST',
   };
 
   const response = await fetch(url, config);
 
   if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}));
-    throw new ApiError(
-      response.status,
-      readErrorMessage(errorData, response.status),
-      errorData,
-    );
+    throw await readApiError(response, headers);
   }
 
   return response.json();

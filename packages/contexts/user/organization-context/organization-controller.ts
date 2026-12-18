@@ -89,6 +89,14 @@ export const VERIFICATION_FAILED_MESSAGE =
  */
 export const ROUTE_CONFIRMATION_TIMEOUT_MS = 20_000;
 
+/**
+ * How often a tab follows the session again after the API refused its
+ * organization. Past this the two do not settle, and the page ends in the
+ * failed state with Retry instead of reloading its data for ever.
+ */
+const MAX_REFUSAL_RECOVERIES = 3;
+const REFUSAL_RECOVERY_WINDOW_MS = 60_000;
+
 class RouteConfirmationTimeoutError extends Error {
   constructor() {
     super('Route confirmation timed out');
@@ -265,6 +273,8 @@ export class OrganizationController {
   private switchConfirmation: { organizationId: string; slug: string } | null =
     null;
   private switchRouteTimer: ReturnType<typeof setTimeout> | null = null;
+  // When the last recoveries from a refused organization started.
+  private refusalRecoveries: number[] = [];
 
   constructor(private readonly ports: OrganizationControllerPorts) {}
 
@@ -592,7 +602,6 @@ export class OrganizationController {
     const activeOrganization = organizations.find(
       (organization) => organization.isActive,
     );
-    let hasSwitchedOrganization = false;
     if (activeOrganization?.id !== target.id) {
       this.ports.reportMismatch('route-auth-mismatch');
       if (this.isCurrentGeneration(generation, routeSlug)) {
@@ -613,7 +622,9 @@ export class OrganizationController {
         return;
       }
       await initialService.switchOrganization(target.id);
-      hasSwitchedOrganization = true;
+      // The session has moved whatever becomes of this reconciliation: a tab
+      // that is not told keeps sending the organization it left.
+      this.ports.broadcastChange();
       // A confirmation that timed out or was overtaken must not clear the
       // tenant state a newer reconciliation has already confirmed.
       if (!this.isCurrentGeneration(generation, routeSlug)) {
@@ -635,9 +646,6 @@ export class OrganizationController {
     }
 
     if (this.isCurrentGeneration(generation, routeSlug)) {
-      if (hasSwitchedOrganization) {
-        this.ports.broadcastChange();
-      }
       this.confirmRequestOrganization(confirmedOrganization.id);
       this.setState({
         confirmedOrganizationId: confirmedOrganization.id,
@@ -773,6 +781,9 @@ export class OrganizationController {
     // so there is no list read before it.
     await service.switchOrganization(target.id);
     progress.isActivated = true;
+    // Told now, not once confirmed: the session has moved even if this switch
+    // is overtaken or its verification fails.
+    this.ports.broadcastChange();
 
     const confirmedOrganizations = await readOrganizationsAfterActivation(
       service,
@@ -793,7 +804,6 @@ export class OrganizationController {
     if (this.generation !== generation) {
       return;
     }
-    this.ports.broadcastChange();
     const confirmation = {
       organizationId: confirmedTarget.id,
       slug: confirmedTarget.slug,
@@ -882,7 +892,46 @@ export class OrganizationController {
     ) {
       return;
     }
+    this.followActiveOrganization();
+  }
 
+  /**
+   * The API refused the organization this tab is confirmed on: the session
+   * moved and no other tab said so (another browser or device, or a lost
+   * message). The tab follows the session like it does for another tab's
+   * change; it never activates its own organization back.
+   */
+  public handleRequestOrganizationRefused(organizationId: string): void {
+    if (
+      !this.routeSlug ||
+      this.state.status !== 'matched' ||
+      this.state.confirmedOrganizationId !== organizationId
+    ) {
+      return;
+    }
+
+    const now = Date.now();
+    this.refusalRecoveries = this.refusalRecoveries.filter(
+      (startedAt) => now - startedAt < REFUSAL_RECOVERY_WINDOW_MS,
+    );
+    if (this.refusalRecoveries.length >= MAX_REFUSAL_RECOVERIES) {
+      this.generation += 1;
+      this.releaseRequestOrganization();
+      this.ports.reportMismatch('cross-tab-sync-failed');
+      this.setState((current) => ({
+        ...current,
+        confirmedOrganizationId: null,
+        confirmedOrganizationSlug: null,
+        status: 'failed',
+      }));
+      return;
+    }
+    this.refusalRecoveries.push(now);
+    this.followActiveOrganization();
+  }
+
+  /** Reads which organization the session acts for, and moves there. */
+  private followActiveOrganization(): void {
     const generation = this.generation + 1;
     this.generation = generation;
     this.clearSwitchConfirmation();
