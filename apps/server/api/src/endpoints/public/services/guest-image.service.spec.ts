@@ -1,5 +1,5 @@
 import type { CacheService } from '@api/services/cache/cache.service';
-import type { ConfigService } from '@libs/config/config.service';
+import { asConfigService } from '@libs/config/config.mock';
 import { afterEach, expect, it, vi } from 'vitest';
 import {
   readDeviceCheckKey,
@@ -61,7 +61,7 @@ it('refuses the trial when the key client cannot load, and tries the load again'
   const withLock = vi.fn();
   const service = new GuestImageService(
     { withLock } as unknown as CacheService,
-    { get: () => 'fake' } as unknown as ConfigService,
+    asConfigService({ get: () => 'fake' }),
   );
   const unavailable = 'The free image is unavailable right now.';
   await expect(service.generate('device', 'flowers')).rejects.toThrow(
