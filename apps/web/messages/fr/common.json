@@ -1033,6 +1033,8 @@
     "workspace": "Espace de travail"
   },
   "menu": {
+    "agentPolicies": "Règles des agents",
+    "agentConnections": "Connexions aux agents",
     "overview": "Vue d’ensemble",
     "inbox": "Boîte de réception",
     "tasks": "Tâches",
@@ -1136,6 +1138,7 @@
     "connectors": "Connecteurs",
     "help": "Aide",
     "settings": "Paramètres",
+    "searchConnectors": "Rechercher des connecteurs",
     "searchSettings": "Rechercher dans les paramètres",
     "noSettingsMatch": "Aucun paramètre ne correspond à « {query} ».",
     "organizationSettings": "Paramètres de l’organisation",
@@ -2945,6 +2948,7 @@
       "statsTotal": "Total",
       "statsActive": "Actives",
       "statsCompleted": "Terminées",
+      "statsCancelled": "Annulées",
       "statsFailed": "Échouées",
       "statsCredits": "Crédits",
       "statsDegraded": "Les statistiques peuvent être obsolètes ; nouvelle tentative en cours.",

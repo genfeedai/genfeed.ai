@@ -108,6 +108,7 @@
   "manage": "Gestionar",
   "needsReconnect": "Requiere reconexión",
   "reconnectReason": {
+    "partialScopes": "Faltan permisos. Vuelve a conectar.",
     "disconnected": "Conexión perdida. Haz clic para reconectar.",
     "expired": "El acceso ha caducado. Haz clic para reconectar.",
     "noIdentity": "El inicio de sesión no se completó. Haz clic para reconectar."

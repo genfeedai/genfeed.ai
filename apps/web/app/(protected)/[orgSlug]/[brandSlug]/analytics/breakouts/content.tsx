@@ -20,6 +20,7 @@ import { useSearchParams } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
 import BrandRequiredState from '@/components/states/BrandRequiredState';
+import { analyticsPostLabel } from '@/features/analytics/components/analytics-post-label';
 import type { BreakoutResponsesContentProps } from '@/features/analytics/props/breakout-response-detail.props';
 import BreakoutResponseDetail from './response-detail';
 
@@ -149,18 +150,32 @@ function ScopedBreakoutResponses({
               </div>
               <Text as="p" size="sm" className="break-all">
                 {t('originalPost', {
-                  externalId: response.source.externalId,
+                  externalId: analyticsPostLabel(
+                    {
+                      platform: response.platform,
+                      contentType: response.source.format,
+                      publishedAt: response.source.publishedAt,
+                    },
+                    locale,
+                  ),
                 })}
               </Text>
               <Text as="p" size="sm">
                 {response.trigger?.ratio == null
                   ? t('ratioUnavailable')
                   : t('ratioMedian', {
-                      ratio: response.trigger.ratio.toLocaleString(locale),
+                      ratio: response.trigger.ratio.toLocaleString(locale, {
+                        maximumFractionDigits: 1,
+                      }),
                     })}
               </Text>
               <Text as="p" color="muted" size="sm">
-                {t('detectedAt', { detectedAt: response.detectedAt })}
+                {t('detectedAt', {
+                  detectedAt: new Date(response.detectedAt).toLocaleString(
+                    locale,
+                    { dateStyle: 'medium', timeStyle: 'short' },
+                  ),
+                })}
               </Text>
               <Text as="p" size="sm">
                 {t('responseState', {
@@ -169,7 +184,14 @@ function ScopedBreakoutResponses({
               </Text>
               <Button
                 ariaLabel={t('inspectLabel', {
-                  externalId: response.source.externalId,
+                  externalId: analyticsPostLabel(
+                    {
+                      platform: response.platform,
+                      contentType: response.source.format,
+                      publishedAt: response.source.publishedAt,
+                    },
+                    locale,
+                  ),
                 })}
                 onClick={() => setSelectedId(response.id)}
               >

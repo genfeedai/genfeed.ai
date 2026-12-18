@@ -73,7 +73,10 @@ export default function AccountStatusIcons({
 }: AccountStatusIconsProps) {
   const translate = useTranslations('pages.brandSocialMedia');
   const needsReconnect =
-    getAccountConnectionStatus(connection) === 'needsReconnect';
+    getAccountConnectionStatus({
+      ...connection,
+      accountHealth: healthOverride ?? connection.accountHealth,
+    }) === 'needsReconnect';
 
   // `healthOverride` is the live-fetched health for the brand; the connection's
   // own `accountHealth` is whatever the brand payload carried. Prefer the

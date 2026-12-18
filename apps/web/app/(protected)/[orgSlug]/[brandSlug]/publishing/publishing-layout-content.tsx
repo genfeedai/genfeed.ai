@@ -53,6 +53,7 @@ function PublishingLayoutContentContent({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const { href } = useOrgUrl();
   const { credentials } = useBrand();
+  const menu = useTranslations('common.menu');
   const translate = useTranslations('pages.publishing.layout');
   // Posts, Calendar and the other Publishing pages share this layout, so the
   // page header names the page the menu has open, not the section.
@@ -125,7 +126,11 @@ function PublishingLayoutContentContent({ children }: { children: ReactNode }) {
           // narrows the page (see the `@…/publishing:` tiers below and in the
           // posts library toolbar) instead of wrapping onto a second row.
           className="@container/publishing"
-          label={breadcrumbPageLabel || translate('title')}
+          label={
+            routeSuffix[0] === 'approvals'
+              ? menu('approvals')
+              : breadcrumbPageLabel || translate('title')
+          }
           icon={Newspaper}
           titleVisibility="sr-only"
           leading={leadingNode}

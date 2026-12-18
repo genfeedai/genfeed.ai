@@ -297,7 +297,7 @@
     "apps/web/src/features/settings/search/use-settings-commands-registration.ts": 1,
     "apps/web/src/features/settings/search/use-settings-navigation.ts": 1,
     "apps/web/src/features/streaks/components/StreakNotificationsBridge.tsx": 1,
-    "apps/web/src/features/streaks/streaks-page.tsx": 2,
+    "apps/web/src/features/streaks/streaks-page.tsx": 1,
     "apps/web/src/features/studio/editor/EditorPreview.tsx": 1,
     "apps/web/src/features/studio/editor/EditorProjectsList.tsx": 1,
     "apps/web/src/features/studio/editor/EditorWorkspace.tsx": 1,

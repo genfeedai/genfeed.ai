@@ -68,15 +68,22 @@ export default function AccountsTable({
   unavailablePlatforms,
 }: AccountsTableProps) {
   const translate = useTranslations('pages.brandSocialMedia');
-  const sortedConnections = useMemo(
-    () => sortConnections(connections),
-    [connections],
-  );
   const healthByCredentialId = useMemo(
     () => buildHealthByCredentialId(accountHealth),
     [accountHealth],
   );
-
+  const sortedConnections = useMemo(
+    () =>
+      sortConnections(
+        connections.map((connection) => ({
+          ...connection,
+          accountHealth:
+            healthByCredentialId.get(connection.credentialId) ??
+            connection.accountHealth,
+        })),
+      ),
+    [connections, healthByCredentialId],
+  );
   const columns = useMemo<TableColumn<BrandDetailSocialConnection>[]>(
     () => [
       {

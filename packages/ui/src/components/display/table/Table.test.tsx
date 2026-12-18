@@ -505,6 +505,21 @@ describe('Table', () => {
     );
   });
 
+  it('does not present a page-local sort as the order of the whole result', () => {
+    render(
+      <Table
+        isPaginated
+        items={[
+          { id: 'one', name: 'First' },
+          { id: 'two', name: 'Second' },
+        ]}
+        columns={[{ header: 'Name', key: 'name' }]}
+        getRowKey={(item) => item.id}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: 'Name' })).toBeNull();
+    expect(screen.getByRole('columnheader', { name: 'Name' })).toBeVisible();
+  });
   it('exposes controlled sortable column headers', () => {
     const onSortChange = vi.fn();
     const { rerender } = render(

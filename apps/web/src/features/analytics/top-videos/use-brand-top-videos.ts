@@ -40,8 +40,18 @@ const VIDEO_TIMEFRAME_MS = {
   [Timeframe.D7]: 7 * 24 * 60 * 60 * 1000,
 } as const;
 
+const DEFAULT_DESCRIPTION = /^Default Description$/i;
 export function normalizeBrandVideo(video: Video): ITrendVideo {
   const ingredient = video as IVideo;
+  const metadata =
+    typeof ingredient.metadata === 'object' ? ingredient.metadata : undefined;
+  const prompt =
+    typeof ingredient.prompt === 'object' ? ingredient.prompt : undefined;
+  const description = (video.metadataDescription || metadata?.description)
+    ?.trim()
+    .replace(DEFAULT_DESCRIPTION, '');
+  const signature =
+    ingredient.promptText || ingredient.generationPrompt || prompt?.original;
   const evaluation = ingredient.evaluation;
   const evaluationData = evaluation?.data;
   const actualPerformance = evaluationData?.actualPerformance;
@@ -53,7 +63,7 @@ export function normalizeBrandVideo(video: Video): ITrendVideo {
 
   return {
     creatorHandle: brand?.label || 'Your brand',
-    description: video.metadataDescription || undefined,
+    description: description || signature || undefined,
     engagementRate: actualPerformance?.engagementRate ?? 0,
     id: video.id || '',
     persuasionHighlight: getPersuasionHighlight(
@@ -68,12 +78,17 @@ export function normalizeBrandVideo(video: Video): ITrendVideo {
       'genfeed',
     publishedAt: ingredient.publishedAt || video.createdAt,
     thumbnailUrl: video.thumbnailUrl,
-    title: video.metadataLabel || video.id?.slice(0, 8) || 'Untitled video',
+    title:
+      video.metadataLabel?.trim() ||
+      metadata?.label?.trim() ||
+      description?.slice(0, 120) ||
+      signature?.trim().slice(0, 120) ||
+      'Untitled video',
     velocity: actualPerformance?.engagement ?? 0,
     videoUrl: video.ingredientUrl,
     viralScore:
       engagementScores?.viralityPotential ?? evaluationData?.overallScore ?? 0,
-    views: actualPerformance?.views ?? 0,
+    views: actualPerformance?.views ?? undefined,
   };
 }
 

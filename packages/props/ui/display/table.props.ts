@@ -163,6 +163,8 @@ interface TableBaseProps<T> {
 
   // Visually hide column headers (sr-only for accessibility)
   hideHeader?: boolean;
+  /** Only part of the result is loaded. Header sorting requires a controlled order. */
+  isPaginated?: boolean;
 
   /**
    * Stick the column header, and any group heading, under the page header

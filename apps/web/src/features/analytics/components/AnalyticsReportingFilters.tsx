@@ -2,6 +2,7 @@
 
 import { useAnalyticsContext } from '@contexts/analytics/analytics-context';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
+import type { FilterMenuProps } from '@genfeedai/props/ui/forms/filter-menu.props';
 import { getDateRangeWithDefaults } from '@helpers/utils/date-range.util';
 import { useAuthedQuery } from '@hooks/auth/use-authed-query/use-authed-query';
 import { useCollectionScope } from '@hooks/navigation/use-collection-scope/use-collection-scope';
@@ -14,7 +15,10 @@ import { useTranslations } from 'next-intl';
 import { buildAnalyticsPerformanceQuery } from '@/features/analytics/reporting-selection';
 
 /** The same URL-backed selection feeds totals, charts and destination rankings. */
-export default function AnalyticsReportingFilters() {
+export default function AnalyticsReportingFilters({
+  facets,
+  onClear,
+}: Partial<Pick<FilterMenuProps, 'facets' | 'onClear'>> = {}) {
   const translate = useTranslations('pages.analytics.reporting');
   const { dateRange, filters, setFilter } = useAnalyticsContext();
   const { organizationId, brandId } = useCollectionScope();
@@ -62,11 +66,14 @@ export default function AnalyticsReportingFilters() {
       className="flex flex-wrap items-center gap-3"
     >
       <FilterMenu
+        isAttached={Boolean(facets)}
         onClear={() => {
+          onClear?.();
           setFilter('platform', undefined);
           setFilter('credentialId', undefined);
         }}
         facets={[
+          ...(facets ?? []),
           {
             key: 'platform',
             label: translate('network'),
@@ -140,7 +147,7 @@ export default function AnalyticsReportingFilters() {
           },
         ]}
       />
-      <p className="text-xs text-muted-foreground" aria-live="polite">
+      <p className="sr-only" aria-live="polite">
         {translate('scope', {
           startDate,
           endDate,

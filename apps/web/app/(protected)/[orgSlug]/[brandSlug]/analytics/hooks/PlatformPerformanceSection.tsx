@@ -20,7 +20,7 @@ export default function PlatformPerformanceSection({ topPlatforms }: Props) {
           key={platformData.platform}
           data-testid={`hook-platform-${platformData.platform}`}
         >
-          <div className="space-y-4 p-4">
+          <div className="space-y-2">
             <PlatformBadge platform={platformData.platform} />
             <div className="grid grid-cols-2 gap-3 text-sm">
               <MetricItem

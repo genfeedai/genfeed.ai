@@ -8,8 +8,8 @@ export const generateMetadata = createPageMetadata('Analytics Overview');
 export default function AnalyticsOverviewPage() {
   return (
     <>
-      <DailyCoach />
       <AnalyticsOverview scope={PageScope.BRAND} />
+      <DailyCoach />
     </>
   );
 }

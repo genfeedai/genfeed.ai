@@ -12,8 +12,8 @@ export function executionsHistoryLocator(page: Page): Locator {
     .getByRole('link', { name: 'View Details' })
     .or(page.getByRole('columnheader', { name: /^Workflow$/i }))
     .or(page.getByRole('heading', { name: /no executions yet/i }))
-    .or(page.getByText(/no workflow executions yet/i))
-    .or(page.getByText('Recent Runs'))
+    .or(page.getByText(/no runs yet/i))
+    .or(page.getByText('Runs'))
     .or(page.getByText('Open Automations'));
 }
 

@@ -113,18 +113,14 @@ describe('MissionControl', () => {
   it('keeps header tools available and offers retry without an empty-list message on failure', async () => {
     state.isError = true;
     render(<MissionControl />);
+    expect(screen.getByRole('heading', { name: 'Runs' })).toBeInTheDocument();
     expect(
-      screen.getByRole('heading', { name: 'Workflow Executions' }),
-    ).toBeInTheDocument();
-    expect(
-      screen
-        .getByPlaceholderText('Search workflow executions')
-        .closest('header'),
+      screen.getByPlaceholderText('Search runs').closest('header'),
     ).not.toBeNull();
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Workflow executions could not be loaded.',
     );
-    expect(screen.queryByText('No workflow executions yet.')).toBeNull();
+    expect(screen.queryByText('No runs yet.')).toBeNull();
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     });
@@ -132,10 +128,9 @@ describe('MissionControl', () => {
   });
   it('distinguishes a filtered empty result and lets the user clear it', () => {
     render(<MissionControl />);
-    fireEvent.change(
-      screen.getByPlaceholderText('Search workflow executions'),
-      { target: { value: 'missing' } },
-    );
+    fireEvent.change(screen.getByPlaceholderText('Search runs'), {
+      target: { value: 'missing' },
+    });
     expect(
       screen.getByText('No workflow executions match your search.'),
     ).toBeInTheDocument();
@@ -143,9 +138,7 @@ describe('MissionControl', () => {
       name: 'Clear search',
     });
     fireEvent.click(clearButtons[clearButtons.length - 1]);
-    expect(
-      screen.getByPlaceholderText('Search workflow executions'),
-    ).toHaveValue('');
-    expect(screen.getByText('No workflow executions yet.')).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('Search runs')).toHaveValue('');
+    expect(screen.getByText('No runs yet.')).toBeInTheDocument();
   });
 });

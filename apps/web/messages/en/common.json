@@ -2446,7 +2446,7 @@
       "columnStarted": "Started",
       "columnStatus": "Status",
       "creditsSuffix": "credits",
-      "empty": "No workflow executions yet.",
+      "empty": "No runs yet.",
       "noNodeResults": "No node results recorded yet.",
       "unavailableWorkflow": "Workflow unavailable",
       "recentRuns": "Recent runs",
@@ -2464,6 +2464,7 @@
       "statsTotal": "Total",
       "statsActive": "Active",
       "statsCompleted": "Completed",
+      "statsCancelled": "Cancelled",
       "statsFailed": "Failed",
       "statsCredits": "Credits",
       "statsDegraded": "Statistics may be outdated; retrying.",
@@ -3061,7 +3062,7 @@
         }
       },
       "title": "Discovery",
-      "searchPlaceholder": "Search the Desk",
+      "searchPlaceholder": "Search signals",
       "signalsLoading": "Loading",
       "signalsCount": "{count} signals",
       "viewToggle": {
@@ -3658,6 +3659,7 @@
     "connectors": "Connectors",
     "help": "Help",
     "settings": "Settings",
+    "searchConnectors": "Search connectors",
     "searchSettings": "Search settings",
     "noSettingsMatch": "No settings match “{query}”.",
     "organizationSettings": "Organization settings",
@@ -3911,6 +3913,8 @@
     }
   },
   "menu": {
+    "agentPolicies": "Agent policies",
+    "agentConnections": "Agent connections",
     "overview": "Overview",
     "inbox": "Inbox",
     "tasks": "Tasks",

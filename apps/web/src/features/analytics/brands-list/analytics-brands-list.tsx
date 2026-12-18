@@ -252,6 +252,7 @@ export default function AnalyticsBrandsList({
         ]}
       />
       <Table
+        isPaginated
         ariaLabel={translate('brands')}
         items={brandsData}
         isLoading={isLoading}
@@ -410,7 +411,9 @@ export default function AnalyticsBrandsList({
       <div className="mt-4">
         <AutoPagination
           showTotal
-          totalLabel="brands"
+          totalLabel={
+            totalBrands === 1 ? translate('brand') : translate('brands')
+          }
           totals={
             brandsResponse
               ? {

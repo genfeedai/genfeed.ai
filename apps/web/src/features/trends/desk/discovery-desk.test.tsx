@@ -421,7 +421,7 @@ describe('DiscoveryDesk', () => {
   it('puts search on the left of the module topbar', () => {
     render(<DiscoveryDesk />);
 
-    const search = screen.getByPlaceholderText('Search the Desk');
+    const search = screen.getByPlaceholderText('Search signals');
     expect(
       search.closest('[data-testid="section-topbar-leading"]'),
     ).not.toBeNull();
@@ -503,7 +503,7 @@ describe('DiscoveryDesk', () => {
 
     render(<DiscoveryDesk />);
 
-    const search = screen.getByPlaceholderText('Search the Desk');
+    const search = screen.getByPlaceholderText('Search signals');
     expect(
       search.closest('[data-testid="section-topbar-leading"]'),
     ).not.toBeNull();

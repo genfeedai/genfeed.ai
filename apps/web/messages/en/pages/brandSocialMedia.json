@@ -108,6 +108,7 @@
   "manage": "Manage",
   "needsReconnect": "Needs reconnect",
   "reconnectReason": {
+    "partialScopes": "Permissions missing. Reconnect to restore access.",
     "disconnected": "Connection lost. Click to reconnect.",
     "expired": "Access expired. Click to reconnect.",
     "noIdentity": "Sign-in didn't finish. Click to reconnect."

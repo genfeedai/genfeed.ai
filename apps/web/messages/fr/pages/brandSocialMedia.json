@@ -108,6 +108,7 @@
   "manage": "Gérer",
   "needsReconnect": "Reconnexion requise",
   "reconnectReason": {
+    "partialScopes": "Autorisations manquantes. Reconnectez le compte.",
     "disconnected": "Connexion perdue. Cliquez pour vous reconnecter.",
     "expired": "Accès expiré. Cliquez pour vous reconnecter.",
     "noIdentity": "La connexion n’a pas abouti. Cliquez pour vous reconnecter."

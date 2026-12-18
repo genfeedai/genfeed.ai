@@ -10,6 +10,7 @@ import Container from '@ui/layout/container/Container';
 import SubbarControls from '@ui/layout/subbar-controls/SubbarControls';
 import FormDateRangePicker from '@ui/primitives/date-range-picker';
 import { ChartColumn } from 'lucide-react';
+import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 
 import AnalyticsWorkSurfaceAdapter, {
@@ -28,6 +29,10 @@ function AnalyticsLayoutContent({ children }: LayoutProps) {
   const translate = useTranslations('pages.analytics.layout');
   // Overview, Hooks, Insights and the other Analytics pages share this layout,
   // so the page header names the page the menu has open, not the section.
+  const path = usePathname();
+  const hasReportingPeriod = !['breakouts', 'streaks', 'insights'].includes(
+    path?.split('/').filter(Boolean).at(-1) ?? '',
+  );
   const { breadcrumbPageLabel } = useSidebarNavigation();
 
   return (
@@ -43,11 +48,13 @@ function AnalyticsLayoutContent({ children }: LayoutProps) {
         <SubbarControls
           filters={toolbarNode}
           dateRange={
-            <FormDateRangePicker
-              onChange={setDateRange}
-              defaultPreset={Timeframe.D7}
-              value={dateRange}
-            />
+            hasReportingPeriod && (
+              <FormDateRangePicker
+                onChange={setDateRange}
+                defaultPreset={Timeframe.D7}
+                value={dateRange}
+              />
+            )
           }
         />
       }
