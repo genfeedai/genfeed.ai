@@ -485,6 +485,7 @@ async function seedEntry(
   // The reviewer is matched in the write itself: an operator may have approved
   // this contract since it was read, and a schema refresh never replaces that.
   if (refreshFliq && !isForced) {
+    // sql-risk-audit: ignore bulk-write-tenant-review -- ModelProviderContract is platform catalog data with no tenant column; the unique provider/endpoint/version key bounds this compare-and-set to one row.
     const updated = await prisma.modelProviderContract.updateMany({
       data: refreshed,
       where: {
