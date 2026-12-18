@@ -12,7 +12,7 @@ export interface RateChangeBelowCost {
 /**
  * The changed variants whose new provider cost is above what we charge today.
  * Our current price for a variant is its approved provider rate through the
- * generation margin, so a rise of more than the multiplier is a loss on every
+ * applicable billing margin, so a rise of more than the multiplier is a loss on every
  * run until the new rate is approved. New and removed variants have no price to
  * compare, so they do not count.
  */

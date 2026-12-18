@@ -3,6 +3,7 @@ import type { AgentGoalsService } from '@api/collections/agent-goals/services/ag
 import type { CreditsUtilsService } from '@api/collections/credits/services/credits.utils.service';
 import type { SocialInboxService } from '@api/collections/social-inbox/services/social-inbox.service';
 import type { UsersService } from '@api/collections/users/services/users.service';
+import { TenantContextInterceptor } from '@api/helpers/interceptors/tenant-context/tenant-context.interceptor';
 import type { AgentChatModelRegistryService } from '@api/services/agent-orchestrator/agent-chat-model-registry.service';
 import type { AgentModelAccessService } from '@api/services/agent-orchestrator/agent-model-access.service';
 import { AgentOrchestratorController } from '@api/services/agent-orchestrator/agent-orchestrator.controller';
@@ -11,6 +12,8 @@ import { AgentChatBodyDto } from '@api/services/agent-orchestrator/dto/agent-cha
 import { AgentType } from '@genfeedai/contracts';
 import type { AgentArtifactReference } from '@genfeedai/contracts/interfaces';
 import { createMockLogger } from '@libs/logger/logger.mock';
+import type { ExecutionContext } from '@nestjs/common';
+import { defer, firstValueFrom } from 'rxjs';
 
 const identity = vi.hoisted(() => ({
   metadataUserId: 'cuser000000000000000000001',
@@ -26,6 +29,7 @@ vi.mock('@api/helpers/utils/error-response/error-response.util', () => ({
 }));
 
 describe('AgentOrchestratorController', () => {
+  const selected = '550e8400-e29b-41d4-a716-446655440002';
   let controller: AgentOrchestratorController;
   let service: {
     chat: ReturnType<typeof vi.fn>;
@@ -60,14 +64,17 @@ describe('AgentOrchestratorController', () => {
       resolveAgentContextReferences: vi.fn(),
     };
     const creditsService = {
-      getOrganizationCreditsBalance: vi.fn(),
+      getOrganizationCreditsBalance: async (id: string) =>
+        id === selected ? 42 : 7,
     };
     const agentChatModelRegistry = {
-      getMessageCostEstimatesMap: vi.fn().mockResolvedValue({}),
+      getMessageCostEstimatesMap: async (id: string) => ({
+        [id]: id === selected ? 3 : 1,
+      }),
     };
     const agentModelAccessService = {
-      resolveAccess: vi.fn().mockResolvedValue({
-        isLocked: false,
+      resolveAccess: async (id: string) => ({
+        isLocked: id !== selected,
         lockedModelKey: null,
         lockedModelLabel: null,
         reason: null,
@@ -638,6 +645,52 @@ describe('AgentOrchestratorController', () => {
         expect.objectContaining({ threadId: 'thread-stream' }),
         expect.any(Object),
       );
+    });
+  });
+
+  describe('credit read scope', () => {
+    async function read(isSuperAdmin: boolean, organizationId?: string) {
+      const user = {
+        organizationId: identity.organizationId,
+        isSuperAdmin,
+      } as User;
+      const request = {
+        method: 'GET',
+        user,
+        context: user,
+        query: { organizationId },
+      };
+      const context = {
+        getHandler: () => AgentOrchestratorController.prototype.getCredits,
+        switchToHttp: () => ({ getRequest: () => request }),
+      } as unknown as ExecutionContext;
+      return firstValueFrom(
+        new TenantContextInterceptor().intercept(context, {
+          handle: () => defer(() => controller.getCredits(user)),
+        }),
+      );
+    }
+
+    it('uses the selected organization for balance, entitlement and estimates together', async () => {
+      await expect(read(true, selected)).resolves.toMatchObject({
+        balance: 42,
+        modelAccess: { isLocked: false },
+        modelCosts: { [selected]: 3 },
+      });
+    });
+
+    it('keeps ordinary reads in the session organization', async () => {
+      await expect(read(false)).resolves.toMatchObject({
+        balance: 7,
+        modelAccess: { isLocked: true },
+        modelCosts: { [identity.organizationId]: 1 },
+      });
+    });
+
+    it('rejects another organization selected by a member', async () => {
+      await expect(read(false, selected)).rejects.toMatchObject({
+        status: 403,
+      });
     });
   });
 

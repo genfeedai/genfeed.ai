@@ -41,7 +41,10 @@ function deps(known: KnownRow[]) {
   const dispatch = async () => undefined;
   const modelsService = {
     patch,
-    prisma: { model: { findMany: async () => known } },
+    prisma: {
+      platformSetting: { findFirst: async () => null },
+      model: { findMany: async () => known },
+    },
   };
   return { createDraftModel, dispatch, modelsService, rows };
 }

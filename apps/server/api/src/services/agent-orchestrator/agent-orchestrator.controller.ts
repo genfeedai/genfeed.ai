@@ -280,6 +280,7 @@ export class AgentOrchestratorController {
     };
   }
 
+  @TenantReadPolicy('selected')
   @Get('credits')
   @ApiOperation({
     summary:
@@ -287,7 +288,10 @@ export class AgentOrchestratorController {
   })
   async getCredits(@CurrentUser() user: User): Promise<IAgentCreditsInfo> {
     try {
-      const organization = this.resolveOrganizationId(user);
+      const organization = resolveTenantReadScope({
+        organizationId: this.resolveOrganizationId(user),
+        brandId: user.brandId,
+      }).organizationId;
       const [balance, modelAccess, modelCosts] = await Promise.all([
         this.creditsUtilsService.getOrganizationCreditsBalance(organization),
         this.agentModelAccessService.resolveAccess(organization),
