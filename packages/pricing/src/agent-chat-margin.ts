@@ -27,8 +27,15 @@ let runtimeAgentChatMarginMultiplier = DEFAULT_AGENT_CHAT_MARGIN_MULTIPLIER;
  * never zero out agent-chat pricing.
  */
 export function setRuntimeAgentChatMarginMultiplier(multiplier: number): void {
-  runtimeAgentChatMarginMultiplier = normalizeMarginMultiplier(
-    multiplier,
+  runtimeAgentChatMarginMultiplier =
+    resolveAgentChatMarginMultiplier(multiplier);
+}
+
+export function resolveAgentChatMarginMultiplier(
+  multiplier: number | null | undefined,
+): number {
+  return normalizeMarginMultiplier(
+    multiplier ?? DEFAULT_AGENT_CHAT_MARGIN_MULTIPLIER,
     DEFAULT_AGENT_CHAT_MARGIN_MULTIPLIER,
   );
 }

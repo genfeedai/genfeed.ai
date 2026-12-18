@@ -481,6 +481,36 @@ describe('operator model pricing projection', () => {
     );
     expect(report.rows.map((row) => row.key)).toEqual(['provider/model']);
   });
+  it('reports the agent margin for OpenRouter text even when inactive, and generation for media', async () => {
+    const transaction = {
+      model: {
+        findMany: async () => [
+          {
+            ...model,
+            category: 'text',
+            provider: 'openrouter',
+            isActive: false,
+            inputCostPerMillionTokens: 1,
+            outputCostPerMillionTokens: 4,
+            providerContracts: [],
+          },
+          { ...model, category: 'image', providerContracts: [] },
+        ],
+      },
+      platformSetting: {
+        findFirst: async () => ({
+          marginMultiplierGeneration: 1.5,
+          marginMultiplierAgentChat: 2.5,
+        }),
+      },
+    };
+    const report = await new AdminModelPricingService({
+      $transaction: (fn: (client: typeof transaction) => Promise<unknown>) =>
+        fn(transaction),
+    } as never).getReport('https://api.example/admin/model-pricing');
+    expect(report.rows.map((row) => row.marginMultiplier)).toEqual([2.5, 1.5]);
+  });
+
   it('reads only the global nondeleted catalog and policy in one repeatable-read snapshot', async () => {
     const findMany = vi
       .fn()

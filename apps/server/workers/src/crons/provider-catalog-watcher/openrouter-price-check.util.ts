@@ -14,7 +14,11 @@ import {
   ModelLifecycle,
   ModelProvider,
 } from '@genfeedai/contracts';
-import { hashReviewedProviderRates } from '@genfeedai/pricing';
+import { PLATFORM_SETTING_KEY } from '@genfeedai/contracts/constants';
+import {
+  hashReviewedProviderRates,
+  resolveAgentChatMarginMultiplier,
+} from '@genfeedai/pricing';
 import { type Model, type Prisma, toPrismaJson } from '@genfeedai/prisma';
 import type { IModelDiscoveryRunSummary } from '@workers/interfaces/model-discovery.interface';
 import { recordObservedPriceChange } from '@workers/services/model-price-observation.util';
@@ -43,6 +47,7 @@ const KNOWN_ROW_SELECT = {
 type KnownRow = Pick<Model, keyof typeof KNOWN_ROW_SELECT>;
 
 interface PriceCheckContext {
+  agentMargin: number;
   now: Date;
   prisma: PrismaService;
   summary: IModelDiscoveryRunSummary;
@@ -208,7 +213,7 @@ async function reconcileTokenRate(
   summary.providerContractsDrifted =
     (summary.providerContractsDrifted ?? 0) + 1;
   summary.report.priceChanges.push({
-    ...assessRateChangeUrgency(changes),
+    ...assessRateChangeUrgency(changes, context.agentMargin),
     changes,
     modelKey: row.key,
     pendingRateHash: hashReviewedProviderRates(observedRates),
@@ -226,7 +231,18 @@ export async function checkKnownOpenRouterPrices(
   listings: ReadonlyMap<string, OpenRouterTokenRates>,
   summary: IModelDiscoveryRunSummary,
 ): Promise<void> {
-  const context = { now: summary.timestamp, prisma, summary };
+  const setting = await prisma.platformSetting.findFirst({
+    where: { key: PLATFORM_SETTING_KEY, isDeleted: false },
+    select: { marginMultiplierAgentChat: true },
+  });
+  const context = {
+    now: summary.timestamp,
+    prisma,
+    summary,
+    agentMargin: resolveAgentChatMarginMultiplier(
+      setting?.marginMultiplierAgentChat,
+    ),
+  };
   const rows: KnownRow[] = await prisma.model.findMany({
     select: KNOWN_ROW_SELECT,
     where: {
