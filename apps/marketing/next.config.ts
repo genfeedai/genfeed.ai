@@ -170,6 +170,10 @@ if (christmas) {
 
 config.outputFileTracingIncludes = {
   ...config.outputFileTracingIncludes,
+  '/og': ['./public/giants/*.jpg'],
+  '/og/*': ['./public/giants/*.jpg'],
+  '/x/og': ['./public/giants/*.jpg'],
+  '/creator-profile/**/articles/*/og': ['./public/giants/*.jpg'],
   '/og/gifts/**': [
     './src/components/og/fonts/*.ttf',
     '../../packages/fonts/files/Fraunces-Regular.ttf',

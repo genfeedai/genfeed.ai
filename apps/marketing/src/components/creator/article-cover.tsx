@@ -1,4 +1,7 @@
-import { getEditorialArticleCoverUrl } from '@data/editorial-og.data';
+import {
+  EDITORIAL_OG_ARTWORKS,
+  getEditorialArticleCard,
+} from '@data/editorial-og.data';
 import Image from 'next/image';
 import { getArticleCoverPalette } from './article-cover.palette';
 
@@ -38,14 +41,21 @@ export default function ArticleCover({
   seed,
 }: ArticleCoverProps): React.ReactElement {
   if (coverImageUrl) {
+    const card = getEditorialArticleCard(seed, coverImageUrl);
+    const src = card
+      ? isCompact
+        ? `/giants/${EDITORIAL_OG_ARTWORKS[card].artwork}.jpg`
+        : `/og/${card}`
+      : coverImageUrl;
     return (
       <div className={`relative overflow-hidden bg-muted ${className}`}>
         <Image
-          src={
-            getEditorialArticleCoverUrl(seed, coverImageUrl) ?? coverImageUrl
-          }
+          src={src}
           alt={`${label} cover`}
-          className="h-full w-full object-cover object-center"
+          className="h-full w-full object-cover"
+          style={
+            card && isCompact ? { objectPosition: '88% center' } : undefined
+          }
           fill
           sizes="(max-width: 1024px) 100vw, 1280px"
           priority={!isCompact}
