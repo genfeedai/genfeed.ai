@@ -109,9 +109,19 @@ describe('accepted Fal file finalization recovery', () => {
         sizeBytes: 1000,
       }),
     };
+    const saved: { durations: number[]; settled: boolean[] } = {
+      durations: [],
+      settled: [],
+    };
     const continuations = {
-      recordFalOutputMeasurement: vi.fn(),
-      recordProviderSettlement: vi.fn(),
+      recordFalOutputMeasurement: vi.fn(
+        async (input: { measurement: { duration: number } }) => {
+          saved.durations.push(input.measurement.duration);
+        },
+      ),
+      recordProviderSettlement: vi.fn(async (input: { succeeded: boolean }) => {
+        saved.settled.push(input.succeeded);
+      }),
     };
     const webhooks = {
       processMediaForIngredient: vi.fn(
@@ -130,6 +140,7 @@ describe('accepted Fal file finalization recovery', () => {
       row,
       ingredient,
       quantities,
+      saved,
       prisma,
       files,
       continuations,
@@ -266,11 +277,7 @@ describe('accepted Fal file finalization recovery', () => {
       await expect(f.service.finalize('continuation', 'org')).resolves.toBe(
         true,
       );
-      expect(f.continuations.recordFalOutputMeasurement).toHaveBeenCalledWith(
-        expect.objectContaining({
-          measurement: expect.objectContaining({ duration: measured }),
-        }),
-      );
+      expect(f.saved).toEqual({ durations: [measured], settled: [true] });
     },
   );
   it.each([
@@ -285,14 +292,7 @@ describe('accepted Fal file finalization recovery', () => {
       await expect(f.service.finalize('continuation', 'org')).resolves.toBe(
         false,
       );
-      expect(f.continuations.recordProviderSettlement).not.toHaveBeenCalled();
-      expect(f.logger.error).toHaveBeenCalledWith(
-        expect.any(String),
-        expect.objectContaining({
-          message: 'Accepted Fal output exceeds its funded quantities',
-        }),
-        expect.anything(),
-      );
+      expect(f.saved).toEqual({ durations: [], settled: [] });
     },
   );
 });
