@@ -21,6 +21,7 @@ import { FilesClientService } from '@api/services/files-microservice/client/file
 import { FileQueueService } from '@api/services/files-microservice/queue/file-queue.service';
 import { NotificationsPublisherService } from '@api/services/notifications/publisher/notifications-publisher.service';
 import { SharedService } from '@api/shared/services/shared/shared.service';
+import { metadataTableWorld } from '@api-test/fixtures/metadata-row.world';
 import type { PopulateOption } from '@genfeedai/contracts/interfaces';
 import { testId } from '@helpers/testing/test-id.helper';
 import { ConfigService } from '@libs/config/config.service';
@@ -77,7 +78,7 @@ describe('VideosCaptionsController', () => {
     },
     fileQueueService: { processVideo: vi.fn(), waitForJob: vi.fn() },
     filesClientService: { uploadToS3: vi.fn() },
-    ingredientsService: { patch: vi.fn() },
+    ingredientsService: { patch: vi.fn(), patchAll: vi.fn() },
     loggerService: { error: vi.fn(), log: vi.fn(), warn: vi.fn() },
     metadataService: { patch: vi.fn() },
     sharedService: { createMediaDocuments: vi.fn() },
@@ -447,6 +448,35 @@ describe('VideosCaptionsController', () => {
             }),
           }),
         );
+      });
+
+      it('announces the captioned video and stores only its media fields on metadata', async () => {
+        const metadata = metadataTableWorld();
+        mockServices.metadataService.patch.mockImplementationOnce(
+          metadata.patch,
+        );
+        mockServices.ingredientsService.patchAll.mockResolvedValueOnce({
+          modifiedCount: 1,
+        });
+        mockServices.fileQueueService.waitForJob.mockResolvedValueOnce({
+          outputPath: '/nonexistent-genfeed-test/captioned.mp4',
+        });
+        mockServices.filesClientService.uploadToS3.mockResolvedValueOnce({
+          duration: 8,
+          publicUrl: 'https://cdn.example/videos/captioned.mp4',
+          s3Key: 'videos/captioned.mp4',
+        });
+
+        await controller.createVideoWithCaptions(mockReq, mockUser, videoId, {
+          caption: captionId,
+        });
+
+        await vi.waitFor(() =>
+          expect(
+            mockServices.websocketService.publishVideoComplete,
+          ).toHaveBeenCalledOnce(),
+        );
+        expect(metadata.rows).toEqual(new Map([[metadataId, { duration: 8 }]]));
       });
 
       it('returns not found for a soft-deleted caption', async () => {

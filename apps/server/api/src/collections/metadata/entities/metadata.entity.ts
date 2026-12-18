@@ -28,4 +28,8 @@ export class MetadataEntity extends BaseEntity implements Metadata {
   // Template tracking fields
   declare readonly promptTemplate: Metadata['promptTemplate'];
   declare readonly templateVersion: Metadata['templateVersion'];
+
+  constructor(partial: Partial<Metadata>) {
+    super(partial);
+  }
 }

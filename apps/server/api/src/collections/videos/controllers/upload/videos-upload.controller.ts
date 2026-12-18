@@ -8,6 +8,7 @@ import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticat
 import { IngredientsService } from '@api/collections/ingredients/services/ingredients.service';
 import { MetadataEntity } from '@api/collections/metadata/entities/metadata.entity';
 import { MetadataService } from '@api/collections/metadata/services/metadata.service';
+import { toStoredMediaMetadata } from '@api/collections/metadata/utils/stored-media-metadata.util';
 import { LogMethod } from '@api/helpers/decorators/log/log-method.decorator';
 import { RequiredScopes } from '@api/helpers/decorators/scopes/required-scopes.decorator';
 import { AutoSwagger } from '@api/helpers/decorators/swagger/auto-swagger.decorator';
@@ -122,7 +123,7 @@ export class VideosUploadController {
 
         await this.metadataService.patch(
           metadataData.id,
-          new MetadataEntity(res),
+          new MetadataEntity(toStoredMediaMetadata(res)),
         );
       })
       .catch((error: unknown) => {

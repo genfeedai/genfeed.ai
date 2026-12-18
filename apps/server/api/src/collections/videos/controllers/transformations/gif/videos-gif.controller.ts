@@ -3,6 +3,7 @@ import { IngredientsService } from '@api/collections/ingredients/services/ingred
 import { settleSharedIngredientGeneration } from '@api/collections/ingredients/utils/ingredient-status-transition.util';
 import { MetadataEntity } from '@api/collections/metadata/entities/metadata.entity';
 import { MetadataService } from '@api/collections/metadata/services/metadata.service';
+import { toStoredMediaMetadata } from '@api/collections/metadata/utils/stored-media-metadata.util';
 import { VideosService } from '@api/collections/videos/services/videos.service';
 import {
   discardVideoOutput,
@@ -137,7 +138,7 @@ export class VideosGifController {
         if (isSettled) {
           await this.metadataService.patch(
             metadataData.id,
-            new MetadataEntity(result),
+            new MetadataEntity(toStoredMediaMetadata(uploaded)),
           );
         }
       })
