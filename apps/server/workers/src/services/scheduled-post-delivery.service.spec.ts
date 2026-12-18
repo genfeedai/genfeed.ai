@@ -430,6 +430,78 @@ describe('ScheduledPostDeliveryService', () => {
     );
   });
 
+  describe('media the probe could not reach', () => {
+    function mockUncheckedInstagramVideo() {
+      mocks.mediaReadinessService.evaluatePublishReadiness.mockResolvedValue({
+        checkedAt: '2026-12-18T10:00:00.000Z',
+        diagnostics: [
+          {
+            actual: null,
+            assetId: 'asset-1',
+            code: 'media_probe_unavailable',
+            kind: 'video',
+            limit: null,
+            message: 'instagram: The media could not be checked.',
+            platform: CredentialPlatform.INSTAGRAM,
+            property: 'probe',
+            severity: 'warning',
+          },
+        ],
+        isBlocked: false,
+      });
+      return mockSuccessfulPublisher(mocks, {
+        platform: CredentialPlatform.INSTAGRAM,
+      });
+    }
+
+    function instagramPost(retryCount: number) {
+      return createScheduledPost({
+        ingredients: [{ id: 'asset-1' }],
+        platform: CredentialPlatform.INSTAGRAM,
+        retryCount,
+      });
+    }
+
+    it.each([0, 1])(
+      'holds an Instagram video for a later try at retry %i',
+      async (retryCount) => {
+        const publish = mockUncheckedInstagramVideo();
+
+        await executeDelivery(
+          mocks,
+          instagramPost(retryCount),
+          'scheduled_sweep',
+        );
+
+        expect(publish).not.toHaveBeenCalled();
+        expect(
+          mocks.schedulerPublishStateService.transitionPost.mock.calls.at(
+            -1,
+          )?.[1],
+        ).toMatchObject({
+          error: {
+            isRetryable: true,
+            message: expect.stringContaining('could not be checked'),
+          },
+          executionState: TargetExecutionState.SCHEDULED,
+        });
+      },
+    );
+
+    it('sends it once the holds are spent, so an outage costs no post', async () => {
+      const publish = mockUncheckedInstagramVideo();
+
+      const result = await executeDelivery(
+        mocks,
+        instagramPost(2),
+        'scheduled_sweep',
+      );
+
+      expect(publish).toHaveBeenCalledOnce();
+      expect(result.success).toBe(true);
+    });
+  });
+
   it('gates the assets of immediate thread children too', async () => {
     mockSuccessfulPublisher(mocks);
     const post = createScheduledPost({
@@ -1519,6 +1591,44 @@ describe('ScheduledPostDeliveryService', () => {
         },
       }),
     );
+  });
+
+  it.each([
+    [
+      'shows the last provider error',
+      {
+        code: 'provider_unavailable',
+        message: 'Graph said no (code -1, subcode 2207085)',
+      },
+      'Provider publish retries exhausted. Last error: Graph said no (code -1, subcode 2207085)',
+    ],
+    [
+      'leaves out a note that only says the worker was waiting',
+      { code: 'publish_outcome_unverified', message: 'Still checking' },
+      'Provider publish retries exhausted',
+    ],
+  ])('%s when retries are exhausted', async (_name, targetError, message) => {
+    mocks.publisherFactory.getPublisher.mockReturnValue({
+      publish: vi.fn(),
+      supportsThreads: false,
+      verifyPublished: vi.fn().mockResolvedValue(null),
+    });
+    mocks.prisma.postProviderPublishReceipt.findFirst.mockResolvedValue(
+      receiptRow({ status: 'uncertain' }),
+    );
+
+    await executeDelivery(
+      mocks,
+      createScheduledPost({ retryCount: 3, targetError }),
+      'scheduled_sweep',
+    );
+
+    expect(
+      mocks.schedulerPublishStateService.transitionPost.mock.calls.at(-1)?.[1],
+    ).toMatchObject({
+      error: { code: 'publish_retries_exhausted', message },
+      executionState: TargetExecutionState.FAILED,
+    });
   });
 
   it('never moves the verification window anchor when it defers', async () => {

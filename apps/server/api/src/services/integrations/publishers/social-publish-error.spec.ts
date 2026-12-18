@@ -128,6 +128,31 @@ describe('toMetaPublishError', () => {
       'outcome_unknown',
     ],
     [
+      'a refusal Meta marks as permanent, whose code is a server fault',
+      graphError(400, -1, 2207085, { is_transient: false }),
+      'content_rejected',
+    ],
+    [
+      'the same refusal on a 500, which proves nothing',
+      graphError(500, -1, 2207085, { is_transient: false }),
+      'outcome_unknown',
+    ],
+    [
+      'the same refusal with no word on whether it is permanent',
+      graphError(400, -1, 2207085),
+      'outcome_unknown',
+    ],
+    [
+      'an Instagram server error Meta documents as worth another try',
+      graphError(400, -1, 2207001, { is_transient: false }),
+      'outcome_unknown',
+    ],
+    [
+      'an Instagram container that does not exist',
+      graphError(400, 24, 2207006),
+      'retry_later',
+    ],
+    [
       'a transient error with an unlisted code',
       graphError(400, 9999, undefined, { is_transient: true }),
       'outcome_unknown',
@@ -170,6 +195,17 @@ describe('toMetaPublishError', () => {
     expect(toMetaPublishError(error)).toMatchObject({
       message:
         'Request failed with status code 400 - The video format is not supported (code 9007, subcode 2207026)',
+    });
+  });
+
+  it('keeps what Meta answered to a permanent refusal', () => {
+    expect(
+      toMetaPublishError(graphError(400, -1, 2207085, { is_transient: false })),
+    ).toMatchObject({
+      httpStatus: 400,
+      message:
+        'Request failed with status code 400 - Graph said -1 (code -1, subcode 2207085)',
+      providerCode: '-1',
     });
   });
 

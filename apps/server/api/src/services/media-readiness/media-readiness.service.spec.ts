@@ -1,9 +1,11 @@
 import type { FilesClientService } from '@api/services/files-microservice/client/files-client.service';
 import { MediaReadinessService } from '@api/services/media-readiness/media-readiness.service';
+import type { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
 import { CredentialPlatform, IngredientCategory } from '@genfeedai/contracts';
 import type { MediaProbe } from '@genfeedai/contracts/api-types/contracts';
 import { createMockLogger } from '@libs/logger/logger.mock';
 import { asPrismaService } from '@libs/prisma/prisma.mock';
+import { isAxiosError } from 'axios';
 
 const PROBED_AT = '2026-09-19T10:00:00.000Z';
 
@@ -17,15 +19,43 @@ function videoProbe(overrides: Partial<MediaProbe> = {}): MediaProbe {
     kind: 'video',
     probedAt: PROBED_AT,
     sizeBytes: 12 * 1024 * 1024,
+    videoBitrate: 8_000_000,
     videoCodec: 'h264',
     width: 1080,
     ...overrides,
   };
 }
 
+/** Authorized delivery, off unless the test grants URLs for its assets. */
+function mediaUrls(
+  granted?: Record<string, string>,
+): AuthorizedMediaUrlService {
+  return {
+    isEnabled: granted !== undefined,
+    issuePostPublish: vi.fn(
+      async (_organizationId: string, ids: readonly string[]) =>
+        new Map(
+          ids.flatMap((id) => {
+            const url = granted?.[id];
+            return url ? [[id, url] as const] : [];
+          }),
+        ),
+    ),
+  } as unknown as AuthorizedMediaUrlService;
+}
+
+/** An axios rejection carrying the files service's response status. */
+function filesError(status: number): Error {
+  return Object.assign(new Error(`Request failed with status ${status}`), {
+    isAxiosError: true,
+    response: { status },
+  });
+}
+
 function makeHarness(
   rows: Record<string, unknown>[],
   probeResult: MediaProbe = videoProbe(),
+  urls: AuthorizedMediaUrlService = mediaUrls(),
 ) {
   const findMany = vi.fn().mockResolvedValue(rows);
   const updateMany = vi.fn().mockResolvedValue({ count: 1 });
@@ -35,6 +65,7 @@ function makeHarness(
     asPrismaService({ ingredient: { findMany, updateMany } }),
     { probeMediaFromUrl } as unknown as FilesClientService,
     logger,
+    urls,
   );
   return { findMany, logger, probeMediaFromUrl, service, updateMany };
 }
@@ -136,6 +167,7 @@ describe('MediaReadinessService', () => {
         kind: 'image',
         probedAt: PROBED_AT,
         sizeBytes: null,
+        videoBitrate: null,
         videoCodec: null,
         width: 1080,
       },
@@ -194,6 +226,7 @@ describe('MediaReadinessService', () => {
         probeMediaFromUrl: vi.fn().mockRejectedValue(new Error('files down')),
       } as unknown as FilesClientService,
       logger,
+      mediaUrls(),
     );
 
     const report = await service.evaluatePublishReadiness({
@@ -208,6 +241,111 @@ describe('MediaReadinessService', () => {
       expect.objectContaining({ property: 'probe', severity: 'warning' }),
     );
   });
+
+  it('probes the signed URL the platform will fetch when delivery is authorized', async () => {
+    const signedUrl = 'https://media.example.com/asset-1?signature=abc';
+    const { probeMediaFromUrl, service } = makeHarness(
+      [
+        {
+          category: IngredientCategory.VIDEO,
+          cdnUrl: null,
+          fileSize: null,
+          id: 'asset-1',
+          mediaProbe: null,
+        },
+      ],
+      videoProbe({ videoBitrate: 43_740_000 }),
+      mediaUrls({ 'asset-1': signedUrl }),
+    );
+
+    const report = await service.evaluatePublishReadiness({
+      assetIds: ['asset-1'],
+      organizationId: 'org-1',
+      platforms: [CredentialPlatform.INSTAGRAM],
+    });
+
+    expect(probeMediaFromUrl).toHaveBeenCalledWith(signedUrl, 'video');
+    expect(report.isBlocked).toBe(true);
+    expect(report.diagnostics).toEqual([
+      expect.objectContaining({
+        actual: '43.74Mbps',
+        property: 'videoBitrate',
+      }),
+    ]);
+  });
+
+  it('measures again when the stored probe predates the bitrate check', async () => {
+    const { videoBitrate: _unmeasured, ...storedProbe } = videoProbe();
+    const { service } = makeHarness(
+      [
+        {
+          category: IngredientCategory.VIDEO,
+          cdnUrl: 'https://cdn.example.com/clip.mp4',
+          fileSize: null,
+          id: 'asset-1',
+          mediaProbe: storedProbe,
+        },
+      ],
+      videoProbe({ videoBitrate: 43_740_000 }),
+    );
+
+    const report = await service.evaluatePublishReadiness({
+      assetIds: ['asset-1'],
+      organizationId: 'org-1',
+      platforms: [CredentialPlatform.INSTAGRAM],
+    });
+
+    expect(report.isBlocked).toBe(true);
+  });
+
+  it.each([
+    [
+      'a file too large to check',
+      filesError(413),
+      'media_too_large_to_check',
+      true,
+    ],
+    ['an unreadable file', filesError(422), 'media_unreadable', true],
+    [
+      'a files service error',
+      filesError(503),
+      'media_probe_unavailable',
+      false,
+    ],
+    [
+      'an unreachable files service',
+      new Error('ECONNREFUSED'),
+      'media_probe_unavailable',
+      false,
+    ],
+  ])(
+    'reports %s on an Instagram video',
+    async (_name, error, code, isBlocked) => {
+      const { probeMediaFromUrl, service } = makeHarness([
+        {
+          category: IngredientCategory.VIDEO,
+          cdnUrl: 'https://cdn.example.com/clip.mp4',
+          fileSize: null,
+          id: 'asset-1',
+          mediaProbe: null,
+        },
+      ]);
+      probeMediaFromUrl.mockRejectedValue(error);
+      vi.mocked(isAxiosError).mockImplementation(
+        (value) =>
+          (value as { isAxiosError?: boolean } | null)?.isAxiosError === true,
+      );
+
+      const report = await service.evaluatePublishReadiness({
+        assetIds: ['asset-1'],
+        organizationId: 'org-1',
+        platforms: [CredentialPlatform.INSTAGRAM],
+      });
+
+      expect(report.isBlocked).toBe(isBlocked);
+      expect(report.diagnostics).toEqual([expect.objectContaining({ code })]);
+    },
+  );
 
   it('ignores assets whose category carries no measurable media', async () => {
     const { probeMediaFromUrl, service } = makeHarness([
@@ -294,6 +432,7 @@ describe('MediaReadinessService', () => {
           .mockResolvedValue(videoProbe({ durationSeconds: 1200 })),
       } as unknown as FilesClientService,
       logger,
+      mediaUrls(),
     );
 
     const report = await service.evaluatePublishReadiness({

@@ -4,9 +4,11 @@ import {
   evaluateMediaReadiness,
   hasPlatformMediaSpecs,
 } from '@api/services/media-readiness/media-readiness.evaluator';
+import { AuthorizedMediaUrlService } from '@api/services/media-urls/authorized-media-url.service';
 import { scopedWhere } from '@api/tenancy/scoped-where';
 import {
   type MediaProbe,
+  type MediaProbeFailure,
   type MediaReadinessKind,
   type MediaReadinessReport,
   mediaProbeSchema,
@@ -20,7 +22,8 @@ import { LoggerService } from '@libs/logger/logger.service';
 import { PrismaService } from '@libs/prisma/prisma.service';
 import { Traced } from '@libs/tracing/traced';
 import { getErrorMessage } from '@libs/utils/error/get-error-message.util';
-import { Injectable } from '@nestjs/common';
+import { HttpStatus, Injectable } from '@nestjs/common';
+import { isAxiosError } from 'axios';
 
 /**
  * Deterministic pre-publish media readiness (#4878).
@@ -44,6 +47,8 @@ type LoadedAssets = {
   unresolvedAssetIds: string[];
 };
 
+type ProbeOutcome = Pick<IMediaReadinessAsset, 'probe' | 'probeFailure'>;
+
 type ProbeableAsset = {
   assetId: string;
   fileSize: number | null;
@@ -57,6 +62,21 @@ const EMPTY_REPORT: Omit<MediaReadinessReport, 'checkedAt'> = {
   isBlocked: false,
 };
 
+/**
+ * Only these two statuses are the files service's verdict on the file. Every
+ * other failure (timeout, 5xx, refused download) says nothing about it.
+ */
+function readProbeFailure(error: unknown): MediaProbeFailure {
+  switch (isAxiosError(error) ? error.response?.status : undefined) {
+    case HttpStatus.PAYLOAD_TOO_LARGE:
+      return 'too_large';
+    case HttpStatus.UNPROCESSABLE_ENTITY:
+      return 'unreadable';
+    default:
+      return 'unavailable';
+  }
+}
+
 @Traced()
 @Injectable()
 export class MediaReadinessService implements IMediaReadinessGate {
@@ -66,6 +86,7 @@ export class MediaReadinessService implements IMediaReadinessGate {
     private readonly prisma: PrismaService,
     private readonly filesClientService: FilesClientService,
     private readonly loggerService: LoggerService,
+    private readonly mediaUrlService: AuthorizedMediaUrlService,
   ) {}
 
   async evaluatePublishReadiness(
@@ -87,7 +108,7 @@ export class MediaReadinessService implements IMediaReadinessGate {
       assets.push({
         assetId: candidate.assetId,
         kind: candidate.kind,
-        probe: await this.resolveProbe(request.organizationId, candidate),
+        ...(await this.resolveProbe(request.organizationId, candidate)),
       });
     }
 
@@ -167,18 +188,19 @@ export class MediaReadinessService implements IMediaReadinessGate {
   private async resolveProbe(
     organizationId: string,
     asset: ProbeableAsset,
-  ): Promise<MediaProbe | null> {
+  ): Promise<ProbeOutcome> {
     if (asset.persistedProbe) {
-      return asset.persistedProbe;
-    }
-    if (!asset.url) {
-      return null;
+      return { probe: asset.persistedProbe };
     }
 
     let probe: MediaProbe;
     try {
+      const url = await this.resolveOutgoingUrl(organizationId, asset);
+      if (!url) {
+        return { probe: null, probeFailure: 'unavailable' };
+      }
       const probed = await this.filesClientService.probeMediaFromUrl(
-        asset.url,
+        url,
         asset.kind,
       );
       // ffprobe reports the size of what it downloaded; fall back to the
@@ -199,7 +221,7 @@ export class MediaReadinessService implements IMediaReadinessGate {
           }),
         },
       );
-      return null;
+      return { probe: null, probeFailure: readProbeFailure(error) };
     }
 
     // Persistence is a cache write. Losing it costs a re-probe next time; it
@@ -218,7 +240,25 @@ export class MediaReadinessService implements IMediaReadinessGate {
         },
       );
     }
-    return probe;
+    return { probe };
+  }
+
+  /**
+   * The URL of the file the provider will fetch. Authorized delivery leaves
+   * `cdnUrl` null on purpose, so the publisher's own grant is the only way to
+   * read the asset there.
+   */
+  private async resolveOutgoingUrl(
+    organizationId: string,
+    asset: ProbeableAsset,
+  ): Promise<string | null> {
+    if (!this.mediaUrlService.isEnabled) {
+      return asset.url;
+    }
+    const urls = await this.mediaUrlService.issuePostPublish(organizationId, [
+      asset.assetId,
+    ]);
+    return urls.get(asset.assetId) ?? null;
   }
 
   private async persistProbe(

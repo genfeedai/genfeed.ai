@@ -1,6 +1,7 @@
 import type { CredentialPlatform } from '@genfeedai/contracts';
 import type {
   MediaProbe,
+  MediaProbeFailure,
   MediaReadinessDiagnostic,
   MediaReadinessReport,
   MediaReadinessSpecProperty,
@@ -25,6 +26,9 @@ import type {
  * seed-data change, not a change here.
  */
 
+/** Raised when the probe, not the file, is at fault. */
+const MEDIA_PROBE_UNAVAILABLE_CODE = 'media_probe_unavailable';
+
 type DiagnosticDraft = {
   actual: string;
   code: string;
@@ -37,7 +41,11 @@ function resolveSeverity(
   spec: PlatformMediaSpec,
   property: MediaReadinessSpecProperty,
 ): PublishingDiagnosticSeverity {
-  return spec.severities[property] ?? spec.defaultSeverity;
+  const severity =
+    property === 'measurement'
+      ? (spec.severities.measurement ?? spec.severities.probe)
+      : spec.severities[property];
+  return severity ?? spec.defaultSeverity;
 }
 
 function formatSeconds(seconds: number): string {
@@ -50,6 +58,10 @@ function formatBytes(bytes: number): string {
     return `${Math.round((megabytes / 1024) * 100) / 100}GB`;
   }
   return `${Math.round(megabytes * 100) / 100}MB`;
+}
+
+function formatBitrate(bitsPerSecond: number): string {
+  return `${Math.round(bitsPerSecond / 10_000) / 100}Mbps`;
 }
 
 function formatRatio(width: number, height: number): string {
@@ -82,7 +94,7 @@ function checkRange(params: {
         actual: format(actual),
         code: `media_${property}_below_minimum`,
         limit: `minimum ${format(min)}`,
-        message: `${noun} ${format(actual)} is below the minimum of ${format(min)}.`,
+        message: `${noun} ${format(actual)} is below the minimum of ${format(min)}. Export a version at ${format(min)} or more.`,
         property,
       },
     ];
@@ -93,7 +105,7 @@ function checkRange(params: {
         actual: format(actual),
         code: `media_${property}_above_maximum`,
         limit: `maximum ${format(max)}`,
-        message: `${noun} ${format(actual)} exceeds the maximum of ${format(max)}.`,
+        message: `${noun} ${format(actual)} exceeds the maximum of ${format(max)}. Export a version at ${format(max)} or less.`,
         property,
       },
     ];
@@ -120,7 +132,7 @@ function checkAllowedValue(params: {
       actual,
       code: `media_${property}_unsupported`,
       limit: allowed.join(', '),
-      message: `${noun} "${actual}" is not accepted; supported: ${allowed.join(', ')}.`,
+      message: `${noun} "${actual}" is not accepted; supported: ${allowed.join(', ')}. Export a version using ${allowed.join(' or ')}.`,
       property,
     },
   ];
@@ -171,9 +183,10 @@ function checkAspectRatio(
  *
  * `isConstrained` false means the platform does not limit this property, so a
  * missing measurement is not worth reporting. When it is constrained and the
- * measurement is null, the check cannot run — that is reported as a `probe`
- * diagnostic rather than silently passing, so incomplete probe data never
- * reads as a clean bill of health.
+ * measurement is null, the check cannot run — that is reported as a
+ * `measurement` diagnostic rather than silently passing, so incomplete probe
+ * data never reads as a clean bill of health. A missing audio codec stays a
+ * `probe` diagnostic: a silent video has no audio track to measure.
  */
 type MeasuredCheck = {
   isConstrained: boolean;
@@ -184,12 +197,13 @@ type MeasuredCheck = {
 };
 
 function missingMeasurementDraft(check: MeasuredCheck): DiagnosticDraft {
+  const isOptional = check.property === 'audioCodec';
   return {
     actual: 'unknown',
     code: `media_${check.property}_not_measured`,
     limit: `${check.noun.toLowerCase()} measurement required`,
-    message: `${check.noun} could not be read from this asset's probe metadata, so the platform limit was not checked.`,
-    property: 'probe',
+    message: `${check.noun} could not be read from this asset's probe metadata, so the platform limit was not checked.${isOptional ? '' : ' Export the file again.'}`,
+    property: isOptional ? 'probe' : 'measurement',
   };
 }
 
@@ -280,6 +294,20 @@ function buildChecks(
         }),
     },
     {
+      isConstrained: spec.maxVideoBitrate !== undefined,
+      isMeasured: probe.videoBitrate !== null,
+      noun: 'Video bitrate',
+      property: 'videoBitrate',
+      run: () =>
+        checkRange({
+          actual: probe.videoBitrate ?? 0,
+          format: formatBitrate,
+          max: spec.maxVideoBitrate,
+          noun: 'Video bitrate',
+          property: 'videoBitrate',
+        }),
+    },
+    {
       isConstrained: spec.containers.length > 0,
       isMeasured: probe.container !== null,
       noun: 'Container',
@@ -362,6 +390,33 @@ function toDiagnostics(params: {
   }));
 }
 
+const PROBE_FAILURE_DRAFTS: Record<MediaProbeFailure, DiagnosticDraft> = {
+  too_large: {
+    actual: 'too large to check',
+    code: 'media_too_large_to_check',
+    limit: 'file small enough to check before publishing',
+    message:
+      'This file is too large to check before publishing. Export a smaller version.',
+    property: 'measurement',
+  },
+  unavailable: {
+    actual: 'none',
+    code: MEDIA_PROBE_UNAVAILABLE_CODE,
+    limit: 'probe metadata required',
+    message:
+      'No probe metadata is available for this asset, so its media limits could not be checked.',
+    property: 'probe',
+  },
+  unreadable: {
+    actual: 'unreadable',
+    code: 'media_unreadable',
+    limit: 'readable media file',
+    message:
+      'This file could not be read as media; it may be damaged or incomplete. Export the file again.',
+    property: 'measurement',
+  },
+};
+
 function evaluateAssetForPlatform(
   asset: IMediaReadinessAsset,
   platform: CredentialPlatform,
@@ -376,16 +431,7 @@ function evaluateAssetForPlatform(
   if (!asset.probe) {
     return toDiagnostics({
       asset,
-      drafts: [
-        {
-          actual: 'none',
-          code: 'media_probe_unavailable',
-          limit: 'probe metadata required',
-          message:
-            'No probe metadata is available for this asset, so its media limits could not be checked.',
-          property: 'probe',
-        },
-      ],
+      drafts: [PROBE_FAILURE_DRAFTS[asset.probeFailure ?? 'unavailable']],
       platform,
       spec,
     });
@@ -467,6 +513,22 @@ export function readWarningDiagnostics(
 ): MediaReadinessDiagnostic[] {
   return report.diagnostics.filter(
     (diagnostic) => diagnostic.severity === 'warning',
+  );
+}
+
+/**
+ * Assets nobody could measure on a platform that refuses unmeasurable files.
+ * Not blockers — the outage says nothing about the file — but delivery should
+ * wait for the probe to come back before sending them unchecked.
+ */
+export function readUncheckedRequiredDiagnostics(
+  report: MediaReadinessReport,
+): MediaReadinessDiagnostic[] {
+  return report.diagnostics.filter(
+    ({ code, kind, platform }) =>
+      code === MEDIA_PROBE_UNAVAILABLE_CODE &&
+      kind !== null &&
+      getPlatformMediaSpec(platform, kind)?.severities.measurement === 'error',
   );
 }
 

@@ -81,9 +81,12 @@ export const PLATFORM_MEDIA_SPECS: readonly PlatformMediaSpec[] = [
     videoCodecs: [],
   },
   // Instagram Reels.
-  // https://developers.facebook.com/docs/instagram-platform/content-publishing
-  // MOV/MP4, H264 or HEVC video, AAC audio, 23–60 FPS, 3 s–15 min, 1 GB,
-  // maximum 1920 horizontal pixels.
+  // https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/media
+  // MOV/MP4, H264 or HEVC video, AAC audio, 23–60 FPS, 3 s–15 min, 300 MB,
+  // maximum 1920 horizontal pixels, VBR video at 25 Mbps maximum.
+  // A file that cannot be measured blocks (`measurement`): Meta refuses it
+  // with an opaque code after the post is already due. An unreachable probe
+  // (`probe`) stays a warning, so an outage never rejects a compliant video.
   {
     aspectRatios: [RATIO_VERTICAL_9_16],
     aspectRatioTolerance: 0.05,
@@ -91,17 +94,22 @@ export const PLATFORM_MEDIA_SPECS: readonly PlatformMediaSpec[] = [
     containers: ['mov', 'mp4'],
     defaultSeverity: 'error',
     documentationUrl:
-      'https://developers.facebook.com/docs/instagram-platform/content-publishing',
+      'https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/media',
     kind: 'video',
     maxDurationSeconds: 15 * 60,
-    maxFileSizeBytes: GIGABYTE,
+    maxFileSizeBytes: 300 * MEGABYTE,
     maxFrameRate: 60,
+    maxVideoBitrate: 25_000_000,
     maxWidth: 1920,
     minDurationSeconds: 3,
     minFrameRate: 23,
     platform: CredentialPlatform.INSTAGRAM,
-    severities: { aspectRatio: 'warning', probe: 'warning' },
-    sourcedAt: '2026-09-19',
+    severities: {
+      aspectRatio: 'warning',
+      measurement: 'error',
+      probe: 'warning',
+    },
+    sourcedAt: '2026-12-18',
     videoCodecs: ['h264', 'hevc'],
   },
   // Threads image posts.

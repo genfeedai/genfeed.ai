@@ -2,7 +2,7 @@
  * Per-platform media readiness API contract.
  *
  * Declares the asset-level properties a platform accepts (dimensions, aspect
- * ratio, duration, file size, container, codecs, frame rate) and the
+ * ratio, duration, file size, container, codecs, frame rate, bitrate) and the
  * diagnostic shape produced when an attached asset violates one of them.
  *
  * This is the asset counterpart of `publishing-readiness.contract.ts`, which
@@ -24,10 +24,11 @@ import { publishingDiagnosticSeveritySchema } from './publishing-readiness.contr
 export const mediaReadinessKindValues = ['audio', 'image', 'video'] as const;
 
 /**
- * Asset properties a spec can constrain, plus two meta-properties: `probe`,
- * raised when a property the spec constrains has no measured value, and
- * `asset`, raised when an attached asset id does not resolve inside the
- * organization at all.
+ * Asset properties a spec can constrain, plus three meta-properties: `probe`,
+ * raised when no measurement could be taken because the probe itself was
+ * unavailable; `measurement`, raised when the file was probed but is unreadable
+ * or lacks a value the spec constrains; and `asset`, raised when an attached
+ * asset id does not resolve inside the organization at all.
  */
 export const mediaReadinessPropertyValues = [
   'aspectRatio',
@@ -38,7 +39,9 @@ export const mediaReadinessPropertyValues = [
   'fileSize',
   'frameRate',
   'height',
+  'measurement',
   'probe',
+  'videoBitrate',
   'videoCodec',
   'width',
 ] as const;
@@ -58,7 +61,8 @@ export const mediaAspectRatioSchema = z.object({
 /**
  * Per-property severity overrides. A property left unset falls back to the
  * spec entry's `defaultSeverity`, so a seed entry only names the properties
- * that deviate from its default.
+ * that deviate from its default. `measurement` falls back to `probe` first, so
+ * an entry opts into blocking unmeasurable files by naming it.
  *
  * `asset` is deliberately absent: an attached id that does not resolve inside
  * the organization is a request-integrity failure, not a platform limit, so no
@@ -73,7 +77,9 @@ export const mediaReadinessSeverityOverridesSchema = z
     fileSize: publishingDiagnosticSeveritySchema,
     frameRate: publishingDiagnosticSeveritySchema,
     height: publishingDiagnosticSeveritySchema,
+    measurement: publishingDiagnosticSeveritySchema,
     probe: publishingDiagnosticSeveritySchema,
+    videoBitrate: publishingDiagnosticSeveritySchema,
     videoCodec: publishingDiagnosticSeveritySchema,
     width: publishingDiagnosticSeveritySchema,
   })
@@ -101,6 +107,8 @@ export const platformMediaSpecSchema = z.object({
   maxFileSizeBytes: z.number().int().positive().optional(),
   maxFrameRate: z.number().positive().optional(),
   maxHeight: z.number().int().positive().optional(),
+  /** Highest accepted average video bitrate, in bits per second. */
+  maxVideoBitrate: z.number().int().positive().optional(),
   maxWidth: z.number().int().positive().optional(),
   minDurationSeconds: z.number().positive().optional(),
   /** Providers that reject a too-small upload document a floor as well. */
@@ -129,9 +137,23 @@ export const mediaProbeSchema = z.object({
   kind: mediaReadinessKindSchema,
   probedAt: z.string().datetime(),
   sizeBytes: z.number().int().nonnegative().nullable(),
+  /** Average video bitrate in bits per second. */
+  videoBitrate: z.number().int().positive().nullable(),
   videoCodec: z.string().min(1).nullable(),
   width: z.number().int().positive().nullable(),
 });
+
+/**
+ * Why an asset has no probe. `unavailable` says nothing about the file (the
+ * files service or the media URL could not be reached); the other two are
+ * verdicts on the file itself.
+ */
+export const mediaProbeFailureValues = [
+  'too_large',
+  'unavailable',
+  'unreadable',
+] as const;
+export const mediaProbeFailureSchema = z.enum(mediaProbeFailureValues);
 
 export const mediaReadinessDiagnosticSchema = z.object({
   /** The asset's measured value, rendered for display. */
@@ -171,6 +193,7 @@ export type MediaReadinessSeverityOverrides = z.infer<
 export type MediaReadinessSpecProperty = keyof MediaReadinessSeverityOverrides;
 export type PlatformMediaSpec = z.infer<typeof platformMediaSpecSchema>;
 export type MediaProbe = z.infer<typeof mediaProbeSchema>;
+export type MediaProbeFailure = z.infer<typeof mediaProbeFailureSchema>;
 export type MediaReadinessDiagnostic = z.infer<
   typeof mediaReadinessDiagnosticSchema
 >;

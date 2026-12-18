@@ -336,6 +336,92 @@ describe('FilesClientService', () => {
     );
   });
 
+  it.each([
+    [
+      'the video stream',
+      { bit_rate: '44000000', duration: '9', size: '49500000' },
+      { bit_rate: '43740000', codec_type: 'video' },
+      43_740_000,
+    ],
+    [
+      'the container rate minus its audio',
+      { bit_rate: '44000000' },
+      { codec_type: 'video' },
+      43_745_000,
+    ],
+    [
+      'size and duration minus the audio',
+      { duration: '8', size: '1000000' },
+      { codec_type: 'video' },
+      745_000,
+    ],
+    ['nothing measurable', { size: '1000000' }, { codec_type: 'video' }, null],
+  ])(
+    'reads the video bitrate from %s',
+    async (_source, format, videoStream, expected) => {
+      const { post, service } = createHarness();
+      post.mockReturnValue(
+        of({
+          data: {
+            format,
+            streams: [videoStream, { bit_rate: '255000', codec_type: 'audio' }],
+          },
+        }),
+      );
+
+      const probe = await service.probeMediaFromUrl(
+        'https://cdn.test/clip.mp4',
+        'video',
+      );
+
+      expect(probe.videoBitrate).toBe(expected);
+    },
+  );
+
+  it('reports no video bitrate for a still image', async () => {
+    const { post, service } = createHarness();
+    post.mockReturnValue(
+      of({
+        data: {
+          format: { bit_rate: '90000000', size: '4096' },
+          streams: [{ codec_name: 'png', codec_type: 'video' }],
+        },
+      }),
+    );
+
+    const probe = await service.probeMediaFromUrl(
+      'https://cdn.test/card.png',
+      'image',
+    );
+
+    expect(probe.videoBitrate).toBeNull();
+  });
+
+  it('uses the average frame rate when the nominal rate is a timebase', async () => {
+    const { post, service } = createHarness();
+    post.mockReturnValue(
+      of({
+        data: {
+          format: {},
+          streams: [
+            {
+              avg_frame_rate: '30/1',
+              codec_type: 'video',
+              r_frame_rate: '90000/1',
+            },
+          ],
+        },
+      }),
+    );
+
+    const probe = await service.probeMediaFromUrl(
+      'https://cdn.test/clip.mp4',
+      'video',
+    );
+
+    expect(probe.frameRate).toBe(30);
+  });
+
   it('rejects booleans and empty values instead of coercing them to numbers', async () => {
     const { post, service } = createHarness();
     post.mockReturnValue(

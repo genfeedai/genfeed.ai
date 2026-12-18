@@ -3,6 +3,7 @@ import {
   formatMediaReadinessBlockers,
   hasPlatformMediaSpecs,
   readBlockingDiagnostics,
+  readUncheckedRequiredDiagnostics,
   readWarningDiagnostics,
 } from '@api/services/media-readiness/media-readiness.evaluator';
 import { CredentialPlatform } from '@genfeedai/contracts';
@@ -28,6 +29,7 @@ function probe(
           kind: 'video',
           probedAt: '2026-09-19T10:00:00.000Z',
           sizeBytes: 12 * 1024 * 1024,
+          videoBitrate: 8_000_000,
           videoCodec: 'h264',
           width: 1080,
         }
@@ -40,6 +42,7 @@ function probe(
           kind: 'image',
           probedAt: '2026-09-19T10:00:00.000Z',
           sizeBytes: 2 * 1024 * 1024,
+          videoBitrate: null,
           videoCodec: null,
           width: 1080,
         };
@@ -226,7 +229,7 @@ describe('evaluateMediaReadiness', () => {
       expect.objectContaining({
         actual: 'unknown',
         code: 'media_duration_not_measured',
-        property: 'probe',
+        property: 'measurement',
         severity: 'warning',
       }),
     );
@@ -299,6 +302,91 @@ describe('evaluateMediaReadiness', () => {
     );
     expect(durationBlockers).toHaveLength(4);
   });
+});
+
+describe('Instagram video limits', () => {
+  function evaluateReel(
+    overrides: Partial<MediaProbe>,
+    platform: CredentialPlatform = CredentialPlatform.INSTAGRAM,
+  ) {
+    return evaluateMediaReadiness({
+      assets: [asset('video', overrides)],
+      platforms: [platform],
+    });
+  }
+
+  it('blocks an excessive video bitrate and says what to export instead', () => {
+    const report = evaluateReel({
+      durationSeconds: 9,
+      frameRate: 60,
+      height: 2560,
+      sizeBytes: 49_500_000,
+      videoBitrate: 43_740_000,
+      width: 1440,
+    });
+
+    expect(report.isBlocked).toBe(true);
+    expect(report.diagnostics).toEqual([
+      expect.objectContaining({
+        actual: '43.74Mbps',
+        code: 'media_videoBitrate_above_maximum',
+        limit: 'maximum 25Mbps',
+        severity: 'error',
+      }),
+    ]);
+    expect(
+      formatMediaReadinessBlockers(readBlockingDiagnostics(report)),
+    ).toContain('Export a version at 25Mbps or less.');
+  });
+
+  it('passes a video exactly at the bitrate limit', () => {
+    expect(evaluateReel({ videoBitrate: 25_000_000 }).diagnostics).toEqual([]);
+  });
+
+  it('blocks a video whose bitrate could not be measured', () => {
+    const report = evaluateReel({ videoBitrate: null });
+
+    expect(report.isBlocked).toBe(true);
+    expect(report.diagnostics).toEqual([
+      expect.objectContaining({
+        code: 'media_videoBitrate_not_measured',
+        property: 'measurement',
+      }),
+    ]);
+  });
+
+  it.each([
+    CredentialPlatform.TIKTOK,
+    CredentialPlatform.YOUTUBE,
+    CredentialPlatform.LINKEDIN,
+  ])('does not apply the Instagram bitrate limit to %s', (platform) => {
+    expect(
+      evaluateReel({ videoBitrate: 43_740_000 }, platform).diagnostics,
+    ).toEqual([]);
+  });
+
+  it.each([
+    ['unavailable', CredentialPlatform.INSTAGRAM, false, 1],
+    ['unreadable', CredentialPlatform.INSTAGRAM, true, 0],
+    ['too_large', CredentialPlatform.INSTAGRAM, true, 0],
+    ['unavailable', CredentialPlatform.TIKTOK, false, 0],
+    ['unreadable', CredentialPlatform.TIKTOK, false, 0],
+    ['too_large', CredentialPlatform.TIKTOK, false, 0],
+  ] as const)(
+    'with probe failure %s on %s: blocked %s, %i held for another check',
+    (probeFailure, platform, isBlocked, held) => {
+      const report = evaluateMediaReadiness({
+        assets: [
+          { assetId: 'asset-1', kind: 'video', probe: null, probeFailure },
+        ],
+        platforms: [platform],
+      });
+
+      expect(report.diagnostics).toHaveLength(1);
+      expect(report.isBlocked).toBe(isBlocked);
+      expect(readUncheckedRequiredDiagnostics(report)).toHaveLength(held);
+    },
+  );
 });
 
 describe('hasPlatformMediaSpecs', () => {

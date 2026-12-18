@@ -1,11 +1,14 @@
 import type { PostEntity } from '@api/collections/posts/entities/post.entity';
 import { TargetExecutionState } from '@genfeedai/contracts';
+import { isRecord } from '@genfeedai/utils/data/extract.util';
 import {
   createChannelTargetError,
   isAmbiguousPublishError,
   isRetryablePublishError,
 } from '@workers/crons/posts/post-publish-error.util';
 import {
+  PUBLISH_OUTCOME_UNCONFIRMED_CODE,
+  PUBLISH_OUTCOME_UNVERIFIED_CODE,
   PUBLISH_TOKEN_REFRESHED_CODE,
   SCHEDULED_POST_RETRY_BACKOFF_SECONDS,
 } from '@workers/services/scheduled-post.constants';
@@ -109,6 +112,32 @@ export function buildRetryWrite(
       ...(workflowExecutionId ? { workflowExecutionId } : {}),
     },
   };
+}
+
+/** Codes that say the worker is still waiting, not what the provider answered. */
+const WAITING_ERROR_CODES: ReadonlySet<string> = new Set([
+  PUBLISH_OUTCOME_UNCONFIRMED_CODE,
+  PUBLISH_OUTCOME_UNVERIFIED_CODE,
+  PUBLISH_TOKEN_REFRESHED_CODE,
+]);
+
+/**
+ * What a post says once its retries are spent: the last error the provider gave,
+ * when the post still holds one.
+ */
+export function describeExhaustedRetries(post: PostEntity): string {
+  const summary = 'Provider publish retries exhausted';
+  const { targetError } = post as unknown as { targetError?: unknown };
+  if (
+    !isRecord(targetError) ||
+    typeof targetError.code !== 'string' ||
+    WAITING_ERROR_CODES.has(targetError.code) ||
+    typeof targetError.message !== 'string' ||
+    !targetError.message
+  ) {
+    return summary;
+  }
+  return `${summary}. Last error: ${targetError.message}`;
 }
 
 /** The write that ends a publish FAILED, and the guard that fences it. */

@@ -264,7 +264,7 @@ function instagram(sim: Simulation, world: World) {
       if (!container) throw new Error('unknown container');
       if (answer === 'refuses the container') {
         throw new PublishError(
-          PublishErrorKind.CONTENT_REJECTED,
+          PublishErrorKind.RETRY_LATER,
           'container expired',
         );
       }

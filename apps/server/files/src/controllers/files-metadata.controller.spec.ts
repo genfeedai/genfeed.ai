@@ -1,5 +1,6 @@
 import { FilesMetadataController } from '@files/controllers/files-metadata.controller';
 import type { TempFileCleanupCron } from '@files/cron/temp-file-cleanup.cron';
+import { UnreadableMediaException } from '@files/helpers/exceptions/unreadable-media.exception';
 import type { FFmpegService } from '@files/services/ffmpeg/services/ffmpeg.service';
 import { asConfigService } from '@libs/config/config.mock';
 import { createMockLogger } from '@libs/logger/logger.mock';
@@ -29,16 +30,26 @@ vi.mock('@libs/security/destination-guard', () => ({
 vi.mock('node:fs', () => ({
   existsSync: () => true,
   mkdirSync: () => undefined,
+  promises: {
+    open: async (file: string) => {
+      world.disk.set(file, Buffer.alloc(0));
+      return {
+        close: async () => undefined,
+        writeFile: async (chunk: Uint8Array) => {
+          const written = world.disk.get(file) ?? Buffer.alloc(0);
+          world.disk.set(file, Buffer.concat([written, chunk]));
+        },
+      };
+    },
+  },
   unlinkSync: (file: string) => {
     world.disk.delete(file);
-  },
-  writeFileSync: (file: string, data: Buffer) => {
-    world.disk.set(file, data);
   },
 }));
 
 describe('FilesMetadataController URL download', () => {
   let probed: string[];
+  let readMetadata: () => { duration: number };
 
   const config = {
     get: (key: string) => {
@@ -52,7 +63,7 @@ describe('FilesMetadataController URL download', () => {
     {
       getVideoMetadata: async (filePath: string) => {
         probed.push(filePath);
-        return { duration: 5 };
+        return readMetadata();
       },
     } as unknown as FFmpegService,
     asConfigService(config),
@@ -66,6 +77,7 @@ describe('FilesMetadataController URL download', () => {
     world.requests.length = 0;
     world.respond = () => new Response('audio');
     probed = [];
+    readMetadata = () => ({ duration: 5 });
   });
 
   it('downloads external narration through the public destination guard and probes the cached copy', async () => {
@@ -118,7 +130,7 @@ describe('FilesMetadataController URL download', () => {
   it('rejects oversized responses before buffering or probing', async () => {
     world.respond = () =>
       new Response('audio', {
-        headers: { 'content-length': String(101 * 1024 * 1024) },
+        headers: { 'content-length': String(301 * 1024 * 1024) },
       });
 
     await expect(
@@ -126,6 +138,45 @@ describe('FilesMetadataController URL download', () => {
     ).rejects.toMatchObject({ status: 413 });
     expect(world.disk.size).toBe(0);
     expect(probed).toEqual([]);
+  });
+
+  it('stops and removes a download that outgrows the limit it did not declare', async () => {
+    const chunk = new Uint8Array(1);
+    Object.defineProperty(chunk, 'byteLength', { value: 301 * 1024 * 1024 });
+    world.respond = () =>
+      new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.enqueue(new Uint8Array(1));
+            controller.enqueue(chunk);
+            controller.close();
+          },
+        }),
+      );
+
+    await expect(
+      controller.getFileMetadata({ url: 'https://audio.example/undeclared' }),
+    ).rejects.toMatchObject({ status: 413 });
+    expect(world.disk.size).toBe(0);
+    expect(probed).toEqual([]);
+  });
+
+  it('tells an unreadable file apart from a failure of this service', async () => {
+    const request = { url: 'https://audio.example/clip.mp4' };
+
+    readMetadata = () => {
+      throw new UnreadableMediaException('moov atom not found');
+    };
+    await expect(controller.getFileMetadata(request)).rejects.toMatchObject({
+      status: 422,
+    });
+
+    readMetadata = () => {
+      throw new Error('spawn ffprobe EAGAIN');
+    };
+    await expect(controller.getFileMetadata(request)).rejects.toMatchObject({
+      status: 500,
+    });
   });
 
   it('refuses the Cloud files origin even for an authenticated caller', async () => {

@@ -4,6 +4,7 @@ import type {
 } from '@genfeedai/contracts/api-types/contracts';
 import { readTrimmedStringOrNull } from '@genfeedai/contracts/constants/type-guards.constant';
 import type {
+  IFFprobeFormat,
   IFFprobeResult,
   IFFprobeStream,
 } from '@genfeedai/contracts/interfaces';
@@ -28,6 +29,10 @@ export function toMediaProbe(
     kind,
     probedAt: new Date().toISOString(),
     sizeBytes: readNonNegativeInteger(probe.format?.size),
+    videoBitrate:
+      kind === 'video'
+        ? readVideoBitrate(probe.format, videoStream, audioStream)
+        : null,
     videoCodec: readCodecName(videoStream),
     width: readPositiveInteger(videoStream?.width),
   };
@@ -70,11 +75,51 @@ function readNonNegativeInteger(value: unknown): number | null {
   return parsed !== null && parsed >= 0 ? Math.round(parsed) : null;
 }
 
-/** ffprobe reports frame rate as a `numerator/denominator` string. */
+/**
+ * Average video bitrate in bits per second. MP4 and MOV report it on the
+ * stream; other containers only expose the total, so the audio share is taken
+ * off the container bitrate, or off size over duration when that is absent.
+ */
+function readVideoBitrate(
+  format: IFFprobeFormat | undefined,
+  videoStream: IFFprobeStream | undefined,
+  audioStream: IFFprobeStream | undefined,
+): number | null {
+  if (!videoStream) {
+    return null;
+  }
+  const streamBitrate = readPositiveInteger(videoStream.bit_rate);
+  if (streamBitrate !== null) {
+    return streamBitrate;
+  }
+  const sizeBytes = readPositiveNumber(format?.size);
+  const durationSeconds = readPositiveNumber(format?.duration);
+  const totalBitrate =
+    readPositiveNumber(format?.bit_rate) ??
+    (sizeBytes !== null && durationSeconds !== null
+      ? (sizeBytes * 8) / durationSeconds
+      : null);
+  return totalBitrate === null
+    ? null
+    : readPositiveInteger(
+        totalBitrate - (readPositiveNumber(audioStream?.bit_rate) ?? 0),
+      );
+}
+
+/**
+ * The lower of ffprobe's two rates. `r_frame_rate` is a timestamp guess that
+ * reads far too high on variable-rate recordings (120 for a 30 fps phone
+ * clip), while `avg_frame_rate` can land just above the nominal rate (60.02).
+ */
 function readFrameRate(stream: IFFprobeStream | undefined): number | null {
-  const raw =
-    readTrimmedStringOrNull(stream?.r_frame_rate) ??
-    readTrimmedStringOrNull(stream?.avg_frame_rate);
+  const rates = [stream?.r_frame_rate, stream?.avg_frame_rate].flatMap(
+    (value) => parseRate(readTrimmedStringOrNull(value)) ?? [],
+  );
+  return rates.length > 0 ? Math.min(...rates) : null;
+}
+
+/** ffprobe reports a rate as a `numerator/denominator` string. */
+function parseRate(raw: string | null): number | null {
   if (!raw) {
     return null;
   }

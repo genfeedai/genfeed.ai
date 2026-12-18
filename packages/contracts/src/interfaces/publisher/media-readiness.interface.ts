@@ -1,6 +1,7 @@
 import type { CredentialPlatform } from '../..';
 import type {
   MediaProbe,
+  MediaProbeFailure,
   MediaReadinessKind,
   MediaReadinessReport,
 } from '../../api-types/contracts/media-readiness.contract';
@@ -18,6 +19,8 @@ export interface IMediaReadinessAsset {
   assetId: string;
   kind: MediaReadinessKind;
   probe: MediaProbe | null;
+  /** Why `probe` is null; an omitted reason reads as `unavailable`. */
+  probeFailure?: MediaProbeFailure;
 }
 
 /** Input to the pure evaluator: probed assets against the post's platforms. */

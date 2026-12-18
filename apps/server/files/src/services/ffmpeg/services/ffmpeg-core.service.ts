@@ -3,6 +3,7 @@ import { existsSync, promises as fs, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { ConfigService } from '@files/config/config.service';
 import { FILES_TMP_ROOT } from '@files/constants/path.constants';
+import { UnreadableMediaException } from '@files/helpers/exceptions/unreadable-media.exception';
 import { SecurityUtil } from '@files/helpers/utils/security/security.util';
 import { BinaryValidationService } from '@files/services/ffmpeg/config/binary-validation.service';
 import {
@@ -288,7 +289,13 @@ export class FFmpegCoreService implements OnModuleInit {
             inputPath,
             stderr,
           });
-          reject(new Error(errorMsg));
+          // A null code means ffprobe was killed, which says nothing about
+          // the file; a non-zero exit is ffprobe rejecting it.
+          reject(
+            code === null
+              ? new Error(errorMsg)
+              : new UnreadableMediaException(errorMsg),
+          );
         }
       });
 

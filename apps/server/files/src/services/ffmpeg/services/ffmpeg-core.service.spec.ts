@@ -1,5 +1,6 @@
 import { ConfigService } from '@files/config/config.service';
 import { FILES_TMP_ROOT } from '@files/constants/path.constants';
+import { UnreadableMediaException } from '@files/helpers/exceptions/unreadable-media.exception';
 import { SecurityUtil } from '@files/helpers/utils/security/security.util';
 import { BinaryValidationService } from '@files/services/ffmpeg/config/binary-validation.service';
 import {
@@ -194,6 +195,20 @@ describe('FFmpegCoreService', () => {
         service.executeFFmpegCapture(['-i', input, '-f', 'null', '-']),
       ).rejects.toThrow('playlist or manifest');
       expect(spawn).not.toHaveBeenCalled();
+    });
+
+    it('reports a file ffprobe cannot read as unreadable media', async () => {
+      vi.spyOn(SecurityUtil, 'validateFileExists').mockResolvedValue(undefined);
+      vi.spyOn(SecurityUtil, 'validateFileSize').mockResolvedValue(undefined);
+      const media = path.join(directory, 'broken.mp4');
+      await writeFile(media, Buffer.from('....ftypisom'));
+      (spawn as ReturnType<typeof vi.fn>).mockReturnValue(
+        makeMockProcess(1, '', 'moov atom not found'),
+      );
+
+      await expect(service.probe(media)).rejects.toBeInstanceOf(
+        UnreadableMediaException,
+      );
     });
 
     it('limits ffprobe to the file protocol and refuses a playlist', async () => {

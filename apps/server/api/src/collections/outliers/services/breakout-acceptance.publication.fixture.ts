@@ -137,6 +137,7 @@ export function buildDeliveryHarness(
       kind,
       probedAt: new Date().toISOString(),
       sizeBytes: 1_000_000,
+      videoBitrate: kind === 'video' ? 5_000_000 : null,
       videoCodec: kind === 'video' ? 'h264' : null,
       width: kind === 'video' ? 1280 : 1024,
     }),
@@ -245,6 +246,9 @@ export function buildDeliveryHarness(
           files.probe(url, kind),
       } as unknown as ConstructorParameters<typeof MediaReadinessService>[1],
       logger,
+      { isEnabled: false } as unknown as ConstructorParameters<
+        typeof MediaReadinessService
+      >[3],
     ) as unknown as Deps[12],
     anything as Deps[13],
     new ScheduledPostChannelRecoveryService(

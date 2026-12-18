@@ -2,6 +2,7 @@ import * as fs from 'node:fs';
 import path from 'node:path';
 import { ConfigService } from '@files/config/config.service';
 import { TempFileCleanupCron } from '@files/cron/temp-file-cleanup.cron';
+import { UnreadableMediaException } from '@files/helpers/exceptions/unreadable-media.exception';
 import { FFmpegService } from '@files/services/ffmpeg/services/ffmpeg.service';
 import { isSelfHostedDeployment } from '@genfeedai/config';
 import { LoggerService } from '@libs/logger/logger.service';
@@ -17,6 +18,10 @@ import {
   Param,
   Post,
 } from '@nestjs/common';
+
+/** The largest file any seeded platform spec needs measured (Instagram Reels). */
+const METADATA_MAX_BYTES = 300 * 1024 * 1024;
+const METADATA_SIZE_LIMIT_MESSAGE = 'File size exceeds 300MB limit';
 
 interface MetadataDownload {
   filePath: string;
@@ -96,6 +101,13 @@ export class FilesMetadataController {
         throw error;
       }
 
+      if (error instanceof UnreadableMediaException) {
+        throw new HttpException(
+          'File could not be read as media',
+          HttpStatus.UNPROCESSABLE_ENTITY,
+        );
+      }
+
       this.logger.error('Failed to get file metadata:', error);
       throw new HttpException(
         errorMessage || 'Failed to get file metadata',
@@ -153,31 +165,12 @@ export class FilesMetadataController {
           response.ok ? HttpStatus.BAD_REQUEST : response.status,
         );
       }
-      const limitBytes = 100 * 1024 * 1024;
-      if (Number(response.headers.get('content-length')) > limitBytes) {
+      if (Number(response.headers.get('content-length')) > METADATA_MAX_BYTES) {
         await response.body.cancel();
         throw new HttpException(
-          'File size exceeds 100MB limit',
+          METADATA_SIZE_LIMIT_MESSAGE,
           HttpStatus.PAYLOAD_TOO_LARGE,
         );
-      }
-      const reader = response.body.getReader();
-      const chunks: Buffer[] = [];
-      let size = 0;
-      try {
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          size += value.byteLength;
-          if (size > limitBytes)
-            throw new HttpException(
-              'File size exceeds 100MB limit',
-              HttpStatus.PAYLOAD_TOO_LARGE,
-            );
-          chunks.push(Buffer.from(value));
-        }
-      } finally {
-        await reader.cancel();
       }
       const tmpDir = path.resolve('public', 'tmp', 'metadata');
       if (!fs.existsSync(tmpDir)) {
@@ -188,7 +181,7 @@ export class FilesMetadataController {
       const extension = this.getFileExtensionFromContentType(contentType);
       const tempFileName = `metadata_${Date.now()}_${Math.random().toString(36).substring(7)}${extension}`;
       const tempFilePath = path.resolve(tmpDir, tempFileName);
-      fs.writeFileSync(tempFilePath, Buffer.concat(chunks));
+      await this.streamToFile(response.body, tempFilePath);
       this.logger.log(`File downloaded to temporary location: ${tempFilePath}`);
       return { filePath: tempFilePath, tempFilePath };
     } catch (error: unknown) {
@@ -215,7 +208,7 @@ export class FilesMetadataController {
       }
       if (parsedError.code === 'ERR_FR_MAX_BODY_LENGTH_EXCEEDED') {
         throw new HttpException(
-          'File size exceeds 100MB limit',
+          METADATA_SIZE_LIMIT_MESSAGE,
           HttpStatus.PAYLOAD_TOO_LARGE,
         );
       }
@@ -235,6 +228,37 @@ export class FilesMetadataController {
         })}`,
         HttpStatus.BAD_REQUEST,
       );
+    }
+  }
+
+  /** Write the body as it arrives, so a large video is never held in memory. */
+  private async streamToFile(
+    body: ReadableStream<Uint8Array>,
+    filePath: string,
+  ): Promise<void> {
+    const reader = body.getReader();
+    const file = await fs.promises.open(filePath, 'w');
+    let isComplete = false;
+    try {
+      let size = 0;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        size += value.byteLength;
+        if (size > METADATA_MAX_BYTES)
+          throw new HttpException(
+            METADATA_SIZE_LIMIT_MESSAGE,
+            HttpStatus.PAYLOAD_TOO_LARGE,
+          );
+        await file.writeFile(value);
+      }
+      isComplete = true;
+    } finally {
+      await file.close();
+      if (!isComplete) {
+        fs.unlinkSync(filePath);
+        await reader.cancel();
+      }
     }
   }
 

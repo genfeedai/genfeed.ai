@@ -304,6 +304,7 @@ describe('authorized native Seedance reference evidence', () => {
       height: 720,
       frameRate: 24,
       sizeBytes: 1_000_000,
+      videoBitrate: 2_000_000,
       probedAt: '2026-10-10T00:00:00.000Z',
       videoCodec: 'h264',
       audioCodec: null,
