@@ -32,11 +32,11 @@ import { CallerUtil } from '@libs/utils/caller/caller.util';
 import { Injectable } from '@nestjs/common';
 import * as Sentry from '@sentry/nestjs';
 import { ConfigService } from '@workers/config/config.service';
-import type {
-  IngredientDispatch,
-  TimedOutIngredientDoc,
-} from '@workers/crons/ingredients/timed-out-ingredient.types';
-import { readIngredientDispatches } from '@workers/crons/ingredients/timed-out-ingredient-dispatch.util';
+import {
+  type IngredientDispatch,
+  readIngredientDispatches,
+  type TimedOutIngredientDoc,
+} from '@workers/crons/ingredients/timed-out-ingredient-dispatch.util';
 
 const PREDICTION_ID_WITH_INDEX_PATTERN = /^(.+)_(\d+)$/;
 
