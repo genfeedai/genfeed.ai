@@ -2,6 +2,7 @@ import {
   getToolByName,
   getToolsForSurface,
   isToolAllowedInMcpAccessMode,
+  McpToolInputError,
   type McpToolOutput,
   toMcpTools,
 } from '@genfeedai/actions';
@@ -314,7 +315,12 @@ export class ToolRegistryService implements OnModuleInit {
   private resolveAuthorizedCall(name: string, args: Record<string, unknown>) {
     const canonicalTool = getToolByName(name);
     if (!canonicalTool?.surfaces.mcp) {
-      throw new Error(`Unknown tool: ${name}`);
+      // A tool that exists but is not offered over MCP gets the same answer as
+      // one that does not exist, so the reply never reveals a hidden tool.
+      throw new McpToolInputError(
+        `Unknown tool: ${name}. Call find_tools to list the tools this connection offers.`,
+        'name',
+      );
     }
 
     if (canonicalTool.requiredRole) {
