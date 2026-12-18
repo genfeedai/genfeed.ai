@@ -397,7 +397,7 @@ describe('generation quote settings (#8010)', () => {
             },
           },
         });
-        if (!consent) throw new Error('Missing consent');
+        if (consent?.version !== 1) throw new Error('Missing consent');
         const compiled = runVideoGenerationBrief({
           model,
           sourceVideo: {

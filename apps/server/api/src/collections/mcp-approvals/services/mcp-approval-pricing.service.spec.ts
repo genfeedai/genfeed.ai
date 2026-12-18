@@ -1,5 +1,12 @@
+import { resolveDurationSettlement } from '@api/collections/credits/services/generation-duration-settlement';
 import { testMcpApprovalPricing } from '@api/collections/mcp-approvals/schemas/mcp-approval-pricing.fixture';
+import {
+  approvalGenerationConstraint,
+  approvalGenerationQuote,
+} from '@api/collections/mcp-approvals/schemas/mcp-approval-pricing.schema';
 import { McpApprovalPricingService } from '@api/collections/mcp-approvals/services/mcp-approval-pricing.service';
+import { estimateAvatarSpeechSeconds } from '@api/collections/videos/services/avatar-video-duration.util';
+import { photoAnimationSnapshot } from '@api/helpers/utils/credits/avatar-duration-quote.fixture';
 import type { ToolExecutionContext } from '@api/services/agent-orchestrator/tools/agent-tool-executor.service';
 import type { ByokService } from '@api/services/byok/byok.service';
 import type { AgentGenerationEstimateService } from '@api/services/router/agent-generation-estimate.service';
@@ -285,5 +292,112 @@ describe('MCP approval selected-model pricing', () => {
       service.quote('get_articles', {}, context),
     ).resolves.toBeNull();
     expect(estimate).not.toHaveBeenCalled();
+  });
+});
+
+describe('avatar approval estimates', () => {
+  const context = { organizationId: 'org', userId: 'user' };
+  const quote = vi.fn();
+  const pricing = new McpApprovalPricingService(
+    {} as never,
+    {} as never,
+    undefined,
+    { quote } as never,
+  );
+
+  it.each([
+    [true, 2, 26],
+    [false, 30, 392],
+  ] as const)(
+    'freezes the render and script total for verbatim=%s',
+    async (isVerbatim, seconds, total) => {
+      quote.mockImplementation(async ({ text }) => {
+        const estimatedSeconds = estimateAvatarSpeechSeconds(text);
+        return {
+          billingMode: 'platform',
+          modelKey: 'heygen/avatar',
+          estimatedSeconds,
+          credits: estimatedSeconds * 13,
+        };
+      });
+      const evidence = await pricing.prepare(
+        'generate',
+        {
+          type: 'avatar',
+          prompt: 'This is a short line',
+          isVerbatim,
+          voiceId: 'voice',
+          brandId: 'brand',
+          estimatedCredits: 999,
+        },
+        context,
+      );
+      expect(quote).toHaveBeenCalledWith(
+        expect.objectContaining({ clonedVoiceId: 'voice' }),
+        { ...context, brandId: 'brand' },
+      );
+      expect(approvalGenerationQuote(evidence)).toMatchObject({
+        credits: total,
+        pricingSummary: expect.stringContaining(`${seconds} seconds`),
+      });
+      expect(approvalGenerationConstraint(evidence)).toBeNull();
+      expect(approvalGenerationQuote({ ...evidence, credits: 999 })).toBeNull();
+    },
+  );
+
+  it('settles a measured narration at rendered duration independently of the approval', async () => {
+    const snapshot = photoAnimationSnapshot(12);
+    quote.mockResolvedValueOnce({
+      billingMode: 'platform',
+      modelKey: snapshot.modelKey,
+      estimatedSeconds: 12,
+      credits: snapshot.credits,
+    });
+    const evidence = await pricing.prepare(
+      'generate',
+      { type: 'avatar', audioIngredientId: 'audio', prompt: 'A short title' },
+      context,
+    );
+    expect(approvalGenerationQuote(evidence)).toMatchObject({
+      credits: 154,
+      pricingSummary: expect.stringContaining('12 seconds'),
+    });
+    expect(
+      resolveDurationSettlement(
+        snapshot.credits,
+        { estimatedSeconds: 12, snapshot },
+        8,
+      ),
+    ).toMatchObject({ actualCredits: 103, settleCredits: 103 });
+    expect(
+      approvalGenerationQuote(JSON.parse(JSON.stringify(evidence)))?.credits,
+    ).toBe(154);
+  });
+
+  it('uses the saved narration and selected engine without charging BYOK for speech or script', async () => {
+    quote.mockResolvedValueOnce({
+      billingMode: 'byok',
+      modelKey: 'heygen/avatar',
+      estimatedSeconds: null,
+      credits: 0,
+    });
+    const inputs = {
+      photoIngredientId: 'photo',
+      audioIngredientId: 'audio',
+      model: 'heygen/avatar',
+    };
+    const evidence = await pricing.prepare(
+      'generate',
+      { type: 'avatar', ...inputs },
+      context,
+    );
+    expect(quote).toHaveBeenCalledWith(
+      expect.objectContaining(inputs),
+      expect.objectContaining(context),
+    );
+    expect(approvalGenerationQuote(evidence)).toMatchObject({
+      credits: 0,
+      pricingSummary: expect.stringContaining('BYOK'),
+    });
   });
 });

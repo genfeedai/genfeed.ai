@@ -2,5 +2,6 @@
 export const mcpApprovalPricingAttributes = [
   'estimatedCredits',
   'modelKey',
+  'pricingSummary',
   'quoteStatus',
 ];

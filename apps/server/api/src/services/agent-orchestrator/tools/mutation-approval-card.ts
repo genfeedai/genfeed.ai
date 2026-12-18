@@ -108,7 +108,7 @@ export function buildMutationApprovalCard(
   toolName: string,
   parameters: Record<string, unknown>,
   context: ToolExecutionContext,
-  generationQuote?: AgentGenerationQuote | null,
+  generationQuote?: (AgentGenerationQuote & { pricingSummary?: string }) | null,
 ): AgentUiAction {
   const sourceActionId = `mutation-approval:${approvalId}`;
   const summary = humanize(toolName);
@@ -130,7 +130,12 @@ export function buildMutationApprovalCard(
     definition?.description ?? 'Review this action before it runs.';
   const estimateSentence =
     typeof estimatedCredits === 'number'
-      ? `Estimated cost: ${estimatedCredits} credits.`
+      ? [
+          `Estimated cost: ${estimatedCredits} credits.`,
+          generationQuote?.pricingSummary,
+        ]
+          .filter(Boolean)
+          .join(' ')
       : toolName === 'generate'
         ? 'A model-specific credit quote is unavailable. Select a supported model and complete its generation settings before approving.'
         : definition?.creditPricing && definition.creditPricing.mode !== 'fixed'
