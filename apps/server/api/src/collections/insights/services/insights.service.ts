@@ -12,6 +12,7 @@ import { WorkflowExecutionQueueService } from '@api/collections/workflows/servic
 import { SystemWorkflowRunnerService } from '@api/collections/workflows/system-workflow-runner.service';
 import { OrganizationModuleAccessService } from '@api/common/organization-modules/organization-module-access.service';
 import { DEFAULT_TEXT_MODEL } from '@api/constants/default-text-model.constant';
+import { insightDraftsTokenLimit } from '@api/constants/text-generation-limits.constant';
 import { HandleErrors } from '@api/helpers/decorators/error-handler.decorator';
 import {
   calculateSettledTextCredits,
@@ -599,7 +600,7 @@ to act on it, and the metrics it relates to.`;
 
     const result = await this.completeStructured(
       prompt,
-      2048,
+      insightDraftsTokenLimit(plan.missingCount),
       generatedInsightsSchema,
       GENERATED_INSIGHTS_SCHEMA_NAME,
       plan.organizationId,
