@@ -5,6 +5,7 @@ export enum ByokProvider {
   ELEVENLABS = 'elevenlabs',
   REPLICATE = 'replicate',
   FAL = 'fal',
+  FLIQ = 'fliq',
   CRUN = 'crun',
   ARGIL = 'argil',
   HEYGEN = 'heygen',

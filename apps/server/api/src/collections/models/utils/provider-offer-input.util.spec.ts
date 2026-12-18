@@ -2,11 +2,13 @@ import {
   FAL_HAPPY_WAN_IMAGE_INPUT_SCHEMA,
   FAL_HAPPY_WAN_REFERENCE_INPUT_SCHEMA,
   FAL_HAPPY_WAN_TEXT_INPUT_SCHEMA,
+  FLIQ_SEEDANCE_25_INPUT_SCHEMA,
   FLIQ_SEEDANCE_FAST_INPUT_SCHEMA,
   FLIQ_SEEDANCE_INPUT_SCHEMA,
   FLIQ_SEEDANCE_MINI_INPUT_SCHEMA,
   FLIQ_SEEDREAM_INPUT_SCHEMA,
 } from '@api/seeds/model-provider-offers.seed';
+import { buildFliqVideoBody } from '@api/services/integrations/fliq/fliq.service';
 import { describe, expect, it } from 'vitest';
 import falKlingSchemas from './fixtures/fal-kling-v3-input-schemas.json';
 import { mapProviderOfferInput } from './provider-offer-input.util';
@@ -272,7 +274,10 @@ describe('Fliq Seedance 2.0 offers', () => {
   it.each([
     ['a start frame', { image: 'https://example.com/first.png' }],
     ['an end frame', { last_frame: 'https://example.com/last.png' }],
-    ['reference images', { reference_images: ['https://example.com/a.png'] }],
+    [
+      'too many images',
+      { reference_images: Array(10).fill('https://example.com/a.png') },
+    ],
     ['reference videos', { reference_videos: ['https://example.com/a.mp4'] }],
     ['reference audio', { reference_audios: ['https://example.com/a.mp3'] }],
     ['a seed', { seed: 7 }],
@@ -285,12 +290,89 @@ describe('Fliq Seedance 2.0 offers', () => {
       expect(map(offer, { ...TEXT, ...extra })).toBeNull();
   });
 
+  it.each(OFFERS)('maps reference images on %s', (...offer) => {
+    const reference_images = ['https://example.com/a.png'];
+    expect(map(offer, { ...TEXT, reference_images })).toEqual({
+      ...REST,
+      ratio,
+      reference_images,
+    });
+  });
+
   it('leaves 1080p to the offer that prices it', () => {
     expect(map(OFFERS[0], { ...TEXT, resolution: '1080p' })).toMatchObject({
       resolution: '1080p',
     });
     expect(map(OFFERS[1], { ...TEXT, resolution: '1080p' })).toBeNull();
     expect(map(OFFERS[2], { ...TEXT, resolution: '1080p' })).toBeNull();
+  });
+});
+
+describe('Fliq Seedance 2.5', () => {
+  const endpoint = 'dreamina-seedance-2-5-260628';
+  const first = 'https://example.com/a.png';
+  const last = 'https://example.com/b.png';
+  const audio = 'https://example.com/a.wav';
+  function body(fields: Record<string, unknown>) {
+    const input = mapProviderOfferInput(
+      FLIQ_SEEDANCE_25_INPUT_SCHEMA,
+      { providerInput: { prompt: 'Dawn', ...fields } },
+      { endpoint },
+    );
+    return input && buildFliqVideoBody(endpoint, input);
+  }
+
+  it('preserves frame order and the requested duration', () => {
+    expect(
+      body({
+        image: first,
+        last_frame_image: last,
+        duration: 30,
+        resolution: '4k',
+        output_format: 'mp4',
+        seed: -1,
+      }),
+    ).toEqual({
+      model: endpoint,
+      resolution: '4K',
+      ratio: 'adaptive',
+      duration: 30,
+      generate_audio: true,
+      content: [
+        { type: 'text', text: 'Dawn' },
+        { type: 'image_url', image_url: { url: first }, role: 'first_frame' },
+        { type: 'image_url', image_url: { url: last }, role: 'last_frame' },
+      ],
+    });
+  });
+
+  it('allows independent audio and preserves each media role', () => {
+    const sound = {
+      type: 'audio_url',
+      audio_url: { url: audio },
+      role: 'reference_audio',
+    };
+    expect(body({ reference_audios: [audio] })?.content[1]).toEqual(sound);
+    expect(
+      body({ reference_images: [first], reference_audios: [audio] })?.content,
+    ).toEqual([
+      { type: 'text', text: 'Dawn' },
+      { type: 'image_url', image_url: { url: first }, role: 'reference_image' },
+      sound,
+    ]);
+  });
+
+  it.each([
+    { image: first, reference_images: [last] },
+    { image: 'http://example.com/x.png' },
+    { last_frame_image: last },
+    { reference_audios: Array(11).fill(audio) },
+    { reference_images: Array(31).fill(first) },
+    { reference_videos: ['https://example.com/v.mp4'] },
+    { duration: 31 },
+    { output_format: 'mov' },
+  ])('declines incompatible input %j', (fields) => {
+    expect(body(fields)).toBeNull();
   });
 });
 
@@ -309,7 +391,7 @@ describe('Fliq Seedream 5.5 offer', () => {
   ])(
     'asks for the 2K tier at the ratio of a %sx%s request',
     (width, height, size) => {
-      expect(map({ height, width })).toEqual({ size });
+      expect(map({ height, width })).toEqual({ size, resolution: '2K' });
     },
   );
 
@@ -321,11 +403,11 @@ describe('Fliq Seedream 5.5 offer', () => {
           prompt: 'Sunrise',
         },
       }),
-    ).toEqual({ size: '2736x1536' });
+    ).toEqual({ size: '2736x1536', resolution: '2K' });
   });
 
   it.each([
-    ['a 1080p size, where fal is cheaper', { height: 1080, width: 1920 }],
+    ['a thumbnail', { height: 256, width: 256 }],
     ['a size over the 2K tier', { height: 2160, width: 3840 }],
     ['a ratio Fliq does not list', { height: 1250, width: 3000 }],
     ['no size', {}],

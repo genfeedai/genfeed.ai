@@ -59,6 +59,8 @@ export class VideoGenerationProviderDispatchService {
     if (!adapter) {
       throw new Error(`No video provider adapter for model ${params.model}`);
     }
+    if (params.byokProvider === 'fliq' && adapter.provider !== 'fliq')
+      throw new Error('Fliq credentials require a Fliq video offer');
     return adapter.generate(params);
   }
 

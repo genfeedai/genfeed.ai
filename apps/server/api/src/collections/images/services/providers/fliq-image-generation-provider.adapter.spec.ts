@@ -34,6 +34,7 @@ describe('FliqImageGenerationProviderAdapter', () => {
       (input as { onProviderSubmissionStarted: unknown })
         .onProviderSubmissionStarted,
       (input as { abortSignal: unknown }).abortSignal,
+      undefined,
     );
     expect(result).toEqual({
       externalId: 'https://cdn.example.com/image.png',
@@ -48,7 +49,7 @@ describe('FliqImageGenerationProviderAdapter', () => {
   it.each([
     ['no routed size', { routedInput: undefined }],
     ['no endpoint', { modelEndpoint: undefined }],
-    ['an own key', { apiKeyOverride: 'byok' }],
+    ['an unbound key', { apiKeyOverride: 'byok' }],
   ])('refuses to run with %s', async (_label, overrides) => {
     const generateImage = vi.fn();
     const adapter = new FliqImageGenerationProviderAdapter({
@@ -56,7 +57,7 @@ describe('FliqImageGenerationProviderAdapter', () => {
     } as never);
 
     await expect(adapter.prepare(request(overrides))).rejects.toThrow(
-      'needs a routed offer on the platform key',
+      'needs a routed offer and a Fliq credential',
     );
     expect(generateImage).not.toHaveBeenCalled();
   });

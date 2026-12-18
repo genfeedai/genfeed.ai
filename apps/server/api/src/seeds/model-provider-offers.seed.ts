@@ -4,17 +4,20 @@ import type { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { MODEL_PROVIDER_ASSOCIATIONS } from '@genfeedai/contracts/constants';
 import { toPrismaJson } from '@genfeedai/prisma';
 
+const mediaUrl = { type: 'string', format: 'uri', pattern: '^https://' };
+
 /**
- * Fliq's Seedance 2.0 text-to-video input (letsfliq.com/docs, read
- * 2026-12-07), without the frame and reference media fields the offer never
- * sends. Fliq names the aspect ratio `ratio` and takes 4 to 15 s; the defaults
- * match Replicate's, so an omitted field is quoted as Replicate would.
+ * Fliq's Seedance input in Genfeed's field names; `buildFliqVideoBody` maps the
+ * media fields to Fliq's content roles. Fliq names the aspect ratio `ratio`.
+ * The defaults match Replicate's, so an omitted field is quoted as Replicate
+ * would. Reference video is left out because Fliq prices it separately.
  */
 function fliqSeedanceInputSchema(
   id: string,
   resolutions: readonly string[],
   maxPromptLength?: number,
 ) {
+  const is25 = id === 'fliq-seedance-2-5';
   return {
     $id: id,
     type: 'object',
@@ -26,31 +29,54 @@ function fliqSeedanceInputSchema(
         ...(maxPromptLength ? { maxLength: maxPromptLength } : {}),
       },
       generate_audio: { type: 'boolean', default: true },
+      image: mediaUrl,
+      last_frame: mediaUrl,
+      reference_images: {
+        type: 'array',
+        items: mediaUrl,
+        maxItems: is25 ? 30 : 9,
+      },
+      reference_audios: {
+        type: 'array',
+        items: mediaUrl,
+        maxItems: is25 ? 10 : 3,
+      },
       resolution: { type: 'string', enum: [...resolutions], default: '720p' },
       ratio: {
         type: 'string',
-        enum: ['21:9', '16:9', '4:3', '1:1', '3:4', '9:16'],
+        enum: ['21:9', '16:9', '4:3', '1:1', '3:4', '9:16', 'adaptive'],
         default: '16:9',
       },
-      duration: { type: 'integer', minimum: 4, maximum: 15, default: 5 },
+      duration: {
+        type: 'integer',
+        minimum: 4,
+        maximum: is25 ? 30 : 15,
+        default: 5,
+      },
     },
     required: ['prompt'],
   };
 }
 
 /**
- * Fliq's Seedream 5.5 input (letsfliq.com/models/seedream-5.5/api, read
- * 2026-12-07). The offer sends the prompt separately and a `WxH` size at the
- * 2K tier for the requested ratio; references and a seed are never sent.
+ * Fliq's Seedream 5.5 input. The prompt is sent separately, `size` is the `WxH`
+ * Fliq receives, and `resolution` only selects the price tier.
  */
 export const FLIQ_SEEDREAM_INPUT_SCHEMA = {
   $id: 'fliq-seedream-5-5',
   type: 'object',
   additionalProperties: false,
-  properties: { size: { type: 'string', minLength: 3 } },
-  required: ['size'],
+  properties: {
+    size: { type: 'string', minLength: 3 },
+    resolution: { type: 'string', enum: ['1K', '1.5K', '2K'] },
+  },
+  required: ['size', 'resolution'],
 };
 
+export const FLIQ_SEEDANCE_25_INPUT_SCHEMA = fliqSeedanceInputSchema(
+  'fliq-seedance-2-5',
+  ['480p', '720p', '1080p', '4K'],
+);
 export const FLIQ_SEEDANCE_INPUT_SCHEMA = fliqSeedanceInputSchema(
   'fliq-seedance-2-0',
   ['480p', '720p', '1080p'],
@@ -287,6 +313,15 @@ const PROVIDER_REGISTRATIONS = [
     label: 'MiniMax H3 · BeatAPI',
     schemaFamily: 'beatapi-minimax-h3',
     schema: BEATAPI_VIDEO_INPUTS['minimax-h3'],
+  },
+  {
+    category: 'video',
+    provider: 'fliq',
+    key: 'fliq/seedance-2-5',
+    endpoint: 'dreamina-seedance-2-5-260628',
+    label: 'Seedance 2.5 · Fliq',
+    schemaFamily: 'fliq-seedance-2-5',
+    schema: FLIQ_SEEDANCE_25_INPUT_SCHEMA,
   },
   {
     category: 'video',

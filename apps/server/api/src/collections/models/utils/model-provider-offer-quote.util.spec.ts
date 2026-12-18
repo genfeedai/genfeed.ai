@@ -575,11 +575,14 @@ describe('Seedream 5.5 routing to Fliq', () => {
       fallback: { provider: 'fal', providerCostUsd: 0.0405 },
       provider: 'fliq',
     });
-    expect(quote?.preparedProviderInput).toEqual({ size: '2736x1536' });
+    expect(quote?.preparedProviderInput).toEqual({
+      size: '2736x1536',
+      resolution: '2K',
+    });
   });
 
   it.each([
-    ['a 1080p request, where fal is $0.03', 1920, 1080],
+    ['a thumbnail', 256, 256],
     ['a request over the 2K tier', 3840, 2160],
     ['an unlisted ratio', 3000, 1250],
   ])('keeps %s on fal', async (_label, width, height) => {

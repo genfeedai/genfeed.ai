@@ -48,7 +48,9 @@ export class VideoProviderPollQueueService {
     const isByok = durableMode ?? first?.data.isByok;
     if (
       isByok === undefined &&
-      (data.provider === 'fal' || data.provider === 'heygen')
+      (data.provider === 'fal' ||
+        data.provider === 'heygen' ||
+        data.provider === 'fliq')
     )
       return undefined;
     return this.schedule({ ...data, isByok: isByok ?? false });
