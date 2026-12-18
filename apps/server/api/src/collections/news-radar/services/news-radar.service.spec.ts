@@ -13,7 +13,7 @@ const INPUT = { brandId: 'brand-1', organizationId: 'org-1' };
 
 describe('NewsRadarService', () => {
   const brandNiche = { read: vi.fn() };
-  const builtInFeeds = { read: vi.fn() };
+  const builtInFeeds = { read: vi.fn(), search: vi.fn() };
   const cache = { get: vi.fn(), set: vi.fn() };
   const logger = createMockLogger();
   const news = { isConfigured: true, searchNews: vi.fn() };
@@ -38,6 +38,15 @@ describe('NewsRadarService', () => {
         sourceName: 'Eater',
         title: 'Coffee bars are back',
         url: 'https://eater.example/coffee',
+      },
+    ]);
+    builtInFeeds.search.mockResolvedValue([
+      {
+        matchedTerms: ['coffee'],
+        origin: 'search',
+        sourceName: 'BBC News',
+        title: 'Coffee prices',
+        url: 'https://bbc.example/coffee',
       },
     ]);
     cache.get.mockResolvedValue(null);
@@ -230,6 +239,19 @@ describe('NewsRadarService', () => {
     expect(logger.warn).toHaveBeenCalledTimes(2);
     expect(cache.set).not.toHaveBeenCalled();
   });
+
+  it.each(['missing', 'failed'])(
+    'uses local search for Discovery when NewsAPI is %s',
+    async (state) => {
+      news.isConfigured = state !== 'missing';
+      news.searchNews.mockRejectedValue(new Error('unavailable'));
+      const radar = await service.read({ ...INPUT, includeBuiltInFeeds: true });
+      expect(radar.items).toMatchObject([
+        { origin: 'search', title: 'Coffee prices' },
+      ]);
+      expect((await service.read(INPUT)).items).toEqual([]);
+    },
+  );
 
   it('does not search without a news key', async () => {
     news.isConfigured = false;

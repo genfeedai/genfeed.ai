@@ -4,7 +4,7 @@ import { ButtonVariant, Platform, Timeframe } from '@genfeedai/contracts';
 import { APP_ROUTES } from '@genfeedai/contracts/constants';
 import { useOrgUrl } from '@hooks/navigation/use-org-url';
 import ButtonRefresh from '@ui/buttons/refresh/button-refresh/ButtonRefresh';
-import CollectionGrid from '@ui/collection/CollectionGrid';
+import Masonry from '@ui/display/masonry/Masonry';
 import { SkeletonCard } from '@ui/display/skeleton/skeleton';
 import Container from '@ui/layout/container/Container';
 import SectionTopbar from '@ui/layout/section-topbar/SectionTopbar';
@@ -21,7 +21,7 @@ import { useTranslations } from 'next-intl';
 import NewsItemCard from '@/features/news/news-item-card';
 import { useDiscoveryNews } from './useDiscoveryNews';
 
-const LOADING_CARDS = ['first', 'second', 'third'];
+const LOADING_CARDS = ['first', 'second', 'third', 'fourth', 'fifth'];
 
 export default function DiscoveryNews() {
   const { href } = useOrgUrl();
@@ -135,14 +135,14 @@ export default function DiscoveryNews() {
           <InlineMessage tone="error">{translate('loadError')}</InlineMessage>
         ) : null}
         {isLoading ? (
-          <CollectionGrid maxColumns={3}>
+          <Masonry>
             {LOADING_CARDS.map((card) => (
-              <SkeletonCard key={card} showImage={false} />
+              <SkeletonCard key={card} />
             ))}
-          </CollectionGrid>
+          </Masonry>
         ) : null}
         {items.length > 0 ? (
-          <CollectionGrid maxColumns={3}>
+          <Masonry>
             {items.map((item) => (
               <NewsItemCard
                 key={item.id}
@@ -153,7 +153,7 @@ export default function DiscoveryNews() {
                 }}
               />
             ))}
-          </CollectionGrid>
+          </Masonry>
         ) : null}
         {!isLoading && !error && items.length === 0 ? (
           <EmptyState
