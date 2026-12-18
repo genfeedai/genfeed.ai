@@ -73,7 +73,7 @@ export class AgentGenerationCostToolHandler {
     params: Record<string, unknown>,
     ctx: ToolExecutionContext,
   ): Promise<AgentToolResult> {
-    const balance = await this.readBalance(ctx.organizationId);
+    const balance = await this.readBalance(ctx);
     if (params.type === 'voice')
       return this.estimateVoice(params, ctx, balance);
     const type =
@@ -366,7 +366,9 @@ export class AgentGenerationCostToolHandler {
     }
   }
 
-  async readBalance(organizationId: string): Promise<number | null> {
+  async readBalance({
+    organizationId,
+  }: Pick<ToolExecutionContext, 'organizationId'>): Promise<number | null> {
     try {
       return readFiniteBalance(
         await this.creditsUtilsService.getOrganizationCreditsBalance(

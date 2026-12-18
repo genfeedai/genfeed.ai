@@ -158,7 +158,7 @@ export class AgentGenerationOptionsToolHandler {
     if (type === 'avatar') {
       const settings = await this.settings.get(params, ctx);
       const [balance, estimate] = await Promise.all([
-        this.cost.readBalance(ctx.organizationId),
+        this.cost.readBalance(ctx),
         this.avatarEstimate(params, ctx.organizationId),
       ]);
       return {

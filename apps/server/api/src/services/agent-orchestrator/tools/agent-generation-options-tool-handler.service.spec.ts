@@ -38,8 +38,20 @@ function setup() {
       success: true,
     }),
   };
+  const wallet = new AgentGenerationCostToolHandler(
+    {
+      getOrganizationCreditsBalance: async (organizationId: string) => {
+        if (organizationId !== ctx.organizationId)
+          throw new ForbiddenException();
+        return 42;
+      },
+    } as never,
+    {} as never,
+    {} as never,
+    {} as never,
+  );
   const cost = {
-    readBalance: vi.fn(async () => 42),
+    readBalance: wallet.readBalance.bind(wallet),
     execute: vi.fn().mockResolvedValue({
       creditsUsed: 0,
       data: COST,

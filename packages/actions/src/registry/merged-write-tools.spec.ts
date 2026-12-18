@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { toMcpTools } from '../adapters/to-mcp-tool';
 import { getToolByName, getToolsForSurface } from './tool-registry';
 
 describe('generate_content as the single content generation tool', () => {
@@ -75,6 +76,18 @@ describe('get_generation_options', () => {
 });
 
 describe('MCP listing after the write-tool merges', () => {
+  it('advertises the avatar duration input and separate provider estimate on the public options action', () => {
+    const catalog = toMcpTools(getToolsForSurface('mcp')).find(
+      (tool) => tool.name === 'get_generation_catalog',
+    );
+    const action = catalog?.inputSchema.properties.action;
+    expect(action).toMatchObject({
+      description: expect.stringMatching(
+        /options:.*type avatar.*duration in seconds.*providerEstimateUsd.*BYOK/,
+      ),
+    });
+  });
+
   it('lists generate_media and get_generation_catalog', () => {
     const names = new Set<string>(
       getToolsForSurface('mcp').map((tool) => tool.name),
