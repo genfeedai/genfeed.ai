@@ -1,12 +1,14 @@
 import { ROUTED_ORGANIZATION_STORAGE_KEY } from '@genfeedai/contracts/constants';
 import { describe, expect, it, vi } from 'vitest';
 import {
-  type MembershipService,
   OrganizationController,
   type OrganizationControllerPorts,
   type OrganizationReconciliationInputs,
-  type RoutedOrganizationSummary,
 } from './organization-controller';
+import type {
+  MembershipService,
+  RoutedOrganizationSummary,
+} from './organization-membership-reads';
 
 type Device = {
   cacheClears: number;

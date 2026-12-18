@@ -7,13 +7,15 @@ import {
 } from '@genfeedai/utils/model-checking/interleaving-explorer';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  type MembershipService,
   OrganizationController,
   type OrganizationControllerPorts,
   ROUTE_CONFIRMATION_TIMEOUT_MS,
   type RoutedOrganizationState,
-  type RoutedOrganizationSummary,
 } from './organization-controller';
+import type {
+  MembershipService,
+  RoutedOrganizationSummary,
+} from './organization-membership-reads';
 
 /**
  * The page is drawn from the device's last confirmed copy while the session

@@ -12,10 +12,10 @@ import {
 } from '@genfeedai/services/core/interceptor.service';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  type MembershipService,
   OrganizationController,
   type OrganizationReconciliationInputs,
 } from './organization-controller';
+import type { MembershipService } from './organization-membership-reads';
 
 const ORGANIZATIONS = [
   { id: 'org-a', slug: 'a' },

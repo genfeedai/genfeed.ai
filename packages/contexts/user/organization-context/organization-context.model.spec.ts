@@ -6,13 +6,15 @@ import {
 } from '@genfeedai/utils/model-checking/interleaving-explorer';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  type MembershipService,
   OrganizationController,
   ROUTE_CONFIRMATION_TIMEOUT_MS,
   type RoutedOrganizationStatus,
-  type RoutedOrganizationSummary,
   withConfirmationBound,
 } from './organization-controller';
+import type {
+  MembershipService,
+  RoutedOrganizationSummary,
+} from './organization-membership-reads';
 
 /**
  * A member opens a workspace URL while the session, the membership read and the
