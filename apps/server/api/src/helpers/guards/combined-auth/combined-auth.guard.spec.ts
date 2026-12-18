@@ -4,6 +4,7 @@ import { OPTIONAL_AUTH_KEY } from '@api/helpers/decorators/optional-auth.decorat
 import type { ApiKeyAuthGuard } from '@api/helpers/guards/api-key/api-key.guard';
 import { createMockExecutionContext } from '@api-test/mocks/controller.mocks';
 import {
+  ORGANIZATION_CONTEXT_MISMATCH_MESSAGE,
   UNATTRIBUTED_FORWARDED_HEADER,
   UNATTRIBUTED_FORWARDED_VALUE,
 } from '@genfeedai/contracts/constants';
@@ -407,8 +408,14 @@ describe('CombinedAuthGuard', () => {
       return true;
     });
 
-    await expect(guard.canActivate(mockExecutionContext)).rejects.toThrow(
-      ForbiddenException,
+    const refusal = await guard
+      .canActivate(mockExecutionContext)
+      .catch((error: unknown) => error);
+    expect(refusal).toBeInstanceOf(ForbiddenException);
+    // The web app recognizes this refusal by its message.
+    expect(refusal).toHaveProperty(
+      'message',
+      ORGANIZATION_CONTEXT_MISMATCH_MESSAGE,
     );
     expect(requestContextMiddleware.hydrate).not.toHaveBeenCalled();
     expect(logger.warn).toHaveBeenCalledWith(

@@ -1,6 +1,5 @@
 'use client';
 
-import { ORGANIZATION_CONTEXT_MISMATCH_MESSAGE } from '@genfeedai/contracts/constants';
 import { requestOrganizationGate } from '@genfeedai/services/core/interceptor.service';
 import { useAuthIdentity } from '@hooks/auth/use-auth-identity/use-auth-identity';
 import { useAuthedService } from '@hooks/auth/use-authed-service/use-authed-service';
@@ -144,7 +143,7 @@ export function useAuthedQuery<TService, TData>({
         signal.throwIfAborted();
         const confirmed = requestOrganizationGate.getConfirmedOrganizationId();
         if (confirmed && orgId && confirmed !== orgId) {
-          throw new Error(ORGANIZATION_CONTEXT_MISMATCH_MESSAGE);
+          throw new Error('Organization context mismatch');
         }
         return await queryFn(authedService, signal);
       } finally {

@@ -1,7 +1,4 @@
-import {
-  ORGANIZATION_CONTEXT_HEADER,
-  ORGANIZATION_CONTEXT_MISMATCH_MESSAGE,
-} from '@genfeedai/contracts/constants';
+import { ORGANIZATION_CONTEXT_HEADER } from '@genfeedai/contracts/constants';
 import type { IHttpRequestOptions } from '@genfeedai/contracts/interfaces/utils/http-request-options.interface';
 import {
   clearRequestOrganizationId,
@@ -239,7 +236,7 @@ describe('an organization the API refuses', () => {
     };
 
   it.each([
-    ['the session moved', ORGANIZATION_CONTEXT_MISMATCH_MESSAGE, ['org-a']],
+    ['the session moved', 'Organization context mismatch', ['org-a']],
     ['the member lacks a permission', 'Insufficient permissions', []],
   ])('reports the refusal only when %s', async (_name, detail, expected) => {
     const refused: string[] = [];

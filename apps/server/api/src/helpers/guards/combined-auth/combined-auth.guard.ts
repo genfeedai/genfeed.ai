@@ -16,10 +16,7 @@ import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
 import { isBetterAuthEnabled } from '@genfeedai/auth-client/server';
 import { isSelfHostedDeployment } from '@genfeedai/config';
 import { SubscriptionStatus } from '@genfeedai/contracts';
-import {
-  ORGANIZATION_CONTEXT_HEADER,
-  ORGANIZATION_CONTEXT_MISMATCH_MESSAGE,
-} from '@genfeedai/contracts/constants';
+import { ORGANIZATION_CONTEXT_HEADER } from '@genfeedai/contracts/constants';
 import type {
   Brand,
   Organization,
@@ -142,7 +139,7 @@ export class CombinedAuthGuard implements CanActivate {
       'Rejected authenticated organization context mismatch',
       this.context,
     );
-    throw new ForbiddenException(ORGANIZATION_CONTEXT_MISMATCH_MESSAGE);
+    throw new ForbiddenException('Organization context mismatch');
   }
 
   /**

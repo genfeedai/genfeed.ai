@@ -26,6 +26,9 @@ const clearBootstrapCacheMock = vi.hoisted(() => vi.fn());
 const cancelAndClearServicesMock = vi.hoisted(() => vi.fn());
 const setRequestOrganizationIdMock = vi.hoisted(() => vi.fn());
 const setProvisionalOrganizationMock = vi.hoisted(() => vi.fn());
+const refusalListeners = vi.hoisted(
+  () => new Set<(organizationId: string) => void>(),
+);
 const loggerWarnMock = vi.hoisted(() => vi.fn());
 const replaceMock = vi.hoisted(() => vi.fn());
 const isDesktopClientMock = vi.hoisted(() => vi.fn(() => false));
@@ -72,7 +75,12 @@ vi.mock('@genfeedai/services/core/interceptor.service', () => ({
   cancelAndClearAllServiceInstances: cancelAndClearServicesMock,
   setProvisionalRequestOrganization: setProvisionalOrganizationMock,
   setRequestOrganizationId: setRequestOrganizationIdMock,
-  subscribeToRequestOrganizationRefusals: () => () => undefined,
+  subscribeToRequestOrganizationRefusals: (
+    listener: (organizationId: string) => void,
+  ) => {
+    refusalListeners.add(listener);
+    return () => refusalListeners.delete(listener);
+  },
 }));
 
 vi.mock('@genfeedai/services/core/logger.service', () => ({
@@ -794,6 +802,29 @@ describe('RoutedOrganizationProvider', () => {
     expect(switchOrganizationMock).not.toHaveBeenCalled();
     expect(clearBootstrapCacheMock).toHaveBeenCalled();
     expect(cancelAndClearServicesMock).toHaveBeenCalled();
+  });
+
+  it('follows the session when the API refuses the confirmed organization, and stops listening on unmount', async () => {
+    pathname = '/alpha/moonrise/playground';
+    getMyOrganizationsMock
+      .mockResolvedValueOnce(ALPHA_ACTIVE)
+      .mockResolvedValue(BRAVO_ACTIVE);
+    const { unmount } = renderProvider();
+    await waitFor(() =>
+      expect(screen.getByTestId('status')).toHaveTextContent('matched'),
+    );
+
+    act(() => {
+      for (const listener of [...refusalListeners]) listener('org_alpha');
+    });
+
+    await waitFor(() =>
+      expect(replaceMock).toHaveBeenCalledWith('/bravo/~/playground'),
+    );
+    expect(switchOrganizationMock).not.toHaveBeenCalled();
+
+    unmount();
+    expect(refusalListeners.size).toBe(0);
   });
 
   it('reports failed cross-tab reconciliation to Sentry', async () => {
