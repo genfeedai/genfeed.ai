@@ -97,6 +97,29 @@ resource "aws_iam_role_policy" "task" {
   policy = data.aws_iam_policy_document.task.json
 }
 
+# The DeviceCheck key lives outside the recursively injected app parameters.
+# Only the API task can retrieve it, and only by its exact name.
+resource "aws_iam_role" "api_task" {
+  name                 = "${local.name_prefix}-api-task"
+  assume_role_policy   = data.aws_iam_policy_document.ecs_assume.json
+  permissions_boundary = local.permissions_boundary_arn
+}
+
+data "aws_iam_policy_document" "api_runtime" {
+  source_policy_documents = [data.aws_iam_policy_document.task.json]
+  statement {
+    sid       = "ReadDeviceCheck"
+    actions   = ["ssm:GetParameter"]
+    resources = ["arn:aws:ssm:${data.aws_region.current.name}:${data.aws_caller_identity.current.account_id}:parameter/${var.project}/devicecheck/${var.environment}"]
+  }
+}
+
+resource "aws_iam_role_policy" "api_runtime" {
+  name   = "app-runtime"
+  role   = aws_iam_role.api_task.id
+  policy = data.aws_iam_policy_document.api_runtime.json
+}
+
 # ── Render task role (editor render workers only) ────────────────────
 # files-render runs the same app runtime as files, plus scale-in protection
 # for its own task while a render runs, so scaling the render service to zero

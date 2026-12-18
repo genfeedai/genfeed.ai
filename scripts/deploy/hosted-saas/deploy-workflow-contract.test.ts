@@ -833,6 +833,25 @@ describe('hosted SaaS cost hygiene contract', () => {
     expect(worker).toContain('/task-protection/v1/state');
   });
 
+  test('grants only the API task access to the isolated DeviceCheck parameter', async () => {
+    const iam = await Bun.file('../../../infra/tofu/hosted-saas/iam.tf').text();
+    const services = await Bun.file(
+      '../../../infra/tofu/hosted-saas/services.tf',
+    ).text();
+    expect(services.match(/aws_iam_role\.api_task\.arn/g)).toHaveLength(1);
+    expect(services).toContain(
+      'each.key == "api" ? aws_iam_role.api_task.arn :',
+    );
+    const policy = iam
+      .slice(iam.indexOf('data "aws_iam_policy_document" "api_runtime"'))
+      .split('\n}')[0];
+    expect(policy).toContain('actions   = ["ssm:GetParameter"]');
+    expect(policy).toContain(
+      `parameter/\${var.project}/devicecheck/\${var.environment}"]`,
+    );
+    expect(iam).toContain('role   = aws_iam_role.api_task.id');
+  });
+
   test('passes the task memory to the container so a render can read its limit', async () => {
     const serviceModule = await Bun.file(
       '../../../infra/tofu/modules/service/main.tf',
