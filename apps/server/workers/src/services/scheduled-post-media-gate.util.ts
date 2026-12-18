@@ -4,6 +4,7 @@ import { toValidationMedia } from '@api/collections/posts/services/channel-targe
 import {
   formatMediaReadinessBlockers,
   readBlockingDiagnostics,
+  readUncheckedRequiredDiagnostics,
   readWarningDiagnostics,
 } from '@api/services/media-readiness/media-readiness.evaluator';
 import type { MediaReadinessReport } from '@genfeedai/contracts/api-types/contracts';
@@ -19,6 +20,13 @@ import { planThreadChildDelivery } from '@workers/services/thread-comment-schedu
  * which assets the gate covers and how a report is read.
  */
 
+/**
+ * Retries spent waiting for an unreachable probe before the post goes out
+ * unchecked. One fewer than the delivery limit, so the publish itself still
+ * gets an attempt and an outage never costs a compliant post its slot.
+ */
+export const MAX_UNCHECKED_MEDIA_HOLDS = 2;
+
 /** A thread child paired with the scheduling fields the planner reads. */
 export type PlannedThreadChild = {
   child: PostDocument;
@@ -33,6 +41,8 @@ export type MediaGateOutcome = {
   code: string;
   /** Operator-facing reason, empty when nothing blocks. */
   message: string;
+  /** Media the probe could not reach, on a platform that needs it measured. */
+  unchecked: MediaReadinessDiagnostic[];
   warnings: MediaReadinessDiagnostic[];
 };
 
@@ -96,6 +106,7 @@ export function readMediaGateOutcome(
     blockers,
     code: blockers[0]?.code ?? 'media_not_ready',
     message: formatMediaReadinessBlockers(blockers),
+    unchecked: readUncheckedRequiredDiagnostics(report),
     warnings: readWarningDiagnostics(report),
   };
 }

@@ -17,7 +17,8 @@ import { isRecord } from '@genfeedai/utils/data/extract.util';
 /**
  * Each mapper reads the provider's documented error codes and returns a kind
  * for the ones it knows. A code it does not list leaves the kind to the HTTP
- * status in `toPublishError`. Sources, read 2026-11-16:
+ * status in `toPublishError`. Sources, read 2026-11-16 (the Instagram error
+ * codes again on 2026-12-18):
  * - Meta (Facebook, Instagram, Threads): developers.facebook.com Graph API
  *   error handling and rate limiting guides, and the Instagram Platform error
  *   codes reference
@@ -90,14 +91,37 @@ const META_OBJECT_UNREACHABLE_SUBCODE = 33;
 const INSTAGRAM_DAILY_LIMIT_SUBCODE = 2207042;
 const INSTAGRAM_ACCOUNT_RESTRICTED_SUBCODE = 2207050;
 const INSTAGRAM_SPAM_RESTRICTION_SUBCODE = 2207051;
-/** The container expired or is not ready: nothing was published, make a fresh one. */
+/** The container is missing, expired or not ready: nothing was published, make a fresh one. */
 const INSTAGRAM_CONTAINER_NOT_PUBLISHABLE_SUBCODES: ReadonlySet<number> =
-  new Set([2207008, 2207020, 2207027]);
+  new Set([2207006, 2207008, 2207020, 2207027]);
+/** Server faults Instagram documents as "try again", whatever else the error says. */
+const INSTAGRAM_TRY_AGAIN_SUBCODES: ReadonlySet<number> = new Set([
+  2207001, 2207003, 2207032, 2207053,
+]);
+
+/**
+ * A server-fault code Meta answered with a 4xx and an explicit
+ * `is_transient: false` refuses the request itself: the same media fails again
+ * (subcode 2207085, for example, which Meta does not document). A 5xx or an
+ * error without the flag leaves the outcome open.
+ */
+function isPermanentRefusal(
+  body: Record<string, unknown>,
+  httpStatus: number,
+): boolean {
+  const subcode = readInteger(body.error_subcode);
+  return (
+    body.is_transient === false &&
+    httpStatus >= 400 &&
+    httpStatus < 500 &&
+    (subcode === undefined || !INSTAGRAM_TRY_AGAIN_SUBCODES.has(subcode))
+  );
+}
 
 function classifyGraphError(
   code: number | undefined,
   subcode: number | undefined,
-  isTransient: boolean,
+  { isPermanent, isTransient }: { isPermanent: boolean; isTransient: boolean },
 ): PublishErrorKind | undefined {
   // Instagram subcodes first: they mean something other than the code they
   // ride on (2207051 comes with the throttling code 4).
@@ -146,8 +170,11 @@ function classifyGraphError(
     return PublishErrorKind.RATE_LIMITED;
   }
   if (code === 368) return PublishErrorKind.RETRY_LATER;
-  if (META_SERVER_FAULT_CODES.has(code))
-    return PublishErrorKind.OUTCOME_UNKNOWN;
+  if (META_SERVER_FAULT_CODES.has(code)) {
+    return isPermanent
+      ? PublishErrorKind.CONTENT_REJECTED
+      : PublishErrorKind.OUTCOME_UNKNOWN;
+  }
   if (META_CONTENT_REJECTED_CODES.has(code)) {
     return PublishErrorKind.CONTENT_REJECTED;
   }
@@ -207,11 +234,10 @@ export function mapMetaFailure(
   const body = isRecord(graphError) ? graphError : {};
   const code = readInteger(body.code);
   return {
-    kind: classifyGraphError(
-      code,
-      readInteger(body.error_subcode),
-      body.is_transient === true,
-    ),
+    kind: classifyGraphError(code, readInteger(body.error_subcode), {
+      isPermanent: isPermanentRefusal(body, failure.httpStatus),
+      isTransient: body.is_transient === true,
+    }),
     message: withProviderReason(
       failure,
       withGraphCodes(

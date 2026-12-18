@@ -127,6 +127,11 @@ export const SHORT_LIVED_MEDIA_GRANT_ALLOWANCES: ShortLivedMediaGrantAllowance[]
     },
     {
       count: 1,
+      file: 'apps/server/api/src/services/media-readiness/media-readiness.service.ts',
+      reason: FETCHED_NOW,
+    },
+    {
+      count: 1,
       file: 'apps/server/api/src/services/media-urls/processing-media-url.util.ts',
       reason: FETCHED_NOW,
     },

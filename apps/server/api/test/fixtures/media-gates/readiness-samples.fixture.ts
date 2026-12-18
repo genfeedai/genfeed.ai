@@ -86,18 +86,33 @@ export function buildCompliantProbe(spec: PlatformMediaSpec): MediaProbe {
     sizeBytes: Math.round(
       clamp(1024 * 1024, spec.minFileSizeBytes, spec.maxFileSizeBytes),
     ),
+    videoBitrate: isVideo
+      ? clamp(5_000_000, undefined, spec.maxVideoBitrate)
+      : null,
     videoCodec: spec.videoCodecs[0] ?? (isVideo ? 'h264' : null),
     width,
   };
 }
 
-type RangeProperty = 'duration' | 'fileSize' | 'frameRate' | 'height' | 'width';
+type RangeProperty =
+  | 'duration'
+  | 'fileSize'
+  | 'frameRate'
+  | 'height'
+  | 'videoBitrate'
+  | 'width';
 
 const RANGE_FIELDS: ReadonlyArray<{
-  field: 'durationSeconds' | 'frameRate' | 'height' | 'sizeBytes' | 'width';
+  field:
+    | 'durationSeconds'
+    | 'frameRate'
+    | 'height'
+    | 'sizeBytes'
+    | 'videoBitrate'
+    | 'width';
   isInteger: boolean;
   max: keyof PlatformMediaSpec;
-  min: keyof PlatformMediaSpec;
+  min?: keyof PlatformMediaSpec;
   property: RangeProperty;
 }> = [
   {
@@ -134,6 +149,12 @@ const RANGE_FIELDS: ReadonlyArray<{
     max: 'maxFrameRate',
     min: 'minFrameRate',
     property: 'frameRate',
+  },
+  {
+    field: 'videoBitrate',
+    isInteger: true,
+    max: 'maxVideoBitrate',
+    property: 'videoBitrate',
   },
 ];
 
@@ -187,7 +208,7 @@ export function buildReadinessSamplesForSpec(
   const samples: ReadinessSample[] = [sample('compliant', compliant, null)];
   for (const range of RANGE_FIELDS) {
     const max = readLimit(spec, range.max);
-    const min = readLimit(spec, range.min);
+    const min = range.min && readLimit(spec, range.min);
     const round = range.isInteger ? Math.ceil : (value: number) => value;
     if (max !== undefined) {
       samples.push(

@@ -21,6 +21,7 @@ import {
   CredentialPlatform,
   fromPrismaCredentialPlatform,
   type Platform,
+  PublishErrorKind,
 } from '@genfeedai/contracts';
 import {
   isXArticleTargetSettings,
@@ -36,6 +37,7 @@ import {
   TIKTOK_DELIVERY_MODE_APP,
   TIKTOK_DELIVERY_MODE_SETTING_KEY,
 } from '@genfeedai/contracts/api-types/contracts/tiktok-publishing.contract';
+import { PublishError } from '@genfeedai/contracts/interfaces';
 import type { LoggerService } from '@libs/logger/logger.service';
 import type { PrismaService } from '@libs/prisma/prisma.service';
 import { getErrorMessage } from '@libs/utils/error/get-error-message.util';
@@ -53,6 +55,7 @@ import type {
 } from '@workers/services/scheduled-post-delivery.types';
 import {
   collectMediaGateAssetIds,
+  MAX_UNCHECKED_MEDIA_HOLDS,
   readMediaGateOutcome,
   toValidationMedia,
 } from '@workers/services/scheduled-post-media-gate.util';
@@ -503,6 +506,15 @@ export class ScheduledPostDeliveryGates {
       });
     }
     if (outcome.blockers.length === 0) {
+      if (
+        outcome.unchecked.length > 0 &&
+        (post.retryCount ?? 0) < MAX_UNCHECKED_MEDIA_HOLDS
+      ) {
+        throw new PublishError(
+          PublishErrorKind.RETRY_LATER,
+          'The media could not be checked against the platform limits yet; delivery will be tried again shortly.',
+        );
+      }
       return null;
     }
 

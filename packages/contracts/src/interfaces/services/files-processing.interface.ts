@@ -100,6 +100,7 @@ export interface IFFprobeStream {
 }
 
 export interface IFFprobeFormat {
+  bit_rate?: string | number;
   format_name?: string;
   duration?: string | number;
   size?: string | number;

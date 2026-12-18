@@ -37,12 +37,13 @@ const PREPARE_SWEEP_CONCURRENCY = 4;
 
 /**
  * Refusals of a prepared upload that prove nothing was published and that a
- * fresh upload may get past: the container was refused (expired, say) or the
- * provider asked to try again. Any other outcome, untyped errors included,
+ * fresh upload may get past: the container is missing, expired or not ready, or
+ * the provider asked to try again. Rejected content is not one of them, since a
+ * fresh upload sends the same file. Any other outcome, untyped errors included,
  * takes the delivery's usual path, as a publish from scratch would.
  */
 const FRESH_UPLOAD_KINDS: ReadonlySet<PublishErrorKind | undefined | null> =
-  new Set([PublishErrorKind.CONTENT_REJECTED, PublishErrorKind.RETRY_LATER]);
+  new Set([PublishErrorKind.RETRY_LATER]);
 
 type PrepareCandidate = { id: string; organizationId: string };
 
@@ -146,6 +147,11 @@ export class ScheduledPostPreparedUploads {
         url,
       );
       if (!delivery.ok) return false;
+      // Media the delivery will refuse never reaches the provider. The delivery
+      // runs the same checks and reports the reason on the post.
+      if (await this.gates.checkContent(post, ids, delivery.value, url)) {
+        return false;
+      }
       return await this.uploadAhead(post, delivery.value, url);
     } catch (error: unknown) {
       this.logger.warn(`${url} skipped`, {

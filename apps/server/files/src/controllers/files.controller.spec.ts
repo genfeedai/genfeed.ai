@@ -40,6 +40,12 @@ vi.mock('@libs/security/destination-guard', () => ({
 const fsMock = vi.hoisted(() => ({
   existsSync: vi.fn().mockReturnValue(true),
   mkdirSync: vi.fn(),
+  promises: {
+    open: vi.fn(async () => ({
+      close: async () => undefined,
+      writeFile: async () => undefined,
+    })),
+  },
   readFileSync: vi.fn().mockReturnValue(Buffer.from('test-content')),
   renameSync: vi.fn(),
   unlinkSync: vi.fn(),
@@ -1559,15 +1565,15 @@ describe('FilesController', () => {
     it('should handle file size exceeded error', async () => {
       guardedFetch.mockResolvedValueOnce(
         new Response('large', {
-          headers: { 'content-length': String(101 * 1024 * 1024) },
+          headers: { 'content-length': String(301 * 1024 * 1024) },
         }),
       );
 
       const body = { url: 'https://example.com/large-file.mp4' };
 
-      await expect(controller.getFileMetadata(body)).rejects.toThrow(
-        HttpException,
-      );
+      await expect(controller.getFileMetadata(body)).rejects.toMatchObject({
+        status: 413,
+      });
     });
 
     it('should handle ValidationException for non-existent file', async () => {

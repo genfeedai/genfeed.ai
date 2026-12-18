@@ -76,6 +76,7 @@ import {
   buildFailureWrite,
   buildRetryWrite,
   decideRetry,
+  describeExhaustedRetries,
   type RetryPlan,
 } from '@workers/services/scheduled-post-retry-state.util';
 import { deferUnverifiedDelivery } from '@workers/services/scheduled-post-unverified-deferral';
@@ -832,7 +833,7 @@ export class ScheduledPostDeliveryService implements OnModuleInit {
     workflowExecutionId: string,
     url: string,
   ): Promise<PublishResult> {
-    const message = 'Provider publish retries exhausted';
+    const message = describeExhaustedRetries(post);
     try {
       const failed = await this.attemptRetry(
         post,

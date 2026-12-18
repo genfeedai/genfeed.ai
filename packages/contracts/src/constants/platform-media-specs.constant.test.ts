@@ -136,6 +136,26 @@ describe('PLATFORM_MEDIA_SPECS', () => {
     expect(linkedin?.maxFileSizeBytes).toBe(500 * 1024 * 1024);
   });
 
+  it('holds the documented Instagram Reel limits', () => {
+    expect(
+      getPlatformMediaSpec(CredentialPlatform.INSTAGRAM, 'video'),
+    ).toMatchObject({
+      maxFileSizeBytes: 300 * 1024 * 1024,
+      maxFrameRate: 60,
+      maxVideoBitrate: 25_000_000,
+      maxWidth: 1920,
+      minFrameRate: 23,
+    });
+  });
+
+  it('refuses media it cannot measure on Instagram video only', () => {
+    expect(
+      PLATFORM_MEDIA_SPECS.filter(
+        (spec) => spec.severities.measurement === 'error',
+      ).map((spec) => `${spec.platform}:${spec.kind}`),
+    ).toEqual([`${CredentialPlatform.INSTAGRAM}:video`]);
+  });
+
   it('keeps container lists to the documented formats', () => {
     expect(
       getPlatformMediaSpec(CredentialPlatform.INSTAGRAM, 'image')?.containers,

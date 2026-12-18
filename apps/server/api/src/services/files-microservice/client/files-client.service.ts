@@ -281,7 +281,8 @@ export class FilesClientService {
         this.httpService.post<IFFprobeResult>(
           `${this.filesServiceUrl}/v1/files/metadata`,
           { url },
-          this.requestConfig(FILES_REQUEST_TIMEOUT_MS.STANDARD),
+          // The files service downloads the whole asset before probing it.
+          this.requestConfig(FILES_REQUEST_TIMEOUT_MS.PROCESSING),
         ),
       { retryPolicy: FilesRetryPolicy.IDEMPOTENT },
     );
