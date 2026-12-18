@@ -354,6 +354,7 @@ export class CronFalModelWatcherService {
         registryModel,
         model,
         pricingByEndpoint.get(model.endpoint_id) ?? [],
+        (items) => this.falPlatformClient.estimatePricing(items),
         summary.timestamp,
       );
       this.reportSyncResult(syncResult, registryModel, summary);

@@ -3,7 +3,11 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { ModelsService } from '@api/collections/models/services/models.service';
 import { ModelProvider } from '@genfeedai/contracts';
-import type { IFalModel } from '@workers/interfaces/model-discovery.interface';
+import type {
+  IFalModel,
+  IFalPriceEstimate,
+} from '@workers/interfaces/model-discovery.interface';
+import type { FalPriceEstimator } from '@workers/services/fal-estimate-pricing.util';
 import { FalModelContractSyncService } from '@workers/services/fal-model-contract-sync.service';
 import { hashProviderContract } from '@workers/services/provider-contract.util';
 
@@ -39,6 +43,17 @@ function providerModel(
     openapi,
   };
 }
+
+const unsupportedAnswer: IFalPriceEstimate = {
+  endpoint_id: 'fal-ai/per-image',
+  error: { type: 'not_supported' },
+  index: 0,
+  per_request: null,
+  status: 'failed',
+};
+/** fal has no estimate for most endpoints. */
+const noEstimate: FalPriceEstimator = (items) =>
+  Promise.resolve(items.map(() => unsupportedAnswer));
 
 function price(endpoint: string): Array<Record<string, unknown>> {
   return pricingFixture.prices.filter(
@@ -118,6 +133,7 @@ describe('FalModelContractSyncService', () => {
       },
       providerModel(),
       price('fal-ai/per-image'),
+      noEstimate,
       now,
     );
 
@@ -160,6 +176,7 @@ describe('FalModelContractSyncService', () => {
       // image_size makes resolution a pricing selector once approved.
       providerModel('fal-ai/per-image', imageOpenapi),
       price('fal-ai/per-image'),
+      noEstimate,
     );
 
     expect(result).toMatchObject({ drifted: false, quarantined: true });
@@ -168,7 +185,7 @@ describe('FalModelContractSyncService', () => {
         create: expect.objectContaining({
           mappingStatus: 'quarantined',
           reviewStatus: 'quarantined',
-          unsupportedReason: 'flat_price_with_pricing_selectors',
+          unsupportedReason: 'estimate_input_unavailable:image_urls',
         }),
       }),
     );
@@ -187,6 +204,7 @@ describe('FalModelContractSyncService', () => {
       reviewedModel,
       providerModel('fal-ai/per-image', imageOpenapi),
       price('fal-ai/per-image'),
+      noEstimate,
     );
 
     expect(result).toMatchObject({ drifted: true, quarantined: false });
@@ -202,6 +220,7 @@ describe('FalModelContractSyncService', () => {
       reviewedModel,
       providerModel(),
       price('fal-ai/per-image'),
+      noEstimate,
     );
 
     expect(result.drifted).toBe(true);
@@ -238,6 +257,7 @@ describe('FalModelContractSyncService', () => {
         openapi: { ...imageOpenapi, info: { title: 'schema changed' } },
       },
       price('fal-ai/per-image'),
+      noEstimate,
       now,
     );
 
@@ -277,6 +297,7 @@ describe('FalModelContractSyncService', () => {
       reviewedModel,
       providerModel(),
       price('fal-ai/per-image'),
+      noEstimate,
       now,
     );
 
@@ -301,6 +322,7 @@ describe('FalModelContractSyncService', () => {
       reviewedModel,
       providerModel(),
       [],
+      noEstimate,
     );
 
     expect(result.refreshFailure).toMatchObject({
@@ -326,6 +348,7 @@ describe('FalModelContractSyncService', () => {
         ...price('fal-ai/per-image'),
         { ...price('fal-ai/per-image')[0], resolution: '1080p' },
       ],
+      noEstimate,
     );
 
     expect(result.refreshFailure?.code).toBe(
@@ -370,6 +393,7 @@ describe('FalModelContractSyncService', () => {
         openapi: videoOpenapi,
       },
       [tier('0.17', '720p'), tier('0.29', '1080p')],
+      noEstimate,
       now,
     );
 
@@ -415,6 +439,7 @@ describe('FalModelContractSyncService', () => {
       },
       providerModel(),
       price('fal-ai/per-image'),
+      noEstimate,
     );
 
     const update = model.update.mock.calls[0]?.[0];
@@ -436,6 +461,7 @@ describe('FalModelContractSyncService', () => {
       },
       providerModel(),
       price('fal-ai/per-image'),
+      noEstimate,
     );
     vi.clearAllMocks();
     model.update.mockResolvedValue({ id: 'model-1' });
@@ -450,6 +476,7 @@ describe('FalModelContractSyncService', () => {
       },
       providerModel(),
       price('fal-ai/per-image'),
+      noEstimate,
     );
 
     const update = model.update.mock.calls[0]?.[0];
@@ -471,6 +498,7 @@ describe('FalModelContractSyncService', () => {
         },
         providerModel(endpoint),
         price(endpoint),
+        noEstimate,
       );
 
       expect(
@@ -498,6 +526,7 @@ describe('FalModelContractSyncService', () => {
       },
       { ...providerModel('fal-ai/per-token'), openapi: {} },
       price('fal-ai/per-token'),
+      noEstimate,
     );
 
     expect(
@@ -581,6 +610,7 @@ describe('fal refresh of a rate-sheet contract', () => {
       sheetModel,
       providerModel('minimax/h3-max/text-to-video'),
       falPrice('seconds', 0.05),
+      noEstimate,
       new Date('2026-10-16T07:00:00Z'),
     );
 
@@ -598,6 +628,7 @@ describe('fal refresh of a rate-sheet contract', () => {
       sheetModel,
       providerModel('minimax/h3-max/text-to-video'),
       falPrice('seconds', 0.005),
+      noEstimate,
       new Date('2026-10-16T07:00:00Z'),
     );
 
@@ -617,6 +648,7 @@ describe('fal refresh of a rate-sheet contract', () => {
       sheetModel,
       providerModel('minimax/h3-max/text-to-video'),
       falPrice('seconds', 0.005),
+      noEstimate,
       new Date('2026-10-16T07:00:00Z'),
     );
 
@@ -640,6 +672,7 @@ describe('fal refresh of a rate-sheet contract', () => {
       sheetModel,
       providerModel('minimax/h3-max/text-to-video'),
       falPrice('seconds', 0.03),
+      noEstimate,
       new Date('2026-10-16T07:00:00Z'),
     );
 
@@ -656,6 +689,7 @@ describe('fal refresh of a rate-sheet contract', () => {
       sheetModel,
       providerModel('minimax/h3-max/text-to-video'),
       falPrice('units', 1),
+      noEstimate,
       new Date('2026-10-16T07:00:00Z'),
     );
 
@@ -668,5 +702,200 @@ describe('fal refresh of a rate-sheet contract', () => {
       where: { id: 'model-1' },
     });
     expect(modelProviderContract.upsert).not.toHaveBeenCalled();
+  });
+});
+
+describe('fal drafts priced from estimates', () => {
+  const endpoint = 'fal-ai/modern-video/image-to-video';
+  const draft = {
+    endpoint,
+    id: 'model-1',
+    isActive: false,
+    provider: ModelProvider.FAL,
+    reviewedProviderContractVersion: null,
+  };
+  const video = {
+    endpoint_id: endpoint,
+    metadata: { category: 'image-to-video', status: 'active' },
+    openapi: videoOpenapi,
+  };
+  /** One flat price, which cannot state what each resolution costs. */
+  const flat = [
+    {
+      currency: 'USD',
+      endpoint_id: endpoint,
+      unit: 'video_second',
+      unit_price: '0.17',
+    },
+  ];
+  const estimator = (rates: Record<string, string>) =>
+    vi.fn<FalPriceEstimator>((items) =>
+      Promise.resolve(
+        items.map(({ endpoint_id, input }, index) => ({
+          endpoint_id,
+          error: null,
+          index,
+          per_request: {
+            components: [
+              {
+                billing_unit: { kind: 'unit', name: 'second' },
+                dimensions: [['resolution', String(input.resolution)]],
+                metric: 'video_seconds',
+                quantity: String(Number.parseFloat(String(input.duration))),
+                rate: rates[String(input.resolution)] ?? '0.5',
+              },
+            ],
+          },
+          status: 'complete',
+        })),
+      ),
+    );
+
+  async function approvedFromEstimates() {
+    const { modelProviderContract, service } = harness();
+    await service.synchronizeModel(
+      draft,
+      video,
+      flat,
+      estimator({ '1080p': '0.29', '720p': '0.17' }),
+    );
+    const { create } = modelProviderContract.upsert.mock.calls[0]?.[0] ?? {};
+    return {
+      contract: {
+        ...create,
+        id: 'reviewed-contract',
+        reviewStatus: 'approved',
+      },
+      model: {
+        ...draft,
+        key: endpoint,
+        reviewedProviderContractVersion: create.version as string,
+      },
+    };
+  }
+
+  it('drafts every resolution at the rate fal estimates, for review', async () => {
+    const { contract } = await approvedFromEstimates();
+
+    expect(contract).toMatchObject({
+      mappingStatus: 'supported',
+      unsupportedReason: null,
+    });
+    expect(contract.pricing).toMatchObject({
+      rates: expect.arrayContaining([
+        expect.objectContaining({
+          unit: 'second',
+          unitPriceUsd: 0.17,
+          when: { resolution: '720p' },
+        }),
+        expect.objectContaining({
+          unit: 'second',
+          unitPriceUsd: 0.29,
+          when: { resolution: '1080p' },
+        }),
+      ]),
+      source: 'fal-pricing-estimate',
+    });
+  });
+
+  it('leaves an estimated draft waiting for an operator', async () => {
+    const { model, service } = harness();
+
+    await service.synchronizeModel(
+      draft,
+      video,
+      flat,
+      estimator({ '1080p': '0.29', '720p': '0.17' }),
+    );
+
+    expect(model.update.mock.calls[0]?.[0].data.providerSyncStatus).toBe(
+      'review_required',
+    );
+  });
+
+  it('keeps the draft quarantined, and says why, when the estimate request fails', async () => {
+    const { modelProviderContract, service } = harness();
+
+    const result = await service.synchronizeModel(draft, video, flat, () =>
+      Promise.reject(new Error('fal is down')),
+    );
+
+    expect(result.quarantined).toBe(true);
+    expect(
+      modelProviderContract.upsert.mock.calls[0]?.[0].create,
+    ).toMatchObject({
+      reviewStatus: 'quarantined',
+      unsupportedReason: 'estimate_request_failed',
+    });
+  });
+
+  it('re-verifies an approved estimate when fal states the same rates', async () => {
+    const approved = await approvedFromEstimates();
+    const { model, modelProviderContract, service } = harness(
+      approved.contract,
+    );
+
+    const result = await service.synchronizeModel(
+      approved.model,
+      video,
+      flat,
+      estimator({ '1080p': '0.29', '720p': '0.17' }),
+    );
+
+    expect(result.drifted).toBe(false);
+    expect(result.refreshFailure).toBeUndefined();
+    expect(modelProviderContract.upsert).not.toHaveBeenCalled();
+    expect(model.update.mock.calls[0]?.[0].data).toMatchObject({
+      providerSyncStatus: 'fresh',
+    });
+  });
+
+  it('offers a changed estimate for review and keeps the approved rates', async () => {
+    const approved = await approvedFromEstimates();
+    const { model, service } = harness(approved.contract);
+
+    const result = await service.synchronizeModel(
+      approved.model,
+      video,
+      flat,
+      estimator({ '1080p': '0.35', '720p': '0.17' }),
+    );
+
+    expect(result.drifted).toBe(true);
+    expect(result.priceChange?.changes).toEqual([
+      expect.objectContaining({ newPriceUsd: 0.35, oldPriceUsd: 0.29 }),
+    ]);
+    expect(model.update.mock.calls[0]?.[0].data).not.toHaveProperty(
+      'reviewedProviderContractVersion',
+    );
+  });
+
+  it('fails the refresh instead of comparing a flat price once the estimate is gone', async () => {
+    const approved = await approvedFromEstimates();
+    const { service } = harness(approved.contract);
+
+    const result = await service.synchronizeModel(
+      approved.model,
+      video,
+      flat,
+      noEstimate,
+    );
+
+    expect(result.drifted).toBe(false);
+    expect(result.refreshFailure?.code).toContain('rates_unavailable:');
+  });
+
+  it('does not ask for estimates for a model reviewed from another source', async () => {
+    const { service } = harness(reviewedContract);
+    const estimate = estimator({});
+
+    await service.synchronizeModel(
+      reviewedModel,
+      providerModel('fal-ai/per-image', imageOpenapi),
+      price('fal-ai/per-image'),
+      estimate,
+    );
+
+    expect(estimate).not.toHaveBeenCalled();
   });
 });

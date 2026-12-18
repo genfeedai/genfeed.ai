@@ -15,6 +15,11 @@ import {
 } from '@workers/crons/fal-model-watcher/fal-pricing';
 import type { IFalModel } from '@workers/interfaces/model-discovery.interface';
 import {
+  type FalEstimatePricingSnapshot,
+  type FalPriceEstimator,
+  observeFalEstimatePricing,
+} from '@workers/services/fal-estimate-pricing.util';
+import {
   type FalSeedancePricingSnapshot,
   observeFalSeedancePricing,
 } from '@workers/services/fal-seedance-pricing.util';
@@ -36,6 +41,7 @@ export interface FalCandidateContract {
   outputSchema: Record<string, unknown>;
   pricing:
     | NormalizedFalPrice[]
+    | FalEstimatePricingSnapshot
     | FalSeedancePricingSnapshot
     | FalTieredPricingSnapshot;
   pricingType: string | null;
@@ -44,6 +50,27 @@ export interface FalCandidateContract {
   unitPriceMicros: bigint | null;
   unsupportedReason: string | null;
   version: string;
+}
+
+function falContractVersion(
+  endpoint: string,
+  contract: Pick<
+    FalCandidateContract,
+    'inputSchema' | 'openapi' | 'outputSchema' | 'pricing' | 'schemaFamily'
+  >,
+): string {
+  return hashProviderContract({
+    endpoint,
+    inputSchema: contract.inputSchema,
+    openapi: contract.openapi,
+    outputSchema: contract.outputSchema,
+    // The observation date is not part of the contract: an unchanged refresh
+    // keeps its version.
+    pricing: Array.isArray(contract.pricing)
+      ? contract.pricing
+      : { ...contract.pricing, verifiedAt: undefined },
+    schemaFamily: contract.schemaFamily,
+  });
 }
 
 export function prepareFalModelContract(
@@ -113,19 +140,6 @@ export function prepareFalModelContract(
   const supported = Boolean(
     schemaFamily && (snapshot || pricingMapping?.supported),
   );
-  const candidateWithoutVersion = {
-    endpoint: model.endpoint_id,
-    inputSchema: schemas.input,
-    openapi,
-    outputSchema: schemas.output,
-    // The observation date is not part of the contract: an unchanged refresh
-    // keeps its version.
-    pricing: snapshot
-      ? { ...snapshot, verifiedAt: undefined }
-      : normalizedPrices,
-    schemaFamily,
-  };
-
   return {
     billingUnit: price?.unit ?? tieredPricing?.rawPrices[0]?.unit ?? null,
     conditionalDimensions: price?.conditionalDimensions ?? {},
@@ -149,7 +163,13 @@ export function prepareFalModelContract(
         ? pricingMapping.unitPriceMicros
         : null,
     unsupportedReason,
-    version: hashProviderContract(candidateWithoutVersion),
+    version: falContractVersion(model.endpoint_id, {
+      inputSchema: schemas.input,
+      openapi,
+      outputSchema: schemas.output,
+      pricing: snapshot ?? normalizedPrices,
+      schemaFamily,
+    }),
   };
 }
 
@@ -217,5 +237,58 @@ export function holdUnreviewedFlatPrice(
     ...candidate,
     mappingStatus: 'quarantined',
     unsupportedReason: 'flat_price_with_pricing_selectors',
+  };
+}
+
+/**
+ * Price a quarantined candidate from fal's estimates. When fal has none, or
+ * answers with something our quotes cannot reproduce, the candidate stays
+ * quarantined with the reason.
+ */
+export async function priceFromFalEstimates(
+  endpoint: string,
+  candidate: FalCandidateContract,
+  estimate: FalPriceEstimator,
+  now: Date,
+): Promise<FalCandidateContract> {
+  if (candidate.mappingStatus !== 'quarantined' || !candidate.schemaFamily)
+    return candidate;
+  const schema = inlineOpenapiInputSchema(
+    candidate.inputSchema,
+    candidate.openapi,
+  );
+  const observation = await observeFalEstimatePricing(
+    {
+      endpoint,
+      properties: isRecord(schema.properties) ? schema.properties : {},
+      required: Array.isArray(schema.required)
+        ? schema.required.filter(
+            (key): key is string => typeof key === 'string',
+          )
+        : [],
+      selectorKeys: falContractPricingSelectors(candidate),
+    },
+    estimate,
+    now,
+  );
+  if (observation.status === 'failed')
+    return observation.isUnsupported
+      ? candidate
+      : { ...candidate, unsupportedReason: observation.reason };
+  return {
+    ...candidate,
+    billingUnit: null,
+    conditionalDimensions: {},
+    currency: observation.pricing.currency,
+    mappingStatus: 'supported',
+    pricing: observation.pricing,
+    pricingType: 'conditional',
+    unitPrice: null,
+    unitPriceMicros: null,
+    unsupportedReason: null,
+    version: falContractVersion(endpoint, {
+      ...candidate,
+      pricing: observation.pricing,
+    }),
   };
 }

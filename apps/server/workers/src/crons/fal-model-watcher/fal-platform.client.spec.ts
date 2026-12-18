@@ -258,4 +258,58 @@ describe('FalPlatformClient', () => {
     );
     expect(fetcher).toHaveBeenCalledTimes(3);
   });
+
+  describe('estimatePricing', () => {
+    const items = (count: number) =>
+      Array.from({ length: count }, (_, index) => ({
+        endpoint_id: `fal-ai/${index}`,
+        input: { prompt: 'a' },
+      }));
+
+    it('posts twenty requests at a time and returns answers in request order', async () => {
+      const { client, fetcher } = harness();
+      fetcher.mockImplementation(async (_url: string, init: RequestInit) => {
+        const body = JSON.parse(String(init.body)) as {
+          items: Array<{ endpoint_id: string }>;
+        };
+        return response({
+          items: body.items
+            .map(({ endpoint_id }, index) => ({ endpoint_id, index }))
+            .reverse(),
+        });
+      });
+
+      const estimates = await client.estimatePricing(items(21));
+
+      expect(estimates.map(({ endpoint_id }) => endpoint_id)).toEqual(
+        items(21).map(({ endpoint_id }) => endpoint_id),
+      );
+      expect(
+        fetcher.mock.calls.map(
+          ([, init]) => JSON.parse(String(init.body)).items.length,
+        ),
+      ).toEqual([20, 1]);
+      expect(fetcher.mock.calls[0]).toEqual([
+        'https://api.fal.ai/v1/models/pricing/estimate',
+        expect.objectContaining({
+          headers: {
+            Authorization: 'Key commercial-secret',
+            'content-type': 'application/json',
+          },
+          method: 'POST',
+        }),
+      ]);
+    });
+
+    it('rejects an answer that leaves out a request', async () => {
+      const { client, fetcher } = harness();
+      fetcher.mockResolvedValue(
+        response({ items: [{ endpoint_id: 'fal-ai/0', index: 0 }] }),
+      );
+
+      await expect(client.estimatePricing(items(2))).rejects.toThrow(
+        'Fal pricing estimate left out a requested item',
+      );
+    });
+  });
 });

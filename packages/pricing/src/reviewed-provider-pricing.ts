@@ -96,6 +96,9 @@ function unitsForRate(
     case 'input-video-token': {
       const duration =
         rate.unit === 'video-token' ? input.duration : input.inputDuration;
+      // Only the generated video carries extra frames, not its references.
+      const extraFrames =
+        rate.unit === 'video-token' ? (input.extraFrames ?? 0) : 0;
       return Number.isSafeInteger(input.width) &&
         Number.isSafeInteger(input.height) &&
         validQuantity(input.width) &&
@@ -105,12 +108,15 @@ function unitsForRate(
         validQuantity(input.framesPerSecond) &&
         input.framesPerSecond > 0 &&
         validQuantity(duration) &&
+        validQuantity(extraFrames) &&
         (rate.unit === 'input-video-token' || duration > 0)
         ? multiplyDecimalPricing(
             input.width,
             input.height,
-            duration,
-            input.framesPerSecond,
+            sumDecimalPricing([
+              multiplyDecimalPricing(duration, input.framesPerSecond),
+              extraFrames,
+            ]),
             0.0009765625,
           )
         : null;

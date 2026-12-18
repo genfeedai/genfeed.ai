@@ -32,7 +32,7 @@ export type FalTieredPricingMapping =
     }
   | { status: 'failed'; reason: string };
 
-type SelectorValue = string | number | boolean;
+export type SelectorValue = string | number | boolean;
 type TierRate = Pick<ReviewedProviderRate, 'isPerOutput' | 'unit'>;
 
 /**
@@ -76,7 +76,7 @@ function tierDimensions(
 }
 
 /** The values a request may send for an input field, or null when unbounded. */
-function schemaValues(property: unknown): SelectorValue[] | null {
+export function schemaValues(property: unknown): SelectorValue[] | null {
   if (!isRecord(property)) return null;
   if (Array.isArray(property.enum) && property.enum.length > 0) {
     const values = property.enum.filter(
@@ -107,14 +107,14 @@ function schemaValue(
   );
 }
 
-function tierLabel(when: Record<string, SelectorValue>): string {
+export function tierLabel(when: Record<string, SelectorValue>): string {
   return Object.keys(when)
     .sort()
     .map((key) => `${key}=${String(when[key])}`)
     .join(',');
 }
 
-function* combinations(
+export function* combinations(
   keys: string[],
   values: Map<string, SelectorValue[]>,
 ): Generator<Record<string, SelectorValue>> {

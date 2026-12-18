@@ -9,10 +9,15 @@ import { Injectable } from '@nestjs/common';
 import { normalizeFalPrice } from '@workers/crons/fal-model-watcher/fal-pricing';
 import type { IFalModel } from '@workers/interfaces/model-discovery.interface';
 import {
+  FAL_ESTIMATE_PRICING_SOURCE,
+  type FalPriceEstimator,
+} from '@workers/services/fal-estimate-pricing.util';
+import {
   type FalCandidateContract,
   hasRejectedFalTiers,
   holdUnreviewedFlatPrice,
   prepareFalModelContract,
+  priceFromFalEstimates,
 } from '@workers/services/fal-model-contract.util';
 import { observeFalRateSheet } from '@workers/services/fal-rate-sheet-observation.util';
 import {
@@ -72,6 +77,7 @@ export class FalModelContractSyncService {
     model: FalSyncModelRecord,
     providerModel: IFalModel,
     rawPrices: Array<Record<string, unknown>>,
+    estimate: FalPriceEstimator,
     now = new Date(),
   ): Promise<FalContractSyncResult> {
     const prisma = this.modelsService.prisma;
@@ -81,10 +87,25 @@ export class FalModelContractSyncService {
       provider: ModelProvider.FAL,
     });
     const prepared = prepareFalModelContract(providerModel, rawPrices, now);
-    // Only a never-reviewed draft is held: a reviewed model's price changes
-    // still reach the operator as before.
-    const candidate = reviewed ? prepared : holdUnreviewedFlatPrice(prepared);
-    const observed = hasRejectedFalTiers(candidate)
+    const isEstimatePriced =
+      isRecord(reviewed?.contract.pricing) &&
+      reviewed.contract.pricing.source === FAL_ESTIMATE_PRICING_SOURCE;
+    // Only drafts and models already priced from estimates are held and
+    // estimated: any other reviewed model's price changes still reach the
+    // operator as before.
+    const candidate =
+      reviewed && !isEstimatePriced
+        ? prepared
+        : await priceFromFalEstimates(
+            providerModel.endpoint_id,
+            holdUnreviewedFlatPrice(prepared),
+            estimate,
+            now,
+          );
+    const hasNoReadableRates =
+      hasRejectedFalTiers(candidate) ||
+      (isEstimatePriced && candidate.mappingStatus === 'quarantined');
+    const observed = hasNoReadableRates
       ? null
       : parseContractReviewedPricing(
           {
