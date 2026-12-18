@@ -17,3 +17,11 @@ Run `bun install` at the repository root. See [environment configuration](ENV.md
 From `apps/mobile`, run `bun run start` for the Expo dev server, `bun run ios` for the iOS simulator or `bun run android` for Android. Use `bun run test` for Vitest and `bun run lint` for Expo lint.
 
 Routes live in [app](app). The [API modules](services/api) load organization and brand scope and fetch Library, analytics and settings data.
+
+## Release iOS to TestFlight
+
+Use **Actions → Mobile production - TestFlight → Run workflow** on `master`. Check the confirmation only after the DeviceCheck trial has been verified in production. The workflow checks API health and the published guest image route before building and before submitting. These read-only checks cannot establish whether the Apple key works or the trial bit is available.
+
+Before the first dispatch, restrict the GitHub `mobile-production` environment to the `master` branch. Set its `EXPO_TOKEN` secret and `EXPO_PROJECT_ID` variable for the linked Expo project. In EAS, configure iOS distribution signing and App Store Connect submission credentials for `ai.genfeed.mobile` (app ID `6848722952`). Configure the same public project ID in the EAS production environment. Initialize the remote iOS build number with `eas build:version:set --platform ios` to at least the highest uploaded or reserved build number before enabling builds.
+
+Only the finished iOS store build from that run can be submitted. Re-running an old job skips release. Check App Store Connect for an existing upload before dispatching again. The general mobile build workflow never submits to TestFlight. App Store review and tester invitations are separate.

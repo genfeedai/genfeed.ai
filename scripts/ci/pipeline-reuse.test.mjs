@@ -206,11 +206,12 @@ test('future delivery workflows default to validation and fail on missing artifa
   );
   const eas = JSON.parse(read('apps/mobile/eas.json'));
   assert.equal(eas._status, undefined);
-  assert.equal(
-    eas.submit,
-    undefined,
-    'no misleading placeholder store credentials',
-  );
+  assert.deepEqual(eas.submit, {
+    production: { ios: { ascAppId: '6848722952' } },
+  });
+  assert.equal(eas.cli.appVersionSource, 'remote');
+  assert.equal(eas.build.production.ios.autoIncrement, true);
+  assert.doesNotMatch(mobile, /--auto-submit|eas (?:build:)?submit/);
   assert.equal(eas.build.production.android.applicationId, undefined);
   assert.equal(eas.build.production.ios.bundleIdentifier, undefined);
 });
@@ -587,4 +588,44 @@ test('CodeQL covers apps/web and Trivy fails on fixable CRITICAL vulnerabilities
       `${name} must fail on fixable CRITICAL vulnerabilities`,
     );
   }
+});
+
+test('mobile delivery validates the real Expo config without rewriting it', () => {
+  const before = read('apps/mobile/app.config.js');
+  const result = spawnSync(
+    process.execPath,
+    ['scripts/ci/delivery-readiness.mjs', 'mobile'],
+    {
+      cwd: root,
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        GITHUB_REF: 'refs/heads/master',
+        REMOTE_BUILD: 'true',
+        EXPO_TOKEN: 'fixture',
+        EXPO_PROJECT_ID: '12345678-1234-4123-8123-123456789abc',
+      },
+    },
+  );
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(read('apps/mobile/app.config.js'), before);
+});
+
+test('TestFlight is an explicit master dispatch with a separate production environment', () => {
+  const workflow = parseYaml(read('.github/workflows/mobile-testflight.yml'));
+  assert.deepEqual(Object.keys(workflow.on), ['workflow_dispatch']);
+  assert.equal(workflow.on.workflow_dispatch.inputs.publish.default, false);
+  assert.deepEqual(Object.keys(workflow.jobs), ['release']);
+  const job = workflow.jobs.release;
+  assert.equal(
+    job.if,
+    "github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master' && github.run_attempt == '1' && inputs.publish",
+  );
+  assert.equal(job.environment, 'mobile-production');
+  const commands = job.steps.map((step) => step.run).join('\n');
+  assert.match(
+    commands,
+    /mobile-production\.mjs[\s\S]+eas build --platform ios --profile production[\s\S]+mobile-production\.mjs[\s\S]+eas submit --platform ios --profile production --id "\$build_id"/,
+  );
+  assert.doesNotMatch(commands, /--latest|--auto-submit/);
 });
