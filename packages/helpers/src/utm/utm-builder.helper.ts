@@ -1,3 +1,5 @@
+import { cleanYouTubeUrl, isYouTubeUrl } from './youtube-url.helper';
+
 export interface UTMParameters {
   source: string;
   medium: string;
@@ -42,6 +44,10 @@ export function addUTMParameters(
 ): string {
   if (!url || url.trim() === '') {
     return url;
+  }
+
+  if (isYouTubeUrl(url)) {
+    return cleanYouTubeUrl(url);
   }
 
   try {

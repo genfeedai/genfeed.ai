@@ -18,6 +18,7 @@ export interface components {
       ingredients: string[];
       isAnalyticsEnabled?: boolean;
       isHiddenFromProfile?: boolean;
+      isLinkTrackingEnabled?: boolean | null;
       isRepeat?: boolean;
       isShareToFeedSelected?: boolean;
       label: string;
@@ -56,6 +57,7 @@ export interface components {
       ingredients?: string[];
       isAnalyticsEnabled?: boolean;
       isHiddenFromProfile?: boolean;
+      isLinkTrackingEnabled?: boolean | null;
       isRepeat?: boolean;
       isShareToFeedSelected?: boolean;
       label?: string;

@@ -764,6 +764,12 @@ export const TENANT_READ_CONTENT_ROUTES = [
     policy: 'selected',
   },
   {
+    controller: TrackedLinksController,
+    handler: 'getResults',
+    route: '/v1/tracking/results',
+    policy: 'selected',
+  },
+  {
     controller: TrendsController,
     handler: 'getTrends',
     route: '/v1/trends',

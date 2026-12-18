@@ -110,6 +110,8 @@ export interface IPost extends IBaseEntity {
   order?: number;
   isShareToFeedSelected?: boolean;
   isHiddenFromProfile?: boolean;
+  /** Null follows the organization's link tracking setting. */
+  isLinkTrackingEnabled?: boolean | null;
   platformUrl?: string | null;
   sourceActionId?: string | null;
   listeningTopicId?: string | null;

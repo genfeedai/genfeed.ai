@@ -28,6 +28,7 @@ import {
   SystemPromptKey,
   TargetExecutionState,
 } from '@genfeedai/contracts';
+import { GENFEED_YOUTUBE_LINK_RULE } from '@genfeedai/contracts/constants';
 import type { AccountPublishingConstraints } from '@genfeedai/contracts/interfaces';
 import { LoggerService } from '@libs/logger/logger.service';
 import { Traced } from '@libs/tracing/traced';
@@ -191,6 +192,7 @@ export class PostThreadGenerationService {
     const prompt = [
       template,
       `Brand brief for this thread. Write every reply in this voice and follow its X thread craft and guardrails:\n${brief.text}`,
+      GENFEED_YOUTUBE_LINK_RULE,
       'Keep the output format asked for above.',
     ].join('\n\n');
     const { input } = await this.promptBuilderService.buildPrompt(

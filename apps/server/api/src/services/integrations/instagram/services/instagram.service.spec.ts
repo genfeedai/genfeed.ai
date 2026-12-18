@@ -622,6 +622,26 @@ describe('InstagramService', () => {
       expect(httpServiceMock.get).not.toHaveBeenCalled();
     });
 
+    it('strips tracking parameters from YouTube links in a message', async () => {
+      vi.spyOn(service, 'getValidCredential').mockResolvedValue(
+        unifiedCredential,
+      );
+      (httpServiceMock.post as Mock).mockReturnValue(
+        of({ data: { message_id: 'msg-1' } }),
+      );
+
+      await service.sendDirectMessage(
+        'org',
+        'brand',
+        'user',
+        'See https://youtu.be/dQw4w9WgXcQ?utm_source=x',
+      );
+
+      expect((httpServiceMock.post as Mock).mock.lastCall?.[1]).toMatchObject({
+        message: { text: 'See https://www.youtube.com/watch?v=dQw4w9WgXcQ' },
+      });
+    });
+
     it('sends a private reply to a comment from the account itself', async () => {
       vi.spyOn(service, 'getValidCredential').mockResolvedValue(
         unifiedCredential,

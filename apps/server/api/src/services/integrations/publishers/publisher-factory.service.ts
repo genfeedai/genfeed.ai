@@ -11,6 +11,7 @@ import { GoogleBusinessPublisherService } from '@api/services/integrations/publi
 import { InstagramPublisherService } from '@api/services/integrations/publishers/instagram-publisher.service';
 import type {
   FollowUpPublishContext,
+  PreparedProviderUpload,
   PublishContext,
   PublisherPostInput,
   PublishResult,
@@ -21,6 +22,11 @@ import { LinkedInPublisherService } from '@api/services/integrations/publishers/
 import { MastodonPublisherService } from '@api/services/integrations/publishers/mastodon-publisher.service';
 import { MediumPublisherService } from '@api/services/integrations/publishers/medium-publisher.service';
 import { PinterestPublisherService } from '@api/services/integrations/publishers/pinterest-publisher.service';
+import {
+  cleanFollowUpLinks,
+  cleanPublishContextLinks,
+  cleanThreadChildLinks,
+} from '@api/services/integrations/publishers/publisher-link-cleaner.util';
 import { RedditPublisherService } from '@api/services/integrations/publishers/reddit-publisher.service';
 import { ShopifyPublisherService } from '@api/services/integrations/publishers/shopify-publisher.service';
 import { SlackPublisherService } from '@api/services/integrations/publishers/slack-publisher.service';
@@ -99,11 +105,75 @@ export class PublisherFactoryService
       const publisher = this.moduleRef.get<IPublisher>(provider);
       this.publishers.set(
         platform,
-        this.configService.isAuthorizedMediaDeliveryEnabled
-          ? this.authorizePublisher(publisher)
-          : publisher,
+        this.cleanPublisherLinks(
+          this.configService.isAuthorizedMediaDeliveryEnabled
+            ? this.authorizePublisher(publisher)
+            : publisher,
+        ),
       );
     }
+  }
+
+  /**
+   * Every publisher is handed out through this wrapper, so no publish path can
+   * send a YouTube link that carries tracking parameters.
+   */
+  private cleanPublisherLinks(publisher: IPublisher): IPublisher {
+    return {
+      platform: publisher.platform,
+      supportsCarousel: publisher.supportsCarousel,
+      supportsDocuments: publisher.supportsDocuments,
+      supportsImages: publisher.supportsImages,
+      supportsTextOnly: publisher.supportsTextOnly,
+      supportsThreads: publisher.supportsThreads,
+      supportsVideos: publisher.supportsVideos,
+      buildPostUrl: publisher.buildPostUrl.bind(publisher),
+      validatePost: (context, mediaInfo) =>
+        publisher.validatePost(cleanPublishContextLinks(context), mediaInfo),
+      publish: (context) =>
+        publisher.publish(cleanPublishContextLinks(context)),
+      ...(publisher.verifyPublished
+        ? {
+            verifyPublished: (context, attemptStartedAt) =>
+              publisher.verifyPublished?.(
+                cleanPublishContextLinks(context),
+                attemptStartedAt,
+              ) as Promise<PublishResult | null>,
+          }
+        : {}),
+      ...(publisher.prepareUpload && publisher.publishPrepared
+        ? {
+            prepareUpload: (context) =>
+              publisher.prepareUpload?.(
+                cleanPublishContextLinks(context),
+              ) as Promise<PreparedProviderUpload | null>,
+            publishPrepared: (context, upload) =>
+              publisher.publishPrepared?.(
+                cleanPublishContextLinks(context),
+                upload,
+              ) as Promise<PublishResult>,
+          }
+        : {}),
+      ...(publisher.publishFollowUp
+        ? {
+            followUpActions: publisher.followUpActions,
+            publishFollowUp: (context) =>
+              publisher.publishFollowUp?.(
+                cleanFollowUpLinks(context),
+              ) as Promise<PublishResult>,
+          }
+        : {}),
+      ...(publisher.publishThreadChildren
+        ? {
+            publishThreadChildren: async (context, children, externalId) =>
+              publisher.publishThreadChildren?.(
+                cleanPublishContextLinks(context),
+                children.map(cleanThreadChildLinks),
+                externalId,
+              ),
+          }
+        : {}),
+    };
   }
 
   private authorizePublisher(publisher: IPublisher): IPublisher {
@@ -113,6 +183,7 @@ export class PublisherFactoryService
     return {
       platform: publisher.platform,
       supportsCarousel: publisher.supportsCarousel,
+      supportsDocuments: publisher.supportsDocuments,
       supportsImages: publisher.supportsImages,
       supportsTextOnly: publisher.supportsTextOnly,
       supportsThreads: publisher.supportsThreads,

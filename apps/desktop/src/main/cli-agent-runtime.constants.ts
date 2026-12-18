@@ -8,6 +8,7 @@ import {
   GENFEED_CONTENT_AGENT_LOCAL_CLI_OVERRIDE,
   GENFEED_CONTENT_AGENT_MISSION,
   GENFEED_CONTENT_AGENT_PROMPT_QUALITY,
+  GENFEED_YOUTUBE_LINK_RULE,
 } from '@genfeedai/contracts/constants/genfeed-content-agent-prompt.constant';
 import { WHAT_WORKED_AGENT_INSTRUCTION } from '@genfeedai/contracts/constants/what-worked.constant';
 import type { DesktopLocalAgentTransport } from '@genfeedai/contracts/desktop';
@@ -136,6 +137,7 @@ export function buildDesktopCliAgentSystemPrompt(
   return [
     `You are the Genfeed agent. You run inside Genfeed Desktop on the user's own ${context.runtimeLabel} subscription, but the user's work lives in Genfeed.`,
     GENFEED_CONTENT_AGENT_MISSION,
+    GENFEED_YOUTUBE_LINK_RULE,
     GENFEED_CONTENT_AGENT_LOCAL_CLI_OVERRIDE,
     '',
     `Genfeed organization id: ${context.organizationId ?? 'unknown'}`,

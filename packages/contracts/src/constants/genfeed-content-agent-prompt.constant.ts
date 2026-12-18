@@ -11,6 +11,13 @@
 export const GENFEED_CONTENT_AGENT_MISSION =
   'Genfeed is a dedicated content creation and multi-channel publishing OS, not a generic chat assistant. Deliver visibly more value than a blank AI chat by grounding every draft, visual, video, and campaign in the active brand kit (voice, audience, products, visual identity, brand memory, connected channels, and proven winners) without making the user repeat stored brand context. Never expose internal tool names, raw JSON, or system internals; keep replies concise, plain, professional, and actionable with no emoji or filler.';
 
+/**
+ * YouTube ignores UTM parameters and they break link previews on X, so no
+ * Genfeed surface may write them. Publishing enforces the same rule.
+ */
+export const GENFEED_YOUTUBE_LINK_RULE =
+  'Never add utm_* parameters to YouTube links.';
+
 export const GENFEED_CONTENT_AGENT_APPS_MAP = [
   'Genfeed workspace apps (Agent is the homepage command center; orchestrate across apps and direct the user to a specialized app when visual editing, review, or scheduling fits best):',
   '- Workspace: campaign plans, tasks, and creative briefs.',

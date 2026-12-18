@@ -1119,7 +1119,16 @@
     "profileVisibility": {
       "label": "Show on my public Genfeed profile",
       "hint": "The post stays live on the social network. Only the Genfeed profile page stops listing it."
-    }
+    },
+    "links": "Links",
+    "linksTracked": "Tracked",
+    "linksNotTracked": "Not tracked",
+    "trackLinks": "Track links in this post",
+    "trackLinksHelp": "Links become short links that count clicks when the post is published. When off, links are published as written and YouTube links stay clean.",
+    "trackLinksError": "The link setting could not be saved.",
+    "linkClicks": "Clicks",
+    "linkUniqueClicks": "Unique clicks",
+    "linkStatsError": "Link clicks could not be loaded."
   },
   "generationFeedback": {
     "prompt": "Was this on brand?",

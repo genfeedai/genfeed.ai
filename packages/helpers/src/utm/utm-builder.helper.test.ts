@@ -94,12 +94,6 @@ describe('UTM Builder Helper', () => {
     });
 
     it('should auto-detect social media link types', () => {
-      const youtubeResult = addUTMParameters(
-        'https://youtube.com/@user',
-        username,
-      );
-      expect(youtubeResult).toContain('utm_content=social_youtube');
-
       const tiktokResult = addUTMParameters(
         'https://tiktok.com/@user',
         username,
@@ -200,6 +194,18 @@ describe('UTM Builder Helper', () => {
       const result = addUTMParameters(url, 'user');
 
       expect(result).toContain('utm_source=genfeedai_profile');
+    });
+
+    it('never adds parameters to a YouTube URL', () => {
+      expect(addUTMParameters('https://youtube.com/@user', 'testuser')).toBe(
+        'https://youtube.com/@user',
+      );
+      expect(
+        addUTMParameters(
+          'https://youtu.be/dQw4w9WgXcQ?utm_source=x',
+          'testuser',
+        ),
+      ).toBe('https://www.youtube.com/watch?v=dQw4w9WgXcQ');
     });
   });
 });

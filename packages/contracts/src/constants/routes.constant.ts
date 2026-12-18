@@ -112,6 +112,8 @@ export const APP_ROUTES = {
     BREAKOUTS: '/analytics/breakouts',
     HOOKS: '/analytics/hooks',
     INSIGHTS: '/analytics/insights',
+    /** Tracked links and the clicks they earned, per brand and per org. */
+    LINKS: '/analytics/links',
     /** A brand's newsletter results: sends, opens, clicks and growth (#9727). */
     NEWSLETTER: '/analytics/newsletter',
     /**

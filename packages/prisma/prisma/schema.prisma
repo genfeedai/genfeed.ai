@@ -2099,6 +2099,9 @@ model OrganizationSetting {
   // channels. Deterministic (no credits); drafts are never scheduled or published.
   isBreakoutRepurposeDraftsEnabled Boolean         @default(false)
   isBrandVisionChecksEnabled     Boolean           @default(false)
+  // #13577. Published posts swap their links for tracked short links. A post can
+  // override it with its own isLinkTrackingEnabled.
+  isLinkTrackingEnabled          Boolean           @default(true)
   // Organization half of "Require approval for MCP requests". Off by default; an MCP
   // generation skips the approvals queue only when this and the member's own
   // Setting.isMcpApprovalRequired are both off. The org owns the credit pool.
@@ -3198,6 +3201,9 @@ model TrackedLink {
   campaignName   String?
   title          String?
   utm            Json?
+  // The destination's title, description and image, served to link-preview
+  // crawlers that cannot follow the redirect to a readable page.
+  card           Json?
   stats          Json         @default("{\"totalClicks\":0,\"uniqueClicks\":0}")
   isActive       Boolean      @default(true)
   expiresAt      DateTime?
@@ -3353,6 +3359,9 @@ learningCheckpoints ContentLearningCheckpoint[]
   // Keeps a public post off the creator's public Genfeed profile while it stays
   // live on its network. Independent of visibility, which the network also gets.
   isHiddenFromProfile            Boolean            @default(false)
+  // Whether publishing swaps the post's links for tracked short links. Null
+  // follows OrganizationSetting.isLinkTrackingEnabled.
+  isLinkTrackingEnabled          Boolean?
   analyticsCollectionState       String             @default("unavailable")
   analyticsCollectionAttemptKey  String?
   analyticsCollectionRequestedAt DateTime?

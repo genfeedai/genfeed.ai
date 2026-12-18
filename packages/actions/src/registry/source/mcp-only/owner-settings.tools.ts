@@ -73,6 +73,7 @@ export const MCP_OWNER_SETTINGS_TOOLS: SourceTool[] = [
             isGenerateImagesEnabled: bool,
             isGenerateMusicEnabled: bool,
             isGenerateVideosEnabled: bool,
+            isLinkTrackingEnabled: bool,
             isMcpApprovalRequired: {
               ...bool,
               description:

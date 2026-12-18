@@ -260,6 +260,16 @@ export class CreateOrganizationSettingDto {
   @IsBoolean()
   @IsOptional()
   @ApiProperty({
+    default: true,
+    description:
+      'Swaps the links in published posts for tracked short links. On by default; a post can override it.',
+    required: false,
+  })
+  readonly isLinkTrackingEnabled?: boolean;
+
+  @IsBoolean()
+  @IsOptional()
+  @ApiProperty({
     default: false,
     description:
       'Paid provider reading of branded visuals (#6727). Off by default; owners and admins may change it.',

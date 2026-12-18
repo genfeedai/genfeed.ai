@@ -1119,7 +1119,16 @@
     "profileVisibility": {
       "label": "Afficher sur mon profil public Genfeed",
       "hint": "La publication reste en ligne sur le réseau social. Seule la page de profil Genfeed cesse de la répertorier."
-    }
+    },
+    "links": "Liens",
+    "linksTracked": "Suivis",
+    "linksNotTracked": "Non suivis",
+    "trackLinks": "Suivre les liens de cette publication",
+    "trackLinksHelp": "À la publication, les liens deviennent des liens courts qui comptent les clics. Si ce réglage est désactivé, ils sont publiés tels quels et les liens YouTube restent propres.",
+    "trackLinksError": "Impossible d’enregistrer le réglage des liens.",
+    "linkClicks": "Clics",
+    "linkUniqueClicks": "Clics uniques",
+    "linkStatsError": "Impossible de charger les clics des liens."
   },
   "generationFeedback": {
     "prompt": "Est-ce conforme à la marque ?",

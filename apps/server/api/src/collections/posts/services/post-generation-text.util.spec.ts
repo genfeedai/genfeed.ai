@@ -25,6 +25,18 @@ describe('post generation text parsing', () => {
     ]);
   });
 
+  it('strips tracking parameters from YouTube links only', () => {
+    expect(
+      parsePostGenerationSlots(
+        '1. Watch https://youtu.be/dQw4w9WgXcQ?utm_source=x\n2. Read https://example.com/?utm_source=x',
+        2,
+      ),
+    ).toEqual([
+      'Watch https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+      'Read https://example.com/?utm_source=x',
+    ]);
+  });
+
   it('falls back to lines when the numbers do not count up from 1', () => {
     expect(
       parsePostGenerationSlots('Two rules\n1. Season it\n3. Oil it', 2),

@@ -39,6 +39,7 @@ import type {
 } from '@/props/components/post-detail-sidebar.props';
 import PostSidebarDestination from './PostSidebarDestination';
 import PostSidebarLineage, { getReviewDecisionKey } from './PostSidebarLineage';
+import PostSidebarLinks from './PostSidebarLinks';
 import PostSidebarPublishedDetails from './PostSidebarPublishedDetails';
 import PostSidebarWhenDock from './PostSidebarWhenDock';
 
@@ -160,6 +161,15 @@ export default function PostDetailSidebar({
     />
   );
 
+  const links = (
+    <PostSidebarLinks
+      key={post.id}
+      isPublished={isPublished}
+      onSaved={onSettingsSaved}
+      post={post}
+    />
+  );
+
   const publishContent = (
     <div className="flex flex-col">
       {preview ? (
@@ -204,6 +214,8 @@ export default function PostDetailSidebar({
           />
         </InspectorSection>
       ) : null}
+
+      {links}
 
       {whenDock}
     </div>
@@ -326,6 +338,7 @@ export default function PostDetailSidebar({
           published={publishedPage}
           sourceName={reviewSummary?.sourceWorkflowName}
         >
+          {links}
           {detailsContent}
         </PostSidebarPublishedDetails>
         {whenDock}

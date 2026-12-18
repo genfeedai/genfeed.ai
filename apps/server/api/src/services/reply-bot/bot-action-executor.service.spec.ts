@@ -314,6 +314,20 @@ describe('BotActionExecutorService', () => {
       );
     });
 
+    it('strips tracking parameters from YouTube links in a direct reply', async () => {
+      mockTweet.mockResolvedValue({ data: { id: 'tweet-1' } });
+
+      await service.postReply(
+        { accessToken: 'oauth2-access', platform: ReplyBotPlatform.TWITTER },
+        targetContent,
+        'See https://youtu.be/dQw4w9WgXcQ?utm_source=x',
+      );
+
+      expect(mockTweet.mock.lastCall?.[0]).toBe(
+        'See https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+      );
+    });
+
     it('keeps a real OAuth1 client when accessTokenSecret is present', async () => {
       mockTweet.mockResolvedValue({ data: { id: 'oauth1-tweet' } });
       const credential: IReplyBotCredentialData = {

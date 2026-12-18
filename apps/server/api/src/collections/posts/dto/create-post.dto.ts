@@ -342,6 +342,17 @@ export class CreatePostDto {
   readonly isHiddenFromProfile?: boolean;
 
   @ApiProperty({
+    description:
+      'Swap the links in this post for tracked short links. Null follows the organization setting',
+    nullable: true,
+    required: false,
+    type: Boolean,
+  })
+  @IsOptional()
+  @IsBoolean()
+  readonly isLinkTrackingEnabled?: boolean | null;
+
+  @ApiProperty({
     description: 'Originating content run ID for closed-loop attribution',
     required: false,
   })

@@ -47,10 +47,10 @@ function handlerFor(
   ) => unknown;
 }
 describe('content tenant read ledger', () => {
-  it('accounts for all 131 actual canonical aliases across 67 controllers', () => {
-    expect(TENANT_READ_CONTENT_ROUTES).toHaveLength(131);
+  it('accounts for all 132 actual canonical aliases across 67 controllers', () => {
+    expect(TENANT_READ_CONTENT_ROUTES).toHaveLength(132);
     expect(new Set(TENANT_READ_CONTENT_ROUTES.map((e) => e.route)).size).toBe(
-      131,
+      132,
     );
     expect(
       new Set(TENANT_READ_CONTENT_ROUTES.map((e) => e.controller)).size,

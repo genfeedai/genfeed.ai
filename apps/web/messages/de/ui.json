@@ -1119,7 +1119,16 @@
     "profileVisibility": {
       "label": "Auf meinem öffentlichen Genfeed-Profil anzeigen",
       "hint": "Der Beitrag bleibt im sozialen Netzwerk online. Nur die Genfeed-Profilseite listet ihn nicht mehr auf."
-    }
+    },
+    "links": "Links",
+    "linksTracked": "Verfolgt",
+    "linksNotTracked": "Nicht verfolgt",
+    "trackLinks": "Links in diesem Beitrag verfolgen",
+    "trackLinksHelp": "Links werden beim Veröffentlichen zu Kurzlinks, die Klicks zählen. Wenn dies aus ist, werden Links wie geschrieben veröffentlicht und YouTube-Links bleiben sauber.",
+    "trackLinksError": "Die Link-Einstellung konnte nicht gespeichert werden.",
+    "linkClicks": "Klicks",
+    "linkUniqueClicks": "Eindeutige Klicks",
+    "linkStatsError": "Die Link-Klicks konnten nicht geladen werden."
   },
   "generationFeedback": {
     "prompt": "Passt das zur Marke?",

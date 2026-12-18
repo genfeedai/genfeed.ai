@@ -6,6 +6,7 @@ import {
 import { FacebookInboxService } from '@api/services/integrations/facebook/services/facebook-inbox.service';
 import { InstagramService } from '@api/services/integrations/instagram/services/instagram.service';
 import { Platform, SocialConversationType } from '@genfeedai/contracts';
+import { cleanYouTubeLinksInText } from '@helpers/utm/youtube-url.helper';
 import { Traced } from '@libs/tracing/traced';
 import { BadRequestException, Injectable } from '@nestjs/common';
 
@@ -24,12 +25,13 @@ export class SocialInboxDmSenderService {
 
   async send(
     conversation: SocialConversationDocument,
-    body: string,
+    messageText: string,
     recipientId: unknown,
   ): Promise<{ messageId: string }> {
     if (!conversation.brandId) {
       throw new BadRequestException('A brand is required to send DMs');
     }
+    const body = cleanYouTubeLinksInText(messageText);
 
     if (
       conversation.platform !== Platform.INSTAGRAM &&

@@ -246,6 +246,20 @@ describe('TwitterPublishingService (X Articles)', () => {
       expect(logger.error).not.toHaveBeenCalled();
     });
 
+    it('strips tracking parameters from YouTube links in the tweet text', async () => {
+      mockTweet.mockResolvedValue({ data: { id: 'tweet-1' } });
+
+      await service.postTweet(
+        'org-1',
+        'brand-1',
+        'See https://youtu.be/dQw4w9WgXcQ?utm_source=x',
+      );
+
+      expect(mockTweet.mock.lastCall?.[0]).toBe(
+        'See https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+      );
+    });
+
     it('attaches providerBalance on X 403 spend-cap errors', async () => {
       mockTweet.mockRejectedValue(
         Object.assign(

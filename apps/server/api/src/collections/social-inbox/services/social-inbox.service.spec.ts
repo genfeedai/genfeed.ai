@@ -3140,6 +3140,25 @@ describe('SocialInboxService', () => {
       );
     });
 
+    it('strips tracking parameters from YouTube links in a message', async () => {
+      const context = createContext();
+      seedMessenger(context, HOUR_MS);
+      await context.service.ingestFacebookInbox(scope, { limit: 25 });
+
+      await context.service.sendDm(
+        scope,
+        context.conversations[0]?.id as string,
+        {
+          idempotencyKey: 'messenger-link',
+          text: 'See https://youtu.be/dQw4w9WgXcQ?utm_source=x',
+        },
+      );
+
+      expect(
+        context.facebookInboxService.sendMessengerMessage.mock.lastCall?.[4],
+      ).toBe('See https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+    });
+
     it('refuses a reply once 24 hours have passed since the person last wrote, and says why', async () => {
       const context = createContext();
       seedMessenger(context, 30 * HOUR_MS);

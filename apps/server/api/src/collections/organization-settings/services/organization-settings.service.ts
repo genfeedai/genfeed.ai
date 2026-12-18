@@ -571,6 +571,7 @@ export class OrganizationSettingsService extends BaseService<
         isGenerateImagesEnabled: true,
         isGenerateMusicEnabled: true,
         isGenerateVideosEnabled: true,
+        isLinkTrackingEnabled: true,
         isMcpApprovalRequired: false,
         isNotificationsDiscordEnabled: false,
         isNotificationsTelegramEnabled: false,
