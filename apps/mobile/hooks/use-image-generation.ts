@@ -1,6 +1,7 @@
 import { IngredientStatus } from '@genfeedai/contracts';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useMobileAuth } from '@/contexts/auth-context';
+import { useRequestSignal } from '@/hooks/use-async-data';
 import { ApiRequestError } from '@/services/api/base-http.service';
 import {
   type CreateImageInput,
@@ -57,27 +58,21 @@ export function useImageGeneration() {
   const [jobs, setJobs] = useState<ImageJob[]>([]);
   const pending = useRef(new Map<string, number>());
   const sequence = useRef(0);
-  const mounted = useRef(true);
-  // use-effect-audit: ignore stop polling when this account leaves the tab navigator
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
+  const getSession = useRequestSignal('share');
   const start = useCallback(
     async (
       input: CreateImageInput,
       setState: Update,
+      signal: AbortSignal,
     ): Promise<string | null> => {
       try {
-        if (!mounted.current) return null;
+        if (signal.aborted) return null;
         const token = await getToken().catch(() => null);
         if (!token) {
           throw new Error('Sign in again to continue.');
         }
         const scope = await loadRequestScope(token);
-        if (!mounted.current) return null;
+        if (signal.aborted) return null;
 
         try {
           return await ingredientsService.createImage(token, scope, input);
@@ -113,11 +108,15 @@ export function useImageGeneration() {
   );
 
   const follow = useCallback(
-    async (imageId: string, setState: Update): Promise<void> => {
+    async (
+      imageId: string,
+      setState: Update,
+      signal: AbortSignal,
+    ): Promise<void> => {
       for (let attempt = 0; attempt < IMAGE_POLL_ATTEMPTS; attempt += 1) {
         await wait(IMAGE_POLL_INTERVAL_MS);
         // Signing out ends the session, and nobody is left to show it to.
-        if (!mounted.current) return;
+        if (signal.aborted) return;
         const token = await getToken().catch(() => null);
         if (!token) {
           break;
@@ -161,10 +160,11 @@ export function useImageGeneration() {
       );
     async function run() {
       try {
-        const imageId = await start(input, update);
-        if (imageId && mounted.current) {
+        const signal = getSession();
+        const imageId = await start(input, update, signal);
+        if (imageId && !signal.aborted) {
           update({ imageId, phase: 'generating' });
-          await follow(imageId, update);
+          await follow(imageId, update, signal);
         }
       } finally {
         pending.current.delete(key);
@@ -173,5 +173,5 @@ export function useImageGeneration() {
     void run();
     return id;
   }
-  return { jobs, generate };
+  return { jobs, generate, getSession };
 }

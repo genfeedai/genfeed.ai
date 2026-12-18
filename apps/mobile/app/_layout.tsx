@@ -22,22 +22,6 @@ void SplashScreen.preventAutoHideAsync();
 
 function AppInitializer() {
   const { getToken, isSignedIn, user, isLoaded } = useMobileAuth();
-  // use-effect-audit: ignore synchronize and clear the shared widget when sessions change
-  useEffect(() => {
-    if (!isLoaded || Platform.OS !== 'ios') return;
-    if (!isSignedIn || !user?.id) {
-      syncWidget();
-      return;
-    }
-    const controller = new AbortController();
-    void getToken()
-      .then((token) =>
-        token ? fetchUpcoming(token, undefined, controller.signal) : undefined,
-      )
-      .catch(() => {});
-    return () => controller.abort();
-  }, [getToken, isLoaded, isSignedIn, user?.id]);
-
   // use-effect-audit: ignore syncs the signed-in user to Sentry
   useEffect(() => {
     if (isSignedIn && user) {
@@ -51,14 +35,25 @@ function AppInitializer() {
     }
   }, [isSignedIn, user]);
 
-  // use-effect-audit: ignore abortable push token registration
+  // use-effect-audit: ignore sync device services with the signed-in session
   useEffect(() => {
-    if (!isSignedIn) {
+    if (!isLoaded) return;
+    if (!isSignedIn || !user?.id) {
+      if (Platform.OS === 'ios') syncWidget();
       return;
     }
 
     const abortController = new AbortController();
 
+    if (Platform.OS === 'ios') {
+      void getToken()
+        .then((token) =>
+          token && !abortController.signal.aborted
+            ? fetchUpcoming(token, undefined, abortController.signal)
+            : undefined,
+        )
+        .catch(() => {});
+    }
     const initNotifications = async () => {
       try {
         const pushToken =
@@ -85,7 +80,7 @@ function AppInitializer() {
     return () => {
       abortController.abort();
     };
-  }, [isSignedIn, getToken]);
+  }, [isLoaded, isSignedIn, user?.id, getToken]);
 
   return null;
 }

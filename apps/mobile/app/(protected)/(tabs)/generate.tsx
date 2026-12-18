@@ -235,7 +235,7 @@ export default function Generate() {
           <Text style={styles.title}>
             {page === 'post'
               ? 'Post draft'
-              : `Image · ${FORMATS.find((f) => f.value === format)?.label}`}
+              : `Image, ${FORMATS.find((f) => f.value === format)?.label}`}
           </Text>
           <Pressable
             accessibilityRole="button"

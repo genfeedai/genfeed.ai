@@ -185,7 +185,7 @@ export default function Compose() {
       {media ? (
         <Pressable onPress={() => attach(undefined)}>
           <Text style={styles.link}>
-            {libraryTitle(media, 'Attachment')} · Remove
+            {libraryTitle(media, 'Attachment')}, remove attachment
           </Text>
         </Pressable>
       ) : (
@@ -209,7 +209,7 @@ export default function Compose() {
           ))}
         </View>
       )}
-      <Text style={styles.sectionTitle}>Publish time · Local</Text>
+      <Text style={styles.sectionTitle}>Publish time (local)</Text>
       <View style={styles.actions}>
         {(['date', 'time'] as const).map((mode) => (
           <DateTimePicker

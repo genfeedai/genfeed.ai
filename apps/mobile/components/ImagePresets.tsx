@@ -127,11 +127,11 @@ export function ImagePresets({
             />
             <Text
               style={{
-                backgroundColor: 'rgba(0,0,0,0.65)',
+                backgroundColor: colors.overlayScrim,
                 padding: 12,
                 fontSize: 15,
                 fontWeight: '600',
-                color: '#fff',
+                color: colors.white,
               }}
             >
               {p.title}

@@ -1,36 +1,19 @@
 import { useRouter } from 'expo-router';
-import {
-  createContext,
-  type ReactNode,
-  useContext,
-  useEffect,
-  useRef,
-  useState,
-} from 'react';
+import { createContext, type ReactNode, useContext, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useGuest } from '@/contexts/guest-context';
 import { useMobileTheme } from '@/contexts/theme-context';
 import { useImageGeneration } from '@/hooks/use-image-generation';
 
-export type StudioPage = 'gallery' | 'queue' | 'post' | number;
+type StudioPage = 'gallery' | 'queue' | 'post' | number;
 function useStudioState() {
   const { preview } = useGuest();
-  const controller = useRef(new AbortController());
-  // use-effect-audit: ignore discard stale post responses when the account changes
-  useEffect(() => {
-    if (controller.current.signal.aborted)
-      controller.current = new AbortController();
-    return () => controller.current.abort();
-  }, []);
   const [caption, setCaption] = useState('');
   const [prompt, setPrompt] = useState(preview.prompt);
   const [page, setPage] = useState<StudioPage>('gallery');
   const queue = useImageGeneration();
   return {
     ...queue,
-    getSession() {
-      return controller.current.signal;
-    },
     caption,
     setCaption,
     prompt,

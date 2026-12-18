@@ -7,7 +7,7 @@ function Upcoming({ lines }: { lines: string }) {
   'widget';
   return (
     <VStack spacing={8}>
-      <Text>Genfeed · Upcoming</Text>
+      <Text>Upcoming posts</Text>
       <Text>{lines}</Text>
     </VStack>
   );

@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 import {
   AppState,
   Linking,
@@ -27,13 +28,14 @@ export default function Connections() {
   );
   const [busy, setBusy] = useState<Network | null>(null);
   const [notice, setNotice] = useState('');
-  // use-effect-audit: ignore refresh credentials after returning from provider authorization
-  useEffect(() => {
-    const listener = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void refresh();
-    });
-    return () => listener.remove();
-  }, [refresh]);
+  useFocusEffect(
+    useCallback(() => {
+      const listener = AppState.addEventListener('change', (state) => {
+        if (state === 'active') void refresh();
+      });
+      return () => listener.remove();
+    }, [refresh]),
+  );
   async function connect(network: Network) {
     setNotice('');
     setBusy(network);

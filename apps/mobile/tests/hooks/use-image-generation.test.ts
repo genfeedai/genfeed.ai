@@ -131,6 +131,20 @@ describe('useImageGeneration', () => {
     expect(findOne.mock.calls.length).toBe(calls);
   });
 
+  it('retires the shared session and stops pending work on unmount', async () => {
+    const { result, unmount } = await startGeneration();
+    const session = result.current.getSession();
+    await act(async () => {
+      result.current.generate({ ...input, text: 'Blue bike' });
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(session.aborted).toBe(false);
+    unmount();
+    expect(session.aborted).toBe(true);
+    await advancePolls(2);
+    expect(findOne).not.toHaveBeenCalled();
+  });
+
   it('stops checking once the user signs out', async () => {
     findOne.mockResolvedValue(image(IngredientStatus.PROCESSING));
     const { result } = await startGeneration();
