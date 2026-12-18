@@ -7,7 +7,13 @@ import {
 } from '@api/services/turbo-run/turbo-run.types';
 import { fromPrismaTurboRunStatus } from '@api/services/turbo-run/turbo-run-status-prisma.mapper';
 import { PrismaService } from '@api/shared/modules/prisma/prisma.service';
-import { TurboRunItemStatus } from '@genfeedai/contracts';
+import {
+  PersistedReviewDecision,
+  PostStatus,
+  PublishApprovalStatus,
+  ReviewDecision,
+  TurboRunItemStatus,
+} from '@genfeedai/contracts';
 import type {
   ITurboRunReviewEvent,
   ITurboRunReviewEventReviewer,
@@ -101,6 +107,35 @@ export class TurboRunSummaryService {
           const linkedPost = item.postId
             ? linkedPostMap.get(item.postId)
             : undefined;
+          // A canonical post can be edited and scheduled again under the same ID.
+          // News items must prove their own pin before reading its current receipt.
+          const approval = linkedPost?.publishApproval;
+          const isNews = Boolean(item.opportunitySourceUrl);
+          const matchesRevision =
+            item.reviewDecision === ReviewDecision.APPROVED &&
+            !!item.versionPinId &&
+            linkedPost?.reviewDecision === PersistedReviewDecision.APPROVED &&
+            linkedPost.reviewVersionPinId === item.versionPinId &&
+            !!approval &&
+            approval.postId === item.postId &&
+            approval.artifactVersionPinId === item.versionPinId &&
+            (!item.publishApproval || item.publishApproval.id === approval.id);
+          const receipt =
+            !isNews ||
+            (matchesRevision &&
+              approval?.status === PublishApprovalStatus.PUBLISHED)
+              ? linkedPost
+              : undefined;
+          let publishApproval = isNews ? undefined : item.publishApproval;
+          if (!publishApproval && approval && (!isNews || matchesRevision)) {
+            publishApproval =
+              this.publishApprovalsService.toPublicInterface(approval);
+          }
+          const status = linkedPost?.status?.toLowerCase();
+          const publishedStatus =
+            status === PostStatus.PUBLIC ||
+            status === PostStatus.PRIVATE ||
+            status === PostStatus.UNLISTED;
           const analytics = item.postId
             ? analyticsMap.get(item.postId)
             : undefined;
@@ -132,22 +167,21 @@ export class TurboRunSummaryService {
             opportunityTopic: item.opportunityTopic,
             platform: item.platform,
             postAvgEngagementRate: analytics?.avgEngagementRate,
-            postExternalId: linkedPost?.externalId ?? undefined,
+            postExternalId: receipt?.externalId ?? undefined,
             postGenerationId: linkedPost?.generationId ?? undefined,
             postId: item.postId,
             postLastAttemptAt: linkedPost?.lastAttemptAt?.toISOString(),
             postPromptUsed: linkedPost?.promptUsed ?? undefined,
-            postPublishedAt: linkedPost?.publishedAt?.toISOString(),
+            postPublishedAt: receipt?.publishedAt?.toISOString(),
             postRetryCount: linkedPost?.retryCount,
-            postStatus: linkedPost?.status
-              ? String(linkedPost.status)
-              : undefined,
+            postStatus:
+              receipt || !publishedStatus ? linkedPost?.status : undefined,
             postTotalComments: analytics?.totalComments,
             postTotalLikes: analytics?.totalLikes,
             postTotalSaves: analytics?.totalSaves,
             postTotalShares: analytics?.totalShares,
             postTotalViews: analytics?.totalViews,
-            postUrl: linkedPost?.url ?? undefined,
+            postUrl: receipt?.url ?? undefined,
             prompt: item.prompt,
             reviewDecision: item.reviewDecision,
             reviewEvents: this.toReviewEvents(
@@ -157,13 +191,7 @@ export class TurboRunSummaryService {
             ),
             reviewedAt: item.reviewedAt,
             reviewFeedback: item.reviewFeedback,
-            publishApproval:
-              item.publishApproval ??
-              (linkedPost?.publishApproval
-                ? this.publishApprovalsService.toPublicInterface(
-                    linkedPost.publishApproval,
-                  )
-                : undefined),
+            publishApproval,
             scheduledDate: item.scheduledDate,
             sourceActionId: item.sourceActionId,
             sourceWorkflowId: item.sourceWorkflowId,
@@ -176,7 +204,10 @@ export class TurboRunSummaryService {
             targetPostUrl: item.targetPostUrl,
             type: item.type,
             versionPinId:
-              item.versionPinId ?? linkedPost?.reviewVersionPinId ?? undefined,
+              item.versionPinId ??
+              (isNews
+                ? undefined
+                : (linkedPost?.reviewVersionPinId ?? undefined)),
             variantId: item.variantId,
           };
         }),
