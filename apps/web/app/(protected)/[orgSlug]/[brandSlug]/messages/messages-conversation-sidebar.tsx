@@ -383,7 +383,7 @@ export function MessagesConversationSidebar({
         <div className="flex items-center gap-1">
           {onMarkAllRead && hasUnreadConversations ? (
             <Button
-              ariaLabel="Mark all read"
+              ariaLabel={translate('sidebar.markAllRead')}
               icon={<CheckCheck className="size-3.5" />}
               isDisabled={
                 Boolean(writeBlockedReason) ||
@@ -392,7 +392,7 @@ export function MessagesConversationSidebar({
               isLoading={busyAction === 'mark-all-read'}
               onClick={onMarkAllRead}
               size={ButtonSize.MICRO}
-              tooltip={writeBlockedReason ?? 'Mark all read'}
+              tooltip={writeBlockedReason ?? translate('sidebar.markAllRead')}
               variant={ButtonVariant.GHOST}
               withWrapper={false}
             />
@@ -400,13 +400,17 @@ export function MessagesConversationSidebar({
           {hasSyncStatus && onOpenSyncHealth ? (
             <Button
               ariaLabel={
-                hasSyncIssue ? 'View sync issues' : 'View channel sync status'
+                hasSyncIssue
+                  ? translate('sidebar.syncIssuesAria')
+                  : translate('sidebar.syncStatusAria')
               }
               icon={<AlertTriangle className="size-3.5" />}
               onClick={onOpenSyncHealth}
               size={ButtonSize.MICRO}
               tooltip={
-                hasSyncIssue ? 'Channel sync issues' : 'Channel sync status'
+                hasSyncIssue
+                  ? translate('sidebar.syncIssuesTooltip')
+                  : translate('sidebar.syncStatusTooltip')
               }
               variant={
                 hasSyncIssue ? ButtonVariant.WARNING : ButtonVariant.GHOST

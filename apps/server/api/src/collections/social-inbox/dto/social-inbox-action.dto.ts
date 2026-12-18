@@ -1,16 +1,12 @@
 import { IsEntityId } from '@api/helpers/validation/entity-id.validator';
 import {
   SocialConversationStatus,
-  SocialConversationType,
-  SocialInboxPlatform,
   SocialMessageType,
 } from '@genfeedai/contracts';
 import { ApiProperty } from '@nestjs/swagger';
-import { Transform } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
-  IsBoolean,
   IsEnum,
   IsIn,
   IsInt,
@@ -111,32 +107,4 @@ export class SocialConversationReadDto {
   @IsInt()
   @Min(0)
   seenInboundSequence?: number;
-}
-
-export class SocialConversationReadAllDto {
-  @ApiProperty({ required: false })
-  @IsOptional()
-  @IsEntityId()
-  brandId?: string;
-
-  @ApiProperty({ required: false })
-  @IsOptional()
-  @Transform(({ value }) => value === true || value === 'true')
-  @IsBoolean()
-  allBrands?: boolean;
-
-  @ApiProperty({ enum: SocialInboxPlatform, required: false })
-  @IsOptional()
-  @IsEnum(SocialInboxPlatform)
-  platform?: SocialInboxPlatform;
-
-  @ApiProperty({ enum: SocialConversationType, required: false })
-  @IsOptional()
-  @IsEnum(SocialConversationType)
-  conversationType?: SocialConversationType;
-
-  @ApiProperty({ required: false })
-  @IsOptional()
-  @IsEntityId()
-  credentialId?: string;
 }

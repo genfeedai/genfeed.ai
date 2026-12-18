@@ -3245,7 +3245,10 @@
       "needsReview": "Prüfung nötig",
       "needsReviewCompact": "Prüfung nötig",
       "readOnly": "Nur Lesen",
-      "review": "Prüfen"
+      "review": "Prüfen",
+      "openExternal": "Öffnen",
+      "readSynced": "Lesestatus synchronisiert",
+      "replyingToPost": "Antwort auf Beitrag"
     },
     "dmReconnect": {
       "action": "X erneut verbinden",
@@ -3255,7 +3258,8 @@
     },
     "empty": {
       "chooseBrandToConnect": "Wählen Sie in den Unterhaltungsfiltern eine Marke, bevor Sie ein Konto verbinden.",
-      "noMessages": "Noch keine Nachrichten in diesem Thread."
+      "noMessages": "Noch keine Nachrichten in diesem Thread.",
+      "connectAccountsBody": "Kommentare und Direktnachrichten deiner verbundenen Kanäle erscheinen in der Konversationsliste."
     },
     "pagination": {
       "conversationPage": "Seite {page} von {pages}",
@@ -3305,10 +3309,21 @@
         "resolved": "Erledigt",
         "review": "Prüfung",
         "unread": "Ungelesen"
-      }
+      },
+      "markAllRead": "Alle als gelesen markieren",
+      "syncIssuesAria": "Synchronisierungsfehler anzeigen",
+      "syncIssuesTooltip": "Synchronisierungsfehler",
+      "syncStatusAria": "Synchronisierungsstatus anzeigen",
+      "syncStatusTooltip": "Synchronisierungsstatus"
     },
     "title": "Nachrichten",
-    "unreadBadge": "{count, plural, one {# ungelesene Unterhaltung} other {# ungelesene Unterhaltungen}}"
+    "unreadBadge": "{count, plural, one {# ungelesene Unterhaltung} other {# ungelesene Unterhaltungen}}",
+    "syncHealth": {
+      "description": "Aktueller Synchronisierungsstatus deiner verbundenen Kanäle.",
+      "done": "Fertig",
+      "syncNow": "Jetzt synchronisieren",
+      "title": "Kanal-Synchronisierungsstatus"
+    }
   },
   "modelProviderContract": {
     "discoveredAtLabel": "Entdeckt:",

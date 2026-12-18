@@ -1,7 +1,6 @@
 'use client';
 
 import { ButtonSize, ButtonVariant } from '@genfeedai/contracts';
-import type { SocialInboxSyncRealtimeEvent } from '@genfeedai/contracts/interfaces';
 import { cn } from '@helpers/formatting/cn/cn.util';
 import { Button } from '@ui/primitives/button';
 import {
@@ -13,20 +12,12 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@ui/primitives/dialog';
+import { useTranslations } from 'next-intl';
+import type { MessagesSyncHealthModalProps } from '@/features/messages/props/messages-sync-health-modal.props';
 import {
   describeSyncResult,
   SYNC_PLATFORM_LABELS,
 } from './messages-page.helpers';
-
-export interface MessagesSyncHealthModalProps {
-  readonly isOpen: boolean;
-  readonly isSyncing: boolean;
-  readonly onClose: () => void;
-  readonly onSync: () => void;
-  readonly syncError: string | null;
-  readonly syncEvents: readonly SocialInboxSyncRealtimeEvent[];
-  readonly syncNotice: string | null;
-}
 
 /**
  * Quiet modal displaying per-platform inbox sync outcomes and errors, keeping
@@ -41,14 +32,14 @@ export default function MessagesSyncHealthModal({
   syncEvents,
   syncNotice,
 }: MessagesSyncHealthModalProps) {
+  const translate = useTranslations('common.messages.syncHealth');
+
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent size="md">
         <DialogHeader>
-          <DialogTitle>Channel sync health</DialogTitle>
-          <DialogDescription>
-            Latest sync status across your connected social channels.
-          </DialogDescription>
+          <DialogTitle>{translate('title')}</DialogTitle>
+          <DialogDescription>{translate('description')}</DialogDescription>
         </DialogHeader>
         <DialogBody className="space-y-2">
           {syncEvents.length > 0 ? (
@@ -123,7 +114,7 @@ export default function MessagesSyncHealthModal({
             variant={ButtonVariant.SECONDARY}
             withWrapper={false}
           >
-            Sync now
+            {translate('syncNow')}
           </Button>
           <Button
             onClick={onClose}
@@ -131,7 +122,7 @@ export default function MessagesSyncHealthModal({
             variant={ButtonVariant.DEFAULT}
             withWrapper={false}
           >
-            Done
+            {translate('done')}
           </Button>
         </DialogFooter>
       </DialogContent>

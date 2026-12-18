@@ -103,6 +103,7 @@ export class SocialInboxReadStateService {
         participantExternalId: true,
         platform: true,
       },
+      take: 500,
       where,
     });
 
@@ -125,7 +126,7 @@ export class SocialInboxReadStateService {
 
       await this.realtimeService.emit(
         scope.organizationId,
-        ids[0],
+        unreadConversations[0].id,
         'conversation-updated',
       );
     }

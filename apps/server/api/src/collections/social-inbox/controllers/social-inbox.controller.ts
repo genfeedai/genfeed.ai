@@ -1,7 +1,6 @@
 import type { AuthenticatedUser as User } from '@api/auth/interfaces/authenticated-user.interface';
 import { buildSocialInboxScope } from '@api/collections/social-inbox/controllers/social-inbox-scope.util';
 import {
-  SocialConversationReadAllDto,
   SocialConversationReadDto,
   SocialConversationUpdateDto,
   SocialDmDto,
@@ -10,6 +9,7 @@ import {
   SocialReplyDto,
 } from '@api/collections/social-inbox/dto/social-inbox-action.dto';
 import {
+  SocialConversationReadAllDto,
   SocialInboxQueryDto,
   SocialInboxUnreadCountQueryDto,
   SocialMessagesQueryDto,
