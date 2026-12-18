@@ -1,4 +1,5 @@
 import { CreateIngredientDto } from '@api/collections/ingredients/dto/create-ingredient.dto';
+import { CHANNEL_VIDEO_GENERATION_SOURCE } from '@api/services/channel-video/channel-video.constants';
 import { INSTAGRAM_ALT_TEXT_MAX_LENGTH } from '@genfeedai/contracts/api-types/contracts/instagram-publishing.contract';
 import { ApiProperty, OmitType, PartialType } from '@nestjs/swagger';
 import {
@@ -8,6 +9,7 @@ import {
   IsOptional,
   IsString,
   MaxLength,
+  NotEquals,
 } from 'class-validator';
 
 /**
@@ -86,6 +88,8 @@ export class UpdateIngredientDto extends PartialType(
   })
   readonly generationError?: string;
 
+  /** Reserved: it lets a converted copy stand in for its original's checks. */
+  @NotEquals(CHANNEL_VIDEO_GENERATION_SOURCE)
   @IsString()
   @IsOptional()
   @ApiProperty({

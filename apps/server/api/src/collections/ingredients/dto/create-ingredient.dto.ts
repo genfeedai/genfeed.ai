@@ -1,5 +1,6 @@
 import type { PrismaIngredientCategoryValue } from '@api/helpers/utils/category-prisma/category-prisma.util';
 import { IsEntityId } from '@api/helpers/validation/entity-id.validator';
+import { CHANNEL_VIDEO_GENERATION_SOURCE } from '@api/services/channel-video/channel-video.constants';
 import {
   AssetScope,
   ContentRating,
@@ -27,6 +28,7 @@ import {
   IsOptional,
   IsString,
   MaxLength,
+  NotEquals,
 } from 'class-validator';
 
 export class CreateIngredientDto {
@@ -133,6 +135,8 @@ export class CreateIngredientDto {
 
   readonly generationHarness?: GenerationHarnessReceipt;
 
+  /** Reserved: it lets a converted copy stand in for its original's checks. */
+  @NotEquals(CHANNEL_VIDEO_GENERATION_SOURCE)
   @IsString()
   @IsOptional()
   @ApiProperty({

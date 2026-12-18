@@ -123,6 +123,27 @@ describe('MediaReadinessService', () => {
     expect(report.diagnostics).toEqual([]);
   });
 
+  it('returns a measurement it could not store', async () => {
+    const { service, updateMany } = makeHarness([
+      {
+        category: IngredientCategory.VIDEO,
+        cdnUrl: 'https://cdn.example.com/clip.mp4',
+        fileSize: null,
+        id: 'asset-1',
+        mediaProbe: null,
+      },
+    ]);
+    updateMany.mockRejectedValueOnce(new Error('database down'));
+
+    const { probes } = await service.measure({
+      assetIds: ['asset-1'],
+      organizationId: 'org-1',
+      platforms: [CredentialPlatform.INSTAGRAM],
+    });
+
+    expect(probes.get('asset-1')).toEqual(videoProbe());
+  });
+
   it.each([
     { code: 'media_converting', isBlocked: false, status: 'PROCESSING' },
     { code: 'media_conversion_failed', isBlocked: true, status: 'FAILED' },

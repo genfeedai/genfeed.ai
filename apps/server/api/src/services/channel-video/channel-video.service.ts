@@ -1,9 +1,14 @@
 import { replacePostIngredientLinks } from '@api/collections/posts/services/post-ingredient-links.util';
 import { NotFoundException } from '@api/exceptions/not-found.exception';
 import {
+  type BrandRestrictedCaller,
+  brandRestrictionWhere,
+} from '@api/helpers/utils/auth/api-key-brand-restriction.util';
+import {
   CHANNEL_VIDEO_GENERATION_SOURCE,
   channelVideoActionId,
   readChannelVideoConversion,
+  readChannelVideoPlatform,
 } from '@api/services/channel-video/channel-video.constants';
 import type {
   IChannelVideoRequest,
@@ -28,11 +33,10 @@ import {
   MetadataExtension,
   TransformationCategory,
 } from '@genfeedai/contracts';
-import {
-  type ChannelVideoSetting,
-  type ChannelVideoStatus,
-  type MediaReadinessDiagnostic,
-  mediaProbeSchema,
+import type {
+  ChannelVideoSetting,
+  ChannelVideoStatus,
+  MediaReadinessDiagnostic,
 } from '@genfeedai/contracts/api-types/contracts';
 import { getPlatformMediaSpec } from '@genfeedai/contracts/constants';
 import type { IChannelVideoTarget } from '@genfeedai/contracts/interfaces';
@@ -49,7 +53,6 @@ const VIDEO_SELECT = {
   generationError: true,
   generationSource: true,
   id: true,
-  mediaProbe: true,
   metadata: { select: { label: true } },
   parentId: true,
   s3Key: true,
@@ -64,6 +67,7 @@ type ConversionCheck = {
   target: IChannelVideoTarget | null;
 };
 
+const COPY_LOCK_TIMEOUT_MS = 15_000;
 const DISPATCH_FAILURE_REASON = 'The conversion could not be started.';
 
 function isVideo(row: Pick<VideoRow, 'category'>): boolean {
@@ -79,9 +83,6 @@ function isVideo(row: Pick<VideoRow, 'category'>): boolean {
 @Traced()
 @Injectable()
 export class ChannelVideoService implements IPublishApprovalMediaPreparer {
-  /** One conversion per video and channel, however many requests ask at once. */
-  private readonly inFlight = new Map<string, Promise<string | null>>();
-
   constructor(
     private readonly prisma: PrismaService,
     private readonly mediaReadinessService: MediaReadinessService,
@@ -93,10 +94,12 @@ export class ChannelVideoService implements IPublishApprovalMediaPreparer {
   async getSetting(
     organizationId: string,
     credentialId: string,
+    caller?: BrandRestrictedCaller,
   ): Promise<ChannelVideoSetting> {
     const credential = await this.requireCredential(
       organizationId,
       credentialId,
+      caller,
     );
     return {
       isAutoConvertEnabled: credential.isAutoConvertEnabled,
@@ -108,10 +111,12 @@ export class ChannelVideoService implements IPublishApprovalMediaPreparer {
     organizationId: string,
     credentialId: string,
     isAutoConvertEnabled: boolean,
+    caller?: BrandRestrictedCaller,
   ): Promise<ChannelVideoSetting> {
     const credential = await this.requireCredential(
       organizationId,
       credentialId,
+      caller,
     );
     const isAvailable = this.isAvailable(credential.platform);
     if (isAutoConvertEnabled && !isAvailable) {
@@ -121,7 +126,10 @@ export class ChannelVideoService implements IPublishApprovalMediaPreparer {
     }
     await this.prisma.credential.updateMany({
       data: { isVideoAutoConvertEnabled: isAutoConvertEnabled },
-      where: scopedWhere(organizationId, { id: credentialId }),
+      where: scopedWhere(organizationId, {
+        id: credentialId,
+        ...brandRestrictionWhere(caller),
+      }),
     });
     return { isAutoConvertEnabled, isAvailable };
   }
@@ -131,11 +139,13 @@ export class ChannelVideoService implements IPublishApprovalMediaPreparer {
     const credential = await this.requireCredential(
       organizationId,
       request.credentialId,
+      request,
     );
     const source = await this.requireSource(
       organizationId,
       request.assetId,
       credential.platform,
+      request,
     );
     const { diagnostics, target } = await this.check(
       organizationId,
@@ -167,11 +177,13 @@ export class ChannelVideoService implements IPublishApprovalMediaPreparer {
     const credential = await this.requireCredential(
       organizationId,
       request.credentialId,
+      request,
     );
     const source = await this.requireSource(
       organizationId,
       request.assetId,
       credential.platform,
+      request,
     );
     const copyId = await this.findOrStartCopy({
       brandId: source.brandId ?? credential.brandId,
@@ -197,6 +209,7 @@ export class ChannelVideoService implements IPublishApprovalMediaPreparer {
     const credential = await this.requireCredential(
       organizationId,
       request.credentialId,
+      request,
     );
     const { platform } = credential;
     const row = await this.findVideo(organizationId, request.assetId);
@@ -297,22 +310,7 @@ export class ChannelVideoService implements IPublishApprovalMediaPreparer {
   }
 
   /** @returns the copy's id, or null when the video needs none or cannot have one. */
-  private findOrStartCopy(
-    request: IStartChannelVideoConversion,
-  ): Promise<string | null> {
-    const key = `${request.organizationId}:${channelVideoActionId(request.platform, request.sourceId)}`;
-    const running = this.inFlight.get(key);
-    if (running !== undefined) {
-      return running;
-    }
-    const started = this.startCopy(request).finally(() => {
-      this.inFlight.delete(key);
-    });
-    this.inFlight.set(key, started);
-    return started;
-  }
-
-  private async startCopy(
+  private async findOrStartCopy(
     request: IStartChannelVideoConversion,
   ): Promise<string | null> {
     const { brandId, organizationId, platform, sourceId, userId } = request;
@@ -324,12 +322,80 @@ export class ChannelVideoService implements IPublishApprovalMediaPreparer {
     if (existing) {
       return existing.id;
     }
+    // Measuring the video can take a while, so it happens before the lock.
     const { target } = await this.check(organizationId, sourceId, platform);
     const source = await this.findVideo(organizationId, sourceId);
     if (!target || !source?.s3Key || !brandId) {
       return null;
     }
 
+    const created: { id: string | null } = { id: null };
+    try {
+      const reusedId = await this.withCopyLock(request, async () => {
+        const copy = await this.findUsableCopy(
+          organizationId,
+          sourceId,
+          platform,
+        );
+        if (copy) {
+          return copy.id;
+        }
+        created.id = await this.createCopy(request, brandId, source);
+        // An approval pins the file's location and type, so both are final
+        // before the copy is attached to a post, not filled in when the encode
+        // ends.
+        await this.prisma.ingredient.updateMany({
+          data: {
+            mimeType: 'video/mp4',
+            s3Key: `ingredients/videos/${created.id}`,
+          },
+          where: scopedWhere(organizationId, { id: created.id }),
+        });
+        return null;
+      });
+      if (reusedId || !created.id) {
+        return reusedId;
+      }
+      await this.fileQueueService.processVideo({
+        id: created.id,
+        ingredientId: created.id,
+        organizationId,
+        params: { channelVideoTarget: target, s3Key: source.s3Key },
+        type: 'convert-for-channel',
+        userId,
+      });
+    } catch (error: unknown) {
+      if (!created.id) {
+        throw error;
+      }
+      // Left processing, the copy would be reused and never finish.
+      await this.failUnstartedCopy(request, created.id, error);
+    }
+    return created.id;
+  }
+
+  /** One conversion per video and channel, whichever API process is asked. */
+  private withCopyLock<T>(
+    request: IStartChannelVideoConversion,
+    run: () => Promise<T>,
+  ): Promise<T> {
+    const key = `${request.organizationId}:${channelVideoActionId(request.platform, request.sourceId)}`;
+    return this.prisma.$transaction(
+      async (tx) => {
+        // sql-risk-audit: ignore raw-sql-review -- Takes one parameterised transaction lock and reads no table.
+        await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))::text`;
+        return run();
+      },
+      { timeout: COPY_LOCK_TIMEOUT_MS },
+    );
+  }
+
+  private async createCopy(
+    request: IStartChannelVideoConversion,
+    brandId: string,
+    source: VideoRow,
+  ): Promise<string> {
+    const { organizationId, platform, sourceId, userId } = request;
     const { ingredientData } =
       await this.sharedService.createMediaDocumentsInternal({
         brandId,
@@ -346,44 +412,29 @@ export class ChannelVideoService implements IPublishApprovalMediaPreparer {
         transformations: [TransformationCategory.EDITED],
         userId,
       });
-    const copyId = ingredientData.id;
-    // An approval pins the file's location and type, so both are final before
-    // the copy is attached to a post, not filled in when the encode ends.
+    return ingredientData.id;
+  }
+
+  private async failUnstartedCopy(
+    request: IStartChannelVideoConversion,
+    copyId: string,
+    error: unknown,
+  ): Promise<void> {
+    this.loggerService.error('Channel video conversion not started', error, {
+      copyId,
+      platform: request.platform,
+      reason: getErrorMessage(error),
+    });
     await this.prisma.ingredient.updateMany({
       data: {
-        mimeType: 'video/mp4',
-        s3Key: `ingredients/videos/${copyId}`,
+        generationError: DISPATCH_FAILURE_REASON,
+        status: IngredientStatus.FAILED,
       },
-      where: scopedWhere(organizationId, { id: copyId }),
-    });
-
-    try {
-      await this.fileQueueService.processVideo({
+      where: scopedWhere(request.organizationId, {
         id: copyId,
-        ingredientId: copyId,
-        organizationId,
-        params: { channelVideoTarget: target, s3Key: source.s3Key },
-        type: 'convert-for-channel',
-        userId,
-      });
-    } catch (error: unknown) {
-      this.loggerService.error('Channel video conversion not queued', error, {
-        copyId,
-        platform,
-        reason: getErrorMessage(error),
-      });
-      await this.prisma.ingredient.updateMany({
-        data: {
-          generationError: DISPATCH_FAILURE_REASON,
-          status: IngredientStatus.FAILED,
-        },
-        where: scopedWhere(organizationId, {
-          id: copyId,
-          status: IngredientStatus.PROCESSING,
-        }),
-      });
-    }
-    return copyId;
+        status: IngredientStatus.PROCESSING,
+      }),
+    });
   }
 
   private async check(
@@ -391,20 +442,17 @@ export class ChannelVideoService implements IPublishApprovalMediaPreparer {
     assetId: string,
     platform: CredentialPlatform,
   ): Promise<ConversionCheck> {
-    const report = await this.mediaReadinessService.evaluatePublishReadiness({
+    const { probes, report } = await this.mediaReadinessService.measure({
       assetIds: [assetId],
       organizationId,
       platforms: [platform],
     });
     const diagnostics = readBlockingDiagnostics(report);
-    // The evaluation above stored the probe it measured.
-    const measured = await this.findVideo(organizationId, assetId);
-    const probe = mediaProbeSchema.safeParse(measured?.mediaProbe);
     return {
       diagnostics,
       target: planChannelVideoConversion({
         blockers: diagnostics,
-        probe: probe.success ? probe.data : null,
+        probe: probes.get(assetId) ?? null,
         spec: getPlatformMediaSpec(platform, 'video'),
       }),
     };
@@ -418,9 +466,7 @@ export class ChannelVideoService implements IPublishApprovalMediaPreparer {
 
   /** The original behind a copy made for `platform`; any other video is its own. */
   private readSourceId(row: VideoRow, platform: CredentialPlatform): string {
-    return row.parentId &&
-      row.generationSource === CHANNEL_VIDEO_GENERATION_SOURCE &&
-      row.sourceActionId === channelVideoActionId(platform, row.parentId)
+    return row.parentId && readChannelVideoPlatform(row) === platform
       ? row.parentId
       : row.id;
   }
@@ -428,10 +474,14 @@ export class ChannelVideoService implements IPublishApprovalMediaPreparer {
   private findVideo(
     organizationId: string,
     id: string,
+    caller?: BrandRestrictedCaller,
   ): Promise<VideoRow | null> {
     return this.prisma.ingredient.findFirst({
       select: VIDEO_SELECT,
-      where: scopedWhere(organizationId, { id }),
+      where: scopedWhere(organizationId, {
+        id,
+        ...brandRestrictionWhere(caller),
+      }),
     });
   }
 
@@ -468,12 +518,13 @@ export class ChannelVideoService implements IPublishApprovalMediaPreparer {
     organizationId: string,
     assetId: string,
     platform: CredentialPlatform,
+    caller: BrandRestrictedCaller,
   ): Promise<VideoRow> {
-    const row = await this.findVideo(organizationId, assetId);
+    const row = await this.findVideo(organizationId, assetId, caller);
     const sourceId = row && this.readSourceId(row, platform);
     const source =
       row && sourceId !== row.id
-        ? await this.findVideo(organizationId, sourceId ?? '')
+        ? await this.findVideo(organizationId, sourceId ?? '', caller)
         : row;
     if (!source || !isVideo(source)) {
       throw new NotFoundException('Video', assetId);
@@ -484,6 +535,7 @@ export class ChannelVideoService implements IPublishApprovalMediaPreparer {
   private async requireCredential(
     organizationId: string,
     credentialId: string,
+    caller?: BrandRestrictedCaller,
   ): Promise<{
     brandId: string | null;
     isAutoConvertEnabled: boolean;
@@ -495,7 +547,10 @@ export class ChannelVideoService implements IPublishApprovalMediaPreparer {
         isVideoAutoConvertEnabled: true,
         platform: true,
       },
-      where: scopedWhere(organizationId, { id: credentialId }),
+      where: scopedWhere(organizationId, {
+        id: credentialId,
+        ...brandRestrictionWhere(caller),
+      }),
     });
     const platform = Object.values(CredentialPlatform).find(
       (value) => value === credential?.platform.toLowerCase(),

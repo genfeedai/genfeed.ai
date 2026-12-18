@@ -22,6 +22,18 @@ describe('UpdateIngredientDto', () => {
       type: 'body',
     };
 
+    it('refuses to pass a video off as a converted channel copy', async () => {
+      await expect(
+        pipe.transform(
+          { generationSource: 'channel-video-conversion' },
+          metadata,
+        ),
+      ).rejects.toThrow();
+      await expect(
+        pipe.transform({ generationSource: 'fal' }, metadata),
+      ).resolves.toMatchObject({ generationSource: 'fal' });
+    });
+
     it('strips client-supplied s3Key, thumbnailKey, cdnUrl, and thumbnailUrl through the global pipe', async () => {
       const result = await pipe.transform(
         {

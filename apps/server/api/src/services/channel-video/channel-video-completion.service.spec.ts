@@ -46,10 +46,16 @@ function makeHarness(
   const service = new ChannelVideoCompletionService(
     {
       patchAll: async (
-        where: { status?: unknown },
+        where: { generationError?: unknown; status?: unknown },
         data: Record<string, unknown>,
       ) => {
-        if (where.status !== copy.status) return { modifiedCount: 0 };
+        if (
+          where.status !== copy.status ||
+          ('generationError' in where &&
+            where.generationError !== copy.generationError)
+        ) {
+          return { modifiedCount: 0 };
+        }
         Object.assign(copy, data);
         return { modifiedCount: 1 };
       },
@@ -157,6 +163,38 @@ describe('ChannelVideoCompletionService', () => {
 
     expect(transition.mock.calls.map(([input]) => input.postId)).toEqual(ids);
   });
+
+  it.each([
+    ['failed encode', Status.FAILED, PROBE, 'could not be re-encoded'],
+    [
+      'rejected copy',
+      Status.COMPLETED,
+      { ...PROBE, videoBitrate: 30_000_000 },
+      'still does not fit',
+    ],
+  ] as const)(
+    'finishes pausing posts when the event of a %s is redelivered',
+    async (_name, status, probe, reason) => {
+      const { complete, copy, transition } = makeHarness({ probe });
+      transition.mockRejectedValueOnce(new Error('database down'));
+
+      await expect(complete(status)).rejects.toThrow('database down');
+      const settled = { ...copy };
+      await expect(complete(status)).resolves.toBe(true);
+
+      expect(copy).toEqual(settled);
+      expect(transition).toHaveBeenCalledTimes(2);
+      expect(transition).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          error: expect.objectContaining({
+            message: expect.stringContaining(reason),
+          }),
+          nextState: TargetExecutionState.PAUSED,
+          postId: 'post-1',
+        }),
+      );
+    },
+  );
 
   it('refuses a finished copy that still breaks the limits', async () => {
     const { complete, copy, transition } = makeHarness({
