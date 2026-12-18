@@ -5,6 +5,14 @@
       "sha256": "edda70c8723458ce3507e6aba0c538eb6169a7df708bc567ffa88b494217bcff"
     },
     {
+      "path": "animated-dialogue-short/workflow.json",
+      "sha256": "7b6bc5731c8c2160cf16bc9986488b0340d1410173a05cc29e51fcae5c4d452c"
+    },
+    {
+      "path": "assemble-dialogue-scenes/workflow.json",
+      "sha256": "2f867512b1f25e15c35ead4d86d080a0e31087474dd1cfbba8c3e2c598441eb1"
+    },
+    {
       "path": "avatar-ugc-heygen/workflow.json",
       "sha256": "a88b27589e8317c6720ae5f279d0d36306934585ec5c3818c246f36acc856498"
     },
@@ -95,6 +103,10 @@
     {
       "path": "localize-existing-ad/workflow.json",
       "sha256": "64ecf6f1ebba7e088b91206129fbb221657521f24fed71416bb3316fa5db9acf"
+    },
+    {
+      "path": "micro-drama-season/workflow.json",
+      "sha256": "ee2de84d4a8f633b16686a987a3acb3c0ca4b8e55aa49c86e0deddaca2581daf"
     },
     {
       "path": "model-comparison/workflow.json",
@@ -226,7 +238,7 @@
     }
   ],
   "schemaVersion": 1,
-  "sourceCommit": "110fb75764ec76cbd4aa92f570bbf40546eef4ef",
-  "sourceCommittedAt": "2026-12-16T00:52:42.000Z",
+  "sourceCommit": "53903fdc2ab1b51fa2858e7c40517a190945d3c6",
+  "sourceCommittedAt": "2026-12-18T22:43:33.000Z",
   "sourceRepository": "https://github.com/genfeedai/catalog"
 }
