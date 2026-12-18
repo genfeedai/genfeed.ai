@@ -28,7 +28,7 @@ function fit(value: string, limit: number): string {
 }
 
 /** The prompt in a Discord fenced code block, cut to fit `limit` characters in all. */
-export function promptCodeBlock(prompt: string, limit: number): string {
+function promptCodeBlock(prompt: string, limit: number): string {
   const safe = prompt.replaceAll(CODE_FENCE, "'''").trim();
   const room = Math.max(limit - CODE_FENCE.length * 2 - 2, 0);
   const body =
