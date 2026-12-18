@@ -19,11 +19,12 @@ interface DroppableSentryEvent {
 
 /**
  * Frames that only exist in headless scraping runtimes (Deno-core based
- * crawlers such as Obscura) or in-app browser injected scripts (Facebook
- * Android `app://browser_declutter`), never in our site bundle.
+ * crawlers such as Obscura), in-app browser injected scripts (Facebook
+ * Android `app://browser_declutter`) or the page script a wallet extension
+ * such as MetaMask injects (`scripts/inpage.js`), never in our site bundle.
  */
 const NON_BROWSER_RUNTIME_FRAME =
-  /^(ext:core\/|<obscura:|app:\/\/browser_declutter\b)/;
+  /^(ext:core\/|<obscura:|app:\/\/browser_declutter\b|(?:app:\/\/|[a-z-]+-extension:\/\/[^/]+)\/scripts\/inpage\.js$)/;
 
 /**
  * Third-party ad/tracker network failures (e.g. `ad.doubleclick.net` blocked
@@ -64,8 +65,8 @@ function isThirdPartyAdFetchException(
 }
 
 /**
- * Drop errors raised while a headless crawler, in-app browser injected script,
- * or blocked third-party ad/tracker executes outside our page bundle.
+ * Drop errors raised while a headless crawler, in-app browser or extension
+ * injected script, or blocked third-party ad/tracker executes outside our page bundle.
  */
 export function dropNonBrowserRuntimeEvent<TEvent extends DroppableSentryEvent>(
   event: TEvent,
