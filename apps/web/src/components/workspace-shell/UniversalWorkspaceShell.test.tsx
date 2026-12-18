@@ -51,6 +51,7 @@ const organization = vi.hoisted(() => ({
     hasOrganizationBilling: true,
     isReleasePreviewEnabled: true,
   } as { hasOrganizationBilling: boolean; isReleasePreviewEnabled?: boolean },
+  settingsLoading: false,
 }));
 const router = vi.hoisted(() => ({
   back: vi.fn(),
@@ -285,7 +286,7 @@ vi.mock('@contexts/user/brand-context/brand-context', () => ({
     ],
     organizationId: 'org-1',
     settings: organization.settings,
-    settingsLoading: false,
+    settingsLoading: organization.settingsLoading,
   }),
 }));
 
@@ -694,6 +695,7 @@ describe('UniversalWorkspaceShell', () => {
       hasOrganizationBilling: true,
       isReleasePreviewEnabled: true,
     };
+    organization.settingsLoading = false;
     agentState.activeThreadId = 'thread-1';
     agentState.threads[0].brandId = 'brand-1';
     agentState.threads[0].contextVersion = 3;
@@ -2199,6 +2201,18 @@ describe('UniversalWorkspaceShell', () => {
       act(() => dock?.open());
 
       expect(screen.getByRole('button', { name: 'New thread' })).toBeVisible();
+      expect(
+        screen.getByRole('button', { name: 'Open full page' }),
+      ).toBeVisible();
+    });
+
+    it('offers Open full page while organization settings load', async () => {
+      organization.settingsLoading = true;
+      navigation.pathname = '/acme/moonrise/workspace';
+      renderWithDock();
+      await waitFor(() => expect(dock?.isAvailable).toBe(true));
+      act(() => dock?.open());
+
       expect(
         screen.getByRole('button', { name: 'Open full page' }),
       ).toBeVisible();
