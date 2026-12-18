@@ -9,10 +9,15 @@ import { Injectable } from '@nestjs/common';
 import { normalizeFalPrice } from '@workers/crons/fal-model-watcher/fal-pricing';
 import type { IFalModel } from '@workers/interfaces/model-discovery.interface';
 import {
+  FAL_ESTIMATE_PRICING_SOURCE,
+  type FalPriceEstimator,
+} from '@workers/services/fal-estimate-pricing.util';
+import {
   type FalCandidateContract,
   hasRejectedFalTiers,
   holdUnreviewedFlatPrice,
   prepareFalModelContract,
+  priceFromFalEstimates,
 } from '@workers/services/fal-model-contract.util';
 import { observeFalRateSheet } from '@workers/services/fal-rate-sheet-observation.util';
 import {
@@ -72,6 +77,7 @@ export class FalModelContractSyncService {
     model: FalSyncModelRecord,
     providerModel: IFalModel,
     rawPrices: Array<Record<string, unknown>>,
+    estimate: FalPriceEstimator,
     now = new Date(),
   ): Promise<FalContractSyncResult> {
     const prisma = this.modelsService.prisma;
@@ -80,29 +86,14 @@ export class FalModelContractSyncService {
       ...model,
       provider: ModelProvider.FAL,
     });
-    const prepared = prepareFalModelContract(providerModel, rawPrices, now);
-    // Only a never-reviewed draft is held: a reviewed model's price changes
-    // still reach the operator as before.
-    const candidate = reviewed ? prepared : holdUnreviewedFlatPrice(prepared);
-    const observed = hasRejectedFalTiers(candidate)
-      ? null
-      : parseContractReviewedPricing(
-          {
-            endpoint: model.endpoint,
-            isFree: model.isFree ?? false,
-            provider: ModelProvider.FAL,
-          },
-          {
-            conditionalDimensions:
-              candidate.conditionalDimensions as Prisma.JsonValue,
-            discoveredAt: now,
-            endpoint: providerModel.endpoint_id,
-            lastSeenAt: now,
-            pricing: candidate.pricing as unknown as Prisma.JsonValue,
-            provider: ModelProvider.FAL,
-            version: candidate.version,
-          },
-        );
+    const { candidate, observed } = await this.readCandidateRates(
+      model,
+      providerModel,
+      prepareFalModelContract(providerModel, rawPrices, now),
+      reviewed,
+      estimate,
+      now,
+    );
     const sheet = reviewed
       ? observeFalRateSheet(
           reviewed.contract.pricing,
@@ -215,6 +206,55 @@ export class FalModelContractSyncService {
       where: { id: model.id },
     });
     return { drifted: false, quarantined, version: contract.version };
+  }
+
+  /** The contract this refresh proposes, and its rates when they are readable. */
+  private async readCandidateRates(
+    model: FalSyncModelRecord,
+    providerModel: IFalModel,
+    prepared: FalCandidateContract,
+    reviewed: Awaited<ReturnType<typeof loadReviewedRateContract>>,
+    estimate: FalPriceEstimator,
+    now: Date,
+  ) {
+    const isEstimatePriced =
+      isRecord(reviewed?.contract.pricing) &&
+      reviewed.contract.pricing.source === FAL_ESTIMATE_PRICING_SOURCE;
+    // Only drafts and models already priced from estimates are held and
+    // estimated: any other reviewed model's price changes still reach the
+    // operator as before.
+    const candidate =
+      reviewed && !isEstimatePriced
+        ? prepared
+        : await priceFromFalEstimates(
+            providerModel.endpoint_id,
+            holdUnreviewedFlatPrice(prepared),
+            estimate,
+            now,
+          );
+    const hasNoReadableRates =
+      hasRejectedFalTiers(candidate) ||
+      (isEstimatePriced && candidate.mappingStatus === 'quarantined');
+    const observed = hasNoReadableRates
+      ? null
+      : parseContractReviewedPricing(
+          {
+            endpoint: model.endpoint,
+            isFree: model.isFree ?? false,
+            provider: ModelProvider.FAL,
+          },
+          {
+            conditionalDimensions:
+              candidate.conditionalDimensions as Prisma.JsonValue,
+            discoveredAt: now,
+            endpoint: providerModel.endpoint_id,
+            lastSeenAt: now,
+            pricing: candidate.pricing as unknown as Prisma.JsonValue,
+            provider: ModelProvider.FAL,
+            version: candidate.version,
+          },
+        );
+    return { candidate, observed };
   }
 
   /** Roll forward verification and record a VERIFIED price ledger entry. */

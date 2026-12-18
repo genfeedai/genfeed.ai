@@ -81,6 +81,7 @@ const quantities = z.object({
   inputTokens: z.number().nonnegative().optional(),
   outputTokens: z.number().nonnegative().optional(),
   framesPerSecond: z.number().positive().optional(),
+  extraFrames: z.number().int().nonnegative().optional(),
   characters: z.number().nonnegative().optional(),
   references: z.number().nonnegative().optional(),
   selectors: selectors.optional(),

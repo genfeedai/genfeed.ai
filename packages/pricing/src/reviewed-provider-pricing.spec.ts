@@ -72,6 +72,35 @@ describe('reviewed provider variant quotes', () => {
     ).toMatchObject({ status: 'priced', providerCostUsd: example.expected });
   });
 
+  it('bills the frames a provider adds to every clip', () => {
+    expect(
+      quoteReviewedProviderPricing(
+        {
+          ...pricing,
+          sourceUrl:
+            'https://fal.ai/models/bytedance/seedance-2.6/text-to-video',
+          rates: [
+            {
+              component: 'output',
+              unit: 'video-token',
+              unitPriceUsd: 0.00001,
+              when: {},
+            },
+          ],
+        },
+        {
+          duration: 5,
+          extraFrames: 1,
+          framesPerSecond: 24,
+          height: 720,
+          width: 1280,
+        },
+        1,
+      ),
+      // 108,900 tokens, the count fal estimates for this request.
+    ).toMatchObject({ status: 'priced', providerCostUsd: 1.089 });
+  });
+
   it('includes reference-video tokens and applies one conversion for all outputs', () => {
     const referencePricing: ReviewedProviderPricing = {
       ...pricing,

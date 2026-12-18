@@ -1,5 +1,6 @@
 import { BusinessLogicException } from '@api/exceptions/business-logic.exception';
 import { quoteSnapshotHash } from '@api/helpers/utils/credits/quote-snapshot.util';
+import { isVersionedSeedanceFalUrl } from '@api/helpers/utils/credits/seedance-fal-quote.util';
 import type {
   ModelBillablePricingProfile,
   ProviderQuoteDimensions,
@@ -7,8 +8,6 @@ import type {
 
 const NON_NEGATIVE_INTEGER_PATTERN = /^(0|[1-9]\d*)$/;
 const DECIMAL_NUMBER_PATTERN = /^\d+(?:\.\d+)?$/;
-const SEEDANCE_FAL_MODEL_URL_PREFIX_PATTERN =
-  /^https:\/\/fal\.ai\/models\/bytedance\/seedance-2\.[056]\//;
 const SHA256_HEX_PATTERN = /^[a-f0-9]{64}$/;
 
 export interface WorkflowMediaInputProjection {
@@ -166,9 +165,7 @@ export function assertWorkflowMediaPricingUnits(
   ) {
     if (
       profile.provider !== 'fal' ||
-      !SEEDANCE_FAL_MODEL_URL_PREFIX_PATTERN.test(
-        profile.reviewedPricing?.sourceUrl ?? '',
-      ) ||
+      !isVersionedSeedanceFalUrl(profile.reviewedPricing?.sourceUrl ?? '') ||
       ![
         quantities.width,
         quantities.height,
