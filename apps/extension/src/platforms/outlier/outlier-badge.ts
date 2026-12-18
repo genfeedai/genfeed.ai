@@ -68,7 +68,7 @@ const CARD_CSS = `
   .big { font-size: 30px; line-height: 34px; font-weight: 800; font-variant-numeric: tabular-nums; }
   .tier { padding: 2px 8px; border-radius: 9999px; border: 1px solid var(--border); background: var(--hover); font-size: 12px; font-weight: 700; }
   .sub { margin: 2px 0 12px; color: var(--muted); font-size: 13px; }
-  .scale { position: relative; height: 8px; border-radius: 9999px; background: linear-gradient(90deg, ${TIER_COLORS.above[0]} 0 47.7%, ${TIER_COLORS.outlier[0]} 47.7% 100%); }
+  .scale { position: relative; height: 8px; border-radius: 9999px; background: var(--border); }
   .dot { position: absolute; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; box-sizing: border-box; border-radius: 50%; border: 3px solid var(--text); background: var(--card); }
   .ticks { position: relative; height: 16px; margin-top: 6px; color: var(--muted); font-size: 11px; font-weight: 600; }
   .ticks span { position: absolute; transform: translateX(-50%); }
@@ -146,7 +146,7 @@ function element<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
-function scaleNode(ratio: number): HTMLElement {
+function scaleNode(ratio: number, tier: keyof typeof TIER_COLORS): HTMLElement {
   const wrap = element('div');
   const scale = element('div', 'scale');
   scale.setAttribute('role', 'img');
@@ -155,6 +155,7 @@ function scaleNode(ratio: number): HTMLElement {
     `${formatOutlierMultiple(ratio)} on a scale from 1x to 10x and up`,
   );
   const dot = element('div', 'dot');
+  dot.style.backgroundColor = TIER_COLORS[tier][0];
   dot.style.left = `${Math.min(1, Math.max(0, Math.log10(Math.max(ratio, 1)))) * 100}%`;
   scale.append(dot);
   const ticks = element('div', 'ticks');
@@ -264,7 +265,7 @@ export function buildOutlierCard(input: OutlierBadgeInput): HTMLElement {
       score.ratio >= 1
         ? `${formatOutlierMultiple(score.ratio)} the typical ${noun} of ${creator}`
         : `Below the typical ${noun} of ${creator}`;
-    card.append(head, sub, scaleNode(score.ratio));
+    card.append(head, sub, scaleNode(score.ratio, score.tier));
     if (score.baseline) {
       card.append(
         rows([

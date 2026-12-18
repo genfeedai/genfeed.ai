@@ -24,6 +24,8 @@ let controller = new AbortController();
 let queue: Promise<unknown> = Promise.resolve();
 let lastVerified: ExtensionWorkspaceSnapshot | null = null;
 let validation = 0;
+let notificationPending = false;
+let storedRefreshPending = false;
 let pending: Promise<ExtensionWorkspaceSnapshot> | null = null;
 const SIGNED_OUT_PATTERN = /Genfeed session expired|Sign in to Genfeed/;
 const selectionKey = (user: string, organization: string) =>
@@ -80,6 +82,7 @@ async function reconcile(
   options: ExtensionWorkspaceLoadOptions,
   requested?: string,
 ): Promise<ExtensionWorkspaceSnapshot> {
+  if (options.isStoredSelectionPreferred) storedRefreshPending = true;
   const previous = lastVerified;
   const attempt = ++validation;
   let generation = revision;
@@ -160,7 +163,7 @@ async function reconcile(
         ? previous.brandId
         : null;
     const brandId =
-      options.isStoredSelectionPreferred && accessible(stored)
+      storedRefreshPending && accessible(stored)
         ? (stored ?? null)
         : accessible(selected)
           ? selected
@@ -195,22 +198,34 @@ async function reconcile(
       revision: generation,
       isApiKey: identity.isApiKey,
     };
-    if (brandId && stored !== brandId)
-      await storage.set(selectionKey(userId, organizationId), brandId);
-    lastVerified = snapshot;
-    publish({ status: 'ready', snapshot });
-    // Activation clears lastVerified before the request. Notify other contexts
-    // after confirmation, without echoing their own storage notifications.
+    // Keep an unacknowledged switch retryable even if a storage write fails.
     if (
       requested ||
-      (!options.isStoredSelectionPreferred &&
+      (!storedRefreshPending &&
         previous &&
         (previous.userId !== userId ||
           previous.organizationId !== organizationId))
-    )
-      await storage.set('extension_workspace_changed', {
-        timestamp: Date.now(),
-      });
+    ) {
+      notificationPending = true;
+    }
+    if (brandId && stored !== brandId)
+      await storage.set(selectionKey(userId, organizationId), brandId);
+    if (notificationPending) {
+      try {
+        await storage.set('extension_workspace_changed', {
+          timestamp: Date.now(),
+          revision: generation,
+        });
+        notificationPending = false;
+      } catch {
+        throw new Error(
+          'Workspace changed. Retry synchronization to update the extension.',
+        );
+      }
+    }
+    storedRefreshPending = false;
+    lastVerified = snapshot;
+    publish({ status: 'ready', snapshot });
     return snapshot;
   } catch (error) {
     if (attempt === validation && generation === revision) {
@@ -365,7 +380,14 @@ export async function scopedWorkspaceRequest(
 }
 export async function requireWorkspace(): Promise<ExtensionWorkspaceSnapshot> {
   if (state.status === 'ready') return state.snapshot;
-  if (state.status === 'blocked') throw new Error(state.error);
+  if (state.status === 'blocked') {
+    if (storedRefreshPending && !state.isSignedOut)
+      return loadWorkspace({
+        forceRefresh: true,
+        isStoredSelectionPreferred: true,
+      });
+    throw new Error(state.error);
+  }
   if (state.status === 'refreshing')
     throw new Error(
       'Your workspace is being verified. Retry when it finishes.',

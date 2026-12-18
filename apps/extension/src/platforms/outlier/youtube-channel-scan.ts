@@ -10,7 +10,7 @@ const CHANNEL_VIDEOS_PATH =
   /^\/(?:@[^/]+|channel\/[^/]+|c\/[^/]+|user\/[^/]+)\/videos\/?$/;
 const COMPACT_VIEWS = /^([\d.,]+)\s*([KMB])?(?:\s+views?)?$/i;
 const RELATIVE_AGE =
-  /(\d+)\s*(mo(?:nth)?|min(?:ute)?|m|h(?:r|our)?|d(?:ay)?|w(?:k|eek)?|y(?:r|ear)?)s?\s+ago$/i;
+  /(?:^|\s)(\d+)\s*(mo(?:nth)?|min(?:ute)?|m|h(?:r|our)?|d(?:ay)?|w(?:k|eek)?|y(?:r|ear)?)s?\s+ago$/i;
 const NO_VIEWS = /^no views$/i;
 const SEPARATOR = /^[•·]$/;
 const THOUSANDS_SEPARATOR = /,/g;

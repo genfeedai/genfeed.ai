@@ -42,8 +42,11 @@ describe('createOutlierBadge', () => {
     ] as const) {
       const data = { ...input, score: { ...READY, ratio, tier } };
       const button = pill(createOutlierBadge(data));
-      const tag =
-        buildOutlierCard(data).querySelector<HTMLElement>('[data-tier]');
+      const card = buildOutlierCard(data);
+      const tag = card.querySelector<HTMLElement>('[data-tier]');
+      expect(
+        card.querySelector<HTMLElement>('.dot')?.style.backgroundColor,
+      ).toBe(button.style.backgroundColor);
       expect(button.style.backgroundColor).toBeTruthy();
       expect(tag?.style.backgroundColor).toBe(button.style.backgroundColor);
       expect(button.dataset.tier).toBe(tier);
