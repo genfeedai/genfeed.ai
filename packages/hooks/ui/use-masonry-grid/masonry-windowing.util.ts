@@ -5,7 +5,7 @@ const DEFAULT_ESTIMATED_ASPECT_RATIO = 4 / 5;
 const WIDTH_TOLERANCE_PX = 1.5;
 
 /** Columns a landscape video takes, so it is not the smallest tile on the wall. */
-export const LANDSCAPE_VIDEO_SPAN = 2;
+const LANDSCAPE_VIDEO_SPAN = 2;
 /** Height step a spanned tile may bridge, as a share of one column's width. */
 const SPAN_LEVEL_TOLERANCE = 0.4;
 /** A spanned tile waits for level columns for this many tiles per column. */
