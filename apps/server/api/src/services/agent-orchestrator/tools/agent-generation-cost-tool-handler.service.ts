@@ -366,7 +366,7 @@ export class AgentGenerationCostToolHandler {
     }
   }
 
-  private async readBalance(organizationId: string): Promise<number | null> {
+  async readBalance(organizationId: string): Promise<number | null> {
     try {
       return readFiniteBalance(
         await this.creditsUtilsService.getOrganizationCreditsBalance(

@@ -63,7 +63,7 @@ describe('get_generation_options', () => {
     });
     expect(tool?.parameters.required ?? []).toEqual([]);
     expect(tool?.parameters.properties.type).toMatchObject({
-      enum: ['image', 'image-edit', 'video', 'voice', 'music'],
+      enum: ['image', 'image-edit', 'video', 'voice', 'music', 'avatar'],
     });
   });
 
